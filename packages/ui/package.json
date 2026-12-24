@@ -1,0 +1,9 @@
+{
+  "name": "@app/ui",
+  "private": true,
+  "type": "module",
+  "exports": { "./theme.css": "./src/theme.css", "./*": "./src/*.tsx" },
+  "scripts": { "types": "tsc --noEmit" },
+  "peerDependencies": { "react": "catalog:" },
+  "devDependencies": { "@types/react": "catalog:", "react": "catalog:", "tailwindcss": "catalog:", "typescript": "catalog:" }
+}

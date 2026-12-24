@@ -1,0 +1,16 @@
+**/node_modules
+**/.next
+**/out
+**/dist
+**/.data
+**/.env*
+.git
+.github
+context
+refs
+.firecrawl
+.claude
+AGENTS.md
+CLAUDE.md
+apps/desktop/src
+apps/desktop/build

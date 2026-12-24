@@ -1,0 +1,9 @@
+@source "./";
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+}

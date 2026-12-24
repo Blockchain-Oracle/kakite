@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@import "@app/ui/theme.css";
+
+@layer base {
+  body {
+    @apply bg-white text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-current;
+  }
+}

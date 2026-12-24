@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "composite": true, "jsx": "react-jsx", "lib": ["ES2025", "DOM", "DOM.Iterable"], "types": ["vite/client"], "tsBuildInfoFile": "./out/web.tsbuildinfo" },
+  "include": ["src/renderer", "../../packages/core/src", "../../packages/ui/src"]
+}

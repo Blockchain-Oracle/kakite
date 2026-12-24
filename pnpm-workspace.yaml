@@ -1,0 +1,34 @@
+packages:
+  - packages/*
+  - apps/*
+
+catalogMode: strict
+
+catalog:
+  '@babel/core': 7.29.7
+  '@rolldown/plugin-babel': 0.3.2
+  '@tailwindcss/postcss': 4.3.5
+  '@tailwindcss/vite': 4.3.5
+  '@types/node': 24.19.5
+  '@types/react': 19.3.4
+  '@types/react-dom': 19.3.0
+  '@vitejs/plugin-react': 6.4.0
+  babel-plugin-react-compiler: 1.0.0
+  electron: 45.8.2
+  electron-builder: 26.18.0
+  electron-vite: 6.0.0
+  next: 16.5.3
+  oxlint: 1.99.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  server-only: 0.0.1
+  tailwindcss: 4.3.5
+  typescript: 7.1.2
+  vite: 8.4.5
+  zod: 4.6.7
+
+allowBuilds:
+  electron: true
+  electron-winstaller: false
+  esbuild: true
+  sharp: false

@@ -1,0 +1,8 @@
+{
+  "name": "@app/core",
+  "private": true,
+  "type": "module",
+  "exports": { "./i18n": "./src/i18n/index.ts", "./*": "./src/*.ts" },
+  "scripts": { "types": "tsc --noEmit" },
+  "devDependencies": { "typescript": "catalog:" }
+}

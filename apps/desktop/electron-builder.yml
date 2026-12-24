@@ -1,0 +1,26 @@
+# Never change this: macOS ties permissions to it. Same value in packages/core/src/constants/app-id.ts.
+appId: dev.blockchainoracle.signing
+productName: Kakite
+electronDist: node_modules/electron/dist
+electronLanguages: [en, es]
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+  - '!**/*.tsbuildinfo'
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+mac:
+  category: public.app-category.productivity
+  minimumSystemVersion: '14.2'
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: false
+  extendInfo:
+    NSCameraUsageDescription: Kakite uses the camera to see you sign. It is on only while you sign.

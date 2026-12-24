@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.data/
+
+context/
+.firecrawl/
+refs/
+AGENTS.md
+CLAUDE.md
+.claude/
+.DS_Store
+.env
+.env.*
