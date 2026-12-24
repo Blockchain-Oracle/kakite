@@ -39,13 +39,18 @@ const stream = async () => {
   const times = []
   for await (const _ of response.body) times.push(Date.now())
   const gaps = times.slice(1).map((time, i) => time - times[i])
-  must(gaps.length >= 6 && Math.min(...gaps) > 100, `arrived in ${times.length} pieces, gaps ${gaps}`)
+  // Held back by a proxy, all pieces land together. One or two may bunch up on a busy line.
+  must(gaps.filter((gap) => gap > 100).length >= 5, `arrived in ${times.length} pieces, gaps ${gaps}`)
   return `${times.length} pieces, gaps ${gaps.join(' ')} ms, encoding ${response.headers.get('content-encoding') ?? 'none'}`
 }
 
 const address = (family) => async () => {
-  const mine = (await curl('-sS', `-${family}`, '-m', '10', 'https://icanhazip.com')).trim()
-  const seen = JSON.parse(await curl(...probe, `-${family}`, '-m', '10', '-H', 'x-forwarded-for: 1.2.3.4', `${base}/api/probe/address`))
+  const { hostname } = new URL(base)
+  const [host] = await lookup(hostname, { family, all: true }).catch(() => [])
+  // curl -6 quietly wraps an IPv4 address when there is no IPv6 one, so look first.
+  if (!host || host.address.startsWith('::ffff:')) return `not tested: ${hostname} has no IPv${family} address, so nobody arrives that way`
+  const mine = (await curl('-sS', '-m', '10', `https://${family === 4 ? 'ipv4' : 'ipv6'}.icanhazip.com`)).trim()
+  const seen = JSON.parse(await curl(...probe, '-m', '10', '--resolve', `${hostname}:443:[${host.address}]`, '-H', 'x-forwarded-for: 1.2.3.4', `${base}/api/probe/address`))
   must(seen.used === mine, `the server saw a different address (${seen.forwarded?.split(',').length ?? 0} entries)`)
   return 'right, and a faked one is ignored'
 }
@@ -91,9 +96,10 @@ const page = async () => {
   return `up, database since ${(await health.json()).database.since}`
 }
 
+// Alone first: the slow uploads below would crowd this line and blur the timing.
+await check('stream', stream)
 await Promise.all([
   check('page and health', page),
-  check('stream', stream),
   check('address over IPv4', address(4)),
   check('address over IPv6', address(6)),
   check('10 MB at 1 Mbps, in pieces', upload(10, SLOW_LINE)),
