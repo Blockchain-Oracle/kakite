@@ -34,8 +34,12 @@ git archive "$commit" | ssh "$DEPLOY_HOST" "docker build --quiet --memory 3g --b
 if ! curl -s -m 3 -o /dev/null "http://localhost:$TUNNEL_PORT/api/health"; then
   ssh -o ExitOnForwardFailure=yes -f -N -L "127.0.0.1:$TUNNEL_PORT:localhost:8000" "$DEPLOY_HOST"
 fi
-coolify app update "$DEPLOY_APP" --docker-tag "$commit" >/dev/null
-coolify deploy uuid "$DEPLOY_APP" >/dev/null
+coolify app update "$DEPLOY_APP" --docker-tag "$commit" >/dev/null 2>&1
+coolify deploy uuid "$DEPLOY_APP" >/dev/null 2>&1
+
+latest_status() {
+  coolify app deployments list "$DEPLOY_APP" --format json 2>/dev/null | grep -o '"status": *"[a-z_-]*"' | head -1 | cut -d'"' -f4
+}
 
 echo "switching over"
 for _ in $(seq 1 60); do
@@ -43,6 +47,7 @@ for _ in $(seq 1 60); do
     echo "live: $DEPLOY_URL (${commit:0:7})"
     exit 0
   fi
+  [[ $(latest_status) == failed ]] && fail "the new version didn't become healthy, so the old one is still up. See Coolify's deployment log"
   sleep 2
 done
-fail "the new version never answered; the old one is still up. See: coolify app deployments list $DEPLOY_APP"
+fail "deployed, but $DEPLOY_URL doesn't answer with the new version yet"

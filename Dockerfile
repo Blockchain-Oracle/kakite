@@ -17,7 +17,8 @@ RUN pnpm --filter @app/web build
 FROM node:24.21.0-alpine
 ARG APP_COMMIT=unknown
 WORKDIR /repo
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 DATA_DIR=/data APP_COMMIT=$APP_COMMIT
+# HOSTNAME=:: listens on IPv4 and IPv6; the server's own health check uses localhost, which is IPv6 here.
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=:: PORT=3000 DATA_DIR=/data APP_COMMIT=$APP_COMMIT
 RUN mkdir /data && chown node:node /data
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static apps/web/.next/static
