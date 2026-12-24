@@ -15,7 +15,9 @@ const secret = process.env.PROBE_TOKEN
 if (!base || !secret) throw new Error('usage: PROBE_TOKEN=... node scripts/check-live.mjs https://address')
 
 const MB = 1_000_000
+const PIECE_MB = 2
 const SLOW_LINE = '125K' // 1 Mbps
+const SLOWEST_LINE = '38K' // 0.3 Mbps: one piece must finish inside the proxy's 60 seconds
 const probe = ['-sS', '-H', `x-probe: ${secret}`]
 const curl = async (...args) => (await run('curl', args, { maxBuffer: 10 * MB })).stdout
 const results = []
@@ -48,19 +50,25 @@ const address = (family) => async () => {
   return 'right, and a faked one is ignored'
 }
 
-const upload = (megabytes) => async () => {
-  const body = randomBytes(megabytes * MB)
-  const file = join(tmpdir(), `probe-${process.pid}-${megabytes}`)
+const sendPiece = async (line) => {
+  const body = randomBytes(PIECE_MB * MB)
+  const file = join(tmpdir(), `probe-${process.pid}-${line}`)
   writeFileSync(file, body)
   try {
-    const text = await curl(...probe, '-m', '150', '--limit-rate', SLOW_LINE, '-H', 'content-type: application/octet-stream', '--data-binary', `@${file}`, `${base}/api/probe/upload`)
+    const text = await curl(...probe, '-m', '90', '--limit-rate', line, '-H', 'content-type: application/octet-stream', '--data-binary', `@${file}`, `${base}/api/probe/upload`)
     must(text.startsWith('{'), `answer: ${text.slice(0, 80) || 'none'}`)
     const got = JSON.parse(text)
     must(got.bytes === body.length && got.sha256 === createHash('sha256').update(body).digest('hex'), `arrived ${got.bytes} bytes`)
-    return `whole, in ${(got.ms / 1000).toFixed(0)} s`
+    return got.ms
   } finally {
     rmSync(file)
   }
+}
+
+const upload = (megabytes, line) => async () => {
+  let ms = 0
+  for (let sent = 0; sent < megabytes; sent += PIECE_MB) ms += await sendPiece(line)
+  return `every piece whole, ${(ms / 1000).toFixed(0)} s in all`
 }
 
 const portClosed = async () => {
@@ -88,8 +96,8 @@ await Promise.all([
   check('stream', stream),
   check('address over IPv4', address(4)),
   check('address over IPv6', address(6)),
-  check('5 MB at 1 Mbps', upload(5)),
-  check('10 MB at 1 Mbps', upload(10)),
+  check('10 MB at 1 Mbps, in pieces', upload(10, SLOW_LINE)),
+  check('one piece at 0.3 Mbps', upload(PIECE_MB, SLOWEST_LINE)),
   check('app port from outside', portClosed),
 ])
 for (const { name, ok, detail, s } of results) console.log(`${ok ? 'pass' : 'FAIL'}  ${name} (${s.toFixed(1)} s): ${detail}`)

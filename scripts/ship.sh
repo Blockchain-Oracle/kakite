@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Push main, wait for both checks, build that exact commit on the server, switch over once it's healthy.
+# Push main, build that exact commit on the server while GitHub checks it, and switch over only if
+# both checks pass and the new version is healthy.
 # Reads DEPLOY_HOST (ssh name), DEPLOY_APP (Coolify id) and DEPLOY_URL from .env.deploy, which stays out of git.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,7 +16,14 @@ fail() { echo "ship: $*" >&2; exit 1; }
 commit=$(git rev-parse HEAD)
 git push --quiet origin main
 
-echo "checks for ${commit:0:7}"
+# The server is shared by many live projects and has no swap.
+read -r load free < <(ssh "$DEPLOY_HOST" "awk '{printf \"%d \", \$1}' /proc/loadavg; free -m | awk '/^Mem/{print \$7}'")
+((load < MAX_LOAD && free > MIN_FREE_MB)) || fail "server busy (load $load, $free MB free), try again shortly"
+
+echo "checking and building ${commit:0:7}"
+git archive "$commit" | ssh "$DEPLOY_HOST" "docker build --quiet --memory 3g --build-arg APP_COMMIT=$commit --tag $IMAGE:$commit - && docker push --quiet $IMAGE:$commit" >/dev/null &
+build=$!
+
 for _ in $(seq 1 20); do
   run=$(gh run list --workflow checks --commit "$commit" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
   [[ -n $run ]] && break
@@ -23,13 +31,7 @@ for _ in $(seq 1 20); do
 done
 [[ -n ${run:-} ]] || fail "GitHub started no checks for this commit"
 gh run watch "$run" --exit-status --interval 5 >/dev/null || fail "a check failed: gh run view $run --log-failed"
-
-# The server is shared by many live projects and has no swap.
-read -r load free < <(ssh "$DEPLOY_HOST" "awk '{printf \"%d \", \$1}' /proc/loadavg; free -m | awk '/^Mem/{print \$7}'")
-((load < MAX_LOAD && free > MIN_FREE_MB)) || fail "server busy (load $load, $free MB free), try again shortly"
-
-echo "building on the server"
-git archive "$commit" | ssh "$DEPLOY_HOST" "docker build --quiet --memory 3g --build-arg APP_COMMIT=$commit --tag $IMAGE:$commit - && docker push --quiet $IMAGE:$commit" >/dev/null
+wait "$build" || fail "the server couldn't build it"
 
 if ! curl -s -m 3 -o /dev/null "http://localhost:$TUNNEL_PORT/api/health"; then
   ssh -o ExitOnForwardFailure=yes -f -N -L "127.0.0.1:$TUNNEL_PORT:localhost:8000" "$DEPLOY_HOST"
