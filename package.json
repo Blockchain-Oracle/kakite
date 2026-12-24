@@ -10,7 +10,8 @@
     "lint": "oxlint --deny-warnings",
     "types": "pnpm -r --parallel run types",
     "check": "pnpm lint && pnpm types",
-    "build": "pnpm --filter @app/web build && pnpm --filter @app/desktop build"
+    "build": "pnpm --filter @app/web build && pnpm --filter @app/desktop build",
+    "ship": "scripts/ship.sh"
   },
   "devDependencies": {
     "oxlint": "catalog:",

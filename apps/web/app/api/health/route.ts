@@ -7,7 +7,7 @@ export async function GET() {
   await connection()
   try {
     const { since } = checkDatabase()
-    return Response.json({ ok: true, database: { since } }, { headers: NO_STORE })
+    return Response.json({ ok: true, version: process.env.APP_COMMIT ?? 'local', database: { since } }, { headers: NO_STORE })
   } catch (error) {
     console.error('health: database check failed', error)
     return Response.json({ ok: false, reason: 'database' }, { status: 503, headers: NO_STORE })

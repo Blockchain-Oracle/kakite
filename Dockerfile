@@ -14,9 +14,10 @@ COPY packages packages
 COPY apps/web apps/web
 RUN pnpm --filter @app/web build
 
-FROM node:24.21.0-slim
+FROM node:24.21.0-alpine
+ARG APP_COMMIT=unknown
 WORKDIR /repo
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 DATA_DIR=/data
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 DATA_DIR=/data APP_COMMIT=$APP_COMMIT
 RUN mkdir /data && chown node:node /data
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static apps/web/.next/static
