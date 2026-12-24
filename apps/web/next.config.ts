@@ -19,7 +19,9 @@ const config: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
   images: { unoptimized: true },
-  experimental: { globalNotFound: true },
+  // Next writes its own AGENTS.md into the repo otherwise.
+  agentRules: false,
+  experimental: { globalNotFound: true, agentUpgrade: false },
   headers: async () => [
     {
       source: '/:path*',
