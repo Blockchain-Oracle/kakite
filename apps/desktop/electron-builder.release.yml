@@ -1,0 +1,19 @@
+# The app people download: for Apple and Intel Macs, approved by Apple, able to update itself.
+# Built only by scripts/ship-mac.sh, which refuses to hand out anything Apple hasn't approved.
+extends: electron-builder.yml
+# The copy in node_modules is for this Mac's kind only, so the builder fetches both.
+electronDist: null
+# One file for both kinds would be twice the download.
+artifactName: Kakite-${version}-${arch}.${ext}
+mac:
+  target:
+    - { target: dmg, arch: [arm64, x64] }
+    - { target: zip, arch: [arm64, x64] }
+  notarize: true
+dmg:
+  title: Kakite
+publish:
+  provider: generic
+  # The same address as SERVER in packages/core/src/constants/origins.ts.
+  url: https://kakite.84.46.247.92.sslip.io/mac
+  useMultipleRangeRequest: false

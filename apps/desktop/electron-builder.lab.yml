@@ -1,0 +1,11 @@
+# The same app ID and certificate as the real app, so a permission given here holds for it too.
+extends: ./electron-builder.yml
+directories:
+  output: dist/lab
+files:
+  - out/lab/**
+  - lab/page/**
+  - native/out/mac.node
+  - package.json
+extraMetadata:
+  main: out/lab/index.js

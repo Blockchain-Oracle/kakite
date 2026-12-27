@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>camera</title>
+<style>
+  body { margin: 0; background: #111; color: #fff; font: 16px system-ui; text-align: center; }
+  video { width: 640px; height: 480px; transform: scaleX(-1); background: #000; }
+</style>
+<video muted playsinline></video>
+<p>Opening the camera ten times. Nothing is saved or sent.</p>
+<script type="module">
+  const video = document.querySelector('video')
+  const note = document.querySelector('p')
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const times = []
+  let settings
+  try {
+    for (let turn = 0; turn < 10; turn++) {
+      const start = performance.now()
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } })
+      video.srcObject = stream
+      void video.play()
+      await new Promise((resolve) => video.requestVideoFrameCallback(resolve))
+      times.push(Math.round(performance.now() - start))
+      const track = stream.getVideoTracks()[0]
+      const { width, height, frameRate } = track.getSettings()
+      settings = { width, height, frameRate, camera: track.label.includes('iPhone') ? 'iPhone' : 'Mac' }
+      if (turn === 9) {
+        note.textContent = 'Now hold a thumbs-up for three seconds. Do balloons or thumbs appear?'
+        await pause(10_000)
+      }
+      track.stop()
+      await pause(turn === 0 ? 3000 : 700)
+    }
+    note.textContent = 'Done. The camera is off. You can close this window.'
+    document.title = `camera ${JSON.stringify({ times, settings })}`
+  } catch (error) {
+    note.textContent = `The camera didn't open: ${error.name}`
+    document.title = `camera ${JSON.stringify({ times, error: error.name })}`
+  }
+</script>

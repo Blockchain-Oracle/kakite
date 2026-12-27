@@ -1,0 +1,8 @@
+/* What macOS says when it asks. English is also in electron-builder.yml, where macOS needs it. */
+"NSCameraUsageDescription" = "Kakite utilise la caméra pour voir vos signes. Elle n’est allumée que pendant que vous signez.";
+"NSMicrophoneUsageDescription" = "Kakite écrit ce que disent les gens autour de vous. Seulement après que vous avez appuyé sur la touche.";
+"NSAudioCaptureUsageDescription" = "Kakite écrit ce qui est dit dans vos appels. Seulement le son, et seulement après que vous avez appuyé sur la touche.";
+"NSRemindersFullAccessUsageDescription" = "Kakite ajoute les rappels que vous signez. Il ne lit jamais les autres.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Kakite ajoute les événements que vous signez. Il ne voit pas votre calendrier.";
+"NSCalendarsFullAccessUsageDescription" = "Kakite regarde ce qui est prévu quand vous le demandez, et vous le dit une fois par jour. Il n’ajoute que ce que vous validez.";
+"NSAppleEventsUsageDescription" = "Kakite regarde dans Mail une fois par jour, et quand vous le demandez, qui attend votre réponse. Il n’envoie et ne supprime jamais rien.";

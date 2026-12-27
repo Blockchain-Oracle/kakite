@@ -1,0 +1,8 @@
+/* What macOS says when it asks. English is also in electron-builder.yml, where macOS needs it. */
+"NSCameraUsageDescription" = "O Kakite usa a câmera para ver os seus sinais. Ela só fica ligada enquanto você sinaliza.";
+"NSMicrophoneUsageDescription" = "O Kakite escreve o que as pessoas em volta dizem. Só depois que você aperta a tecla.";
+"NSAudioCaptureUsageDescription" = "O Kakite escreve o que dizem nas suas chamadas. Só o som, e só depois que você aperta a tecla.";
+"NSRemindersFullAccessUsageDescription" = "O Kakite adiciona os lembretes que você sinaliza. Ele nunca lê os outros.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "O Kakite adiciona os eventos que você sinaliza. Ele não vê o seu calendário.";
+"NSCalendarsFullAccessUsageDescription" = "O Kakite olha o que está marcado quando você pergunta, e avisa uma vez por dia. Ele só adiciona o que você confirma.";
+"NSAppleEventsUsageDescription" = "O Kakite olha no Mail uma vez por dia, e quando você pergunta, quem espera a sua resposta. Ele nunca envia nem apaga nada.";
