@@ -1,0 +1,36 @@
+/* What it knows, a line at a time. */
+.known { display: flex; align-items: start; border-bottom: 1px solid var(--color-line); }
+ul > .known:last-child { border-bottom: 0; }
+.known-row { display: flex; width: 100%; min-height: 3.25rem; cursor: pointer; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1.25rem; padding-block: 0.75rem; text-align: left; }
+.known-row time { color: var(--color-ink-quiet); font-size: var(--text-body); white-space: nowrap; }
+.known-row time::first-letter { text-transform: uppercase; }
+/* Done is drawn the way everything here is: a line by hand, through the words. */
+.known-text { background: linear-gradient(var(--color-stroke) 0 0) 0 56% / 0 0.14em no-repeat; box-decoration-break: slice; font-size: var(--text-reading); font-weight: 550; line-height: 1.35; letter-spacing: -0.02em; overflow-wrap: anywhere; transition: background-size 420ms var(--ease-settle), color 420ms; }
+.known-row:hover .known-text { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.known[data-done="true"] .known-text { background-size: 100% 0.14em; color: var(--color-ink-quiet); text-decoration: none; }
+.known-more { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--duration-settle) var(--ease-settle), visibility 0s var(--duration-settle); }
+.known[data-open="true"] .known-more { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--duration-settle) var(--ease-settle), visibility 0s; }
+
+.known-check { display: grid; width: 3rem; height: 3.25rem; flex: none; cursor: pointer; place-items: center start; }
+.known-check span { display: grid; width: 1.625rem; height: 1.625rem; place-items: center; border: 2px solid var(--color-field); border-radius: 50%; color: white; transition: background-color var(--duration-touch), border-color var(--duration-touch), scale var(--duration-touch); }
+.known-check:hover span { border-color: var(--color-stroke); background: var(--color-blush); }
+.known-check:active span { scale: 0.88; }
+.known-check svg { width: 0.95rem; height: 0.95rem; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset 280ms var(--ease-settle); }
+.known-check[aria-checked="true"] span { border-color: var(--color-stroke); background: var(--color-stroke); }
+.known-check[aria-checked="true"] svg { stroke-dashoffset: 0; }
+
+/* One person, and what's open both ways hanging from their name. */
+.owed + .owed { margin-top: 1.5rem; }
+.owed-side { position: relative; margin-left: 0.5rem; padding-left: 1.75rem; }
+.owed-side::before { position: absolute; top: 0; left: 0; width: 1.125rem; height: 1.35rem; border: solid var(--color-stroke-quiet); border-width: 0 0 2px 2px; border-bottom-left-radius: 0.75rem; content: ""; }
+.owed-side:not(:last-child)::after { position: absolute; top: 0; bottom: 0; left: 0; border-left: 2px solid var(--color-stroke-quiet); content: ""; }
+
+@media (width >= 40rem) {
+  .known-row { flex-wrap: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .known-text, .known-more, .known-check span, .known-check svg { transition: none !important; }
+}
+@media (forced-colors: active) {
+  .known[data-done="true"] .known-text { text-decoration: line-through; }
+}

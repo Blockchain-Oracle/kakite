@@ -1,0 +1,41 @@
+/* The line two hands draw while someone signs, and the words it turns into. */
+.written { position: relative; --drawn: 1; }
+/* It lies over the words, and never takes a press meant for them. */
+.written-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; pointer-events: none; }
+.written-line path { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.written-pen { position: absolute; top: 8%; left: 0; width: 2px; height: 84%; max-height: 1.6em; border-radius: 2px; background: var(--color-accent); opacity: 0; }
+.written-words { outline-offset: 0.25rem; }
+.written-words > [contenteditable] { display: block; min-height: 1.35em; border-radius: 0.25rem; cursor: text; overflow-wrap: anywhere; }
+.written[data-beat="said"] .written-words, .written[data-beat="signing"] .written-words, .written[data-beat="checking"] .written-words { visibility: hidden; }
+.written:is([data-beat="said"], [data-beat="idle"]) .written-pen { opacity: 1; animation: var(--animate-caret); }
+.written[data-beat="signing"] .written-line { opacity: 1; clip-path: inset(-1rem calc(100% - var(--drawn) * 100%) -1rem -1rem); }
+.written[data-beat="signing"] .written-pen { opacity: 1; height: 100%; top: 0; max-height: none; left: calc(var(--drawn) * 100%); }
+/* Until there are hands to follow it's as tall as a letter. Beside a flat line, a tall one looks like an empty chart. */
+.written[data-beat="signing"]:not([data-seen]) .written-pen { top: auto; bottom: 0; height: 1.6em; }
+.written[data-beat="checking"] .written-line { opacity: 1; }
+.written[data-beat="writing"] .written-line { opacity: 1; animation: line-read 600ms var(--ease-settle) both; }
+.written[data-beat="writing"] .written-words { animation: words-land 600ms var(--ease-settle) both; }
+.written[data-beat="writing"] .written-pen { opacity: 1; height: 100%; top: 0; max-height: none; animation: pen-across 600ms var(--ease-settle) both; }
+/* Once the words are in, the pen goes back and underlines what a misread would break, one fact after another. */
+.written[data-beat="writing"] .worth-a-look { --nth: 0; background-repeat: no-repeat; animation: fact-checked 420ms calc(460ms + var(--nth) * 170ms) var(--ease-settle) backwards; }
+.written[data-beat="writing"] :is(mark:nth-of-type(2), p > .worth-a-look:not(mark):nth-child(2)) { --nth: 1; }
+.written[data-beat="writing"] :is(mark:nth-of-type(3), p > .worth-a-look:not(mark):nth-child(3)) { --nth: 2; }
+.written[data-beat="writing"] :is(mark:nth-of-type(n + 4), p > .worth-a-look:not(mark):nth-child(n + 4)) { --nth: 3; }
+@keyframes fact-checked { from { background-size: 0 100%; text-decoration-color: transparent; } to { background-size: 100% 100%; } }
+@keyframes line-read { from { clip-path: inset(-1rem -1rem -1rem 0); } to { clip-path: inset(-1rem -1rem -1rem calc(100% + 1rem)); } }
+@keyframes words-land { from { clip-path: inset(-1.25rem 100% -1.25rem -1.25rem); } to { clip-path: inset(-1.25rem); } }
+@keyframes pen-across { from { left: 0; } 90% { opacity: 1; } to { left: 100%; opacity: 0; } }
+
+/* Being read for real, which has no length known ahead: the pen goes back over the line until the words are in. */
+.written[data-beat="reading"] .written-words { visibility: hidden; }
+.written[data-beat="reading"] .written-line { opacity: 1; }
+.written[data-beat="reading"] .written-pen { opacity: 1; height: 100%; top: 0; max-height: none; animation: pen-reads 1.5s ease-in-out infinite alternate; }
+@keyframes pen-reads { from { left: 0; } to { left: 100%; } }
+
+@media (forced-colors: active) {
+  .written-line path { stroke: CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .written .written-pen, .written .written-line, .written .written-words { animation-duration: 1ms; }
+  .written[data-beat="reading"] .written-pen, .written[data-beat="writing"] .worth-a-look { animation: none; }
+}
