@@ -3,26 +3,41 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { dataDir } from './env'
+import { type Ledger, openLedger } from './ledger'
 
 const BUSY_TIMEOUT_MS = 2_000
 
-let connection: DatabaseSync | undefined
+let opened: { database: DatabaseSync; ledger: Ledger } | undefined
 
-export function db(): DatabaseSync {
-  if (connection) return connection
+function open() {
+  if (opened) return opened
   mkdirSync(dataDir(), { recursive: true })
-  const opened = new DatabaseSync(join(dataDir(), 'usage.sqlite'), { timeout: BUSY_TIMEOUT_MS })
-  opened.exec(`
+  const database = new DatabaseSync(join(dataDir(), 'usage.sqlite'), { timeout: BUSY_TIMEOUT_MS })
+  database.exec(`
     pragma journal_mode = wal;
     create table if not exists health (id integer primary key check (id = 1), checked_at integer not null, first_at integer not null) strict;
   `)
-  connection = opened
-  return opened
+  return (opened = { database, ledger: openLedger(database) })
+}
+
+export const ledger = () => open().ledger
+
+const settings = new Map<string, string>()
+
+/** Something the server decides once and keeps. */
+export function setting(name: string, make: () => string): string {
+  const kept = settings.get(name)
+  if (kept) return kept
+  const { database } = open()
+  database.prepare('insert into settings (name, value) values (:name, :value) on conflict (name) do nothing').run({ name, value: make() })
+  const value = String(database.prepare('select value from settings where name = :name').get({ name })?.value)
+  settings.set(name, value)
+  return value
 }
 
 export function checkDatabase(now = Date.now()) {
-  const row = db()
-    .prepare(
+  const row = open()
+    .database.prepare(
       `insert into health (id, checked_at, first_at) values (1, :now, :now)
        on conflict (id) do update set checked_at = :now returning checked_at, first_at`,
     )

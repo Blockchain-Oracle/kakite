@@ -1,16 +1,10 @@
 // Used by scripts/check-live.mjs to test the real proxy. Answers 404 without the server's secret.
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import { hasProbeSecret } from '@/server/access'
 import { visitorAddress } from '@/server/address'
 
-const digest = (value: string) => createHash('sha256').update(value).digest()
-
-const allowed = (request: Request) => {
-  const secret = process.env.PROBE_TOKEN
-  return Boolean(secret) && timingSafeEqual(digest(request.headers.get('x-probe') ?? ''), digest(secret ?? ''))
-}
-
 export async function GET(request: Request, { params }: RouteContext<'/api/probe/[kind]'>) {
-  if (!allowed(request)) return new Response(null, { status: 404 })
+  if (!hasProbeSecret(request)) return new Response(null, { status: 404 })
   const { kind } = await params
   if (kind === 'address')
     return Response.json({
@@ -38,7 +32,7 @@ export async function GET(request: Request, { params }: RouteContext<'/api/probe
 }
 
 export async function POST(request: Request, { params }: RouteContext<'/api/probe/[kind]'>) {
-  if (!allowed(request)) return new Response(null, { status: 404 })
+  if (!hasProbeSecret(request)) return new Response(null, { status: 404 })
   if ((await params).kind !== 'upload' || !request.body) return new Response(null, { status: 404 })
   const started = Date.now()
   const hash = createHash('sha256')
