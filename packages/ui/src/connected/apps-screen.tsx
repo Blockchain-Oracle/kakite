@@ -113,8 +113,9 @@ export function AppsScreen({ language }: { language: Language }) {
     )
 
   const step = connecting?.step ?? (arrived && 'how' in arrived ? arrived.how : undefined)
+  const canConnect = !now || now === 'failed' || now.can
   const says =
-    now && now !== 'failed' && !now.can ? (
+    !canConnect ? (
       words.cannot
     ) : off ? (
       (off.isOff ? words.isOff : words.notOff)(off.name)
@@ -163,23 +164,25 @@ export function AppsScreen({ language }: { language: Language }) {
           </ul>
         )}
 
-        <label className="relative mt-6 block">
-          <span className="sr-only">{words.find}</span>
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-5.5 -translate-y-1/2 text-ink-quiet" />
-          <input
-            type="search"
-            value={typed}
-            maxLength={LONGEST_SEARCH}
-            placeholder={words.find}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setTyped(event.target.value)}
-            className="app-find h-14 w-full rounded-full border-[1.5px] border-field bg-white pr-5 pl-12.5 text-reading font-medium outline-offset-2 placeholder:font-normal placeholder:text-ink-quiet placeholder:opacity-100 focus:border-ink"
-          />
-        </label>
+        {canConnect && (
+          <label className="relative mt-6 block">
+            <span className="sr-only">{words.find}</span>
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-5.5 -translate-y-1/2 text-ink-quiet" />
+            <input
+              type="search"
+              value={typed}
+              maxLength={LONGEST_SEARCH}
+              placeholder={words.find}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setTyped(event.target.value)}
+              className="app-find h-14 w-full rounded-full border-[1.5px] border-field bg-white pr-5 pl-12.5 text-reading font-medium outline-offset-2 placeholder:font-normal placeholder:text-ink-quiet placeholder:opacity-100 focus:border-ink"
+            />
+          </label>
+        )}
         <output className="words-and-links mt-1 min-h-11 px-1 text-body font-medium">{says}</output>
 
-        {isFailed && !found ? (
+        {!canConnect ? null : isFailed && !found ? (
           <p className="words-and-links text-body">
             <TextButton onClick={again}>{words.notNow}</TextButton>
           </p>
