@@ -1,6 +1,6 @@
 'use client'
 
-import { FolderOpen } from 'lucide-react'
+import { Camera, FolderOpen } from 'lucide-react'
 import { type DragEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { pathTo } from '@app/core/constants/jobs'
 import { LETTERS, LETTER_FILES } from '@app/core/constants/reading'
@@ -38,7 +38,11 @@ export const saysWhy = ({ phase, film, trouble }: ReaderView, language: Language
   phase === 'waiting' && !film ? words.ready : phase === 'stopped' && trouble ? troubleLine(trouble, language, words) : undefined
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && target.closest('input, textarea, select, button, a, [role="button"], [contenteditable]') !== null
 
-export type ReadAct = { paste: () => void; start: () => void; pause: () => void; goOn: () => void; answer: () => void }
+/** Held in the hand, with a camera on its back. */
+const ON_PHONE = 'lg:hidden pointer-fine:hidden'
+const ELSEWHERE = 'max-lg:pointer-coarse:hidden'
+
+export type ReadAct = { paste: () => void; photo: () => void; start: () => void; pause: () => void; goOn: () => void; answer: () => void }
 type ReadKeyProps = { view: ReaderView; /** Words or a photo are waiting for a press. */ hasSomething: boolean; isOpening: boolean; answerHref: string; words: ReadingWords; act: ReadAct }
 
 /** The key for this job. It's always the next thing anyone would want. */
@@ -66,23 +70,39 @@ export function ReadKey({ view, hasSomething, isOpening, answerHref, words, act 
             ? [words.tryAgain, act.goOn]
             : [words.pause, act.pause]
   const isRunning = phase === 'waiting' || phase === 'signing'
-  return (
-    <Button look={isRunning ? 'quiet' : 'primary'} onClick={onClick} disabled={isOpening && phase === 'empty'} className={KEY}>
+  const key = (className = '') => (
+    <Button look={isRunning ? 'quiet' : 'primary'} onClick={onClick} disabled={isOpening && phase === 'empty'} className={`${KEY} ${className}`}>
       {name}
     </Button>
   )
+  if (phase !== 'empty' || hasSomething) return key()
+  // A letter on paper is what a phone is held over. Words to paste are on the screen of a computer.
+  return (
+    <>
+      {key(ELSEWHERE)}
+      <Button look="primary" onClick={act.photo} disabled={isOpening} className={`${KEY} ${ON_PHONE}`}>
+        <Camera aria-hidden className="size-5 shrink-0 max-[22.5rem]:hidden" /> {words.photo}
+      </Button>
+    </>
+  )
 }
 
-type ReadExtrasProps = { view: ReaderView; onFile?: () => void; isSlow: boolean; onSlow: () => void; onAgain: () => void; answerHref: string; onAnswer: () => void; words: ReadingWords }
+type ReadExtrasProps = { view: ReaderView; onFile?: () => void; onPaste?: () => void; isSlow: boolean; onSlow: () => void; onAgain: () => void; answerHref: string; onAnswer: () => void; words: ReadingWords }
 
-export function ReadExtras({ view, onFile, isSlow, onSlow, onAgain, answerHref, onAnswer, words }: ReadExtrasProps) {
+export function ReadExtras({ view, onFile, onPaste, isSlow, onSlow, onAgain, answerHref, onAnswer, words }: ReadExtrasProps) {
   const { LinkTo } = useFrame()
   const { phase } = view
   if (phase === 'empty')
     return (
-      <Button look="quiet" onClick={onFile} disabled={!onFile} className="min-h-14 max-lg:min-h-12">
-        <FolderOpen aria-hidden className="size-5" /> {words.file}
-      </Button>
+      <>
+        <Button look="quiet" onClick={onFile} disabled={!onFile} className={`min-h-14 max-lg:min-h-12 ${ELSEWHERE}`}>
+          <FolderOpen aria-hidden className="size-5" /> {words.file}
+        </Button>
+        {onPaste && <TextButton onClick={onPaste} className={ON_PHONE}>{words.paste}</TextButton>}
+        <TextButton onClick={onFile} disabled={!onFile} className={ON_PHONE}>
+          {words.file}
+        </TextButton>
+      </>
     )
   if (phase === 'stopped' && isOver(view)) return null
   // Nothing is left to slow down.
@@ -115,6 +135,7 @@ export function ReadScreen({ language }: { language: Language }) {
   const [notice, setNotice] = useState<keyof ReadingWords['shared']>()
   const [, setAnswering] = useKept('session', ANSWERING)
   const chooser = useRef<HTMLInputElement>(null)
+  const camera = useRef<HTMLInputElement>(null)
   const { phase } = view
   const answerHref = pathTo(language, 'sign')
 
@@ -146,6 +167,7 @@ export function ReadScreen({ language }: { language: Language }) {
   const keyAct: ReadAct = {
     // Firefox and a "no" both end here: then their own way of pasting still works.
     paste: () => void device.paste().then((text) => (text.trim() ? open(text) : setCannotPaste(true)), () => setCannotPaste(true)),
+    photo: () => camera.current?.click(),
     start: () => {
       if (phase !== 'empty') return send({ type: 'start' })
       if (!offered) return open(typed)
@@ -211,6 +233,18 @@ export function ReadScreen({ language }: { language: Language }) {
           currentTarget.value = ''
         }}
       />
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        aria-label={words.photo}
+        hidden
+        onChange={({ currentTarget }) => {
+          openFile(currentTarget.files)
+          currentTarget.value = ''
+        }}
+      />
       <DeskLayout
         isFixed
         picture={
@@ -234,6 +268,7 @@ export function ReadScreen({ language }: { language: Language }) {
           <ReadExtras
             view={view}
             onFile={opening ? undefined : () => chooser.current?.click()}
+            onPaste={opening || typed.trim() || offered ? undefined : keyAct.paste}
             isSlow={isSlow}
             onSlow={() => setIsSlow(!isSlow)}
             onAgain={() => send({ type: 'start' })}

@@ -84,5 +84,5 @@ export const fr: DoingWords = {
       failed: 'Rien n’est entré. Réessayez, ou copiez-les un par un.',
     },
   },
-  did: { reminder: 'Rappel', event: 'Calendrier', message: 'Message', find: 'Réponse', open: 'Ouvert', remember: 'Retenu', fill: 'Formulaire', run: 'Raccourci' },
+  did: { reminder: 'Rappel', event: 'Calendrier', message: 'Message', find: 'Réponse', open: 'Ouvert', remember: 'Retenu', fill: 'Formulaire', run: 'Raccourci', act: 'Fait' },
 }

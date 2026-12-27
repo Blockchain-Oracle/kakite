@@ -1,6 +1,7 @@
 // Everything our screens may ask this Mac to do, in one list. The app checks each request against it before doing anything.
 import * as z from 'zod/mini'
 import { LONGEST_IN_BOX, LONGEST_SHORTCUT_NAME, MOST_BOXES, MOST_MAC_SHORTCUTS } from '../constants/mind'
+import type { Ending } from '../connected/contract'
 import type { Front } from '../front/contract'
 import { LANGUAGES } from '../i18n/index'
 import type { Letter, Planned } from '../waiting/contract'
@@ -124,7 +125,7 @@ const MOST_FILM_BYTES = 120 * 1_048_576
 /** Resting: nothing on. Busy: Esc cancels. Open: something to read or press. Typing: the panel has the keyboard. */
 export const MODES = ['resting', 'busy', 'open', 'typing'] as const
 export type Mode = (typeof MODES)[number]
-export const PLACES = ['kept', 'read', 'videos', 'calls', 'words', 'settings', 'start'] as const
+export const PLACES = ['kept', 'read', 'videos', 'calls', 'apps', 'words', 'settings', 'start'] as const
 export type Place = (typeof PLACES)[number]
 export const PANES = ['camera', 'typing', 'reminders', 'calendar', 'mail', 'screen', 'microphone', 'sound'] as const
 
@@ -309,6 +310,8 @@ export type News = {
   video: 'near' | 'gone'
   /** The name of a video that was read while they did something else. */
   videoRead: string
+  /** They're back from signing in to an app in their browser. */
+  apps: Ending
   /** What became of the file they were saving. */
   saved: 'saved' | 'dropped'
 }

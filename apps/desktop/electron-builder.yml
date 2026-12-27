@@ -25,6 +25,10 @@ electronFuses:
   enableNodeCliInspectArguments: false
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
+# How their browser hands a finished sign-in back to the app.
+protocols:
+  - name: Kakite
+    schemes: [dev.blockchainoracle.signing]
 mac:
   category: public.app-category.productivity
   minimumSystemVersion: '14.2'

@@ -11,7 +11,8 @@ const LIT = 'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-
 /** An answer they signed themselves, among many: it can be changed, and nothing says it has to be looked at. */
 const PLAIN = 'relative inline text-ink rounded-[0.2em] hover:bg-blush'
 
-type WordsHoleProps = { name: string; value: string; onChange: (value: string) => void; look?: 'fact' | 'plain'; /** Emptying it means leaving it out. */ mayBeEmpty?: boolean }
+type HoleLook = 'fact' | 'plain'
+type WordsHoleProps = { name: string; value: string; onChange: (value: string) => void; look?: HoleLook; /** Emptying it means leaving it out. */ mayBeEmpty?: boolean }
 
 /** Words you can change where they stand. */
 export const WordsHole = ({ name, value, onChange, look = 'fact', mayBeEmpty }: WordsHoleProps) => (
@@ -48,12 +49,13 @@ type DateHoleProps = {
   /** The day or the time, as people say it. */
   shown: ReactNode
   onChange: (value: string | null) => void
+  look?: HoleLook
   ref?: Ref<HTMLInputElement>
 }
 
 /** A day or a time. Pressing it opens the device's own picker, which everyone already knows how to turn. */
-export const DateHole = ({ type, name, value, shown, onChange, ref }: DateHoleProps) => (
-  <label className={`${value ? FACT : MISSING} ${LIT}`}>
+export const DateHole = ({ type, name, value, shown, onChange, look = 'fact', ref }: DateHoleProps) => (
+  <label className={`${!value ? MISSING : look === 'fact' ? FACT : PLAIN} ${LIT}`}>
     {shown}
     <input
       ref={ref}
@@ -67,10 +69,10 @@ export const DateHole = ({ type, name, value, shown, onChange, ref }: DateHolePr
   </label>
 )
 
-type PickHoleProps<Id extends string> = { name: string; value: Id; options: readonly { id: Id; name: string }[]; onChange: (id: Id) => void }
+type PickHoleProps<Id extends string> = { name: string; value: Id; options: readonly { id: Id; name: string }[]; onChange: (id: Id) => void; look?: HoleLook }
 
-export const PickHole = <Id extends string>({ name, value, options, onChange }: PickHoleProps<Id>) => (
-  <label className={`${FACT} ${LIT}`}>
+export const PickHole = <Id extends string>({ name, value, options, onChange, look = 'fact' }: PickHoleProps<Id>) => (
+  <label className={`${look === 'fact' ? FACT : PLAIN} ${LIT}`}>
     {options.find(({ id }) => id === value)?.name}
     <select aria-label={name} value={value} onChange={(event) => onChange(options.find(({ id }) => id === event.target.value)?.id ?? value)} className={OVER}>
       {options.map((option) => (

@@ -23,7 +23,7 @@ export const HEARING_A_DAY: Record<Pool, Caps> = {
 }
 const UNLIMITED: Caps = { person: NO_LIMIT, address: NO_LIMIT, everyone: NO_LIMIT }
 /** What the language model does for people. Each sentence counts once, and so does looking at what's in front. Writing costs almost nothing, but not nothing. A web search costs ten times that. */
-export type Use = 'writing' | 'finding' | 'speaking'
+export type Use = 'writing' | 'finding' | 'speaking' | 'apps'
 export const USES_A_DAY: Record<Use, Record<Pool, Caps>> = {
   writing: {
     public: { person: 400, address: 1_200, everyone: 8_000 },
@@ -39,6 +39,12 @@ export const USES_A_DAY: Record<Use, Record<Pool, Caps>> = {
   speaking: {
     public: { person: 100, address: 300, everyone: 1_500 },
     judge: { person: 400, address: 800, everyone: 2_000 },
+    ours: UNLIMITED,
+  },
+  /** Each thing asked of a connected app, and each new connection. The whole account has 20,000 a month. */
+  apps: {
+    public: { person: 80, address: 160, everyone: 350 },
+    judge: { person: 150, address: 250, everyone: 250 },
     ours: UNLIMITED,
   },
 }

@@ -5,7 +5,7 @@ import type { Language } from '@app/core/i18n'
 import { waitingWords } from '@app/core/i18n/waiting'
 import type { TurnedOn } from '@app/core/mac/contract'
 import type { Looked } from '@app/core/waiting/apps'
-import type { App } from '@app/core/waiting/questions'
+import type { App } from '@app/core/waiting/contract'
 import { Button, TextButton } from '../components/button'
 import { useDevice } from '../frame/device'
 

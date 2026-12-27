@@ -4,7 +4,7 @@ import * as z from 'zod/mini'
 import { LONGEST_IN_BOX, LONGEST_LABEL, LONGEST_SHORTCUT_NAME, MOST_BOXES, MOST_MAC_SHORTCUTS } from '../constants/mind'
 import { MOST_TO_READ } from '../constants/reading'
 import { MAX_TIDY_LENGTH } from '../constants/signing'
-import { names } from '../signing/contract'
+import { act } from '../connected/act'
 
 /** 2027-01-01, or nothing when they didn't say. */
 const day = z.nullable(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/)))
@@ -29,9 +29,11 @@ export const boxAnswer = z.object({
 })
 export type BoxAnswer = z.infer<typeof boxAnswer>
 
+/** "what" follows "Remind you": "to call the bank", "about the meeting". */
+export const reminder = z.object({ kind: z.literal('reminder'), what: z.string(), day, time, every })
+
 export const plan = z.discriminatedUnion('kind', [
-  /** "what" follows "Remind you": "to call the bank", "about the meeting". */
-  z.object({ kind: z.literal('reminder'), what: z.string(), day, time, every }),
+  reminder,
   z.object({ kind: z.literal('event'), what: z.string(), day, time, every, minutes: z.nullable(z.number()), place: z.nullable(z.string()) }),
   /** Something to send. "to" is a name or "my boss", never an address we made up. */
   z.object({ kind: z.literal('message'), to: z.nullable(z.string()), subject: z.string(), text: z.string() }),
@@ -43,6 +45,8 @@ export const plan = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('fill'), boxes: z.array(boxAnswer).check(z.minLength(1), z.maxLength(MOST_BOXES)), empty: z.array(z.string()), unplaced: z.array(z.string()) }),
   /** A shortcut they made on their Mac, by its own name, and what it should be given. */
   z.object({ kind: z.literal('run'), name: z.string(), input: z.nullable(z.string()) }),
+  /** Something in one of the apps they connected, whichever it is. */
+  act,
   /** Nothing to do after all, or something we don't do: paying, deleting, anything that can't be taken back. */
   z.object({ kind: z.literal('none'), why: z.enum(['message', 'cannot']) }),
 ])
@@ -55,15 +59,12 @@ export const canRun = z.optional(z.array(z.string().check(z.maxLength(LONGEST_SH
 /** The letter they're asking about or answering, if there is one. */
 const about = z.optional(z.string().check(z.maxLength(MOST_TO_READ)))
 
-export const planRequest = z.object({
+export const reminderRequest = z.object({
   text: z.string().check(z.minLength(1), z.maxLength(MAX_TIDY_LENGTH)),
   /** Their own clock, such as 2026-12-26T15:40. */
   now: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)),
-  about,
-  names: z.optional(names),
-  canRun,
 })
-export type PlanRequest = z.infer<typeof planRequest>
+export type ReminderRequest = z.infer<typeof reminderRequest>
 
 export const findRequest = z.object({ question: z.string().check(z.minLength(1), z.maxLength(MAX_TIDY_LENGTH)), zone: z.string().check(z.maxLength(64)), about })
 export type FindRequest = z.infer<typeof findRequest>

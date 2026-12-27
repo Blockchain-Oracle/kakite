@@ -40,6 +40,8 @@ export const en = {
     copied: 'Copied',
     email: 'Open in email',
     clear: 'Clear',
+    more: 'More',
+    ways: 'Other ways to start',
     cleared: 'Cleared.',
   },
   samples: {

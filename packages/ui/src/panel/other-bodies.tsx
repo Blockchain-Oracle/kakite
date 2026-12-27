@@ -208,7 +208,7 @@ export function ReadBody({ view, letter, opening, photo, trouble, isSlow, note, 
                   {canSelect ? panel.read.how : panel.read.howCopied} {canSelect && <Cap>{actCaps}</Cap>}
                 </p>
                 <output className="mt-2 block min-h-6 text-body font-medium">{note}</output>
-                <p className="mt-2 text-small text-pretty text-ink-quiet">{words.goes}</p>
+                <p className="mt-2 text-small text-pretty text-ink-quiet">{words.sends}</p>
               </>
             )
           )}

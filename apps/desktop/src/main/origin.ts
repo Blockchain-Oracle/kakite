@@ -32,7 +32,7 @@ export function serveScreens() {
     reply({
       responseHeaders: {
         ...details.responseHeaders,
-        'Content-Security-Policy': [contentSecurityPolicy('', { connect: [API_ORIGIN] })],
+        'Content-Security-Policy': [contentSecurityPolicy('', { server: [API_ORIGIN] })],
       },
     }),
   )

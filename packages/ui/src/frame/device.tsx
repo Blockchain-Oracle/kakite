@@ -1,11 +1,12 @@
 'use client'
 
 import { createContext, type ReactNode, use } from 'react'
+import type { Ending } from '@app/core/connected/contract'
 import type { Dated } from '@app/core/doing/calendar'
 import type { FillResult, FormAnswer, LettersNow, RanShortcut, TurnedOn } from '@app/core/mac/contract'
 import type { Days } from '@app/core/memory/days'
 import type { Planned } from '@app/core/waiting/contract'
-import type { App } from '@app/core/waiting/questions'
+import type { App } from '@app/core/waiting/contract'
 
 export type Added = {
   how: 'added' | 'notAllowed' | 'failed'
@@ -45,6 +46,8 @@ export type Device = {
     open: (letter: string) => Promise<boolean>
     openMail: () => void
   }
+  /** Signing in to an app happens in their browser, and it says here how that ended. A page opens a window of its own. */
+  connects?: { open: (address: string) => void; hear: (listener: (how: Ending) => void) => () => void }
   /** The key that runs the task on the card, shown on its button. */
   actKey?: string
   /** The picture of an app on this Mac, as base64. */

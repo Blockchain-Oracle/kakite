@@ -3,7 +3,7 @@ import type { FrameWords } from '../frame'
 export const fr: FrameWords = {
   jobs: { sign: 'Signer', read: 'Lire en signes', videos: 'Vidéos', calls: 'Appels' },
   short: { sign: 'Signer', read: 'Lire', videos: 'Vidéos', calls: 'Appels' },
-  titles: { sign: 'Signez, c’est écrit', read: 'L’anglais, en signes', videos: 'Des sous-titres pour vos vidéos signées', calls: 'Répondez en signes pendant un appel', kept: 'Ce que vous avez signé', mine: 'Mes mots', status: 'Est-ce que ça marche ?' },
+  titles: { sign: 'Signez, c’est écrit', read: 'L’anglais, en signes', videos: 'Des sous-titres pour vos vidéos signées', calls: 'Répondez en signes pendant un appel', kept: 'Ce que vous avez signé', apps: 'Mes apps', mine: 'Mes mots', status: 'Est-ce que ça marche ?' },
   about: {
     sign: 'Signez devant votre caméra. Quelques secondes plus tard, c’est en bon anglais, prêt à envoyer. Ou c’est fait : un rappel, une réponse, un message.',
     read: 'Collez un e-mail ou prenez une lettre en photo. Le texte est signé en ASL, une phrase à la fois.',

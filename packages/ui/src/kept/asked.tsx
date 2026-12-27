@@ -16,14 +16,16 @@ import { saysWhy } from '../reading/read-screen'
 import { Signing } from '../reading/signing'
 import { CornerButton } from '../signing/you'
 import { useDevice } from '../frame/device'
+import { DoingLine, LookedIn } from '../connected/doing-line'
+import { AskFirst, ConnectFirst } from '../signing/ask-first'
 import { AppOffer } from '../waiting/app-offer'
 import { dayAhead, dayName } from './days'
 
-type AskedCardProps = { asked: Asked; language: Language; words: MemoryWords; teller: Teller; onAgain: () => void; onWeb: () => void; onClose: () => void }
+type AskedCardProps = { asked: Asked; language: Language; words: MemoryWords; teller: Teller; onAgain: () => void; /** What they picked when it had to ask. */ onAnswer: (choice: string) => void; onWeb: () => void; onClose: () => void }
 
 /** The answer, and what it rests on. She can sign it, where the words stand. */
-export function AskedCard({ asked, language, words, teller, onAgain, onWeb, onClose }: AskedCardProps) {
-  const { question, step, text, from, web, sources, missing } = asked
+export function AskedCard({ asked, language, words, teller, onAgain, onAnswer, onWeb, onClose }: AskedCardProps) {
+  const { question, step, text, from, web, sources, missing, doing: now, looked, asks, connects } = asked
   const reading = readingWords(language)
   const doing = doingWords(language)
   return (
@@ -44,7 +46,7 @@ export function AskedCard({ asked, language, words, teller, onAgain, onWeb, onCl
         )}
         <div className="min-w-0">
           <div aria-live="polite" aria-busy={step === 'waiting'}>
-            {step === 'waiting' && !text && <p className="animate-pulse text-reading text-ink-quiet motion-reduce:animate-none">{web ? doing.finding : words.thinking}</p>}
+            {step === 'waiting' && !text && (now && !web ? <p className="text-reading text-ink-quiet"><DoingLine doing={now} language={language} /></p> : <p className="animate-pulse text-reading text-ink-quiet motion-reduce:animate-none">{web ? doing.finding : words.thinking}</p>)}
             {step === 'told' && (
               <p lang="en" className="text-title font-semibold text-pretty whitespace-pre-line">
                 {text}
@@ -54,6 +56,9 @@ export function AskedCard({ asked, language, words, teller, onAgain, onWeb, onCl
             {step === 'failed' && <p className="text-reading text-pretty">{web ? doing.notFound : words.failed}</p>}
           </div>
           {step === 'unknown' && missing && <AppOffer key={missing.app} missing={missing} language={language} onReady={onAgain} className="mt-1" />}
+          {step === 'asks' && asks && <AskFirst asks={asks} onAnswer={onAnswer} />}
+          {step === 'connect' && connects && <ConnectFirst app={connects} language={language} onReady={onAgain} />}
+          {step === 'told' && looked && <LookedIn apps={looked} language={language} />}
           {from.length > 0 && <Rests lines={from} language={language} words={words} />}
           {web === 'done' && sources.length > 0 && (
             <p className="mt-4 flex flex-wrap items-baseline gap-x-3 text-body text-ink-quiet">

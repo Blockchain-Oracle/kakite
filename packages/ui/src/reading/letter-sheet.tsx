@@ -14,7 +14,7 @@ import type { OpenLetter, Opening } from '../hooks/use-letter'
 import { useRemembers } from '../hooks/use-memory'
 import type { ReaderView } from '../hooks/use-reader'
 import { LetterText } from './letter-text'
-import { trustLine } from './trouble-line'
+import { hasDots } from './trouble-line'
 import { WordNote } from './word-note'
 
 /** "es" is "Spanish" to one reader and "español" to another. */
@@ -85,7 +85,7 @@ export function LetterSheet({ view, letter, opening, photo, offered, notice, lan
               names={words}
             />
           )}
-          <p className="mt-6 text-small text-ink-quiet lg:hidden">{trustLine(lines, words)}</p>
+          {hasDots(lines) && <p className="mt-6 text-small text-ink-quiet lg:hidden">{words.dotted}</p>}
           <div className="-mx-2 mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-7">
             {letter.short ? <span /> : <TextButton onClick={onShort} disabled={opening !== undefined}>{words.asks}</TextButton>}
             <TextButton onClick={onClose}>{words.other}</TextButton>
@@ -129,7 +129,6 @@ export function LetterSheet({ view, letter, opening, photo, offered, notice, lan
               </TextButton>
             )}
           </div>
-          <p className="mt-5 text-small text-pretty text-ink-quiet lg:hidden"><Goes words={words} /></p>
         </>
       )}
     </Sheet>
@@ -139,7 +138,7 @@ export function LetterSheet({ view, letter, opening, photo, offered, notice, lan
 /** Where what they read goes, as long as that's true. */
 export function Goes({ words }: { words: ReadingWords }) {
   const [remembers] = useRemembers()
-  return remembers ? `${words.goes} ${words.goesToo}` : words.goes
+  return remembers ? `${words.sends} ${words.goesToo}` : words.sends
 }
 
 /** What was shared, so they can see it's the right one before it goes anywhere. */

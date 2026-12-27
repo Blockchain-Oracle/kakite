@@ -9,7 +9,7 @@ import { type About, type MacShortcut, type NotesLook, type Permissions, type Se
 import { type Kind, KINDS, levelKey } from '@app/core/mac/kinds'
 import { NO_TIPS, TIPS_KEPT, tipsAgain } from '@app/core/mac/tips'
 import { type CameraChoice, listCameras } from '@app/core/signing/mirror'
-import type { App } from '@app/core/waiting/questions'
+import type { App } from '@app/core/waiting/contract'
 import { TextButton } from '../components/button'
 import { Choose } from '../components/choose'
 import { Group, Quiet, Row } from '../components/group'

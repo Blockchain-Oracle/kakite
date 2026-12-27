@@ -6,7 +6,7 @@ import { pt } from './pt/running.ts'
 import type { Place } from '../constants/jobs'
 import type { Running } from '../signing/contract'
 
-export type Part = Exclude<Place, 'mine' | 'status'>
+export type Part = Exclude<Place, 'apps' | 'mine' | 'status'>
 export type RunningWords = typeof en
 
 const words: Record<Language, RunningWords> = { en, es, fr, pt }

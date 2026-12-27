@@ -1,6 +1,6 @@
 // Answers a question with a web search, and names the pages it came from.
 import 'server-only'
-import { FIND_EVERY_MS, FIND_MAX_TOKENS, FIND_TIMEOUT_MS, MOST_SOURCES, PLAN_EFFORT } from '@app/core/constants/doing'
+import { FIND_EVERY_MS, FIND_MAX_TOKENS, FIND_TIMEOUT_MS, MOST_SOURCES, FIND_EFFORT } from '@app/core/constants/doing'
 import { WRITING_MODEL } from '@app/core/constants/writing'
 import type { FindRequest, Found, Source } from '@app/core/doing/contract'
 import { SigningError } from '@app/core/signing/contract'
@@ -40,7 +40,7 @@ export async function* findOut({ question, zone, about }: FindRequest, signal: A
         store: false,
         stream: true,
         max_output_tokens: FIND_MAX_TOKENS,
-        reasoning: { effort: PLAN_EFFORT },
+        reasoning: { effort: FIND_EFFORT },
         include: ['web_search_call.action.sources'],
         tools: [{ type: 'web_search', search_context_size: 'low', user_location: { type: 'approximate', timezone: zone } }],
         input: [

@@ -4,10 +4,10 @@ import type { Language } from '../i18n'
 export const JOBS = ['sign', 'read', 'videos', 'calls'] as const
 export type Job = (typeof JOBS)[number]
 
-/** Places beside the jobs: what they signed, what they taught it, and whether it's all running. */
-export type Place = Job | 'kept' | 'mine' | 'status'
+/** Places beside the jobs: what they signed, the apps they connected, what they taught it, and whether it's all running. */
+export type Place = Job | 'kept' | 'apps' | 'mine' | 'status'
 
-const PATH: Record<Place, string> = { sign: '/try', read: '/read', videos: '/videos', calls: '/calls', kept: '/kept', mine: '/words', status: '/status' }
+const PATH: Record<Place, string> = { sign: '/try', read: '/read', videos: '/videos', calls: '/calls', kept: '/kept', apps: '/apps', mine: '/words', status: '/status' }
 export const pathTo = (language: Language, place: Place) => (language === 'en' ? PATH[place] : `/${language}${PATH[place]}`)
 
 /** A job is only offered once it really works. */

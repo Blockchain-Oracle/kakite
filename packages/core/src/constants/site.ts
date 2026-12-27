@@ -19,6 +19,6 @@ export const CODE = 'https://github.com/Blockchain-Oracle/kakite'
 
 /** Where someone tells us that something is wrong. Open to everyone once the code is. */
 export const TELL_US = 'https://github.com/Blockchain-Oracle/kakite/issues'
-export const THEIR_POLICIES = { signPrivacy: 'https://www.sign-speak.com/legal/privacy', signTerms: 'https://www.sign-speak.com/legal/customer', openai: 'https://platform.openai.com/docs/guides/your-data' } as const
+export const THEIR_POLICIES = { signPrivacy: 'https://www.sign-speak.com/legal/privacy', signTerms: 'https://www.sign-speak.com/legal/customer', openai: 'https://platform.openai.com/docs/guides/your-data', composio: 'https://composio.dev/privacy' } as const
 /** The day the pages about privacy, terms and accessibility last changed. */
 export const PROMISES_CHANGED = '2026-12-27'

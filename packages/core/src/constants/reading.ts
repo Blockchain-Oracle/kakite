@@ -47,6 +47,11 @@ export const LETTER_FILES = ['image/jpeg', 'image/png', 'image/webp', 'applicati
 /** Asked with one press, and answered from the letter alone. */
 export const IN_SHORT = 'In one to three short sentences: what is this about, and what do they ask me to do, by when?'
 
+/** From here on she first signs what it's about and what they ask. Something shorter is quicker to watch than to sum up. */
+export const LONG_LETTER = 400
+/** Nobody stands waiting longer than this for the short version. Then she starts with the letter. */
+export const SHORT_WAIT_MS = 7_000
+
 /** The example letter, already signed by the same avatar, one film for each piece of it. */
 export const letterFilm = (piece: number) => `/samples/letter/${piece}.mp4`
 

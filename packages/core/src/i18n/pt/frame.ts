@@ -3,7 +3,7 @@ import type { FrameWords } from '../frame'
 export const pt: FrameWords = {
   jobs: { sign: 'Sinalizar', read: 'Ler em sinais', videos: 'Vídeos', calls: 'Chamadas' },
   short: { sign: 'Sinalizar', read: 'Ler', videos: 'Vídeos', calls: 'Chamadas' },
-  titles: { sign: 'Sinalize, e está escrito', read: 'O inglês, em sinais para você', videos: 'Legendas para um vídeo seu em sinais', calls: 'Responda em sinais numa chamada', kept: 'O que você sinalizou', mine: 'Minhas palavras', status: 'Está funcionando?' },
+  titles: { sign: 'Sinalize, e está escrito', read: 'O inglês, em sinais para você', videos: 'Legendas para um vídeo seu em sinais', calls: 'Responda em sinais numa chamada', kept: 'O que você sinalizou', apps: 'Meus apps', mine: 'Minhas palavras', status: 'Está funcionando?' },
   about: {
     sign: 'Sinalize para a sua câmera. Em poucos segundos está em bom inglês, pronto para enviar. Ou está feito: um lembrete, uma resposta, uma mensagem.',
     read: 'Cole um e-mail ou tire uma foto de uma carta. O texto é sinalizado para você em ASL, uma frase por vez.',

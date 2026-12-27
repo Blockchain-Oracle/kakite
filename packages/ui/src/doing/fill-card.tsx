@@ -10,7 +10,7 @@ import type { Line } from '@app/core/memory/contract'
 import { Button, TextButton } from '../components/button'
 import { useDevice } from '../frame/device'
 import { WordsHole } from './hole'
-import { ActKey, KEY_ROW, Keys, runs } from './keys'
+import { ActKey, Keys, runs } from './keys'
 import type { CardProps } from './task-card'
 
 type Filling = { step: 'none' | 'filling' | 'filled' | 'undone' } | { step: 'stopped'; why: Exclude<FillResult['how'], 'filled'> }
@@ -68,7 +68,7 @@ export function FillCard({ plan, language, act, look, checked, ways, toldBy = []
     ) : undefined
   const undoing = isIn && <TextButton onClick={() => void undo()}>{words.undo}</TextButton>
   const key = toWrite.length > 0 && (
-    <Button look={look} onClick={() => void putIn()} disabled={isIn} className="px-5" {...runs(look, isIn)}>
+    <Button look={look} onClick={() => void putIn()} className="px-5" {...runs(look)}>
       {now.step === 'filling' ? fill.filling : fill.fill} {look === 'primary' && <ActKey />}
     </Button>
   )
@@ -86,21 +86,9 @@ export function FillCard({ plan, language, act, look, checked, ways, toldBy = []
       )}
       {unplaced.includes('not') && <p className="mt-3 text-body font-medium text-pretty">{fill.noNot}</p>}
       {empty.length > 0 && <p className="mt-3 line-clamp-2 text-body text-pretty text-ink-quiet">{`${fill.empty} ${empty.join(', ')}`}</p>}
-      {look === 'quiet' ? (
-        <Keys look={look} said={says && <>{says} {undoing}</>}>
-          {key}
-        </Keys>
-      ) : (
-        <>
-          {checked}
-          {/* However long the form is, the key and what became of it stay in sight. */}
-          <div className={`fades-above ${KEY_ROW} sticky bottom-[var(--bar,0px)] mt-3 gap-y-2 bg-white pt-3 pb-1.5`}>
-            <output className={says ? 'basis-full px-2 text-body text-pretty' : 'sr-only'}>{says}</output>
-            {isIn ? undoing : key}
-            {ways}
-          </div>
-        </>
-      )}
+      <Keys look={look} checked={checked} ways={ways} said={says && <>{says} {undoing}</>}>
+        {!isIn && key}
+      </Keys>
     </>
   )
 }

@@ -60,6 +60,7 @@ const STAGES: Record<string, State> = {
   'calendar-off': sentence('calendar-off'),
   'mail-failed': sentence('mail-failed'),
   'told-apps': sentence('told-apps'),
+  ...Object.fromEntries(['turn-looking', 'turn-do', 'turn-connect', 'turn-asks', 'turn-unfinished', 'turn-told', 'act-mail', 'act-move'].map((state) => [state, sentence(state)])),
   moved: sentence('agrees', 'moved'),
   elsewhere: { ...sentence('message-answered', 'elsewhere'), about: 'message' },
   front: { stage: { view: live({ phase: 'signing' }) }, about: 'message', wide: 'answer' },

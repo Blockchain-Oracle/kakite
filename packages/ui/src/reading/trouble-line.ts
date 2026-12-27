@@ -13,5 +13,6 @@ export const troubleLine = (failure: Failure, language: Language, words: Reading
   return `${what} ${DAY_IS_USED.has(failure) ? words.startsAgain.replace('{time}', nextDay(language)) : fix}`
 }
 
+export const hasDots = (lines: readonly Line[]) => lines.some(({ text }) => hardWordsIn(text).some(({ isHard }) => isHard))
 /** What to trust, and what the dots are, if there are any. */
-export const trustLine = (lines: Line[], { trust, dotted }: ReadingWords) => (lines.some(({ text }) => hardWordsIn(text).some(({ isHard }) => isHard)) ? `${trust} ${dotted}` : trust)
+export const trustLine = (lines: Line[], { trust, dotted }: ReadingWords) => (hasDots(lines) ? `${trust} ${dotted}` : trust)

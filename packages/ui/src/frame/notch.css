@@ -50,7 +50,7 @@
 .notch-languages { display: grid; grid-template-columns: 38% 1fr; align-items: center; gap: 1.5rem; }
 .notch-languages a { display: flex; min-height: 3rem; align-items: center; gap: 0.75rem; border-radius: 0.875rem; padding-inline: 1rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.03em; }
 .notch-languages a:hover, .notch-languages a:focus-visible { background: rgb(255 255 255 / 0.14); }
-.notch-languages a[aria-current] { color: #ffb6d3; }
+.notch-languages a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
 .notch-languages p { font-size: 2.75rem; font-weight: 640; line-height: 1.04; letter-spacing: -0.055em; animation: var(--animate-arrive); }
 
 @media (max-width: 47.99rem) {
@@ -116,7 +116,12 @@
 .notch-app .notch-links svg { position: absolute; bottom: 0.1875rem; left: 0.875rem; width: calc(100% - 1.75rem); height: 0.5rem; overflow: visible; fill: none; stroke: #ff8fbd; stroke-width: 2.5; stroke-linecap: round; clip-path: inset(-4px calc(100% + 4px) -4px -4px); transition: clip-path 520ms var(--ease-settle); }
 .notch-app .notch-links path { vector-effect: non-scaling-stroke; }
 .notch-app .notch-links [aria-current] svg { clip-path: inset(-4px); }
-.notch-round[aria-current] { color: #ff9cc4; }
+/* The same line, under a place that has only its picture. */
+.notch-round[aria-current], .notch-picks a[aria-current] { position: relative; }
+.notch-round[aria-current]::after, .notch-picks a[aria-current]::after {
+  content: ""; position: absolute; inset: auto 0.625rem 0.125rem; height: 0.375rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5.5C6 5.5 7 2 12 2s6 4 11 4 6-4.5 11-4.5S40 6 45 6s6-3 10-3 5 1.5 8 1.5' fill='none' stroke='%23ff8fbd' stroke-width='2.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
 .notch-bar .notch-round { min-width: 2.75rem; cursor: pointer; justify-content: center; gap: 0.25rem; border-radius: 999px; padding-inline: 0.625rem; transition: background-color var(--duration-touch); }
 .notch-round:hover:not([aria-current]), .notch-round[aria-expanded="true"] { background: rgb(255 255 255 / 0.14); }
 .notch-round svg { width: 1.25rem; height: 1.25rem; }
@@ -125,10 +130,16 @@
 .notch-picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
 .notch-picks a { display: flex; min-height: 3rem; align-items: center; gap: 0.625rem; border-radius: 999px; padding-inline: 1.125rem; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.02em; }
 .notch-picks a:hover { background: rgb(255 255 255 / 0.14); }
-.notch-picks a[aria-current] { color: #ffb6d3; }
 .notch-picks svg { width: 1.25rem; height: 1.25rem; }
 .notch-bar .notch-mine { gap: 0.4375rem; font-weight: 550; letter-spacing: -0.015em; white-space: nowrap; }
 .notch-named { display: none; }
+/* As wide as its words need: Spanish says more than English. What hangs from it doesn't count. */
+@media (width >= 64rem) {
+  .notch-app { --notch: max-content; min-width: min(62rem, 100% - 3rem); max-width: calc(100% - 3rem); }
+  .notch-app .notch-drawer { contain: inline-size; }
+  .notch-round svg, .notch-round img { flex: none; }
+}
+@media (64rem <= width < 75rem) { :not(:lang(en)) > * .notch-mine span { display: none; } }
 @media (width < 64rem) {
   /* The bar under the thumb holds the jobs here. */
   .notch-app { --notch: min(52rem, 100% - 3rem); }

@@ -6,6 +6,7 @@ export const en = {
   title: 'Read to me',
   empty: 'Paste an email, a message or a letter',
   paste: 'Paste',
+  photo: 'Take a photo',
   noPaste: 'Press and hold in the box, then Paste.',
   file: 'Photo or file',
   drop: 'Drop it here and she’ll sign it',
@@ -32,11 +33,10 @@ export const en = {
   dotted: 'Press a dotted word to see what it means.',
   asksWord: 'Finding what it means here…',
   closeWord: 'Close',
-  /** Right over the keys on a phone, where the longer ones below are out of sight. */
-  sends: 'Paste sends your letter to Sign-Speak, to be signed.',
+  /** Where a letter goes, before there is one. */
+  sends: 'Your letter goes to Sign-Speak to be signed, and to OpenAI to put it in short.',
   trustShort: 'Trust the bold words, not her.',
-  goes: 'What you read here goes to Sign-Speak to be signed. OpenAI gets photos, letters in other languages, your questions and the words you press.',
-  goesToo: 'If you watch a letter to the end, OpenAI gets it too, to pick out what to remember.',
+  goesToo: 'If you watch it to the end, OpenAI also picks out what to remember.',
   tryAgain: 'Try again',
   startsAgain: 'It starts again at {time}.',
   trouble: {

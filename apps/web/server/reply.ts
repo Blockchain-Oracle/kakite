@@ -1,4 +1,5 @@
 import 'server-only'
+import { unstable_rethrow } from 'next/navigation'
 import { after } from 'next/server'
 import { type Failure, SigningError } from '@app/core/signing/contract'
 import { type Who, isFromElsewhere, whoIs } from './access'
@@ -29,10 +30,12 @@ async function answer(request: Request, work: (who: Who, headers: Headers) => Pr
   try {
     if (isFromElsewhere(request)) throw new SigningError('not-allowed')
     const { who, cookie } = whoIs(request)
-    if (cookie) headers.set('set-cookie', cookie)
+    if (cookie) headers.append('set-cookie', cookie)
     after(lookAtAccount)
     return await work(who, headers)
   } catch (error) {
+    // While building, Next stops a route this way when it needs a visitor.
+    unstable_rethrow(error)
     return refuse(reasonOf(error))
   }
 }
@@ -44,8 +47,8 @@ function reasonOf(error: unknown): Failure {
 }
 
 /** Runs one of our routes for whoever is asking. */
-export const reply = (request: Request, work: (who: Who) => Promise<unknown>, status = 200) =>
-  answer(request, async (who, headers) => Response.json(await work(who), { status, headers }))
+export const reply = (request: Request, work: (who: Who, headers: Headers) => Promise<unknown>, status = 200) =>
+  answer(request, async (who, headers) => Response.json(await work(who, headers), { status, headers }))
 
 /** Passes a file on, piece by piece, without keeping it. */
 export const replyWithFile = (request: Request, type: string, work: (who: Who) => Promise<Response>) =>

@@ -23,6 +23,8 @@ import { Rests } from '../kept/asked'
 import { AppOffer } from '../waiting/app-offer'
 import type { SentenceAct } from '../signing/sentence'
 import type { TaskView } from '../signing/view'
+import { LookedIn } from '../connected/doing-line'
+import { ActCard } from './act-card'
 import { FillCard } from './fill-card'
 import { DateHole, PickHole, WordsHole } from './hole'
 import { Holes } from './holes'
@@ -30,26 +32,28 @@ import { ActKey, KEY_ROW, Keys, type Look, ONE, RAN, RUNS, runs } from './keys'
 import { RunCard } from './run-card'
 
 const COPIED_FOR_MS = 2_000
+/** The answer is what they came for, so it's the biggest thing there. A long one is for reading. */
+const LONG_ANSWER = 180
 const SMALL_LINK = 'inline-flex min-h-11 items-center px-2 text-body font-semibold underline decoration-1 underline-offset-4 hover:text-accent'
 
 /** What a card may do to its sentence. */
 export type TaskAct = Pick<SentenceAct, 'writeInstead' | 'changePlan' | 'done' | 'lookAgain' | 'lookOnTheWeb' | 'askAgain' | 'signIt' | 'askMore'>
-export type CardProps<Kind extends Plan['kind']> = { plan: PlanOf<Kind>; id: string; language: Language; words: DoingWords; act: TaskAct; look: Look; checked?: ReactNode; ways?: ReactNode }
+export type CardProps<Kind extends Plan['kind']> = { plan: PlanOf<Kind>; id: string; language: Language; words: DoingWords; act: TaskAct; look: Look; checked?: ReactNode; ways?: ReactNode; /** It was done before they came back to it. */ isDone?: boolean }
 
-type TaskCardProps = { id: string; task: TaskView; language: Language; act: TaskAct; onClear: () => void; clear: string; /** It was never a sentence of theirs, so it can't be written instead. */ isOnlyTask?: boolean; /** How sure the reading is. */ checked: ReactNode }
+type TaskCardProps = { id: string; task: TaskView; language: Language; act: TaskAct; onClear: () => void; clear: string; /** The way back to their words. Not there if it was never a sentence of theirs. */ instead?: string; /** How sure the reading is. */ checked: ReactNode }
 
 const knowsHow = () => keepNow('device', CARD_SEEN, 'yes')
 
 /** What you asked for, as one sentence you can check at a glance. Nothing happens until you press its own key. */
-export function TaskCard({ id, task, language, act, onClear, clear, isOnlyTask, checked }: TaskCardProps) {
+export function TaskCard({ id, task, language, act, onClear, clear, instead, checked }: TaskCardProps) {
   const words = doingWords(language)
   const { plan } = task
   /** Said under their first card. It stays put on that one, so nothing moves while they do it. */
   const [isFirst] = useState(() => !keptNow('device', CARD_SEEN))
   if (!plan) return null
   const ways = (
-    <span className="flex grow justify-between max-sm:basis-full">
-      {!isOnlyTask && !task.isDone && <TextButton onClick={act.writeInstead}>{words.writeInstead}</TextButton>}
+    <span className="flex grow justify-between max-sm:-mx-2 max-sm:basis-full">
+      {instead && !task.isDone && <TextButton onClick={act.writeInstead}>{instead}</TextButton>}
       <TextButton onClick={onClear} className="ml-auto">{clear}</TextButton>
     </span>
   )
@@ -80,7 +84,7 @@ export function TaskCard({ id, task, language, act, onClear, clear, isOnlyTask, 
   }
   if (task.more?.length) return <Several {...card} plans={[plan, ...task.more]} />
   if (plan.kind === 'find') return <AnswerCard {...card} look="primary" plan={plan} task={task} />
-  return <OneThing {...card} look="primary" plan={plan} />
+  return <OneThing {...card} look="primary" plan={plan} isDone={task.isDone} />
 }
 
 type OneProps = Omit<CardProps<'open'>, 'plan'> & { plan: Plan; /** The kept lines it rests on. */ toldBy?: readonly Line[] }
@@ -90,6 +94,7 @@ function OneThing({ plan, ...card }: OneProps) {
   if (plan.kind === 'open') return <OpenCard {...card} plan={plan} />
   if (plan.kind === 'remember') return <RememberCard {...card} plan={plan} />
   if (plan.kind === 'run') return <RunCard {...card} plan={plan} />
+  if (plan.kind === 'act') return <ActCard {...card} plan={plan} />
   if (plan.kind === 'fill') return <FillCard {...card} plan={plan} />
   return plan.kind === 'reminder' || plan.kind === 'event' ? <DatedCard {...card} plan={plan} /> : null
 }
@@ -129,7 +134,7 @@ function Several({ plans, id, words, act, checked, ways, ...card }: Omit<OneProp
           </li>
         ))}
       </ul>
-      <div className={`${KEY_ROW} gap-y-3 ${actKey ? 'fades-above sticky bottom-[var(--bar,0px)] mt-3 bg-white pt-3 pb-1.5' : 'mt-6'}`}>
+      <div className={`${KEY_ROW} gap-y-3 ${actKey ? 'keys-stay mt-3' : 'mt-6'}`}>
         {actKey && next !== -1 && (
           <Button look="primary" onClick={doAll} disabled={!plans.every(isReady)} {...{ [RUNS]: '' }}>
             {words.doAll} <ActKey />
@@ -354,14 +359,14 @@ function AnswerCard({ plan, task, language, words, act, look, checked, ways }: C
     })
   }
   const knows = memoryWords(language)
-  const { toldBy = [], isUnknown, missing } = task
+  const { toldBy = [], looked = [], isUnknown, missing } = task
   if (isUnknown)
     return (
       <>
-        <p lang="en" className="text-card font-medium text-pretty text-ink-quiet">
+        <p lang="en" className="text-reading text-pretty text-ink-quiet">
           {plan.question}
         </p>
-        <output className="mt-4 block text-reading font-medium text-pretty">{missing ? (missing.why === 'off' ? waitingWords(language).apps[missing.app].off : null) : knows.unknown}</output>
+        <output className="mt-2 block text-card font-medium text-pretty">{missing ? (missing.why === 'off' ? waitingWords(language).apps[missing.app].off : null) : knows.unknown}</output>
         {missing && <AppOffer key={missing.app} missing={missing} language={language} onReady={act.askAgain} />}
         <Keys look={look} checked={checked} ways={ways}>
           {missing ? (
@@ -376,15 +381,16 @@ function AnswerCard({ plan, task, language, words, act, look, checked, ways }: C
     )
   return (
     <>
-      <p lang="en" className="text-card font-medium text-pretty text-ink-quiet">
+      <p lang="en" className="text-reading text-pretty text-ink-quiet">
         {plan.question}
       </p>
-      <p lang="en" aria-live="polite" aria-busy={answering === 'waiting'} className="mt-4 text-reading font-medium whitespace-pre-line text-pretty">
+      <p lang="en" aria-live="polite" aria-busy={answering === 'waiting'} className={`mt-2 ${answer && answer.text.length > LONG_ANSWER ? 'text-reading' : 'text-card'} font-medium whitespace-pre-line text-pretty`}>
         {answer?.text}
       </p>
       {!answer && <Note>{answering === 'failed' ? <TextButton onClick={act.lookAgain}>{words.notFound}</TextButton> : <span className="animate-pulse motion-reduce:animate-none">{words.finding}</span>}</Note>}
       {toldBy.length > 0 && <Rests lines={toldBy} language={language} words={knows} />}
-      {answer?.sources && toldBy.length === 0 && (
+      {looked.length > 0 && <LookedIn apps={looked} language={language} />}
+      {answer?.sources && toldBy.length === 0 && looked.length === 0 && (
         <p className="mt-4 flex flex-wrap items-baseline gap-x-3 text-body text-ink-quiet">
           {answer.sources.length > 0 ? words.sources : task.isAboutFront ? frontWords(language).fromThere : words.notLookedUp}
           {answer.sources.map(({ title, url }) =>

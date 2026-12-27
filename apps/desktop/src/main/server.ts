@@ -4,7 +4,7 @@ import { app, net, protocol } from 'electron'
 import { API_SCHEME, SERVER } from '@app/core/constants/origins'
 import { isOurs } from './origin'
 
-const server = app.isPackaged ? SERVER : (process.env.KAKITE_SERVER ?? SERVER)
+export const server = app.isPackaged ? SERVER : (process.env.KAKITE_SERVER ?? SERVER)
 const PASSED_BACK = ['content-type', 'content-length', 'retry-after']
 
 const allowed = (origin: string) => ({

@@ -162,6 +162,6 @@ export const en = {
     update: { none: 'Look for a new version', looking: 'Looking', ready: (version: string) => `Install ${version} now`, failed: 'Couldn’t look. Try again' },
     upToDate: 'This is the newest one.',
   },
-  home: { tabs: { kept: 'What you signed', read: 'Read to me', videos: 'Videos', calls: 'Calls', words: 'My words', settings: 'Settings' } },
+  home: { tabs: { kept: 'What you signed', read: 'Read to me', videos: 'Videos', calls: 'Calls', apps: 'My apps', words: 'My words', settings: 'Settings' } },
   saved: { saved: 'Saved.', show: 'Show in Finder', share: 'Share' },
 }

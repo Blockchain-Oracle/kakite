@@ -22,7 +22,10 @@ export const KEY_ROW = '-mx-2 flex flex-wrap items-center gap-x-2 [&>.rounded-fu
 
 type KeysProps = { look: Look; checked?: ReactNode; ways?: ReactNode; said?: ReactNode; children: ReactNode }
 
-/** What it can do, and under it what just happened, so nothing moves under the finger that pressed. One of several says it beside the key. */
+/**
+ * What it can do, and right above it what just happened: that line has its room beforehand, so nothing moves under the finger that pressed.
+ * On a phone the ways out come after, so what stays over the bar is only the key. One of several says it beside the key.
+ */
 export const Keys = ({ look, checked, ways, said, children }: KeysProps) =>
   look === 'quiet' ? (
     <div className={`${KEY_ROW} mt-4 gap-y-1`}>
@@ -32,10 +35,12 @@ export const Keys = ({ look, checked, ways, said, children }: KeysProps) =>
   ) : (
     <>
       {checked}
-      <div className={`${KEY_ROW} mt-6 gap-y-3`}>
-        {children}
+      <div className={`${KEY_ROW} gap-y-2 max-sm:contents sm:keys-stay`}>
+        <div className="contents max-sm:keys-stay max-sm:-mx-2 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1 [&>.rounded-full]:ml-2">
+          <output className="words-and-links min-h-8 w-full px-2 pb-1 text-body text-pretty">{said}</output>
+          {children}
+        </div>
         {ways}
       </div>
-      <output className="mt-3 flex min-h-6 flex-wrap items-center gap-x-2 text-body text-pretty">{said}</output>
     </>
   )

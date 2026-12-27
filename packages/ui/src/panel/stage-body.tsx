@@ -1,20 +1,22 @@
 'use client'
 
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import type { Language } from '@app/core/i18n'
-import { doingWords } from '@app/core/i18n/doing'
 import type { MacWords } from '@app/core/i18n/mac'
 import { sendingWords } from '@app/core/i18n/sending'
 import type { SigningWords } from '@app/core/i18n/signing'
 import type { Target } from '@app/core/mac/contract'
 import type { Sights } from '@app/core/signing/sights'
 import { Button, TextButton } from '../components/button'
+import { Working } from '../connected/doing-line'
 import { TaskCard } from '../doing/task-card'
+import { insteadOf } from '../signing/ask-first'
 import type { Act } from '../signing/controls'
+import { MoreKey } from '../signing/more'
 import { canTryAgain, TroubleNote } from '../signing/notices'
 import { type SentenceAct, SentenceText } from '../signing/sentence'
 import { NotDone, SentenceChoices, SentenceNotes } from '../signing/sentence-notes'
-import type { SentenceView, Shot, StageView } from '../signing/view'
+import { isHeldUp, type SentenceView, type Shot, type StageView } from '../signing/view'
 import { type Beat, Writing } from '../signing/writing'
 import { You } from '../signing/you'
 
@@ -122,13 +124,16 @@ export function StageBody(props: StageBodyProps) {
 /** What it says, how sure it is, and where it goes. */
 function Check({ read, sights, words, mac, language, target, signCaps, actCaps, nudge, isCopied, act, review, onPut, onSend, onCopy, onClose, onTyping }: StageBodyProps & { read: NonNullable<StageBodyProps['read']> }) {
   const [editing, setEditing] = useState<string>()
+  const [isMore, setIsMore] = useState(false)
+  const more = useId()
   const text = useRef<HTMLDivElement>(null)
   const { view, id } = read
   const { panel } = mac
-  const doing = doingWords(language)
   const isEditing = editing === id
   const isChoosing = view.readings !== undefined && !view.isEdited
   const task = isChoosing && !view.task?.isUsed ? undefined : view.task
+  /** It's looking something up for them. What to do with the words comes after that. */
+  const isLooking = task ? !task.plan : view.doing !== undefined
   const notes = <SentenceNotes key={id} view={view} isEditing={isEditing} language={language} words={words} act={review} />
   const says: Record<Nudge, string> = {
     pick: panel.pickFirst,
@@ -152,11 +157,11 @@ function Check({ read, sights, words, mac, language, target, signCaps, actCaps, 
       </div>
       <div className="cam-stage-sheet flex max-h-[34rem] flex-col">
         <div className="min-h-0 grow overflow-y-auto pt-0.5 [scrollbar-width:thin]">
-          <NotDone view={view} language={language} />
+          <NotDone view={view} language={language} act={review} />
           <Writing beat="writing" sights={sights}>
             <div ref={text} tabIndex={-1} className="outline-none">
               {task?.plan ? (
-                <TaskCard key={id} id={id} task={task} language={language} act={review} onClear={onClose} clear={words.close} checked={notes} />
+                <TaskCard key={id} id={id} task={task} language={language} act={review} instead={insteadOf(view.by, language)} onClear={onClose} clear={words.close} checked={notes} />
               ) : (
                 <SentenceText
                   key={id}
@@ -169,18 +174,22 @@ function Check({ read, sights, words, mac, language, target, signCaps, actCaps, 
               )}
             </div>
           </Writing>
-          {task && !task.plan && <output className="mt-4 block animate-pulse text-body text-ink-quiet motion-reduce:animate-none">{doing.working}</output>}
+          {task && !task.plan && <Working doing={view.doing} language={language} className="mt-4" />}
           {!task?.plan && notes}
-          {!task && !isChoosing && !view.asks && <SentenceChoices key={`choices-${id}`} hasLevels view={view} isEditing={isEditing} language={language} words={words} act={review} />}
         </div>
         {nudge && (
           <p role="alert" key={nudge} className="mt-3 animate-arrive rounded-card bg-blush px-4 py-2.5 text-body font-medium">
             {says[nudge]}
           </p>
         )}
-        {!isChoosing && !view.asks && !task?.plan && (
+        {isLooking && !isChoosing && !isHeldUp(view) && (
+          <TextButton onClick={review.writeInstead} className="mt-3 -ml-2 self-start">
+            {words.cancel}
+          </TextButton>
+        )}
+        {!isChoosing && !isHeldUp(view) && !task?.plan && !isLooking && (
           <div className="mt-4 flex flex-wrap items-center gap-2 pb-1">
-            <Button look="primary" onClick={onPut} disabled={view.written?.step === 'waiting'} className={KEY}>
+            <Button look={view.notDone === 'unfinished' ? 'quiet' : 'primary'} onClick={onPut} disabled={view.written?.step === 'waiting'} className={KEY}>
               {target?.icon && <img src={`data:image/png;base64,${target.icon}`} alt="" className="-ml-1.5 size-6" />}
               {!target ? panel.copy : target.isOurs ? panel.putHere : panel.put(target.name)} <Cap>{signCaps}</Cap>
             </Button>
@@ -193,7 +202,11 @@ function Check({ read, sights, words, mac, language, target, signCaps, actCaps, 
             >
               {isEditing ? words.sentence.done : words.sentence.edit}
             </TextButton>
+            {!task && <MoreKey name={words.page.more} isOpen={isMore} opens={more} onPress={() => setIsMore(!isMore)} />}
           </div>
+        )}
+        {!task && !isLooking && !isChoosing && !isHeldUp(view) && (
+          <SentenceChoices key={`choices-${id}`} id={more} isOpen={isMore} hasLevels view={view} isEditing={isEditing} language={language} words={words} act={review} last={view.notDone ? null : <TextButton onClick={act.doIt}>{words.doIt}</TextButton>} />
         )}
       </div>
     </>

@@ -2,23 +2,7 @@
 import 'server-only'
 import type { Remembered, SentLine } from '@app/core/memory/contract'
 import { plain } from './front'
-
-const DAY_MS = 86_400_000
-const inFull = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-const NEAR: Partial<Record<number, string>> = { [-1]: 'yesterday', 0: 'today', 1: 'tomorrow' }
-
-/** "Friday, January 1, 2027 (tomorrow)", so nobody has to work it out. */
-function dayInFull(day: string, now: string) {
-  const at = Date.parse(`${day}T00:00:00Z`)
-  if (Number.isNaN(at)) return day
-  const near = NEAR[Math.round((at - Date.parse(`${now.slice(0, 10)}T00:00:00Z`)) / DAY_MS)]
-  return `${inFull.format(at)}${near ? ` (${near})` : ''}`
-}
-/** "15:00, 3:00 PM": whichever way it's written later, it's the same time. */
-function timeInFull(time: string) {
-  const [hour = 0, minute = 0] = time.split(':').map(Number)
-  return `${time}, ${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`
-}
+import { dayInFull, timeInFull } from './in-full'
 
 const KINDS: Record<SentLine['kind'], string> = { moment: 'happened', person: 'who somebody is', promise: 'promise', date: 'on a day', fact: 'worth knowing', manner: 'how they write to' }
 
@@ -41,10 +25,10 @@ export const lookedAt = ({ calendar, mail }: Remembered, now: string) =>
   ].join('\n')
 
 /** Each with a number the model can name it by, and with what may be taken from it. */
-export function numbered(lines: readonly SentLine[], now: string) {
+export function numbered(lines: readonly SentLine[], now: string, /** The ones it has seen already keep their numbers and aren't said again. */ after = 0) {
   const all = lines.map((line, i) => ({ id: line.id, number: i + 1, text: inWords(line, now) }))
   return {
-    text: all.length === 0 ? 'Nothing kept fits this.' : all.map(({ number, text }) => `[${number}] ${text}`).join('\n'),
+    text: all.length <= after ? 'Nothing kept fits this.' : all.slice(after).map(({ number, text }) => `[${number}] ${text}`).join('\n'),
     /** To check what's written against. */
     sources: all.map(({ id, text }) => ({ id, text })),
     idOf: (number: number) => all.find((line) => line.number === number)?.id,

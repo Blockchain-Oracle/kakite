@@ -2,12 +2,13 @@
 // so the next one can be signed while this one is still being checked.
 import { type ActorRefFrom, type SnapshotFrom, assign, fromCallback, fromPromise, setup } from 'xstate'
 import { isLevel } from '../constants/writing'
+import { type GoesOn, think, type Thinking } from '../agent/api'
+import type { Doing } from '../agent/contract'
 import { findOut } from '../doing/api'
 import type { Found, Plan } from '../doing/contract'
 import type { Front } from '../front/contract'
 import type { Line } from '../memory/contract'
-import { think, type Thinking } from '../mind/api'
-import type { MindRequest } from '../mind/contract'
+import type { AppShown, MindRequest } from '../mind/contract'
 import { type Mine, NOTHING_YET } from '../mine/contract'
 import type { Written } from '../mine/languages'
 import { type FoundShortcut, shortcutIn } from '../mine/shortcuts'
@@ -17,6 +18,8 @@ import { type Comparison, compareReadings } from './compare'
 import type { Tidied, TidyRequest, TranslateRequest, Words } from './contract'
 import { type Piece, markFacts, markText } from './marks'
 import type { Read } from './turn'
+
+type Came = Extract<Thinking, { thought: unknown }>
 
 /** The app their words went into, on a Mac. */
 export type Into = { name: string; bundleId?: string }
@@ -58,12 +61,22 @@ type Context = {
   /** They asked about something from before, and nothing kept says so. */
   isUnknown: boolean
   /** Their own calendar or mail would know, but it's off or didn't answer. */
-  missing?: Thinking['missing']
+  missing?: Came['missing']
+  /** What it's doing right now, once that's more than thinking. */
+  doing?: Doing
+  /** The apps of theirs the answer was found in. */
+  looked: readonly AppShown[]
+  /** It takes this app, and they haven't connected it. */
+  connects?: AppShown
+  /** It ran out of time, or couldn't get it right. */
+  isUnfinished: boolean
   /** The last thing that was worked out, so it's never asked twice. */
   thoughtOut?: string
   /** One thing had to be asked first, and what they picked. */
-  asks?: { question: string; choices: string[] }
+  asks?: { question: string; choices: string[]; looked?: readonly AppShown[]; goesOn?: GoesOn }
   told?: { asked: string; answer: string }
+  /** From where it was when it had to ask. */
+  goesOn?: GoesOn
   couldNotPolish?: boolean
   /** Its text has their names put right too, so a known misreading never counts as a difference. */
   second?: Words
@@ -83,6 +96,8 @@ type Context = {
   answer?: Found
   /** They pressed "Do this for me", so it's worked out even if it read like a message. */
   wantsDone: boolean
+  /** They pressed "Send it": these words, just as they stand. */
+  sends?: string
   /** They pressed "Write it instead". */
   isWords: boolean
   /** It has been done or changed, so a second reading may no longer replace it by itself. */
@@ -104,9 +119,12 @@ type Event =
   /** Back from what they typed to what was signed. */
   | { type: 'revert' }
   | { type: 'do-it' }
+  /** Everything on the sheet goes to whoever they're answering. */
+  | { type: 'send-it'; words: string }
   | { type: 'write-instead' }
   | { type: 'change-plan'; plan: Plan; /** Which of them, when there's more than one. */ at?: number }
-  | { type: 'thought'; thought: Thinking['thought']; known: readonly Line[]; missing?: Thinking['missing']; /** The way it was asked to be written, which they may have changed since. */ shown: string }
+  | { type: 'doing'; doing: Doing }
+  | { type: 'thought'; came: Came; /** The way it was asked to be written, which they may have changed since. */ shown: string }
   | { type: 'thought-all' }
   | { type: 'no-thought' }
   | { type: 'answer'; answer: string }
@@ -140,6 +158,7 @@ type Input = {
   wantsDone?: boolean
   /** What it remembers may be used. */
   remembers?: boolean
+  sends?: string
   earlier?: MindRequest['earlier']
 }
 
@@ -172,7 +191,8 @@ const needsAnotherWay = (context: Context) =>
 
 /** What there is to work out: nothing, whatever it turns out to be, or the one thing they pressed for. */
 function wantOf(context: Context): string | undefined {
-  const { wantsDone, isWords, shown, versions, told } = context
+  const { wantsDone, isWords, shown, versions, told, sends } = context
+  if (sends !== undefined) return `send ${told?.answer ?? ''}\n${sends}`
   if (isOpened(context)) return undefined
   if (wantsDone) return `do ${told?.answer ?? ''}`
   if (isWords) return shown === 'raw' || Object.keys(versions).length > 0 ? context.thoughtOut : 'write'
@@ -185,7 +205,7 @@ const levelFor = ({ mine: { ways } }: Context, shown: string): MindRequest['leve
 }
 
 /** What an answer changes. Words and something to do may both come for the same sentence. */
-function takeIn(context: Context, thought: Thinking['thought'], known: readonly Line[], shown: string): Partial<Context> {
+function takeIn(context: Context, { thought, known, missing }: Came, shown: string): Partial<Context> {
   const lineOf = (id: string) => known.find((line) => line.id === id)
   switch (thought.kind) {
     case 'write': {
@@ -205,26 +225,32 @@ function takeIn(context: Context, thought: Thinking['thought'], known: readonly 
     case 'find':
       return { plan: thought }
     case 'tell':
-      return { plan: { kind: 'find', question: thought.question }, answer: { text: thought.text, sources: [] }, toldBy: (thought.from ?? []).flatMap((id) => lineOf(id) ?? []) }
+      return { plan: { kind: 'find', question: thought.question }, answer: { text: thought.text, sources: [] }, toldBy: (thought.from ?? []).flatMap((id) => lineOf(id) ?? []), looked: thought.looked ?? [] }
     case 'unknown':
       return { plan: { kind: 'find', question: thought.question }, answer: { text: '', sources: [] }, isUnknown: true }
     case 'ask':
-      return { asks: { question: thought.question, choices: thought.choices } }
+      return { asks: { question: thought.question, choices: thought.choices, looked: thought.looked, goesOn: thought.paused && { paused: thought.paused, known, missing } } }
+    case 'connect':
+      return { connects: thought.app }
+    case 'unfinished':
+      return { isUnfinished: true }
     case 'cannot':
       return { plan: { kind: 'none', why: 'cannot' } }
   }
 }
-const NOTHING_FOUND = { versions: {}, drafted: undefined, borrowed: [], recalled: [], toldBy: [], isUnknown: false, missing: undefined, thoughtOut: undefined, asks: undefined, told: undefined, plan: undefined, more: [], answer: undefined }
+/** Asked once more, from the start. */
+const ASKED_AGAIN = { thoughtOut: undefined, plan: undefined, more: [], answer: undefined, toldBy: [], looked: [], isUnknown: false, missing: undefined, asks: undefined, goesOn: undefined, connects: undefined, isUnfinished: false, doing: undefined }
+const NOTHING_FOUND = { ...ASKED_AGAIN, versions: {}, drafted: undefined, borrowed: [], recalled: [], told: undefined }
 
 export const sentenceMachine = setup({
   types: { context: {} as Context, events: {} as Event, input: {} as Input },
   actors: {
     tidy: fromPromise<Tidied, TidyRequest & { base?: string }>(({ input, signal }) => tidy({ ...input, signal })),
     translate: fromPromise<Translated, TranslateRequest & { base?: string }>(async ({ input, signal }) => ({ of: input.text, to: input.to, text: await translate({ ...input, signal }) })),
-    think: fromCallback<Event, Omit<MindRequest, 'now' | 'remembered'> & { base?: string; remembers: boolean; shown: string }>(({ input: { shown, ...input }, sendBack }) => {
+    think: fromCallback<Event, Omit<MindRequest, 'now' | 'remembered'> & { base?: string; remembers: boolean; goesOn?: GoesOn; shown: string }>(({ input: { shown, ...input }, sendBack }) => {
       const stop = new AbortController()
       const run = async () => {
-        for await (const { thought, known, missing } of think({ ...input, signal: stop.signal })) sendBack({ type: 'thought', thought, known, missing, shown })
+        for await (const next of think({ ...input, signal: stop.signal })) sendBack('doing' in next ? { type: 'doing', doing: next.doing } : { type: 'thought', came: next, shown })
         sendBack({ type: 'thought-all' })
       }
       run().catch(() => stop.signal.aborted || sendBack({ type: 'no-thought' }))
@@ -257,7 +283,9 @@ export const sentenceMachine = setup({
     borrowed: [],
     recalled: [],
     toldBy: [],
+    looked: [],
     isUnknown: false,
+    isUnfinished: false,
     more: [],
     shown: levelOf(level, mine),
     isUsed: false,
@@ -290,21 +318,22 @@ export const sentenceMachine = setup({
           invoke: {
             src: 'think',
             input: ({ context }) => {
-              const { raw, edited, front, wantsDone, isWords, told, shown, base, earlier, canRun, remembers = false } = context
-              const must = wantsDone ? ('do' as const) : isWords ? ('write' as const) : undefined
+              const { raw, edited, front, wantsDone, isWords, told, goesOn, shown, base, earlier, canRun, remembers = false, sends } = context
+              const must = sends !== undefined ? ('send' as const) : wantsDone ? ('do' as const) : isWords ? ('write' as const) : undefined
               // Shown as it was read, it's still tidied if they press for words.
-              return { signed: wantsDone ? (edited ?? raw) : raw, front, level: levelFor(context, shown), shown: shown === 'raw' ? 'tidy' : shown, must, told, earlier, names: namesOf(context), canRun: canRun?.length ? [...canRun] : undefined, remembers, base }
+              return { signed: sends ?? (wantsDone ? (edited ?? raw) : raw), front, level: levelFor(context, shown), shown: shown === 'raw' ? 'tidy' : shown, must, told, goesOn, earlier, names: namesOf(context), canRun: canRun?.length ? [...canRun] : undefined, remembers, base }
             },
           },
           on: {
-            thought: { actions: assign(({ context, event }) => ({ missing: event.missing, ...takeIn(context, event.thought, event.known, event.shown) })) },
+            doing: { actions: assign({ doing: ({ event }) => event.doing }) },
+            thought: { actions: assign(({ context, event }) => ({ missing: event.came.missing, goesOn: undefined, doing: undefined, ...takeIn(context, event.came, event.shown) })) },
             'thought-all': {
               target: 'idle',
               actions: assign(({ context }) => ({ thoughtOut: wantOf(context), plan: context.plan ?? { kind: 'none' as const, why: 'message' as const } })),
             },
-            'no-thought': { target: 'failed', actions: assign({ thoughtOut: ({ context }) => wantOf(context) }) },
+            'no-thought': { target: 'failed', actions: assign({ thoughtOut: ({ context }) => wantOf(context), doing: undefined }) },
             // It was being worked out from the older words, so it would have been about something they no longer say.
-            edit: { target: 'changed', actions: assign({ edited: ({ event }) => event.text }) },
+            edit: { target: 'changed', actions: assign({ edited: ({ event }) => event.text, doing: undefined }) },
           },
         },
         /** They're typing. It's only worked out again if they ask. */
@@ -312,16 +341,17 @@ export const sentenceMachine = setup({
         failed: {},
       },
       on: {
-        'do-it': { target: '.idle', actions: assign({ wantsDone: true, isWords: false, thoughtOut: undefined, plan: undefined, more: [], answer: undefined, toldBy: [], isUnknown: false }) },
-        'ask-again': { target: '.idle', actions: assign({ thoughtOut: undefined, plan: undefined, more: [], answer: undefined, toldBy: [], isUnknown: false, missing: undefined }) },
-        'write-instead': { target: '.idle', actions: assign({ isWords: true, wantsDone: false, asks: undefined }) },
+        'do-it': { target: '.idle', actions: assign({ ...ASKED_AGAIN, wantsDone: true, isWords: false, sends: undefined }) },
+        'send-it': { target: '.idle', actions: assign(({ event }) => ({ ...ASKED_AGAIN, told: undefined, wantsDone: true, isWords: false, sends: event.words })) },
+        'ask-again': { target: '.idle', actions: assign(ASKED_AGAIN) },
+        'write-instead': { target: '.idle', actions: assign({ isWords: true, wantsDone: false, sends: undefined, asks: undefined, connects: undefined, isUnfinished: false, doing: undefined }) },
         answer: {
           target: '.idle',
-          actions: assign(({ context: { asks }, event }) => ({ told: asks && { asked: asks.question, answer: event.answer }, asks: undefined })),
+          actions: assign(({ context: { asks }, event }) => ({ told: asks && { asked: asks.question, answer: event.answer }, goesOn: asks?.goesOn, asks: undefined })),
         },
         'pick-second': {
           target: '.idle',
-          actions: assign(({ context }) => ({ ...NOTHING_FOUND, ...startFrom(context.second ?? context.reading, context.mine), did: undefined, isUsed: false })),
+          actions: assign(({ context }) => ({ ...NOTHING_FOUND, ...startFrom(context.second ?? context.reading, context.mine), sends: undefined, did: undefined, isUsed: false })),
         },
       },
     },
@@ -393,6 +423,7 @@ export const sentenceMachine = setup({
       initial: 'waiting',
       states: {
         waiting: {
+          always: { guard: ({ context }) => context.read.source.kind === 'typed', target: 'settled' },
           invoke: {
             src: 'readAgain',
             input: ({ context: { read, mine, base } }) => ({ id: read.id, clip: read.clip, hint: hintOf(mine.words), base }),

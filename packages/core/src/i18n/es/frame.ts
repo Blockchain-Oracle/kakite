@@ -3,7 +3,7 @@ import type { FrameWords } from '../frame'
 export const es: FrameWords = {
   jobs: { sign: 'Hacer señas', read: 'Léemelo en señas', videos: 'Videos', calls: 'Llamadas' },
   short: { sign: 'Señas', read: 'Leer', videos: 'Videos', calls: 'Llamadas' },
-  titles: { sign: 'Hazlo en señas y queda escrito', read: 'El inglés, en señas para ti', videos: 'Subtítulos para un video tuyo en señas', calls: 'Responde en señas en una llamada', kept: 'Lo que dijiste en señas', mine: 'Mis palabras', status: '¿Está funcionando?' },
+  titles: { sign: 'Hazlo en señas y queda escrito', read: 'El inglés, en señas para ti', videos: 'Subtítulos para un video tuyo en señas', calls: 'Responde en señas en una llamada', kept: 'Lo que dijiste en señas', apps: 'Mis apps', mine: 'Mis palabras', status: '¿Está funcionando?' },
   about: {
     sign: 'Haz señas frente a tu cámara. En unos segundos queda en buen inglés, listo para enviar. O queda hecho: un recordatorio, una respuesta, un mensaje.',
     read: 'Pega un correo o toma una foto de una carta. Te la decimos en ASL, frase por frase.',

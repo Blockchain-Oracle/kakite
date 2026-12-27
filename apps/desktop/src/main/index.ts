@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { app, powerMonitor, systemPreferences } from 'electron'
 import { APP_ID } from '@app/core/constants/app-id'
+import { listenForTickets } from './connected'
 import { watchDownloads } from './files'
 import { isHomeOpen, openHome, openOutside } from './home'
 import { listenForKeys } from './keys'
@@ -88,6 +89,7 @@ if (process.argv.includes(NOTES_FLAG)) {
   app.dock?.hide()
   void import('./notes-server').then(({ serveNotes }) => serveNotes())
 } else if (app.requestSingleInstanceLock()) {
+  listenForTickets()
   app.on('second-instance', () => openHome())
   app.on('activate', () => app.isReady() && openHome())
   // Closing the window leaves the panel working.

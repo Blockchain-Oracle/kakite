@@ -4,6 +4,7 @@ export const fr: ReadingWords = {
   title: 'Lire en signes',
   empty: 'Collez un e-mail, un message ou une lettre',
   paste: 'Coller',
+  photo: 'Prendre une photo',
   noPaste: 'Touchez le cadre sans relâcher, puis Coller.',
   file: 'Photo ou fichier',
   drop: 'Déposez-le ici, il vous sera signé',
@@ -30,11 +31,10 @@ export const fr: ReadingWords = {
   dotted: 'Appuyez sur un mot en pointillé pour savoir ce qu’il veut dire.',
   asksWord: 'Recherche de son sens ici…',
   closeWord: 'Fermer',
-  /** Right over the keys on a phone, where the longer ones below are out of sight. */
-  sends: 'Quand vous collez, la lettre va à Sign-Speak pour être signée.',
+  /** Where a letter goes, before there is one. */
+  sends: 'Votre lettre va à Sign-Speak pour être signée, et à OpenAI pour être résumée.',
   trustShort: 'Fiez-vous aux mots en gras, pas à l’avatar.',
-  goes: 'Ce que vous lisez ici va à Sign-Speak pour être signé. OpenAI reçoit les photos, les lettres dans d’autres langues, vos questions et les mots que vous touchez.',
-  goesToo: 'Si vous regardez une lettre jusqu’au bout, OpenAI la reçoit aussi, pour en retenir ce qui compte.',
+  goesToo: 'Si vous regardez jusqu’au bout, OpenAI en retient aussi ce qui compte.',
   tryAgain: 'Réessayer',
   startsAgain: 'Ça reprend à {time}.',
   trouble: {

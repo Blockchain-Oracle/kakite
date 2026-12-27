@@ -1,4 +1,4 @@
-import { BookA, BookOpenText, Clapperboard, History, Phone, Settings as SettingsIcon } from 'lucide-react'
+import { BookA, BookOpenText, Clapperboard, History, LayoutGrid, Phone, Settings as SettingsIcon } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react'
 import { pathTo } from '@app/core/constants/jobs'
 import { PRODUCT_NAME } from '@app/core/constants/product'
@@ -9,6 +9,7 @@ import { askMac, hearMac } from '@app/core/mac/ask'
 import { takeVideos } from '@app/core/mac/handover'
 import { type Place, PLACES, type Settings } from '@app/core/mac/contract'
 import { Mark } from '../components/mark'
+import { AppsScreen } from '../connected/apps-screen'
 import { DeviceProvider } from '../frame/device'
 import { FrameProvider } from '../frame/frame'
 import { HandLine } from '../frame/line-under'
@@ -34,6 +35,7 @@ const TABS = [
 ] as const
 /** What changes how it works, beside what it does. */
 const CHOICES = [
+  ['apps', LayoutGrid],
   ['words', BookA],
   ['settings', SettingsIcon],
 ] as const
@@ -120,6 +122,7 @@ function Home({ settings }: { settings: Settings }) {
               {place === 'read' && <ReadScreen language={language} />}
               {place === 'videos' && <VideosScreen language={language} words={macVideoWords(language)} camera={settings.camera ?? undefined} />}
               {place === 'calls' && <MacCalls settings={settings} language={language} />}
+              {place === 'apps' && <AppsScreen language={language} />}
               {place === 'words' && <MacMine settings={settings} language={language} />}
               {place === 'settings' && <SettingsScreen settings={settings} language={language} />}
             </main>

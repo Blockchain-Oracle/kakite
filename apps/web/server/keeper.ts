@@ -11,7 +11,7 @@ import { checkWritten } from '@app/core/mind/facts'
 import { SigningError } from '@app/core/signing/contract'
 import { asText, OUTSIDE, plain } from './front'
 import { asOurs, openai } from './openai'
-import { clockAndDays } from './planner'
+import { clockAndDays } from './things'
 import { numbered } from './remembered'
 
 const RULES = `You keep the notebook of a Deaf person. Something just happened on their computer: they answered somebody, had something done, or read something. Write down what will be worth knowing days or weeks from now. Usually that's one line.

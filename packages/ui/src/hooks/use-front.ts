@@ -4,7 +4,8 @@ import { lookAt } from '@app/core/mind/api'
 import { MOST_TO_READ } from '@app/core/constants/reading'
 import { type Failure, SigningError } from '@app/core/signing/contract'
 import { atOnce, fromFile, fromText } from './open-letter'
-import { ANSWERING, keptNow, LETTER, useKept } from './use-kept'
+import { MESSAGE } from '@app/core/constants/samples'
+import { ANSWERING, BEGUN, EXAMPLE, keptNow, LETTER, useKept } from './use-kept'
 import { keptLetter } from './use-letter'
 
 const MOST_LOOKS = 20
@@ -48,10 +49,16 @@ export function useFront(base?: string) {
   const [trouble, setTrouble] = useState<Failure>()
   const [photo, setPhoto] = useState('')
   const work = useRef<AbortController>(undefined)
-  const letter = answering ? keptLetter(kept) : undefined
+  const [begun, setBegun] = useKept('device', BEGUN)
+  const [example, setExample] = useKept('session', EXAMPLE)
+  // Whoever comes for the first time finds a message waiting for their answer. It stays for as long as they're here, unless they send it away.
+  const isFirst = example === 'on' || (example === '' && begun === '')
+  const letter = answering ? keptLetter(kept) : isFirst ? { english: MESSAGE } : undefined
+  /** Ours is known by heart, so nobody is asked what it means. */
+  const isOurs = letter?.english === MESSAGE
   // As they wrote it. The mind reads any language, and nothing is lost on the way.
-  const front: Front | undefined = letter && { text: letter.original ?? letter.english }
-  const { look, isLooking } = useLook(front, base)
+  const front: Front | undefined = letter && { text: ('original' in letter && letter.original) || letter.english }
+  const { look, isLooking } = useLook(isOurs ? undefined : front, base)
 
   const run = async (open: (signal: AbortSignal) => ReturnType<typeof fromText>) => {
     work.current?.abort()
@@ -107,10 +114,28 @@ export function useFront(base?: string) {
     front,
     /** The same in English, for reading it to them. */
     english: letter?.english,
+    isOurs,
     look,
     isLooking,
     adding: isAdding ? { isOpening, photo, trouble } : undefined,
-    act: { add: () => setIsAdding(true), stopAdding, openText, openFile, /** They're done answering it. */ letGo: () => setAnswering('') },
+    act: {
+      add: () => setIsAdding(true),
+      stopAdding,
+      openText,
+      openFile,
+      /** They're done answering it. */
+      letGo: () => {
+        setAnswering('')
+        setExample('off')
+        setBegun('yes')
+      },
+      /** They have done something here, so the next visit starts with an empty sheet. */
+      begin: () => {
+        if (begun) return
+        setExample(isFirst ? 'on' : 'off')
+        setBegun('yes')
+      },
+    },
   }
 }
 export type FrontNow = ReturnType<typeof useFront>

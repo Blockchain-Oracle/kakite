@@ -86,7 +86,8 @@
 .cam-stage-sheet { position: relative; padding: 1rem 1.25rem 1.25rem; transition: margin var(--moves), padding var(--moves); }
 .cam-stage[data-at="sign"] .cam-stage-sheet { margin-top: 75%; }
 .cam-stage[data-at="check"] .cam-stage-picture { --radius-panel: 1rem; top: 1.125rem; left: 1.125rem; width: var(--clip); }
-.cam-stage[data-at="check"] .cam-stage-sheet { min-height: calc(var(--clip) * 0.75 + 5.25rem); margin-left: calc(var(--clip) + 1.125rem); }
+/* Never shorter than the clip and the two keys under it. */
+.cam-stage[data-at="check"] .cam-stage-sheet { min-height: calc(var(--clip) * 0.75 + 7.5rem); margin-left: calc(var(--clip) + 1.125rem); }
 .cam-stage { --clip: 14rem; }
 .cam-stage[data-tells="true"] { --clip: 21rem; }
 .cam-stage[data-at="words"] .cam-stage-picture { display: none; }

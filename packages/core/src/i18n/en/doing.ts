@@ -87,5 +87,5 @@ export const en = {
     },
   },
   /** Beside the words in what was kept. */
-  did: { reminder: 'Reminder', event: 'Calendar', message: 'Message', find: 'Answer', open: 'Opened', remember: 'Remembered', fill: 'Filled in', run: 'Ran' } satisfies Record<Exclude<Plan['kind'], 'none'>, string>,
+  did: { reminder: 'Reminder', event: 'Calendar', message: 'Message', find: 'Answer', open: 'Opened', remember: 'Remembered', fill: 'Filled in', run: 'Ran', act: 'Done' } satisfies Record<Exclude<Plan['kind'], 'none'>, string>,
 }

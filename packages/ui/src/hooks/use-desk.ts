@@ -77,12 +77,14 @@ export function useDesk({ level, base, front, wantsDone, call, onCommand, onAske
   const isShowing = useSelector(turn, (snapshot) => snapshot.matches('working') && snapshot.context.source.kind === 'sample')
 
   // Started here and not inside `setSentence`: React may run that twice, and each sentence costs money.
-  const write = (read: Read, isWords = isInCall) => {
+  const write = (read: Read, isWords = isInCall, typed?: 'send' | 'do') => {
     letGo(sentence)
+    const isTyped = typed !== undefined
     const to = keptNow('device', WRITE_IN)
     const next = createActor(sentenceMachine, {
-      input: { read, base, front: front?.(), remembers: remembersNow(), earlier: isWords ? undefined : earlierNow(), level, isWords, wantsDone: !isWords && wantsDone?.(), mine: mineNow(), onScreen: namesOnScreen?.(), canRun: isWords ? undefined : canRun, to: !isInCall && isWritten(to) ? to : 'en' },
+      input: { read, base, front: front?.(), remembers: remembersNow(), earlier: isWords ? undefined : earlierNow(), level: isTyped ? 'raw' : level, isWords, wantsDone: isTyped || (!isWords && wantsDone?.()), sends: typed === 'send' ? read.words.text : undefined, mine: mineNow(), onScreen: namesOnScreen?.(), canRun: isWords ? undefined : canRun, to: !isInCall && !isTyped && isWritten(to) ? to : 'en' },
     }).start()
+    if (isTyped) return setSentence(next)
     if (read.source.kind !== 'sample') {
       followAnswer(next)
       noticeFixIn(next)
@@ -123,7 +125,10 @@ export function useDesk({ level, base, front, wantsDone, call, onCommand, onAske
     return () => document.removeEventListener('visibilitychange', leave)
   }, [turn])
 
-  return { turn, sentence, setSentence, /** Those were the words after all. */ write: (read: Read) => write(read, true), sights, connectAhead: () => isInCall || connectAhead(base) }
+  /** Words nobody signed just now: typed, or an answer they pressed. They go out as they stand, or say what they want done. */
+  const writeTyped = (text: string, typed: 'send' | 'do') => write({ id: crypto.randomUUID(), words: { text, confidence: null, segments: [] }, clip: new Blob([]), mirrored: false, source: { kind: 'typed' }, from: 'live' }, false, typed)
+
+  return { turn, sentence, setSentence, writeTyped, /** Those were the words after all. */ write: (read: Read) => write(read, true), sights, connectAhead: () => isInCall || connectAhead(base) }
 }
 
 export type Desk = ReturnType<typeof useDesk>

@@ -53,15 +53,17 @@ const isTyping = (target: EventTarget | null) =>
 
 /** One turn and the sentence it leaves behind, wired to everything the screen can show and do. */
 export function useStage({ base, deviceId, front, samples, wantsDone, call, level, onLevel, mayFilm, onAskFirst, isPaused = false, onPut, onCommand, onAsked, namesOnScreen, canRun }: StageWiring) {
-  const { turn, sentence, setSentence, write, sights, connectAhead } = useDesk({ level, base, front, wantsDone, call, onCommand, onAsked, namesOnScreen, canRun })
+  const { turn, sentence, setSentence, write, writeTyped, sights, connectAhead } = useDesk({ level, base, front, wantsDone, call, onCommand, onAsked, namesOnScreen, canRun })
   const turnNow = useSelector(turn, (snapshot) => snapshot)
   const sentenceNow = useSelector(sentence, (snapshot) => snapshot)
   const isResting = turnNow.matches('rest')
   const view = stageView(turnNow)
+  const signed = sentenceNow?.context.read
+  const isFilmed = signed?.source.kind === 'camera' || signed?.source.kind === 'file'
   const read = sentenceNow && {
     id: sentenceNow.context.read.id,
     view: sentenceView(sentenceNow),
-    shot: sentenceNow.context.read.source.kind === 'sample' ? undefined : { clip: sentenceNow.context.read.clip, mirrored: sentenceNow.context.read.mirrored },
+    shot: isFilmed && signed ? { clip: signed.clip, mirrored: signed.mirrored } : undefined,
   }
 
   /** The turn ended by itself a moment ago, so this press was still meant to stop it. */
@@ -143,6 +145,10 @@ export function useStage({ base, deviceId, front, samples, wantsDone, call, leve
     playSample,
     /** What looked like a command were their words. */
     write,
+    /** Everything on the sheet, to whoever they're answering. A signed sentence goes on being checked beside it. */
+    sendIt: (all: string) => (sentence ? sentence.send({ type: 'send-it', words: all }) : writeTyped(all, 'send')),
+    /** What they typed is something to do. */
+    askFor: (typed: string) => writeTyped(typed, 'do'),
     readFile: (clip: Blob, mirrored = false) => {
       putAway()
       turn.send({ type: 'read-file', clip, mirrored })

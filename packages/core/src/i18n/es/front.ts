@@ -17,6 +17,7 @@ export const es: FrontWords = {
   signReply: (text) => `Dime esto en señas: ${text}`,
   all: 'Leerlo todo',
   stop: 'Dejar de responder a esto',
+  ours: 'Nuestro ejemplo',
   empty: 'Responde en señas, o pregunta algo.',
   borrowed: (pieces) => `${new Intl.ListFormat('es').format(pieces.map((piece) => `«${piece}»`))} ${pieces.length === 1 ? 'sale de su mensaje. No lo dijiste en señas.' : 'salen de su mensaje. No los dijiste en señas.'}`,
   fromThere: 'Lo dice en lo que estás respondiendo.',

@@ -80,8 +80,6 @@ export const LONGEST_DID = 5_000
 /** What the mind is given to remember by. An empty list says there was nothing, which is an answer too. */
 export const remembered = z.object({
   lines: z.array(sentLine).check(z.maxLength(2 * MOST_LINES_BACK)),
-  /** It has looked as far back as it can. */
-  isLast: z.optional(z.boolean()),
   /** Every event of these days is in the lines. */
   calendar: z.optional(z.object({ from: day, to: day })),
   /** Every message from a person that they haven't answered is in the lines. */

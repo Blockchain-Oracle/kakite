@@ -3,6 +3,7 @@ import { ArrowUpRight, Check } from 'lucide-react'
 import { CODE, DEMO, DOCS, PITCH } from '@app/core/constants/site'
 import { textButtonLook } from '@app/ui/components/button'
 import { DemoSteps } from '@/site/judges/demo-steps'
+import { Tour } from '@/site/judges/tour'
 import { codeAt, DEMO_STEPS, SIGN_SPEAK_USES } from '@/site/judges/steps'
 import { linkCard } from '@/site/link-card'
 import { PageFrame, WRAP } from '@/site/pages/page-frame'
@@ -10,8 +11,8 @@ import '@/site/judges/judges.css'
 
 export const metadata: Metadata = {
   ...linkCard('demo'),
-  title: 'Try Kakite in eight steps',
-  description: 'Eight things to press, each in the real product. You don’t need to know how to sign.',
+  title: 'Kakite in a minute',
+  description: 'Watch the whole product in a minute, then try each part yourself. You don’t need to know how to sign.',
   alternates: { canonical: DEMO },
 }
 
@@ -36,7 +37,7 @@ export default function DemoPage() {
   return (
     <PageFrame language="en" page="english-only">
       <div className={WRAP}>
-        <header className="pt-24 pb-8 sm:pt-32 sm:pb-12 lg:pt-40 lg:pb-16">
+        <header className="pt-22 pb-4 lg:pt-24 lg:pb-2">
           <p id="pass" className={NOTE}>
             <Check aria-hidden className="size-5 shrink-0 translate-y-0.5 stroke-3" />
             Your judge’s pass is on: an hour of signing a day, kept apart from everyone else’s.
@@ -44,9 +45,11 @@ export default function DemoPage() {
           <p id="no-pass" className={NOTE}>
             That judge’s link isn’t complete, so you have a visitor’s two and a half minutes of signing a day. Copy all of it from our submission.
           </p>
-          <h1 className="max-w-[13em] text-section font-[640] max-[22.5rem]:text-[2rem]">See it work. You don’t need to know how to sign.</h1>
-          <p className="mt-4 max-w-[34rem] text-lead sm:mt-6 text-pretty text-ink-quiet">For Deaf people who would rather sign than write English. Eight steps, each in its own tab. Short of time? Do the first three.</p>
+          <h1 className="text-section font-[640] lg:text-title max-[22.5rem]:text-[2rem]">All of it, in a minute.</h1>
+          <p className="mt-1.5 text-reading text-pretty text-ink-quiet">For Deaf people who would rather sign than write English. Prepared examples, playing by themselves.</p>
         </header>
+        <Tour />
+        <h2 className="mt-24 mb-7 text-title font-semibold lg:mt-32 lg:mb-9">Now try it yourself</h2>
         <DemoSteps />
       </div>
 

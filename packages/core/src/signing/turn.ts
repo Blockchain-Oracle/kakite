@@ -20,7 +20,8 @@ export type Read = {
   words: Words
   clip: Blob
   mirrored: boolean
-  source: Source
+  /** Typed words have no film and nothing to read a second time. */
+  source: Source | { kind: 'typed' }
   from: 'live' | 'recording'
   /** When the words came, if the turn ended without a press: their hands went down, or time was up. */
   unaskedAt?: number

@@ -17,6 +17,7 @@ export const pt: FrontWords = {
   signReply: (text) => `Me diga isto em sinais: ${text}`,
   all: 'Ler tudo',
   stop: 'Parar de responder a isto',
+  ours: 'Nosso exemplo',
   empty: 'Sinalize sua resposta, ou pergunte algo.',
   borrowed: (pieces) => `${new Intl.ListFormat('pt').format(pieces.map((piece) => `“${piece}”`))} ${pieces.length === 1 ? 'vem da mensagem deles. Você não sinalizou isso.' : 'vêm da mensagem deles. Você não sinalizou isso.'}`,
   fromThere: 'Está escrito no que você está respondendo.',

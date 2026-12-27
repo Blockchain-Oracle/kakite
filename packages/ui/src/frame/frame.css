@@ -8,7 +8,7 @@
   .job-bar { max-width: 32rem; margin-inline: auto; border-radius: 999px; background: #fff; padding: 0.4375rem 0.4375rem 0.625rem; box-shadow: var(--shadow-float), 0 0 0 1px rgb(27 19 28 / 0.05); }
   .job-seat { display: grid; width: 3.75rem; min-height: 3.5rem; flex: none; place-content: center; justify-items: center; gap: 0.1875rem; overflow: clip; border-radius: 0.875rem; color: var(--color-ink-quiet); transition: width var(--duration-settle) var(--ease-settle), opacity 200ms, background-color var(--duration-touch); }
   .job-seat svg { width: 1.375rem; height: 1.375rem; }
-  .job-seat span { font-size: 0.8125rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1; white-space: nowrap; }
+  .job-seat span { font-size: 0.78125rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1; white-space: nowrap; }
   .job-name { display: none; }
   .job-seat:active { background: var(--color-blush); }
   .job-bar[data-open="false"] { justify-content: space-around; }
@@ -18,15 +18,15 @@
 /* With room for it, a job is called what it's called everywhere else. */
 @media (40rem <= width < 64rem) {
   .job-bar { max-width: 40rem; }
-  .job-seat { width: 7rem; }
+  .job-seat { width: 8.25rem; }
   .job-seat span { font-size: var(--text-small); letter-spacing: -0.01em; }
   .job-seat .job-short { display: none; }
   .job-seat .job-name { display: block; }
-  .job-bar[data-open="false"] .job-seat { max-width: 8rem; }
+  .job-bar[data-open="false"] .job-seat { max-width: 9rem; }
 }
 @media (width < 22.5rem) {
   .job-seat { width: 3.5rem; }
-  .job-seat span { font-size: 0.75rem; }
+  .job-seat span { font-size: 0.71875rem; }
 }
 
 ::view-transition-group(.seat) { animation-duration: 380ms; animation-timing-function: var(--ease-settle); }

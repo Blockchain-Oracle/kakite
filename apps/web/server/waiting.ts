@@ -10,7 +10,7 @@ import { SigningError } from '@app/core/signing/contract'
 import type { Sorted, WaitingRequest } from '@app/core/waiting/contract'
 import { plain } from './front'
 import { asOurs, openai } from './openai'
-import { clockAndDays } from './planner'
+import { clockAndDays } from './things'
 
 const RULES = `You are the interpreter of a Deaf person who would rather sign than read long English. You get the newest messages in their mail, by number. Say what each one is in a breath, and whether somebody is waiting for them.
 

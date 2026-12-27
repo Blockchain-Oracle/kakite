@@ -4,6 +4,7 @@ export const es: ReadingWords = {
   title: 'En señas para mí',
   empty: 'Pega un correo, un mensaje o una carta',
   paste: 'Pegar',
+  photo: 'Tomar una foto',
   noPaste: 'Mantén pulsado el cuadro y elige Pegar.',
   file: 'Foto o archivo',
   drop: 'Suéltalo aquí y te lo dice en señas',
@@ -30,11 +31,10 @@ export const es: ReadingWords = {
   dotted: 'Pulsa una palabra con puntos para ver qué significa.',
   asksWord: 'Buscando qué significa aquí…',
   closeWord: 'Cerrar',
-  /** Right over the keys on a phone, where the longer ones below are out of sight. */
-  sends: 'Al pegar, tu carta va a Sign-Speak, que la pasa a señas.',
+  /** Where a letter goes, before there is one. */
+  sends: 'Tu carta va a Sign-Speak, que la pasa a señas, y a OpenAI, que la resume.',
   trustShort: 'Fíate de las palabras en negrita, no del avatar.',
-  goes: 'Lo que lees aquí va a Sign-Speak, que lo pasa a señas. OpenAI recibe las fotos, las cartas en otros idiomas, tus preguntas y las palabras que pulsas.',
-  goesToo: 'Si ves una carta hasta el final, OpenAI también la recibe, para sacar lo que hay que recordar.',
+  goesToo: 'Si lo ves hasta el final, OpenAI también saca lo que hay que recordar.',
   tryAgain: 'Intentar otra vez',
   startsAgain: 'Vuelve a empezar a las {time}.',
   trouble: {

@@ -6,7 +6,7 @@ export const en = {
   /** Under an icon on a phone, where there's no room for more. */
   short: { sign: 'Sign', read: 'Read', videos: 'Videos', calls: 'Calls' } satisfies Record<Job, string>,
   /** The name in the tab. */
-  titles: { sign: 'Sign, and it’s written', read: 'English, signed to you', videos: 'Captions for a video you’ve signed', calls: 'Sign a reply on a call', kept: 'What you signed', mine: 'My words', status: 'Is it working?' } satisfies Record<Place, string>,
+  titles: { sign: 'Sign, and it’s written', read: 'English, signed to you', videos: 'Captions for a video you’ve signed', calls: 'Sign a reply on a call', kept: 'What you signed', apps: 'My apps', mine: 'My words', status: 'Is it working?' } satisfies Record<Place, string>,
   /** Under the name when someone finds the page in a search, or sends its link. */
   about: {
     sign: 'Sign to your camera. A few seconds later it’s in good English, ready to send. Or it’s done: a reminder, an answer, a message.',

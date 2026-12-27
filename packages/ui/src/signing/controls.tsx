@@ -1,9 +1,11 @@
 'use client'
 
 import { FolderOpen, Hand } from 'lucide-react'
+import { useId, useState } from 'react'
 import type { SigningWords } from '@app/core/i18n/signing'
 import { isFinal } from '@app/core/signing/contract'
 import { Button, TextButton } from '../components/button'
+import { MoreKey } from './more'
 import type { SentenceView, StageView } from './view'
 
 export type Act = {
@@ -84,26 +86,37 @@ export function SignKey({ view, read, words, act, isQuiet = false }: Omit<Contro
 export function SignExtras({ view, read, words, act, onFile, onWaves, send }: Omit<ControlsProps, 'isQuiet'> & { /** What they signed, as a film to send. */ send?: { name: string; open: () => void }; /** Not there while it's on: the picture says so, and has its own way out. */ onWaves?: () => void }) {
   if (view.phase === 'signing' && view.by === 'camera') return <TextButton onClick={act.cancel} className="max-lg:hidden">{words.cancel}</TextButton>
   if (isRunning(view) || (view.phase === 'failed' && isFinal(view.trouble))) return null
+  // There's no film of what was typed: nothing to send, and nothing to sign again.
+  if (view.phase === 'rest' && read?.by === 'typed') return null
   if (view.phase === 'rest' && read)
     return (
       <>
         {read.by === 'sample' && <TextButton onClick={act.another}>{words.samples.another}</TextButton>}
         {read.by === 'camera' && !isChoosing(read) && <TextButton onClick={act.signAgain}>{words.signAgain}</TextButton>}
-        {!read.task && !read.notDone && !read.readings && <TextButton onClick={act.doIt}>{words.doIt}</TextButton>}
         {!read.task && send && <TextButton onClick={send.open}>{send.name}</TextButton>}
       </>
     )
+  return <OtherStarts words={words} onFile={onFile} onWaves={onWaves} />
+}
+
+/** The camera is how nearly everybody starts, so the rest waits behind one word. */
+function OtherStarts({ words, onFile, onWaves }: { words: SigningWords; onFile: () => void; onWaves?: () => void }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const id = useId()
   return (
     <>
-      <Button look="quiet" onClick={onFile} className="min-h-14 max-lg:min-h-12">
-        <FolderOpen aria-hidden className="size-5" /> {words.file.choose}
-      </Button>
-      {onWaves && (
-        // Only where the camera stands still and the hands are free of it.
-        <TextButton onClick={onWaves} className="max-lg:hidden pointer-coarse:hidden">
-          <Hand aria-hidden className="mr-1.5 size-5" /> {words.wave.start}
+      {/* Waving is only for where the camera stands still and the hands are free of it. Without it there's one other way, and one thing needs no word to hide behind. */}
+      {onWaves && <MoreKey name={words.page.ways} isOpen={isOpen} opens={id} onPress={() => setIsOpen(!isOpen)} className="max-lg:hidden pointer-coarse:hidden" />}
+      <div id={id} className={`flex flex-wrap items-center gap-x-2 ${isOpen ? 'animate-arrive' : onWaves ? 'lg:pointer-fine:hidden' : ''}`}>
+        <TextButton onClick={onFile}>
+          <FolderOpen aria-hidden className="size-5" /> {words.file.choose}
         </TextButton>
-      )}
+        {onWaves && isOpen && (
+          <TextButton onClick={onWaves} className="max-lg:hidden pointer-coarse:hidden">
+            <Hand aria-hidden className="size-5" /> {words.wave.start}
+          </TextButton>
+        )}
+      </div>
     </>
   )
 }

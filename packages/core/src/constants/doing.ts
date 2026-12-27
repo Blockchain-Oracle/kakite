@@ -1,11 +1,12 @@
-/** Working out what someone wants done, from the sentence they signed. */
-export const PLAN_EFFORT = 'low'
-export const PLAN_TIMEOUT_MS = 15_000
-export const PLAN_MAX_TOKENS = 3_000
+/** Something asked of them in a call, made into a reminder. */
+export const REMINDER_EFFORT = 'low'
+export const REMINDER_TIMEOUT_MS = 15_000
+export const REMINDER_MAX_TOKENS = 3_000
 /** Days written out for the model, so "Friday" is looked up and never worked out. */
-export const PLAN_DAYS_AHEAD = 21
+export const DAYS_AHEAD = 21
 
 /** Finding something out searches the web, which takes longer. */
+export const FIND_EFFORT = 'low'
 export const FIND_TIMEOUT_MS = 45_000
 export const FIND_MAX_TOKENS = 4_000
 /** How often the growing answer is sent on. */

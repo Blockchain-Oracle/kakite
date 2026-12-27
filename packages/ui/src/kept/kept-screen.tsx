@@ -69,7 +69,7 @@ export function KeptScreen({ language }: { language: Language }) {
   const [openId, setOpenId] = useState<string>()
   const [gone, setGone] = useState<Gone>()
   const [isSure, setIsSure] = useState<'all' | 'knows'>()
-  const { asked, ask, lookOnTheWeb, close } = useAsk(base)
+  const { asked, ask, answer, lookOnTheWeb, close } = useAsk(base)
   const teller = useTeller(base)
   const waiting = useWaitingNow()
   const [, setLettersSeen] = useKept('device', LETTERS_SEEN)
@@ -172,7 +172,7 @@ export function KeptScreen({ language }: { language: Language }) {
                 </Button>
               )}
             </form>
-            {asked && <AskedCard asked={asked} language={language} words={says} teller={teller} onAgain={() => ask(asked.question)} onWeb={lookOnTheWeb} onClose={closeAnswer} />}
+            {asked && <AskedCard asked={asked} language={language} words={says} teller={teller} onAgain={() => ask(asked.question)} onAnswer={answer} onWeb={lookOnTheWeb} onClose={closeAnswer} />}
             {!isFinding && (
               <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <PickOne

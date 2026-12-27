@@ -2,12 +2,14 @@ import 'server-only'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { type Connections, openConnections } from './connected/connections'
+import { openPressed, type Pressed } from './connected/pressed'
 import { dataDir } from './env'
 import { type Ledger, openLedger } from './ledger'
 
 const BUSY_TIMEOUT_MS = 2_000
 
-let opened: { database: DatabaseSync; ledger: Ledger } | undefined
+let opened: { database: DatabaseSync; ledger: Ledger; connections: Connections; pressed: Pressed } | undefined
 
 function open() {
   if (opened) return opened
@@ -17,10 +19,12 @@ function open() {
     pragma journal_mode = wal;
     create table if not exists health (id integer primary key check (id = 1), checked_at integer not null, first_at integer not null) strict;
   `)
-  return (opened = { database, ledger: openLedger(database) })
+  return (opened = { database, ledger: openLedger(database), connections: openConnections(database), pressed: openPressed(database) })
 }
 
 export const ledger = () => open().ledger
+export const connections = () => open().connections
+export const pressed = () => open().pressed
 
 const settings = new Map<string, string>()
 

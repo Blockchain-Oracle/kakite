@@ -6,6 +6,9 @@ import { LONGEST_LETTER, MOST_LETTERS } from '../constants/waiting.ts'
 const now = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/))
 const id = z.string().check(z.minLength(1), z.maxLength(200))
 
+/** The apps on a device it may look in, once they say so. */
+export type App = 'calendar' | 'mail'
+
 /** One message from a person, without what it answers. */
 export type Letter = { id: string; from: string; subject: string; text: string; /** When it came. */ at: number }
 

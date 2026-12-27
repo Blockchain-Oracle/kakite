@@ -161,6 +161,6 @@ export const es: MacWords = {
     update: { none: 'Buscar una versión nueva', looking: 'Buscando', ready: (version) => `Instalar ${version} ahora`, failed: 'No se pudo buscar. Prueba otra vez' },
     upToDate: 'Esta es la más nueva.',
   },
-  home: { tabs: { kept: 'Lo que dijiste', read: 'Léemelo', videos: 'Videos', calls: 'Llamadas', words: 'Mis palabras', settings: 'Ajustes' } },
+  home: { tabs: { kept: 'Lo que dijiste', read: 'Léemelo', videos: 'Videos', calls: 'Llamadas', apps: 'Mis apps', words: 'Mis palabras', settings: 'Ajustes' } },
   saved: { saved: 'Guardado.', show: 'Mostrar en el Finder', share: 'Compartir' },
 }

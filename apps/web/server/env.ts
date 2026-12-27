@@ -23,6 +23,9 @@ export function openAiKey() {
   return key
 }
 
+/** Makes the connections to other apps. Without it none are offered. */
+export const composioKey = () => process.env.COMPOSIO_API_KEY
+
 export const missingEnv = () => REQUIRED.filter((name) => !process.env[name])
 
 export const dataDir = () => process.env.DATA_DIR ?? '.data'

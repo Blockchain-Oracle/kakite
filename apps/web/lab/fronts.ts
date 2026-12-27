@@ -18,6 +18,8 @@ const wants: Look = {
 /** What someone could be answering, for the lab. */
 export const FRONTS = {
   message: { front: sam, look: wants, isLooking: false },
+  /** Ours, waiting for whoever comes for the first time. */
+  ours: { front: sam, isLooking: false },
   looking: { front: sam, isLooking: true },
   // The words still count when nobody could say it shorter.
   unseen: { front: sam, isLooking: false },

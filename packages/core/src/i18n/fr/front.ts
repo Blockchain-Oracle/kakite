@@ -17,6 +17,7 @@ export const fr: FrontWords = {
   signReply: (text) => `Me signer ceci : ${text}`,
   all: 'Tout lire',
   stop: 'Ne plus répondre à ceci',
+  ours: 'Notre exemple',
   empty: 'Signez votre réponse, ou posez une question.',
   borrowed: (pieces) => `${new Intl.ListFormat('fr').format(pieces.map((piece) => `« ${piece} »`))} ${pieces.length === 1 ? 'vient de son message. Vous ne l’avez pas signé.' : 'viennent de son message. Vous ne les avez pas signés.'}`,
   fromThere: 'C’est écrit dans ce à quoi vous répondez.',

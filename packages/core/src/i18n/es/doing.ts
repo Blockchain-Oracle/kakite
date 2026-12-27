@@ -84,5 +84,5 @@ export const es: DoingWords = {
       failed: 'No entró nada. Prueba otra vez o cópialo uno por uno.',
     },
   },
-  did: { reminder: 'Recordatorio', event: 'Calendario', message: 'Mensaje', find: 'Respuesta', open: 'Abierto', remember: 'Recordado', fill: 'Formulario', run: 'Atajo' },
+  did: { reminder: 'Recordatorio', event: 'Calendario', message: 'Mensaje', find: 'Respuesta', open: 'Abierto', remember: 'Recordado', fill: 'Formulario', run: 'Atajo', act: 'Hecho' },
 }

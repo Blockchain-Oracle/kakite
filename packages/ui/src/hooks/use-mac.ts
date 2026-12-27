@@ -102,6 +102,8 @@ export function useMacDevice(settings: Settings): Device {
       },
       actKey: keyCaps(actKey, language).join(' '),
       iconOf: (bundleId) => askMac('icon', bundleId),
+      // The app hands any new window to their browser.
+      connects: { open: (address) => void window.open(address), hear: (listener) => hearMac('apps', listener) },
       openPane: (pane) => void askMac('openPane', pane),
       addDated: async (task) => {
         const isReminder = task.kind === 'reminder'

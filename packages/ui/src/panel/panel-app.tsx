@@ -46,7 +46,7 @@ import { saysWhy } from '../reading/read-screen'
 import { Signing } from '../reading/signing'
 import { isBusy } from '../signing/controls'
 import { canTryAgain, Facts, TroubleNote, UnreadNote } from '../signing/notices'
-import { sentenceView } from '../signing/view'
+import { isHeldUp, sentenceView } from '../signing/view'
 import { saysWaiting } from '../signing/waiting-line'
 import { CornerButton } from '../signing/you'
 import { CallFacts, CallOpening } from '../calls/call-start'
@@ -539,7 +539,7 @@ function Panel({ settings, screen }: { settings: Settings; screen: ScreenNow }) 
     if (phase !== 'rest' || !read || read.view.task?.isDone || read.view.task?.answer) return signIn(key)
     if (key && read.view.shown !== key && !read.view.isEdited) return stage.sentence?.send({ type: 'show', which: key })
     if (read.view.readings && !read.view.isEdited) return setNudge('pick')
-    if (read.view.asks) return setNudge('answer')
+    if (isHeldUp(read.view)) return setNudge('answer')
     if (read.view.task?.plan) return setNudge('act')
     void put()
   }
@@ -558,6 +558,7 @@ function Panel({ settings, screen }: { settings: Settings; screen: ScreenNow }) 
       if (stage.isLateStop()) return read.view.task ? undefined : act.doIt()
       const runs = document.querySelector<HTMLElement>(`[${RUNS}]:not(:disabled):not([${RAN}])`)
       if (runs) return runs.click()
+      if (isHeldUp(read.view)) return setNudge('answer')
       const { task } = read.view
       if (!task) return act.doIt()
       // They have their answer, or it's done: the same key asks the next thing.
@@ -757,6 +758,11 @@ function Panel({ settings, screen }: { settings: Settings; screen: ScreenNow }) 
     ) : now === 'call' ? (
       <>
         <Mark className="size-4.5" /> <output>{hang === 'over' ? `${call.words.notes.ended}, ${call.words.notes.minutes(call.now.seconds)}` : PRODUCT_NAME}</output>
+      </>
+    ) : now === 'stage' && isChecking && (read?.view.task || read?.view.connects) ? (
+      // It's something to do, and nothing goes into the app behind this.
+      <>
+        <Mark className="size-4.5" /> <span>{PRODUCT_NAME}</span>
       </>
     ) : (
       <>

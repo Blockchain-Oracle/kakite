@@ -16,6 +16,7 @@ export const en = {
   signReply: (text: string) => `Sign this to me: ${text}`,
   all: 'Read all of it',
   stop: 'Stop answering this',
+  ours: 'Our example',
   empty: 'Sign your answer, or ask about it.',
   /** Under words that say more than was signed. */
   borrowed: (pieces: string[]) => `${new Intl.ListFormat('en').format(pieces.map((piece) => `“${piece}”`))} ${pieces.length === 1 ? 'comes from their message. You didn’t sign it.' : 'come from their message. You didn’t sign them.'}`,

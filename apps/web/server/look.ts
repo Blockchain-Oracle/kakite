@@ -9,7 +9,7 @@ import { checkWritten } from '@app/core/mind/facts'
 import { SigningError } from '@app/core/signing/contract'
 import { asText, OUTSIDE } from './front'
 import { asOurs, openai } from './openai'
-import { clockAndDays } from './planner'
+import { clockAndDays } from './things'
 
 const RULES = `You are the interpreter of a Deaf person who would rather sign than read long English. You look at what's on their screen and tell them, in a breath, what it is and what it wants from them.
 

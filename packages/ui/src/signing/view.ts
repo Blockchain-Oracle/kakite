@@ -1,8 +1,10 @@
 // What the screen shows, worked out from the engine. Components take these plain facts,
 // so any state can be put on screen without having to make it happen.
+import type { Doing } from '@app/core/agent/contract'
 import { type SampleId, askedOf, isSample } from '@app/core/constants/samples'
 import type { Found, Plan } from '@app/core/doing/contract'
 import type { Line as KnownLine } from '@app/core/memory/contract'
+import type { AppShown } from '@app/core/mind/contract'
 import { sideBySide } from '@app/core/mind/facts'
 import type { Way } from '@app/core/mine/contract'
 import { factsLost, type Written } from '@app/core/mine/languages'
@@ -10,7 +12,7 @@ import { type Correction, correctionIn, secondTime } from '@app/core/mine/words'
 import type { Failure, Segment } from '@app/core/signing/contract'
 import { type Piece, markText } from '@app/core/signing/marks'
 import { type SentenceSnapshot, piecesOf, textOf, translationOf, untouchedOf } from '@app/core/signing/sentence'
-import type { Source, Trouble, TurnSnapshot } from '@app/core/signing/turn'
+import type { Read, Trouble, TurnSnapshot } from '@app/core/signing/turn'
 import type { Help } from '@app/core/signing/watch'
 import type { Looked } from '@app/core/waiting/apps'
 
@@ -20,7 +22,7 @@ export type Shot = { stream?: MediaStream; clip?: Blob | string; mirrored: boole
 export type Phase = 'rest' | 'asking' | 'opening' | 'signing' | 'reading' | 'recording' | 'failed' | 'cancelled'
 
 /** Who's signing: you now, the avatar, or whoever is in the video you picked. */
-export type By = Source['kind']
+export type By = Read['source']['kind']
 
 export type StageView = {
   phase: Phase
@@ -49,7 +51,7 @@ const phaseOf = (turn: TurnSnapshot): Phase => {
   return 'rest'
 }
 
-const sampleOf = (source: Source) => (source.kind === 'sample' && isSample(source.id) ? source.id : undefined)
+const sampleOf = (source: Read['source']) => (source.kind === 'sample' && isSample(source.id) ? source.id : undefined)
 
 export function stageView(turn: TurnSnapshot): StageView {
   const { stream, film, mirrored, source, help, handsSeen, fallback, trouble } = turn.context
@@ -86,6 +88,10 @@ export type TaskView = {
   isUnknown?: boolean
   /** And it would be in an app of theirs that's off, or that didn't answer. */
   missing?: Looked['missing'][number]
+  /** The connected apps it was found in. */
+  looked?: readonly AppShown[]
+  /** All of their words are on their way to somebody, so they stand on the card and nowhere else. */
+  isSending?: boolean
   /** Done or changed by hand, so a second reading is only offered. */
   isUsed: boolean
   isDone: boolean
@@ -119,13 +125,17 @@ export type SentenceView = {
   /** Something to do, instead of words to use. */
   task?: TaskView
   /** One thing it has to know first. */
-  asks?: { question: string; choices: string[] }
+  asks?: { question: string; choices: string[]; looked?: readonly AppShown[] }
+  /** It takes this app, and they haven't connected it yet. */
+  connects?: AppShown
+  /** What it's doing right now, once that's more than thinking. */
+  doing?: Doing
   /** Days, numbers and names in it that they didn't sign, but that stand in front of them. */
   borrowed: readonly string[]
   /** The same for what came out of the memory: the lines it's from. */
   recalled: readonly KnownLine[]
   /** It was asked for, but it isn't something we do, or we couldn't work it out. */
-  notDone?: 'cannot' | 'failed'
+  notDone?: 'cannot' | 'failed' | 'unfinished'
   /** What the avatar was asked to sign, so anyone can compare. */
   asked?: string
 }
@@ -141,7 +151,7 @@ const writtenOf = (sentence: SentenceSnapshot): SentenceView['written'] => {
 
 export function sentenceView(sentence: SentenceSnapshot): SentenceView {
   const { read, raw, second, comparison, shown, edited, couldNotPolish, mine, shortcut, reading } = sentence.context
-  const { plan, more, answer, wantsDone, isWords, isUsed, asks, borrowed, recalled, toldBy, isUnknown, missing, front, versions } = sentence.context
+  const { plan, more, answer, wantsDone, isWords, isUsed, sends, asks, borrowed, recalled, toldBy, looked, isUnknown, missing, connects, isUnfinished, doing, front, versions } = sentence.context
   const { thinking, polishing, checking, finding } = sentence.value
   const isNothing = plan?.kind === 'none'
   const hasCome = plan !== undefined || asks !== undefined || Object.keys(versions).length > 0
@@ -174,13 +184,18 @@ export function sentenceView(sentence: SentenceSnapshot): SentenceView {
         : undefined,
     task:
       !isWords && ((wantsDone && thinking === 'waiting') || (plan && plan.kind !== 'none'))
-        ? { plan: isNothing ? undefined : plan, more, answer, answering: finding === 'idle' ? undefined : finding, isAboutFront: front !== undefined && toldBy.length === 0, toldBy, isUnknown, missing: missing?.[0], isUsed, isDone: sentence.context.did !== undefined }
+        ? { plan: isNothing ? undefined : plan, more, answer, answering: finding === 'idle' ? undefined : finding, isAboutFront: front !== undefined && toldBy.length === 0 && looked.length === 0, toldBy, looked, isUnknown, missing: missing?.[0], isSending: sends !== undefined, isUsed, isDone: sentence.context.did !== undefined }
         : undefined,
-    notDone: isWords ? undefined : wantsDone && thinking === 'failed' ? 'failed' : isNothing && (plan.why === 'cannot' || wantsDone) ? 'cannot' : undefined,
+    notDone: isWords || connects ? undefined : isUnfinished ? 'unfinished' : wantsDone && thinking === 'failed' ? 'failed' : isNothing && (plan.why === 'cannot' || wantsDone) ? 'cannot' : undefined,
     asks,
+    connects,
+    doing,
     // A card for something to do has its own words. This is about the ones that go to somebody.
     borrowed: isAsWritten ? sideBySide(textOf(sentence), borrowed) : [],
     recalled: isAsWritten ? [...new Map(recalled.map(({ from }) => [from.id, from])).values()] : [],
     asked: sample && askedOf(sample),
   }
 }
+
+/** One question or one app stands between their words and what comes of them, so there's nothing to use yet. */
+export const isHeldUp = ({ asks, connects }: Pick<SentenceView, 'asks' | 'connects'>) => asks !== undefined || connects !== undefined

@@ -8,6 +8,7 @@ import { LETTERS, LETTER_FILES } from '@app/core/constants/reading'
 import { NEARLY_USED_S } from '@app/core/constants/signing'
 import type { Front } from '@app/core/front/contract'
 import type { Language } from '@app/core/i18n'
+import { connectedWords } from '@app/core/i18n/connected'
 import { frontWords } from '@app/core/i18n/front'
 import { mineWords } from '@app/core/i18n/mine'
 import { readingWords } from '@app/core/i18n/reading'
@@ -21,7 +22,8 @@ import { leftToday } from '@app/core/signing/left'
 import { letGo, outOf } from '@app/core/signing/sentence'
 import type { Read } from '@app/core/signing/turn'
 import { X } from 'lucide-react'
-import { TextButton } from '../components/button'
+import { TextButton, textButtonLook } from '../components/button'
+import { useSenders } from '../connected/use-senders'
 import { useDevice } from '../frame/device'
 import { useFrame } from '../frame/frame'
 import { JobBar } from '../frame/job-bar'
@@ -86,9 +88,11 @@ export function DeskScreen({ language }: { language: Language }) {
 
   const { base } = useDevice()
   const { LinkTo } = useFrame()
-  const { front, english, look, isLooking, adding, act: answering } = useFront(base)
+  const { front, english, isOurs, look, isLooking, adding, act: answering } = useFront(base)
+  const { senders, couldConnect } = useSenders(front !== undefined && !isOurs)
   const known = useWorthKnowing(front)
   const frontSays = frontWords(language)
+  const connected = connectedWords(language)
   const answers = english === undefined ? undefined : ANSWERS.get(english)
   const teller = useTeller(base)
   const reading = readingWords(language)
@@ -141,6 +145,7 @@ export function DeskScreen({ language }: { language: Language }) {
     onAskFirst: () => setFacts('first'),
     isPaused: facts !== undefined || picker.now !== undefined || rewriting.view !== undefined || adding !== undefined,
     onPut: (next) => {
+      answering.begin()
       letGo(last?.actor)
       setLast(next)
       setDid(undefined)
@@ -154,6 +159,21 @@ export function DeskScreen({ language }: { language: Language }) {
     },
   })
   const { view, read, act } = stage
+  const only = senders.length === 1 ? senders[0] : undefined
+  const sendIt = (all: string) => {
+    teller.stop()
+    setDid(undefined)
+    // Without a sentence of their own beside it, all of it moves onto the card. "Cancel" brings it back.
+    if (!read) setPage('')
+    stage.sendIt(all)
+  }
+  const doIt = () => {
+    if (read) return act.doIt()
+    teller.stop()
+    setDid(undefined)
+    setPage('')
+    stage.askFor(page.trim())
+  }
 
   const settle = () => {
     letGo(last?.actor)
@@ -399,7 +419,7 @@ export function DeskScreen({ language }: { language: Language }) {
         bar={
           !isAsking && (
             <JobBar at="sign" isBusy={isBusy(view)}>
-              <SignKey view={view} read={read?.view} words={words} act={act} isQuiet={panel !== undefined || canTryAgain(trouble, view.canRetry)} />
+              <SignKey view={view} read={read?.view} words={words} act={act} isQuiet={panel !== undefined || canTryAgain(trouble, view.canRetry) || (page.trim() !== '' && !isBusy(view))} />
             </JobBar>
           )
         }
@@ -438,10 +458,32 @@ export function DeskScreen({ language }: { language: Language }) {
               setPage(text)
             }}
             read={read}
-            act={{ ...stage.review, signIt: teller.tell, copied }}
+            act={{
+              ...stage.review,
+              signIt: teller.tell,
+              copied,
+              done: (what) => {
+                // It's with them now, so it doesn't stay on the sheet to be sent once more.
+                if (read?.view.task?.isSending) setPage('')
+                stage.review.done(what)
+              },
+            }}
+            onDoIt={doIt}
+            send={senders.length > 0 ? { name: connected.send.it, ...(only && { app: only, with: connected.send.with(only.name) }), go: sendIt } : undefined}
+            offer={
+              couldConnect && (
+                <>
+                  <span>{connected.send.next}</span>
+                  <LinkTo href={pathTo(language, 'apps')} className={`${textButtonLook} text-ink`}>
+                    {connected.send.connect}
+                  </LinkTo>
+                </>
+              )
+            }
             about={
               front && {
                 empty: frontSays.empty,
+                isOurs,
                 strip: (
                   <FrontStrip
                     front={front}
@@ -456,6 +498,7 @@ export function DeskScreen({ language }: { language: Language }) {
                         {frontSays.all}
                       </LinkTo>
                     }
+                    isOurs={isOurs}
                     onSignIt={teller.tell}
                     onStop={() => {
                       teller.stop()

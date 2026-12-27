@@ -9,6 +9,7 @@ import { markFacts, markText } from '@app/core/signing/marks'
 import { createSights } from '@app/core/signing/sights'
 import type { Trouble } from '@app/core/signing/turn'
 import type { Front, Look } from '@app/core/front/contract'
+import type { AppShown } from '@app/core/mind/contract'
 import { JobBar } from '@app/ui/frame/job-bar'
 import { type Act, isBusy, SignExtras, SignKey } from '@app/ui/signing/controls'
 import { DeskLayout } from '@app/ui/signing/desk-layout'
@@ -24,12 +25,17 @@ import { FIRST_SAMPLES, LETTER_SAMPLES, MESSAGE_SAMPLES } from '@app/core/consta
 import { AddFront } from '@app/ui/front/add-front'
 import { FrontStrip, Replies } from '@app/ui/front/front-strip'
 import { Known } from '@app/ui/front/known'
+import { connectedWords } from '@app/core/i18n/connected'
 import { frontWords } from '@app/core/i18n/front'
 import type { BoxAnswer } from '@app/core/doing/contract'
 import type { Line } from '@app/core/memory/contract'
 import { RewriteSheet } from '@app/ui/rewriting/rewrite-sheet'
 import { HowItSounds } from '@app/ui/signing/sentence-notes'
 import { AppFrame } from '@/site/app-frame'
+import type { Act as AppAct } from '@app/core/connected/act'
+import { AppsScreen } from '@app/ui/connected/apps-screen'
+import { ASKED_STATES, AskedShot } from './asked-screens'
+import acts from './acts.json'
 import { REWRITES } from './rewrites'
 import { type FrontId, FRONTS } from './fronts'
 import { CALL_STATES, CallShot } from './call-screens'
@@ -79,11 +85,15 @@ const WAYS = [{ id: 'boss', name: 'Email to my boss', how: 'Start with Hi Dana.'
 const remind = { text: 'Remind me to call the bank on Friday at three.' }
 const failed = (trouble: Trouble): State => ({ view: trouble.startsWith('camera') || trouble === 'other-tab' || trouble === 'cannot-film' ? { ...AT_REST, phase: 'failed', trouble } : live({ phase: 'failed', trouble, canRetry: true }) })
 
-type State = { view?: StageView; sentence?: SentenceView; page?: string; later?: string; facts?: 'first' | 'again'; notes?: 'left' | 'cancelled'; about?: FrontId; known?: Line[]; adding?: { isOpening: boolean; photo: string; trouble?: Failure }; did?: Did; rewrite?: keyof typeof REWRITES }
+type State = { view?: StageView; sentence?: SentenceView; page?: string; later?: string; facts?: 'first' | 'again'; notes?: 'left' | 'cancelled'; about?: FrontId; known?: Line[]; sender?: AppShown | 'many'; adding?: { isOpening: boolean; photo: string; trouble?: Failure }; did?: Did; rewrite?: keyof typeof REWRITES }
 
 const TROUBLES = ['camera-refused', 'camera-none', 'camera-busy', 'camera-lost', 'cannot-film', 'other-tab', 'nothing-seen', ...FAILURES] as const
 
 /** Every state of the signing page, by name, so each can be looked at without making it happen. */
+/** Laid out by the server's own code from what these four apps really take. */
+const CALENDAR = { slug: 'googlecalendar', name: 'Google Calendar' }
+const ACTS = acts as Record<'mail' | 'move' | 'slack' | 'note', unknown> as Record<'mail' | 'move' | 'slack' | 'note', AppAct>
+
 export const STATES: Record<string, State> = {
   rest: {},
   typed: { page: 'Hi Sam,' },
@@ -158,10 +168,15 @@ export const STATES: Record<string, State> = {
   open: { sentence: read({ text: 'Open YouTube.', task: { plan: { kind: 'open', name: 'YouTube', address: 'https://www.youtube.com' }, isUsed: false, isDone: false } }) },
   about: { about: 'letter' },
   message: { about: 'message' },
+  first: { about: 'ours' },
   'message-looking': { about: 'looking' },
   'message-unseen': { about: 'unseen' },
   'message-now': { about: 'message', view: live({ phase: 'signing', handsSeen: true }) },
   'message-answered': { about: 'message', sentence: read({ text: 'I can’t come tomorrow at 3. Could we meet on Thursday?' }) },
+  'send-one': { about: 'message', sentence: read({ text: 'I can’t come tomorrow at 3. Could we meet on Thursday?' }), sender: { slug: 'gmail', name: 'Gmail' } },
+  'send-many': { about: 'message', sentence: read({ text: 'I can’t come tomorrow at 3. Could we meet on Thursday?' }), sender: 'many' },
+  'send-typed': { about: 'message', page: 'Yes, tomorrow at 3 works.', sender: { slug: 'gmail', name: 'Gmail' } },
+  sending: { about: 'message', sentence: read({ text: 'I can’t come tomorrow. Can we meet on Thursday?', doing: { doing: 'looking', app: { slug: 'gmail', name: 'Gmail' } }, task: { isSending: true, isUsed: false, isDone: false } }) },
   'message-borrowed': { about: 'message', sentence: read({ text: 'Yes, I can come tomorrow at 3.', borrowed: ['tomorrow', '3'] }) },
   'message-used': { about: 'message', page: 'Yes, tomorrow at 3 works.' },
   'message-asks': { about: 'message', sentence: read({ text: 'Tomorrow no good Thursday', asks: { question: 'Which day is no good?', choices: ['Tomorrow', 'Thursday'] } }) },
@@ -181,6 +196,19 @@ export const STATES: Record<string, State> = {
   },
   form: { sentence: read({ text: FORM_SIGNED, task: { plan: { kind: 'fill', boxes: FORM, empty: ['Phone', 'Emergency contact'], unplaced: [] }, toldBy: [ADDRESS], isUsed: false, isDone: false } }) },
   'form-gaps': { sentence: read({ text: FORM_SIGNED, task: { plan: { kind: 'fill', boxes: FORM.slice(1, 3).map((box) => ({ ...box, old: box.id === 'b2' ? '9 Mill Lane' : '', recalled: undefined })), empty: ['Full name'], unplaced: ['Friday', 'not'] }, isUsed: false, isDone: false } }) },
+  'turn-finding': { sentence: read({ text: 'Move my 3 o’clock with Dana to 4.', tidying: 'waiting', checking: 'waiting', doing: { doing: 'finding' } }) },
+  'turn-looking': { sentence: read({ text: 'Move my 3 o’clock with Dana to 4.', tidying: 'waiting', doing: { doing: 'looking', app: CALENDAR } }) },
+  'turn-remembering': { sentence: read({ text: 'When is my dentist?', tidying: 'waiting', doing: { doing: 'remembering' } }) },
+  'turn-do': { sentence: read({ text: 'Move my 3 o’clock with Dana to 4.', tidying: 'waiting', doing: { doing: 'looking', app: CALENDAR }, task: { isUsed: false, isDone: false } }) },
+  'turn-connect': { sentence: read({ text: 'Tell the team on Slack that I’m late.', connects: { slug: 'slack', name: 'Slack' } }) },
+  'turn-asks': { sentence: read({ text: 'Tell Dana I’m late.', asks: { question: 'Which Dana?', choices: ['Dana Lee, dana.lee@example.com', 'Dana Ortiz, d.ortiz@example.com'], looked: [{ slug: 'gmail', name: 'Gmail' }] } }) },
+  'turn-unfinished': { sentence: read({ text: 'Move my 3 o’clock with Dana to 4.', notDone: 'unfinished' }) },
+  'turn-told': { sentence: read({ text: 'When is my dentist?', task: { plan: { kind: 'find', question: 'When is my dentist?' }, answer: { text: 'On Tuesday, December 29, at 4 PM, at Main Street 4.', sources: [] }, looked: [CALENDAR, { slug: 'gmail', name: 'Gmail' }], isUsed: false, isDone: false } }) },
+  'act-mail': { sentence: read({ text: 'Tell Dana I’m late. I’ll be there at 4 on Monday.', task: { plan: ACTS.mail, isUsed: false, isDone: false } }) },
+  'act-move': { sentence: read({ text: 'Move my 3 o’clock with Dana tomorrow to 4.', task: { plan: ACTS.move, isUsed: false, isDone: false } }) },
+  'act-slack': { sentence: read({ text: 'Tell general the kitchen is closed. Lunch is in the garden.', task: { plan: ACTS.slack, isUsed: false, isDone: false } }) },
+  'act-note': { sentence: read({ text: 'New page: trip to Abuja, bus at 7. Pack passport and charger.', task: { plan: ACTS.note, isUsed: false, isDone: false } }) },
+  'act-two': { sentence: read({ text: 'Move my 3 o’clock with Dana to 4, and tell Dana.', task: { plan: ACTS.move, more: [ACTS.mail], isUsed: false, isDone: false } }) },
   run: { sentence: read({ text: 'Turn the lights off.', task: { plan: { kind: 'run', name: 'Lights off', input: null }, isUsed: false, isDone: false } }) },
   'run-with': { sentence: read({ text: 'Put milk and eggs on my list.', task: { plan: { kind: 'run', name: 'Add to list', input: 'milk and eggs' }, isUsed: false, isDone: false } }) },
   'from-memory': { sentence: read({ text: 'My address is 14 Palm Street.', recalled: [ADDRESS] }) },
@@ -200,10 +228,11 @@ export const STATES: Record<string, State> = {
 export function Screens() {
   const params = useSearchParams()
   const state = params.get('state') ?? 'rest'
-  const { view = AT_REST, sentence, page = '', later, facts, notes, about, known, adding, did, rewrite } = STATES[state] ?? {}
+  const { view = AT_REST, sentence, page = '', later, facts, notes, about, known, adding, did, rewrite, sender } = STATES[state] ?? {}
   const asked = params.get('language') ?? ''
   const language = isLanguage(asked) ? asked : 'en'
   const words = signingWords(language)
+  const { send } = connectedWords(language)
   const [sights] = useState(createSights)
   // Two hands that move about as signing hands do, so the line can be looked at without a camera.
   useEffect(() => {
@@ -225,12 +254,12 @@ export function Screens() {
   return (
     <AppFrame language={language}>
       <FrameProvider places={JOBS.map((id) => ({ id, name: frame.jobs[id], short: frame.short[id], href: pathTo(language, id) }))} LinkTo={Link}>
-      {state in MINE_STATES ? <MineShot state={state} language={language} /> : state in CALL_STATES ? <CallShot state={state} language={language} /> : state in VIDEO_STATES ? <VideoShot state={state} language={language} /> : state in READ_STATES ? <ReadShot state={state} language={language} /> : !(state in STATES) ? <h1 className="py-40 text-center text-title font-semibold">No such state: {state}</h1> : <DeskLayout
+      {state === 'apps' ? <AppsScreen language={language} /> : state in ASKED_STATES ? <AskedShot state={state} language={language} /> : state in MINE_STATES ? <MineShot state={state} language={language} /> : state in CALL_STATES ? <CallShot state={state} language={language} /> : state in VIDEO_STATES ? <VideoShot state={state} language={language} /> : state in READ_STATES ? <ReadShot state={state} language={language} /> : !(state in STATES) ? <h1 className="py-40 text-center text-title font-semibold">No such state: {state}</h1> : <DeskLayout
         picture={<You view={view} read={sentenceNow} words={words} size={facts ? 'none' : (sentence ?? trouble) || isAsking ? 'small' : about && !isBusy(view) ? (page ? 'small' : 'aside') : 'full'} />}
         bar={
           !isAsking && (
             <JobBar at="sign" isBusy={isBusy(view)}>
-              <SignKey view={view} read={sentence} words={words} act={act} isQuiet={canTryAgain(trouble, view.canRetry)} />
+              <SignKey view={view} read={sentence} words={words} act={act} isQuiet={canTryAgain(trouble, view.canRetry) || (page !== '' && !isBusy(view))} />
             </JobBar>
           )
         }
@@ -252,13 +281,16 @@ export function Screens() {
             about={
               shown && {
                 empty: frontWords(language).empty,
-                strip: <FrontStrip {...shown} words={frontWords(language)} known={known && <Known lines={known} language={language} />} isSmall={isBusy(view) || sentence !== undefined || page !== ''} isCompared={(sentence?.borrowed.length ?? 0) > 0} all={<Link href={pathTo(language, 'read')} className="inline-flex min-h-11 items-center px-2 text-body font-semibold underline decoration-1 underline-offset-4">{frontWords(language).all}</Link>} onSignIt={nothing} onStop={nothing} />,
+                isOurs: about === 'ours',
+                strip: <FrontStrip {...shown} isOurs={about === 'ours'} words={frontWords(language)} known={known && <Known lines={known} language={language} />} isSmall={isBusy(view) || sentence !== undefined || page !== ''} isCompared={(sentence?.borrowed.length ?? 0) > 0} all={<Link href={pathTo(language, 'read')} className="inline-flex min-h-11 items-center px-2 text-body font-semibold underline decoration-1 underline-offset-4">{frontWords(language).all}</Link>} onSignIt={nothing} onStop={nothing} />,
                 replies: shown.look && <Replies replies={shown.look.replies} words={frontWords(language)} onUse={nothing} onSignIt={nothing} />,
               }
             }
             addAbout={{ name: frontWords(language).open, open: nothing }}
             onNear={nothing}
             onClear={nothing}
+            onDoIt={nothing}
+            send={sender && { name: send.it, ...(sender !== 'many' && { app: sender, with: send.with(sender.name) }), go: nothing }}
             onRewrite={nothing}
             did={did}
             trouble={trouble && <TroubleNote trouble={trouble} canRetry={view.canRetry} language={language} words={words} onRetry={nothing} onTakeOver={nothing} />}

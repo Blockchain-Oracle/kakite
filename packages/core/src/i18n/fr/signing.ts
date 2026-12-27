@@ -41,6 +41,8 @@ export const fr: SigningWords = {
     copied: 'Copié',
     email: 'Ouvrir dans l’e-mail',
     clear: 'Effacer',
+    more: 'Plus',
+    ways: 'Commencer autrement',
     cleared: 'Effacé.',
   },
   samples: {

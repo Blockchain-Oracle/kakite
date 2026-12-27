@@ -41,6 +41,7 @@ export const READ_STATES: Record<string, State> = {
   'read-spanish': { letter: spanish, phase: 'signing', at: 0 },
   'read-asking': { letter: water, phase: 'paused', at: 1, opening: 'short' },
   'read-short': { letter: { ...water, short: 'Marta says there will be no water on Tuesday, January 12, from 9 to 1. Be home at 2, or write to her before Friday.' }, phase: 'signing', at: 0 },
+  'read-short-first': { letter: tenant, phase: 'ready', opening: 'short' },
   'read-hard': { letter: tenant, phase: 'ready' },
   'read-word-asked': { letter: tenant, phase: 'paused', at: 2, word: { text: 'premises' } },
   'read-word': { letter: tenant, phase: 'paused', at: 2, word: { text: 'premises', meaning: 'The building, and the land around it.' } },
@@ -64,10 +65,10 @@ export function ReadShot({ state, language }: { state: string; language: Languag
       picture={<Signing film={view.film} take={1} isPlaying={phase === 'signing'} label={words.signer} says={saysWhy(view, language, words)} onEnded={nothing} className={roomFor(view)} />}
       bar={
         <JobBar at="read">
-          <ReadKey view={view} hasSomething={typed !== ''} isOpening={opening !== undefined} answerHref="#" words={words} act={{ paste: nothing, start: nothing, pause: nothing, goOn: nothing, answer: nothing }} />
+          <ReadKey view={view} hasSomething={typed !== ''} isOpening={opening !== undefined} answerHref="#" words={words} act={{ paste: nothing, photo: nothing, start: nothing, pause: nothing, goOn: nothing, answer: nothing }} />
         </JobBar>
       }
-      extras={<ReadExtras view={view} onFile={opening ? undefined : nothing} isSlow={false} onSlow={nothing} onAgain={nothing} answerHref="#" onAnswer={nothing} words={words} />}
+      extras={<ReadExtras view={view} onFile={opening ? undefined : nothing} onPaste={opening || typed ? undefined : nothing} isSlow={false} onSlow={nothing} onAgain={nothing} answerHref="#" onAnswer={nothing} words={words} />}
       notes={<ReadNote words={words} lines={lines} cannotPaste={cannotPaste} isEmpty={!typed} />}
       paper={<LetterSheet view={view} letter={letter} opening={opening} photo={photo} notice={trouble && troubleLine(trouble, language, words)} language={language} words={words} typed={typed} onTyped={nothing} onOpen={nothing} onGo={nothing} onWord={nothing} onDropWord={nothing} onShort={nothing} onClose={nothing} />}
     />

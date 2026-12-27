@@ -18,7 +18,5 @@ export const EARLIER_FOR_MS = 180_000
 export const MOST_EARLIER = 3
 
 export const MIND_EFFORT = 'low'
-export const MIND_TIMEOUT_MS = 20_000
-export const MIND_MAX_TOKENS = 4_000
 export const LOOK_TIMEOUT_MS = 15_000
 export const LOOK_MAX_TOKENS = 2_000

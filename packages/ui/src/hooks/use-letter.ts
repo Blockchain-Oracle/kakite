@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { IN_SHORT } from '@app/core/constants/reading'
+import { IN_SHORT, LONG_LETTER, SHORT_WAIT_MS } from '@app/core/constants/reading'
 import { findOut } from '@app/core/doing/api'
 import { rememberLetter } from '@app/core/memory/later'
 import { meaningOf } from '@app/core/reading/api'
@@ -37,10 +37,37 @@ export function useLetter(base?: string, /** The app it was picked in. */ app?: 
   const asking = useRef<AbortController>(undefined)
   const letter = keptLetter(kept)
 
-  const show = (next: OpenLetter) => {
+  const lay = (next: OpenLetter) => {
     keep(JSON.stringify(next))
     send({ type: 'open', lines: allLines(next) })
+  }
+  const shortOf = async ({ english }: OpenLetter, signal: AbortSignal) => {
+    let short = ''
+    for await (const part of findOut({ question: IN_SHORT, about: english, base, signal })) short = part.text
+    return short
+  }
+  /** What it's about and what they want comes first. The letter lies there meanwhile, and without a short version she starts on that. */
+  const shortFirst = async (next: OpenLetter) => {
+    const { signal } = (work.current = new AbortController())
+    setOpening('short')
+    const short = await shortOf(next, AbortSignal.any([signal, AbortSignal.timeout(SHORT_WAIT_MS)])).catch(() => '')
+    if (signal.aborted) return
+    setOpening(undefined)
+    if (short) lay({ ...next, short })
     send({ type: 'start' })
+  }
+  const show = (next: OpenLetter) => {
+    lay(next)
+    if (next.short || next.english.length < LONG_LETTER) return send({ type: 'start' })
+    void shortFirst(next)
+  }
+  /** They'd rather have her start now, or somewhere else. */
+  const tell: typeof send = (event) => {
+    if (opening === 'short' && view.phase === 'ready' && event.type === 'start') {
+      work.current?.abort()
+      setOpening(undefined)
+    }
+    send(event)
   }
   /** Only the last thing asked for counts. */
   const run = async (as: Opening, doIt: (signal: AbortSignal) => Promise<OpenLetter>) => {
@@ -50,17 +77,22 @@ export function useLetter(base?: string, /** The app it was picked in. */ app?: 
     setOpening(as)
     try {
       const next = await doIt(signal)
-      if (!signal.aborted) show(next)
+      if (signal.aborted) return
+      setOpening(undefined)
+      show(next)
     } catch (error) {
-      if (!signal.aborted) setTrouble(error instanceof SigningError ? error.failure : 'unknown')
+      if (signal.aborted) return
+      setOpening(undefined)
+      setTrouble(error instanceof SigningError ? error.failure : 'unknown')
     }
-    if (!signal.aborted) setOpening(undefined)
   }
 
   const open = (text: string) => {
     if (!text.trim()) return
     const now = atOnce(text)
     if (!now) return void run('letter', (signal) => fromText(text, { base, signal }))
+    work.current?.abort()
+    setOpening(undefined)
     setTrouble(undefined)
     show(now)
   }
@@ -74,11 +106,7 @@ export function useLetter(base?: string, /** The app it was picked in. */ app?: 
   const inShort = () => {
     if (!letter) return
     send({ type: 'pause' })
-    void run('short', async (signal) => {
-      let short = ''
-      for await (const part of findOut({ question: IN_SHORT, about: letter.english, base, signal })) short = part.text
-      return { ...letter, short }
-    })
+    void run('short', async (signal) => ({ ...letter, short: await shortOf(letter, signal) }))
   }
   /** They pressed a word they don't know. She stops, says what it means there, and waits. */
   const explain = (word: string, sentence: string) => {
@@ -125,5 +153,5 @@ export function useLetter(base?: string, /** The app it was picked in. */ app?: 
     [],
   )
 
-  return { view, letter, opening, photo, trouble, send, act: { open, openFile, inShort, close, explain, dropWord } }
+  return { view, letter, opening, photo, trouble, send: tell, act: { open, openFile, inShort, close, explain, dropWord } }
 }

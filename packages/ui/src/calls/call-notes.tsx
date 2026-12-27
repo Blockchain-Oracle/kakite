@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import type { CallNow } from '@app/core/calls/desk'
 import { type Said, asText, inBlocks } from '@app/core/calls/said'
-import { planFor } from '@app/core/doing/api'
+import { reminderFor } from '@app/core/doing/api'
 import type { Plan } from '@app/core/doing/contract'
 import type { Language } from '@app/core/i18n'
 import type { CallWords } from '@app/core/i18n/calls'
@@ -116,8 +116,7 @@ function Asked({ id, text, language, words }: { id: string; text: string; langua
   const [did, setDid] = useState(false)
   const remind = async () => {
     setPlan('waiting')
-    const next = await planFor({ text: `Remind me: ${text}`, base }).catch(() => 'failed' as const)
-    setPlan(next === 'failed' || next.kind === 'none' ? 'failed' : next)
+    setPlan(await reminderFor({ text, base }).catch(() => 'failed' as const))
   }
   const act: TaskAct = {
     changePlan: setPlan,
@@ -131,7 +130,7 @@ function Asked({ id, text, language, words }: { id: string; text: string; langua
   return (
     <li className="rounded-card bg-reader-pale px-4 py-3">
       {typeof plan === 'object' && plan.kind !== 'none' ? (
-        <TaskCard id={id} task={{ plan, isUsed: true, isDone: did }} language={language} act={act} isOnlyTask onClear={() => setPlan(undefined)} clear={did ? notes.closed : words.cancel} checked={null} />
+        <TaskCard id={id} task={{ plan, isUsed: true, isDone: did }} language={language} act={act} onClear={() => setPlan(undefined)} clear={did ? notes.closed : words.cancel} checked={null} />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <p className="min-w-0 grow basis-48 py-1.5 text-body font-medium text-pretty">

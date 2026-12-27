@@ -59,6 +59,11 @@ export const PHONE_SHOWN = 'phone-shown'
 /** They changed a card's words or used one, so they know how. */
 export const CARD_SEEN = 'card-seen'
 
+/** They have signed or put something away here, so our example no longer waits for them. */
+export const BEGUN = 'begun'
+/** "on" or "off" for as long as this visit lasts. */
+export const EXAMPLE = 'example'
+
 /** The words on the signing page. */
 export const PAGE = 'page'
 

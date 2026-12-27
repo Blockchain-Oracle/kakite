@@ -1,12 +1,11 @@
 // The apps on this device they let us look in. Which ones there are is up to the device: a web page has none.
-// Looking runs by itself, but only for a question that's about one of them, and only at the days or messages it's about.
+// Looking runs by itself, but only when the interpreter asks for it, and only at the days or messages it's about.
 import { LONGEST_LINE } from '../constants/memory.ts'
 import { MOST_PLANNED } from '../constants/waiting.ts'
 import type { Line } from '../memory/contract.ts'
-import { type Days, daysIn } from '../memory/days.ts'
-import type { Letter, Planned } from './contract.ts'
+import type { Days } from '../memory/days.ts'
+import type { App, Letter, Planned } from './contract.ts'
 import { onNow } from './planned.ts'
-import { type App, appsFor, daysOf } from './questions.ts'
 
 export type Apps = {
   planned?: (days: Days) => Promise<readonly Planned[]>
@@ -74,29 +73,31 @@ export type Looked = {
   missing: readonly { app: App; why: 'off' | 'failed' }[]
 }
 
-/** With what they asked just before: "And on Monday?" is still about the calendar. */
-export async function lookInApps(signed: string, today: string, before?: string): Promise<Looked | undefined> {
+/** What there is to look in here, and whether they said yes. A web page has nothing. */
+export const reachNow = () => {
   const { planned, letters, offers } = now
-  const itself = appsFor(signed, today)
-  const goesOn = itself.length === 0 && before !== undefined && /\?\s*$/.test(signed)
-  const about = goesOn ? appsFor(before, today) : itself
-  const wanted = about.filter((app) => offers.includes(app) || (app === 'calendar' ? planned : letters))
-  if (wanted.length === 0) return undefined
-  const days = daysOf(goesOn && daysIn(signed, today).length === 0 ? before : signed, today)
-  const looks = await Promise.all(
-    wanted.map(async (app): Promise<Partial<Looked>> => {
-      const look = app === 'calendar' ? planned && (() => planned(days).then((all) => all.map(plannedLine))) : letters && (() => letters().then((all) => all.map(letterLine)))
-      if (!look) return { missing: [{ app, why: 'off' }] }
-      try {
-        const lines = await look()
-        // More than fits, so nothing may be said about the days after the last one that does.
-        const shown = lines.slice(0, MOST_PLANNED)
-        const last = shown.at(-1)?.day
-        return app === 'mail' ? { lines: shown, mail: true } : { lines: shown, calendar: lines.length > shown.length && last ? { from: days.from, to: last } : days }
-      } catch {
-        return { missing: [{ app, why: 'failed' }] }
-      }
-    }),
-  )
-  return Object.assign({}, ...looks, { lines: looks.flatMap(({ lines = [] }) => lines), missing: looks.flatMap(({ missing = [] }) => missing) }) as Looked
+  const reach = (app: App, look: unknown) => (look ? ('on' as const) : offers.includes(app) ? ('off' as const) : undefined)
+  return { calendar: reach('calendar', planned), mail: reach('mail', letters) }
+}
+
+/** Only the days and the messages it's about, and only when it's asked for. */
+export async function lookInApps({ days, mail }: { days?: Days; mail?: boolean }): Promise<Looked> {
+  const { planned, letters, offers } = now
+  const look = async (app: App, lines: (() => Promise<Line[]>) | undefined, whole: (lines: readonly Line[], isCut: boolean) => Partial<Looked>): Promise<Partial<Looked>> => {
+    if (!lines) return offers.includes(app) ? { missing: [{ app, why: 'off' }] } : {}
+    try {
+      const all = await lines()
+      const shown = all.slice(0, MOST_PLANNED)
+      return { lines: shown, ...whole(shown, all.length > shown.length) }
+    } catch {
+      return { missing: [{ app, why: 'failed' }] }
+    }
+  }
+  const looks = await Promise.all([
+    // More than fits, so nothing may be said about the days after the last one that does.
+    days && look('calendar', planned && (() => planned(days).then((all) => all.map(plannedLine))), (shown, isCut) => ({ calendar: { from: days.from, to: (isCut && shown.at(-1)?.day) || days.to } })),
+    mail && look('mail', letters && (() => letters().then((all) => all.map(letterLine))), () => ({ mail: true })),
+  ])
+  const found = looks.filter((one) => typeof one === 'object')
+  return { ...Object.assign({}, ...found), lines: found.flatMap(({ lines = [] }) => lines), missing: found.flatMap(({ missing = [] }) => missing) }
 }
