@@ -1,0 +1,17 @@
+@font-face { font-family: "DM Sans"; src: url("../../packages/ui/node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 100 1000; }
+* { box-sizing: border-box; margin: 0; }
+:root { --w: 100vw; --h: 100vh; }
+body { width: var(--w); background: #fff; color: #1b131c; font: 500 19px/1.38 "DM Sans"; letter-spacing: -0.02em; }
+main { position: relative; width: var(--w); height: var(--h); overflow: hidden; }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+h2 { font-size: 25px; font-weight: 640; line-height: 1.15; letter-spacing: -0.04em; }
+/* A phone shows the tall one at half its size. */
+@media (max-width: 800px) {
+  body { font-size: 23px; line-height: 1.3; }
+  h2 { font-size: 28px; }
+}
+.at { position: absolute; }
+.quiet { color: #51434c; }
+.time { color: #ba1559; font-weight: 640; }
+.key { display: inline-flex; align-items: center; height: 56px; border-radius: 99px; background: #1b131c; box-shadow: 0 5px 0 #7d4a66; padding: 0 28px; color: #fff; font-weight: 600; }
+.word { background: linear-gradient(#df377d, #df377d) 0 96% / 100% 3px no-repeat; }

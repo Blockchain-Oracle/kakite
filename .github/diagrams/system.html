@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>What goes where</title><link rel="stylesheet" href="look.css">
+<style>
+  .room { border-radius: 34px; padding: 28px 30px; }
+  .you { background: radial-gradient(ellipse 90% 70% at 80% 108%, #ffbfdc, transparent 80%), linear-gradient(125deg, #fff7f8, #ffe7f1); }
+  .reader { background: #e5dbff; }
+  .ours { background: #fff; box-shadow: inset 0 0 0 3px #1b131c; }
+  .writer { background: #fff4f8; }
+  ul { list-style: none; padding: 0; margin-top: 14px; display: grid; gap: 9px; }
+  li b { font-weight: 640; }
+  .shot { border-radius: 16px; box-shadow: 0 16px 36px -12px rgb(148 40 88 / 0.34); }
+  .on { display: inline-block; background: #fff; padding: 1px 9px; border-radius: 99px; font-size: 17px; font-weight: 600; white-space: nowrap; text-align: center; }
+</style>
+<main></main>
+<script>
+  const wide = innerWidth > 800
+  const room = (kind, x, y, w, h, title, lines, more = '') => `<div class="at room ${kind}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><h2>${title}</h2><ul>${lines.map((line) => `<li>${line}</li>`).join('')}</ul>${more}</div>`
+  const on = (x, y, text) => `<span class="at on" style="left:${x}px;top:${y}px;translate:-50% -50%">${text}</span>`
+  const shots = (left, top) => `<img class="at shot" style="left:${left}px;top:${top}px;width:250px" src="../../apps/web/public/docs/mac-borrowed.webp" alt=""><img class="at shot" style="left:${left + 268}px;top:${top}px;width:84px" src="../../apps/web/public/docs/phone-sign.webp" alt="">`
+  const yours = ['Finding your hands', 'Everything you signed, and your videos', 'What it remembers, and your words', 'Comparing the two readings']
+  const reads = ['Reads signing: <b>glance</b>, <b>gaze</b>', 'Signs to you: <b>slg.3</b>', 'Hears a call, speaks your answer', 'Translates into other languages']
+  const server = ['Holds a clip for 5 minutes, then deletes it', 'Keeps the keys, counts what’s used', 'Never logs what was signed']
+  const writes = ['Good English, and what you want done', 'A few remembered lines go along, only the ones that fit']
+  const defs = '<defs><marker id="p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#df377d" stroke-width="2.4"/></marker><marker id="i" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#1b131c" stroke-width="2.2"/></marker></defs>'
+  document.querySelector('main').innerHTML = wide
+    ? `<svg viewBox="0 0 1360 620">${defs}<g stroke-width="6" stroke="#df377d" marker-start="url(#p)" marker-end="url(#p)"><path d="M426 106H954"/></g><g stroke-width="4" stroke="#1b131c" marker-end="url(#i)"><path d="M424 470H544"/><path d="M722 346C722 270 810 214 954 214"/><path d="M896 470H954"/></g></svg>
+       ${room('you', 20, 20, 394, 580, 'On your device', yours, shots(24, 0).replaceAll('top:0px', 'bottom:28px'))}${room('reader', 966, 20, 374, 286, 'Sign-Speak', reads)}${room('ours', 556, 358, 330, 242, 'Our server', server)}${room('writer', 966, 358, 374, 242, 'OpenAI', writes)}
+       ${on(690, 106, 'Your picture, live')}${on(484, 440, 'A recording')}${on(808, 244, 'Read it again')}${on(925, 440, 'Words')}`
+    : `<svg viewBox="0 0 620 1440">${defs}<g stroke-width="6" stroke="#df377d" marker-start="url(#p)" marker-end="url(#p)"><path d="M92 536V660"/></g><g stroke-width="4" stroke="#1b131c" marker-end="url(#i)"><path d="M590 536V1078Q590 1098 574 1098H570"/><path d="M280 990V936"/><path d="M280 1212V1262"/></g></svg>
+       ${room('you', 20, 20, 580, 506, 'On your device', yours, shots(110, 0).replaceAll('top:0px', 'bottom:30px'))}${room('reader', 20, 672, 540, 252, 'Sign-Speak', reads)}${room('ours', 20, 1000, 540, 202, 'Our server', server)}${room('writer', 20, 1272, 540, 152, 'OpenAI', writes.map((line) => line.replace(', only the ones that fit', '')))}
+       ${on(200, 598, 'Your picture, live')}${on(510, 598, 'A recording')}${on(366, 962, 'Read it again')}${on(330, 1236, 'Words')}`
+</script>

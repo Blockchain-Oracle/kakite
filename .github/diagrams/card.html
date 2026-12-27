@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>What a link to it looks like</title><link rel="stylesheet" href="look.css">
+<style>
+  main { background: radial-gradient(ellipse 50% 60% at 74% 51%, #ffdfeb 14%, rgb(255 222 235 / .74) 50%, transparent 99%), radial-gradient(ellipse 72% 65% at 22% 102%, #ffe4f0 4%, transparent 72%), radial-gradient(ellipse 78% 89% at 75% 110%, #f685b6 0%, #ffbfdc 51%, transparent 82%), linear-gradient(125deg, #fff7f8 3%, #ffecf3 46%, #ffccdf 96%); }
+  .notch { position: absolute; top: 0; left: 64px; display: flex; align-items: center; gap: 14px; height: 84px; border-radius: 0 0 28px 28px; background: #1b131c; padding: 0 34px; color: #fff; font-size: 38px; font-weight: 760; letter-spacing: -0.066em; }
+  .notch svg { position: static; width: auto; height: 32px; }
+  h1 { position: absolute; left: 64px; top: 138px; width: 660px; font-weight: 640; line-height: 1.02; letter-spacing: -0.06em; text-wrap: balance; }
+  .paper { position: absolute; left: 64px; bottom: 54px; width: 600px; border-radius: 34px; background: #fff; padding: 26px 32px; box-shadow: 0 22px 50px -14px rgb(148 40 88 / .34); font-size: 33px; font-weight: 600; line-height: 1.22; letter-spacing: -0.045em; }
+  .her { position: absolute; right: 8px; bottom: 0; height: 560px; }
+</style>
+<main></main>
+<script>
+  const title = new URLSearchParams(location.search).get('title')
+  const mark = '<svg viewBox="0 0 48 46" style="fill:currentColor"><path d="M2 9a5.6 5.6 0 0 1 11.2 0v29A5.6 5.6 0 0 1 2 38Z"/><path d="M16 20V7a5.4 5.4 0 0 1 10.8 0v5l8.7-8.5a5.35 5.35 0 1 1 7.5 7.6L27.8 26.3l14.1 7.2a5.4 5.4 0 1 1-5 9.6l-15.2-8C16.6 32.4 16 27.4 16 20Z"/></svg>'
+  const size = title.length > 52 ? 62 : 74
+  document.querySelector('main').innerHTML = `<div class="notch">${mark}Kakite</div><h1 style="font-size:${size}px">${title}</h1><p class="paper">I <span class="word">can’t</span> come <span class="word">tomorrow</span>. Can we meet on <span class="word">Thursday</span>?</p><img class="her" src="../../apps/web/public/signers/you.webp" alt="">`
+</script>
