@@ -89,10 +89,14 @@ export async function openCamera(deviceId?: string, size: { width: number; heigh
 
 /** Plays a clip onto a canvas at camera speed. Sent straight from the player, browsers shrink it to a quarter. */
 export async function playClip(url: string): Promise<Picture> {
+  // All of it first. A film that stops to load in the middle of a sign is read wrong, or not at all.
+  const film = await fetch(url).then((answer) => (answer.ok ? answer.blob() : undefined), () => undefined)
+  if (!film) throw new CameraError('camera-none')
+  const address = URL.createObjectURL(film)
   const player = document.createElement('video')
   player.muted = true
   player.playsInline = true
-  player.src = url
+  player.src = address
   await new Promise<void>((resolve, reject) => {
     player.addEventListener('loadeddata', () => resolve(), { once: true })
     player.addEventListener('error', () => reject(new CameraError('camera-none')), { once: true })
@@ -133,6 +137,7 @@ export async function playClip(url: string): Promise<Picture> {
       cancelAnimationFrame(frame)
       player.pause()
       track.stop()
+      URL.revokeObjectURL(address)
     },
   }
 }

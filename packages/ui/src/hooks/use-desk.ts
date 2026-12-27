@@ -8,6 +8,7 @@ import { keepSentence } from '@app/core/kept/keep'
 import { earlierNow, followAnswer } from '@app/core/mind/earlier'
 import { holdWhileReading } from '@app/core/kept/unread'
 import { loadHandFinder } from '@app/core/signing/hands'
+import { fetchPacker } from '@app/core/signing/recording'
 import { isKeeping, keptNow, WRITE_IN } from './use-kept'
 import { mayRemember, remembersNow } from './use-memory'
 import { mineNow, noticeFix } from './use-mine'
@@ -73,6 +74,7 @@ export function useDesk({ level, base, front, wantsDone, call, onCommand, onAske
   const [sentence, setSentence] = useState<SentenceActor>()
   const turn = useActorRef(turnMachine, { input: { base, onSight: sights.tell, lend: call?.lend, hint: hintNow } })
   const resting = useSelector(turn, (snapshot) => snapshot.matches('rest'))
+  const isShowing = useSelector(turn, (snapshot) => snapshot.matches('working') && snapshot.context.source.kind === 'sample')
 
   // Started here and not inside `setSentence`: React may run that twice, and each sentence costs money.
   const write = (read: Read, isWords = isInCall) => {
@@ -104,7 +106,8 @@ export function useDesk({ level, base, front, wantsDone, call, onCommand, onAske
   useEffect(() => holdWhileReading(turn, isKeeping), [turn])
 
   // Everything slow happens before the press, and after the page can be used.
-  useEffect(() => whenIdle(() => void loadHandFinder()), [])
+  // The hand finder is by far the biggest thing here, so it's never fetched beside an example, and what they need first comes first.
+  useEffect(() => (isShowing ? undefined : whenIdle(() => void fetchPacker().then(loadHandFinder))), [isShowing])
   useEffect(() => {
     if (!resting || isInCall) return
     return whenIdle(() => void cameraIsAllowed().then((allowed) => allowed && prepareAhead(base)))

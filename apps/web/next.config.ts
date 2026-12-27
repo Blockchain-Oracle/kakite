@@ -13,6 +13,9 @@ const csp = isDev
   ? contentSecurityPolicy("'unsafe-inline' 'unsafe-eval'")
   : contentSecurityPolicy(INLINE_SCRIPTS, { extra: ['upgrade-insecure-requests'] })
 
+// The hand finder's two big files are kept packed too (packages/core/scripts/hand-files.mjs), for every browser that can unpack them.
+const PACKED = { source: '/hands/:version/:file(.+\\.(?:wasm|task))', has: [{ type: 'header' as const, key: 'accept-encoding', value: '.*\\bbr\\b.*' }] }
+
 const config: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: join(import.meta.dirname, '../..'),
@@ -39,6 +42,9 @@ const config: NextConfig = {
     },
     // Their address holds their version, so they never change.
     { source: '/hands/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+    { source: '/hands/:version/:file(.+\\.(?:wasm|task))', headers: [{ key: 'Vary', value: 'Accept-Encoding' }] },
+    { ...PACKED, headers: [{ key: 'Content-Encoding', value: 'br' }] },
+    { ...PACKED, source: '/hands/:version/:file(.+\\.wasm)', headers: [{ key: 'Content-Type', value: 'application/wasm' }] },
   ],
 }
 
@@ -46,7 +52,7 @@ const docs = readdirSync(join(import.meta.dirname, 'content/docs')).flatMap((fil
 
 config.rewrites = async () => ({
   // Only the pages made ahead of time can run their scripts, so any other name goes straight to "This page doesn't exist".
-  beforeFiles: [{ source: `/docs/:name((?!(?:${docs.join('|')})$)[^.]+)`, destination: '/no-such-page' }],
+  beforeFiles: [{ ...PACKED, destination: '/hands/:version/:file.br' }, { source: `/docs/:name((?!(?:${docs.join('|')})$)[^.]+)`, destination: '/no-such-page' }],
   // Each page of the docs as plain text: /docs/speeds.md
   afterFiles: [{ source: '/docs.md', destination: '/llms.mdx/docs.md' }, { source: '/docs/:path*.md', destination: '/llms.mdx/docs/:path*.md' }],
   fallback: [],

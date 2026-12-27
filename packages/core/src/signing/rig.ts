@@ -3,7 +3,7 @@
 import { fromCallback } from 'xstate'
 import { CameraError, type CameraTrouble, type Picture, cameraIsAllowed, openCamera, playClip } from './camera'
 import { type Failure, SigningError, type Words } from './contract'
-import { followHands } from './hands'
+import { followHands, hasHandFinder } from './hands'
 import { type Line, takeLine } from './line'
 import { startRecording } from './recording'
 import { type Help, type Sight, watchHands } from './watch'
@@ -111,6 +111,8 @@ export const rig = fromCallback<RigOrder, RigInput>(({ input, receive, sendBack 
 })
 
 function watch(picture: Picture, input: RigInput, report: (event: RigReport) => void, later: (work: () => void) => void) {
+  // An example ends by itself, so its hands are followed only if that costs nothing. Fetching the finder now would hold up the reading.
+  if (input.source.kind === 'sample' && !hasHandFinder()) return
   const judge = watchHands(performance.now())
   let help: Help | undefined
   let seen: boolean | undefined

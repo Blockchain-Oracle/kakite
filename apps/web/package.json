@@ -2,7 +2,7 @@
   "name": "@app/web",
   "private": true,
   "type": "module",
-  "scripts": { "files": "node ../../packages/core/scripts/hand-files.mjs public", "dev": "pnpm files && next dev", "build": "pnpm files && next build && node scripts/csp.ts", "start": "next start", "test": "node --test 'server/**/*.test.ts'", "types": "next typegen && tsc --noEmit" },
+  "scripts": { "files": "node ../../packages/core/scripts/hand-files.mjs public --packed", "dev": "pnpm files && next dev", "build": "pnpm files && next build && node scripts/csp.ts", "start": "next start", "test": "node --test 'server/**/*.test.ts'", "types": "next typegen && tsc --noEmit" },
   "dependencies": {
     "@app/core": "workspace:*",
     "@app/ui": "workspace:*",

@@ -6,9 +6,13 @@ const TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/m
 
 export const recordingType = () => TYPES.find((type) => MediaRecorder.isTypeSupported(type))
 
+/** What packs a recording. Fetched ahead, because it's wanted at the very moment they finish and wait for their words. */
+export const fetchPacker = () => import('mediabunny').then(() => {}, () => {}) // Asked for again when it's used.
+
 export function startRecording(camera: MediaStreamTrack, videoBitsPerSecond: number = RECORDING_BITS_PER_SECOND) {
   const mimeType = recordingType()
   if (!mimeType) throw new SigningError('bad-video')
+  void fetchPacker()
   const pieces: Blob[] = []
   const recorder = new MediaRecorder(new MediaStream([camera]), {
     mimeType,

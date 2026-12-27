@@ -8,11 +8,14 @@ let finder: Finder | undefined
 // A film is looked through as fast as it goes, by a finder of its own, so signing never has to wait for it.
 let filmFinder: Finder | undefined
 
-/** Safe to call often. The files are about 15 MB, so call it once the page is usable. */
+/** Safe to call often. The files are 9 MB on the way, so call it once the page is usable, and never beside something they're waiting for. */
 export function loadHandFinder(): Promise<boolean> {
   finder ??= startFinder()
   return finder.ready
 }
+
+/** It's here, or on its way. */
+export const hasHandFinder = () => finder !== undefined
 
 function startFinder(isForFilm = false): Finder {
   const worker = new Worker(new URL('./hands.worker.ts', import.meta.url), { type: 'module', name: 'hands' })
