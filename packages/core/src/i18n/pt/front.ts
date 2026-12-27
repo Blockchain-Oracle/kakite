@@ -1,0 +1,26 @@
+import type { FrontWords } from '../front'
+
+export const pt: FrontWords = {
+  open: 'Responder uma mensagem',
+  title: 'O que você está respondendo?',
+  paste: 'Cole o que escreveram, ou uma imagem',
+  use: 'Usar isto',
+  file: 'Foto ou arquivo',
+  window: 'Mostrar uma janela',
+  example: 'Sem mensagem? Use a nossa',
+  goes: 'Vai para a OpenAI, que descobre o que a pessoa quer. Nós não guardamos.',
+  opening: 'Lendo o que está escrito',
+  looking: 'Vendo o que a pessoa quer',
+  cancel: 'Cancelar',
+  replies: 'Ou use uma destas',
+  signIt: 'Me diga em sinais',
+  signReply: (text) => `Me diga isto em sinais: ${text}`,
+  all: 'Ler tudo',
+  stop: 'Parar de responder a isto',
+  empty: 'Sinalize sua resposta, ou pergunte algo.',
+  borrowed: (pieces) => `${new Intl.ListFormat('pt').format(pieces.map((piece) => `“${piece}”`))} ${pieces.length === 1 ? 'vem da mensagem deles. Você não sinalizou isso.' : 'vêm da mensagem deles. Você não sinalizou isso.'}`,
+  fromThere: 'Está escrito no que você está respondendo.',
+  drop: 'Solte um vídeo para ler, ou uma imagem do que você está respondendo',
+  closed: 'Esta janela não pode ser lida.',
+  round: 'Marcar em volta',
+}
