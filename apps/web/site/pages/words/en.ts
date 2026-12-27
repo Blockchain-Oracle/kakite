@@ -91,7 +91,7 @@ export const en = {
       read: { ask: 'Have a letter signed to you', lines: ['Paste it, or take a photo of it, on the page Read to me. Press a word to see what it means.'] },
       captions: { ask: 'Put English under a video', lines: ['Choose a video you’ve signed. Check each line, then save it with the words on it, or save the words as their own file.'] },
       calls: { ask: 'Use it in a call', lines: ['Open Calls, choose the call’s tab or your microphone, and press Allow. What they say is written. Sign your answer, and paste it or have it said aloud.', 'Tell the others first. In some places you have to.'] },
-      language: { ask: 'Send it in another language', lines: ['Sign it, then press Another language under the sentence. Your English stays above it, so you can check.'] },
+      language: { ask: 'Send it in another language', lines: ['Sign it. Press More under the sentence, then choose the language at Write it in. Your English stays above it, so you can check.'] },
       phone: { ask: 'Keep it on your phone', lines: ['iPhone: press Share, then Add to Home Screen. Android: press the three dots, then Add to Home screen.'] },
       keys: { ask: 'Use the keys on the Mac', lines: ['Option and Space: sign, and it’s written where you were typing.', 'Shift, Option and Space: ask something, have it done, or have the words you selected signed to you.'] },
       forget: { ask: 'Delete what it knows', lines: ['Open What you signed. Delete one line, one day, or everything. It’s gone from this device, and it was never anywhere else on our side.'] },

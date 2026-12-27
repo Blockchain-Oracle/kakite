@@ -87,7 +87,7 @@ export const fr: SiteWords = {
       read: { ask: 'Voir une lettre en signes', lines: ['Collez-la, ou prenez-la en photo, sur la page Lire en signes. Appuyez sur un mot pour voir ce qu’il veut dire.'] },
       captions: { ask: 'Mettre l’anglais sous une vidéo', lines: ['Choisissez une vidéo que vous avez signée. Vérifiez chaque ligne, puis enregistrez-la avec les mots dessus, ou enregistrez les mots dans leur propre fichier.'] },
       calls: { ask: 'L’utiliser pendant un appel', lines: ['Ouvrez Appels, choisissez l’onglet de l’appel ou votre micro, et autorisez. Ce qu’on dit s’écrit. Signez votre réponse, puis collez-la ou faites-la dire à voix haute.', 'Prévenez d’abord les autres. À certains endroits, c’est obligatoire.'] },
-      language: { ask: 'L’envoyer dans une autre langue', lines: ['Signez, puis choisissez la langue sous la phrase. Votre anglais reste au-dessus, pour vérifier.'] },
+      language: { ask: 'L’envoyer dans une autre langue', lines: ['Signez. Appuyez sur Plus sous la phrase, puis choisissez la langue à L’écrire en. Votre anglais reste au-dessus, pour vérifier.'] },
       phone: { ask: 'Le garder sur votre téléphone', lines: ['iPhone : appuyez sur Partager, puis Sur l’écran d’accueil. Android : appuyez sur les trois points, puis Ajouter à l’écran d’accueil.'] },
       keys: { ask: 'Utiliser les touches sur le Mac', lines: ['Option et Espace : vous signez, et c’est écrit là où vous écriviez.', 'Majuscule, Option et Espace : posez une question, faites faire quelque chose, ou voyez en signes le texte sélectionné.'] },
       forget: { ask: 'Supprimer ce qu’il sait', lines: ['Ouvrez Ce que vous avez signé. Supprimez une ligne, un jour, ou tout. C’est effacé de cet appareil, et nous ne l’avons jamais eu.'] },

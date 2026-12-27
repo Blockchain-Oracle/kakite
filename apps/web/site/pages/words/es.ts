@@ -87,7 +87,7 @@ export const es: SiteWords = {
       read: { ask: 'Ver una carta en señas', lines: ['Pégala, o tómale una foto, en la página Léemelo. Presiona una palabra para ver qué significa.'] },
       captions: { ask: 'Poner el inglés debajo de un video', lines: ['Elige un video en el que haces señas. Revisa cada línea y guárdalo con las palabras encima, o guarda las palabras en su propio archivo.'] },
       calls: { ask: 'Usarlo en una llamada', lines: ['Abre Llamadas, elige la pestaña de la llamada o tu micrófono, y presiona Permitir. Lo que dicen queda escrito. Responde en señas, y pega tu respuesta o haz que se diga en voz alta.', 'Avísales antes a los demás. En algunos lugares es obligatorio.'] },
-      language: { ask: 'Mandarlo en otro idioma', lines: ['Haz señas y elige el idioma debajo de la frase. Tu inglés se queda arriba, para que lo revises.'] },
+      language: { ask: 'Mandarlo en otro idioma', lines: ['Haz señas. Presiona Más debajo de la frase y elige el idioma en Escribirlo en. Tu inglés se queda arriba, para que lo revises.'] },
       phone: { ask: 'Tenerlo en tu teléfono', lines: ['iPhone: presiona Compartir y luego Agregar a inicio. Android: presiona los tres puntos y luego Agregar a la pantalla principal.'] },
       keys: { ask: 'Usar las teclas en la Mac', lines: ['Opción y Espacio: haces señas, y queda escrito donde estabas escribiendo.', 'Mayúsculas, Opción y Espacio: preguntas algo, lo mandas hacer, o ves en señas el texto que seleccionaste.'] },
       forget: { ask: 'Borrar lo que sabe', lines: ['Abre Lo que dijiste en señas. Borra una línea, un día o todo. Desaparece de este dispositivo, y nosotros nunca lo tuvimos.'] },

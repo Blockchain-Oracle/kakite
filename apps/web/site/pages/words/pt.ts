@@ -87,7 +87,7 @@ export const pt: SiteWords = {
       read: { ask: 'Ver uma carta em sinais', lines: ['Cole, ou tire uma foto, na página Ler em sinais. Aperte uma palavra para ver o que ela quer dizer.'] },
       captions: { ask: 'Pôr o inglês embaixo de um vídeo', lines: ['Escolha um vídeo que você sinalizou. Confira cada linha e salve com as palavras por cima, ou salve as palavras em um arquivo próprio.'] },
       calls: { ask: 'Usar em uma chamada', lines: ['Abra Chamadas, escolha a aba da chamada ou o microfone, e permita. O que dizem fica escrito. Sinalize a resposta, e cole ou faça ela ser dita em voz alta.', 'Avise os outros antes. Em alguns lugares é obrigatório.'] },
-      language: { ask: 'Mandar em outro idioma', lines: ['Sinalize e escolha o idioma embaixo da frase. O seu inglês fica em cima, para você conferir.'] },
+      language: { ask: 'Mandar em outro idioma', lines: ['Sinalize. Aperte Mais embaixo da frase e escolha o idioma em Escrever em. O seu inglês fica em cima, para você conferir.'] },
       phone: { ask: 'Deixar no seu celular', lines: ['iPhone: aperte Compartilhar e depois Adicionar à Tela de Início. Android: aperte os três pontos e depois Adicionar à tela inicial.'] },
       keys: { ask: 'Usar as teclas no Mac', lines: ['Option e Espaço: você sinaliza, e fica escrito onde você estava escrevendo.', 'Shift, Option e Espaço: pergunte algo, peça para fazer, ou veja em sinais o texto que você selecionou.'] },
       forget: { ask: 'Apagar o que ele sabe', lines: ['Abra O que você sinalizou. Apague uma linha, um dia ou tudo. Some deste aparelho, e nós nunca tivemos uma cópia.'] },
