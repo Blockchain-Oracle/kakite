@@ -15,3 +15,6 @@ CLAUDE.md
 .DS_Store
 .env
 .env.*
+
+# Copied from packages/core/hand-files and node_modules before every build.
+apps/*/public/hands/

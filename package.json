@@ -5,13 +5,16 @@
   "packageManager": "pnpm@11.24.0",
   "engines": { "node": ">=24.18 <25" },
   "scripts": {
-    "dev": "pnpm --filter @app/web dev",
+    "dev": "scripts/with-keys.sh pnpm --filter @app/web dev",
     "dev:mac": "pnpm --filter @app/desktop dev",
     "lint": "oxlint --deny-warnings",
     "types": "pnpm -r --parallel run types",
-    "check": "pnpm lint && pnpm types",
+    "test": "pnpm -r --parallel run test",
+    "check": "pnpm lint && pnpm types && pnpm test",
     "build": "pnpm --filter @app/web build && pnpm --filter @app/desktop build",
-    "ship": "scripts/ship.sh"
+    "ship": "scripts/ship.sh",
+    "ship:mac": "scripts/ship-mac.sh",
+    "ship:settings": "scripts/live-settings.sh"
   },
   "devDependencies": {
     "oxlint": "catalog:",

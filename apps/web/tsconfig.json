@@ -6,6 +6,7 @@
     "types": ["node"],
     "incremental": true,
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./*"] }
   },

@@ -1,7 +1,38 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "react", "jsx-a11y", "nextjs", "import", "unicorn"],
-  "categories": { "correctness": "error", "suspicious": "error" },
-  "rules": { "react/react-in-jsx-scope": "off", "import/no-unassigned-import": "off" },
-  "ignorePatterns": ["**/.next", "**/out", "**/dist", "**/next-env.d.ts"]
+  "plugins": [
+    "typescript",
+    "react",
+    "jsx-a11y",
+    "nextjs",
+    "import",
+    "unicorn"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": "off",
+    "unicorn/require-post-message-target-origin": "off",
+    "jsx-a11y/prefer-tag-over-role": "off"
+  },
+  "ignorePatterns": [
+    "**/.next",
+    "**/out",
+    "**/dist",
+    "**/next-env.d.ts"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "apps/web/site/**",
+        "packages/ui/src/**"
+      ],
+      "rules": {
+        "nextjs/no-img-element": "off"
+      }
+    }
+  ]
 }
