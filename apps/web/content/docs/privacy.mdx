@@ -11,12 +11,13 @@ This page is for people who build. The version for everyone is [Privacy](/privac
 | A recording | Through our server to Sign-Speak | With us 5 minutes. With them, their rules |
 | The English | To OpenAI, to be tidied and to pick out what’s worth remembering | Up to 30 days with them. We ask them not to store it, and keep nothing |
 | What’s in front of you | To OpenAI when you press the key, and again with your sentence. On a Mac, only if you turned it on | As above |
-| A letter | To Sign-Speak, to be signed. A photo of one goes to OpenAI first | Their rules |
+| A letter | To Sign-Speak, to be signed, and to OpenAI to put it in short. A photo is read by OpenAI first | Their rules |
 | Everything you signed, and your videos | Kept in your browser or on your Mac | Until you delete it |
 | What it remembers | Kept in the same place. A few lines go to OpenAI with a sentence they fit | Until you delete it |
 | A call’s sound | To Sign-Speak while you listen | We never save it |
 | A call’s words | To OpenAI for the notes, and to pick out what’s worth remembering | As with the English |
 | Your mail and calendar, on a Mac | To OpenAI, only if you turned them on | As with the English |
+| An [app you connect](/docs/apps) | Composio holds the permission and passes on what you ask for. What’s needed for your sentence goes to OpenAI. Your password goes only to the app | Composio: a record for up to a year. OpenAI: as with the English. Us: which app and whose account, until you disconnect |
 | How much you’ve used | Our server, under the code in your cookie and one made from your address | 31 days |
 
 “As signed” skips the tidying. The sentence still goes to OpenAI if you ask for something to be done, or while *Remember what matters* is on.
@@ -26,6 +27,7 @@ This page is for people who build. The version for everyone is [Privacy](/privac
 ## How that’s kept true
 
 - **No accounts.** A signed cookie tells one browser from another. It holds no name. <Code at="apps/web/server/access.ts" />
+- **A connection is tied to one browser** and can’t be finished in another. A page on another site can’t press for you. <Code at="apps/web/server/connected/apps.ts" />
 - **Nothing you sign is logged.** Our logs have the kind of request, a status and a code. <Code at="apps/web/server/sign-speak.ts" />
 - **Sound is taken out of your videos** on your device, and our server refuses a clip that still has any. <Code at="packages/core/src/signing/passage.ts" />
 - **The camera has to be allowed twice:** once by you on our page, after reading the above, and once by the browser.

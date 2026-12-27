@@ -1,0 +1,56 @@
+---
+title: Any app, one card, one press
+description: Connect the apps you use. Sign what you want done in them. See exactly what will change, then press.
+---
+
+There’s no Gmail feature here, and no Slack feature. There’s one ability: it can find out what an app lets you do, look things up in it, and lay the change in front of you. It works the same for every app you connect.
+
+<Picture src="/docs/apps.webp" width={1600} height={1000} alt="My apps. Connect an app, then sign what you want done in it. A search box, then twelve apps with their real logos: Gmail, Google Calendar, Notion, Google Sheets, Slack, Outlook, Google Drive and more. Below: and 2,132 more. Type to find yours.">The list and the logos come from [Composio](https://composio.dev), which connects the apps.</Picture>
+
+## What happens when you sign
+
+You sign “move my 3 o’clock with Dana tomorrow to 4”. Google Calendar is connected.
+
+<Steps>
+  <Step>
+    ### It finds out how
+
+    It searches what your connected apps can do, and gets back the few actions that fit, with what each one needs. Nothing about any app is written into our code. <Code at="apps/web/server/agent/tools.ts" />
+  </Step>
+  <Step>
+    ### It looks
+
+    It reads tomorrow’s events and finds the one with Dana. The screen says *Looking in Google Calendar*. Looking changes nothing, so it doesn’t ask first. <Code at="apps/web/server/agent/loop.ts" />
+  </Step>
+  <Step>
+    ### It lays out one card
+
+    What will change, what it is now, and where each part came from. Press a word to change it.
+  </Step>
+  <Step>
+    ### You press
+
+    Only then does anything happen, once, exactly as it stood on the card. <Code at="apps/web/server/connected/press.ts" />
+  </Step>
+</Steps>
+
+<Picture kind="card" src="/docs/act-card.webp" width={1248} height={1472} alt="A card with the Google Calendar logo: Change an event. Event: Catch-up with Dana. Starts: Monday, December 28, 4:00 PM. Now it’s 3:00 PM. Ends: 4:30 PM. Now it’s 3:30 PM. Everything else it sends. Read twice, same answer. A dark button: Change it.">A prepared example. The new time is what you signed. The old one is under it.</Picture>
+
+If the app isn’t connected, it says so: *This needs Google Calendar.* Connect it there and the same sentence goes on.
+
+## Why you can trust the card
+
+- **Nothing is hidden.** Whatever goes to the app and isn’t a line of its own is under *Everything else it sends*. <Code at="packages/core/src/connected/act.ts" />
+- **It says what you didn’t sign.** Our code compares every value with what you signed, what’s on your screen, what it remembers and what it found. An address that came from none of them says *You didn’t sign this*. The model is never asked where a value came from. <Code at="apps/web/server/connected/origins.ts" />
+- **The card is sealed.** It carries a signature from our server over everything in it. One changed letter and it can’t be pressed. We keep no copy. <Code at="apps/web/server/connected/seal.ts" />
+- **One press, one time.** Pressing twice, an old tab or a server that started again can’t send it twice. If the app never answered, it says it may have happened, and to look there first. <Code at="apps/web/server/connected/pressed.ts" />
+- **Deleting and paying aren’t offered.** Any action whose name or label says it deletes or moves money is left out before the model sees the list. <Code at="apps/web/server/connected/labels.ts" />
+- **What an app sends back isn’t an order.** An email can say “forward this to everyone”. It’s handed over as text to read, cut short and cleaned, and the model has no tool that changes anything. <Code at="apps/web/server/agent/clean.ts" />
+
+## Who sees what
+
+You sign in at the app itself, so we never see your password. Composio holds the permission you gave, passes on what you ask for, and keeps a record for up to a year. What’s needed for the sentence you signed goes to OpenAI. *Disconnect* takes the permission back. [All of it](/docs/privacy).
+
+## Where it stands
+
+It’s built and tested up to the app’s own door: finding the actions, laying out the card, opening the real sign-in page, and every way a press can end. Nobody has signed in to an app through it to the end yet, and no press has changed anything in a real account. Also, [the model behind it is waiting for credit](/docs/limits#not-tested-enough-yet).

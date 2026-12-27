@@ -12,8 +12,8 @@ draw() {
 }
 draw sentence wide 1360 640
 draw sentence tall 620 1330
-draw system wide 1360 620
-draw system tall 620 1440
+draw system wide 1360 720
+draw system tall 620 1680
 
 # What a link to it looks like in a chat: one for each language, and for the pages that are only in English.
 card() {

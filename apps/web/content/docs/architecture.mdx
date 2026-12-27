@@ -3,7 +3,7 @@ title: How it’s built
 description: One set of screens for the web, the phone and the Mac. One small server. Your things stay with you.
 ---
 
-<Drawing name="system" alt="What goes where. On your device: finding your hands, everything you signed and your videos, what it remembers and your words, and comparing the two readings. Your picture goes live to Sign-Speak, which reads signing, signs to you, hears a call and speaks your answer, and translates. A recording goes to our server, which holds it for 5 minutes, keeps the keys, counts what’s used and never logs what was signed. Our server has Sign-Speak read it again, and sends words to OpenAI." wide={[1360, 620]} tall={[620, 1440]} />
+<Drawing name="system" alt="What goes where. On your device: finding your hands, everything you signed and your videos, what it remembers and your words, and comparing the two readings. Your picture goes live to Sign-Speak, which reads signing, signs to you, hears a call and speaks your answer, and translates. A recording goes to our server, which holds it for 5 minutes, keeps the keys, counts what’s used and never logs what was signed. Our server has Sign-Speak read it again, and sends words to OpenAI. When you press, it changes something in an app you connected." wide={[1360, 720]} tall={[620, 1680]} />
 
 ## The parts
 
@@ -17,6 +17,10 @@ description: One set of screens for the web, the phone and the Mac. One small se
 ## Decisions that shaped it
 
 **One shape for every answer.** The interpreter gets one kind of question and gives one of a few kinds of answer, checked at both ends. A new ability is a new kind of answer, and the web, the phone and the Mac all get it. <Code at="packages/core/src/mind/contract.ts" />
+
+**The model can look, and only a person can change.** It has three tools: find an action, look in an app, and ask your device for a few lines. What it wants done becomes a sealed card, and the press goes from you to the app without passing the model again. <Code at="apps/web/server/agent/agent.ts" /> <Code at="apps/web/server/connected/press.ts" />
+
+**No app is written in by hand.** The actions, their fields and the logos are looked up when they’re needed, so a new app needs no new code. <Code at="apps/web/server/connected/catalogue.ts" />
 
 **Signing is a state machine.** Opening, signing, reading, checking, and every way each can fail. There’s no way into a state that isn’t drawn. <Code at="packages/core/src/signing/turn.ts" /> <Code at="packages/core/src/signing/sentence.ts" />
 

@@ -7,7 +7,7 @@
   Sign it once, roughly. Your computer writes it in good English, or does it.
 </p>
 <p align="center">
-  <b><a href="https://kakite.84.46.247.92.sslip.io/try">Open the app</a> · <a href="https://kakite.84.46.247.92.sslip.io/demo">Try it in eight steps</a> · <a href="https://kakite.84.46.247.92.sslip.io/docs">Docs</a> · <a href="https://kakite.84.46.247.92.sslip.io/pitch">Why we made it</a></b>
+  <b><a href="https://kakite.84.46.247.92.sslip.io/try">Open the app</a> · <a href="https://kakite.84.46.247.92.sslip.io/demo">See it in a minute</a> · <a href="https://kakite.84.46.247.92.sslip.io/docs">Docs</a> · <a href="https://kakite.84.46.247.92.sslip.io/pitch">Why we made it</a></b>
 </p>
 
 For Deaf people who would rather sign than write English. You sign in American Sign Language to your own camera. Sign-Speak’s IRIS 5 reads it, twice. A few seconds later the sentence is where you were typing, or the reminder is ready to add. The same app signs letters to you, puts English under your signed videos, and captions a call you can answer with your hands. It works on the web, on a phone, and in every app on a Mac.
@@ -22,11 +22,12 @@ For Deaf people who would rather sign than write English. You sign in American S
 | **Who it’s for** | Deaf people whose first language is ASL and whose second is English |
 | **Sign-Speak API** | Live reading, reading recordings, signing as films and live, speech to text, text to speech, translation, hints, feedback, usage. [All of it, with the code](#built-on-sign-speak) |
 | **Why you can trust it** | Two of Sign-Speak’s readers look at every sentence. If a “not”, a day, a number or a name differs, you see both and pick. [compare.ts](packages/core/src/signing/compare.ts) |
-| **Who presses** | You. No message goes out and no task is done without it. [contract.ts](packages/core/src/mind/contract.ts) |
+| **Your own apps** | Connect Gmail, Google Calendar, Slack, Notion or any of about 2,100 others. It finds the action itself: no app is written in by hand. [catalogue.ts](apps/web/server/connected/catalogue.ts). Not tried in a real account yet: [limits](#honest-limits) |
+| **Who presses** | You. No message goes out and no task is done without it. The card you see is sealed, and only that card can be pressed. [press.ts](apps/web/server/connected/press.ts) |
 | **Where your things are** | On your own device: what you signed, your videos and what it remembers. No accounts. [What goes where](apps/web/content/docs/privacy.mdx) |
 | **Languages** | Reads ASL. Screens in English, Spanish, French and Portuguese |
-| **Size** | About 47,000 lines of TypeScript, Swift and CSS, tests included. First commit December 24, 2026 |
-| **Try it** | [Eight steps](https://kakite.84.46.247.92.sslip.io/demo). You don’t need to know how to sign, and you don’t need a camera |
+| **Size** | About 53,000 lines of TypeScript, Swift and CSS, tests included. First commit December 24, 2026 |
+| **Try it** | [A one-minute tour, then eight things to press](https://kakite.84.46.247.92.sslip.io/demo). You don’t need to know how to sign, and you don’t need a camera |
 
 **Reviewing with an AI assistant?** Give it this README and [`llms-full.txt`](https://kakite.84.46.247.92.sslip.io/llms-full.txt), the whole documentation as one text file ([`llms.txt`](https://kakite.84.46.247.92.sslip.io/llms.txt) is the index). Every claim below links to the code that does it. [Everything Kakite does](#everything-kakite-does) and [Under the hood](#under-the-hood) are the full reference, and the [code map](#code-map) says where each piece is.
 
@@ -42,10 +43,10 @@ Hearing people got a way round the keyboard years ago. They talk. When 23 Deaf p
 
 Press a key, sign, press again. What comes back isn’t your signs in a row. It’s what you meant, to the person you’re answering.
 
-<p align="center"><img src="apps/web/public/docs/mac-borrowed.webp" width="760" alt="Kakite hanging from the top of a Mac. Above: Sam wants to meet tomorrow at 3. Below: Yes, I can come tomorrow at 3, with tomorrow and 3 marked. A dark button says Put it in Mail."></p>
+<p align="center"><img src="apps/web/public/docs/mac-borrowed.webp" width="760" alt="Kakite hanging from the top of a Mac. Above: Sam wants to meet tomorrow at 3. Dana is coming too. Below: Yes, I can come tomorrow at 3, with tomorrow and 3 marked. A dark button says Put it in Mail."></p>
 
 1. Sam writes: *“Can we meet tomorrow at 3? Dana is coming too.”*
-2. You press **⌥ Space** in Mail. It says what Sam wants, and that Sam needs a yes or no.
+2. You press **⌥ Space** in Mail. Sam’s message stands there, with three answers you could use.
 3. You sign **“yes, I can come”**.
 4. It writes **“Yes, I can come tomorrow at 3.”** The day and the time came from Sam’s message, so both are marked, and it says you didn’t sign them.
 5. The second reader agrees: *Read twice, same answer.* You press **⌥ Space** again and it’s in Mail. Sending it is up to you.
@@ -54,13 +55,13 @@ Sign “remind me about this” instead, and the same message becomes a reminder
 
 ## See it work
 
-[**/demo**](https://kakite.84.46.247.92.sslip.io/demo) opens the real product in eight steps, each in the state it talks about: a sentence, a task, a message, a letter, a video, a call, the Mac app, and your own signing. Sign-Speak’s avatar signs for you wherever you’d need to know ASL, through the same live line as a camera.
+[**/demo**](https://kakite.84.46.247.92.sslip.io/demo) starts with a tour that plays by itself for about a minute, made of the product’s own screens with prepared words. Under it are eight things to try in the real product: a sentence, a letter, a call, a task, a message, a video, the Mac app, and your own signing. Sign-Speak’s avatar signs for you wherever you’d need to know ASL, through the same live line as a camera.
 
 ## How it works
 
 <p align="center"><a href="apps/web/content/docs/sentence.mdx"><img src=".github/assets/sentence-wide.png" width="900" alt="One sentence, start to finish. You sign. Sign-Speak reads it live, 1.7 seconds after you stop. OpenAI puts it into good English and our code checks that no day, number or not changed. Meanwhile the recording is read again by Sign-Speak’s careful reader. Our own code compares the two. The same facts: read twice, same answer. Different facts: you see both, and pick. Then you press."></a></p>
 
-<p align="center"><a href="apps/web/content/docs/architecture.mdx"><img src=".github/assets/system-wide.png" width="900" alt="What goes where. On your device: finding your hands, what you signed, your videos, what it remembers, comparing the readings. Your picture goes live to Sign-Speak. A recording goes through our server, which holds it for 5 minutes and keeps the keys. Our server sends words to OpenAI."></a></p>
+<p align="center"><a href="apps/web/content/docs/architecture.mdx"><img src=".github/assets/system-wide.png" width="900" alt="What goes where. On your device: finding your hands, what you signed, your videos, what it remembers, comparing the readings. Your picture goes live to Sign-Speak. A recording goes through our server, which holds it for 5 minutes and keeps the keys. Our server sends words to OpenAI. When you press, it changes something in an app you connected."></a></p>
 
 The drawings are HTML: [sentence](.github/diagrams/sentence.html), [system](.github/diagrams/system.html).
 
@@ -92,22 +93,40 @@ On the web and phone at `/try`, on a Mac with a key. Screens in [packages/ui/src
 | You sign | What comes back | Code |
 |---|---|---|
 | Something to say | Good English, as signed, tidied or polished. In a rewrite you sign the change you want: “shorter”, “friendlier” | [writer.ts](apps/web/server/writer.ts), [rewriter.ts](apps/web/server/rewriter.ts) |
-| A reply to what’s in front of you | The reply, with borrowed days and names marked | [mind.ts](apps/web/server/mind.ts) |
-| A question about it | A short answer from what it says | [mind.ts](apps/web/server/mind.ts) |
-| “Remind me to call the bank on Friday at 3” | A card that says exactly what will happen, then a reminder or a calendar event | [planner.ts](apps/web/server/planner.ts), [calendar.ts](packages/core/src/doing/calendar.ts) |
-| A message to someone, a website, a form to fill in | Each ready to press, never sent for you | [contract.ts](packages/core/src/mind/contract.ts) |
+| A reply to what’s in front of you | The reply, with borrowed days and names marked | [agent.ts](apps/web/server/agent/agent.ts) |
+| A question about it | A short answer from what it says | [finish.ts](apps/web/server/agent/finish.ts) |
+| “Remind me to call the bank on Friday at 3” | A card that says exactly what will happen, then a reminder or a calendar event | [things.ts](apps/web/server/things.ts), [calendar.ts](packages/core/src/doing/calendar.ts) |
+| “Move my 3 o’clock with Dana to 4, and tell Dana” | It looks in the apps you connected, then lays out one card with what will change and what it is now | [tools.ts](apps/web/server/agent/tools.ts), [act-card.tsx](packages/ui/src/doing/act-card.tsx) |
+| Something for an app you haven’t connected | “This needs Slack.” Connect it, and the same sentence goes on | [ask-first.tsx](packages/ui/src/signing/ask-first.tsx) |
+| A website, a form to fill in | Each ready to press, never sent for you | [contract.ts](packages/core/src/mind/contract.ts) |
 | “When is the next eclipse?” | An answer from the web, with its sources | [finder.ts](apps/web/server/finder.ts) |
 | “What did Sam say about the room?” | An answer from what you kept, with where it’s from | [find.ts](packages/core/src/memory/find.ts) |
-| Something that could mean two opposite things | A question back: “Which day is no good?” | [mind.ts](apps/web/server/mind.ts) |
+| Something that could mean two opposite things | A question back: “Which day is no good?” | [rules.ts](apps/web/server/agent/rules.ts) |
 
 Also: your sentence in another written language, or signed back to you. Short cuts such as “my address”, names it should expect, and your own ways to write, each with its own key on a Mac ([mine](packages/core/src/mine)).
 
 </details>
 
 <details>
+<summary><b>My apps</b>: connect any app, and sign what you want done in it</summary>
+
+Find an app at `/apps`, by its real logo and name, and sign in at the app itself. We never see the password. [Composio](https://composio.dev) holds the permission and makes the calls. From then on a sentence can look things up there and lay out a change. *Disconnect* takes the permission back.
+
+| Part | What it does | Code |
+|---|---|---|
+| The list | Apps and logos come from Composio while it runs. None is in our code | [catalogue.ts](apps/web/server/connected/catalogue.ts) |
+| What an action may do | Looking runs at once, changing waits for a press, deleting and paying aren’t offered | [labels.ts](apps/web/server/connected/labels.ts) |
+| The card | Every value, the old one beside it, and which parts you didn’t sign | [act.ts](packages/core/src/connected/act.ts), [origins.ts](apps/web/server/connected/origins.ts) |
+| The press | Once, exactly as it stood on the card. If the app didn’t answer, it says it may have happened | [press.ts](apps/web/server/connected/press.ts), [pressed.ts](apps/web/server/connected/pressed.ts) |
+
+[docs](apps/web/content/docs/apps.mdx)
+
+</details>
+
+<details>
 <summary><b>Read to me</b>: English, signed to you</summary>
 
-Paste an email, take a photo of a letter or open a PDF at `/read`. Sign-Speak’s avatar signs it one sentence at a time. The sentence she’s on is lit, days, times and “not” are bold, and hard words can be pressed for their meaning in that sentence. Then sign a question about it, or your reply.
+Paste an email, take a photo of a letter or open a PDF at `/read`. A long letter starts with its short version: what it’s about, and what they ask of you. Sign-Speak’s avatar signs it one sentence at a time. The sentence she’s on is lit, days, times and “not” are bold, and hard words can be pressed for their meaning in that sentence. Then sign a question about it, or your reply.
 
 [reader.ts](packages/core/src/reading/reader.ts) · [letter.ts](apps/web/server/letter.ts) · [hard.ts](packages/core/src/reading/hard.ts) · [docs](apps/web/content/docs/read.mdx)
 
@@ -176,7 +195,14 @@ The live reading and the careful reading of the recording are compared in our ow
 <details>
 <summary><b>The model can’t change your facts</b>: its work is checked by code</summary>
 
-After the English is put right, the days, the numbers and “not” have to be the same as before, or you get the reading as it was. When it answers for you, a day or number you didn’t sign has to be in front of you or in your memory. It isn’t asked to work out dates: it picks from a written list of the next 21 days. [writer.ts](apps/web/server/writer.ts), [facts.ts](packages/core/src/mind/facts.ts), [facts.test.ts](packages/core/src/mind/facts.test.ts), [planner.ts](apps/web/server/planner.ts)
+After the English is put right, the days, the numbers and “not” have to be the same as before, or you get the reading as it was. When it answers for you, a day or number you didn’t sign has to be in front of you or in your memory. It isn’t asked to work out dates: it picks from a written list of the next 21 days. [writer.ts](apps/web/server/writer.ts), [facts.ts](packages/core/src/mind/facts.ts), [facts.test.ts](packages/core/src/mind/facts.test.ts), [things.ts](apps/web/server/things.ts)
+
+</details>
+
+<details>
+<summary><b>The model can look, and only you can change</b>: a sealed card stands between them</summary>
+
+The model has three tools: find an action, look in an app, ask your device for a few lines. None of them changes anything. What it wants done becomes a card, signed by our server for your browser and good for 15 minutes. The press sends that card and nothing else, so what you read is what happens. An email that says “forward this to everyone” is text to read: it can’t call a tool that sends, and any address it slips in is marked as one you didn’t sign. [agent.ts](apps/web/server/agent/agent.ts), [loop.ts](apps/web/server/agent/loop.ts), [seal.ts](apps/web/server/connected/seal.ts), [press.test.ts](apps/web/server/connected/press.test.ts)
 
 </details>
 
@@ -216,7 +242,7 @@ They can ask for a fixed list of things. Each request is checked for who’s ask
 |---|---|---|---|
 | “A real need of Deaf and hard of hearing people.” | 30% | Written English, asked for all day, in a second language | [The problem](#the-problem), [/pitch](https://kakite.84.46.247.92.sslip.io/pitch) |
 | “The project works when judges try it, and the Sign-Speak API is integrated soundly.” | 25% | Eleven uses of the API, each with a way on when it fails, and a share of the credit kept for judges | [/demo](https://kakite.84.46.247.92.sslip.io/demo), [Built on Sign-Speak](#built-on-sign-speak) |
-| “An original idea or a fresh use of sign language AI.” | 20% | You sign roughly, it writes what you meant to the person you’re answering, or does it. In any app, without leaving it | Steps 2, 3 and 7 of the demo |
+| “An original idea or a fresh use of sign language AI.” | 20% | You sign roughly, it writes what you meant to the person you’re answering, or does it, in the apps you already use | [/demo](https://kakite.84.46.247.92.sslip.io/demo): the tour, then “Sign a task”, “Answer a message” and “Use it over your Mac apps” |
 | “The project is usable and accessible for the people it is built for.” | 15% | Consent and help are signed. Keyboard alone, reduced motion, 200% zoom, short plain English, four languages | [/accessibility](https://kakite.84.46.247.92.sslip.io/accessibility) |
 | “The video shows the project working and makes clear the problem it solves.” | 10% | The real product, start to finish | The film in our entry |
 
@@ -229,9 +255,9 @@ They can ask for a fixed list of things. Each request is checked for who’s ask
 
 ## Proof
 
-- **138 tests** in two suites, over the parts where a mistake would hurt: comparing readings, keeping facts, cutting videos, memory, dates, limits. `pnpm test` runs them, and [CI](.github/workflows/ci.yml) runs them with lint, types and both builds.
+- **199 tests** in two suites, over the parts where a mistake would hurt: comparing readings, keeping facts, sealing and pressing a card, cutting videos, memory, dates, limits. `pnpm test` runs them, and [CI](.github/workflows/ci.yml) runs them with lint, types and both builds.
 - **Measured, with our misses:** [speeds](apps/web/content/docs/speeds.mdx). Final words 1.7 seconds after you stop, median of 41 live turns. “Sign now” takes 3.0 seconds the first time, over our own target of 2.5.
-- **67 written situations** for the interpreter: [mind-check.mjs](scripts/mind-check.mjs).
+- **73 written situations** for the interpreter: [mind-check.mjs](scripts/mind-check.mjs). They wait for the live model: [limits](#honest-limits).
 
 ## Code map
 
@@ -239,6 +265,8 @@ They can ask for a fixed list of things. Each request is checked for who’s ask
 apps/web          Next.js: the site, the web app, the server, the docs
   app/            pages and API routes
   server/         keys, Sign-Speak, OpenAI, limits
+    agent/        what you signed becomes words, an answer or a card
+    connected/    the apps you connect: the list, the card's seal, the press
   site/           landing page, site pages, /demo and /pitch
   content/docs/   the docs, as text
 apps/desktop      Electron: the Mac app
@@ -250,7 +278,7 @@ scripts           live checks, films, shipping
 .github           CI, and the drawings with their sources
 ```
 
-Read these first: [compare.ts](packages/core/src/signing/compare.ts), [turn.ts](packages/core/src/signing/turn.ts), [sentence.ts](packages/core/src/signing/sentence.ts), [mind.ts](apps/web/server/mind.ts), [sign-speak.ts](apps/web/server/sign-speak.ts), [place.ts](apps/desktop/src/main/place.ts).
+Read these first: [compare.ts](packages/core/src/signing/compare.ts), [turn.ts](packages/core/src/signing/turn.ts), [sentence.ts](packages/core/src/signing/sentence.ts), [agent.ts](apps/web/server/agent/agent.ts), [press.ts](apps/web/server/connected/press.ts), [sign-speak.ts](apps/web/server/sign-speak.ts), [place.ts](apps/desktop/src/main/place.ts).
 
 ## Run it yourself
 
@@ -266,6 +294,7 @@ To run it, put a [Sign-Speak](https://www.sign-speak.com) key and an [OpenAI](ht
 ```bash
 SIGN_SPEAK_KEY_DEV=…
 OPENAI_KEY_APP=…
+COMPOSIO_API_KEY=…   # only for connecting apps
 ```
 
 ```bash
@@ -283,6 +312,7 @@ KAKITE_SERVER=http://localhost:3000 pnpm dev:mac
 | `SIGN_SPEAK_KEY_PUBLIC` | Signing, for everyone |
 | `SIGN_SPEAK_KEY_JUDGE`, `JUDGE_CODE` | A second key with its own limit, for people with the pass |
 | `OPENAI_KEY_APP` | Good English, tasks, answers and memory. Without it you get the words as signed |
+| `COMPOSIO_API_KEY` | Connecting apps. Without it, *My apps* says they can’t be connected right now |
 | `DATA_DIR` | The folder for the one small database |
 
 ## Honest limits
@@ -291,7 +321,8 @@ KAKITE_SERVER=http://localhost:3000 pnpm dev:mac
 - Names come out wrong. Always look at one before you send it.
 - About two and a half minutes of signing a day for each visitor. The API account has 10 hours in 30 days.
 - Tested with practice clips and Sign-Speak’s avatar. We need more Deaf signers in front of real cameras.
-- The interpreter was walked with prepared answers. Its 67 situations haven’t been run on the live model yet.
+- The interpreter was walked with prepared answers. Its 73 situations haven’t been run on the live model yet.
+- Nobody has signed in to an app through *My apps* to the end yet, and no press has changed anything in a real account. We tested up to the app’s own sign-in page, and every ending with prepared answers.
 - Not for emergencies, health, police, court or money matters.
 
 The full list, with what we chose not to build, is in [What it can’t do yet](apps/web/content/docs/limits.mdx).
