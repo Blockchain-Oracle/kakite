@@ -103,6 +103,7 @@ export const es: SigningWords = {
     'camera-busy': { what: 'Otra app está usando tu cámara.', fix: 'Ciérrala allí y vuelve a pulsar «Hacer señas».' },
     'camera-lost': { what: 'Tu cámara se detuvo.', fix: 'Mira que esté conectada y vuelve a pulsar «Hacer señas».' },
     'cannot-film': { what: 'Este navegador no puede grabarte.', fix: 'Abre esta página en Chrome, Edge, Safari o Firefox.' },
+    'film-lost': { what: 'Nuestro ejemplo no cargó.', fix: 'Prueba otra vez, o pulsa «Hacer señas» y hazlo tú.' },
     'other-tab': { what: 'Estás haciendo señas en otra pestaña.', fix: 'Para allí, o sigue aquí.' },
     'nothing-seen': { what: 'No vimos ninguna seña.', fix: 'Mantén las manos dentro de la imagen y repite.' },
     'not-allowed': { what: 'La lectura está apagada por ahora.', fix: 'Todavía puedes escribir y copiar.' },

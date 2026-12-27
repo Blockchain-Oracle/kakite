@@ -1,7 +1,7 @@
 // Everything a turn holds open: the camera, the recording, the live line and the hand finder.
 // One owner, so leaving a turn, for any reason, turns all of it off.
 import { fromCallback } from 'xstate'
-import { CameraError, type CameraTrouble, type Picture, cameraIsAllowed, openCamera, playClip } from './camera'
+import { CameraError, FilmLost, type CameraTrouble, type Picture, cameraIsAllowed, openCamera, playClip } from './camera'
 import { type Failure, SigningError, type Words } from './contract'
 import { followHands, hasHandFinder } from './hands'
 import { type Line, takeLine } from './line'
@@ -31,7 +31,7 @@ export type RigReport =
   | { type: 'words'; words: Words }
   | { type: 'line-lost'; why: Failure }
   | { type: 'clip'; clip?: Blob }
-  | { type: 'trouble'; trouble: CameraTrouble | 'other-tab' }
+  | { type: 'trouble'; trouble: CameraTrouble | 'other-tab' | 'film-lost' }
 
 const LOCK = 'signing'
 const LAST_PICTURE_MS = 80
@@ -101,7 +101,7 @@ export const rig = fromCallback<RigOrder, RigInput>(({ input, receive, sendBack 
     if (order.type === 'drop-line') line?.close()
   })
   run().catch((error: unknown) =>
-    report({ type: 'trouble', trouble: error instanceof CameraError ? error.trouble : 'camera-none' }),
+    report({ type: 'trouble', trouble: error instanceof CameraError ? error.trouble : error instanceof FilmLost ? 'film-lost' : 'camera-none' }),
   )
 
   return () => {

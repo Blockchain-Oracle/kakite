@@ -8,7 +8,7 @@ import { type Failure, SigningError, type Words, isFinal } from './contract'
 import { type RigInput, type RigReport, type Source as Filmable, rig } from './rig'
 import type { Help } from './watch'
 
-export type Trouble = CameraTrouble | Failure | 'other-tab' | 'nothing-seen'
+export type Trouble = CameraTrouble | Failure | 'other-tab' | 'film-lost' | 'nothing-seen'
 
 /** Someone signing now, or a passage from a video they already have. */
 export type Source = Filmable | { kind: 'file' }

@@ -103,6 +103,7 @@ export const fr: SigningWords = {
     'camera-busy': { what: 'Une autre app utilise votre caméra.', fix: 'Fermez-la là-bas, puis appuyez sur Signer.' },
     'camera-lost': { what: 'Votre caméra s’est arrêtée.', fix: 'Vérifiez qu’elle est branchée, puis appuyez sur Signer.' },
     'cannot-film': { what: 'Ce navigateur ne peut pas vous filmer.', fix: 'Ouvrez cette page dans Chrome, Edge, Safari ou Firefox.' },
+    'film-lost': { what: 'Notre exemple ne s’est pas chargé.', fix: 'Réessayez, ou appuyez sur Signer et faites-le vous-même.' },
     'other-tab': { what: 'Vous signez déjà dans un autre onglet.', fix: 'Arrêtez là-bas, ou signez ici.' },
     'nothing-seen': { what: 'Nous n’avons pas vu de signes.', fix: 'Gardez vos mains dans l’image et recommencez.' },
     'not-allowed': { what: 'La lecture est coupée pour le moment.', fix: 'Vous pouvez toujours taper et copier.' },

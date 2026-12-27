@@ -20,6 +20,9 @@ export class CameraError extends Error {
   }
 }
 
+/** One of our own examples didn't come. Nothing is wrong with their camera. */
+export class FilmLost extends Error {}
+
 const troubleFor = (error: unknown): CameraTrouble => {
   const name = error instanceof DOMException ? error.name : ''
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'camera-refused'
@@ -91,7 +94,7 @@ export async function openCamera(deviceId?: string, size: { width: number; heigh
 export async function playClip(url: string): Promise<Picture> {
   // All of it first. A film that stops to load in the middle of a sign is read wrong, or not at all.
   const film = await fetch(url).then((answer) => (answer.ok ? answer.blob() : undefined), () => undefined)
-  if (!film) throw new CameraError('camera-none')
+  if (!film) throw new FilmLost()
   const address = URL.createObjectURL(film)
   const player = document.createElement('video')
   player.muted = true
@@ -99,7 +102,7 @@ export async function playClip(url: string): Promise<Picture> {
   player.src = address
   await new Promise<void>((resolve, reject) => {
     player.addEventListener('loadeddata', () => resolve(), { once: true })
-    player.addEventListener('error', () => reject(new CameraError('camera-none')), { once: true })
+    player.addEventListener('error', () => reject(new FilmLost()), { once: true })
   })
   // A film that has never played draws as black, even when its first picture is loaded.
   await player.play().then(() => player.pause(), () => {})

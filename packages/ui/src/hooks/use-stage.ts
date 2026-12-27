@@ -170,7 +170,8 @@ export function useStage({ base, deviceId, front, samples, wantsDone, call, leve
       stop: () => turn.send({ type: 'stop' }),
       cancel: () => turn.send({ type: 'cancel' }),
       undo: () => turn.send({ type: 'undo' }),
-      retry: () => turn.send({ type: 'retry' }),
+      // There's no clip yet when an example didn't come, so it's fetched and played again.
+      retry: () => (view.trouble === 'film-lost' && view.sample ? playSample(view.sample) : turn.send({ type: 'retry' })),
       doIt: () => sentence?.send({ type: 'do-it' }),
     },
     review: {

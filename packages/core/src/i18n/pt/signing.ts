@@ -103,6 +103,7 @@ export const pt: SigningWords = {
     'camera-busy': { what: 'Outro app está usando sua câmera.', fix: 'Feche lá e toque em Sinalizar.' },
     'camera-lost': { what: 'Sua câmera parou.', fix: 'Veja se está conectada e toque em Sinalizar.' },
     'cannot-film': { what: 'Este navegador não consegue filmar você.', fix: 'Abra esta página no Chrome, Edge, Safari ou Firefox.' },
+    'film-lost': { what: 'Nosso exemplo não carregou.', fix: 'Tente de novo, ou toque em Sinalizar e faça você.' },
     'other-tab': { what: 'Você está sinalizando em outra aba.', fix: 'Pare lá, ou sinalize aqui.' },
     'nothing-seen': { what: 'Não vimos nenhum sinal.', fix: 'Mantenha as mãos na imagem e sinalize de novo.' },
     'not-allowed': { what: 'A leitura está desligada por enquanto.', fix: 'Você ainda pode digitar e copiar.' },

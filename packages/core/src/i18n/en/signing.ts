@@ -102,6 +102,7 @@ export const en = {
     'camera-busy': { what: 'Another app is using your camera.', fix: 'Close it there, then press Sign.' },
     'camera-lost': { what: 'Your camera stopped.', fix: 'Check it’s plugged in, then press Sign.' },
     'cannot-film': { what: 'This browser can’t film you.', fix: 'Open this page in Chrome, Edge, Safari or Firefox.' },
+    'film-lost': { what: 'Our example didn’t load.', fix: 'Try it again, or press Sign and use your own hands.' },
     'other-tab': { what: 'You’re signing in another tab.', fix: 'Stop there, or sign here instead.' },
     'nothing-seen': { what: 'We didn’t see any signing.', fix: 'Keep your hands in the picture and sign again.' },
     'not-allowed': { what: 'Signing is off for now.', fix: 'You can still type and copy.' },

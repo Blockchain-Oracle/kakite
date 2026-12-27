@@ -68,7 +68,7 @@ export function stageView(turn: TurnSnapshot): StageView {
     handsSeen,
     why: fallback,
     trouble,
-    canRetry: film !== undefined,
+    canRetry: film !== undefined || trouble === 'film-lost',
   }
 }
 
