@@ -1,0 +1,21 @@
+{
+  "title": "Docs",
+  "pages": [
+    "index",
+    "---What it does---",
+    "sentence",
+    "interpreter",
+    "memory",
+    "read",
+    "videos",
+    "calls",
+    "mac",
+    "---How it's built---",
+    "sign-speak",
+    "architecture",
+    "privacy",
+    "speeds",
+    "limits",
+    "run"
+  ]
+}

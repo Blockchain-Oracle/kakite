@@ -1,0 +1,38 @@
+---
+title: What it remembers
+description: Short lines, on your own device, each with where it came from.
+---
+
+After a talk, Kakite keeps what’s worth knowing: who someone is, what was promised, what happens when. Then you can sign a question about it months later.
+
+<Picture kind="card" src="/docs/told-card.webp" width={1248} height={864} alt="What did Sam say about the room? Sam said the big room is free on Friday. From: Sam said the big room is free on Friday, Tuesday, December 22. Sam said so.">Every answer shows the line it came from, and who said it.</Picture>
+
+## Six kinds of line
+
+| Kind | Example |
+|---|---|
+| A moment | Sam asked to move Thursday to Friday. You said 4. |
+| A person | Sam is your manager. |
+| A promise | You’ll send the report by Friday. |
+| A date | The water is off on January 12. |
+| A fact | Dana doesn’t eat meat. |
+| A manner | To Sam you write short, with no greeting. |
+
+What someone else told you is marked “Sam said so”, so it isn’t taken for something you said. <Code at="apps/web/server/keeper.ts" />
+
+OpenAI writes the lines from what you signed, a few seconds after you’ve used it. The lines are kept on your device.
+
+## How a question is answered
+
+1. Your device searches its own lines, by word, by closeness and by age. Nothing leaves it for that. <Code at="packages/core/src/memory/find.ts" />
+2. The few that fit are sent with your question, 12 at most, or 24 on a second look.
+3. If they don’t hold the answer, it says “Nothing you kept says so.” No guess.
+
+Our server passes those few lines to OpenAI and keeps none. OpenAI can keep them for 30 days. <Code at="apps/web/server/remembered.ts" />
+
+## You’re in charge of it
+
+- **Fix** or **Forget** any line, or everything it knows, on *What you signed*.
+- Delete a sentence or a call, and the lines made from it go too. What you told it to remember stays until you forget it.
+- When it writes a line by itself, it leaves out passwords, codes and card numbers. <Code at="apps/web/server/keeper.ts" />
+- One switch turns it off: *Remember what matters*.

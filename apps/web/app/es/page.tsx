@@ -1,5 +1,5 @@
-import { Home } from '@/site/home'
+import { Landing } from '@/site/landing/landing'
 
 export default function SpanishHome() {
-  return <Home language="es" />
+  return <Landing language="es" />
 }

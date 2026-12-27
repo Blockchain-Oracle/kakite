@@ -1,0 +1,121 @@
+/* For whoever judges it: a list to go through, and the talk. */
+
+/* ---- The list ---- */
+/* The list keeps a pressed row in its place by itself. */
+html:has(.demo-steps) { overflow-anchor: none; }
+.demo-steps { position: relative; }
+.demo-steps > li { border-top: 1px solid var(--color-line); }
+.demo-steps > li:last-child { border-bottom: 1px solid var(--color-line); }
+.demo-steps > li > button { display: flex; width: 100%; min-height: 4.5rem; cursor: pointer; align-items: center; gap: 1.125rem; padding-block: 0.875rem; text-align: start; }
+.demo-steps strong { font-size: var(--text-card); font-weight: 600; letter-spacing: -0.035em; line-height: 1.2; text-wrap: balance; }
+@media (hover: hover) {
+  .demo-steps > li > button:hover strong, .demo-links a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+}
+.demo-tick { display: grid; width: 2.25rem; height: 2.25rem; flex: none; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--color-field); font-size: var(--text-body); font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color 200ms, color 200ms, box-shadow 200ms; }
+.demo-steps > li[data-open="true"] .demo-tick:not([data-seen="true"]) { box-shadow: inset 0 0 0 3px var(--color-ink); }
+.demo-tick[data-seen="true"] { background: var(--color-ink); box-shadow: none; color: #fff; }
+/* Low enough to see the tick on the one before it. */
+.demo-steps > li { scroll-margin-top: 5rem; }
+.demo-end:not(:empty) { display: block; margin-top: 2rem; font-size: var(--text-reading); }
+.demo-end a { font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
+.demo-tick svg { width: 1.25rem; height: 1.25rem; stroke-width: 3; }
+.demo-steps > li > div { padding: 0 0 1.75rem 3.375rem; }
+.demo-steps > li > div > p { max-width: 32rem; font-size: var(--text-reading); line-height: 1.42; letter-spacing: -0.02em; text-wrap: pretty; }
+.demo-side { margin-top: 1.75rem; }
+.demo-side figure > div { overflow: clip; border-radius: var(--radius-panel); animation: arrive 420ms var(--ease-settle); }
+.demo-side figcaption { margin-top: 0.75rem; color: var(--color-ink-quiet); font-size: var(--text-small); }
+.demo-side img { display: block; width: 100%; height: auto; }
+/* The phone stands in the pink room, cut under the words that matter. */
+.demo-phone { display: grid; justify-items: center; padding: 2.25rem 1.5rem 0; }
+.demo-phone > img { width: min(100%, 19rem); border: 0.5rem solid var(--color-ink); border-bottom: 0; border-radius: 2.5rem 2.5rem 0 0; aspect-ratio: 640 / 885; object-fit: cover; object-position: top; }
+@media (max-width: 47.99rem) {
+  .demo-steps > li > div { padding-left: 0; }
+}
+@media (min-width: 48rem) and (max-width: 61.99rem) {
+  .demo-steps > li > div:has(.demo-phone) { display: grid; grid-template-columns: 1fr 18rem; column-gap: 2.5rem; align-items: start; }
+  .demo-side:has(.demo-phone) { grid-area: 1 / 2 / span 3; margin-top: -3.5rem; }
+}
+@media (min-width: 62rem) {
+  /* The picture stands beside the list, and goes along with it. */
+  .demo-steps { min-height: 44rem; padding-right: 54%; }
+  .demo-side { position: absolute; inset: 0 0 -8rem auto; width: 46%; margin: 0; pointer-events: none; }
+  .demo-side > figure { position: sticky; top: 6rem; }
+  .demo-side figure > div { max-height: min(44rem, 100svh - 9.5rem); }
+}
+
+/* ---- Where Sign-Speak is used ---- */
+.demo-uses { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--text-body); }
+.demo-uses :is(th, td) { border-top: 1px solid var(--color-line); padding: 1.125rem 2rem 1.125rem 0; vertical-align: top; }
+.demo-uses thead th { border: 0; padding-top: 0; color: var(--color-ink-quiet); font-weight: 500; }
+.demo-uses tbody th { font-size: var(--text-reading); font-weight: 600; letter-spacing: -0.03em; }
+@media (max-width: 47.99rem) {
+  .demo-uses, .demo-uses tbody, .demo-uses tr, .demo-uses tbody :is(th, td) { display: block; }
+  .demo-uses thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .demo-uses tr { border-top: 1px solid var(--color-line); padding-block: 1.125rem; }
+  .demo-uses tbody :is(th, td) { border: 0; padding: 0; }
+  .demo-uses td { margin-top: 0.375rem; }
+}
+.demo-links a { display: flex; min-height: 4rem; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--color-line); padding-block: 0.75rem; font-size: var(--text-reading); font-weight: 600; letter-spacing: -0.025em; }
+.demo-links li:last-child a { border-bottom: 1px solid var(--color-line); }
+.demo-links svg { width: 1.375rem; height: 1.375rem; flex: none; }
+
+/* ---- The talk: one sentence and one picture to a screen ---- */
+.talk-screens { height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; }
+.talk-screens > section { position: relative; display: grid; min-height: 100dvh; align-content: center; align-items: center; gap: 2.5rem; padding: 6rem 6% 5.5rem; scroll-snap-align: start; overflow: clip; }
+.talk-words { display: flex; flex-direction: column; gap: 1.75rem; }
+.talk-words :is(h1, h2) { font-size: clamp(2.5rem, 5.4vw, 5.5rem); font-weight: 640; line-height: 1.01; letter-spacing: -0.06em; text-wrap: balance; }
+.talk-words p { max-width: 27em; font-size: clamp(1.25rem, 1.75vw, 1.625rem); line-height: 1.38; letter-spacing: -0.03em; text-wrap: pretty; }
+.talk-source { display: inline-flex; min-height: 2.75rem; align-items: center; align-self: start; color: var(--color-ink-quiet); font-size: var(--text-body); text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+.talk-source:hover { color: var(--color-accent); }
+.talk-split > img { width: 100%; height: auto; border-radius: var(--radius-panel); }
+.talk-lilac { background: var(--color-reader); }
+.talk-last { background: #ff76ac; }
+.talk-last > img { width: min(62%, 17rem); height: auto; margin-inline: auto; border: 0.5rem solid var(--color-ink); border-bottom: 0; border-radius: 2.5rem 2.5rem 0 0; aspect-ratio: 640 / 900; object-fit: cover; object-position: top; }
+
+/* She stands on the bottom edge, and what she signs is written beside her. */
+.talk-signer { align-self: end; width: min(100%, 24rem); margin-inline: auto; }
+.talk-opening > .talk-words { order: -1; }
+.talk-paper { width: min(100%, 38rem); border-radius: var(--radius-panel); background: #fff; padding: 1.75rem 2rem; box-shadow: var(--shadow-float); font-size: clamp(1.375rem, 2.2vw, 2.125rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1.2; }
+
+/* The empty box, waiting. */
+.talk-empty { height: clamp(12rem, 34svh, 24rem); border-radius: var(--radius-panel); box-shadow: inset 0 0 0 2px var(--color-field); padding: 2rem; }
+.talk-empty i { display: block; width: 3px; height: 2.75rem; background: var(--color-ink); animation: caret 1.1s steps(1) infinite; }
+
+.talk-three { display: grid; gap: 0; }
+.talk-three li { border-top: 2px solid var(--color-ink); padding-block: 1.25rem; }
+.talk-three strong { display: block; font-size: clamp(1.625rem, 2.6vw, 2.5rem); font-weight: 640; letter-spacing: -0.05em; line-height: 1.1; }
+.talk-three p { max-width: 24em; margin-top: 0.625rem; font-size: var(--text-reading); line-height: 1.4; letter-spacing: -0.02em; text-wrap: pretty; }
+
+/* On the left, away from her hands. */
+.talk-keys { position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 20; display: flex; align-items: center; gap: 0.25rem; border-radius: 999px; background: #fff; padding: 0.25rem; box-shadow: var(--shadow-float); font-size: var(--text-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+.talk-keys button { display: grid; width: 2.75rem; height: 2.75rem; cursor: pointer; place-items: center; border-radius: 50%; }
+.talk-keys button:hover:not(:disabled) { background: var(--color-studio); }
+.talk-keys button:disabled { cursor: default; opacity: 0.35; }
+.talk-keys span { min-width: 3.5rem; text-align: center; }
+.talk-keys svg { width: 1.25rem; height: 1.25rem; }
+@media (max-width: 61.99rem) {
+  /* A screen may be taller than the phone, so nothing is pulled back while it's read. */
+  .talk-screens { scroll-snap-type: y proximity; }
+  .talk-screens > :is(.talk-opening, .talk-last) { grid-template-rows: 1fr auto; align-content: stretch; padding-bottom: 0; }
+  .talk-full { display: none !important; }
+}
+@media (max-width: 47.99rem) {
+  /* A thumb does it. How many there are still shows, out of her way. */
+  .talk-keys { top: 0.75rem; right: 0.75rem; bottom: auto; left: auto; min-height: 2rem; padding: 0 0.75rem; }
+  .talk-keys button { display: none; }
+  .talk-keys span { min-width: 0; }
+  .talk-signer { width: min(100%, 24rem, 46svh); }
+}
+@media (min-width: 62rem) {
+  .talk-opening { grid-template-columns: 1.1fr 1fr; column-gap: 5%; }
+  .talk-signer { position: absolute; right: 6%; bottom: 0; width: min(43%, 86svh); margin: 0; }
+  .talk-last { grid-template-columns: 1.5fr 1fr; }
+  .talk-last > img { position: absolute; right: 12%; bottom: 0; width: min(26%, 48svh); margin: 0; }
+  .talk-split { grid-template-columns: 1fr 1.12fr; column-gap: 6%; }
+  .talk-split .talk-words h2 { font-size: clamp(2.5rem, 4.3vw, 4.5rem); }
+  .talk-split > img { max-height: 74svh; object-fit: contain; }
+  .talk-three { grid-template-columns: repeat(3, 1fr); gap: 4%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .talk-empty i { animation: none; }
+}

@@ -1,4 +1,6 @@
 import type { NextConfig } from 'next'
+import { createMDX } from 'fumadocs-mdx/next'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { contentSecurityPolicy } from '@app/core/constants/csp'
 
@@ -9,7 +11,7 @@ const INLINE_SCRIPTS = "'sha256-INLINE'"
 
 const csp = isDev
   ? contentSecurityPolicy("'unsafe-inline' 'unsafe-eval'")
-  : contentSecurityPolicy(INLINE_SCRIPTS, ['upgrade-insecure-requests'])
+  : contentSecurityPolicy(INLINE_SCRIPTS, { extra: ['upgrade-insecure-requests'] })
 
 const config: NextConfig = {
   output: 'standalone',
@@ -17,6 +19,8 @@ const config: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  // Files ending in .lab.tsx or .lab.ts exist only while developing, so the live page never has them.
+  pageExtensions: isDev ? ['tsx', 'ts', 'lab.tsx', 'lab.ts'] : ['tsx', 'ts'],
   poweredByHeader: false,
   images: { unoptimized: true },
   // Next writes its own AGENTS.md into the repo otherwise.
@@ -27,13 +31,25 @@ const config: NextConfig = {
       source: '/:path*',
       headers: [
         { key: 'Content-Security-Policy', value: csp },
-        { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
+        { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), display-capture=(self), geolocation=()' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
       ],
     },
+    // Their address holds their version, so they never change.
+    { source: '/hands/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   ],
 }
 
-export default config
+const docs = readdirSync(join(import.meta.dirname, 'content/docs')).flatMap((file) => (file.endsWith('.mdx') ? file.slice(0, -4) : []))
+
+config.rewrites = async () => ({
+  // Only the pages made ahead of time can run their scripts, so any other name goes straight to "This page doesn't exist".
+  beforeFiles: [{ source: `/docs/:name((?!(?:${docs.join('|')})$)[^.]+)`, destination: '/no-such-page' }],
+  // Each page of the docs as plain text: /docs/speeds.md
+  afterFiles: [{ source: '/docs.md', destination: '/llms.mdx/docs.md' }, { source: '/docs/:path*.md', destination: '/llms.mdx/docs/:path*.md' }],
+  fallback: [],
+})
+
+export default createMDX()(config)

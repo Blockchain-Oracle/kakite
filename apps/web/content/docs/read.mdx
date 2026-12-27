@@ -1,0 +1,27 @@
+---
+title: English, signed to you
+description: Paste an email or photograph a letter. It’s signed to you, and you answer by signing.
+---
+
+Reading long English is work when it’s your second language. *Read to me* has Sign-Speak’s avatar sign it, one sentence at a time, with the English lit beside her.
+
+<Picture src="/docs/letter.webp" width={1600} height={900} card={848} alt="An avatar signs on the left. On the right a letter about the water being off on Tuesday, January 12. The sentence she’s signing is lit in lilac, and days, times and the word don’t are bold.">The sentence she’s on is lit. Days, times and “don’t” are bold all the time.</Picture>
+
+## Trust the bold words
+
+The avatar makes mistakes. We had five sentences signed and read back, and only one kept every fact. So the page says it plainly under her: *Trust the bold words. The avatar can get names, days and numbers wrong.* The English is always there, with the facts in bold.
+
+## Help with hard words
+
+Hard words are underlined with dots. Press one for its meaning in that sentence, in plain English.
+
+<Picture src="/docs/hard.webp" width={1600} height={900} card={1516} alt="A letter from a landlord. The word premises is pressed, and a card explains: The building, and the land around it.">“Premises”, explained where it stands.</Picture>
+
+## How it works
+
+- **A photo or a PDF** is read into text first. <Code at="apps/web/server/letter.ts" />
+- **One film for each sentence,** so she can repeat one, go slower, or stop on any of them. Two are made ahead of the one you’re watching. <Code at="packages/core/src/reading/reader.ts" />
+- **A sentence you’ve had signed before** isn’t paid for again. <Code at="apps/web/server/films.ts" />
+- **Sign a reply:** sign “What do they want?” and get a short answer from the letter, or sign your reply to it.
+
+<Picture kind="phone" src="/docs/phone-letter.webp" width={640} height={1280} alt="The same letter on a phone: the avatar above, the lit sentence below, and one big Pause button.">On Android, add Kakite to your phone, then share a photo or a text to it and it opens here.</Picture>

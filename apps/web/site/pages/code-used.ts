@@ -1,0 +1,20 @@
+// Written by scripts/licences.mjs. Don't change it by hand.
+export const CODE_USED = [
+  { name: 'next', licence: 'MIT', link: 'https://github.com/vercel/next.js' },
+  { name: 'react', licence: 'MIT', link: 'https://github.com/react/react' },
+  { name: 'react-dom', licence: 'MIT', link: 'https://github.com/react/react' },
+  { name: 'tailwindcss', licence: 'MIT', link: 'https://github.com/tailwindlabs/tailwindcss' },
+  { name: 'openai', licence: 'Apache-2.0', link: 'https://github.com/openai/openai-node' },
+  { name: 'zod', licence: 'MIT', link: 'https://github.com/colinhacks/zod' },
+  { name: 'xstate', licence: 'MIT', link: 'https://github.com/statelyai/xstate' },
+  { name: 'mediabunny', licence: 'MPL-2.0', link: 'https://github.com/Vanilagy/mediabunny' },
+  { name: '@mediapipe/tasks-vision', licence: 'Apache-2.0', link: 'https://mediapipe.dev' },
+  { name: 'minisearch', licence: 'MIT', link: 'https://github.com/lucaong/minisearch' },
+  { name: '@xstate/react', licence: 'MIT', link: 'https://github.com/statelyai/xstate' },
+  { name: 'lucide-react', licence: 'ISC', link: 'https://github.com/lucide-icons/lucide' },
+  { name: 'client-zip', licence: 'MIT', link: 'https://github.com/Touffy/client-zip' },
+  { name: '@fontsource-variable/dm-sans', licence: 'OFL-1.1', link: 'https://github.com/fontsource/font-files' },
+  { name: 'electron', licence: 'MIT', link: 'https://github.com/electron/electron' },
+  { name: 'electron-updater', licence: 'MIT', link: 'https://github.com/electron-userland/electron-builder' },
+  { name: '@modelcontextprotocol/server', licence: 'Apache-2.0', link: 'https://github.com/modelcontextprotocol/typescript-sdk' },
+] as const

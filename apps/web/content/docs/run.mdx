@@ -1,0 +1,67 @@
+---
+title: Run it yourself
+description: Two keys, two commands.
+---
+
+You need [Node 24](https://nodejs.org), [pnpm 11](https://pnpm.io), a key from [Sign-Speak](https://www.sign-speak.com) and one from [OpenAI](https://platform.openai.com). Without the OpenAI key, signing still works and the English stays as it was signed.
+
+<Steps>
+  <Step>
+    ### Get the code
+
+    ```bash
+    git clone https://github.com/Blockchain-Oracle/kakite && cd kakite && pnpm install
+    ```
+  </Step>
+  <Step>
+    ### Put your keys outside it
+
+    They’re read from `~/.config/secrets/iris-speak.env`, so they can’t end up in the repo.
+
+    ```bash
+    SIGN_SPEAK_KEY_DEV=…
+    OPENAI_KEY_APP=…
+    ```
+  </Step>
+  <Step>
+    ### Start it
+
+    ```bash
+    pnpm dev
+    ```
+
+    It’s on [localhost:3000](http://localhost:3000).
+  </Step>
+</Steps>
+
+## The Mac app
+
+You also need Xcode’s command line tools, for the part in Swift.
+
+```bash
+KAKITE_SERVER=http://localhost:3000 pnpm dev:mac
+```
+
+Without `KAKITE_SERVER` it uses our live server.
+
+To make an app you can open: `pnpm --filter @app/desktop package`, then `apps/desktop/dist/mac-arm64/Kakite.app`.
+
+## Settings for a server
+
+| Name | What it is |
+|---|---|
+| `SIGN_SPEAK_KEY_PUBLIC` | The key for everyone |
+| `SIGN_SPEAK_KEY_JUDGE` | A second key with its own limit, for people with the pass |
+| `JUDGE_CODE` | The code in that pass’s link |
+| `OPENAI_KEY_APP` | For good English and tasks |
+| `DATA_DIR` | A folder that stays, for one small database |
+
+The `Dockerfile` in the repo makes the same image we run.
+
+## Check it
+
+| Command | What it does |
+|---|---|
+| `pnpm check` | Lint, types and tests |
+| `pnpm build` | Builds the web and the Mac app |
+| `node scripts/mind-check.mjs http://localhost:3000` | Puts 67 typed situations to your server and says what came back |

@@ -1,0 +1,33 @@
+---
+title: How it’s built
+description: One set of screens for the web, the phone and the Mac. One small server. Your things stay with you.
+---
+
+<Drawing name="system" alt="What goes where. On your device: finding your hands, everything you signed and your videos, what it remembers and your words, and comparing the two readings. Your picture goes live to Sign-Speak, which reads signing, signs to you, hears a call and speaks your answer, and translates. A recording goes to our server, which holds it for 5 minutes, keeps the keys, counts what’s used and never logs what was signed. Our server has Sign-Speak read it again, and sends words to OpenAI." wide={[1360, 620]} tall={[620, 1440]} />
+
+## The parts
+
+| Part | What it is |
+|---|---|
+| [`packages/core`](https://github.com/Blockchain-Oracle/kakite/tree/main/packages/core) | Everything that isn’t a screen: signing, comparing, memory, videos, calls, and every word in four languages |
+| [`packages/ui`](https://github.com/Blockchain-Oracle/kakite/tree/main/packages/ui) | The screens, the same on the web, the phone and the Mac |
+| [`apps/web`](https://github.com/Blockchain-Oracle/kakite/tree/main/apps/web) | Next.js: the site, the web app, the server and these docs |
+| [`apps/desktop`](https://github.com/Blockchain-Oracle/kakite/tree/main/apps/desktop) | Electron, with a part in Swift for what only macOS can do |
+
+## Decisions that shaped it
+
+**One shape for every answer.** The interpreter gets one kind of question and gives one of a few kinds of answer, checked at both ends. A new ability is a new kind of answer, and the web, the phone and the Mac all get it. <Code at="packages/core/src/mind/contract.ts" />
+
+**Signing is a state machine.** Opening, signing, reading, checking, and every way each can fail. There’s no way into a state that isn’t drawn. <Code at="packages/core/src/signing/turn.ts" /> <Code at="packages/core/src/signing/sentence.ts" />
+
+**The hands are found off to the side.** Google’s hand finder runs in its own thread on your device, 10 times a second while you sign, so the picture and the typing don’t stutter. <Code at="packages/core/src/signing/hands.worker.ts" />
+
+**A small server that keeps almost nothing.** One process, one SQLite file. It has who has used how much, by code and not by name, for 31 days. <Code at="apps/web/server/ledger.ts" />
+
+**The Mac app’s screens can’t touch the Mac.** They can ask for a fixed list of things, each checked for its shape and for who’s asking. <Code at="apps/desktop/src/main/requests.ts" />
+
+**Every page is made ahead of time.** The scripts on each page are fingerprinted after the build, so nothing else can run there. <Code at="apps/web/scripts/csp.ts" />
+
+## Made with
+
+TypeScript, React, Next.js and Tailwind CSS. Electron and Swift on the Mac. XState for signing, Zod for every shape, MediaPipe for hands, Mediabunny for video, MiniSearch for memory. Everything we use, with its licence, is on [Credits](/credits).
