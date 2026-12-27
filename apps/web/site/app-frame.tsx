@@ -1,6 +1,6 @@
 'use client'
 
-import { BookA, ChevronDown, History, Smartphone } from 'lucide-react'
+import { BookA, ChevronDown, History, LayoutGrid, Smartphone } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -40,6 +40,7 @@ export function AppFrame({ language, children }: { language: Language; children:
   const places = JOBS.filter(isReady).map((id) => ({ id, name: words.jobs[id], short: words.short[id], href: pathTo(language, id) }))
   const others = [
     { href: pathTo(language, 'kept'), name: words.titles.kept, Icon: History },
+    { href: pathTo(language, 'apps'), name: words.titles.apps, Icon: LayoutGrid },
     { href: pathTo(language, 'mine'), name: words.titles.mine, Icon: BookA },
   ]
   const same = (id: Language) => {

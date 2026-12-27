@@ -76,6 +76,7 @@ export function PromisePage({ language, page }: { language: Language; page: 'pri
               <>
                 <Out href={THEIR_POLICIES.signPrivacy}>{words.privacy.theirs.sign}</Out>
                 <Out href={THEIR_POLICIES.openai}>{words.privacy.theirs.openai}</Out>
+                <Out href={THEIR_POLICIES.composio}>{words.privacy.theirs.composio}</Out>
               </>
             )}
             {page === 'terms' && <Out href={THEIR_POLICIES.signTerms}>{words.terms.theirs}</Out>}

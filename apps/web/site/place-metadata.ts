@@ -14,6 +14,6 @@ export function placeMetadata(language: Language, place: Place): Metadata {
     ...(description && { description }),
     alternates: { languages: Object.fromEntries(LANGUAGES.map((id) => [LOCALES[id], pathTo(id, place)])) },
     // What someone signed is theirs. There's nothing here for a search engine.
-    ...((place === 'kept' || place === 'mine') && { robots: { index: false } }),
+    ...((place === 'kept' || place === 'apps' || place === 'mine') && { robots: { index: false } }),
   }
 }

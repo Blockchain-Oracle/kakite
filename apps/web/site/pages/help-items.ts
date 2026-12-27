@@ -11,7 +11,7 @@ export type HelpItem = { id: string; ask: string; lines: readonly string[]; open
 /** The message that sends people to an answer. Undefined for the two that no message leads to. */
 const messageFor = <T extends string>(help: Partial<Record<T, HelpFix>>, fix: HelpFix) => (Object.keys(help) as T[]).find((trouble) => help[trouble] === fix)
 
-const WHERE: Record<DoId, Place | undefined> = { answer: 'sign', act: 'sign', read: 'read', captions: 'videos', calls: 'calls', language: 'sign', phone: undefined, keys: undefined, forget: 'kept' }
+const WHERE: Record<DoId, Place | undefined> = { answer: 'sign', act: 'sign', apps: 'apps', read: 'read', captions: 'videos', calls: 'calls', language: 'sign', phone: undefined, keys: undefined, forget: 'kept' }
 
 function itemsIn(language: Language, { help }: SiteWords) {
   const signing = signingWords(language)

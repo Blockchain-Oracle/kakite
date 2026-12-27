@@ -83,6 +83,7 @@ export const pt: SiteWords = {
     do: {
       answer: { ask: 'Responder uma mensagem em sinais', lines: ['Cole a mensagem na página Sinalizar, ou solte uma foto dela. Sinalize a resposta. Ele usa o dia, os nomes e o lugar da mensagem.'] },
       act: { ask: 'Pedir para fazer alguma coisa', lines: ['Sinalize: “Me lembre disso na sexta.” “Escreva para o Sam que vou me atrasar.” Você vê o que ele entendeu. Só acontece quando você aperta, nunca antes.'] },
+      apps: { ask: 'Conectar um app', lines: ['Abra Meus apps, ache o seu e aperte Conectar. Você entra no próprio app, então nunca vemos a sua senha.', 'Depois sinalize o que você quer: “Avise a equipe que vou me atrasar.” Um cartão mostra o que vai para onde. Só acontece quando você aperta.'] },
       read: { ask: 'Ver uma carta em sinais', lines: ['Cole, ou tire uma foto, na página Ler em sinais. Aperte uma palavra para ver o que ela quer dizer.'] },
       captions: { ask: 'Pôr o inglês embaixo de um vídeo', lines: ['Escolha um vídeo que você sinalizou. Confira cada linha e salve com as palavras por cima, ou salve as palavras em um arquivo próprio.'] },
       calls: { ask: 'Usar em uma chamada', lines: ['Abra Chamadas, escolha a aba da chamada ou o microfone, e permita. O que dizem fica escrito. Sinalize a resposta, e cole ou faça ela ser dita em voz alta.', 'Avise os outros antes. Em alguns lugares é obrigatório.'] },
@@ -108,7 +109,7 @@ export const pt: SiteWords = {
         items: [
           { on: 'both', name: 'Sinalizar', body: 'O que você sinaliza é lido duas vezes. As palavras que vale conferir ficam marcadas.' },
           { on: 'both', name: 'Ele entende o que você quer', body: 'Cole uma mensagem e sinalize “sim, depois das três”. Ele pega o dia e os nomes da mensagem.' },
-          { on: 'both', name: 'As coisas ficam feitas', body: 'Lembretes, eventos, e-mails, buscas. Você vê primeiro, depois aperta.' },
+          { on: 'both', name: 'As coisas ficam feitas', body: 'Lembretes, eventos e buscas, ou algo em um app que você conectou. Você vê primeiro, depois aperta.' },
           { on: 'both', name: 'Ler em sinais', body: 'Uma carta, uma foto ou uma mensagem, em sinais para você. Aperte uma palavra para ver o sentido.' },
           { on: 'both', name: 'Vídeos', body: 'O inglês embaixo de um vídeo que você sinalizou.' },
           { on: 'both', name: 'Chamadas', body: 'O que dizem, em palavras, e a sua resposta em voz alta.' },
@@ -135,14 +136,15 @@ export const pt: SiteWords = {
       { what: 'Uma leitura errada que você nos conta', who: 'A Sign-Speak, só quando você aperta Enviar.', long: 'O que diz a política dela.' },
       { what: 'O que está na tela do seu Mac', who: 'Só se você ativar: o texto em volta do cursor vai para a OpenAI quando você aperta a tecla. Senhas nunca são lidas. Janelas privadas também não, menos no Safari, que não diz quais são privadas.', long: 'Nós: nada. OpenAI: até 30 dias.' },
       { what: 'O seu e-mail e o seu calendário no Mac', who: 'Só se você ativar: as mensagens mais novas, ou os dias sobre os quais você perguntou, vão para a OpenAI.', long: 'Nós: nada. OpenAI: até 30 dias.' },
+      { what: 'Os apps que você conecta', who: 'Só se você conectar um. O Composio guarda a permissão e passa adiante o que você pede. A OpenAI recebe o que for preciso para o que você sinalizou. A sua senha vai só para o app.', long: 'Nós: nada. Composio: um registro, por até um ano. OpenAI: até 30 dias.' },
       { what: 'As suas visitas', who: 'Nós. Um cookie com um número ao acaso, para dividir bem os sinais grátis. O seu endereço de internet só fica guardado como um código que não dá para desfazer.', long: 'O cookie: 60 dias. Quanto você usou por dia: 31 dias.' },
     ],
     more: [
       { name: 'O que nunca fazemos', lines: ['Não treinamos nenhuma IA com os seus sinais, palavras ou chamadas.', 'Não temos contas, nem anúncios, nem rastreadores.', 'Nada do que você sinaliza vai para outra pessoa antes de você apertar.'] },
       { name: 'Outras pessoas', lines: ['Tem mais alguém no seu vídeo ou na sua chamada? Avise antes. Em alguns lugares a lei pede isso.'] },
-      { name: 'Apagar', lines: ['No seu aparelho: abra O que você sinalizou e apague uma linha, um dia ou tudo.', 'Na Sign-Speak ou na OpenAI: peça a elas. As políticas dizem como.'] },
+      { name: 'Apagar', lines: ['No seu aparelho: abra O que você sinalizou e apague uma linha, um dia ou tudo.', 'Um app que você conectou: aperte Desconectar em Meus apps, e a permissão acaba.', 'Na Sign-Speak, na OpenAI ou no Composio: peça a eles. As políticas dizem como.'] },
     ],
-    theirs: { sign: 'Política de privacidade da Sign-Speak', openai: 'O que a OpenAI faz com isso' },
+    theirs: { sign: 'Política de privacidade da Sign-Speak', openai: 'O que a OpenAI faz com isso', composio: 'Política de privacidade do Composio' },
   },
 
   terms: {
@@ -152,7 +154,7 @@ export const pt: SiteWords = {
     more: [
       { name: 'Ele erra', lines: ['Ler sinais é difícil, e uma palavra errada pode mudar uma frase. Lemos tudo duas vezes e marcamos o que importa, e mesmo assim dá errado. O que você manda é decisão sua.'] },
       { name: 'Para que não serve', lines: ['Decisões médicas ou uma emergência. Peça ajuda como você sempre faz.', 'Empréstimos, banco ou qualquer outra decisão de dinheiro.', 'Polícia, tribunal ou qualquer coisa com peso legal. Peça um intérprete qualificado. Em muitos lugares você tem direito a um.'] },
-      { name: 'Os seus sinais são seus', lines: ['Você mantém todos os direitos sobre o que sinaliza e sobre os seus vídeos. Você deixa que nós, a Sign-Speak e a OpenAI usemos isso para fazer o que você pediu. O que elas podem fazer além disso está nos termos delas.'] },
+      { name: 'Os seus sinais são seus', lines: ['Você mantém todos os direitos sobre o que sinaliza e sobre os seus vídeos. Você deixa que nós, a Sign-Speak, a OpenAI e, para os apps que você conecta, o Composio usemos isso para fazer o que você pediu. O que eles podem fazer além disso está nos termos deles.'] },
       { name: 'Uso justo', lines: ['Cada pessoa tem uma parte dos sinais grátis de cada dia. Por favor, não tente contornar.', 'Não grave pessoas que não disseram sim.', 'Não use o que sai daqui para treinar outra IA de língua de sinais. Os termos da Sign-Speak proíbem, e nós também.'] },
       { name: 'O que não podemos prometer', lines: ['Ele é oferecido como está. Depende da Sign-Speak e da OpenAI, e para quando elas param. Pode mudar ou acabar.', 'Até onde a lei permite, não pagamos pelo que der errado por causa de uma palavra mal lida. Por isso você sempre olha primeiro.'] },
     ],
@@ -174,7 +176,7 @@ export const pt: SiteWords = {
     title: 'Créditos: o que outros fizeram',
     about: 'Tudo no Kakite que outras pessoas fizeram, e com qual licença.',
     lead: 'O Kakite é trabalho nosso. Estas são as partes que outras pessoas fizeram.',
-    services: { name: 'Serviços', list: [{ name: 'Sign-Speak', body: 'Lê os sinais, sinaliza para você, escreve o que é dito e diz as respostas em voz alta.' }, { name: 'OpenAI', body: 'Arruma o inglês e entende o que você quer.' }] },
+    services: { name: 'Serviços', list: [{ name: 'Sign-Speak', body: 'Lê os sinais, sinaliza para você, escreve o que é dito e diz as respostas em voz alta.' }, { name: 'OpenAI', body: 'Arruma o inglês e entende o que você quer.' }, { name: 'Composio', body: 'Conecta os apps que você escolhe e guarda a permissão que você deu a eles.' }] },
     signers: { name: 'As pessoas que sinalizam', body: 'São avatares da Sign-Speak, não pessoas reais. Elas sinalizam as nossas próprias frases, e conferimos cada uma com os dois leitores da Sign-Speak.' },
     voices: { name: 'As vozes da chamada de exemplo', body: 'Feitas com a voz sintética da Sign-Speak, com o nosso próprio roteiro.' },
     parts: 'Peças do design',

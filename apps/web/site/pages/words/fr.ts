@@ -83,6 +83,7 @@ export const fr: SiteWords = {
     do: {
       answer: { ask: 'Répondre à un message en signes', lines: ['Collez le message sur la page Signer, ou déposez-en une photo. Signez votre réponse. Il reprend le jour, les noms et le lieu du message.'] },
       act: { ask: 'Faire faire quelque chose', lines: ['Signez-le : « Rappelle-le-moi vendredi. » « Écris à Sam que j’arrive tard. » Vous voyez ce qu’il a compris. Cela se fait quand vous appuyez, jamais avant.'] },
+      apps: { ask: 'Connecter une app', lines: ['Ouvrez Mes apps, trouvez la vôtre et appuyez sur Connecter. Vous vous connectez dans l’app elle-même, nous ne voyons donc jamais votre mot de passe.', 'Puis signez ce que vous voulez : « Dis à l’équipe que je suis en retard. » Une carte montre ce qui part, et où. Cela se fait quand vous appuyez.'] },
       read: { ask: 'Voir une lettre en signes', lines: ['Collez-la, ou prenez-la en photo, sur la page Lire en signes. Appuyez sur un mot pour voir ce qu’il veut dire.'] },
       captions: { ask: 'Mettre l’anglais sous une vidéo', lines: ['Choisissez une vidéo que vous avez signée. Vérifiez chaque ligne, puis enregistrez-la avec les mots dessus, ou enregistrez les mots dans leur propre fichier.'] },
       calls: { ask: 'L’utiliser pendant un appel', lines: ['Ouvrez Appels, choisissez l’onglet de l’appel ou votre micro, et autorisez. Ce qu’on dit s’écrit. Signez votre réponse, puis collez-la ou faites-la dire à voix haute.', 'Prévenez d’abord les autres. À certains endroits, c’est obligatoire.'] },
@@ -108,7 +109,7 @@ export const fr: SiteWords = {
         items: [
           { on: 'both', name: 'Signer', body: 'Ce que vous signez est lu deux fois. Les mots à revoir sont marqués.' },
           { on: 'both', name: 'Il sait ce que vous voulez dire', body: 'Collez un message et signez « oui, après trois heures ». Il prend le jour et les noms dans le message.' },
-          { on: 'both', name: 'C’est fait pour vous', body: 'Rappels, événements, e-mails, recherches. Vous voyez d’abord, puis vous appuyez.' },
+          { on: 'both', name: 'C’est fait pour vous', body: 'Rappels, événements et recherches, ou quelque chose dans une app que vous avez connectée. Vous voyez d’abord, puis vous appuyez.' },
           { on: 'both', name: 'Lire en signes', body: 'Une lettre, une photo ou un message, en signes pour vous. Appuyez sur un mot pour son sens.' },
           { on: 'both', name: 'Vidéos', body: 'L’anglais sous une vidéo que vous avez signée.' },
           { on: 'both', name: 'Appels', body: 'Ce qu’on dit, par écrit, et votre réponse à voix haute.' },
@@ -135,14 +136,15 @@ export const fr: SiteWords = {
       { what: 'Une erreur de lecture que vous signalez', who: 'Sign-Speak, seulement quand vous appuyez sur Envoyer.', long: 'Selon ses propres règles.' },
       { what: 'Ce qui est à l’écran de votre Mac', who: 'Seulement si vous l’activez : le texte autour du curseur part chez OpenAI quand vous appuyez. Les mots de passe ne sont jamais lus. Les fenêtres privées non plus, sauf dans Safari, qui ne dit pas lesquelles le sont.', long: 'Nous : rien. OpenAI : jusqu’à 30 jours.' },
       { what: 'Votre messagerie et votre calendrier sur le Mac', who: 'Seulement si vous l’activez : les messages les plus récents, ou les jours dont vous parlez, partent chez OpenAI.', long: 'Nous : rien. OpenAI : jusqu’à 30 jours.' },
+      { what: 'Les apps que vous connectez', who: 'Seulement si vous en connectez une. Composio détient l’autorisation et transmet ce que vous demandez. OpenAI reçoit ce qu’il faut pour ce que vous avez signé. Votre mot de passe ne va qu’à l’app.', long: 'Nous : rien. Composio : une trace, jusqu’à un an. OpenAI : jusqu’à 30 jours.' },
       { what: 'Vos visites', who: 'Nous. Un cookie avec un nombre au hasard, pour bien partager les signes gratuits. Votre adresse internet n’est gardée que sous forme d’un code impossible à inverser.', long: 'Le cookie : 60 jours. Votre temps de signes par jour : 31 jours.' },
     ],
     more: [
       { name: 'Ce que nous ne faisons jamais', lines: ['Nous n’entraînons aucune IA avec vos signes, vos mots ou vos appels.', 'Il n’y a ni compte, ni publicité, ni pistage.', 'Rien de ce que vous signez ne part vers quelqu’un avant que vous appuyiez.'] },
       { name: 'Les autres personnes', lines: ['Quelqu’un d’autre est dans votre vidéo ou votre appel ? Prévenez cette personne d’abord. À certains endroits, la loi le demande.'] },
-      { name: 'Supprimer', lines: ['Sur votre appareil : ouvrez Ce que vous avez signé, et supprimez une ligne, un jour ou tout.', 'Chez Sign-Speak ou OpenAI : demandez-leur. Leurs règles disent comment.'] },
+      { name: 'Supprimer', lines: ['Sur votre appareil : ouvrez Ce que vous avez signé, et supprimez une ligne, un jour ou tout.', 'Une app que vous avez connectée : appuyez sur Déconnecter dans Mes apps, et l’autorisation disparaît.', 'Chez Sign-Speak, OpenAI ou Composio : demandez-leur. Leurs règles disent comment.'] },
     ],
-    theirs: { sign: 'Règles de confidentialité de Sign-Speak', openai: 'Ce qu’en fait OpenAI' },
+    theirs: { sign: 'Règles de confidentialité de Sign-Speak', openai: 'Ce qu’en fait OpenAI', composio: 'Règles de confidentialité de Composio' },
   },
 
   terms: {
@@ -152,7 +154,7 @@ export const fr: SiteWords = {
     more: [
       { name: 'Il se trompe', lines: ['Lire des signes est difficile, et un mot mal lu peut changer une phrase. Nous lisons tout deux fois et marquons ce qui compte, et il y a quand même des erreurs. Ce que vous envoyez, c’est vous qui le décidez.'] },
       { name: 'À quoi il ne sert pas', lines: ['Aux décisions médicales ou aux urgences. Appelez à l’aide comme vous le faites toujours.', 'Aux prêts, à la banque ou à toute autre décision d’argent.', 'À la police, à un tribunal ou à tout ce qui a un poids légal. Demandez un ou une interprète professionnelle. Dans beaucoup d’endroits, vous y avez droit.'] },
-      { name: 'Vos signes sont à vous', lines: ['Vous gardez tous les droits sur ce que vous signez et sur vos vidéos. Vous nous laissez, ainsi qu’à Sign-Speak et OpenAI, nous en servir pour faire ce que vous avez demandé. Ce qu’ils peuvent faire de plus est dans leurs propres conditions.'] },
+      { name: 'Vos signes sont à vous', lines: ['Vous gardez tous les droits sur ce que vous signez et sur vos vidéos. Vous nous laissez, ainsi qu’à Sign-Speak, à OpenAI et, pour les apps que vous connectez, à Composio, nous en servir pour faire ce que vous avez demandé. Ce qu’ils peuvent faire de plus est dans leurs propres conditions.'] },
       { name: 'Un usage juste', lines: ['Chaque personne a une part des signes gratuits de la journée. Merci de ne pas la contourner.', 'Ne filmez pas les gens qui n’ont pas dit oui.', 'N’utilisez pas ce qui en sort pour entraîner une autre IA de langue des signes. Les conditions de Sign-Speak l’interdisent, et nous aussi.'] },
       { name: 'Ce que nous ne pouvons pas promettre', lines: ['Il est fourni tel quel. Il dépend de Sign-Speak et d’OpenAI, et s’arrête quand ils s’arrêtent. Il peut changer ou prendre fin.', 'Dans les limites de la loi, nous ne payons pas les conséquences d’un mot mal lu. C’est pourquoi vous regardez toujours d’abord.'] },
     ],
@@ -174,7 +176,7 @@ export const fr: SiteWords = {
     title: 'Crédits : ce que d’autres ont fait',
     about: 'Tout ce que d’autres ont fait dans Kakite, et sous quelle licence.',
     lead: 'Kakite est notre propre travail. Voici les parties que d’autres ont faites.',
-    services: { name: 'Services', list: [{ name: 'Sign-Speak', body: 'Lit les signes, signe pour vous, écrit ce qui est dit et dit les réponses à voix haute.' }, { name: 'OpenAI', body: 'Corrige l’anglais et comprend ce que vous voulez.' }] },
+    services: { name: 'Services', list: [{ name: 'Sign-Speak', body: 'Lit les signes, signe pour vous, écrit ce qui est dit et dit les réponses à voix haute.' }, { name: 'OpenAI', body: 'Corrige l’anglais et comprend ce que vous voulez.' }, { name: 'Composio', body: 'Connecte les apps que vous choisissez et détient l’autorisation que vous leur avez donnée.' }] },
     signers: { name: 'Les personnes qui signent', body: 'Ce sont des avatars de Sign-Speak, pas de vraies personnes. Ils signent nos propres phrases, et nous avons vérifié chacune avec les deux lecteurs de Sign-Speak.' },
     voices: { name: 'Les voix de l’appel d’exemple', body: 'Faites avec la voix de synthèse de Sign-Speak, à partir de notre propre texte.' },
     parts: 'Éléments du design',

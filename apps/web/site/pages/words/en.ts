@@ -87,6 +87,7 @@ export const en = {
     do: {
       answer: { ask: 'Answer a message by signing', lines: ['Paste the message on the Sign page, or drop a picture of it. Sign your answer. It uses the day, the names and the place from the message.'] },
       act: { ask: 'Have something done', lines: ['Sign it: “Remind me on Friday.” “Email Sam that I’m late.” You see what it understood. It happens when you press, never before.'] },
+      apps: { ask: 'Connect an app', lines: ['Open My apps, find yours, and press Connect. You sign in at the app itself, so we never see your password.', 'Then sign what you want done in it: “Tell the team I’m late.” A card shows what goes where. It happens when you press.'] },
       read: { ask: 'Have a letter signed to you', lines: ['Paste it, or take a photo of it, on the page Read to me. Press a word to see what it means.'] },
       captions: { ask: 'Put English under a video', lines: ['Choose a video you’ve signed. Check each line, then save it with the words on it, or save the words as their own file.'] },
       calls: { ask: 'Use it in a call', lines: ['Open Calls, choose the call’s tab or your microphone, and press Allow. What they say is written. Sign your answer, and paste it or have it said aloud.', 'Tell the others first. In some places you have to.'] },
@@ -112,7 +113,7 @@ export const en = {
         items: [
           { on: 'both', name: 'Sign', body: 'What you sign is read twice. The words worth a second look are marked.' },
           { on: 'both', name: 'It knows what you mean', body: 'Paste a message and sign “yes, after three”. It takes the day and the names from the message.' },
-          { on: 'both', name: 'Things get done', body: 'Reminders, events, emails, searches. You see it first, then you press.' },
+          { on: 'both', name: 'Things get done', body: 'Reminders, events and searches, or something in an app you’ve connected. You see it first, then you press.' },
           { on: 'both', name: 'Read to me', body: 'A letter, a photo or a message, signed to you. Press a word for its meaning.' },
           { on: 'both', name: 'Videos', body: 'The English under a video you’ve signed.' },
           { on: 'both', name: 'Calls', body: 'What they say in words, and your answer said aloud.' },
@@ -139,14 +140,15 @@ export const en = {
       { what: 'A reading you tell us was wrong', who: 'Sign-Speak, only when you press Send.', long: 'As their own policy says.' },
       { what: 'What’s on your Mac’s screen', who: 'Only if you turn it on: the text round your cursor goes to OpenAI when you press the key. Never a password box. Never a private window either, except in Safari, which doesn’t say which ones are private.', long: 'Us: not at all. OpenAI: up to 30 days.' },
       { what: 'Your mail and calendar on the Mac', who: 'Only if you turn it on: the newest messages, or the days you asked about, go to OpenAI.', long: 'Us: not at all. OpenAI: up to 30 days.' },
+      { what: 'Apps you connect', who: 'Only if you connect one. Composio holds the permission and passes on what you ask for. OpenAI gets what’s needed for the thing you signed. Your password goes to the app alone.', long: 'Us: not at all. Composio: a record, for up to a year. OpenAI: up to 30 days.' },
       { what: 'Your visits', who: 'Us. One cookie with a random number, to share the free signing fairly. Your internet address is kept only as a code that can’t be turned back.', long: 'The cookie: 60 days. How much you signed each day: 31 days.' },
     ],
     more: [
       { name: 'What we never do', lines: ['We train no AI with your signing, your words or your calls.', 'We have no accounts, no ads and no trackers.', 'Nothing you sign is sent to another person until you press.'] },
       { name: 'Other people', lines: ['Someone else in your video or your call? Tell them first. In some places the law asks for it.'] },
-      { name: 'Deleting', lines: ['On your device: open What you signed, and delete a line, a day or everything.', 'At Sign-Speak or OpenAI: ask them. Their policies say how.'] },
+      { name: 'Deleting', lines: ['On your device: open What you signed, and delete a line, a day or everything.', 'An app you connected: press Disconnect in My apps, and the permission is gone.', 'At Sign-Speak, OpenAI or Composio: ask them. Their policies say how.'] },
     ],
-    theirs: { sign: 'Sign-Speak’s privacy policy', openai: 'How OpenAI handles it' },
+    theirs: { sign: 'Sign-Speak’s privacy policy', openai: 'How OpenAI handles it', composio: 'Composio’s privacy policy' },
   },
 
   terms: {
@@ -156,7 +158,7 @@ export const en = {
     more: [
       { name: 'It makes mistakes', lines: ['Reading signs is hard, and a wrong word can change a sentence. We read everything twice and mark what matters, and it still goes wrong. What you send is your decision.'] },
       { name: 'What it isn’t for', lines: ['Medical decisions or an emergency. Call for help the way you always do.', 'Loans, banking or any other decision about money.', 'The police, a court, or anything with legal weight. Ask for a qualified interpreter. In many places you have a right to one.'] },
-      { name: 'Your signing is yours', lines: ['You keep every right to what you sign and to your videos. You let us, Sign-Speak and OpenAI use them to do what you asked for. What they may do beyond that is in their own terms.'] },
+      { name: 'Your signing is yours', lines: ['You keep every right to what you sign and to your videos. You let us, Sign-Speak, OpenAI and, for your connected apps, Composio use them to do what you asked for. What they may do beyond that is in their own terms.'] },
       { name: 'Fair use', lines: ['Each person gets a share of the free signing each day. Please don’t work around it.', 'Don’t film people who haven’t said yes.', 'Don’t use what comes out to train another sign language AI. Sign-Speak’s terms forbid it, and so do we.'] },
       { name: 'What we can’t promise', lines: ['It comes as it is. It leans on Sign-Speak and OpenAI, and stops when they do. It may change or end.', 'As far as the law allows, we don’t pay for what goes wrong because of a misread word. That’s why you always look first.'] },
     ],
@@ -178,7 +180,7 @@ export const en = {
     title: 'Credits: what others made',
     about: 'Everything in Kakite that other people made, and the license it comes under.',
     lead: 'Kakite is our own work. These are the parts that other people made.',
-    services: { name: 'Services', list: [{ name: 'Sign-Speak', body: 'Reads the signing, signs to you, writes down what’s said and reads answers aloud.' }, { name: 'OpenAI', body: 'Tidies the English and works out what you want.' }] },
+    services: { name: 'Services', list: [{ name: 'Sign-Speak', body: 'Reads the signing, signs to you, writes down what’s said and reads answers aloud.' }, { name: 'OpenAI', body: 'Tidies the English and works out what you want.' }, { name: 'Composio', body: 'Connects the apps you choose, and holds the permission you gave them.' }] },
     signers: { name: 'The people who sign', body: 'They’re Sign-Speak’s avatars, not real people. They sign our own sentences, and we checked every one with both of Sign-Speak’s readers.' },
     voices: { name: 'The voices in our example call', body: 'Made with Sign-Speak’s text to speech, from our own script.' },
     parts: 'Pieces of the design',
