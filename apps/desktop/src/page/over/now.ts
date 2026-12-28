@@ -17,7 +17,7 @@ export type Line = {
 }
 
 /** What they asked about something they selected, and what I said. */
-export type Answer = { is: 'answer'; asked: string; made: Made; /** It was words of theirs: they may have wanted them changed. */ change?: () => void }
+export type Answer = { is: 'answer'; asked: string; made: Made; /** The words it's about. */ of?: string | undefined; /** It was words of theirs: they may have wanted them changed. */ change?: () => void }
 
 export type Now =
   | { is: 'away' }
@@ -29,7 +29,8 @@ export type Now =
   | { is: 'writing'; words: string }
   | Line
   /** They weren't in a box, or they've gone somewhere else since. Or it's a new version of words that are already in one. */
-  | { is: 'waits'; words: string; why: 'nowhere' | 'elsewhere' | 'changed' | 'readOnly' | 'tooLong' | 'link' }
+  | { is: 'waits'; words: string; why: 'nowhere' | 'elsewhere' | 'changed' | 'readOnly' | 'tooLong' | 'link'; /** The words they'd take the place of. */ old?: string | undefined; /** What there still is to say, once they're in. */ after?: (() => void) | undefined }
   /** The Mac has to be told once that Kakite may write. */
   | { is: 'letMe'; words: string; asks: Asks }
-  | { is: 'typing' }
+  /** Only now does the shape take the keyboard. Before that, what they type is for the app underneath. */
+  | { is: 'typing'; under?: Answer | undefined }

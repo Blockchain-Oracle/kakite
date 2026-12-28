@@ -3,7 +3,7 @@ import { app, ipcMain, shell } from 'electron'
 import type { Asked, Where } from '../contract.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
 import { keep, kept } from './kept.ts'
-import { copyWords, forgetSelected, hearClicks, hearMac, mayType, putWords, whereTheyAre } from './mac.ts'
+import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { comeDown, makeOver, pushAside, setShown, setTouch, setTyping, tellOver } from './over.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
@@ -52,11 +52,12 @@ async function clicked() {
 const canType = async () => kept().types && mayType(process.pid)
 
 const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => ReturnType<Asked[Name]> | Promise<ReturnType<Asked[Name]>> } = {
-  async put(words, goes) {
+  async put(words, goes, old) {
     // They never asked for this yet, so the Mac isn't asked either.
     if (!kept().types) { await copyWords(words); return 'notAllowed' }
-    return putWords(words, goes)
+    return putWords(words, goes, old)
   },
+  async forget() { await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
   now(is) { now = is; setShown(is !== 'away'); holdEscape(is !== 'away'); if (is === 'away') void forgetSelected() },

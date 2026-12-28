@@ -58,6 +58,9 @@ body { user-select: none; }
 .to-type input { width: 100%; height: 50px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--raised); box-shadow: 0 0 0 2px var(--lit); font-size: 18px; font-weight: 540; user-select: text; }
 .to-type input:focus-visible { outline: 0; }
 .to-type input::placeholder { color: var(--quiet); opacity: 1; }
+/* looks like the line to type in, and becomes it when it's pressed: until then the keyboard is the app's underneath */
+.to-type button { width: 100%; height: 50px; padding: 0 16px; border-radius: 14px; background: var(--raised); color: var(--quiet); font-size: 18px; font-weight: 540; text-align: start; }
+.to-type button:hover { color: var(--on-black); }
 
 /* You: big while you sign, and small beside the line while it reads, or waits for the next thing. The picture is all of what's sent, never cut. */
 .signs { position: relative; width: 360px; }

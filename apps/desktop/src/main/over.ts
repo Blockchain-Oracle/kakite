@@ -104,5 +104,7 @@ export const setTouch = (on: boolean) => over?.setIgnoreMouseEvents(!on, { forwa
 export function setTyping(on: boolean) {
   if (!over) return
   over.setFocusable(on)
-  if (on) over.focus()
+  if (on) return over.focus()
+  // Saying it can't have the keyboard doesn't take it away, and then Command and V would go to us. Blurring puts it behind, so it comes back up.
+  if (over.isFocused()) { over.blur(); over.showInactive() }
 }

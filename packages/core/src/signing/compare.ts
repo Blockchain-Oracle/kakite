@@ -151,11 +151,21 @@ export function factsChanged(from: string, to: string, around = ''): Changed {
 }
 
 const sentencesOf = (text: string) => [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].map(({ segment }) => segment.trim()).filter(Boolean)
-/** The sentence where a yes became a no, or a no became a yes. As it is now. */
+const inSentences = (text: string) => sentencesOf(text).map((shown) => { const words = wordsOf(shown); return { shown, isNot: words.some(({ plain }) => plain === 'not'), says: content(words).filter(({ plain }) => plain !== 'not') } })
+/** One sentence can become two, and two can become one. So it's enough that the shorter one is mostly in the longer one. */
+const isAbout = (a: Word[], b: Word[]) => { const least = Math.min(a.length, b.length); return least > 0 && (a.length - takeAway(a, b, stem).length) / least >= ENOUGH_IN_COMMON }
+
+/** The sentence where a yes became a no, or a no became a yes. As it is now. One that was only left out isn't one of these. */
 export function turnedAround(from: string, to: string) {
-  const [was, now] = [hardFacts(from).isNot, hardFacts(to).isNot], old = sentencesOf(from)
-  if (was === now) return undefined
-  return sentencesOf(to).find((one) => (now ? hardFacts(one).isNot : !old.includes(one))) ?? to
+  const [old, now] = [inSentences(from), inSentences(to)]
+  /** "Hi Sam," was the beginning of one that had a "not", and the other half still has it. */
+  const isKept = (one: (typeof old)[number]) => now.some(({ says, isNot }) => isNot === one.isNot && isAbout(one.says, says))
+  const turned = now.find(({ says, isNot }) => { const same = old.filter((one) => isAbout(one.says, says)); return same.some((one) => !isKept(one)) && same.every((one) => one.isNot !== isNot) })
+  if (turned) return turned.shown
+  // Written so differently that no sentence is like one before.
+  const [was, is] = [old, now].map((all) => all.some(({ isNot }) => isNot))
+  if (was === is) return undefined
+  return now.find(({ shown, isNot }) => (is ? isNot : !old.some((one) => one.shown === shown)))?.shown ?? (is ? to : undefined)
 }
 
 const lineByLine = (text: string) => text.replaceAll(PLACE_IN_LIST, '').split('\n').flatMap(wordsOf)

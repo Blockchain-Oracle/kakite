@@ -5,8 +5,11 @@ import type { Key, KeyNow, NamedKey, Pressed } from '@kakite/core/device'
 export type Landed = 'in' | 'unseen' | 'nowhere' | 'elsewhere' | 'password' | 'notAllowed' | 'notTaken'
 /** `nowhere`: they're in an app, and not in a box. `unknown`: that app doesn't say. */
 export type Cursor = 'box' | 'nowhere' | 'password' | 'unknown'
-/** Where words go. `there`: where they were when they started. `selected` and `ours`: in the place of what they selected, or of what we put in last. */
-export type Goes = 'there' | 'here' | 'selected' | 'ours'
+/**
+ * Where words go. `there`: where they were when they started. `here`: where they are now.
+ * The others take the place of other words: what they had selected, what we put in last, or what they've selected by now and said "put it here".
+ */
+export type Goes = 'there' | 'here' | 'selected' | 'ours' | 'these'
 
 /** What they had selected when they started signing. */
 export type Selected = {
@@ -48,7 +51,10 @@ export type Tells = {
 
 /** What a page can ask. Each answers later. */
 export type Asked = {
-  put: (words: string, goes: Goes) => Landed
+  /** `old` is what they take the place of. If that isn't what's there, nothing is touched. */
+  put: (words: string, goes: Goes, old?: string) => Landed
+  /** Somebody signed out. */
+  forget: () => void
   copy: (words: string) => void
   /** Words are waiting: hear the next clicks. */
   waitForClick: (on: boolean) => void

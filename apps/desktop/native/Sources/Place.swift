@@ -85,9 +85,10 @@ func place(in app: pid_t) -> Place {
   return Place(app: app, window: window, title: window.flatMap { textOf($0, kAXTitleAttribute) } ?? "", focused: focused, label: label ?? "", cursor: cursor(in: focused))
 }
 
-/// "(3) Sam" and "(4) Sam" are the same talk.
-private func withoutCounts(_ title: String) -> String {
-  title.replacingOccurrences(of: "\\(?\\d+\\)?", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+/// "(3) Sam" and "(4) Sam" are the same talk, and so is "● Sam", which isn't saved yet. "Draft 1" and "Draft 2" aren't, and two phone numbers aren't.
+/// "Inbox (3)" has it in the middle. That could be "Copy (3)" too, so there it only counts in the very same box.
+private func withoutCounts(_ title: String, inTheMiddle: Bool) -> String {
+  title.replacingOccurrences(of: inTheMiddle ? "\\s*(?:\\(\\d{1,2}\\+?\\)|[●•*])\\s*" : "^\\s*(?:\\(\\d{1,2}\\+?\\)|[●•*])\\s*", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
 }
 private func isSame(_ one: AXUIElement?, _ other: AXUIElement?) -> Bool {
   guard let one, let other else { return one == nil && other == nil }
@@ -96,10 +97,11 @@ private func isSame(_ one: AXUIElement?, _ other: AXUIElement?) -> Bool {
 
 /// Another chat in the same app is another place, and often it even has the same box. So the window's name has to be the same too.
 func isStill(_ was: Place, _ now: Place) -> Bool {
-  guard was.app == now.app, isSame(was.window, now.window), withoutCounts(was.title) == withoutCounts(now.title) else { return false }
+  let isSameBox = was.focused != nil && isSame(was.focused, now.focused)
+  guard was.app == now.app, isSame(was.window, now.window), withoutCounts(was.title, inTheMiddle: isSameBox) == withoutCounts(now.title, inTheMiddle: isSameBox) else { return false }
   // They weren't in a box when they started, and have clicked one since. Or the app hadn't woken up yet.
   if was.cursor != .box { return true }
-  return isSame(was.focused, now.focused) || (!was.label.isEmpty && was.label == now.label)
+  return isSameBox || (!was.label.isEmpty && was.label == now.label)
 }
 
 /* ---- where they were when they pressed the key ---- */
@@ -123,3 +125,5 @@ func whereTheyAre(mayLook: Bool) -> Where {
 
 /// Kakite went away. What they had selected isn't ours to keep.
 func forgetSelected() { line.sync { held?.selected = nil } }
+/// Somebody signed out. Nothing they wrote is the next person's to change.
+func forgetAll() { line.sync { held?.selected = nil; lastPut = nil } }

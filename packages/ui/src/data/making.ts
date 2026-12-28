@@ -81,7 +81,8 @@ export async function make({ client, save, note, signed, how, first }: Making): 
     const written = await writeIt(client, signed, { ...how, ...(from && from.length <= MOST_TO_WRITE && !selected && { before: { words: from, ...(language && { language }) } }) })
     const { is, words, name = '' } = written
 
-    if (is === 'change' && selected) {
+    // They may have selected just what Kakite wrote. Then it's the same note, and how it was before still belongs to it.
+    if (is === 'change' && selected && selected.words !== lastOne?.words.trim()) {
       const next = withWords(note, words, signed, written)
       before.set(next.id, [{ words: selected.words, body: {} }])
       await keep(next)
@@ -108,8 +109,9 @@ export async function make({ client, save, note, signed, how, first }: Making): 
       await notANote(next)
       return { note: next, written, gone, ...(was && { was }) }
     }
+    if (is === 'back') return { note, written }
     // There's nothing before this one, so it can't have been about that.
-    if (is === 'change' || is === 'back' || is === 'last' || is === 'save') return { note, written: { ...written, is: is === 'save' ? is : 'words', words: note.words } }
+    if (is === 'change' || is === 'last' || is === 'save') return { note, written: { ...written, is: is === 'save' ? is : 'words', words: note.words } }
     if (words === note.words) return { note, written }
     const next = withWords(note, words, signed, written)
     await keep(next)

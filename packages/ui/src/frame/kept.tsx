@@ -126,7 +126,7 @@ function Words({ note, typed, signed, done, made }: Props & { made: Made }) {
   const sound = (tone: Tone) => void again(written?.is === 'write' ? first : mine, first, { tone, ...(language && { language }) }, written?.is)
   const canSound = !busy && !isAsSigned && (written?.is === 'write' || written?.is === 'change') && written.tone
   return (
-    <YourWords small={headline(busy, written, isAsSigned, language)} done={done} words={mine} over={language ? { words, language } : undefined} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} lookAgain={signed && !second ? () => void lookAgain(signed) : undefined} settle={settle}>
+    <YourWords small={headline(busy, written, isAsSigned, language, gone !== undefined)} done={done} words={mine} over={language ? { words, language } : undefined} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} lookAgain={signed && !second ? () => void lookAgain(signed) : undefined} settle={settle}>
       {why && !busy && <p className="fine">{FAULTS[why].says}</p>}
       {second === 'looking' && <p className="fine">I’m looking again. About half a minute.</p>}
       {second === 'same' && !busy && <p className="fine">I looked again, and it says the same.</p>}
@@ -214,10 +214,10 @@ export function shortly(words: string) {
 export const nameOf = ({ name, words }: { name: string; words: string }, among: { name: string }[]) => (among.filter((one) => bareName(one.name) === bareName(name)).length > 1 ? shortly(words) : name)
 const asWritten = (fact: string) => fact.charAt(0).toUpperCase() + fact.slice(1)
 
-function headline(busy: boolean, written: Written | undefined, isAsSigned: boolean, language: string | undefined) {
+function headline(busy: boolean, written: Written | undefined, isAsSigned: boolean, language: string | undefined, isBefore: boolean) {
   if (busy) return 'Writing it'
   const inIt = language ? ` in ${languageName(language)}` : ''
-  if (written?.is === 'last' || written?.is === 'back') return 'Your last one'
+  if (written?.is === 'last' || (written?.is === 'back' && isBefore)) return 'Your last one'
   if (written && !isAsSigned && written.name) return written.name
   if (written?.is === 'write' && !isAsSigned) return `I wrote this for you${inIt}`
   if (written?.is === 'change') return `Changed${inIt}`

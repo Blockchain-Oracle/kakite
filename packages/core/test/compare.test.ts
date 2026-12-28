@@ -65,6 +65,13 @@ test('a change that turns a yes into a no says where', () => {
   assert.equal(turnedAround('Hi Marta. I can come at 11. I bring cake.', "Hi Marta. I can't come at 11. I bring cake."), "I can't come at 11.")
   assert.equal(turnedAround("Hi Marta. I can't come at 11.", 'Hi Marta. I can come at 11.'), 'I can come at 11.')
   assert.equal(turnedAround("I can't come at 11.", "I'm unable to come at 11."), undefined)
+  // One of two.
+  assert.equal(turnedAround("I can't come. I can't call you either.", "I can't come. I can call you."), 'I can call you.')
+  // Two became one, and one was left out.
+  assert.equal(turnedAround("I can't come on Friday. I bring cake on Sunday.", "I can't come on Friday, but I bring cake on Sunday."), undefined)
+  // One became two, and its "not" is in one of them.
+  assert.equal(turnedAround("Hi Sam, sorry I can't come to the meeting on Tuesday.", 'Hi Sam,\n\nI am sorry I cannot come to the meeting on Tuesday.'), undefined)
+  assert.equal(turnedAround("I can come on Friday. Don't wait for the cake.", 'I can come on Friday.'), undefined)
 })
 
 test('a message says which names it lost or made up', () => {

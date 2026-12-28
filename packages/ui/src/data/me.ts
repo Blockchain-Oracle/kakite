@@ -18,8 +18,10 @@ const seers = new Set<() => void>()
 const gone = () => { left += 1; for (const seen of seers) seen() }
 /** An answer that comes after they've gone isn't for whoever is here now. */
 export const whileHere = () => { const then = left; return () => then === left }
+/** Hear of it. What comes back stops it. */
+export const whenLeft = (seen: () => void) => { seers.add(seen); return () => { seers.delete(seen) } }
 /** For what's still on the screen about them. */
-export const useLeft = () => useSyncExternalStore((seen) => { seers.add(seen); return () => seers.delete(seen) }, () => left, () => 0)
+export const useLeft = () => useSyncExternalStore(whenLeft, () => left, () => 0)
 
 export const ME = ['me']
 export const THINGS = ['things']

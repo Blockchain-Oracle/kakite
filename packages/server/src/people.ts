@@ -20,8 +20,8 @@ export const CODE_LASTS = 10 * MINUTE
 const CODE_LENGTH = 6
 const CODE_TRIES = 5
 const SEND_CODE = '/email-otp/send-verification-otp'
-/** For one address. A whole classroom, or everybody on one phone network, can share it. */
-const ASKS = { codes: { window: 10 * MINUTE, max: 60 }, tries: { window: 10 * MINUTE, max: 200 }, guests: { window: HOUR, max: 60 }, rest: { window: MINUTE, max: 120 } }
+/** For one address. A whole classroom, or everybody on one phone network, can share it. It counts until nobody came for as long as the window, so a long one would shut a busy network out for as long. */
+const ASKS = { codes: { window: 10 * MINUTE, max: 60 }, tries: { window: 10 * MINUTE, max: 200 }, guests: { window: 10 * MINUTE, max: 60 }, rest: { window: MINUTE, max: 120 } }
 
 /** For one inbox, whoever asks. So nobody can fill somebody else's with codes. */
 const CODES_TO_ONE = { window: 10 * MINUTE, max: 5 }

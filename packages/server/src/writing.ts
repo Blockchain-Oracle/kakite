@@ -151,6 +151,9 @@ async function theirWords(person: string): Promise<Theirs> {
   }
 }
 
+/** "No, kinder" and "not so formal" are about how it sounds. Nothing in it should turn into its opposite. */
+const NO_KINDER = /^\s*(?:no|nope|nah)\b(?=\s*[,.!:;-])|\bnot\s+(?:so|too|that|as|very|quite)\b/gi
+
 /** It was told to leave the facts alone. Whether it did isn't taken on trust. */
 function checked(signed: string, { is, text, took_back: back, name, language, other, selected_in: selectedIn }: Answer, before: string, selected: string, { words, texts, voices }: Theirs) {
   const given = back.join(' '), taken = given.toLowerCase(), takenFacts = factsChanged(given, '').lost
@@ -161,14 +164,16 @@ function checked(signed: string, { is, text, took_back: back, name, language, ot
   if (isChange && selected && selectedIn && baseOf(asLanguage(selectedIn) ?? ENGLISH) !== ENGLISH) {
     // Days and "not" can't be looked for in a language we don't read. Numbers can, and what they asked to be changed may differ.
     const { lost, added } = numbersChanged(selected, baseOf(language) === ENGLISH ? text : other), isAsked = (number: string) => signed.includes(number)
-    return { wrong: added.filter((number) => !isAsked(number)), left: lost.filter((number) => !isAsked(number)), look: [], turned: undefined }
+    return { wrong: added.filter((number) => !isAsked(number)), left: lost.filter((number) => !isAsked(number)), look: [], turned: undefined, isTold: false }
   }
   const facts = factsChanged(from, now, around), names = namesChanged(from, now)
   const lost = facts.lost.filter(isKept)
   // "Reply to Monday's email that I can't come": the day was for us. It's said, and doesn't stop the letter. "Shorter" may leave something out too.
   const mayLeave = is === 'write' || isChange, left = mayLeave ? lost.filter((fact) => fact !== 'not') : []
   /** "Change Thursday to Friday", "can come to can't come": they know. */
-  const asked = isChange ? factsChanged(signed, '').lost : [], turned = isChange && !asked.includes('not') ? turnedAround(from, now) : undefined
+  const asked = isChange ? factsChanged(signed, '').lost : []
+  /** The sentence that says the opposite now. They always get to see it, because a "not" can be misread too. `isTold`: they said one, so it isn't written again first. */
+  const turned = isChange ? turnedAround(from, now) : undefined, isTold = factsChanged(signed.replaceAll(NO_KINDER, ''), '').lost.includes('not')
   const isWrong = (fact: string) => !(isChange && fact === 'not')
 
   // A misreading of a name they gave us, put right.
@@ -189,7 +194,7 @@ function checked(signed: string, { is, text, took_back: back, name, language, ot
     ...inBrackets.filter((tag) => !tagged(tag, texts)).map((saved) => `[[${saved}]], which isn't one of their saved texts`),
     ...(isOther && !other.trim() ? ['the language, because "other" was empty'] : []),
   ]
-  return { wrong, left: left.filter((fact) => !asked.includes(fact)), look: [...guessed, ...newNames], turned }
+  return { wrong, left: left.filter((fact) => !asked.includes(fact)), look: [...guessed, ...newNames], turned, isTold }
 }
 
 const isRepeated = ({ text, other }: Pick<Answer, 'text' | 'other'>) => bare(text) !== '' && bare(text) === bare(other)
@@ -251,8 +256,8 @@ export async function write(who: Asker & { name?: string }, { words, tidy, tone,
     if (is === 'answer' && text.trim()) return finished(got, { left: [], look: [], texts: mine.texts })
     if (is === 'saved') { const found = pick(got.saved, mine.texts); if (found) return found }
     else {
-      const { wrong, left, look, turned } = checked(signed, got, hide(before?.words ?? ''), hide(selected?.words ?? ''), mine)
-      if (turned && !wrong.length && triesLeft > 1) return attempt(triesLeft - 1, TURNED)
+      const { wrong, left, look, turned, isTold } = checked(signed, got, hide(before?.words ?? ''), hide(selected?.words ?? ''), mine)
+      if (turned && !isTold && !wrong.length && triesLeft > 1) return attempt(triesLeft - 1, TURNED)
       // "Say yes instead" has no "not" in it. So it isn't refused, but they're asked to look.
       if (!wrong.length && (text.trim() || is === 'save')) return finished(got, { left, look: [...(turned ? [turned] : []), ...got.look, ...look], texts: mine.texts })
       if (triesLeft > 1) return attempt(triesLeft - 1, again(wrong))

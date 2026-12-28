@@ -18,7 +18,8 @@ export const hearMac = (heard: (news: News) => void) => load().listen((news) => 
 /** Remembers it too: words only go back to where this was. `mayLook` once they've let Kakite write for them. */
 export const whereTheyAre = (mayLook: boolean) => call<{ app?: number; name?: string; cursor: Cursor; selected?: Selected }>('where', mayLook)
 export const forgetSelected = () => call('forgetSelected')
-export const putWords = (words: string, goes: Goes) => call<Landed>('put', { words, here: goes === 'here', ...((goes === 'selected' || goes === 'ours') && { over: goes }) })
+export const forgetAll = () => call('forgetAll')
+export const putWords = (words: string, goes: Goes, old?: string) => call<Landed>('put', { words, here: goes === 'here', ...(goes !== 'here' && goes !== 'there' && { over: goes, old }) })
 export const copyWords = (words: string) => call('copy', words)
 /** With `asking` the Mac shows its own question. Never at the start of the app. */
 export const mayType = (into: number, asking = false) => call<boolean>('mayType', { app: into, asking })

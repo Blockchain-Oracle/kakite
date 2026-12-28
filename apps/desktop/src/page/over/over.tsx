@@ -5,6 +5,7 @@ import { useKeepUpToDate } from '@kakite/ui/live'
 import { useKeepPhone } from '@kakite/ui/phone'
 import { Signing } from '@kakite/ui/frame/signing'
 import { Copy } from '@kakite/ui/parts/copy'
+import { hasFirst } from '@kakite/ui/making'
 import { typeHere } from '@kakite/ui/focus'
 import { Check, Hand, LockKeyhole, X } from 'lucide-react'
 import { Fragment, useEffect, useEffectEvent, useState } from 'react'
@@ -20,7 +21,7 @@ const READ_IT_MS = 2_600, PRESS_IT_MS = 9_000
 const WAITS_MS = 60_000
 
 export function Over() {
-  const { now, top, setTop, turn, about, notAbout, away, next, putWaiting, take, mineBack, show, here, type } = useOver()
+  const { now, top, setTop, turn, about, notAbout, away, next, putWaiting, take, back, mineBack, show, here, type } = useOver()
   useKeepUpToDate()
   return (
     <Lid top={top} setTop={setTop} isAway={now.is === 'away'}>
@@ -29,18 +30,24 @@ export function Over() {
           {now.under && <Answered {...now.under} />}
           <div className="signs">
             <Phone />
-            <Signing key={turn} stays={now.stays} says={now.under ? 'Ask me more' : now.stays ? 'What’s next?' : undefined} began={() => void here()} got={(words) => void take(words)} close={() => { const { under } = now; if (under) show(under); else away() }} type={type} />
+            <Signing key={turn} stays={now.stays} says={now.under ? 'Ask me more' : now.stays ? 'What’s next?' : undefined} began={() => void here()} got={(words) => void take(words)} close={() => { const { under } = now; if (under) show(under); else away() }} type={() => type(now.under)} />
           </div>
-          {about && !now.under && <About {...about} drop={notAbout} />}
+          {about && about.words !== now.under?.of && <About {...about} drop={notAbout} />}
         </>
       )}
-      {now.is === 'answer' && <><Answered {...now} away={away} /><Type says="Ask me more" take={(words) => void take(words, { typed: true })} /></>}
-      {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} />}
+      {now.is === 'answer' && <><Answered {...now} away={away} /><div className="to-type"><button type="button" onClick={() => type(now)}>Ask me more</button></div></>}
+      {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
       {now.is === 'writing' && <p className="strip"><span className="spinner" aria-hidden /><span className="line lit">{now.words}</span></p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
-      {now.is === 'waits' && <Waits words={now.words} why={now.why} put={putWaiting} away={away} />}
+      {now.is === 'waits' && <Waits words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : putWaiting} away={away} />}
       {now.is === 'letMe' && <LetMe {...now.asks} away={away} />}
-      {now.is === 'typing' && <Type take={(words) => void take(words, { typed: true })} />}
+      {now.is === 'typing' && (
+        <>
+          {now.under && <Answered {...now.under} />}
+          <Type says={now.under && 'Ask me more'} take={(words) => void take(words, { typed: true })} />
+          {about && about.words !== now.under?.of && <About {...about} drop={notAbout} />}
+        </>
+      )}
     </Lid>
   )
 }
@@ -72,15 +79,15 @@ function OneLine({ says, mark, acts = [], next, stays }: Line) {
 type Why = Extract<Now, { is: 'waits' }>['why']
 const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.', elsewhere: 'You’re somewhere else now.', changed: 'Select the old words, and I put these there.', readOnly: 'Those can only be read. Here’s mine.', tooLong: 'That’s too much for one go. This is the first part.', link: 'The link in it would go.' }
 
-function Waits({ words, why, put, away }: { words: string; why: Why; put: () => void; away: () => void }) {
+function Waits({ words, why, put, away }: { words: string; why: Why; put: (() => void) | undefined; away: () => void }) {
   const hold = usePasses(WAITS_MS, away)
   return (
     <div className="card" role="status" {...hold}>
       <p className="fine">{WHERE_TO[why]}</p>
       <p className="mine" dir="auto">{words}</p>
       <div className="gap">
-        <button type="button" className="dark white" onClick={put}>{why === 'link' ? 'Change it anyway' : 'Put it here'}</button>
-        <Copy className="dark" words={words} />
+        {put && <button type="button" className="dark white" onClick={put}>{why === 'link' ? 'Change it anyway' : 'Put it here'}</button>}
+        <Copy className={put ? 'dark' : 'dark white'} words={words} />
         <button type="button" className="shuts" aria-label="Close" onClick={away}><X size={19} aria-hidden /></button>
       </div>
     </div>
@@ -115,13 +122,14 @@ function Answered({ asked, made, change, away }: Answer & { away?: () => void })
 }
 
 const CROSSED = { same: 'span', gone: 's', new: 'ins' } as const
-function Changes({ old, words, keep, undo }: { old: string; words: string; keep: () => void; undo: () => void }) {
+function Changes({ old, words, keep, undo, before }: { old: string; words: string; keep: () => void; undo: () => void; /** It was changed more than once, so theirs isn't the crossed-out one. */ before?: (() => void) | undefined }) {
   const hold = usePasses(WAITS_MS, keep)
   return (
     <div className="card" role="status" {...hold}>
       <p className="changes" dir="auto">{whatChanged(old, words).map(({ words: part, is }, i) => { const Part = CROSSED[is], end = part.trimEnd(); return <Fragment key={i}><Part>{end}</Part>{part.slice(end.length)}</Fragment> })}</p>
       <div className="gap">
         <button type="button" className="dark white" onClick={keep}>Keep it</button>
+        {before && <button type="button" className="dark" onClick={before}>The one before</button>}
         <button type="button" className="dark" onClick={undo}>Put mine back</button>
       </div>
     </div>
@@ -141,7 +149,7 @@ function LetMe({ list, how, away }: Asks & { away: () => void }) {
   )
 }
 
-function Type({ says = 'Type to Kakite', take }: { says?: string; take: (words: string) => void }) {
+function Type({ says = 'Type to Kakite', take }: { says?: string | undefined; take: (words: string) => void }) {
   const [words, setWords] = useState('')
   return (
     <form className="to-type" onSubmit={(sent) => { sent.preventDefault(); if (words.trim()) take(words.trim()) }}>

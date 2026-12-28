@@ -1,5 +1,5 @@
 // What happens over the screen: the key, your words, and where they end up.
-import { asFault, type Fault } from '@kakite/core/faults'
+import { asFault, FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
 import { baseOf, isChecked, languageName } from '@kakite/core/languages'
@@ -8,6 +8,7 @@ import type { ToWrite } from '@kakite/core/writing'
 import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
 import { nameOf, shortly } from '@kakite/ui/frame/kept'
 import { theLast } from '@kakite/ui/last'
+import { whenLeft } from '@kakite/ui/me'
 import { bringBack, goBack, hasFirst, make, type Made } from '@kakite/ui/making'
 import { useKind, useSave } from '@kakite/ui/things'
 import { toldOnce } from '@kakite/ui/told'
@@ -18,6 +19,9 @@ import { mac } from '../bridge.ts'
 import type { Answer, Line, Now } from './now.ts'
 
 const LAPTOP: Top = { width: 184, height: 30 }
+
+/** Beside two buttons there's only room for this much. */
+const IN_SHORT: Partial<Record<FaultCode, string>> = { 'no-internet': 'No internet', 'your-day-used': 'That’s all for today', stopped: 'Not right now' }
 
 /** Signing hears these two by itself, in the window too. */
 const press = (key: 'Enter' | 'Escape') => document.dispatchEvent(new KeyboardEvent('keydown', { key }))
@@ -57,14 +61,14 @@ export function useOver() {
 
   const letMe = async (words: string) => { const asks = await mac.ask('letMe'); show({ is: 'letMe', words, asks }) }
 
-  /** `after` is what there still is to say about them, once they're in. */
-  const put = async (words: string, { goes = 'there', after }: { goes?: Goes; after?: (() => void) | undefined } = {}) => {
-    const mine = round.current, isInstead = goes === 'selected' || goes === 'ours'
-    const landed = await mac.ask('put', words, goes).catch(async () => { await mac.ask('copy', words); return 'notTaken' as const })
+  /** `old` is what they take the place of. `after` is what there still is to say about them, once they're in. */
+  const put = async (words: string, { goes = 'there', old, after }: { goes?: Goes; old?: string | undefined; after?: (() => void) | undefined } = {}) => {
+    const mine = round.current, isInstead = goes === 'selected' || goes === 'ours' || goes === 'these'
+    const landed = await mac.ask('put', words, goes, old).catch(async () => { await mac.ask('copy', words); return 'notTaken' as const })
     if (mine !== round.current) return
     if (landed === 'in') { doneWith(); return (after ?? next)() }
     if (landed === 'password') return password()
-    if (landed === 'nowhere' || landed === 'elsewhere') return void show({ is: 'waits', words, why: isInstead ? 'changed' : landed })
+    if (landed === 'nowhere' || landed === 'elsewhere') return void show({ is: 'waits', words, why: isInstead ? 'changed' : landed, old, after })
     if (landed === 'notAllowed') return line('Copied. I may not type here yet', { acts: [{ says: 'Let me', does: () => void letMe(words) }], stays: 'long', next: away })
     if (landed === 'unseen') return line('I can’t see if it went in', { acts: [{ says: 'Copy it', does: () => { void mac.ask('copy', words); line('Copied', { mark: 'done' }) } }], stays: 'long' })
     line('It didn’t go in. Press ⌘ and V', { stays: 'long' })
@@ -88,8 +92,16 @@ export function useOver() {
     return undefined
   }
 
-  /** It was meant as words after all. */
-  const writeInstead = (signed: string) => ({ says: `Write “${shortly(signed)}”`, does: () => void take(signed, { wants: 'words' }), aside: true })
+  /** It was meant as words after all. `kept` is a note of it that's there already, so it isn't in the Library twice. */
+  const writeInstead = (signed: string, kept?: Made['note']) => ({ says: `Write “${shortly(signed)}”`, does: () => { dropped(kept); void take(signed, { wants: 'words' }) }, aside: true })
+  const dropped = (kept?: Made['note']) => { if (kept) void save(nextOf(kept, { gone: true })).catch(() => {}) }
+
+  /** They asked for something about the words they selected, and I couldn't. "Shorter" isn't what should be there then, so nothing goes in. */
+  function couldNot(why: FaultCode, { note }: Made, signed: string, tryAgain: () => void) {
+    if (why === 'sign-in-first' || why === 'who-is-this') return signIn('Sign in to keep going')()
+    const isWorthIt = FAULTS[why].again || why === 'not-written'
+    line(IN_SHORT[why] ?? 'That didn’t work', { acts: [...(isWorthIt ? [{ says: 'Try again', does: () => { dropped(note); tryAgain() } }] : []), writeInstead(signed, note)], stays: 'long' })
+  }
 
   /** They told Kakite a text or a way of writing to keep. */
   function learned({ note, was, written, gone }: Made, signed: string) {
@@ -119,29 +131,31 @@ export function useOver() {
     if (!made) return next()
     theLast.is(note.id)
     void save(made.note).catch(() => {})
-    await put(made.note.words, { goes: 'ours', after: () => changed(made) })
+    await put(made.note.words, { goes: 'ours', old: made.old, after: () => changed(made) })
   }
-  /** Their own words again. What they signed can still be written, if that's what it was. */
+  /** Their own words again, however often they were changed since. What they signed can still be written, if that's what it was. */
   function mineBack({ note }: Made, asked: string) {
-    const made = goBack(note)
+    const made = goBack(note, true)
     if (!made) return next()
+    theLast.is(note.id)
     void save(made.note).catch(() => {})
-    void put(made.note.words, { goes: 'ours', after: () => line('Yours is back', { mark: 'done', acts: [writeInstead(asked)], stays: 'long' }) })
+    void put(made.note.words, { goes: 'ours', old: made.old, after: () => line('Yours is back', { mark: 'done', acts: [writeInstead(asked)], stays: 'long' }) })
   }
 
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */
-  const take = async (words: string, { typed = false, wants, about: this_ = about }: { typed?: boolean; wants?: ToWrite['wants']; about?: Selected | undefined } = {}) => {
+  const take = async (words: string, { typed = false, wants, about: this_ = about }: { typed?: boolean; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined } = {}) => {
     const mine = show({ is: 'writing', words }), note = newNote(words)
     const saving = save(note), kept = saving.catch(asFault)
     const selected = this_ && wants !== 'words' ? { words: this_.words, canChange: this_.canChange } : undefined
     const made = await make({ client, save, note, signed: words, how: { ...(typed && { tidy: 'nothing' as const }), ...(app.current && { app: app.current }), ...(selected && { selected }), ...(selected && answered.current && { answered: answered.current }), ...(wants && { wants }) }, first: saving })
     if (mine !== round.current) return
+    if (made.why && selected) return couldNot(made.why, made, words, () => void take(words, { typed, wants, about: this_ }))
     const { written } = made, { is, which, name = '' } = written ?? {}, final = made.note.words
-    if (is === 'more') return line('I can’t do that yet, so I kept it', { acts: [writeInstead(words)], stays: 'long' })
-    if (is === 'back') return line('There’s nothing before this one')
+    if (is === 'more') return line('I can’t do that yet, so I kept it', { acts: [writeInstead(words, made.note)], stays: 'long' })
+    if (is === 'back') return line('There’s nothing before this one', { acts: [writeInstead(words, made.gone ? undefined : made.note)], stays: 'long' })
     if (is === 'save' || is === 'teach') return learned(made, words)
     if (is === 'answer') {
-      const answer: Answer = { is: 'answer', asked: words, made, ...(this_?.canChange && { change: () => void take(words, { typed, wants: 'change', about: this_ }) }) }
+      const answer: Answer = { is: 'answer', asked: words, made, of: this_?.words, ...(this_?.canChange && { change: () => void take(words, { typed, wants: 'change', about: this_ }) }) }
       answered.current = { asked: words, said: written!.english ?? written!.words }
       return void show(cameraNow().yes ? { is: 'signing', stays: true, under: answer } : answer)
     }
@@ -150,14 +164,17 @@ export function useOver() {
     if (is === 'saved') return put(written!.words, bareName(name) === bareName(words) ? {} : { after: () => line(name, { mark: 'done', acts: [writeInstead(words)] }) })
     if (is === 'last') return put(final, { after: () => line('Your last one', { mark: 'done', acts: [writeInstead(words)] }) })
     if (is === 'change') {
-      if (selected && !selected.canChange) return void show({ is: 'waits', words: final, why: this_?.isCut ? 'tooLong' : 'readOnly' })
-      if (selected && this_?.hasLink) return void show({ is: 'waits', words: final, why: 'link' })
-      return put(final, { goes: selected ? 'selected' : 'ours', after: () => changed(made, words) })
+      // With something selected they can still have meant the last one: "go back to the first one".
+      const { old } = made, after = () => changed(made, words)
+      if (!selected || old?.trim() !== selected.words) return put(final, { goes: 'ours', old, after })
+      if (!selected.canChange) return void show({ is: 'waits', words: final, why: this_?.isCut ? 'tooLong' : 'readOnly' })
+      if (this_?.hasLink) return void show({ is: 'waits', words: final, why: 'link', old, after })
+      return put(final, { goes: 'selected', old, after })
     }
     await put(final, { after: leftToSay(made, await kept, !typed) })
   }
   /** What was waiting goes in: where they say, or in the place of the old words. */
-  const putWaiting = () => { if (now.is === 'waits') void put(now.words, { goes: now.why === 'link' ? 'selected' : 'here' }) }
+  const putWaiting = () => { if (now.is === 'waits') void put(now.words, { goes: now.why === 'link' ? 'selected' : now.why === 'changed' ? 'these' : 'here', old: now.old, after: now.after }) }
 
   /* ---------- the key, and everything else the Mac says ---------- */
 
@@ -167,7 +184,7 @@ export function useOver() {
   /** Their hands came up, or they're about to type. The words are for wherever they are now. */
   const here = async () => seen(await mac.ask('here'))
   /** The line to type in takes the keyboard, so where they were is looked at first. */
-  const type = async () => { if (await here()) show({ is: 'typing' }) }
+  const type = async (under?: Answer) => { if (await here()) show({ is: 'typing', under }) }
 
   const heard = useEffectEvent(<Name extends keyof Tells>(name: Name, what: Tells[Name]) => {
     if (name === 'start') return come(what as Tells['start'], () => show({ is: 'signing', stays: false }))
@@ -192,5 +209,9 @@ export function useOver() {
   useEffect(() => { if (is !== 'letMe') return; return () => void mac.ask('stopAsking') }, [is])
   useEffect(() => { if (is !== 'typing') return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [is])
 
-  return { now, top, setTop, turn, about, notAbout: doneWith, away, next, putWaiting, take, mineBack, show, here: () => void here(), type: () => void type() }
+  /** Signed out, maybe in Kakite's own window. What was theirs isn't the next person's to see, or to change. */
+  const hasLeft = useEffectEvent(() => { void mac.ask('forget'); away() })
+  useEffect(() => whenLeft(() => hasLeft()), [])
+
+  return { now, top, setTop, turn, about, notAbout: doneWith, away, next, putWaiting, take, back, mineBack, show, here: () => void here(), type: (under?: Answer) => void type(under) }
 }

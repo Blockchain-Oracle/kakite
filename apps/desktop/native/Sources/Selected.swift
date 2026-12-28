@@ -1,9 +1,12 @@
 // What somebody has selected: the words, whether they're theirs to change, and where they are. Read when they start signing, never before.
 import AppKit
 @preconcurrency import ApplicationServices
+import Carbon.HIToolbox
 
-/// More than this can't be asked about at once. The page is told that it was cut.
+/// More than this can't be asked about at once. The page is told that it was cut. Counted like the server does, where an emoji is two or more.
 private let longestSelected = 12_000
+/// So many letters on each side of them are remembered, to know them again.
+private let sideLength = 20
 /// How far up from the cursor a page is looked for that says what's selected in it.
 private let stepsUp = 12
 /// Of a box with more in it than this, the words are only looked for where they were.
@@ -21,7 +24,11 @@ struct Selected {
   let frame: CGRect?
   /// A link in it goes when the words are changed.
   let hasLink: Bool
+  /// What stands before and after them.
+  var sides: Sides?
 }
+
+struct Sides { let before, after: String }
 
 /// The same, for the page.
 struct Selection: Encodable {
@@ -31,11 +38,18 @@ struct Selection: Encodable {
   let frame: Frame?
 }
 
+private func firstPart(of words: String) -> String {
+  var room = longestSelected
+  return String(words.prefix { letter in room -= letter.utf16.count; return room >= 0 })
+}
+
 extension Selected {
+  /// Without the spaces and empty lines at its ends: that's how the page knows them.
+  var bare: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
   var said: Selection {
-    let inner = words.trimmingCharacters(in: .whitespacesAndNewlines), isCut = inner.count > longestSelected
+    let inner = bare, isCut = inner.utf16.count > longestSelected
     return Selection(
-      words: isCut ? String(inner.prefix(longestSelected)) : inner, canChange: canChange && !isCut, isCut: isCut, hasLink: hasLink,
+      words: isCut ? firstPart(of: inner) : inner, canChange: canChange && !isCut, isCut: isCut, hasLink: hasLink,
       frame: frame.map { .init(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) })
   }
 }
@@ -68,6 +82,24 @@ func words(in range: CFRange, of box: AXUIElement) -> String? {
   boxed(range).flatMap { ask(box, kAXStringForRangeParameterizedAttribute, about: $0) as? String }
 }
 
+func sides(of range: CFRange, in box: AXUIElement) -> Sides? {
+  guard let count = read(box, kAXNumberOfCharactersAttribute) as? Int else { return nil }
+  let start = max(0, range.location - sideLength), end = range.location + range.length, stop = min(count, end + sideLength)
+  let read = { (from: Int, to: Int) in from < to ? words(in: CFRange(location: from, length: to - from), of: box) : "" }
+  guard let before = read(start, range.location), let after = read(end, stop) else { return nil }
+  return Sides(before: before, after: after)
+}
+
+/// Selects this much of the box, and looks if it really did. Some boxes say yes and do nothing.
+func select(_ range: CFRange, in box: AXUIElement) -> Bool {
+  guard let boxed = boxed(range), AXUIElementSetAttributeValue(box, kAXSelectedTextRangeAttribute as CFString, boxed) == .success else { return false }
+  for _ in 0..<5 {
+    if let now = selectedRange(of: box), now.location == range.location, now.length == range.length { return true }
+    Thread.sleep(forTimeInterval: 0.02)
+  }
+  return false
+}
+
 private func hasLink(in range: CFRange, of box: AXUIElement) -> Bool {
   guard let range = boxed(range), let text = ask(box, kAXAttributedStringForRangeParameterizedAttribute, about: range) as? NSAttributedString else { return false }
   var isThere = false
@@ -89,7 +121,7 @@ func selected(in focused: AXUIElement?, isBox: Bool) -> Selected? {
     return Selected(
       element: focused, words: words, range: range, canChange: canChange,
       frame: range.flatMap(boxed).flatMap { rect(ask(focused, kAXBoundsForRangeParameterizedAttribute, about: $0)) },
-      hasLink: canChange && (range.map { hasLink(in: $0, of: focused) } ?? false))
+      hasLink: canChange && (range.map { hasLink(in: $0, of: focused) } ?? false), sides: canChange ? range.flatMap { sides(of: $0, in: focused) } : nil)
   }
   // Browsers say it in their own way, and it's the page that knows, not what has the cursor.
   var element: AXUIElement? = focused
@@ -105,22 +137,32 @@ func selected(in focused: AXUIElement?, isBox: Bool) -> Selected? {
 
 /// Selects the same words again, if they're still there just as they were. Otherwise nothing is touched.
 func isSelectedAgain(_ old: Selected, in now: Place) -> Bool {
-  let isIt = { selected(in: now.focused, isBox: now.cursor == .box)?.words == old.words }
-  if isIt() { return true }
+  if selected(in: now.focused, isBox: now.cursor == .box)?.words == old.words { return true }
   guard let box = now.focused, var range = old.range else { return false }
   if words(in: range, of: box) != old.words {
-    // Something was written or taken out in front of them. If they're there exactly once, it's them.
+    // Something was written or taken out in front of them. If they're there exactly once, with the same words beside them, it's them.
+    // Without that, "Thank you." could be another one, that was always theirs.
     let count = read(box, kAXNumberOfCharactersAttribute) as? Int ?? .max
-    guard count <= longestSearched, let all = textOf(box, kAXValueAttribute) as NSString? else { return false }
+    guard count <= longestSearched, let was = old.sides, let all = textOf(box, kAXValueAttribute) as NSString? else { return false }
     let first = all.range(of: old.words), last = all.range(of: old.words, options: .backwards)
     guard first.location != NSNotFound, first.location == last.location else { return false }
     range = CFRange(location: first.location, length: first.length)
+    guard let sides = sides(of: range, in: box) else { return false }
+    let isSame = (!was.before.isEmpty && sides.before == was.before) || (!was.after.isEmpty && sides.after == was.after)
+    guard isSame else { return false }
   }
-  guard let boxed = boxed(range), AXUIElementSetAttributeValue(box, kAXSelectedTextRangeAttribute as CFString, boxed) == .success else { return false }
-  // Some boxes say yes and do nothing.
+  return select(range, in: box)
+}
+
+/// Whatever is put in takes the place of what's selected. When it isn't meant to, the cursor goes behind it first. Says whether nothing is in danger now.
+func isBehindSelection(in now: Place) -> Bool {
+  guard let found = selected(in: now.focused, isBox: now.cursor == .box), found.canChange else { return true }
+  if let box = now.focused, let range = found.range, select(CFRange(location: range.location + range.length, length: 0), in: box) { return true }
+  // A page doesn't always say where it is. The arrow goes to the end of what's selected, everywhere.
+  guard press(CGKeyCode(kVK_RightArrow), with: []) else { return false }
   for _ in 0..<5 {
-    if isIt() { return true }
-    Thread.sleep(forTimeInterval: 0.02)
+    Thread.sleep(forTimeInterval: 0.03)
+    if selected(in: now.focused, isBox: now.cursor == .box) == nil { return true }
   }
   return false
 }
