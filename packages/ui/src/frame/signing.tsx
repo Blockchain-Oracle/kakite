@@ -1,27 +1,27 @@
 // You sign, and Kakite watches: the camera, what it says meanwhile, and everything that can get in the way.
 // It hands over your words, and knows nothing about what's done with them.
-import { compareReadings, factsIn } from '@kakite/core/signing/compare'
 import { cameraAllowed, camerasHere } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
-import { CHECK_WHEN_LEFT_S, MISSES_BEFORE_TYPING, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
+import { MISSES_BEFORE_TYPING, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
 import { newTurn, type Turn, type TurnNow } from '@kakite/core/signing/turn'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Keyboard, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
 import { useMe } from '../data/me.ts'
-import { askLeft, cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, useCamera, useLeft } from '../data/signing.ts'
+import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
 import { Reply } from '../parts/reply.tsx'
 import { Trace } from '../parts/trace.tsx'
 import { whenAgain } from '../parts/when.ts'
 import { AllOfIt } from './all-of-it.tsx'
 import { KeptUnread } from './kept-films.tsx'
 
-/** `words` are the ones two readings didn't agree on, and `other` is all of the second one. */
-export type Doubt = { words: string[]; other: string }
 export type Signed = {
-  /** Reads it once more, carefully, when a mistake would hurt: a name, a day, a number, a "not". It takes about half a minute. */
-  check: () => Promise<Doubt | undefined>
+  /**
+   * Has the film read once more, by the careful one. That sends the whole film again, takes about half a minute and costs the same time again.
+   * So it only happens when they ask for it, or before something goes out to somebody. Never by itself.
+   */
+  lookAgain: () => Promise<string>
 }
 type Props = {
   /** What to say while watching, when it isn't "Watching you sign". */
@@ -74,7 +74,7 @@ function UsedUp({ until, type }: { until: string | undefined; type: () => void }
 function useTurn() {
   const client = useQueryClient()
   const person = useMe().data?.person?.id
-  const [turn] = useState(() => newTurn({ server: lineServer(client), camera: cameraNow().id }))
+  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), camera: id, hand }) })
   const given = useRef(false)
   const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
   useEffect(() => {
@@ -94,18 +94,13 @@ async function finishAway(client: QueryClient, turn: Turn, owner: string | undef
   turn.close()
 }
 
-async function lookTwice(client: QueryClient, turn: Turn, words: string): Promise<Doubt | undefined> {
-  if (!factsIn(words).length || (await askLeft(client)).left < CHECK_WHEN_LEFT_S) return undefined
-  const readings = await Promise.all((await turn.films()).map((clip) => readFilm(client, clip, { careful: true })))
-  const other = readings.join(' ').trim(), { same, onlyInFirst } = compareReadings(words, other)
-  void lookAtLeft(client)
-  return same || !other ? undefined : { words: onlyInFirst, other }
-}
-/** However often it's asked, it's read once. */
-function signedOf(client: QueryClient, turn: Turn, words: string): Signed {
-  let checked: ReturnType<Signed['check']> | undefined
-  return { check: () => (checked ??= lookTwice(client, turn, words)) }
-}
+const signedOf = (client: QueryClient, turn: Turn): Signed => ({
+  async lookAgain() {
+    const readings = await Promise.all((await turn.films()).map((clip) => readFilm(client, clip, { careful: true })))
+    void lookAtLeft(client)
+    return readings.join(' ').trim()
+  },
+})
 
 function Watching({ says = 'Watching you sign', got, close, type, again }: Props & { again: () => void }) {
   const client = useQueryClient()
@@ -113,8 +108,9 @@ function Watching({ says = 'Watching you sign', got, close, type, again }: Props
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const { phase } = now
 
-  const give = useEffectEvent((words: string) => { given(); got(words, signedOf(client, turn, words)) })
-  useEffect(() => { if (phase === 'read') give(turn.now.words) }, [phase, turn])
+  const give = (words: string) => { signedWith(turn.leads); got(words, signedOf(client, turn)) }
+  const read = useEffectEvent((words: string) => { given(); give(words) })
+  useEffect(() => { if (phase === 'read') read(turn.now.words) }, [phase, turn])
   // Where it stopped, it can go on. After that it's over.
   useEffect(() => {
     if (phase !== 'stopped') return
@@ -136,7 +132,7 @@ function Watching({ says = 'Watching you sign', got, close, type, again }: Props
   if (phase === 'failed') return <NoCamera now={now} again={again} type={type} />
   if (phase === 'nothing') return <Nothing again={again} type={type} />
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
-  if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={(words) => got(words, signedOf(client, turn, words))} close={close} type={type} again={again} />
+  if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
   const reading = phase === 'reading' || phase === 'read'
   return (
     <>

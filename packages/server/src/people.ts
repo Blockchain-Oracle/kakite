@@ -4,12 +4,13 @@ import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { anonymous, emailOTP } from 'better-auth/plugins'
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { USUAL_WAYS, type SomeWays, type Ways } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { askedTooOften } from './asks.ts'
-import { accounts, asks, codes, people, sessions, things } from './db/schema.ts'
+import { accounts, asks, codes, deleted, people, sessions, things } from './db/schema.ts'
 import { env } from './env.ts'
 import { moveThings, tellDevices } from './things.ts'
 
@@ -52,9 +53,11 @@ const makeAuth = ({ sendCode }: Mail) => betterAuth({
   baseURL: env.address,
   secret: env.secret,
   database: drizzleAdapter(db(), { provider: 'pg', transaction: true, schema: { user: people, session: sessions, account: accounts, verification: codes, rateLimit: asks } }),
-  // Our server's front door writes this header itself, and throws away what a visitor puts in it.
+  // Our server's front door writes this header itself, and throws away what a visitor puts in it. It's only for counting who asks too often.
   advanced: { cookiePrefix: 'kakite', ipAddress: { ipAddressHeaders: ['x-forwarded-for'] }, database: { generateId: () => newId() } },
   session: { expiresIn: SIGNED_IN_FOR, updateAge: DAY },
+  // Where somebody was is nobody's business. Their browser's name stays, so they can see where they're signed in.
+  databaseHooks: { session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null } }) } } },
   rateLimit: {
     enabled: true, storage: 'database', ...ASKS.rest,
     customRules: { [SEND_CODE]: ASKS.codes, '/sign-in/email-otp': ASKS.tries, '/sign-in/anonymous': ASKS.guests },
@@ -127,7 +130,17 @@ export async function copyOf(person: string) {
   }
 }
 
-/** Everything, for good. What they used stays as numbers that belong to nobody. */
+/** Everything, for good. What they used stays as numbers that belong to nobody. Their other devices hear of it now, or the next time they're opened. */
 export async function deleteEverything(person: string) {
-  await db().delete(people).where(eq(people.id, person))
+  await db().transaction(async (tx) => {
+    await tx.insert(deleted).values({ person }).onConflictDoNothing()
+    await tx.delete(people).where(eq(people.id, person))
+    await tellDevices(tx, person)
+  })
+}
+
+/** Signing out somewhere else isn't this: then what's waiting on a device still waits for them. */
+export async function wasDeleted(person: string) {
+  if (!z.uuid().safeParse(person).success) return false
+  return Boolean((await db().select().from(deleted).where(eq(deleted.person, person))).length)
 }

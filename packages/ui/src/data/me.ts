@@ -1,23 +1,28 @@
 // Who's here, and coming in and going out.
 import { Fault } from '@kakite/core/faults'
-import type { Me, Person } from '@kakite/core/me'
+import type { Me, MeNow, Person } from '@kakite/core/me'
 import { USUAL_WAYS, type SomeWays } from '@kakite/core/ways'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ask, needsInternet } from './ask.ts'
 import { COPY, forget, tellTabs } from './device.ts'
 import { forgetFilms } from './films.ts'
+import { forgetComputer } from './phone.ts'
+import { forgetCamera } from './signing.ts'
 import { waiting } from './waiting.ts'
 
 export const ME = ['me']
 export const THINGS = ['things']
 
-/** Asks who's here. If it's somebody else than before, what was theirs leaves this page, and the other open tabs hear of it. */
+/**
+ * Asks who's here. If it's somebody else than before, what was theirs leaves this page, and the other open tabs hear of it.
+ * What wasn't sent yet still waits on this device for them, unless they deleted everything.
+ */
 async function askMe(client: QueryClient) {
-  const before = client.getQueryData<Me>(ME)
-  const now = await ask<Me>('/api/me')
-  if (before && before.person?.id !== now.person?.id) {
-    const was = before.person?.id
+  const before = client.getQueryData<Me>(ME), was = before?.person?.id
+  const { deleted, ...now } = await ask<MeNow>('/api/me', was ? { as: was } : {})
+  if (before && was !== now.person?.id) {
     if (was) client.removeQueries({ predicate: ({ queryKey }) => queryKey.includes(was) })
+    if (deleted) await forgetOf(client, was)
     tellTabs('person')
   }
   return now
@@ -78,9 +83,16 @@ export async function signOut(client: QueryClient) {
 export async function forgetHere(client: QueryClient) {
   const person = client.getQueryData<Me>(ME)?.person?.id
   client.removeQueries({ queryKey: THINGS })
+  await forgetOf(client, person)
+  await askAgain(client)
+}
+
+/** Whoever comes next says yes to the camera for themselves. */
+async function forgetOf(client: QueryClient, person: string | undefined) {
+  forgetCamera()
+  forgetComputer()
   // Straight away: the copy is written a moment late, and the page may be closed before that.
   await forget(COPY)
   await waiting.forget(person)
   await forgetFilms(client, person)
-  await askAgain(client)
 }

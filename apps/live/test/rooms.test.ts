@@ -3,14 +3,15 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import { after, test } from 'node:test'
-import { HUNG_UP, newRoom, type Joins } from '@kakite/core/phone/says'
+import { HUNG_UP, type Joins } from '@kakite/core/phone/says'
+import { isOurRoom, makeRoom } from '@kakite/server/live-pass'
 import { WebSocket, WebSocketServer } from 'ws'
 import { welcomeToRoom } from '../src/rooms.ts'
 
 const PASS = 'a good pass'
 const server = new WebSocketServer({ port: 0, host: '127.0.0.1' })
 await once(server, 'listening')
-server.on('connection', (line) => welcomeToRoom(line, (pass) => pass === PASS))
+server.on('connection', (line) => welcomeToRoom(line, { pass: (pass) => pass === PASS, room: isOurRoom }))
 after(() => { for (const line of server.clients) line.terminate(); server.close() })
 
 async function come(joins: Joins | { as: string; room: string }) {
@@ -27,7 +28,7 @@ const computer = (room: string, pass = PASS) => come({ as: 'computer', room, pas
 const phone = (room: string) => come({ as: 'phone', room })
 
 test('a phone and a computer hear each other, and nobody else hears them', async () => {
-  const ours = newRoom(), theirs = newRoom()
+  const ours = makeRoom(), theirs = makeRoom()
   const [mac, iphone, otherMac, otherPhone] = [await computer(ours), await phone(ours), await computer(theirs), await phone(theirs)]
   await quiet()
   mac.say('offer')
@@ -38,14 +39,23 @@ test('a phone and a computer hear each other, and nobody else hears them', async
   for (const one of [otherMac, otherPhone]) assert.ok(one.heard.every((words) => typeof words === 'object'))
 })
 
-test('a computer nobody knows, and a secret that isn’t one, are sent away', async () => {
-  const wrong = await computer(newRoom(), 'a bad pass'), guessed = await phone('1234'), strange = await come({ as: 'somebody', room: newRoom() })
+test('a computer nobody knows, and a secret we didn’t make, are sent away', async () => {
+  const madeUp = `${'a'.repeat(22)}.${'b'.repeat(22)}`
+  const all = await Promise.all([computer(makeRoom(), 'a bad pass'), computer(madeUp), phone(madeUp), phone('1234'), come({ as: 'somebody', room: makeRoom() })])
   await quiet()
-  assert.deepEqual([wrong.hungUp(), guessed.hungUp(), strange.hungUp()], [HUNG_UP.noPass, HUNG_UP.noPass, HUNG_UP.noPass])
+  assert.deepEqual(all.map((one) => one.hungUp()), all.map(() => HUNG_UP.noPass))
+})
+
+test('a phone that’s there first is found when its computer comes', async () => {
+  const room = makeRoom(), iphone = await phone(room)
+  await quiet()
+  const mac = await computer(room)
+  await quiet()
+  assert.deepEqual([iphone.heard, mac.heard], [[{ here: false }, { here: true }], [{ here: true }]])
 })
 
 test('the newest phone takes the place, and the old one is told and hears nothing more', async () => {
-  const room = newRoom(), mac = await computer(room), old = await phone(room)
+  const room = makeRoom(), mac = await computer(room), old = await phone(room)
   await quiet()
   const newer = await phone(room)
   await quiet()

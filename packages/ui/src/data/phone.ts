@@ -1,8 +1,9 @@
 // Your phone as this computer's camera: what each of the two remembers, and the way the computer keeps open to it.
+import { asFault } from '@kakite/core/faults'
 import { findPhone, type PhoneNow } from '@kakite/core/phone/computer'
-import { isRoom, newRoom, type ComputerWay, type PhoneWay } from '@kakite/core/phone/says'
+import { isRoom, type ComputerWay, type PhoneWay } from '@kakite/core/phone/says'
 import { PHONE_CAMERA } from '@kakite/core/signing/camera'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { thisDevice } from '../parts/device-name.ts'
 import { ask } from './ask.ts'
@@ -26,9 +27,11 @@ export function useCameraNow() {
 const onTheSquare = shared<string | undefined>(undefined)
 /** A new secret each time the square is shown. It's only kept once a phone came, so looking at this page can't break the phone you have. */
 export function useNewSquare() {
-  const [room] = useState(newRoom)
+  const client = useQueryClient(), [id] = useState(() => crypto.randomUUID())
+  const make = async () => ask<{ room: string }>(`${ADDRESS}/room`, { method: 'POST', as: await myself(client) })
+  const { data, error, isFetching, refetch } = useQuery({ queryKey: ['square', id], queryFn: make, staleTime: Infinity, gcTime: 0 }), room = data?.room
   useEffect(() => { onTheSquare.set(room); return () => onTheSquare.set(undefined) }, [room])
-  return room
+  return { room, why: error && !isFetching ? asFault(error) : undefined, again: () => void refetch() }
 }
 
 /** Open while the phone is your camera, or the square is shown, and this page is in front of you. */
@@ -65,6 +68,11 @@ function takeSquare() {
   cameFromSquare = true
   try { localStorage.setItem(NAME, room) } catch { /* it holds until the page closes */ }
   history.replaceState(history.state, '', location.pathname)
+  computer.set(computer.now() + 1)
+}
+export function forgetComputer() {
+  here = undefined
+  try { localStorage.removeItem(NAME) } catch { /* nothing was kept */ }
   computer.set(computer.now() + 1)
 }
 /** The secret of your computer, once this phone has seen its square. */

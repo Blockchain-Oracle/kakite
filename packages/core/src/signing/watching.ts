@@ -4,8 +4,9 @@ import { HANDS_DOWN, HANDS_VANISHED, HELP_AFTER_MS, NOBODY_THERE_MS, SHORTEST_SI
 
 /** 0 to 1 across the picture, from the top left. */
 export type Point = { x: number; y: number }
-/** One look at the picture: 21 points for each hand that was found. */
-export type Look = { at: number; hands: Point[][]; dark: boolean }
+export type Side = 'left' | 'right'
+/** One look at the picture: 21 points for each hand that was found, and whose left or right it is. */
+export type Look = { at: number; hands: Point[][]; whose?: Side[]; dark: boolean }
 export type Help = 'no-hands' | 'dark'
 /** `nothing`: it had started, and it was only a hand that passed by. */
 export type Happens = 'starts' | 'pauses' | 'goes on' | 'ends' | 'nothing' | 'nobody'

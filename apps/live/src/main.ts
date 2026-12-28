@@ -1,9 +1,9 @@
 // One open line to each app. It only ever says "there's something new": the app then asks for it, so a lost message loses nothing.
 // Beside it, the place where a phone and a computer find each other.
-import { createServer } from 'node:http'
+import { createServer, type IncomingMessage } from 'node:http'
 import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
 import { env } from '@kakite/server/env'
-import { readPass } from '@kakite/server/live-pass'
+import { isOurRoom, readPass } from '@kakite/server/live-pass'
 import { NEWS_CHANNEL } from '@kakite/server/things'
 import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
@@ -23,6 +23,8 @@ const TIDY_EVERY_MS = 3_600_000
 /** There are only two live places for signing, so one that was left behind is freed quickly. */
 const FREE_PLACES_EVERY_MS = 3_000
 const FORGET_FILMS_EVERY_MS = 300_000
+/** Open lines from one address. A whole school, or everybody on one phone network, can share it. Guess. */
+const MOST_FROM_ONE_ADDRESS = 400
 
 const NEWS = JSON.stringify({ news: true })
 const lines = new Map<string, Set<WebSocket>>()
@@ -72,12 +74,18 @@ const web = createServer((request, answer) => {
 })
 const news = new WebSocketServer({ noServer: true, maxPayload: LONGEST_PASS }), rooms = new WebSocketServer({ noServer: true, maxPayload: LONGEST_SAID })
 const everyLine = () => [...news.clients, ...rooms.clients]
+const from = new Map<string, number>()
+/** Our server's front door writes this itself. */
+const addressOf = ({ headers, socket }: IncomingMessage) => String(headers['x-forwarded-for'] ?? socket.remoteAddress)
 web.on('upgrade', (request, socket, head) => {
-  const isRoom = request.url?.endsWith(PHONE_PATH) ?? false
+  const isRoom = request.url?.endsWith(PHONE_PATH) ?? false, address = addressOf(request), now = (from.get(address) ?? 0) + 1
+  if (now > MOST_FROM_ONE_ADDRESS) return socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n')
+  from.set(address, now)
+  socket.once('close', () => { const left = (from.get(address) ?? 1) - 1; if (left) from.set(address, left); else from.delete(address) })
   ;(isRoom ? rooms : news).handleUpgrade(request, socket, head, (line) => {
     keep(line)
     if (!isRoom) return welcome(line)
-    welcomeToRoom(line, (pass) => Boolean(readPass(pass)))
+    welcomeToRoom(line, { pass: (pass) => Boolean(readPass(pass)), room: isOurRoom })
     const enough = setTimeout(() => line.close(4000, 'come again'), LINE_LASTS_MS)
     line.on('close', () => clearTimeout(enough))
   })

@@ -1,6 +1,6 @@
 // Reading what people sign: a live line for each turn, and films when there isn't one. Time is always taken before, and given back after.
 import { openAsBlob } from 'node:fs'
-import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { and, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
@@ -96,14 +96,19 @@ async function wholeFilm(person: string, film: string, pieces: number, type: str
   } catch (error) { throw new Fault('film-gone', error) }
 }
 
-/** What our server still has of films nobody asked about any more. */
+/** What our server still has of films nobody asked about any more. Only the web program can do this: the live one has a disk of its own. */
 export async function dropOldFilms(now = Date.now()) {
-  for (const person of await inside())
+  for (const person of await inside()) {
     for (const film of await inside(person)) {
       const { mtimeMs } = await stat(folderOf(person, film)).catch(() => ({ mtimeMs: now }))
       if (now - mtimeMs > FILM_KEPT_BY_US_S * 1_000) await dropFilm(person, film)
     }
+    // Only when it's empty.
+    await rmdir(join(FILMS, person)).catch(() => {})
+  }
 }
+
+export const dropFilmsOf = (person: string) => rm(join(FILMS, person), { recursive: true, force: true })
 
 /* ---------- reading a film ---------- */
 

@@ -1,10 +1,12 @@
 // A short pass that opens the live line for one person. The live program checks it by itself, without asking the web or the database.
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { env } from './env.ts'
 
 const LASTS_MS = 60_000
+const SECRET_BYTES = 16
 
 const sign = (words: string) => createHmac('sha256', env.liveSecret).update(words).digest('base64url')
+const isSame = (right: string, given: string) => { const [a, b] = [Buffer.from(right), Buffer.from(given)]; return a.length === b.length && timingSafeEqual(a, b) }
 
 export function makePass(person: string, now = Date.now()) {
   const words = `${person}.${now + LASTS_MS}`
@@ -15,7 +17,14 @@ export function makePass(person: string, now = Date.now()) {
 export function readPass(pass: string, now = Date.now()) {
   const [person, until, signed] = pass.split('.')
   if (!person || !until || !signed) return
-  const right = Buffer.from(sign(`${person}.${until}`)), given = Buffer.from(signed)
-  if (right.length !== given.length || !timingSafeEqual(right, given) || Number(until) < now) return
+  if (!isSame(sign(`${person}.${until}`), signed) || Number(until) < now) return
   return person
+}
+
+/** Where a phone and a computer meet. The mark says we made it, so the live program needs no list of them, and a phone may be there first. */
+const markOf = (secret: string) => sign(`room.${secret}`).slice(0, 22)
+export const makeRoom = (secret = randomBytes(SECRET_BYTES).toString('base64url')) => `${secret}.${markOf(secret)}`
+export function isOurRoom(room: string) {
+  const [secret, mark] = room.split('.')
+  return Boolean(secret && mark && isSame(markOf(secret), mark))
 }

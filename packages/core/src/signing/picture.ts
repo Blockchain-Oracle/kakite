@@ -13,7 +13,7 @@ export type Picture = {
   track: MediaStreamTrack
   size: Size
   camera: Size
-  /** All of the camera's picture, for asking which of two people is you. */
+  /** All of the camera's picture, for asking which of two people is you. It's never turned round. */
   all: HTMLVideoElement
   canvas: HTMLCanvasElement
   cut: (cut: Cut) => void
@@ -22,7 +22,11 @@ export type Picture = {
   close: () => void
 }
 
-export async function openPicture(camera: MediaStreamTrack): Promise<Picture> {
+/**
+ * `turned` is for somebody who signs with their left hand. Sign-Speak reads right hands better, and has no setting for it, so their picture is turned round.
+ * The film is turned with it, so one that people will watch has to be turned back.
+ */
+export async function openPicture(camera: MediaStreamTrack, { turned = false } = {}): Promise<Picture> {
   const all = document.createElement('video')
   all.muted = true
   all.playsInline = true
@@ -35,6 +39,11 @@ export async function openPicture(camera: MediaStreamTrack): Promise<Picture> {
   // Nothing by itself: a canvas that looks the same as before would send no picture at all, and the first signs would be lost.
   const [track] = canvas.captureStream(0).getVideoTracks() as [CanvasCaptureMediaStreamTrack?]
   if (!pen || !track) throw new Fault('cant-film')
+  if (turned) {
+    pen.setTransform(-1, 0, 0, 1, size.width, 0)
+    // On the screen everybody sees themselves as in a mirror. This one is that already.
+    canvas.dataset.turned = ''
+  }
 
   // A video that's taken off the page is paused by the browser, and with it everything here would stand still.
   const goOn = () => void all.play().catch(() => {})

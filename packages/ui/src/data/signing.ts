@@ -2,9 +2,10 @@
 import { Fault } from '@kakite/core/faults'
 import type { Left, LineNews, LinePass, Reading, ReadingWanted } from '@kakite/core/signing/contract'
 import { cutOut, type Clip } from '@kakite/core/signing/film'
-import { FILM_READ_WITHIN_MS, LEAST_SECONDS, LOOK_AT_READING_EVERY_MS, PIECE_BYTES, PIECE_TRIES } from '@kakite/core/signing/numbers'
+import { FILM_READ_WITHIN_MS, LEADS_BEFORE_ASKING, LEAST_SECONDS, LOOK_AT_READING_EVERY_MS, PIECE_BYTES, PIECE_TRIES } from '@kakite/core/signing/numbers'
 import type { LineServer } from '@kakite/core/signing/line'
 import { isSlow, sentAt } from '@kakite/core/signing/speed'
+import type { Side } from '@kakite/core/signing/watching'
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ask, needsInternet } from './ask.ts'
@@ -85,9 +86,9 @@ export async function askLeft(client: QueryClient) {
   return client.fetchQuery({ ...leftOf(await myself(client)), staleTime: 0 })
 }
 
-/* ---------- what this device remembers: a phone and a computer have different cameras ---------- */
+/* ---------- what this device remembers: a phone and a computer have different cameras, and a phone is often in the hand you'd sign with ---------- */
 
-type Camera = { /** They read what happens to their video, and said yes. */ yes: boolean; id?: string; /** One that was this computer's camera before. */ phone?: { room: string; name: string }; /** It waits for a wave. Off until they switch it on. */ waves?: boolean; /** Starts nobody asked for: the day, and how many. */ mistakes?: { day: string; count: number } }
+type Camera = { /** They read what happens to their video, and said yes. */ yes: boolean; id?: string; /** One that was this computer's camera before. */ phone?: { room: string; name: string }; /** It waits for a wave. Off until they switch it on. */ waves?: boolean; /** Starts nobody asked for: the day, and how many. */ mistakes?: { day: string; count: number }; /** The hand they sign with, once they've said so. */ hand?: Side; /** Turns after each other with the left hand, while they haven't. */ lefts?: number; /** It asked, and never asks again. */ asked?: true }
 const NAME = 'kakite-camera'
 let now: Camera | undefined
 const hearing = new Set<() => void>()
@@ -101,6 +102,19 @@ export function setCamera(change: Partial<Camera>) {
   try { localStorage.setItem(NAME, JSON.stringify(now)) } catch { /* a private window: it holds until the page closes */ }
   hearing.forEach((tell) => tell())
 }
+export function forgetCamera() {
+  now = undefined
+  try { localStorage.removeItem(NAME) } catch { /* nothing was kept */ }
+  hearing.forEach((tell) => tell())
+}
+/** Changed in another tab, or taken away there. */
+const changedElsewhere = ({ key }: StorageEvent) => { if (key === NAME || key === null) { now = undefined; hearing.forEach((tell) => tell()) } }
+if (typeof window !== 'undefined') window.addEventListener('storage', changedElsewhere)
+
+/** What was seen of their hands in one turn. */
+export const signedWith = (hand: Side | undefined) => { const { hand: said, asked, lefts = 0 } = cameraNow(); if (!said && !asked && hand) setCamera({ lefts: hand === 'left' ? lefts + 1 : 0 }) }
+export const asksHand = () => { const { hand, asked, lefts = 0 } = cameraNow(); return !hand && !asked && lefts >= LEADS_BEFORE_ASKING }
+
 const hear = (tell: () => void) => { hearing.add(tell); return () => { hearing.delete(tell) } }
 const NOBODY: Camera = { yes: false }
 export const useCamera = () => useSyncExternalStore(hear, cameraNow, () => NOBODY)

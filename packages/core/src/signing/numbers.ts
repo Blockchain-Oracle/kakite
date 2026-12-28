@@ -23,6 +23,10 @@ export const HELP_AFTER_MS = 5_000
 export const FINDER_LATE_MS = 1_200
 /** While the hand finder is on its way, what it would have looked at is kept, this long at the most. Later than that, only you can say when you've finished. */
 export const MISSED_AT_MOST_MS = 60_000
+/** The hand that's up by itself is the one you sign with: in this many looks at least, and this much of them. Measured on 19 films, both ways round: a right-hander was never taken for a left-hander. */
+export const LEADS = { looks: 8, share: 0.7 } as const
+/** This many turns after each other, before it asks. */
+export const LEADS_BEFORE_ASKING = 2
 /** Mean brightness, 0 to 255. */
 export const TOO_DARK = 45
 
@@ -163,5 +167,3 @@ export const MOST_HINT = 500
 export const TAKE_BACK_MS = 10_000
 /** After two readings that saw nothing it stops asking you to sign again. */
 export const MISSES_BEFORE_TYPING = 2
-/** A second, careful reading costs the same time again. With less than this left, that time is for signing. */
-export const CHECK_WHEN_LEFT_S = 600

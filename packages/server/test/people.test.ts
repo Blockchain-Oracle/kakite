@@ -5,7 +5,7 @@ import { getTableColumns } from 'drizzle-orm'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { newNote } from '@kakite/core/things'
 import { accounts, asks, codes, people, sessions } from '../src/db/schema.ts'
-import { copyOf, deleteEverything, devicesOf, known, openAuth, setWays, signOutElsewhere, whoIs } from '../src/people.ts'
+import { copyOf, deleteEverything, devicesOf, known, openAuth, setWays, signOutElsewhere, wasDeleted, whoIs } from '../src/people.ts'
 import { thingsOf } from '../src/things.ts'
 import { tidyUp } from '../src/tidy.ts'
 import './setup.ts'
@@ -75,8 +75,11 @@ test('deleting everything leaves nothing, on any device', async () => {
   await phone.signIn('sam@example.com')
   const { id } = (await phone.who())!
   await thingsOf(id).save([newNote('mine')])
+  assert.equal(await wasDeleted(id), false)
   await deleteEverything(id)
   assert.equal(await phone.who(), undefined)
+  // That's how their other devices know to throw away what's still on them.
+  assert.equal(await wasDeleted(id), true)
   assert.deepEqual((await thingsOf(id).since(0)).things, [])
 })
 

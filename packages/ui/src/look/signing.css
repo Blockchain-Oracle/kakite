@@ -7,6 +7,8 @@
 .mirror { display: grid; place-items: center; }
 /* All of it, never cut: what's outside your picture isn't read. */
 .mirror > * { display: block; max-width: 100%; max-height: min(46dvh, 380px); border-radius: 24px; transform: scaleX(-1); }
+/* A left-hander's picture is turned round before it's sent, so it's a mirror already. */
+.mirror > [data-turned] { transform: none; }
 .over { position: absolute; top: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: rgb(8 9 11 / 0.72); }
 .over:hover { background: var(--black); }
 .over.type { left: 8px; }
@@ -30,7 +32,7 @@
 /* each of your words can be put right */
 .reply.after { padding-top: 0; }
 .reply:has(+ .after) { padding-bottom: 0; }
-.reply.after .fine { padding-top: 12px; }
+.reply.after .fine { padding-top: 16px; }
 .fixes { display: block; white-space: pre-wrap; }
 /* What's added round a word is taken off again, or every word pushes the lines apart. */
 .fixes button { margin: -3px -4px -5px; padding: 3px 4px 5px; border-radius: 10px; font-weight: 560; transition: background 0.15s; }
@@ -63,6 +65,7 @@
 .gap.or-phone { padding: 4px 6px 18px; }
 .phonecam { display: flex; flex-wrap: wrap; align-items: center; gap: 34px; padding: 6px 6px 18px; }
 .square-code { width: 220px; flex: none; border-radius: 24px; background: #fff; box-shadow: var(--lift); }
+.square-code[data-empty] { display: grid; place-content: center; justify-items: center; gap: 12px; aspect-ratio: 1; padding: 16px; background: var(--plain); box-shadow: none; text-align: center; }
 .how3 { display: grid; flex: 1 1 260px; gap: 14px; padding: 6px; font-size: 19px; list-style: none; counter-reset: how; }
 .how3 li { display: flex; gap: 14px; counter-increment: how; }
 .how3 li::before { content: counter(how); display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 15px; background: var(--ink); color: var(--page); font-size: 16px; font-weight: 620; }

@@ -1,7 +1,6 @@
 // Your words, and a way to put each one right without doing the rest again.
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Reply } from '../parts/reply.tsx'
-import type { Doubt } from './signing.tsx'
 import { useShape } from './shape-context.ts'
 import { typeHere } from '../parts/focus.ts'
 
@@ -9,7 +8,10 @@ import { typeHere } from '../parts/focus.ts'
 const WHOLE_SENTENCE = 4
 const bare = (word: string) => word.replaceAll(/^[^\p{L}\p{N}$]+|[^\p{L}\p{N}%]+$/gu, '')
 
-const wordsIn = (text: string) => text.toLowerCase().split(/\s+/).map(bare).filter(Boolean)
+/** `words` are the ones two readings didn't agree on, and `other` is all of the second one. */
+export type Doubt = { words: string[]; other: string }
+
+export const wordsIn = (text: string) => text.toLowerCase().split(/\s+/).map(bare).filter(Boolean)
 
 /** Asked for one word, people often sign the whole sentence again. Then it takes the place of every sentence it's a new version of. */
 function sayAgain(words: string, said: string) {
@@ -52,6 +54,8 @@ type Props = {
   doubt?: Doubt | undefined
   /** `whole` when a sentence was signed again, and not only a word. */
   change: (words: string, whole: boolean) => void
+  /** Reads the film of it once more. */
+  lookAgain?: (() => void) | undefined
   /** They looked at the second reading: it was right, or it wasn't. */
   settle?: (isOther: boolean) => void
   /** Put away. */
@@ -59,7 +63,7 @@ type Props = {
   children?: ReactNode
 }
 
-export function YourWords({ small, words, still = false, look = [], doubt, change, settle, done, children }: Props) {
+export function YourWords({ small, words, still = false, look = [], doubt, change, lookAgain, settle, done, children }: Props) {
   const { sign } = useShape()
   const [picked, setPicked] = useState<number>()
   const [typed, setTyped] = useState<string>()
@@ -87,6 +91,7 @@ export function YourWords({ small, words, still = false, look = [], doubt, chang
           <div className="gap">
             <button type="button" className="dark white" onClick={() => sign({ says: `Only “${old}”`, got: put })}>Sign it again</button>
             <button type="button" className="dark" onClick={() => setTyped(old)}>Type it</button>
+            {lookAgain && <button type="button" className="dark" onClick={() => { shut(); lookAgain() }}>Look again</button>}
           </div>
         )}
         {typed !== undefined && (

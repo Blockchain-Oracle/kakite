@@ -30,6 +30,7 @@ export const sessions = pgTable('sessions', {
   userId: uuid('person').notNull().references(() => people.id, { onDelete: 'cascade' }),
   token: text('token').notNull().unique(),
   expiresAt: when('expires_at').notNull(),
+  /** Always empty: the sign-in library wants a place for it, and we don't keep it. */
   ipAddress: text('address'),
   userAgent: text('device'),
   createdAt: now('created_at'),
@@ -68,6 +69,9 @@ export const asks = pgTable('asks', {
   count: integer('count').notNull(),
   lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 })
+
+/** Somebody deleted everything. Only their number, which says nothing by itself, so their other devices throw their copies away too. */
+export const deleted = pgTable('deleted', { person: uuid('person').primaryKey(), at: now('at') })
 
 /* ---------- what people have ---------- */
 

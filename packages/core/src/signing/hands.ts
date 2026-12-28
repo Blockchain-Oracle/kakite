@@ -57,7 +57,7 @@ export function lookAt(picture: Pick<Picture, 'all' | 'painted'> & { canvas: Pic
       const file = await next.picture, seen = file && (await createImageBitmap(file).catch(() => undefined))
       const found = seen && (await lookOnce(worker, seen))
       if (over) return
-      if (found) hands?.({ at: next.at, hands: found.hands, dark: found.dark })
+      if (found) hands?.({ at: next.at, hands: found.hands, whose: found.whose, dark: found.dark })
     }
     missed?.stop()
     if (missed?.isAll()) caughtUp?.()
@@ -72,7 +72,7 @@ export function lookAt(picture: Pick<Picture, 'all' | 'painted'> & { canvas: Pic
       worker.postMessage({ picture: seen, find } satisfies Order, [seen])
     }
     const heard = ({ data }: MessageEvent<Answer>) => {
-      if (data.now === 'hands') { asked.hands = false; hands?.({ at: last.hands, hands: data.hands, dark: data.dark }) }
+      if (data.now === 'hands') { asked.hands = false; hands?.({ at: last.hands, hands: data.hands, whose: data.whose, dark: data.dark }) }
       if (data.now === 'faces') { asked.faces = false; faces?.(data.faces) }
     }
     worker.addEventListener('message', heard)

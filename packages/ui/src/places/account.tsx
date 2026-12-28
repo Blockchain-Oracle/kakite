@@ -102,7 +102,7 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
       </Task>
       <Task title="Delete everything?" open={task === 'delete'} close={close}>
         <ul className="goes">{GOES.map((what) => <li key={what}><Trash2 size={20} aria-hidden />{what}</li>)}</ul>
-        <p>I can’t bring any of it back.</p>
+        <p>Sign-Speak may keep the video it read. I can’t bring any of this back.</p>
         <form onSubmit={(event) => { event.preventDefault(); if (typed.trim().toLowerCase() === TYPE_THIS) void erase() }}>
           <label className="field" style={{ paddingTop: 16 }}>Type “{TYPE_THIS}”<input autoComplete="off" autoCapitalize="off" value={typed} onChange={(event) => setTyped(event.target.value)} /></label>
           <div className="end"><Button type="submit" busy={busy} disabled={typed.trim().toLowerCase() !== TYPE_THIS}>Delete everything</Button><Button look="plain" onClick={close}>Keep it all</Button></div>

@@ -22,16 +22,18 @@ export function PhoneCamera() {
 }
 
 function OnTheComputer() {
-  const room = useNewSquare(), now = usePhone(), { go } = useWhere(), note = useNote()
+  const { room, why, again } = useNewSquare(), now = usePhone(), { go } = useWhere(), note = useNote()
   const came = useEffectEvent((name: string) => {
-    setCamera({ id: PHONE_CAMERA, phone: { room, name } })
+    if (room) setCamera({ id: PHONE_CAMERA, phone: { room, name } })
     note({ words: `Your ${name} sees you now` })
     go(addressOf('you', 'camera'))
   })
   useEffect(() => { if (now?.state === 'ready') came(now.name ?? 'phone') }, [now])
   return (
     <div className="phonecam">
-      <SquareCode of={`${location.origin}${addressOf('you', 'camera', 'phone')}#${room}`} label="A square for your phone’s camera" />
+      {room ? <SquareCode of={`${location.origin}${addressOf('you', 'camera', 'phone')}#${room}`} label="A square for your phone’s camera" /> : (
+        <div className="square-code" data-empty role="status">{why ? <><p>{why.says}</p><Button look="plain" onClick={again}>Try again</Button></> : <><span className="spinner" aria-hidden /><span className="sr">Making a square</span></>}</div>
+      )}
       <ol className="how3">
         <li>Point your phone’s camera at the square.</li>
         <li>Press “Be the camera”.</li>

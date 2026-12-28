@@ -10,13 +10,14 @@ const MOST_SAID = 2_000
 
 const rooms = new Map<string, Partial<Record<Side, WebSocket>>>()
 
-/** A computer shows a pass, so only somebody we know can open a room. A phone needs only the secret. */
-export function welcomeToRoom(line: WebSocket, isOurs: (pass: string) => boolean) {
+type Checks = { pass: (pass: string) => boolean; room: (room: string) => boolean }
+/** Only rooms we made. A computer shows a pass too, and a phone needs only the secret. */
+export function welcomeToRoom(line: WebSocket, isOurs: Checks) {
   const tooLate = setTimeout(() => line.close(HUNG_UP.noPass, 'who are you'), SAYS_WHO_WITHIN_MS)
   line.once('message', (words) => {
     clearTimeout(tooLate)
     const joins = readAs(Joins, words)
-    if (!joins || (joins.as === 'computer' && !isOurs(joins.pass))) return line.close(HUNG_UP.noPass, 'no pass')
+    if (!joins || !isOurs.room(joins.room) || (joins.as === 'computer' && !isOurs.pass(joins.pass))) return line.close(HUNG_UP.noPass, 'no pass')
     const { as, room: name } = joins, room = rooms.get(name) ?? {}, other = () => room[OTHER[as]]
     rooms.set(name, room)
     // The newest one is the one somebody is holding.

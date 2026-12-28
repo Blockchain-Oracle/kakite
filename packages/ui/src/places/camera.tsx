@@ -3,6 +3,7 @@ import type { Fault } from '@kakite/core/faults'
 import { cameraAllowed, camerasHere, PHONE_CAMERA } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { checkCamera, type Says } from '@kakite/core/signing/looking'
+import type { Side } from '@kakite/core/signing/watching'
 import { Check, Smartphone, Video, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useCameraNow, useIsPhone, usePhone } from '../data/phone.ts'
@@ -10,7 +11,7 @@ import { setCamera, useCamera } from '../data/signing.ts'
 import { useTakesCamera } from '../frame/waves.ts'
 import { Go } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
-import { Setting, SwitchSetting } from '../parts/settings.tsx'
+import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
 
 const SAYS: Record<Says, string> = {
   hands: 'I can see your hands.',
@@ -20,8 +21,10 @@ const SAYS: Record<Says, string> = {
   'cant-tell': 'I can’t look for hands in this browser. Signing still works.',
 }
 
+const HANDS: readonly (readonly [Side, string])[] = [['left', 'Left hand'], ['right', 'Right hand']]
+
 export function CameraPart() {
-  const { id, yes, waves = false, phone } = useCamera()
+  const { id, yes, waves = false, phone, hand = 'right' } = useCamera()
   const isPhone = useIsPhone(), now = usePhone(), through = useCameraNow(), isPhoneHere = through === PHONE_CAMERA, isAway = id === PHONE_CAMERA && !isPhoneHere
   // A phone that comes is shown at once, until they say otherwise.
   const [said, setOn] = useState<boolean>(), on = said ?? isPhoneHere
@@ -56,6 +59,7 @@ export function CameraPart() {
       )}
       {isPhone === false && (!phone || isAway) && <p className="gap or-phone"><Go className="btn plain" to={['you', 'camera', 'phone']}><Smartphone size={19} aria-hidden />{phone ? 'Show the square again' : 'Use my phone'}</Go></p>}
       {isPhone && <Setting name="Use this phone as my computer’s camera"><Go className="btn plain" to={['you', 'camera', 'phone']}>Set it up</Go></Setting>}
+      <Setting name="I sign with"><Choice name="I sign with" of={HANDS} now={hand} change={(to) => setCamera({ hand: to })} /></Setting>
       <SwitchSetting name="Start with a wave" why="The camera stays on for this." on={waves} change={(to) => setCamera({ waves: to })} />
     </>
   )

@@ -3,12 +3,12 @@ import { FaceDetector, FilesetResolver, GestureRecognizer } from '@mediapipe/tas
 import type { Face } from './cut.ts'
 import { HAND_FILES } from './hand-files.ts'
 import { TOO_DARK } from './numbers.ts'
-import type { Point } from './watching.ts'
+import type { Point, Side } from './watching.ts'
 
 /** `turned` is 0 when somebody looks straight at the camera, and about 0.3 with the head half turned. */
 export type SeenFace = Face & { turned: number }
 export type Order = { files: string } | { picture: ImageBitmap; find: 'hands' | 'faces' }
-export type Answer = { now: 'ready' } | { now: 'broken'; why: string } | { now: 'hands'; hands: Point[][]; dark: boolean } | { now: 'faces'; faces: SeenFace[] }
+export type Answer = { now: 'ready' } | { now: 'broken'; why: string } | { now: 'hands'; hands: Point[][]; whose: Side[]; dark: boolean } | { now: 'faces'; faces: SeenFace[] }
 
 type OwnScope = { import?: (url: string) => Promise<unknown>; importScripts?: (...urls: string[]) => void }
 const scope = globalThis as unknown as OwnScope
@@ -64,8 +64,8 @@ function isDark(picture: ImageBitmap) {
 }
 
 function findHands(picture: ImageBitmap) {
-  const found = hands?.recognizeForVideo(picture as unknown as HTMLCanvasElement, performance.now()).landmarks ?? []
-  say({ now: 'hands', hands: found.map((points) => points.map(({ x, y }) => ({ x, y }))), dark: isDark(picture) })
+  const { landmarks = [], handedness = [] } = hands?.recognizeForVideo(picture as unknown as HTMLCanvasElement, performance.now()) ?? {}
+  say({ now: 'hands', hands: landmarks.map((points) => points.map(({ x, y }) => ({ x, y }))), whose: handedness.map(([side]) => (side?.categoryName === 'Left' ? 'left' : 'right')), dark: isDark(picture) })
 }
 
 /** Its points are the right eye, the left eye, the tip of the nose, and three more. */
@@ -85,7 +85,7 @@ addEventListener('message', async ({ data }: MessageEvent<Order>) => {
     if (data.find === 'hands') findHands(data.picture)
     else await findFaces(data.picture)
   } catch (error) {
-    say(data.find === 'hands' ? { now: 'hands', hands: [], dark: false } : { now: 'faces', faces: [] })
+    say(data.find === 'hands' ? { now: 'hands', hands: [], whose: [], dark: false } : { now: 'faces', faces: [] })
     console.error('A picture could not be looked at.', error)
   } finally { data.picture.close() }
 })

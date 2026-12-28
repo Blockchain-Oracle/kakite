@@ -2,18 +2,20 @@
 import { asFault, FAULTS, type FaultCode } from '@kakite/core/faults'
 import type { Person } from '@kakite/core/me'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
+import { compareReadings } from '@kakite/core/signing/compare'
 import { nextOf, type Change } from '@kakite/core/things'
 import type { Tidy } from '@kakite/core/ways'
 import type { Written } from '@kakite/core/writing'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useMe } from '../data/me.ts'
+import { asksHand, setCamera } from '../data/signing.ts'
 import { writeIt } from '../data/writing.ts'
 import { useSave } from '../data/things.ts'
 import { Copy } from '../parts/copy.tsx'
 import { useNote } from './note.tsx'
-import type { Doubt, Signed } from './signing.tsx'
-import { YourWords } from './your-words.tsx'
+import type { Signed } from './signing.tsx'
+import { wordsIn, YourWords, type Doubt } from './your-words.tsx'
 
 /** How the note stands after the writing, or why there was none. */
 export type Made = { note: Change; written?: Written; why?: FaultCode }
@@ -48,10 +50,11 @@ export function Kept({ note, typed, making, signed, person, enter, done }: Props
   const [now, setNow] = useState<Made>({ note })
   const [busy, setBusy] = useState(true)
   const [doubt, setDoubt] = useState<Doubt>()
+  /** The second look at the film: going on, or it saw the same. */
+  const [second, setSecond] = useState<'looking' | 'same' | 'done'>()
+  const [asks, setAsks] = useState(() => Boolean(signed) && asksHand())
   const settled = useEffectEvent((made: Made) => { setNow(made); setBusy(false) })
   useEffect(() => { void making.then(settled) }, [making])
-  // They have their words by now. This only speaks up when a second look saw something else.
-  useEffect(() => { signed?.check().then(setDoubt, () => {}) }, [signed])
 
   const put = (next: Change, rest: Omit<Made, 'note'> = {}) => {
     setNow({ note: next, ...rest })
@@ -70,6 +73,14 @@ export function Kept({ note, typed, making, signed, person, enter, done }: Props
     const { written } = now
     put(withWords(now.note, words, first), written && { written: { ...written, words, look: written.look.filter((part) => words.includes(part)) } })
   }
+  const lookAgain = async (film: Signed) => {
+    setSecond('looking')
+    try {
+      const other = await film.lookAgain(), isSame = !other || wordsIn(other).join(' ') === wordsIn(first).join(' ')
+      if (!isSame) setDoubt({ words: compareReadings(first, other).onlyInFirst, other })
+      setSecond(isSame ? 'same' : 'done')
+    } catch (error) { setSecond(undefined); tell({ words: asFault(error).says }) }
+  }
   const settle = (isOther: boolean) => { const other = doubt?.other; setDoubt(undefined); if (isOther && other) void again(other) }
 
   const { written, why } = now, { words } = now.note, isAsSigned = words === first
@@ -79,8 +90,10 @@ export function Kept({ note, typed, making, signed, person, enter, done }: Props
   const { data: me } = useMe(), left = person?.guest && me?.person?.guest ? FREE_BEFORE_SIGN_IN - person.worked : 0
   return (
     <>
-      <YourWords small={says(busy && !typed, written, isAsSigned)} done={done} words={words} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} settle={settle}>
+      <YourWords small={says(busy && !typed, written, isAsSigned)} done={done} words={words} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} lookAgain={signed && !second ? () => void lookAgain(signed) : undefined} settle={settle}>
         {why && !busy && <p className="fine">{FAULTS[why].says}</p>}
+        {second === 'looking' && <p className="fine">I’m looking again. About half a minute.</p>}
+        {second === 'same' && !busy && <p className="fine">I looked again, and it says the same.</p>}
         {written?.is === 'more' && !busy && <p className="fine">I can’t do that yet, so I kept it.</p>}
         {written && written.left.length > 0 && !isAsSigned && <p className="fine">I left out: {written.left.map(asWritten).join(', ')}.</p>}
         {!busy && (
@@ -92,12 +105,27 @@ export function Kept({ note, typed, making, signed, person, enter, done }: Props
           </div>
         )}
       </YourWords>
-      {left > 0 && !busy && (
+      {asks && !busy && !doubt && <WhichHand done={() => setAsks(false)} />}
+      {left > 0 && !busy && !asks && (
         <div className="reply after">
           <p className="fine">{left === 1 ? 'One more, and then sign in to keep them.' : <><button type="button" className="link" onClick={enter}>Sign in</button> to keep it on every device.</>}</p>
         </div>
       )}
     </>
+  )
+}
+
+/** Two turns with the left hand, and they never said so. It's asked once on each device: a phone may only be in the way of the other one. */
+function WhichHand({ done }: { done: () => void }) {
+  useEffect(() => setCamera({ asked: true }), [])
+  return (
+    <div className="reply after">
+      <p className="fine">Do you sign with your left hand?</p>
+      <div className="gap">
+        <button type="button" className="dark white" onClick={() => { setCamera({ hand: 'left' }); done() }}>Yes</button>
+        <button type="button" className="dark" onClick={() => { setCamera({ hand: 'right' }); done() }}>No</button>
+      </div>
+    </div>
   )
 }
 

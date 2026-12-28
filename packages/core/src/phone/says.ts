@@ -7,10 +7,9 @@ export const LONGEST_SAID = 30_000
 /** The live line's own reasons to hang up. */
 export const HUNG_UP = { noPass: 4401, anotherCame: 4409 } as const
 
-/** The secret in the square, 128 random bits. Whoever has it can be this computer's camera, and nothing else. */
-const Room = z.string().regex(/^[\w-]{22}$/)
+/** The secret in the square: 128 random bits, and our server's own mark, so nobody can make one up. Whoever has it can be this computer's camera, and nothing else. */
+const Room = z.string().regex(/^[\w-]{22}\.[\w-]{22}$/)
 export const isRoom = (word: unknown): word is string => Room.safeParse(word).success
-export const newRoom = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).slice(0, 22).replaceAll('+', '-').replaceAll('/', '_')
 
 export const Joins = z.discriminatedUnion('as', [
   z.strictObject({ as: z.literal('computer'), room: Room, pass: z.string().max(300) }),

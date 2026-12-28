@@ -12,9 +12,9 @@ import { FINDER_LATE_MS, LEFT_MS, LONGEST_FILM_S, NOBODY_THERE_MS, SECONDS_AHEAD
 import { openPicture, type Picture } from './picture.ts'
 import { openSent } from './sent.ts'
 import { isSlow } from './speed.ts'
-import { areUp, watchSigning, type Help, type Look } from './watching.ts'
+import { areUp, watchSigning, type Help, type Look, type Side } from './watching.ts'
+import { watchWhich } from './which-hand.ts'
 
-export type Side = 'left' | 'right'
 export type Phase =
   /** The camera is coming on. */
   | 'opening'
@@ -61,14 +61,15 @@ const TRY_LINE_AGAIN_MS = 4_000, MOST_LINE_TRIES = 4
 const USUAL = { signing: false, blind: false, busy: false, weak: false, lastMinute: false, instead: false }
 const together = (words: (string | undefined)[]) => words.filter(Boolean).join(' ')
 
-/** Nothing happens until `begin`. */
-export function newTurn({ server, camera: wanted }: { server: LineServer; camera?: string | undefined }) {
+/** Nothing happens until `begin`. `hand` is the one they sign with. */
+export function newTurn({ server, camera: wanted, hand = 'right' }: { server: LineServer; camera?: string | undefined; hand?: Side | undefined }) {
   const parts: Part[] = []
   let now: TurnNow = { phase: 'opening', words: '', ...USUAL }
   const listeners = new Set<() => void>()
   const set = (change: Partial<TurnNow>) => { now = { ...now, ...change }; for (const heard of listeners) heard() }
   /** How much the hands moved, look by look: the shape of what was signed. */
   const moves: number[] = []
+  const which = watchWhich(hand === 'left')
   let closeAll: (() => void) | undefined, round = 0, pick: ((side: Side) => void) | undefined
   /** Something is being signed, or could be. */
   const isBusy = () => now.signing || now.blind
@@ -85,7 +86,7 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
     try {
       camera = await openCamera(wanted)
       if (isOver()) return camera.close()
-      picture = await openPicture(camera.track)
+      picture = await openPicture(camera.track, { turned: hand === 'left' })
       if (isOver()) { picture.close(); return camera.close() }
       watch(camera, picture)
     } catch (error) {
@@ -156,6 +157,7 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
       }
       look ??= watchSigning(seen.at)
       const { happens, since = seen.at, help, moved, up } = look(seen)
+      which.look(seen)
       if (up) moves.push(moved)
       else if (!werentUp) { werentUp = true; sent.watched() }
       if (happens === 'starts' || happens === 'goes on') {
@@ -288,6 +290,8 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
   return {
     get now() { return now },
     get moves(): readonly number[] { return moves },
+    /** The hand they signed with, when that was clear. */
+    get leads() { return which.leads() },
     listen(heard: () => void) { listeners.add(heard); return () => { listeners.delete(heard) } },
     /** For anybody who'd rather press than put their hands down. */
     done: () => void done(),
