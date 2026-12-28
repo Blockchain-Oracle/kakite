@@ -1,0 +1,20 @@
+const DAY_MS = 86_400_000
+const day = (when: Date) => new Date(when.getFullYear(), when.getMonth(), when.getDate()).getTime()
+
+/** "Today", "Yesterday", or "Tuesday 12 January". */
+export function dayOf(iso: string, now = new Date()) {
+  const when = new Date(iso), ago = Math.round((day(now) - day(when)) / DAY_MS)
+  if (ago === 0) return 'Today'
+  if (ago === 1) return 'Yesterday'
+  return when.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...(when.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
+}
+
+export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+
+const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS
+export function agoOf(iso: string, now = Date.now()) {
+  const ago = now - new Date(iso).getTime()
+  if (ago < MINUTE_MS) return 'Now'
+  if (ago < HOUR_MS) return `${Math.floor(ago / MINUTE_MS)} min ago`
+  return dayOf(iso) === 'Today' ? `Today at ${timeOf(iso)}` : dayOf(iso)
+}

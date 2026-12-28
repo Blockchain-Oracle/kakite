@@ -1,0 +1,75 @@
+/* The frame: five places, what's yours in the middle, and Kakite's black shape hanging from an edge. */
+.kakite { height: 100%; }
+
+.places { position: fixed; z-index: 6; inset: 0 auto 0 0; width: var(--places-width); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; }
+.places a { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; height: 60px; border-radius: 16px; font-size: 14px; font-weight: 540; color: var(--soft); transition: background 0.15s, color 0.15s; }
+.places a:last-child { margin-top: auto; }
+.places a:hover { background: var(--hover); color: var(--ink); }
+.places a[aria-current] { background: var(--plain); color: var(--ink); font-weight: 620; }
+.places .face { width: 26px; height: 26px; margin: -2px 0; border-radius: 9px; font-size: 14px; }
+
+.kakite main { height: 100%; margin-left: var(--places-width); padding: 0 30px 40px 24px; overflow: auto; scroll-padding-block: 80px; }
+.kakite main:focus-visible { outline: 0; }
+.kakite main > * { max-width: 900px; }
+.head { display: flex; align-items: center; gap: 12px; height: 76px; padding: 2px calc(var(--shape-width) + 24px) 0 6px; }
+.head h1 { font-size: 32px; text-wrap: balance; }
+.head h1 small { font-size: inherit; font-weight: 480; color: var(--soft); }
+.back { display: inline-flex; align-items: center; gap: 6px; height: 44px; margin-left: -8px; padding: 0 16px 0 9px; border-radius: 14px; font-weight: 600; white-space: nowrap; }
+.back:hover { background: var(--hover); }
+
+/* Kakite */
+.shape { position: fixed; z-index: 7; right: var(--shape-from-edge); top: 0; width: var(--shape-width); height: 76px; color: var(--on-black); background: var(--black); border-radius: 0 0 30px 30px; box-shadow: 0 0 0 1px var(--black-edge), 0 30px 50px -28px light-dark(rgb(24 28 66 / 0.55), #000); transition: height var(--spring-time) var(--spring); }
+.shape::before, .shape::after { content: ''; position: absolute; top: 0; width: 16px; height: 16px; background: radial-gradient(circle at 0 100%, transparent 15.5px, var(--black) 16px); }
+.shape::before { right: 100%; }
+.shape::after { left: 100%; transform: scaleX(-1); }
+.shape :focus-visible { outline-color: var(--lit); }
+.shape-clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.shape-in { position: absolute; inset: 0 0 auto; max-height: calc(100dvh - 14px); overflow: hidden auto; scrollbar-width: none; border-radius: inherit; }
+
+.ask { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.ask input { flex: 1; min-width: 0; height: 48px; padding: 0 6px; border: 0; outline-offset: -2px; border-radius: 12px; background: none; font-size: 18px; font-weight: 540; }
+/* You see where you type by the cursor. Lime is for what's alive. */
+.ask input:focus-visible { outline-color: var(--field-edge); }
+.ask input::placeholder { color: var(--quiet); opacity: 1; }
+.hand { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--lit); color: var(--on-lit); transition: transform 0.2s; }
+.hand:active { transform: scale(0.94); }
+
+.reply { position: relative; padding: 6px 20px 20px; animation: pop var(--spring-time) var(--spring); }
+.reply p { font-size: 20px; font-weight: 540; line-height: 1.38; text-wrap: pretty; }
+.reply small { display: block; padding-bottom: 5px; font-size: 16px; line-height: 1.35; color: var(--quiet); }
+.reply .gap { padding-top: 14px; }
+.reply .fine { padding-top: 14px; font-size: 16px; font-weight: 440; color: var(--quiet); }
+
+.dark { position: relative; display: inline-flex; align-items: center; gap: 8px; flex: none; height: 36px; padding: 0 14px; border-radius: 11px; background: var(--key); font-size: 15.5px; font-weight: 600; white-space: nowrap; transition: background 0.15s; }
+.dark::after { content: ''; position: absolute; inset: -4px 0; }
+.dark:hover { background: var(--key-hover); }
+.dark.white { background: #fff; color: #14151a; }
+
+@media (max-width: 1000px) {
+  .head h1 { font-size: 27px; line-height: 1.12; }
+}
+@media (max-width: 719px) {
+  .kakite main { margin: 0; padding: 0 12px calc(var(--bar) + 22px); scroll-padding-bottom: calc(var(--bar) + 22px); }
+  .head { height: auto; min-height: 60px; padding: 8px 6px 4px; }
+  .head h1 { font-size: 30px; line-height: 1.12; }
+
+  .places { inset: auto 0 0; z-index: 8; width: auto; height: 78px; padding: 0 8px 16px; flex-direction: row; gap: 0; }
+  .places a { flex: 1; height: 58px; font-size: 13.5px; color: var(--dim); }
+  .places a:last-child { margin: 0; }
+  .places a:hover, .places a[aria-current] { background: none; color: #fff; }
+  .places :focus-visible { outline-color: var(--lit); }
+
+  /* On a phone Kakite is where the keys were, with the five places under it. */
+  .shape { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: 30px 30px 0 0; box-shadow: 0 0 0 1px var(--black-edge), 0 -18px 40px -22px light-dark(rgb(24 28 66 / 0.5), #000); }
+  .shape::before, .shape::after { display: none; }
+  .shape-in { inset: auto 0 0; display: flex; flex-direction: column; padding-bottom: 74px; }
+  .shape-in > [role='status'] { order: -1; }
+  .reply { padding: 18px 20px 12px; }
+  .ask { padding: 12px 14px 8px; }
+  .ask input { padding-left: 10px; }
+  .hand { order: 2; width: 52px; height: 52px; border-radius: 18px; }
+}
+@media (max-width: 350px) {
+  .ask input { padding-left: 6px; font-size: 16.5px; }
+  .places a { font-size: 12.5px; }
+}

@@ -1,0 +1,70 @@
+// Who's here, and coming in and going out.
+import { Fault } from '@kakite/core/faults'
+import type { Me } from '@kakite/core/me'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { ask } from './ask.ts'
+import { COPY, forget, tellTabs } from './device.ts'
+import { waiting } from './waiting.ts'
+
+export const ME = ['me']
+export const THINGS = ['things']
+
+/** Asks who's here. If it's somebody else than before, what was theirs leaves this page, and the other open tabs hear of it. */
+async function askMe(client: QueryClient) {
+  const before = client.getQueryData<Me>(ME)
+  const now = await ask<Me>('/api/me')
+  if (before && before.person?.id !== now.person?.id) {
+    const was = before.person?.id
+    if (was) client.removeQueries({ predicate: ({ queryKey }) => queryKey.includes(was) })
+    tellTabs('person')
+  }
+  return now
+}
+
+const who = (client: QueryClient) => ({ queryKey: ME, queryFn: () => askMe(client) })
+export const useMe = () => useQuery(who(useQueryClient()))
+export const askAgain = (client: QueryClient) => client.fetchQuery({ ...who(client), staleTime: 0 })
+
+/** Somebody to keep things for. A guest is only made now, when there's really something to keep. */
+export async function somebody(client: QueryClient) {
+  const known = client.getQueryData<Me>(ME)?.person
+  if (known) return known
+  // Asked first, because an old sign-in that has run out would sign the new guest out again.
+  const found = (await askAgain(client)).person
+  if (found) return found
+  await ask('/api/auth/sign-in/anonymous', { method: 'POST', body: {} })
+  return (await askAgain(client)).person
+}
+
+export const sendCode = (email: string) => ask('/api/auth/email-otp/send-verification-otp', { method: 'POST', body: { email, type: 'sign-in' } })
+export const signInWithCode = (email: string, otp: string) => ask('/api/auth/sign-in/email-otp', { method: 'POST', body: { email, otp } })
+
+/** Google and Apple happen on their own page, and come back here. */
+export async function signInWith(provider: 'google' | 'apple') {
+  const back = location.pathname
+  const { url } = await ask<{ url: string }>('/api/auth/sign-in/social', { method: 'POST', body: { provider, callbackURL: back, errorCallbackURL: back } })
+  location.assign(url)
+}
+
+/** Out of this device, for good. */
+export async function deleteEverything(client: QueryClient, person: string) {
+  await ask('/api/me', { method: 'DELETE', as: person })
+  await forgetHere(client)
+}
+
+/** Out of this device, and everything of theirs with it. */
+export async function signOut(client: QueryClient) {
+  const person = client.getQueryData<Me>(ME)?.person?.id
+  if ((await askAgain(client)).person?.id !== person) throw new Fault('somebody-else')
+  await ask('/api/auth/sign-out', { method: 'POST', body: {} })
+  await forgetHere(client)
+}
+
+export async function forgetHere(client: QueryClient) {
+  const person = client.getQueryData<Me>(ME)?.person?.id
+  client.removeQueries({ queryKey: THINGS })
+  // Straight away: the copy is written a moment late, and the page may be closed before that.
+  await forget(COPY)
+  await waiting.forget(person)
+  await askAgain(client)
+}

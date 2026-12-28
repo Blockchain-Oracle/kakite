@@ -1,0 +1,37 @@
+// The one way the app asks our server for anything. It gives back what it asked for, or a Fault with words a person can read.
+import { Fault, isFaultCode, type FaultCode } from '@kakite/core/faults'
+import { FOR } from '@kakite/core/me'
+
+const TOO_LONG_MS = 20_000
+/** The sign-in library has its own names for these. */
+const FROM_SIGN_IN: Record<string, FaultCode> = { INVALID_OTP: 'wrong-code', OTP_EXPIRED: 'code-too-old', TOO_MANY_ATTEMPTS: 'code-tries' }
+/** The server's front door answers with these by itself while the app behind it is starting. */
+const NOBODY_BEHIND_THE_DOOR = [502, 503, 504]
+const TOO_MANY = 429
+
+/** `as` is who a change is for. If somebody else is signed in by now, nothing happens. */
+type Asking = { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; as?: string }
+
+export async function ask<T>(path: string, { method = 'GET', body, as }: Asking = {}): Promise<T> {
+  const answer = await reach(path, { method, headers: { ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }) })
+  if (!answer.ok) throw new Fault(await whatWentWrong(answer))
+  return answer.json() as Promise<T>
+}
+
+async function reach(path: string, asking: RequestInit) {
+  try {
+    return await fetch(path, { ...asking, signal: AbortSignal.timeout(TOO_LONG_MS) })
+  } catch (cause) {
+    throw new Fault(navigator.onLine ? 'cant-reach-us' : 'no-internet', cause)
+  }
+}
+
+async function whatWentWrong(answer: Response): Promise<FaultCode> {
+  const said = (await answer.json().catch(() => undefined)) as { code?: string } | undefined
+  if (isFaultCode(said?.code)) return said.code
+  if (said?.code && FROM_SIGN_IN[said.code]) return FROM_SIGN_IN[said.code]!
+  if (answer.status === TOO_MANY) return 'too-fast'
+  return NOBODY_BEHIND_THE_DOOR.includes(answer.status) ? 'cant-reach-us' : 'broke'
+}
+
+export const asFault = (error: unknown) => (error instanceof Fault ? error : new Fault('broke', error))

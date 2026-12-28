@@ -2,18 +2,30 @@
   "name": "@kakite/ui",
   "private": true,
   "type": "module",
-  "exports": { "./look.css": "./src/look/index.css", "./*": "./src/*.tsx" },
-  "scripts": { "types": "tsc --noEmit" },
+  "exports": {
+    "./look.css": "./src/look/index.css",
+    "./look": "./src/data/look-before.ts",
+    "./ask": "./src/data/ask.ts",
+    "./me": "./src/data/me.ts",
+    "./when": "./src/parts/when.ts",
+    "./*": "./src/*.tsx"
+  },
+  "scripts": {
+    "types": "tsc --noEmit"
+  },
   "dependencies": {
+    "@fontsource-variable/google-sans-flex": "catalog:",
     "@kakite/core": "workspace:*",
     "@tanstack/query-async-storage-persister": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-query-persist-client": "catalog:",
-    "better-auth": "catalog:",
     "idb-keyval": "catalog:",
     "lucide-react": "catalog:",
     "radix-ui": "catalog:",
     "react": "catalog:"
   },
-  "devDependencies": { "@types/react": "catalog:", "typescript": "catalog:" }
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:"
+  }
 }

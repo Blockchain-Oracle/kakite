@@ -1,0 +1,52 @@
+'use client'
+// Kakite, the same everywhere. The web, the Mac and the phone each say where you are and how to move.
+import type { Place } from '@kakite/core/places'
+import { useEffect, type ComponentType } from 'react'
+import { useKeepUpToDate } from './data/live.ts'
+import { Data } from './data/provider.tsx'
+import { EnterAround } from './frame/enter.tsx'
+import { NoteAround } from './frame/note.tsx'
+import { Places } from './frame/places.tsx'
+import { ShapeAround } from './frame/shape.tsx'
+import { MovingContext, useWhere } from './frame/where.tsx'
+import { Home } from './places/home.tsx'
+import { Library } from './places/library.tsx'
+import { Apps, Talk } from './places/not-yet.tsx'
+import { You } from './places/you.tsx'
+
+const PLACES: Record<Place, { Page: ComponentType; title: string }> = {
+  home: { Page: Home, title: 'Home' },
+  talk: { Page: Talk, title: 'Talk' },
+  library: { Page: Library, title: 'Library' },
+  apps: { Page: Apps, title: 'Apps' },
+  you: { Page: You, title: 'You' },
+}
+
+export function Kakite({ path, go }: { path: string; go: (path: string) => void }) {
+  return (
+    <Data>
+      <MovingContext value={{ path, go }}>
+        <NoteAround>
+          <ShapeAround path={path}>
+            <EnterAround>
+              <Here />
+            </EnterAround>
+          </ShapeAround>
+        </NoteAround>
+      </MovingContext>
+    </Data>
+  )
+}
+
+function Here() {
+  const { place } = useWhere()
+  const { Page, title } = PLACES[place]
+  useKeepUpToDate()
+  useEffect(() => { document.title = `${title} · Kakite` }, [title])
+  return (
+    <div className="kakite">
+      <Places />
+      <main key={place} tabIndex={-1}><Page /></main>
+    </div>
+  )
+}

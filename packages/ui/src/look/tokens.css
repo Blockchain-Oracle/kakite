@@ -1,0 +1,52 @@
+/* The look Abu agreed on 28 December 2026. White is yours, black is Kakite, one lime for what you signed and what's alive. */
+:root {
+  color-scheme: light dark;
+
+  /* yours */
+  --page: light-dark(#fff, #1b1d23);
+  --card: light-dark(#fff, #24272f);
+  --plain: light-dark(#eeeff3, #30343e);
+  --hover: light-dark(#f5f6f9, #262931);
+  --line: light-dark(#e4e5ea, #363a45);
+  --ink: light-dark(#14151a, #f3f4f7);
+  --mid: light-dark(#3b3e48, #d3d6de);
+  --soft: light-dark(#5d6270, #a9adb9);
+  --on-ink: light-dark(#fff, #14151a);
+  --trouble: light-dark(#b3261e, #ff9d92);
+  --field-edge: #8a8f9d;
+  --edge: light-dark(rgb(20 24 50 / 0.1), rgb(255 255 255 / 0.1));
+  --lift: 0 0 0 1px var(--edge), 0 24px 44px -26px light-dark(rgb(24 28 66 / 0.5), transparent);
+  --behind: rgb(16 18 36 / 0.5);
+
+  /* Kakite: the same in the light and in the dark */
+  --black: #08090b;
+  --raised: #1b1e25;
+  --key: #2a2d35;
+  --key-hover: #3a3e48;
+  --hair: #22252d;
+  --on-black: #fff;
+  --quiet: #c4c7d1;
+  --dim: #a9adb9;
+  --lit: #d5f53b;
+  --lit-hover: #e2ff55;
+  --on-lit: #14151a;
+  --black-edge: light-dark(transparent, rgb(255 255 255 / 0.16));
+
+  --font: 'Google Sans Flex Variable', system-ui, sans-serif;
+
+  --bar: 150px;
+  --shape-width: 376px;
+  --shape-from-edge: 36px;
+  --places-width: 92px;
+
+  --spring-time: 0.62s;
+  --spring: ;
+}
+
+[data-theme='light'] { color-scheme: light; }
+[data-theme='dark'] { color-scheme: dark; }
+[data-letters='bigger'] body { zoom: 1.15; }
+
+@media (max-width: 1000px) {
+  :root { --shape-width: 340px; --shape-from-edge: 30px; }
+}

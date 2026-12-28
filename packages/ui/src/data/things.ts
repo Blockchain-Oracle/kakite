@@ -1,0 +1,121 @@
+// Everything a person made: what the server has, with what's still waiting to be sent laid over it.
+import { Fault, type FaultCode } from '@kakite/core/faults'
+import type { Me } from '@kakite/core/me'
+import { MOST_CHANGES_AT_ONCE, type Change, type News, type Thing } from '@kakite/core/things'
+import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { ask, asFault } from './ask.ts'
+import { askAgain, ME, somebody, THINGS, useMe } from './me.ts'
+import { isFor, waiting, type Waiting } from './waiting.ts'
+
+/** What the server has, up to change number `n`. */
+type Kept = { n: number; things: Record<string, Thing> }
+/** `saw` is every change to it that's on the screen: a change made from here says so. */
+export type Mine = Omit<Change, 'gone' | 'mark'> & { waiting: boolean; stuck?: FaultCode }
+
+const WAITING = ['waiting']
+const keyOf = (person: string) => [...THINGS, person]
+/** The live line says when there's something new. This is for when that line is down. */
+const LOOK_ANYWAY_MS = 60_000
+
+/** The newest of each. An answer that comes late never covers a newer one. */
+function together(kept: Kept | undefined, things: Thing[], n = kept?.n ?? 0): Kept {
+  const all = { ...kept?.things }
+  for (const thing of things) if (thing.n >= (all[thing.id]?.n ?? 0)) all[thing.id] = thing
+  return { n, things: all }
+}
+
+async function catchUp(client: QueryClient, person: string): Promise<Kept> {
+  const news = await ask<News>(`/api/things?after=${client.getQueryData<Kept>(keyOf(person))?.n ?? 0}`).catch((error) => {
+    // Signed out in another tab, or from another device. Finding that out takes their things off this page too.
+    if (asFault(error).code === 'who-is-this') void askAgain(client)
+    throw error
+  })
+  if (news.person !== person) { void askAgain(client); throw new Fault('who-is-this') }
+  const now = together(client.getQueryData<Kept>(keyOf(person)), news.things, news.n)
+  if (!news.more) return now
+  client.setQueryData(keyOf(person), now)
+  return catchUp(client, person)
+}
+
+export const lookAgain = (client: QueryClient) => client.invalidateQueries({ queryKey: THINGS })
+export const lookAtWaiting = (client: QueryClient) => client.invalidateQueries({ queryKey: WAITING })
+
+export function useWaiting() {
+  const person = useMe().data?.person?.id
+  return (useQuery({ queryKey: WAITING, queryFn: waiting.all, networkMode: 'always', staleTime: Infinity }).data ?? []).filter(isFor(person))
+}
+
+const asMine = ({ id, mark, kind, words, body, madeAt }: Change | Thing, before: string[] = []) => ({ id, saw: [...before, mark], kind, words, body, madeAt })
+
+export function useThings() {
+  const client = useQueryClient()
+  const me = useMe()
+  const person = me.data?.person?.id
+  const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: LOOK_ANYWAY_MS })
+  const waits = useWaiting()
+
+  const all = new Map<string, Mine>()
+  for (const thing of Object.values(kept.data?.things ?? {})) if (!thing.gone) all.set(thing.id, { ...asMine(thing), waiting: false })
+  for (const { change, stuck } of waits) {
+    if (change.gone) all.delete(change.id)
+    else all.set(change.id, { ...asMine(change, change.saw), waiting: true, ...(stuck && { stuck }) })
+  }
+  return { things: [...all.values()].toSorted((a, b) => b.madeAt.localeCompare(a.madeAt)), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+}
+
+const asksForSignIn = ({ code }: Fault) => code === 'sign-in-first' || code === 'who-is-this'
+
+async function sendAll(client: QueryClient): Promise<void> {
+  const person = (await waiting.all()).some((one) => !one.stuck) ? await somebody(client) : undefined
+  if (!person) return
+  const next = (await waiting.all()).filter((one) => !one.stuck && isFor(person.id)(one)).slice(0, person.guest ? 1 : MOST_CHANGES_AT_ONCE)
+  if (!next.length) return
+  await sendSome(client, person.id, next)
+  if (person.guest) await askAgain(client)
+  return sendAll(client)
+}
+
+async function sendSome(client: QueryClient, person: string, some: Waiting[]) {
+  try {
+    const saved = await ask<{ person: string; things: Thing[] }>('/api/things', { method: 'POST', as: person, body: { changes: some.map((one) => one.change) } })
+    client.setQueryData<Kept>(keyOf(saved.person), (kept) => together(kept, saved.things))
+    await waiting.sent(some.map((one) => one.change.mark))
+  } catch (error) {
+    const fault = asFault(error)
+    // This page was wrong about who's here. Now it knows, and what's theirs goes next.
+    if (fault.code === 'somebody-else') return void (await askAgain(client))
+    if (fault.again || asksForSignIn(fault)) throw fault
+    // The server won't take one of them. Each goes by itself, so the others aren't held up, and that one stays here and says why.
+    const [only] = some
+    if (some.length === 1 && only) return waiting.stick(only.change.mark, fault.code)
+    for (const one of some) await sendSome(client, person, [one])
+  } finally {
+    await lookAtWaiting(client)
+  }
+}
+
+/** Two open tabs take turns, so nothing goes twice. */
+export const send = (client: QueryClient): Promise<void> => (navigator.locks ? navigator.locks.request('kakite-send', () => sendAll(client)) : sendAll(client))
+
+/** Keeps a change on the device first, then sends it, and says who it's kept for. It throws when it isn't on the server yet, and it's still safe here. */
+export function useSave() {
+  const client = useQueryClient()
+  const { data: me } = useMe()
+  const owner = me?.person && !me.person.guest ? me.person.id : undefined
+  return async (change: Change) => {
+    const kept = await waiting.add(change, owner)
+    await lookAtWaiting(client)
+    try {
+      await send(client)
+      const left = (await waiting.all()).find((one) => one.change.mark === change.mark)
+      if (left) throw new Fault(left.stuck ?? 'somebody-else')
+      return client.getQueryData<Me>(ME)?.person ?? undefined
+    } catch (error) {
+      const fault = asFault(error)
+      if (fault.code === 'who-is-this') await askAgain(client)
+      throw kept ? fault : new Fault('only-on-this-page', error)
+    }
+  }
+}
+
+export const stopsForSignIn = (error: unknown) => asksForSignIn(asFault(error))
