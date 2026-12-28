@@ -31,7 +31,7 @@ export function never() {
   }
 }
 /** They told it so themselves, and it wasn't left out from the start. */
-export const isTheirs = (id: string) => kept().sees.apps.some((one) => one.id === id)
+export const isTheirs = (id: string) => kept().sees.apps.some((one) => id === one.id || id.endsWith(`.${one.id}`))
 
 const without = (all: MaySee['apps'], id: string) => all.filter((one) => one.id !== id)
 export const setSees = (change: Partial<Sees>) => { keep({ sees: { ...kept().sees, ...change } }) }

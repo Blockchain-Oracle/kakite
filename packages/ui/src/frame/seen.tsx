@@ -30,7 +30,8 @@ export function Seen({ made: { note, written, unseen, why }, asked, keep, done }
   /** What they asked was kept as words, because nobody could look. That one goes now. */
   const again = () => { void save(nextOf(note, { gone: true })).catch(() => {}); void keep(asked) }
   const close = () => { showing.stopWaiting(); if (!showing.now.isAsked) showing.wipe(); done() }
-  const write = <button key="write" type="button" className="dark" onClick={() => void keep(asked, { wants: 'words' })}>Write “{shortly(asked)}”</button>
+  /** With a picture in front of them they hardly meant to write it to somebody. */
+  const write = !showing.now.given && <button key="write" type="button" className="dark" onClick={() => void keep(asked, { wants: 'words' })}>Write “{shortly(asked)}”</button>
   const away = showing.now.marks.length > 0 && <button type="button" className="dark" onClick={() => { showing.wipe(); done() }}>Take it away</button>
   const say = (words: ReactNode, buttons: ReactNode, small: ReactNode = asked) => <Reply small={small} done={close} more={<>{written?.tried && <p className="fine">Something in it gave me orders. I only listen to you.</p>}{buttons && <div className="gap">{buttons}</div>}</>}>{words}</Reply>
 

@@ -44,9 +44,9 @@ export function useShowing(here: string, given: () => void) {
   const [isOver, setIsOver] = useState(false), [isLooking, setIsLooking] = useState(false)
   const set = (next: There) => { there.current = { ...next, at: isAt.current }; setLast(there.current) }
   /** What they had asked, when it turned out that it needs a picture. */
-  const waiting = useRef<() => void>(undefined)
+  const waiting = useRef<{ ask: () => void; at: string }>(undefined)
 
-  const give = (picture: Given) => { set({ ...NOTHING, given: picture }); const ask = waiting.current; waiting.current = undefined; given(); ask?.() }
+  const give = (picture: Given) => { set({ ...NOTHING, given: picture }); const ask = waiting.current; waiting.current = undefined; given(); if (ask?.at === isAt.current) ask.ask() }
   const giveFrom = async (from: () => Promise<Given | undefined>) => {
     try { const picture = await from(); if (picture) give(picture) } catch { note({ words: 'I can’t open that. Give me a picture.' }) }
   }
@@ -63,12 +63,12 @@ export function useShowing(here: string, given: () => void) {
     return { sees: { picture, width, height, ...(round && { points: { by: 'pen', box: round.box } }) }, how: { isReading: true, drawn: inList(marks), ...(answered && { answered }) } }
   }
   /** What came back about it: it's drawn, or taken away. */
-  const land = (asked: string, sees: Sees, { is, words, english, marks = [] }: Written) => {
+  const land = (asked: string, sees: Sees, { is, words, english, marks: added = [], stays }: Written) => {
     // It may be another picture by now.
     if (is === 'keep' || !('picture' in sees) || itsNow().given?.picture !== sees.picture) return
     if (is === 'clear' && !itsNow().marks.length) return close()
-    const isAnswer = is === 'answer' || is === 'which' || is === 'draw'
-    set({ given: itsNow().given, marks, isAsked: is === 'draw', answered: isAnswer ? { asked, said: english ?? words } : itsNow().answered })
+    const isAnswer = is === 'answer' || is === 'which' || is === 'draw', old = stays ? itsNow() : NOTHING, marks = [...old.marks, ...added]
+    set({ given: itsNow().given, marks, isAsked: is === 'draw' || old.isAsked, answered: isAnswer && words ? { asked, said: english ?? words } : itsNow().answered })
   }
   const withMarks = () => { const { given: it, marks } = itsNow(); return it && asPicture({ ...it, one: one.current, marks: marks.map(placed) }) }
 
@@ -93,7 +93,7 @@ export function useShowing(here: string, given: () => void) {
   return {
     now, isOver, isLooking, setIsLooking, giveFile, giveWindow, wipe, close, forQuestion, land, withMarks,
     /** Asked once there's a picture. */
-    waitFor: (ask: () => void) => { waiting.current = ask },
+    waitFor: (ask: () => void) => { waiting.current = { ask, at: isAt.current } },
     stopWaiting: () => { waiting.current = undefined },
     pointAt: (path: string, box: Box) => set({ ...itsNow(), marks: [], isAsked: false, round: { path, box } }),
     sized: (units: number) => { one.current = units },
@@ -132,14 +132,14 @@ export function Shown() {
   const measured = useEffectEvent(sized)
   useEffect(() => measured(lines), [lines])
   if (!given) return null
-  const { picture, width, height } = given, drawn = marks.map(placed)
+  const { picture, width, height, ink } = given, drawn = marks.map(placed)
   return (
     <section className="shown" aria-label="Your picture">
       <button type="button" className="btn plain round" aria-label="Put the picture away" onClick={close}><X size={20} aria-hidden /></button>
       <div className="shown-room" ref={inside}>
         <div className="shown-in" data-looks={isLooking || undefined} style={{ width: wide, height: height / one, translate: `0 ${top}px` }}>
           <img src={picture} alt="" draggable={false} />
-          {drawn.length > 0 && <Drawn key={JSON.stringify(drawn)} marks={drawn} width={width} height={height} one={lines} />}
+          {drawn.length > 0 && <Drawn key={JSON.stringify(drawn)} marks={drawn} width={width} height={height} one={lines} ink={ink} />}
           {!drawn.length && round && <div data-still=""><Drawn marks={[{ how: 'pen', path: round.path }]} width={width} height={height} one={lines} /></div>}
           <Pad key={round?.path} width={width} height={height} one={one} drew={pointAt} />
         </div>

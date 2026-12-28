@@ -26,7 +26,7 @@ export const lookAt = (asked: { never: Never; mouse: [number, number] | null; ri
 export const placesOf = (spots: { piece: number; words?: string }[]) => call<(Box | null)[]>('places', spots)
 export const isDrawingRight = () => call<boolean>('isDrawingRight')
 /** Waits for them when they pick. */
-export const pictureOf = (asked: { picks: boolean; keeps: boolean }) => call<{ picture?: { frame: Box; width: number; height: number; title?: string; picture: string }; why?: Unseen['unseen'] }>('picture', asked)
+export const pictureOf = (asked: { picks: boolean; keeps: boolean; never: Never | null }) => call<{ picture?: { frame: Box; width: number; height: number; title?: string; picture: string }; why?: Unseen['unseen']; leftOut?: Seen['leftOut']; /** They chose it in the Mac's own list, so it may be another window than the one in front. */ isPicked: boolean }>('picture', asked)
 export const hearScrolls = (on: boolean) => call('scrolls', on)
 /** What an app calls itself. */
 export const appAt = (path: string) => call<string>('appAt', path)

@@ -2,9 +2,9 @@
 // so a line on a big photo that's shown small is just as thick as one on the screen.
 import type { Box, Placed } from '@kakite/core/seeing'
 
-export type Stroke = { d: string; /** `wash` lies over words like a highlighter, this `high`. */ is: 'line' | 'wash' | 'fill'; high?: number; color?: string | undefined; from?: Placed['from'] }
+export type Stroke = { d: string; /** `wash` lies over words like a highlighter, this `high`. */ is: 'line' | 'wash' | 'fill'; high?: number; /** What it lies over. */ over?: Box; color?: string | undefined; from?: Placed['from'] }
 export type Label = { x: number; y: number; words: string; /** One or two letters fit in a dot. */ isDot: boolean; color?: string | undefined }
-export type Drawing = { strokes: Stroke[]; label?: Label }
+export type Drawing = { strokes: Stroke[]; label?: Label; /** Turned round this point, for a page that isn't straight. */ turn?: { by: number; x: number; y: number } | undefined }
 
 export const PEN = 4.5, DOT = 15
 const LONGEST_IN_DOT = 2, STEPS = 72
@@ -54,13 +54,13 @@ function arrow([x, y, w, h]: Box, wide: number, high: number, one: number) {
   return { start, strokes: [`M${n(start[0])} ${n(start[1])}Q${n(turn[0])} ${n(turn[1])} ${n(end[0])} ${n(end[1])}`, `M${n(end[0] + way * tip)} ${n(end[1] - tip * 0.72)}L${n(end[0])} ${n(end[1])}L${n(end[0] + way * tip)} ${n(end[1] + tip * 0.8)}`] }
 }
 
-/** A line of words comes in pieces, one for each part of a row. Marked the same way, they're one. */
-const GOES_ON = new Set<Placed['how']>(['highlight', 'line', 'cross'])
+/** A line of words comes in pieces, one for each part of a row. Marked the same way, they're one. In a table a row is many things, and there's more between two of them than between two words. */
+const GOES_ON = new Set<Placed['how']>(['highlight', 'line', 'cross']), BETWEEN_WORDS = 0.8
 function together(marks: Placed[]) {
   const all: Placed[] = []
   for (const mark of marks) {
     const last = all.at(-1), a = last?.box, b = mark.box
-    if (last && a && b && last.how === mark.how && GOES_ON.has(mark.how) && last.says === mark.says && last.color === mark.color && Math.abs(a[1] + a[3] / 2 - b[1] - b[3] / 2) < Math.min(a[3], b[3]) / 2) {
+    if (last && a && b && last.how === mark.how && GOES_ON.has(mark.how) && last.says === mark.says && last.color === mark.color && !last.tilt && !mark.tilt && Math.max(a[0], b[0]) - Math.min(a[0] + a[2], b[0] + b[2]) < Math.min(a[3], b[3]) * BETWEEN_WORDS && Math.abs(a[1] + a[3] / 2 - b[1] - b[3] / 2) < Math.min(a[3], b[3]) / 2) {
       const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1])
       all[all.length - 1] = { ...last, box: [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y] }
     } else all.push(mark)
@@ -70,28 +70,39 @@ function together(marks: Placed[]) {
 
 const shared = ([ax, ay, aw, ah]: Box, [bx, by, bw, bh]: Box) => Math.max(0, Math.min(ax + aw, bx + bw) - Math.max(ax, bx)) * Math.max(0, Math.min(ay + ah, by + bh) - Math.max(ay, by))
 
-/** `words`: where there are words, so no number lies on one if there's another place for it. */
-export function drawingOf(marks: Placed[], { width, height, one, words: there = [] }: { width: number; height: number; one: number; words?: Box[] }): Drawing[] {
-  const inside = (value: number, most: number) => Math.min(most - (DOT + 4) * one, Math.max((DOT + 4) * one, value)), taken: Box[] = [...there]
+/** A number goes this much further out when something's in its way, and each step has to be worth it. */
+const FARTHER = [0, 14, 30], A_STEP_COSTS = 0.06
+
+/** `words`: where there are words, so no ring and no number lies on one if there's another place for it. `ink`: where something stands on a picture, for the numbers only. */
+export function drawingOf(marks: Placed[], { width, height, one, words: there = [], ink = [] }: { width: number; height: number; one: number; words?: Box[]; ink?: Box[] }): Drawing[] {
+  const inside = (value: number, most: number) => Math.min(most - (DOT + 4) * one, Math.max((DOT + 4) * one, value)), taken: Box[] = [...there, ...ink]
   /** Beside its upper left corner, where a list has its numbers. Or else at one of the others. */
-  const beside = ([x, y, w, h]: Box) => {
-    const left = x - 16 * one, right = x + w + 16 * one, r = DOT * one
-    const free = ([[left, y - 8 * one], [right, y - 8 * one], [left, y + h + 8 * one], [right, y + h + 8 * one], [x - 30 * one, y + h / 2], [x + w + 30 * one, y + h / 2]] as const)
-      .map(([cx, cy]) => { const at = [inside(cx, width), inside(cy, height)] as const, box: Box = [at[0] - r, at[1] - r, r * 2, r * 2]; return { at, box, over: taken.reduce((sum, other) => sum + shared(box, other), 0) } })
+  const beside = ([x, y, w, h]: Box, turned: (x: number, y: number) => readonly [number, number]) => {
+    const r = DOT * one, places = FARTHER.flatMap((far, step) => {
+      const left = x - (16 + far) * one, right = x + w + (16 + far) * one, up = y - (8 + far) * one, down = y + h + (8 + far) * one
+      return ([[left, y - 8 * one], [right, y - 8 * one], [left, y + h + 8 * one], [right, y + h + 8 * one], [left - 14 * one, y + h / 2], [right + 14 * one, y + h / 2], [x + r, up - r], [x + r, down + r]] as const).map(([cx, cy]) => ({ cx, cy, step }))
+    })
+    const free = places.map(({ cx, cy, step }) => { const [tx, ty] = turned(cx, cy), at = [inside(tx, width), inside(ty, height)] as const, box: Box = [at[0] - r, at[1] - r, r * 2, r * 2]; return { at, box, over: taken.reduce((sum, other) => sum + shared(box, other), 0) + step * A_STEP_COSTS * (r * 2) ** 2 } })
     const best = free.reduce((a, b) => (b.over < a.over ? b : a))
     taken.push(best.box)
     return best.at
   }
-  return together(marks).flatMap(({ how, box, path: d, filled, color, says, from }): Drawing[] => {
+  return together(marks).flatMap(({ how, box, path: d, filled, color, says, from, tilt }): Drawing[] => {
     const label = (x: number, y: number) => (says ? { label: { x: inside(x, width), y: inside(y, height), words: says, isDot: says.length <= LONGEST_IN_DOT, color } } : {})
     if (how === 'pen') return d ? [{ strokes: [{ d, is: filled ? 'fill' : 'line', color, from }] }] : []
     if (!box) return []
-    const [x, y, w, h] = box, line = (stroke: string): Stroke => ({ d: stroke, is: 'line', color }), corner = says ? label(...beside(box)) : {}
+    const [x, y, w, h] = box, line = (stroke: string): Stroke => ({ d: stroke, is: 'line', color }), turn = tilt ? { by: tilt, x: x + w / 2, y: y + h / 2 } : undefined
+    const turned = (px: number, py: number): readonly [number, number] => {
+      if (!turn) return [px, py]
+      const a = (turn.by * Math.PI) / 180, dx = px - turn.x, dy = py - turn.y
+      return [turn.x + dx * Math.cos(a) - dy * Math.sin(a), turn.y + dx * Math.sin(a) + dy * Math.cos(a)]
+    }
+    const corner = { turn, ...(says ? label(...beside(box, turned)) : {}) }
     if (how === 'ring') return [{ strokes: [line(ring(box, there, one))], ...corner }]
-    if (how === 'highlight') return [{ strokes: [{ d: `M${n(x - 3 * one)} ${n(y + h / 2 + one)}L${n(x + w + 3 * one)} ${n(y + h / 2 - one)}`, is: 'wash', high: h + 5 * one, color }], ...corner }]
+    if (how === 'highlight') return [{ strokes: [{ d: `M${n(x - 3 * one)} ${n(y + h / 2 + one)}L${n(x + w + 3 * one)} ${n(y + h / 2 - one)}`, is: 'wash', high: h + 5 * one, over: box, color }], ...corner }]
     if (how === 'line') return [{ strokes: [line(under(box, one))], ...corner }]
     if (how === 'cross') return [{ strokes: cross(box, one).map(line), ...corner }]
-    if (how === 'arrow') { const { start, strokes } = arrow(box, width, height, one); return [{ strokes: strokes.map(line), ...label(...start) }] }
-    return [{ strokes: [], ...(says ? label(...beside(box)) : {}) }]
+    if (how === 'arrow') { const { start, strokes } = arrow(box, width, height, one); return [{ strokes: strokes.map(line), turn, ...label(...turned(...start)) }] }
+    return [{ strokes: [], ...corner }]
   })
 }

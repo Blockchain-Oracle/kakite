@@ -10,7 +10,7 @@ import { Reply } from '../parts/reply.tsx'
 import { useEnter } from './enter.tsx'
 import { make } from '../data/making.ts'
 import { Kept } from './kept.tsx'
-import { Seen } from './seen.tsx'
+import { isAboutPicture, Seen } from './seen.tsx'
 import type { Keep } from './shape-context.ts'
 import type { Showing } from './showing.tsx'
 
@@ -48,7 +48,8 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     try {
       const person = await saving
       kept(person)
-      if (person?.guest && person.worked === FREE_BEFORE_SIGN_IN) setTimeout(enter, SEE_IT_FIRST_MS)
+      // An answer is there to be read. It says itself that they sign in next, and the next question brings them there.
+      if (person?.guest && person.worked === FREE_BEFORE_SIGN_IN) void making.then((made) => { if (turn.current === mine && !isAboutPicture(made, Boolean(there))) setTimeout(enter, SEE_IT_FIRST_MS) })
     } catch (error) {
       const fault = asFault(error)
       // A text they saved is on this device. That works without internet too.

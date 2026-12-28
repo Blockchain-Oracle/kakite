@@ -69,13 +69,14 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => device().hearSign?.(() => byKey()), [])
 
   const answered = Boolean(answer) && !signing
+  const byEscape = useEffectEvent(() => { showing.stopWaiting(); setAnswer(null) })
   useEffect(() => {
     if (!answered) return
     const shut = (press: KeyboardEvent) => {
       if (press.key !== 'Escape' || press.defaultPrevented) return
       // It had the keyboard, and what had it is going.
       if (inside.current?.contains(document.activeElement)) inside.current.querySelector('input')?.focus()
-      setAnswer(null)
+      byEscape()
     }
     document.addEventListener('keydown', shut)
     return () => document.removeEventListener('keydown', shut)

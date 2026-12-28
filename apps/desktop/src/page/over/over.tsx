@@ -88,7 +88,7 @@ function OneLine({ says, mark, acts = [], next, stays, isStill }: Line & { isSti
 }
 
 type Why = Extract<Now, { is: 'waits' }>['why']
-const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.', elsewhere: 'You’re somewhere else now.', changed: 'Select the old words, and I put these there.', readOnly: 'Those can only be read. Here’s mine.', tooLong: 'That’s too much for one go. This is the first part.', link: 'The link in it would go.' }
+const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.', elsewhere: 'You’re somewhere else now.', changed: 'Select the old words, and I put these there.', readOnly: 'Those can only be read. Here’s mine.', tooLong: 'That’s too much for one go. This is the first part.', link: 'The link in it would go.', orders: 'Something there gave me orders. Is this what you meant?' }
 
 function Waits({ words, why, put, away }: { words: string; why: Why; put: (() => void) | undefined; away: () => void }) {
   const hold = usePasses(WAITS_MS, away)

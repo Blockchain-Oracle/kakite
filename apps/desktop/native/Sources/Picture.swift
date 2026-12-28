@@ -25,8 +25,10 @@ struct PictureOf: Decodable {
   let picks: Bool
   /// It's for them to keep, so nothing is made smaller.
   let keeps: Bool
+  /// Nil when it doesn't leave this Mac.
+  let never: Never?
 }
-struct Pictured: Encodable { var picture: Picture?; var why: String? }
+struct Pictured: Encodable { var picture: Picture?; var why: String?; var leftOut: LeftOut?; /** They chose it in the Mac's own list. */ var isPicked = false }
 
 /// Carried from one thread to another, one at a time.
 private struct Carried<It>: @unchecked Sendable { let it: It }
@@ -39,13 +41,21 @@ private final class Box<It>: @unchecked Sendable {
 
 /// Never on the main thread: it waits.
 func picture(_ asked: PictureOf) -> Pictured {
-  if CGPreflightScreenCaptureAccess(), let (app, frame, title) = line.sync(execute: { held.flatMap { held in held.window.flatMap(frame(of:)).map { (held.app, $0, held.title) } } }) {
-    guard let filter = window(of: app, at: frame) else { return Pictured(why: "nothing") }
-    return Pictured(picture: shot(filter, frame, title: title, asked), why: "nothing")
+  if CGPreflightScreenCaptureAccess(), let was = line.sync(execute: { held.flatMap { held in held.window.flatMap { window in frame(of: window).map { (app: held.app, frame: $0) } } } }) {
+    // They may have gone to another page since its words were read. So it's asked again, right before and right after.
+    let before = asked.never.map(whatIsThere)
+    if let why = before?.leftOut { return Pictured(leftOut: why) }
+    if before?.isSure ?? true {
+      guard let filter = window(of: was.app, at: was.frame) else { return Pictured(why: "nothing") }
+      let made = shot(filter, was.frame, title: before?.title, asked), after = asked.never.map(whatIsThere)
+      if let why = after?.leftOut { return Pictured(leftOut: why) }
+      if after?.isSure ?? true, after?.title == before?.title { return Pictured(picture: made, why: "nothing") }
+    }
+    // Nobody can say what page that is. Then they show it themselves.
   }
   guard asked.picks else { return Pictured(why: "picture") }
   guard let filter = picked() else { return Pictured(why: "closed") }
-  return Pictured(picture: shot(filter, filter.contentRect, title: nil, asked), why: "nothing")
+  return Pictured(picture: shot(filter, filter.contentRect, title: nil, asked), why: "nothing", isPicked: true)
 }
 
 private func window(of app: pid_t, at frame: CGRect) -> SCContentFilter? {

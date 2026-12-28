@@ -31,7 +31,7 @@ export function MaySeePart() {
   const { when, apps, allowed } = now
   /** Whatever changed can be taken back. */
   const put = (change: Partial<MaySee>, words: string) => { set(change); note({ words, undo: () => set(now) }) }
-  const addSite = (site: string) => { setAdds(false); put({ apps: [...without(apps, site), { id: site, name: site }], allowed: without(allowed, site) }, `I never look at ${site}`) }
+  const addSite = (site: string) => { setAdds(false); put({ apps: [...without(apps, site), { id: site, name: site }], allowed: allowed.filter(({ id }) => id !== site && !id.endsWith(`.${site}`)) }, `I never look at ${site}`) }
   return (
     <>
       <Setting name="What’s in front of you" why="Only when you sign to me about it">

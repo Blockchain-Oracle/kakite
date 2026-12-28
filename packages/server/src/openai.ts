@@ -40,6 +40,16 @@ export const atMost = (model: Model, letters: number, written: number) => costOf
 
 /** A picture is paid for by the little squares it's cut into. */
 const SQUARE = 32, TOKENS_A_SQUARE = 1.2
+/** How big it says itself that it is, and not what somebody says about it. A JPEG has that after one of these marks. */
+export function sizeOf(picture: string) {
+  const all = Buffer.from(picture.slice(picture.indexOf(',') + 1), 'base64')
+  for (let at = 2; at + 9 < all.length && all[at] === 0xff;) {
+    const mark = all[at + 1]!
+    if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark)) return { width: all.readUInt16BE(at + 7), height: all.readUInt16BE(at + 5) }
+    at += 2 + all.readUInt16BE(at + 2)
+  }
+  throw new Fault('not-understood')
+}
 export const tokensOf = ({ width, height }: { width: number; height: number }) => Math.ceil(Math.ceil(width / SQUARE) * Math.ceil(height / SQUARE) * TOKENS_A_SQUARE)
 
 /** One question, one answer in the shape that was asked for. */

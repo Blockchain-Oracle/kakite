@@ -35,17 +35,17 @@ export function Kept(props: Props) {
   useEffect(() => { void making.then(settled) }, [making])
 
   // Signed in meanwhile, and there's nothing to say about it any more.
-  const { data: me } = useMe(), left = person?.guest && me?.person?.guest ? FREE_BEFORE_SIGN_IN - person.worked : 0
+  const { data: me } = useMe(), isGuest = Boolean(person?.guest && me?.person?.guest), left = isGuest ? FREE_BEFORE_SIGN_IN - person!.worked : 0
   const [asks, setAsks] = useState(() => Boolean(signed) && asksHand())
-  const is = made?.written?.is
+  const is = made?.written?.is, isAbout = made && isAboutPicture(made, hadPicture), toSignIn = <button type="button" className="link" onClick={enter}>Sign in</button>
   return (
     <>
       {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
-      {made && (isAboutPicture(made, hadPicture) ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
+      {made && (isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
       {made && asks && <WhichHand done={() => setAsks(false)} />}
-      {left > 0 && made && !asks && (left === 1 || !isAboutPicture(made, hadPicture)) && (
+      {isGuest && made && !asks && (isAbout ? left <= 1 : left > 0) && (
         <div className="reply after">
-          <p className="fine">{left === 1 ? (isAboutPicture(made, hadPicture) ? 'One more, and then sign in to go on.' : 'One more, and then sign in to keep them.') : <><button type="button" className="link" onClick={enter}>Sign in</button> to keep it on every device.</>}</p>
+          <p className="fine">{left === 1 ? (isAbout ? 'One more, and then sign in to go on.' : 'One more, and then sign in to keep them.') : <>{toSignIn} {isAbout ? 'to go on.' : 'to keep it on every device.'}</>}</p>
         </div>
       )}
     </>
@@ -133,7 +133,7 @@ function Words({ note, typed, signed, done, made }: Props & { made: Made }) {
       {second === 'looking' && <p className="fine">I’m looking again. About half a minute.</p>}
       {second === 'same' && !busy && <p className="fine">I looked again, and it says the same.</p>}
       {written?.is === 'back' && !busy && <p className="fine">There’s nothing before this one.</p>}
-      {written?.is === 'more' && !busy && <p className="fine">I can’t do that yet, so I kept it.</p>}
+      {written?.is === 'more' && !busy && <p className="fine">I can’t do that yet, so I kept it in your <Go className="link" to={['library']}>Library</Go>.</p>}
       {language && !busy && <Unchecked key={language} language={language} />}
       {written && written.left.length > 0 && !isAsSigned && <p className="fine">I left out: {written.left.map(asWritten).join(', ')}.</p>}
       {canSound && <Choice className="choice" name="How it sounds" of={TONES} now={canSound} change={sound} />}

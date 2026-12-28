@@ -1,7 +1,7 @@
 // Turning what you signed into the English you meant: what's asked for, what comes back, and the numbers for it.
 import { z } from 'zod'
 import { Language } from './languages.ts'
-import { Sees, type Mark } from './seeing.ts'
+import { LONGEST_IN_LIST, MOST_IN_LIST, Sees, type Mark } from './seeing.ts'
 import { Tidy, Tone } from './ways.ts'
 
 /** About four pages. Nobody signs that at once, but somebody can paste it. */
@@ -28,7 +28,7 @@ export const ToWrite = z.strictObject({
   /** It asked to see it, and can't. */
   cannotSee: z.boolean().optional(),
   /** What Kakite has drawn on their screen, and is still there. Empty when they gave a picture and nothing's on it. In this order, so "the second one" is the second. */
-  drawn: z.array(z.string().trim().max(200)).max(40).optional(),
+  drawn: z.array(z.string().trim().max(LONGEST_IN_LIST)).max(MOST_IN_LIST).optional(),
   /** What they asked about it just before, and what we said. "Easier, please" is about that. */
   answered: z.strictObject({ asked: z.string().trim().min(1).max(MOST_TO_WRITE), said: z.string().trim().min(1).max(MOST_TO_WRITE) }).optional(),
   /** It was taken for something else, and they pressed what it really is. */
@@ -62,6 +62,8 @@ export type Written = {
   name?: string
   /** What belongs to it on their screen. */
   marks?: Mark[]
+  /** What was drawn there before belongs to it too: they wanted something added, or the same answer in other words. */
+  stays?: boolean
   /** Something there tried to give Kakite an order. These are its first words. */
   tried?: string
   /** They saved more than one with nearly that name. */

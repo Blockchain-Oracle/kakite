@@ -2,12 +2,13 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { NeverLooked } from '@kakite/core/device'
+import { INK_WIDE, inkOf } from '@kakite/core/ink'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
-import { app, screen, shell } from 'electron'
+import { app, nativeImage, screen, shell } from 'electron'
 import type { Kept, LooksHow } from '../contract.ts'
 import * as glass from './glass.ts'
 import { kept } from './kept.ts'
-import { hearScrolls, isDrawingRight, lookAt, mayType, pictureOf, placesOf } from './mac.ts'
+import { hearScrolls, isDrawingRight, lookAt, mayType, pictureOf, placesOf, type Seen } from './mac.ts'
 import { allow, isTheirs, never } from './never.ts'
 
 /** What's under a drawing is asked for this often: did it move? */
@@ -32,23 +33,32 @@ let refused: NeverLooked | undefined
 export const lookAnyway = () => { if (refused) allow(refused.id, refused.name) }
 
 /** What was seen last. A picture has points of its own, so many to one on the screen. */
-let last: { frame: Box; scale: number; words: Box[] } | undefined
+let last: { frame: Box; scale: number; words: Box[]; /** Where something stands on a picture. */ ink: Box[]; /** It was the window in front, so it's known when that goes. */ isFront: boolean } | undefined
 
+const CLOSED: Unseen = { unseen: 'closed' }
+function notThere(leftOut: NonNullable<Seen['leftOut']>): Unseen {
+  refused = { id: leftOut.id, name: leftOut.is === 'site' ? leftOut.id : appName }
+  return { unseen: isTheirs(leftOut.id) ? 'leftOut' : leftOut.is === 'window' ? 'privateWindow' : 'private', what: refused.name }
+}
+
+/** `isWanted`: it's still the question that asked for it. */
 export async function look(how: LooksHow, isWanted: () => boolean): Promise<Sees | Unseen> {
-  if (how === 'pick') return picture(true)
+  if (!isWanted()) return CLOSED
+  if (how === 'pick') return picture(true, isWanted)
   const { when } = kept().sees
   if (when === 'never') return { unseen: 'never' }
   if (when === 'ask' && how === 'words') return { unseen: 'ask' }
   if (!kept().types || !(await mayType(process.pid))) return { unseen: 'notAllowed' }
-  if (how === 'picture') return picture(false)
+  if (!isWanted()) return CLOSED
+  if (how === 'picture') return picture(false, isWanted)
   const { leftOut, frame, title, pieces, isCut, points } = await lookAt({ never: never(), mouse: mouse ?? null, ring: ring ?? null })
-  if (leftOut) { refused = { id: leftOut.id, name: leftOut.is === 'site' ? leftOut.id : appName }; return { unseen: isTheirs(leftOut.id) ? 'leftOut' : leftOut.is === 'window' ? 'privateWindow' : 'private', what: refused.name } }
-  // They closed Kakite while it was still looking.
-  if (!isWanted()) return { unseen: 'closed' }
+  // They closed Kakite, or asked something else, while it was still looking.
+  if (!isWanted()) return CLOSED
+  if (leftOut) return notThere(leftOut)
   if (!frame) return { unseen: 'picture' }
-  if (!pieces.length) return picture(false)
+  if (!pieces.length) return picture(false, isWanted)
   looking(frame)
-  last = { frame, scale: 1, words: pieces.flatMap(({ at }) => (at ? [[frame[0] + at[0], frame[1] + at[1], at[2], at[3]] as Box] : [])) }
+  last = { frame, scale: 1, ink: [], isFront: true, words: pieces.flatMap(({ at }) => (at ? [[frame[0] + at[0], frame[1] + at[1], at[2], at[3]] as Box] : [])) }
   return { width: frame[2], height: frame[3], ...(title && { title }), pieces, isCut, ...(points && { points }) }
 }
 
@@ -61,15 +71,21 @@ function looking(frame: Box) {
 
 export function stopLooking() { clearTimeout(looks); void glass.looksAt(undefined) }
 
-async function picture(picks: boolean): Promise<Sees | Unseen> {
-  const { picture: seen, why } = await pictureOf({ picks, keeps: false })
+async function picture(picks: boolean, isWanted: () => boolean): Promise<Sees | Unseen> {
+  const { picture: seen, why, leftOut, isPicked } = await pictureOf({ picks, keeps: false, never: never() })
+  if (!isWanted()) return CLOSED
+  if (leftOut) return notThere(leftOut)
   if (!seen) return { unseen: why ?? 'nothing' }
   const { frame, width, height, title } = seen, scale = frame[2] / width
   looking(frame)
-  last = { frame, scale, words: [] }
+  last = { frame, scale, words: [], ink: inkIn(seen.picture, width).map(([x, y, w, h]) => [frame[0] + x * scale, frame[1] + y * scale, w * scale, h * scale]), isFront: !isPicked }
   const to = ([x, y, w, h]: Box): Box => [(x - frame[0]) / scale, (y - frame[1]) / scale, w / scale, h / scale]
   const box = ring ? to(ring) : mouse && !picks ? to([mouse[0] - POINT, mouse[1] - POINT, POINT * 2, POINT * 2]) : undefined
   return { width, height, ...(title && { title }), picture: `data:image/jpeg;base64,${seen.picture}`, ...(box && { points: { by: ring ? 'pen' as const : 'mouse' as const, box } }) }
+}
+function inkIn(base64: string, wide: number): Box[] {
+  const small = nativeImage.createFromBuffer(Buffer.from(base64, 'base64')).resize({ width: Math.min(INK_WIDE, wide) }), { width, height } = small.getSize()
+  return width && height ? inkOf(small.toBitmap(), width, height, wide / width).busy : []
 }
 /** About this much round the tip of the mouse is what they mean. */
 const POINT = 12
@@ -79,12 +95,13 @@ const POINT = 12
 let fits: ReturnType<typeof setInterval> | undefined, wiped = () => {}
 export const isDrawn = () => glass.glassNow().marks.length > 0
 
-/** Every mark goes where its words are at this moment. What has gone meanwhile isn't drawn. Says where they are. */
-export async function draw(marks: Mark[], whenGone: () => void): Promise<Placed[]> {
+/** Every mark goes where its words are at this moment. What has gone meanwhile isn't drawn. Says where they are. `stays`: what's there already belongs to it. */
+export async function draw(marks: Mark[], stays: boolean, whenGone: () => void): Promise<Placed[]> {
   clearTimeout(looks)
+  ring = undefined
+  if (stays && isDrawn() && !marks.length) { await glass.looksAt(undefined); return glass.glassNow().marks.map(({ box, ...mark }) => ({ ...mark, ...(box && { box: glass.onScreen(box) }) })) }
   stopWatching()
   const seen = last
-  ring = undefined
   if (!marks.length || !seen) { await glass.wipe(); return [] }
   const { frame: [x, y], scale } = seen, on = marks.filter((mark) => mark.piece !== undefined)
   const found = await placesOf(on.map(({ piece, words }) => ({ piece: piece!, ...(words && { words }) }))).catch(() => [])
@@ -94,11 +111,11 @@ export async function draw(marks: Mark[], whenGone: () => void): Promise<Placed[
     return at ? [{ ...mark, box: at }] : []
   })
   if (!placed.length) { await glass.wipe(); return [] }
-  await glass.draw(placed, seen.frame, seen.words)
+  await glass.draw(placed, seen.frame, seen, stays)
   wiped = whenGone
   await hearScrolls(true)
-  // A picture they picked may be of another window than the one in front. Then only scrolling and Escape take it away.
-  if (seen.scale === 1) fits = setInterval(() => void isDrawingRight().then((isRight) => { if (!isRight && !isTyping) void wipe() }), FITS_EVERY_MS)
+  // Over a window they picked, only scrolling and Escape take it away.
+  if (seen.isFront) fits = setInterval(() => void isDrawingRight().then((isRight) => { if (!isRight && !isTyping) void wipe() }), FITS_EVERY_MS)
   return placed
 }
 /** While they type to Kakite, their app isn't in front. */
@@ -119,7 +136,7 @@ export async function wipe() {
 
 /** The window as it is now, and what's drawn on it, in the picture's own points. */
 export async function pictureWithMarks(): Promise<Kept> {
-  const { marks } = glass.glassNow(), { picture: seen } = await pictureOf({ picks: true, keeps: true })
+  const { marks } = glass.glassNow(), { picture: seen } = await pictureOf({ picks: true, keeps: true, never: null })
   if (!seen) return { why: 'closed' }
   if (!last || seen.frame.some((one, i) => Math.abs(one - last!.frame[i]!) > SAME)) return { why: 'another' }
   const { frame, width, height } = seen, scale = width / frame[2], [left, top] = glass.onScreen([0, 0, 0, 0]), dx = left - frame[0], dy = top - frame[1]

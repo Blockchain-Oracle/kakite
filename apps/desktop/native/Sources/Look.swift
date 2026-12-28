@@ -59,8 +59,15 @@ func leftOut(_ place: Place, by never: Never) -> LeftOut? {
   leftOut(app: place.app, by: never) ?? leftOut(window: place.title, by: never) ?? leftOut(site: site(around: place.focused), by: never)
 }
 
+/// Then an address that can't be read may be anywhere, also at a bank. In every other app a page is a part of the app.
+private func isBrowser(_ app: pid_t) -> Bool {
+  guard let its = NSRunningApplication(processIdentifier: app)?.bundleURL?.standardizedFileURL, let web = URL(string: "https://example.com") else { return false }
+  return NSWorkspace.shared.urlsForApplications(toOpen: web).contains { $0.standardizedFileURL == its }
+}
+
 private let page = "AXWebArea"
-private func site(of page: AXUIElement) -> String? { (read(page, kAXURLAttribute) as? URL)?.host() }
+private func address(of page: AXUIElement) -> URL? { read(page, kAXURLAttribute) as? URL }
+private func site(of page: AXUIElement) -> String? { address(of: page)?.host() }
 /// The page something is in. Found by going up from it, so nothing else is read.
 func site(around element: AXUIElement?) -> String? {
   var now = element, found: String?
@@ -178,9 +185,11 @@ private final class Looker {
   /// The page they're on turned out to be one that's left out.
   private(set) var leftOutSite: LeftOut?
   private(set) var hasHole = false
+  /// A page that didn't say where it's from.
+  private(set) var isUnsure = false
   private(set) var hasPage = false
   private let never: Never, until: Date, window: CGRect
-  private var asked = 0, letters = 0, pieces = 0, blocks = 0, site: String?
+  private var asked = 0, letters = 0, pieces = 0, blocks = 0
 
   init(window: CGRect, never: Never) { self.window = window; self.never = never; until = Date(timeIntervalSinceNow: longestLook) }
 
@@ -219,9 +228,11 @@ private final class Looker {
     guard way.depth < deepest, mayGoOn() else { return }
     asked += 1
     guard let it = ask(element), !passedBy.contains(it.role), !(it.subrole.map(ofTheWindow.contains) ?? false) else { return }
-    if it.role == page, site == nil {
-      site = KakiteMac.site(of: element)
-      if let its = leftOut(site: site, by: never) { leftOutSite = its; return }
+    if it.role == page {
+      // Every page there, also one inside another or beside it. A small one, such as a button to pay with, is only passed by.
+      let isBig = it.frame.map { $0.width * $0.height > window.width * window.height * bigHole } ?? true, its = address(of: element)
+      if let why = leftOut(site: its?.host(), by: never) { if isBig { leftOutSite = why }; return }
+      if its == nil, isBig { isUnsure = true }
     }
     if it.role == page { if it.inside.isEmpty { hasHole = true } else { hasPage = true } }
     let hasSize = it.frame.map { $0.width > 0 && $0.height > 0 } ?? false
@@ -345,17 +356,33 @@ func list(_ frame: CGRect) -> [Double] { [frame.minX, frame.minY, frame.width, f
 
 func look(_ asked: LookAt) -> Look {
   line.sync {
-    forgetSeen()
+    // What's drawn there stays until there's an answer, so what it's drawn on isn't forgotten yet.
+    seen = []
     guard let held, let window = held.window, let its = frame(of: window) else { return Look() }
     if let why = leftOut(held, by: asked.never) { return Look(leftOut: why) }
-    let end = Date(timeIntervalSinceNow: wakesWithin)
+    let isBrowser = isBrowser(held.app), end = Date(timeIntervalSinceNow: wakesWithin)
     while true {
       let looker = Looker(window: its, never: asked.never), found = looker.all(in: window)
       if let why = looker.leftOutSite { return Look(leftOut: why) }
-      if looker.hasHole, !looker.hasPage, Date() < end { Thread.sleep(forTimeInterval: asksAgain); continue }
+      let isUnsure = isBrowser && (looker.isUnsure || looker.hasHole && !looker.hasPage)
+      if isUnsure || looker.hasHole && !looker.hasPage, Date() < end { Thread.sleep(forTimeInterval: asksAgain); continue }
+      // Nobody can say if it's a page that's left out. So nothing of it goes anywhere, unless they show it themselves.
+      if isUnsure { return Look() }
       seen = found
       return said(found, in: its, called: held.title, isCut: looker.isCut, asked)
     }
+  }
+}
+
+/// The window they're in, as it is now: is it one that's left out, and what is it called? Nothing that's read for this is kept.
+func whatIsThere(by never: Never) -> (leftOut: LeftOut?, title: String, isSure: Bool) {
+  line.sync {
+    guard let held, let window = held.window, let its = frame(of: window) else { return (nil, "", false) }
+    let title = textOf(window, kAXTitleAttribute) ?? ""
+    if let why = leftOut(app: held.app, by: never) ?? leftOut(window: title, by: never) { return (why, title, true) }
+    let looker = Looker(window: its, never: never)
+    _ = looker.all(in: window)
+    return (looker.leftOutSite, title, !(isBrowser(held.app) && (looker.isUnsure || !looker.hasPage)))
   }
 }
 

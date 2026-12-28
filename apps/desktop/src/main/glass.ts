@@ -56,10 +56,11 @@ const here = ([x, y, w, h]: Box): Box => [x - (its?.bounds.x ?? 0), y - (its?.bo
 function over(frame: Box) { its = screen.getDisplayMatching(rect(frame)) }
 
 export const looksAt = (frame: Box | undefined) => { if (frame) over(frame); return show({ looksAt: frame && here(frame) }) }
-/** `marks` stand where they belong on the screen, and so do the `words` that are there. */
-export function draw(marks: Placed[], frame: Box, words: Box[]) {
+/** `marks` stand where they belong on the screen, and so do the `words` and the `ink` that are there. */
+export function draw(marks: Placed[], frame: Box, { words, ink }: { words: Box[]; ink: Box[] }, stays: boolean) {
+  const old = stays ? now.marks : []
   over(frame)
-  return show({ looksAt: undefined, isPen: false, words: words.map(here), marks: marks.map(({ box, from, ...mark }) => ({ ...mark, ...(box && { box: here(box) }), ...(from && { from: { ...from, x: from.x - its!.bounds.x, y: from.y - its!.bounds.y } }) })) })
+  return show({ looksAt: undefined, isPen: false, words: words.map(here), ink: ink.map(here), marks: [...old, ...marks.map(({ box, from, ...mark }) => ({ ...mark, ...(box && { box: here(box) }), ...(from && { from: { ...from, x: from.x - its!.bounds.x, y: from.y - its!.bounds.y } }) }))] })
 }
 export const wipe = () => show({ marks: [], isPen: false, looksAt: undefined })
 

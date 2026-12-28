@@ -4,7 +4,7 @@ import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
 import { baseOf, isChecked, languageName } from '@kakite/core/languages'
 import { bareName, newNote, nextOf } from '@kakite/core/things'
-import { inList, type Mark, type Sees, type Unseen } from '@kakite/core/seeing'
+import { inList, type Mark, type Unseen } from '@kakite/core/seeing'
 import type { ToWrite } from '@kakite/core/writing'
 import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
 import { nameOf, shortly } from '@kakite/ui/frame/kept'
@@ -30,8 +30,11 @@ const IN_SHORT: Partial<Record<FaultCode, string>> = { 'no-internet': 'No intern
 /** Signing hears these two by itself, in the window too. */
 const press = (key: 'Enter' | 'Escape') => document.dispatchEvent(new KeyboardEvent('keydown', { key }))
 
+const withItsWords = ({ piece: _, ...mark }: Mark, words: string | undefined): Mark => ({ ...mark, ...(words && { words }) })
+/** They're gone, or it isn't about that any more. */
+const CLOSED: Unseen = { unseen: 'closed' }
 /** What I drew, with `isAsked` when they wanted the drawing itself: then it stays when I go. Or their own line round something, which says what "this" is. */
-type OnGlass = { is: 'drawing'; marks: Mark[]; sees?: Sees | undefined; isAsked: boolean } | { is: 'pen' } | { is: 'round' } | undefined
+type OnGlass = { is: 'drawing'; /** With the words they're on, because the numbers of the pieces are only good for one look. */ marks: Mark[]; isAsked: boolean } | { is: 'pen' } | { is: 'round' } | undefined
 
 export function useOver() {
   const client = useQueryClient(), save = useSave(), { things } = useKind('note')
@@ -189,49 +192,55 @@ export function useOver() {
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */
   const take = async (words: string, { typed = false, wants, about: this_ = about, sees }: { typed?: boolean; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick' } = {}) => {
     const mine = show({ is: 'writing', words }), note = newNote(words), isRound = glass.current?.is === 'round'
-    if (wants === 'words' && isRound) clearGlass()
+    // They never drew round anything, or it wasn't about that.
+    if (glass.current?.is === 'pen' || (wants === 'words' && isRound)) clearGlass()
     const there = glass.current?.is === 'drawing' ? glass.current : undefined
     const saving = save(note), kept = saving.catch(asFault)
     const selected = this_ && wants !== 'words' ? { words: this_.words, canChange: this_.canChange } : undefined
     let hasSeen = false, hasTried = false
     const look = async (how: 'words' | 'picture') => {
       hasTried = true
+      // By now they may be in another app, with another question. This one isn't about that.
+      if (mine !== round.current) return CLOSED
       const seen = await mac.ask('look', sees === 'pick' ? sees : how === 'words' && sees ? sees : how).catch((): Unseen => ({ unseen: 'nothing' }))
+      if (mine !== round.current) return CLOSED
       if ('unseen' in seen) return seen
       hasSeen = true
-      if (mine === round.current) setNow({ is: 'writing', words, looksAt: app.current })
+      setNow({ is: 'writing', words, looksAt: app.current })
       return seen
     }
     const made = await make({
       client, save, note, signed: words, first: saving, ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
       how: {
         ...(typed && { tidy: 'nothing' as const }), ...(app.current && { app: app.current }), ...(selected && { selected }), ...(answered.current && { answered: answered.current }), ...(wants && { wants }),
-        ...(cursor.current === 'nowhere' && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks, there.sees) }),
+        ...(cursor.current === 'nowhere' && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks) }),
       },
     })
     if (mine !== round.current) return
-    const { written } = made, { is, which, name = '', marks = [] } = written ?? {}, final = made.note.words
+    const { written } = made, { is, which, name = '', marks = [], stays } = written ?? {}, final = made.note.words
+    const onIt = (mark: Mark) => mark.words ?? (made.sees && 'pieces' in made.sees && mark.piece !== undefined ? made.sees.pieces[mark.piece]?.words : undefined)
+    // It can have gone while I was looking.
+    const drawnBefore = stays && glass.current?.is === 'drawing' ? glass.current : undefined
     // This also takes away the line round what it looked at.
-    const { isDrawn, top: moved } = hasSeen ? await mac.ask('draw', marks, is === 'draw' ? 'line' : 'card') : { isDrawn: false, top: undefined }
+    const { isDrawn, top: moved } = hasSeen ? await mac.ask('draw', marks, is === 'draw' ? 'line' : 'card', Boolean(drawnBefore)) : { isDrawn: false, top: undefined }
     if (moved) setTop(moved)
-    if (hasSeen) setGlass(isDrawn ? { is: 'drawing', marks, sees: made.sees, isAsked: is === 'draw' } : undefined)
+    if (hasSeen) setGlass(isDrawn ? { is: 'drawing', marks: [...(drawnBefore?.marks ?? []), ...marks.map((mark) => withItsWords(mark, onIt(mark)))], isAsked: is === 'draw' || Boolean(drawnBefore?.isAsked) } : undefined)
     if (mine !== round.current) return
     if (made.why && (selected || hasTried)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, about: this_, ...(sees && { sees }) }))
     if (made.unseen) return notSeen(made.unseen, words, typed)
     if (is === 'draw') {
       if (!isDrawn) return line('It moved while I was looking', { acts: [{ says: 'Try again', does: () => void take(words, { typed, sees: 'yes' }) }, writeInstead(words)], stays: 'long' })
-      answered.current = { asked: words, said: written!.words }
+      if (written!.words) answered.current = { asked: words, said: written!.words }
       const drew: Line = { is: 'line', says: written!.words, mark: 'done', acts: [{ says: 'Keep it', does: () => void keepIt() }, { says: 'Take it away', does: () => { clearGlass(); next() } }], stays: 'long', next: written!.tried ? orders : next }
       // "No, the other one" can come at once.
       return void show(cameraNow().yes && !written!.tried ? { is: 'signing', stays: true, under: drew } : drew)
     }
     if (is === 'clear') { clearGlass(); return line('Gone', { mark: 'done' }) }
     if (is === 'keep') return void keepIt()
-    if (is === 'more') return line('I can’t do that yet, so I kept it', { acts: [writeInstead(words, made.note)], stays: 'long' })
+    if (is === 'more') return line('I can’t do that yet, so I kept it', { acts: [{ says: 'Show me', does: () => open('/library') }, writeInstead(words, made.note)], stays: 'long' })
     if (is === 'back') return line('There’s nothing before this one', { acts: [writeInstead(words, made.gone ? undefined : made.note)], stays: 'long' })
     if (is === 'save' || is === 'teach') return learned(made, words)
     if (is === 'answer' || is === 'which') {
-      const onIt = (mark: Mark) => mark.words ?? (made.sees && 'pieces' in made.sees && mark.piece !== undefined ? made.sees.pieces[mark.piece]?.words : undefined)
       const acts: Act[] = is === 'which'
         ? marks.slice(0, THE_ONE.length).map((mark, i) => { const its = onIt(mark); return { says: its ? `${i + 1}. ${shortly(its)}` : String(i + 1), does: () => void take(THE_ONE[i]!, { sees: 'yes' }) } })
         : this_?.canChange && !made.sees ? [{ says: 'Change the words instead', does: () => void take(words, { typed, wants: 'change', about: this_ }) }]
@@ -253,6 +262,8 @@ export function useOver() {
       if (this_?.hasLink) return void show({ is: 'waits', words: final, why: 'link', old, after })
       return put(final, { goes: 'selected', old, after })
     }
+    // Something there tried to give me orders. What I wrote after reading that goes in when they say so.
+    if (written?.tried) return void show({ is: 'waits', words: final, why: 'orders', after: leftToSay({ ...made, written: { ...written, tried: '' } }, await kept, !typed) })
     await put(final, { after: leftToSay(made, await kept, !typed) })
   }
   /** What was waiting goes in: where they say, or in the place of the old words. */
@@ -272,7 +283,11 @@ export function useOver() {
     if (name === 'start') return come(what as Tells['start'], () => show({ is: 'signing', stays: false }))
     if (name === 'again') return come(what as Tells['again'], () => { show({ is: 'writing', words: 'The same thing here too' }); void again() })
     if (name === 'done') return void press('Enter')
-    if (name === 'stop') return now.is === 'signing' ? void press('Escape') : away()
+    if (name === 'stop') {
+      // The pencil goes first. What they were reading stays.
+      if (glass.current?.is === 'pen' && now.is !== 'signing') return setGlass(undefined)
+      return now.is === 'signing' ? void press('Escape') : away()
+    }
     if (name === 'click') return void (now.is === 'waits' && (what as { cursor: Cursor }).cursor === 'box' && putWaiting())
     if (name === 'letMe') { setTop((what as Tells['letMe']).top); return void letMe('') }
     if (name === 'round') return setGlass({ is: 'round' })
@@ -302,7 +317,7 @@ export function useOver() {
   useEffect(() => { if (is !== 'typing') return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [is])
 
   /** Signed out, maybe in Kakite's own window. What was theirs isn't the next person's to see, or to change. */
-  const hasLeft = useEffectEvent(() => { void mac.ask('forget'); away() })
+  const hasLeft = useEffectEvent(() => { void mac.ask('forget'); clearGlass(); away() })
   useEffect(() => whenLeft(() => hasLeft()), [])
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }

@@ -23,13 +23,13 @@ mac.hear('glass', (next) => {
 const listen = (heard: () => void) => { listeners.add(heard); return () => { listeners.delete(heard) } }
 
 function TheGlass() {
-  const { width, height, looksAt, marks, words, isPen, isGone } = useSyncExternalStore(listen, () => now)
+  const { width, height, looksAt, marks, words, ink, isPen, isGone } = useSyncExternalStore(listen, () => now)
   // Their own line was there already, so nobody draws it once more.
   const [mine, setMine] = useState<string>(), isMine = marks.length === 1 && marks[0]!.path === mine
   return (
     <>
       {looksAt && <div className="looks-at" style={{ left: looksAt[0], top: looksAt[1], width: looksAt[2], height: looksAt[3] }} />}
-      {marks.length > 0 && !isPen && <div className="ink" data-gone={isGone ? '' : undefined} data-still={isMine ? '' : undefined}><Drawn key={JSON.stringify(marks)} marks={marks} {...(words && { words })} width={width} height={height} /></div>}
+      {marks.length > 0 && !isPen && <div className="ink" data-gone={isGone ? '' : undefined} data-still={isMine ? '' : undefined}><Drawn key={JSON.stringify(marks)} marks={marks} {...(words && { words })} {...(ink && { ink: { busy: ink } })} width={width} height={height} /></div>}
       {isPen && <Pad width={width} height={height} drew={(line, box) => { setMine(line); void mac.ask('drewRound', line, box) }} />}
     </>
   )

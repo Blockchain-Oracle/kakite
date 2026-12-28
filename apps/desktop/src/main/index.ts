@@ -22,9 +22,13 @@ const CLICK_SETTLES_MS = 180
 nameScheme()
 
 let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false
+/** Every press is another question, maybe in another app. What was asked before it may not look there. */
+let presses = 0
 
 /** The app in front is looked at first: once Kakite is there, it's too late. */
 async function start(what: 'start' | 'again') {
+  presses += 1
+  stopLooking()
   // In our own window, its own shape does it.
   if (kakiteWindow()?.isFocused()) return tell(kakiteWindow(), 'sign', null)
   const where = await here(), top = await comeDown(where.selected?.frame)
@@ -75,9 +79,9 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   async waitForClick(on) { await hearClicks(on) },
   now(is) { now = is; setShown(is !== 'away'); if (is === 'away') stopLooking(); settle() },
   here,
-  look: (how) => look(how, () => now !== 'away'),
-  async draw(marks, next) {
-    const placed = await draw(marks, gone), top = await keepClear(placed.flatMap(({ box }) => (box ? [{ x: box[0], y: box[1], width: box[2], height: box[3] }] : [])), next)
+  look: (how) => { const its = presses; return look(how, () => now !== 'away' && presses === its) },
+  async draw(marks, next, stays) {
+    const placed = await draw(marks, stays, gone), top = await keepClear(placed.flatMap(({ box }) => (box ? [{ x: box[0], y: box[1], width: box[2], height: box[3] }] : [])), next)
     settle()
     return { isDrawn: placed.length > 0, ...(top && { top }) }
   },

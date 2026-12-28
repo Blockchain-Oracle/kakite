@@ -35,7 +35,7 @@ export const Sees = z.union([
   }),
   z.strictObject({
     ...size,
-    picture: z.string().max(MOST_PICTURE).regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/),
+    picture: z.string().max(MOST_PICTURE).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/),
     points: z.strictObject({ by: z.enum(['mouse', 'pen']), box: Box }).optional(),
   }),
 ])
@@ -50,6 +50,8 @@ export type Mark = {
   words?: string
   /** Where on a picture. */
   box?: Box
+  /** Round the middle of it, in degrees, clockwise. A page in a photo is seldom straight. */
+  tilt?: number
   /** For the pen: an SVG path. */
   path?: string
   filled?: boolean
@@ -66,10 +68,12 @@ export const inWords = ({ how, piece, words, says }: Mark, sees?: Sees) => {
   return [how, says, on && `on “${on.slice(0, 80)}”`].filter(Boolean).join(', ')
 }
 
+/** More than this can be drawn, but nobody means "the forty-first one". */
+export const MOST_IN_LIST = 40, LONGEST_IN_LIST = 200
 /** What's drawn there now, for the next question. A cat of twenty strokes is one thing. */
 export function inList(marks: Mark[], sees?: Sees) {
-  const pens = marks.filter(({ how }) => how === 'pen'), others = marks.filter(({ how }) => how !== 'pen').map((mark) => inWords(mark, sees))
-  return pens.length ? [...others, 'a drawing by hand'] : others
+  const pens = marks.filter(({ how }) => how === 'pen'), others = marks.filter(({ how }) => how !== 'pen').map((mark) => inWords(mark, sees).slice(0, LONGEST_IN_LIST))
+  return pens.length ? [...others.slice(0, MOST_IN_LIST - 1), 'a drawing by hand'] : others.slice(0, MOST_IN_LIST)
 }
 
 /**
@@ -79,19 +83,53 @@ export function inList(marks: Mark[], sees?: Sees) {
  */
 export type Unseen = { unseen: 'notAllowed' | 'leftOut' | 'private' | 'privateWindow' | 'picture' | 'nothing' | 'closed' | 'never' | 'ask'; /** The app or the site. */ what?: string }
 
-/** Thirteen to nineteen digits, maybe in groups. */
-const LIKE_A_CARD = /(?<![\d.])\d(?:[ -]?\d){12,18}(?![\d.])/g
-/** How the numbers on bank cards are checked everywhere, so an order number usually stays. */
-const isCard = (digits: string) => [...digits].toReversed().reduce((sum, digit, i) => sum + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][Number(digit)]! : Number(digit)), 0) % 10 === 0
-const withoutCard = (words: string) => words.replace(LIKE_A_CARD, (found) => { const digits = found.replace(/\D/g, ''); return isCard(digits) ? `•••• ${digits.slice(-4)}` : found })
+/** The digits of a card, with what may stand between them: also the date and the code behind it. */
+const MANY_DIGITS = /\d(?:[\s.\-\u2010-\u2015]{0,3}\d){12,}/g
+const SHORTEST_CARD = 13, LONGEST_CARD = 19, A_GROUP = 4, LEFT_TO_SEE = 4
+/** How the numbers of the big kinds of cards begin. */
+const BEGINS = /^(?:4|5[0-9]|2(?:22[1-9]|2[3-9]|[3-6]|7[01]|720)|3[04-9]|6)/
+/** How they're checked everywhere, so an order number usually stays. */
+const isCard = (digits: string) => BEGINS.test(digits) && [...digits].toReversed().reduce((sum, digit, i) => sum + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][Number(digit)]! : Number(digit)), 0) % 10 === 0
+
+/** Where the cards are: from here to there. A date or a code beside one is a group of its own, so every row of groups is tried, the longest first. */
+function cardsAt(words: string) {
+  return [...words.matchAll(MANY_DIGITS)].flatMap(({ 0: run, index }) => {
+    const groups = [...run.matchAll(/\d+/g)].map((one) => ({ digits: one[0], from: index + one.index, to: index + one.index + one[0].length })), found: { from: number; to: number }[] = []
+    for (let first = 0; first < groups.length; first += 1) {
+      for (let last = groups.length - 1; last >= first; last -= 1) {
+        const row = groups.slice(first, last + 1), digits = row.map((one) => one.digits).join('')
+        // Trains and years stand in rows too, and never in fours all the way.
+        if (digits.length < SHORTEST_CARD || digits.length > LONGEST_CARD || !row.slice(0, -1).every((one) => one.digits.length >= A_GROUP) || !isCard(digits)) continue
+        found.push({ from: groups[first]!.from, to: groups[last]!.to })
+        first = last
+        break
+      }
+    }
+    return found
+  })
+}
+/** The numbers of cards in this, the way they're written there. */
+export const cardsIn = (words: string) => [...new Set(cardsAt(words).map(({ from, to }) => words.slice(from, to)))]
+/** Every letter stays in its place. Only the digits go, but for the last ones. */
+const withoutCard = (words: string) => cardsAt(words).reduce((now, { from, to }) => {
+  const digits = now.slice(from, to).replace(/\D/g, '').length
+  let seen = 0
+  return now.slice(0, from) + now.slice(from, to).replace(/\d/g, (one) => ((seen += 1) > digits - LEFT_TO_SEE ? one : '•')) + now.slice(to)
+}, words)
+/** A card can stand in four small boxes, so all the words there are looked at as one. */
+function withoutCards(all: string[]) {
+  const whole = withoutCard(all.join('\n'))
+  let from = 0
+  return all.map((one) => { const its = whole.slice(from, from + one.length); from += one.length + 1; return its })
+}
 
 /** What leaves the device: as much as fits, what's in view first, and no card numbers. A picture goes as it is. */
 export function toSend(sees: Sees): Sees {
   if ('picture' in sees) return sees
   let left = MOST_SEEN
-  const pieces: Piece[] = []
-  for (const { words, now, ...rest } of sees.pieces.slice(0, MOST_PIECES)) {
-    const piece = { ...rest, words: withoutCard(words).slice(0, left), ...(now !== undefined && { now: withoutCard(now).slice(0, Math.max(0, left - words.length)) }) }
+  const pieces: Piece[] = [], few = sees.pieces.slice(0, MOST_PIECES), shown = withoutCards(few.flatMap(({ words, now = '' }) => [words, now]))
+  for (const [i, { now, ...rest }] of few.entries()) {
+    const words = shown[i * 2]!, piece = { ...rest, words: words.slice(0, left), ...(now !== undefined && { now: shown[i * 2 + 1]!.slice(0, Math.max(0, left - words.length)) }) }
     left -= piece.words.length + (piece.now?.length ?? 0)
     pieces.push(piece)
     if (left <= 0) break
