@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compareReadings, factsChanged, factsIn, namesChanged, numbersChanged } from '../src/signing/compare.ts'
+import { compareReadings, factsChanged, factsIn, namesChanged, numbersChanged, turnedAround } from '../src/signing/compare.ts'
 
 const same: [string, string][] = [
   ['Cook the egg for ten minutes.', 'Cook the eggs for 10 minutes.'],
@@ -59,6 +59,12 @@ test('a word or a zero that isn’t a fact doesn’t stop a good message', () =>
   assert.deepEqual(factsChanged('The 7:15 train, not the 8.', 'The 7:15 train, not the 8:00.'), none)
   assert.deepEqual(factsChanged('Wash the car, call Mum, pay 90.', '1. Wash the car.\n2. Call Mum.\n3. Pay 90.'), none)
   assert.deepEqual(factsChanged('One pill at 8.', 'Two pills at 8.'), { lost: [], added: ['2'] })
+})
+
+test('a change that turns a yes into a no says where', () => {
+  assert.equal(turnedAround('Hi Marta. I can come at 11. I bring cake.', "Hi Marta. I can't come at 11. I bring cake."), "I can't come at 11.")
+  assert.equal(turnedAround("Hi Marta. I can't come at 11.", 'Hi Marta. I can come at 11.'), 'I can come at 11.')
+  assert.equal(turnedAround("I can't come at 11.", "I'm unable to come at 11."), undefined)
 })
 
 test('a message says which names it lost or made up', () => {

@@ -106,10 +106,11 @@ export function useOver() {
 
   /** They're in. How it was before is one press away. Without `asked` they went back themselves. */
   function changed(made: Made, asked?: string) {
-    const { note, written } = made, left = written?.left ?? []
+    const { note, written } = made, { left = [], look: [look] = [] } = written ?? {}
     if (made.old === note.words) return line('It’s already like that', { acts: asked === undefined ? [] : [writeInstead(asked)] })
     const see = { says: 'What changed', does: () => { show({ is: 'changes', made, asked: asked ?? '' }) }, aside: true }
     const other = asked === undefined ? { says: 'The other one', does: () => void back(note), aside: true } : hasFirst(note) ? { says: 'The first one', does: () => void back(note, true), aside: true } : see
+    if (look) return line(`Is “${shortly(look)}” right?`, { acts: [see], stays: 'long' })
     line(left.length ? `I left out: ${left.join(', ')}` : written?.name || 'Changed', { mark: 'done', acts: [left.length ? see : other], stays: 'long' })
   }
   /** Another version of it, without asking anybody. */

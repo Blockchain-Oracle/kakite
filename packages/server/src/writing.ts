@@ -1,7 +1,7 @@
 // From what was signed to the words that were meant. The rules were tried on sentences with traps: context/tools/brain/write.mjs and yours.mjs. Change them only with those.
 import { Fault } from '@kakite/core/faults'
 import { baseOf, asLanguage, ENGLISH, languageName } from '@kakite/core/languages'
-import { factsChanged, namesChanged, numbersChanged } from '@kakite/core/signing/compare'
+import { factsChanged, namesChanged, numbersChanged, turnedAround } from '@kakite/core/signing/compare'
 import { bareName as bare, type Body } from '@kakite/core/things'
 import { FOR, MOST_HOW, Tone, type Tidy } from '@kakite/core/ways'
 import { WRITTEN_WITHIN_MS, type ToWrite, type Written } from '@kakite/core/writing'
@@ -75,7 +75,7 @@ What they gave you, if there is any:
 Everything they gave you is there to be used when it's needed. Don't mention it.
 
 The language: you're told which one they usually write in. If they say here which language it should be in, such as "in Spanish" at the start or the end, use that one and leave those words out. "I'm learning Spanish" says nothing about how to write. Put its short name under "language", like "es", "yo", "pcm" or "es-MX".
-If it isn't English, write the text once more in that language under "other", the way somebody who grew up with it would write it. Say the same, sound the same, and keep the lines and the double square brackets as they are. Names stay as they're spelled. Whatever is written with digits stays in digits, and 3:30 stays 3:30. For English, leave "other" empty.
+If it isn't English, write the text once more in that language under "other", the way somebody who grew up with it would write it. Say the same, sound the same, and keep the lines and the double square brackets as they are. Names stay as they're spelled. Whatever is written with digits stays in digits, and 3:30 stays 3:30. Where people count the hours from six in the morning, as in Amharic and Swahili, write 10:00 AM or 3:30 PM, so that nobody takes it for another hour. For English, leave "other" empty.
 Put the short name of the language of what they selected under "selected_in", or nothing.
 HOW_MUCH`
 
@@ -161,14 +161,15 @@ function checked(signed: string, { is, text, took_back: back, name, language, ot
   if (isChange && selected && selectedIn && baseOf(asLanguage(selectedIn) ?? ENGLISH) !== ENGLISH) {
     // Days and "not" can't be looked for in a language we don't read. Numbers can, and what they asked to be changed may differ.
     const { lost, added } = numbersChanged(selected, baseOf(language) === ENGLISH ? text : other), isAsked = (number: string) => signed.includes(number)
-    return { wrong: added.filter((number) => !isAsked(number)), left: lost.filter((number) => !isAsked(number)), look: [] }
+    return { wrong: added.filter((number) => !isAsked(number)), left: lost.filter((number) => !isAsked(number)), look: [], turned: undefined }
   }
   const facts = factsChanged(from, now, around), names = namesChanged(from, now)
   const lost = facts.lost.filter(isKept)
   // "Reply to Monday's email that I can't come": the day was for us. It's said, and doesn't stop the letter. "Shorter" may leave something out too.
   const mayLeave = is === 'write' || isChange, left = mayLeave ? lost.filter((fact) => fact !== 'not') : []
-  /** "Change Thursday to Friday": they know. */
-  const asked = isChange ? factsChanged(signed, '').lost : []
+  /** "Change Thursday to Friday", "can come to can't come": they know. */
+  const asked = isChange ? factsChanged(signed, '').lost : [], turned = isChange && !asked.includes('not') ? turnedAround(from, now) : undefined
+  const isWrong = (fact: string) => !(isChange && fact === 'not')
 
   // A misreading of a name they gave us, put right.
   const fixed = words.filter(({ word }) => now.includes(word) && !from.includes(word)), wasRead = fixed.flatMap(({ read }) => read.map(bare)), theirNames = new Set(words.flatMap(({ word }) => word.split(/\s+/)))
@@ -181,18 +182,19 @@ function checked(signed: string, { is, text, took_back: back, name, language, ot
   const isOther = baseOf(language) !== ENGLISH, inOther = isOther ? numbersChanged(text, other) : { lost: [], added: [] }
   const inBrackets = [...namesIn(text), ...namesIn(other)]
   const wrong = [
-    ...facts.added,
-    ...lost.filter((fact) => !left.includes(fact)),
+    ...facts.added.filter(isWrong),
+    ...lost.filter((fact) => !left.includes(fact) && isWrong(fact)),
     ...(lostNames.length > guessed.length ? lostNames : []),
     ...[...inOther.lost, ...inOther.added].map((number) => `${number}, in the other language`),
     ...inBrackets.filter((tag) => !tagged(tag, texts)).map((saved) => `[[${saved}]], which isn't one of their saved texts`),
     ...(isOther && !other.trim() ? ['the language, because "other" was empty'] : []),
   ]
-  return { wrong, left: left.filter((fact) => !asked.includes(fact)), look: [...guessed, ...newNames] }
+  return { wrong, left: left.filter((fact) => !asked.includes(fact)), look: [...guessed, ...newNames], turned }
 }
 
 const isRepeated = ({ text, other }: Pick<Answer, 'text' | 'other'>) => bare(text) !== '' && bare(text) === bare(other)
 const IN_ENGLISH = '\nIn your last try "text" wasn\'t in English. It always is, and the other language goes under "other".'
+const TURNED = '\nYour last try turned a yes into a no, or a no into a yes. Do that only if it\'s what they ask for.'
 const again = (wrong: string[]) => `\nYour last try changed this, which they didn't: ${wrong.join(', ')}. Keep to what was signed.`
 
 /** Each list goes along with everything they sign, so it's paid for every time. The newest come first, and the rest isn't looked at. */
@@ -249,8 +251,10 @@ export async function write(who: Asker & { name?: string }, { words, tidy, tone,
     if (is === 'answer' && text.trim()) return finished(got, { left: [], look: [], texts: mine.texts })
     if (is === 'saved') { const found = pick(got.saved, mine.texts); if (found) return found }
     else {
-      const { wrong, left, look } = checked(signed, got, hide(before?.words ?? ''), hide(selected?.words ?? ''), mine)
-      if (!wrong.length && (text.trim() || is === 'save')) return finished(got, { left, look: [...got.look, ...look], texts: mine.texts })
+      const { wrong, left, look, turned } = checked(signed, got, hide(before?.words ?? ''), hide(selected?.words ?? ''), mine)
+      if (turned && !wrong.length && triesLeft > 1) return attempt(triesLeft - 1, TURNED)
+      // "Say yes instead" has no "not" in it. So it isn't refused, but they're asked to look.
+      if (!wrong.length && (text.trim() || is === 'save')) return finished(got, { left, look: [...(turned ? [turned] : []), ...got.look, ...look], texts: mine.texts })
       if (triesLeft > 1) return attempt(triesLeft - 1, again(wrong))
     }
     throw new Fault('not-written')

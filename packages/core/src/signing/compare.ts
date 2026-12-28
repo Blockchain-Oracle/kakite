@@ -42,7 +42,7 @@ function wordsOf(text: string): Word[] {
       // "Good morning" isn't a time.
       const isGreeting = /^good$/i.test(before)
       // A new line often starts with a capital: "Regards, The office".
-      const isName = /^\p{Lu}\p{L}+/u.test(shown) && !startsSentence && !/^(?:the|an?|your|our|my|we|you|it|this|that|these|if|and|or|please|to|for|from|there)$/.test(plain)
+      const isName = /^\p{Lu}\p{L}+/u.test(shown) && !startsSentence && !/^(?:the|an?|your|our|my|we|you|it|this|that|these|if|and|or|please|to|for|from|there|sir|madam)$/.test(plain)
       return { shown: shown.replaceAll(/^[^\p{L}\p{N}$]+|[^\p{L}\p{N}%]+$/gu, ''), plain, fact: plain === 'not' || /\d/.test(plain) || (WHEN.has(plain) && !isGreeting && (plain !== 'may' || isMonth(shown, before, all[i + 1] ?? '', startsSentence))) || isName, name: isName && !WHEN.has(plain) && !NOT.has(plain), first: startsSentence }
     })
     .filter(({ plain }) => plain)
@@ -148,6 +148,14 @@ export function factsChanged(from: string, to: string, around = ''): Changed {
   const [said, written, theirs] = [all(was), all(now), all(near)]
   const isOnlyAWord = (fact: string) => fact === '1' && (was.saysOne || now.saysOne)
   return { lost: said.filter((fact) => !written.includes(fact) && !isOnlyAWord(fact)), added: written.filter((fact) => !said.includes(fact) && !isOnlyAWord(fact) && (fact === 'not' || !theirs.includes(fact))) }
+}
+
+const sentencesOf = (text: string) => [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].map(({ segment }) => segment.trim()).filter(Boolean)
+/** The sentence where a yes became a no, or a no became a yes. As it is now. */
+export function turnedAround(from: string, to: string) {
+  const [was, now] = [hardFacts(from).isNot, hardFacts(to).isNot], old = sentencesOf(from)
+  if (was === now) return undefined
+  return sentencesOf(to).find((one) => (now ? hardFacts(one).isNot : !old.includes(one))) ?? to
 }
 
 const lineByLine = (text: string) => text.replaceAll(PLACE_IN_LIST, '').split('\n').flatMap(wordsOf)
