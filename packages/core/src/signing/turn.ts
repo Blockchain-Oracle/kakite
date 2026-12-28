@@ -11,6 +11,7 @@ import { openLine, type Line, type LineServer } from './line.ts'
 import { FINDER_LATE_MS, LEFT_MS, LONGEST_FILM_S, NOBODY_THERE_MS, SECONDS_AHEAD, TWO_PEOPLE_FOR_MS } from './numbers.ts'
 import { openPicture, type Picture } from './picture.ts'
 import { openSent } from './sent.ts'
+import { isSlow } from './speed.ts'
 import { areUp, watchSigning, type Help, type Look } from './watching.ts'
 
 export type Side = 'left' | 'right'
@@ -77,7 +78,7 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
 
   async function begin() {
     const mine = ++round, isOver = () => mine !== round
-    set({ phase: 'opening', help: undefined, fault: undefined, picture: undefined, ...USUAL })
+    set({ phase: 'opening', help: undefined, fault: undefined, picture: undefined, ...USUAL, weak: isSlow() })
     let camera: Camera | undefined, picture: Picture | undefined
     try {
       camera = await openCamera(wanted)

@@ -4,6 +4,7 @@ import type { Left, LineNews, LinePass, Reading, ReadingWanted } from '@kakite/c
 import { cutOut, type Clip } from '@kakite/core/signing/film'
 import { FILM_READ_WITHIN_MS, LEAST_SECONDS, LOOK_AT_READING_EVERY_MS, PIECE_BYTES, PIECE_TRIES } from '@kakite/core/signing/numbers'
 import type { LineServer } from '@kakite/core/signing/line'
+import { isSlow, sentAt } from '@kakite/core/signing/speed'
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ask, needsInternet } from './ask.ts'
@@ -41,11 +42,19 @@ export async function readFilm(client: QueryClient, clip: Clip, { careful }: { c
   const send = async (): Promise<void> => {
     const piece = pieces.shift()
     if (piece === undefined) return
-    await several(PIECE_TRIES, () => ask(`${ADDRESS}/films/${id}/${piece}`, { method: 'PUT', as, file: film.slice(piece * PIECE_BYTES, (piece + 1) * PIECE_BYTES), within: PIECE_WITHIN_MS }))
-    return send()
+    const file = film.slice(piece * PIECE_BYTES, (piece + 1) * PIECE_BYTES)
+    await several(PIECE_TRIES, async () => {
+      const began = performance.now()
+      await ask(`${ADDRESS}/films/${id}/${piece}`, { method: 'PUT', as, file, within: PIECE_WITHIN_MS })
+      // Only the first goes alone, so only that one says how fast the internet is.
+      if (piece === 0) sentAt(file.size, performance.now() - began)
+    })
   }
   const wanted: ReadingWanted = { id, film: id, pieces: pieces.length, type: film.type === 'video/webm' ? 'video/webm' : 'video/mp4', seconds, careful }
-  await Promise.all(Array.from({ length: AT_ONCE }, send))
+  await send()
+  const sendRest = async (): Promise<void> => { while (pieces.length) await send() }
+  // On slow internet, several at once only make all of them late.
+  await Promise.all(Array.from({ length: isSlow() ? 1 : AT_ONCE }, sendRest))
   await ask(`${ADDRESS}/readings`, { method: 'POST', as, body: wanted, within: START_READING_WITHIN_MS })
   while (Date.now() < until) {
     await pause(LOOK_AT_READING_EVERY_MS)

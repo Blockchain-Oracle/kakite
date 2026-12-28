@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Real keys, when they're on this computer. Never printed, never copied into the project.
-for file in kakite iris-speak openai; do
+# Real keys, when they're on this computer. Never printed, never copied into the project. Kakite's own come last, so they win.
+for file in iris-speak kakite; do
   [[ -f $HOME/.config/secrets/$file.env ]] && { set -a; source "$HOME/.config/secrets/$file.env"; set +a; }
 done
 

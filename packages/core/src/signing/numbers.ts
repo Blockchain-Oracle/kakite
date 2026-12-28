@@ -105,18 +105,27 @@ export const SECONDS_AHEAD = 60
 export const LEAST_SECONDS = 5
 export const PASS_LASTS_S = 120
 
+/* ---------- slow internet ---------- */
+
+/** Below this the live picture can't get through. A piece this small doesn't say how fast it is. */
+export const SLOW = { bitsASecond: 1_000_000, leastBytes: 100_000 } as const
+export const SPEED_KNOWN_FOR_MS = 5 * 60_000
+/** The live picture is held back when the browser aims lower than this. It starts low, so the first seconds don't count. */
+export const LINE_HELD_BACK = { bitsASecond: 500_000, notBeforeMs: 5_000 } as const
+
 /* ---------- the film of it ---------- */
 
+/** A browser makes about 800,000 of it. Never lighter, not even for slow internet: under 400,000 a day and a whole sentence came out wrong. */
 export const FILM_BITS_A_SECOND = 1_500_000
 /** A whole picture this often: a film can only be cut at one. */
 export const WHOLE_PICTURE_EVERY_MS = 1_000
-/** Kept from just before a sentence. */
 /** With shorter ones, less has to be read again when something goes wrong. */
 export const LONGEST_FILM_S = 120
+/** Kept from just before a sentence, and after it. */
 export const FILM_BEFORE_S = 0.6
 export const FILM_AFTER_S = 0.3
-/** The server's front door cuts any upload at 60 seconds, so a film goes up in pieces. */
-export const PIECE_BYTES = 2 * 1_048_576
+/** The server's front door cuts any upload at 60 seconds, so a film goes up in pieces, small enough for very slow internet. */
+export const PIECE_BYTES = 512 * 1_024
 export const MOST_PIECES = 60
 export const PIECE_TRIES = 3
 /** A film can be a touch longer than what was asked for. */

@@ -3,8 +3,9 @@
 import { asFault, Fault } from '../faults.ts'
 import { openCall, type Call, type Said } from './call.ts'
 import type { Left, LineNews, LinePass } from './contract.ts'
-import { LINE_READY_WITHIN_MS, PICTURES_BEFORE, STILL_HERE_EVERY_MS, WORDS_WITHIN_MS } from './numbers.ts'
+import { LINE_HELD_BACK, LINE_READY_WITHIN_MS, PICTURES_BEFORE, STILL_HERE_EVERY_MS, WORDS_WITHIN_MS } from './numbers.ts'
 import type { Sent } from './sent.ts'
+import { heldBack } from './speed.ts'
 
 export type LineServer = { openLine: () => Promise<LinePass>; lineNews: (id: string, news: LineNews) => Promise<Left> }
 type Options = { server: LineServer; sent: Sent; ready: () => void; lost: (why: Fault) => void; left: (seconds: number) => void; slow: (slow: boolean) => void }
@@ -14,7 +15,7 @@ const PICTURES_FLOW = 5, LOOK_AGAIN_MS = 40
 const isIn = (said: Said) => said.type === 'session.admitted' || (said.type === 'session.created' && said.session.status === 'active')
 
 export function openLine({ server, sent, ready, lost, left, slow }: Options) {
-  let over = false, call: Call | undefined, pass: LinePass | undefined, name: string | undefined
+  let over = false, call: Call | undefined, pass: LinePass | undefined, name: string | undefined, readyAt: number | undefined
   let words: PromiseWithResolvers<string> | undefined
   /** When it started reading, and how much it had read before. */
   let reading: number | undefined, read = 0, billed = 0
@@ -50,7 +51,7 @@ export function openLine({ server, sent, ready, lost, left, slow }: Options) {
   const beat = setInterval(async () => {
     if (!pass || !name) return
     void server.lineNews(pass.id, { now: 'here', seconds: seconds(), call: name }).then((now) => { if (!over) left(now.left) }, (error) => { if (asFault(error).code === 'places-taken') close(new Fault('places-taken')) })
-    if (call && !over) slow(await isHeldBack(call))
+    if (call && readyAt && performance.now() - readyAt > LINE_HELD_BACK.notBeforeMs) await isHeldBack(call).then((is) => { if (is !== undefined && !over) { heldBack(is); slow(is) } }, () => {})
   }, STILL_HERE_EVERY_MS)
 
   const tooLate = setTimeout(() => close(new Fault('sign-speak-down')), LINE_READY_WITHIN_MS)
@@ -66,6 +67,7 @@ export function openLine({ server, sent, ready, lost, left, slow }: Options) {
     await flowing(call, () => over)
     if (over) return
     clearTimeout(tooLate)
+    readyAt = performance.now()
     sent.ready()
     up.resolve()
     ready()
@@ -100,9 +102,10 @@ export function openLine({ server, sent, ready, lost, left, slow }: Options) {
 }
 
 async function outgoing(call: Call) {
-  return [...(await call.stats()).values()].find((one) => one.type === 'outbound-rtp' && one.kind === 'video') as (RTCOutboundRtpStreamStats & { qualityLimitationReason?: string }) | undefined
+  return [...(await call.stats()).values()].find((one) => one.type === 'outbound-rtp' && one.kind === 'video') as (RTCOutboundRtpStreamStats & { targetBitrate?: number }) | undefined
 }
-const isHeldBack = (call: Call) => outgoing(call).then((sent) => sent?.qualityLimitationReason === 'bandwidth', () => false)
+/** Nothing, when this browser doesn't tell. */
+const isHeldBack = async (call: Call) => { const { targetBitrate: aims } = (await outgoing(call)) ?? {}; return aims === undefined ? undefined : aims < LINE_HELD_BACK.bitsASecond }
 
 /** Until the picture is really on its way. */
 async function flowing(call: Call, isOver: () => boolean) {
