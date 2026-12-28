@@ -4,14 +4,14 @@
 // Whatever the line didn't bring is cut out of the film, and `rest` hands it over to be kept and read from there.
 import { asFault, Fault, type FaultCode } from '../faults.ts'
 import { openCamera, type Camera } from './camera.ts'
-import { couldBeYou, cutFor, nearestTo, type Face } from './cut.ts'
+import { couldBeYou, frameFor, hideFor, sameAs, type Face } from './cut.ts'
 import { startFilm, type Clip, type Film } from './film.ts'
 import { lookAt } from './hands.ts'
 import { openLine, type Line, type LineServer } from './line.ts'
-import { FINDER_LATE_MS, LONGEST_FILM_S, SECONDS_AHEAD, TWO_PEOPLE_FOR_MS } from './numbers.ts'
+import { FINDER_LATE_MS, LEFT_MS, LONGEST_FILM_S, NOBODY_THERE_MS, SECONDS_AHEAD, TWO_PEOPLE_FOR_MS } from './numbers.ts'
 import { openPicture, type Picture } from './picture.ts'
 import { openSent } from './sent.ts'
-import { watchSigning, type Help, type Look } from './watching.ts'
+import { areUp, watchSigning, type Help, type Look } from './watching.ts'
 
 export type Side = 'left' | 'right'
 export type Phase =
@@ -67,6 +67,8 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
   /** How much the hands moved, look by look: the shape of what was signed. */
   const moves: number[] = []
   let closeAll: (() => void) | undefined, round = 0, pick: ((side: Side) => void) | undefined
+  /** Something is being signed, or could be. */
+  const isBusy = () => now.signing || now.blind
   const wordsNow = () => together(parts.flatMap((one) => one.sentences.map(({ words }) => words)))
 
   /** The camera was unplugged, or another app took it. What was signed until now is read. */
@@ -131,14 +133,25 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
 
     const startedAt = performance.now()
     let look: ReturnType<typeof watchSigning> | undefined, werentUp = false
+    /** Two people are there and it isn't clear yet who signs: since when, and since when hands have been up. */
+    let twoSince: number | undefined, upSince: number | undefined
     const hands = (seen: Look) => {
+      if (twoSince !== undefined) {
+        // Nobody is read before it's clear whose hands these are.
+        upSince = areUp(seen.hands) ? (upSince ?? seen.at) : undefined
+        if (now.help === 'two' && seen.at - twoSince > NOBODY_THERE_MS) void done()
+        return
+      }
       look ??= watchSigning(seen.at)
       const { happens, since = seen.at, help, moved, up } = look(seen)
       if (up) moves.push(moved)
       else if (!werentUp) { werentUp = true; sent.watched() }
       if (happens === 'starts' || happens === 'goes on') {
         // Hands that were up at the very first look came up before it.
-        if (last()?.to !== undefined || !last()) open(werentUp ? since : startedAt)
+        if (last()?.to !== undefined || !last()) open(werentUp ? (upSince ?? since) : startedAt)
+        upSince = undefined
+        // You were the only one there when it began. Whoever comes now isn't you.
+        if (you) sure = true
         // From here on it sees for itself when they've finished.
         if (now.blind) set({ blind: false })
       }
@@ -149,30 +162,55 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
       if (happens === 'ends' || happens === 'nobody') void done()
     }
 
-    let you: Face | undefined, twoSince: number | undefined, asked = false
-    const cut = (other?: Face) => picture.cut(cutFor(picture.camera, picture.size, you, other))
-    const faces = (seen: Face[]) => {
-      const people = couldBeYou(seen)
-      if (you) {
-        const [me, ...others] = [nearestTo(you, seen), ...people.filter((one) => one !== nearestTo(you!, seen))]
-        if (me) you = me
-        // Never while they sign: a picture that moves would change how the signs look.
-        if (!now.signing && !now.blind) cut(others[0])
-        if (asked || !others.length) return
-      } else if (people.length === 1) { [you] = people; twoSince = undefined; if (!now.signing && !now.blind) cut(); return }
-      if (people.length < 2) { twoSince = undefined; return }
-      twoSince ??= performance.now()
-      if (now.signing || now.blind || performance.now() - twoSince < TWO_PEOPLE_FOR_MS) return
-      asked = true
-      set({ help: 'two', picture: picture.all })
+    /** `sure` once you were there alone, or said which one is you. `them` is everybody else, painted over until they've really left. */
+    let you: Face | undefined, youSeenAt = 0, aloneSince = 0, sure = false, them: { face: Face; at: number }[] = [], twoSeenAt = -Infinity
+    let frame = frameFor(picture.camera, picture.size)
+    const isYou = (face: Face) => { you = face; youSeenAt = performance.now() }
+    const show = () => {
+      // The frame never moves while they sign: that would change how the signs look. Painting somebody over can't wait.
+      if (!isBusy()) frame = frameFor(picture.camera, picture.size, you)
+      picture.cut({ ...frame, hide: you ? hideFor(picture.camera, frame, you, them.map(({ face }) => face)) : [] })
+    }
+    /** It's clear again who signs. */
+    const decided = () => {
+      twoSince = pick = undefined
+      show()
+      if (now.help === 'two') set({ help: undefined, picture: picture.canvas })
+    }
+    const askWhich = (people: Face[]) => {
+      // Until they say, nobody is sent or filmed. They see the camera's own picture instead.
+      picture.cut({ ...frame, hide: [{ x: 0, width: frame.width }] })
+      if (now.help !== 'two') set({ help: 'two', picture: picture.all })
       pick = (side) => {
         // Shown as a mirror: your left is the camera's right.
-        const chosen = side === 'left' ? people.at(-1)! : people[0]!
-        you = chosen
-        cut(people.find((one) => one !== chosen))
-        pick = undefined
-        set({ help: undefined, picture: picture.canvas })
+        const chosen = side === 'left' ? people.at(-1)! : people[0]!, at = performance.now()
+        isYou(chosen)
+        sure = true
+        them = people.filter((one) => one !== chosen).map((face) => ({ face, at }))
+        // Hands that were up before could have been anybody's.
+        upSince = undefined
+        decided()
       }
+    }
+    const faces = (seen: Face[]) => {
+      const at = performance.now(), people = couldBeYou(seen)
+      if (people.length > 1) twoSeenAt = at
+      if (!sure && at - twoSeenAt < (now.help === 'two' ? LEFT_MS : TWO_PEOPLE_FOR_MS)) {
+        if (people.length < 2 || isBusy()) return
+        twoSince ??= at
+        if (at - twoSince >= TWO_PEOPLE_FOR_MS) askWhich(people)
+        return
+      }
+      if (you) {
+        const me = sameAs(you, seen)
+        // While your own face is missed, a new one could be you. Only the ones that were there already are somebody else.
+        const others = people.filter((one) => (me ? one !== me : them.some(({ face }) => sameAs(face, [one]))))
+        if (me) isYou(me)
+        else if (at - youSeenAt > LEFT_MS && !isBusy()) { you = undefined; sure = false; them = [] }
+        if (you) them = [...others.map((face) => ({ face, at })), ...them.filter((one) => at - one.at < LEFT_MS && !sameAs(one.face, others))]
+        if (at - aloneSince > TWO_PEOPLE_FOR_MS) sure = Boolean(you)
+      } else if (people[0]) { isYou(people[0]); aloneSince = at }
+      if (twoSince === undefined) show(); else decided()
     }
     // Nothing they sign while nobody's looking may be missed, so all of it counts.
     const blind = () => { clearTimeout(late); if (last()) return; set({ blind: true }); open(startedAt) }

@@ -1,7 +1,7 @@
 // The picture that's sent, filmed and shown: always a shape Sign-Speak can read, whatever the camera gives, and only you in it.
 import { Fault } from '../faults.ts'
 import type { Cut, Size } from './cut.ts'
-import { cutFor } from './cut.ts'
+import { frameFor } from './cut.ts'
 import { PICTURE } from './numbers.ts'
 
 const HIDDEN = '#6d6f76'
@@ -34,12 +34,16 @@ export async function openPicture(camera: MediaStreamTrack): Promise<Picture> {
   const [track] = canvas.captureStream(0).getVideoTracks() as [CanvasCaptureMediaStreamTrack?]
   if (!pen || !track) throw new Fault('cant-film')
 
+  // A video that's taken off the page is paused by the browser, and with it everything here would stand still.
+  const goOn = () => void all.play().catch(() => {})
+  all.addEventListener('pause', goOn)
   const heard = new Set<(at: number) => void>()
-  let cut = cutFor(from, size), next = 0
+  let cut: Cut = { ...frameFor(from, size), hide: [] }, next = 0
   const paint = () => {
     const scale = size.width / cut.width
     pen.drawImage(all, cut.x, cut.y, cut.width, cut.height, 0, 0, size.width, size.height)
-    if (cut.hide) { pen.fillStyle = HIDDEN; pen.fillRect(cut.hide.x * scale, 0, cut.hide.width * scale, size.height) }
+    pen.fillStyle = HIDDEN
+    for (const { x, width } of cut.hide) pen.fillRect(x * scale, 0, width * scale, size.height)
     track.requestFrame()
     const now = performance.now()
     for (const then of heard) then(now)
@@ -50,6 +54,6 @@ export async function openPicture(camera: MediaStreamTrack): Promise<Picture> {
     track, size, camera: from, all, canvas,
     cut: (to) => { cut = to },
     painted(then) { heard.add(then); return () => { heard.delete(then) } },
-    close() { all.cancelVideoFrameCallback(next); track.stop(); all.srcObject = null },
+    close() { all.removeEventListener('pause', goOn); all.cancelVideoFrameCallback(next); track.stop(); all.srcObject = null },
   }
 }

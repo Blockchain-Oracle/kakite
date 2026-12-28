@@ -30,6 +30,10 @@ export const HANDS_A_SECOND = 10
 export const FACES_A_SECOND = 2
 /** A second face this big, next to yours, could be the one who's signing. */
 export const COULD_BE_YOU = 0.6
+/** Between two looks nobody moves further than this many widths of their own face. Further away is somebody else. */
+export const SAME_FACE_WITHIN = 1.5
+/** A face is missed now and then: they look away, or bend down. After this they've left. */
+export const LEFT_MS = 3_000
 /** Somebody has to be there this long before we ask. People walk past. */
 export const TWO_PEOPLE_FOR_MS = 1_200
 /** The room somebody needs to sign in, in widths of their own face, and how far under the top of it the face sits. */

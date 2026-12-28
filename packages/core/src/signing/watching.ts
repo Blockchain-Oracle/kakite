@@ -19,6 +19,8 @@ const SAME_HAND = 0.35
 const UPS_TO_START = 2
 
 const highest = (hand: Point[]) => Math.min(hand[WRIST]?.y ?? 1, hand[MIDDLE_TIP]?.y ?? 1)
+/** Hands high enough to be signing. */
+export const areUp = (hands: Point[][]) => Math.min(1, ...hands.map(highest)) < HANDS_DOWN.below
 const apart = (a?: Point, b?: Point) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0)
 const moveOf = (now: Point[], before: Point[]) => MOVES.reduce((sum, i) => sum + apart(now[i], before[i]), 0) / MOVES.length
 
@@ -37,7 +39,7 @@ export function watchSigning(startedAt: number) {
   let signing: { from: number; lastUp: number; height: number; sentence: number; stillSince: number | undefined; paused: boolean } | undefined
 
   const look = (now: Look): Seen => {
-    const height = Math.min(1, ...now.hands.map(highest)), up = height < HANDS_DOWN.below
+    const height = Math.min(1, ...now.hands.map(highest)), up = areUp(now.hands)
     const moved = speed(now, before)
     before = now
     ups = up ? ups + 1 : 0
