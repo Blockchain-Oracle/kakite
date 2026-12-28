@@ -1,7 +1,7 @@
 // Everything a person made: what the server has, with what's still waiting to be sent laid over it.
 import { asFault, Fault, type FaultCode } from '@kakite/core/faults'
 import type { Me } from '@kakite/core/me'
-import { MOST_CHANGES_AT_ONCE, type Change, type News, type Thing } from '@kakite/core/things'
+import { MOST_CHANGES_AT_ONCE, type Body, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
 import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ask } from './ask.ts'
 import { askAgain, ME, somebody, THINGS, useMe } from './me.ts'
@@ -54,13 +54,33 @@ export function useThings() {
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: LOOK_ANYWAY_MS })
   const waits = useWaiting()
 
+  return { things: laidOver(kept.data, waits), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+}
+
+/** Newest first. */
+function laidOver(kept: Kept | undefined, waits: Waiting[]) {
   const all = new Map<string, Mine>()
-  for (const thing of Object.values(kept.data?.things ?? {})) if (!thing.gone) all.set(thing.id, { ...asMine(thing), waiting: false })
+  for (const thing of Object.values(kept?.things ?? {})) if (!thing.gone) all.set(thing.id, { ...asMine(thing), waiting: false })
   for (const { change, stuck } of waits) {
     if (change.gone) all.delete(change.id)
     else all.set(change.id, { ...asMine(change, change.saw), waiting: true, ...(stuck && { stuck }) })
   }
-  return { things: [...all.values()].toSorted((a, b) => b.madeAt.localeCompare(a.madeAt)), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+  return [...all.values()].toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
+}
+
+export type Of<K extends Kind> = Omit<Mine, 'kind' | 'body'> & { kind: K; body: Body<K> }
+export const isKind = <K extends Kind>(kind: K) => (thing: Mine): thing is Of<K> => thing.kind === kind
+/** What's on the screen, as the change it stands for. The next one made from it says that it saw this. */
+export const asChange = ({ id, saw, kind, words, body, madeAt }: Mine): Change => ({ id, saw: saw.slice(0, -1), mark: saw.at(-1)!, kind, words, body, madeAt, gone: false })
+/** Only one kind of them: the notes, the names, the saved texts. */
+export function useKind<K extends Kind>(kind: K) {
+  const { things, ...rest } = useThings()
+  return { things: things.filter(isKind(kind)), ...rest }
+}
+/** The same, asked once and not from the screen. */
+export async function thingsNow(client: QueryClient) {
+  const person = client.getQueryData<Me>(ME)?.person?.id
+  return laidOver(person ? client.getQueryData<Kept>(keyOf(person)) : undefined, (await waiting.all()).filter(isFor(person)))
 }
 
 const asksForSignIn = ({ code }: Fault) => code === 'sign-in-first' || code === 'who-is-this'

@@ -17,12 +17,27 @@ h2.part.first { padding-top: 4px; }
 /* a list, and one line in it */
 .list { display: grid; gap: 2px; }
 .item { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 9px 12px 9px 8px; border-radius: 20px; }
-.item.bare { grid-template-columns: 1fr auto; min-height: 54px; padding-left: 8px; text-align: left; }
+.item.bare { grid-template-columns: 1fr auto; min-height: 54px; padding-left: 6px; text-align: left; }
 a.item:hover, button.item:hover { background: var(--hover); }
 .item > span:not(.mark, .face, .end) { min-width: 0; }
 .item b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; line-height: 1.32; overflow-wrap: anywhere; }
 .item small { display: block; font-size: 16px; line-height: 1.35; color: var(--soft); }
 .item > time, .item > .end { display: flex; align-items: center; gap: 10px; font-size: 16px; white-space: nowrap; color: var(--soft); }
+
+/* an answer that takes the whole line, and beside it what takes it away */
+.item .wide { display: flex; align-items: center; gap: 14px; align-self: stretch; margin: -9px 0 -9px -6px; padding: 9px 12px 9px 6px; border-radius: 20px; text-align: left; }
+.item .wide > span { flex: 1; min-width: 0; }
+.item .wide:hover { background: var(--hover); }
+.item .away { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--soft); }
+.item .away:hover { background: var(--hover); color: var(--ink); }
+.item .one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item > svg:last-child { color: var(--soft); }
+.tip { max-width: 560px; padding: 10px 6px 0; font-size: 16px; line-height: 1.42; color: var(--soft); text-wrap: pretty; }
+
+/* one line to add something, over the list it goes in */
+.add { display: flex; align-items: center; gap: 10px; padding: 6px 6px 16px; }
+.add .field { flex: 1; }
+.add .btn { min-height: 52px; min-width: 96px; }
 
 /* a line in the settings, and what's pressed on it */
 .set { display: flex; align-items: center; gap: 18px; min-height: 64px; padding: 10px 6px; border-top: 1px solid var(--line); }
@@ -41,9 +56,10 @@ a.item:hover, button.item:hover { background: var(--hover); }
 .choice button[data-checked] { background: light-dark(#fff, #47474d); color: var(--ink); box-shadow: 0 1px 3px rgb(20 24 50 / 0.22); }
 
 .field { display: grid; gap: 6px; font-weight: 560; }
-.field input { width: 100%; min-height: 52px; padding: 11px 16px; border: 0; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--field-edge); font-size: 18px; font-weight: 500; }
-.field input::placeholder { color: var(--soft); opacity: 1; }
-.field input:focus-visible { outline-offset: 0; }
+.field :is(input, textarea) { width: 100%; min-height: 52px; padding: 11px 16px; border: 0; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--field-edge); font-size: 18px; font-weight: 500; }
+.field textarea { display: block; field-sizing: content; min-height: 104px; max-height: 40dvh; padding-block: 13px; line-height: 1.4; resize: none; }
+.field :is(input, textarea)::placeholder { color: var(--soft); opacity: 1; }
+.field :is(input, textarea):focus-visible { outline-offset: 0; }
 
 /* something that takes the middle of the screen, one question at a time */
 .behind { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 12px; background: var(--behind); overflow: auto; animation: appear 0.2s; }
@@ -52,12 +68,25 @@ a.item:hover, button.item:hover { background: var(--hover); }
 .task > p { color: var(--mid); }
 .task .end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 .task .end .btn:first-child { flex: 1; }
+.fields { display: grid; gap: 14px; padding-top: 12px; }
+.fields .says { margin-top: -6px; color: var(--trouble); }
+.fields .end { margin-top: 8px; }
+/* a long list to find one in */
+.task .field:has([role='combobox']) { padding: 12px 0 10px; }
+/* As high as it is at first, so the window doesn't jump while you type. */
+.task:has(.picks) { height: min(600px, calc(100dvh - 24px)); display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); align-content: start; }
+.picks { margin: 0 -10px -10px; padding: 0 0 10px; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 8px; }
+.pick { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: 14px; cursor: pointer; line-height: 1.35; }
+.pick b { font-weight: 600; }
+.pick span { text-align: end; color: var(--soft); }
+.pick[data-highlighted] { background: var(--plain); }
+.none:not(:empty) { padding: 8px 4px 22px; color: var(--soft); }
 .task .shut { position: absolute; right: 16px; top: 16px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--soft); }
 .task .shut:hover { background: var(--hover); }
 .task .goes { display: grid; gap: 10px; margin: 14px 0; font-weight: 560; }
 .task .goes li { display: flex; align-items: center; gap: 12px; }
 
-.note { position: fixed; z-index: 30; left: 50%; bottom: 24px; display: flex; align-items: center; gap: 12px; min-height: 50px; max-width: calc(100vw - 24px); padding: 0 20px; border-radius: 17px; background: var(--black); box-shadow: 0 0 0 1px var(--black-edge); color: #fff; font-weight: 560; translate: -50% 0; animation: pop 0.5s var(--spring);
+.note { position: fixed; z-index: 30; left: 50%; bottom: 24px; display: flex; align-items: center; gap: 12px; min-height: 50px; max-width: calc(100vw - 24px); padding: 7px 20px; border-radius: 17px; line-height: 1.32; background: var(--black); box-shadow: 0 0 0 1px var(--black-edge); color: #fff; font-weight: 560; translate: -50% 0; animation: pop 0.5s var(--spring);
   /* It only passes by. What's under it can still be pressed. */
   pointer-events: none;
 }
@@ -78,6 +107,7 @@ a.item:hover, button.item:hover { background: var(--hover); }
 
 /* What you sign, and what it becomes. */
 .was-is { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; padding: 18px 20px; border-radius: 20px; background: var(--card); box-shadow: var(--lift); font-size: 18px; line-height: 1.38; }
+.was-is + .set { border-top: 0; }
 .was-is small { display: block; padding-bottom: 3px; font-size: 15px; color: var(--soft); }
 .was-is svg { opacity: 0.6; }
 
@@ -87,7 +117,7 @@ a.item:hover, button.item:hover { background: var(--hover); }
   .empty > p:first-child { font-size: 23px; }
   .behind { place-items: end center; padding: 0; }
   .task { width: 100%; padding: 26px 20px 34px; border-radius: 30px 30px 0 0; }
-  .task .end .btn { flex: 1; }
+  .task .end .btn:not(.round) { flex: 1; }
   .note { bottom: calc(var(--shape-height, 12px) + 12px); width: max-content; }
   .set { gap: 12px; }
 }

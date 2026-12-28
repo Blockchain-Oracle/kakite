@@ -2,6 +2,7 @@
 import { Hand } from 'lucide-react'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { useLeft } from '../data/me.ts'
 import { Reply } from '../parts/reply.tsx'
 import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
@@ -15,9 +16,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [answer, setAnswer] = useState<ReactNode>(null)
   const [words, setWords] = useState('')
   const [signing, setSigning] = useState<Partial<SignFor> & { byWave?: boolean }>()
-  const [at, setAt] = useState(path)
-  // Somewhere else: what it said before belongs to where you were.
-  if (at !== path) { setAt(path); setAnswer(null); setWords(''); setSigning(undefined) }
+  const here = `${path} ${useLeft()}`, [at, setAt] = useState(here)
+  // Somewhere else, or somebody else: what it said before belongs to where you were, and to who that was.
+  if (at !== here) { setAt(here); setAnswer(null); setWords(''); setSigning(undefined) }
 
   const keep = useKeep(setAnswer, path)
   const inside = useRef<HTMLDivElement>(null)

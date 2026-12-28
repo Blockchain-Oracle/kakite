@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compareReadings, factsChanged, factsIn, namesChanged } from '../src/signing/compare.ts'
+import { compareReadings, factsChanged, factsIn, namesChanged, numbersChanged } from '../src/signing/compare.ts'
 
 const same: [string, string][] = [
   ['Cook the egg for ten minutes.', 'Cook the eggs for 10 minutes.'],
@@ -65,4 +65,18 @@ test('a message says which names it lost or made up', () => {
   assert.deepEqual(namesChanged('Yesterday Dana tell Luis.', 'Yesterday Dana told Luis.'), { lost: [], added: [] })
   assert.deepEqual(namesChanged('I meet Maria today.', 'Today I’m meeting Marta.'), { lost: ['Maria'], added: ['Marta'] })
   assert.deepEqual(namesChanged('buy eggs, dish soap', 'Buy:\n- Eggs\n- Dish soap\n\nThank you'), { lost: [], added: [] })
+})
+
+test('a translation keeps every number', () => {
+  const right: [string, string][] = [
+    ['The meeting is at 3:30.', 'La riunione è alle 3:30.'],
+    ['Come at 3 PM.', 'Venez à 15 h.'],
+    ['It costs $1,200.50.', 'Cuesta 1.200,50 dólares.'],
+    ['I need 3 tickets for the 14th.', 'أحتاج ٣ تذاكر ليوم ١٤.'],
+    ['Take one pill twice a day.', 'Nimm 1 Tablette 2-mal am Tag.'],
+    ['1. Wash\n2. Dry', '- Lavar\n- Secar'],
+  ]
+  for (const [english, other] of right) assert.deepEqual(numbersChanged(english, other), { lost: [], added: [] }, `${english} / ${other}`)
+  assert.deepEqual(numbersChanged('The meeting is at 3:30.', 'La riunione è alle 15:30.'), { lost: ['3'], added: ['15'] })
+  assert.deepEqual(numbersChanged('Room 14 on the 9th.', 'Oda 41, ayın 9’u.'), { lost: ['14'], added: ['41'] })
 })

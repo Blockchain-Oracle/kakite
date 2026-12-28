@@ -1,9 +1,9 @@
 // The one way to a person's things. Everything asked here is asked for one owner, so nobody can see or change what isn't theirs.
 import { isDeepStrictEqual } from 'node:util'
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm'
 import { Fault } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
-import { MOST_MARKS, type Change, type News, type Thing } from '@kakite/core/things'
+import { MOST_MARKS, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
 import { db, type Tx } from './db/index.ts'
 import { people, things, used } from './db/schema.ts'
 
@@ -55,7 +55,8 @@ export function thingsOf(person: string) {
         if ([...there.values()].some(({ owner }) => owner !== person)) throw new Fault('not-yours')
 
         // The first three are free, for anyone. After that a guest is asked who they are, and nothing they made is taken away.
-        const made = new Set(changes.filter(({ id, gone }) => !gone && !there.has(id)).map(({ id }) => id)).size
+        // A name to spell right or a text to keep isn't one of them: that's them helping Kakite.
+        const made = new Set(changes.filter(({ id, gone, kind }) => kind === 'note' && !gone && !there.has(id)).map(({ id }) => id)).size
         if (made && me.guest && me.worked + made > FREE_BEFORE_SIGN_IN) throw new Fault('sign-in-first')
 
         let { n } = me
@@ -82,6 +83,12 @@ export function thingsOf(person: string) {
     },
   }
 }
+
+/** More than this many names, texts and ways together, and the oldest aren't looked at when something is written. */
+const MOST_KNOWN = 300
+/** Everything of these kinds, newest first. */
+export const ofKinds = (person: string, kinds: Kind[]) =>
+  db().select({ kind: things.kind, words: things.words, body: things.body }).from(things).where(and(eq(things.owner, person), eq(things.gone, false), inArray(things.kind, kinds))).orderBy(desc(things.n)).limit(MOST_KNOWN)
 
 /** Somebody signed in: what they made and used as a guest comes along in one step, with new numbers in the account's own count. */
 export async function moveThings(guest: string, person: string) {

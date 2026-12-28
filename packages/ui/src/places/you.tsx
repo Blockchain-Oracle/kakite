@@ -4,7 +4,10 @@ import { device } from '../data/this-device.ts'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Account } from './account.tsx'
 import { CameraPart } from './camera.tsx'
+import { LanguagesPart } from './languages.tsx'
 import { Looks } from './looks.tsx'
+import { SavedTexts } from './named.tsx'
+import { Names } from './names.tsx'
 import { NotYet } from './not-yet.tsx'
 import { PhoneCamera } from './phone-camera.tsx'
 import { Writing } from './writing.tsx'
@@ -17,8 +20,8 @@ const GROUPS: [string, Part[]][] = [
   ['What I know', [
     later('remembered', 'Remembered', Bookmark),
     later('people', 'People', Users),
-    later('words', 'Words and signs', Type),
-    later('texts', 'Saved texts', Copy),
+    { id: 'words', name: 'Names and words', Icon: Type, page: <Names /> },
+    { id: 'texts', name: 'Saved texts', Icon: Copy, page: <SavedTexts /> },
     later('tricks', 'Things you taught me', Zap),
   ]],
   ['Signing', [
@@ -27,7 +30,7 @@ const GROUPS: [string, Part[]][] = [
     { id: 'key', name: 'Your key', Icon: Keyboard, page: <YourKey />, isHere: () => Boolean(device().key) },
     { id: 'writing', name: 'How I write', Icon: Pencil, page: <Writing /> },
     later('sounds', 'Sounds and calls', Ear),
-    later('languages', 'Languages', Languages),
+    { id: 'languages', name: 'Languages', Icon: Languages, page: <LanguagesPart /> },
     { id: 'look', name: 'How it looks', Icon: SunMoon, page: <Looks /> },
     later('alerts', 'Alerts', Bell),
   ]],

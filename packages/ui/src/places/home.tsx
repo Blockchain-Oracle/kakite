@@ -1,6 +1,6 @@
 import { Hand } from 'lucide-react'
 import { useFilms } from '../data/films.ts'
-import { useThings } from '../data/things.ts'
+import { useKind } from '../data/things.ts'
 import { WaitingFilm } from '../frame/kept-films.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { Loading } from '../parts/empty.tsx'
@@ -12,7 +12,7 @@ const TRY = ['Say happy birthday to Maya', 'Tell my landlord the kitchen tap lea
 
 export function Home() {
   const { keep } = useShape()
-  const { things, loading } = useThings()
+  const { things, loading } = useKind('note')
   const films = useFilms()
   return (
     <>

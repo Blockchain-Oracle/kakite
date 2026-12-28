@@ -1,13 +1,30 @@
 // How somebody likes Kakite to be. It's theirs and not the device's: the same on their phone and their computer.
 import { z } from 'zod'
+import { Language, MOST_LANGUAGES } from './languages.ts'
 
 /** How much it tidies. With "nothing", your words stay as they were read. */
 export const Tidy = z.enum(['nothing', 'little', 'lot'])
 export type Tidy = z.infer<typeof Tidy>
 
-export const Ways = z.strictObject({ tidy: Tidy })
+/** Who it's for decides how it sounds, and never the name of an app: an app nobody listed has to work too. */
+export const FOR = ['official', 'friends', 'else'] as const
+export type For = (typeof FOR)[number]
+export const Tone = z.enum(['warm', 'plain', 'formal'])
+export type Tone = z.infer<typeof Tone>
+
+/** How long a way of writing can be, that they gave a name. It goes along with everything they sign. */
+export const MOST_HOW = 600
+
+export const Ways = z.strictObject({
+  tidy: Tidy,
+  official: Tone,
+  friends: Tone,
+  else: Tone,
+  /** What it writes in. The first is the usual one, the others are one press away. */
+  languages: z.array(Language).min(1).max(MOST_LANGUAGES),
+})
 export type Ways = z.infer<typeof Ways>
-export const USUAL_WAYS: Ways = { tidy: 'little' }
+export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'] }
 /** What somebody changed. A piece that adds a way adds it above. */
 export const SomeWays = Ways.partial()
 export type SomeWays = z.infer<typeof SomeWays>

@@ -21,6 +21,16 @@ body { user-select: none; }
 .strip .line.lit, .strip .done { color: var(--lit); }
 .strip .lock { color: var(--quiet); }
 .strip .spinner { border-color: var(--key); border-top-color: var(--lit); }
+/* what "this" is */
+.about { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 360px; padding: 0 10px 10px 20px; margin: 0 auto; font-size: 16px; color: var(--quiet); }
+.about .line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-black); }
+.signs:has(> .reply) + .about { justify-content: start; max-width: none; margin: 0; }
+.card + .to-type { padding-top: 0; }
+/* under an answer: small while it waits, and in the middle while you sign the next question */
+.card + .signs { margin-inline: auto; }
+.card + .signs:has([data-now='reading'], [data-now='waiting']) { margin-inline: 0; }
+.card:has(+ .signs [data-now='watching']) .answer { max-height: 170px; }
+
 .strip .line + .dark { margin-left: 8px; }
 .strip:has(button) { padding-right: 10px; }
 .shuts { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; color: var(--dim); }
@@ -31,6 +41,11 @@ body { user-select: none; }
 .card h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
 .card .fine { font-size: 16px; color: var(--quiet); }
 .card .mine { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; padding-top: 4px; font-size: 20px; font-weight: 540; line-height: 1.34; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--lit); }
+.card .answer { max-height: 260px; overflow-y: auto; padding-top: 6px; font-size: 19px; font-weight: 500; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.card .answer + .fine { padding-top: 10px; }
+.card .changes { max-height: 300px; overflow-y: auto; padding-top: 4px; font-size: 19px; font-weight: 500; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--quiet); }
+.card .changes s { color: var(--dim); text-decoration-thickness: 1.5px; }
+.card .changes ins { color: var(--lit); text-decoration: none; }
 .card .gap { padding-top: 14px; }
 .card .shuts { margin-left: auto; }
 .help { display: grid; justify-items: center; text-align: center; }

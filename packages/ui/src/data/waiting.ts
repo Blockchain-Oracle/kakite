@@ -22,7 +22,12 @@ async function edit(to: (list: Waiting[]) => Waiting[]) {
 export const waiting = {
   all,
   /** A second change to the same thing takes the first one's place. Says whether it's really on the device. */
-  add: (change: Change, owner?: string) => edit((list) => [...list.filter((one) => one.change.id !== change.id), { change, ...(owner && { owner }) }]),
+  add: (change: Change, owner?: string) => edit((list) => {
+    const there = list.find((one) => one.change.id === change.id)
+    // Made without knowing about the one that waits: an answer that came late. The same as the server does then: both stay, and nothing is deleted unseen.
+    if (there && !change.saw.includes(there.change.mark)) return change.gone ? list : [...list, { change: { ...change, id: change.mark, saw: [] }, ...(owner && { owner }) }]
+    return [...list.filter((one) => one !== there), { change, ...(owner && { owner }) }]
+  }),
   sent: (marks: string[]) => edit((list) => list.filter((one) => !marks.includes(one.change.mark))),
   stick: (mark: string, stuck: FaultCode) => edit((list) => list.map((one) => (one.change.mark === mark ? { ...one, stuck } : one))),
   /** Only this person's. Somebody else's still waits for them. */

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { Key, Pressed } from '@kakite/core/device'
 import { app, type BrowserWindow } from 'electron'
-import type { Cursor, Landed } from '../contract.ts'
+import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
 
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
 type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object }
@@ -16,8 +16,9 @@ const call = async <T>(name: string, input: unknown = null) => JSON.parse(await 
 export const hearMac = (heard: (news: News) => void) => load().listen((news) => heard(JSON.parse(news) as News))
 
 /** Remembers it too: words only go back to where this was. `mayLook` once they've let Kakite write for them. */
-export const whereTheyAre = (mayLook: boolean) => call<{ app?: number; name?: string; cursor: Cursor }>('where', mayLook)
-export const putWords = (words: string, here: boolean) => call<Landed>('put', { words, here })
+export const whereTheyAre = (mayLook: boolean) => call<{ app?: number; name?: string; cursor: Cursor; selected?: Selected }>('where', mayLook)
+export const forgetSelected = () => call('forgetSelected')
+export const putWords = (words: string, goes: Goes) => call<Landed>('put', { words, here: goes === 'here', ...((goes === 'selected' || goes === 'ours') && { over: goes }) })
 export const copyWords = (words: string) => call('copy', words)
 /** With `asking` the Mac shows its own question. Never at the start of the app. */
 export const mayType = (into: number, asking = false) => call<boolean>('mayType', { app: into, asking })

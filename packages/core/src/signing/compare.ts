@@ -160,3 +160,26 @@ export function namesChanged(from: string, to: string): Changed {
   const [was, now] = [lineByLine(from), lineByLine(to)]
   return { lost: namesOnlyIn(was, now), added: namesOnlyIn(now, was) }
 }
+
+const isDigit = (code: number) => /\p{Nd}/u.test(String.fromCodePoint(code))
+/** ٣ and ३ are 3: every writing has its ten digits in a row, so it's as many steps from the first. */
+function valueOf(digit: string) {
+  const code = digit.codePointAt(0)!
+  let steps = 0
+  while (steps < 9 && isDigit(code - steps - 1)) steps += 1
+  return String(steps)
+}
+const inOurDigits = (text: string) => text.replaceAll(/\p{Nd}/gu, valueOf)
+/** 1,200 and 1.200 and 1 200 are the same number, written in three countries. */
+const IN_THREES = /(?<=\d)[,. \u00a0\u202f'’](?=\d{3}(?!\d))/g
+const digitsIn = (text: string) => new Set((inOurDigits(text).replaceAll(PLACE_IN_LIST, '').replaceAll(IN_THREES, '').replaceAll(ONLY_ZEROS, '').match(/\d+/g) ?? []).map(Number))
+const AFTERNOON = /\d\s*p\.?m\b|\b(?:afternoon|evening|tonight)\b/i, HALF_A_DAY = 12
+
+/** The numbers a translation lost or made up. Italian once turned 3:30 into 15:30. In the afternoon that's right, and otherwise it isn't. */
+export function numbersChanged(english: string, other: string): Changed {
+  const [was, now] = [digitsIn(english), digitsIn(other)], isLater = AFTERNOON.test(english)
+  const said = new Set(wordsOf(english).flatMap(({ plain }) => (/^\d+$/.test(plain) ? [Number(plain)] : [])))
+  const has = (number: number) => now.has(number) || (isLater && now.has(number + HALF_A_DAY))
+  const mayBe = (number: number) => was.has(number) || said.has(number) || (isLater && was.has(number - HALF_A_DAY)) || SAID_IN_WORDS.test(english)
+  return { lost: [...was].filter((number) => !has(number)).map(String), added: [...now].filter((number) => !mayBe(number)).map(String) }
+}

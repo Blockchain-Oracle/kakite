@@ -93,3 +93,14 @@
   .shape.signing .shape-in { padding-bottom: 26px; }
   body:has(.shape.signing) .places { display: none; }
 }
+
+/* what goes out in another language, and under it the English it was made from */
+.fixes.over-it { margin-bottom: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--hair); font-weight: 560; text-align: start; }
+.fixes[data-under] { font-size: 17px; line-height: 1.45; color: var(--quiet); }
+.fixes[data-under] button { font-weight: 480; }
+.reply .named { font-weight: 600; color: var(--on-black); }
+/* one of a few, inside the black shape */
+.shape .choice { margin-top: 16px; background: var(--raised); }
+.shape .choice button { min-height: 38px; color: var(--quiet); }
+.shape .choice button:hover { color: var(--on-black); }
+.shape .choice button[data-checked] { background: var(--key-hover); color: var(--on-black); box-shadow: none; }

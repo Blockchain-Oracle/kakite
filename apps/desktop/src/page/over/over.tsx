@@ -1,14 +1,17 @@
+import { whatChanged } from '@kakite/core/changed'
+import { baseOf, languageName } from '@kakite/core/languages'
+import { shortly } from '@kakite/ui/frame/kept'
 import { useKeepUpToDate } from '@kakite/ui/live'
 import { useKeepPhone } from '@kakite/ui/phone'
 import { Signing } from '@kakite/ui/frame/signing'
 import { Copy } from '@kakite/ui/parts/copy'
 import { typeHere } from '@kakite/ui/focus'
 import { Check, Hand, LockKeyhole, X } from 'lucide-react'
-import { useEffect, useEffectEvent, useState } from 'react'
-import type { Asks } from '../../contract.ts'
+import { Fragment, useEffect, useEffectEvent, useState } from 'react'
+import type { Asks, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { Lid } from './lid.tsx'
-import type { Line } from './now.ts'
+import type { Answer, Line, Now } from './now.ts'
 import { useOver } from './use-over.ts'
 
 /** Long enough to read, and to reach for a button. */
@@ -17,19 +20,25 @@ const READ_IT_MS = 2_600, PRESS_IT_MS = 9_000
 const WAITS_MS = 60_000
 
 export function Over() {
-  const { now, top, setTop, turn, away, put, take, here, type } = useOver()
+  const { now, top, setTop, turn, about, notAbout, away, next, putWaiting, take, mineBack, show, here, type } = useOver()
   useKeepUpToDate()
   return (
     <Lid top={top} setTop={setTop} isAway={now.is === 'away'}>
       {now.is === 'signing' && (
-        <div className="signs">
-          <Phone />
-          <Signing key={turn} stays={now.stays} says={now.stays ? 'What’s next?' : undefined} began={() => void here()} got={(words) => void take(words)} close={away} type={type} />
-        </div>
+        <>
+          {now.under && <Answered {...now.under} />}
+          <div className="signs">
+            <Phone />
+            <Signing key={turn} stays={now.stays} says={now.under ? 'Ask me more' : now.stays ? 'What’s next?' : undefined} began={() => void here()} got={(words) => void take(words)} close={() => { const { under } = now; if (under) show(under); else away() }} type={type} />
+          </div>
+          {about && !now.under && <About {...about} drop={notAbout} />}
+        </>
       )}
+      {now.is === 'answer' && <><Answered {...now} away={away} /><Type says="Ask me more" take={(words) => void take(words, { typed: true })} /></>}
+      {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} />}
       {now.is === 'writing' && <p className="strip"><span className="spinner" aria-hidden /><span className="line lit">{now.words}</span></p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
-      {now.is === 'waits' && <Waits words={now.words} isElsewhere={now.why === 'elsewhere'} put={() => void put(now.words, { here: true })} away={away} />}
+      {now.is === 'waits' && <Waits words={now.words} why={now.why} put={putWaiting} away={away} />}
       {now.is === 'letMe' && <LetMe {...now.asks} away={away} />}
       {now.is === 'typing' && <Type take={(words) => void take(words, { typed: true })} />}
     </Lid>
@@ -54,22 +63,66 @@ function OneLine({ says, mark, acts = [], next, stays }: Line) {
     <p className="strip" role="status" {...hold}>
       {Mark && <Mark className={mark} size={20} aria-hidden />}
       <span className="line">{says}</span>
-      {acts.map(({ says: name, does }, i) => <button key={i} type="button" className={i ? 'dark' : 'dark white'} onClick={does}>{name}</button>)}
+      {acts.map(({ says: name, does, aside }, i) => <button key={i} type="button" className={i || aside ? 'dark' : 'dark white'} onClick={does}>{name}</button>)}
       {stays && <button type="button" className="shuts" aria-label="Close" onClick={next}><X size={19} aria-hidden /></button>}
     </p>
   )
 }
 
-function Waits({ words, isElsewhere, put, away }: { words: string; isElsewhere: boolean; put: () => void; away: () => void }) {
+type Why = Extract<Now, { is: 'waits' }>['why']
+const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.', elsewhere: 'You’re somewhere else now.', changed: 'Select the old words, and I put these there.', readOnly: 'Those can only be read. Here’s mine.', tooLong: 'That’s too much for one go. This is the first part.', link: 'The link in it would go.' }
+
+function Waits({ words, why, put, away }: { words: string; why: Why; put: () => void; away: () => void }) {
   const hold = usePasses(WAITS_MS, away)
   return (
     <div className="card" role="status" {...hold}>
-      <p className="fine">{isElsewhere ? 'You’re somewhere else now.' : 'Click a box, and it goes in.'}</p>
-      <p className="mine">{words}</p>
+      <p className="fine">{WHERE_TO[why]}</p>
+      <p className="mine" dir="auto">{words}</p>
       <div className="gap">
-        <button type="button" className="dark white" onClick={put}>Put it here</button>
+        <button type="button" className="dark white" onClick={put}>{why === 'link' ? 'Change it anyway' : 'Put it here'}</button>
         <Copy className="dark" words={words} />
         <button type="button" className="shuts" aria-label="Close" onClick={away}><X size={19} aria-hidden /></button>
+      </div>
+    </div>
+  )
+}
+
+/** What they selected, so they can see what "this" is. */
+function About({ words, isCut, drop }: Selected & { drop: () => void }) {
+  return (
+    <p className="about">
+      <span className="line" dir="auto">{isCut ? 'About the first part of' : 'About'} “{shortly(words)}”</span>
+      <button type="button" className="shuts" aria-label="It isn’t about this" onClick={drop}><X size={17} aria-hidden /></button>
+    </p>
+  )
+}
+
+/** What they asked about something. It stays while they read it, and they can go on asking. */
+function Answered({ asked, made, change, away }: Answer & { away?: () => void }) {
+  const { words = '', language, english } = made.written ?? {}, hold = usePasses(WAITS_MS, away ?? (() => {}))
+  return (
+    <div className="card" role="status" {...hold}>
+      <p className="fine">{asked}</p>
+      <p className="answer" dir="auto">{words}</p>
+      {english && language && <p className="fine">In {languageName(baseOf(language))}. In English: {english}</p>}
+      <div className="gap">
+        <Copy className="dark" words={words} />
+        {change && <button type="button" className="dark" onClick={change}>Change the words instead</button>}
+        {away && <button type="button" className="shuts" aria-label="Close" onClick={away}><X size={19} aria-hidden /></button>}
+      </div>
+    </div>
+  )
+}
+
+const CROSSED = { same: 'span', gone: 's', new: 'ins' } as const
+function Changes({ old, words, keep, undo }: { old: string; words: string; keep: () => void; undo: () => void }) {
+  const hold = usePasses(WAITS_MS, keep)
+  return (
+    <div className="card" role="status" {...hold}>
+      <p className="changes" dir="auto">{whatChanged(old, words).map(({ words: part, is }, i) => { const Part = CROSSED[is], end = part.trimEnd(); return <Fragment key={i}><Part>{end}</Part>{part.slice(end.length)}</Fragment> })}</p>
+      <div className="gap">
+        <button type="button" className="dark white" onClick={keep}>Keep it</button>
+        <button type="button" className="dark" onClick={undo}>Put mine back</button>
       </div>
     </div>
   )
@@ -88,11 +141,11 @@ function LetMe({ list, how, away }: Asks & { away: () => void }) {
   )
 }
 
-function Type({ take }: { take: (words: string) => void }) {
+function Type({ says = 'Type to Kakite', take }: { says?: string; take: (words: string) => void }) {
   const [words, setWords] = useState('')
   return (
     <form className="to-type" onSubmit={(sent) => { sent.preventDefault(); if (words.trim()) take(words.trim()) }}>
-      <input aria-label="Type to Kakite" placeholder="Type to Kakite" autoComplete="off" value={words} ref={typeHere} onChange={(typed) => setWords(typed.target.value)} />
+      <input aria-label={says} placeholder={says} autoComplete="off" value={words} ref={typeHere} onChange={(typed) => setWords(typed.target.value)} />
     </form>
   )
 }

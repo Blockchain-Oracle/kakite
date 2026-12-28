@@ -1,0 +1,133 @@
+// What becomes of what you signed: it's kept, written out, and then whatever you meant by it happens. The same in the window and over the screen.
+// It can be wrong about what you meant, so nothing is only deleted: `gone` brings your own words back.
+import { asFault, type FaultCode } from '@kakite/core/faults'
+import { bareName, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
+import { MOST_HOW } from '@kakite/core/ways'
+import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
+import type { QueryClient } from '@tanstack/react-query'
+import { theLast } from './last.ts'
+import { whileHere } from './me.ts'
+import { asChange, isKind, thingsNow, type Mine } from './things.ts'
+import { writeIt } from './writing.ts'
+
+export type Made = {
+  /** The note as it is now, or the text or way of writing they saved. */
+  note: Change
+  written?: Written
+  /** Why there's no writing. */
+  why?: FaultCode
+  /** The same one, before this. */
+  was?: Change
+  /** The words on the screen that these take the place of. */
+  old?: string
+  /** They told Kakite something, so what they signed wasn't kept as a note. This is that note, deleted. */
+  gone?: Change
+}
+export type How = Omit<ToWrite, 'words' | 'before'>
+type Making = { client: QueryClient; save: (change: Change) => Promise<unknown>; note: Change; signed: string; how?: How; /** The note's own way to the server. What's made of it comes after it. */ first?: Promise<unknown> }
+
+/** The words as they were signed go along beside what was made of them, and so does the English. */
+export const withWords = (note: Change, words: string, signed: string, { language, english }: Pick<Written, 'language' | 'english'> = {}) =>
+  nextOf(note, { words, body: { ...(words !== signed && { signed }), ...(language && { language }), ...(english !== undefined && { english }) } satisfies Body<'note'> })
+/** It was meant as words after all. */
+export const bringBack = (gone: Change, signed: string) => nextOf(gone, { words: signed, body: {}, gone: false })
+
+/** How a note was before each change, the oldest first. Only while the page is open: "go back to the first one" is about just now. */
+const before = new Map<string, Pick<Change, 'words' | 'body'>[]>()
+
+/** What "shorter" is about: whatever was made or changed last on this device, if that was just now. */
+function theRecent(notes: ReturnType<typeof notesIn>) {
+  const last = theLast.now(), kept = last && notes.find(({ id }) => id === last.id), [newest] = notes
+  const [found, at] = kept && (!newest || last.at >= Date.parse(newest.madeAt)) ? [kept, last.at] : [newest, Date.parse(newest?.madeAt ?? '')]
+  return found && Date.now() - at < STILL_THE_LAST_MS ? found : undefined
+}
+const notesIn = (all: Mine[], but: string) => all.filter(isKind('note')).filter(({ id, words }) => id !== but && words)
+
+/** The same words saved twice are one text. */
+const apart = <T extends { words: string }>(all: T[]) => all.filter(({ words }, i) => all.findIndex((one) => one.words === words) === i)
+
+/** How it was: the very first one, or the one before this. Nothing is thrown away, so they can go forward again. */
+export function goBack(note: Change, toTheFirst = false): Made | undefined {
+  const them = before.get(note.id) ?? [], to = toTheFirst ? them[0] : them.at(-1)
+  if (!to) return undefined
+  const next = nextOf(note, to)
+  before.set(note.id, [...them, { words: note.words, body: note.body }])
+  return { note: next, written: { is: 'change', words: to.words, name: toTheFirst ? 'The first one is back' : 'The other one is back', look: [], left: [] }, was: note, old: note.words }
+}
+/** More than one change: then "the first one" isn't simply the one before. */
+export const hasFirst = ({ id }: Change) => (before.get(id)?.length ?? 0) > 1
+
+/** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
+export async function make({ client, save, note, signed, how, first }: Making): Promise<Made> {
+  const began = Date.now(), isHere = whileHere(), selected = how?.selected
+  const all = await thingsNow(client).catch((): Mine[] => []), recent = theRecent(notesIn(all, note.id)), lastOne = recent && asChange(recent)
+
+  // Kept on the device either way, and sent as soon as it can be. Not if they've gone meanwhile and took everything with them.
+  const keep = async (...changes: Change[]) => { await first?.catch(() => {}); for (const change of changes) if (isHere()) await save(change).catch(() => {}) }
+  const gone = nextOf(note, { gone: true })
+  // Only the name of a saved text: it's on this device, so it's there at once, and without internet too.
+  const texts = apart(all.filter(isKind('text')).filter(({ body }) => bareName(body.name) === bareName(signed))), [text] = texts
+  if (text) {
+    void keep(gone)
+    const same = { is: 'saved' as const, look: [], left: [] }
+    return { note, gone, written: texts.length > 1 ? { ...same, words: '', which: texts.map(({ words, body: { name } }) => ({ name, words })) } : { ...same, words: text.words, name: text.body.name } }
+  }
+
+  theLast.is(note.id, began)
+  /** It wasn't a note, so the last one is still the one before it. */
+  const notANote = async (...changes: Change[]) => { theLast.isnt(note.id, lastOne?.id); await keep(gone, ...changes) }
+  try {
+    const { words: old = '', body = {} } = recent ?? {}, { english, language } = body as Body<'note'>, from = english ?? old
+    const written = await writeIt(client, signed, { ...how, ...(from && from.length <= MOST_TO_WRITE && !selected && { before: { words: from, ...(language && { language }) } }) })
+    const { is, words, name = '' } = written
+
+    if (is === 'change' && selected) {
+      const next = withWords(note, words, signed, written)
+      before.set(next.id, [{ words: selected.words, body: {} }])
+      await keep(next)
+      return { note: next, written, old: selected.words }
+    }
+    if (is === 'change' && lastOne) {
+      const next = withWords(lastOne, words, recent.body.signed ?? recent.words, written)
+      before.set(next.id, [...(before.get(next.id) ?? []), { words: lastOne.words, body: lastOne.body }])
+      await notANote(next)
+      return { note: next, written, was: lastOne, old: lastOne.words, gone }
+    }
+    if (is === 'back' && lastOne) {
+      const back = goBack(lastOne, name === 'first')
+      await notANote(...(back ? [back.note] : []))
+      return { ...(back ?? { note: lastOne, written }), gone }
+    }
+    if (is === 'last' && lastOne) { void notANote(); return { note: lastOne, written, gone } }
+    if (is === 'saved' || is === 'answer') { void notANote(); return { note, written, gone } }
+    if ((is === 'save' && (words || selected || lastOne)) || is === 'teach') {
+      const kind = is === 'teach' ? 'voice' : 'text', what = words || selected?.words || lastOne!.words
+      const same = all.filter(isKind(kind)).find(({ body: { name: its } }) => bareName(its) === bareName(name)), was = same && asChange(same)
+      const kept = kind === 'voice' ? what.slice(0, MOST_HOW) : what
+      const next = was ? nextOf(was, { words: kept }) : newThing(kind, kept, { name: name.charAt(0).toLocaleUpperCase() + name.slice(1) })
+      await notANote(next)
+      return { note: next, written, gone, ...(was && { was }) }
+    }
+    // There's nothing before this one, so it can't have been about that.
+    if (is === 'change' || is === 'back' || is === 'last' || is === 'save') return { note, written: { ...written, is: is === 'save' ? is : 'words', words: note.words } }
+    if (words === note.words) return { note, written }
+    const next = withWords(note, words, signed, written)
+    await keep(next)
+    return { note: next, written }
+  } catch (error) {
+    return { note, why: asFault(error).code }
+  }
+}
+
+/** The same note once more: put right, in another language, or sounding another way. `from` is what it's made from, and `signed` what they began with. */
+export async function makeAgain({ client, save, note, from, signed, how }: Omit<Making, 'first'> & { from: string }): Promise<Made> {
+  const isHere = whileHere()
+  theLast.is(note.id)
+  try {
+    const written = await writeIt(client, from, how), next = withWords(note, written.words || from, signed, written)
+    if (isHere()) await save(next).catch(() => {})
+    return { note: next, written }
+  } catch (error) {
+    return { note, why: asFault(error).code }
+  }
+}

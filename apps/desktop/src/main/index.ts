@@ -1,9 +1,9 @@
 // The Mac app. It waits for your key, and does nothing until then.
 import { app, ipcMain, shell } from 'electron'
-import type { Asked } from '../contract.ts'
+import type { Asked, Where } from '../contract.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
 import { keep, kept } from './kept.ts'
-import { copyWords, hearClicks, hearMac, mayType, putWords, whereTheyAre } from './mac.ts'
+import { copyWords, forgetSelected, hearClicks, hearMac, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { comeDown, makeOver, pushAside, setShown, setTouch, setTyping, tellOver } from './over.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
@@ -24,9 +24,13 @@ let now: 'away' | 'there' | 'signing' = 'away', downAt = 0
 async function start(what: 'start' | 'again') {
   // In our own window, its own shape does it.
   if (kakiteWindow()?.isFocused()) return tell(kakiteWindow(), 'sign', null)
-  const { cursor, name = '' } = await whereTheyAre(kept().types)
-  const top = await comeDown()
-  tellOver(what, { cursor, app: name, top })
+  const where = await here(), top = await comeDown(where.selected?.frame)
+  tellOver(what, { ...where, top })
+}
+
+async function here(): Promise<Where> {
+  const { cursor, name = '', selected } = await whereTheyAre(kept().types)
+  return { cursor, app: name, ...(selected && { selected }) }
 }
 
 function pressed(name: KeyName, isDown: boolean) {
@@ -48,15 +52,15 @@ async function clicked() {
 const canType = async () => kept().types && mayType(process.pid)
 
 const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => ReturnType<Asked[Name]> | Promise<ReturnType<Asked[Name]>> } = {
-  async put(words, here) {
+  async put(words, goes) {
     // They never asked for this yet, so the Mac isn't asked either.
     if (!kept().types) { await copyWords(words); return 'notAllowed' }
-    return putWords(words, here)
+    return putWords(words, goes)
   },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
-  now(is) { now = is; setShown(is !== 'away'); holdEscape(is !== 'away') },
-  here: async () => (await whereTheyAre(kept().types)).cursor,
+  now(is) { now = is; setShown(is !== 'away'); holdEscape(is !== 'away'); if (is === 'away') void forgetSelected() },
+  here,
   touch: (on) => { setTouch(on) },
   aside: pushAside,
   typing: (on) => { setTyping(on) },

@@ -11,6 +11,9 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
 
   switch name {
   case "where": return try encoder.encode(whereTheyAre(mayLook: asked(Bool.self)))
+  case "forgetSelected":
+    forgetSelected()
+    return try encoder.encode(true)
   case "put": return try encoder.encode(put(asked(Words.self)))
   case "copy":
     let words = try asked(String.self)

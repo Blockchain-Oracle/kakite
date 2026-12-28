@@ -3,8 +3,9 @@ import { ChevronLeft, Pencil, StickyNote, Trash2 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { asFault } from '@kakite/core/faults'
+import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useWays } from '../data/me.ts'
-import { useSave, useThings, type Mine } from '../data/things.ts'
+import { useKind, useSave, type Mine } from '../data/things.ts'
 import { writeIt } from '../data/writing.ts'
 import { useNote } from '../frame/note.tsx'
 import { useFinds, useWords } from '../frame/shape-context.ts'
@@ -29,7 +30,7 @@ const finds = (typed: string) => {
 
 function All() {
   const typed = useWords()
-  const { things, loading, fault } = useThings()
+  const { things, loading, fault } = useKind('note')
   useFinds('What are you looking for?')
   const found = things.filter(finds(typed))
   const days = Map.groupBy(found, (thing) => dayOf(thing.madeAt))
@@ -57,7 +58,7 @@ const isLong = (words: string) => words.length > BIG_UNTIL || words.includes('\n
 const Back = () => <header className="head"><Go className="back" to={['library']}><ChevronLeft size={20} aria-hidden />Library</Go></header>
 
 function One({ id }: { id: string }) {
-  const { things, loading } = useThings()
+  const { things, loading } = useKind('note')
   const { go } = useWhere()
   const note = useNote()
   const save = useSave()
@@ -77,7 +78,7 @@ function One({ id }: { id: string }) {
     go('/library')
     note({ words: 'Deleted', undo: () => void send(nextOf(gone, { words, body, gone: false })) })
   }
-  const { signed } = body as Body<'note'>
+  const { signed, language, english } = body
   /** Other words, and what they came from. One press brings the last ones back. */
   const swap = (to: string, from: Body<'note'>, says: string) => {
     const now = changeOf({ id, saw, kind, words: to, body: from, madeAt, gone: false })
@@ -87,7 +88,7 @@ function One({ id }: { id: string }) {
   const tidyIt = async () => {
     setTidying(true)
     try {
-      const written = await writeIt(client, words, tidy === 'nothing' ? 'little' : tidy)
+      const written = await writeIt(client, words, { tidy: tidy === 'nothing' ? 'little' : tidy, language: ENGLISH })
       if (written.words === words) note({ words: 'There’s nothing to tidy' })
       else swap(written.words, { signed: words }, 'Tidied')
     } catch (error) {
@@ -111,14 +112,20 @@ function One({ id }: { id: string }) {
           <span><b>{whatIsWrong(thing) ?? 'A note to yourself'}</b><small>{dayOf(madeAt)} at {timeOf(madeAt)}</small></span>
         </div>
         {changing === undefined
-          ? <h1 className="words" data-long={isLong(words) ? '' : undefined}>{words}</h1>
+          ? <h1 className="words" data-long={isLong(words) ? '' : undefined} lang={language} dir="auto">{words}</h1>
           : <textarea className="words" data-long={isLong(words) ? '' : undefined} aria-label="Change it" value={changing.words} ref={typeHere} onChange={(typed) => setChanging({ ...changing, words: typed.target.value })} onKeyDown={(press) => { if (press.key === 'Escape') setChanging(undefined); if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) keep() }} />}
         <div className="gap">
           {changing === undefined
-            ? <><Button onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button><Copy className="btn plain" words={words} />{!signed && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
+            ? <><Button onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button><Copy className="btn plain" words={words} />{!signed && !language && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
             : <><Button onClick={keep}>Keep this</Button><Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></>}
         </div>
-        {signed && changing === undefined && (
+        {english !== undefined && changing === undefined && (
+          <div className="first-said">
+            <h2 className="part">In English, before I wrote it in {languageName(language ?? ENGLISH)}</h2>
+            <p>{english}</p>
+          </div>
+        )}
+        {signed && signed !== english && changing === undefined && (
           <div className="first-said">
             <h2 className="part">Your own words</h2>
             <p>{signed}</p>

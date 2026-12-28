@@ -6,12 +6,13 @@ import { join } from 'node:path'
 import { and, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { Fault } from '@kakite/core/faults'
 import type { LineNews, LinePass, Reading, ReadingWanted } from '@kakite/core/signing/contract'
-import { FILM_KEPT_BY_US_S, GONE_AFTER_S, LEAST_SECONDS, MOST_PIECES, PASS_LASTS_S, PIECE_BYTES, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
+import { FILM_KEPT_BY_US_S, GONE_AFTER_S, LEAST_SECONDS, MOST_HINT, MOST_PIECES, PASS_LASTS_S, PIECE_BYTES, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
 import { db } from './db/index.ts'
 import { used } from './db/schema.ts'
 import { env } from './env.ts'
 import { giveBack, goOn, signingLeft, take, uptoLastWord, type Asker } from './limits.ts'
 import { deleteFilm, giveFilm, hangUp, howIsReading, newSecret, readFilm } from './sign-speak.ts'
+import { ofKinds } from './things.ts'
 
 type Somebody = { id: string; guest: boolean }
 const asker = ({ id, guest }: Somebody): Asker => ({ id, guest, test: env.testing })
@@ -131,7 +132,7 @@ async function start(who: Somebody, { id, film, pieces, type, seconds, careful, 
   await take(asker(who), 'signing', Math.ceil(seconds), { id })
   try {
     const file = await giveFilm(whole, type, seconds, (named) => db().update(used).set({ film: named }).where(mine(id, who.id)))
-    const theirs = await readFilm({ key: id, file, careful, hint })
+    const theirs = await readFilm({ key: id, file, careful, hint: hint ?? (await namesOf(who.id)) })
     await db().update(used).set({ theirs }).where(mine(id, who.id))
     // Sign-Speak has it now, so we don't need it any more.
     await dropFilm(who.id, film)
@@ -139,6 +140,13 @@ async function start(who: Somebody, { id, film, pieces, type, seconds, careful, 
     await dropReading(who, id)
     throw error
   }
+}
+
+/** The names they use, so the one who reads can look for them. */
+async function namesOf(person: string) {
+  const names = (await ofKinds(person, ['word'])).map(({ words }) => words)
+  let long = 0
+  return names.filter((name) => (long += name.length + 2) <= MOST_HINT).join(', ') || undefined
 }
 
 /** Nothing was read, so nothing is counted, and it can be asked for again. */

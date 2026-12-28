@@ -5,7 +5,7 @@ import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { createContext, use, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { askAgain, forgetHere, sendCode, signInWith, signInWithCode, signOut, useMe } from '../data/me.ts'
-import { lookAgain, useThings } from '../data/things.ts'
+import { lookAgain, useKind } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
 import { Button } from '../parts/button.tsx'
 import { typeHere, useComeBack } from '../parts/focus.ts'
@@ -63,7 +63,7 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
   const { data: me } = useMe()
   // Google and Apple only sign people in on a page in a real browser. In an app it's the code, until there's a way back from there.
   const ways = device().app === 'web' ? me?.ways : undefined
-  const { things } = useThings()
+  const { things } = useKind('note')
   const { busy, wrong, run } = useWork()
   const [sure, setSure] = useState(false)
   const made = things.length > 0

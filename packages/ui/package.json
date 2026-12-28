@@ -12,7 +12,10 @@
     "./wear": "./src/data/look.ts",
     "./live": "./src/data/live.ts",
     "./phone": "./src/data/phone.ts",
+    "./making": "./src/data/making.ts",
+    "./last": "./src/data/last.ts",
     "./signing": "./src/data/signing.ts",
+    "./told": "./src/data/told.ts",
     "./focus": "./src/parts/focus.ts",
     "./when": "./src/parts/when.ts",
     "./*": "./src/*.tsx"

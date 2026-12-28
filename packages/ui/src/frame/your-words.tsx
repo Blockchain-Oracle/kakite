@@ -46,7 +46,10 @@ function marked(parts: string[], phrases: string[], words: string[]) {
 
 type Props = {
   small?: ReactNode
+  /** What can be put right. */
   words: string
+  /** What was made of them in another language. It stands above them, bigger, and it's what goes out. */
+  over?: { words: string; language: string } | undefined
   /** They're about to change, so they can't be pressed yet. */
   still?: boolean
   /** Pieces of it the writer wasn't sure of. */
@@ -63,7 +66,7 @@ type Props = {
   children?: ReactNode
 }
 
-export function YourWords({ small, words, still = false, look = [], doubt, change, lookAgain, settle, done, children }: Props) {
+export function YourWords({ small, words, over, still = false, look = [], doubt, change, lookAgain, settle, done, children }: Props) {
   const { sign } = useShape()
   const [picked, setPicked] = useState<number>()
   const [typed, setTyped] = useState<string>()
@@ -110,8 +113,9 @@ export function YourWords({ small, words, still = false, look = [], doubt, chang
         {picked === undefined && children}
       </>
     }>
-      {still ? <span className="fixes still">{words}</span> : (
-        <span className="fixes" ref={line}>
+      {over && <span className="fixes over-it" lang={over.language} dir="auto">{over.words}</span>}
+      {still ? <span className="fixes still" data-under={over && ''}>{words}</span> : (
+        <span className="fixes" data-under={over && ''} ref={line}>
           {parts.map((part, i) => (part.trim() ? <button key={i} type="button" tabIndex={i === at || (i === 0 && !parts[at]?.trim()) ? 0 : -1} className={unsure[i] ? 'unsure' : undefined} aria-pressed={picked === i} onKeyDown={walk} onFocus={() => setAt(i)} onClick={() => { setTyped(undefined); setPicked(picked === i ? undefined : i) }}>{part}</button> : part))}
         </span>
       )}

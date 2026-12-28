@@ -3,12 +3,23 @@ import { Fault } from '@kakite/core/faults'
 import type { Me, MeNow, Person } from '@kakite/core/me'
 import { USUAL_WAYS, type SomeWays } from '@kakite/core/ways'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useSyncExternalStore } from 'react'
 import { ask, needsInternet } from './ask.ts'
 import { COPY, forget, tellTabs } from './device.ts'
 import { forgetFilms } from './films.ts'
+import { theLast } from './last.ts'
 import { forgetComputer } from './phone.ts'
 import { forgetCamera } from './signing.ts'
 import { waiting } from './waiting.ts'
+
+/** Goes up each time somebody leaves this device and takes their things along. */
+let left = 0
+const seers = new Set<() => void>()
+const gone = () => { left += 1; for (const seen of seers) seen() }
+/** An answer that comes after they've gone isn't for whoever is here now. */
+export const whileHere = () => { const then = left; return () => then === left }
+/** For what's still on the screen about them. */
+export const useLeft = () => useSyncExternalStore((seen) => { seers.add(seen); return () => seers.delete(seen) }, () => left, () => 0)
 
 export const ME = ['me']
 export const THINGS = ['things']
@@ -23,6 +34,8 @@ async function askMe(client: QueryClient) {
   if (before && was !== now.person?.id) {
     if (was) client.removeQueries({ predicate: ({ queryKey }) => queryKey.includes(was) })
     if (deleted) await forgetOf(client, was)
+    // Signed out somewhere else. A guest who signs in is still the same person, and takes everything along.
+    else if (was && !before.person?.guest) gone()
     tellTabs('person')
   }
   return now
@@ -35,14 +48,18 @@ export const askAgain = (client: QueryClient) => client.fetchQuery({ ...who(clie
 let coming: Promise<Person | null> | undefined
 /** Somebody to keep things for. A guest is only made now, when there's really something to keep, and only once, however many parts ask at the same time. */
 export async function somebody(client: QueryClient) {
-  return client.getQueryData<Me>(ME)?.person ?? (coming ??= newGuest(client).finally(() => { coming = undefined }))
+  return client.getQueryData<Me>(ME)?.person ?? (coming ??= inTurn(() => newGuest(client)).finally(() => { coming = undefined }))
 }
+/** Two open pages take turns. The second one finds the guest that the first one made. */
+const inTurn = <T>(work: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request('kakite-guest', work) as Promise<T> : work())
 async function newGuest(client: QueryClient) {
   needsInternet()
   // Asked first, because an old sign-in that has run out would sign the new guest out again.
   const found = (await askAgain(client)).person
   if (found) return found
   await ask('/api/auth/sign-in/anonymous', { method: 'POST', body: {} })
+  // Somebody may have been asking already. That answer is from before.
+  await client.cancelQueries({ queryKey: ME })
   return (await askAgain(client)).person
 }
 
@@ -89,6 +106,8 @@ export async function forgetHere(client: QueryClient) {
 
 /** Whoever comes next says yes to the camera for themselves. */
 async function forgetOf(client: QueryClient, person: string | undefined) {
+  gone()
+  theLast.forget()
   forgetCamera()
   forgetComputer()
   // Straight away: the copy is written a moment late, and the page may be closed before that.

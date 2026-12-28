@@ -5,6 +5,23 @@ import type { Key, KeyNow, NamedKey, Pressed } from '@kakite/core/device'
 export type Landed = 'in' | 'unseen' | 'nowhere' | 'elsewhere' | 'password' | 'notAllowed' | 'notTaken'
 /** `nowhere`: they're in an app, and not in a box. `unknown`: that app doesn't say. */
 export type Cursor = 'box' | 'nowhere' | 'password' | 'unknown'
+/** Where words go. `there`: where they were when they started. `selected` and `ours`: in the place of what they selected, or of what we put in last. */
+export type Goes = 'there' | 'here' | 'selected' | 'ours'
+
+/** What they had selected when they started signing. */
+export type Selected = {
+  words: string
+  /** It's in a box of theirs. Everything else can only be read. */
+  canChange: boolean
+  /** There was more of it than fits in one question. */
+  isCut: boolean
+  /** Words go in as plain words, so a link in it would be lost. */
+  hasLink: boolean
+  /** On the screen, from the top left. */
+  frame?: { x: number; y: number; width: number; height: number }
+}
+/** Where they are, and what they're pointing at. */
+export type Where = { cursor: Cursor; app: string; selected?: Selected }
 
 /** How this Mac wants to be asked for its permission. It's another list, and another way, in each version. */
 export type Asks = { list: string; how: 'drag' | 'plus' }
@@ -15,12 +32,12 @@ export type Top = { width: number; height: number }
 /** From the main program to the shape over the screen. */
 export type Tells = {
   /** The key went down, or it was pressed in the menu. */
-  start: { cursor: Cursor; app: string; top: Top }
+  start: Where & { top: Top }
   /** Pressed again, or held and let go. */
   done: null
   /** Escape. */
   stop: null
-  again: { cursor: Cursor; app: string; top: Top }
+  again: Where & { top: Top }
   /** They clicked in another app while words wait for a box. */
   click: { cursor: Cursor }
   /** They switched it on in Kakite's window, and the Mac wants to be asked. */
@@ -31,14 +48,14 @@ export type Tells = {
 
 /** What a page can ask. Each answers later. */
 export type Asked = {
-  put: (words: string, here: boolean) => Landed
+  put: (words: string, goes: Goes) => Landed
   copy: (words: string) => void
   /** Words are waiting: hear the next clicks. */
   waitForClick: (on: boolean) => void
   /** `signing` when the next press of the key means "I'm done". */
   now: (is: 'away' | 'there' | 'signing') => void
   /** The words that come are for wherever they are at this moment. */
-  here: () => Cursor
+  here: () => Where
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */
   touch: (on: boolean) => void
   /** Pushed along the top edge, this far from where it was when they took it. `let go`: it stays there from now on. */

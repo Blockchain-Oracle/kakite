@@ -1,7 +1,7 @@
 // Kakite over the screen. Its window is clear and bigger than the shape in it, and clicks beside the shape go to the app underneath.
 // It never becomes the app in front, so the cursor stays where they were writing.
 import { BrowserWindow, screen, type Display } from 'electron'
-import type { Tells, Told, Top } from '../contract.ts'
+import type { Selected, Tells, Told, Top } from '../contract.ts'
 import { keep, kept } from './kept.ts'
 import { housings, keepInBackground } from './mac.ts'
 import { pageAt } from './pages.ts'
@@ -41,36 +41,50 @@ export function makeOver() {
   return ready
 }
 
-async function topOf({ id, bounds, workArea }: Display, aside: number): Promise<Top> {
+async function topOf({ id, bounds, workArea }: Display, far: number): Promise<Top> {
   // Beside the camera there's only the edge of the screen to hang from.
-  if (aside) return { width: 0, height: 0 }
+  if (far) return { width: 0, height: 0 }
   const housing = (await housings().catch(() => [])).find((one) => one.screen === id)
   return housing ? { width: housing.width, height: housing.height } : { width: 0, height: Math.min(1, workArea.y - bounds.y) }
 }
 
-/** Down from the top of the screen they're working on, and then it's told. */
-export async function comeDown() {
+/** Down from the top of the screen they're working on, and then it's told. It keeps clear of what they're pointing at. */
+export async function comeDown(clear?: Selected['frame']) {
   await ready
   its = undefined
-  return topOf(itsDisplay(), put(kept().aside))
+  aside = put(clear ? besideIt(clear, kept().aside) : kept().aside)
+  return topOf(itsDisplay(), aside)
+}
+/** How far it is from the middle now. Only what they push it to themselves is kept. */
+let aside = 0
+
+/** About as much as it takes up while you sign, and the room it leaves. */
+const SHAPE = { width: 400, height: 330 }, LEAVES = 24
+/** The nearest place along the edge where it isn't over that. If there's none, it stays where it was. */
+function besideIt(it: NonNullable<Selected['frame']>, wanted: number) {
+  const { x, y, width } = itsDisplay().bounds, half = SHAPE.width / 2, middle = x + width / 2
+  const isOver = (far: number) => it.y < y + SHAPE.height && it.x < middle + far + half && it.x + it.width > middle + far - half
+  if (!isOver(wanted)) return wanted
+  const free = [it.x - LEAVES - half, it.x + it.width + LEAVES + half].map((at) => at - middle).filter((far) => Math.abs(far) <= width / 2 - HALF_OF_IT)
+  return free.toSorted((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))[0] ?? wanted
 }
 let its: Display | undefined, from: number | undefined
 const itsDisplay = () => (its ??= screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
 
 /** This far from the middle of the screen it's on, and never over its side. Says how far it became. */
-function put(aside: number) {
-  const { x, y, width } = itsDisplay().bounds, most = Math.max(0, width / 2 - HALF_OF_IT), far = Math.round(Math.min(most, Math.max(-most, aside)))
+function put(wanted: number) {
+  const { x, y, width } = itsDisplay().bounds, most = Math.max(0, width / 2 - HALF_OF_IT), far = Math.round(Math.min(most, Math.max(-most, wanted)))
   over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM })
   return far
 }
 
 /** Your picture was over what you're answering, so you push it aside. */
 export async function pushAside(by: number, letGo: boolean): Promise<Top> {
-  from ??= kept().aside
+  from ??= aside
   const wanted = from + by
   if (!letGo) return topOf(itsDisplay(), put(wanted))
   from = undefined
-  const aside = put(Math.abs(wanted) < BACK_WITHIN ? 0 : wanted)
+  aside = put(Math.abs(wanted) < BACK_WITHIN ? 0 : wanted)
   keep({ aside })
   return topOf(itsDisplay(), aside)
 }

@@ -14,14 +14,14 @@ func read(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
 }
 func textOf(_ element: AXUIElement, _ name: String) -> String? { read(element, name) as? String }
 
-private func part(_ name: String, of element: AXUIElement) -> AXUIElement? {
+func part(_ name: String, of element: AXUIElement) -> AXUIElement? {
   guard let found = read(element, name), CFGetTypeID(found) == AXUIElementGetTypeID() else { return nil }
   let part = found as! AXUIElement
   AXUIElementSetMessagingTimeout(part, patience)
   return part
 }
 
-private func canSet(_ element: AXUIElement, _ name: String) -> Bool {
+func canSet(_ element: AXUIElement, _ name: String) -> Bool {
   var can = DarwinBoolean(false)
   return AXUIElementIsAttributeSettable(element, name as CFString, &can) == .success && can.boolValue
 }
@@ -54,6 +54,8 @@ struct Place {
   let focused: AXUIElement?
   let label: String
   let cursor: Cursor
+  /// Only looked for where somebody signs about it.
+  var selected: Selected?
 }
 
 private let writtenIn: Set<String> = [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole]
@@ -105,15 +107,19 @@ func isStill(_ was: Place, _ now: Place) -> Bool {
 /// Only touched on `line`.
 nonisolated(unsafe) var held: Place?
 
-struct Where: Encodable { var app: pid_t?; var name: String?; var cursor = Cursor.unknown }
+struct Where: Encodable { var app: pid_t?; var name: String?; var cursor = Cursor.unknown; var selected: Selection? }
 
 /// `mayLook` once they've let us write for them. Before that only the app's name is known, and whether it's a password.
 func whereTheyAre(mayLook: Bool) -> Where {
   let front = onMain { NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.localizedName) } }
   guard let (app, name) = front else { return Where() }
   return line.sync {
-    let now = mayLook && mayType(into: app, asking: false) ? place(in: app) : nil
+    var now = mayLook && mayType(into: app, asking: false) ? place(in: app) : nil
+    if let found = now, found.cursor != .password { now?.selected = selected(in: found.focused, isBox: found.cursor == .box) }
     held = now ?? Place(app: app, window: nil, title: "", focused: nil, label: "", cursor: isTypingHidden() ? .password : .unknown)
-    return Where(app: app, name: name, cursor: held?.cursor ?? .unknown)
+    return Where(app: app, name: name, cursor: held?.cursor ?? .unknown, selected: held?.selected?.said)
   }
 }
+
+/// Kakite went away. What they had selected isn't ours to keep.
+func forgetSelected() { line.sync { held?.selected = nil } }
