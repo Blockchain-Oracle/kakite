@@ -17,10 +17,10 @@ const READ_IT_MS = 2_600, PRESS_IT_MS = 9_000
 const WAITS_MS = 60_000
 
 export function Over() {
-  const { now, top, turn, away, put, take, here, type } = useOver()
+  const { now, top, setTop, turn, away, put, take, here, type } = useOver()
   useKeepUpToDate()
   return (
-    <Lid top={top} isAway={now.is === 'away'}>
+    <Lid top={top} setTop={setTop} isAway={now.is === 'away'}>
       {now.is === 'signing' && (
         <div className="signs">
           <Phone />

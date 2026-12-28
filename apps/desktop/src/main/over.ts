@@ -2,6 +2,7 @@
 // It never becomes the app in front, so the cursor stays where they were writing.
 import { BrowserWindow, screen, type Display } from 'electron'
 import type { Tells, Told, Top } from '../contract.ts'
+import { keep, kept } from './kept.ts'
 import { housings, keepInBackground } from './mac.ts'
 import { pageAt } from './pages.ts'
 import { preload } from './preload.ts'
@@ -9,6 +10,10 @@ import { tell } from './tell.ts'
 import { quiet, stayInside } from './window.ts'
 
 const ROOM = { width: 760, height: 720 }
+/** From its middle to the side of the screen, so all of it stays on there. */
+const HALF_OF_IT = 320
+/** This near the middle, it goes back under the camera. */
+const BACK_WITHIN = 70
 
 let over: BrowserWindow | undefined
 export const overWindow = () => over
@@ -36,7 +41,9 @@ export function makeOver() {
   return ready
 }
 
-async function topOf({ id, bounds, workArea }: Display): Promise<Top> {
+async function topOf({ id, bounds, workArea }: Display, aside: number): Promise<Top> {
+  // Beside the camera there's only the edge of the screen to hang from.
+  if (aside) return { width: 0, height: 0 }
   const housing = (await housings().catch(() => [])).find((one) => one.screen === id)
   return housing ? { width: housing.width, height: housing.height } : { width: 0, height: Math.min(1, workArea.y - bounds.y) }
 }
@@ -44,9 +51,28 @@ async function topOf({ id, bounds, workArea }: Display): Promise<Top> {
 /** Down from the top of the screen they're working on, and then it's told. */
 export async function comeDown() {
   await ready
-  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), { x, y, width } = display.bounds
-  over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2), y, ...ROOM })
-  return topOf(display)
+  its = undefined
+  return topOf(itsDisplay(), put(kept().aside))
+}
+let its: Display | undefined, from: number | undefined
+const itsDisplay = () => (its ??= screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
+
+/** This far from the middle of the screen it's on, and never over its side. Says how far it became. */
+function put(aside: number) {
+  const { x, y, width } = itsDisplay().bounds, most = Math.max(0, width / 2 - HALF_OF_IT), far = Math.round(Math.min(most, Math.max(-most, aside)))
+  over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM })
+  return far
+}
+
+/** Your picture was over what you're answering, so you push it aside. */
+export async function pushAside(by: number, letGo: boolean): Promise<Top> {
+  from ??= kept().aside
+  const wanted = from + by
+  if (!letGo) return topOf(itsDisplay(), put(wanted))
+  from = undefined
+  const aside = put(Math.abs(wanted) < BACK_WITHIN ? 0 : wanted)
+  keep({ aside })
+  return topOf(itsDisplay(), aside)
 }
 export const tellOver = <Name extends keyof Tells>(name: Name, what: Told[Name]) => tell(over, name, what)
 

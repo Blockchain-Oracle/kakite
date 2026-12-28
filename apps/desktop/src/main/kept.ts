@@ -15,13 +15,15 @@ type Kept = {
   also?: { app: string; times: number } | undefined
   /** They know that, and keep it. */
   keepsKey?: boolean | undefined
+  /** How far from the middle they pushed the shape. */
+  aside: number
 }
 
 const file = () => join(app.getPath('userData'), 'this-mac.json')
 let now: Kept | undefined
 
 function saved(): Kept {
-  const usual: Kept = { key: FIRST_KEY, types: false }
+  const usual: Kept = { key: FIRST_KEY, types: false, aside: 0 }
   try { return { ...usual, ...JSON.parse(readFileSync(file(), 'utf8')) } } catch { return usual }
 }
 export const kept = () => (now ??= saved())

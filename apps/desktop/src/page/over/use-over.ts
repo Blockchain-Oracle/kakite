@@ -107,5 +107,5 @@ export function useOver() {
   useEffect(() => { if (is !== 'letMe') return; return () => void mac.ask('stopAsking') }, [is])
   useEffect(() => { if (is !== 'typing') return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [is])
 
-  return { now, top, turn, away, next, put, take, here: () => void here(), type: () => void type() }
+  return { now, top, setTop, turn, away, next, put, take, here: () => void here(), type: () => void type() }
 }

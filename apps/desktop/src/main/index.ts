@@ -5,7 +5,7 @@ import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, start
 import { keep, kept } from './kept.ts'
 import { copyWords, hearClicks, hearMac, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
-import { comeDown, makeOver, setShown, setTouch, setTyping, tellOver } from './over.ts'
+import { comeDown, makeOver, pushAside, setShown, setTouch, setTyping, tellOver } from './over.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
 import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
 import { tell } from './tell.ts'
@@ -58,6 +58,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   now(is) { now = is; setShown(is !== 'away'); holdEscape(is !== 'away') },
   here: async () => (await whereTheyAre(kept().types)).cursor,
   touch: (on) => { setTouch(on) },
+  aside: pushAside,
   typing: (on) => { setTyping(on) },
   letMe: () => letMe(() => { tellOver('allowed', null); tell(kakiteWindow(), 'types', true) }),
   async stopAsking() { stopAsking(); tell(kakiteWindow(), 'types', await canType()) },

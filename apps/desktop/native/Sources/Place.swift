@@ -58,8 +58,16 @@ struct Place {
 
 private let writtenIn: Set<String> = [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole]
 
+/// Somebody hides what's typed: a password box, or the Mac's own question for one.
+/// The lock screen often forgets to let go of it when it's unlocked, for days. That one says nothing about where they are.
+func isTypingHidden() -> Bool {
+  guard IsSecureEventInputEnabled() else { return false }
+  guard let session = CGSessionCopyCurrentDictionary() as? [String: Any], let holder = session["kCGSSessionSecureInputPID"] as? pid_t else { return true }
+  return NSRunningApplication(processIdentifier: holder)?.bundleIdentifier != "com.apple.loginwindow"
+}
+
 private func cursor(in focused: AXUIElement?) -> Cursor {
-  if IsSecureEventInputEnabled() { return .password }
+  if isTypingHidden() { return .password }
   guard let focused, let role = textOf(focused, kAXRoleAttribute) else { return .unknown }
   if textOf(focused, kAXSubroleAttribute) == kAXSecureTextFieldSubrole { return .password }
   // A terminal lets nobody change its text as a whole, but the cursor can be moved in it.
@@ -105,7 +113,7 @@ func whereTheyAre(mayLook: Bool) -> Where {
   guard let (app, name) = front else { return Where() }
   return line.sync {
     let now = mayLook && mayType(into: app, asking: false) ? place(in: app) : nil
-    held = now ?? Place(app: app, window: nil, title: "", focused: nil, label: "", cursor: IsSecureEventInputEnabled() ? .password : .unknown)
+    held = now ?? Place(app: app, window: nil, title: "", focused: nil, label: "", cursor: isTypingHidden() ? .password : .unknown)
     return Where(app: app, name: name, cursor: held?.cursor ?? .unknown)
   }
 }

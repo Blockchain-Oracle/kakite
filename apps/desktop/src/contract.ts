@@ -41,6 +41,8 @@ export type Asked = {
   here: () => Cursor
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */
   touch: (on: boolean) => void
+  /** Pushed along the top edge, this far from where it was when they took it. `let go`: it stays there from now on. */
+  aside: (by: number, letGo: boolean) => Top
   /** They're typing to Kakite. The app they were in stays in front. */
   typing: (on: boolean) => void
   /** Opens the Mac's list, and watches it until Kakite is switched on. */

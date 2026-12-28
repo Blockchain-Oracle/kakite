@@ -1,5 +1,5 @@
 // The black shape at the top of the screen. Resting, it's the camera housing. It grows out of it for what's in it, and back into it.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 
@@ -7,7 +7,7 @@ import { mac } from '../bridge.ts'
 const FREE = 12
 const NARROWEST = 184
 
-export function Lid({ top, isAway, children }: { top: Top; isAway: boolean; children: ReactNode }) {
+export function Lid({ top, setTop, isAway, children }: { top: Top; setTop: (top: Top) => void; isAway: boolean; children: ReactNode }) {
   const inside = useRef<HTMLDivElement>(null), [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
     if (!inside.current) return
@@ -18,10 +18,22 @@ export function Lid({ top, isAway, children }: { top: Top; isAway: boolean; chil
   useTouch()
   const rest = top.width || NARROWEST
   return (
-    <aside className="lid" aria-label="Kakite" data-away={isAway ? '' : undefined} style={{ '--top': `${Math.max(top.height, FREE)}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? top.height : size.height } as CSSProperties}>
+    <aside className="lid" aria-label="Kakite" data-away={isAway ? '' : undefined} onPointerDown={(down) => push(down, setTop)} style={{ '--top': `${Math.max(top.height, FREE)}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? top.height : size.height } as CSSProperties}>
       <div className="lid-clip"><div className="lid-in" ref={inside}>{children}</div></div>
     </aside>
   )
+}
+
+/** Taken anywhere that isn't a button, it goes along the edge with the mouse. */
+function push({ target, currentTarget: lid, pointerId, screenX: from, button }: PointerEvent<HTMLElement>, setTop: (top: Top) => void) {
+  if (button || (target as Element).closest('button, input, a')) return
+  lid.setPointerCapture(pointerId)
+  let by = 0
+  const go = async (letGo: boolean) => setTop(await mac.ask('aside', by, letGo))
+  const moved = ({ screenX }: globalThis.PointerEvent) => { if (screenX - from === by) return; by = screenX - from; void go(false) }
+  const over = () => { lid.removeEventListener('pointermove', moved); if (by) void go(true) }
+  lid.addEventListener('pointermove', moved)
+  lid.addEventListener('lostpointercapture', over, { once: true })
 }
 
 /** Our window is much bigger than the shape. Beside the shape, the mouse belongs to the app underneath. */
