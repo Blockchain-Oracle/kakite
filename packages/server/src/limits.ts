@@ -1,5 +1,5 @@
 // Who may use how much, and the Stop switches. Room is taken before something starts, and what wasn't used goes back.
-import { and, eq, gt, sql } from 'drizzle-orm'
+import { and, eq, gt, lt, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { Fault } from '@kakite/core/faults'
 import { LIMITS, SERVICE_OF, type Limit, type Service, type Use } from '@kakite/core/limits'
@@ -8,6 +8,8 @@ import { limits, switches, used } from './db/schema.ts'
 
 /** Somebody who vanished holds their place this long, and no longer. */
 const HOLDS_WITHOUT_A_WORD = '30 seconds'
+/** After this they aren't coming back, and what they didn't use goes back. */
+const LOST_AFTER = '5 minutes'
 const A_DAY = '24 hours'
 /** Sign-Speak counts its hours over this long. */
 const THE_MONTH = '30 days'
@@ -53,11 +55,19 @@ async function dayFor(tx: Reader, use: Use, guest: boolean, now: Record<Limit, n
   return left < now['signing-short-at'] ? Math.min(day, now['signing-when-short']) : day
 }
 
+const oneAtATime = (tx: Tx, service: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`take ${service}`}))`)
+
+/** An app that died never said what it used. For time that's until we last heard from it. For money nobody knows, so all of it stays counted. */
+const settleLost = (tx: Tx, service: Service) =>
+  tx.update(used).set({ open: false, amount: sql`case when ${used.use} = 'thinking' then ${used.amount} else least(${used.amount}, ceil(extract(epoch from ${used.seenAt} - ${used.at} + ${HOLDS_WITHOUT_A_WORD}::interval))::bigint) end` })
+    .where(and(eq(used.service, service), eq(used.open, true), lt(used.seenAt, since(LOST_AFTER))))
+
 /** Makes sure there's room, and takes it. Two people asking at once are looked at one after the other. */
 export async function take({ id, guest, test = false }: Asker, use: Use, amount: number) {
   const service = SERVICE_OF[use]
   return db().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`take ${service}`}))`)
+    await oneAtATime(tx, service)
+    await settleLost(tx, service)
     if ((await stoppedNow(tx)).has(service)) throw new Fault('stopped')
     const now = await limitsNow(tx)
     if (!test && (await usedByPerson(tx, id, use)) + amount > (await dayFor(tx, use, guest, now))) throw new Fault('your-day-used')
@@ -78,8 +88,15 @@ async function roomForSigning(tx: Tx, now: Record<Limit, number>, test: boolean,
 
 const mine = (taken: string, person: string) => and(eq(used.id, taken), eq(used.person, person), eq(used.open, true))
 
-/** "I'm still here." Without it the place is given to somebody else. */
-export const stillHere = (taken: string, person: string) => db().update(used).set({ seenAt: new Date() }).where(mine(taken, person))
+/** "I'm still here." Without it the place is given to somebody else, and then it says no: ask for a new one. */
+export async function stillHere(taken: string, person: string) {
+  return db().transaction(async (tx) => {
+    const [row] = await tx.select({ service: used.service }).from(used).where(mine(taken, person))
+    if (!row) return false
+    await oneAtATime(tx, row.service)
+    return (await tx.update(used).set({ seenAt: sql`now()` }).where(and(mine(taken, person), gt(used.seenAt, since(HOLDS_WITHOUT_A_WORD)))).returning({ id: used.id })).length > 0
+  })
+}
 
 /** It's over. Only what was really used stays counted. */
 export const giveBack = (taken: string, person: string, amount: number, micros = 0) =>

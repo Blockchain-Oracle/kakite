@@ -80,6 +80,8 @@ export const things = pgTable('things', {
   changedAt: now('changed_at'),
   /** Deleted. The row stays, empty, so that their other devices hear about it. */
   gone: boolean('gone').notNull().default(false),
+  /** The names of its last changes, newest at the end. So the same one sent twice counts once, and a late one is seen for what it is. */
+  marks: uuid('marks').array().notNull().default(sql`'{}'::uuid[]`),
 }, (t) => [uniqueIndex('things_owner_n').on(t.owner, t.n)])
 
 /* ---------- running it: what's used, what's switched off, what broke. Never anybody's words ---------- */

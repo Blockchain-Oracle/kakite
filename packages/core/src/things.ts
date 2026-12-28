@@ -13,6 +13,10 @@ export type Body<K extends Kind = Kind> = z.infer<(typeof BODIES)[K]>
 
 export const MOST_WORDS = 100_000
 export const MOST_CHANGES_AT_ONCE = 100
+/** How many changes to one thing are remembered. Far more than anybody makes with no internet. */
+export const MOST_MARKS = 50
+/** The database can't hold this one. Nobody types it, but pasting can bring it along. */
+const NOTHING = '\0'
 
 const kinds = Object.keys(BODIES) as [Kind, ...Kind[]]
 
@@ -20,8 +24,12 @@ const kinds = Object.keys(BODIES) as [Kind, ...Kind[]]
 export const Change = z
   .strictObject({
     id: z.uuid(),
+    /** This one change's own name. Sent twice, it still counts once. */
+    mark: z.uuid(),
+    /** The changes to this thing that were on the screen when this one was made. If the newest isn't among them, it was changed somewhere else meanwhile. */
+    saw: z.array(z.uuid()).max(MOST_MARKS),
     kind: z.enum(kinds),
-    words: z.string().max(MOST_WORDS),
+    words: z.string().max(MOST_WORDS).refine((words) => !words.includes(NOTHING)),
     body: z.record(z.string(), z.unknown()),
     madeAt: z.iso.datetime(),
     gone: z.boolean().default(false),
@@ -35,6 +43,8 @@ export const Change = z
 /** The same thing, once the server has it. `n` is the change's place in that person's own count. */
 export const Thing = z.object({
   id: z.uuid(),
+  /** The newest change to it. */
+  mark: z.uuid(),
   kind: z.enum(kinds),
   words: z.string(),
   body: z.record(z.string(), z.unknown()),
@@ -51,4 +61,8 @@ export type Change = z.infer<typeof Change>
 export type Thing = z.infer<typeof Thing>
 export type News = z.infer<typeof News>
 
-export const newNote = (words: string): Change => ({ id: newId(), kind: 'note', words, body: {}, madeAt: new Date().toISOString(), gone: false })
+/** Names a change, just before it's kept. */
+export const changeOf = ({ saw, words, ...what }: Omit<Change, 'mark'>): Change => ({ ...what, words: words.replaceAll(NOTHING, ''), mark: newId(), saw: saw.slice(-MOST_MARKS) })
+export const newNote = (words: string) => changeOf({ id: newId(), saw: [], kind: 'note', words, body: {}, madeAt: new Date().toISOString(), gone: false })
+/** The same thing again, changed by somebody who can see `before`. */
+export const nextOf = (before: Change, to: Partial<Pick<Change, 'words' | 'body' | 'gone'>>) => changeOf({ ...before, ...to, saw: [...before.saw, before.mark] })

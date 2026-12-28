@@ -2,15 +2,19 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getAuthTables } from 'better-auth/db'
 import { getTableColumns } from 'drizzle-orm'
+import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { newNote } from '@kakite/core/things'
 import { accounts, asks, codes, people, sessions } from '../src/db/schema.ts'
-import { copyOf, deleteEverything, devicesOf, openAuth, whoIs } from '../src/people.ts'
+import { copyOf, deleteEverything, devicesOf, openAuth, signOutElsewhere, whoIs } from '../src/people.ts'
 import { thingsOf } from '../src/things.ts'
+import { tidyUp } from '../src/tidy.ts'
 import './setup.ts'
 
 const HOME = 'http://localhost:3400'
 const sent = new Map<string, string>()
-const auth = openAuth({ sendCode: async (to, code) => { sent.set(to, code) } })
+const inDays = (days: number) => new Date(Date.now() + days * 24 * 3_600_000)
+const NO_SUCH_ADDRESS = 'nobody@example.com'
+const auth = openAuth({ sendCode: async (to, code) => { if (to === NO_SUCH_ADDRESS) throw new Error('no such address'); sent.set(to, code) } })
 
 /** A browser: it keeps its cookie, and asks the way a page would. */
 function browser() {
@@ -74,4 +78,47 @@ test('deleting everything leaves nothing, on any device', async () => {
   await deleteEverything(id)
   assert.equal(await phone.who(), undefined)
   assert.deepEqual((await thingsOf(id).since(0)).things, [])
+})
+
+test('an email that didn’t go out is never called sent', async () => {
+  assert.equal(await browser().ask('/email-otp/send-verification-otp', { email: NO_SUCH_ADDRESS, type: 'sign-in' }), 502)
+  assert.equal(await browser().ask('/email-otp/send-verification-otp', { email: 'yes@example.com', type: 'sign-in' }), 200)
+})
+
+test('a guest’s things stay as long as we promise, and people who signed in stay', async () => {
+  const guest = browser(), person = browser()
+  await guest.ask('/sign-in/anonymous')
+  const { id } = (await guest.who())!
+  await thingsOf(id).save([newNote('still here')])
+  await person.signIn('ada@example.com')
+  await tidyUp(inDays(GUEST_STAYS_DAYS - 1))
+  assert.equal((await thingsOf(id).since(0)).things.length, 1)
+  await tidyUp(inDays(GUEST_STAYS_DAYS + 1))
+  assert.equal(await guest.who(), undefined)
+  assert.ok(await person.who())
+})
+
+test('one inbox can’t be filled with codes, and the last code that was sent still works', async () => {
+  const email = 'filled@example.com', ask = () => browser().ask('/email-otp/send-verification-otp', { email, type: 'sign-in' })
+  for (let i = 0; i < 5; i++) assert.equal(await ask(), 200)
+  assert.equal(await ask(), 429)
+  assert.equal(await browser().ask('/email-otp/send-verification-otp', { email: 'FILLED@example.com', type: 'sign-in' }), 429)
+  assert.equal(await browser().ask('/sign-in/email-otp', { email, otp: sent.get(email) }), 200)
+})
+
+test('the doors we don’t use are shut', async () => {
+  const phone = browser(), email = 'shut@example.com'
+  await phone.signIn(email)
+  for (const path of ['/email-otp/request-password-reset', '/forget-password/email-otp', '/email-otp/request-email-change', '/sign-up/email', '/update-user', '/delete-user']) assert.equal(await phone.ask(path, { email }), 404, path)
+  for (const type of ['forget-password', 'email-verification', undefined]) assert.notEqual(await phone.ask('/email-otp/send-verification-otp', { email, type }), 200, type)
+})
+
+test('signing out of one device leaves the others alone', async () => {
+  const [here, there, third] = [browser(), browser(), browser()]
+  for (const device of [here, there, third]) await device.signIn('three@example.com')
+  const [me, them] = [(await here.who())!, (await there.who())!]
+  await signOutElsewhere(me, them.session)
+  assert.deepEqual([Boolean(await here.who()), Boolean(await there.who()), Boolean(await third.who())], [true, false, true])
+  await signOutElsewhere(me)
+  assert.deepEqual([Boolean(await here.who()), Boolean(await third.who())], [true, false])
 })

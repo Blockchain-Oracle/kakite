@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { newNote } from '@kakite/core/things'
+import { Change, newNote, nextOf } from '@kakite/core/things'
+import { setLimit, take } from '../src/limits.ts'
 import { moveThings, thingsOf } from '../src/things.ts'
 import { person } from './setup.ts'
 
@@ -8,13 +9,13 @@ const fault = (code: string) => ({ name: 'Fault', code })
 const wordsOf = async (id: string) => (await thingsOf(id).since(0)).things.map((thing) => thing.words)
 
 test('no change is missed when many are saved at once', async () => {
-  const { id } = await person(), mine = thingsOf(id), heard = new Set<string>()
-  let after = 0, saving = true
+  const { id } = await person(), mine = thingsOf(id), heard = new Set<string>(), saved = new AbortController()
+  let after = 0
   const device = (async () => {
-    while (saving || (await mine.since(after)).things.length) for (const thing of (await mine.since(after)).things) { assert.ok(thing.n === after + 1, `${thing.n} came after ${after}`); after = thing.n; heard.add(thing.words) }
+    while (!saved.signal.aborted || (await mine.since(after)).things.length) for (const thing of (await mine.since(after)).things) { assert.ok(thing.n === after + 1, `${thing.n} came after ${after}`); after = thing.n; heard.add(thing.words) }
   })()
   await Promise.all(Array.from({ length: 40 }, (_, i) => mine.save([newNote(`note ${i}`)])))
-  saving = false
+  saved.abort()
   await device
   assert.equal(heard.size, 40)
 })
@@ -37,7 +38,7 @@ test('the same change sent twice is one thing', async () => {
 test('deleting takes the words away, and other devices hear of it', async () => {
   const { id } = await person(), note = newNote('a secret')
   const [saved] = await thingsOf(id).save([note])
-  await thingsOf(id).save([{ ...note, gone: true }])
+  await thingsOf(id).save([nextOf(note, { gone: true })])
   const news = await thingsOf(id).since(saved!.n)
   assert.equal(news.things.length, 1)
   assert.deepEqual([news.things[0]!.gone, news.things[0]!.words], [true, ''])
@@ -69,6 +70,60 @@ test('three are free, also when five are sent at once. Then changing and deletin
   const kept = notes.filter((_, i) => answers[i]!.status === 'fulfilled')
   assert.equal(kept.length, 3)
   for (const answer of answers) if (answer.status === 'rejected') assert.equal(answer.reason.code, 'sign-in-first')
-  await mine.save([{ ...kept[0]!, words: 'changed' }, { ...kept[1]!, gone: true }])
+  await mine.save([nextOf(kept[0]!, { words: 'changed' }), nextOf(kept[1]!, { gone: true })])
   await assert.rejects(mine.save([newNote('a fourth')]), fault('sign-in-first'))
+})
+
+test('changed on two devices at once: both are kept, and sending it again doesn’t make a third', async () => {
+  const { id } = await person(), mine = thingsOf(id), note = newNote('milk')
+  await mine.save([note])
+  const phone = nextOf(note, { words: 'milk and eggs' }), mac = nextOf(note, { words: 'milk and bread' })
+  await mine.save([mac])
+  await mine.save([phone])
+  await mine.save([phone])
+  assert.deepEqual((await wordsOf(id)).toSorted(), ['milk and bread', 'milk and eggs'])
+})
+
+test('a save that arrives late never undoes a newer one', async () => {
+  const { id } = await person(), mine = thingsOf(id), first = newNote('first'), second = nextOf(first, { words: 'second' })
+  await mine.save([first])
+  await mine.save([second])
+  await mine.save([first])
+  assert.deepEqual(await wordsOf(id), ['second'])
+})
+
+test('deleted stays deleted when an old change comes in, and Undo still brings it back', async () => {
+  const { id } = await person(), mine = thingsOf(id), note = newNote('a secret'), gone = nextOf(note, { gone: true })
+  await mine.save([note])
+  await mine.save([gone])
+  await mine.save([note])
+  await mine.save([nextOf(note, { words: 'a secret, changed offline' })])
+  assert.deepEqual(await wordsOf(id), [''])
+  await mine.save([nextOf(gone, { gone: false, words: 'a secret' })])
+  assert.deepEqual(await wordsOf(id), ['a secret'])
+})
+
+test('deleting on one device doesn’t take what was just written on another', async () => {
+  const { id } = await person(), mine = thingsOf(id), note = newNote('old words')
+  await mine.save([note])
+  await mine.save([nextOf(note, { words: 'new words' })])
+  await mine.save([nextOf(note, { gone: true })])
+  assert.deepEqual(await wordsOf(id), ['new words'])
+})
+
+test('a guest’s late save isn’t lost while they sign in, and their day comes along', async () => {
+  const guest = await person({ guest: true }), account = await person(), late = newNote('just in time')
+  await setLimit('signing-a-day', 100)
+  await setLimit('signing-a-day-guest', 100)
+  await take(guest, 'signing', 90)
+  await moveThings(guest.id, account.id)
+  await assert.rejects(thingsOf(guest.id).save([late]), fault('who-is-this'))
+  await thingsOf(account.id).save([late])
+  assert.deepEqual(await wordsOf(account.id), ['just in time'])
+  await assert.rejects(take(account, 'signing', 20), { code: 'your-day-used' })
+})
+
+test('what the database can’t hold never gets that far', () => {
+  assert.equal(newNote('a\0b').words, 'ab')
+  assert.equal(Change.safeParse({ ...newNote('ab'), words: 'a\0b' }).success, false)
 })

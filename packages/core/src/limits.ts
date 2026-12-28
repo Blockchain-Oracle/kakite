@@ -38,3 +38,5 @@ export const isLimit = (word: unknown): word is Limit => typeof word === 'string
 
 /** What works for a guest before Kakite asks who they are. Abu's number. */
 export const FREE_BEFORE_SIGN_IN = 3
+/** What a guest made stays this long after they were last here. The sign-in page promises it. */
+export const GUEST_STAYS_DAYS = 7

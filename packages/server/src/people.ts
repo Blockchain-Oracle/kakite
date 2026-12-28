@@ -1,24 +1,53 @@
 // Who's asking. A guest first, with no name and no questions. Then Google, Apple or a code by email, and what they made comes along.
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { anonymous, emailOTP } from 'better-auth/plugins'
-import { and, asc, desc, eq, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
-import { Fault } from '@kakite/core/faults'
+import { Fault, type FaultCode } from '@kakite/core/faults'
 import { db } from './db/index.ts'
 import { accounts, asks, codes, people, sessions, things } from './db/schema.ts'
 import { env } from './env.ts'
-import { moveThings } from './things.ts'
+import { moveThings, tellDevices } from './things.ts'
 
 const MINUTE = 60, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 const SIGNED_IN_FOR = 90 * DAY
 export const CODE_LASTS = 10 * MINUTE
 const CODE_LENGTH = 6
 const CODE_TRIES = 5
-/** For one address. Enough for a family or a classroom, not for a script. */
-const ASKS = { codes: { window: 10 * MINUTE, max: 8 }, tries: { window: 10 * MINUTE, max: 30 }, guests: { window: HOUR, max: 60 }, rest: { window: MINUTE, max: 120 } }
+const SEND_CODE = '/email-otp/send-verification-otp'
+/** For one address. A whole classroom, or everybody on one phone network, can share it. */
+const ASKS = { codes: { window: 10 * MINUTE, max: 60 }, tries: { window: 10 * MINUTE, max: 200 }, guests: { window: HOUR, max: 60 }, rest: { window: MINUTE, max: 120 } }
+
+/** For one inbox, whoever asks. So nobody can fill somebody else's with codes. */
+const CODES_TO_ONE = { window: 10 * MINUTE, max: 5 }
 
 type Mail = { sendCode(to: string, code: string): Promise<void> }
+
+/** The library says "sent" even when sending broke, so what really happened is written on the request, and said at the end. */
+const notSent = new WeakSet<Request>()
+const sayIfNotSent = createAuthMiddleware(async ({ request }) => {
+  const code: FaultCode = 'email-not-sent'
+  if (request && notSent.has(request)) throw new APIError('BAD_GATEWAY', { code, message: code })
+})
+
+/** Better Auth opens many more doors, for passwords and changing emails. We have neither, so from outside only these exist. */
+const DOORS = ['/sign-in/anonymous', SEND_CODE, '/sign-in/email-otp', '/sign-in/social', '/sign-out']
+const BACK_FROM_GOOGLE = '/callback/'
+
+/** Asked before a new code is made, so the last one that was sent still works. */
+const atTheDoor = createAuthMiddleware(async ({ path, body, request }) => {
+  if (request && !DOORS.includes(path) && !path.startsWith(BACK_FROM_GOOGLE)) throw new APIError('NOT_FOUND')
+  if (path !== SEND_CODE) return
+  if (typeof body?.email !== 'string' || body.type !== 'sign-in') throw new APIError('BAD_REQUEST')
+  const now = Date.now(), over = sql`${asks.lastRequest} < ${now - CODES_TO_ONE.window * 1_000}`
+  const [row] = await db().insert(asks).values({ id: newId(), key: `code-to:${body.email.trim().toLowerCase()}`, count: 1, lastRequest: now })
+    .onConflictDoUpdate({ target: asks.key, set: { count: sql`case when ${over} then 1 else ${asks.count} + 1 end`, lastRequest: sql`case when ${over} then ${now} else ${asks.lastRequest} end` } })
+    .returning({ count: asks.count })
+  const code: FaultCode = 'too-fast'
+  if (row && row.count > CODES_TO_ONE.max) throw new APIError('TOO_MANY_REQUESTS', { code, message: code })
+})
 
 const makeAuth = ({ sendCode }: Mail) => betterAuth({
   appName: 'Kakite',
@@ -30,15 +59,19 @@ const makeAuth = ({ sendCode }: Mail) => betterAuth({
   session: { expiresIn: SIGNED_IN_FOR, updateAge: DAY },
   rateLimit: {
     enabled: true, storage: 'database', ...ASKS.rest,
-    customRules: { '/email-otp/send-verification-otp': ASKS.codes, '/sign-in/email-otp': ASKS.tries, '/sign-in/anonymous': ASKS.guests },
+    customRules: { [SEND_CODE]: ASKS.codes, '/sign-in/email-otp': ASKS.tries, '/sign-in/anonymous': ASKS.guests },
   },
   socialProviders: { ...(env.google && { google: { ...env.google, prompt: 'select_account' as const } }), ...(env.apple && { apple: env.apple }) },
+  // Its messages can hold an email, or what was asked of the database. What it's called is enough to find it.
+  logger: { log: (level, message) => { if (level === 'error') console.error('sign-in', message.split(/[:\n]/)[0]) } },
+  hooks: { before: atTheDoor, after: sayIfNotSent },
   plugins: [
     anonymous({ generateName: () => 'Guest', onLinkAccount: async ({ anonymousUser, newUser }) => { await moveThings(anonymousUser.user.id, newUser.user.id) } }),
     emailOTP({
       otpLength: CODE_LENGTH, expiresIn: CODE_LASTS, allowedAttempts: CODE_TRIES, storeOTP: 'hashed',
-      // We wait for it, so a person hears at once when it didn't go out. There's nothing to give away: any email may sign in.
-      sendVerificationOTP: async ({ email, otp }) => sendCode(email, otp),
+      sendVerificationOTP: async ({ email, otp }, asked) => {
+        try { await sendCode(email, otp) } catch (error) { if (asked?.request) notSent.add(asked.request); throw error }
+      },
     }),
   ],
 })
@@ -67,10 +100,14 @@ export async function devicesOf({ id, session }: Who): Promise<Device[]> {
   return rows.map((row) => ({ id: row.id, what: row.userAgent ?? '', lastSeen: row.updatedAt.toISOString(), here: row.id === session }))
 }
 
-export const signOutThere = ({ id, session }: Who, device: string) =>
-  db().delete(sessions).where(and(eq(sessions.userId, id), eq(sessions.id, device), ne(sessions.id, session)))
-export const signOutEverywhereElse = ({ id, session }: Who) =>
-  db().delete(sessions).where(and(eq(sessions.userId, id), ne(sessions.id, session)))
+/** One other device, or all of them. They hear of it at once: then they ask for what's new, and find out they're signed out. */
+export async function signOutElsewhere({ id, session }: Who, device?: string) {
+  await db().delete(sessions).where(and(eq(sessions.userId, id), ne(sessions.id, session), device ? eq(sessions.id, device) : undefined))
+  await tellDevices(db(), id)
+}
+
+/** How many things have worked for them. */
+export const workedFor = async (person: string) => (await db().select({ worked: people.worked }).from(people).where(eq(people.id, person)))[0]?.worked ?? 0
 
 /** A copy of everything we have about somebody, in plain words. */
 export async function copyOf(person: string) {

@@ -1,0 +1,1 @@
+ALTER TABLE "things" ADD COLUMN "marks" uuid[] DEFAULT '{}'::uuid[] NOT NULL;

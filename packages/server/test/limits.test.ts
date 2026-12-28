@@ -9,6 +9,7 @@ import { person } from './setup.ts'
 
 const HOUR = 3_600
 const codeOf = (answer: PromiseSettledResult<unknown>) => (answer.status === 'rejected' ? answer.reason.code : 'yes')
+const secondsPass = () => db().execute(sql`update used set seen_at = seen_at - interval '20 seconds'`)
 
 test('two live places, also when five people ask at the same moment', async () => {
   const five = await Promise.all(Array.from({ length: 5 }, () => person()))
@@ -20,8 +21,9 @@ test('somebody who vanished gives their place up, somebody who’s still here do
   const [here, vanished, next, late] = await Promise.all([person(), person(), person(), person()])
   const taken = await take(here!, 'signing', 60)
   await take(vanished!, 'signing', 60)
-  await db().execute(sql`update used set seen_at = now() - interval '1 minute'`)
-  await stillHere(taken, here!.id)
+  await secondsPass()
+  assert.equal(await stillHere(taken, here!.id), true)
+  await secondsPass()
   await take(next!, 'signing', 60)
   await assert.rejects(take(late!, 'signing', 60), { code: 'places-taken' })
 })
@@ -70,4 +72,22 @@ test('a pass for the live line is for one person, for a minute', () => {
   assert.equal(readPass(pass, now), 'me')
   assert.equal(readPass(pass.replace('me', 'you'), now), undefined)
   assert.equal(readPass(pass, now + 61_000), undefined)
+})
+
+test('a place that was given away doesn’t come back to life', async () => {
+  const [first, second, third] = await Promise.all([person(), person(), person()])
+  const taken = await take(first!, 'signing', 60)
+  assert.equal(await stillHere(taken, first!.id), true)
+  await db().execute(sql`update used set seen_at = now() - interval '1 minute'`)
+  await take(second!, 'signing', 60)
+  await take(third!, 'signing', 60)
+  assert.equal(await stillHere(taken, first!.id), false)
+})
+
+test('when an app dies, only the time it was really there stays counted', async () => {
+  const [died, next] = await Promise.all([person(), person()])
+  await take(died!, 'signing', HOUR)
+  await db().execute(sql`update used set at = now() - interval '12 minutes', seen_at = now() - interval '10 minutes'`)
+  await take(next!, 'signing', 60)
+  assert.equal((await signingHours()).people, 60 + 150)
 })
