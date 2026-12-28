@@ -2,9 +2,10 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useQueryClient } from '@tanstack/react-query'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
-import { createContext, use, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { asFault } from '@kakite/core/faults'
-import { askAgain, forgetHere, sendCode, signInWith, signInWithCode, signOut, useMe } from '../data/me.ts'
+import { Globe } from 'lucide-react'
+import { createContext, use, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { asFault, Fault } from '@kakite/core/faults'
+import { askAgain, forgetHere, sendCode, signInWith, signInWithCode, signInWithPass, signOut, useMe } from '../data/me.ts'
 import { lookAgain, useKind } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
 import { Button } from '../parts/button.tsx'
@@ -18,14 +19,15 @@ export const useEnter = () => use(EnterContext)
 
 export function EnterAround({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
-  const close = () => setOpen(false)
+  const close = () => { setOpen(false); void device().throughBrowser?.stop() }
   const page = useRef<HTMLDivElement>(null)
   // Nothing in here is chosen when it opens: you may still be pressing Enter from what you just made.
   const comeBack = useComeBack(() => page.current)
+  useBroughtBack(close)
   return (
     <EnterContext value={() => setOpen(true)}>
       {children}
-      <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Root open={open} onOpenChange={(is) => (is ? setOpen(true) : close())}>
         <Dialog.Portal>
           <Dialog.Popup className="enter" ref={page} {...comeBack}>
             <Enter close={close} />
@@ -35,6 +37,25 @@ export function EnterAround({ children }: { children: ReactNode }) {
       </Dialog.Root>
     </EnterContext>
   )
+}
+
+/** They signed in in their browser, and pressed "Open Kakite" there. It can also be what opened the app. */
+function useBroughtBack(done: () => void) {
+  const client = useQueryClient(), note = useNote()
+  const look = useEffectEvent(async () => {
+    const pass = await device().throughBrowser?.take()
+    if (!pass) return
+    try {
+      if (pass === 'too-late') throw new Fault('pass-too-old')
+      await signInWithPass(pass)
+      const { person } = await askAgain(client)
+      await lookAgain(client)
+      // By name: if it's not them, somebody sent them that link.
+      note({ words: `You’re signed in as ${person?.name || person?.email}` })
+      done()
+    } catch (error) { note({ words: asFault(error).says }) }
+  })
+  useEffect(() => { void look(); return device().throughBrowser?.hear(() => void look()) }, [])
 }
 
 function Enter({ close }: { close: () => void }) {
@@ -61,8 +82,9 @@ const SHOWN = 3
 function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (email: string) => void; sent: () => void; close: () => void }) {
   const client = useQueryClient()
   const { data: me } = useMe()
-  // Google and Apple only sign people in on a page in a real browser. In an app it's the code, until there's a way back from there.
-  const ways = device().app === 'web' ? me?.ways : undefined
+  // Google and Apple only sign people in on a page in a real browser, so an app sends them there.
+  const ways = device().app === 'web' ? me?.ways : undefined, there = device().throughBrowser
+  const [isThere, setIsThere] = useState(false)
   const { things } = useKind('note')
   const { busy, wrong, run } = useWork()
   const [sure, setSure] = useState(false)
@@ -84,10 +106,12 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
         )}
       </section>
       <section className="ways">
+        {there && <button type="button" className="way" disabled={Boolean(busy)} onClick={() => run('there', async () => { await there.open(); setIsThere(true) })}><Globe size={22} aria-hidden />{isThere ? 'Open your browser again' : 'Continue in your browser'}</button>}
+        {isThere && <p className="soft">Press “Open Kakite” there, and I’m here again.</p>}
         {ways?.google && <button type="button" className="way" disabled={Boolean(busy)} onClick={() => run('google', () => signInWith('google'))}><Google />Continue with Google</button>}
         {ways?.apple && <button type="button" className="way" disabled={Boolean(busy)} onClick={() => run('apple', () => signInWith('apple'))}><Apple />Continue with Apple</button>}
         <form className="ways" onSubmit={send}>
-          <label className="field">{ways?.google || ways?.apple ? 'Or a code by email' : 'Your email'}
+          <label className="field">{ways?.google || ways?.apple || there ? 'Or a code by email' : 'Your email'}
             <input type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={(typed) => setEmail(typed.target.value)} />
           </label>
           <Button type="submit" busy={busy === 'code'} disabled={Boolean(busy)}>Send me a code</Button>

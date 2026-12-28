@@ -1,5 +1,6 @@
 // Which Kakite this is, and what it can do where it runs. Screens ask what's possible here, never what kind of computer it is.
 import type { FaultCode } from './faults.ts'
+import type { Pass } from './hand-over.ts'
 
 export type App = 'web' | 'mac' | 'windows' | 'iphone' | 'android'
 
@@ -58,6 +59,10 @@ export type Device = {
   types?: { now: () => Promise<boolean>; set: (on: boolean) => Promise<void>; hear: (changed: (on: boolean) => void) => () => void }
   /** Looking at other apps' windows. */
   sees?: { now: () => Promise<MaySee>; set: (change: Partial<MaySee>) => Promise<MaySee>; /** They pick an app that's never looked at. */ add: () => Promise<MaySee> }
+  /** It keeps itself new. `waiting`: a newer one is here, and goes in when it starts again. `news`: what's new in this one, until they've seen it. */
+  keepsNew?: { waiting: () => Promise<string | null>; hear: (is: (version: string) => void) => () => void; startAgain: () => Promise<void>; news: () => Promise<{ says: string; to: string } | null>; knows: () => Promise<void> }
+  /** Google and Apple only sign people in on a page in a real browser. `hear` tells when they're back, and `take` gives what they brought, once. After `stop` nothing from there counts. */
+  throughBrowser?: { open: () => Promise<void>; stop: () => Promise<void>; hear: (back: () => void) => () => void; take: () => Promise<Pass | 'too-late' | null> }
   /** Puts a picture where this computer keeps them. Elsewhere it's a download. */
   savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** The key was pressed while they were in here. */

@@ -6,7 +6,7 @@ import { defineConfig } from 'electron-vite'
 const page = join(import.meta.dirname, 'src/page')
 /** Where our server is. An app that's given to people names the real one when it's built. */
 const SERVER = process.env.KAKITE_ADDRESS ?? 'http://localhost:3400', LIVE = process.env.LIVE_ADDRESS ?? 'ws://localhost:3401'
-const define = { KAKITE_SERVER: JSON.stringify(SERVER), KAKITE_LIVE: JSON.stringify(LIVE) }
+const define = { KAKITE_SERVER: JSON.stringify(SERVER), KAKITE_LIVE: JSON.stringify(LIVE), KAKITE_TRY: JSON.stringify(process.env.KAKITE_TRY ?? '') }
 
 export default defineConfig({
   main: { define, build: { externalizeDeps: false } },

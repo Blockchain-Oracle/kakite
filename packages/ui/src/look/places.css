@@ -107,3 +107,8 @@ textarea.words { field-sizing: content; min-height: 2.6em; outline: 3px solid va
 .free button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 66px; }
 .free li + li { border-top: 1px solid var(--line); }
 .free button:hover .btn { background: var(--ink); color: var(--on-ink); }
+
+/* One line at the top of Home: a newer Kakite, or the app for this Mac. */
+.fresh { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding: 12px 12px 12px 14px; border-radius: 20px; background: var(--card); box-shadow: var(--lift); }
+.fresh p { flex: 1; min-width: 0; font-weight: 560; line-height: 1.32; text-wrap: pretty; }
+@media (max-width: 719px) { .fresh { flex-wrap: wrap; } .fresh p { flex: 1 1 60%; } .fresh .btn:not(.round) { flex: 1; } }

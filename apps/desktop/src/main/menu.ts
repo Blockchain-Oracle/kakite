@@ -4,10 +4,12 @@ import { app, Menu, nativeImage, Tray } from 'electron'
 import { openWindow } from './window.ts'
 
 let tray: Tray | undefined
-export function showMenu({ sign, again }: { sign: () => void; again: () => void }) {
-  tray = new Tray(nativeImage.createFromPath(join(app.getAppPath(), 'build/menuTemplate.png')))
+/** `startAgain`: a newer Kakite is waiting to go in. */
+export function showMenu({ sign, again }: { sign: () => void; again: () => void }, startAgain?: () => void) {
+  tray ??= new Tray(nativeImage.createFromPath(join(app.getAppPath(), 'build/menuTemplate.png')))
   tray.setToolTip('Kakite')
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...(startAgain ? [{ label: 'Start the new Kakite', click: startAgain }, { type: 'separator' as const }] : []),
     { label: 'Sign', click: sign },
     { label: 'Type my last one', click: again },
     { type: 'separator' },

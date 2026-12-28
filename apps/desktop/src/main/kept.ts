@@ -18,6 +18,11 @@ type Kept = {
   keepsKey?: boolean | undefined
   /** How far from the middle they pushed the shape. */
   aside: number
+  /** The Kakite that ran here last, and the one whose news they haven't seen yet. */
+  version?: string | undefined
+  tells?: string | undefined
+  /** It starts again by itself, for a new version. */
+  opensQuietly?: boolean | undefined
   /** What it may look at when they sign about their screen. */
   sees: Sees
 }
@@ -32,7 +37,6 @@ function saved(): Kept {
 export const kept = () => (now ??= saved())
 export function keep(change: Partial<Kept>) {
   now = { ...kept(), ...change }
-  // Beside it first, so losing power halfway never leaves half a file.
-  writeFileSync(`${file()}.new`, JSON.stringify(now))
-  renameSync(`${file()}.new`, file())
+  // Beside it first, so losing power halfway never leaves half a file. With a full disk it holds until Kakite is closed, and Kakite still starts.
+  try { writeFileSync(`${file()}.new`, JSON.stringify(now)); renameSync(`${file()}.new`, file()) } catch (error) { console.error('couldn’t keep it:', error) }
 }

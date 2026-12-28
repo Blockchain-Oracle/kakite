@@ -12,6 +12,8 @@ scripts/db.sh
 node scripts/hands.mjs
 export DATABASE_URL="postgres://kakite@127.0.0.1:${KAKITE_DB_PORT:-5477}/kakite"
 export AUTH_SECRET=${AUTH_SECRET:-only-for-this-computer-and-nowhere-else} LIVE_SECRET=${LIVE_SECRET:-only-for-this-computer}
+# Where apps/desktop/release.sh puts what it made, to try the download and an update here.
+export DOWNLOADS=${DOWNLOADS:-$PWD/apps/desktop/dist/give}
 # Whatever is signed here is one of our own tests: its own key, its own hours, and it stops first.
 export SIGNING_IS_A_TEST=1
 pnpm --filter @kakite/server exec node src/db/migrate.ts

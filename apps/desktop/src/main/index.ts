@@ -9,9 +9,11 @@ import { addNever, never, setSees } from './never.ts'
 import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, hearScrolls, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { comeDown, itsDisplay, keepClear, makeOver, pushAside, setShown, setTouch, setTyping, tellOver } from './over.ts'
+import { hasStarted, keepNew, knowsWhatsNew, movesIn, newKakite, startAgain, whatsNew } from './new.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
 import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
 import { tell } from './tell.ts'
+import { hearBrowser, openBrowser, takePass, stopBrowser } from './through-browser.ts'
 import { kakiteWindow, openWindow, quiet } from './window.ts'
 
 /** Held for longer than this, letting go means "I'm done". */
@@ -109,6 +111,13 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   keepKey,
   learnKey: learn,
   freeKeys,
+  openBrowser: () => { openBrowser() },
+  stopBrowser,
+  takePass,
+  newKakite,
+  startAgain: () => { startAgain() },
+  whatsNew,
+  knowsWhatsNew,
 }
 
 function listen() {
@@ -130,16 +139,21 @@ function listen() {
 // Never `await` this at the top of the file: the app then hangs at the start.
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
+  hearBrowser()
   app.on('second-instance', () => openWindow())
   app.on('activate', () => openWindow())
   // Closing the window isn't leaving. The key still works.
   app.on('window-all-closed', () => {})
   void app.whenReady().then(async () => {
+    if (await movesIn()) return
+    const { opensQuietly } = hasStarted(), menu = { sign: () => void start('start'), again: () => void start('again') }
+    // Before everything else: if something further down breaks, the next version can still put it right.
+    keepNew({ isBusy: () => now !== 'away', isThere: () => isDrawn() || Boolean(kakiteWindow()) }, (version) => { tell(kakiteWindow(), 'newKakite', version); if (!quiet) showMenu(menu, () => startAgain()) })
     makeAppMenu()
     openPages()
     listen()
     await makeOver()
-    if (!quiet) { showMenu({ sign: () => void start('start'), again: () => void start('again') }); await startKeys() }
-    openWindow()
+    if (!quiet) { showMenu(menu); await startKeys() }
+    if (!opensQuietly) openWindow()
   })
 }

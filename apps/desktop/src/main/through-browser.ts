@@ -1,0 +1,37 @@
+// Signing in happens in their own browser: Google and Apple only do it there, and often they're signed in there already.
+import { createHash, randomBytes } from 'node:crypto'
+import { COMES_BACK, LOCK, OPEN_APP, PASS, SECRET_LASTS_MIN, type Pass } from '@kakite/core/hand-over'
+import { app, shell } from 'electron'
+import { tell } from './tell.ts'
+import { kakiteWindow, openWindow } from './window.ts'
+
+declare const KAKITE_SERVER: string
+
+const SECRET_BYTES = 32
+
+/** By their locks. They can press it twice, and then go on in the older page. */
+const waiting = new Map<string, { secret: string; at: number }>()
+let brought: Pass | 'too-late' | null = null
+
+export function openBrowser() {
+  const secret = randomBytes(SECRET_BYTES).toString('base64url'), lock = createHash('sha256').update(secret).digest('base64url')
+  waiting.set(lock, { secret, at: Date.now() })
+  void shell.openExternal(`${KAKITE_SERVER}${OPEN_APP}?${LOCK}=${lock}`)
+}
+/** They skipped it, or came in another way. A page that's still open there can't change who's here later. */
+export const stopBrowser = () => { waiting.clear() }
+
+/** Said before the app is ready: the link can be what opens it. Any page can call it, so only what we're waiting for is taken. */
+export function hearBrowser() {
+  app.on('open-url', (event, address) => {
+    event.preventDefault()
+    const said = new URLSearchParams(address.startsWith(`${COMES_BACK}?`) ? address.slice(COMES_BACK.length) : ''), pass = said.get(PASS)
+    if (pass) {
+      const lock = said.get(LOCK) ?? '', mine = waiting.get(lock)
+      brought = mine && Date.now() - mine.at < SECRET_LASTS_MIN * 60_000 ? { pass, secret: mine.secret } : 'too-late'
+      waiting.delete(lock)
+    }
+    void app.whenReady().then(() => { openWindow(); if (brought) tell(kakiteWindow(), 'cameBack', null) })
+  })
+}
+export const takePass = () => { const it = brought; brought = null; return it }

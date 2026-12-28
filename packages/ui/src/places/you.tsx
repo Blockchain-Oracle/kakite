@@ -1,5 +1,6 @@
-import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUser, Copy, Ear, Eye, Keyboard, Languages, Pencil, SunMoon, Type, User, Users, Video, Zap, type LucideIcon } from 'lucide-react'
+import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUser, Copy, Download, Ear, Eye, Keyboard, Languages, Pencil, SunMoon, Type, User, Users, Video, Zap, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { GET_IT } from '@kakite/core/mac-app'
 import { device } from '../data/this-device.ts'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Account } from './account.tsx'
@@ -59,6 +60,7 @@ export function You() {
             {parts.filter(({ isHere }) => isHere?.() ?? true).map(({ id: to, name: says, Icon }) => <Go key={to} to={['you', to]} aria-current={to === part?.id ? 'page' : undefined}><Icon size={20} aria-hidden /><span>{says}</span><ChevronRight className="go" size={20} aria-hidden /></Go>)}
           </div>
         ))}
+        {device().app === 'web' && <div><h2>On your computer</h2><a href={GET_IT}><Download size={20} aria-hidden /><span>Get the app</span><ChevronRight className="go" size={19} aria-hidden /></a></div>}
       </nav>
       <section className="pane" data-hidden={isIn ? undefined : ''}>
         <header>

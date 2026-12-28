@@ -36,6 +36,7 @@ export const FAULTS = {
   'wrong-code': { status: 400, says: 'That isn’t the code. Look at the newest email.', again: true },
   'code-too-old': { status: 400, says: 'That code is too old now. I can send a new one.', again: true },
   'code-tries': { status: 400, says: 'Too many tries with that code. I can send a new one.', again: true },
+  'pass-too-old': { status: 400, says: 'I’m not waiting for that any more. Press “Continue in your browser” again.', again: true },
   'email-not-sent': { status: 502, says: 'The email didn’t go out. Try again, or use another way in.', again: true },
 } as const satisfies Record<string, Said>
 

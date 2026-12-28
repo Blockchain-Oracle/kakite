@@ -2,6 +2,7 @@ import { Hand } from 'lucide-react'
 import { useFilms } from '../data/films.ts'
 import { useKind } from '../data/things.ts'
 import { WaitingFilm } from '../frame/kept-films.tsx'
+import { KeepsNew } from '../frame/keeps-new.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { Loading } from '../parts/empty.tsx'
 import { ThingLine } from '../parts/thing.tsx'
@@ -17,6 +18,7 @@ export function Home() {
   return (
     <>
       <header className="head"><h1>{films.length ? <>Waiting for you <small>{films.length}</small></> : 'Nothing’s waiting for you'}</h1></header>
+      <KeepsNew />
       {films.map((film) => <WaitingFilm key={film.id} film={film} keep={keep} />)}
       {loading && <Loading />}
       {!loading && !things.length && !films.length && (

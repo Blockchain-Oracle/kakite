@@ -10,9 +10,13 @@ files:
   - native/out/mac.node
   - build/*.png
   - package.json
+  # Only the web's own pages have these.
+  - '!out/renderer/{signer,get}'
   # Everything the app needs is in "out" already.
   - '!node_modules'
 asarUnpack: ['**/*.node']
+# Their browser opens Kakite again with this, after signing in there.
+protocols: { name: Kakite, schemes: [kakite] }
 # Our own Swift part is built by itself.
 npmRebuild: false
 # Nobody can run something else inside our app, with what our app was allowed.

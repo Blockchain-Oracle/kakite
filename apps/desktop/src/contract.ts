@@ -1,5 +1,6 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
 import type { Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
+import type { Pass } from '@kakite/core/hand-over'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
@@ -111,10 +112,21 @@ export type Asked = {
   keepKey: () => void
   learnKey: (on: boolean) => void
   freeKeys: () => NamedKey[]
+  /** Signing in in their own browser, and what they came back with. */
+  openBrowser: () => void
+  /** They don't want to any more, or came in another way. */
+  stopBrowser: () => void
+  takePass: () => Pass | 'too-late' | null
+  /** A newer Kakite is here, and goes in the next time it starts. */
+  newKakite: () => string | null
+  startAgain: () => void
+  /** After it updated itself, until they've seen it. */
+  whatsNew: () => { says: string; to: string } | null
+  knowsWhatsNew: () => void
 }
 
 /** From the main program to Kakite's own window. */
-export type WindowTells = { go: string; key: KeyNow; pressed: Pressed; /** The key, while they're in here. */ sign: null; types: boolean }
+export type WindowTells = { go: string; key: KeyNow; pressed: Pressed; /** The key, while they're in here. */ sign: null; types: boolean; newKakite: string; /** From the browser. */ cameBack: null }
 
 /** And to the glass. */
 export type GlassTells = { glass: Glass }

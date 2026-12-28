@@ -1,5 +1,6 @@
 // Who's here, and coming in and going out.
 import { Fault } from '@kakite/core/faults'
+import type { Pass } from '@kakite/core/hand-over'
 import type { Me, MeNow, Person } from '@kakite/core/me'
 import { USUAL_WAYS, type SomeWays } from '@kakite/core/ways'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -77,10 +78,12 @@ export async function setWays(client: QueryClient, change: SomeWays) {
 
 export const sendCode = (email: string) => ask('/api/auth/email-otp/send-verification-otp', { method: 'POST', body: { email, type: 'sign-in' } })
 export const signInWithCode = (email: string, otp: string) => ask('/api/auth/sign-in/email-otp', { method: 'POST', body: { email, otp } })
+/** What they came back with from their browser. */
+export const signInWithPass = (pass: Pass) => ask('/api/auth/sign-in/app', { method: 'POST', body: pass })
 
 /** Google and Apple happen on their own page, and come back here. */
 export async function signInWith(provider: 'google' | 'apple') {
-  const back = location.pathname
+  const back = location.pathname + location.search
   const { url } = await ask<{ url: string }>('/api/auth/sign-in/social', { method: 'POST', body: { provider, callbackURL: back, errorCallbackURL: back } })
   location.assign(url)
 }

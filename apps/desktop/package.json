@@ -11,7 +11,8 @@
     "native": "native/build.sh",
     "pages": "node ../../scripts/hands.mjs && electron-vite build",
     "types": "tsc --noEmit",
-    "app": "pnpm native && pnpm pages && electron-builder --mac --dir --publish never"
+    "app": "pnpm native && pnpm pages && electron-builder --mac --dir --publish never",
+    "release": "./release.sh"
   },
   "dependencies": {
     "@kakite/core": "workspace:*",

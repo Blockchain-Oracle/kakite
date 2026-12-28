@@ -16,6 +16,7 @@
     "./last": "./src/data/last.ts",
     "./signing": "./src/data/signing.ts",
     "./told": "./src/data/told.ts",
+    "./which": "./src/data/which.ts",
     "./focus": "./src/parts/focus.ts",
     "./when": "./src/parts/when.ts",
     "./*": "./src/*.tsx"

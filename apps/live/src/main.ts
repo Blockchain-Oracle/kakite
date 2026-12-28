@@ -9,6 +9,7 @@ import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
 import { Client } from 'pg'
 import { WebSocketServer, type WebSocket } from 'ws'
+import { gives } from './give.ts'
 import { welcomeToRoom } from './rooms.ts'
 
 const PORT = Number(process.env.PORT ?? 3401)
@@ -69,6 +70,7 @@ async function listen() {
 }
 
 const web = createServer((request, answer) => {
+  if (gives(request, answer, env.downloads)) return
   const well = request.url === '/health' && listening
   answer.writeHead(well ? 200 : request.url === '/health' ? 503 : 404, { 'content-type': 'application/json' }).end(JSON.stringify({ well, version: env.release }))
 })

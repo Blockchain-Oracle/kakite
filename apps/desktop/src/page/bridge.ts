@@ -22,6 +22,8 @@ export const thisMac: Device = {
   },
   types: { now: () => mac.ask('types'), set: (on) => mac.ask('setTypes', on), hear: (changed) => mac.hear('types', changed) },
   sees: { now: () => mac.ask('sees'), set: (change) => mac.ask('setSees', change), add: () => mac.ask('addNever') },
+  throughBrowser: { open: () => mac.ask('openBrowser'), stop: () => mac.ask('stopBrowser'), hear: (back) => mac.hear('cameBack', back), take: () => mac.ask('takePass') },
+  keepsNew: { waiting: () => mac.ask('newKakite'), hear: (is) => mac.hear('newKakite', is), startAgain: () => mac.ask('startAgain'), news: () => mac.ask('whatsNew'), knows: () => mac.ask('knowsWhatsNew') },
   savePicture: (picture) => mac.ask('saveDrawing', picture),
   openCameraSwitch: () => void mac.ask('openCameraSwitch'),
   hearSign: (sign) => mac.hear('sign', sign),

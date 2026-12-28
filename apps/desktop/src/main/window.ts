@@ -11,8 +11,9 @@ const PAPER = { light: '#ffffff', dark: '#121213' }
 let window: BrowserWindow | undefined
 export const kakiteWindow = () => window
 
-export function openWindow(path = '/home') {
-  if (window) { tell(window, 'go', path); show(window); return }
+/** Without a place it stays where it was, and a new one opens at Home. */
+export function openWindow(path?: string) {
+  if (window) { if (path) tell(window, 'go', path); show(window); return }
   const made = window = new BrowserWindow({
     ...SIZE, show: false, title: 'Kakite', titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 20 },
     backgroundColor: PAPER[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'], webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false },
@@ -20,7 +21,7 @@ export function openWindow(path = '/home') {
   stayInside(made)
   made.once('ready-to-show', () => show(made))
   made.on('closed', () => { window = undefined; app.dock?.hide() })
-  void made.loadURL(pageAt('window', path))
+  void made.loadURL(pageAt('window', path ?? '/home'))
 }
 
 /** It's in the Dock while its window is open, like any other app. */
@@ -32,7 +33,10 @@ function show(it: BrowserWindow) {
   app.focus({ steal: true })
 }
 /** For our own checks: everything works, and nothing comes on the screen. */
-export const quiet = process.argv.includes('--quiet')
+declare const KAKITE_TRY: string
+export const quiet = process.argv.includes('--quiet') || KAKITE_TRY !== ''
+/** An app built only to try an update keeps its things in a folder of its own, also after it has started itself again. */
+if (KAKITE_TRY) app.setPath('userData', KAKITE_TRY)
 
 /** No page of ours ever leads somewhere else. A link to the outside opens in their own browser. */
 export function stayInside({ webContents: page }: BrowserWindow) {

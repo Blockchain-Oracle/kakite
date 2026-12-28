@@ -33,4 +33,4 @@ export function proxy(request: NextRequest) {
   return answer
 }
 
-export const config = { matcher: [{ source: '/((?!api|_next/static|_next/image|hands/|favicon.ico).*)', missing: [{ type: 'header', key: 'next-router-prefetch' }] }] }
+export const config = { matcher: [{ source: '/((?!api|_next/static|_next/image|hands/|mac/|favicon.ico).*)', missing: [{ type: 'header', key: 'next-router-prefetch' }] }] }

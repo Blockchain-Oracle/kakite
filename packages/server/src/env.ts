@@ -15,6 +15,10 @@ export const env = {
   get address() { return get('KAKITE_ADDRESS') ?? 'http://localhost:3400' },
   get liveAddress() { return get('LIVE_ADDRESS') ?? 'ws://localhost:3401' },
   get release() { return get('APP_COMMIT') ?? 'here' },
+  /** The folder with the Mac app in it, for the live program. */
+  get downloads() { return get('DOWNLOADS') },
+  /** Where people's computers fetch it from. */
+  get downloadsAddress() { return get('DOWNLOADS_ADDRESS') ?? `${this.liveAddress.replace(/^ws/, 'http')}/mac` },
   get google() { return pair('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET') },
   get apple() { return pair('APPLE_CLIENT_ID', 'APPLE_CLIENT_SECRET') },
   get resend() { return get('RESEND_API_KEY') },

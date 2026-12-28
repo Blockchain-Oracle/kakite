@@ -1,0 +1,19 @@
+# The app as people get it: a window to drag it out of, and the same app packed for the updater. Built only by release.sh.
+extends: electron-builder.yml
+directories: { output: dist/release }
+artifactName: Kakite-${version}.${ext}
+# Who gets which version is said by our own server, in packages/server/src/mac-app.ts.
+publish: null
+mac:
+  target: [dmg, zip]
+# The page /get/next draws this very window. What changes here changes there.
+dmg:
+  title: Kakite
+  background: build/disk.png
+  window: { width: 540, height: 340 }
+  iconSize: 96
+  iconTextSize: 14
+  contents:
+    - { x: 152, y: 150, type: file }
+    - { x: 388, y: 150, type: link, path: /Applications }
+  writeUpdateInfo: false

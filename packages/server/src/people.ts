@@ -12,6 +12,7 @@ import { db } from './db/index.ts'
 import { askedTooOften } from './asks.ts'
 import { accounts, asks, codes, deleted, people, sessions, things } from './db/schema.ts'
 import { env } from './env.ts'
+import { handOver, MAKE_PASS, USE_PASS } from './hand-over.ts'
 import { moveThings, tellDevices } from './things.ts'
 
 const MINUTE = 60, HOUR = 60 * MINUTE, DAY = 24 * HOUR
@@ -36,7 +37,7 @@ const sayIfNotSent = createAuthMiddleware(async ({ request }) => {
 })
 
 /** Better Auth opens many more doors, for passwords and changing emails. We have neither, so from outside only these exist. */
-const DOORS = ['/sign-in/anonymous', SEND_CODE, '/sign-in/email-otp', '/sign-in/social', '/sign-out']
+const DOORS = ['/sign-in/anonymous', SEND_CODE, '/sign-in/email-otp', '/sign-in/social', '/sign-out', MAKE_PASS, USE_PASS]
 const BACK_FROM_GOOGLE = '/callback/'
 
 /** Asked before a new code is made, so the last one that was sent still works. */
@@ -60,13 +61,14 @@ const makeAuth = ({ sendCode }: Mail) => betterAuth({
   databaseHooks: { session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null } }) } } },
   rateLimit: {
     enabled: true, storage: 'database', ...ASKS.rest,
-    customRules: { [SEND_CODE]: ASKS.codes, '/sign-in/email-otp': ASKS.tries, '/sign-in/anonymous': ASKS.guests },
+    customRules: { [SEND_CODE]: ASKS.codes, '/sign-in/email-otp': ASKS.tries, [USE_PASS]: ASKS.tries, '/sign-in/anonymous': ASKS.guests },
   },
   socialProviders: { ...(env.google && { google: { ...env.google, prompt: 'select_account' as const } }), ...(env.apple && { apple: env.apple }) },
   // Its messages can hold an email, or what was asked of the database. What it's called is enough to find it.
   logger: { log: (level, message) => { if (level === 'error') console.error('sign-in', message.split(/[:\n]/)[0]) } },
   hooks: { before: atTheDoor, after: sayIfNotSent },
   plugins: [
+    handOver(),
     anonymous({ generateName: () => 'Guest', onLinkAccount: async ({ anonymousUser, newUser }) => { await moveThings(anonymousUser.user.id, newUser.user.id) } }),
     emailOTP({
       otpLength: CODE_LENGTH, expiresIn: CODE_LASTS, allowedAttempts: CODE_TRIES, storeOTP: 'hashed',

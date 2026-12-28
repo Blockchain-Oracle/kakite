@@ -11,3 +11,6 @@ composer="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executab
 for scale in 1 2; do
   "$composer" Kakite.icon --export-image --output-file "drag$([[ $scale == 2 ]] && echo @2x).png" --platform macOS --rendition Default --width 64 --height 64 --scale $scale > /dev/null
 done
+# The same one for the page that says what to press, and the arrow behind the window that opens after the download.
+"$composer" Kakite.icon --export-image --output-file ../../web/public/get/kakite.png --platform macOS --rendition Default --width 192 --height 192 --scale 1 > /dev/null
+for scale in 1 2; do rsvg-convert --zoom $scale -o "disk$([[ $scale == 2 ]] && echo @2x).png" disk.svg; done
