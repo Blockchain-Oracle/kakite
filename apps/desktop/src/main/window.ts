@@ -1,0 +1,41 @@
+// Kakite's own window: the same five places as on the web. It's made when it's opened, and gone when it's closed.
+import { app, BrowserWindow, nativeTheme, shell } from 'electron'
+import { isOurs, pageAt } from './pages.ts'
+import { preload } from './preload.ts'
+import { tell } from './tell.ts'
+
+const SIZE = { width: 1160, height: 800, minWidth: 760, minHeight: 560 }
+/** The page's own white and black, so nothing flashes before it's drawn. */
+const PAPER = { light: '#ffffff', dark: '#121213' }
+
+let window: BrowserWindow | undefined
+export const kakiteWindow = () => window
+
+export function openWindow(path = '/home') {
+  if (window) { tell(window, 'go', path); show(window); return }
+  const made = window = new BrowserWindow({
+    ...SIZE, show: false, title: 'Kakite', titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 20 },
+    backgroundColor: PAPER[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'], webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false },
+  })
+  stayInside(made)
+  made.once('ready-to-show', () => show(made))
+  made.on('closed', () => { window = undefined; app.dock?.hide() })
+  void made.loadURL(pageAt('window', path))
+}
+
+/** It's in the Dock while its window is open, like any other app. */
+function show(it: BrowserWindow) {
+  if (quiet) return
+  void app.dock?.show()
+  if (it.isMinimized()) it.restore()
+  it.show()
+  app.focus({ steal: true })
+}
+/** For our own checks: everything works, and nothing comes on the screen. */
+export const quiet = process.argv.includes('--quiet')
+
+/** No page of ours ever leads somewhere else. A link to the outside opens in their own browser. */
+export function stayInside({ webContents: page }: BrowserWindow) {
+  page.on('will-navigate', (going) => { if (!isOurs(going.url)) going.preventDefault() })
+  page.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) void shell.openExternal(url); return { action: 'deny' } })
+}

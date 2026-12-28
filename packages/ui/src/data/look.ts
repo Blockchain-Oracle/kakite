@@ -23,5 +23,12 @@ export function setLook(change: Partial<Look>) {
   hearing.forEach((tell) => tell())
 }
 
+/** Before the first drawing, for an app that has no page of its own to do it in. */
+export const wearSaved = () => wear((now ??= saved()))
+
+/** Changed in another tab, or in the app's other window. */
+const changedElsewhere = ({ key }: StorageEvent) => { if (key === LOOK_NAME || key === null) { wear((now = saved())); hearing.forEach((tell) => tell()) } }
+if (typeof window !== 'undefined') window.addEventListener('storage', changedElsewhere)
+
 const hear = (tell: () => void) => { hearing.add(tell); return () => { hearing.delete(tell) } }
 export const useLook = () => useSyncExternalStore(hear, () => (now ??= saved()), () => USUAL_LOOK)

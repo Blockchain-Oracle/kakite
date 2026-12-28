@@ -2,18 +2,19 @@
 :root {
   color-scheme: light dark;
 
-  /* yours */
-  --page: light-dark(#fff, #1b1d23);
-  --card: light-dark(#fff, #24272f);
-  --plain: light-dark(#eeeff3, #30343e);
-  --hover: light-dark(#f5f6f9, #262931);
-  --line: light-dark(#e4e5ea, #363a45);
-  --ink: light-dark(#14151a, #f3f4f7);
-  --mid: light-dark(#3b3e48, #d3d6de);
-  --soft: light-dark(#5d6270, #a9adb9);
-  --on-ink: light-dark(#fff, #14151a);
+  /* yours. The dark has no tint, and stays one step above Kakite, so Kakite is still the darkest thing there. */
+  --page: light-dark(#fff, #121213);
+  --card: light-dark(#fff, #1b1b1d);
+  --plain: light-dark(#eeeff3, #2a2a2d);
+  --hover: light-dark(#f5f6f9, #202023);
+  --line: light-dark(#e4e5ea, #2f2f33);
+  --ink: light-dark(#14151a, #f4f4f6);
+  --mid: light-dark(#3b3e48, #d6d6da);
+  --soft: light-dark(#5d6270, #a8a8af);
+  --on-ink: light-dark(#fff, #121213);
   --trouble: light-dark(#b3261e, #ff9d92);
-  --field-edge: #8a8f9d;
+  --field-edge: light-dark(#8a8f9d, #7d7d86);
+  --key-side: light-dark(#d3d6df, #46464c);
   --edge: light-dark(rgb(20 24 50 / 0.1), rgb(255 255 255 / 0.1));
   --lift: 0 0 0 1px var(--edge), 0 24px 44px -26px light-dark(rgb(24 28 66 / 0.5), transparent);
   --behind: rgb(16 18 36 / 0.5);
@@ -30,7 +31,7 @@
   --lit: #d5f53b;
   --lit-hover: #e2ff55;
   --on-lit: #14151a;
-  --black-edge: light-dark(transparent, rgb(255 255 255 / 0.16));
+  --black-edge: light-dark(transparent, rgb(255 255 255 / 0.2));
 
   --font: 'Google Sans Flex Variable', system-ui, sans-serif;
 

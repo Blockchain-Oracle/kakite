@@ -1,4 +1,4 @@
-const BROWSERS: [RegExp, string][] = [[/Edg/, 'Edge'], [/OPR/, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]
+const BROWSERS: [RegExp, string][] = [[/Kakite\//, 'Kakite'], [/Edg/, 'Edge'], [/OPR/, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]
 type Device = { looks: RegExp; name: string; kind: 'phone' | 'computer'; /** Behind "Chrome on". */ on: string }
 const DEVICES: Device[] = [
   { looks: /iPhone/, name: 'iPhone', kind: 'phone', on: 'an iPhone' },

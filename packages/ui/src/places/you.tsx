@@ -1,5 +1,6 @@
-import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUser, Copy, Ear, Eye, Languages, Pencil, SunMoon, Type, User, Users, Video, Zap, type LucideIcon } from 'lucide-react'
+import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUser, Copy, Ear, Eye, Keyboard, Languages, Pencil, SunMoon, Type, User, Users, Video, Zap, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { device } from '../data/this-device.ts'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Account } from './account.tsx'
 import { CameraPart } from './camera.tsx'
@@ -7,8 +8,9 @@ import { Looks } from './looks.tsx'
 import { NotYet } from './not-yet.tsx'
 import { PhoneCamera } from './phone-camera.tsx'
 import { Writing } from './writing.tsx'
+import { YourKey } from './your-key.tsx'
 
-type Part = { id: string; name: string; Icon: LucideIcon; page: ReactNode }
+type Part = { id: string; name: string; Icon: LucideIcon; page: ReactNode; /** Not on every device. */ isHere?: () => boolean }
 const later = (id: string, name: string, Icon: LucideIcon): Part => ({ id, name, Icon, page: <NotYet /> })
 
 const GROUPS: [string, Part[]][] = [
@@ -22,6 +24,7 @@ const GROUPS: [string, Part[]][] = [
   ['Signing', [
     later('signer', 'The signer', User),
     { id: 'camera', name: 'Your camera', Icon: Video, page: <CameraPart /> },
+    { id: 'key', name: 'Your key', Icon: Keyboard, page: <YourKey />, isHere: () => Boolean(device().key) },
     { id: 'writing', name: 'How I write', Icon: Pencil, page: <Writing /> },
     later('sounds', 'Sounds and calls', Ear),
     later('languages', 'Languages', Languages),
@@ -41,7 +44,7 @@ const OPENS_FIRST = 'account'
 
 export function You() {
   const { inside } = useWhere(), [id = OPENS_FIRST] = inside, isIn = inside.length > 0
-  const part = PARTS.find((one) => one.id === id), further = inside.length > 1, open = further ? FURTHER[inside.join('/')] : part
+  const part = PARTS.find((one) => one.id === id && (one.isHere?.() ?? true)), further = inside.length > 1, open = further ? FURTHER[inside.join('/')] : part
   return (
     <div className="you">
       <nav className="groups" aria-label="You" data-hidden={isIn ? '' : undefined}>
@@ -49,7 +52,7 @@ export function You() {
         {GROUPS.map(([name, parts]) => (
           <div key={name}>
             <h2>{name}</h2>
-            {parts.map(({ id: to, name: says, Icon }) => <Go key={to} to={['you', to]} aria-current={to === part?.id ? 'page' : undefined}><Icon size={20} aria-hidden /><span>{says}</span><ChevronRight className="go" size={20} aria-hidden /></Go>)}
+            {parts.filter(({ isHere }) => isHere?.() ?? true).map(({ id: to, name: says, Icon }) => <Go key={to} to={['you', to]} aria-current={to === part?.id ? 'page' : undefined}><Icon size={20} aria-hidden /><span>{says}</span><ChevronRight className="go" size={20} aria-hidden /></Go>)}
           </div>
         ))}
       </nav>

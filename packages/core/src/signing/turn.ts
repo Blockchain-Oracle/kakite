@@ -61,8 +61,11 @@ const TRY_LINE_AGAIN_MS = 4_000, MOST_LINE_TRIES = 4
 const USUAL = { signing: false, blind: false, busy: false, weak: false, lastMinute: false, instead: false }
 const together = (words: (string | undefined)[]) => words.filter(Boolean).join(' ')
 
-/** Nothing happens until `begin`. `hand` is the one they sign with. */
-export function newTurn({ server, camera: wanted, hand = 'right' }: { server: LineServer; camera?: string | undefined; hand?: Side | undefined }) {
+/**
+ * Nothing happens until `begin`. `hand` is the one they sign with. `waits` when they may not sign at all: there are only two live places for
+ * everybody, so none is taken before their hands come up. What they sign until it's there is played to it a little later.
+ */
+export function newTurn({ server, camera: wanted, hand = 'right', waits = false }: { server: LineServer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean }) {
   const parts: Part[] = []
   let now: TurnNow = { phase: 'opening', words: '', ...USUAL }
   const listeners = new Set<() => void>()
@@ -122,10 +125,12 @@ export function newTurn({ server, camera: wanted, hand = 'right' }: { server: Li
         },
       })
     }
-    callLine()
+    let isCalled = !waits
+    if (isCalled) callLine()
 
     const open = (from: number) => {
       const sentence: Sentence = { from }
+      if (!isCalled) { isCalled = true; callLine() }
       mine.sentences.push(sentence)
       sent.signing(from)
       // No line at all: it's in the film.

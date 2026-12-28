@@ -1,0 +1,20 @@
+// Kakite over whatever you're doing. It comes down from the top edge, and it's gone when you've finished.
+import '@kakite/ui/look.css'
+import './over.css'
+import { Data } from '@kakite/ui/data/provider'
+import { thisIs } from '@kakite/ui/device'
+import { MovingContext } from '@kakite/ui/frame/where'
+import { wearSaved } from '@kakite/ui/wear'
+import { createRoot } from 'react-dom/client'
+import { mac, thisMac } from './bridge.ts'
+import { Over } from './over/over.tsx'
+
+thisIs(thisMac)
+wearSaved()
+// It hangs over other people's colours, so it's always the black one, with the edge that shows on black.
+document.documentElement.dataset.theme = 'dark'
+
+/** There's nowhere to go in here. Every place is in Kakite's own window. */
+const elsewhere = { path: '/home', go: (path: string) => void mac.ask('open', path) }
+
+createRoot(document.getElementById('page')!).render(<Data><MovingContext value={elsewhere}><Over /></MovingContext></Data>)

@@ -1,0 +1,38 @@
+# Never change this: the Mac ties what people allowed to it.
+appId: dev.blockchainoracle.signing
+productName: Kakite
+# The one that's here already, instead of fetching it again.
+electronDist: node_modules/electron/dist
+electronLanguages: [en]
+directories: { output: dist, buildResources: build }
+files:
+  - out/**
+  - native/out/mac.node
+  - build/*.png
+  - package.json
+  # Everything the app needs is in "out" already.
+  - '!node_modules'
+asarUnpack: ['**/*.node']
+# Our own Swift part is built by itself.
+npmRebuild: false
+# Nobody can run something else inside our app, with what our app was allowed.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+mac:
+  category: public.app-category.productivity
+  icon: build/Kakite.icon
+  minimumSystemVersion: '14.2'
+  hardenedRuntime: true
+  entitlements: build/entitlements.plist
+  entitlementsInherit: build/entitlements.plist
+  # Apple looks at it when it's given to people, and not for a try on this computer.
+  notarize: false
+  extendInfo:
+    # In the Dock only while its window is open.
+    LSUIElement: true
+    NSCameraUsageDescription: Kakite sees you sign. The camera is on only while you sign.

@@ -7,6 +7,13 @@
     "./look": "./src/data/look-before.ts",
     "./ask": "./src/data/ask.ts",
     "./me": "./src/data/me.ts",
+    "./device": "./src/data/this-device.ts",
+    "./things": "./src/data/things.ts",
+    "./wear": "./src/data/look.ts",
+    "./live": "./src/data/live.ts",
+    "./phone": "./src/data/phone.ts",
+    "./signing": "./src/data/signing.ts",
+    "./focus": "./src/parts/focus.ts",
     "./when": "./src/parts/when.ts",
     "./*": "./src/*.tsx"
   },

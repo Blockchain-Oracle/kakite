@@ -1,0 +1,33 @@
+// The little this Mac remembers about itself. What belongs to a person is on our server, and in the pages' own store.
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Key } from '@kakite/core/device'
+import { app } from 'electron'
+
+/** ⌥ and Space. */
+const FIRST_KEY: Key = { code: 49, with: 2048 }
+
+type Kept = {
+  key: Key
+  /** They want Kakite to write in their apps. Until then the Mac isn't even asked. */
+  types: boolean
+  /** Another app that opened with the same key, and how often. Once can be chance. */
+  also?: { app: string; times: number } | undefined
+  /** They know that, and keep it. */
+  keepsKey?: boolean | undefined
+}
+
+const file = () => join(app.getPath('userData'), 'this-mac.json')
+let now: Kept | undefined
+
+function saved(): Kept {
+  const usual: Kept = { key: FIRST_KEY, types: false }
+  try { return { ...usual, ...JSON.parse(readFileSync(file(), 'utf8')) } } catch { return usual }
+}
+export const kept = () => (now ??= saved())
+export function keep(change: Partial<Kept>) {
+  now = { ...kept(), ...change }
+  // Beside it first, so losing power halfway never leaves half a file.
+  writeFileSync(`${file()}.new`, JSON.stringify(now))
+  renameSync(`${file()}.new`, file())
+}

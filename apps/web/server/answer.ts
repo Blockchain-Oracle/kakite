@@ -1,4 +1,5 @@
 // Every request from every app goes through here: who's asking, then the work, then an answer or a fault with its code.
+import { FROM, isUnderstood, TOO_OLD } from '@kakite/core/device'
 import { Fault, whoseIs } from '@kakite/core/faults'
 import { FOR } from '@kakite/core/me'
 import { env } from '@kakite/server/env'
@@ -24,6 +25,7 @@ function fromUs(request: Request) {
 
 async function run(request: Request, { params }: Place, work: (asked: Asked) => Promise<unknown>) {
   try {
+    if (!isUnderstood(request.headers.get(FROM))) throw new Fault(TOO_OLD)
     fromUs(request)
     const found = await work({ request, who: await whoIs(auth(), request.headers), at: await params })
     return found instanceof Response ? found : Response.json(found ?? {}, { headers: NEVER_KEPT })

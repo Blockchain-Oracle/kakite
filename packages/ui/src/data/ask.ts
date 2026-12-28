@@ -1,6 +1,8 @@
 // The one way the app asks our server for anything. It gives back what it asked for, or a Fault with words a person can read.
+import { FROM, fromApp } from '@kakite/core/device'
 import { Fault, isFaultCode, type FaultCode } from '@kakite/core/faults'
 import { FOR } from '@kakite/core/me'
+import { device } from './this-device.ts'
 
 const TOO_LONG_MS = 20_000
 /** The sign-in library has its own names for these. */
@@ -22,7 +24,7 @@ type Asking = {
 }
 
 export async function ask<T>(path: string, { method = 'GET', body, file, as, last = false, within = TOO_LONG_MS }: Asking = {}): Promise<T> {
-  const answer = await reach(path, { method, headers: { ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.timeout(within) })
+  const answer = await reach(path, { method, headers: { [FROM]: fromApp(device().app), ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.timeout(within) })
   if (!answer.ok) throw new Fault(await whatWentWrong(answer))
   return answer.json() as Promise<T>
 }

@@ -94,7 +94,7 @@ export function Kept({ note, typed, making, signed, person, enter, done }: Props
         {why && !busy && <p className="fine">{FAULTS[why].says}</p>}
         {second === 'looking' && <p className="fine">I’m looking again. About half a minute.</p>}
         {second === 'same' && !busy && <p className="fine">I looked again, and it says the same.</p>}
-        {written?.is === 'more' && !busy && <p className="fine">I can’t do that yet, so I kept it.</p>}
+        {(written?.is === 'more' || written?.is === 'last') && !busy && <p className="fine">I can’t do that yet, so I kept it.</p>}
         {written && written.left.length > 0 && !isAsSigned && <p className="fine">I left out: {written.left.map(asWritten).join(', ')}.</p>}
         {!busy && (
           <div className="gap">

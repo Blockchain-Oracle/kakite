@@ -1,0 +1,78 @@
+// The one door between JavaScript and Swift: a name and JSON in, JSON out, always off the main thread. And news, the other way.
+// Nothing else here knows about Node, so this can become a separate helper without being written again.
+import AppKit
+
+private struct Asked: Decodable { let app: pid_t; let asking: Bool }
+private enum BridgeError: Error { case unknownCall }
+
+private func answer(_ name: String, _ input: Data) throws -> Data {
+  let encoder = JSONEncoder()
+  func asked<Request: Decodable>(_ type: Request.Type) throws -> Request { try JSONDecoder().decode(type, from: input) }
+
+  switch name {
+  case "where": return try encoder.encode(whereTheyAre(mayLook: asked(Bool.self)))
+  case "put": return try encoder.encode(put(asked(Words.self)))
+  case "copy":
+    let words = try asked(String.self)
+    onMain { copy(words) }
+    return try encoder.encode(true)
+  case "mayType":
+    let request = try asked(Asked.self)
+    return try encoder.encode(mayType(into: request.app, asking: request.asking))
+  case "keys":
+    let wanted = try asked([Key].self)
+    return try encoder.encode(onMain { Keys.shared.listen(for: wanted) })
+  case "learnKey":
+    let isOn = try asked(Bool.self)
+    onMain { Keys.shared.learn(isOn) }
+    return try encoder.encode(true)
+  case "nameKeys":
+    let from = try asked([Key].self)
+    return try encoder.encode(onMain { from.map(NamedKey.init) })
+  case "clicks":
+    let isOn = try asked(Bool.self)
+    onMain { Clicks.shared.watch(isOn) }
+    return try encoder.encode(true)
+  case "housings": return try encoder.encode(onMain { housings() })
+  case "keepInBackground":
+    let view = try asked(UInt.self)
+    return try encoder.encode(onMain { keepInBackground(windowOf: view) })
+  default: throw BridgeError.unknownCall
+  }
+}
+
+/// The caller frees the answer. Nil means the call failed.
+@_cdecl("mac_call")
+public func macCall(_ name: UnsafePointer<CChar>, _ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+  autoreleasepool {
+    guard let output = try? answer(String(cString: name), Data(bytes: input, count: strlen(input))) else { return nil }
+    return strdup(String(decoding: output, as: UTF8.self))
+  }
+}
+
+/* ---- news ---- */
+
+enum News: Encodable {
+  /// A key of ours went down, or came up again.
+  case key(name: String, isDown: Bool)
+  /// They're choosing a new key, and pressed this.
+  case learned(key: NamedKey)
+  /// Another app opened something right after our key.
+  case also(app: String)
+  case click
+}
+
+private nonisolated(unsafe) var teller: (@convention(c) (UnsafePointer<CChar>) -> Void)?
+
+/// Called once, before anything here can happen.
+@_cdecl("mac_listen")
+public func macListen(_ tell: @escaping @convention(c) (UnsafePointer<CChar>) -> Void) { teller = tell }
+
+func tell(_ news: News) {
+  guard let teller, let json = try? JSONEncoder().encode(news) else { return }
+  String(decoding: json, as: UTF8.self).withCString(teller)
+}
+
+func onMain<Value: Sendable>(_ work: @MainActor () -> Value) -> Value {
+  DispatchQueue.main.sync { MainActor.assumeIsolated(work) }
+}

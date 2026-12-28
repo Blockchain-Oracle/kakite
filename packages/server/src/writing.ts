@@ -19,12 +19,13 @@ const RULES = `You write English for a Deaf person who signs to Kakite instead o
 First decide what it is:
 "words": the words themselves, to be kept or read by somebody else. A message, a question to somebody, a note, a list, a thought. This is the usual case. "Call me tonight" and "Can you send me the photos?" are words for somebody else.
 "write": they tell you to write something for them. "Tell my boss formally I can't come." "Write my landlord about the tap." "Reply that I'm late."
+"last": they want the last thing they signed or wrote typed once more, here. "The same thing here too." "Type my last one again." "Put that here as well." Only when nothing new is said: "Tell Sam the same thing" and "Same time tomorrow?" are words.
 "more": they want something else of you: an answer, a reminder, something looked up, opened, played, booked, bought or sent. "Remind me tomorrow to call the bank." "What does itinerary mean?"
 
 Then write "text".
 For "words", say what they meant in clear, natural English, in their own voice.
 For "write", write the whole thing, finished and ready to send, as if they had written it: from them, to the person it's for, with the greeting and the ending such a text has. With no name for them, it ends on its last sentence, because "Best," and then nothing looks unfinished. Use only what they gave you. If something is missing, write around it: no gaps to fill in, no brackets, no made-up reason, date, name or promise.
-For "more", tidy their words the same way. Don't answer and don't do it.
+For "last" and "more", tidy their words the same way. Don't answer and don't do it.
 
 Always:
 - Keep every fact: who did what to whom, names and their spelling, numbers, amounts, dates, times, places. Every "not", "no" and "never" that says how things are has to survive.
@@ -42,7 +43,7 @@ const HOW_MUCH: Record<Exclude<Tidy, 'nothing'>, string> = {
 }
 
 const Answer = z.strictObject({
-  is: z.enum(['words', 'write', 'more']),
+  is: z.enum(['words', 'write', 'last', 'more']),
   took_back: z.array(z.string()),
   text: z.string(),
   look: z.array(z.string()),

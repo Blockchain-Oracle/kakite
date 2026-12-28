@@ -34,15 +34,17 @@ export function useNewSquare() {
   return { room, why: error && !isFetching ? asFault(error) : undefined, again: () => void refetch() }
 }
 
-/** Open while the phone is your camera, or the square is shown, and this page is in front of you. */
+/** Open while the phone is your camera, or the square is shown, and this page is in front of you. A phone looks at one window at a time, so another one gets it back when you go to it. */
 export function useKeepPhone() {
   const client = useQueryClient(), { id, phone } = useCamera(), isInFront = useInFront(), shown = onTheSquare.useNow()
   const room = isInFront ? (shown ?? (id === PHONE_CAMERA ? phone?.room : undefined)) : undefined
   useEffect(() => {
     if (!room) return
-    found.set({ state: 'looking' })
-    const way = findPhone({ room, computer: thisDevice(), way: async () => ask<ComputerWay>(ADDRESS, { method: 'POST', as: await myself(client) }), changed: found.set })
-    return () => { way.close(); found.set(undefined) }
+    const open = () => { found.set({ state: 'looking' }); return findPhone({ room, computer: thisDevice(), way: async () => ask<ComputerWay>(ADDRESS, { method: 'POST', as: await myself(client) }), changed: found.set }) }
+    let way = open()
+    const mine = () => { if (found.now()?.state === 'elsewhere') { way.close(); way = open() } }
+    window.addEventListener('focus', mine)
+    return () => { window.removeEventListener('focus', mine); way.close(); found.set(undefined) }
   }, [client, room])
 }
 

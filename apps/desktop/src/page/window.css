@@ -1,0 +1,5 @@
+/* The Mac's three buttons are in the corner, and an empty strip at the top moves the window. */
+#page { height: 100%; }
+.places { padding-top: 58px; }
+.kakite::before { content: ''; position: fixed; z-index: 5; inset: 0 0 auto; height: 34px; -webkit-app-region: drag; }
+.kakite main, .places a, .shape, .enter .skip { -webkit-app-region: no-drag; }

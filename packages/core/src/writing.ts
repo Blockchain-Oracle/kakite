@@ -12,8 +12,8 @@ export const ToWrite = z.strictObject({ words: z.string().trim().min(1).max(MOST
 export type ToWrite = z.infer<typeof ToWrite>
 
 export type Written = {
-  /** `words`: what they said, tidied. `write`: they asked for something to be written, and here it is. `more`: they want something else than writing. */
-  is: 'words' | 'write' | 'more'
+  /** `words`: what they said, tidied. `write`: they asked for something to be written, and here it is. `last`: they want the last thing they made put in once more. `more`: they want something else than writing. */
+  is: 'words' | 'write' | 'last' | 'more'
   words: string
   /** Parts of it to look at once more. */
   look: string[]

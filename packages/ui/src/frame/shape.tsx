@@ -1,9 +1,10 @@
 // Kakite itself: the black shape. It asks, it answers, and it grows for what it has to say.
 import { Hand } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Reply } from '../parts/reply.tsx'
 import { setCamera } from '../data/signing.ts'
+import { device } from '../data/this-device.ts'
 import { useKeep } from './keep.tsx'
 import { ShapeContext, USUAL, WordsContext, type Ask, type SignFor } from './shape-context.ts'
 import { Signing, type Signed } from './signing.tsx'
@@ -55,6 +56,10 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     setSigning(undefined)
     if (signing?.byWave && startedByMistake()) setAnswer(<WavesTooEasily leave={() => setAnswer(null)} />)
   }
+
+  // The key that works everywhere. The first press starts, and the next one says "I'm done", like Enter.
+  const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else { setAnswer(null); setSigning({}) } })
+  useEffect(() => device().hearSign?.(() => byKey()), [])
 
   const answered = Boolean(answer) && !signing
   useEffect(() => {

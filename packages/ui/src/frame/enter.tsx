@@ -6,6 +6,7 @@ import { createContext, use, useRef, useState, type FormEvent, type ReactNode } 
 import { asFault } from '@kakite/core/faults'
 import { askAgain, forgetHere, sendCode, signInWith, signInWithCode, signOut, useMe } from '../data/me.ts'
 import { lookAgain, useThings } from '../data/things.ts'
+import { device } from '../data/this-device.ts'
 import { Button } from '../parts/button.tsx'
 import { typeHere, useComeBack } from '../parts/focus.ts'
 import { ThingLine } from '../parts/thing.tsx'
@@ -60,6 +61,8 @@ const SHOWN = 3
 function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (email: string) => void; sent: () => void; close: () => void }) {
   const client = useQueryClient()
   const { data: me } = useMe()
+  // Google and Apple only sign people in on a page in a real browser. In an app it's the code, until there's a way back from there.
+  const ways = device().app === 'web' ? me?.ways : undefined
   const { things } = useThings()
   const { busy, wrong, run } = useWork()
   const [sure, setSure] = useState(false)
@@ -81,10 +84,10 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
         )}
       </section>
       <section className="ways">
-        {me?.ways.google && <button type="button" className="way" disabled={Boolean(busy)} onClick={() => run('google', () => signInWith('google'))}><Google />Continue with Google</button>}
-        {me?.ways.apple && <button type="button" className="way" disabled={Boolean(busy)} onClick={() => run('apple', () => signInWith('apple'))}><Apple />Continue with Apple</button>}
+        {ways?.google && <button type="button" className="way" disabled={Boolean(busy)} onClick={() => run('google', () => signInWith('google'))}><Google />Continue with Google</button>}
+        {ways?.apple && <button type="button" className="way" disabled={Boolean(busy)} onClick={() => run('apple', () => signInWith('apple'))}><Apple />Continue with Apple</button>}
         <form className="ways" onSubmit={send}>
-          <label className="field">{me?.ways.google || me?.ways.apple ? 'Or a code by email' : 'Your email'}
+          <label className="field">{ways?.google || ways?.apple ? 'Or a code by email' : 'Your email'}
             <input type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={(typed) => setEmail(typed.target.value)} />
           </label>
           <Button type="submit" busy={busy === 'code'} disabled={Boolean(busy)}>Send me a code</Button>

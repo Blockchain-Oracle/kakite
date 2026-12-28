@@ -9,6 +9,7 @@ import { Keyboard, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
 import { useMe } from '../data/me.ts'
+import { device } from '../data/this-device.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
 import { Reply } from '../parts/reply.tsx'
 import { Trace } from '../parts/trace.tsx'
@@ -29,6 +30,10 @@ type Props = {
   got: (words: string, signed: Signed) => void
   close: () => void
   type: () => void
+  /** It stayed on after the last thing. When nobody signs, it goes without a word. */
+  stays?: boolean
+  /** Their hands came up for the first time. */
+  began?: () => void
 }
 
 export function Signing(props: Props) {
@@ -71,10 +76,10 @@ function UsedUp({ until, type }: { until: string | undefined; type: () => void }
 }
 
 /** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
-function useTurn() {
+function useTurn(waits: boolean) {
   const client = useQueryClient()
   const person = useMe().data?.person?.id
-  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), camera: id, hand }) })
+  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), camera: id, hand, waits }) })
   const given = useRef(false)
   const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
   useEffect(() => {
@@ -102,9 +107,9 @@ const signedOf = (client: QueryClient, turn: Turn): Signed => ({
   },
 })
 
-function Watching({ says = 'Watching you sign', got, close, type, again }: Props & { again: () => void }) {
+function Watching({ says = 'Watching you sign', got, close, type, again, stays = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()
-  const { turn, given } = useTurn()
+  const { turn, given } = useTurn(stays)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const { phase } = now
 
@@ -118,6 +123,14 @@ function Watching({ says = 'Watching you sign', got, close, type, again }: Props
     return () => clearTimeout(over)
   }, [phase, close])
 
+  const [hasBegun, setHasBegun] = useState(false), begins = useEffectEvent(() => began?.())
+  if (now.signing && !hasBegun) setHasBegun(true)
+  useEffect(() => { if (hasBegun) begins() }, [hasBegun])
+
+  const isIdle = stays && phase === 'nothing'
+  const leave = useEffectEvent(close)
+  useEffect(() => { if (isIdle) leave() }, [isIdle])
+
   const stop = useEffectEvent(() => { if (turn.signed && phase !== 'stopped') turn.stop(); else close() })
   useEffect(() => {
     const keys = (press: KeyboardEvent) => {
@@ -130,17 +143,18 @@ function Watching({ says = 'Watching you sign', got, close, type, again }: Props
   }, [turn])
 
   if (phase === 'failed') return <NoCamera now={now} again={again} type={type} />
+  if (isIdle) return null
   if (phase === 'nothing') return <Nothing again={again} type={type} />
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
   if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
-  const reading = phase === 'reading' || phase === 'read'
+  const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && !now.help
   return (
     <>
-      <div className="you-here" data-waiting={now.picture ? undefined : ''}>
+      <div className="you-here" data-now={reading ? 'reading' : isWaiting ? 'waiting' : 'watching'} data-empty={now.picture ? undefined : ''}>
         {now.picture && <Shown key={now.picture.tagName} picture={now.picture} />}
-        {!reading && <button type="button" className="over type" aria-label="Type instead" onClick={type}><Keyboard size={21} aria-hidden /></button>}
-        <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
       </div>
+      {!reading && <button type="button" className="over type" aria-label="Type instead" onClick={type}><Keyboard size={21} aria-hidden /></button>}
+      <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
       <div className={reading ? 'watch reading' : 'watch'}>
         {reading && <Trace moves={turn.moves} />}
         <div role="status"><Says now={now} usual={says} /></div>
@@ -208,7 +222,7 @@ function useOtherCamera() {
 }
 
 function NoCamera({ now: { fault }, again, type }: { now: TurnNow; again: () => void; type: () => void }) {
-  const [shown, setShown] = useState(false)
+  const [shown, setShown] = useState(false), { openCameraSwitch: openSwitch } = device()
   const other = useOtherCamera()
   const typing = <button type="button" className="dark" onClick={type}>Type</button>
   const { code, says } = fault ?? { code: 'broke' as const, says: '' }
@@ -225,9 +239,9 @@ function NoCamera({ now: { fault }, again, type }: { now: TurnNow; again: () => 
   if (code === 'cant-film') return <Reply more={<div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>}>{says}</Reply>
   return (
     <Reply more={<>
-      {shown && <p className="fine">Press the sign beside the address, at the top, and switch the camera on.</p>}
+      {shown && <p className="fine">{openSwitch ? 'Switch Kakite on in that list.' : 'Press the sign beside the address, at the top, and switch the camera on.'}</p>}
       <div className="gap">
-        {code === 'camera-off' && !shown ? <button type="button" className="dark white" onClick={() => setShown(true)}>Show me the switch</button> : <button type="button" className="dark white" onClick={again}>Try again</button>}
+        {code === 'camera-off' && !shown ? <button type="button" className="dark white" onClick={() => { setShown(true); openSwitch?.() }}>Show me the switch</button> : <button type="button" className="dark white" onClick={again}>Try again</button>}
         {code !== 'camera-off' && other && <button type="button" className="dark" onClick={() => { setCamera({ id: other.id }); again() }}>Another camera</button>}
         {typing}
       </div>

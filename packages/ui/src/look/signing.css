@@ -3,16 +3,17 @@
 .shape.signing .shape-in { padding-bottom: 14px; }
 .shape.signing .reply { padding-top: 22px; }
 .you-here { position: relative; min-height: 200px; margin: 8px 8px 0; border-radius: 24px; }
-.you-here[data-waiting] { aspect-ratio: 4 / 3; background: var(--raised); }
+.you-here[data-empty] { aspect-ratio: 4 / 3; background: var(--raised); }
 .mirror { display: grid; place-items: center; }
 /* All of it, never cut: what's outside your picture isn't read. */
 .mirror > * { display: block; max-width: 100%; max-height: min(46dvh, 380px); border-radius: 24px; transform: scaleX(-1); }
 /* A left-hander's picture is turned round before it's sent, so it's a mirror already. */
 .mirror > [data-turned] { transform: none; }
-.over { position: absolute; top: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: rgb(8 9 11 / 0.72); }
+/* On the picture, which has 8 round it. */
+.over { position: absolute; top: 16px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: rgb(8 9 11 / 0.72); }
 .over:hover { background: var(--black); }
-.over.type { left: 8px; }
-.over.stop { right: 8px; }
+.over.type { left: 16px; }
+.over.stop { right: 16px; }
 .watch { display: flex; align-items: center; justify-content: center; gap: 13px; min-height: 66px; padding: 10px 20px 12px; }
 .say { max-height: 5.2em; overflow: auto; scrollbar-width: none; font-size: 19px; font-weight: 540; line-height: 1.3; text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--dim); }
 .watch.reading .say { color: var(--on-black); }
@@ -58,7 +59,8 @@
 .cam-off { display: grid; place-items: center; }
 .cam-on { position: relative; }
 .cam-on canvas { max-height: none; }
-.cam-on .over { color: #fff; }
+.cam-on .over { top: 8px; color: #fff; }
+.cam-on .over.stop { right: 8px; }
 .says { display: flex; align-items: center; gap: 9px; min-height: 24px; color: var(--soft); }
 
 /* your phone as the camera */

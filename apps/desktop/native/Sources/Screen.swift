@@ -1,0 +1,38 @@
+// The camera housing at the top of a Mac's screen, our own window over everything, and the next click in another app.
+import AppKit
+
+struct Housing: Encodable {
+  /// The same number Electron uses for this screen.
+  let screen: UInt32
+  let width: Double
+  let height: Double
+}
+
+@MainActor func housings() -> [Housing] {
+  NSScreen.screens.compactMap { screen in
+    guard let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea, let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
+    return Housing(screen: number.uint32Value, width: right.minX - left.maxX, height: screen.safeAreaInsets.top)
+  }
+}
+
+/// On macOS 27 a click on a panel can still bring our app to the front, and then the cursor is gone from where they were writing.
+/// What stops it has no public name, so it's only used where it exists.
+@MainActor func keepInBackground(windowOf view: UInt) -> Bool {
+  guard let place = UnsafeRawPointer(bitPattern: view), let window = Unmanaged<NSView>.fromOpaque(place).takeUnretainedValue().window else { return false }
+  window.styleMask.insert(.nonactivatingPanel)
+  let setting = NSSelectorFromString("_setPreventsActivation:")
+  guard window.responds(to: setting), let method = window.method(for: setting) else { return false }
+  typealias Set = @convention(c) (NSObject, Selector, ObjCBool) -> Void
+  unsafeBitCast(method, to: Set.self)(window, setting, true)
+  return true
+}
+
+/// While words wait for a box. The Mac tells about clicks in other apps without a permission, and only that there was one.
+@MainActor final class Clicks {
+  static let shared = Clicks()
+  private var watcher: Any?
+  func watch(_ isOn: Bool) {
+    if let watcher { NSEvent.removeMonitor(watcher) }
+    watcher = isOn ? NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in tell(.click) } : nil
+  }
+}

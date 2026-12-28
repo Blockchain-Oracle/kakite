@@ -18,7 +18,7 @@ export function Looks() {
     <>
       <Choice name="Light or dark" className="gap looks" item="look" of={THEMES} now={look.theme} change={(theme) => setLook({ theme })} />
       <Setting name="Letters"><Choice name="Letters" of={LETTERS} now={look.letters} change={(letters) => setLook({ letters })} /></Setting>
-      <SwitchSetting name="Less movement" why="The signer still moves. Everything else stays still." on={look.still} change={(still) => setLook({ still })} />
+      <SwitchSetting name="Less movement" why="Things appear, and don’t slide." on={look.still} change={(still) => setLook({ still })} />
       <p className="gap foot"><Button look="plain" onClick={() => setLook(USUAL_LOOK)}><RotateCcw size={19} aria-hidden />Back to how it was</Button></p>
     </>
   )

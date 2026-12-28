@@ -38,7 +38,7 @@ a.item:hover, button.item:hover { background: var(--hover); }
 .choice { display: inline-flex; gap: 2px; padding: 3px; border-radius: 15px; background: var(--plain); }
 .choice button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 15px; border-radius: 12px; font-size: 16px; font-weight: 560; white-space: nowrap; color: var(--soft); transition: background 0.15s, color 0.15s; }
 .choice button:hover { color: var(--ink); }
-.choice button[data-checked] { background: light-dark(#fff, #454a57); color: var(--ink); box-shadow: 0 1px 3px rgb(20 24 50 / 0.22); }
+.choice button[data-checked] { background: light-dark(#fff, #47474d); color: var(--ink); box-shadow: 0 1px 3px rgb(20 24 50 / 0.22); }
 
 .field { display: grid; gap: 6px; font-weight: 560; }
 .field input { width: 100%; min-height: 52px; padding: 11px 16px; border: 0; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--field-edge); font-size: 18px; font-weight: 500; }
@@ -66,7 +66,7 @@ a.item:hover, button.item:hover { background: var(--hover); }
 .note :focus-visible { outline-color: var(--lit); }
 
 .empty { max-width: 520px; padding: 8vh 6px 0; }
-.empty p:first-child { margin-bottom: 6px; font-size: 26px; font-weight: 560; letter-spacing: -0.025em; line-height: 1.25; text-wrap: balance; }
+.empty > p:first-child { margin-bottom: 6px; font-size: 26px; font-weight: 560; letter-spacing: -0.025em; line-height: 1.25; text-wrap: balance; }
 
 /* Three things to try, where there's nothing yet. */
 .tries { padding: 0 6px; }
@@ -84,7 +84,7 @@ a.item:hover, button.item:hover { background: var(--hover); }
 @media (max-width: 719px) {
   .item { gap: 13px; min-height: 62px; padding: 8px 8px 8px 6px; }
   .item > time { align-self: start; padding-top: 5px; }
-  .empty p:first-child { font-size: 23px; }
+  .empty > p:first-child { font-size: 23px; }
   .behind { place-items: end center; padding: 0; }
   .task { width: 100%; padding: 26px 20px 34px; border-radius: 30px 30px 0 0; }
   .task .end .btn { flex: 1; }
