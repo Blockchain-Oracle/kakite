@@ -52,29 +52,36 @@ async function topOf({ id, bounds, workArea }: Display, far: number): Promise<To
 export async function comeDown(clear?: Selected['frame']) {
   await ready
   its = undefined
-  aside = put(clear ? besideIt(clear, kept().aside) : kept().aside)
+  aside = put(clear ? besideThem([clear], kept().aside) : kept().aside)
   return topOf(itsDisplay(), aside)
 }
 /** How far it is from the middle now. Only what they push it to themselves is kept. */
 let aside = 0
 
-/** About as much as it takes up while you sign, and the room it leaves. */
-const SHAPE = { width: 400, height: 330 }, LEAVES = 24
-/** The nearest place along the edge where it isn't over that. If there's none, it stays where it was. */
-function besideIt(it: NonNullable<Selected['frame']>, wanted: number) {
-  const { x, y, width } = itsDisplay().bounds, half = SHAPE.width / 2, middle = x + width / 2
-  const isOver = (far: number) => it.y < y + SHAPE.height && it.x < middle + far + half && it.x + it.width > middle + far - half
-  if (!isOver(wanted)) return wanted
-  const free = [it.x - LEAVES - half, it.x + it.width + LEAVES + half].map((at) => at - middle).filter((far) => Math.abs(far) <= width / 2 - HALF_OF_IT)
-  return free.toSorted((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))[0] ?? wanted
+type Frame = NonNullable<Selected['frame']>
+/** About as much as it takes up: while you sign, with an answer, and with one line. And the room it leaves. */
+const SIGNING = { width: 400, height: 330 }, NEXT = { card: { width: 440, height: 440 }, line: { width: 580, height: 96 } }, LEAVES = 24
+/** The nearest place along the edge where it's over as little of them as it can be. */
+function besideThem(them: Frame[], wanted: number, { width: wide, height: high } = SIGNING) {
+  const { x, y, width } = itsDisplay().bounds, half = wide / 2, middle = x + width / 2, most = Math.max(0, width / 2 - HALF_OF_IT)
+  const under = them.filter((it) => it.y < y + high), covers = (far: number) => under.reduce((sum, it) => sum + Math.max(0, Math.min(it.x + it.width, middle + far + half) - Math.max(it.x, middle + far - half)), 0)
+  const places = [wanted, ...under.flatMap((it) => [it.x - LEAVES - half, it.x + it.width + LEAVES + half].map((at) => at - middle)), -most, most].filter((far) => Math.abs(far) <= most)
+  return places.reduce((best, far) => { const less = covers(far) - covers(best); return less < -1 || (Math.abs(less) <= 1 && Math.abs(far - wanted) < Math.abs(best - wanted)) ? far : best }, wanted)
+}
+/** It goes there itself, so what it drew can be seen. Not kept: it's only for now. */
+export async function keepClear(them: Frame[], next: 'line' | 'card'): Promise<Top | undefined> {
+  const far = besideThem(them, aside, NEXT[next])
+  if (far === aside) return undefined
+  aside = put(far, true)
+  return topOf(itsDisplay(), aside)
 }
 let its: Display | undefined, from: number | undefined
-const itsDisplay = () => (its ??= screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
+export const itsDisplay = () => (its ??= screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
 
 /** This far from the middle of the screen it's on, and never over its side. Says how far it became. */
-function put(wanted: number) {
+function put(wanted: number, isSlow = false) {
   const { x, y, width } = itsDisplay().bounds, most = Math.max(0, width / 2 - HALF_OF_IT), far = Math.round(Math.min(most, Math.max(-most, wanted)))
-  over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM })
+  over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM }, isSlow)
   return far
 }
 

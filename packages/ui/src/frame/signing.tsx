@@ -147,7 +147,7 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
   if (phase === 'nothing') return <Nothing again={again} type={type} />
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
   if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
-  const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && !now.help
+  const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && (!now.help || now.help === 'no-hands')
   return (
     <>
       <div className="you-here" data-now={reading ? 'reading' : isWaiting ? 'waiting' : 'watching'} data-empty={now.picture ? undefined : ''}>
@@ -157,11 +157,11 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
       <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
       <div className={reading ? 'watch reading' : 'watch'}>
         {reading && <Trace moves={turn.moves} />}
-        <div role="status"><Says now={now} usual={says} /></div>
+        <div role="status"><Says now={isWaiting && now.help ? { ...now, help: undefined } : now} usual={says} /></div>
       </div>
       {now.blind && !reading && <div className="gap under"><button type="button" className="dark white" onClick={turn.done}>I’m done</button></div>}
       {now.help === 'two' && !reading && <p className="orelse"><button type="button" onClick={() => turn.pick('left')}>The left one</button> or <button type="button" onClick={() => turn.pick('right')}>the right one</button></p>}
-      {!now.blind && (now.help === 'no-hands' || now.help === 'dark') && !reading && <p className="orelse">{now.help === 'dark' ? 'Turn on a light' : 'Move back a little'}, or <button type="button" onClick={type}>type</button></p>}
+      {!now.blind && !isWaiting && (now.help === 'no-hands' || now.help === 'dark') && !reading && <p className="orelse">{now.help === 'dark' ? 'Turn on a light' : 'Move back a little'}, or <button type="button" onClick={type}>type</button></p>}
     </>
   )
 }

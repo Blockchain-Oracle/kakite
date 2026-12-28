@@ -16,21 +16,21 @@ export type Line = {
   stays?: 'long'
 }
 
-/** What they asked about something they selected, and what I said. */
-export type Answer = { is: 'answer'; asked: string; made: Made; /** The words it's about. */ of?: string | undefined; /** It was words of theirs: they may have wanted them changed. */ change?: () => void }
+/** What they asked about something they selected, or about their screen, and what I said. `acts` are for when it was meant another way, or for picking one of two. */
+export type Answer = { is: 'answer'; asked: string; made: Made; /** The words it's about. */ of?: string | undefined; acts?: Act[] }
 
 export type Now =
   | { is: 'away' }
-  /** The camera is on. `stays` after the last thing: "What's next?" The answer to that can still be read then, and asked about. */
-  | { is: 'signing'; stays: boolean; under?: Answer }
+  /** The camera is on. `stays` after the last thing: "What's next?" The answer to that can still be read then, and asked about, and a drawing put right. */
+  | { is: 'signing'; stays: boolean; under?: Answer | Line | undefined }
   | Answer
   /** The old words beside the new ones. */
   | { is: 'changes'; made: Made; asked: string }
-  | { is: 'writing'; words: string }
+  | { is: 'writing'; words: string; /** The app whose window it's reading. */ looksAt?: string }
   | Line
   /** They weren't in a box, or they've gone somewhere else since. Or it's a new version of words that are already in one. */
   | { is: 'waits'; words: string; why: 'nowhere' | 'elsewhere' | 'changed' | 'readOnly' | 'tooLong' | 'link'; /** The words they'd take the place of. */ old?: string | undefined; /** What there still is to say, once they're in. */ after?: (() => void) | undefined }
   /** The Mac has to be told once that Kakite may write. */
-  | { is: 'letMe'; words: string; asks: Asks }
+  | { is: 'letMe'; words: string; asks: Asks; /** It was to see their screen, and this goes on with it. */ goOn?: () => void }
   /** Only now does the shape take the keyboard. Before that, what they type is for the app underneath. */
-  | { is: 'typing'; under?: Answer | undefined }
+  | { is: 'typing'; under?: Answer | Line | undefined }

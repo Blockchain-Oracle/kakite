@@ -1,5 +1,6 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
-import type { Key, KeyNow, NamedKey, Pressed } from '@kakite/core/device'
+import type { Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
+import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
 export type Landed = 'in' | 'unseen' | 'nowhere' | 'elsewhere' | 'password' | 'notAllowed' | 'notTaken'
@@ -32,6 +33,13 @@ export type Asks = { list: string; how: 'drag' | 'plus' }
 /** The screen Kakite comes down on: how high the camera sits in it, and how wide. */
 export type Top = { width: number; height: number }
 
+/** `picture`: only if the Mac lets us without asking. `pick`: they choose the window in the Mac's own list. `yes`: they were asked first, and said so. */
+export type LooksHow = 'words' | 'yes' | 'picture' | 'pick'
+/** What's on the glass over the screen. */
+export type Glass = { /** Of the screen it's over. The page itself only knows after a while. */ width: number; height: number; /** The window Kakite is looking at. */ looksAt?: Box | undefined; marks: Placed[]; /** Where there are words, so no number lies on one. */ words?: Box[]; /** They draw round something themselves. */ isPen: boolean }
+/** A picture of the window, and what's drawn on it in the picture's own points. `one` of the screen's is this many of those. */
+export type Kept = { picture: string; width: number; height: number; one: number; marks: Placed[] } | { why: 'closed' | 'another' }
+
 /** From the main program to the shape over the screen. */
 export type Tells = {
   /** The key went down, or it was pressed in the menu. */
@@ -47,6 +55,10 @@ export type Tells = {
   letMe: { top: Top }
   /** The Mac said yes. */
   allowed: null
+  /** What was drawn doesn't fit any more, so it's gone. */
+  wiped: null
+  /** They drew round something. */
+  round: null
 }
 
 /** What a page can ask. Each answers later. */
@@ -64,6 +76,24 @@ export type Asked = {
   here: () => Where
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */
   touch: (on: boolean) => void
+  /** Looks at the window they signed about. Never by itself. */
+  look: (how: LooksHow) => Sees | Unseen
+  /** On what was seen last. No marks take away what's there. The shape steps aside for them, as far as what it says next needs. Says if anything could be drawn. */
+  draw: (marks: Mark[], next: 'line' | 'card') => { isDrawn: boolean; top?: Top }
+  wipe: () => void
+  /** They want to draw round something, or don't any more. */
+  pen: (on: boolean) => void
+  /** They did, here on the glass. */
+  drewRound: (path: string, box: Box) => void
+  /** The window with the drawing on it, to put together and keep. */
+  pictureWithMarks: () => Kept
+  saveDrawing: (png: ArrayBuffer) => void
+  showDrawing: () => void
+  /** What it just didn't look at isn't a bank after all, or they want it anyway. */
+  lookAnyway: () => void
+  sees: () => MaySee
+  setSees: (change: Partial<MaySee>) => MaySee
+  addNever: () => MaySee
   /** Pushed along the top edge, this far from where it was when they took it. `let go`: it stays there from now on. */
   aside: (by: number, letGo: boolean) => Top
   /** They're typing to Kakite. The app they were in stays in front. */
@@ -86,7 +116,10 @@ export type Asked = {
 /** From the main program to Kakite's own window. */
 export type WindowTells = { go: string; key: KeyNow; pressed: Pressed; /** The key, while they're in here. */ sign: null; types: boolean }
 
-export type Told = Tells & WindowTells
+/** And to the glass. */
+export type GlassTells = { glass: Glass }
+
+export type Told = Tells & WindowTells & GlassTells
 export type Kakite = {
   ask: <Name extends keyof Asked>(name: Name, ...with_: Parameters<Asked[Name]>) => Promise<ReturnType<Asked[Name]>>
   hear: <Name extends keyof Told>(name: Name, heard: (what: Told[Name]) => void) => () => void

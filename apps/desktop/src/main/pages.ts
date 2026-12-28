@@ -14,9 +14,9 @@ const SIGN_SPEAK = 'https://api.sign-speak.com'
 /** Only these go on to our server. */
 const PASSED_ON = ['content-type', FROM, FOR]
 
-export type PageName = 'window' | 'over'
-/** The window has places in it, each with its own address. The shape over the screen is one page. */
-export const pageAt = (name: PageName, path = '/') => (name === 'over' ? `${HOME}/over.html` : `${HOME}${path}`)
+export type PageName = 'window' | 'over' | 'glass'
+/** The window has places in it, each with its own address. The shape over the screen is one page, and so is the glass under it. */
+export const pageAt = (name: PageName, path = '/') => (name === 'window' ? `${HOME}${path}` : `${HOME}/${name}.html`)
 export const isOurs = (address: string) => address === HOME || address.startsWith(`${HOME}/`)
 
 const RULES = [

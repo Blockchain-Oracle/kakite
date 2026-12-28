@@ -21,6 +21,8 @@ export const thisMac: Device = {
     keep: () => mac.ask('keepKey'),
   },
   types: { now: () => mac.ask('types'), set: (on) => mac.ask('setTypes', on), hear: (changed) => mac.hear('types', changed) },
+  sees: { now: () => mac.ask('sees'), set: (change) => mac.ask('setSees', change), add: () => mac.ask('addNever') },
+  savePicture: (picture) => mac.ask('saveDrawing', picture),
   openCameraSwitch: () => void mac.ask('openCameraSwitch'),
   hearSign: (sign) => mac.hear('sign', sign),
 }

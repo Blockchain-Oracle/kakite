@@ -6,6 +6,7 @@ import { Account } from './account.tsx'
 import { CameraPart } from './camera.tsx'
 import { LanguagesPart } from './languages.tsx'
 import { Looks } from './looks.tsx'
+import { MaySeePart } from './may-see.tsx'
 import { SavedTexts } from './named.tsx'
 import { Names } from './names.tsx'
 import { NotYet } from './not-yet.tsx'
@@ -35,7 +36,7 @@ const GROUPS: [string, Part[]][] = [
     later('alerts', 'Alerts', Bell),
   ]],
   ['Private', [
-    later('sees', 'What I may see', Eye),
+    { id: 'sees', name: 'What I may see', Icon: Eye, page: <MaySeePart /> },
     { id: 'account', name: 'Account', Icon: CircleUser, page: <Account /> },
   ]],
 ]

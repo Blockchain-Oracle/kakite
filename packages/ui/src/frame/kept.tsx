@@ -20,14 +20,16 @@ import { Reply } from '../parts/reply.tsx'
 import { Choice } from '../parts/settings.tsx'
 import { TONES } from '../parts/tones.ts'
 import { useNote } from './note.tsx'
+import { isAboutPicture, Seen } from './seen.tsx'
+import type { Keep } from './shape-context.ts'
 import type { Signed } from './signing.tsx'
 import { Go } from './where.tsx'
 import { wordsIn, YourWords, type Doubt } from './your-words.tsx'
 
-type Props = { note: Change; /** Typed, and not signed. */ typed: boolean; making: Promise<Made>; signed?: Signed | undefined; person: Person | undefined; enter: () => void; done: () => void }
+type Props = { note: Change; /** Typed, and not signed. */ typed: boolean; making: Promise<Made>; signed?: Signed | undefined; person: Person | undefined; /** There was a picture, and it was about that. */ hadPicture: boolean; enter: () => void; keep: Keep; done: () => void }
 
 export function Kept(props: Props) {
-  const { note, typed, making, signed, person, enter, done } = props
+  const { note, typed, making, signed, person, hadPicture, enter, keep, done } = props
   const [made, setMade] = useState<Made>()
   const settled = useEffectEvent((what: Made) => setMade(what))
   useEffect(() => { void making.then(settled) }, [making])
@@ -39,11 +41,11 @@ export function Kept(props: Props) {
   return (
     <>
       {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
-      {made && (is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
+      {made && (isAboutPicture(made, hadPicture) ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
       {made && asks && <WhichHand done={() => setAsks(false)} />}
-      {left > 0 && made && !asks && (
+      {left > 0 && made && !asks && (left === 1 || !isAboutPicture(made, hadPicture)) && (
         <div className="reply after">
-          <p className="fine">{left === 1 ? 'One more, and then sign in to keep them.' : <><button type="button" className="link" onClick={enter}>Sign in</button> to keep it on every device.</>}</p>
+          <p className="fine">{left === 1 ? (isAboutPicture(made, hadPicture) ? 'One more, and then sign in to go on.' : 'One more, and then sign in to keep them.') : <><button type="button" className="link" onClick={enter}>Sign in</button> to keep it on every device.</>}</p>
         </div>
       )}
     </>

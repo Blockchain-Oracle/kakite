@@ -36,3 +36,22 @@ struct Housing: Encodable {
     watcher = isOn ? NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in tell(.click) } : nil
   }
 }
+
+/// While something is drawn over a window: what's under it moves away. The Mac tells this without a permission too.
+@MainActor final class Scrolls {
+  static let shared = Scrolls()
+  private var watcher: Any?, far: CGFloat = 0
+  /// Resting two fingers on it isn't scrolling yet.
+  private let enough: CGFloat = 6
+  func watch(_ isOn: Bool) {
+    if let watcher { NSEvent.removeMonitor(watcher) }
+    far = 0
+    watcher = isOn ? NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in MainActor.assumeIsolated { self?.moved(abs(event.scrollingDeltaX) + abs(event.scrollingDeltaY)) } } : nil
+  }
+  private func moved(_ by: CGFloat) {
+    far += by
+    guard far > enough, watcher != nil else { return }
+    watch(false)
+    tell(.scroll)
+  }
+}

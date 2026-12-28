@@ -1,6 +1,7 @@
 // Turning what you signed into the English you meant: what's asked for, what comes back, and the numbers for it.
 import { z } from 'zod'
 import { Language } from './languages.ts'
+import { Sees, type Mark } from './seeing.ts'
 import { Tidy, Tone } from './ways.ts'
 
 /** About four pages. Nobody signs that at once, but somebody can paste it. */
@@ -20,6 +21,14 @@ export const ToWrite = z.strictObject({
   before: z.strictObject({ words: z.string().trim().min(1).max(MOST_TO_WRITE), language: Language.optional() }).optional(),
   /** What they pointed at in the app they're in, by selecting it. `canChange` when it's in a box of theirs. */
   selected: z.strictObject({ words: z.string().trim().min(1).max(MOST_TO_WRITE), canChange: z.boolean() }).optional(),
+  /** What's on their screen. Only sent once it turned out that they mean something there. */
+  sees: Sees.optional(),
+  /** They aren't in anything they could write in. Then a question is hardly for somebody else. */
+  isReading: z.boolean().optional(),
+  /** It asked to see it, and can't. */
+  cannotSee: z.boolean().optional(),
+  /** What Kakite has drawn on their screen, and is still there. Empty when they gave a picture and nothing's on it. In this order, so "the second one" is the second. */
+  drawn: z.array(z.string().trim().max(200)).max(40).optional(),
   /** What they asked about it just before, and what we said. "Easier, please" is about that. */
   answered: z.strictObject({ asked: z.string().trim().min(1).max(MOST_TO_WRITE), said: z.string().trim().min(1).max(MOST_TO_WRITE) }).optional(),
   /** It was taken for something else, and they pressed what it really is. */
@@ -34,9 +43,11 @@ export type Written = {
    * `words`: what they said, tidied. `write`: they asked for something to be written, and here it is. `change`: what they made just before, changed.
    * `saved`: a text they saved, by its name. `save` and `teach`: they want to keep a text, or a way of writing, under a name.
    * `last`: they want the last thing they made put in once more. `back`: how it was before it was changed. `answer`: what they asked about something they selected.
+   * `look`: they mean something on their screen, and it has to be seen first. `picture`: its words aren't enough. `draw`: here's what to draw there.
+   * `which`: two things there could be meant, and both are marked. `clear` and `keep` are about what's drawn there already.
    * `more`: they want something else than writing.
    */
-  is: 'words' | 'write' | 'change' | 'back' | 'answer' | 'saved' | 'save' | 'teach' | 'last' | 'more'
+  is: 'words' | 'write' | 'change' | 'back' | 'answer' | 'saved' | 'save' | 'teach' | 'last' | 'more' | 'look' | 'picture' | 'draw' | 'which' | 'clear' | 'keep'
   words: string
   /** Parts of it to look at once more. */
   look: string[]
@@ -49,6 +60,10 @@ export type Written = {
   tone?: Tone
   /** What a saved text or a way of writing is called. For a change, what's different in a word: "Shorter". For `back`, `first` or `before`. */
   name?: string
+  /** What belongs to it on their screen. */
+  marks?: Mark[]
+  /** Something there tried to give Kakite an order. These are its first words. */
+  tried?: string
   /** They saved more than one with nearly that name. */
   which?: { name: string; words: string }[]
 }

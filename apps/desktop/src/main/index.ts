@@ -3,9 +3,12 @@ import { app, ipcMain, shell } from 'electron'
 import type { Asked, Where } from '../contract.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
 import { keep, kept } from './kept.ts'
-import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, mayType, putWords, whereTheyAre } from './mac.ts'
+import { pen, wipe as wipeGlass } from './glass.ts'
+import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawing, showDrawing, signedAt, stopLooking, typesNow, wipe } from './look.ts'
+import { addNever, never, setSees } from './never.ts'
+import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, hearScrolls, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
-import { comeDown, makeOver, pushAside, setShown, setTouch, setTyping, tellOver } from './over.ts'
+import { comeDown, itsDisplay, keepClear, makeOver, pushAside, setShown, setTouch, setTyping, tellOver } from './over.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
 import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
 import { tell } from './tell.ts'
@@ -18,7 +21,7 @@ const CLICK_SETTLES_MS = 180
 
 nameScheme()
 
-let now: 'away' | 'there' | 'signing' = 'away', downAt = 0
+let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false
 
 /** The app in front is looked at first: once Kakite is there, it's too late. */
 async function start(what: 'start' | 'again') {
@@ -29,14 +32,15 @@ async function start(what: 'start' | 'again') {
 }
 
 async function here(): Promise<Where> {
-  const { cursor, name = '', selected } = await whereTheyAre(kept().types)
+  const { cursor, name = '', selected } = await whereTheyAre(mayRead())
+  signedAt(name, isOnKakite)
   return { cursor, app: name, ...(selected && { selected }) }
 }
 
 function pressed(name: KeyName, isDown: boolean) {
   if (name === 'sign' && !isDown) { if (now === 'signing' && performance.now() - downAt > HELD_MS) tellOver('done', null); return }
   if (!isDown) return
-  if (name === 'stop') return tellOver('stop', null)
+  if (name === 'stop') { void wipe(); return tellOver('stop', null) }
   if (name === 'again') return void start('again')
   if (now === 'signing') return tellOver('done', null)
   downAt = performance.now()
@@ -45,8 +49,17 @@ function pressed(name: KeyName, isDown: boolean) {
 
 async function clicked() {
   await new Promise((settled) => { setTimeout(settled, CLICK_SETTLES_MS) })
-  tellOver('click', { cursor: (await whereTheyAre(kept().types)).cursor })
+  tellOver('click', { cursor: (await whereTheyAre(mayRead())).cursor })
 }
+
+/** Before they've let it write for them, nothing of theirs is read. */
+const mayRead = () => (kept().types ? never() : null)
+/** A drawing can stay when Kakite has gone up again. As long as it's there, Escape takes it away, and what's under it is remembered. */
+function settle() {
+  holdEscape(now !== 'away' || isDrawn())
+  if (now === 'away' && !isDrawn()) void forgetSelected()
+}
+const gone = () => { tellOver('wiped', null); settle() }
 
 /** They want it, and the Mac lets it. The Mac isn't asked before they want it. */
 const canType = async () => kept().types && mayType(process.pid)
@@ -60,11 +73,27 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   async forget() { await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
-  now(is) { now = is; setShown(is !== 'away'); holdEscape(is !== 'away'); if (is === 'away') void forgetSelected() },
+  now(is) { now = is; setShown(is !== 'away'); if (is === 'away') stopLooking(); settle() },
   here,
-  touch: (on) => { setTouch(on) },
+  look: (how) => look(how, () => now !== 'away'),
+  async draw(marks, next) {
+    const placed = await draw(marks, gone), top = await keepClear(placed.flatMap(({ box }) => (box ? [{ x: box[0], y: box[1], width: box[2], height: box[3] }] : [])), next)
+    settle()
+    return { isDrawn: placed.length > 0, ...(top && { top }) }
+  },
+  wipe,
+  async pen(on) { if (on) await pen(on, itsDisplay()); else await wipeGlass() },
+  async drewRound(path, box) { await drewRound(path, box, gone); tellOver('round', null) },
+  pictureWithMarks,
+  saveDrawing,
+  showDrawing: () => { showDrawing() },
+  lookAnyway: () => { lookAnyway() },
+  sees: () => kept().sees,
+  setSees(change) { setSees(change); return kept().sees },
+  async addNever() { const window = kakiteWindow(); if (window) await addNever(window); return kept().sees },
+  touch: (on) => { isOnKakite = on; setTouch(on) },
   aside: pushAside,
-  typing: (on) => { setTyping(on) },
+  typing: (on) => { typesNow(on); setTyping(on) },
   letMe: () => letMe(() => { tellOver('allowed', null); tell(kakiteWindow(), 'types', true) }),
   async stopAsking() { stopAsking(); tell(kakiteWindow(), 'types', await canType()) },
   open: (path) => { openWindow(path) },
@@ -84,11 +113,13 @@ function listen() {
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => { if (isOurs(senderFrame?.url ?? '')) dragOurselves(sender) })
-  hearMac(({ key, learned, also, click }) => {
+  hearMac(({ key, learned, also, click, scroll }) => {
     if (key) pressed(key.name as KeyName, key.isDown)
     if (learned) tell(kakiteWindow(), 'pressed', learned.key)
     if (also) alsoOpened(also.app)
     if (click) void clicked()
+    // A long answer of ours can be scrolled too.
+    if (scroll) void (isOnKakite ? hearScrolls(true) : wipe())
   })
 }
 

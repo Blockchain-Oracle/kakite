@@ -1,5 +1,5 @@
 // Kakite itself: the black shape. It asks, it answers, and it grows for what it has to say.
-import { Hand } from 'lucide-react'
+import { Hand, ImagePlus } from 'lucide-react'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useLeft } from '../data/me.ts'
@@ -7,6 +7,8 @@ import { Reply } from '../parts/reply.tsx'
 import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { useKeep } from './keep.tsx'
+import { canGiveWindow, Give, PictureFile } from './seen.tsx'
+import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
 import { ShapeContext, USUAL, WordsContext, type Ask, type SignFor } from './shape-context.ts'
 import { Signing, type Signed } from './signing.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
@@ -20,7 +22,11 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   // Somewhere else, or somebody else: what it said before belongs to where you were, and to who that was.
   if (at !== here) { setAt(here); setAnswer(null); setWords(''); setSigning(undefined) }
 
-  const keep = useKeep(setAnswer, path)
+  const showing = useShowing(here, () => setAnswer(null)), { given } = showing.now
+  const file = useRef<HTMLInputElement>(null)
+  // With a picture there, your words are about that and look for nothing.
+  const finds = ask.finds && !given, says = given ? 'Ask me about this' : ask.says
+  const keep = useKeep(setAnswer, path, showing)
   const inside = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState<number>()
   useLayoutEffect(() => {
@@ -48,7 +54,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     setSigning(undefined)
     if (signing?.got) signing.got(said)
     // A place that looks for things: what you signed goes where you'd have typed it.
-    else if (ask.finds) setWords(said.replace(/[.!?]+$/, ''))
+    else if (finds) setWords(said.replace(/[.!?]+$/, ''))
     else void keep(said, { signed })
   }
 
@@ -75,22 +81,31 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     return () => document.removeEventListener('keydown', shut)
   }, [answered])
 
+  // The answer goes first, then what's drawn, and then the picture.
+  const shut = useEffectEvent((press: KeyboardEvent) => { if (press.key === 'Escape' && !press.defaultPrevented) { if (showing.now.marks.length) showing.wipe(); else showing.close() } })
+  const isOnlyPicture = Boolean(given) && !answer && !signing
+  useEffect(() => { if (!isOnlyPicture) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyPicture])
+
   return (
-    <ShapeContext value={{ say: setAnswer, ask: setAsk, sign: setSigning, keep }}>
+    <ShapeContext value={{ say: setAnswer, ask: setAsk, sign: setSigning, keep }}><ShowingContext value={showing}>
       <WordsContext value={words}>{children}</WordsContext>
+      {given && <Shown key={given.picture} />}
+      {showing.isOver && <DropHere />}
       <aside className={signing ? 'shape signing' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {signing && <Signing says={signing.says} got={got} close={close} type={type} />}
-            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || ask.finds) return; void keep(said, { typed: true }); setWords('') }}>
+            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || finds) return; void keep(said, { typed: true }); setWords('') }}>
               <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={() => { setAnswer(null); setSigning({}) }}><Hand size={24} strokeWidth={2} aria-hidden /></button>
-              <input aria-label={ask.says} placeholder={waves !== 'off' && !ask.finds ? 'Wave, or type anything' : ask.says} value={words} autoComplete="off" enterKeyHint={ask.finds ? 'search' : 'send'} onChange={(typed) => setWords(typed.target.value)} />
+              <input aria-label={says} placeholder={waves !== 'off' && !finds && !given ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => setWords(typed.target.value)} />
+              {!given && !ask.finds && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}>What shall I look at?</Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
+              <PictureFile file={file} giveFile={showing.giveFile} />
             </form>
             <div role="status" hidden={Boolean(signing)}>{answer}</div>
           </div>
         </div>
       </aside>
-    </ShapeContext>
+    </ShowingContext></ShapeContext>
   )
 }
 

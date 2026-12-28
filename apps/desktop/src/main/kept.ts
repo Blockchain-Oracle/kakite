@@ -3,6 +3,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Key } from '@kakite/core/device'
 import { app } from 'electron'
+import { USUAL_SEES, type Sees } from './never.ts'
 
 /** ⌥ and Space. */
 const FIRST_KEY: Key = { code: 49, with: 2048 }
@@ -17,13 +18,15 @@ type Kept = {
   keepsKey?: boolean | undefined
   /** How far from the middle they pushed the shape. */
   aside: number
+  /** What it may look at when they sign about their screen. */
+  sees: Sees
 }
 
 const file = () => join(app.getPath('userData'), 'this-mac.json')
 let now: Kept | undefined
 
 function saved(): Kept {
-  const usual: Kept = { key: FIRST_KEY, types: false, aside: 0 }
+  const usual: Kept = { key: FIRST_KEY, types: false, aside: 0, sees: USUAL_SEES }
   try { return { ...usual, ...JSON.parse(readFileSync(file(), 'utf8')) } } catch { return usual }
 }
 export const kept = () => (now ??= saved())

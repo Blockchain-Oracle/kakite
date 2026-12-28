@@ -31,6 +31,12 @@ body { user-select: none; }
 .card + .signs:has([data-now='reading'], [data-now='waiting']) { margin-inline: 0; }
 .card:has(+ .signs [data-now='watching']) .answer { max-height: 170px; }
 
+.strip.tall { position: relative; flex-wrap: wrap; gap: 8px; width: 430px; padding: 10px 14px 16px 20px; white-space: normal; }
+.strip.tall .line { flex: 1 0 calc(100% - 80px); padding: 0 40px 6px 0; line-height: 1.32; }
+.strip.tall .line + .dark { margin-left: 0; }
+.strip.tall > svg { align-self: start; margin-top: 1px; }
+.strip.tall .shuts { position: absolute; top: 4px; right: 10px; }
+.strip .looks { display: flex; align-items: center; line-height: 1.2; gap: 7px; font-size: 16px; font-weight: 440; color: var(--quiet); }
 .strip .line + .dark { margin-left: 8px; }
 .strip:has(button) { padding-right: 10px; }
 .shuts { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; color: var(--dim); }
@@ -43,6 +49,7 @@ body { user-select: none; }
 .card .mine { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; padding-top: 4px; font-size: 20px; font-weight: 540; line-height: 1.34; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--lit); }
 .card .answer { max-height: 260px; overflow-y: auto; padding-top: 6px; font-size: 19px; font-weight: 500; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .card .answer + .fine { padding-top: 10px; }
+.card .fine svg { display: inline; vertical-align: -3px; color: var(--quiet); }
 .card .changes { max-height: 300px; overflow-y: auto; padding-top: 4px; font-size: 19px; font-weight: 500; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--quiet); }
 .card .changes s { color: var(--dim); text-decoration-thickness: 1.5px; }
 .card .changes ins { color: var(--lit); text-decoration: none; }
@@ -72,16 +79,19 @@ body { user-select: none; }
 .signs .over { top: 8px; }
 .signs .over.type { left: 44px; }
 .signs .over.stop { right: 44px; }
+.signs .over.round { left: 44px; top: 60px; }
 .signs .watch .say { max-width: 400px; }
 
 .signs:has([data-now='reading'], [data-now='waiting']) { width: max-content; min-height: 66px; }
 .signs .you-here:is([data-now='reading'], [data-now='waiting']) { left: 10px; top: 2px; width: 72px; height: 54px; translate: 0 0; border-radius: 15px; }
 .signs :is([data-now='reading'], [data-now='waiting']) ~ .watch { justify-content: start; min-height: 66px; padding: 0 60px 8px 96px; white-space: nowrap; }
 .signs :is([data-now='reading'], [data-now='waiting']) ~ .watch .say { overflow: hidden; text-overflow: ellipsis; color: var(--on-black); }
-.signs [data-now='waiting'] ~ .watch { padding-right: 104px; }
+.signs [data-now='waiting'] ~ .watch { padding-right: 146px; }
 .signs :is([data-now='reading'], [data-now='waiting']) ~ .over { top: 9px; width: 40px; height: 40px; background: none; color: var(--dim); }
 .signs :is([data-now='reading'], [data-now='waiting']) ~ .over:hover { background: var(--key); color: var(--on-black); }
 .signs :is([data-now='reading'], [data-now='waiting']) ~ .over.stop { right: 10px; }
 .signs [data-now='waiting'] ~ .over.type { left: auto; right: 52px; }
+.signs [data-now='waiting'] ~ .over.round { left: auto; right: 94px; }
+.signs:has(> .reply) .over.round, .signs [data-now='reading'] ~ .over.round { display: none; }
 
 .behind { background: none; place-items: start center; padding-top: 24px; }

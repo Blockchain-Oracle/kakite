@@ -48,6 +48,22 @@
 .dark:hover { background: var(--key-hover); }
 .dark.white { background: #fff; color: #14151a; }
 
+/* gives it a picture, where it can't look by itself */
+.give { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin-left: -8px; border-radius: 14px; color: var(--dim); }
+.give:hover { background: var(--key); color: var(--on-black); }
+
+/* the picture they gave it, as big as there's room for */
+.shown { position: fixed; z-index: 5; inset: 0 0 0 var(--places-width); display: flex; flex-direction: column; gap: 12px; padding: 20px calc(var(--shape-width) + var(--shape-from-edge) + 28px) 20px 20px; background: var(--page); animation: appear 0.2s; }
+.shown > .btn { align-self: start; }
+.shown-room { flex: 1; min-height: 0; overflow: clip; overflow-clip-margin: 6px; }
+.shown-in { position: relative; margin: 0 auto; border-radius: 14px; transition: width 0.35s, height 0.35s, translate 0.35s; box-shadow: 0 0 0 1px var(--edge); }
+.shown-in[data-looks] { box-shadow: 0 0 0 3px var(--lit), 0 0 0 4px rgb(8 9 11 / 0.55); }
+.shown-in img { display: block; width: 100%; height: 100%; border-radius: inherit; user-select: none; }
+.shown .pad { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; cursor: crosshair; touch-action: pinch-zoom; }
+.shown .tip { padding: 0; text-align: center; }
+.drop-here { position: fixed; z-index: 9; inset: 10px; display: grid; place-items: center; border: 3px dashed var(--lit); border-radius: 26px; background: rgb(8 9 11 / 0.72); pointer-events: none; animation: appear 0.15s; }
+.drop-here p { font-size: 24px; font-weight: 600; color: #fff; }
+
 @media (max-width: 1000px) {
   .head h1 { font-size: 27px; line-height: 1.12; }
 }
@@ -71,6 +87,9 @@
   .reply .away { top: 8px; }
   .ask { padding: 12px 14px 8px; }
   .ask input { padding-left: 10px; }
+  .shown { inset: 0 0 var(--shape-height, 150px); gap: 8px; padding: 10px 12px 14px; }
+  body:has(.shape .reply) .shown .tip { display: none; }
+  .give { order: 1; margin: 0; }
   .hand { order: 2; width: 52px; height: 52px; border-radius: 18px; }
 }
 @media (max-width: 350px) {

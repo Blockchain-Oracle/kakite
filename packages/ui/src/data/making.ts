@@ -1,6 +1,7 @@
 // What becomes of what you signed: it's kept, written out, and then whatever you meant by it happens. The same in the window and over the screen.
 // It can be wrong about what you meant, so nothing is only deleted: `gone` brings your own words back.
 import { asFault, type FaultCode } from '@kakite/core/faults'
+import { toSend, type Sees, type Unseen } from '@kakite/core/seeing'
 import { bareName, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
 import { MOST_HOW } from '@kakite/core/ways'
 import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
@@ -22,9 +23,22 @@ export type Made = {
   old?: string
   /** They told Kakite something, so what they signed wasn't kept as a note. This is that note, deleted. */
   gone?: Change
+  /** What was on their screen, when that's what it was about. The numbers of the pieces in `marks` are from here. */
+  sees?: Sees
+  /** They meant something there, and it couldn't be seen. */
+  unseen?: Unseen
 }
 export type How = Omit<ToWrite, 'words' | 'before'>
-type Making = { client: QueryClient; save: (change: Change) => Promise<unknown>; note: Change; signed: string; how?: How; /** The note's own way to the server. What's made of it comes after it. */ first?: Promise<unknown> }
+/** Looks at what's in front of them, once it's sure that they mean something there. `picture`: its words aren't enough. */
+export type Look = (how: 'words' | 'picture') => Promise<Sees | Unseen>
+type Making = {
+  client: QueryClient; save: (change: Change) => Promise<unknown>; note: Change; signed: string; how?: How
+  /** The note's own way to the server. What's made of it comes after it. */
+  first?: Promise<unknown>
+  look?: Look
+  /** They drew round something, or showed a picture. Then it's about that, and nobody has to find out first. */
+  isAboutScreen?: boolean
+}
 
 /** The words as they were signed go along beside what was made of them, and so does the English. */
 export const withWords = (note: Change, words: string, signed: string, { language, english }: Pick<Written, 'language' | 'english'> = {}) =>
@@ -57,8 +71,26 @@ export function goBack(note: Change, toTheFirst = false): Made | undefined {
 /** More than one change: then "the first one" isn't simply the one before. */
 export const hasFirst = ({ id }: Change) => (before.get(id)?.length ?? 0) > 1
 
+/** Asks, and shows what's on their screen if that's what it's about. Nothing there is read before the first answer says so. */
+async function writeSeeing(write: (more?: How) => Promise<Written>, look: Look | undefined, isAboutScreen = false): Promise<Pick<Made, 'sees' | 'unseen'> & { written: Written }> {
+  let written = isAboutScreen ? undefined : await write(), sees: Sees | undefined
+  for (const [is, how] of [['look', 'words'], ['picture', 'picture']] as const) {
+    if (written && written.is !== is) continue
+    const seen: Sees | Unseen = await look?.(how) ?? { unseen: 'nothing' }
+    // They're asked first, or they were and said no.
+    if ('unseen' in seen && (seen.unseen === 'ask' || seen.unseen === 'closed')) return { written: written ?? { is: 'look', words: '', look: [], left: [] }, unseen: seen }
+    // "Reply that I'm late" can still be written without seeing it.
+    if ('unseen' in seen) { const without = await write({ cannotSee: true, ...(sees && { sees }) }); return without.is === 'look' || without.is === 'picture' ? { written: without, unseen: seen } : { written: without, ...(sees && { sees }) } }
+    sees = toSend(seen)
+    written = await write({ sees })
+  }
+  return { written: written!, ...(sees && { sees }) }
+}
+/** About their screen, or something Kakite was asked. It isn't something of theirs to keep. */
+const NOT_KEPT: Written['is'][] = ['saved', 'answer', 'look', 'picture', 'draw', 'which', 'clear', 'keep']
+
 /** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
-export async function make({ client, save, note, signed, how, first }: Making): Promise<Made> {
+export async function make({ client, save, note, signed, how, first, look, isAboutScreen }: Making): Promise<Made> {
   const began = Date.now(), isHere = whileHere(), selected = how?.selected
   const all = await thingsNow(client).catch((): Mine[] => []), recent = theRecent(notesIn(all, note.id)), lastOne = recent && asChange(recent)
 
@@ -78,7 +110,7 @@ export async function make({ client, save, note, signed, how, first }: Making): 
   const notANote = async (...changes: Change[]) => { theLast.isnt(note.id, lastOne?.id); await keep(gone, ...changes) }
   try {
     const { words: old = '', body = {} } = recent ?? {}, { english, language } = body as Body<'note'>, from = english ?? old
-    const written = await writeIt(client, signed, { ...how, ...(from && from.length <= MOST_TO_WRITE && !selected && { before: { words: from, ...(language && { language }) } }) })
+    const { written, ...seen } = await writeSeeing((more) => writeIt(client, signed, { ...how, ...(from && from.length <= MOST_TO_WRITE && !selected && { before: { words: from, ...(language && { language }) } }), ...more }), look, isAboutScreen)
     const { is, words, name = '' } = written
 
     // They may have selected just what Kakite wrote. Then it's the same note, and how it was before still belongs to it.
@@ -100,7 +132,7 @@ export async function make({ client, save, note, signed, how, first }: Making): 
       return { ...(back ?? { note: lastOne, written }), gone }
     }
     if (is === 'last' && lastOne) { void notANote(); return { note: lastOne, written, gone } }
-    if (is === 'saved' || is === 'answer') { void notANote(); return { note, written, gone } }
+    if (NOT_KEPT.includes(is)) { void notANote(); return { note, written, gone, ...seen } }
     if ((is === 'save' && (words || selected || lastOne)) || is === 'teach') {
       const kind = is === 'teach' ? 'voice' : 'text', what = words || selected?.words || lastOne!.words
       const same = all.filter(isKind(kind)).find(({ body: { name: its } }) => bareName(its) === bareName(name)), was = same && asChange(same)

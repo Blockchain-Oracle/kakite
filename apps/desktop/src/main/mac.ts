@@ -2,11 +2,12 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { Key, Pressed } from '@kakite/core/device'
+import type { Box, Piece, Unseen } from '@kakite/core/seeing'
 import { app, type BrowserWindow } from 'electron'
 import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
 
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
-type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object }
+type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object }
 
 let addon: Addon | undefined
 const load = () => (addon ??= createRequire(import.meta.url)(join(app.getAppPath(), 'native/out/mac.node')) as Addon)
@@ -15,8 +16,20 @@ const call = async <T>(name: string, input: unknown = null) => JSON.parse(await 
 /** The Swift part takes one listener, once. */
 export const hearMac = (heard: (news: News) => void) => load().listen((news) => heard(JSON.parse(news) as News))
 
-/** Remembers it too: words only go back to where this was. `mayLook` once they've let Kakite write for them. */
-export const whereTheyAre = (mayLook: boolean) => call<{ app?: number; name?: string; cursor: Cursor; selected?: Selected }>('where', mayLook)
+export type Never = { apps: string[]; sites: string[]; siteWords: string[]; windowWords: string[]; money: boolean; allowed: string[] }
+/** Remembers it too: words only go back to where this was. `never` once they've let Kakite write for them, with the places it doesn't look at. */
+export const whereTheyAre = (never: Never | null) => call<{ app?: number; name?: string; cursor: Cursor; selected?: Selected }>('where', never)
+/** The words of the window they were in, with their places. `leftOut` when it's one of those, and then nothing was read. */
+export type Seen = { leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] } }
+export const lookAt = (asked: { never: Never; mouse: [number, number] | null; ring: Box | null }) => call<Seen>('look', asked)
+/** Where these are now, on the screen. */
+export const placesOf = (spots: { piece: number; words?: string }[]) => call<(Box | null)[]>('places', spots)
+export const isDrawingRight = () => call<boolean>('isDrawingRight')
+/** Waits for them when they pick. */
+export const pictureOf = (asked: { picks: boolean; keeps: boolean }) => call<{ picture?: { frame: Box; width: number; height: number; title?: string; picture: string }; why?: Unseen['unseen'] }>('picture', asked)
+export const hearScrolls = (on: boolean) => call('scrolls', on)
+/** What an app calls itself. */
+export const appAt = (path: string) => call<string>('appAt', path)
 export const forgetSelected = () => call('forgetSelected')
 export const forgetAll = () => call('forgetAll')
 export const putWords = (words: string, goes: Goes, old?: string) => call<Landed>('put', { words, here: goes === 'here', ...(goes !== 'here' && goes !== 'there' && { over: goes, old }) })

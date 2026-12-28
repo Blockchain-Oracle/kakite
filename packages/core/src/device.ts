@@ -26,6 +26,20 @@ export type KeyNow = NamedKey & {
 }
 export type Pressed = NamedKey & { /** Something uses it already. */ isTaken: boolean }
 
+/** An app by its own name for itself, or the address of a site. */
+export type NeverLooked = { id: string; name: string; /** Its own picture. */ icon?: string }
+/** What Kakite may look at when somebody signs about their screen. It's kept on this computer only. */
+export type MaySee = {
+  when: 'always' | 'ask' | 'never'
+  /** Left out from the start: password apps, banks and everything about money, and private windows. */
+  passwords: boolean
+  banks: boolean
+  privates: boolean
+  /** What they left out themselves, and what they let it look at after all. */
+  apps: NeverLooked[]
+  allowed: NeverLooked[]
+}
+
 /** What a device brings along. What isn't here, it can't do, and the screen leaves it out or says so. */
 export type Device = {
   app: App
@@ -42,6 +56,10 @@ export type Device = {
   }
   /** Writing in other apps, once they've let it. */
   types?: { now: () => Promise<boolean>; set: (on: boolean) => Promise<void>; hear: (changed: (on: boolean) => void) => () => void }
+  /** Looking at other apps' windows. */
+  sees?: { now: () => Promise<MaySee>; set: (change: Partial<MaySee>) => Promise<MaySee>; /** They pick an app that's never looked at. */ add: () => Promise<MaySee> }
+  /** Puts a picture where this computer keeps them. Elsewhere it's a download. */
+  savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** The key was pressed while they were in here. */
   hearSign?: (sign: () => void) => () => void
   /** Where the camera is switched on for Kakite, when that isn't beside an address. */

@@ -10,7 +10,7 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   func asked<Request: Decodable>(_ type: Request.Type) throws -> Request { try JSONDecoder().decode(type, from: input) }
 
   switch name {
-  case "where": return try encoder.encode(whereTheyAre(mayLook: asked(Bool.self)))
+  case "where": return try encoder.encode(whereTheyAre(never: asked(Never?.self)))
   case "forgetSelected":
     forgetSelected()
     return try encoder.encode(true)
@@ -18,6 +18,10 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
     forgetAll()
     return try encoder.encode(true)
   case "put": return try encoder.encode(put(asked(Words.self)))
+  case "look": return try encoder.encode(look(asked(LookAt.self)))
+  case "picture": return try encoder.encode(picture(asked(PictureOf.self)))
+  case "places": return try encoder.encode(places(of: asked([Spot].self)))
+  case "isDrawingRight": return try encoder.encode(isDrawingRight())
   case "copy":
     let words = try asked(String.self)
     onMain { copy(words) }
@@ -38,6 +42,11 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "clicks":
     let isOn = try asked(Bool.self)
     onMain { Clicks.shared.watch(isOn) }
+    return try encoder.encode(true)
+  case "appAt": return try encoder.encode(Bundle(path: asked(String.self))?.bundleIdentifier ?? "")
+  case "scrolls":
+    let isOn = try asked(Bool.self)
+    onMain { Scrolls.shared.watch(isOn) }
     return try encoder.encode(true)
   case "housings": return try encoder.encode(onMain { housings() })
   case "keepInBackground":
@@ -66,6 +75,7 @@ enum News: Encodable {
   /// Another app opened something right after our key.
   case also(app: String)
   case click
+  case scroll
 }
 
 private nonisolated(unsafe) var teller: (@convention(c) (UnsafePointer<CChar>) -> Void)?

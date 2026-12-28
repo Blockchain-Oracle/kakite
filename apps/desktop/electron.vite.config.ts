@@ -16,7 +16,7 @@ export default defineConfig({
     root: page,
     // The hand finder, from the same folder as the web page's.
     publicDir: join(import.meta.dirname, '../web/public'),
-    build: { rollupOptions: { input: { window: join(page, 'window.html'), over: join(page, 'over.html') } } },
+    build: { rollupOptions: { input: { window: join(page, 'window.html'), over: join(page, 'over.html'), glass: join(page, 'glass.html') } } },
     plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
   },
 })

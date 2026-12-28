@@ -4,7 +4,7 @@ import AppKit
 @preconcurrency import ApplicationServices
 import Carbon.HIToolbox
 
-private let patience: Float = 0.25
+let patience: Float = 0.25
 /// One at a time: two questions to the same app at once can answer each other.
 let line = DispatchQueue(label: "place")
 
@@ -111,19 +111,20 @@ nonisolated(unsafe) var held: Place?
 
 struct Where: Encodable { var app: pid_t?; var name: String?; var cursor = Cursor.unknown; var selected: Selection? }
 
-/// `mayLook` once they've let us write for them. Before that only the app's name is known, and whether it's a password.
-func whereTheyAre(mayLook: Bool) -> Where {
+/// `never` once they've let us write for them, with the places Kakite doesn't look at. Before that only the app's name is known, and whether it's a password.
+func whereTheyAre(never: Never?) -> Where {
   let front = onMain { NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.localizedName) } }
   guard let (app, name) = front else { return Where() }
   return line.sync {
-    var now = mayLook && mayType(into: app, asking: false) ? place(in: app) : nil
-    if let found = now, found.cursor != .password { now?.selected = selected(in: found.focused, isBox: found.cursor == .box) }
+    var now = never != nil && mayType(into: app, asking: false) ? place(in: app) : nil
+    // What they selected isn't read in there either.
+    if let never, let found = now, found.cursor != .password, leftOut(found, by: never) == nil { now?.selected = selected(in: found.focused, isBox: found.cursor == .box) }
     held = now ?? Place(app: app, window: nil, title: "", focused: nil, label: "", cursor: isTypingHidden() ? .password : .unknown)
     return Where(app: app, name: name, cursor: held?.cursor ?? .unknown, selected: held?.selected?.said)
   }
 }
 
-/// Kakite went away. What they had selected isn't ours to keep.
-func forgetSelected() { line.sync { held?.selected = nil } }
+/// Kakite went away. What they had selected isn't ours to keep, and neither is what was in their window.
+func forgetSelected() { line.sync { held?.selected = nil; forgetSeen() } }
 /// Somebody signed out. Nothing they wrote is the next person's to change.
-func forgetAll() { line.sync { held?.selected = nil; lastPut = nil } }
+func forgetAll() { line.sync { held?.selected = nil; lastPut = nil; forgetSeen() } }
