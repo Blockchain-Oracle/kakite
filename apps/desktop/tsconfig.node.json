@@ -1,6 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "composite": true, "allowImportingTsExtensions": true, "emitDeclarationOnly": true, "types": ["node", "electron-vite/node"], "tsBuildInfoFile": "./out/node.tsbuildinfo" },
-  "include": ["electron.vite.config.ts", "electron.vite.lab.config.ts", "src/main", "src/preload", "lab", "../../packages/core/src/constants", "../../packages/core/src/i18n", "../../packages/core/src/*/contract.ts", "../../packages/core/src/connected/act.ts", "../../packages/core/src/connected/said.ts", "../../packages/core/src/mac/kinds.ts", "../../packages/core/src/mine/languages.ts", "../../packages/core/src/mine/commands.ts", "../../packages/core/src/signing/compare.ts", "../../packages/core/src/memory/days.ts", "../../packages/core/src/memory/find.ts", "../../packages/core/src/waiting/planned.ts", "../../packages/core/src/waiting/questions.ts"],
-  "exclude": ["../../packages/core/src/i18n/videos.ts", "../../packages/core/src/i18n/mac-videos.ts", "../../packages/core/src/i18n/calls.ts", "../../packages/core/src/i18n/mac-calls.ts", "../../packages/core/src/i18n/watching.ts", "../../packages/core/src/i18n/*/videos.ts", "../../packages/core/src/i18n/*/calls.ts", "../../packages/core/src/i18n/*/mac-calls.ts", "../../packages/core/src/i18n/*/watching.ts"]
-}

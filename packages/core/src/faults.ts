@@ -1,0 +1,39 @@
+// Everything that can go wrong, and the words people read for it. One home, so the same thing is always said the same way.
+// Never "failed" when we don't know. Every line says what still works, or the way round.
+
+type Said = { status: number; says: string; again: boolean }
+
+export const FAULTS = {
+  'no-internet': { status: 0, says: 'No internet. I’ll keep this until it’s back.', again: true },
+  'cant-reach-us': { status: 0, says: 'I can’t reach Kakite right now. What you made is safe on this device.', again: true },
+  'broke': { status: 500, says: 'Something broke on our side. What you made is safe.', again: true },
+  'not-understood': { status: 400, says: 'This app is asking in a way I don’t know. Close it and open it again.', again: false },
+  'who-is-this': { status: 401, says: 'Sign in, and I’ll carry on with this.', again: false },
+  'sign-in-first': { status: 403, says: 'Sign in, and I’ll carry on with this.', again: false },
+  'not-yours': { status: 404, says: 'I can’t find this. It may have been deleted.', again: false },
+  'too-fast': { status: 429, says: 'That was a lot at once. Try again in a minute.', again: true },
+  'stopped': { status: 503, says: 'Not right now. This part is switched off for a moment. The rest works.', again: true },
+  'your-day-used': { status: 429, says: 'That’s all for today. Typing still works, and so does the rest.', again: false },
+  'hours-used': { status: 429, says: 'Kakite has used up its signing time for now. Typing still works.', again: false },
+  'places-taken': { status: 503, says: 'Signing is a little behind right now.', again: true },
+  'wrong-code': { status: 400, says: 'That isn’t the code. Look at the newest email.', again: true },
+  'code-too-old': { status: 400, says: 'That code is too old now. I can send a new one.', again: true },
+  'code-tries': { status: 400, says: 'Too many tries with that code. I can send a new one.', again: true },
+  'email-not-sent': { status: 502, says: 'The email didn’t go out. Try again, or use another way in.', again: true },
+} as const satisfies Record<string, Said>
+
+export type FaultCode = keyof typeof FAULTS
+
+export class Fault extends Error {
+  readonly code: FaultCode
+  constructor(code: FaultCode, cause?: unknown) {
+    super(code, { cause })
+    this.name = 'Fault'
+    this.code = code
+  }
+  get says() { return FAULTS[this.code].says }
+  get again() { return FAULTS[this.code].again }
+  get status() { return FAULTS[this.code].status }
+}
+
+export const isFaultCode = (code: unknown): code is FaultCode => typeof code === 'string' && code in FAULTS

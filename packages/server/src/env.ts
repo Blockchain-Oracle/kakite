@@ -1,0 +1,30 @@
+// The one place that reads settings. Nothing here ever reaches a page or an app.
+const get = (name: string) => process.env[name]?.trim() || undefined
+const need = (name: string) => {
+  const value = get(name)
+  if (!value) throw new Error(`${name} isn’t set`)
+  return value
+}
+
+export const env = {
+  get database() { return need('DATABASE_URL') },
+  /** Signs sessions. */
+  get secret() { return need('AUTH_SECRET') },
+  /** Signs the short passes that open the live line. */
+  get liveSecret() { return need('LIVE_SECRET') },
+  get address() { return get('KAKITE_ADDRESS') ?? 'http://localhost:3400' },
+  get liveAddress() { return get('LIVE_ADDRESS') ?? 'ws://localhost:3401' },
+  get release() { return get('APP_COMMIT') ?? 'here' },
+  get google() { return pair('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET') },
+  get apple() { return pair('APPLE_CLIENT_ID', 'APPLE_CLIENT_SECRET') },
+  get resend() { return get('RESEND_API_KEY') },
+  get from() { return get('EMAIL_FROM') ?? 'Kakite <hello@getkakite.xyz>' },
+  /** Who runs Kakite: the only ones who see its page, and who hear when something breaks. */
+  get runners() { return (get('RUNNERS') ?? '').split(',').map((email) => email.trim().toLowerCase()).filter(Boolean) },
+  key: get,
+}
+
+function pair(id: string, secret: string) {
+  const clientId = get(id), clientSecret = get(secret)
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined
+}

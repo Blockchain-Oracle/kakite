@@ -1,9 +1,0 @@
-@import "tailwindcss";
-@import "@app/ui/theme.css";
-@import "@app/ui/frame/notch.css";
-@import "@app/ui/home/home.css";
-
-@layer base {
-  body { @apply bg-page font-sans text-body text-ink antialiased; }
-  :focus-visible { @apply outline-3 outline-offset-3 outline-focus; }
-}

@@ -1,41 +1,19 @@
 {
-  "name": "@app/ui",
+  "name": "@kakite/ui",
   "private": true,
   "type": "module",
-  "exports": {
-    "./theme.css": "./src/theme.css",
-    "./frame/notch.css": "./src/frame/notch.css",
-    "./home/home.css": "./src/home/home.css",
-    "./ribbon/*": "./src/ribbon/*.ts",
-    "./marks/*": "./src/marks/*.ts",
-    "./signing/view": "./src/signing/view.ts",
-    "./reading/trouble-line": "./src/reading/trouble-line.ts",
-    "./signing/hand-line": "./src/signing/hand-line.ts",
-    "./signed/cutout": "./src/signed/cutout.ts",
-    "./hooks/*": "./src/hooks/*.ts",
-    "./*": "./src/*.tsx"
-  },
-  "scripts": {
-    "types": "tsc --noEmit"
-  },
-  "peerDependencies": {
-    "react": "catalog:",
-    "react-dom": "catalog:"
-  },
-  "devDependencies": {
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:",
-    "tailwindcss": "catalog:",
-    "typescript": "catalog:"
-  },
+  "exports": { "./look.css": "./src/look/index.css", "./*": "./src/*.tsx" },
+  "scripts": { "types": "tsc --noEmit" },
   "dependencies": {
-    "@app/core": "workspace:*",
-    "@fontsource-variable/dm-sans": "catalog:",
-    "@xstate/react": "catalog:",
-    "client-zip": "catalog:",
+    "@kakite/core": "workspace:*",
+    "@tanstack/query-async-storage-persister": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-query-persist-client": "catalog:",
+    "better-auth": "catalog:",
+    "idb-keyval": "catalog:",
     "lucide-react": "catalog:",
-    "xstate": "catalog:"
-  }
+    "radix-ui": "catalog:",
+    "react": "catalog:"
+  },
+  "devDependencies": { "@types/react": "catalog:", "typescript": "catalog:" }
 }

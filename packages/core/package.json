@@ -1,9 +1,9 @@
 {
-  "name": "@app/core",
+  "name": "@kakite/core",
   "private": true,
   "type": "module",
-  "exports": { "./i18n": "./src/i18n/index.ts", "./*": "./src/*.ts" },
-  "scripts": { "types": "tsc --noEmit", "test": "node --test 'src/**/*.test.ts'" },
-  "dependencies": { "@mediapipe/tasks-vision": "catalog:", "mediabunny": "catalog:", "minisearch": "catalog:", "xstate": "catalog:", "zod": "catalog:" },
+  "exports": { "./*": "./src/*.ts" },
+  "scripts": { "types": "tsc --noEmit" },
+  "dependencies": { "uuid": "catalog:", "zod": "catalog:" },
   "devDependencies": { "@types/node": "catalog:", "typescript": "catalog:" }
 }

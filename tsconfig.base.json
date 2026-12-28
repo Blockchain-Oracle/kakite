@@ -1,7 +1,9 @@
 {
   "compilerOptions": {
     "target": "ES2025",
-    "lib": ["ES2025"],
+    "lib": [
+      "ES2025"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "moduleDetection": "force",
@@ -13,6 +15,8 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": []
+    "types": [],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
   }
 }

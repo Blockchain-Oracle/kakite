@@ -1,0 +1,9 @@
+{
+  "name": "@kakite/emails",
+  "private": true,
+  "type": "module",
+  "exports": { "./*": "./src/*.tsx" },
+  "scripts": { "types": "tsc --noEmit" },
+  "dependencies": { "react": "catalog:", "react-email": "catalog:", "resend": "catalog:" },
+  "devDependencies": { "@types/react": "catalog:", "typescript": "catalog:" }
+}

@@ -27,8 +27,9 @@
   "overrides": [
     {
       "files": [
-        "apps/web/site/**",
-        "packages/ui/src/**"
+        "apps/web/**",
+        "packages/ui/src/**",
+        "packages/emails/src/**"
       ],
       "rules": {
         "nextjs/no-img-element": "off"

@@ -1,4 +1,0 @@
-/* Only what's drawn is there. The rest of the window is clear, and clicks go through it. */
-html, body, #root { height: 100%; }
-body { position: relative; overflow: hidden; background: transparent; user-select: none; }
-[lang] { user-select: text; }

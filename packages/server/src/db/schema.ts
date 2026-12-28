@@ -1,0 +1,115 @@
+import { sql } from 'drizzle-orm'
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+
+const when = (name: string) => timestamp(name, { withTimezone: true })
+const now = (name: string) => when(name).notNull().defaultNow()
+const count = (name: string) => bigint(name, { mode: 'number' }).notNull().default(0)
+
+/* ---------- people, and how they come back. Better Auth reads and writes these four ---------- */
+
+export const people = pgTable('people', {
+  id: uuid('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  isAnonymous: boolean('is_guest').notNull().default(false),
+  createdAt: now('created_at'),
+  updatedAt: now('updated_at'),
+  /** The number of this person's newest change. Every change takes the next one, so a device can ask for "everything after 812". */
+  n: count('n'),
+  /** How many things have worked for them. A guest is asked to sign in after the third. */
+  worked: integer('worked').notNull().default(0),
+})
+
+export const sessions = pgTable('sessions', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('person').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  token: text('token').notNull().unique(),
+  expiresAt: when('expires_at').notNull(),
+  ipAddress: text('address'),
+  userAgent: text('device'),
+  createdAt: now('created_at'),
+  updatedAt: now('updated_at'),
+}, (t) => [index('sessions_person').on(t.userId)])
+
+export const accounts = pgTable('accounts', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('person').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  providerId: text('provider').notNull(),
+  accountId: text('account').notNull(),
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: when('access_token_expires_at'),
+  refreshTokenExpiresAt: when('refresh_token_expires_at'),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: now('created_at'),
+  updatedAt: now('updated_at'),
+}, (t) => [index('accounts_person').on(t.userId), uniqueIndex('accounts_once').on(t.providerId, t.accountId)])
+
+export const codes = pgTable('codes', {
+  id: uuid('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: when('expires_at').notNull(),
+  createdAt: now('created_at'),
+  updatedAt: now('updated_at'),
+}, (t) => [index('codes_identifier').on(t.identifier)])
+
+/** How often somebody has asked, so nobody can guess codes or fill the place with guests. */
+export const asks = pgTable('asks', {
+  id: uuid('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+})
+
+/* ---------- what people have ---------- */
+
+export const things = pgTable('things', {
+  id: uuid('id').primaryKey(),
+  owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  words: text('words').notNull(),
+  body: jsonb('body').$type<Record<string, unknown>>().notNull(),
+  /** This change's place in its owner's own count. */
+  n: bigint('n', { mode: 'number' }).notNull(),
+  madeAt: when('made_at').notNull(),
+  changedAt: now('changed_at'),
+  /** Deleted. The row stays, empty, so that their other devices hear about it. */
+  gone: boolean('gone').notNull().default(false),
+}, (t) => [uniqueIndex('things_owner_n').on(t.owner, t.n)])
+
+/* ---------- running it: what's used, what's switched off, what broke. Never anybody's words ---------- */
+
+export const used = pgTable('used', {
+  id: uuid('id').primaryKey(),
+  person: uuid('person').references(() => people.id, { onDelete: 'set null' }),
+  /** Our own checks are counted apart, and stop first. */
+  test: boolean('test').notNull().default(false),
+  service: text('service').notNull(),
+  use: text('use'),
+  /** Seconds for signing and calls, millionths of a dollar for thinking. */
+  amount: count('amount'),
+  micros: count('micros'),
+  /** It's still going on, and holds a place. */
+  open: boolean('open').notNull().default(false),
+  at: now('at'),
+  seenAt: now('seen_at'),
+}, (t) => [index('used_person').on(t.person, t.use, t.at), index('used_service').on(t.service, t.at), index('used_open').on(t.service).where(sql`${t.open}`)])
+
+export const limits = pgTable('limits', { name: text('name').primaryKey(), value: bigint('value', { mode: 'number' }).notNull(), changedAt: now('changed_at') })
+
+export const switches = pgTable('switches', { service: text('service').primaryKey(), stopped: boolean('stopped').notNull(), changedAt: now('changed_at') })
+
+export const broke = pgTable('broke', {
+  service: text('service').notNull(),
+  code: text('code').notNull(),
+  release: text('release').notNull(),
+  times: integer('times').notNull().default(1),
+  since: now('since'),
+  last: now('last'),
+  toldAt: when('told_at'),
+}, (t) => [primaryKey({ columns: [t.service, t.code, t.release] })])
