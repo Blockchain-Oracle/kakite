@@ -12,7 +12,14 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_USER: kakite, POSTGRES_DB: kakite_test, POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ['5477:5432']
+        options: --health-cmd "pg_isready -U kakite -d kakite_test" --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      DATABASE_URL: postgres://kakite@127.0.0.1:5477/kakite_test
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -20,15 +27,4 @@ jobs:
         with: { node-version-file: .node-version, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - run: pnpm --filter @app/web build
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 15
-    env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with: { node-version-file: .node-version, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @app/desktop build
+      - run: pnpm build

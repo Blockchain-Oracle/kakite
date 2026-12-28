@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Everything Kakite needs, on this computer: the database, the web app and the live line. Ctrl+C stops both programs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Real keys, when they're on this computer. Never printed, never copied into the project.
+for file in kakite iris-speak openai; do
+  [[ -f $HOME/.config/secrets/$file.env ]] && { set -a; source "$HOME/.config/secrets/$file.env"; set +a; }
+done
+
+scripts/db.sh
+export DATABASE_URL="postgres://kakite@127.0.0.1:${KAKITE_DB_PORT:-5477}/kakite"
+export AUTH_SECRET=${AUTH_SECRET:-only-for-this-computer-and-nowhere-else} LIVE_SECRET=${LIVE_SECRET:-only-for-this-computer}
+pnpm --filter @kakite/server exec node src/db/migrate.ts
+
+trap 'trap - EXIT; kill $(jobs -p) 2>/dev/null; wait' EXIT INT TERM
+(cd apps/live && PORT=3401 exec node src/main.ts) & live=$!
+(cd apps/web && exec node_modules/.bin/next dev --port 3400) & web=$!
+# When one of them stops, so does the other. The Mac's own bash is too old for "wait -n".
+while kill -0 $live 2>/dev/null && kill -0 $web 2>/dev/null; do sleep 1; done

@@ -2,13 +2,21 @@
   "name": "@kakite/web",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "next dev --port 3400", "build": "next build", "start": "next start --port 3400", "types": "next typegen && tsc --noEmit" },
+  "scripts": {
+    "dev": "next dev --port 3400",
+    "build": "next build",
+    "start": "next start --port 3400",
+    "types": "next typegen && tsc --noEmit"
+  },
   "dependencies": {
     "@kakite/core": "workspace:*",
     "@kakite/emails": "workspace:*",
     "@kakite/server": "workspace:*",
     "@kakite/ui": "workspace:*",
+    "@tanstack/react-query": "catalog:",
     "better-auth": "catalog:",
+    "drizzle-orm": "catalog:",
+    "lucide-react": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

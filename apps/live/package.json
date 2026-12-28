@@ -2,7 +2,22 @@
   "name": "@kakite/live",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node --watch src/main.ts", "start": "node src/main.ts", "types": "tsc --noEmit" },
-  "dependencies": { "@kakite/core": "workspace:*", "@kakite/server": "workspace:*", "pg": "catalog:", "ws": "catalog:" },
-  "devDependencies": { "@types/node": "catalog:", "@types/pg": "catalog:", "@types/ws": "catalog:", "typescript": "catalog:" }
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "build": "node build.ts",
+    "types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kakite/core": "workspace:*",
+    "@kakite/server": "workspace:*",
+    "pg": "catalog:",
+    "ws": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@types/ws": "catalog:",
+    "esbuild": "catalog:",
+    "typescript": "catalog:"
+  }
 }
