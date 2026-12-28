@@ -61,7 +61,7 @@ export function useKeepUpToDate() {
         await new Promise<void>((closed) => {
           line = new WebSocket(address)
           line.addEventListener('open', () => line?.send(pass))
-          line.addEventListener('message', () => void lookAgain(client))
+          line.addEventListener('message', () => { void lookAgain(client); void askAgain(client).catch(() => {}) })
           line.addEventListener('close', () => closed())
         })
       } catch { /* it looks by itself every minute until the line is back */ }

@@ -14,7 +14,7 @@ const FILLER = listOf(
 /** Below this share of words in common, two readings are about different things. */
 const ENOUGH_IN_COMMON = 0.5
 
-type Word = { shown: string; plain: string; fact: boolean; /** The first word of a sentence, whose capital says nothing. */ first: boolean }
+type Word = { shown: string; plain: string; fact: boolean; name: boolean; /** The first word of a sentence, whose capital says nothing. */ first: boolean }
 
 const plainOf = (shown: string) => {
   const low = shown.toLowerCase().replaceAll('’', "'").replaceAll(/^[^a-z0-9$]+|[^a-z0-9%]+$/g, '')
@@ -43,7 +43,7 @@ function wordsOf(text: string): Word[] {
       const isGreeting = /^good$/i.test(before)
       // A new line often starts with a capital: "Regards, The office".
       const isName = /^\p{Lu}\p{L}+/u.test(shown) && !startsSentence && !/^(?:the|an?|your|our|my|we|you|it|this|that|these|if|and|or|please|to|for|from|there)$/.test(plain)
-      return { shown: shown.replaceAll(/^[^\p{L}\p{N}$]+|[^\p{L}\p{N}%]+$/gu, ''), plain, fact: plain === 'not' || /\d/.test(plain) || (WHEN.has(plain) && !isGreeting && (plain !== 'may' || isMonth(shown, before, all[i + 1] ?? '', startsSentence))) || isName, first: startsSentence }
+      return { shown: shown.replaceAll(/^[^\p{L}\p{N}$]+|[^\p{L}\p{N}%]+$/gu, ''), plain, fact: plain === 'not' || /\d/.test(plain) || (WHEN.has(plain) && !isGreeting && (plain !== 'may' || isMonth(shown, before, all[i + 1] ?? '', startsSentence))) || isName, name: isName && !WHEN.has(plain) && !NOT.has(plain), first: startsSentence }
     })
     .filter(({ plain }) => plain)
 }
@@ -121,9 +121,16 @@ const DAYS = listOf('monday tuesday wednesday thursday friday saturday sunday to
 /** Numbers said in words that no short list can add up. */
 const SAID_IN_WORDS = /\b(?:thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|quarter|third|first|second|once|twice|both|couple|pair|o['’]?clock)\b/i
 
+/** The "1." in front of a line is its place in a list. */
+const PLACE_IN_LIST = /^[^\S\n]*(?:\d+[.)]|[-•*])[^\S\n]+/gm
+/** 8:00 is 8, and $450.00 is $450. */
+const ONLY_ZEROS = /(?<=\d)[:.]00(?!\d)/g
+
 function hardFacts(text: string) {
-  const plain = wordsOf(text).map((word) => word.plain)
+  const words = wordsOf(text.replaceAll(PLACE_IN_LIST, '').replaceAll(ONLY_ZEROS, '')), plain = words.map((word) => word.plain)
   return {
+    /** "Which one?" has a one in it, and no number. */
+    saysOne: words.some(({ shown }) => shown.toLowerCase() === 'one'),
     isNot: plain.includes('not'),
     days: new Set(plain.filter((word) => DAYS.has(word))),
     numbers: new Set(plain.flatMap((word) => word.replaceAll(/(?<=\d),(?=\d{3})/g, '').match(/\d+/g) ?? []).map(Number)),
@@ -139,5 +146,17 @@ export function factsChanged(from: string, to: string, around = ''): Changed {
   const isInWords = [from, to, around].some((text) => SAID_IN_WORDS.test(text))
   const all = ({ isNot, days, numbers }: ReturnType<typeof hardFacts>) => [...(isNot ? ['not'] : []), ...days, ...(isInWords ? [] : [...numbers].map(String))]
   const [said, written, theirs] = [all(was), all(now), all(near)]
-  return { lost: said.filter((fact) => !written.includes(fact)), added: written.filter((fact) => !said.includes(fact) && (fact === 'not' || !theirs.includes(fact))) }
+  const isOnlyAWord = (fact: string) => fact === '1' && (was.saysOne || now.saysOne)
+  return { lost: said.filter((fact) => !written.includes(fact) && !isOnlyAWord(fact)), added: written.filter((fact) => !said.includes(fact) && !isOnlyAWord(fact) && (fact === 'not' || !theirs.includes(fact))) }
+}
+
+const lineByLine = (text: string) => text.replaceAll(PLACE_IN_LIST, '').split('\n').flatMap(wordsOf)
+const namesOnlyIn = (some: Word[], others: Word[]) => {
+  const known = new Set(others.map(({ plain }) => stem(plain)))
+  return [...new Set(some.filter(({ name, plain }) => name && !known.has(stem(plain))).map(({ shown }) => shown))]
+}
+/** The names a message left out, and the ones in it that nobody signed. As written. */
+export function namesChanged(from: string, to: string): Changed {
+  const [was, now] = [lineByLine(from), lineByLine(to)]
+  return { lost: namesOnlyIn(was, now), added: namesOnlyIn(now, was) }
 }

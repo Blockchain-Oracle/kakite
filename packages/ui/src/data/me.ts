@@ -1,6 +1,7 @@
 // Who's here, and coming in and going out.
 import { Fault } from '@kakite/core/faults'
-import type { Me } from '@kakite/core/me'
+import type { Me, Person } from '@kakite/core/me'
+import { USUAL_WAYS, type SomeWays } from '@kakite/core/ways'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ask, needsInternet } from './ask.ts'
 import { COPY, forget, tellTabs } from './device.ts'
@@ -26,16 +27,28 @@ const who = (client: QueryClient) => ({ queryKey: ME, queryFn: () => askMe(clien
 export const useMe = () => useQuery(who(useQueryClient()))
 export const askAgain = (client: QueryClient) => client.fetchQuery({ ...who(client), staleTime: 0 })
 
-/** Somebody to keep things for. A guest is only made now, when there's really something to keep. */
+let coming: Promise<Person | null> | undefined
+/** Somebody to keep things for. A guest is only made now, when there's really something to keep, and only once, however many parts ask at the same time. */
 export async function somebody(client: QueryClient) {
-  const known = client.getQueryData<Me>(ME)?.person
-  if (known) return known
+  return client.getQueryData<Me>(ME)?.person ?? (coming ??= newGuest(client).finally(() => { coming = undefined }))
+}
+async function newGuest(client: QueryClient) {
   needsInternet()
   // Asked first, because an old sign-in that has run out would sign the new guest out again.
   const found = (await askAgain(client)).person
   if (found) return found
   await ask('/api/auth/sign-in/anonymous', { method: 'POST', body: {} })
   return (await askAgain(client)).person
+}
+
+export const useWays = () => useMe().data?.person?.ways ?? USUAL_WAYS
+
+/** It changes on the screen at once. If it can't be kept, it goes back and says so. */
+export async function setWays(client: QueryClient, change: SomeWays) {
+  const person = await somebody(client)
+  if (!person) throw new Fault('who-is-this')
+  client.setQueryData<Me>(ME, (me) => me && (me.person?.id === person.id ? { ...me, person: { ...me.person, ways: { ...me.person.ways, ...change } } } : me))
+  await ask('/api/me/ways', { method: 'PUT', as: person.id, body: change }).catch(async (error) => { await askAgain(client).catch(() => {}); throw error })
 }
 
 export const sendCode = (email: string) => ask('/api/auth/email-otp/send-verification-otp', { method: 'POST', body: { email, type: 'sign-in' } })

@@ -3,20 +3,22 @@
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 
+export const MOST_WORDS = 100_000
+/** The database can't hold this one. Nobody types it, but pasting can bring it along. */
+const NOTHING = '\0'
+const plainText = z.string().max(MOST_WORDS).refine((words) => !words.includes(NOTHING))
+
 const BODIES = {
-  /** Something they signed or typed to keep. */
-  note: z.strictObject({}),
+  /** Something they signed or typed to keep. `signed` is what they first said, when it was tidied or written out. */
+  note: z.strictObject({ signed: plainText.optional() }),
 } as const
 
 export type Kind = keyof typeof BODIES
 export type Body<K extends Kind = Kind> = z.infer<(typeof BODIES)[K]>
 
-export const MOST_WORDS = 100_000
 export const MOST_CHANGES_AT_ONCE = 100
 /** How many changes to one thing are remembered. Far more than anybody makes with no internet. */
 export const MOST_MARKS = 50
-/** The database can't hold this one. Nobody types it, but pasting can bring it along. */
-const NOTHING = '\0'
 
 const kinds = Object.keys(BODIES) as [Kind, ...Kind[]]
 
@@ -29,7 +31,7 @@ export const Change = z
     /** The changes to this thing that were on the screen when this one was made. If the newest isn't among them, it was changed somewhere else meanwhile. */
     saw: z.array(z.uuid()).max(MOST_MARKS),
     kind: z.enum(kinds),
-    words: z.string().max(MOST_WORDS).refine((words) => !words.includes(NOTHING)),
+    words: plainText,
     body: z.record(z.string(), z.unknown()),
     madeAt: z.iso.datetime(),
     gone: z.boolean().default(false),

@@ -5,7 +5,7 @@ import { getTableColumns } from 'drizzle-orm'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { newNote } from '@kakite/core/things'
 import { accounts, asks, codes, people, sessions } from '../src/db/schema.ts'
-import { copyOf, deleteEverything, devicesOf, openAuth, signOutElsewhere, whoIs } from '../src/people.ts'
+import { copyOf, deleteEverything, devicesOf, known, openAuth, setWays, signOutElsewhere, whoIs } from '../src/people.ts'
 import { thingsOf } from '../src/things.ts'
 import { tidyUp } from '../src/tidy.ts'
 import './setup.ts'
@@ -121,4 +121,20 @@ test('signing out of one device leaves the others alone', async () => {
   assert.deepEqual([Boolean(await here.who()), Boolean(await there.who()), Boolean(await third.who())], [true, false, true])
   await signOutElsewhere(me)
   assert.deepEqual([Boolean(await here.who()), Boolean(await third.who())], [true, false])
+})
+
+test('how somebody likes it comes along when they sign in, and never covers what the account had', async () => {
+  const phone = browser()
+  await phone.ask('/sign-in/anonymous')
+  const guest = (await phone.who())!
+  await setWays(guest.id, { tidy: 'lot' })
+  await phone.signIn('kemi@example.com')
+  const me = (await phone.who())!
+  assert.equal((await known(me.id)).ways.tidy, 'lot')
+  await setWays(me.id, { tidy: 'nothing' })
+  const mac = browser()
+  await mac.ask('/sign-in/anonymous')
+  await setWays((await mac.who())!.id, { tidy: 'lot' })
+  await mac.signIn('kemi@example.com')
+  assert.equal((await known(me.id)).ways.tidy, 'nothing')
 })

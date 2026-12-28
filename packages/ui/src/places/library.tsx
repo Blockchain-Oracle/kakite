@@ -1,12 +1,16 @@
-import { changeOf, nextOf, type Change } from '@kakite/core/things'
+import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
 import { ChevronLeft, Pencil, StickyNote, Trash2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { asFault } from '@kakite/core/faults'
+import { useWays } from '../data/me.ts'
 import { useSave, useThings, type Mine } from '../data/things.ts'
+import { writeIt } from '../data/writing.ts'
 import { useNote } from '../frame/note.tsx'
 import { useAsk, useWords } from '../frame/shape.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
+import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { ThingLine, whatHappened } from '../parts/thing.tsx'
@@ -53,6 +57,9 @@ function One({ id }: { id: string }) {
   const { go } = useWhere()
   const note = useNote()
   const save = useSave()
+  const client = useQueryClient()
+  const { tidy } = useWays()
+  const [tidying, setTidying] = useState(false)
   const [changing, setChanging] = useState<{ words: string; saw: string[] }>()
   useAsk({ says: 'Sign or type anything' })
   const thing = things.find((one) => one.id === id)
@@ -66,6 +73,24 @@ function One({ id }: { id: string }) {
     void send(gone)
     go('/library')
     note({ words: 'Deleted', undo: () => void send(nextOf(gone, { words, body, gone: false })) })
+  }
+  const { signed } = body as Body<'note'>
+  /** Other words, and what they came from. One press brings the last ones back. */
+  const swap = (to: string, from: Body<'note'>, says: string) => {
+    const now = changeOf({ id, saw, kind, words: to, body: from, madeAt, gone: false })
+    void send(now)
+    note({ words: says, undo: () => void send(nextOf(now, { words, body })) })
+  }
+  const tidyIt = async () => {
+    setTidying(true)
+    try {
+      const written = await writeIt(client, words, tidy === 'nothing' ? 'little' : tidy)
+      if (written.words === words) note({ words: 'There’s nothing to tidy' })
+      else swap(written.words, { signed: words }, 'Tidied')
+    } catch (error) {
+      note({ words: asFault(error).says })
+    }
+    setTidying(false)
   }
   const keep = () => {
     const now = changing?.words.trim()
@@ -87,9 +112,16 @@ function One({ id }: { id: string }) {
           : <textarea className="words" aria-label="Change it" value={changing.words} ref={typeHere} onChange={(typed) => setChanging({ ...changing, words: typed.target.value })} onKeyDown={(press) => { if (press.key === 'Escape') setChanging(undefined); if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) keep() }} />}
         <div className="gap">
           {changing === undefined
-            ? <><Button onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button><Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
+            ? <><Button onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button><Copy className="btn plain" words={words} />{!signed && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
             : <><Button onClick={keep}>Keep this</Button><Button look="plain" onClick={() => setChanging(undefined)}>Leave it as it was</Button></>}
         </div>
+        {signed && changing === undefined && (
+          <div className="first-said">
+            <h2>What you first said</h2>
+            <p>{signed}</p>
+            <Button look="plain" onClick={() => swap(signed, {}, 'Back to what you first said')}>Go back to this</Button>
+          </div>
+        )}
       </article>
     </>
   )

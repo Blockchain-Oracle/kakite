@@ -1,3 +1,4 @@
+import type { SomeWays } from '@kakite/core/ways'
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
@@ -20,6 +21,8 @@ export const people = pgTable('people', {
   n: count('n'),
   /** How many things have worked for them. A guest is asked to sign in after the third. */
   worked: integer('worked').notNull().default(0),
+  /** Only what they changed. The rest is as usual, also when what's usual changes. */
+  ways: jsonb('ways').$type<SomeWays>().notNull().default({}),
 })
 
 export const sessions = pgTable('sessions', {

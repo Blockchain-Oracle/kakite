@@ -22,6 +22,8 @@ export const FAULTS = {
   'hours-used': { status: 429, says: 'Kakite has used up its signing time for now. Typing still works.', again: false },
   'places-taken': { status: 503, says: 'Signing is a little behind right now.', again: true },
   'sign-speak-down': { status: 502, says: 'Sign-Speak isn’t answering. It isn’t you.', again: true, of: 'sign-speak' },
+  'openai-down': { status: 502, says: 'I can’t think right now. It isn’t you. Your words are just as they were.', again: true, of: 'openai' },
+  'not-written': { status: 422, says: 'I left this one just as it was.', again: false },
   'film-gone': { status: 410, says: 'I lost that film on the way. It’s still on this device.', again: true },
   'film-unreadable': { status: 422, says: 'I couldn’t read that. Sign it again, or type it.', again: false },
   'camera-off': { status: 0, says: 'The camera is off for me.', again: true },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compareReadings, factsChanged, factsIn } from '../src/signing/compare.ts'
+import { compareReadings, factsChanged, factsIn, namesChanged } from '../src/signing/compare.ts'
 
 const same: [string, string][] = [
   ['Cook the egg for ten minutes.', 'Cook the eggs for 10 minutes.'],
@@ -51,4 +51,18 @@ test('a message says which days, numbers and "not" it lost or made up', () => {
   assert.deepEqual(factsChanged('Tell my boss I am sick.', "I'm sick and can't come in today."), { lost: [], added: ['not', 'today'] })
   assert.deepEqual(factsChanged('Tell them yes.', 'Yes, Tuesday at 9 works.', 'Can you come on Tuesday at 9?'), { lost: [], added: [] })
   assert.deepEqual(factsChanged('Tell mom I need twenty dollars.', 'I need $20.'), { lost: [], added: [] })
+})
+
+test('a word or a zero that isn’t a fact doesn’t stop a good message', () => {
+  const none = { lost: [], added: [] }
+  assert.deepEqual(factsChanged('The paper says 540. Which one?', 'The paper says $540. Which is right?'), none)
+  assert.deepEqual(factsChanged('The 7:15 train, not the 8.', 'The 7:15 train, not the 8:00.'), none)
+  assert.deepEqual(factsChanged('Wash the car, call Mum, pay 90.', '1. Wash the car.\n2. Call Mum.\n3. Pay 90.'), none)
+  assert.deepEqual(factsChanged('One pill at 8.', 'Two pills at 8.'), { lost: [], added: ['2'] })
+})
+
+test('a message says which names it lost or made up', () => {
+  assert.deepEqual(namesChanged('Yesterday Dana tell Luis.', 'Yesterday Dana told Luis.'), { lost: [], added: [] })
+  assert.deepEqual(namesChanged('I meet Maria today.', 'Today I’m meeting Marta.'), { lost: ['Maria'], added: ['Marta'] })
+  assert.deepEqual(namesChanged('buy eggs, dish soap', 'Buy:\n- Eggs\n- Dish soap\n\nThank you'), { lost: [], added: [] })
 })

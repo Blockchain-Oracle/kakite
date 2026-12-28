@@ -1,5 +1,5 @@
 // Your words, and a way to put each one right without doing the rest again.
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Reply } from '../parts/reply.tsx'
 import type { Doubt } from './signing.tsx'
 import { useShape } from './shape.tsx'
@@ -31,16 +31,52 @@ export function putIn(words: string, at: number, said: string) {
   return parts.join('').replaceAll(/[^\S\n]{2,}/g, ' ').trim()
 }
 
-type Props = { small?: string; words: string; doubt?: Doubt | undefined; change: (words: string) => void }
+/** Which of the parts are inside something to look at again. `phrases` are pieces of the words, `words` are single ones. */
+function marked(parts: string[], phrases: string[], words: string[]) {
+  const whole = parts.join(''), spots = phrases.map((phrase) => [whole.indexOf(phrase), phrase.length] as const).filter(([at]) => at >= 0)
+  let from = 0
+  return parts.map((part) => {
+    const start = from
+    from += part.length
+    return Boolean(part.trim()) && (words.includes(bare(part)) || spots.some(([at, long]) => start < at + long && from > at))
+  })
+}
 
-export function YourWords({ small, words, doubt, change }: Props) {
+type Props = {
+  small?: ReactNode
+  words: string
+  /** They're about to change, so they can't be pressed yet. */
+  still?: boolean
+  /** Pieces of it the writer wasn't sure of. */
+  look?: string[]
+  doubt?: Doubt | undefined
+  /** `whole` when a sentence was signed again, and not only a word. */
+  change: (words: string, whole: boolean) => void
+  /** They looked at the second reading: it was right, or it wasn't. */
+  settle?: (isOther: boolean) => void
+  children?: ReactNode
+}
+
+export function YourWords({ small, words, still = false, look = [], doubt, change, settle, children }: Props) {
   const { sign } = useShape()
   const [picked, setPicked] = useState<number>()
   const [typed, setTyped] = useState<string>()
-  const parts = words.split(/(\s+)/)
+  const [at, setAt] = useState(0)
+  const line = useRef<HTMLSpanElement>(null)
+  const parts = words.split(/(\s+)/), unsure = marked(parts, look, doubt?.words ?? [])
   const shut = () => { setPicked(undefined); setTyped(undefined) }
-  const put = (said: string) => { if (picked !== undefined && said.trim()) change(sayAgain(words, said) ?? putIn(words, picked, said)); shut() }
+  const put = (said: string) => {
+    if (picked !== undefined && said.trim()) { const whole = sayAgain(words, said); change(whole ?? putIn(words, picked, said), whole !== undefined) }
+    shut()
+  }
   const old = picked === undefined ? '' : bare(parts[picked] ?? '')
+  // A letter has many words. Tab goes past them all at once, and the arrows go from one to the next.
+  const walk = (press: KeyboardEvent) => {
+    const way = { ArrowRight: 1, ArrowLeft: -1 }[press.key]
+    if (!way) return
+    const all = [...(line.current?.querySelectorAll('button') ?? [])], next = all[all.indexOf(document.activeElement as HTMLButtonElement) + way]
+    if (next) { press.preventDefault(); next.focus() }
+  }
 
   return (
     <Reply small={small} more={
@@ -60,14 +96,18 @@ export function YourWords({ small, words, doubt, change }: Props) {
         {doubt && picked === undefined && (
           <>
             <p className="fine">I read it twice, and got two answers. Did you sign “{doubt.other}”?</p>
-            <div className="gap"><button type="button" className="dark white" onClick={() => change(doubt.other)}>Yes, that</button><button type="button" className="dark" onClick={() => change(words)}>No, it’s right</button></div>
+            <div className="gap"><button type="button" className="dark white" onClick={() => settle?.(true)}>Yes, that</button><button type="button" className="dark" onClick={() => settle?.(false)}>No, it’s right</button></div>
           </>
         )}
+        {!doubt && picked === undefined && unsure.includes(true) && <p className="fine">Look at the marked words. Press one to change it.</p>}
+        {picked === undefined && children}
       </>
     }>
-      <span className="fixes">
-        {parts.map((part, at) => (part.trim() ? <button key={at} type="button" className={doubt?.words.includes(bare(part)) ? 'unsure' : undefined} aria-pressed={picked === at} onClick={() => { setTyped(undefined); setPicked(picked === at ? undefined : at) }}>{part}</button> : part))}
-      </span>
+      {still ? <span className="fixes still">{words}</span> : (
+        <span className="fixes" ref={line}>
+          {parts.map((part, i) => (part.trim() ? <button key={i} type="button" tabIndex={i === at || (i === 0 && !parts[at]?.trim()) ? 0 : -1} className={unsure[i] ? 'unsure' : undefined} aria-pressed={picked === i} onKeyDown={walk} onFocus={() => setAt(i)} onClick={() => { setTyped(undefined); setPicked(picked === i ? undefined : i) }}>{part}</button> : part))}
+        </span>
+      )}
     </Reply>
   )
 }

@@ -88,13 +88,13 @@ export async function moveThings(guest: string, person: string) {
   if (guest === person) return 0
   return db().transaction(async (tx) => {
     // Always locked in the same order, so two devices signing in at once can't block each other.
-    const both = await tx.select({ id: people.id, n: people.n, worked: people.worked }).from(people).where(inArray(people.id, [guest, person])).orderBy(asc(people.id)).for('update')
+    const both = await tx.select({ id: people.id, n: people.n, worked: people.worked, ways: people.ways }).from(people).where(inArray(people.id, [guest, person])).orderBy(asc(people.id)).for('update')
     const [from, to] = [guest, person].map((id) => both.find((row) => row.id === id))
     if (!from || !to) throw new Fault('who-is-this')
     const theirs = await tx.select({ id: things.id }).from(things).where(eq(things.owner, guest)).orderBy(asc(things.n))
     for (const [i, { id }] of theirs.entries()) await tx.update(things).set({ owner: person, n: to.n + i + 1 }).where(eq(things.id, id))
     await tx.update(used).set({ person }).where(eq(used.person, guest))
-    await tx.update(people).set({ n: to.n + theirs.length, worked: to.worked + from.worked }).where(eq(people.id, person))
+    await tx.update(people).set({ n: to.n + theirs.length, worked: to.worked + from.worked, ways: { ...from.ways, ...to.ways } }).where(eq(people.id, person))
     // The guest ends here, in the same step. Something they still send now finds nobody, so it stays on their device and comes along next.
     await tx.delete(people).where(eq(people.id, guest))
     await tellDevices(tx, person)

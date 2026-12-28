@@ -6,6 +6,7 @@ import { Account } from './account.tsx'
 import { CameraPart } from './camera.tsx'
 import { Looks } from './looks.tsx'
 import { NotYet } from './not-yet.tsx'
+import { Writing } from './writing.tsx'
 
 type Part = { id: string; name: string; Icon: LucideIcon; page: ReactNode }
 const later = (id: string, name: string, Icon: LucideIcon, what: string): Part => ({ id, name, Icon, page: <NotYet what={what} /> })
@@ -21,7 +22,7 @@ const GROUPS: [string, Part[]][] = [
   ['Signing', [
     later('signer', 'The signer', User, 'Who signs to you, and how fast.'),
     { id: 'camera', name: 'Your camera', Icon: Video, page: <CameraPart /> },
-    later('writing', 'How I write', Pencil, 'How much I tidy, and how you sound to different people.'),
+    { id: 'writing', name: 'How I write', Icon: Pencil, page: <Writing /> },
     later('sounds', 'Sounds and calls', Ear, 'What I listen for, and what I tell you about.'),
     later('languages', 'Languages', Languages, 'What you sign in, and what I write in.'),
     { id: 'look', name: 'How it looks', Icon: SunMoon, page: <Looks /> },

@@ -6,6 +6,9 @@
 .who span { min-width: 0; }
 .words { display: block; width: 100%; margin: 14px 0 18px; border: 0; border-radius: 8px; background: none; resize: none; font-size: 24px; font-weight: 540; letter-spacing: -0.02em; line-height: 1.28; white-space: pre-wrap; overflow-wrap: anywhere; }
 textarea.words { field-sizing: content; min-height: 2.6em; outline: 3px solid var(--lit); outline-offset: 6px; }
+.first-said { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+.first-said h2 { font-size: 16px; font-weight: 560; color: var(--soft); }
+.first-said p { padding: 4px 0 14px; font-size: 18px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------- You: on a computer the groups stay on the left, on a phone each opens by itself ---------- */
 .you { display: grid; --groups: 232px; grid-template-columns: var(--groups) minmax(0, 1fr); column-gap: 24px; max-width: 1100px !important; padding-top: 14px; }

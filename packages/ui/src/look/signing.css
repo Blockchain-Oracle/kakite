@@ -32,6 +32,7 @@
 .reply:has(+ .after) { padding-bottom: 0; }
 .fixes { display: block; white-space: pre-wrap; }
 .fixes button { margin: 0 -4px; padding: 3px 4px 5px; border-radius: 10px; font-weight: 560; transition: background 0.15s; }
+.fixes.still { color: var(--quiet); }
 .fixes button:hover { background: var(--raised); }
 .fixes button[aria-pressed='true'], .fixes .unsure { background: var(--key); box-shadow: 0 0 0 2px var(--lit); }
 .retype input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--raised); font-size: 18px; font-weight: 540; }

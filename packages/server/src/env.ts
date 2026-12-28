@@ -24,6 +24,7 @@ export const env = {
   /** On our own computers everything signed is a test: counted apart, on its own key, and stopped first. */
   get testing() { return get('SIGNING_IS_A_TEST') === '1' },
   get signSpeak() { return need(this.testing ? 'SIGN_SPEAK_KEY_DEV' : 'SIGN_SPEAK_KEY_PUBLIC') },
+  get openai() { return need('OPENAI_API_KEY') },
   key: get,
 }
 

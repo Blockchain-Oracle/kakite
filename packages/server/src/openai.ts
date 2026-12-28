@@ -1,0 +1,66 @@
+// Every question our server puts to OpenAI. What was asked and answered is never written down anywhere.
+import { createHash } from 'node:crypto'
+import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
+import { Fault } from '@kakite/core/faults'
+import { z } from 'zod'
+import { env } from './env.ts'
+
+/** Dollars for a million tokens. From developers.openai.com/api/docs/pricing, 28 December 2026. */
+const PRICES = {
+  'gpt-6.2-sol': { read: 2, readAgain: 0.1, written: 10 },
+  'gpt-6-luna': { read: 0.1, readAgain: 0.01, written: 0.5 },
+} as const
+export type Model = keyof typeof PRICES
+const A_MILLION = 1e6
+const TRIES = 2, TRY_AGAIN_MS = 600
+/** These don't get better by asking again. */
+const OUT_OF_MONEY = ['insufficient_quota', 'credit_balance_exhausted', 'billing_hard_limit_reached']
+
+type Question<T extends z.ZodType> = { model: Model; rules: string; asked: string; answer: T; name: string; person: string; most: number; signal: AbortSignal; /** Told what it cost, in millionths of a dollar, also when the answer was no good. */ cost: (micros: number) => void }
+
+const Answer = z.object({
+  status: z.string(),
+  output: z.array(z.object({ content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional() })),
+  usage: z.object({ input_tokens: z.number(), input_tokens_details: z.object({ cached_tokens: z.number() }).optional(), output_tokens: z.number() }),
+})
+const Problem = z.object({ error: z.object({ code: z.string().nullish(), type: z.string().nullish() }) })
+/** For whoever runs Kakite: a number and OpenAI's own word for it, never more. */
+const said = (code: string, cause?: unknown) => Object.assign(new Error('OpenAI said no', { cause }), { code })
+
+/** It tells OpenAI that two questions come from the same person, and nothing about who that is. So one bad guest can't close the door for everybody. */
+const nameless = (person: string) => createHash('sha256').update(`kakite ${person}`).digest('hex').slice(0, 32)
+
+const costOf = (model: Model, { input_tokens: read, input_tokens_details: again, output_tokens: written }: z.infer<typeof Answer>['usage']) => {
+  const price = PRICES[model], before = again?.cached_tokens ?? 0
+  return Math.ceil((((read - before) * price.read + before * price.readAgain + written * price.written) / A_MILLION) * MICROS_IN_A_DOLLAR)
+}
+
+/** The most one question can cost, to hold while it's being answered. A letter is never more than one token, so this is always enough. */
+export const atMost = (model: Model, letters: number, written: number) => costOf(model, { input_tokens: letters, output_tokens: written })
+
+/** One question, one answer in the shape that was asked for. */
+export async function ask<T extends z.ZodType>({ model, rules, asked, answer, name, person, most, signal, cost }: Question<T>): Promise<z.infer<T>> {
+  const { $schema: _, ...schema } = z.toJSONSchema(answer)
+  const body = JSON.stringify({
+    model, store: false, max_output_tokens: most, reasoning: { effort: 'low' }, safety_identifier: nameless(person),
+    input: [{ role: 'developer', content: rules }, { role: 'user', content: asked }],
+    text: { format: { type: 'json_schema', name, strict: true, schema } },
+  })
+  const send = async (left: number): Promise<Response> => {
+    const got = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { authorization: `Bearer ${env.openai}`, 'content-type': 'application/json' }, body, signal }).catch((cause: unknown) => {
+      throw new Fault('openai-down', said(cause instanceof Error ? cause.name : 'no answer', cause))
+    })
+    if (got.ok) return got
+    const { code, type } = Problem.safeParse(await got.json().catch(() => undefined)).data?.error ?? {}, why = code ?? type ?? 'none'
+    if (left > 1 && (got.status === 429 || got.status >= 500) && !OUT_OF_MONEY.includes(why)) { await new Promise((done) => { setTimeout(done, TRY_AGAIN_MS) }); return send(left - 1) }
+    throw new Fault('openai-down', said(`${got.status} ${why}`))
+  }
+  const whole = Answer.safeParse(await (await send(TRIES)).json().catch(() => undefined))
+  if (!whole.success) throw new Fault('openai-down', said('unexpected answer'))
+  cost(costOf(model, whole.data.usage))
+  const text = whole.data.output.flatMap(({ content = [] }) => content.flatMap((part) => (part.type === 'output_text' ? [part.text ?? ''] : []))).join('')
+  // Refused, or stopped halfway. It was paid for all the same.
+  const found = whole.data.status === 'completed' && text ? answer.safeParse(JSON.parse(text)) : undefined
+  if (!found?.success) throw new Fault('not-written', said(whole.data.status))
+  return found.data
+}

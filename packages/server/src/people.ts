@@ -6,6 +6,7 @@ import { anonymous, emailOTP } from 'better-auth/plugins'
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
+import { USUAL_WAYS, type SomeWays, type Ways } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { accounts, asks, codes, people, sessions, things } from './db/schema.ts'
 import { env } from './env.ts'
@@ -106,8 +107,17 @@ export async function signOutElsewhere({ id, session }: Who, device?: string) {
   await tellDevices(db(), id)
 }
 
-/** How many things have worked for them. */
-export const workedFor = async (person: string) => (await db().select({ worked: people.worked }).from(people).where(eq(people.id, person)))[0]?.worked ?? 0
+/** How many things have worked for them, and how they like it. */
+export async function known(person: string): Promise<{ worked: number; ways: Ways }> {
+  const [row] = await db().select({ worked: people.worked, ways: people.ways }).from(people).where(eq(people.id, person))
+  return { worked: row?.worked ?? 0, ways: { ...USUAL_WAYS, ...row?.ways } }
+}
+
+/** Each way by itself, so two devices changing two things don't undo each other. */
+export async function setWays(person: string, change: SomeWays) {
+  await db().update(people).set({ ways: sql`${people.ways} || ${JSON.stringify(change)}::jsonb` }).where(eq(people.id, person))
+  await tellDevices(db(), person)
+}
 
 /** A copy of everything we have about somebody, in plain words. */
 export async function copyOf(person: string) {
@@ -115,7 +125,7 @@ export async function copyOf(person: string) {
   if (!who) throw new Fault('who-is-this')
   const theirs = await db().select().from(things).where(and(eq(things.owner, person), eq(things.gone, false))).orderBy(asc(things.madeAt))
   return {
-    you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, since: who.createdAt },
+    you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, since: who.createdAt, ways: { ...USUAL_WAYS, ...who.ways } },
     things: theirs.map(({ kind, words, body, madeAt, changedAt }) => ({ kind, words, ...body, madeAt, changedAt })),
   }
 }

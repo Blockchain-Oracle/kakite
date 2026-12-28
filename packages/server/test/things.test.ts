@@ -127,3 +127,13 @@ test('what the database can’t hold never gets that far', () => {
   assert.equal(newNote('a\0b').words, 'ab')
   assert.equal(Change.safeParse({ ...newNote('ab'), words: 'a\0b' }).success, false)
 })
+
+test('what you signed stays beside what was made of it, and goes when it’s deleted', async () => {
+  const { id } = await person(), mine = thingsOf(id), note = newNote('I come two, sorry, three'), tidied = nextOf(note, { words: 'I’ll come at three.', body: { signed: note.words } })
+  await mine.save([note])
+  await mine.save([tidied])
+  assert.deepEqual((await mine.since(0)).things.map(({ words, body }) => [words, body]), [['I’ll come at three.', { signed: 'I come two, sorry, three' }]])
+  await mine.save([nextOf(tidied, { gone: true })])
+  assert.deepEqual((await mine.since(0)).things.map(({ words, body }) => [words, body]), [['', {}]])
+  assert.equal(Change.safeParse({ ...tidied, body: { signed: 'a\0b' } }).success, false)
+})
