@@ -1,9 +1,9 @@
 // Everything a person made: what the server has, with what's still waiting to be sent laid over it.
-import { Fault, type FaultCode } from '@kakite/core/faults'
+import { asFault, Fault, type FaultCode } from '@kakite/core/faults'
 import type { Me } from '@kakite/core/me'
 import { MOST_CHANGES_AT_ONCE, type Change, type News, type Thing } from '@kakite/core/things'
 import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { ask, asFault } from './ask.ts'
+import { ask } from './ask.ts'
 import { askAgain, ME, somebody, THINGS, useMe } from './me.ts'
 import { isFor, waiting, type Waiting } from './waiting.ts'
 

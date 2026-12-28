@@ -11,6 +11,13 @@ export function dayOf(iso: string, now = new Date()) {
 
 export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
+/** "17:30" today, "9:00 tomorrow", or "9:00 on Friday". */
+export function whenAgain(iso: string, now = new Date()) {
+  const when = new Date(iso), days = Math.round((day(when) - day(now)) / DAY_MS)
+  if (days <= 0) return timeOf(iso)
+  return days === 1 ? `${timeOf(iso)} tomorrow` : `${timeOf(iso)} on ${when.toLocaleDateString(undefined, { weekday: 'long' })}`
+}
+
 const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS
 export function agoOf(iso: string, now = Date.now()) {
   const ago = now - new Date(iso).getTime()

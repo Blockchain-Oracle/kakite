@@ -1,8 +1,9 @@
 // Who may use how much, and the Stop switches. Room is taken before something starts, and what wasn't used goes back.
 import { and, eq, gt, lt, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
-import { Fault } from '@kakite/core/faults'
+import { Fault, type FaultCode } from '@kakite/core/faults'
 import { LIMITS, SERVICE_OF, type Limit, type Service, type Use } from '@kakite/core/limits'
+import { SECONDS_AHEAD } from '@kakite/core/signing/numbers'
 import { db, type Tx } from './db/index.ts'
 import { limits, switches, used } from './db/schema.ts'
 
@@ -57,44 +58,90 @@ async function dayFor(tx: Reader, use: Use, guest: boolean, now: Record<Limit, n
 
 const oneAtATime = (tx: Tx, service: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`take ${service}`}))`)
 
-/** An app that died never said what it used. For time that's until we last heard from it. For money nobody knows, so all of it stays counted. */
+/** An app that died never said what it used. For a live line that's until we last heard from it. For money, or a film, nobody knows, so all of it stays counted. */
+export const uptoLastWord = sql`case when ${used.live} then least(${used.amount}, ceil(extract(epoch from ${used.seenAt} - ${used.at} + ${HOLDS_WITHOUT_A_WORD}::interval))::bigint) else ${used.amount} end`
 const settleLost = (tx: Tx, service: Service) =>
-  tx.update(used).set({ open: false, amount: sql`case when ${used.use} = 'thinking' then ${used.amount} else least(${used.amount}, ceil(extract(epoch from ${used.seenAt} - ${used.at} + ${HOLDS_WITHOUT_A_WORD}::interval))::bigint) end` })
-    .where(and(eq(used.service, service), eq(used.open, true), lt(used.seenAt, since(LOST_AFTER))))
+  tx.update(used).set({ open: false, amount: uptoLastWord }).where(and(eq(used.service, service), eq(used.open, true), lt(used.seenAt, since(LOST_AFTER))))
+
+/** What's left for one person, and what stops them first. */
+async function roomFor(tx: Reader, { id, guest, test = false }: Asker, use: Use, now: Record<Limit, number>): Promise<{ left: number; stops: FaultCode }> {
+  const rooms: { left: number; stops: FaultCode }[] = []
+  if (!test) rooms.push({ left: (await dayFor(tx, use, guest, now)) - (await usedByPerson(tx, id, use)), stops: 'your-day-used' })
+  if (use === 'signing') {
+    const hours = await signingHours(tx)
+    rooms.push({ left: now['signing-hours'] - hours.people - hours.tests, stops: 'hours-used' })
+    if (test) rooms.push({ left: now['signing-hours-tests'] - hours.tests, stops: 'hours-used' })
+  }
+  return rooms.reduce((least, room) => (room.left < least.left ? room : least), { left: Infinity, stops: 'your-day-used' })
+}
+
+/** When enough of what was used is old enough not to count any more. */
+async function moreFrom(tx: Reader, { id }: Asker, stops: FaultCode, enough: number) {
+  const [who, long] = stops === 'your-day-used' ? [eq(used.person, id), A_DAY] : [undefined, THE_MONTH]
+  const rows = await tx.select({ amount: used.amount, free: sql<string>`${used.at} + ${long}::interval` }).from(used).where(and(who, eq(used.use, 'signing'), gt(used.at, since(long)))).orderBy(used.at)
+  let back = 0
+  return rows.find((row) => (back += row.amount) >= enough)?.free
+}
+
+/** What somebody can still sign, asked before they start. */
+export async function signingLeft(asker: Asker, enough: number) {
+  const now = await limitsNow(db())
+  if ((await stoppedNow()).has('sign-speak')) throw new Fault('stopped')
+  const { left, stops } = await roomFor(db(), asker, 'signing', now)
+  const free = left < enough ? await moreFrom(db(), asker, stops, enough) : undefined
+  return { left: Math.max(0, left), ...(free && { until: new Date(free).toISOString() }) }
+}
+
+type How = {
+  /** The device's own name for it. Asked twice, it's taken once. */
+  id?: string
+  /** It holds one of the live places. */
+  live?: boolean
+  /** When there isn't room for all of it, this much will do. */
+  least?: number
+}
 
 /** Makes sure there's room, and takes it. Two people asking at once are looked at one after the other. */
-export async function take({ id, guest, test = false }: Asker, use: Use, amount: number) {
+export async function take(asker: Asker, use: Use, amount: number, { id = newId(), live = false, least = amount }: How = {}) {
   const service = SERVICE_OF[use]
   return db().transaction(async (tx) => {
     await oneAtATime(tx, service)
+    const [before] = await tx.select({ person: used.person }).from(used).where(eq(used.id, id))
+    if (before) { if (before.person !== asker.id) throw new Fault('not-yours'); return id }
     await settleLost(tx, service)
     if ((await stoppedNow(tx)).has(service)) throw new Fault('stopped')
     const now = await limitsNow(tx)
-    if (!test && (await usedByPerson(tx, id, use)) + amount > (await dayFor(tx, use, guest, now))) throw new Fault('your-day-used')
-    if (use === 'signing') await roomForSigning(tx, now, test, amount)
-    const taken = newId()
-    await tx.insert(used).values({ id: taken, person: id, test, service, use, amount, open: true })
-    return taken
+    const { left, stops } = await roomFor(tx, asker, use, now)
+    if (left < least) throw new Fault(stops)
+    if (live) await aPlace(tx, now)
+    await tx.insert(used).values({ id, person: asker.id, test: asker.test ?? false, service, use, amount: Math.min(amount, left), open: true, live })
+    return id
   })
 }
 
-async function roomForSigning(tx: Tx, now: Record<Limit, number>, test: boolean, amount: number) {
-  const hours = await signingHours(tx)
-  if (hours.people + hours.tests + amount > now['signing-hours']) throw new Fault('hours-used')
-  if (test && hours.tests + amount > now['signing-hours-tests']) throw new Fault('hours-used')
-  const [live] = await tx.select({ places: sql<number>`count(*)::int` }).from(used).where(and(eq(used.service, 'sign-speak'), eq(used.open, true), gt(used.seenAt, since(HOLDS_WITHOUT_A_WORD))))
-  if ((live?.places ?? 0) >= now['signing-places']) throw new Fault('places-taken')
+async function aPlace(tx: Tx, now: Record<Limit, number>) {
+  const [taken] = await tx.select({ places: sql<number>`count(*)::int` }).from(used).where(and(eq(used.service, 'sign-speak'), eq(used.live, true), eq(used.open, true), gt(used.seenAt, since(HOLDS_WITHOUT_A_WORD))))
+  if ((taken?.places ?? 0) >= now['signing-places']) throw new Fault('places-taken')
 }
 
 const mine = (taken: string, person: string) => and(eq(used.id, taken), eq(used.person, person), eq(used.open, true))
 
-/** "I'm still here." Without it the place is given to somebody else, and then it says no: ask for a new one. */
-export async function stillHere(taken: string, person: string) {
+/**
+ * "I'm still here, and I've signed this much." Keeps the place, and takes more time as it's needed, up to what's left for them.
+ * Says how long they can go on. Nothing, if the place has already gone to somebody else: ask for a new one.
+ */
+export async function goOn(taken: string, asker: Asker, amount: number, theirs?: string) {
   return db().transaction(async (tx) => {
-    const [row] = await tx.select({ service: used.service }).from(used).where(mine(taken, person))
-    if (!row) return false
+    const [row] = await tx.select({ service: used.service, use: used.use }).from(used).where(mine(taken, asker.id))
+    if (!row) return
     await oneAtATime(tx, row.service)
-    return (await tx.update(used).set({ seenAt: sql`now()` }).where(and(mine(taken, person), gt(used.seenAt, since(HOLDS_WITHOUT_A_WORD)))).returning({ id: used.id })).length > 0
+    const [held] = await tx.select({ amount: used.amount }).from(used).where(and(mine(taken, asker.id), gt(used.seenAt, since(HOLDS_WITHOUT_A_WORD))))
+    if (!held) return
+    const { left } = await roomFor(tx, asker, row.use as Use, await limitsNow(tx))
+    const wanted = Math.ceil(amount) + SECONDS_AHEAD
+    const now = Math.min(Math.max(held.amount, wanted), held.amount + Math.max(0, left))
+    await tx.update(used).set({ seenAt: sql`now()`, amount: now, ...(theirs && { theirs }) }).where(mine(taken, asker.id))
+    return { left: Math.max(0, held.amount + Math.max(0, left) - amount) }
   })
 }
 

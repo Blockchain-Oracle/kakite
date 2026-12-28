@@ -28,8 +28,8 @@ export async function forget(name: string) {
 
 const CHANNEL = 'kakite'
 
-/** What another open tab can hear: something here is waiting to be sent, or somebody signed in or out. */
-export type TabNews = 'waiting' | 'person'
+/** What another open tab can hear: something here is waiting to be sent or read, or somebody signed in or out. */
+export type TabNews = 'waiting' | 'films' | 'person'
 
 export function tellTabs(news: TabNews) {
   const channel = new BroadcastChannel(CHANNEL)

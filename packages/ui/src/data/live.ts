@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ask } from './ask.ts'
 import { hearTabs } from './device.ts'
+import { lookAtFilms, readAllKept, useFilms } from './films.ts'
 import { askAgain, useMe } from './me.ts'
 import { lookAgain, lookAtWaiting, send, stopsForSignIn, useWaiting } from './things.ts'
 
@@ -34,8 +35,9 @@ export function useKeepUpToDate() {
   const { data: me } = useMe()
   const person = me?.person?.id
   const some = useWaiting().some((one) => !one.stuck)
+  const films = useFilms().some((one) => one.words === undefined && !one.stuck)
 
-  useEffect(() => hearTabs((news) => { if (news === 'person') void askAgain(client).catch(() => {}); void lookAtWaiting(client); void lookAgain(client) }), [client])
+  useEffect(() => hearTabs((news) => { if (news === 'person') void askAgain(client).catch(() => {}); void lookAtWaiting(client); void lookAtFilms(client); void lookAgain(client) }), [client])
 
   useEffect(() => {
     if (!some) return
@@ -43,6 +45,11 @@ export function useKeepUpToDate() {
     // Again when somebody signs in: that's what it may have been waiting for.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [client, some, person])
+
+  useEffect(() => {
+    if (!films) return
+    return keepTrying(() => readAllKept(client, person).then(() => 'done' as const, () => 'again'))
+  }, [client, films, person])
 
   useEffect(() => {
     if (!person) return

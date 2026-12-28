@@ -21,6 +21,9 @@ export const env = {
   get from() { return get('EMAIL_FROM') ?? 'Kakite <hello@getkakite.xyz>' },
   /** Who runs Kakite: the only ones who see its page, and who hear when something breaks. */
   get runners() { return (get('RUNNERS') ?? '').split(',').map((email) => email.trim().toLowerCase()).filter(Boolean) },
+  /** On our own computers everything signed is a test: counted apart, on its own key, and stopped first. */
+  get testing() { return get('SIGNING_IS_A_TEST') === '1' },
+  get signSpeak() { return need(this.testing ? 'SIGN_SPEAK_KEY_DEV' : 'SIGN_SPEAK_KEY_PUBLIC') },
   key: get,
 }
 

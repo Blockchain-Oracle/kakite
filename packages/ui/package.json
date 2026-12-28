@@ -22,10 +22,12 @@
     "idb-keyval": "catalog:",
     "lucide-react": "catalog:",
     "radix-ui": "catalog:",
-    "react": "catalog:"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "typescript": "catalog:"
   }
 }

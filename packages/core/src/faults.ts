@@ -1,7 +1,10 @@
 // Everything that can go wrong, and the words people read for it. One home, so the same thing is always said the same way.
 // Never "failed" when we don't know. Every line says what still works, or the way round.
 
-type Said = { status: number; says: string; again: boolean }
+import type { Service } from './limits.ts'
+
+/** `of` is whose trouble it is, when it isn't ours. Whoever runs Kakite hears about it. */
+type Said = { status: number; says: string; again: boolean; of?: Service }
 
 export const FAULTS = {
   'no-internet': { status: 0, says: 'No internet. I’ll keep this until it’s back.', again: true },
@@ -18,11 +21,21 @@ export const FAULTS = {
   'your-day-used': { status: 429, says: 'That’s all for today. Typing still works, and so does the rest.', again: false },
   'hours-used': { status: 429, says: 'Kakite has used up its signing time for now. Typing still works.', again: false },
   'places-taken': { status: 503, says: 'Signing is a little behind right now.', again: true },
+  'sign-speak-down': { status: 502, says: 'Sign-Speak isn’t answering. It isn’t you.', again: true, of: 'sign-speak' },
+  'film-gone': { status: 410, says: 'I lost that film on the way. It’s still on this device.', again: true },
+  'film-unreadable': { status: 422, says: 'I couldn’t read that. Sign it again, or type it.', again: false },
+  'camera-off': { status: 0, says: 'The camera is off for me.', again: true },
+  'camera-none': { status: 0, says: 'I can’t find a camera.', again: true },
+  'camera-taken': { status: 0, says: 'Another app is using your camera.', again: true },
+  'camera-lost': { status: 0, says: 'Your camera went away. I kept what you signed.', again: true },
+  'cant-film': { status: 0, says: 'This browser can’t film you for me. Another one can. Typing works here.', again: false },
   'wrong-code': { status: 400, says: 'That isn’t the code. Look at the newest email.', again: true },
   'code-too-old': { status: 400, says: 'That code is too old now. I can send a new one.', again: true },
   'code-tries': { status: 400, says: 'Too many tries with that code. I can send a new one.', again: true },
   'email-not-sent': { status: 502, says: 'The email didn’t go out. Try again, or use another way in.', again: true },
 } as const satisfies Record<string, Said>
+
+export const whoseIs = (code: FaultCode): Service | undefined => (FAULTS[code] as Said).of
 
 export type FaultCode = keyof typeof FAULTS
 
@@ -39,3 +52,5 @@ export class Fault extends Error {
 }
 
 export const isFaultCode = (code: unknown): code is FaultCode => typeof code === 'string' && code in FAULTS
+
+export const asFault = (error: unknown) => (error instanceof Fault ? error : new Fault('broke', error))

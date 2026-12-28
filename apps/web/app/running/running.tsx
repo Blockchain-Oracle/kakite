@@ -2,7 +2,8 @@
 // The page for whoever runs Kakite, once in the morning: does it work, what's left, what broke.
 import { MICROS_IN_A_DOLLAR, SERVICES, type Limit, type Service } from '@kakite/core/limits'
 import type { Running as Now } from '@kakite/server/running'
-import { ask, asFault } from '@kakite/ui/ask'
+import { asFault } from '@kakite/core/faults'
+import { ask } from '@kakite/ui/ask'
 import { Data } from '@kakite/ui/data/provider'
 import { useMe } from '@kakite/ui/me'
 import { NoteAround, useNote } from '@kakite/ui/frame/note'

@@ -2,6 +2,8 @@ import type { NextConfig } from 'next'
 import { join } from 'node:path'
 
 const YEAR_S = 31_536_000
+/** The two big files of the hand finder also lie there packed, made by scripts/hands.mjs. */
+const PACKED = { source: '/hands/:version/:file(.+\\.(?:wasm|task))', has: [{ type: 'header' as const, key: 'accept-encoding', value: '.*\\bbr\\b.*' }] }
 
 const config: NextConfig = {
   output: 'standalone',
@@ -15,7 +17,12 @@ const config: NextConfig = {
   // It writes its own instructions for coding agents into the project. Ours are enough.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  rewrites: async () => ({ beforeFiles: [{ ...PACKED, destination: '/hands/:version/:file.br' }], afterFiles: [], fallback: [] }),
   headers: async () => [
+    { source: '/hands/:path*', headers: [{ key: 'Cache-Control', value: `public, max-age=${YEAR_S}, immutable` }] },
+    { source: PACKED.source, headers: [{ key: 'Vary', value: 'Accept-Encoding' }] },
+    { ...PACKED, headers: [{ key: 'Content-Encoding', value: 'br' }] },
+    { ...PACKED, source: '/hands/:version/:file(.+\\.wasm)', headers: [{ key: 'Content-Type', value: 'application/wasm' }] },
     {
       source: '/:path*',
       headers: [

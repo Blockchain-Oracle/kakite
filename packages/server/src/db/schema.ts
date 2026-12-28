@@ -96,11 +96,16 @@ export const used = pgTable('used', {
   /** Seconds for signing and calls, millionths of a dollar for thinking. */
   amount: count('amount'),
   micros: count('micros'),
-  /** It's still going on, and holds a place. */
+  /** It's still going on. */
   open: boolean('open').notNull().default(false),
+  /** It holds one of the live places. Reading a film doesn't. */
+  live: boolean('live').notNull().default(false),
+  /** Sign-Speak's own names, so we can hang up a call, or ask how a reading is going, and delete the film there. */
+  theirs: text('theirs'),
+  film: text('film'),
   at: now('at'),
   seenAt: now('seen_at'),
-}, (t) => [index('used_person').on(t.person, t.use, t.at), index('used_service').on(t.service, t.at), index('used_open').on(t.service).where(sql`${t.open}`)])
+}, (t) => [index('used_person').on(t.person, t.use, t.at), index('used_service').on(t.service, t.at), index('used_open').on(t.service).where(sql`${t.open}`), index('used_film').on(t.film).where(sql`${t.film} is not null`)])
 
 export const limits = pgTable('limits', { name: text('name').primaryKey(), value: bigint('value', { mode: 'number' }).notNull(), changedAt: now('changed_at') })
 

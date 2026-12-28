@@ -1,0 +1,42 @@
+// What the apps and our server say to each other about signing.
+import { z } from 'zod'
+import { MOST_HINT, MOST_PIECES } from './numbers.ts'
+
+const Seconds = z.number().min(0).max(86_400)
+
+/** How many seconds somebody can still sign today. When it's nothing: from when there's more. */
+export const Left = z.object({ left: z.number(), until: z.iso.datetime().optional() })
+
+/** A line to Sign-Speak, for one turn. The secret opens one call, for two minutes. */
+export const LinePass = Left.extend({
+  id: z.uuid(),
+  secret: z.string(),
+  iceServers: z.array(z.object({ urls: z.union([z.string(), z.array(z.string())]), username: z.string().optional(), credential: z.string().optional() })),
+})
+
+/** `call` is Sign-Speak's own name for it, so our server can hang up when the app is gone. */
+export const LineNews = z.strictObject({ now: z.enum(['here', 'over']), seconds: Seconds, call: z.string().regex(/^[\w-]{1,100}$/).optional() })
+
+/** The device names the film and the reading, so asking twice is one reading. */
+export const ReadingWanted = z.strictObject({
+  id: z.uuid(),
+  film: z.uuid(),
+  pieces: z.number().int().min(1).max(MOST_PIECES),
+  type: z.enum(['video/mp4', 'video/webm']),
+  seconds: Seconds.positive(),
+  /** Read by the careful one, to compare with what the quick one said. */
+  careful: z.boolean(),
+  hint: z.string().max(MOST_HINT).optional(),
+})
+
+export const Reading = z.discriminatedUnion('now', [
+  z.object({ now: z.literal('reading') }),
+  z.object({ now: z.literal('read'), words: z.string() }),
+  z.object({ now: z.literal('unreadable') }),
+])
+
+export type Left = z.infer<typeof Left>
+export type LinePass = z.infer<typeof LinePass>
+export type LineNews = z.infer<typeof LineNews>
+export type ReadingWanted = z.infer<typeof ReadingWanted>
+export type Reading = z.infer<typeof Reading>

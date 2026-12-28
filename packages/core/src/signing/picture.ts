@@ -1,0 +1,55 @@
+// The picture that's sent, filmed and shown: always a shape Sign-Speak can read, whatever the camera gives, and only you in it.
+import { Fault } from '../faults.ts'
+import type { Cut, Size } from './cut.ts'
+import { cutFor } from './cut.ts'
+import { PICTURE } from './numbers.ts'
+
+const HIDDEN = '#6d6f76'
+
+export type Picture = {
+  /** What Sign-Speak, the film and the person all get. */
+  track: MediaStreamTrack
+  size: Size
+  camera: Size
+  /** All of the camera's picture, for asking which of two people is you. */
+  all: HTMLVideoElement
+  canvas: HTMLCanvasElement
+  cut: (cut: Cut) => void
+  /** After every picture, with when it was. What comes back stops it. */
+  painted: (then: (at: number) => void) => () => void
+  close: () => void
+}
+
+export async function openPicture(camera: MediaStreamTrack): Promise<Picture> {
+  const all = document.createElement('video')
+  all.muted = true
+  all.playsInline = true
+  all.srcObject = new MediaStream([camera])
+  await all.play().catch((error: unknown) => { throw new Fault('camera-taken', error) })
+  const from = { width: all.videoWidth, height: all.videoHeight }
+  const size = from.height > from.width ? { width: PICTURE.short, height: PICTURE.long } : { width: PICTURE.long, height: PICTURE.short }
+  const canvas = Object.assign(document.createElement('canvas'), size)
+  const pen = canvas.getContext('2d', { alpha: false })
+  // Nothing by itself: a canvas that looks the same as before would send no picture at all, and the first signs would be lost.
+  const [track] = canvas.captureStream(0).getVideoTracks() as [CanvasCaptureMediaStreamTrack?]
+  if (!pen || !track) throw new Fault('cant-film')
+
+  const heard = new Set<(at: number) => void>()
+  let cut = cutFor(from, size), next = 0
+  const paint = () => {
+    const scale = size.width / cut.width
+    pen.drawImage(all, cut.x, cut.y, cut.width, cut.height, 0, 0, size.width, size.height)
+    if (cut.hide) { pen.fillStyle = HIDDEN; pen.fillRect(cut.hide.x * scale, 0, cut.hide.width * scale, size.height) }
+    track.requestFrame()
+    const now = performance.now()
+    for (const then of heard) then(now)
+    next = all.requestVideoFrameCallback(paint)
+  }
+  next = all.requestVideoFrameCallback(paint)
+  return {
+    track, size, camera: from, all, canvas,
+    cut: (to) => { cut = to },
+    painted(then) { heard.add(then); return () => { heard.delete(then) } },
+    close() { all.cancelVideoFrameCallback(next); track.stop(); all.srcObject = null },
+  }
+}

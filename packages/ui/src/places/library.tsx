@@ -1,7 +1,7 @@
 import { changeOf, nextOf, type Change } from '@kakite/core/things'
 import { ChevronLeft, Pencil, StickyNote, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { asFault } from '../data/ask.ts'
+import { asFault } from '@kakite/core/faults'
 import { useSave, useThings, type Mine } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
 import { useAsk, useWords } from '../frame/shape.tsx'

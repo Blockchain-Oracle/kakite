@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { env } from '@kakite/server/env'
 import { readPass } from '@kakite/server/live-pass'
 import { NEWS_CHANNEL } from '@kakite/server/things'
+import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
 import { Client } from 'pg'
 import { WebSocketServer, type WebSocket } from 'ws'
@@ -16,6 +17,9 @@ const LISTEN_AGAIN_MS = 1_000
 /** Then the app opens a new one, with a new pass. So somebody who was signed out can't keep listening. */
 const LINE_LASTS_MS = 1_800_000
 const TIDY_EVERY_MS = 3_600_000
+/** There are only two live places for signing, so one that was left behind is freed quickly. */
+const FREE_PLACES_EVERY_MS = 3_000
+const FORGET_FILMS_EVERY_MS = 300_000
 
 const NEWS = JSON.stringify({ news: true })
 const lines = new Map<string, Set<WebSocket>>()
@@ -73,10 +77,20 @@ const looking = setInterval(() => {
 
 const tidy = () => tidyUp().catch((error) => console.error('couldn’t tidy up', error))
 const tidying = setInterval(tidy, TIDY_EVERY_MS)
+let freeing = false
+const places = setInterval(async () => {
+  if (freeing) return
+  freeing = true
+  await hangUpLost().catch((error) => console.error('couldn’t free a place', error?.code))
+  freeing = false
+}, FREE_PLACES_EVERY_MS)
+const films = setInterval(() => forgetOldFilmsThere().catch((error) => console.error('couldn’t forget old films', error?.code)), FORGET_FILMS_EVERY_MS)
 
 function stop() {
   clearInterval(looking)
   clearInterval(tidying)
+  clearInterval(places)
+  clearInterval(films)
   for (const line of server.clients) line.close(1012, 'a new version is starting')
   web.close(() => process.exit(0))
 }

@@ -1,0 +1,97 @@
+// What signing needs from our server, and what this device remembers about it.
+import { Fault } from '@kakite/core/faults'
+import type { Left, LineNews, LinePass, Reading, ReadingWanted } from '@kakite/core/signing/contract'
+import { cutOut, type Clip } from '@kakite/core/signing/film'
+import { FILM_READ_WITHIN_MS, LEAST_SECONDS, LOOK_AT_READING_EVERY_MS, PIECE_BYTES, PIECE_TRIES } from '@kakite/core/signing/numbers'
+import type { LineServer } from '@kakite/core/signing/line'
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
+import { useSyncExternalStore } from 'react'
+import { ask, needsInternet } from './ask.ts'
+import { somebody, useMe } from './me.ts'
+
+const ADDRESS = '/api/signing'
+/** A film goes up slowly on weak internet. The server's front door gives up after 60 seconds. */
+const PIECE_WITHIN_MS = 55_000
+const START_READING_WITHIN_MS = 55_000
+const AT_ONCE = 3
+const LEFT_IS_FRESH_MS = 60_000
+
+const pause = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms) })
+const passes = (error: unknown) => error instanceof Fault && error.again
+
+async function several<T>(tries: number, work: () => Promise<T>): Promise<T> {
+  try { return await work() } catch (error) {
+    if (tries <= 1 || !passes(error)) throw error
+    await pause(LOOK_AT_READING_EVERY_MS)
+    return several(tries - 1, work)
+  }
+}
+
+async function myself(client: QueryClient) {
+  const person = await somebody(client)
+  if (!person) throw new Fault('who-is-this')
+  return person.id
+}
+
+/** Has a film read, and waits for its words. Asked again under the same name, it goes on with the same reading. */
+export async function readFilm(client: QueryClient, clip: Clip, { careful }: { careful: boolean }) {
+  const as = await myself(client), { id, film, seconds } = await cutOut(clip)
+  const until = Date.now() + FILM_READ_WITHIN_MS
+  const pieces = Array.from({ length: Math.ceil(film.size / PIECE_BYTES) }, (_, i) => i)
+  const send = async (): Promise<void> => {
+    const piece = pieces.shift()
+    if (piece === undefined) return
+    await several(PIECE_TRIES, () => ask(`${ADDRESS}/films/${id}/${piece}`, { method: 'PUT', as, file: film.slice(piece * PIECE_BYTES, (piece + 1) * PIECE_BYTES), within: PIECE_WITHIN_MS }))
+    return send()
+  }
+  const wanted: ReadingWanted = { id, film: id, pieces: pieces.length, type: film.type === 'video/webm' ? 'video/webm' : 'video/mp4', seconds, careful }
+  await Promise.all(Array.from({ length: AT_ONCE }, send))
+  await ask(`${ADDRESS}/readings`, { method: 'POST', as, body: wanted, within: START_READING_WITHIN_MS })
+  while (Date.now() < until) {
+    await pause(LOOK_AT_READING_EVERY_MS)
+    const reading = await several(PIECE_TRIES, () => ask<Reading>(`${ADDRESS}/readings/${id}`))
+    if (reading.now === 'read') return reading.words
+    if (reading.now === 'unreadable') throw new Fault('film-unreadable')
+  }
+  throw new Fault('sign-speak-down')
+}
+
+export const lineServer = (client: QueryClient): LineServer => ({
+  openLine: async () => ask<LinePass>(`${ADDRESS}/lines`, { method: 'POST', as: await myself(client) }),
+  lineNews: async (id: string, news: LineNews) => ask<Left>(`${ADDRESS}/lines/${id}`, { method: 'POST', as: await myself(client), body: news, last: news.now === 'over' }),
+})
+
+const LEFT = ['signing-left']
+const leftOf = (person: string | undefined) => queryOptions({ queryKey: [...LEFT, person], queryFn: () => ask<Left>(ADDRESS), staleTime: LEFT_IS_FRESH_MS })
+/** Known before somebody signs, so nobody is told after. A guest who isn't there yet has a whole day. */
+export function useLeft() {
+  const person = useMe().data?.person?.id
+  const { data } = useQuery({ ...leftOf(person), enabled: Boolean(person) })
+  return data
+}
+export const isUsedUp = (left: Left | undefined) => left !== undefined && left.left < LEAST_SECONDS && (!left.until || new Date(left.until).getTime() > Date.now())
+export const lookAtLeft = (client: QueryClient) => client.invalidateQueries({ queryKey: LEFT })
+export async function askLeft(client: QueryClient) {
+  needsInternet()
+  return client.fetchQuery({ ...leftOf(await myself(client)), staleTime: 0 })
+}
+
+/* ---------- what this device remembers: a phone and a computer have different cameras ---------- */
+
+type Camera = { /** They read what happens to their video, and said yes. */ yes: boolean; id?: string }
+const NAME = 'kakite-camera'
+let now: Camera | undefined
+const hearing = new Set<() => void>()
+
+function saved(): Camera {
+  try { return { yes: false, ...JSON.parse(localStorage.getItem(NAME) ?? '{}') } } catch { return { yes: false } }
+}
+export const cameraNow = () => (now ??= saved())
+export function setCamera(change: Partial<Camera>) {
+  now = { ...cameraNow(), ...change }
+  try { localStorage.setItem(NAME, JSON.stringify(now)) } catch { /* a private window: it holds until the page closes */ }
+  hearing.forEach((tell) => tell())
+}
+const hear = (tell: () => void) => { hearing.add(tell); return () => { hearing.delete(tell) } }
+const NOBODY: Camera = { yes: false }
+export const useCamera = () => useSyncExternalStore(hear, cameraNow, () => NOBODY)

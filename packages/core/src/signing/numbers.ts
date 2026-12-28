@@ -1,0 +1,93 @@
+// Every number signing works by. Where a number was measured, the page that says so is context/research/build/measured-2026-12-28.md.
+
+/** Sign-Speak reads 640x480, 480x640 and 1280x720. Any other shape gives nothing back, and no error. */
+export const PICTURE = { long: 640, short: 480, fps: 30 } as const
+/** Asked from the camera. More than we send, so somebody who sits far away can be cut out and still be sharp. */
+export const CAMERA = { width: 1280, height: 720, fps: 30 } as const
+
+/* ---------- when a sentence starts and ends ---------- */
+
+/** Hands are up above this line. Measured on 25 sentences: never down longer than 0.53 s in the middle of one. */
+export const HANDS_DOWN = { below: 0.85, forMs: 700 } as const
+/** Hands that vanish higher up were probably missed, not lowered. */
+export const HANDS_VANISHED = { above: 0.7, forMs: 1_600 } as const
+/** The small stop between two sentences: hands this still, this long, after this much signing. Guess, until people who sign have tried it. */
+export const SMALL_PAUSE = { forMs: 480, still: 0.35, afterMs: 1_800 } as const
+/** Shorter than this is a hand passing by, not a sign. */
+export const SHORTEST_SIGNING_MS = 350
+/** Nobody signs this long without showing a hand. */
+export const NOBODY_THERE_MS = 20_000
+/** Long enough to sit there and think of what to say. */
+export const HELP_AFTER_MS = 5_000
+/** The hand finder is 9 MB the first time. When it isn't there this long after the camera, they say themselves when they're done. */
+export const FINDER_LATE_MS = 1_200
+/** Mean brightness, 0 to 255. */
+export const TOO_DARK = 45
+
+/* ---------- looking at the picture, on the device ---------- */
+
+export const HANDS_A_SECOND = 10
+export const FACES_A_SECOND = 2
+/** A second face this big, next to yours, could be the one who's signing. */
+export const COULD_BE_YOU = 0.6
+/** Somebody has to be there this long before we ask. People walk past. */
+export const TWO_PEOPLE_FOR_MS = 1_200
+/** The room somebody needs to sign in, in widths of their own face, and how far under the top of it the face sits. */
+export const SIGNING_ROOM = { width: 9, faceFromTop: 0.3 } as const
+/** Only cut closer when it really brings them nearer. */
+export const CUT_WHEN_UNDER = 0.8
+
+/* ---------- the live line ---------- */
+
+/** Pictures Sign-Speak already has from just before a sentence. A hand is seen a moment after it moved. */
+export const PICTURES_BEFORE = 10
+/** Held from before and after a sentence, when it's played to the line late. */
+export const HELD_AROUND_MS = 400
+export const HELD_QUALITY = 0.92
+/** From the first ask to a line that's really reading. Measured: 5 to 9 s. After this the film is read instead. */
+export const LINE_READY_WITHIN_MS = 15_000
+/** The first addresses are there at once. Later ones are sent after it. */
+export const ADDRESS_WAIT_MS = 100
+export const DISCONNECTED_MS = 5_000
+export const LINE_ANSWERS_MS = 8_000
+export const HANG_UP_MS = 3_000
+/** The words came 1.1 to 4.7 s after a sentence. After this the film is read instead. */
+export const WORDS_WITHIN_MS = 9_000
+/** How often an open line says "I'm still here", and when our server takes it as gone. */
+export const STILL_HERE_EVERY_MS = 3_000
+export const GONE_AFTER_S = 10
+/** Taken at the start of a line, and always this far ahead while it goes on. */
+export const SECONDS_AHEAD = 60
+/** Less than this isn't worth starting for. */
+export const LEAST_SECONDS = 5
+export const PASS_LASTS_S = 120
+
+/* ---------- the film of it ---------- */
+
+export const FILM_BITS_A_SECOND = 1_500_000
+/** A whole picture this often: a film can only be cut at one. */
+export const WHOLE_PICTURE_EVERY_MS = 1_000
+/** Kept from just before a sentence. */
+/** With shorter ones, less has to be read again when something goes wrong. */
+export const LONGEST_FILM_S = 120
+export const FILM_BEFORE_S = 0.6
+export const FILM_AFTER_S = 0.3
+/** The server's front door cuts any upload at 60 seconds, so a film goes up in pieces. */
+export const PIECE_BYTES = 2 * 1_048_576
+export const MOST_PIECES = 60
+export const PIECE_TRIES = 3
+/** A film can be a touch longer than what was asked for. */
+export const FILM_SLACK_S = 2
+export const LOOK_AT_READING_EVERY_MS = 900
+/** 30 to 45 s when it was measured. */
+export const FILM_READ_WITHIN_MS = 150_000
+/** Our server lets go of a film this long after its last piece, sent on or not. */
+export const FILM_KEPT_BY_US_S = 600
+export const MOST_HINT = 500
+
+/** "I wasn't done" works this long. */
+export const TAKE_BACK_MS = 10_000
+/** After two readings that saw nothing it stops asking you to sign again. */
+export const MISSES_BEFORE_TYPING = 2
+/** A second, careful reading costs the same time again. With less than this left, that time is for signing. */
+export const CHECK_WHEN_LEFT_S = 600

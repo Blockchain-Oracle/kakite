@@ -1,0 +1,266 @@
+// You sign, and Kakite watches: the camera, what it says meanwhile, and everything that can get in the way.
+// It hands over your words, and knows nothing about what's done with them.
+import { compareReadings, factsIn } from '@kakite/core/signing/compare'
+import { cameraAllowed } from '@kakite/core/signing/camera'
+import { getHandFinder } from '@kakite/core/signing/hands'
+import { CHECK_WHEN_LEFT_S, MISSES_BEFORE_TYPING, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
+import { newTurn, type Turn, type TurnNow } from '@kakite/core/signing/turn'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { Keyboard, X } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
+import { useMe } from '../data/me.ts'
+import { askLeft, cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, useCamera, useLeft } from '../data/signing.ts'
+import { Reply } from '../parts/reply.tsx'
+import { Trace } from '../parts/trace.tsx'
+import { whenAgain } from '../parts/when.ts'
+import { AllOfIt } from './all-of-it.tsx'
+import { KeptUnread } from './kept-films.tsx'
+
+/** `words` are the ones two readings didn't agree on, and `other` is all of the second one. */
+export type Doubt = { words: string[]; other: string }
+export type Signed = {
+  /** Reads it once more, carefully, when a mistake would hurt: a name, a day, a number, a "not". It takes about half a minute. */
+  check: () => Promise<Doubt | undefined>
+}
+type Props = {
+  /** What to say while watching, when it isn't "Watching you sign". */
+  says?: string | undefined
+  got: (words: string, signed: Signed) => void
+  close: () => void
+  type: () => void
+}
+
+export function Signing(props: Props) {
+  const { yes } = useCamera()
+  const left = useLeft()
+  const [turns, setTurns] = useState(0)
+  // It's big the first time, so it starts on its way while they're still reading or saying yes.
+  useEffect(() => { void getHandFinder() }, [])
+  if (!yes) return <FirstTime {...props} />
+  if (isUsedUp(left)) return <UsedUp until={left?.until} type={props.type} />
+  return <Watching key={turns} {...props} again={() => setTurns(turns + 1)} />
+}
+
+function FirstTime({ type }: Props) {
+  const [all, setAll] = useState(false)
+  return (
+    <Reply more={
+      <>
+        <p className="fine">Sign-Speak reads your video, and may keep a copy to learn from. I don’t keep any. <button type="button" className="link" onClick={() => setAll(true)}>All of it</button></p>
+        <p className="fine">You have to be 13 or older.</p>
+        <div className="gap">
+          <button type="button" className="dark white" onClick={() => setCamera({ yes: true })}>Use my camera</button>
+          <button type="button" className="dark" onClick={type}>I’d rather type</button>
+        </div>
+        <AllOfIt open={all} close={() => setAll(false)} />
+      </>
+    }>I need your camera to see you sign.</Reply>
+  )
+}
+
+function UsedUp({ until, type }: { until: string | undefined; type: () => void }) {
+  return (
+    <Reply more={
+      <>
+        <p className="fine">Everybody shares the same hours, and these are used up. Typing still does everything.</p>
+        <div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>
+      </>
+    }>{until ? `No more signing until ${whenAgain(until)}.` : 'No more signing for now.'}</Reply>
+  )
+}
+
+/** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
+function useTurn() {
+  const client = useQueryClient()
+  const person = useMe().data?.person?.id
+  const [turn] = useState(() => newTurn({ server: lineServer(client), camera: cameraNow().id }))
+  const given = useRef(false)
+  const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
+  useEffect(() => {
+    turn.begin()
+    return () => { leave(); void lookAtLeft(client) }
+  }, [client, turn])
+  return { turn, given: () => { given.current = true } }
+}
+
+/** They went somewhere else before their words came. The words then wait on Home, and are never put into something else. */
+async function finishAway(client: QueryClient, turn: Turn, owner: string | undefined) {
+  turn.done()
+  if (turn.now.phase === 'reading') await new Promise<void>((settled) => { const stop = turn.listen(() => { if (turn.now.phase !== 'reading') { stop(); settled() } }) })
+  const { phase, words } = turn.now
+  if (phase === 'read') await keepSigned(client, [words], owner)
+  if (phase === 'film') await keepSigned(client, await turn.rest(), owner)
+  turn.close()
+}
+
+async function lookTwice(client: QueryClient, turn: Turn, words: string): Promise<Doubt | undefined> {
+  if (!factsIn(words).length || (await askLeft(client)).left < CHECK_WHEN_LEFT_S) return undefined
+  const readings = await Promise.all((await turn.films()).map((clip) => readFilm(client, clip, { careful: true })))
+  const other = readings.join(' ').trim(), { same, onlyInFirst } = compareReadings(words, other)
+  void lookAtLeft(client)
+  return same || !other ? undefined : { words: onlyInFirst, other }
+}
+/** However often it's asked, it's read once. */
+function signedOf(client: QueryClient, turn: Turn, words: string): Signed {
+  let checked: ReturnType<Signed['check']> | undefined
+  return { check: () => (checked ??= lookTwice(client, turn, words)) }
+}
+
+function Watching({ says = 'Watching you sign', got, close, type, again }: Props & { again: () => void }) {
+  const client = useQueryClient()
+  const { turn, given } = useTurn()
+  const now = useSyncExternalStore(turn.listen, () => turn.now)
+  const { phase } = now
+
+  const give = useEffectEvent((words: string) => { given(); got(words, signedOf(client, turn, words)) })
+  useEffect(() => { if (phase === 'read') give(turn.now.words) }, [phase, turn])
+  // Where it stopped, it can go on. After that it's over.
+  useEffect(() => {
+    if (phase !== 'stopped') return
+    const over = setTimeout(close, TAKE_BACK_MS)
+    return () => clearTimeout(over)
+  }, [phase, close])
+
+  const stop = useEffectEvent(() => { if (turn.signed && phase !== 'stopped') turn.stop(); else close() })
+  useEffect(() => {
+    const keys = (press: KeyboardEvent) => {
+      if (press.defaultPrevented) return
+      if (press.key === 'Escape') { press.preventDefault(); stop() }
+      if (press.key === 'Enter' && !(press.target instanceof HTMLButtonElement)) turn.done()
+    }
+    document.addEventListener('keydown', keys)
+    return () => document.removeEventListener('keydown', keys)
+  }, [turn])
+
+  if (phase === 'failed') return <NoCamera now={now} again={again} type={type} />
+  if (phase === 'nothing') return <Nothing again={again} type={type} />
+  if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
+  if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={(words) => got(words, signedOf(client, turn, words))} close={close} type={type} again={again} />
+  const reading = phase === 'reading' || phase === 'read'
+  return (
+    <>
+      <div className="you-here" data-waiting={now.picture ? undefined : ''}>
+        {now.picture && <Shown key={now.picture.tagName} picture={now.picture} />}
+        {!reading && <button type="button" className="over type" aria-label="Type instead" onClick={type}><Keyboard size={21} aria-hidden /></button>}
+        <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
+      </div>
+      <div className={reading ? 'watch reading' : 'watch'}>
+        {reading && <Trace moves={turn.moves} />}
+        <div role="status"><Says now={now} usual={says} /></div>
+      </div>
+      {now.blind && !reading && <div className="gap under"><button type="button" className="dark white" onClick={turn.done}>I’m done</button></div>}
+      {now.help === 'two' && !reading && <p className="orelse"><button type="button" onClick={() => turn.pick('left')}>The left one</button> or <button type="button" onClick={() => turn.pick('right')}>the right one</button></p>}
+      {!now.blind && (now.help === 'no-hands' || now.help === 'dark') && !reading && <p className="orelse">{now.help === 'dark' ? 'Turn on a light' : 'Move back a little'}, or <button type="button" onClick={type}>type</button></p>}
+    </>
+  )
+}
+
+function Says({ now: { phase, words, help, blind, lastMinute, weak }, usual }: { now: TurnNow; usual: string }) {
+  if (phase === 'opening') return <Opening />
+  if (phase === 'reading' || phase === 'read') return <p className={words ? 'say got' : 'say'}>{words || 'Reading your signs'}</p>
+  if (blind) return <p className="say">Sign, and tell me when you’re done</p>
+  if (help === 'two') return <p className="say">Two people. Which one are you?</p>
+  if (help === 'dark') return <p className="say">It’s too dark to see your hands</p>
+  if (help === 'no-hands') return <p className="say">I can’t see your hands</p>
+  if (lastMinute) return <p className="say">One more minute, then I have to read it</p>
+  return <p className={words ? 'say got' : 'say'}>{words || usual}{weak && <small>Slow internet. This may take longer.</small>}</p>
+}
+
+/** The browser asks the first time, and its question is easy to miss. */
+function Opening() {
+  const [asks, setAsks] = useState(false)
+  useEffect(() => { void cameraAllowed().then((state) => setAsks(state === 'prompt')) }, [])
+  return <p className="say">{asks ? 'Press Allow.' : 'Opening your camera'}</p>
+}
+
+/** The very picture that's sent, turned round like a mirror. */
+function Shown({ picture }: { picture: HTMLElement }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { box.current?.replaceChildren(picture) }, [picture])
+  return <div className="mirror" ref={box} aria-hidden />
+}
+
+function Stopped({ now, goOn }: { now: TurnNow; goOn: () => void }) {
+  return (
+    <Reply small={now.words || undefined} more={
+      <>
+        {now.fault && <p className="fine">{now.fault.says}</p>}
+        <div className="gap"><button type="button" className="dark white" onClick={goOn}>I wasn’t done</button></div>
+        <i className="runs-out" style={{ animationDuration: `${TAKE_BACK_MS}ms` }} aria-hidden />
+      </>
+    }>Stopped</Reply>
+  )
+}
+
+function Nothing({ again, type }: { again: () => void; type: () => void }) {
+  const [misses, setMisses] = useMisses()
+  const enough = misses + 1 >= MISSES_BEFORE_TYPING
+  const more = <button key="again" type="button" className={enough ? 'dark' : 'dark white'} onClick={() => { setMisses(misses + 1); again() }}>Again</button>
+  const typing = <button key="type" type="button" className={enough ? 'dark white' : 'dark'} onClick={() => { setMisses(0); type() }}>Type</button>
+  return <Reply more={<div className="gap">{enough ? [typing, more] : [more, typing]}</div>}>I didn’t see any signing</Reply>
+}
+/** Counted over all the turns on this page, because a second miss is often a new turn. */
+let missed = 0
+const useMisses = (): [number, (to: number) => void] => { const [now, set] = useState(missed); return [now, (to) => { missed = to; set(to) }] }
+
+function NoCamera({ now: { fault }, again, type }: { now: TurnNow; again: () => void; type: () => void }) {
+  const [shown, setShown] = useState(false)
+  const typing = <button type="button" className="dark" onClick={type}>Type</button>
+  const { code, says } = fault ?? { code: 'broke' as const, says: '' }
+  const retry = useEffectEvent(again)
+  // They switched it on meanwhile: it carries on by itself.
+  useEffect(() => {
+    if (code !== 'camera-off') return
+    let state: PermissionStatus | undefined
+    const changed = () => { if (state?.state === 'granted') retry() }
+    navigator.permissions?.query({ name: 'camera' as PermissionName }).then((found) => { state = found; found.addEventListener('change', changed) }, () => {})
+    return () => state?.removeEventListener('change', changed)
+  }, [code])
+  if (code === 'your-day-used' || code === 'hours-used') return <UsedUp until={undefined} type={type} />
+  if (code === 'cant-film') return <Reply more={<div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>}>{says}</Reply>
+  return (
+    <Reply more={<>
+      {shown && <p className="fine">At the top, beside the address, press the sign for this page’s settings. Switch the camera on there. I’ll carry on by myself.</p>}
+      <div className="gap">
+        {code === 'camera-off' && !shown ? <button type="button" className="dark white" onClick={() => setShown(true)}>Show me the switch</button> : <button type="button" className="dark white" onClick={again}>Try again</button>}
+        {typing}
+      </div>
+    </>}>{says}</Reply>
+  )
+}
+
+/** The line didn't bring all of it. It's on this device by now, and it's read from there. You can wait, or go on with something else. */
+/** This device couldn't film it, or has no room left for it. */
+const NOT_KEPT: KeptFilm = { id: 'none', at: '', why: 'film-unreadable', stuck: true }
+
+function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; busy: boolean; given: () => void; got: (words: string) => void; close: () => void; type: () => void; again: () => void }) {
+  const client = useQueryClient()
+  const person = useMe().data?.person?.id
+  const [id, setId] = useState<string>()
+  const films = useFilms(), film = id === NOT_KEPT.id ? NOT_KEPT : films.find((one) => one.id === id)
+  const keeping = useRef(false)
+  const keep = useEffectEvent(async () => {
+    if (keeping.current) return
+    keeping.current = true
+    given()
+    const mine = await turn.rest().then((parts) => keepSigned(client, parts, person)).catch(() => NOT_KEPT.id)
+    setId(mine)
+    // Asked for by name, so an older film that's still waiting for the internet doesn't hold this one up.
+    // What went wrong is written on the film itself, and shown from there.
+    await readKept(client, mine).catch(() => {})
+  })
+  useEffect(() => { void keep() }, [])
+
+  const words = film?.words
+  const take = useEffectEvent(async (read: string) => { if (id) await dropFilm(client, id); if (read) got(read) })
+  useEffect(() => { if (words !== undefined) void take(words) }, [words])
+  if (words === '') return <Nothing again={again} type={type} />
+  if (film?.why) return <KeptUnread film={film} signAgain={again} type={type} />
+  return (
+    <>
+      <div className="watch reading"><Trace moves={turn.moves} /><div role="status"><p className="say">{turn.now.words || 'Reading your signs'}</p></div></div>
+      <p className="orelse">{busy ? 'Lots of people are signing right now. ' : ''}This one takes about half a minute. <button type="button" onClick={close}>Tell me later</button></p>
+    </>
+  )
+}

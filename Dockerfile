@@ -16,6 +16,7 @@ RUN pnpm install --frozen-lockfile --filter @kakite/web...
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web
+COPY scripts/hands.mjs scripts/
 RUN pnpm --filter @kakite/web build
 
 FROM parts AS live
@@ -34,6 +35,7 @@ COPY --from=live --chown=node:node /repo/apps/live/dist /live
 WORKDIR /repo
 COPY --from=web --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=web --chown=node:node /repo/apps/web/.next/static apps/web/.next/static
+COPY --from=web --chown=node:node /repo/apps/web/public apps/web/public
 USER node
 EXPOSE 3000
 # The web page. The live line is `node /live/apps/live/src/main.mjs`. Before either, `node /live/packages/server/src/db/migrate.mjs` changes the database.

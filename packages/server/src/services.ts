@@ -1,6 +1,7 @@
 // Does each service work right now? Asked from the service itself, with a call that costs nothing. Never guessed from our own numbers.
 import { SERVICES, type Service } from '@kakite/core/limits'
 import { env } from './env.ts'
+import { secondsLeft } from './sign-speak.ts'
 
 const ANSWERS_WITHIN_MS = 8_000
 /** Opening the page again doesn't ask everybody again. */
@@ -23,7 +24,11 @@ async function call<T>(url: string, { headers, body }: Asking) {
 const CHECKS: Record<Service, Check> = {
   'sign-speak': {
     needs: ['SIGN_SPEAK_KEY_PUBLIC'],
-    ask: async (key) => { await call('https://api.sign-speak.com/v1/avatars', { headers: { authorization: `Bearer ${key('SIGN_SPEAK_KEY_PUBLIC')}` } }); return fine() },
+    // Its own count, with everything else that uses the same account in it. Ours only knows about Kakite.
+    async ask() {
+      const left = await secondsLeft()
+      return left === undefined ? fine() : left > 0 ? fine(`${(left / 3_600).toFixed(1)} hours of signing left, it says`) : wrong('No hours of signing left')
+    },
   },
   openai: {
     needs: ['OPENAI_API_KEY'],

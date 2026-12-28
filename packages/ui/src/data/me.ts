@@ -2,8 +2,9 @@
 import { Fault } from '@kakite/core/faults'
 import type { Me } from '@kakite/core/me'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { ask } from './ask.ts'
+import { ask, needsInternet } from './ask.ts'
 import { COPY, forget, tellTabs } from './device.ts'
+import { forgetFilms } from './films.ts'
 import { waiting } from './waiting.ts'
 
 export const ME = ['me']
@@ -29,6 +30,7 @@ export const askAgain = (client: QueryClient) => client.fetchQuery({ ...who(clie
 export async function somebody(client: QueryClient) {
   const known = client.getQueryData<Me>(ME)?.person
   if (known) return known
+  needsInternet()
   // Asked first, because an old sign-in that has run out would sign the new guest out again.
   const found = (await askAgain(client)).person
   if (found) return found
@@ -66,5 +68,6 @@ export async function forgetHere(client: QueryClient) {
   // Straight away: the copy is written a moment late, and the page may be closed before that.
   await forget(COPY)
   await waiting.forget(person)
+  await forgetFilms(client, person)
   await askAgain(client)
 }

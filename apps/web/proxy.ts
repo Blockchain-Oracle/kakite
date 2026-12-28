@@ -5,13 +5,18 @@ import { NONCE } from './server/nonce.ts'
 
 const BUILDING = process.env.NODE_ENV === 'development'
 
+/** Signing goes straight from the device to Sign-Speak. */
+const SIGN_SPEAK = 'https://api.sign-speak.com'
+
 const rules = (nonce: string) => [
   `default-src 'self'`,
-  `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${BUILDING ? ` 'unsafe-eval'` : ''}`,
+  `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${BUILDING ? ` 'unsafe-eval'` : ''}`,
   `style-src 'self' 'unsafe-inline'`,
   `img-src 'self' blob: data:`,
   `media-src 'self' blob:`,
-  `connect-src 'self' ${new URL(env.liveAddress).origin}${BUILDING ? ' ws:' : ''}`,
+  `connect-src 'self' ${new URL(env.liveAddress).origin} ${SIGN_SPEAK}${BUILDING ? ' ws:' : ''}`,
+  // It looks for hands, on your own device.
+  `worker-src 'self' blob:`,
   `object-src 'none'`,
   `base-uri 'self'`,
   `form-action 'self'`,
@@ -28,4 +33,4 @@ export function proxy(request: NextRequest) {
   return answer
 }
 
-export const config = { matcher: [{ source: '/((?!api|_next/static|_next/image|favicon.ico).*)', missing: [{ type: 'header', key: 'next-router-prefetch' }] }] }
+export const config = { matcher: [{ source: '/((?!api|_next/static|_next/image|hands/|favicon.ico).*)', missing: [{ type: 'header', key: 'next-router-prefetch' }] }] }

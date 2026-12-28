@@ -10,17 +10,31 @@ const NOBODY_BEHIND_THE_DOOR = [502, 503, 504]
 const TOO_MANY = 429
 
 /** `as` is who a change is for. If somebody else is signed in by now, nothing happens. */
-type Asking = { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; as?: string }
+type Asking = {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  body?: unknown
+  /** A piece of a film, sent as it is. */
+  file?: Blob
+  as?: string
+  /** Goes out even if the page is closing. */
+  last?: boolean
+  within?: number
+}
 
-export async function ask<T>(path: string, { method = 'GET', body, as }: Asking = {}): Promise<T> {
-  const answer = await reach(path, { method, headers: { ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }) })
+export async function ask<T>(path: string, { method = 'GET', body, file, as, last = false, within = TOO_LONG_MS }: Asking = {}): Promise<T> {
+  const answer = await reach(path, { method, headers: { ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.timeout(within) })
   if (!answer.ok) throw new Fault(await whatWentWrong(answer))
   return answer.json() as Promise<T>
 }
 
+/** The query library waits without a word until the internet is back. Whoever needs an answer now asks this first. */
+export function needsInternet() {
+  if (!navigator.onLine) throw new Fault('no-internet')
+}
+
 async function reach(path: string, asking: RequestInit) {
   try {
-    return await fetch(path, { ...asking, signal: AbortSignal.timeout(TOO_LONG_MS) })
+    return await fetch(path, asking)
   } catch (cause) {
     throw new Fault(navigator.onLine ? 'cant-reach-us' : 'no-internet', cause)
   }
@@ -33,5 +47,3 @@ async function whatWentWrong(answer: Response): Promise<FaultCode> {
   if (answer.status === TOO_MANY) return 'too-fast'
   return NOBODY_BEHIND_THE_DOOR.includes(answer.status) ? 'cant-reach-us' : 'broke'
 }
-
-export const asFault = (error: unknown) => (error instanceof Fault ? error : new Fault('broke', error))

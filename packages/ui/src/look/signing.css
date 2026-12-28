@@ -1,0 +1,57 @@
+/* You sign: your own picture, what Kakite sees, and what it says about it. */
+.shape [hidden] { display: none; }
+.shape.signing .shape-in { padding-bottom: 14px; }
+.shape.signing .reply { padding-top: 22px; }
+.you-here { position: relative; min-height: 200px; margin: 8px 8px 0; border-radius: 24px; }
+.you-here[data-waiting] { aspect-ratio: 4 / 3; background: var(--raised); }
+.mirror { display: grid; place-items: center; }
+/* All of it, never cut: what's outside your picture isn't read. */
+.mirror > * { display: block; max-width: 100%; max-height: min(46dvh, 380px); border-radius: 24px; transform: scaleX(-1); }
+.over { position: absolute; top: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: rgb(8 9 11 / 0.72); }
+.over:hover { background: var(--black); }
+.over.type { left: 8px; }
+.over.stop { right: 8px; }
+.watch { display: flex; align-items: center; justify-content: center; gap: 13px; min-height: 66px; padding: 10px 20px 12px; }
+.say { max-height: 5.2em; overflow: auto; scrollbar-width: none; font-size: 19px; font-weight: 540; line-height: 1.3; text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--dim); }
+.watch.reading .say { color: var(--on-black); }
+.watch .say.got { color: var(--lit); }
+.say small { display: block; padding-top: 4px; font-size: 16px; font-weight: 440; color: var(--quiet); }
+.orelse { padding: 0 20px 12px; font-size: 17px; font-weight: 440; text-align: center; text-wrap: balance; color: var(--quiet); }
+.orelse button { position: relative; font-weight: 600; color: var(--lit); }
+.orelse button::after { content: ''; position: absolute; inset: -11px -5px; }
+.gap.under { justify-content: center; padding: 0 20px 12px; }
+.trace { display: flex; align-items: center; gap: 3px; height: 22px; flex: none; }
+.trace i { width: 3px; border-radius: 2px; background: var(--lit); animation: reads 0.9s ease-in-out infinite alternate; }
+@keyframes reads { from { transform: scaleY(0.8); } to { transform: scaleY(1.35); } }
+.runs-out { display: block; height: 3px; margin-top: 18px; border-radius: 2px; background: var(--lit); transform-origin: 0 50%; animation: runs-out linear forwards; }
+@keyframes runs-out { to { transform: scaleX(0); } }
+.reply .fine .link { color: var(--on-black); }
+
+/* each of your words can be put right */
+.reply.after { padding-top: 0; }
+.reply:has(+ .after) { padding-bottom: 0; }
+.fixes { display: block; white-space: pre-wrap; }
+.fixes button { margin: 0 -4px; padding: 3px 4px 5px; border-radius: 10px; font-weight: 560; transition: background 0.15s; }
+.fixes button:hover { background: var(--raised); }
+.fixes button[aria-pressed='true'], .fixes .unsure { background: var(--key); box-shadow: 0 0 0 2px var(--lit); }
+.retype input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--raised); font-size: 18px; font-weight: 540; }
+
+/* what you signed, waiting for you on Home */
+.waits { display: grid; grid-template-columns: 48px 1fr; gap: 14px; max-width: 640px; padding: 14px 12px 16px 8px; }
+.waits + .waits { border-top: 1px solid var(--line); }
+.waits h3 { padding-top: 2px; font-size: 21px; font-weight: 560; letter-spacing: -0.02em; line-height: 1.3; overflow-wrap: anywhere; }
+.waits p { font-size: 16px; }
+.waits .gap { padding-top: 12px; }
+
+.lines { display: grid; gap: 14px; padding: 12px 0 4px; font-weight: 540; line-height: 1.35; }
+.lines li { display: flex; gap: 13px; }
+.lines svg { margin-top: 1px; color: var(--soft); }
+
+@media (min-width: 720px) {
+  body:has(.shape.signing, .shape .reply) .kakite main { margin-right: calc(var(--shape-width) + 38px); }
+  body:has(.shape.signing, .shape .reply) .head { padding-right: 0; }
+}
+@media (max-width: 719px) {
+  .shape.signing .shape-in { padding-bottom: 26px; }
+  body:has(.shape.signing) .places { display: none; }
+}
