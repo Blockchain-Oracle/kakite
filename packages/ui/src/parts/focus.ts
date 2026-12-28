@@ -6,17 +6,14 @@ export function typeHere(field: HTMLInputElement | HTMLTextAreaElement | null) {
   field?.setSelectionRange(field.value.length, field.value.length)
 }
 
-type Dialogs = { onOpenAutoFocus: (event: Event) => void; onCloseAutoFocus: (event: Event) => void }
-
-/** Something opens over the page and closes again: you're back on what you pressed, or on the page if that's gone. */
-export function useComeBack(): Dialogs {
+/** Something opens over the page and closes again: you're back on what you pressed, or on the page if that's gone. `first` says what has the keyboard meanwhile. */
+export function useComeBack(first?: () => HTMLElement | null) {
   const before = useRef<Element>(null)
   return {
-    onOpenAutoFocus: () => { before.current = document.activeElement },
-    onCloseAutoFocus: (event) => {
-      event.preventDefault()
+    initialFocus: () => { before.current = document.activeElement; return first ? first() : true },
+    finalFocus: () => {
       const back = before.current !== document.body && before.current?.isConnected ? before.current : document.querySelector('main')
-      if (back instanceof HTMLElement) back.focus()
+      return back instanceof HTMLElement ? back : true
     },
   }
 }

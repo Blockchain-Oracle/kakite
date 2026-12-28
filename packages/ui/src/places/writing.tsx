@@ -8,12 +8,12 @@ import { useNote } from '../frame/note.tsx'
 import { Choice, Setting } from '../parts/settings.tsx'
 
 const HOW_MUCH = [['nothing', 'Nothing'], ['little', 'A little'], ['lot', 'A lot']] as const
-const SIGNED = 'Late traffic, sorry. Start without me. I join you when I arrive.'
+const SIGNED = 'Late traffic, sorry.'
 /** What it really wrote, on 28 December 2026. */
 const WROTE: Record<Tidy, string> = {
   nothing: SIGNED,
-  little: 'I’m running late because of traffic, sorry. Start without me. I’ll join you when I arrive.',
-  lot: 'Sorry, I’m running late because of traffic. Start without me. I’ll join you when I get there.',
+  little: 'I’m running late because of traffic, sorry.',
+  lot: 'Sorry I’m late. It was the traffic.',
 }
 
 export function Writing() {
@@ -28,8 +28,7 @@ export function Writing() {
         <ArrowRight size={21} aria-hidden />
         <p aria-live="polite"><small>I write</small><b>{WROTE[tidy]}</b></p>
       </div>
-      <Setting name="How much I tidy" why="What you first signed is always kept beside it." first><Choice name="How much I tidy" of={HOW_MUCH} now={tidy} change={change} /></Setting>
-      <p className="soft foot">How you sound to different people comes here too. That isn’t built yet.</p>
+      <Setting name="How much I tidy"><Choice name="How much I tidy" of={HOW_MUCH} now={tidy} change={change} /></Setting>
     </>
   )
 }

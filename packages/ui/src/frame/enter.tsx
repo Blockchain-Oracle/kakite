@@ -1,8 +1,8 @@
 // Coming in. It shows what you made first, because that's what you're signing in for.
+import { Dialog } from '@base-ui/react/dialog'
 import { useQueryClient } from '@tanstack/react-query'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
-import { Dialog } from 'radix-ui'
-import { createContext, use, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, use, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { askAgain, forgetHere, sendCode, signInWith, signInWithCode, signOut, useMe } from '../data/me.ts'
 import { lookAgain, useThings } from '../data/things.ts'
@@ -11,7 +11,6 @@ import { typeHere, useComeBack } from '../parts/focus.ts'
 import { ThingLine } from '../parts/thing.tsx'
 import { Apple, Google } from '../parts/logos.tsx'
 import { useNote } from './note.tsx'
-import { useShape } from './shape.tsx'
 
 const EnterContext = createContext<() => void>(() => {})
 export const useEnter = () => use(EnterContext)
@@ -19,17 +18,18 @@ export const useEnter = () => use(EnterContext)
 export function EnterAround({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
-  const { onOpenAutoFocus, onCloseAutoFocus } = useComeBack()
+  const page = useRef<HTMLDivElement>(null)
+  // Nothing in here is chosen when it opens: you may still be pressing Enter from what you just made.
+  const comeBack = useComeBack(() => page.current)
   return (
     <EnterContext value={() => setOpen(true)}>
       {children}
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          {/* Nothing in here is chosen when it opens: you may still be pressing Enter from what you just made. */}
-          <Dialog.Content className="enter" aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(event) => { onOpenAutoFocus(event); event.preventDefault(); if (event.target instanceof HTMLElement) event.target.focus() }}>
+          <Dialog.Popup className="enter" ref={page} {...comeBack}>
             <Enter close={close} />
             <Dialog.Close className="skip">Skip</Dialog.Close>
-          </Dialog.Content>
+          </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
     </EnterContext>
@@ -70,16 +70,15 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
   return (
     <div className={made ? 'two' : 'two alone'}>
       <section>
-        <Dialog.Title asChild><h1>{made ? 'These are yours. Take them with you.' : 'Sign in, and it’s all there.'}</h1></Dialog.Title>
+        <Dialog.Title render={(props) => <h1 {...props}>{props.children}</h1>}>{made ? 'These are yours. Take them with you.' : 'Sign in'}</Dialog.Title>
         {made && <div className="list">{things.slice(0, SHOWN).map((thing) => <ThingLine key={thing.id} thing={thing} still />)}</div>}
-        {made && !sure && <p className="soft">To make more, sign in. If you don’t, they stay here for {GUEST_STAYS_DAYS} days. <button type="button" className="link" onClick={() => setSure(true)}>These aren’t mine</button></p>}
+        {made && !sure && <p className="soft">Or they stay here for {GUEST_STAYS_DAYS} days. <button type="button" className="link" onClick={() => setSure(true)}>These aren’t mine</button></p>}
         {made && sure && (
           <>
             <p className="soft">I’ll take them off this device, for good.</p>
             <p className="gap"><Button look="bad" busy={busy === 'not-mine'} disabled={Boolean(busy)} onClick={notMine}>Take them off</Button><Button look="plain" disabled={Boolean(busy)} onClick={() => setSure(false)}>Leave them</Button></p>
           </>
         )}
-        {!made && <p className="soft">The same things on your computer, the web and your phone.</p>}
       </section>
       <section className="ways">
         {me?.ways.google && <button type="button" className="way" disabled={Boolean(busy)} onClick={() => run('google', () => signInWith('google'))}><Google />Continue with Google</button>}
@@ -101,7 +100,6 @@ const NUMBERS = 6
 function Code({ email, back, done }: { email: string; back: () => void; done: () => void }) {
   const client = useQueryClient()
   const note = useNote()
-  const { say } = useShape()
   const [code, setCode] = useState('')
   const [again, setAgain] = useState(false)
   const { busy, wrong, run } = useWork()
@@ -111,14 +109,13 @@ function Code({ email, back, done }: { email: string; back: () => void; done: ()
     setCode(now)
     if (now.length < NUMBERS || busy) return
     if (!(await run('in', async () => { await signInWithCode(email, now); await askAgain(client); await lookAgain(client) }))) return setCode('')
-    say(null)
     note({ words: 'You’re signed in' })
     done()
   }
 
   return (
     <div className="code">
-      <Dialog.Title asChild><h1>Six numbers are on their way.</h1></Dialog.Title>
+      <Dialog.Title render={(props) => <h1 {...props}>{props.children}</h1>}>Six numbers are on their way.</Dialog.Title>
       <p>To {email}</p>
       <div className="boxes">
         {Array.from({ length: NUMBERS }, (_, i) => <span key={i} aria-hidden className={i === Math.min(code.length, NUMBERS - 1) ? 'next' : undefined}>{code[i]}</span>)}

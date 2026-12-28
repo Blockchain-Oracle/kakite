@@ -2,7 +2,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Reply } from '../parts/reply.tsx'
 import type { Doubt } from './signing.tsx'
-import { useShape } from './shape.tsx'
+import { useShape } from './shape-context.ts'
 import { typeHere } from '../parts/focus.ts'
 
 /** Fewer words than this are a word or a name, not a sentence. */
@@ -54,10 +54,12 @@ type Props = {
   change: (words: string, whole: boolean) => void
   /** They looked at the second reading: it was right, or it wasn't. */
   settle?: (isOther: boolean) => void
+  /** Put away. */
+  done?: () => void
   children?: ReactNode
 }
 
-export function YourWords({ small, words, still = false, look = [], doubt, change, settle, children }: Props) {
+export function YourWords({ small, words, still = false, look = [], doubt, change, settle, done, children }: Props) {
   const { sign } = useShape()
   const [picked, setPicked] = useState<number>()
   const [typed, setTyped] = useState<string>()
@@ -79,7 +81,7 @@ export function YourWords({ small, words, still = false, look = [], doubt, chang
   }
 
   return (
-    <Reply small={small} more={
+    <Reply small={small} done={done} more={
       <>
         {picked !== undefined && typed === undefined && (
           <div className="gap">
@@ -95,11 +97,11 @@ export function YourWords({ small, words, still = false, look = [], doubt, chang
         )}
         {doubt && picked === undefined && (
           <>
-            <p className="fine">I read it twice, and got two answers. Did you sign “{doubt.other}”?</p>
+            <p className="fine">Or did you sign “{doubt.other}”?</p>
             <div className="gap"><button type="button" className="dark white" onClick={() => settle?.(true)}>Yes, that</button><button type="button" className="dark" onClick={() => settle?.(false)}>No, it’s right</button></div>
           </>
         )}
-        {!doubt && picked === undefined && unsure.includes(true) && <p className="fine">Look at the marked words. Press one to change it.</p>}
+        {!doubt && picked === undefined && unsure.includes(true) && <p className="fine">Are the marked words right?</p>}
         {picked === undefined && children}
       </>
     }>

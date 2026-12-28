@@ -59,15 +59,15 @@ function Page() {
           ))}
 
           <h2 className="part">Today</h2>
-          <Setting first name={now.today.people === 1 ? '1 person' : `${now.today.people} people`} why={`${now.today.back} of them came back`}>{null}</Setting>
+          <Setting name={now.today.people === 1 ? '1 person' : `${now.today.people} people`} why={`${now.today.back} of them came back`}>{null}</Setting>
           <Setting name={`$${(now.today.micros / MICROS_IN_A_DOLLAR).toFixed(2)}`} why="Spent today">{null}</Setting>
           <Setting name={now.faults.length ? `${now.faults.length} ${now.faults.length === 1 ? 'kind' : 'kinds'} of trouble` : 'Nothing broke'} why={now.faults[0] ? `Last one: ${agoOf(now.faults[0].last)}` : 'In the last 7 days'}>
             {now.faults.length > 0 && <Button look="plain" onClick={() => setTask('faults')}>See them</Button>}
           </Setting>
 
           <h2 className="part">Limits</h2>
-          {now.limits.map(({ name, says, counts, value }, i) => (
-            <Setting key={name} first={!i} name={says} why={spoken(value, counts)}>
+          {now.limits.map(({ name, says, counts, value }) => (
+            <Setting key={name} name={says} why={spoken(value, counts)}>
               <Button look="plain" aria-label={`Change: ${says}`} onClick={() => setTask(name)}>Change</Button>
               {task === name && <ChangeLimit says={says} counts={counts} value={value} close={() => setTask(undefined)} change={async (to) => { await change({ limit: name, value: to }, 'It holds from now on'); setTask(undefined) }} />}
             </Setting>
@@ -93,7 +93,7 @@ function headline({ services, signing }: Now) {
 function Signing({ people, tests, of, days }: Now['signing']) {
   const used = people + tests
   return (
-    <Setting first name="Signing hours" why={`${(used / HOUR).toFixed(1)} of ${of / HOUR} in 30 days. People ${(people / HOUR).toFixed(1)}, our tests ${(tests / HOUR).toFixed(1)}`}>
+    <Setting name="Signing hours" why={`${(used / HOUR).toFixed(1)} of ${of / HOUR} in 30 days. People ${(people / HOUR).toFixed(1)}, our tests ${(tests / HOUR).toFixed(1)}`}>
       <span className="meter"><i style={{ width: `${Math.min(100, (used / of) * 100)}%` }} /></span>
       <b>{days === null ? '' : `${days} days`}</b>
     </Setting>

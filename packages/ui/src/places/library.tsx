@@ -7,13 +7,13 @@ import { useWays } from '../data/me.ts'
 import { useSave, useThings, type Mine } from '../data/things.ts'
 import { writeIt } from '../data/writing.ts'
 import { useNote } from '../frame/note.tsx'
-import { useAsk, useWords } from '../frame/shape.tsx'
+import { useFinds, useWords } from '../frame/shape-context.ts'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { ThingLine, whatHappened } from '../parts/thing.tsx'
+import { ThingLine, whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 
 export function Library() {
@@ -30,7 +30,7 @@ const finds = (typed: string) => {
 function All() {
   const typed = useWords()
   const { things, loading, fault } = useThings()
-  useAsk({ says: 'What are you looking for?' })
+  useFinds('What are you looking for?')
   const found = things.filter(finds(typed))
   const days = Map.groupBy(found, (thing) => dayOf(thing.madeAt))
   return (
@@ -38,8 +38,8 @@ function All() {
       <header className="head"><h1>Library</h1></header>
       {loading && !fault && <Loading />}
       {fault && !things.length && <Empty title={fault.says} />}
-      {!loading && !things.length && <Empty title="What you make shows up here."><Go className="link" to={['home']}>Type something on Home</Go></Empty>}
-      {things.length > 0 && !found.length && <Empty title="I didn’t find that.">I looked in everything you kept.</Empty>}
+      {!loading && !things.length && <Empty title="What you sign shows up here." />}
+      {things.length > 0 && !found.length && <Empty title="I didn’t find that." />}
       {[...days].map(([day, theirs], i) => (
         <section key={day}>
           <h2 className={i ? 'part' : 'part first'}>{day}</h2>
@@ -49,6 +49,10 @@ function All() {
     </>
   )
 }
+
+/** A sentence stands big. A whole letter has to fit. */
+const BIG_UNTIL = 90
+const isLong = (words: string) => words.length > BIG_UNTIL || words.includes('\n')
 
 const Back = () => <header className="head"><Go className="back" to={['library']}><ChevronLeft size={20} aria-hidden />Library</Go></header>
 
@@ -61,9 +65,8 @@ function One({ id }: { id: string }) {
   const { tidy } = useWays()
   const [tidying, setTidying] = useState(false)
   const [changing, setChanging] = useState<{ words: string; saw: string[] }>()
-  useAsk({ says: 'Sign or type anything' })
   const thing = things.find((one) => one.id === id)
-  if (!thing) return <><Back />{loading ? <Loading /> : <Empty title="This one isn’t here any more.">It was deleted, or it’s in another account.</Empty>}</>
+  if (!thing) return <><Back />{loading ? <Loading /> : <Empty title="This one isn’t here any more." />}</>
 
   const { kind, words, body, madeAt, saw } = thing
   /** Kept here either way. A note only when it isn't on the server yet. */
@@ -105,21 +108,21 @@ function One({ id }: { id: string }) {
       <article className="one">
         <div className="who">
           <span className="mark"><StickyNote size={21} aria-hidden /></span>
-          <span><b>{whatHappened(thing)}</b><small>{dayOf(madeAt)} at {timeOf(madeAt)}</small></span>
+          <span><b>{whatIsWrong(thing) ?? 'A note to yourself'}</b><small>{dayOf(madeAt)} at {timeOf(madeAt)}</small></span>
         </div>
         {changing === undefined
-          ? <h1 className="words">{words}</h1>
-          : <textarea className="words" aria-label="Change it" value={changing.words} ref={typeHere} onChange={(typed) => setChanging({ ...changing, words: typed.target.value })} onKeyDown={(press) => { if (press.key === 'Escape') setChanging(undefined); if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) keep() }} />}
+          ? <h1 className="words" data-long={isLong(words) ? '' : undefined}>{words}</h1>
+          : <textarea className="words" data-long={isLong(words) ? '' : undefined} aria-label="Change it" value={changing.words} ref={typeHere} onChange={(typed) => setChanging({ ...changing, words: typed.target.value })} onKeyDown={(press) => { if (press.key === 'Escape') setChanging(undefined); if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) keep() }} />}
         <div className="gap">
           {changing === undefined
             ? <><Button onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button><Copy className="btn plain" words={words} />{!signed && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
-            : <><Button onClick={keep}>Keep this</Button><Button look="plain" onClick={() => setChanging(undefined)}>Leave it as it was</Button></>}
+            : <><Button onClick={keep}>Keep this</Button><Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></>}
         </div>
         {signed && changing === undefined && (
           <div className="first-said">
-            <h2>What you first said</h2>
+            <h2 className="part">Your own words</h2>
             <p>{signed}</p>
-            <Button look="plain" onClick={() => swap(signed, {}, 'Back to what you first said')}>Go back to this</Button>
+            <Button look="plain" onClick={() => swap(signed, {}, 'Back to your own words')}>Go back to this</Button>
           </div>
         )}
       </article>

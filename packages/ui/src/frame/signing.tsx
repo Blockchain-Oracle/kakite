@@ -47,8 +47,8 @@ function FirstTime({ type }: Props) {
   return (
     <Reply more={
       <>
-        <p className="fine">Sign-Speak reads your video, and may keep a copy to learn from. I don’t keep any. <button type="button" className="link" onClick={() => setAll(true)}>All of it</button></p>
-        <p className="fine">I can only read American Sign Language so far. You have to be 13 or older.</p>
+        <p className="fine">Sign-Speak reads your video, and may keep a copy to learn from. <button type="button" className="link" onClick={() => setAll(true)}>All of it</button></p>
+        <p className="fine">American Sign Language, 13 and up.</p>
         <div className="gap">
           <button type="button" className="dark white" onClick={() => setCamera({ yes: true })}>Use my camera</button>
           <button type="button" className="dark" onClick={type}>I’d rather type</button>
@@ -63,7 +63,7 @@ function UsedUp({ until, type }: { until: string | undefined; type: () => void }
   return (
     <Reply more={
       <>
-        <p className="fine">Everybody shares the same hours, and these are used up. Typing still does everything.</p>
+        <p className="fine">Typing still does everything.</p>
         <div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>
       </>
     }>{until ? `No more signing until ${whenAgain(until)}.` : 'No more signing for now.'}</Reply>
@@ -163,8 +163,8 @@ function Says({ now: { phase, words, help, blind, lastMinute, weak }, usual }: {
   if (help === 'two') return <p className="say">Two people. Which one are you?</p>
   if (help === 'dark') return <p className="say">It’s too dark to see your hands</p>
   if (help === 'no-hands') return <p className="say">I can’t see your hands</p>
-  if (lastMinute) return <p className="say">One more minute, then I have to read it</p>
-  return <p className={words ? 'say got' : 'say'}>{words || usual}{weak && <small>Slow internet. This may take longer.</small>}</p>
+  if (lastMinute) return <p className="say">One more minute</p>
+  return <p className={words ? 'say got' : 'say'}>{words || usual}{weak && <small>Slow internet</small>}</p>
 }
 
 /** The browser asks the first time, and its question is easy to miss. */
@@ -229,7 +229,7 @@ function NoCamera({ now: { fault }, again, type }: { now: TurnNow; again: () => 
   if (code === 'cant-film') return <Reply more={<div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>}>{says}</Reply>
   return (
     <Reply more={<>
-      {shown && <p className="fine">At the top, beside the address, press the sign for this page’s settings. Switch the camera on there. I’ll carry on by myself.</p>}
+      {shown && <p className="fine">Press the sign beside the address, at the top, and switch the camera on.</p>}
       <div className="gap">
         {code === 'camera-off' && !shown ? <button type="button" className="dark white" onClick={() => setShown(true)}>Show me the switch</button> : <button type="button" className="dark white" onClick={again}>Try again</button>}
         {code !== 'camera-off' && other && <button type="button" className="dark" onClick={() => { setCamera({ id: other.id }); again() }}>Another camera</button>}
@@ -269,7 +269,7 @@ function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; 
   return (
     <>
       <div className="watch reading"><Trace moves={turn.moves} /><div role="status"><p className="say">{turn.now.words || 'Reading your signs'}</p></div></div>
-      <p className="orelse">{busy ? 'Lots of people are signing right now. ' : ''}This one takes about half a minute. <button type="button" onClick={close}>Tell me later</button></p>
+      <p className="orelse">{busy ? 'It’s busy. ' : ''}About half a minute. <button type="button" onClick={close}>Tell me later</button></p>
     </>
   )
 }

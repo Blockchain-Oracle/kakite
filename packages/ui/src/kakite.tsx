@@ -27,11 +27,11 @@ export function Kakite({ path, go }: { path: string; go: (path: string) => void 
     <Data>
       <MovingContext value={{ path, go }}>
         <NoteAround>
-          <ShapeAround path={path}>
-            <EnterAround>
+          <EnterAround>
+            <ShapeAround path={path}>
               <Here />
-            </EnterAround>
-          </ShapeAround>
+            </ShapeAround>
+          </EnterAround>
         </NoteAround>
       </MovingContext>
     </Data>

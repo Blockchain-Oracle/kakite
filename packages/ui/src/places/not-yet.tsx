@@ -1,16 +1,6 @@
 // The places and settings that aren't built yet. They open, and they say so.
-import { useAsk } from '../frame/shape.tsx'
-import { Empty } from '../parts/empty.tsx'
+export const NotYet = () => <p className="soft not-yet">Not built yet.</p>
 
-const NOT_YET = 'Not built yet'
-export const NotYet = ({ what }: { what: string }) => <Empty title={NOT_YET}>{what}</Empty>
-
-export function Talk() {
-  useAsk({ says: 'Sign or type anything' })
-  return <><header className="head"><h1>Talk</h1></header><NotYet what="You sign, and they hear it. They talk, and you see it signed." /></>
-}
-
-export function Apps() {
-  useAsk({ says: 'Sign or type anything' })
-  return <><header className="head"><h1>Apps</h1></header><NotYet what="Your apps go here, so I can do things in them for you." /></>
-}
+const Place = ({ name }: { name: string }) => <><header className="head"><h1>{name}</h1></header><NotYet /></>
+export const Talk = () => <Place name="Talk" />
+export const Apps = () => <Place name="Apps" />

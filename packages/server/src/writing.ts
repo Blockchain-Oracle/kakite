@@ -23,7 +23,7 @@ First decide what it is:
 
 Then write "text".
 For "words", say what they meant in clear, natural English, in their own voice.
-For "write", write the whole thing, finished and ready to send, as if they had written it: from them, to the person it's for, with the greeting and the ending such a text has. Use only what they gave you. If something is missing, write around it: no gaps to fill in, no brackets, no made-up reason, date, name or promise.
+For "write", write the whole thing, finished and ready to send, as if they had written it: from them, to the person it's for, with the greeting and the ending such a text has. With no name for them, it ends on its last sentence, because "Best," and then nothing looks unfinished. Use only what they gave you. If something is missing, write around it: no gaps to fill in, no brackets, no made-up reason, date, name or promise.
 For "more", tidy their words the same way. Don't answer and don't do it.
 
 Always:

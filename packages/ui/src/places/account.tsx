@@ -26,13 +26,13 @@ export function Account() {
   const { data: me, isPending } = useMe()
   const enter = useEnter()
   if (isPending) return <Loading />
-  if (!me?.person) return <Empty title="You’re not signed in."><p>Sign in, and your things are on every device.</p><p className="gap foot"><Button onClick={enter}>Sign in</Button></p></Empty>
+  if (!me?.person) return <Empty title="You’re not signed in."><p className="gap foot"><Button onClick={enter}>Sign in</Button></p></Empty>
   const { name, email, guest } = me.person
   return (
     <>
       <div className="who">
         {guest ? <span className="mark"><Laptop size={21} aria-hidden /></span> : <Face name={name || email} />}
-        <span><b>{guest ? 'You’re not signed in' : name || email}</b><small>{guest ? 'What you made is only on this device' : name ? email : 'Signed in with a code'}</small></span>
+        <span><b>{guest ? 'You’re not signed in' : name || email}</b><small>{guest ? 'Only on this device' : name ? email : 'Signed in with a code'}</small></span>
       </div>
       {guest ? <p className="gap foot"><Button onClick={enter}>Sign in</Button></p> : <Devices person={me.person.id} />}
       <Yours person={me.person.id} guest={guest} />

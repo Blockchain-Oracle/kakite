@@ -30,8 +30,10 @@
 /* each of your words can be put right */
 .reply.after { padding-top: 0; }
 .reply:has(+ .after) { padding-bottom: 0; }
+.reply.after .fine { padding-top: 12px; }
 .fixes { display: block; white-space: pre-wrap; }
-.fixes button { margin: 0 -4px; padding: 3px 4px 5px; border-radius: 10px; font-weight: 560; transition: background 0.15s; }
+/* What's added round a word is taken off again, or every word pushes the lines apart. */
+.fixes button { margin: -3px -4px -5px; padding: 3px 4px 5px; border-radius: 10px; font-weight: 560; transition: background 0.15s; }
 .fixes.still { color: var(--quiet); }
 .fixes button:hover { background: var(--raised); }
 .fixes button[aria-pressed='true'], .fixes .unsure { background: var(--key); box-shadow: 0 0 0 2px var(--lit); }
@@ -49,8 +51,8 @@
 .lines svg { margin-top: 1px; color: var(--soft); }
 
 /* your camera, in You */
-.cam { display: grid; gap: 12px; justify-items: start; padding: 4px 6px 18px; }
-.cam-off, .cam-on { width: min(100%, 320px); aspect-ratio: 4 / 3; border-radius: 24px; background: var(--plain); }
+.cam { display: grid; gap: 10px; justify-items: start; padding: 4px 6px 14px; }
+.cam-off, .cam-on { width: 262px; aspect-ratio: 4 / 3; border-radius: 22px; background: var(--plain); }
 .cam-off { display: grid; place-items: center; }
 .cam-on { position: relative; }
 .cam-on canvas { max-height: none; }

@@ -27,14 +27,17 @@
 .shape-in { position: absolute; inset: 0 0 auto; max-height: calc(100dvh - 14px); overflow: hidden auto; scrollbar-width: none; border-radius: inherit; }
 
 .ask { display: flex; align-items: center; gap: 12px; padding: 14px; }
-.ask input { flex: 1; min-width: 0; height: 48px; padding: 0 6px; border: 0; outline-offset: -2px; border-radius: 12px; background: none; font-size: 18px; font-weight: 540; }
-/* You see where you type by the cursor. Lime is for what's alive. */
-.ask input:focus-visible { outline-color: var(--field-edge); }
+.ask input { flex: 1; min-width: 0; height: 48px; padding: 0 6px; border: 0; border-radius: 12px; background: none; font-size: 18px; font-weight: 540; caret-color: var(--lit); }
+/* You see where you type by the cursor, and it's lime because it's alive. */
+.ask input:focus-visible { outline: 0; }
 .ask input::placeholder { color: var(--quiet); opacity: 1; }
 .hand { position: relative; display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--lit); color: var(--on-lit); transition: transform 0.2s; }
 .hand:active { transform: scale(0.94); }
 
 .reply { position: relative; padding: 6px 20px 20px; animation: pop var(--spring-time) var(--spring); }
+.reply .away { position: absolute; right: 10px; top: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: var(--dim); }
+.reply .away:hover { background: var(--key); color: var(--on-black); }
+.reply .away + p { padding-right: 34px; }
 .reply p { font-size: 20px; font-weight: 540; line-height: 1.38; text-wrap: pretty; }
 .reply small { display: block; padding-bottom: 5px; font-size: 16px; line-height: 1.35; color: var(--quiet); }
 .reply .gap { padding-top: 14px; }
@@ -65,6 +68,7 @@
   .shape-in { inset: auto 0 0; display: flex; flex-direction: column; padding-bottom: 74px; }
   .shape-in > [role='status'] { order: -1; }
   .reply { padding: 18px 20px 12px; }
+  .reply .away { top: 8px; }
   .ask { padding: 12px 14px 8px; }
   .ask input { padding-left: 10px; }
   .hand { order: 2; width: 52px; height: 52px; border-radius: 18px; }

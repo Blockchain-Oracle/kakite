@@ -1,6 +1,6 @@
 // Your camera: what I see of you, which one I use, and starting with a wave.
 import type { Fault } from '@kakite/core/faults'
-import { camerasHere } from '@kakite/core/signing/camera'
+import { cameraAllowed, camerasHere } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { checkCamera, type Says } from '@kakite/core/signing/looking'
 import { Check, Video, X } from 'lucide-react'
@@ -12,23 +12,25 @@ import { SwitchSetting } from '../parts/settings.tsx'
 
 const SAYS: Record<Says, string> = {
   hands: 'I can see your hands.',
-  'no-hands': 'Lift your hands, so I can see them.',
-  dark: 'It’s too dark to see your hands. Turn on a light.',
-  close: 'You’re very close. Move back a little.',
-  'cant-tell': 'I can’t look for hands in this browser. You can still sign, and tell me when you’re done.',
+  'no-hands': 'Lift your hands.',
+  dark: 'Too dark. Turn on a light.',
+  close: 'Move back a little.',
+  'cant-tell': 'I can’t look for hands in this browser. Signing still works.',
 }
 
 export function CameraPart() {
-  const { id, waves = false } = useCamera()
+  const { id, yes, waves = false } = useCamera()
   const [on, setOn] = useState(false)
   const [lost, setLost] = useState<Fault>()
   const cameras = useCameras(on)
   const start = () => { setLost(undefined); setOn(true) }
+  // You said yes to it before, and so did the browser. Then the page shows what it's about at once.
+  useEffect(() => { if (yes) void cameraAllowed().then((state) => { if (state === 'granted') setOn(true) }) }, [yes])
   return (
     <>
       <div className="cam">
         {on ? <Mine key={id} camera={id} off={() => setOn(false)} lost={(why) => { setLost(why); setOn(false) }} /> : <div className="cam-off"><Button onClick={start}><Video size={19} aria-hidden />{lost ? 'Try again' : 'See what I see'}</Button></div>}
-        {!on && <p className="soft" role="status">{lost ? `${lost.says}${lost.code === 'camera-off' ? ' Switch it on beside the address, at the top.' : ''}` : waves ? 'I’m only waiting for your wave. Nobody sees this picture but you.' : 'The camera is off. Nobody sees this picture but you.'}</p>}
+        {lost && <p className="soft" role="status">{lost.says}{lost.code === 'camera-off' && ' Switch it on beside the address, at the top.'}</p>}
       </div>
       {cameras.length > 1 && (
         <>
@@ -38,7 +40,7 @@ export function CameraPart() {
           </div>
         </>
       )}
-      <SwitchSetting name="Start with a wave" why="The camera stays on for this, while Kakite is in front of you. Nothing is sent until you wave." on={waves} change={(to) => setCamera({ waves: to })} />
+      <SwitchSetting name="Start with a wave" why="The camera stays on for this." on={waves} change={(to) => setCamera({ waves: to })} />
     </>
   )
 }

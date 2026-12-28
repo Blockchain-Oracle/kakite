@@ -7,12 +7,12 @@ import type { Tidy } from '@kakite/core/ways'
 import type { Written } from '@kakite/core/writing'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useMe } from '../data/me.ts'
 import { writeIt } from '../data/writing.ts'
 import { useSave } from '../data/things.ts'
 import { Copy } from '../parts/copy.tsx'
 import { useNote } from './note.tsx'
 import type { Doubt, Signed } from './signing.tsx'
-import { Go } from './where.tsx'
 import { YourWords } from './your-words.tsx'
 
 /** How the note stands after the writing, or why there was none. */
@@ -75,31 +75,26 @@ export function Kept({ note, typed, making, signed, person, enter, done }: Props
   const { written, why } = now, { words } = now.note, isAsSigned = words === first
   /** What Kakite made, when they've gone back to their own words. */
   const made = written && written.words !== first && isAsSigned ? written.words : undefined
-  const left = person?.guest ? FREE_BEFORE_SIGN_IN - person.worked : undefined
+  // Signed in meanwhile, and there's nothing to say about it any more.
+  const { data: me } = useMe(), left = person?.guest && me?.person?.guest ? FREE_BEFORE_SIGN_IN - person.worked : 0
   return (
     <>
-      <YourWords small={says(busy && !typed, written, isAsSigned)} words={words} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} settle={settle}>
+      <YourWords small={says(busy && !typed, written, isAsSigned)} done={done} words={words} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} settle={settle}>
         {why && !busy && <p className="fine">{FAULTS[why].says}</p>}
-        {written?.is === 'more' && !busy && <p className="fine">I can’t do that for you yet. I’ve kept it as a note.</p>}
-        {written && written.left.length > 0 && !isAsSigned && <p className="fine">I left this out: {written.left.map(asWritten).join(', ')}.</p>}
+        {written?.is === 'more' && !busy && <p className="fine">I can’t do that yet, so I kept it.</p>}
+        {written && written.left.length > 0 && !isAsSigned && <p className="fine">I left out: {written.left.map(asWritten).join(', ')}.</p>}
         {!busy && (
           <div className="gap">
             <Copy className="dark white" words={words} />
-            {!isAsSigned && <button type="button" className="dark" onClick={() => put(withWords(now.note, first, first), written && { written })}>{typed ? 'As I typed it' : 'As I signed it'}</button>}
-            {made && <button type="button" className="dark" onClick={() => put(withWords(now.note, made, first), written && { written })}>As you wrote it</button>}
+            {!isAsSigned && <button type="button" className="dark" onClick={() => put(withWords(now.note, first, first), written && { written })}>My own words</button>}
+            {made && <button type="button" className="dark" onClick={() => put(withWords(now.note, made, first), written && { written })}>Yours</button>}
             {why && FAULTS[why].again && <button type="button" className="dark" onClick={() => void again(first)}>Try again</button>}
-            <Go className="dark" to={['library', note.id]}>See it</Go>
           </div>
         )}
       </YourWords>
-      {left !== undefined && (
+      {left > 0 && !busy && (
         <div className="reply after">
-          {left === FREE_BEFORE_SIGN_IN - 1 && <p className="fine">Sign in, and it’s on your other devices too.</p>}
-          {left === 1 && <p className="fine">One more, and then sign in to keep them.</p>}
-          <div className="gap">
-            {left === FREE_BEFORE_SIGN_IN - 1 && <button type="button" className="dark" onClick={enter}>Sign in</button>}
-            <button type="button" className="dark" onClick={done}>Later</button>
-          </div>
+          <p className="fine">{left === 1 ? 'One more, and then sign in to keep them.' : <><button type="button" className="link" onClick={enter}>Sign in</button> to keep it on every device.</>}</p>
         </div>
       )}
     </>
