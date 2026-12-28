@@ -39,8 +39,11 @@ export type Sees = {
   blind?: () => void
 }
 
+/** Looks a second. It may be changed while it's looking. */
+export type Often = { hands: number; faces: number }
+
 /** Looks at the picture until it's told to stop. A look that isn't answered yet is never asked for twice. */
-export function lookAt(picture: Pick<Picture, 'all' | 'canvas' | 'painted'>, { hands, faces, looking, blind }: Sees, often = { hands: HANDS_A_SECOND, faces: FACES_A_SECOND }) {
+export function lookAt(picture: Pick<Picture, 'all' | 'painted'> & { canvas: Picture['canvas'] | Picture['all'] }, { hands, faces, looking, blind }: Sees, often: Often = { hands: HANDS_A_SECOND, faces: FACES_A_SECOND }) {
   let over = false, stop: (() => void) | undefined
   void getHandFinder().then((ready) => {
     if (over) return

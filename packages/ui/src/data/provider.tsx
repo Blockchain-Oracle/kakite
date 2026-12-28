@@ -13,7 +13,7 @@ const TRIES = 2
 const KEPT_ON_DEVICE = [ME[0], THINGS[0]]
 
 const makeClient = () => new QueryClient({
-  defaultOptions: { queries: { gcTime: Infinity, staleTime: FRESH_FOR_MS, networkMode: 'offlineFirst', retry: (times, error) => times < TRIES && error instanceof Fault && error.again } },
+  defaultOptions: { queries: { gcTime: Infinity, staleTime: FRESH_FOR_MS, networkMode: 'offlineFirst', retry: (times, error) => times < TRIES && error instanceof Fault && error.soon } },
 })
 const makePersister = () => createAsyncStoragePersister({ key: COPY, storage: { getItem: read<string>, setItem: (name, value: string) => change<string>(name, () => value), removeItem: forget } })
 

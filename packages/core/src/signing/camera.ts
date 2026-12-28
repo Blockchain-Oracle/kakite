@@ -16,17 +16,17 @@ export async function cameraAllowed(): Promise<PermissionState | undefined> {
 }
 
 /** `id` is the camera they picked. If it's gone, any other will do. */
-export async function openCamera(id?: string): Promise<Camera> {
+export async function openCamera(id?: string, { width, height, fps }: { width: number; height: number; fps: number } = CAMERA): Promise<Camera> {
   if (!canFilm()) throw new Fault('cant-film')
-  const size = { width: { ideal: CAMERA.width }, height: { ideal: CAMERA.height }, frameRate: { ideal: CAMERA.fps, max: CAMERA.fps } }
+  const size = { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps, max: fps } }
   const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...(id ? { deviceId: { ideal: id } } : { facingMode: 'user' }) } }).catch((error: unknown) => { throw whatWentWrong(error) })
   const [track] = stream.getVideoTracks()
   if (!track) throw new Fault('camera-none')
   return { track, id: track.getSettings().deviceId, name: track.label, close: () => track.stop() }
 }
 
-/** Their names are only told once a camera has been allowed. */
+/** Their names are only told once a camera has been allowed. Some browsers put the maker's number behind them, which says nothing. */
 export async function camerasHere() {
   const all = await navigator.mediaDevices.enumerateDevices().catch(() => [])
-  return all.flatMap(({ kind, deviceId, label }) => (kind === 'videoinput' && deviceId ? { id: deviceId, name: label } : []))
+  return all.flatMap(({ kind, deviceId, label }) => (kind === 'videoinput' && deviceId ? { id: deviceId, name: label.replace(/ \([\da-f]{4}:[\da-f]{4}\)$/i, '') } : []))
 }

@@ -2,7 +2,10 @@
 import { Hand } from 'lucide-react'
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { Reply } from '../parts/reply.tsx'
+import { setCamera } from '../data/signing.ts'
 import { Signing, type Signed } from './signing.tsx'
+import { startedByMistake, useWaves } from './waves.ts'
 
 /** What the place you're in does with what you sign or type. `signed` is only there when it was signed. */
 type Ask = { says: string; typed?: (words: string, signed?: Signed) => void }
@@ -29,7 +32,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [ask, setAsk] = useState<Ask>(USUAL)
   const [answer, setAnswer] = useState<ReactNode>(null)
   const [words, setWords] = useState('')
-  const [signing, setSigning] = useState<Partial<SignFor>>()
+  const [signing, setSigning] = useState<Partial<SignFor> & { byWave?: boolean }>()
   const [at, setAt] = useState(path)
   // Somewhere else: what it said before belongs to where you were.
   if (at !== path) { setAt(path); setAnswer(null); setWords(''); setSigning(undefined) }
@@ -65,17 +68,23 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     else setWords(said.replace(/[.!?]+$/, ''))
   }
 
+  const waves = useWaves(!signing, () => { setAnswer(null); setSigning({ byWave: true }) })
+  const close = () => {
+    setSigning(undefined)
+    if (signing?.byWave && startedByMistake()) setAnswer(<WavesTooEasily leave={() => setAnswer(null)} />)
+  }
+
   const answered = Boolean(answer) && !signing
   useEffect(() => {
     if (!answered) return
-    const close = (press: KeyboardEvent) => {
+    const shut = (press: KeyboardEvent) => {
       if (press.key !== 'Escape' || press.defaultPrevented) return
       // It had the keyboard, and what had it is going.
       if (inside.current?.contains(document.activeElement)) inside.current.querySelector('input')?.focus()
       setAnswer(null)
     }
-    document.addEventListener('keydown', close)
-    return () => document.removeEventListener('keydown', close)
+    document.addEventListener('keydown', shut)
+    return () => document.removeEventListener('keydown', shut)
   }, [answered])
 
   const [shape] = useState<Shape>(() => ({ say: setAnswer, ask: setAsk, sign: setSigning }))
@@ -85,10 +94,10 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       <aside className={signing ? 'shape signing' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
-            {signing && <Signing says={signing.says} got={got} close={() => setSigning(undefined)} type={type} />}
+            {signing && <Signing says={signing.says} got={got} close={close} type={type} />}
             <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || !ask.typed) return; ask.typed(said); setWords('') }}>
-              <button type="button" className="hand" aria-label="Sign" ref={hand} onClick={() => { setAnswer(null); setSigning({}) }}><Hand size={24} strokeWidth={2} aria-hidden /></button>
-              <input aria-label={ask.says} placeholder={ask.says} value={words} autoComplete="off" enterKeyHint={ask.typed ? 'send' : 'search'} onChange={(typed) => setWords(typed.target.value)} />
+              <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={() => { setAnswer(null); setSigning({}) }}><Hand size={24} strokeWidth={2} aria-hidden /></button>
+              <input aria-label={ask.says} placeholder={waves !== 'off' && ask.says === USUAL.says ? 'Wave, or type anything' : ask.says} value={words} autoComplete="off" enterKeyHint={ask.typed ? 'send' : 'search'} onChange={(typed) => setWords(typed.target.value)} />
             </form>
             <div role="status" hidden={Boolean(signing)}>{answer}</div>
           </div>
@@ -97,3 +106,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     </ShapeContext>
   )
 }
+
+/** Waving is only good while it's you who starts it. */
+const WavesTooEasily = ({ leave }: { leave: () => void }) => (
+  <Reply more={<div className="gap"><button type="button" className="dark white" onClick={() => { setCamera({ waves: false }); leave() }}>Stop waiting</button><button type="button" className="dark" onClick={leave}>Go on</button></div>}>I started by mistake three times today. Should I stop waiting for a wave?</Reply>
+)

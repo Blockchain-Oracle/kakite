@@ -1,7 +1,7 @@
 // You sign, and Kakite watches: the camera, what it says meanwhile, and everything that can get in the way.
 // It hands over your words, and knows nothing about what's done with them.
 import { compareReadings, factsIn } from '@kakite/core/signing/compare'
-import { cameraAllowed } from '@kakite/core/signing/camera'
+import { cameraAllowed, camerasHere } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { CHECK_WHEN_LEFT_S, MISSES_BEFORE_TYPING, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
 import { newTurn, type Turn, type TurnNow } from '@kakite/core/signing/turn'
@@ -48,7 +48,7 @@ function FirstTime({ type }: Props) {
     <Reply more={
       <>
         <p className="fine">Sign-Speak reads your video, and may keep a copy to learn from. I don’t keep any. <button type="button" className="link" onClick={() => setAll(true)}>All of it</button></p>
-        <p className="fine">You have to be 13 or older.</p>
+        <p className="fine">I can only read American Sign Language so far. You have to be 13 or older.</p>
         <div className="gap">
           <button type="button" className="dark white" onClick={() => setCamera({ yes: true })}>Use my camera</button>
           <button type="button" className="dark" onClick={type}>I’d rather type</button>
@@ -204,8 +204,16 @@ function Nothing({ again, type }: { again: () => void; type: () => void }) {
 let missed = 0
 const useMisses = (): [number, (to: number) => void] => { const [now, set] = useState(missed); return [now, (to) => { missed = to; set(to) }] }
 
+/** The next camera in the list, for when another app has this one, or it's gone. */
+function useOtherCamera() {
+  const [others, setOthers] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => { void camerasHere().then((all) => { const at = all.findIndex(({ id }) => id === cameraNow().id); setOthers(all.length > 1 ? [...all.slice(at + 1), ...all.slice(0, at)].filter(({ id }) => id !== cameraNow().id) : []) }) }, [])
+  return others[0]
+}
+
 function NoCamera({ now: { fault }, again, type }: { now: TurnNow; again: () => void; type: () => void }) {
   const [shown, setShown] = useState(false)
+  const other = useOtherCamera()
   const typing = <button type="button" className="dark" onClick={type}>Type</button>
   const { code, says } = fault ?? { code: 'broke' as const, says: '' }
   const retry = useEffectEvent(again)
@@ -224,16 +232,17 @@ function NoCamera({ now: { fault }, again, type }: { now: TurnNow; again: () => 
       {shown && <p className="fine">At the top, beside the address, press the sign for this page’s settings. Switch the camera on there. I’ll carry on by myself.</p>}
       <div className="gap">
         {code === 'camera-off' && !shown ? <button type="button" className="dark white" onClick={() => setShown(true)}>Show me the switch</button> : <button type="button" className="dark white" onClick={again}>Try again</button>}
+        {code !== 'camera-off' && other && <button type="button" className="dark" onClick={() => { setCamera({ id: other.id }); again() }}>Another camera</button>}
         {typing}
       </div>
     </>}>{says}</Reply>
   )
 }
 
-/** The line didn't bring all of it. It's on this device by now, and it's read from there. You can wait, or go on with something else. */
 /** This device couldn't film it, or has no room left for it. */
 const NOT_KEPT: KeptFilm = { id: 'none', at: '', why: 'film-unreadable', stuck: true }
 
+/** The line didn't bring all of it. It's on this device by now, and it's read from there. You can wait, or go on with something else. */
 function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; busy: boolean; given: () => void; got: (words: string) => void; close: () => void; type: () => void; again: () => void }) {
   const client = useQueryClient()
   const person = useMe().data?.person?.id

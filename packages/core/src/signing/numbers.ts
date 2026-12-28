@@ -41,6 +41,45 @@ export const SIGNING_ROOM = { width: 9, faceFromTop: 0.3 } as const
 /** Only cut closer when it really brings them nearer. */
 export const CUT_WHEN_UNDER = 0.8
 
+/* ---------- the camera, when nobody is signing ---------- */
+
+/** Checking your camera. A face wider than this, in widths of the picture, leaves no room for the hands beside it. */
+export const TOO_CLOSE = 0.28
+/** What it says about your hands holds this long, so one blurred look doesn't make the words jump. */
+export const SAYS_FOR_MS = 900
+/** Waving to start. Measured on 71 clips of signing. */
+export const WAVE = {
+  /** Back-and-forths it takes, each half counted, inside this long. */
+  swings: 4,
+  withinMs: 2_200,
+  /** How far each half goes, in lengths of the hand. */
+  swing: 0.25,
+  /** The hand beside the face, in widths of the face. Somebody behind has a smaller one. */
+  hand: { least: 0.6, most: 2.6 },
+  reach: 3,
+  /** It stays this level while it waves, in widths of the face. */
+  level: 0.45,
+  /** Two that are this near each other are one hand, in lengths of it. */
+  sameHand: 0.6,
+  /** Fingers this much up, and this straight. */
+  upright: 0.6,
+  straight: 1.03,
+  /** The face, in heights of the picture: about a metre away. And how far it may be turned. */
+  near: 0.13,
+  turned: 0.3,
+  /** A blurred picture or two is not the end of a wave. */
+  missedMs: 350,
+  /** The hand has come to rest, or this is long enough to have waited for it. */
+  stillMs: 400,
+  atMostMs: 1_500,
+  /** The camera may be on for hours, so it looks now and then until there's a hand, and closely for a while after. */
+  looks: { idle: 4, near: 15 },
+  nearForMs: 2_500,
+  camera: { width: 640, height: 480, fps: 15 },
+  /** Started by mistake this often in a day, and it asks whether to stop. */
+  mistakes: 3,
+} as const
+
 /* ---------- the live line ---------- */
 
 /** Pictures Sign-Speak already has from just before a sentence. A hand is seen a moment after it moved. */

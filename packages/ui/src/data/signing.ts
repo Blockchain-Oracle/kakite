@@ -17,7 +17,7 @@ const AT_ONCE = 3
 const LEFT_IS_FRESH_MS = 60_000
 
 const pause = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms) })
-const passes = (error: unknown) => error instanceof Fault && error.again
+const passes = (error: unknown) => error instanceof Fault && error.soon
 
 async function several<T>(tries: number, work: () => Promise<T>): Promise<T> {
   try { return await work() } catch (error) {
@@ -78,7 +78,7 @@ export async function askLeft(client: QueryClient) {
 
 /* ---------- what this device remembers: a phone and a computer have different cameras ---------- */
 
-type Camera = { /** They read what happens to their video, and said yes. */ yes: boolean; id?: string }
+type Camera = { /** They read what happens to their video, and said yes. */ yes: boolean; id?: string; /** It waits for a wave. Off until they switch it on. */ waves?: boolean; /** Starts nobody asked for: the day, and how many. */ mistakes?: { day: string; count: number } }
 const NAME = 'kakite-camera'
 let now: Camera | undefined
 const hearing = new Set<() => void>()

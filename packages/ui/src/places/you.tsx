@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useAsk } from '../frame/shape.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Account } from './account.tsx'
+import { CameraPart } from './camera.tsx'
 import { Looks } from './looks.tsx'
 import { NotYet } from './not-yet.tsx'
 
@@ -19,7 +20,7 @@ const GROUPS: [string, Part[]][] = [
   ]],
   ['Signing', [
     later('signer', 'The signer', User, 'Who signs to you, and how fast.'),
-    later('camera', 'Camera and key', Video, 'Which camera I use, and what opens me.'),
+    { id: 'camera', name: 'Your camera', Icon: Video, page: <CameraPart /> },
     later('writing', 'How I write', Pencil, 'How much I tidy, and how you sound to different people.'),
     later('sounds', 'Sounds and calls', Ear, 'What I listen for, and what I tell you about.'),
     later('languages', 'Languages', Languages, 'What you sign in, and what I write in.'),

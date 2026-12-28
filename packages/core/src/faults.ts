@@ -27,6 +27,7 @@ export const FAULTS = {
   'camera-off': { status: 0, says: 'The camera is off for me.', again: true },
   'camera-none': { status: 0, says: 'I can’t find a camera.', again: true },
   'camera-taken': { status: 0, says: 'Another app is using your camera.', again: true },
+  'camera-gone': { status: 0, says: 'Your camera went away.', again: true },
   'camera-lost': { status: 0, says: 'Your camera went away. I kept what you signed.', again: true },
   'cant-film': { status: 0, says: 'This browser can’t film you for me. Another one can. Typing works here.', again: false },
   'wrong-code': { status: 400, says: 'That isn’t the code. Look at the newest email.', again: true },
@@ -48,6 +49,8 @@ export class Fault extends Error {
   }
   get says() { return FAULTS[this.code].says }
   get again() { return FAULTS[this.code].again }
+  /** Worth asking again at once, without telling anybody. After "too fast" that only makes it worse. */
+  get soon() { return this.again && this.code !== 'too-fast' }
   get status() { return FAULTS[this.code].status }
 }
 

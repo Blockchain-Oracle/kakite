@@ -31,7 +31,7 @@
 /* You see where you type by the cursor. Lime is for what's alive. */
 .ask input:focus-visible { outline-color: var(--field-edge); }
 .ask input::placeholder { color: var(--quiet); opacity: 1; }
-.hand { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--lit); color: var(--on-lit); transition: transform 0.2s; }
+.hand { position: relative; display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--lit); color: var(--on-lit); transition: transform 0.2s; }
 .hand:active { transform: scale(0.94); }
 
 .reply { position: relative; padding: 6px 20px 20px; animation: pop var(--spring-time) var(--spring); }

@@ -17,6 +17,7 @@ h2.part.first { padding-top: 4px; }
 /* a list, and one line in it */
 .list { display: grid; gap: 2px; }
 .item { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 9px 12px 9px 8px; border-radius: 20px; }
+.item.bare { grid-template-columns: 1fr auto; min-height: 54px; padding-left: 8px; text-align: left; }
 a.item:hover, button.item:hover { background: var(--hover); }
 .item > span:not(.mark, .face, .end) { min-width: 0; }
 .item b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; line-height: 1.32; overflow-wrap: anywhere; }

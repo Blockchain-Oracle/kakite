@@ -47,6 +47,20 @@
 .lines li { display: flex; gap: 13px; }
 .lines svg { margin-top: 1px; color: var(--soft); }
 
+/* your camera, in You */
+.cam { display: grid; gap: 12px; justify-items: start; padding: 4px 6px 18px; }
+.cam-off, .cam-on { width: min(100%, 320px); aspect-ratio: 4 / 3; border-radius: 24px; background: var(--plain); }
+.cam-off { display: grid; place-items: center; }
+.cam-on { position: relative; }
+.cam-on canvas { max-height: none; }
+.cam-on .over { color: #fff; }
+.says { display: flex; align-items: center; gap: 9px; min-height: 24px; color: var(--soft); }
+
+/* waiting for your wave: the camera is on, and you can always see that it is */
+.hand[data-waves]::after { content: ''; position: absolute; right: -3px; top: -3px; width: 15px; height: 15px; border: 3px solid var(--black); border-radius: 50%; background: #34c759; }
+.hand[data-waves='seen'] svg { animation: waves 0.5s ease-in-out infinite alternate; transform-origin: 50% 85%; }
+@keyframes waves { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+
 @media (min-width: 720px) {
   body:has(.shape.signing, .shape .reply) .kakite main { margin-right: calc(var(--shape-width) + 38px); }
   body:has(.shape.signing, .shape .reply) .head { padding-right: 0; }
