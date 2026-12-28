@@ -5,6 +5,7 @@ import { Account } from './account.tsx'
 import { CameraPart } from './camera.tsx'
 import { Looks } from './looks.tsx'
 import { NotYet } from './not-yet.tsx'
+import { PhoneCamera } from './phone-camera.tsx'
 import { Writing } from './writing.tsx'
 
 type Part = { id: string; name: string; Icon: LucideIcon; page: ReactNode }
@@ -33,26 +34,28 @@ const GROUPS: [string, Part[]][] = [
   ]],
 ]
 const PARTS = GROUPS.flatMap(([, parts]) => parts)
+/** Pages one step further in, by the part they belong to. */
+const FURTHER: Record<string, { name: string; page: ReactNode }> = { 'camera/phone': { name: 'Your phone as the camera', page: <PhoneCamera /> } }
 /** On a computer something is always open beside the list. */
 const OPENS_FIRST = 'account'
 
 export function You() {
-  const { inside: [id] } = useWhere()
-  const open = PARTS.find((part) => part.id === (id ?? OPENS_FIRST))
+  const { inside } = useWhere(), [id = OPENS_FIRST] = inside, isIn = inside.length > 0
+  const part = PARTS.find((one) => one.id === id), further = inside.length > 1, open = further ? FURTHER[inside.join('/')] : part
   return (
     <div className="you">
-      <nav className="groups" aria-label="You" data-hidden={id ? '' : undefined}>
+      <nav className="groups" aria-label="You" data-hidden={isIn ? '' : undefined}>
         <header className="head phone-only"><h1>You</h1></header>
         {GROUPS.map(([name, parts]) => (
           <div key={name}>
             <h2>{name}</h2>
-            {parts.map(({ id: to, name: says, Icon }) => <Go key={to} to={['you', to]} aria-current={to === open?.id ? 'page' : undefined}><Icon size={20} aria-hidden /><span>{says}</span><ChevronRight className="go" size={20} aria-hidden /></Go>)}
+            {parts.map(({ id: to, name: says, Icon }) => <Go key={to} to={['you', to]} aria-current={to === part?.id ? 'page' : undefined}><Icon size={20} aria-hidden /><span>{says}</span><ChevronRight className="go" size={20} aria-hidden /></Go>)}
           </div>
         ))}
       </nav>
-      <section className="pane" data-hidden={id ? undefined : ''}>
+      <section className="pane" data-hidden={isIn ? undefined : ''}>
         <header>
-          <Go className="back phone-only" to={['you']}><ChevronLeft size={20} aria-hidden />You</Go>
+          {further && part ? <Go className="back" to={['you', part.id]}><ChevronLeft size={20} aria-hidden />{part.name}</Go> : <Go className="back phone-only" to={['you']}><ChevronLeft size={20} aria-hidden />You</Go>}
           <h1>{open?.name ?? 'I can’t find this page'}</h1>
         </header>
         {open?.page}

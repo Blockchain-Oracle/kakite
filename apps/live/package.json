@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node --watch src/main.ts",
     "build": "node build.ts",
+    "test": "node --test 'test/*.test.ts'",
     "types": "tsc --noEmit"
   },
   "dependencies": {

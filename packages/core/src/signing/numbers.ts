@@ -21,6 +21,8 @@ export const NOBODY_THERE_MS = 20_000
 export const HELP_AFTER_MS = 5_000
 /** The hand finder is 9 MB the first time. When it isn't there this long after the camera, they say themselves when they're done. */
 export const FINDER_LATE_MS = 1_200
+/** While the hand finder is on its way, what it would have looked at is kept, this long at the most. Later than that, only you can say when you've finished. */
+export const MISSED_AT_MOST_MS = 60_000
 /** Mean brightness, 0 to 255. */
 export const TOO_DARK = 45
 
@@ -78,6 +80,26 @@ export const WAVE = {
   camera: { width: 640, height: 480, fps: 15 },
   /** Started by mistake this often in a day, and it asks whether to stop. */
   mistakes: 3,
+} as const
+
+/* ---------- your phone as the camera ---------- */
+
+export const PHONE = {
+  /** It says "still here" this often. This long without a word, and it has gone: asleep, or out of the room. */
+  hereEveryMs: 1_000,
+  goneAfterMs: 3_500,
+  /** From the first word to a picture that can come. Then it's tried again, another way round. */
+  joinsWithinMs: 15_000,
+  tryAgainMs: 1_000,
+  /** Somebody wants to sign now. After this the computer's own camera is used. */
+  foundWithinMs: 2_500,
+  picturesWithinMs: 5_000,
+  /** From waiting for a wave to signing, the camera isn't turned off and on again. */
+  staysOnMs: 1_000,
+  bitsASecond: 4_000_000,
+  /** How long the way round through Cloudflare may be used, and when a new one is asked for. */
+  wayLastsS: 3_600,
+  wayIsFreshMs: 1_800_000,
 } as const
 
 /* ---------- the live line ---------- */

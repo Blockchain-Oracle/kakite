@@ -1,6 +1,6 @@
 // The page's side of the hand finder. Signing never waits for it: without it, you say yourself when you've finished.
 import type { Answer, Order, SeenFace } from './hands.worker.ts'
-import { FACES_A_SECOND, HANDS_A_SECOND } from './numbers.ts'
+import { FACES_A_SECOND, HANDS_A_SECOND, HELD_QUALITY, MISSED_AT_MOST_MS } from './numbers.ts'
 import type { Picture } from './picture.ts'
 import type { Look } from './watching.ts'
 
@@ -37,19 +37,30 @@ export type Sees = {
   looking?: () => void
   /** It couldn't start here. */
   blind?: () => void
+  /** Asking for this means it first looks at everything it missed on its way, in order, with the time each picture was really taken. This says it's done. */
+  caughtUp?: () => void
 }
 
 /** Looks a second. It may be changed while it's looking. */
 export type Often = { hands: number; faces: number }
 
 /** Looks at the picture until it's told to stop. A look that isn't answered yet is never asked for twice. */
-export function lookAt(picture: Pick<Picture, 'all' | 'painted'> & { canvas: Picture['canvas'] | Picture['all'] }, { hands, faces, looking, blind }: Sees, often: Often = { hands: HANDS_A_SECOND, faces: FACES_A_SECOND }) {
+export function lookAt(picture: Pick<Picture, 'all' | 'painted'> & { canvas: Picture['canvas'] | Picture['all'] }, { hands, faces, looking, blind, caughtUp }: Sees, often: Often = { hands: HANDS_A_SECOND, faces: FACES_A_SECOND }) {
   let over = false, stop: (() => void) | undefined
-  void getHandFinder().then((ready) => {
+  const missed = caughtUp && picture.canvas instanceof HTMLCanvasElement ? keepWhatItMisses(picture.painted, picture.canvas, often.hands) : undefined
+  void getHandFinder().then(async (ready) => {
     if (over) return
-    if (!ready || !finder) return blind?.()
+    if (!ready || !finder) { missed?.stop(); return blind?.() }
     looking?.()
     const { worker } = finder
+    for (let next = missed?.next(); next; next = missed?.next()) {
+      const file = await next.picture, seen = file && (await createImageBitmap(file).catch(() => undefined))
+      const found = seen && (await lookOnce(worker, seen))
+      if (over) return
+      if (found) hands?.({ at: next.at, hands: found.hands, dark: found.dark })
+    }
+    missed?.stop()
+    if (missed?.isAll()) caughtUp?.()
     const last = { hands: -Infinity, faces: -Infinity }, asked = { hands: false, faces: false }
     const ask = async (find: 'hands' | 'faces', from: CanvasImageSource & ImageBitmapSource) => {
       const now = performance.now()
@@ -68,5 +79,26 @@ export function lookAt(picture: Pick<Picture, 'all' | 'painted'> & { canvas: Pic
     const unhear = picture.painted(() => { if (hands) void ask('hands', picture.canvas); if (faces) void ask('faces', picture.all) })
     stop = () => { worker.removeEventListener('message', heard); unhear() }
   })
-  return () => { over = true; stop?.() }
+  return () => { over = true; missed?.stop(); stop?.() }
 }
+
+/** As files, because a minute of plain pictures wouldn't fit in a phone. */
+function keepWhatItMisses(painted: Picture['painted'], canvas: HTMLCanvasElement, aSecond: number) {
+  const kept: { at: number; picture: Promise<Blob | null> }[] = []
+  let last = -Infinity, first: number | undefined, tooLong = false
+  const stop = painted((at) => {
+    if (tooLong || at - last < 1_000 / aSecond - 8) return
+    first ??= at
+    last = at
+    tooLong = at - first > MISSED_AT_MOST_MS
+    if (tooLong) kept.length = 0
+    else kept.push({ at, picture: new Promise((done) => { canvas.toBlob(done, 'image/jpeg', HELD_QUALITY) }) })
+  })
+  return { next: () => kept.shift(), stop, isAll: () => !tooLong }
+}
+
+const lookOnce = (worker: Worker, picture: ImageBitmap) => new Promise<Extract<Answer, { now: 'hands' }>>((resolve) => {
+  const heard = ({ data }: MessageEvent<Answer>) => { if (data.now === 'hands') { worker.removeEventListener('message', heard); resolve(data) } }
+  worker.addEventListener('message', heard)
+  worker.postMessage({ picture, find: 'hands' } satisfies Order, [picture])
+})

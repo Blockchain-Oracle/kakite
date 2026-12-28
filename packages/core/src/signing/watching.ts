@@ -7,7 +7,8 @@ export type Point = { x: number; y: number }
 /** One look at the picture: 21 points for each hand that was found. */
 export type Look = { at: number; hands: Point[][]; dark: boolean }
 export type Help = 'no-hands' | 'dark'
-export type Happens = 'starts' | 'pauses' | 'goes on' | 'ends' | 'nobody'
+/** `nothing`: it had started, and it was only a hand that passed by. */
+export type Happens = 'starts' | 'pauses' | 'goes on' | 'ends' | 'nothing' | 'nobody'
 export type Seen = { happens?: Happens; /** When that really was. It's noticed a little later. */ since?: number; help?: Help; /** How fast the hands move, in heights of the picture a second. */ moved: number; up: boolean }
 
 const WRIST = 0, MIDDLE_TIP = 12
@@ -65,8 +66,7 @@ export function watchSigning(startedAt: number) {
       const since = signing.lastUp, long = since - signing.from
       signing = undefined
       startedAt = now.at
-      // A hand that only passed by. Nothing was signed.
-      return long < SHORTEST_SIGNING_MS ? { moved, up } : { happens: 'ends', since, moved, up }
+      return { happens: long < SHORTEST_SIGNING_MS ? 'nothing' : 'ends', since, moved, up }
     }
     if (signing.paused && up && moved >= SMALL_PAUSE.still) {
       signing.paused = false

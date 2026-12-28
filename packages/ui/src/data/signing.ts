@@ -28,7 +28,7 @@ async function several<T>(tries: number, work: () => Promise<T>): Promise<T> {
   }
 }
 
-async function myself(client: QueryClient) {
+export async function myself(client: QueryClient) {
   const person = await somebody(client)
   if (!person) throw new Fault('who-is-this')
   return person.id
@@ -87,7 +87,7 @@ export async function askLeft(client: QueryClient) {
 
 /* ---------- what this device remembers: a phone and a computer have different cameras ---------- */
 
-type Camera = { /** They read what happens to their video, and said yes. */ yes: boolean; id?: string; /** It waits for a wave. Off until they switch it on. */ waves?: boolean; /** Starts nobody asked for: the day, and how many. */ mistakes?: { day: string; count: number } }
+type Camera = { /** They read what happens to their video, and said yes. */ yes: boolean; id?: string; /** One that was this computer's camera before. */ phone?: { room: string; name: string }; /** It waits for a wave. Off until they switch it on. */ waves?: boolean; /** Starts nobody asked for: the day, and how many. */ mistakes?: { day: string; count: number } }
 const NAME = 'kakite-camera'
 let now: Camera | undefined
 const hearing = new Set<() => void>()

@@ -2,7 +2,18 @@
 import { Fault, type FaultCode } from '../faults.ts'
 import { CAMERA } from './numbers.ts'
 
-export type Camera = { track: MediaStreamTrack; id: string | undefined; name: string; close: () => void }
+export type Camera = {
+  track: MediaStreamTrack; id: string | undefined; name: string; close: () => void
+  /** Calls once, when it goes away by itself: unplugged, taken by another app, or a phone that fell asleep. What comes back stops the waiting. */
+  gone: (then: () => void) => () => void
+  /** Not the one they picked. That one isn't there. */
+  instead?: boolean
+}
+
+/** Your phone, when it's this computer's camera. It isn't in the browser's own list. */
+export const PHONE_CAMERA = 'phone'
+let phone: (() => Promise<Camera>) | undefined
+export const bringCamera = (see: (() => Promise<Camera>) | undefined) => { phone = see }
 
 const NAMES: Record<string, FaultCode> = { NotAllowedError: 'camera-off', SecurityError: 'camera-off', NotReadableError: 'camera-taken', AbortError: 'camera-taken' }
 const whatWentWrong = (error: unknown) => new Fault((error instanceof DOMException && NAMES[error.name]) || 'camera-none', error)
@@ -15,14 +26,31 @@ export async function cameraAllowed(): Promise<PermissionState | undefined> {
   try { return (await navigator.permissions.query({ name: 'camera' as PermissionName })).state } catch { return undefined }
 }
 
+type Size = { width: number; height: number; fps: number }
+
 /** `id` is the camera they picked. If it's gone, any other will do. */
-export async function openCamera(id?: string, { width, height, fps }: { width: number; height: number; fps: number } = CAMERA): Promise<Camera> {
+export async function openCamera(id?: string, size?: Size): Promise<Camera> {
+  if (id !== PHONE_CAMERA) return openHere(id, size)
+  try {
+    if (!phone) throw new Fault('phone-away')
+    return await phone()
+  } catch (away) {
+    const here = await openHere(undefined, size).catch((error: unknown) => { throw error instanceof Fault && error.code === 'camera-none' ? away : error })
+    return { ...here, instead: true }
+  }
+}
+
+/** A camera of this very device. */
+export async function openHere(id?: string, { width, height, fps }: Size = CAMERA): Promise<Camera> {
   if (!canFilm()) throw new Fault('cant-film')
   const size = { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps, max: fps } }
   const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...(id ? { deviceId: { ideal: id } } : { facingMode: 'user' }) } }).catch((error: unknown) => { throw whatWentWrong(error) })
   const [track] = stream.getVideoTracks()
   if (!track) throw new Fault('camera-none')
-  return { track, id: track.getSettings().deviceId, name: track.label, close: () => track.stop() }
+  return {
+    track, id: track.getSettings().deviceId, name: track.label, close: () => track.stop(),
+    gone(then) { track.addEventListener('ended', then, { once: true }); return () => track.removeEventListener('ended', then) },
+  }
 }
 
 /** Their names are only told once a camera has been allowed. Some browsers put the maker's number behind them, which says nothing. */

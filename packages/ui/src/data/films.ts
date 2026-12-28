@@ -46,10 +46,11 @@ export async function dropFilm(client: QueryClient, id: string) {
   await edit(client, (all) => all.filter((one) => one.id !== id))
 }
 
-async function readOne(client: QueryClient, id: string) {
+/** `asked` when somebody pressed for it: they see it start again. By itself it's tried quietly, or what went wrong would come and go on the screen. */
+async function readOne(client: QueryClient, id: string, asked: boolean) {
   const known = (await list()).find((one) => one.id === id)
   if (!known || known.words !== undefined) return
-  if (known.why) await changeOne(client, id, { why: undefined })
+  if (known.why && asked) await changeOne(client, id, { why: undefined })
   try {
     const parts = await read<(string | Clip)[]>(nameOf(id))
     if (!parts) throw new Fault('film-gone')
@@ -60,7 +61,7 @@ async function readOne(client: QueryClient, id: string) {
       parts[i] = await readFilm(client, part, { careful: false })
       await change(nameOf(id), () => parts)
     }
-    await changeOne(client, id, { words: parts.join(' ').trim() })
+    await changeOne(client, id, { words: parts.join(' ').trim(), why: undefined })
     await forget(nameOf(id))
   } catch (error) {
     const { code } = asFault(error)
@@ -71,11 +72,11 @@ async function readOne(client: QueryClient, id: string) {
 
 /** Two open tabs take turns, so nothing is sent twice. */
 const inTurn = <T>(work: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request('kakite-films', work) as Promise<T> : work())
-export const readKept = (client: QueryClient, id: string) => inTurn(() => readOne(client, id))
+export const readKept = (client: QueryClient, id: string, asked = true) => inTurn(() => readOne(client, id, asked))
 
 /** Everything of this person's that still waits. */
 export async function readAllKept(client: QueryClient, person: string | undefined) {
-  for (const one of (await list()).filter(isFor(person))) if (one.words === undefined && !one.stuck) await readKept(client, one.id)
+  for (const one of (await list()).filter(isFor(person))) if (one.words === undefined && !one.stuck) await readKept(client, one.id, false)
 }
 
 /** Only this person's. Somebody else's still waits for them. */

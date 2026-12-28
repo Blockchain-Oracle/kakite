@@ -7,11 +7,15 @@ const Seconds = z.number().min(0).max(86_400)
 /** How many seconds somebody can still sign today. When it's nothing: from when there's more. */
 export const Left = z.object({ left: z.number(), until: z.iso.datetime().optional() })
 
+/** Ways for two devices to reach each other, straight or round through somebody in between. */
+export const IceServers = z.array(z.object({ urls: z.union([z.string(), z.array(z.string())]), username: z.string().optional(), credential: z.string().optional() }))
+export type IceServers = z.infer<typeof IceServers>
+
 /** A line to Sign-Speak, for one turn. The secret opens one call, for two minutes. */
 export const LinePass = Left.extend({
   id: z.uuid(),
   secret: z.string(),
-  iceServers: z.array(z.object({ urls: z.union([z.string(), z.array(z.string())]), username: z.string().optional(), credential: z.string().optional() })),
+  iceServers: IceServers,
 })
 
 /** `call` is Sign-Speak's own name for it, so our server can hang up when the app is gone. */

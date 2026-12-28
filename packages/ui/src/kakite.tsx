@@ -3,6 +3,7 @@
 import type { Place } from '@kakite/core/places'
 import { useEffect, type ComponentType } from 'react'
 import { useKeepUpToDate } from './data/live.ts'
+import { useKeepPhone } from './data/phone.ts'
 import { Data } from './data/provider.tsx'
 import { EnterAround } from './frame/enter.tsx'
 import { NoteAround } from './frame/note.tsx'
@@ -42,6 +43,7 @@ function Here() {
   const { place } = useWhere()
   const { Page, title } = PLACES[place]
   useKeepUpToDate()
+  useKeepPhone()
   useEffect(() => { document.title = `${title} · Kakite` }, [title])
   return (
     <div className="kakite">

@@ -156,7 +156,7 @@ function Watching({ says = 'Watching you sign', got, close, type, again }: Props
   )
 }
 
-function Says({ now: { phase, words, help, blind, lastMinute, weak }, usual }: { now: TurnNow; usual: string }) {
+function Says({ now: { phase, words, help, blind, lastMinute, weak, instead }, usual }: { now: TurnNow; usual: string }) {
   if (phase === 'opening') return <Opening />
   if (phase === 'reading' || phase === 'read') return <p className={words ? 'say got' : 'say'}>{words || 'Reading your signs'}</p>
   if (blind) return <p className="say">Sign, and tell me when you’re done</p>
@@ -164,7 +164,7 @@ function Says({ now: { phase, words, help, blind, lastMinute, weak }, usual }: {
   if (help === 'dark') return <p className="say">It’s too dark to see your hands</p>
   if (help === 'no-hands') return <p className="say">I can’t see your hands</p>
   if (lastMinute) return <p className="say">One more minute</p>
-  return <p className={words ? 'say got' : 'say'}>{words || usual}{weak && <small>Slow internet</small>}</p>
+  return <p className={words ? 'say got' : 'say'}>{words || usual}{instead && !words && <small>Your phone isn’t there. This is another camera.</small>}{weak && <small>Slow internet</small>}</p>
 }
 
 /** The browser asks the first time, and its question is easy to miss. */

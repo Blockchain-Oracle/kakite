@@ -1,5 +1,7 @@
 // One open line to each app. It only ever says "there's something new": the app then asks for it, so a lost message loses nothing.
+// Beside it, the place where a phone and a computer find each other.
 import { createServer } from 'node:http'
+import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
 import { env } from '@kakite/server/env'
 import { readPass } from '@kakite/server/live-pass'
 import { NEWS_CHANNEL } from '@kakite/server/things'
@@ -7,6 +9,7 @@ import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
 import { Client } from 'pg'
 import { WebSocketServer, type WebSocket } from 'ws'
+import { welcomeToRoom } from './rooms.ts'
 
 const PORT = Number(process.env.PORT ?? 3401)
 /** Shorter than the minute after which some networks cut a silent line. */
@@ -28,10 +31,13 @@ let listening = false
 
 const tell = (person: string) => lines.get(person)?.forEach((line) => line.send(NEWS))
 
-function welcome(line: WebSocket) {
+function keep(line: WebSocket) {
   alive.add(line)
   line.on('pong', () => alive.add(line))
   line.on('error', () => line.terminate())
+}
+
+function welcome(line: WebSocket) {
   const tooLate = setTimeout(() => line.close(4401, 'no pass'), SHOWS_PASS_WITHIN_MS)
   line.once('message', (words) => {
     clearTimeout(tooLate)
@@ -64,11 +70,21 @@ const web = createServer((request, answer) => {
   const well = request.url === '/health' && listening
   answer.writeHead(well ? 200 : request.url === '/health' ? 503 : 404, { 'content-type': 'application/json' }).end(JSON.stringify({ well, version: env.release }))
 })
-const server = new WebSocketServer({ server: web, maxPayload: LONGEST_PASS })
-server.on('connection', welcome)
+const news = new WebSocketServer({ noServer: true, maxPayload: LONGEST_PASS }), rooms = new WebSocketServer({ noServer: true, maxPayload: LONGEST_SAID })
+const everyLine = () => [...news.clients, ...rooms.clients]
+web.on('upgrade', (request, socket, head) => {
+  const isRoom = request.url?.endsWith(PHONE_PATH) ?? false
+  ;(isRoom ? rooms : news).handleUpgrade(request, socket, head, (line) => {
+    keep(line)
+    if (!isRoom) return welcome(line)
+    welcomeToRoom(line, (pass) => Boolean(readPass(pass)))
+    const enough = setTimeout(() => line.close(4000, 'come again'), LINE_LASTS_MS)
+    line.on('close', () => clearTimeout(enough))
+  })
+})
 
 const looking = setInterval(() => {
-  for (const line of server.clients) {
+  for (const line of everyLine()) {
     if (!alive.has(line)) { line.terminate(); continue }
     alive.delete(line)
     line.ping()
@@ -91,7 +107,7 @@ function stop() {
   clearInterval(tidying)
   clearInterval(places)
   clearInterval(films)
-  for (const line of server.clients) line.close(1012, 'a new version is starting')
+  for (const line of everyLine()) line.close(1012, 'a new version is starting')
   web.close(() => process.exit(0))
 }
 process.on('SIGTERM', stop)

@@ -46,6 +46,8 @@ export type TurnNow = {
   weak: boolean
   /** Only so many seconds are left, and then it has to be read. */
   lastMinute: boolean
+  /** They picked their phone, and it isn't there. This is another camera. */
+  instead: boolean
   fault?: Fault
 }
 export type Turn = ReturnType<typeof newTurn>
@@ -56,7 +58,7 @@ type Part = { film: Film; sentences: Sentence[] }
 
 const OUT_OF_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
 const TRY_LINE_AGAIN_MS = 4_000, MOST_LINE_TRIES = 4
-const USUAL = { signing: false, blind: false, busy: false, weak: false, lastMinute: false }
+const USUAL = { signing: false, blind: false, busy: false, weak: false, lastMinute: false, instead: false }
 const together = (words: (string | undefined)[]) => words.filter(Boolean).join(' ')
 
 /** Nothing happens until `begin`. */
@@ -132,6 +134,15 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
     }
     const shut = (to: number) => { const sentence = last(); if (sentence && sentence.to === undefined) { sentence.to = to; sent.still(to); sentence.live?.end(to) } }
 
+    /** Nobody signed in it after all. It must not be read: somebody who stands still comes back as a whole sentence they never signed. */
+    const drop = () => {
+      const sentence = last(), at = performance.now()
+      if (!sentence || sentence.to !== undefined) return
+      mine.sentences.pop()
+      sent.still(at)
+      sentence.live?.end(at)
+    }
+
     const startedAt = performance.now()
     let look: ReturnType<typeof watchSigning> | undefined, werentUp = false
     /** Two people are there and it isn't clear yet who signs: since when, and since when hands have been up. */
@@ -157,11 +168,15 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
         if (now.blind) set({ blind: false })
       }
       if (happens === 'pauses' || happens === 'ends') shut(since)
+      if (happens === 'nothing') drop()
       if (now.help !== 'two' && now.help !== help) set({ help })
       const signing = up && last()?.to === undefined && Boolean(last())
       if (signing !== now.signing) set({ signing })
-      if (happens === 'ends' || happens === 'nobody') void done()
+      // While it's blind these looks are from a while ago, and there are newer ones to come.
+      if (happens === 'ends' || (happens === 'nobody' && !now.blind)) void done()
     }
+    /** It has now looked at everything since the camera came on, and there were no hands. */
+    const caughtUp = () => { if (now.blind) { drop(); set({ blind: false }) } }
 
     /** `sure` once you were there alone, or said which one is you. `them` is everybody else, painted over until they've really left. */
     let you: Face | undefined, youSeenAt = 0, aloneSince = 0, sure = false, them: { face: Face; at: number }[] = [], twoSeenAt = -Infinity
@@ -216,9 +231,9 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
     // Nothing they sign while nobody's looking may be missed, so all of it counts.
     const blind = () => { clearTimeout(late); if (last()) return; set({ blind: true }); open(startedAt) }
     const late = setTimeout(blind, FINDER_LATE_MS)
-    const stopLooking = lookAt(picture, { hands, faces, looking: () => clearTimeout(late), blind })
+    const stopLooking = lookAt(picture, { hands, faces, looking: () => clearTimeout(late), blind, caughtUp })
 
-    camera.track.addEventListener('ended', unplugged)
+    const stopWaiting = camera.gone(unplugged)
     document.addEventListener('visibilitychange', hidden)
     closeAll = () => {
       over = true
@@ -228,7 +243,7 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
       shut(performance.now())
       stopLooking()
       film.stop()
-      camera.track.removeEventListener('ended', unplugged)
+      stopWaiting()
       document.removeEventListener('visibilitychange', hidden)
       picture.close()
       camera.close()
@@ -236,7 +251,7 @@ export function newTurn({ server, camera: wanted }: { server: LineServer; camera
       // The last sentence is still on its way. Then the place goes to somebody else.
       void Promise.allSettled(mine.sentences.map((one) => one.live?.words)).then(() => { line?.close(); sent.close() })
     }
-    set({ phase: 'watching', picture: picture.canvas })
+    set({ phase: 'watching', picture: picture.canvas, instead: camera.instead ?? false })
   }
 
   /** The hands came down, or somebody said so. */

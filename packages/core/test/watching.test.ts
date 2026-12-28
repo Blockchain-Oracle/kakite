@@ -32,8 +32,8 @@ test('thinking with your hands up closes a sentence and never the turn', () => {
   assert.deepEqual(names(play([{ forMs: 3_000, high: 0.5 }, { forMs: 8_000, high: 0.5, moves: false }, { forMs: 3_000, high: 0.5 }, { forMs: 1_000, high: 0.95 }])), ['starts', 'pauses', 'goes on', 'ends'])
 })
 
-test('a hand that only passes by isn’t signing', () => {
-  assert.deepEqual(names(play([{ forMs: 1_000 }, { forMs: 300, high: 0.6 }, { forMs: 2_000, high: 0.95 }])).filter((name) => name === 'ends'), [])
+test('a hand that only passes by isn’t signing, and says so, or its picture would be read', () => {
+  assert.deepEqual(names(play([{ forMs: 1_000 }, { forMs: 300, high: 0.6 }, { forMs: 2_000, high: 0.95 }])), ['starts', 'nothing'])
 })
 
 test('nobody there for a long time ends it', () => {

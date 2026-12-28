@@ -1,27 +1,21 @@
 // Starting without touching anything: you wave, and Kakite watches. Off until you switch it on, because the camera has to stay on for it.
 import { WAVE } from '@kakite/core/signing/numbers'
 import { waitForWave } from '@kakite/core/signing/looking'
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { useCameraNow } from '../data/phone.ts'
+import { shared, useInFront } from '../data/shared.ts'
 import { cameraNow, setCamera, useCamera } from '../data/signing.ts'
 
 const TRY_AGAIN_MS = 20_000
 
 /** Another part of the page has the camera. A phone can't give it twice. */
-let taken = 0
-const hearing = new Set<() => void>()
-const count = (by: number) => { taken += by; hearing.forEach((tell) => tell()) }
-export const useTakesCamera = () => useEffect(() => { count(1); return () => count(-1) }, [])
-const isFree = () => taken === 0
-const hearFree = (tell: () => void) => { hearing.add(tell); return () => { hearing.delete(tell) } }
-
-const hear = (tell: () => void) => { document.addEventListener('visibilitychange', tell); return () => document.removeEventListener('visibilitychange', tell) }
-/** This page is in front of you. In any other tab the camera is off. */
-const useInFront = () => useSyncExternalStore(hear, () => !document.hidden, () => false)
+const taken = shared(0)
+export const useTakesCamera = () => useEffect(() => { taken.set(taken.now() + 1); return () => taken.set(taken.now() - 1) }, [])
 
 /** `waiting` means the camera is on, and `seen` that there was a wave and the hand is still up. */
 export function useWaves(may: boolean, start: () => void): 'off' | 'waiting' | 'seen' {
-  const { waves, id } = useCamera()
-  const isInFront = useInFront(), isOn = useSyncExternalStore(hearFree, isFree, isFree) && isInFront && may && Boolean(waves)
+  const { waves } = useCamera(), id = useCameraNow()
+  const isInFront = useInFront(), isFree = taken.useNow() === 0, isOn = isFree && isInFront && may && Boolean(waves)
   const [seen, setSeen] = useState(false)
   const go = useEffectEvent(start)
   useEffect(() => {

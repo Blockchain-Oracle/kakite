@@ -1,10 +1,12 @@
 // The picture that's sent, filmed and shown: always a shape Sign-Speak can read, whatever the camera gives, and only you in it.
 import { Fault } from '../faults.ts'
-import type { Cut, Size } from './cut.ts'
+import type { Cut, Frame, Size } from './cut.ts'
 import { frameFor } from './cut.ts'
 import { PICTURE } from './numbers.ts'
 
 const HIDDEN = '#6d6f76'
+/** Sizes are rounded to whole dots on the way. */
+const SAME_SHAPE = 0.05
 
 export type Picture = {
   /** What Sign-Speak, the film and the person all get. */
@@ -40,10 +42,10 @@ export async function openPicture(camera: MediaStreamTrack): Promise<Picture> {
   const heard = new Set<(at: number) => void>()
   let cut: Cut = { ...frameFor(from, size), hide: [] }, next = 0
   const paint = () => {
-    const scale = size.width / cut.width
-    pen.drawImage(all, cut.x, cut.y, cut.width, cut.height, 0, 0, size.width, size.height)
+    const scale = size.width / cut.width, { x, y, width, height } = cutNow(all, from, size, cut)
+    pen.drawImage(all, x, y, width, height, 0, 0, size.width, size.height)
     pen.fillStyle = HIDDEN
-    for (const { x, width } of cut.hide) pen.fillRect(x * scale, 0, width * scale, size.height)
+    for (const one of cut.hide) pen.fillRect(one.x * scale, 0, one.width * scale, size.height)
     track.requestFrame()
     const now = performance.now()
     for (const then of heard) then(now)
@@ -56,4 +58,12 @@ export async function openPicture(camera: MediaStreamTrack): Promise<Picture> {
     painted(then) { heard.add(then); return () => { heard.delete(then) } },
     close() { all.removeEventListener('pause', goOn); all.cancelVideoFrameCallback(next); track.stop(); all.srcObject = null },
   }
+}
+
+/** A phone's picture gets smaller while the wifi is weak, and turns when the phone is turned. The cut was made for the picture it began with. */
+function cutNow({ videoWidth: width, videoHeight: height }: HTMLVideoElement, from: Size, size: Size, cut: Cut): Frame {
+  const by = width / from.width
+  if (by === 1 && height === from.height) return cut
+  if (Math.abs(height / from.height / by - 1) > SAME_SHAPE) return frameFor({ width, height }, size)
+  return { x: cut.x * by, y: cut.y * by, width: cut.width * by, height: cut.height * by }
 }

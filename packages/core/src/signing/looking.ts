@@ -20,10 +20,10 @@ function lookThrough({ camera: wanted, size, often, opened, lost }: Through) {
     const camera = await openCamera(wanted, size)
     if (over) return camera.close()
     const picture = await openPicture(camera.track).catch((error: unknown) => { camera.close(); throw error })
-    shut = () => { camera.track.removeEventListener('ended', gone); stopLooking(); picture.close(); camera.close() }
+    shut = () => { stopWaiting(); stopLooking(); picture.close(); camera.close() }
     const { canvas = picture.canvas, ...sees } = opened(picture)
     const stopLooking = lookAt({ ...picture, canvas }, sees, often)
-    camera.track.addEventListener('ended', gone)
+    const stopWaiting = camera.gone(gone)
     if (over) shut()
   }
   void open().catch((error: unknown) => { if (!over) { stop(); lost(asFault(error)) } })

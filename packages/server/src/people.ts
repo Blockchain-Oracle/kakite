@@ -8,6 +8,7 @@ import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { USUAL_WAYS, type SomeWays, type Ways } from '@kakite/core/ways'
 import { db } from './db/index.ts'
+import { askedTooOften } from './asks.ts'
 import { accounts, asks, codes, people, sessions, things } from './db/schema.ts'
 import { env } from './env.ts'
 import { moveThings, tellDevices } from './things.ts'
@@ -42,12 +43,8 @@ const atTheDoor = createAuthMiddleware(async ({ path, body, request }) => {
   if (request && !DOORS.includes(path) && !path.startsWith(BACK_FROM_GOOGLE)) throw new APIError('NOT_FOUND')
   if (path !== SEND_CODE) return
   if (typeof body?.email !== 'string' || body.type !== 'sign-in') throw new APIError('BAD_REQUEST')
-  const now = Date.now(), over = sql`${asks.lastRequest} < ${now - CODES_TO_ONE.window * 1_000}`
-  const [row] = await db().insert(asks).values({ id: newId(), key: `code-to:${body.email.trim().toLowerCase()}`, count: 1, lastRequest: now })
-    .onConflictDoUpdate({ target: asks.key, set: { count: sql`case when ${over} then 1 else ${asks.count} + 1 end`, lastRequest: sql`case when ${over} then ${now} else ${asks.lastRequest} end` } })
-    .returning({ count: asks.count })
   const code: FaultCode = 'too-fast'
-  if (row && row.count > CODES_TO_ONE.max) throw new APIError('TOO_MANY_REQUESTS', { code, message: code })
+  if (await askedTooOften(`code-to:${body.email.trim().toLowerCase()}`, CODES_TO_ONE)) throw new APIError('TOO_MANY_REQUESTS', { code, message: code })
 })
 
 const makeAuth = ({ sendCode }: Mail) => betterAuth({
