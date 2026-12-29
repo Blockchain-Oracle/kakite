@@ -255,7 +255,7 @@ test('a letter that waits lies in their drafts once, follows what they change, a
 })
 
 test('when nobody can look at the draft, it isn’t sent before they’ve heard that, and one that was perhaps made is never made twice', async () => {
-  let made = 0, sent = 0, isDead = true
+  let made = 0, sent = 0, isDead = true, finds: { why: string; draft: Draft } | undefined
   const drafts = {
     async keep({ draft, print }: Leaving, isWanted: boolean, begins: () => Promise<boolean>): Promise<Draft | null> {
       if (draft?.making) return isWanted ? { none: true } : null
@@ -265,7 +265,7 @@ test('when nobody can look at the draft, it isn’t sent before they’ve heard 
       if (isDead) throw new Error('this program stopped')
       return { of: print, id: 'd1' }
     },
-    changed: async () => { throw new Error('nobody knows') },
+    changed: async () => { if (finds) return finds; throw new Error('nobody knows') },
   }, ways = { app: { go: async () => { sent += 1; return {} }, drafts } }
   const { mine, card } = await waiting({ way: 'app' }), look = async () => { await db().update(cards).set({ draft: sql`${cards.draft} - 'until'`, stoodAt: new Date(Date.now() - 60_000), changedAt: new Date(Date.now() - 60_000) }).where(eq(cards.id, card.id)); await keepDrafts(ways) }
   await look(); await look(); await look()
@@ -278,6 +278,14 @@ test('when nobody can look at the draft, it isn’t sent before they’ve heard 
   await until(async () => (await now(card.id)).stands === 'not-sent')
   assert.match((await now(card.id)).why!, /couldn’t look/)
   assert.equal(sent, 0)
+  // They sent it from there after hearing that. The next yes looks again, and sees it.
+  finds = { why: 'It isn’t there any more. Did you send it from there?', draft: { none: true } }
+  const { draft: told } = await now(card.id)
+  await mine.do(yes(card)); await over(card.id); await sendDue({ ways })
+  await until(async () => (await now(card.id)).stands === 'not-sent')
+  assert.match((await now(card.id)).why!, /Did you send it/)
+  assert.equal(sent, 0)
+  finds = undefined; await db().update(cards).set({ draft: told }).where(eq(cards.id, card.id))
   await mine.do(yes(card)); await over(card.id); await sendDue({ ways })
   await until(async () => (await now(card.id)).stands === 'sent')
   assert.equal(sent, 1)

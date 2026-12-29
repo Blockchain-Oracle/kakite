@@ -89,6 +89,8 @@ const jobsIn = (kept: Kept | undefined) => Object.values(kept?.jobs ?? {}).filte
 /** One of them as it is now, also when it went somewhere else. */
 const jobsNow = (client: QueryClient) => { const person = client.getQueryData<Me>(ME)?.person?.id; return person ? client.getQueryData<Kept>(keyOf(person))?.jobs : undefined }
 export const openNow = (client: QueryClient): Job[] => Object.values(jobsNow(client) ?? {}).filter((job) => !job.gone && isOpen(job))
+/** What was said for it, and for those whose words were passed on to it. */
+export const partsOf = (client: QueryClient, id: string): string[] => [id, ...Object.values(jobsNow(client) ?? {}).filter(({ movedTo }) => movedTo === id).map((job) => job.id)]
 export const jobNow = (client: QueryClient, id: string | undefined): Job | undefined => { const all = jobsNow(client), one = id ? all?.[id] : undefined; return one?.movedTo ? all?.[one.movedTo] : one?.gone ? undefined : one }
 
 /** What they do with a card, and how it stands then. It needs our server: nothing is sent later without them knowing. */

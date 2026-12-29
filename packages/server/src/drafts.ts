@@ -60,11 +60,9 @@ function idIn(data: unknown, name: string): string | undefined {
   return undefined
 }
 const lettersOf = (text: string) => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, '')
-/** The very same letter: its words, what it's about, and every address it goes to. Two short ones can say the same. */
-function holdsIt(data: unknown, { words, about, to }: Leaving) {
-  const all = lettersOf(JSON.stringify(data)), addresses = to.map(({ name, address }) => address ?? name).filter((one) => one.includes('@'))
-  return [...words.split('\n'), about ?? '', ...addresses].map(lettersOf).every((line) => all.includes(line))
-}
+const holds = (data: unknown, lines: string[]) => { const all = lettersOf(JSON.stringify(data)); return lines.map(lettersOf).every((line) => all.includes(line)) }
+/** What it's about, and every address it goes to. */
+const aroundIt = ({ about, to }: Leaving) => [about ?? '', ...to.map(({ name, address }) => address ?? name).filter((one) => one.includes('@'))]
 /** An address made for this one look isn't a part of it. */
 const looksOf = (data: unknown) => createHash('sha256').update(JSON.stringify(data, (_, value: unknown) => (typeof value === 'string' && /^https?:/.test(value) ? '' : value))).digest('base64url')
 
@@ -112,7 +110,9 @@ export async function keepDraft(card: Leaving, isWanted: boolean, begins: () => 
   if (!made.worked) return { none: true }
   const read = id ? await runIn(owner, at, ways.reads.name, { [ways.id]: id }) : undefined
   // What it called it isn't what it can be found by. So none are made there from now on.
-  if (!id || !read?.worked || !holdsIt(read.data, card)) { known.set(at.app, { at: Date.now(), ways: undefined }); return { none: true } }
+  if (!id || !read?.worked || !holds(read.data, words.split('\n'))) { known.set(at.app, { at: Date.now(), ways: undefined }); return { none: true } }
+  // It's ours, and somebody or something is missing in it. They could send it from there like that, so it doesn't stay.
+  if (!holds(read.data, aroundIt(card))) { await runIn(owner, at, ways.takesAway.name, { [ways.id]: id }); return { none: true } }
   const link = linkIn(made.data)
   return { of: print, id, looks: looksOf(read.data), ...(link && { link }) }
 }

@@ -367,7 +367,7 @@ class Working {
   private get hasRead() { return this.row.readOthers || this.heard.some(({ type }) => type === 'web_search_call') }
   private around(): Around {
     const { read, partly } = readHow(this.heard)
-    return { read, partly, hasRead: this.hasRead, known: [...givenIn(this.heard), ...this.row.steps.flatMap(({ link }) => link ?? [])].join('\n') }
+    return { read, partly, mine: this.apps.flatMap(({ as }) => (as.who?.includes('@') ? [as.who] : [])), hasRead: this.hasRead, known: [...givenIn(this.heard), ...this.row.steps.flatMap(({ link }) => link ?? [])].join('\n') }
   }
   /** It has read what others wrote, and now there's an address in its words that nobody gave. */
   private isStrange(words: string) { const { known, hasRead } = this.around(); return hasRead && pagesIn(words).some((page) => !isGiven(page, known)) }

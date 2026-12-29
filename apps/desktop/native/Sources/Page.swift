@@ -139,11 +139,17 @@ func putPage(_ page: Page) -> PageIn {
     case .another: break
     case .ours:
       it = PageIn(landed: .isIn, app: name, isPlain: taken == .plain, canTakeOut: true)
+      // An app often colours an address a moment later. That isn't them. If it doesn't come to rest, only the words say if it's still the same.
+      var drawn = line.sync { howDrawn(now.focused) }, isAtRest = false
+      for _ in 0..<looks where !isAtRest {
+        Thread.sleep(forTimeInterval: lookEvery)
+        let next = line.sync { howDrawn(now.focused) }
+        (isAtRest, drawn) = (next == drawn, next)
+      }
       line.sync {
         // Looked at again: a new document often gets its name from its first line.
         lastPut = nil
-        let there = place(in: app)
-        lastPage = (page.which, there, before, after, howDrawn(there.focused))
+        lastPage = (page.which, place(in: app), before, after, isAtRest ? drawn : nil)
       }
     }
     return it

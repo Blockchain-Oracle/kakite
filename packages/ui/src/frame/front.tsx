@@ -10,7 +10,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { begin, toJobs } from '../data/jobs.ts'
 import { asDeleted, type Making } from '../data/making.ts'
-import { jobNow, openNow, useSave, useThings, useToCards } from '../data/things.ts'
+import { jobNow, openNow, partsOf, useSave, useThings, useToCards } from '../data/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { JobIn, jobLine } from './job.tsx'
 import { shortly } from './kept.tsx'
@@ -99,7 +99,7 @@ export function useFront({ front, at, say, aside = say, keep }: { front: RefObje
   const films = useRef(new Map<string, { words: string; signed: Signed; same?: Promise<boolean> }[]>()), filmed = (id: string, words: string, signed: Signed) => { films.current.set(id, [...(films.current.get(id) ?? []), { words, signed }]) }
   const rereads = useThings().cards.filter(({ always, stands }) => always && stands === 'waiting'), toCards = useToCards()
   const reread = useEffectEvent(async (id: string, print: string, group: string, signed: number) => {
-    const all = films.current.get(group) ?? [], same = await Promise.all(all.map((film) => (film.same ??= film.signed.makeSure().then((said) => agrees(film.words, said), () => false))))
+    const all = partsOf(client, group).flatMap((job) => films.current.get(job) ?? []), same = await Promise.all(all.map((film) => (film.same ??= film.signed.makeSure().then((said) => agrees(film.words, said), () => false))))
     if (all.length === signed && same.every(Boolean)) await toCards({ do: 'yes', cards: [{ id, print }] }).catch(() => {}) // Then it waits, like any other.
   }), looked = useRef(new Set<string>())
   useEffect(() => { for (const { id, print, group, always = 0 } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group, always) } })

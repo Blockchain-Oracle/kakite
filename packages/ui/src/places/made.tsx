@@ -58,7 +58,7 @@ function Alone({ file, others, from }: { file: MadeFile; others: number; from: '
               <div className="gap"><Button look="plain" busy={busy === 'theirs'} onClick={() => void act('theirs', () => sayIfItsTheirs(id, true))}>Yes, use that one</Button><Button look="plain" busy={busy === 'ours'} onClick={() => void act('ours', () => sayIfItsTheirs(id, false))}>No, use yours</Button></div>
             </div>
           )}
-          {now === 'gone' && <p className="soft for-now">The one you opened isn’t where it was. This is the one I made.</p>}
+          {now === 'gone' && <p className="soft for-now">I can’t get to the one you opened, so this is the one I made.</p>}
           {open.length > 0 && <p className="soft still-open">You didn’t say {open.length > 1 ? 'these, so they’re' : 'this, so it’s'} left open in there: <b>{open.join(', ')}</b>. Tell me, and I put {open.length > 1 ? 'them' : 'it'} in.</p>}
           <div className="gap">
             {opensHere() ? <Button busy={busy === 'open'} onClick={() => void openIt()}><ArrowRight size={19} aria-hidden />Open it</Button> : <a className="btn" href={addressOf(id)} download={fileNameOf(file)}><Download size={19} aria-hidden />Save it</a>}

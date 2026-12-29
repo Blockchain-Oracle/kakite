@@ -187,11 +187,10 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
   const way = ways[row.way]
   if (!way) return settle(row, { stands: 'not-sent', why: 'I can’t reach that app any more.' })
   const { draft } = row
-  if (draft?.id && !draft.told && way.drafts) {
-    // Not knowing isn't "nothing changed": they may have sent it from there, and then it would go twice.
-    const cantLook = { why: `I couldn’t look if it’s still in your ${row.app ?? ''} drafts, so I haven’t sent it. If you didn’t send it from there, press Send once more.`, draft: { ...draft, told: true } }
+  if (draft?.id && way.drafts) {
+    // Not knowing isn't "nothing changed": they may have sent it from there, and then it would go twice. Said once: after that they know, and their yes counts. But it's looked every time, because they can have sent it from there after being told.
+    const cantLook = draft.told ? undefined : { why: `I couldn’t look if it’s still in your ${row.app ?? ''} drafts, so I haven’t sent it. If you didn’t send it from there, press Send once more.`, draft: { ...draft, told: true } }
     const found = await Promise.race([way.drafts.changed(leaving(row)).catch(() => cantLook), wait(LOOKS_FOR_MS, cantLook)])
-    // Said once. After that the yes is for the one on the card.
     if (found) { await db().update(cards).set({ draft: found.draft }).where(eq(cards.id, id)); return settle(row, { stands: 'not-sent', why: found.why }) }
   }
   const answer = Promise.resolve().then(() => way.go(leaving(row))).then((found): Ends => ({ stands: 'sent', ...found }), (error): Ends | undefined => (error instanceof SaidNo ? { stands: 'not-sent', why: error.message } : undefined))
