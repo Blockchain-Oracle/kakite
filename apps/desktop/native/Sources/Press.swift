@@ -257,10 +257,10 @@ private func filledIn(_ all: [Seen]) -> [String] {
     return one.kind.map(choices.contains) == true ? one.now.map { "\(one.words.trimmed): \($0)" } : nil
   }
 }
-/// A name put into "Cc" becomes a button beside that box, and the box is empty again. So this is what stands with each of the other boxes, in the smallest low strip that has something in it. Not with ours: there it's only smileys.
+/// A name put into "Cc" becomes a button beside that box, and the box is empty again. So this is what stands with each of the other boxes, in the smallest low strip that has something in it. Not with ours: there it's only smileys. And not where they search: nobody gets anything from there, and "4 unread" often stands beside it.
 private func besideBoxes(_ all: [Seen], but ours: [AXUIElement]) -> [String] {
   let words = all.filter { $0.kind != "box" && !$0.words.trimmed.isEmpty && $0.frame != nil }
-  return all.filter { one in one.kind == "box" && !ours.contains { its in one.parts.first.map { isSame($0.element, its) } ?? false } }.flatMap { box -> [String] in
+  return all.filter { one in one.kind == "box" && one.parts.first.map { textOf($0.element, kAXSubroleAttribute) != kAXSearchFieldSubrole } == true && !ours.contains { its in one.parts.first.map { isSame($0.element, its) } ?? false } }.flatMap { box -> [String] in
     var now = box.parts.first.flatMap { part(kAXParentAttribute, of: $0.element) }
     for _ in 0..<mostAround {
       guard let here = now, let its = frame(of: here), its.height <= strip else { return [] }
