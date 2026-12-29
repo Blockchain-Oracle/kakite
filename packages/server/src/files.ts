@@ -1,7 +1,7 @@
 // The one way to the files that were made for somebody. Everything asked here is asked for one owner. Only this file knows where the bytes lie, so they can move to a bigger place later.
 import { Fault } from '@kakite/core/faults'
 import { cleanName, MOST_FILES_BYTES, wholeOf, type MadeFile, type PartOfAFile, type ToFiles } from '@kakite/core/files'
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { db } from './db/index.ts'
@@ -13,7 +13,8 @@ export type FileRow = typeof files.$inferSelect
 export const asFile = ({ id, n, name, kind, size, asked, open, job, step, number, picked, before, wide, high, prints, outOf, until, madeAt, gone }: FileRow): MadeFile =>
   ({ id, n, name: gone ? '' : name, kind, size, asked: gone ? '' : asked, open: gone ? [] : open, job, step, ...(number !== null && { number }), ...(picked && { picked }), ...(before && { before }), ...(wide && high && { picture: { wide, high } }), ...(prints && { prints }), ...(outOf && { outOf }), ...(until && { until: until.toISOString() }), madeAt: madeAt.toISOString(), ...(gone && { gone }) })
 
-const theirs = (person: string) => and(eq(files.owner, person), eq(files.gone, false))
+/** What came out of an app is over after its day, also when nobody has cleared it away yet. */
+const theirs = (person: string) => and(eq(files.owner, person), eq(files.gone, false), or(isNull(files.until), gt(files.until, new Date())))
 const theBytes = { whole: fileBytes.whole, picture: fileBytes.picture, print: fileBytes.print } as const
 
 export const filesOf = (person: string) => ({

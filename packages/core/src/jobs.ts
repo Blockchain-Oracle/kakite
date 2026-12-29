@@ -44,7 +44,7 @@ export type Step = {
   warns?: string
 }
 /** One of a few they can pick from: who wants something, a paper, a time that's free. */
-export type Choice = { what: string; who?: string; when?: string; app?: string; /** What that app is called where its logo is. */ logo?: string; link?: string; /** One of their files. */ file?: string }
+export type Choice = { what: string; who?: string; when?: string; app?: string; /** What that app is called where its logo is. */ logo?: string; link?: string; /** Where that link goes, when the app itself didn't give it. */ site?: string; /** One of their files. */ file?: string }
 export const MOST_ROWS = 5, MOST_NEXT = 3
 export type Link = { says: string; to: string }
 /** For one device: do this, and say how it went. */

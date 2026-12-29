@@ -33,8 +33,11 @@ async function saveForNow(file: InHand): Promise<string> {
   const folder = join(app.getPath('temp'), 'Kakite', file.id), path = join(folder, fileNameOf(file))
   await mkdir(folder, { recursive: true })
   await writeFile(path, Buffer.from(file.bytes))
+  await fromTheWeb(path).catch(() => {})
   return path
 }
+/** Like everything from there. The Mac passes it on to what's inside a zip, and asks before it runs something that has it. */
+const fromTheWeb = (path: string) => promisify(execFile)('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0083;${Math.floor(Date.now() / 1_000).toString(16)};Kakite;`, path])
 
 function checked(file: InHand): InHand {
   if (!/^[0-9a-f-]{36}$/.test(file.id) || !A_KIND.test(file.kind)) throw new Error('not a file of ours')
@@ -44,8 +47,7 @@ function checked(file: InHand): InHand {
 export async function openFile(file: InHand): Promise<'opened' | 'shown'> {
   const { id, kind } = checked(file), had = kept().files?.[id], path = had && existsSync(had) ? had : await saveForThem(file)
   if (path !== had) keep({ files: Object.fromEntries([...Object.entries(kept().files ?? {}).filter(([its]) => its !== id), [id, path]].slice(-MOST_REMEMBERED)) })
-  // Like everything from the web. The Mac passes it on to what's inside a zip, and asks before it runs something that has it.
-  await promisify(execFile)('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0083;${Math.floor(Date.now() / 1_000).toString(16)};Kakite;`, path]).catch((error: unknown) => { if (runsWhenOpened(kind)) throw error })
+  await fromTheWeb(path).catch((error: unknown) => { if (runsWhenOpened(kind)) throw error })
   if (!runsWhenOpened(kind) && !(await shell.openPath(path))) return 'opened'
   // Or there's no app here that opens it.
   shell.showItemInFolder(path)

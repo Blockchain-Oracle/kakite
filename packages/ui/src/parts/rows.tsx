@@ -12,8 +12,8 @@ export function Rows({ job: { rows = [], others }, files, busy, say }: { job: Jo
   if (!rows.length) return null
   return (
     <ol className="rows">
-      {rows.map(({ what, who, when, app, logo, link, file: id }, i) => {
-        const file = files.find((one) => one.id === id), under = [who, app, when].filter((one) => one !== undefined)
+      {rows.map(({ what, who, when, app, logo, link, site, file: id }, i) => {
+        const file = files.find((one) => one.id === id), under = [who, app, when, site].filter((one) => one !== undefined)
         const mark = file ? <span className="mark thumb"><Look file={file} /></span> : who ? <Face name={who} /> : app ? <AppMark app={logo} name={app} /> : <span className="mark">{i + 1}</span>
         const its = <>{mark}<span><b dir="auto">{what}</b>{under.length > 0 && <small>{under.map((one, k) => <Fragment key={one}>{k > 0 && ', '}<bdi>{one}</bdi></Fragment>)}</small>}</span></>
         return (

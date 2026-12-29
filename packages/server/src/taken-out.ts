@@ -6,6 +6,8 @@ import { looksOf } from './making.ts'
 import { FOR_FILES, publicFetch } from './public-fetch.ts'
 
 const COMES_WITHIN_MS = 30_000, HERE_FOR_MS = 86_400_000
+/** Of one answer, all together. */
+const ALL_WITHIN_MS = 60_000, ALL_BYTES = 40_000_000
 /** What the first bytes of a file say about it. Apps often only say "some file". */
 const BEGINS: [string, string][] = [['%PDF-', 'pdf'], ['\u0089PNG', 'png'], ['\u00ff\u00d8\u00ff', 'jpg'], ['GIF8', 'gif'], ['PK\u0003\u0004', 'zip']]
 const KIND_OF: Record<string, string> = { 'text/plain': 'txt', 'text/csv': 'csv', 'text/calendar': 'ics', 'text/html': 'html', 'image/webp': 'webp', 'image/heic': 'heic', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'application/json': 'json' }
@@ -21,22 +23,24 @@ function named({ name, mimetype }: Lies, bytes: Buffer): { name: string; kind: s
 }
 
 /** An app they added themselves gives the file along, and the others say where it lies. */
-async function bytesAt(place: string) {
+async function bytesAt(place: string, all: AbortSignal) {
   if (place.startsWith('data:')) return Buffer.from(place.slice(place.indexOf(',') + 1), 'base64')
-  const got = await publicFetch(place, { signal: AbortSignal.timeout(COMES_WITHIN_MS) }, { line: FOR_FILES })
+  const got = await publicFetch(place, { signal: AbortSignal.any([AbortSignal.timeout(COMES_WITHIN_MS), all]) }, { line: FOR_FILES })
   if (!got.ok) { await got.body?.cancel(); throw new Error(String(got.status)) }
   return Buffer.from(await got.arrayBuffer())
 }
 
 /** `data`, with our own id in the place of every file in it. What doesn't come, or doesn't fit, says so there. */
 export async function takeOut(data: unknown, { job, step, asked, app, room }: { job: string; step: string; asked: string; app: string; room: () => Promise<number> }): Promise<{ data: unknown; kept: ToKeep[] }> {
-  const kept: ToKeep[] = [], until = new Date(Date.now() + HERE_FOR_MS)
-  let left: number | undefined, many = 0
+  const kept: ToKeep[] = [], until = new Date(Date.now() + HERE_FOR_MS), enough = AbortSignal.timeout(ALL_WITHIN_MS)
+  let left: number | undefined, many = 0, got = 0
   const one = async (its: Lies): Promise<unknown> => {
     if (many >= MOST_FILES_AT_ONCE) return { name: its.name, not_here: `Only ${MOST_FILES_AT_ONCE} at once. Ask for it by itself.` }
+    if (got >= ALL_BYTES) return { name: its.name, not_here: 'That was a lot at once. Ask for this one by itself.' }
     many += 1
     try {
-      const bytes = await bytesAt(its.s3url), { name, kind } = named(its, bytes), id = newFile()
+      const bytes = await bytesAt(its.s3url, enough), { name, kind } = named(its, bytes), id = newFile()
+      got += bytes.length
       left ??= await room()
       if (!bytes.length || bytes.length > left) return { name: its.name, not_here: bytes.length ? 'They have no room for it any more. They can delete files in Library.' : 'It was empty.' }
       left -= bytes.length

@@ -1,6 +1,7 @@
 // What the brain is told about a job, and what's made of what comes back from their apps. The rules were tried on pretend apps and real ones: context/tools/brain/jobs.mjs and real.mjs. Change them only with those.
 import type { Detail, Reader } from '@kakite/core/cards'
 import type { Link } from '@kakite/core/jobs'
+import { randomBytes } from 'node:crypto'
 import { isFilled } from './kinds.ts'
 
 export const HOW = `You are Kakite. A person signs to you in American Sign Language instead of talking, and you do what they ask. Their signing arrives as text and may be rough: work out what they meant, and never call it a mistake of theirs.
@@ -39,12 +40,19 @@ const CODED = /^[A-Za-z0-9+/_=-]{300,}$/
 const A_CODES_NAME = /(?:^|_)(?:id|key|token|cursor)$|(?:Id|Key|Token|Cursor)$/, LONG_CODE = 60
 const EMPTY = ['', 'null', '[]', '{}']
 export type Codes = Record<string, string>
+/** An app can answer with a whole book of them. */
+const MOST_CODES = 500
+/** The same the other way round, so that nobody looks through all of them for each. */
+const NAMED_IN = new WeakMap<Codes, Map<string, string>>()
+const namesIn = (codes: Codes) => { const had = NAMED_IN.get(codes) ?? new Map(Object.entries(codes).map(([its, is]) => [is, its])); NAMED_IN.set(codes, had); return had }
+/** Nobody outside can guess what we call one here, so no app can say that it's called "Maya". */
+const newCode = (many: number) => `code_${many + 1}_${randomBytes(3).toString('hex')}`
 function tidied(value: unknown, codes: Codes, name = '', deep = 0): unknown {
   if (typeof value === 'string') {
-    if (value.length > LONG_CODE && A_CODES_NAME.test(name) && !/\s/.test(value)) {
-      const had = Object.entries(codes).find(([, is]) => is === value)?.[0], its = had ?? `code_${Object.keys(codes).length + 1}`
-      codes[its] = value
-      return its
+    if (value.length > LONG_CODE && A_CODES_NAME.test(name) && !/[\s\p{Cc}]/u.test(value)) {
+      const names = namesIn(codes), had = names.get(value)
+      if (had) return had
+      if (names.size < MOST_CODES) { const its = newCode(names.size); codes[its] = value; names.set(value, its); return its }
     }
     return CODED.test(value) ? undefined : value.replaceAll(NOTHING_THERE, (gap) => (gap.includes('\n') ? '\n' : ' ')) || undefined
   }
@@ -123,9 +131,10 @@ export function ownIn(value: unknown, deep = 0): string[] {
 
 const EMAIL = /[\w.+'-]+@[\w-]+(?:\.[\w-]+)+/, NAMED = /^\s*"?([^"<]+?)"?\s*<([^>]+)>\s*$/, SHORT_ENOUGH = 200
 /** An address that stands where an app keeps addresses was put there by the app. One inside a text was put there by whoever wrote it. */
+const A_TEXT = /name|title|subject|text|body|content|snippet|descri|message|note|summary|comment/i
 function isFromAText(address: string, said: string, read: unknown[]) {
   if (said.toLowerCase().includes(address)) return false
-  for (const one of objects(read)) for (const is of Object.values(one)) for (const text of Array.isArray(is) ? is : [is]) if (typeof text === 'string' && text.length < SHORT_ENOUGH && !/\s{2}|\n/.test(text) && (text.trim().toLowerCase() === address || NAMED.exec(text)?.[2]?.toLowerCase() === address)) return false
+  for (const one of objects(read)) for (const [key, is] of Object.entries(one)) if (!A_TEXT.test(key)) for (const text of Array.isArray(is) ? is : [is]) if (typeof text === 'string' && text.length < SHORT_ENOUGH && !/\s{2}|\n/.test(text) && (text.trim().toLowerCase() === address || NAMED.exec(text)?.[2]?.toLowerCase() === address)) return false
   return true
 }
 /** What they call somebody: from "Maya Cole <maya@…>", wherever that stands. */
@@ -139,11 +148,11 @@ function calledIn(address: string, read: unknown[]) {
 const flat = (value: unknown): string[] => (Array.isArray(value) ? value.flatMap(flat) : typeof value === 'object' && value !== null ? Object.values(value).flatMap(flat) : isFilled(value) ? [String(value)] : [])
 
 /** Who gets it, taken from what really goes to the app and not from what the brain says about it. */
-export function readersOf(args: Record<string, unknown>, to: string[], said: string, read: unknown[]): Reader[] {
+export function readersOf(args: Record<string, unknown>, to: string[], said: string, read: unknown[], codes: Codes = {}): Reader[] {
   const all = [...new Set(to.flatMap((name) => flat(args[name])))]
   return all.map((one) => {
     const [, called, inside] = NAMED.exec(one) ?? [], address = (inside ?? EMAIL.exec(one)?.[0])?.toLowerCase()
-    if (!address) return { name: nameOf(one, read) ?? one }
+    if (!address) return { name: nameOf(one, read) ?? realIn(one, codes) }
     const name = called ?? calledIn(address, read) ?? address
     return { name, ...(name !== address && { address }), ...(isFromAText(address, said, read) && { found: true }) }
   })

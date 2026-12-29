@@ -115,14 +115,27 @@ const wordsOf = ({ content }: Item) => (typeof content === 'string' ? content : 
 const answeredIn = (heard: Item[]) => readIn(heard).flatMap((one) => { const { they_said: words } = (one ?? {}) as { they_said?: unknown }; return typeof words === 'string' ? [words] : [] })
 /** Only what they said themselves. What was selected or on their screen came along with it, and others may have written that. */
 const saidIn = (heard: Item[]) => [...heard.filter(({ role }) => role === 'user').map(wordsOf).filter((words) => !words.includes(NOT_AN_ORDER)), ...answeredIn(heard)].join('\n')
-/** Every word that came from somewhere else. What it wrote itself comes back to it as well: in its own steps, in the name of a file. That gives nobody an address. */
+const askedIn = (heard: Item[]) => new Map(heard.filter(isCall).map(({ call_id: id, name }) => [id, name]))
+/** What the apps themselves answered, and none of our own steps. */
+const appsIn = (heard: Item[]) => { const asked = askedIn(heard); return readIn(heard.filter(({ call_id: id }) => !isOwn(asked.get(String(id)) ?? '') && !asked.get(String(id))?.startsWith(HERE))) }
+/**
+ * Every word that came from somewhere else. What it wrote itself comes back to it as well: in its own steps, in the name of a file. That gives nobody an address.
+ * And so can the answer of whoever read a file or the web for it, because it made up the question. Of the web only the pages count that really came up.
+ */
 function givenIn(heard: Item[]) {
-  const its = new Set(heard.filter(isCall).filter(({ name }) => isOwn(name) && !LOOKS.includes(name)).map(({ call_id: id }) => id))
-  return [...heard.flatMap((item) => (item.type === 'function_call_output' ? (its.has(String(item.call_id)) || typeof item.output !== 'string' ? [] : [item.output]) : item.role === 'user' ? [wordsOf(item)] : [])), ...answeredIn(heard), ...citedIn(heard)]
+  const asked = askedIn(heard), came = ({ call_id: id, output }: Item) => {
+    const name = asked.get(String(id)) ?? ''
+    if (typeof output !== 'string' || name === READ_THERE.name) return []
+    return name === LOOK_THERE.name ? pagesOf(output) : isOwn(name) && !LOOKS.includes(name) ? [] : [output]
+  }
+  return [...heard.flatMap((item) => (item.type === 'function_call_output' ? came(item) : item.role === 'user' ? [wordsOf(item)] : [])), ...answeredIn(heard), ...citedIn(heard)]
 }
+const pagesOf = (output: string) => { try { return z.object({ pages: z.array(z.string()) }).parse(JSON.parse(output)).pages } catch { return [] } }
 /** This list only makes it more careful. One that isn't on it is told apart by the computer itself. */
 const BROWSERS = /safari|chrom|firefox|edge|brave|opera|vivaldi|arc|zen|orion|duckduckgo|browser|atlas|comet|dia|internet|web/i
 const isSaid = (words: string, said: string) => lettersOf(said).includes(lettersOf(words.replace(/^https?:\/\/(?:www\.)?/i, '')))
+/** An address counts as theirs only the way it's written. Said as words it could be put together from anything. */
+const isWritten = (address: string, said: string) => said.toLowerCase().includes(address.trim().toLowerCase().replace(/^https?:\/\/(?:www\.)?/, '').replace(/\/$/, ''))
 const textsToWrite = (writes: unknown) => (Array.isArray(writes) ? writes.map((one: { what?: unknown; words?: unknown }) => ({ what: String(one?.what ?? 'Words'), words: String(one?.words ?? '') })).filter(({ words }) => words) : [])
 const PRESSED_UNDO = 'They pressed Undo'
 /** Said since it last came to an end. */
@@ -249,7 +262,7 @@ class Working {
     if (this.row.saidSince.length) await this.save((now) => ({ heard: [...now.heard, ...now.saidSince.map((words) => ({ role: 'user', content: this.texts.hide(words) }))], saidSince: [] }))
     return this.paid(A_ROUND_MICROS, async (cost) => {
       const [rules, tools] = await Promise.all([this.rules(), this.tools()]), told = this.heard
-      const output = await think({ model: BRAIN, input: [{ role: 'developer', content: rules }, ...told.map((item) => (item.role === 'user' || item.role === 'developer' ? { ...item, content: this.hidden(item.content) } : item))], tools, person: this.row.owner, most: MOST_WRITTEN, signal: AbortSignal.timeout(THINKS_WITHIN_MS), cost })
+      const output = await think({ model: BRAIN, input: [{ role: 'developer', content: rules }, ...told.map((item) => (item.role === 'user' || item.role === 'developer' || typeof item.content === 'string' ? { ...item, content: this.hidden(item.content) } : item))], tools, person: this.row.owner, most: MOST_WRITTEN, signal: AbortSignal.timeout(THINKS_WITHIN_MS), cost })
       const isEnd = !output.some(isCall), { says, links } = answerIn(output), { micros: more, ms } = this.unsaved
       await this.save((now) => ({
         heard: [...now.heard, ...output], rounds: now.rounds + 1, micros: now.micros + more, tookMs: now.tookMs + ms + Date.now() - began,
@@ -290,7 +303,7 @@ class Working {
     if (call.name === 'find_an_app') return { item: answer(call, { apps: (await appsFor(this.row.owner, goals)).filter(({ app }) => !this.apps.some((one) => one.app === app)).map(({ app, name, does }) => ({ app, name, does })), note: 'The search always answers with something. Only offer one that really does this.' }) }
     if (call.name === 'their_notes') return { item: answer(call, { notes: await this.notes(String(args.looking_for ?? '')), files: await this.files(String(args.looking_for ?? '')) }), isPrivate: true }
     if (call.name === LOOK_THERE.name) return { item: answer(call, await this.onTheWeb(String(args.question ?? ''))) }
-    if (call.name === READ_THERE.name) return { item: answer(call, await this.inTheFile(call.call_id, args)), isPrivate: true }
+    if (call.name === READ_THERE.name) return { item: answer(call, await this.oneByOne(() => this.inTheFile(call.call_id, args))), isPrivate: true }
     const plan = await this.planOf(call)
     if (!plan || !('at' in plan)) return { item: answer(call, { did_not_work: 'That app isn’t connected any more.' }) }
     const { at, kind } = plan, name = String(says || plainName(call.name, at.app))
@@ -301,8 +314,11 @@ class Working {
     await this.step(call.call_id, { says: name, stands: ran.worked ? 'done' : 'no', ...filesOn(kept) }, undefined, { also: (turn) => keepFiles(turn, this.row.owner, kept) })
     return { item: answer(call, ran.worked ? forBrain(data, this.codes) : ran.broken ? signedOut(at) : { did_not_work: ran.why }), isPrivate: true }
   }
+  /** Files are big, so those of one job are brought and read one after the other. */
+  private bringing = Promise.resolve<unknown>(undefined)
+  private oneByOne<T>(work: () => Promise<T>): Promise<T> { const mine = this.bringing.then(work); this.bringing = mine.catch(() => {}); return mine }
   /** Files that came along in an app's answer are theirs now, and the brain gets our own ids for them. */
-  private cameWith(call: Call, data: unknown, at: Connected) { return takeOut(data, { job: this.row.id, step: call.call_id, asked: this.asked, app: at.name, room: () => filesOf(this.row.owner).room() }) }
+  private cameWith(call: Call, data: unknown, at: Connected) { return this.oneByOne(() => takeOut(data, { job: this.row.id, step: call.call_id, asked: this.asked, app: at.name, room: () => filesOf(this.row.owner).room() })) }
   private async inTheFile(step: string, { file: id, question }: Record<string, unknown>) {
     const had = await filesOf(this.row.owner).part(String(id ?? '').trim(), 'whole').catch(() => undefined), its = had && toRead(had.file, had.bytes)
     if (!had) return { did_not_work: 'That file isn’t there. Find its id with their_notes.' }
@@ -332,6 +348,8 @@ class Working {
   }
   /** It has read what others wrote, and now there's an address in its words that nobody gave. */
   private isStrange(words: string) { const { known, hasRead } = this.around(); return hasRead && pagesIn(words).some((page) => !isGiven(page, known)) }
+  /** Pressing one of its buttons counts as saying it. So none has an address in it that came from nowhere. */
+  private makesUp(button: string) { const { known } = this.around(); return [...pagesIn(button), ...namesASite(button)].some((page) => !isGiven(page, known)) }
 
   /** Says if it can go on. It can't while somebody has to answer first. */
   private async change(call: Call): Promise<boolean> {
@@ -354,6 +372,8 @@ class Working {
     const goAlong = await this.filesFor(plan.action, args)
     if (!goAlong) return back({ did_not_work: 'That file isn’t there. Find its id with their_notes.' })
     const read = [...goAlong, ...this.around().read]
+    const open = way === 'card' && this.leftOpen(plan, args, all.kakite_open)
+    if (open) return back({ did_not_work: open })
     if (way === 'card') { await this.card(call, args, plan, shown, allows === 'always', read); return true }
     if (allows === 'ask') {
       const theySay = await this.mayI(call, `Shall I do this in ${at.name}? ${says}`, 'Do it', detailsOf(this.filled(args), [], this.row.from.zone, read, this.codes))
@@ -378,6 +398,14 @@ class Working {
   /** What really goes to the app: with the texts they saved, and its own long codes where we use a short name. */
   private real(args: Record<string, unknown>) { return this.filled(realIn(args, this.codes)) }
 
+  /** They can only fill in what stands open in the text itself. Anywhere else it would go out like that, and named but not written in it would be lost. */
+  private leftOpen({ kind: { inputs } }: Plan, args: Record<string, unknown>, named: unknown): string | undefined {
+    const wordsIn = inputs.words.find((name) => isFilled(args[name])), { known } = this.around(), words = lettersOf(String(wordsIn ? args[wordsIn] : ''))
+    const rest = JSON.stringify(Object.entries(args).filter(([name]) => name !== wordsIn).map(([, is]) => is)), [gap] = gapsIn({ words: rest }).filter((one) => !known.includes(one))
+    if (gap) return `It has NOT happened. "${gap}" stands somewhere they can't fill it in. Only the text itself can have something open. Look it up, ask them, or leave it out there.`
+    const lost = z.array(z.string()).catch([]).parse(named).filter((one) => !words.includes(lettersOf(one)))
+    return lost.length ? `It has NOT happened. You left this open, and it isn't in the words: ${lost.map((one) => `"${one}"`).join(', ')}. Write it in, in square brackets, or leave it out of kakite_open.` : undefined
+  }
   /** What others will see. The card shows what really goes to the app, whole, and not what the brain says about it. The step, the card and the answer are saved together, and only while it goes on: after Stop nothing can lie there for a yes. */
   private async card(call: Call, raw: Record<string, unknown>, { kind: { is, inputs }, at }: Plan, shown: Pick<Step, 'says'>, isAlways: boolean, read: unknown[]) {
     const args = this.filled(raw), said = saidIn(this.heard), isText = (name: string) => typeof args[name] === 'string' && String(args[name]).trim() !== ''
@@ -386,7 +414,7 @@ class Working {
     const words = wordsIn ? String(args[wordsIn]) : shown.says, gaps = wordsIn ? gapsIn({ words }) : []
     const goes = isAlways && !gaps.length && !this.hasRead && !isMadeUp(raw, this.around()), counts = goes && !this.row.from.signed
     const card = newCard(this.row.owner, 0, {
-      id, group: this.row.id, way: 'app', does: isSending ? 'Send' : 'Do it', app: at.name, ...(at.hasTwin && { account: at.label }), to: readersOf(args, inputs.to.length ? inputs.to : inputs.people, said, read), ...(aboutIn && { about: String(args[aboutIn]) }),
+      id, group: this.row.id, way: 'app', does: isSending ? 'Send' : 'Do it', app: at.name, ...(at.hasTwin && { account: at.label }), to: readersOf(args, inputs.to.length ? inputs.to : inputs.people, said, appsIn(this.heard), this.codes), ...(aboutIn && { about: String(realIn(args[aboutIn], this.codes)) }),
       more: detailsOf(args, [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])], this.row.from.zone, read, this.codes),
       words, place: { action: call.name, args: this.real(raw), at: at.id, as: at.as, ...(!at.isOwn && { logo: at.app }), ...(goes && { always: true }), ...(wordsIn ? { words: wordsIn } : { fixed: true }) },
     })
@@ -425,7 +453,7 @@ class Working {
   /** Boxes take anything, and a browser goes wherever its own box says. */
   private asksToWrite(args: Record<string, unknown>, said: string): { says: string; yes: string; more?: Detail[] } | undefined {
     if (!this.hasRead) return undefined
-    const { find, writes } = args, where = typeof args.app === 'string' ? args.app : 'this window', [address] = (Array.isArray(find) ? find.map(String) : []).filter((one) => isAddress(one) && !isSaid(one, said))
+    const { find, writes } = args, where = typeof args.app === 'string' ? args.app : 'this window', [address] = (Array.isArray(find) ? find.map(String) : []).filter((one) => isAddress(one) && !isWritten(one, said))
     const words = this.readElsewhere(args, said) && (typeof args.app !== 'string' || BROWSERS.test(args.app) || this.heard.some(({ output }) => typeof output === 'string' && output.includes(NOT_IN_A_PAGE)))
     const more = words ? textsToWrite(writes).map((one) => ({ name: one.what, is: this.filled(one.words) })) : []
     if (address) return { says: `Shall I go to ${address} in ${where}? I found that address, it isn’t from you.`, yes: 'Go there', more }
@@ -466,7 +494,7 @@ class Working {
       if (mine.length && !out) return back({ connected: true, note: 'Search for its actions now, or do again what you were doing.' })
       const [said] = this.row.saidSince
       if (said !== undefined) { await this.save((now) => ({ ...this.hear(answer(call, { they_said: this.texts.hide(now.saidSince.join('\n')) }))(now), saidSince: [], shows: {} })); return true }
-      if (call.name === 'ask_the_person') { await this.save(() => ({ stands: 'asking', shows: { question: { says: String(args.question), choices: z.array(z.string()).catch([]).parse(args.answers).slice(0, 4) } }, ...FREE })); return false }
+      if (call.name === 'ask_the_person') { await this.save(() => ({ stands: 'asking', shows: { question: { says: String(args.question), choices: z.array(z.string()).catch([]).parse(args.answers).filter((one) => !this.makesUp(one)).slice(0, 4) } }, ...FREE })); return false }
       const app = out ?? (await appOf(String(args.app)).catch(() => undefined))
       if (!app) return back({ did_not_work: 'There is no app with that name.' })
       if ('how' in app && app.how === 'not yet') return back({ did_not_work: `${app.name} doesn't let anybody like you in yet. Say that, and do without it.` })
@@ -520,7 +548,7 @@ class Working {
       if (!other) return back({ did_not_work: 'They deleted that one. So take this as something new.' })
       // It's said there and ends here in the same step, so their words are never lost between the two.
       const words = [this.row.asked, ...this.row.saidSince].join('\n')
-      await this.save(() => ({ gone: true, stands: 'done', asked: '', steps: [], heard: [], saidSince: [], shows: { movedTo: about }, ...FREE }), { also: async ({ of, write }) => write(about, saidMore(await of(about), words)) })
+      await this.save(() => ({ gone: true, stands: 'done', asked: '', steps: [], heard: [], codes: {}, saidSince: [], shows: { movedTo: about }, ...FREE }), { also: async ({ of, write }) => write(about, saidMore(await of(about), words)) })
       return false
     }
     if (call.name === 'remember_how') {
@@ -540,13 +568,13 @@ class Working {
   }
   /** The answer with a few things under it. An address or a file that isn't really there is left away, and no button of ours carries an address that they never said. */
   private async showsAFew(call: Call, args: Record<string, unknown>): Promise<boolean> {
-    const its = AFew.safeParse(args), { known } = this.around(), last = this.heard.at(-1)
+    const its = AFew.safeParse(args), { known, read } = this.around(), last = this.heard.at(-1)
     if (!its.success || !(its.data.rows.length || its.data.next.length)) { await this.save(this.hear(answer(call, { not_shown: its.success ? 'With nothing to show, just say your answer.' : z.prettifyError(its.error) }))); return true }
     const { says, rows, others, next } = its.data, ids = rows.map(({ file }) => file).filter((one) => z.uuid().safeParse(one).success), there = new Set(ids.length ? (await filesOf(this.row.owner).some({ ids, most: ids.length })).map(({ id }) => id) : [])
     const shown: Choice[] = rows.slice(0, MOST_ROWS).map(({ what, who, when, app, link, file }) => {
       const at = this.apps.find(({ name, label }) => [name, label].some((one) => bareName(one) === bareName(app)))
-      return { what: this.texts.fill(what), ...(who && { who }), ...(when && { when }), ...(app && { app }), ...(at && !at.isOwn && { logo: at.app }), ...(link.startsWith('https://') && isGiven(link, known) && { link }), ...(there.has(file) && { file }) }
-    }), wishes = next.map((one) => one.trim()).filter((one) => one && one.length <= MOST_WISH && !pagesIn(one).length && !one.includes('@')).slice(0, MOST_NEXT), more = Math.max(0, others) + Math.max(0, rows.length - MOST_ROWS)
+      return { what: this.texts.fill(what), ...(who && { who }), ...(when && { when }), ...(app && { app }), ...(at && !at.isOwn && { logo: at.app }), ...(link.startsWith('https://') && isGiven(link, known) && { link, ...(!isOwnLink(link, read) && URL.canParse(link) && { site: new URL(link).hostname }) }), ...(there.has(file) && { file }) }
+    }), wishes = next.map((one) => one.trim()).filter((one) => one && one.length <= MOST_WISH && !pagesIn(one).length && !namesASite(one).length && !one.includes('@')).slice(0, MOST_NEXT), more = Math.max(0, others) + Math.max(0, rows.length - MOST_ROWS)
     // They answered something after this was written, so it doesn't know that yet.
     const isLate = last?.type === 'function_call_output' && this.heard.some((item) => isCall(item) && item.call_id === last.call_id && waitsForThem(item))
     await this.save((now) => {
@@ -628,8 +656,8 @@ class Working {
       await this.save((now) => ({ steps: now.steps.filter(({ id }) => id !== call), undoing: now.undoing.filter((id) => id !== here), shows: isAll ? { says } : {}, ...this.hear(...(isAll ? notDone(openCalls(now.heard), THEY_STOPPED) : []), { role: 'developer', content: `They wanted something on their computer put back. ${says}` })(now), ...(isAll && { stands: endsAs(now), ...FREE }) }))
       return !isAll
     }
-    // What we made and keep ourselves goes away by our own hand. What it took the place of is there again.
-    const made = steps.filter(({ id, files }) => undoing.includes(id) && files?.length)
+    // What we made and keep ourselves goes away by our own hand. What it took the place of is there again. What an app gave along with something it did isn't ours: there the app has to put it back.
+    const made = steps.filter(({ id, files, at }) => undoing.includes(id) && files?.length && !at)
     if (made.length) {
       const ids = made.map(({ id }) => id), isAll = undoing.every((id) => ids.includes(id))
       await this.save((now) => ({ steps: now.steps.map((step) => (ids.includes(step.id) ? { ...step, stands: 'undone' as const, canUndo: false } : step)), undoing: now.undoing.filter((id) => !ids.includes(id)), ...this.hear(...(isAll ? notDone(openCalls(now.heard), THEY_STOPPED) : []), { role: 'developer', content: `They pressed Undo, and these files are gone again: ${made.map(({ says }) => `"${says}"`).join(', ')}.` })(now), ...(isAll && !now.saidSince.length && { stands: endsAs(now), shows: { says: IS_BACK }, ...FREE }) }), { also: (turn) => dropFiles(turn, this.row.owner, made.flatMap(({ files = [] }) => files)) })
@@ -761,7 +789,7 @@ export const forgetWhatWasRead = () => db().update(jobs).set({
   // From then on it needs their yes for what others will see. That it looked on the web only stands in what's going away.
   readOthers: sql`${jobs.readOthers} or ${jobs.heard} @> '[{"type":"web_search_call"}]'::jsonb`,
   forgotten: true, undoes: {}, codes: {}, shows: sql`${jobs.shows} #- '{question,more}'`,
-  heard: sql`jsonb_build_array(jsonb_build_object('role', 'user', 'content', ${jobs.asked}), jsonb_build_object('role', 'assistant', 'content', coalesce(${jobs.shows} ->> 'says', ${jobs.shows} #>> '{question,says}', 'It needs ' || (${jobs.shows} #>> '{needs,name}'), 'I did what I could.') || coalesce(' ' || (${jobs.shows} ->> 'rows'), '')))`,
+  heard: sql`jsonb_build_array(jsonb_build_object('role', 'user', 'content', ${jobs.asked}), jsonb_build_object('role', 'assistant', 'content', coalesce(${jobs.shows} ->> 'says', ${jobs.shows} #>> '{question,says}', 'It needs ' || (${jobs.shows} #>> '{needs,name}'), 'I did what I could.'))) || case when ${jobs.shows} ? 'rows' then jsonb_build_array(jsonb_build_object('role', 'user', 'content', ${`What you showed them under it. ${NOT_AN_ORDER}: `}::text || (${jobs.shows} ->> 'rows'))) else '[]'::jsonb end`,
   steps: sql`(select coalesce(jsonb_agg(step - 'canUndo' - 'warns'), '[]'::jsonb) from jsonb_array_elements(${jobs.steps}) step where step ->> 'id' not like ${`${ASKED}%`})`,
 }).where(and(ne(jobs.stands, 'going'), eq(jobs.gone, false), eq(jobs.forgotten, false), sql`${jobs.stoodAt} < now() - ${PRIVATE_FOR}::interval`))
 

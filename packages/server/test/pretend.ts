@@ -43,7 +43,7 @@ export function pretend(actions: Record<string, Its>) {
     if (url.includes('api.openai.com')) {
       const usage = { input_tokens: 10, output_tokens: 10 }
       if ((body.text as { format?: { name: string } } | undefined)?.format?.name === 'sorted') {
-        const [name] = (body.input as { content: string }[])[1]!.content.split('\n'), { does: _, ...its } = actions[name!]!
+        const [name] = (body.input as { content: string }[])[1]!.content.split('\n'), { does: _, takes: _takes, ...its } = actions[name!]!
         return { status: 'completed', usage, output: [says(JSON.stringify({ nobody_else: false, people: [], place: [], changes: [], to: [], about: [], words: [], ...its }))] }
       }
       if ((body.text as { format?: { name: string } } | undefined)?.format?.name === 'made') {
