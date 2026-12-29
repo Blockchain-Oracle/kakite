@@ -10,8 +10,8 @@ import { inTurn, type Turn } from './jobs.ts'
 import type { Made } from './making.ts'
 
 export type FileRow = typeof files.$inferSelect
-export const asFile = ({ id, n, name, kind, size, asked, open, job, step, number, picked, before, wide, high, prints, madeAt, gone }: FileRow): MadeFile =>
-  ({ id, n, name: gone ? '' : name, kind, size, asked: gone ? '' : asked, open: gone ? [] : open, job, step, ...(number !== null && { number }), ...(picked && { picked }), ...(before && { before }), ...(wide && high && { picture: { wide, high } }), ...(prints && { prints }), madeAt: madeAt.toISOString(), ...(gone && { gone }) })
+export const asFile = ({ id, n, name, kind, size, asked, open, job, step, number, picked, before, wide, high, prints, outOf, until, madeAt, gone }: FileRow): MadeFile =>
+  ({ id, n, name: gone ? '' : name, kind, size, asked: gone ? '' : asked, open: gone ? [] : open, job, step, ...(number !== null && { number }), ...(picked && { picked }), ...(before && { before }), ...(wide && high && { picture: { wide, high } }), ...(prints && { prints }), ...(outOf && { outOf }), ...(until && { until: until.toISOString() }), madeAt: madeAt.toISOString(), ...(gone && { gone }) })
 
 const theirs = (person: string) => and(eq(files.owner, person), eq(files.gone, false))
 const theBytes = { whole: fileBytes.whole, picture: fileBytes.picture, print: fileBytes.print } as const
@@ -28,6 +28,7 @@ export const filesOf = (person: string) => ({
         return gone.length ? each(gone.map(({ id }) => id), { gone: false, goneAt: null }) : [asFile(row)]
       }
       if (row.gone) return [asFile(row)]
+      if (asked.do === 'keep') return [row.until ? await set(row.id, { until: null }) : asFile(row)]
       if (asked.do === 'as before') return [await set(row.id, { gone: true, goneAt: new Date() })]
       if (asked.do === 'drop') return each(wholeOf(asFile(row), (await tx.select().from(files).where(theirs(person))).map(asFile)).map(({ id }) => id), { gone: true, goneAt: new Date() })
       if (row.number === null) return [asFile(row)]
@@ -61,13 +62,13 @@ async function pickIt({ tx, next }: Pick<Turn, 'tx' | 'next'>, owner: string, id
   return done.length ? done : [asFile(row)]
 }
 
-export type ToKeep = Made & { id: string; name: string; asked: string; job: string; step: string; number?: number; before?: string }
+export type ToKeep = Made & { id: string; name: string; asked: string; job: string; step: string; number?: number; before?: string; outOf?: string; until?: Date }
 /** Saved in the same step as whatever says that they're there. So after Stop nothing is. */
 export async function keepFiles({ tx, next }: Pick<Turn, 'tx' | 'next'>, owner: string, made: ToKeep[]) {
   // A new version of one they could pick from: so that's the one they want.
   for (const { before } of made) if (before) await pickIt({ tx, next }, owner, before)
-  for (const { id, name, kind, whole, picture, print, open, asked, job, step, number, before } of made) {
-    await tx.insert(files).values({ id, owner, n: next(), name: cleanName(name), kind, size: whole.length, asked, open, job, step, ...(number !== undefined && { number }), ...(before && { before }), ...(picture && { wide: picture.wide, high: picture.high }), prints: Boolean(print) })
+  for (const { id, name, kind, whole, picture, print, open, asked, job, step, number, before, outOf, until } of made) {
+    await tx.insert(files).values({ id, owner, n: next(), name: cleanName(name), kind, size: whole.length, asked, open, job, step, ...(number !== undefined && { number }), ...(before && { before }), ...(outOf && { outOf }), ...(until && { until }), ...(picture && { wide: picture.wide, high: picture.high }), prints: Boolean(print) })
     await tx.insert(fileBytes).values({ id, whole, ...(picture && { picture: picture.bytes }), ...(print && { print }) })
   }
 }
@@ -81,6 +82,11 @@ export async function dropFiles({ tx, next }: Pick<Turn, 'tx' | 'next'>, owner: 
 const COMES_BACK_WITHIN = '1 day'
 /** Thrown away a day ago, so nobody brings it back any more. The empty row stays, so that their other devices hear about it. */
 export async function forgetFiles() {
+  // What was taken out of an app only for what they asked. Its day is over, and nobody brings it back.
+  const over = await db().select({ id: files.id, owner: files.owner }).from(files).where(and(eq(files.gone, false), lt(files.until, new Date())))
+  for (const { id, owner } of over) await inTurn(owner, async ({ tx, next }) => {
+    await tx.update(files).set({ gone: true, goneAt: new Date(0), name: '', asked: '', n: next() }).where(and(eq(files.id, id), eq(files.owner, owner), lt(files.until, new Date())))
+  }).catch(() => {}) // Signed in meanwhile, or gone. The next look finds it.
   const old = db().select({ id: files.id }).from(files).where(and(eq(files.gone, true), lt(files.goneAt, sql`now() - ${COMES_BACK_WITHIN}::interval`)))
   await db().delete(fileBytes).where(inArray(fileBytes.id, old))
   await db().update(files).set({ name: '', asked: '', open: [] }).where(and(eq(files.gone, true), lt(files.goneAt, sql`now() - ${COMES_BACK_WITHIN}::interval`), sql`${files.name} <> ''`))

@@ -40,7 +40,12 @@ export type Step = {
   files?: string[]
   /** How many it's making right now. */
   makes?: number
+  /** Something it read tried to give it orders, in these very words. It didn't do it. */
+  warns?: string
 }
+/** One of a few they can pick from: who wants something, a paper, a time that's free. */
+export type Choice = { what: string; who?: string; when?: string; app?: string; /** What that app is called where its logo is. */ logo?: string; link?: string; /** One of their files. */ file?: string }
+export const MOST_ROWS = 5, MOST_NEXT = 3
 export type Link = { says: string; to: string }
 /** For one device: do this, and say how it went. */
 export type Wanted = { device: string; call: string; does: Ability; with: Record<string, unknown> }
@@ -56,6 +61,12 @@ export type Job = {
   /** The answer, or how it ended. */
   says?: string
   links?: Link[]
+  /** What goes with the answer. "The second one" is about these. */
+  rows?: Choice[]
+  /** How many more there are. */
+  others?: number
+  /** What they could ask for now, as they'd say it. */
+  next?: string[]
   /** An app it needs that they haven't connected, or were signed out of. `id`: that one of theirs. */
   needs?: { app: string; name: string; id?: string }
   wants?: Wanted

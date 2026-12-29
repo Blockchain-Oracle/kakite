@@ -1,5 +1,6 @@
 // Asking an address that a person typed. It has to be a public one: never this computer, our own network, or the place that hands out the server's own keys.
 // It's looked at when the line is opened and not before, so a name that points somewhere else a moment later doesn't get through either.
+import { MOST_FILE_BYTES } from '@kakite/core/files'
 import { lookup, type LookupAddress } from 'node:dns'
 import { BlockList, isIP, type LookupFunction } from 'node:net'
 import { Agent, fetch as askThere, type RequestInit as Asking } from 'undici'
@@ -28,7 +29,10 @@ const OPENS_WITHIN_MS = 8_000, MOST_BYTES = 4_000_000, MOST_HOPS = 3
 /** Packed, a few kilobytes can become gigabytes. So it's asked for as it is, and what comes out is counted once more. */
 const AS_IT_IS = 'identity'
 export const atMost = (most: number) => { let seen = 0; return new TransformStream<Uint8Array, Uint8Array>({ transform(piece, out) { seen += piece.byteLength; if (seen > most) out.error(new Error('too much')); else out.enqueue(piece) } }) }
-const line = new Agent({ connect: { lookup: onlyPublic, timeout: OPENS_WITHIN_MS }, connections: 8, maxResponseSize: MOST_BYTES })
+const lineFor = (most: number) => ({ most, agent: new Agent({ connect: { lookup: onlyPublic, timeout: OPENS_WITHIN_MS }, connections: 8, maxResponseSize: most }) })
+const USUAL = lineFor(MOST_BYTES)
+/** For a whole file. */
+export const FOR_FILES = lineFor(MOST_FILE_BYTES)
 
 /** Only https, and only by a name: nobody's app has a number for an address. */
 export function isAllowed(to: URL) {
@@ -38,18 +42,18 @@ export function isAllowed(to: URL) {
 
 const SENDS_ON = [301, 302, 303, 307, 308]
 /** Like `fetch`. When it's sent on, the next address has to be a public one too, and a key never goes along to somebody else's. */
-export async function publicFetch(url: string | URL, asking: RequestInit = {}, hops = MOST_HOPS): Promise<Response> {
+export async function publicFetch(url: string | URL, asking: RequestInit = {}, { hops = MOST_HOPS, line = USUAL }: { hops?: number; line?: typeof USUAL } = {}): Promise<Response> {
   const to = new URL(url)
   if (!isAllowed(to)) throw new NotPublic(to.host)
   const how = new Headers(asking.headers)
   how.set('accept-encoding', AS_IT_IS)
-  const got = await askThere(to, { ...(asking as Asking), headers: [...how], redirect: 'manual', dispatcher: line }), next = SENDS_ON.includes(got.status) ? got.headers.get('location') : null
-  if (!next) return new Response(got.body ? (got.body as unknown as ReadableStream<Uint8Array<ArrayBuffer>>).pipeThrough(atMost(MOST_BYTES)) : null, { status: got.status, statusText: got.statusText, headers: [...got.headers] })
+  const got = await askThere(to, { ...(asking as Asking), headers: [...how], redirect: 'manual', dispatcher: line.agent }), next = SENDS_ON.includes(got.status) ? got.headers.get('location') : null
+  if (!next) return new Response(got.body ? (got.body as unknown as ReadableStream<Uint8Array<ArrayBuffer>>).pipeThrough(atMost(line.most)) : null, { status: got.status, statusText: got.statusText, headers: [...got.headers] })
   await got.body?.cancel()
   if (hops <= 0) throw new NotPublic('sent on too often')
   const there = new URL(next, to), isPost = (asking.method ?? 'GET').toUpperCase() !== 'GET', headers = new Headers(asking.headers)
   if (there.origin !== to.origin) for (const name of ['authorization', 'cookie', 'mcp-session-id']) headers.delete(name)
   // What was asked with words in it is only asked again where it's told to keep them.
   if (isPost && (got.status < 307 || there.origin !== to.origin)) throw new NotPublic(there.host)
-  return publicFetch(there, { ...asking, headers }, hops - 1)
+  return publicFetch(there, { ...asking, headers }, { hops: hops - 1, line })
 }

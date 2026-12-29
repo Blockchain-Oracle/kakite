@@ -52,11 +52,13 @@ async function takeOut(box: Box): Promise<Omit<Made, 'open'> | undefined> {
   if (!whole) throw new Fault('file-too-big')
   if (!whole.length) return undefined
   const kind = kindIn(its.name)
-  return { kind, whole, ...(picture && looks(picture)), ...(print?.subarray(0, 5).toString() === '%PDF-' && kind !== 'pdf' && !isPicture(kind) && { print }) }
+  return { kind, whole, ...(picture && looksOf(picture)), ...(print?.subarray(0, 5).toString() === '%PDF-' && kind !== 'pdf' && !isPicture(kind) && { print }) }
 }
+const PNG = 0x89_50_4e_47, A_PNGS_SIZE = 16
 /** Only a real picture is one. */
-function looks(bytes: Buffer): Pick<Made, 'picture'> {
-  try { const { width: wide, height: high } = sizeOf(address(bytes)); return wide && high ? { picture: { bytes, wide, high } } : {} } catch { return {} }
+export function looksOf(bytes: Buffer): Pick<Made, 'picture'> {
+  if (bytes.length > MOST_PICTURE_BYTES) return {}
+  try { const { width: wide, height: high } = bytes.readUInt32BE(0) === PNG ? { width: bytes.readUInt32BE(A_PNGS_SIZE), height: bytes.readUInt32BE(A_PNGS_SIZE + 4) } : sizeOf(address(bytes)); return wide && high ? { picture: { bytes, wide, high } } : {} } catch { return {} }
 }
 const address = (bytes: Buffer) => `data:image/jpeg;base64,${bytes.toString('base64')}`
 

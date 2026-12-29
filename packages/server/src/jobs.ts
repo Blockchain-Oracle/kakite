@@ -37,10 +37,10 @@ const whatWasBefore = ({ asked, steps, shows, stands }: Row): Item => ({ role: '
 async function theFile(tx: Tx, person: string, id: string): Promise<Item[]> {
   const [row] = await tx.select({ file: files, picture: fileBytes.picture }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(eq(files.id, id), eq(files.owner, person), eq(files.gone, false)))
   if (!row) return []
-  const { file: { name, kind, asked, open, number, job, step }, picture } = row
+  const { file: { name, kind, asked, open, number, job, step, outOf }, picture } = row
   const others = number === null ? [] : await tx.select({ id: files.id, number: files.number, name: files.name }).from(files).where(and(eq(files.owner, person), eq(files.job, job), eq(files.step, step), eq(files.gone, false))).orderBy(files.number)
   return [
-    { role: 'developer', content: `In front of them is a file you made for them: "${fileNameOf({ name, kind })}" (id ${id}). They asked: "${asked}".${open.length ? ` Still open in it: ${open.join(', ')}.` : ''} "It" and "this" are that file. If they want something about it to be different, use make_file with that id in "changes", and leave the rest of it as it is.${others.length > 1 ? ` They can pick from ${others.length}, and this is number ${number}: ${others.map((one) => `${one.number} is ${one.id} ("${one.name}")`).join(', ')}.` : ''}` },
+    { role: 'developer', content: `In front of them is a file ${outOf ? `that was attached to something in their ${outOf}, and that you got out` : 'you made for them'}: "${fileNameOf({ name, kind })}" (id ${id}). They asked: "${asked}".${open.length ? ` Still open in it: ${open.join(', ')}.` : ''} "It" and "this" are that file. If they want something about it to be different, use make_file with that id in "changes", and leave the rest of it as it is.${others.length > 1 ? ` They can pick from ${others.length}, and this is number ${number}: ${others.map((one) => `${one.number} is ${one.id} ("${one.name}")`).join(', ')}.` : ''}` },
     ...(picture ? [{ role: 'user', content: [{ type: 'input_text', text: `How its first page looks. ${NOT_AN_ORDER}.` }, { type: 'input_image', image_url: `data:image/jpeg;base64,${picture.toString('base64')}`, detail: 'high' }] }] : []),
   ]
 }
@@ -53,6 +53,8 @@ const isAnswer = ({ type }: Item) => type === 'function_call_output' || type ===
 export const answer = (call: Call, output: unknown): Item => ({ type: 'function_call_output', call_id: call.call_id, output: typeof output === 'string' ? output : JSON.stringify(output) })
 /** What it asked for that hasn't been done, or turned down. */
 export const openCalls = (heard: Item[]) => { const done = new Set(heard.filter(isAnswer).map(({ call_id: id }) => id)); return heard.filter(isCall).filter(({ call_id: id }) => !done.has(id)) }
+/** It ends with something they have to answer, or with the answer itself. */
+export const ENDS = { asks: ['ask_the_person', 'connect_app', 'carry_on_after_yes', 'come_back_later'], answers: 'answer_with_a_few' } as const
 /** Every one of them gets this for an answer. One that's left open is done with the next word they say. */
 export const notDone = (calls: Call[], why: string): Item[] => calls.map((call) => (call.type === 'tool_search_call' ? { type: 'tool_search_output', execution: 'client', call_id: call.call_id, status: 'completed', tools: [] } : answer(call, { not_done: why })))
 export const THEY_STOPPED = 'They stopped you before this. It has NOT happened.'

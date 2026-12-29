@@ -2,7 +2,7 @@
 // Every change here first holds the person's own row, like every change to their notes. So the yes, "Take it back" and the sending come one after the other, and only one of them can have it.
 import { createHash } from 'node:crypto'
 import { Fault } from '@kakite/core/faults'
-import { isOld, LEAVES_AFTER_MS, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
+import { gapsIn, isOld, LEAVES_AFTER_MS, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
 import { and, eq, lt, lte } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { v7 as newId } from 'uuid'
@@ -90,6 +90,7 @@ export const cardsOf = (person: string) => ({
         // Said already, here or on another device. A second yes is the same yes.
         if (!WAITS.includes(row.stands)) { all.push(row); continue }
         if (row.print !== print) throw new Fault('card-changed')
+        if (gapsIn({ words: row.words, fixed: row.place.fixed === true }).length) throw new Fault('card-gap')
         if (!asked.old && isOld(asCard(row), now)) throw new Fault('card-old')
         all.push(await write(id, { stands: 'counting', leavesAt: new Date(now + LEAVES_AFTER_MS), tries: row.tries + 1, why: null }))
       }

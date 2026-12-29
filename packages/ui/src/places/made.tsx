@@ -1,8 +1,8 @@
 // Something Kakite made, on a page of its own. What they say here is about this one: "make it blue", "the second one".
-import { addressOf, choicesOf, fileNameOf, saidWhich, whatIs, type MadeFile } from '@kakite/core/files'
+import { addressOf, choicesOf, fileNameOf, saidWhich, type MadeFile } from '@kakite/core/files'
 import { asFault } from '@kakite/core/faults'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Download, Hand, Printer, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react'
+import { ArrowRight, Bookmark, Download, FileText, Hand, Printer, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { giveFile, goesAs, openFile, opensHere, printFile, prints, useToFiles } from '../data/files.ts'
 import { begin } from '../data/jobs.ts'
@@ -11,7 +11,8 @@ import { useNote } from '../frame/note.tsx'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
-import { Look } from '../parts/made.tsx'
+import { fromWhere, Look } from '../parts/made.tsx'
+import { comesOn } from '../parts/when.ts'
 import { Back } from './back.tsx'
 
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'], inWords = (many: number) => COUNT[many] ?? String(many)
@@ -30,16 +31,17 @@ function useActs() {
 }
 
 function Alone({ file, others, from }: { file: MadeFile; others: number; from: 'home' | 'library' }) {
-  const { id, name, kind, asked, open, before } = file, { tell, busy, act } = useActs(), toFiles = useToFiles(), { go } = useWhere(), { files } = useThings()
+  const { id, name, asked, open, before, outOf, until } = file, { tell, busy, act } = useActs(), toFiles = useToFiles(), { go } = useWhere(), { files } = useThings()
   const had = files.find((one) => one.id === before), canSend = goesAs(file) !== undefined
   const send = () => act('send', async () => { if ((await giveFile(file)) === 'press') tell({ words: 'It’s ready to go.', act: { says: 'Send it', does: () => void send() } }) })
   const print = () => act('print', () => printFile(file))
   const openIt = () => act('open', async () => { if ((await openFile(file)) === 'shown') tell({ words: 'This kind does something by itself when it’s opened. So here’s where it lies, and you open it.' }) })
   const remove = () => act('drop', async () => { await toFiles({ do: 'drop', id }); go(`/${from}`); tell({ words: 'Deleted', undo: () => void act('back', () => toFiles({ do: 'bring back', id })) }) })
   const asItWas = () => act('before', async () => { await toFiles({ do: 'as before', id }); go(`/library/${before}`); tell({ words: 'As it was', undo: () => void act('back', async () => { await toFiles({ do: 'bring back', id }); go(`/library/${id}`) }) }) })
-  useHint('Say what to change')
+  const keep = () => act('keep', async () => { await toFiles({ do: 'keep', id }); tell({ words: 'It’s in Library' }) })
+  useHint(outOf ? 'Ask me about this' : 'Say what to change')
   // "Send it" opens this device's own list. Nothing leaves by that alone.
-  useInFront({ file: { id, asked, name }, said(what) { if (what !== 'send') return undefined; if (!canSend) return 'This browser can’t give it to another app. Save it, and put it in your email.'; void send(); return '' } })
+  useInFront({ file: { id, asked, name }, said(what) { if (what !== 'send') return undefined; if (!canSend) return 'This browser can’t give it to another app. Save it, and put it in your email.'; void send(); return '' }, ...(until && { heard: (words: string) => (KEEP.test(words.trim()) ? (void keep(), '') : undefined) }) })
   return (
     <>
       <Back to={from} />
@@ -47,10 +49,12 @@ function Alone({ file, others, from }: { file: MadeFile; others: number; from: '
         <div className="big-look"><Look file={file} says={`How “${name}” looks`} /></div>
         <div>
           <h1><bdi>{name}</bdi></h1>
-          <p className="made-by"><Hand size={20} aria-hidden />{whatIs(kind)}, made by Kakite</p>
+          <p className="made-by">{outOf ? <FileText size={20} aria-hidden /> : <Hand size={20} aria-hidden />}{fromWhere(file)}</p>
+          {until && <p className="soft for-now">It’s only here until {comesOn(until)}. Keep it, and it stays in Library.</p>}
           {open.length > 0 && <p className="soft still-open">You didn’t say {open.length > 1 ? 'these, so they’re' : 'this, so it’s'} left open in there: <b>{open.join(', ')}</b>. Tell me, and I put {open.length > 1 ? 'them' : 'it'} in.</p>}
           <div className="gap">
             {opensHere() ? <Button busy={busy === 'open'} onClick={() => void openIt()}><ArrowRight size={19} aria-hidden />Open it</Button> : <a className="btn" href={addressOf(id)} download={fileNameOf(file)}><Download size={19} aria-hidden />Save it</a>}
+            {until && <Button look="plain" busy={busy === 'keep'} onClick={() => void keep()}><Bookmark size={19} aria-hidden />Keep it</Button>}
             {prints(file) && <Button look="plain" busy={busy === 'print'} onClick={() => void print()}><Printer size={19} aria-hidden />Print it</Button>}
             {canSend && <Button look="plain" busy={busy === 'send'} onClick={() => void send()}><Send size={19} aria-hidden />Send it</Button>}
             {had && <Button look="plain" onClick={() => void asItWas()}><Undo2 size={19} aria-hidden />As it was</Button>}
@@ -63,6 +67,9 @@ function Alone({ file, others, from }: { file: MadeFile; others: number; from: '
     </>
   )
 }
+
+/** Exactly this. Anything longer is something else they want. */
+const KEEP = /^(?:please )?(?:keep|save) (?:it|this|that)(?: please)?[.!]?$/i
 
 const ASKS: Record<number, string> = { 2: 'One or two?', 3: 'One, two or three?' }
 

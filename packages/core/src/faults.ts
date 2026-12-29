@@ -51,6 +51,7 @@ export const FAULTS = {
   'code-tries': { status: 400, says: 'Too many tries with that code. I can send a new one.', again: true },
   'pass-too-old': { status: 400, says: 'I’m not waiting for that any more. Press “Continue in your browser” again.', again: true },
   'card-changed': { status: 409, says: 'It changed a moment ago. Look at it once more.', again: false },
+  'card-gap': { status: 409, says: 'Something in it is still open. Fill it in, or leave it out.', again: false },
   'card-old': { status: 409, says: 'This one is from another day.', again: false },
   'email-not-sent': { status: 502, says: 'The email didn’t go out. Try again, or use another way in.', again: true },
 } as const satisfies Record<string, Said>

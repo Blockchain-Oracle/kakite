@@ -81,6 +81,23 @@ export const ToCards = z.discriminatedUnion('do', [
 ])
 export type ToCards = z.infer<typeof ToCards>
 
+/** Something nobody told Kakite stands in the words as a question: "It costs [how much?]." A bracket of any other kind is only a bracket. */
+const A_GAP = /(?<!\[)\[(?!\[)[^[\]\n]{1,80}[?？؟]\](?!\])/gu
+/** What's still open in it, with the brackets. Until it's filled in, or left out, nothing goes. */
+export const gapsIn = ({ words: its, fixed }: Pick<Card, 'words' | 'fixed'>) => (fixed ? [] : [...new Set([...its.matchAll(A_GAP)].map(([gap]) => gap))])
+/** "[how much?]" is "How much?". */
+export const gapSays = (gap: string) => { const inside = gap.slice(1, -1).trim(); return inside.charAt(0).toUpperCase() + inside.slice(1) }
+/** What they said, in its place. A sentence of its own ends with a point, and in there it's only a part of one. */
+export const filledIn = (its: string, gap: string, said: string) => its.replaceAll(gap, () => said.trim().replace(/(?<!\.)[.。]$/u, ''))
+/** Without the sentence it stands in. Nothing when that was all there is. */
+export function leftOut(its: string, gap: string): string | undefined {
+  const cut = (line: string) => (line.includes(gap) ? [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(line.replaceAll(gap, OPEN))].map(({ segment }) => segment).filter((one) => !one.includes(OPEN)).join('').trimEnd() : line)
+  const left = its.split('\n').map((line) => ({ was: line, is: cut(line) })).filter(({ was, is }) => is || !was.trim()).map(({ is }) => is).join('\n').replaceAll(/\n{3,}/g, '\n\n').trim()
+  return left || undefined
+}
+/** Stands for it while the sentences are told apart, because its question mark would end one. */
+const OPEN = '\uE000'
+
 export const isWaiting = ({ stands }: Pick<Card, 'stands'>) => stands === 'waiting' || stands === 'not-sent'
 /** Something is happening with it right now. */
 export const isGoing = ({ stands }: Pick<Card, 'stands'>) => stands === 'counting' || stands === 'sending'

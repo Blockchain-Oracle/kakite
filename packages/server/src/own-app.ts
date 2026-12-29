@@ -105,11 +105,13 @@ export const look = (door: Door): Promise<Met> => inside(door, new SignsIn(door)
 export class SignedOut extends Error {}
 const isSignedOut = (error: unknown) => error instanceof UnauthorizedError || statusOf(error) === 401
 
-/** What it answers, as data when it is some, and as its words when not. */
-function dataIn({ structuredContent, content }: { structuredContent?: unknown; content?: { type: string; text?: string }[] }): unknown {
-  if (structuredContent !== undefined) return structuredContent
-  const texts = (content ?? []).flatMap(({ type, text }) => (type === 'text' && text ? [text] : [])).map((text) => { try { return JSON.parse(text) as unknown } catch { return text } })
-  return texts.length === 1 ? texts[0] : texts
+type Said = { type: string; text?: string; data?: string; mimeType?: string; resource?: { uri?: string; mimeType?: string; text?: string; blob?: string } }
+/** What it answers, as data when it is some, and as its words when not. A picture or a file comes the same way as from any other app. */
+function dataIn({ structuredContent, content = [] }: { structuredContent?: unknown; content?: Said[] }): unknown {
+  const files = content.flatMap(({ data, mimeType, resource }) => { const bytes = data ?? resource?.blob, type = resource?.mimeType ?? mimeType ?? ''; return bytes ? [{ name: resource?.uri?.split('/').at(-1) ?? '', mimetype: type, s3url: `data:${type};base64,${bytes}` }] : [] })
+  const texts = content.flatMap(({ text, resource }) => text ?? resource?.text ?? []).map((text) => { try { return JSON.parse(text) as unknown } catch { return text } })
+  const says = structuredContent ?? (texts.length === 1 ? texts[0] : texts)
+  return files.length ? { says, files } : says
 }
 /** Asked once. When it breaks on the way, nobody knows if it happened. */
 export async function runThere(door: Door, name: string, args: Record<string, unknown>): Promise<Ran> {

@@ -1,7 +1,7 @@
 // Something they asked for, from "Thinking" to done: what it's doing now, what's done, its question, and Stop. The same in the black shape and as a page of its own.
 import { asFault } from '@kakite/core/faults'
 import { canUndo, didOf, isOpen, type Job, type Step, type ToJobs } from '@kakite/core/jobs'
-import { Check, ChevronLeft, CircleHelp, Clock, ExternalLink, Undo2, X } from 'lucide-react'
+import { Check, ChevronLeft, CircleHelp, Clock, ExternalLink, ShieldCheck, Undo2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { useToJobs } from '../data/jobs.ts'
 import { useThings } from '../data/things.ts'
@@ -9,6 +9,7 @@ import { AppMark } from '../parts/app-mark.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { More } from '../parts/more.tsx'
 import { Look, madeIn, Thumbs } from '../parts/made.tsx'
+import { Rows } from '../parts/rows.tsx'
 import { comesOn, dayOf, timeOf } from '../parts/when.ts'
 import { CONNECT } from './connect.tsx'
 import { useNote } from './note.tsx'
@@ -54,12 +55,12 @@ const MARKS: Record<Step['stands'], ReactNode> = {
 
 /** While it goes on, everything it does. Afterwards only what it changed. */
 export function Steps({ job, undo }: { job: Job; undo?: ((step: string) => void) | undefined }) {
-  const did = new Set(didOf(job)), all = job.stands === 'going' ? job.steps : job.steps.filter((step) => did.has(step) || (goesOnLater(job) && step.stands === 'waits')), shown = all.slice(-MOST_SHOWN), more = all.length - shown.length, many = job.steps.filter(({ canUndo: can, stands }) => can && stands === 'done').length > 1
+  const did = new Set(didOf(job)), all = job.stands === 'going' ? job.steps : job.steps.filter((step) => did.has(step) || step.warns || (goesOnLater(job) && step.stands === 'waits')), shown = all.slice(-MOST_SHOWN), more = all.length - shown.length, many = job.steps.filter(({ canUndo: can, stands }) => can && stands === 'done').length > 1
   if (!all.length) return null
   return (
     <ul className="steps">
       {more > 0 && <li className="before">{more} more before {more === 1 ? 'that' : 'those'}</li>}
-      {shown.map(({ id, says, stands, app, logo, link, canUndo: can, card }) => (
+      {shown.map(({ id, says, stands, app, logo, link, canUndo: can, card, warns }) => (warns ? <Warned key={id} says={says} words={warns} /> : (
         <li key={id} data-stands={stands}>
           {MARKS[stands]}
           <span>{says}{app && <> <small>{logo && <AppMark app={logo} name={app} small />}{app}</small></>}</span>
@@ -67,15 +68,23 @@ export function Steps({ job, undo }: { job: Job; undo?: ((step: string) => void)
           {card && stands === 'waits' && <Go to={['home', card]}>Look</Go>}
           {many && can && stands === 'done' && undo && <button type="button" aria-label={`Undo “${says}”`} onClick={() => undo(id)}><Undo2 size={18} aria-hidden /></button>}
         </li>
-      ))}
+      )))}
     </ul>
   )
 }
 
+/** Somebody else's words that tried to give Kakite orders. They're only shown, as what they are. */
+function Warned({ says, words }: { says: string; words: string }) {
+  const [isShown, setIsShown] = useState(false)
+  return <li className="warned"><ShieldCheck className="yes" size={19} aria-hidden /><span>{says}</span><button type="button" aria-expanded={isShown} onClick={() => setIsShown(!isShown)}>{isShown ? 'Hide' : 'Show me'}</button>{isShown && <q dir="auto">{words}</q>}</li>
+}
+
 const WITHOUT = 'Do it without that app.'
+/** What it made or got out, when that isn't shown in its rows already. */
+const besideRows = (job: Job, all: Parameters<typeof madeIn>[1]) => (job.stands === 'going' || job.rows?.some(({ file }) => file) ? [] : madeIn(job, all))
 /** What can be pressed. The first one is what most people want then. */
 function Presses({ job, stays }: { job: Job; /** What else there is, where it's shown. */ stays?: ReactNode }) {
-  const { stands, question, needs, again, links = [], says } = job, { busy, say, stop, undo, goOn } = useDoes(job), { cards, files } = useThings(), made = stands === 'going' ? [] : madeIn(job, files)
+  const { stands, question, needs, again, links = [], next = [], says } = job, { busy, say, stop, undo, goOn } = useDoes(job), { cards, files } = useThings(), made = besideRows(job, files)
   const its = cards.filter(({ group, stands: how }) => group === job.id && (how === 'waiting' || how === 'not-sent'))
   return (
     <div className="gap">
@@ -84,10 +93,11 @@ function Presses({ job, stays }: { job: Job; /** What else there is, where it's 
       {its[0] && stands !== 'going' && <Go className="dark white" to={['home', its[0].id]}>{its.length > 1 ? `Look at the ${its.length}` : 'Look at it'}</Go>}
       {made[0] && <Go className="dark white" to={['library', made[0].id]}>{made.length === 1 ? 'See it' : 'See them'}</Go>}
       {again && <button type="button" className="dark white" disabled={busy} onClick={() => void goOn()}>{stands === 'stuck' && didOf(job).length ? 'Go on' : 'Try again'}</button>}
+      {next.map((one, i) => <button key={one} type="button" className={i || its[0] || made[0] ? 'dark' : 'dark white'} disabled={busy} onClick={() => void say(one)}>{one}</button>)}
       {isOpen(job) && <button type="button" className="dark" disabled={busy} onClick={() => void stop()}>Stop</button>}
       {!isOpen(job) && canUndo(job) && <button type="button" className="dark" disabled={busy} onClick={() => void undo()}><Undo2 size={16} aria-hidden />Undo</button>}
       {links.map(({ says: name, to }) => <a key={to} className="dark" href={to} target="_blank" rel="noreferrer">{name}</a>)}
-      {stands === 'done' && says && !didOf(job).length && <Copy className="dark" words={says} />}
+      {stands === 'done' && says && !job.rows && !didOf(job).length && <Copy className="dark" words={says} />}
       {stays}
     </div>
   )
@@ -104,7 +114,7 @@ export function JobIn({ id, done }: { id: string; done: () => void }) {
   const { jobs } = useThings(), { inView } = useShape(), { go } = useWhere(), job = jobs.find((one) => one.id === id), does = useDoes({ id })
   useEffect(() => inView(id), [id, inView])
   // It's ready for their yes. That's something to look at, so it opens by itself, once.
-  const { cards, files } = useThings(), made = job && job.stands !== 'going' ? madeIn(job, files) : [], ready = job && job.stands !== 'going' ? cards.find(({ group, stands }) => group === id && stands === 'waiting')?.id : undefined, open = useEffectEvent((card: string) => { if (opened.has(card)) return; opened.add(card); go(`/home/${card}`) })
+  const { cards, files } = useThings(), made = job ? besideRows(job, files) : [], ready = job && job.stands !== 'going' ? cards.find(({ group, stands }) => group === id && stands === 'waiting')?.id : undefined, open = useEffectEvent((card: string) => { if (opened.has(card)) return; opened.add(card); go(`/home/${card}`) })
   useEffect(() => { if (ready) open(ready) }, [ready])
   if (!job) return <div className="reply job"><p><span className="spinner" aria-hidden /> Thinking</p></div>
   const says = headOf(job)
@@ -113,6 +123,7 @@ export function JobIn({ id, done }: { id: string; done: () => void }) {
       <button type="button" className="away" aria-label="Close" onClick={done}><X size={19} aria-hidden /></button>
       <p><small>{job.asked}</small>{says && <>{job.stands === 'going' && <span className="spinner" aria-hidden />} {says}</>}</p>
       <Steps job={job} undo={(step) => void does.undo(step)} />
+      <Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />
       {made.length > 0 && <Thumbs files={made} />}
       {job.question?.more && <More more={job.question.more} />}
       <Presses job={job} />
@@ -122,7 +133,7 @@ export function JobIn({ id, done }: { id: string; done: () => void }) {
 
 /** Opened from Home or the Library. */
 export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
-  const { go } = useWhere(), does = useDoes(job), says = headOf(job), { asked, madeAt, stands } = job, { files } = useThings(), made = madeIn(job, files), making = stands === 'going' ? (job.steps.findLast((step) => step.stands === 'doing')?.makes ?? 0) : 0
+  const { go } = useWhere(), does = useDoes(job), says = headOf(job), { asked, madeAt, stands } = job, { files } = useThings(), made = job.rows?.some(({ file }) => file) ? [] : madeIn(job, files), making = stands === 'going' ? (job.steps.findLast((step) => step.stands === 'doing')?.makes ?? 0) : 0
   useInFront({ said: () => undefined, job: job.id })
   return (
     <>
@@ -130,7 +141,7 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
       <article className="letter" data-lit={stands === 'asking' ? '' : undefined}>
         <h1 dir="auto">{asked}</h1>
         <p className="soft">{dayOf(madeAt)} at {timeOf(madeAt)}</p>
-        <div className="says-so job"><div role="status">{says && <p><b>{says}</b></p>}<Steps job={job} undo={(step) => void does.undo(step)} />{job.question?.more && <More more={job.question.more} />}</div><Presses job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} /></div>
+        <div className="says-so job"><div role="status">{says && <p><b>{says}</b></p>}<Steps job={job} undo={(step) => void does.undo(step)} /><Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />{job.question?.more && <More more={job.question.more} />}</div><Presses job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} /></div>
       </article>
       {(made.length > 0 || making > 0) && (
         <section className="which made-here">

@@ -30,22 +30,56 @@ How you answer:
 - Say days and times the way people do: "tomorrow at 3", not a code.`
 
 /** How much of one answer goes to the brain. A mailbox can come back as a whole book. */
-const LONGEST = 14_000, DEEPEST = 8
-/** Cut a little, then more, until it fits. It always stays whole data, because our own code reads it too. */
-const CUTS = [{ letters: 1_800, row: 30 }, { letters: 700, row: 20 }, { letters: 250, row: 12 }, { letters: 100, row: 5 }]
-const EMPTY = ['', 'null', '[]', '{}'], CODED = /^[A-Za-z0-9+/_=-]{300,}$/
-function shortened(value: unknown, cut: (typeof CUTS)[number], deep = 0): unknown {
-  if (typeof value === 'string') return CODED.test(value) ? undefined : value.length > cut.letters ? `${value.slice(0, cut.letters)}… (${value.length - cut.letters} more letters)` : value || undefined
+const LONGEST = 24_000, DEEPEST = 8, LEAST_ROW = 160, LEAST = 40
+/** Letters nobody sees, which some emails are full of, and long empty stretches. */
+const NOTHING_THERE = /[\s\u034F\u00AD\u200B-\u200D\u2060\uFEFF]{3,}/g
+/** The whole of a picture or a file, written as letters. Nobody can read that. */
+const CODED = /^[A-Za-z0-9+/_=-]{300,}$/
+/** Where an app keeps its own codes. One this long isn't said again without a mistake, so it gets a short name here. */
+const A_CODES_NAME = /(?:^|_)(?:id|key|token|cursor)$|(?:Id|Key|Token|Cursor)$/, LONG_CODE = 60
+const EMPTY = ['', 'null', '[]', '{}']
+export type Codes = Record<string, string>
+function tidied(value: unknown, codes: Codes, name = '', deep = 0): unknown {
+  if (typeof value === 'string') {
+    if (value.length > LONG_CODE && A_CODES_NAME.test(name) && !/\s/.test(value)) {
+      const had = Object.entries(codes).find(([, is]) => is === value)?.[0], its = had ?? `code_${Object.keys(codes).length + 1}`
+      codes[its] = value
+      return its
+    }
+    return CODED.test(value) ? undefined : value.replaceAll(NOTHING_THERE, (gap) => (gap.includes('\n') ? '\n' : ' ')) || undefined
+  }
   if (typeof value !== 'object' || value === null) return value ?? undefined
   if (deep > DEEPEST) return undefined
-  if (Array.isArray(value)) { const some = value.slice(0, cut.row).map((one) => shortened(one, cut, deep + 1)).filter((one) => one !== undefined); return value.length > cut.row ? [...some, `… and ${value.length - cut.row} more`] : some }
-  const inside = Object.entries(value).map(([name, is]) => [name, shortened(is, cut, deep + 1)] as const).filter(([, is]) => is !== undefined && !EMPTY.includes(JSON.stringify(is)))
-  return Object.fromEntries(inside)
+  if (Array.isArray(value)) return value.map((one) => tidied(one, codes, name, deep + 1)).filter((one) => one !== undefined)
+  return Object.fromEntries(Object.entries(value).map(([key, is]) => [key, tidied(is, codes, key, deep + 1)] as const).filter(([, is]) => is !== undefined && !EMPTY.includes(JSON.stringify(is))))
 }
-export function forBrain(data: unknown) {
-  const all = CUTS.map((cut) => JSON.stringify(shortened(data, cut) ?? {}))
-  return all.find((one) => one.length <= LONGEST) ?? JSON.stringify({ too_much: all.at(-1)!.slice(0, LONGEST) })
+/** How far it goes down, a list not counted. */
+const insidesOf = (value: unknown): number => (typeof value !== 'object' || value === null ? 0 : Math.max(0, ...Object.values(value).map(insidesOf)) + (Array.isArray(value) ? 0 : 1))
+const sizeOf = (value: unknown) => JSON.stringify(value)?.length ?? 0
+/**
+ * As much of it as there's room for. What's said in a few letters stays whole: who, when, about what. Every row of a list gets the same.
+ * Of what's left a long text or a flat list, like what's attached, gets three shares, and what has more inside of itself gets one: there an app often says it all once more. It stays whole data, because our own code reads it too.
+ */
+function fitted(value: unknown, room: number): unknown {
+  if (sizeOf(value) <= room) return value
+  if (typeof value === 'string') { const most = Math.floor(room) - LEAST; return most < LEAST ? undefined : `${value.slice(0, most)}… (${value.length - most} more letters)` }
+  if (typeof value !== 'object' || value === null) return undefined
+  const isList = Array.isArray(value), many = isList ? value.length : 0, all = Object.entries(value).slice(0, isList ? Math.max(1, Math.floor(room / LEAST_ROW)) : undefined), more = isList ? many - all.length : 0
+  const parts = all.map(([name, is]) => ({ name, is, extra: isList ? 1 : name.length + 4, size: sizeOf(is), shares: !isList && insidesOf(is) > 1 ? 1 : 3 })).toSorted((a, b) => a.size / a.shares - b.size / b.shares), got = new Map<string, unknown>()
+  let left = room - 2 - (more ? LEAST : 0), shares = parts.reduce((sum, one) => sum + one.shares, 0)
+  for (const { name, is, extra, shares: its } of parts) {
+    const some = fitted(is, (left * its) / shares - extra)
+    shares -= its
+    if (some === undefined || EMPTY.includes(JSON.stringify(some))) continue
+    got.set(name, some)
+    left -= sizeOf(some) + extra
+  }
+  if (isList) return [...all.flatMap(([name]) => (got.has(name) ? [got.get(name)] : [])), ...(more ? [`… and ${more} more`] : [])]
+  return Object.fromEntries(all.flatMap(([name]) => (got.has(name) ? [[name, got.get(name)]] : [])))
 }
+/** What the brain hears of an app's answer. `codes` takes the long ones, and `realIn` puts them back where the app needs them. */
+export const forBrain = (data: unknown, codes: Codes) => JSON.stringify(fitted(tidied(data, codes), LONGEST) ?? {})
+export const realIn = <T>(value: T, codes: Codes): T => (typeof value === 'string' ? (Object.hasOwn(codes, value) ? codes[value] : value) : Array.isArray(value) ? value.map((one) => realIn(one, codes)) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([name, is]) => [name, realIn(is, codes)])) : value) as T
 
 /* ---------- what a person sees of it ---------- */
 
@@ -141,10 +175,11 @@ const isThere = (value: unknown): boolean => (Array.isArray(value) ? value.some(
 const THE_USUAL = ['primary', 'me', 'default']
 const shownAs = (value: unknown): string[] => (value === true ? ['Yes'] : value === false ? ['No'] : Array.isArray(value) ? value.flatMap(shownAs) : typeof value === 'object' && value !== null ? Object.values(value).flatMap(shownAs) : isThere(value) ? [String(value)] : [])
 /** Everything else that goes along, whole, so nothing on its way out is unseen. `shown`: the inputs that stand on the card already, exactly as they are. */
-export function detailsOf(args: Record<string, unknown>, shown: string[], zone: string, read: unknown[]): Detail[] {
+export function detailsOf(args: Record<string, unknown>, shown: string[], zone: string, read: unknown[], codes: Codes = {}): Detail[] {
   return Object.entries(args).filter(([name, value]) => !shown.includes(name) && isThere(value) && !THE_USUAL.includes(String(value))).map(([name, value]) => {
     const called = name.replaceAll(/([a-z])([A-Z])/g, '$1 $2').replaceAll(/[_.]+/g, ' ').toLowerCase()
-    return { name: called.charAt(0).toUpperCase() + called.slice(1), is: shownAs(value).map((one) => nameOf(one, read) ?? inWords(one, zone)).join(', ') }
+    const is = shownAs(value), names = is.map((one) => nameOf(one, read)), plain = names.length && names.every((one) => one !== undefined) ? called.replace(/ ids?$/, '') : called
+    return { name: plain.charAt(0).toUpperCase() + plain.slice(1), is: is.map((one, i) => names[i] ?? inWords(realIn(one, codes), zone)).join(', ') }
   })
 }
 

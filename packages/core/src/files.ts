@@ -36,6 +36,10 @@ export type MadeFile = {
   picture?: { wide: number; high: number }
   /** There's a version to print beside it. */
   prints?: boolean
+  /** It wasn't made here: it was attached to something in this app of theirs. */
+  outOf?: string
+  /** It's only here for what they asked, and goes away by itself then. */
+  until?: string
   madeAt: string
   gone?: boolean
 }
@@ -48,6 +52,8 @@ export const ToFiles = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('drop'), id }),
   /** Only this version goes. The one before it is there again. */
   z.strictObject({ do: z.literal('as before'), id }),
+  /** It came out of an app, and stays in Library from now on. */
+  z.strictObject({ do: z.literal('keep'), id }),
   /** With everything that went at the same moment. */
   z.strictObject({ do: z.literal('bring back'), id }),
 ])
@@ -67,6 +73,7 @@ export const fileNameOf = ({ name, kind }: Pick<MadeFile, 'name' | 'kind'>) => `
 /** What a device has to know to share or print one. Any other kind is just a file, and that's fine. */
 const TYPES: Record<string, string> = {
   pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint', odt: 'application/vnd.oasis.opendocument.text',
   csv: 'text/csv', txt: 'text/plain', md: 'text/markdown', rtf: 'application/rtf', ics: 'text/calendar', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', mp3: 'audio/mpeg', wav: 'audio/wav', mp4: 'video/mp4', zip: 'application/zip',
 }
 export const typeOf = (kind: string) => TYPES[kind] ?? 'application/octet-stream'
@@ -81,7 +88,7 @@ export const runsWhenOpened = (kind: string) => RUNS.has(kind)
 
 /** What stands in the list: the newest of each, and of those to pick from the first one until they've picked. */
 export function shownOf(all: MadeFile[]) {
-  const there = all.filter(({ gone }) => !gone), replaced = new Set(there.map(({ before }) => before)), hasPick = new Set(there.filter(({ picked }) => picked).map(({ job, step }) => `${job} ${step}`))
+  const there = all.filter(({ gone, until }) => !gone && !until), replaced = new Set(there.map(({ before }) => before)), hasPick = new Set(there.filter(({ picked }) => picked).map(({ job, step }) => `${job} ${step}`))
   return there.filter(({ id: its, number, picked, job, step }) => !replaced.has(its) && (number === undefined || (hasPick.has(`${job} ${step}`) ? picked : number === 1)))
 }
 /** All that they can pick from, when this is one of them. */

@@ -136,9 +136,11 @@ export const jobs = pgTable('jobs', {
   stands: text('stands').$type<JobStands>().notNull().default('going'),
   steps: jsonb('steps').$type<Step[]>().notNull().default([]),
   /** What a device shows beside the steps: its question, its answer, links, the app it needs. */
-  shows: jsonb('shows').$type<Pick<Job, 'question' | 'says' | 'links' | 'needs' | 'wants' | 'again' | 'movedTo'>>().notNull().default({}),
+  shows: jsonb('shows').$type<Pick<Job, 'question' | 'says' | 'links' | 'rows' | 'others' | 'next' | 'needs' | 'wants' | 'again' | 'movedTo'>>().notNull().default({}),
   /** The whole conversation with the brain, and what it read on the way. Private, and gone after a day. */
   heard: jsonb('heard').$type<Record<string, unknown>[]>().notNull().default([]),
+  /** An app's own codes that are too long to be said again without a mistake, by the short names we gave them here. */
+  codes: jsonb('codes').$type<Record<string, string>>().notNull().default({}),
   /** They said this meanwhile. It's told to the brain with the next step. */
   saidSince: text('said_since').array().notNull().default(sql`'{}'::text[]`),
   /** What a device has to do to put something back, by the step it belongs to. */
@@ -165,7 +167,7 @@ export const jobs = pgTable('jobs', {
   stoodAt: now('stood_at'),
 }, (t) => [uniqueIndex('jobs_owner_n').on(t.owner, t.n), index('jobs_open').on(t.stands).where(sql`${t.stands} in ('going', 'waits')`), index('jobs_halfway').on(t.heldUntil).where(sql`${t.stands} = 'stopped' and ${t.heldUntil} is not null`)])
 
-/** A file that was made for them. Its bytes lie beside it, so a list never carries them along. */
+/** A file that was made for them, or that was attached to something in an app of theirs. Its bytes lie beside it, so a list never carries them along. */
 export const files = pgTable('files', {
   id: uuid('id').primaryKey(),
   owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }),
@@ -187,6 +189,10 @@ export const files = pgTable('files', {
   wide: integer('wide'),
   high: integer('high'),
   prints: boolean('prints').notNull().default(false),
+  /** The app it was attached in. */
+  outOf: text('out_of'),
+  /** Then it goes away by itself, unless they keep it. */
+  until: when('until'),
   gone: boolean('gone').notNull().default(false),
   goneAt: when('gone_at'),
   madeAt: now('made_at'),

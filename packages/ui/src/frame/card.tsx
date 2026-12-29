@@ -1,6 +1,6 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
 import { asFault, type FaultCode } from '@kakite/core/faults'
-import { CHECKING_AFTER_MS, isGoing, isOld, isOver, isWaiting, LEAVES_AFTER_MS, type ToCards } from '@kakite/core/cards'
+import { CHECKING_AFTER_MS, couldBeSend, filledIn, gapSays, gapsIn, isGoing, isOld, isOver, isWaiting, leftOut, LEAVES_AFTER_MS, saidToCard, type ToCards } from '@kakite/core/cards'
 import { Check, ChevronLeft, ExternalLink, Pencil, Send, Trash2, Zap } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useIsElsewhere } from '../data/jobs.ts'
@@ -12,7 +12,7 @@ import { typeHere } from '../parts/focus.ts'
 import { More } from '../parts/more.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { useNote } from './note.tsx'
-import { useInFront, useSaysHow, useShape } from './shape-context.ts'
+import { useHint, useInFront, useSaysHow, useShape } from './shape-context.ts'
 import { Go } from './where.tsx'
 
 /** It changed under their finger. For so long nothing is sent, so they press what they've read. */
@@ -61,6 +61,10 @@ function whyNot(cards: MyCard[]) {
 }
 const isCutOff = (code: FaultCode) => code === 'cant-reach-us' || code === 'no-internet'
 const CHANGED = 'It changed a moment ago. Look at it once more.'
+/** An answer to what's open is short. Anything longer is something they want done with it. */
+const A_SHORT_ANSWER = 8, LEAVE = /^(?:please )?(?:leave|take) (?:it|that|this|that part|this part) out(?: please)?[.!]?$/i
+/** What's still open stands out, as a question. */
+const Words = ({ words, gaps }: { words: string; gaps: string[] }) => (gaps.length ? words.split(/(\[[^[\]\n]+\])/).map((part, i) => (gaps.includes(part) ? <mark key={i}>{part.slice(1, -1)}</mark> : part)) : words)
 
 /** Moves on by itself, and quickly while something counts. */
 function useNow(isMoving: boolean) {
@@ -123,7 +127,7 @@ function useEscape(isOn: boolean, back: () => void) {
 
 export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library' }) {
   const { id, print, words, about, app, account, link, stands, more, fixed } = card
-  const does = useDoes([card]), { busy } = does, now = useNow(isGoing(card))
+  const does = useDoes([card]), { busy } = does, now = useNow(isGoing(card)), tell = useNote(), { sign } = useShape()
   const [changing, setChanging] = useState<string>()
   const isElsewhere = useIsElsewhere(card.here?.device)
   /** What they've seen, and whether other words came from another device since. */
@@ -132,12 +136,20 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
   if (saw.print !== print) { const isOther = words !== mine; setSaw({ print, words, isOther }); setRests(isOther) }
   useEffect(() => { if (!rests) return; const timer = setTimeout(() => setRests(false), RESTS_MS); return () => clearTimeout(timer) }, [rests])
 
-  const waits = isWaiting(card), isAsked = waits && changing === undefined, old = isOld(card, now) || does.isFromBefore, yes = () => { if (!rests && !busy) void does.yes([card], old) }
+  const waits = isWaiting(card), isAsked = waits && changing === undefined, gaps = waits ? gapsIn(card) : [], [gap] = isAsked ? gaps : [], without = gap && leftOut(words, gap), old = isOld(card, now) || does.isFromBefore, yes = () => { if (!rests && !busy && !gap) void does.yes([card], old) }
   const change = (to: string) => does.act({ do: 'change', id, print, words: to })
   /** Only what they typed themselves needs no second look. It stays there until it's really saved. */
   const keep = async () => { const to = changing?.trim(); if (to && to !== words) { setMine(to); if (!(await change(to))) return } setChanging(undefined) }
+  /** What was open is filled in, or left out. It's theirs, so it needs no second look. */
+  const put = async (to: string, says: string) => {
+    setMine(to)
+    const [now_] = (await change(to)) ?? []
+    if (now_) tell({ words: says, undo: () => { setMine(words); void does.act({ do: 'change', id, print: now_.print, words }) } })
+  }
+  const fill = (said: string) => { if (gap && said.trim()) void put(filledIn(words, gap, said), 'It’s in') }, leave = () => { if (without) void put(without, 'Left out') }
   useEscape(stands === 'counting', () => void does.back())
-  useSaysHow(isAsked && card.does === SENDS)
+  useSaysHow(isAsked && !gap && card.does === SENDS)
+  useHint(gap && gapSays(gap))
   useInFront({
     said(what) {
       if (what === 'hold') { does.hold(); return undefined }
@@ -145,10 +157,12 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       if (!waits) return whyNot([card])
       if (what === 'back') return 'Nothing’s going out.'
       if (!isAsked) return 'Keep your change first.'
+      if (what === 'send' && gap) return `${gapSays(gap)} Tell me that first, or leave it out.`
       if (what === 'send' && rests) return CHANGED
       if (what === 'send') yes(); else void does.drop(card)
       return ''
     },
+    ...(gap && { heard: (said: string) => { if (saidToCard(said) || couldBeSend(said) || said.trim().split(/\s+/).length > A_SHORT_ANSWER) return undefined; if (LEAVE.test(said.trim()) && without) leave(); else fill(said); return '' } }),
     ...(isOver(card) && { over: true }), ...(stands === 'counting' && { counts: true }),
     ...(isAsked && { seen: print }), ...(isAsked && !fixed && { card: { words, change: async (to) => { if (!(await change(to))) throw new Error('not changed') } } }),
   })
@@ -160,7 +174,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         <Head card={card} />
         {about && card.to.length > 0 && <h2 className="about-line">{about}</h2>}
         {changing === undefined
-          ? <p className="exact" dir="auto">{words}</p>
+          ? <p className="exact" dir="auto"><Words words={words} gaps={gaps} /></p>
           : <textarea className="exact" aria-label="Change it" value={changing} ref={typeHere} onChange={(typed) => setChanging(typed.target.value)} onKeyDown={(press) => { if (press.key === 'Escape') { press.preventDefault(); setChanging(undefined) } if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) void keep() }} />}
         {more && <More more={more} />}
         {saw.isOther && waits && <p className="soft">{changing === undefined ? 'This changed a moment ago. It’s the new one.' : 'It changed somewhere else meanwhile. Your words are still here.'}</p>}
@@ -168,9 +182,15 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         {isAsked && old && <p className="soft">You wrote this {onDay(card.changedAt)}. Still {isSend(card) ? 'send' : 'do'} it?</p>}
         {stands === 'not-sent' && changing === undefined && <Says><b>{standsLine(card)}</b></Says>}
         {changing !== undefined && <div className="gap">{waits && <Button busy={busy} onClick={() => void keep()}>Keep this</Button>}<Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></div>}
+        {gap && (
+          <Says more={<>
+            <button type="button" className="dark white" disabled={busy} onClick={() => sign({ says: gapSays(gap), got: fill })}>Sign it</button>
+            {without && <button type="button" className="dark" disabled={busy} onClick={leave}>Leave that part out</button>}
+          </>}><b>{gapSays(gap)}</b> Nobody told me, so I left it open.{gaps.length > 1 && ` ${gaps.length === 2 ? 'One' : gaps.length - 1} more after that.`}</Says>
+        )}
         {isAsked && (
           <div className="gap">
-            <Button busy={busy} disabled={rests} onClick={yes}>{isSend(card) ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{stands === 'not-sent' ? `${card.does} again` : card.does}</Button>
+            <Button busy={busy} disabled={rests || Boolean(gap)} onClick={yes}>{isSend(card) ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{stands === 'not-sent' ? `${card.does} again` : card.does}</Button>
             {!fixed && <Button look="plain" onClick={() => setChanging(words)}><Pencil size={19} aria-hidden />Change it</Button>}
             <Button look="round" aria-label="Throw it away" onClick={() => void does.drop(card)}><Trash2 size={20} aria-hidden /></Button>
           </div>
@@ -228,7 +248,7 @@ function Counting({ cards, now, back }: { cards: MyCard[]; now: number; back: ()
 
 export function CardsOpen({ cards }: { cards: MyCard[] }) {
   const does = useDoes(cards), counting = cards.filter(({ stands }) => stands === 'counting'), now = useNow(cards.some(isGoing))
-  const [off, setOff] = useState<string[]>([]), waits = cards.filter(isWaiting), picked = waits.filter(({ id }) => !off.includes(id))
+  const [off, setOff] = useState<string[]>([]), waits = cards.filter(isWaiting), picked = waits.filter((card) => !off.includes(card.id) && !gapsIn(card).length)
   /** Exactly these, as they were read. When one changes under their finger, it has to be looked at again. */
   const prints = waits.map(({ print }) => print).join(), [saw, setSaw] = useState(prints), [rests, setRests] = useState(false)
   if (saw !== prints) { setSaw(prints); setRests(true) }
@@ -258,15 +278,15 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
         <h1>{isGoingOut ? 'On their way' : !waits.length ? 'That’s all of them' : waits.length < cards.length ? `${inWords(waits.length)} still wait${waits.length === 1 ? 's' : ''}` : `${inWords(waits.length)} things go out. All of them?`}</h1>
         <ul className="several">
           {cards.map((card) => {
-            const isPicked = !off.includes(card.id), { id } = card, waiting = isWaiting(card)
+            const { id } = card, waiting = isWaiting(card), gaps = waiting ? gapsIn(card) : [], isPicked = !off.includes(id) && !gaps.length
             return (
               <li key={id}>
                 <label>
                   <CardMark card={card} />
-                  <span><ForWhom card={card} />{card.about && card.to.length > 0 && <b className="about">{card.about}</b>}<span className="exact" dir="auto">{card.words}</span>{card.more && <More more={card.more} />}{(!waiting || card.stands === 'not-sent') && <small>{standsLine(card, now)}</small>}{waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}</span>
-                  {waiting && <input type="checkbox" checked={isPicked} onChange={() => setOff(isPicked ? [...off, id] : off.filter((one) => one !== id))} />}
+                  <span><ForWhom card={card} />{card.about && card.to.length > 0 && <b className="about">{card.about}</b>}<span className="exact" dir="auto"><Words words={card.words} gaps={gaps} /></span>{card.more && <More more={card.more} />}{(!waiting || card.stands === 'not-sent') && <small>{standsLine(card, now)}</small>}{waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}</span>
+                  {waiting && <input type="checkbox" checked={isPicked} disabled={gaps.length > 0} onChange={() => setOff(isPicked ? [...off, id] : off.filter((one) => one !== id))} />}
                 </label>
-                <Go className="link" to={['home', id, 'only']}>{waiting ? 'Change it' : 'Open'}</Go>
+                <Go className="link" to={['home', id, 'only']}>{gaps.length ? 'Fill it in first' : waiting ? 'Change it' : 'Open'}</Go>
               </li>
             )
           })}

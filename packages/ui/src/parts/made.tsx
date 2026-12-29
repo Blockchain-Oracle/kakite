@@ -11,7 +11,9 @@ export function Look({ file: { id, kind, picture }, says = '' }: { file: MadeFil
   return <img className="look" src={addressOf(id, 'picture')} alt={says} width={picture.wide} height={picture.high} decoding="async" loading="lazy" draggable={false} />
 }
 
-export const madeLine = (file: MadeFile, all: MadeFile[]) => { const { length } = choicesOf(file, all); return length > 1 && !file.picked ? `${length} to pick from` : `${whatIs(file.kind)}, made by Kakite` }
+/** Where it comes from. What was attached somewhere wasn't made here. */
+export const fromWhere = ({ kind, outOf }: Pick<MadeFile, 'kind' | 'outOf'>) => `${whatIs(kind)}, ${outOf ? `from ${outOf}` : 'made by Kakite'}`
+export const madeLine = (file: MadeFile, all: MadeFile[]) => { const { length } = choicesOf(file, all); return length > 1 && !file.picked ? `${length} to pick from` : fromWhere(file) }
 
 export const MadeLine = ({ file, all, end }: { file: MadeFile; all: MadeFile[]; end?: React.ReactNode }) => (
   <Go className="item" to={['library', file.id]}>
