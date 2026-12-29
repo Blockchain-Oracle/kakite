@@ -57,6 +57,11 @@ func forgetPlaces() {
 
 /* ---- in ---- */
 
+/// A line break in there can start whatever stands in that line. Only makes it more careful: a page still goes everywhere else.
+private let terminals: Set<String> = ["com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "co.zeit.hyper", "org.tabby"]
+/// An editor for programs has one in its own window, and calls it that.
+private func isTerminal(_ place: Place) -> Bool { terminals.contains(NSRunningApplication(processIdentifier: place.app)?.bundleIdentifier ?? "") || place.label.hasPrefix("Terminal ") }
+
 /// Only touched on `line`.
 nonisolated(unsafe) private var lastPage: (place: Place, before: Inside, after: Inside)?
 
@@ -87,6 +92,10 @@ func putPage(_ page: Page) -> PageIn {
     if now.cursor == .password { return PageIn(landed: .password, app: name) }
     if !page.here { guard let was, isStill(was, now) else { return PageIn(landed: .elsewhere, app: name) } }
     if now.cursor == .nowhere { return PageIn(landed: .nowhere, app: name) }
+    if isTerminal(now), page.words.contains(where: \.isNewline) {
+      onMain { copy(whole) }
+      return PageIn(landed: .notTaken, app: name)
+    }
     guard isKeyboardTheirs(), line.sync(execute: { isBehindSelection(in: now) }) else { return PageIn(landed: .nowhere, app: name) }
 
     let (before, below) = line.sync { (inside(now.focused), isBehindWords(in: now.focused)) }

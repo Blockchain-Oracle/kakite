@@ -76,7 +76,7 @@ export const whatIs = (kind: string) => CALLED[kind] ?? (isPicture(kind) ? 'A pi
 export const isPicture = (kind: string) => typeOf(kind).startsWith('image/')
 
 /** These do something when they're opened, and some have it hidden inside. This list only ever makes it more careful: they're shown in their folder instead of opened, and none is made after reading what others wrote. */
-const RUNS = new Set(['app', 'exe', 'com', 'msi', 'bat', 'cmd', 'ps1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'hta', 'scr', 'cpl', 'reg', 'lnk', 'url', 'jar', 'sh', 'bash', 'zsh', 'csh', 'command', 'tool', 'pkg', 'dmg', 'iso', 'deb', 'rpm', 'apk', 'ipa', 'scpt', 'applescript', 'workflow', 'action', 'shortcut', 'terminal', 'webloc', 'inetloc', 'fileloc', 'py', 'pyw', 'rb', 'pl', 'php', 'docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'pptm', 'potm', 'ppsm', 'ppam', 'html', 'htm', 'xhtml', 'mhtml', 'svg', 'mobileconfig', 'plist', 'desktop'])
+const RUNS = new Set(['app', 'exe', 'com', 'msi', 'bat', 'cmd', 'ps1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'hta', 'scr', 'cpl', 'reg', 'lnk', 'url', 'jar', 'sh', 'bash', 'zsh', 'csh', 'command', 'tool', 'pkg', 'dmg', 'iso', 'deb', 'rpm', 'apk', 'ipa', 'scpt', 'applescript', 'workflow', 'action', 'shortcut', 'terminal', 'webloc', 'inetloc', 'fileloc', 'py', 'pyw', 'rb', 'pl', 'php', 'docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'xls', 'xlsb', 'xla', 'xlm', 'slk', 'iqy', 'pptm', 'potm', 'ppsm', 'ppam', 'html', 'htm', 'xhtml', 'mht', 'mhtml', 'mpkg', 'ftploc', 'svg', 'mobileconfig', 'plist', 'desktop'])
 export const runsWhenOpened = (kind: string) => RUNS.has(kind)
 
 /** What stands in the list: the newest of each, and of those to pick from the first one until they've picked. */

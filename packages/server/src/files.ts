@@ -41,13 +41,13 @@ export const filesOf = (person: string) => ({
     if (!row?.bytes) throw new Fault('not-yours')
     return { file: asFile(row.file), bytes: row.bytes }
   },
-  /** Those of one job, or the newest of all. */
-  async some({ job, most }: { job?: string; most: number }) {
-    return (await db().select().from(files).where(and(theirs(person), ...(job ? [eq(files.job, job)] : []))).orderBy(desc(files.madeAt)).limit(most)).map(asFile)
+  /** Those of one job, exactly these, or the newest of all. */
+  async some({ job, ids, most }: { job?: string; ids?: string[]; most: number }) {
+    return (await db().select().from(files).where(and(theirs(person), ...(job ? [eq(files.job, job)] : []), ...(ids ? [inArray(files.id, ids)] : []))).orderBy(desc(files.madeAt)).limit(most)).map(asFile)
   },
   /** How much more fits. What was thrown away a moment ago can still come back, so it counts. */
   async room() {
-    const [row] = await db().select({ size: sql<number>`coalesce(sum(${files.size}), 0)::float8` }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(eq(files.owner, person))
+    const [row] = await db().select({ size: sql<number>`coalesce(sum(${files.size} + coalesce(length(${fileBytes.picture}), 0) + coalesce(length(${fileBytes.print}), 0)), 0)::float8` }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(eq(files.owner, person))
     return MOST_FILES_BYTES - (row?.size ?? 0)
   },
 })

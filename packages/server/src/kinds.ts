@@ -101,17 +101,21 @@ function isAlone(id: unknown, read: unknown[]) {
   return seen.length > 0 && !seen.flatMap((one) => Object.entries(one).filter(([key]) => OTHERS_IN_IT.test(key))).some(([, is]) => (Array.isArray(is) ? is.some((one) => !isSelf(one) && isFilled(one)) : isFilled(is)))
 }
 
-const AN_ADDRESS = /^(?:url|uri|link|href|website|webhook|endpoint|domain)$|_(?:url|uri|link)$|(?:Url|Uri|Link)$/i, A_PAGE = /https?:\/\/[^\s"'<>()[\]]+/gi
+const AN_ADDRESS = /^(?:url|uri|link|href|website|webhook|endpoint|domain)$|_(?:url|uri|link)$|(?:Url|Uri|Link)$/i, A_PAGE = /https?:\/\/[^\s"'<>()[\]]+|(?<![\w@./-])(?:www\.[^\s"'<>()[\]]+|(?:[\p{L}\d-]+\.)+\p{L}{2,}(?::\d+)?[/?#][^\s"'<>()[\]]+)/giu
 /** Every text in it, however deep, with the name it's under. */
 function* texts(value: unknown, name = ''): Generator<[string, string]> {
   if (typeof value === 'string') yield [name, value]
   else if (typeof value === 'object' && value !== null) for (const [key, inside] of Object.entries(value)) yield* texts(inside, Array.isArray(value) ? name : key)
 }
-/** The addresses of pages in a text, without the full stop behind one. */
+/** The addresses of pages in a text, without the full stop behind one. "site.com/page" is one too: many apps make a link of that. */
 export const pagesIn = (text: string) => [...text.matchAll(A_PAGE)].map(([page]) => page.replace(/[.,;:!?]+$/, ''))
+/** "site.com", with nothing behind it. A private word fits in front of the dot as well. */
+export const namesASite = (text: string) => [...text.matchAll(/(?<![\w@./-])(?:[\p{L}\d-]+\.)+\p{L}{2,}(?![\w-])/giu)].map(([name]) => name)
+/** Somebody else gave it, exactly like this. With or without what stands in front of it. */
+export const isGiven = (page: string, known: string) => known.includes(page.replace(/^(?:https?:\/\/(?:www\.)?|www\.|mailto:|tel:)/i, ''))
 /** An address made up on the way can carry private words out, even by "reading", or by a picture that's only looked at. */
 export const isMadeUp = (args: Record<string, unknown>, { known, hasRead }: Pick<Around, 'known' | 'hasRead'>) =>
-  [...texts(args)].some(([name, text]) => (AN_ADDRESS.test(name) && text !== '' && !known.includes(text)) || (hasRead && pagesIn(text).some((page) => !known.includes(page))))
+  [...texts(args)].some(([name, text]) => (AN_ADDRESS.test(name) && text !== '' && !known.includes(text)) || (hasRead && pagesIn(text).some((page) => !isGiven(page, known))))
 
 const NAMES_A_PLACE = /^(?:[a-z][a-z\d+.-]*:|[^\s/?#]+\.[^\s/?#.]+\.?(?:[/?#:]|$)|[^\s/?#]+\/)/i
 /** What a browser goes to when it stands in its bar, instead of looking it up. Without "https" too, and a private word fits behind it. */

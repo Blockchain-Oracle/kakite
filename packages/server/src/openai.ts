@@ -88,11 +88,17 @@ export type Item = Record<string, unknown> & { type?: string }
 export type Tool = Record<string, unknown> & { type: string }
 /** Looking something up on the web. From the price page, 28 December 2026: 10 dollars for a thousand. */
 const A_SEARCH_MICROS = 10_000
+/** Tokens, on a good day. */
+const WRITES_A_SECOND = 100
 const Round = z.object({ status: z.string(), output: z.array(z.looseObject({ type: z.string() })), usage: Answer.shape.usage })
 
 export async function think({ model, input, tools, person, most, signal, cost, shape }: { model: Model; input: Item[]; tools: Tool[]; person: string; most: number; signal: AbortSignal; cost: (micros: number) => void; /** What its last words have to look like, when our own code reads them. */ shape?: { name: string; schema: Record<string, unknown> } }): Promise<Item[]> {
   const body = JSON.stringify({ model, store: false, include: ['reasoning.encrypted_content'], reasoning: { effort: 'low' }, max_output_tokens: most, safety_identifier: nameless(person), prompt_cache_key: nameless(person), input, tools, ...(shape && { text: { format: { type: 'json_schema', strict: true, ...shape } } }) })
-  const whole = Round.safeParse(await (await send(body, signal)).json().catch(() => undefined))
+  const began = Date.now(), whole = await send(body, signal).then(async (got) => Round.safeParse(await got.json().catch((error: unknown) => { if (signal.aborted) throw error; return undefined }))).catch((error: unknown) => {
+    // Broken off halfway, nobody says what it cost. So it's counted as what can have been written by then.
+    if (signal.aborted) cost(atMost(model, 0, Math.min(most, Math.ceil(((Date.now() - began) / 1_000) * WRITES_A_SECOND))))
+    throw error
+  })
   if (!whole.success) throw new Fault('openai-down', said('unexpected answer'))
   const { status, output, usage } = whole.data
   cost(costOf(model, usage) + A_SEARCH_MICROS * output.filter(({ type }) => type === 'web_search_call').length)

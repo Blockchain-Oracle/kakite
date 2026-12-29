@@ -1,6 +1,7 @@
 // The one way to a person's connected apps: which they are, whose account it is there, whether it works, and what may just be done in it.
 // We keep this list ourselves. The service that carries them forgets one that broke, and then nobody could say so.
 import { createHash, randomBytes } from 'node:crypto'
+import { setTimeout as after } from 'node:timers/promises'
 import { CAME_BACK, MOST_USES, type Answered, type App, type MayDo, type ToApps } from '@kakite/core/apps'
 import { asFault, Fault } from '@kakite/core/faults'
 import { fileNameOf, typeOf } from '@kakite/core/files'
@@ -126,11 +127,15 @@ async function withFiles(person: string, name: string, args: Record<string, unkn
   return { ...args, ...Object.fromEntries(brought) }
 }
 
+/** Bringing them there has its own time. A card would say "I'm not sure" before the app was even asked, and then they'd send it twice. */
+const BRINGS_WITHIN_MS = 30_000
+const inTime = <T>(work: Promise<T>) => Promise.race([work, after(BRINGS_WITHIN_MS, undefined, { ref: false }).then((): never => { throw new Fault('apps-down') })])
+
 /** Does it, with exactly this account. When they turn out to be signed out there, that's written down at once. */
 export async function runIn(person: string, one: Connected, name: string, args: Record<string, unknown>): Promise<Ran> {
   let given = args
   // Nothing was begun yet, so it's certain that nothing happened.
-  if (!one.isOwn) try { given = await withFiles(person, name, args) } catch (error) { return { worked: false, why: asFault(error).code === 'not-yours' ? 'That file isn’t there any more.' : asFault(error).says, certain: true } }
+  if (!one.isOwn) try { given = await inTime(withFiles(person, name, args)) } catch (error) { return { worked: false, why: asFault(error).code === 'not-yours' ? 'That file isn’t there any more.' : asFault(error).says, certain: true } }
   const ran = one.isOwn ? await runOwn(one, name, args) : one.account ? await run({ there: one.there, app: one.app, account: one.account }, name, given) : { worked: false as const, why: 'That app isn’t connected.', certain: true, broken: true }
   if (!ran.worked && ran.broken) await itIsBroken(one.id, one.account)
   return ran

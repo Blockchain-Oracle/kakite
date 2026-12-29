@@ -28,8 +28,13 @@ async function saveIn(folder: string, { name, kind, bytes }: InHand): Promise<st
 }
 /** Where everything they get lands. When they've told the Mac that Kakite may not go there, it has a folder of its own. */
 const saveForThem = (file: InHand) => saveIn(app.getPath('downloads'), file).catch(() => saveIn(join(app.getPath('home'), 'Kakite'), file))
-/** Only to hand it on. The Mac clears this place by itself. */
-const saveForNow = (file: InHand) => saveIn(join(app.getPath('temp'), 'Kakite', file.id), file)
+/** Only to hand it on, so it keeps its plain name however often. What's in one never changes. The Mac clears this place by itself. */
+async function saveForNow(file: InHand): Promise<string> {
+  const folder = join(app.getPath('temp'), 'Kakite', file.id), path = join(folder, fileNameOf(file))
+  await mkdir(folder, { recursive: true })
+  await writeFile(path, Buffer.from(file.bytes))
+  return path
+}
 
 function checked(file: InHand): InHand {
   if (!/^[0-9a-f-]{36}$/.test(file.id) || !A_KIND.test(file.kind)) throw new Error('not a file of ours')
@@ -39,9 +44,9 @@ function checked(file: InHand): InHand {
 export async function openFile(file: InHand): Promise<'opened' | 'shown'> {
   const { id, kind } = checked(file), had = kept().files?.[id], path = had && existsSync(had) ? had : await saveForThem(file)
   if (path !== had) keep({ files: Object.fromEntries([...Object.entries(kept().files ?? {}).filter(([its]) => its !== id), [id, path]].slice(-MOST_REMEMBERED)) })
-  // The Mac asks before it runs something that has this on it, as it does with everything from the web.
-  if (runsWhenOpened(kind)) await promisify(execFile)('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0083;${Math.floor(Date.now() / 1_000).toString(16)};Kakite;`, path])
-  else if (!(await shell.openPath(path))) return 'opened'
+  // Like everything from the web. The Mac passes it on to what's inside a zip, and asks before it runs something that has it.
+  await promisify(execFile)('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0083;${Math.floor(Date.now() / 1_000).toString(16)};Kakite;`, path]).catch((error: unknown) => { if (runsWhenOpened(kind)) throw error })
+  if (!runsWhenOpened(kind) && !(await shell.openPath(path))) return 'opened'
   // Or there's no app here that opens it.
   shell.showItemInFolder(path)
   return 'shown'

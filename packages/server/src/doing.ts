@@ -7,6 +7,7 @@ import { asFault, Fault, whoseIs } from '@kakite/core/faults'
 import { fileNameOf, MOST_FILES_AT_ONCE, MOST_GIVEN, runsWhenOpened } from '@kakite/core/files'
 import { DEVICE_ANSWERS_WITHIN_MS, MOST_ASKED, saysYes, type Link, type Step, type Wanted } from '@kakite/core/jobs'
 import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
+import { leadsTo } from '@kakite/core/page'
 import { lettersOf, MOST_WRITES, NOT_IN_A_PAGE } from '@kakite/core/pressing'
 import { bareName, MOST_NAME, newNote, newThing, nextOf, type Body, type Change as OneChange, type Kind } from '@kakite/core/things'
 import { MOST_HOW } from '@kakite/core/ways'
@@ -24,7 +25,8 @@ import { cards, jobs, people, things } from './db/schema.ts'
 import { dropFiles, filesOf, keepFiles, newFile, type ToKeep } from './files.ts'
 import { answerIn, citedIn, detailsOf, forBrain, HOW, linkIn, momentThere, nowThere, ownIn, plainName, readersOf } from './job-words.ts'
 import { answer, endsAs, FREE, inTurn, IS_BACK, isCall, LATER, NOT_AN_ORDER, notDone, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, type Call, type Change, type Row } from './jobs.ts'
-import { isAddress, isFilled, isMadeUp, may, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
+import { leadsOut } from './inside.ts'
+import { isAddress, isFilled, isGiven, isMadeUp, may, namesASite, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take, type Asker } from './limits.ts'
 import { make, type Given, type Made } from './making.ts'
 import { think, type Item, type Tool } from './openai.ts'
@@ -98,8 +100,15 @@ const argsOf = ({ arguments: said }: Call): Record<string, unknown> => { try { r
 const readIn = (heard: Item[]) => heard.flatMap(({ type, output }) => { if (type !== 'function_call_output' || typeof output !== 'string') return []; try { return [JSON.parse(output) as unknown] } catch { return [] } })
 /** The words of something that was said. A picture beside them has none. */
 const wordsOf = ({ content }: Item) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((part: { text?: string }) => part.text ?? '').join('\n') : '')
+/** What they said when they were asked something. */
+const answeredIn = (heard: Item[]) => readIn(heard).flatMap((one) => { const { they_said: words } = (one ?? {}) as { they_said?: unknown }; return typeof words === 'string' ? [words] : [] })
 /** Only what they said themselves. What was selected or on their screen came along with it, and others may have written that. */
-const saidIn = (heard: Item[]) => heard.filter(({ role }) => role === 'user').map(wordsOf).filter((words) => !words.includes(NOT_AN_ORDER)).join('\n')
+const saidIn = (heard: Item[]) => [...heard.filter(({ role }) => role === 'user').map(wordsOf).filter((words) => !words.includes(NOT_AN_ORDER)), ...answeredIn(heard)].join('\n')
+/** Every word that came from somewhere else. What it wrote itself comes back to it as well: in its own steps, in the name of a file. That gives nobody an address. */
+function givenIn(heard: Item[]) {
+  const its = new Set(heard.filter(isCall).filter(({ name }) => isOwn(name) && !LOOKS.includes(name)).map(({ call_id: id }) => id))
+  return [...heard.flatMap((item) => (item.type === 'function_call_output' ? (its.has(String(item.call_id)) || typeof item.output !== 'string' ? [] : [item.output]) : item.role === 'user' ? [wordsOf(item)] : [])), ...answeredIn(heard), ...citedIn(heard)]
+}
 /** This list only makes it more careful. One that isn't on it is told apart by the computer itself. */
 const BROWSERS = /safari|chrom|firefox|edge|brave|opera|vivaldi|arc|zen|orion|duckduckgo|browser|atlas|comet|dia|internet|web/i
 const isSaid = (words: string, said: string) => lettersOf(said).includes(lettersOf(words.replace(/^https?:\/\/(?:www\.)?/i, '')))
@@ -227,7 +236,7 @@ class Working {
     if (this.row.saidSince.length) await this.save((now) => ({ heard: [...now.heard, ...now.saidSince.map((words) => ({ role: 'user', content: this.texts.hide(words) }))], saidSince: [] }))
     return this.paid(A_ROUND_MICROS, async (cost) => {
       const [rules, tools] = await Promise.all([this.rules(), this.tools()]), told = this.heard
-      const output = await think({ model: BRAIN, input: [{ role: 'developer', content: rules }, ...told.map((item) => (item.role === 'user' ? { ...item, content: this.hidden(item.content) } : item))], tools, person: this.row.owner, most: MOST_WRITTEN, signal: AbortSignal.timeout(THINKS_WITHIN_MS), cost })
+      const output = await think({ model: BRAIN, input: [{ role: 'developer', content: rules }, ...told.map((item) => (item.role === 'user' || item.role === 'developer' ? { ...item, content: this.hidden(item.content) } : item))], tools, person: this.row.owner, most: MOST_WRITTEN, signal: AbortSignal.timeout(THINKS_WITHIN_MS), cost })
       const isEnd = !output.some(isCall), { says, links } = answerIn(output), { micros: more, ms } = this.unsaved
       await this.save((now) => ({
         heard: [...now.heard, ...output], rounds: now.rounds + 1, micros: now.micros + more, tookMs: now.tookMs + ms + Date.now() - began,
@@ -281,7 +290,7 @@ class Working {
   /** One question, to one who knows nothing else. It can't be sent to an address that nobody gave: that would be a way out again. */
   private async onTheWeb(question: string) {
     const { known } = this.around()
-    if (pagesIn(question).some((page) => !known.includes(page))) return { not_done: 'Nobody gave you that address. Ask it in words.' }
+    if ([...pagesIn(question), ...namesASite(question)].some((page) => !isGiven(page, known))) return { not_done: 'Nobody gave you that address. Ask it in words.' }
     try {
       const { says, links } = answerIn(await this.pay((cost) => think({ model: BRAIN, input: [{ role: 'developer', content: HOW_TO_LOOK }, { role: 'user', content: question }], tools: [this.web()], person: this.row.owner, most: MOST_WRITTEN, signal: AbortSignal.timeout(THINKS_WITHIN_MS), cost })))
       this.pages = [...links, ...this.pages].filter(({ to }, i, all) => all.findIndex((one) => one.to === to) === i)
@@ -291,8 +300,10 @@ class Working {
   /** It has read something that isn't from them. A page on the web counts too: anybody can have written that. */
   private get hasRead() { return this.row.readOthers || this.heard.some(({ type }) => type === 'web_search_call') }
   private around(): Around {
-    return { read: readIn(this.heard), hasRead: this.hasRead, known: this.heard.filter(({ type, role }) => type !== 'message' && role !== 'assistant').map(({ output, content }) => `${typeof output === 'string' ? output : ''} ${wordsOf({ content })}`).concat(citedIn(this.heard)).join('\n') }
+    return { read: readIn(this.heard), hasRead: this.hasRead, known: [...givenIn(this.heard), ...this.row.steps.flatMap(({ link }) => link ?? [])].join('\n') }
   }
+  /** It has read what others wrote, and now there's an address in its words that nobody gave. */
+  private isStrange(words: string) { const { known, hasRead } = this.around(); return hasRead && pagesIn(words).some((page) => !isGiven(page, known)) }
 
   /** Says if it can go on. It can't while somebody has to answer first. */
   private async change(call: Call): Promise<boolean> {
@@ -311,9 +322,13 @@ class Working {
     if (kind.is === 'reads' && way === 'card') return back(NOBODY_GAVE_IT)
     const allows = taken.length ? 'always' : this.allows(plan, way)
     if (allows === 'never') return back({ not_allowed: `They told you never to do things like this in ${at.name}. It has NOT happened.`, note: 'They can change that under Apps.' })
-    if (way === 'card') { await this.card(call, args, kind, at, shown, allows === 'always'); return true }
+    // They see its name, and never our code for it.
+    const goAlong = await this.filesFor(plan.action, args)
+    if (!goAlong) return back({ did_not_work: 'That file isn’t there. Find its id with their_notes.' })
+    const read = [...goAlong, ...this.around().read]
+    if (way === 'card') { await this.card(call, args, plan, shown, allows === 'always', read); return true }
     if (allows === 'ask') {
-      const theySay = await this.mayI(call, `Shall I do this in ${at.name}? ${says}`, 'Do it', detailsOf(this.filled(args), [], this.row.from.zone, this.around().read))
+      const theySay = await this.mayI(call, `Shall I do this in ${at.name}? ${says}`, 'Do it', detailsOf(this.filled(args), [], this.row.from.zone, read))
       if (theySay === 'asked') return false
       if (theySay === 'no') return true
     }
@@ -333,8 +348,8 @@ class Working {
   private filled = <T>(value: T): T => (typeof value === 'string' ? this.texts.fill(value) : Array.isArray(value) ? value.map(this.filled) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([name, is]) => [name, this.filled(is)])) : value) as T
 
   /** What others will see. The card shows what really goes to the app, whole, and not what the brain says about it. The step, the card and the answer are saved together, and only while it goes on: after Stop nothing can lie there for a yes. */
-  private async card(call: Call, raw: Record<string, unknown>, { is, inputs }: Sorted, at: Connected, shown: Pick<Step, 'says'>, isAlways: boolean) {
-    const args = this.filled(raw), { read } = this.around(), said = saidIn(this.heard), isText = (name: string) => typeof args[name] === 'string' && String(args[name]).trim() !== ''
+  private async card(call: Call, raw: Record<string, unknown>, { kind: { is, inputs }, at }: Plan, shown: Pick<Step, 'says'>, isAlways: boolean, read: unknown[]) {
+    const args = this.filled(raw), said = saidIn(this.heard), isText = (name: string) => typeof args[name] === 'string' && String(args[name]).trim() !== ''
     const [wordsIn] = inputs.words.filter(isText), [aboutIn] = inputs.about.filter(isText), isSending = is === 'others' && wordsIn !== undefined, id = newId()
     // They've said it may always go. After it has read what others wrote it still waits, and so it does until something signed was read a second time.
     const goes = isAlways && !this.hasRead && !isMadeUp(raw, this.around()), counts = goes && !this.row.from.signed
@@ -367,9 +382,12 @@ class Working {
   /** Where they put the cursor themselves, a page of words needs no yes. An address that isn't from them does, and so does what was found, in a place that was opened for them. */
   private asksForPage({ page, here }: Record<string, unknown>): { says: string; yes: string; more?: Detail[] } | undefined {
     const more = [{ name: 'The page', is: this.texts.fill(String(page)) }], wasOpened = this.heard.some((item) => isCall(item) && [`${HERE}open`, `${HERE}use`].includes(item.name))
-    if (isMadeUp({ page }, this.around())) return { says: `${here ? 'Click where your page goes, and then press “Write it”.' : 'Shall I write this?'} There’s an address in it that you didn’t give me.`, yes: 'Write it', more }
-    if (here) return { says: 'Click where your page goes, and then press “Here”.', yes: 'Here' }
-    return wasOpened && this.around().read.length ? { says: 'Shall I write this in there? It has something in it that I found, and there it can be read at once.', yes: 'Write it', more } : undefined
+    // An app makes a link of more than what looks like one here.
+    const { known, hasRead } = this.around()
+    if (isMadeUp({ page }, this.around()) || (hasRead && leadsTo(String(page)).some((to) => !isGiven(to, known)))) return { says: `${here ? 'Click where your page goes, and then press “Write it”.' : 'Shall I write this?'} There’s an address in it that you didn’t give me.`, yes: 'Write it', more }
+    const isFound = wasOpened && this.around().read.length > 0
+    if (here) return { says: 'Click where your page goes, and then press “Here”.', yes: 'Here', ...(isFound && { more }) }
+    return isFound ? { says: 'Shall I write this in there? It has something in it that I found, and there it can be read at once.', yes: 'Write it', more } : undefined
   }
 
   /** Boxes take anything, and a browser goes wherever its own box says. */
@@ -438,6 +456,7 @@ class Working {
     if (call.name === 'pick_file') return back(await filesOf(owner).do({ do: 'pick', id: String(args.id ?? '').trim() }).then(() => ({ done: true }), () => ({ did_not_work: 'That file isn’t there. Find its id with their_notes.' })))
     if (call.name === 'come_back_later') {
       const { zone } = this.row.from, minutes = Number(args.minutes) || 0, now = Date.now(), at = String(args.at ?? '') ? momentThere(String(args.at), zone) : new Date(now + minutes * 60_000), what = String(args.what ?? '').trim()
+      if (this.isStrange(what)) return back({ did_not_work: 'There is an address in it that nobody gave you. Leave that out.' })
       if (!at || !what || at.getTime() < now + SOONEST_BACK_MS || at.getTime() > now + LATEST_BACK_MS) return back({ did_not_work: `Say when, between a minute and ${LATEST_BACK_MS / A_DAY_MS} days from now, and what you do then. It's ${nowThere(new Date(now), zone)} there now.` })
       await this.save((row) => ({ stands: 'waits', wakesAt: at, shows: {}, steps: [...row.steps.filter((step) => !step.id.startsWith(LATER)), { id: `${LATER}${call.call_id}`, says: what, stands: 'waits', looks: true }], ...this.hear(answer(call, { you_go_on_by_yourself: nowThere(at, zone), with: what }))(row), ...FREE }))
       return false
@@ -473,8 +492,7 @@ class Working {
     }
     if (call.name === 'keep_note') { const words = String(args.words ?? '').trim(); if (!words) return back({ did_not_work: 'It was empty.' })
       // What's kept is read again later, and then it looks like theirs.
-      const { known, hasRead } = this.around()
-      if (hasRead && pagesIn(words).some((page) => !known.includes(page))) return back({ did_not_work: 'There is an address in it that nobody gave you. Leave that out.' })
+      if (this.isStrange(words)) return back({ did_not_work: 'There is an address in it that nobody gave you. Leave that out.' })
       const note = newNote(this.texts.fill(words)); await thingsOf(owner).save([note]); return back({ kept: true }) }
     return back({ did_not_work: 'I don’t know that one.' })
   }
@@ -497,8 +515,7 @@ class Working {
     if (!its.success) return back({ did_not_work: `That isn't what it takes: ${z.prettifyError(its.error)}` })
     const { name, what, to_pick: picks, changes, from } = its.data, several = its.data.several.slice(0, MOST_FILES_AT_ONCE), each = several.length > 1 ? several : [{ name, how: several[0]?.how ?? '' }]
     // It's opened and sent later, and then it looks like theirs.
-    const { known, hasRead } = this.around(), hasStrange = pagesIn([name, what, ...several.flatMap((one) => [one.name, one.how])].join('\n')).some((page) => !known.includes(page))
-    if (hasRead && hasStrange) return back({ did_not_work: 'There is an address in it that nobody gave you. Leave that out.' })
+    if (this.isStrange([name, what, ...several.flatMap((one) => [one.name, one.how])].join('\n'))) return back({ did_not_work: 'There is an address in it that nobody gave you. Leave that out.' })
     const room = await mine.room()
     if (room <= 0) return back({ did_not_work: asFault(new Fault('files-full')).says })
     const wanted = [...new Set([changes, ...from].map((one) => one.trim()).filter(Boolean))].slice(0, MOST_GIVEN), give = (await Promise.all(wanted.map((one) => this.given(one)))).filter((one) => one !== undefined)
@@ -509,14 +526,22 @@ class Working {
     // Nobody there made any of them, so it's the same as with a thought: it says so, and "Go on" tries it again.
     if (broke.length === all.length && broke.some(({ code }) => code !== 'not-made' && code !== 'file-too-big')) throw broke[0]!
     // Whoever wrote what it read could have asked for one that does something when it's opened.
-    const fits = (one: Made | Fault): one is Made => !(one instanceof Fault) && !(hasRead && runsWhenOpened(one.kind)), size = all.filter(fits).reduce((sum, { whole }) => sum + whole.length, 0), kept: (ToKeep & { looks: string })[] = size > room ? [] : all.flatMap((one, i) => (fits(one) ? [{ ...one, looks: each[i]!.name, id: newFile(), name: this.texts.fill((!picks && each[i]!.name) || name), asked: this.asked, job, step: call.call_id, ...(changes && { before: changes.trim() }) }] : [])).map((one, i, { length }) => (picks && length > 1 ? { ...one, number: i + 1 } : one))
-    const not = all.flatMap((one, i) => (fits(one) ? [] : [{ name: each[i]!.name, why: one instanceof Fault ? one.says : 'A file of that kind does something when it’s opened. I don’t make one after reading what others wrote.' }]))
+    const { known, hasRead } = this.around(), isKnown = (page: string) => isGiven(page, known), whyNot = (one: Made | Fault) => (one instanceof Fault ? one.says : !hasRead ? undefined : runsWhenOpened(one.kind) ? 'A file of that kind does something when it’s opened. I don’t make one after reading what others wrote.' : leadsOut(one.kind, one.whole, isKnown) || (one.print && leadsOut('pdf', one.print, isKnown)) ? 'It would get something from the internet by itself, or it has an address in it that nobody gave. Make it without that.' : undefined)
+    const fits = (one: Made | Fault): one is Made => whyNot(one) === undefined, size = all.filter(fits).reduce((sum, { whole }) => sum + whole.length, 0), kept: (ToKeep & { looks: string })[] = size > room ? [] : all.flatMap((one, i) => (fits(one) ? [{ ...one, looks: each[i]!.name, id: newFile(), name: this.texts.fill((!picks && each[i]!.name) || name), asked: this.asked, job, step: call.call_id, open: one.open.filter((words) => !pagesIn(words).length), ...(z.uuid().safeParse(changes.trim()).success && { before: changes.trim() }) }] : [])).map((one, i, { length }) => (picks && length > 1 ? { ...one, number: i + 1 } : one))
+    const not = all.flatMap((one, i) => (fits(one) ? [] : [{ name: each[i]!.name, why: whyNot(one) }]))
     if (!kept.length) { await this.step(call.call_id, { ...shown, stands: 'no', looks: false }, this.hear(answer(call, { not_made: size > room ? asFault(new Fault('files-full')).says : not[0]?.why }))); return true }
     await this.step(call.call_id, { ...shown, stands: 'done', looks: false, canUndo: true, files: kept.map(({ id }) => id) }, this.hear(answer(call, {
-      made: kept.map(({ id, name: called, kind, open, number, looks }) => ({ id, name: fileNameOf({ name: called, kind }), ...(number && { number, looks }), ...(open.length && { left_open: open }) })), ...(not.length && { not_made: not }),
+      made: kept.map(({ id, name: called, kind, open, number, looks }) => ({ id, name: this.texts.hide(fileNameOf({ name: called, kind })), ...(number && { number, looks }), ...(open.length && { left_open: open }) })), ...(not.length && { not_made: not }),
       note: 'They see it right now, with buttons to open, print and send it. If something is left open, name it in your answer.',
     })), { also: (turn) => keepFiles(turn, owner, kept) })
     return true
+  }
+  /** Those that would go along, by the name they have here. Nothing when one of them isn't there. */
+  private async filesFor(action: Action, args: Record<string, unknown>): Promise<{ id: string; name: string }[] | undefined> {
+    const ids = [...new Set(Object.keys(filesIn(action)).flatMap((input) => [args[input]].flat()).filter(isFilled).map(String))]
+    if (!ids.every((one) => z.uuid().safeParse(one).success)) return undefined
+    const all = ids.length ? await filesOf(this.row.owner).some({ ids, most: ids.length }) : []
+    return all.length === ids.length ? all.map((file) => ({ id: file.id, name: fileNameOf(file) })) : undefined
   }
   /** What they've signed for this, all of it. */
   private get asked() { return saidIn(this.heard).slice(0, MOST_ASKED) }
@@ -668,6 +693,8 @@ const PRIVATE_FOR = '1 day'
  * It keeps what they can see anyway: what they asked, and what it said or asked last. So it can still go on from there.
  */
 export const forgetWhatWasRead = () => db().update(jobs).set({
+  // From then on it needs their yes for what others will see. That it looked on the web only stands in what's going away.
+  readOthers: sql`${jobs.readOthers} or ${jobs.heard} @> '[{"type":"web_search_call"}]'::jsonb`,
   forgotten: true, undoes: {}, shows: sql`${jobs.shows} #- '{question,more}'`,
   heard: sql`jsonb_build_array(jsonb_build_object('role', 'user', 'content', ${jobs.asked}), jsonb_build_object('role', 'assistant', 'content', coalesce(${jobs.shows} ->> 'says', ${jobs.shows} #>> '{question,says}', 'It needs ' || (${jobs.shows} #>> '{needs,name}'), 'I did what I could.')))`,
   steps: sql`(select coalesce(jsonb_agg(step - 'canUndo'), '[]'::jsonb) from jsonb_array_elements(${jobs.steps}) step where step ->> 'id' not like ${`${ASKED}%`})`,

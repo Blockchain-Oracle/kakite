@@ -17,7 +17,7 @@ type Block =
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ' }
 const letters = (text: string) => text.replaceAll(/&(?:#(\d{1,6})|#x([\da-f]{1,5})|([a-z]+));/gi, (all, ten?: string, sixteen?: string, name?: string) => {
   const code = ten ? Number(ten) : sixteen ? Number.parseInt(sixteen, 16) : 0
-  return code && code <= 0x10_FFFF ? String.fromCodePoint(code) : (NAMED[name?.toLowerCase() ?? ''] ?? all)
+  return code && code <= 0x10_FFFF ? String.fromCodePoint(code).replaceAll(HIDDEN, '') : (NAMED[name?.toLowerCase() ?? ''] ?? all)
 })
 /** These only say how it looks. Everything else in <these> is somebody's words: "Dear <name>". */
 const LOOKS_ONLY = /<\/?(?:b|i|u|em|strong|span|p|div|sub|sup|small|mark|font|center|a)(?:\s[^>]*)?>|<!--.*?-->/gis
@@ -142,8 +142,15 @@ const linesList = ({ rows }: List): string[] => rows.flatMap(({ bits, inner }) =
 
 /** The same page in every form. `rtf` comes in two parts, so an empty line can still go in front of it. `lines` is how somebody knows it again: no app keeps the marks of a list the same way. */
 export type PageForms = { html: string; rtf: { head: string; body: string }; words: string; lines: string[] }
+/** Some of these do something where they land: in a terminal one can press a key. */
+const HIDDEN = /(?![\n\t])\p{Cc}/gu
+const read = (markdown: string) => blocksOf(lexer(markdown.replaceAll('\r\n', '\n').replaceAll(HIDDEN, ''), { gfm: true }))
+const bitsIn = (list: List): Bit[] => list.rows.flatMap(({ bits, inner }) => [...bits, ...inner.flatMap(bitsIn)])
+/** Every address that something in it leads to, as the apps will get it. */
+export const leadsTo = (markdown: string) => read(markdown).flatMap((block) => (block.is === 'list' ? bitsIn(block.list) : block.is === 'table' ? block.rows.flat(2) : block.is === 'words' ? block.bits : [])).flatMap(({ to }) => to ?? [])
+
 export function pageForms(markdown: string): PageForms {
-  const blocks = blocksOf(lexer(markdown, { gfm: true })), lists: Lists = [], body = blocks.flatMap((block) => rtfBlock(block, lists)).join('\n')
+  const blocks = read(markdown), lists: Lists = [], body = blocks.flatMap((block) => rtfBlock(block, lists)).join('\n')
   return {
     html: `<meta charset="utf-8">${blocks.map(htmlBlock).join('')}`,
     // The last line has no end of its own. Whatever stands behind the cursor goes on right there.
