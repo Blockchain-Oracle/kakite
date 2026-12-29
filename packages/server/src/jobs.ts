@@ -3,7 +3,7 @@ import { abilityOf } from '@kakite/core/abilities'
 import { Fault } from '@kakite/core/faults'
 import { DEVICE_ANSWERS_WITHIN_MS, didOf, isOpen, MOST_DOING, type Job, type ToJobs } from '@kakite/core/jobs'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
-import type { Holds } from '@kakite/core/pressing'
+import { isSending, type Holds } from '@kakite/core/pressing'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db, type Tx } from './db/index.ts'
 import { HERE, newCard } from './cards.ts'
@@ -137,12 +137,12 @@ export const jobsOf = (person: string) => ({
   },
 })
 
-/** What a button is called is somebody else's word. The card says it, and its own button says only what we know. */
+/** What a button is called is somebody else's word. The card says it, and says "Send" only when that's what it's called, or when it's the Return key after words of ours. */
 async function itWaitsThere({ tx, next, write }: Turn, row: Row, { id: holds, app, to, words, more = [], button }: Holds, call: string) {
   const { wants } = row.shows, asked = wants?.does === 'use' && Array.isArray(wants.with.find) ? wants.with.find.map(String) : []
   const [card] = await tx.insert(cards).values(newCard(row.owner, next(), {
-    group: row.id, way: HERE, does: words ? 'Send' : 'Press it', app, to: to ? [{ name: to }] : [], words: words ?? (button ? `Press “${button}”` : 'Press Return'),
-    more: [...more, ...(words && button ? [{ name: 'Button', is: button }] : [])], place: { device: row.from.device, holds, ...(to && asked.length && { asked }), ...(!words && { fixed: true }) },
+    group: row.id, way: HERE, does: words && (!button || isSending(button)) ? 'Send' : 'Press it', app, to: to ? [{ name: to }] : [], words: words ?? (button ? `Press “${button}”` : 'Press Return'),
+    more: [...(words && button ? [{ name: 'Button', is: button }] : []), ...more], place: { device: row.from.device, holds, ...(to && asked.length && { asked }), ...(!words && { fixed: true }) },
   })).returning({ id: cards.id })
   return write(row.id, {
     shows: without(row.shows, 'wants'), ...FREE, readOthers: true, steps: row.steps.map((step) => (step.id === call ? { ...step, stands: 'waits' as const, card: card!.id } : step)),

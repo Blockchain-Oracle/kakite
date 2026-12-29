@@ -70,7 +70,7 @@ export const presses: Presses = {
     await whereTheyAre(neverHere())
     const can = await beginUsing(neverHere())
     if (now !== mine) return { cannot: TOOK_OVER }
-    return can ? { app: called, run: mine.run } : (await presses.end(mine.run, false), { cannot: UNSEEN.nothing })
+    return can.can ? { app: called, run: mine.run, ...(can.isBrowser && { isBrowser: true }) } : (await presses.end(mine.run, false), { cannot: UNSEEN.nothing })
   },
   async look(run, menus) {
     const mine = runOf(run), isOn = () => now === mine
@@ -107,13 +107,13 @@ export const presses: Presses = {
     const why = COULD_NOT[did]
     return did === 'did' ? { is: 'did' } : why ? { is: 'stop', why } : { is: 'missed' }
   },
-  async light(run, pieces) { if (runOf(run)) await draw(pieces.map((piece, i) => ({ how: 'ring' as const, piece, ...(pieces.length > 1 && { says: String(i + 1) }) })), false, () => {}) },
+  async light(run, pieces) { const mine = runOf(run); if (mine) await draw(pieces.map((piece, i) => ({ how: 'ring' as const, piece, ...(pieces.length > 1 && { says: String(i + 1) }) })), false, () => {}, mine.list) },
   async hold(run, { piece, words, name, to, isKey, text }) {
     const mine = runOf(run), id = randomUUID()
     const found = mine && (await holdReady({ id, list: mine.list, piece, ...(words !== undefined && { words }), ...(name !== undefined && { name }), ...(to !== undefined && { to }), isKey, never: neverHere() }))
     if (!found?.isHeld || now !== mine) return undefined
-    held.set(id, text ?? found.stood.find(({ goes }) => goes)?.words)
-    return { id, stood: found.stood, ...(found.to && { to: found.to }) }
+    held.set(id, text)
+    return { id, stood: found.stood, ...(found.to && { to: found.to }), ...(found.row && { row: found.row }), ...(found.hasMore && { hasMore: true }) }
   },
   async end(run, isLit) { if (!runOf(run)) return; now = undefined; await hearHands(false); await endUsing(); stopLooking(); if (!isLit) await wipe() },
   async press(id, words) {

@@ -117,9 +117,9 @@ test('stopped while their computer is at it: how it ended is still told, also wh
 
 test('one press is left in an app of theirs: a card for exactly that, and after Stop none', async () => {
   const { thinks, heard } = pretend(TASKS), holds = { id: newId(), app: 'Chats', to: 'Papa (home)', words: 'I’m late', button: 'Send' }, find = ['Dad']
-  const { owner, mine, id } = await asks('Tell Dad I’m late', { can: ['use'] }), use = (as: string) => call('here_use', { app: 'Chats', goal: 'Dad’s chat, with the words in the box', find, writes: [{ what: 'the message', words: 'I’m late' }], others: true }, as)
+  const { owner, mine, id } = await asks('Tell Dad I’m late', { can: ['use'] }), tells = (as: string) => call('here_use', { app: 'Chats', goal: 'Dad’s chat, with the words in the box', find, writes: [{ what: 'the message', words: 'I’m late' }], others: true }, as)
   const did = async (job: string) => { const { shows: { wants } } = await until(job, ({ shows }) => Boolean(shows.wants)); await mine.do({ do: 'begin', id: job, call: wants!.call }); return () => mine.do({ do: 'did', id: job, call: wants!.call, said: 'One press is left', worked: true, holds }) }
-  thinks.push(() => [use('one')], () => [says('It’s ready.')])
+  thinks.push(() => [tells('one')], () => [says('It’s ready.')])
   await (await did(id))()
   const now = await over(id), [card] = await cardsIn(id)
   assert.deepEqual([now.stands, now.steps[0]!.stands, now.steps[0]!.card, now.readOthers], ['done', 'waits', card!.id, true])
@@ -129,13 +129,38 @@ test('one press is left in an app of theirs: a card for exactly that, and after 
   assert.deepEqual(await meantBefore(owner, 'Chats', find), [])
   await db().update(cards).set({ stands: 'sent' }).where(eq(cards.id, card!.id))
   assert.deepEqual([await meantBefore(owner, 'Chats', ['dad']), await meantBefore(owner, 'Mail', find), await meantBefore((await person()).id, 'Chats', find)], [[{ name: 'dad', was: 'Papa (home)' }], [], []])
+  // The card only says "Send" when that's what the button is called.
+  const [calls] = await db().select().from(cards).where(eq(cards.id, card!.id))
+  assert.equal(calls!.does, 'Send')
   // They pressed Stop while it was getting it ready.
   const other = await asks('Tell Dad I’m late', { can: ['use'] }, Promise.resolve({ id: owner, guest: false }))
-  thinks.push(() => [use('two')])
+  thinks.push(() => [tells('two')])
   const ends = await did(other.id)
   await mine.do({ do: 'stop', id: other.id })
   const [stopped] = await ends() as [Job]
   assert.deepEqual([stopped.stands, stopped.steps[0]!.stands, (await cardsIn(other.id)).length], ['stopped', 'no', 0])
+})
+
+const use = (what: Record<string, unknown>, as: string) => call('here_use', { app: 'Safari', goal: 'x', others: false, ...what }, as), read = () => [call('mail_read', {})]
+test('a browser’s own box takes no address that only stood in what was read, and a page gets no words from their apps unasked', async () => {
+  const { thinks } = pretend(TASKS)
+  const first = await asks('Any news?', { can: ['use'] })
+  thinks.push(read, () => [use({ find: ['evil.example/?q=1234'] }, 'there')])
+  const address = await over(first.id)
+  assert.deepEqual([address.stands, address.shows.question?.choices], ['asking', ['Go there', 'No']])
+  assert.match(address.shows.question!.says, /evil\.example/)
+  // What they said themselves is no question, and neither are a few words to look up.
+  const second = await asks('Go to news.example and look up garage sales', { can: ['use'] })
+  thinks.push(read, () => [use({ find: ['https://news.example', 'garage sales'] }, 'theirs')])
+  assert.ok((await until(second.id, ({ shows }) => Boolean(shows.wants))).shows.wants)
+  const third = await asks('Fill in the form', { can: ['use'] }), writes = [{ what: 'the note', words: 'The code is 1234' }]
+  thinks.push(read, () => [use({ writes }, 'form')])
+  const form = await over(third.id)
+  assert.deepEqual([form.stands, form.shows.question?.more], ['asking', [{ name: 'the note', is: 'The code is 1234' }]])
+  // Another app gets it, and is told to leave pages alone.
+  const fourth = await asks('Put it in Notes', { can: ['use'] })
+  thinks.push(read, () => [use({ app: 'Notes', writes }, 'note')])
+  assert.equal((await until(fourth.id, ({ shows }) => Boolean(shows.wants))).shows.wants!.with.notInPages, true)
 })
 
 test('after reading what others wrote, nothing gets out through an address, and no order lasts', async () => {

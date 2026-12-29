@@ -60,7 +60,7 @@ func leftOut(_ place: Place, by never: Never) -> LeftOut? {
 }
 
 /// Then an address that can't be read may be anywhere, also at a bank. In every other app a page is a part of the app.
-private func isBrowser(_ app: pid_t) -> Bool {
+func isBrowser(_ app: pid_t) -> Bool {
   guard let its = NSRunningApplication(processIdentifier: app)?.bundleURL?.standardizedFileURL, let web = URL(string: "https://example.com") else { return false }
   return NSWorkspace.shared.urlsForApplications(toOpen: web).contains { $0.standardizedFileURL == its }
 }
@@ -225,6 +225,8 @@ private final class Looker {
     var clip: CGRect?
     var block = 0
     var isPage = false
+    /// In the bar at the top of the window.
+    var isBar = false
     var isSelected = false
     var depth = 0
   }
@@ -253,7 +255,7 @@ private final class Looker {
       let words = (it.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? it.name ?? ""
       return it.role == marker && dots.contains(words.trimmed) ? () : piece([.init(element: element, words: words)], block: way.block)
     }
-    if boxes.contains(it.role) { return piece([.init(element: element, words: "")], it.subrole == kAXSecureTextFieldSubrole ? "password box" : it.subrole == kAXSearchFieldSubrole || isBrowser && !way.isPage ? "search box" : "box", now: inBox(element, it), label: label(of: element, it)) }
+    if boxes.contains(it.role) { return piece([.init(element: element, words: "")], it.subrole == kAXSecureTextFieldSubrole ? "password box" : it.subrole == kAXSearchFieldSubrole || isBrowser && way.isBar && !way.isPage ? "search box" : "box", now: inBox(element, it), label: label(of: element, it)) }
     if it.role == kAXImageRole {
       guard it.name != nil || (it.frame.map { min($0.width, $0.height) >= smallestPicture } ?? false) else { return }
       return piece([.init(element: element, words: "")], "picture", label: String((it.name ?? "").prefix(longestName)))
@@ -267,6 +269,7 @@ private final class Looker {
     var next = way
     next.depth += 1
     if it.role == page { next.isPage = true }
+    if it.role == kAXToolbarRole { next.isBar = true }
     if clips.contains(it.role), let clip = way.clip, let frame = it.frame, hasSize { next.clip = clip.intersection(frame) }
     if it.isSelected, it.role == kAXRowRole || it.role == kAXCellRole { next.isSelected = true }
     // Bold words are a part of their sentence. Everything else starts something new.
@@ -447,7 +450,7 @@ private func smallest(in found: [Seen], where fits: (CGRect) -> Bool) -> Int? {
 
 /* ---- to draw on it ---- */
 
-struct Spot: Decodable { let piece: Int; let words: String? }
+struct Spot: Decodable { let piece: Int; let words: String?; /** From another look by now, so the number means something else. */ var list: Int? }
 
 /// What a drawing belongs to. When one of these moves, it doesn't fit any more.
 private nonisolated(unsafe) var drawnOn: [(element: AXUIElement, frame: CGRect)] = []
@@ -459,7 +462,7 @@ func places(of spots: [Spot]) -> [[Double]?] {
     drawnOn = []
     drawnIn = held.flatMap { held in held.window.flatMap { window in frame(of: window).map { (held.app, window, $0, held.title) } } }
     return spots.map { spot in
-      guard seen.indices.contains(spot.piece), let found = place(of: seen[spot.piece], spot.words) else { return nil }
+      guard spot.list == nil || spot.list == seenList, seen.indices.contains(spot.piece), let found = place(of: seen[spot.piece], spot.words) else { return nil }
       if let first = seen[spot.piece].parts.first?.element, let its = frame(of: first) { drawnOn.append((first, its)) }
       return list(found)
     }

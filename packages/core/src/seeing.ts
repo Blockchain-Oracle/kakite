@@ -117,7 +117,7 @@ export const withoutCard = (words: string) => cardsAt(words).reduce((now, { from
   return now.slice(0, from) + now.slice(from, to).replace(/\d/g, (one) => ((seen += 1) > digits - LEFT_TO_SEE ? one : '•')) + now.slice(to)
 }, words)
 /** A card can stand in four small boxes, so all the words there are looked at as one. */
-function withoutCards(all: string[]) {
+export function withoutCards(all: string[]) {
   const whole = withoutCard(all.join('\n'))
   let from = 0
   return all.map((one) => { const its = whole.slice(from, from + one.length); from += one.length + 1; return its })

@@ -113,6 +113,10 @@ export const pagesIn = (text: string) => [...text.matchAll(A_PAGE)].map(([page])
 export const isMadeUp = (args: Record<string, unknown>, { known, hasRead }: Pick<Around, 'known' | 'hasRead'>) =>
   [...texts(args)].some(([name, text]) => (AN_ADDRESS.test(name) && text !== '' && !known.includes(text)) || (hasRead && pagesIn(text).some((page) => !known.includes(page))))
 
+const NAMES_A_PLACE = /^(?:[a-z][a-z\d+.-]*:|[^\s/?#]+\.[^\s/?#.]+\.?(?:[/?#:]|$)|[^\s/?#]+\/)/i
+/** What a browser goes to when it stands in its bar, instead of looking it up. Without "https" too, and a private word fits behind it. */
+export const isAddress = (text: string) => NAMES_A_PLACE.test(text.trim())
+
 /** What's known where this happens. */
 export type Around = { /** What came back from their apps in this job. */ read: unknown[]; /** Every word it was given, to see where an address comes from. */ known: string; /** It has read what's private, or what others wrote. */ hasRead: boolean }
 /** `card`: it waits for their yes. `theirs`: it's never done for them, only made ready. */

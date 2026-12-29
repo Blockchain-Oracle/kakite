@@ -23,7 +23,7 @@ export const whereTheyAre = (never: Never | null) => call<{ app?: number; name?:
 export type Seen = { /** Which look it was. A piece's number only means something in its own list. */ list: number; leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] } }
 export const lookAt = (asked: { never: Never; mouse: [number, number] | null; ring: Box | null; /** With what's in the menu at the top. */ menus?: boolean }) => call<Seen>('look', asked)
 /** Where these are now, on the screen. */
-export const placesOf = (spots: { piece: number; words?: string }[]) => call<(Box | null)[]>('places', spots)
+export const placesOf = (spots: { piece: number; words?: string; /** Nothing when they've looked again since. */ list?: number }[]) => call<(Box | null)[]>('places', spots)
 export const isDrawingRight = () => call<boolean>('isDrawingRight')
 /** Waits for them when they pick. */
 export const pictureOf = (asked: { picks: boolean; keeps: boolean; never: Never | null }) => call<{ picture?: { frame: Box; width: number; height: number; title?: string; picture: string }; why?: Unseen['unseen']; leftOut?: Seen['leftOut']; /** They chose it in the Mac's own list, so it may be another window than the one in front. */ isPicked: boolean }>('picture', asked)
@@ -49,10 +49,10 @@ export const hearClicks = (on: boolean) => call('clicks', on)
 /** What became of it. What the app answered to a press isn't in it, because that says nothing. */
 export type Acted = 'did' | 'gone' | 'off' | 'another' | 'password' | 'full' | 'notIn'
 type Spot = { list: number; piece: number; words?: string }
-export const beginUsing = (never: Never) => call<boolean>('beginUsing', never)
+export const beginUsing = (never: Never) => call<{ can: boolean; isBrowser: boolean }>('beginUsing', never)
 export const endUsing = () => call('endUsing')
 /** What really takes a press there, by its whole name. */
-export const wholeOf = (spot: Spot) => call<{ name: string; is?: string } | null>('whole', spot)
+export const wholeOf = (spot: Spot) => call<{ name: string; is?: string; isRow: boolean } | null>('whole', spot)
 /** Only if it's still called exactly that. */
 export const pressPiece = (spot: Spot & { name: string }) => call<Acted>('press', spot)
 export const showPiece = (spot: Spot) => call<Acted>('showPiece', spot)
@@ -60,7 +60,7 @@ export const showPiece = (spot: Spot) => call<Acted>('showPiece', spot)
 export const fillPiece = (spot: Spot & { isFind: boolean }) => call<Acted>('fill', spot)
 export const enterIn = (spot: Spot) => call<Acted>('enter', spot)
 /** Which button it is, what it's called, what's in the boxes and whose chat it is, until they've said yes. */
-export const holdReady = (ready: Spot & { id: string; name?: string; to?: number; isKey: boolean; never: Never }) => call<{ isHeld: boolean; to?: string; stood: { name: string; words: string; goes: boolean }[] }>('hold', ready)
+export const holdReady = (ready: Spot & { id: string; name?: string; to?: number; isKey: boolean; never: Never }) => call<{ isHeld: boolean; to?: string; row?: string; stood: { name: string; words: string; goes: boolean }[]; hasMore: boolean }>('hold', ready)
 export type HowReady = 'ready' | 'there' | 'gone' | 'another' | 'changed' | 'off' | 'never'
 export const howIsIt = (id: string, never: Never) => call<HowReady>('howIsIt', { id, never })
 /** Looks once more, presses it once, and looks what came of it. */

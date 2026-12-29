@@ -6,7 +6,7 @@ import { LEAVES_AFTER_MS, type Detail } from '@kakite/core/cards'
 import { asFault, whoseIs, type Fault } from '@kakite/core/faults'
 import { DEVICE_ANSWERS_WITHIN_MS, saysYes, type Link, type Step, type Wanted } from '@kakite/core/jobs'
 import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
-import { MOST_WRITES } from '@kakite/core/pressing'
+import { lettersOf, MOST_WRITES, NOT_IN_A_PAGE } from '@kakite/core/pressing'
 import { bareName, MOST_NAME, newNote, newThing, nextOf, type Body, type Change as OneChange, type Kind } from '@kakite/core/things'
 import { MOST_HOW } from '@kakite/core/ways'
 import { leftOf, LONGEST_TIMER_MS, newTimer } from '@kakite/core/timers'
@@ -21,7 +21,7 @@ import { db } from './db/index.ts'
 import { cards, jobs, people, things } from './db/schema.ts'
 import { answerIn, citedIn, detailsOf, forBrain, HOW, linkIn, ownIn, plainName, readersOf } from './job-words.ts'
 import { answer, FREE, inTurn, IS_BACK, isCall, NOT_AN_ORDER, notDone, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, type Call, type Change, type Row } from './jobs.ts'
-import { isFilled, isMadeUp, may, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
+import { isAddress, isFilled, isMadeUp, may, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take, type Asker } from './limits.ts'
 import { think, type Item, type Tool } from './openai.ts'
 import { thingsOf } from './things.ts'
@@ -82,6 +82,10 @@ const readIn = (heard: Item[]) => heard.flatMap(({ type, output }) => { if (type
 const wordsOf = ({ content }: Item) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((part: { text?: string }) => part.text ?? '').join('\n') : '')
 /** Only what they said themselves. What was selected or on their screen came along with it, and others may have written that. */
 const saidIn = (heard: Item[]) => heard.filter(({ role }) => role === 'user').map(wordsOf).filter((words) => !words.includes(NOT_AN_ORDER)).join('\n')
+/** This list only makes it more careful. One that isn't on it is told apart by the computer itself. */
+const BROWSERS = /safari|chrom|firefox|edge|brave|opera|vivaldi|arc|zen|orion|duckduckgo|browser|atlas|comet|dia|internet|web/i
+const isSaid = (words: string, said: string) => lettersOf(said).includes(lettersOf(words.replace(/^https?:\/\/(?:www\.)?/i, '')))
+const textsToWrite = (writes: unknown) => (Array.isArray(writes) ? writes.map((one: { what?: unknown; words?: unknown }) => ({ what: String(one?.what ?? 'Words'), words: String(one?.words ?? '') })).filter(({ words }) => words) : [])
 const PRESSED_UNDO = 'They pressed Undo'
 /** Said since it last came to an end. */
 const isToldToPutBack = (heard: Item[], undoing: string[]) => heard.slice(heard.findLastIndex(({ type }) => type === 'message') + 1).some(({ role, content }) => role === 'developer' && typeof content === 'string' && content.startsWith(PRESSED_UNDO) && undoing.every((id) => content.includes(id)))
@@ -330,14 +334,27 @@ class Working {
     return isYes ? 'yes' : 'no'
   }
   /** What has to be asked before their computer does it: a page nobody gave it, once it has read something, and quitting what they never named. */
-  private asksFirst(name: Ability, args: Record<string, unknown>): { says: string; yes: string } | undefined {
+  private asksFirst(name: Ability, args: Record<string, unknown>): { says: string; yes: string; more?: Detail[] } | undefined {
     const said = saidIn(this.heard), what = String(args.what ?? '')
+    if (name === 'use') return this.asksToWrite(args, said)
     // An address that only stood in what it read could take their words anywhere.
-    if (name === 'use') return this.hasRead && isMadeUp({ find: args.find, writes: args.writes }, this.around()) ? { says: `Shall I put an address you didn’t give me into ${typeof args.app === 'string' ? args.app : 'this window'}?`, yes: 'Do it' } : undefined
     if (name === 'open' && this.row.readOthers && /^[a-z][a-z\d+.-]*:/i.test(what) && !said.includes(what) && !isOwnLink(what, this.around().read)) { const site = URL.canParse(what) ? new URL(what).host : what; return { says: `Shall I open ${site}? I found that address, it isn’t from you.`, yes: 'Open it' } }
     if (abilityOf(name).asks && !bareName(said).includes(bareName(what))) return { says: `Shall I close ${what}?`, yes: 'Close it' }
     return undefined
   }
+
+  /** Boxes take anything, and a browser goes wherever its own box says. */
+  private asksToWrite(args: Record<string, unknown>, said: string): { says: string; yes: string; more?: Detail[] } | undefined {
+    if (!this.hasRead) return undefined
+    const { find, writes } = args, where = typeof args.app === 'string' ? args.app : 'this window', [address] = (Array.isArray(find) ? find.map(String) : []).filter((one) => isAddress(one) && !isSaid(one, said))
+    const words = this.readElsewhere(args, said) && (typeof args.app !== 'string' || BROWSERS.test(args.app) || this.heard.some(({ output }) => typeof output === 'string' && output.includes(NOT_IN_A_PAGE)))
+    const more = words ? textsToWrite(writes).map((one) => ({ name: one.what, is: this.filled(one.words) })) : []
+    if (address) return { says: `Shall I go to ${address} in ${where}? I found that address, it isn’t from you.`, yes: 'Go there', more }
+    if (isMadeUp({ writes }, this.around())) return { says: `Shall I put an address you didn’t give me into ${where}?`, yes: 'Do it', more }
+    return more.length ? { says: `Shall I write this into ${where}? It has something in it that I found, and a page can read it at once.`, yes: 'Write it', more } : undefined
+  }
+  /** Something from their apps can be in there, and they've never seen these words. An app of theirs keeps them until they're sent. A page doesn't have to. */
+  private readElsewhere(args: Record<string, unknown>, said: string) { return this.around().read.length > 0 && textsToWrite(args.writes).some(({ words }) => !isSaid(words, said)) }
 
   private async onDevice(call: Call, name: Ability, args: Record<string, unknown>, said: string): Promise<boolean> {
     const its = this.row.from.can.includes(name) ? abilityOf(name) : undefined, given = its?.with.safeParse(args)
@@ -346,11 +363,11 @@ class Working {
     // It had its time. Nobody answered.
     if (had) { await this.save((now) => ({ steps: now.steps.map((one) => (one.id === call.call_id ? { ...one, stands: one.stands === 'doing' ? 'unsure' : 'no' } : one)), shows: {}, ...this.hear(answer(call, had.stands === 'doing' ? { unknown: 'Their computer began this and never said how it went.' } : { did_not_work: 'Their computer didn’t answer. It may be asleep, or Kakite is closed there.' }))(now) })); return true }
     if (!given?.success) { await this.save(this.hear(answer(call, { did_not_work: its ? `That isn't what it takes: ${z.prettifyError(given!.error)}` : 'This computer can’t do that.' }))); return true }
-    const first = this.asksFirst(name, args), theySay = first && (await this.mayI(call, first.says, first.yes))
+    const first = this.asksFirst(name, args), theySay = first && (await this.mayI(call, first.says, first.yes, first.more))
     if (theySay === 'asked') return false
     if (theySay === 'no') return true
     const wrote = name === 'use' ? this.wroteBefore(call.call_id) : []
-    await this.want({ call: call.call_id, does: name, with: { ...this.filled(given.data as Record<string, unknown>), ...(wrote.length && { wrote }) } }, { says, looks: its?.looks ?? false })
+    await this.want({ call: call.call_id, does: name, with: { ...this.filled(given.data as Record<string, unknown>), ...(wrote.length && { wrote }), ...(name === 'use' && !theySay && this.readElsewhere(args, saidIn(this.heard)) && { notInPages: true }) } }, { says, looks: its?.looks ?? false })
     return false
   }
   /** What this same job put into boxes in an earlier go. It may lie there still, and then the next press could send it. */

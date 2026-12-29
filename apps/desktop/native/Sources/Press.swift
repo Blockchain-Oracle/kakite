@@ -66,11 +66,12 @@ private func whole(_ element: AXUIElement) -> String {
 }
 /// What does something by itself. Everything else is a row, or something with more in it.
 private let acts: [String: String] = [kAXButtonRole: "button", kAXMenuButtonRole: "button", kAXPopUpButtonRole: "button", kAXDisclosureTriangleRole: "button", "AXLink": "link", kAXMenuItemRole: "menu item"]
-struct Whole: Encodable { let name: String; let kind: String?; enum CodingKeys: String, CodingKey { case name, kind = "is" } }
+/// `isRow`: it stands in a list, so pressing it opens something.
+struct Whole: Encodable { let name: String; let kind: String?; let isRow: Bool; enum CodingKeys: String, CodingKey { case name, kind = "is", isRow } }
 func wholeOf(_ spot: Spots) -> Whole? {
   line.sync {
     guard let window = seenIn?.window, let target = element(spot).flatMap({ pressable(from: $0, in: window) }) else { return nil }
-    return Whole(name: whole(target), kind: textOf(target, kAXRoleAttribute).flatMap { acts[$0] })
+    return Whole(name: whole(target), kind: textOf(target, kAXRoleAttribute).flatMap { acts[$0] }, isRow: isInList(up(from: target)))
   }
 }
 
@@ -83,8 +84,10 @@ private func takesPresses(_ window: AXUIElement, by never: Never) -> Bool {
   let buttons = all.filter { $0.kind == "button" }
   return (buttons.isEmpty ? all : buttons).prefix(mostAsked).contains { one in one.parts.first.map { pressable(from: $0.element, in: window) != nil } ?? false }
 }
-/// The app in front is going to be used. False: there's nothing that can be.
-func beginUsing(_ never: Never) -> Bool {
+/// `can`: there's something in front that can be used. `isBrowser`: whose pages it shows, nobody knows.
+struct Begun: Encodable { let can: Bool; let isBrowser: Bool }
+func beginUsing(_ never: Never) -> Begun { Begun(can: wakes(never), isBrowser: line.sync { held?.app }.map(isBrowser) ?? false) }
+private func wakes(_ never: Never) -> Bool {
   line.sync {
     filled = []
     guard let held, let window = held.window else { return false }
@@ -219,7 +222,7 @@ private struct Ready {
   /// Whose chat it is, as it stands on top of it. A list beside it says "Dad" too, and still says it when another chat is open.
   let to: Marked?
   /// Or as the window itself is called.
-  let titled: String?
+  let titled: String?, site: String?
   /// Without such a name: everything that stood there. If any of it is gone by then, it may be another page.
   let around: Set<String>
 }
@@ -238,26 +241,39 @@ private func up(from element: AXUIElement) -> [AXUIElement] {
   while let here = now, all.count < 140, textOf(here, kAXRoleAttribute) != kAXWindowRole { all.append(here); now = part(kAXParentAttribute, of: here) }
   return all
 }
+/// A list of its own in there. The page, and everything around it, scrolls too, and that makes it no list.
+private let rows = listed.subtracting([kAXScrollAreaRole])
+private func isInList(_ way: [AXUIElement]) -> Bool { way.prefix { textOf($0, kAXRoleAttribute) != "AXWebArea" }.contains { one in [kAXRoleAttribute, kAXSubroleAttribute].contains { textOf(one, $0).map(rows.contains) ?? false } } }
 private func isListed(_ one: AXUIElement) -> Bool { [kAXRoleAttribute, kAXSubroleAttribute].contains { textOf(one, $0).map(listed.contains) ?? false } }
 /// The name stands on top of the chat this belongs to. In a group, "Dad" stands over every message of Dad's too, and that says nothing about who reads it.
 /// So it has to be in a low strip of its own, in no list, with nothing over it. Where that can't be seen, nobody is named.
-private func isOnTop(_ name: Seen, of its: AXUIElement, isBox: Bool, among all: [Seen]) -> Bool {
-  guard let element = name.parts.first?.element, let at = name.frame, let there = frame(of: its) else { return false }
+/// `row`: it only stands beside the button, in the same row of a list. That says which row, and not who it goes to: "Sam", and "Join" beside him, in the family's chat.
+private enum Stood { case onTop, row }
+private func standing(_ name: Seen, of its: AXUIElement, isBox: Bool, among all: [Seen]) -> Stood? {
+  guard let element = name.parts.first?.element, let at = name.frame, let there = frame(of: its) else { return nil }
   let below = up(from: its), mine = up(from: element)
-  guard let meets = mine.firstIndex(where: { one in below.contains { isSame($0, one) } }), let both = frame(of: mine[meets]) else { return false }
-  // The button is beside the name: "Dad", and "Voice call" in the same strip. Or in Dad's own row of a list.
-  if !isBox { return both.height <= strip && !mine[..<meets].contains(where: isListed) }
-  guard at.maxY <= there.minY + moves, meets > 0, !mine[..<meets].contains(where: isListed), let own = frame(of: mine[meets - 1]), own.height <= strip else { return false }
+  guard let meets = mine.firstIndex(where: { one in below.contains { isSame($0, one) } }), let both = frame(of: mine[meets]) else { return nil }
+  guard !mine[..<meets].contains(where: isListed) else { return nil }
+  if isBox {
+    guard at.maxY <= there.minY + moves, meets > 0, let own = frame(of: mine[meets - 1]), own.height <= strip else { return nil }
+  } else {
+    // The button is beside the name: "Dad", and "Voice call" in the same strip.
+    guard both.height <= strip else { return nil }
+    if isInList(Array(mine[meets...])) { return .row }
+  }
   // What a browser has over its page isn't a part of it.
   let top = below.last { textOf($0, kAXRoleAttribute) == "AXWebArea" }.flatMap(frame(of:))?.minY ?? -.infinity
-  return !all.contains { one in
+  let isUnder = all.contains { one in
     guard let other = one.frame, other.minY >= top - moves else { return false }
     return other.maxY <= at.minY + moves && other.minX < both.maxX && other.maxX > both.minX
   }
+  return isUnder ? nil : .onTop
 }
-/// "(2) Dad | Chats" is called Dad. "Dad's birthday" isn't.
-private func isCalled(_ title: String, _ name: String) -> Bool {
-  title.replacingOccurrences(of: "^\\s*\\(\\d+\\+?\\)\\s*", with: "", options: .regularExpression).components(separatedBy: CharacterSet(charactersIn: "|–—•·")).flatMap { $0.components(separatedBy: " - ") }.contains { $0.trimmed == name }
+/// "(2) Dad | WhatsApp" is called Dad, in WhatsApp or on its page. "Dad - 60th birthday" is somebody else's chat.
+private func isCalled(_ title: String, _ name: String, in app: pid_t, on site: String?) -> Bool {
+  let parts = { (words: String) in words.components(separatedBy: CharacterSet(charactersIn: "|–—•·")).flatMap { $0.components(separatedBy: " - ") }.map { bare($0).lowercased() }.filter { !$0.isEmpty } }
+  let own = [NSRunningApplication(processIdentifier: app)?.localizedName.map { bare($0).lowercased() }].compactMap(\.self) + (site?.lowercased().components(separatedBy: ".") ?? []), wanted = parts(name)
+  return !wanted.isEmpty && parts(title.replacingOccurrences(of: "^\\s*\\(\\d+\\+?\\)\\s*", with: "", options: .regularExpression)).filter { wanted.contains($0) || !own.contains($0) } == wanted
 }
 
 struct Holding: Encodable {
@@ -265,39 +281,45 @@ struct Holding: Encodable {
   let isHeld: Bool
   /// Whose chat it is, if the window says so.
   var to: String?
-  /// What stood in the boxes already, so it's on the card. `goes`: that's what the press sends.
+  /// Or which row of a list the button is in.
+  var row: String?
+  /// What stood in the boxes already, so it's on the card. `goes`: the press may send that.
   var stood: [Stood] = []
+  /// Something else is written there: a whole page, or what's out of sight. It has to stay the same too.
+  var hasMore = false
 }
 func holdReady(_ asked: ToHold) -> Holding {
   line.sync {
     guard asked.list == seenList, let place = seenIn, let window = place.window, let its = frame(of: window), let one = element(Spots(list: asked.list, piece: asked.piece, words: asked.words)) else { return Holding(isHeld: false) }
     let button = asked.isKey ? nil : pressable(from: one, in: window)
     // It's still what the card is going to say.
-    if let button, whole(button) != asked.name { return Holding(isHeld: false) }
+    if let button, whole(button) != asked.name || whole(button).isEmpty { return Holding(isHeld: false) }
     let there = { (frame: CGRect?) in frame.map { $0.offsetBy(dx: -its.minX, dy: -its.minY) } }
     let all = KakiteMac.words(in: window, by: asked.never) ?? []
     // They can have written it themselves, and only want it sent.
-    let stood = seen.filter { one in one.kind == "box" && one.frame.map { area($0) < area(its) * wholePage } ?? false }.compactMap { one -> (box: AXUIElement, name: String, words: String)? in
+    let written = seen.filter { $0.kind == "box" }.compactMap { one -> (box: AXUIElement, name: String, words: String, isSmall: Bool)? in
       guard let box = one.parts.first?.element, !filled.contains(where: { isSame($0.box, box) }), let words = inside(box).text?.trimmed, !bare(words).isEmpty else { return nil }
-      return (box, one.words.trimmed, words)
-    }.prefix(mostBoxes)
-    let theirs = stood.filter { !isOurs($0.box, $0.words) }, cursor = part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(place.app))
+      return (box, one.words.trimmed, words, one.frame.map { area($0) < area(its) * wholePage } ?? false)
+    }
+    let stood = written.filter(\.isSmall).prefix(mostBoxes), theirs = stood.filter { !isOurs($0.box, $0.words) }, cursor = part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(place.app))
     let goes = !filled.isEmpty ? nil : asked.isKey ? stood.first { isSame($0.box, one) } : theirs.first { isSame($0.box, cursor) } ?? (theirs.count == 1 ? theirs.first : nil)
     let boxes = goes.map { [(box: $0.box, words: $0.words)] } ?? filled
     if button == nil, !asked.isKey || !boxes.contains(where: { isSame($0.box, one) }) { return Holding(isHeld: false) }
     let named = asked.to.flatMap { seen.indices.contains($0) ? seen[$0].words.trimmed : nil } ?? "", low = boxes.last?.box
     let title = textOf(window, kAXTitleAttribute) ?? ""
-    let over = named.isEmpty ? nil : ([asked.to.map { seen[$0] }].compactMap(\.self) + seen).first { $0.now == nil && $0.words.trimmed == named && isOnTop($0, of: low ?? one, isBox: low != nil, among: all) }
-    let to = over.flatMap { over in over.parts.first.map { Marked(element: $0.element, name: whole($0.element), words: named, at: there(over.frame)) } }.flatMap { $0.name.isEmpty ? nil : $0 }
-    let titled = to == nil && !named.isEmpty && isCalled(title, named) ? named : nil
+    let stands = named.isEmpty ? [] : ([asked.to.map { seen[$0] }].compactMap(\.self) + seen).filter { $0.now == nil && $0.words.trimmed == named }.map { ($0, standing($0, of: low ?? one, isBox: low != nil, among: all)) }
+    let over = stands.first { $0.1 == .onTop } ?? stands.first { $0.1 == .row }
+    let to = over.flatMap { over in over.0.parts.first.map { Marked(element: $0.element, name: whole($0.element), words: named, at: there(over.0.frame)) } }.flatMap { $0.name.isEmpty ? nil : $0 }
+    let site = site(around: one), titled = to == nil && !named.isEmpty && isCalled(title, named, in: place.app, on: site) ? named : nil
     let it = Ready(
       app: place.app, window: window, title: title,
       button: button.map { Marked(element: $0, name: whole($0), words: seen[asked.piece].words.trimmed, at: there(seen[asked.piece].frame)) },
-      boxes: boxes.map { ($0.box, $0.words, times($0.words, among: all)) }, beside: theirs.filter { one in !boxes.contains { isSame($0.box, one.box) } }.map { ($0.box, $0.words) },
-      to: to, titled: titled, around: to == nil && titled == nil ? around(all, low.flatMap(frame(of:))) : [])
+      boxes: boxes.map { ($0.box, $0.words, times($0.words, among: all)) }, beside: written.filter { one in !isOurs(one.box, one.words) && !boxes.contains { isSame($0.box, one.box) } }.map { ($0.box, $0.words) },
+      to: to, titled: titled, site: site, around: to == nil && titled == nil ? around(all, low.flatMap(frame(of:))) : [])
     ready = ready.filter { $0.id != asked.id }.suffix(mostHeld - 1) + [(asked.id, it)]
     filled = []
-    return Holding(isHeld: true, to: to?.words ?? titled, stood: stood.map { one in .init(name: one.name, words: one.words, goes: goes.map { isSame($0.box, one.box) } ?? false) })
+    let isRow = to != nil && over?.1 == .row
+    return Holding(isHeld: true, to: isRow ? nil : to?.words ?? titled, row: isRow ? to?.words : nil, stood: stood.map { one in .init(name: one.name, words: one.words, goes: goes.map { isSame($0.box, one.box) } ?? false) }, hasMore: written.count > stood.count)
   }
 }
 /// The same thing, or what the app drew in its place: called the same, at the same spot.
@@ -332,7 +354,7 @@ private func stands(_ it: Ready, by never: Never) -> Stands {
   let called = textOf(it.window, kAXTitleAttribute) ?? ""
   if leftOut(app: it.app, by: never) != nil || leftOut(window: called, by: never) != nil || KakiteMac.words(in: it.window, by: never) == nil { return .never }
   if let to = it.to, again(to, in: it.window, by: never) == nil { return .another }
-  if let titled = it.titled, !isCalled(called, titled) { return .another }
+  if let titled = it.titled, !isCalled(called, titled, in: it.app, on: it.site) { return .another }
   let now = Place(app: it.app, window: it.window, title: called, focused: nil, label: "", cursor: .nowhere)
   // Its title often counts what's new, or says that it's being written.
   if it.to == nil, it.titled == nil, !isStill(Place(app: it.app, window: it.window, title: it.title, focused: nil, label: "", cursor: .nowhere), now) { return .another }
@@ -375,7 +397,7 @@ private func swap(_ it: Ready, _ old: String, to new: String) -> Ready? {
   guard isReady, put(Words(words: new, here: true, over: .these, old: old)) == .isIn else { return nil }
   var boxes = it.boxes
   boxes[at].words = new
-  return Ready(app: it.app, window: it.window, title: it.title, button: it.button, boxes: boxes, beside: it.beside, to: it.to, titled: it.titled, around: it.around)
+  return Ready(app: it.app, window: it.window, title: it.title, button: it.button, boxes: boxes, beside: it.beside, to: it.to, titled: it.titled, site: it.site, around: it.around)
 }
 
 /// Once, and never again for the same yes: whatever happens, it isn't held any more afterwards.

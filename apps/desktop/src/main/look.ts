@@ -110,7 +110,7 @@ let fits: ReturnType<typeof setInterval> | undefined, wiped = () => {}
 export const isDrawn = () => glass.glassNow().marks.length > 0
 
 /** Every mark goes where its words are at this moment. What has gone meanwhile isn't drawn. Says where they are. `stays`: what's there already belongs to it. */
-export async function draw(marks: Mark[], stays: boolean, whenGone: () => void): Promise<Placed[]> {
+export async function draw(marks: Mark[], stays: boolean, whenGone: () => void, /** Which look their numbers are from. */ list?: number): Promise<Placed[]> {
   clearTimeout(looks)
   ring = undefined
   if (stays && isDrawn() && !marks.length) { await glass.looksAt(undefined); return glass.glassNow().marks.map(({ box, ...mark }) => ({ ...mark, ...(box && { box: glass.onScreen(box) }) })) }
@@ -118,7 +118,7 @@ export async function draw(marks: Mark[], stays: boolean, whenGone: () => void):
   const seen = last
   if (!marks.length || !seen) { await glass.wipe(); return [] }
   const { frame: [x, y], scale } = seen, on = marks.filter((mark) => mark.piece !== undefined)
-  const found = await placesOf(on.map(({ piece, words }) => ({ piece: piece!, ...(words && { words }) }))).catch(() => [])
+  const found = await placesOf(on.map(({ piece, words }) => ({ piece: piece!, ...(words && { words }), ...(list !== undefined && { list }) }))).catch(() => [])
   const placed = marks.flatMap(({ piece, words, box, ...mark }): Placed[] => {
     if (mark.path) return [{ ...mark, from: { x, y, scale } }]
     const at = piece === undefined ? box && [x + box[0] * scale, y + box[1] * scale, box[2] * scale, box[3] * scale] as Box : found[on.findIndex((one) => one.piece === piece && one.words === words)]

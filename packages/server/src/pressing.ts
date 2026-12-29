@@ -93,8 +93,9 @@ const SAME_COLUMN = 8
 /** Two rows under each other with that name. Its own chat, open beside the list, isn't a second one. */
 function areTwo(name: string, sees: Sees) {
   if (!('pieces' in sees)) return false
-  const bare = bareName(name), those = sees.pieces.flatMap(({ words, at }) => { const its = bareName(words); return at && (its === bare || its.startsWith(`${bare} `)) ? [at[0]] : [] })
-  return those.some((left, i) => those.some((other, k) => k > i && Math.abs(left - other) < SAME_COLUMN))
+  const bare = bareName(name), those = sees.pieces.flatMap(({ words, at }) => { const its = bareName(words); return its === bare || its.startsWith(`${bare} `) ? [at?.[0]] : [] })
+  // One that's further down has no place yet, and can be the right one.
+  return those.some((left, i) => those.some((other, k) => k > i && (left === undefined || other === undefined || Math.abs(left - other) < SAME_COLUMN)))
 }
 
 const LOOKS_BACK = 40
