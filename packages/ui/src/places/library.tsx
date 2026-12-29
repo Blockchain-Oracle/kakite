@@ -1,7 +1,8 @@
 import { isOver } from '@kakite/core/cards'
-import { didOf, isOpen } from '@kakite/core/jobs'
+import { didOf, isOpen, type Job } from '@kakite/core/jobs'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
-import { ChevronLeft, Pencil, Send, StickyNote, Trash2 } from 'lucide-react'
+import { shownOf, whatIs } from '@kakite/core/files'
+import { Pencil, Send, StickyNote, Trash2 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { asFault } from '@kakite/core/faults'
@@ -16,18 +17,22 @@ import { CardOpen, titleOf } from '../frame/card.tsx'
 import { useNote } from '../frame/note.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
 import { useFinds, useInFront, useSaysHow, useWords } from '../frame/shape-context.ts'
-import { Go, useWhere } from '../frame/where.tsx'
+import { useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { JobOpen } from '../frame/job.tsx'
+import { MadeLine } from '../parts/made.tsx'
 import { CardLine, JobLine, ThingLine, whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
+import { Back, type From } from './back.tsx'
+import { MadeOpen } from './made.tsx'
 
 export function Library() {
-  const { inside: [id] } = useWhere()
-  const { cards, jobs } = useThings(), card = cards.find((one) => one.id === id), job = jobs.find((one) => one.id === id)
+  const { inside: [id, shows] } = useWhere()
+  const { cards, jobs, files } = useThings(), file = files.find((one) => one.id === id), card = cards.find((one) => one.id === id), job = jobs.find((one) => one.id === id)
+  if (file) return <MadeOpen key={file.id} file={file} shows={shows} from="library" />
   if (job) return <JobOpen key={job.id} job={job} from="library" />
   if (card) return <CardOpen key={card.id} card={card} from="library" />
   return id ? <One key={id} id={id} from="library" /> : <All />
@@ -39,28 +44,33 @@ const finds = (typed: string) => {
   return (...said: (string | undefined)[]) => { const all = said.join(' ').toLocaleLowerCase(); return words.every((word) => all.includes(word)) }
 }
 
+/** What it made stands in the list by itself. */
+const onlyMade = (job: Job) => { const did = didOf(job); return did.length > 0 && did.every(({ files }) => files?.length) }
+
 function All() {
   const typed = useWords()
-  const { things: all, cards, jobs, loading, fault } = useThings()
+  const { things: all, cards, jobs, files, loading, fault } = useThings()
   useFinds('What are you looking for?')
   // What you wrote, and what went out for you. Each on its own day, the newest first.
-  const things = all.filter(isKind('note')), sent = cards.filter(isOver), asked = jobs.filter((job) => !isOpen(job)), isIt = finds(typed)
+  const things = all.filter(isKind('note')), sent = cards.filter(isOver), asked = jobs.filter((job) => !isOpen(job) && !onlyMade(job)), made = shownOf(files), going = typed.trim() ? [] : jobs.filter((job) => isOpen(job)), isIt = finds(typed)
   const found = [
     ...things.filter(({ words, body: { to } }) => isIt(words, to)).map((thing) => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })),
     ...sent.filter((card) => isIt(card.words, titleOf(card), card.about, card.app)).map((card) => ({ at: card.stoodAt, line: <CardLine key={card.id} card={card} in="library" /> })),
+    ...made.filter((file) => isIt(file.name, file.asked, whatIs(file.kind), 'Kakite')).map((file) => ({ at: file.madeAt, line: <MadeLine key={file.id} file={file} all={files} /> })),
     ...asked.filter((job) => isIt(job.asked, job.says, ...didOf(job).flatMap(({ says, app }) => [says, app]))).map((job) => ({ at: job.stoodAt, line: <JobLine key={job.id} job={job} in="library" /> })),
   ].toSorted((a, b) => b.at.localeCompare(a.at))
-  const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !sent.length && !asked.length
+  const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !sent.length && !asked.length && !made.length && !jobs.some(isOpen)
   return (
     <>
       <header className="head"><h1>Library</h1></header>
       {loading && !fault && <Loading />}
       {fault && isEmpty && <Empty title={fault.says} />}
       {!loading && isEmpty && <Empty title="What you sign shows up here." />}
-      {!isEmpty && !found.length && <Empty title="I didn’t find that." />}
+      {!isEmpty && !found.length && !going.length && <Empty title="I didn’t find that." />}
+      {going.length > 0 && <section><h2 className="part first">Going on</h2><div className="list">{going.map((job) => <JobLine key={job.id} job={job} in="library" />)}</div></section>}
       {[...days].map(([day, theirs], i) => (
         <section key={day}>
-          <h2 className={i ? 'part' : 'part first'}>{day}</h2>
+          <h2 className={i || going.length ? 'part' : 'part first'}>{day}</h2>
           <div className="list">{theirs.map(({ line }) => line)}</div>
         </section>
       ))}
@@ -71,9 +81,6 @@ function All() {
 /** A sentence stands big. A whole letter has to fit. */
 const BIG_UNTIL = 90
 const isLong = (words: string) => words.length > BIG_UNTIL || words.includes('\n')
-
-type From = 'home' | 'library'
-const Back = ({ to }: { to: From }) => <header className="head"><Go className="back" to={[to]}><ChevronLeft size={20} aria-hidden />{to === 'home' ? 'Home' : 'Library'}</Go></header>
 
 /** One of them, from the Library, or a letter that waits on Home. */
 export function One({ id, from }: { id: string; from: From }) {

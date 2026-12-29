@@ -129,4 +129,4 @@ func whereTheyAre(never: Never?) -> Where {
 /// Kakite went away. What they had selected isn't ours to keep, and neither is what was in their window.
 func forgetSelected() { line.sync { held?.selected = nil; forgetSeen() } }
 /// Somebody signed out. Nothing they wrote is the next person's to change.
-func forgetAll() { line.sync { held?.selected = nil; lastPut = nil; forgetSeen() } }
+func forgetAll() { line.sync { held?.selected = nil; lastPut = nil; forgetPlaces(); forgetSeen() } }

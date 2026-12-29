@@ -230,3 +230,42 @@ textarea.exact { field-sizing: content; min-height: 2.6em; outline: 3px solid va
   .kakite main .set > .choice { width: 100%; }
   .kakite main .set > .choice button { flex: 1; padding: 0 8px; }
 }
+
+/* ---------- Something Kakite made: how it looks on the left, what can be done with it beside it ---------- */
+.kakite main > .work { container: work / inline-size; max-width: 900px; padding: 6px 6px 40px; }
+.work { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 44px; align-items: center; }
+.work h1 { padding: 0 0 8px; font-size: 34px; overflow-wrap: anywhere; text-wrap: balance; }
+.work .still-open { padding: 0 0 20px; }
+.work .still-open b { font-weight: 600; color: var(--ink); }
+.made-by { display: flex; align-items: center; gap: 9px; min-height: 30px; padding: 2px 0 20px; font-size: 17px; }
+.made-by svg { flex: none; }
+/* How the first page looks, in its own shape. Under it a thin edge, because most of them are white. */
+.look { display: block; width: 100%; height: auto; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--edge); }
+.big-look .look { max-height: calc(100dvh - 130px); width: auto; max-width: 100%; margin: 0 auto; box-shadow: 0 0 0 1px var(--edge), 0 34px 44px -30px light-dark(rgb(24 28 66 / 0.55), #000); }
+.sheet { display: grid; place-content: center; justify-items: center; gap: 8px; aspect-ratio: 3 / 4; width: 100%; border-radius: 10px; background: var(--plain); color: var(--mid); box-shadow: 0 0 0 1px var(--edge); }
+.sheet b { font-size: 17px; }
+.thumb { overflow: hidden; background: none; box-shadow: 0 0 0 1px var(--edge); }
+.thumb .look, .thumb .sheet { width: 46px; height: 46px; object-fit: cover; object-position: top; border-radius: 12px; }
+.thumb .sheet b { display: none; }
+.kakite main > .which { max-width: 860px; padding: 8px 6px 40px; }
+.which h1 { padding: 0 0 8px; font-size: 34px; }
+.which .run { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-bottom: 16px; }
+.which .run .made-by { padding: 0; }
+.which ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-items: end; gap: 24px 20px; }
+.which li > * { display: block; width: 100%; border-radius: 12px; text-align: left; transition: transform 0.3s var(--spring); }
+.which li > :is(a, button):hover { transform: translateY(-4px); }
+.which li .look, .which li .sheet { max-height: 420px; object-fit: contain; }
+.which li b { display: block; padding-top: 10px; font-size: 20px; font-weight: 640; overflow-wrap: anywhere; }
+.which li [aria-pressed='true'] .look, .which li [aria-pressed='true'] .sheet { box-shadow: 0 0 0 4px var(--ink); }
+.which .soon { display: grid; place-items: center; aspect-ratio: 3 / 4; background: var(--plain); }
+.which.made-here > .soft { padding: 14px 0 16px; }
+@media (max-width: 1100px) {
+  .work { grid-template-columns: 1fr; justify-items: start; gap: 24px; }
+  .big-look .look { max-height: 46dvh; margin: 0; }
+  .big-look .sheet { width: min(200px, 44vw); }
+}
+@media (max-width: 719px) {
+  .which ol { grid-template-columns: 1fr 1fr; gap: 20px 12px; }
+  .work h1, .which h1 { font-size: 30px; }
+  .big-look .look { max-height: 38dvh; }
+}

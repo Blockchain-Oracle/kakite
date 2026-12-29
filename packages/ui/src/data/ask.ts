@@ -29,6 +29,13 @@ export async function ask<T>(path: string, { method = 'GET', body, file, as, las
   return answer.json() as Promise<T>
 }
 
+/** A file, whole. It can be big, and a phone can be slow. */
+export async function take(path: string, within = 120_000): Promise<Blob> {
+  const answer = await reach(path, { headers: { [FROM]: fromApp(device().app) }, signal: AbortSignal.timeout(within) })
+  if (!answer.ok) throw new Fault(await whatWentWrong(answer))
+  return answer.blob()
+}
+
 /** The query library waits without a word until the internet is back. Whoever needs an answer now asks this first. */
 export function needsInternet() {
   if (!navigator.onLine) throw new Fault('no-internet')

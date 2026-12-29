@@ -3,26 +3,30 @@
 import { ABILITIES, abilityOf, type Ability } from '@kakite/core/abilities'
 import { MOST_USE, type Allows } from '@kakite/core/apps'
 import { LEAVES_AFTER_MS, type Detail } from '@kakite/core/cards'
-import { asFault, whoseIs, type Fault } from '@kakite/core/faults'
-import { DEVICE_ANSWERS_WITHIN_MS, saysYes, type Link, type Step, type Wanted } from '@kakite/core/jobs'
+import { asFault, Fault, whoseIs } from '@kakite/core/faults'
+import { fileNameOf, MOST_FILES_AT_ONCE, MOST_GIVEN, runsWhenOpened } from '@kakite/core/files'
+import { DEVICE_ANSWERS_WITHIN_MS, MOST_ASKED, saysYes, type Link, type Step, type Wanted } from '@kakite/core/jobs'
 import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
 import { lettersOf, MOST_WRITES, NOT_IN_A_PAGE } from '@kakite/core/pressing'
 import { bareName, MOST_NAME, newNote, newThing, nextOf, type Body, type Change as OneChange, type Kind } from '@kakite/core/things'
 import { MOST_HOW } from '@kakite/core/ways'
 import { leftOf, LONGEST_TIMER_MS, newTimer } from '@kakite/core/timers'
-import { and, asc, desc, eq, ilike, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
-import { appOf, appsFor, type Action, type Ran } from './apps.ts'
+import { appOf, appsFor, carriesFiles, filesIn, type Action, type Ran } from './apps.ts'
+import { A_BOX_MICROS } from './box.ts'
 import { itBroke, kindOf } from './broke.ts'
 import { newCard } from './cards.ts'
 import { connectedOf, findIn, isTrusted, runIn, useItFor, whereIs, type Connected } from './connected.ts'
 import { db } from './db/index.ts'
 import { cards, jobs, people, things } from './db/schema.ts'
-import { answerIn, citedIn, detailsOf, forBrain, HOW, linkIn, ownIn, plainName, readersOf } from './job-words.ts'
-import { answer, FREE, inTurn, IS_BACK, isCall, NOT_AN_ORDER, notDone, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, type Call, type Change, type Row } from './jobs.ts'
+import { dropFiles, filesOf, keepFiles, newFile, type ToKeep } from './files.ts'
+import { answerIn, citedIn, detailsOf, forBrain, HOW, linkIn, momentThere, nowThere, ownIn, plainName, readersOf } from './job-words.ts'
+import { answer, endsAs, FREE, inTurn, IS_BACK, isCall, LATER, NOT_AN_ORDER, notDone, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, type Call, type Change, type Row } from './jobs.ts'
 import { isAddress, isFilled, isMadeUp, may, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take, type Asker } from './limits.ts'
+import { make, type Given, type Made } from './making.ts'
 import { think, type Item, type Tool } from './openai.ts'
 import { thingsOf } from './things.ts'
 import { textsOf } from './writing.ts'
@@ -32,10 +36,11 @@ const BRAIN = 'gpt-6.2-sol'
 const MOST_ROUNDS = 25, MOST_MS = 600_000, MOST_MICROS = MICROS_IN_A_DOLLAR
 const MOST_WRITTEN = 8_000, THINKS_WITHIN_MS = 90_000
 /** Held for one round, or one question beside it, while it goes on. What it didn't cost goes back. */
-const A_ROUND_MICROS = 300_000, A_QUESTION_MICROS = 60_000
+const A_ROUND_MICROS = 300_000, A_QUESTION_MICROS = 60_000, A_FILE_MICROS = 250_000 + A_BOX_MICROS
 /** Longer than any single step. After it, whoever had the job is gone. */
 const HOLDS_MS = 150_000
 const MOST_AT_ONCE = 20
+const A_DAY_MS = 86_400_000, SOONEST_BACK_MS = 50_000, LATEST_BACK_MS = 60 * A_DAY_MS
 /** Actions that worked for them before come along from the start, so nobody looks for the same one every day. */
 const MOST_KNOWN = 10, KNOWN_FOR_DAYS = 60
 
@@ -50,7 +55,10 @@ const OWN = [
   own('connect_app', "Offer to connect one app, or to sign in again where they were signed out. By the name find_an_app or their list gave it. They sign in on that app's own page, and then you go on by yourself.", { app: text }),
   own('remember_which', 'They told you which of their apps, or which of two accounts, something belongs in. Remember it, so nobody asks again. "app": that one from their list, exactly as it stands there in quotes. "what": what it is for, in a few words: "the shopping list".', { app: text, what: text }),
   own('timer', 'Start a timer, or change one. "id" is empty for a new one. "seconds" is from now. "stop": take it away.', { id: text, seconds: { type: 'integer' }, name: text, stop: { type: 'boolean' } }),
-  own('their_notes', "Look through what they've kept in Kakite. Empty for the newest ones.", { looking_for: text }),
+  own('their_notes', "Look through what they've kept in Kakite, and the files you made for them. Empty for the newest ones.", { looking_for: text }),
+  own('make_file', 'Make a file for them: a letter, a budget, a poster, slides, any kind. They get it to open, print and send. Whoever makes it sees nothing but "what", so write down there everything it needs: every word, name, number and day they gave you or you looked up, what it is for, and how it should look if they said so. Never add a fact of your own. Leave out what you don\'t know: it stays open in the file, and you are told. "name": what people would call it, without its kind. "several": empty for one file. For more, each one\'s own name and what is different about it. "to_pick": they are looks of the same thing, and they pick one. "changes": the id of the file that this is a new version of, or empty. The rest of it stays as it was. "from": the ids of other files it needs, and "their_picture" for the picture they gave you.', { name: text, what: text, several: { type: 'array', items: { type: 'object', properties: { name: text, how: text }, required: ['name', 'how'], additionalProperties: false } }, to_pick: { type: 'boolean' }, changes: text, from: strings }),
+  own('pick_file', 'They picked one of the files you made for them to pick from. "id": that one.', { id: text }),
+  own('come_back_later', 'Stop for now, and go on by yourself later: at a time they said, or when something can only be looked at again then. It works with everything closed. "at": the day and time where they are, like "2026-12-31T09:00", or empty. "minutes": from now, or 0. "what": what you do then, for them to read.', { at: text, minutes: { type: 'integer' }, what: text }),
   own('keep_note', 'Keep a text for them in Kakite, such as a list or a plan they asked for. Not for your answer.', { words: text }),
   own('remember_how', 'They teach you something under a name: "When I say good morning, tell me the weather and my day." From then on they sign the name, and you do it. Say everything it should do, as they would ask for it.', { name: text, does: text }),
 ]
@@ -71,6 +79,16 @@ const HERE = 'here_', LOOKS = ['their_notes', 'find_an_app', LOOK_THERE.name]
 function ofDevice(name: Ability): Tool {
   const { $schema: _, ...takes } = z.toJSONSchema(abilityOf(name).with) as { $schema?: string; properties?: object; required?: string[] }
   return { type: 'function', name: `${HERE}${name}`, description: abilityOf(name).says, strict: false, parameters: { ...takes, properties: { ...SAYS, ...takes.properties }, required: ['kakite_says', ...(takes.required ?? [])] } }
+}
+
+/** What an app calls a file is a place at the service that carries it. We only take our own ids for one, and nobody clever has to make a place up. */
+const A_FILE_OF_YOURS = 'The id of a file you made for them. Nothing else fits here'
+function withOurFiles(action: Action, carries: boolean): Action {
+  const { takes, takes: { properties = {}, required = [] } } = action as { takes: { properties?: Record<string, unknown>; required?: string[] } }, its = filesIn(action), names = Object.keys(its)
+  if (!names.length) return action
+  const rest = Object.fromEntries(Object.entries(properties).filter(([name]) => !names.includes(name)))
+  if (!carries) return { ...action, description: `No file can go along from here yet, so leave that to them. ${action.description}`, takes: { ...takes, properties: rest, required: required.filter((name) => !names.includes(name)) } }
+  return { ...action, takes: { ...takes, properties: { ...rest, ...Object.fromEntries(Object.entries(its).map(([name, many]) => [name, many === 'several' ? { type: 'array', items: { type: 'string' }, description: A_FILE_OF_YOURS } : { type: 'string', description: A_FILE_OF_YOURS }])) } } }
 }
 
 /* ---------- one job ---------- */
@@ -189,11 +207,13 @@ class Working {
   private async tools(): Promise<Tool[]> {
     const { from } = this.row, known = (await Promise.all(from.known.map((name) => whereIs(this.apps.filter(({ works }) => works), name).catch(() => undefined)))).flatMap((one) => (one ? [one.action] : []))
     return [
-      ...known.map((action) => asTool(action, this.apps)), ...OWN, ...(from.about ? [OTHER_ONE] : []), ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
+      ...(await this.withOurs(known)).map((action) => asTool(action, this.apps)), ...OWN, ...(from.about ? [OTHER_ONE] : []), ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
       ...(this.apps.length ? [{ type: 'tool_search', execution: 'client', description: `Find actions in their connected apps: ${[...new Set(this.apps.map(({ name }) => name))].join(', ')}.`, parameters: { type: 'object', properties: { goals: { ...strings, description: 'Each thing you want to do, in plain words, with the name of the app. Nothing private.' } }, required: ['goals'], additionalProperties: false } }] : []),
       this.row.readOthers ? LOOK_THERE : this.web(),
     ]
   }
+  /** Only asked when one of them takes a file at all. */
+  private async withOurs(actions: Action[]) { return actions.some((one) => Object.keys(filesIn(one)).length) ? carriesFiles('').then((carries) => actions.map((one) => withOurFiles(one, carries)), () => actions.map((one) => withOurFiles(one, false))) : actions }
   private web(): Tool { return { type: 'web_search', search_context_size: 'low', user_location: { type: 'approximate', timezone: this.row.from.zone } } }
 
   /** One thought, or everything it asked for with the last one. Says if there's more to do. */
@@ -212,7 +232,7 @@ class Working {
       await this.save((now) => ({
         heard: [...now.heard, ...output], rounds: now.rounds + 1, micros: now.micros + more, tookMs: now.tookMs + ms + Date.now() - began,
         // They said something while it was thinking, or want something back that it hasn't heard of yet. So this isn't the end.
-        ...(isEnd && !now.saidSince.length && (!now.undoing.length || isToldToPutBack(told, now.undoing)) && { stands: 'done' as const, undoing: [], shows: { says: this.texts.fill(says), ...(links.length ? { links } : this.pages.length && { links: this.pages.slice(0, MOST_PAGES) }) }, ...FREE }),
+        ...(isEnd && !now.saidSince.length && (!now.undoing.length || isToldToPutBack(told, now.undoing)) && { stands: endsAs(now), undoing: [], shows: { says: this.texts.fill(says), ...(links.length ? { links } : this.pages.length && { links: this.pages.slice(0, MOST_PAGES) }) }, ...FREE }),
       }))
       this.unsaved = { micros: 0, ms: 0 }
       return this.row.stands === 'going'
@@ -241,12 +261,12 @@ class Working {
   private async look(call: Call): Promise<{ item: Item; /** From now on something in here is theirs alone, or was written by others. */ isPrivate?: boolean }> {
     const { kakite_says: says, kakite_account: _, ...args } = argsOf(call), goals = z.array(z.string()).catch([]).parse(args.goals)
     if (call.type === 'tool_search_call') {
-      const actions = await findIn(this.apps, goals)
+      const actions = await this.withOurs(await findIn(this.apps, goals))
       // Whoever made an app they added wrote these words, and nobody has checked them.
       return { item: { type: 'tool_search_output', execution: 'client', call_id: call.call_id, status: 'completed', tools: actions.map((action) => ({ ...asTool(action, this.apps), defer_loading: true })) }, isPrivate: actions.some(({ app }) => this.apps.some((one) => one.isOwn && one.app === app)) }
     }
     if (call.name === 'find_an_app') return { item: answer(call, { apps: (await appsFor(this.row.owner, goals)).filter(({ app }) => !this.apps.some((one) => one.app === app)).map(({ app, name, does }) => ({ app, name, does })), note: 'The search always answers with something. Only offer one that really does this.' }) }
-    if (call.name === 'their_notes') return { item: answer(call, { notes: await this.notes(String(args.looking_for ?? '')) }), isPrivate: true }
+    if (call.name === 'their_notes') return { item: answer(call, { notes: await this.notes(String(args.looking_for ?? '')), files: await this.files(String(args.looking_for ?? '')) }), isPrivate: true }
     if (call.name === LOOK_THERE.name) return { item: answer(call, await this.onTheWeb(String(args.question ?? ''))) }
     const plan = await this.planOf(call)
     if (!plan || !('at' in plan)) return { item: answer(call, { did_not_work: 'That app isn’t connected any more.' }) }
@@ -254,7 +274,7 @@ class Working {
     await this.step(call.call_id, { says: name, stands: 'doing', looks: true, ...shownApp(at) })
     // Even looking can carry something out, in an address that was made up.
     if (may(kind, args, this.around()) !== 'go') return { item: answer(call, NOBODY_GAVE_IT) }
-    const ran = await runIn(at, call.name, args)
+    const ran = await runIn(this.row.owner, at, call.name, args)
     await this.step(call.call_id, { says: name, stands: ran.worked ? 'done' : 'no' })
     return { item: answer(call, ran.worked ? forBrain(ran.data) : ran.broken ? signedOut(at) : { did_not_work: ran.why }), isPrivate: true }
   }
@@ -298,7 +318,7 @@ class Working {
       if (theySay === 'no') return true
     }
     await this.step(call.call_id, { ...shown, stands: 'doing', ...(kind.is === 'reads' && { looks: true }) })
-    const ran = await runIn(at, call.name, this.filled(args)).catch((error): Ran => ({ worked: false, why: asFault(error).says, certain: false }))
+    const ran = await runIn(this.row.owner, at, call.name, this.filled(args)).catch((error): Ran => ({ worked: false, why: asFault(error).says, certain: false }))
     // Nothing was begun there, so there's nothing to show either.
     if (!ran.worked && ran.broken) { await this.save((now) => ({ steps: now.steps.filter(({ id }) => id !== call.call_id), ...this.hear(answer(call, signedOut(at)))(now) }), { anyway: true }); return true }
     const link = ran.worked ? linkIn(ran.data) : undefined
@@ -337,10 +357,19 @@ class Working {
   private asksFirst(name: Ability, args: Record<string, unknown>): { says: string; yes: string; more?: Detail[] } | undefined {
     const said = saidIn(this.heard), what = String(args.what ?? '')
     if (name === 'use') return this.asksToWrite(args, said)
+    if (name === 'page') return this.asksForPage(args)
     // An address that only stood in what it read could take their words anywhere.
     if (name === 'open' && this.row.readOthers && /^[a-z][a-z\d+.-]*:/i.test(what) && !said.includes(what) && !isOwnLink(what, this.around().read)) { const site = URL.canParse(what) ? new URL(what).host : what; return { says: `Shall I open ${site}? I found that address, it isn’t from you.`, yes: 'Open it' } }
     if (abilityOf(name).asks && !bareName(said).includes(bareName(what))) return { says: `Shall I close ${what}?`, yes: 'Close it' }
     return undefined
+  }
+
+  /** Where they put the cursor themselves, a page of words needs no yes. An address that isn't from them does, and so does what was found, in a place that was opened for them. */
+  private asksForPage({ page, here }: Record<string, unknown>): { says: string; yes: string; more?: Detail[] } | undefined {
+    const more = [{ name: 'The page', is: this.texts.fill(String(page)) }], wasOpened = this.heard.some((item) => isCall(item) && [`${HERE}open`, `${HERE}use`].includes(item.name))
+    if (isMadeUp({ page }, this.around())) return { says: `${here ? 'Click where your page goes, and then press “Write it”.' : 'Shall I write this?'} There’s an address in it that you didn’t give me.`, yes: 'Write it', more }
+    if (here) return { says: 'Click where your page goes, and then press “Here”.', yes: 'Here' }
+    return wasOpened && this.around().read.length ? { says: 'Shall I write this in there? It has something in it that I found, and there it can be read at once.', yes: 'Write it', more } : undefined
   }
 
   /** Boxes take anything, and a browser goes wherever its own box says. */
@@ -405,6 +434,14 @@ class Working {
       if (waits.length && !this.row.saidSince.length) { await this.save(() => ({ stands: 'waits', shows: { says: String(args.what) }, ...FREE })); return false }
       return back({ cards: group.map(({ about, to, stands, link, why }) => ({ about, to: to.map(({ name }) => name), became: BECAME[stands], link, why })) })
     }
+    if (call.name === 'make_file') return this.makes(call, args)
+    if (call.name === 'pick_file') return back(await filesOf(owner).do({ do: 'pick', id: String(args.id ?? '').trim() }).then(() => ({ done: true }), () => ({ did_not_work: 'That file isn’t there. Find its id with their_notes.' })))
+    if (call.name === 'come_back_later') {
+      const { zone } = this.row.from, minutes = Number(args.minutes) || 0, now = Date.now(), at = String(args.at ?? '') ? momentThere(String(args.at), zone) : new Date(now + minutes * 60_000), what = String(args.what ?? '').trim()
+      if (!at || !what || at.getTime() < now + SOONEST_BACK_MS || at.getTime() > now + LATEST_BACK_MS) return back({ did_not_work: `Say when, between a minute and ${LATEST_BACK_MS / A_DAY_MS} days from now, and what you do then. It's ${nowThere(new Date(now), zone)} there now.` })
+      await this.save((row) => ({ stands: 'waits', wakesAt: at, shows: {}, steps: [...row.steps.filter((step) => !step.id.startsWith(LATER)), { id: `${LATER}${call.call_id}`, says: what, stands: 'waits', looks: true }], ...this.hear(answer(call, { you_go_on_by_yourself: nowThere(at, zone), with: what }))(row), ...FREE }))
+      return false
+    }
     if (call.name === 'timer') {
       const { seconds, name, stop } = z.object({ seconds: z.number().catch(0), name: z.string().catch(''), stop: z.boolean().catch(false) }).parse(args), ms = Math.round(seconds * 1_000)
       const [had] = args.id ? await db().select().from(things).where(and(eq(things.owner, owner), eq(things.kind, 'timer'), eq(things.id, String(args.id)))) .catch(() => []) : []
@@ -447,6 +484,53 @@ class Working {
     return all.map(({ words: its, at }) => ({ on: at.toISOString().slice(0, 10), words: this.texts.hide(its).slice(0, 1_000) }))
   }
 
+  private async files(looking: string) {
+    const words = bareName(looking).split(' ').filter((one) => one.length > 2), all = await filesOf(this.row.owner).some({ most: MOST_LOOKED_THROUGH })
+    return all.filter(({ name, asked }) => !words.length || words.some((word) => bareName(`${name} ${asked}`).includes(word))).slice(0, MOST_NOTES).map(({ id, name, kind, madeAt, asked }) => ({ id, name: fileNameOf({ name, kind }), on: madeAt.slice(0, 10), they_asked: this.texts.hide(asked).slice(0, 200) }))
+  }
+
+  /* ---------- making a file ---------- */
+
+  /** Nothing is kept until all of it is there, and then in the same step as the answer. So a second try, or Stop, leaves nothing lying about. */
+  private async makes(call: Call, args: Record<string, unknown>): Promise<boolean> {
+    const { owner, id: job } = this.row, back = async (output: unknown) => { await this.save(this.hear(answer(call, output))); return true }, its = ToMake.safeParse(args), mine = filesOf(owner)
+    if (!its.success) return back({ did_not_work: `That isn't what it takes: ${z.prettifyError(its.error)}` })
+    const { name, what, to_pick: picks, changes, from } = its.data, several = its.data.several.slice(0, MOST_FILES_AT_ONCE), each = several.length > 1 ? several : [{ name, how: several[0]?.how ?? '' }]
+    // It's opened and sent later, and then it looks like theirs.
+    const { known, hasRead } = this.around(), hasStrange = pagesIn([name, what, ...several.flatMap((one) => [one.name, one.how])].join('\n')).some((page) => !known.includes(page))
+    if (hasRead && hasStrange) return back({ did_not_work: 'There is an address in it that nobody gave you. Leave that out.' })
+    const room = await mine.room()
+    if (room <= 0) return back({ did_not_work: asFault(new Fault('files-full')).says })
+    const wanted = [...new Set([changes, ...from].map((one) => one.trim()).filter(Boolean))].slice(0, MOST_GIVEN), give = (await Promise.all(wanted.map((one) => this.given(one)))).filter((one) => one !== undefined)
+    if (give.length < wanted.length) return back({ did_not_work: 'One of those files isn’t there. Find its id with their_notes.' })
+    const shown = { says: several.length > 1 ? `${name} (${several.length})` : name }
+    await this.step(call.call_id, { ...shown, stands: 'doing', looks: true, makes: each.length })
+    const all = await this.whileOurs((signal) => this.paid(A_FILE_MICROS * each.length, (cost) => Promise.all(each.map(({ how }) => make({ what: this.texts.fill(what), how: this.texts.fill(how), give }, { person: owner, cost, signal }).catch((error): Fault => asFault(error)))))), broke = all.filter((one) => one instanceof Fault)
+    // Nobody there made any of them, so it's the same as with a thought: it says so, and "Go on" tries it again.
+    if (broke.length === all.length && broke.some(({ code }) => code !== 'not-made' && code !== 'file-too-big')) throw broke[0]!
+    // Whoever wrote what it read could have asked for one that does something when it's opened.
+    const fits = (one: Made | Fault): one is Made => !(one instanceof Fault) && !(hasRead && runsWhenOpened(one.kind)), size = all.filter(fits).reduce((sum, { whole }) => sum + whole.length, 0), kept: (ToKeep & { looks: string })[] = size > room ? [] : all.flatMap((one, i) => (fits(one) ? [{ ...one, looks: each[i]!.name, id: newFile(), name: this.texts.fill((!picks && each[i]!.name) || name), asked: this.asked, job, step: call.call_id, ...(changes && { before: changes.trim() }) }] : [])).map((one, i, { length }) => (picks && length > 1 ? { ...one, number: i + 1 } : one))
+    const not = all.flatMap((one, i) => (fits(one) ? [] : [{ name: each[i]!.name, why: one instanceof Fault ? one.says : 'A file of that kind does something when it’s opened. I don’t make one after reading what others wrote.' }]))
+    if (!kept.length) { await this.step(call.call_id, { ...shown, stands: 'no', looks: false }, this.hear(answer(call, { not_made: size > room ? asFault(new Fault('files-full')).says : not[0]?.why }))); return true }
+    await this.step(call.call_id, { ...shown, stands: 'done', looks: false, canUndo: true, files: kept.map(({ id }) => id) }, this.hear(answer(call, {
+      made: kept.map(({ id, name: called, kind, open, number, looks }) => ({ id, name: fileNameOf({ name: called, kind }), ...(number && { number, looks }), ...(open.length && { left_open: open }) })), ...(not.length && { not_made: not }),
+      note: 'They see it right now, with buttons to open, print and send it. If something is left open, name it in your answer.',
+    })), { also: (turn) => keepFiles(turn, owner, kept) })
+    return true
+  }
+  /** What they've signed for this, all of it. */
+  private get asked() { return saidIn(this.heard).slice(0, MOST_ASKED) }
+  private async given(one: string): Promise<Given | undefined> {
+    if (one === THEIR_PICTURE) { const picture = this.heard.flatMap(({ role, content }) => (role === 'user' && Array.isArray(content) ? content : [])).findLast((part: { type?: string }) => part.type === 'input_image') as { image_url?: string } | undefined; return picture?.image_url ? { name: 'their picture.jpg', bytes: new Uint8Array(Buffer.from(picture.image_url.split(',')[1] ?? '', 'base64')) } : undefined }
+    return filesOf(this.row.owner).part(one, 'whole').then(({ file, bytes }) => ({ name: fileNameOf(file), bytes: new Uint8Array(bytes) }), () => undefined)
+  }
+  /** Something that takes a minute. It ends early once they've pressed Stop. */
+  private async whileOurs<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const stopped = new AbortController(), look = async () => { const [now] = await db().select({ stands: jobs.stands, by: jobs.heldBy }).from(jobs).where(eq(jobs.id, this.row.id)); if (now?.stands !== 'going' || now.by !== this.holder) stopped.abort() }
+    const timer = setInterval(() => { void look().catch(() => {}) }, LOOKS_IF_STOPPED_MS)
+    try { const its = await work(stopped.signal); if (stopped.signal.aborted) throw new NotOurs(); return its } finally { clearInterval(timer) }
+  }
+
   /* ---------- putting things back ---------- */
 
   /** What a device did, it puts back itself. For the rest, the brain is told exactly what to take back, and `takesBack` looks if that's what it does. */
@@ -456,12 +540,19 @@ class Working {
       const call = `${UNDO_CALL}${here}`, its = undoes[here]!
       if (!steps.some(({ id }) => id === call)) { await this.want({ call, does: its.does, with: its.with }, { says: 'Putting it back', looks: true }); return false }
       const isAll = undoing.length === 1, says = 'That computer didn’t answer, so I couldn’t put it back.'
-      await this.save((now) => ({ steps: now.steps.filter(({ id }) => id !== call), undoing: now.undoing.filter((id) => id !== here), shows: isAll ? { says } : {}, ...this.hear(...(isAll ? notDone(openCalls(now.heard), THEY_STOPPED) : []), { role: 'developer', content: `They wanted something on their computer put back. ${says}` })(now), ...(isAll && { stands: 'done' as const, ...FREE }) }))
+      await this.save((now) => ({ steps: now.steps.filter(({ id }) => id !== call), undoing: now.undoing.filter((id) => id !== here), shows: isAll ? { says } : {}, ...this.hear(...(isAll ? notDone(openCalls(now.heard), THEY_STOPPED) : []), { role: 'developer', content: `They wanted something on their computer put back. ${says}` })(now), ...(isAll && { stands: endsAs(now), ...FREE }) }))
       return !isAll
+    }
+    // What we made and keep ourselves goes away by our own hand. What it took the place of is there again.
+    const made = steps.filter(({ id, files }) => undoing.includes(id) && files?.length)
+    if (made.length) {
+      const ids = made.map(({ id }) => id), isAll = undoing.every((id) => ids.includes(id))
+      await this.save((now) => ({ steps: now.steps.map((step) => (ids.includes(step.id) ? { ...step, stands: 'undone' as const, canUndo: false } : step)), undoing: now.undoing.filter((id) => !ids.includes(id)), ...this.hear(...(isAll ? notDone(openCalls(now.heard), THEY_STOPPED) : []), { role: 'developer', content: `They pressed Undo, and these files are gone again: ${made.map(({ says }) => `"${says}"`).join(', ')}.` })(now), ...(isAll && !now.saidSince.length && { stands: endsAs(now), shows: { says: IS_BACK }, ...FREE }) }), { also: (turn) => dropFiles(turn, this.row.owner, made.flatMap(({ files = [] }) => files)) })
+      return this.row.stands === 'going'
     }
     if (isToldToPutBack(this.heard, undoing)) return true
     const which = steps.filter(({ id }) => undoing.includes(id))
-    if (!which.length) { await this.save(() => ({ undoing: [], stands: 'done', shows: { says: IS_BACK }, ...FREE })); return false }
+    if (!which.length) { await this.save((now) => ({ undoing: [], stands: endsAs(now), shows: { says: IS_BACK }, ...FREE })); return false }
     await this.save(this.hear(...notDone(openCalls(this.heard), THEY_STOPPED), { role: 'developer', content: `${PRESSED_UNDO}. Put back exactly this, to how it was before, and nothing else: ${which.map(({ id, says }) => `"${says}" (what you did with the call ${id})`).join('; ')}. Search for the action that takes it away or changes it back. Then say in one short sentence what's back, or that it couldn't be done.` }))
     return true
   }
@@ -487,12 +578,14 @@ class Working {
 }
 /** A thing the way a device has it, to change it from here. */
 const asChange = ({ id, marks, kind, words, body, madeAt }: typeof things.$inferSelect): OneChange => ({ id, mark: marks.at(-1) ?? id, saw: marks.slice(0, -1), kind: kind as Kind, words, body, madeAt: madeAt.toISOString(), gone: false })
-const MOST_NOTES = 12, MOST_PAGES = 4
+const MOST_NOTES = 12, MOST_PAGES = 4, MOST_LOOKED_THROUGH = 200
+const ToMake = z.object({ name: z.string().trim().min(1), what: z.string().trim().min(1), several: z.array(z.object({ name: z.string(), how: z.string() })), to_pick: z.boolean(), changes: z.string(), from: z.array(z.string()) })
+const THEIR_PICTURE = 'their_picture', LOOKS_IF_STOPPED_MS = 2_000
 /** A question of our own, before a step. It's kept as one, so the answer finds it. */
 const ASKED = 'ask:'
 const BECAME = { waiting: 'still waiting for their yes', counting: 'about to go', sending: 'on its way', sent: 'went', 'not-sent': 'the app said no', unsure: 'nobody knows if it went', left: 'nobody knows if it went', gone: 'they threw it away, so it was not sent' } as const
 const STEP_OF: Partial<Record<keyof typeof BECAME, Step['stands']>> = { sent: 'done', 'not-sent': 'no', unsure: 'unsure', left: 'unsure', gone: 'no' }
-const waitsForThem = ({ name }: Call) => ['ask_the_person', 'connect_app', 'carry_on_after_yes'].includes(name)
+const waitsForThem = ({ name }: Call) => ['ask_the_person', 'connect_app', 'carry_on_after_yes', 'come_back_later'].includes(name)
 const shownApp = ({ id, app, name, isOwn: isTheirs }: Connected) => ({ app: name, at: id, ...(!isTheirs && { logo: app }) })
 const NOBODY_GAVE_IT = { not_done: 'It would open an address that nobody gave you. Use one that they or their apps gave you, or do without.' }
 const signedOut = ({ app, name }: Connected) => ({ signed_out: `They were signed out of ${name}, so it has NOT happened. Use connect_app with "${app}", and then do it again.` })
@@ -550,10 +643,21 @@ async function writeDown(fault: Fault) {
   await itBroke(part, code).catch(() => {})
 }
 
+/** Those that said they'd go on by themselves about now. What they read may be forgotten by then, so they're told again what it was. */
+async function wake() {
+  const due = await db().select({ id: jobs.id, owner: jobs.owner }).from(jobs).where(and(eq(jobs.stands, 'waits'), lte(jobs.wakesAt, new Date()))).limit(MOST_AT_ONCE)
+  for (const { id, owner } of due) await inTurn(owner, async ({ of, write }) => {
+    const now = await of(id), later = now.steps.find((step) => step.id.startsWith(LATER))?.says ?? now.asked, did = now.steps.filter(({ looks }) => !looks).map(({ says, stands, link }) => `"${says}" (${stands}${link ? `, ${link}` : ''})`)
+    if (now.stands !== 'waits' || !now.wakesAt || now.wakesAt > new Date()) return
+    await write(id, { stands: 'going', wakesAt: null, steps: now.steps.filter((step) => !step.id.startsWith(LATER)), shows: {}, forgotten: false, rounds: 0, tookMs: 0, ...FREE, heard: [...now.heard, { role: 'developer', content: `It's ${nowThere(new Date(), now.from.zone)} there now, the time you set. You said you would: "${later}".${did.length ? ` Done so far: ${did.join('; ')}.` : ''} They haven't said anything since, and may not be looking. Go on with it now.` }] })
+  }).catch(() => {}) // Signed in meanwhile, or gone. The next look finds it.
+}
+
 export async function workDue() {
   if (landing.now) return
   // What waited for a yes goes on once none of its cards waits any more.
-  await db().update(jobs).set({ stands: 'going', ...FREE }).where(and(eq(jobs.stands, 'waits'), sql`not exists (select 1 from ${cards} where ${cards.group} = ${jobs.id} and ${cards.stands} in ('waiting', 'counting', 'sending', 'not-sent'))`))
+  await wake()
+  await db().update(jobs).set({ stands: 'going', ...FREE }).where(and(eq(jobs.stands, 'waits'), isNull(jobs.wakesAt), sql`not exists (select 1 from ${cards} where ${cards.group} = ${jobs.id} and ${cards.stands} in ('waiting', 'counting', 'sending', 'not-sent'))`))
   const due = await db().select({ id: jobs.id }).from(jobs).where(and(eq(jobs.stands, 'going'), isFree())).orderBy(asc(jobs.stoodAt)).limit(MOST_AT_ONCE)
   for (const { id } of due) if (!going.has(id)) going.set(id, workOn(id).catch(writeDown).finally(() => going.delete(id)))
 }

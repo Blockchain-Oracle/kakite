@@ -21,6 +21,10 @@ export type InFront = {
   counts?: boolean
   /** Something they asked for, opened. What they say next can be about it. */
   job?: string
+  /** Something Kakite made for them, on its own page. "Make it blue" is about that. */
+  file?: { id: string; asked: string; name: string }
+  /** What only this page understands, such as "the second one". What it gives back is said, and `undefined` means it isn't for this one. */
+  heard?: (words: string) => string | undefined
   /** For a card. A note is found by itself, as the last one they had open. */
   card?: { words: string; change: (words: string) => Promise<unknown> }
 }
@@ -37,11 +41,13 @@ export function useInFront(what: InFront | undefined) {
   useEffect(() => (what ? inFront(what) : undefined))
 }
 
-/** The box shows the sign that sends it, for as long as something waits in front of them. */
-export function useSaysHow(isOn: boolean) {
+/** What the box says for as long as this is open. */
+export function useHint(says: string | undefined) {
   const { hint } = useShape()
-  useEffect(() => { if (!isOn) return; hint(SIGN_TO_SEND); return () => hint(undefined) }, [hint, isOn])
+  useEffect(() => { if (!says) return; hint(says); return () => hint(undefined) }, [hint, says])
 }
+/** The box shows the sign that sends it, for as long as something waits in front of them. */
+export const useSaysHow = (isOn: boolean) => useHint(isOn ? SIGN_TO_SEND : undefined)
 
 export const WordsContext = createContext('')
 /** What's in the box right now, for a place that searches while you type. */

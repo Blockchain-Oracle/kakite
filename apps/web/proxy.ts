@@ -17,6 +17,8 @@ const rules = (nonce: string) => [
   `connect-src 'self' ${new URL(env.liveAddress).origin} ${SIGN_SPEAK}${BUILDING ? ' ws:' : ''}`,
   // It looks for hands, on your own device.
   `worker-src 'self' blob:`,
+  // A file they made goes to the printer from a frame nobody sees.
+  `frame-src blob:`,
   `object-src 'none'`,
   `base-uri 'self'`,
   `form-action 'self'`,

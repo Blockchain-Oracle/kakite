@@ -90,8 +90,8 @@ export type Tool = Record<string, unknown> & { type: string }
 const A_SEARCH_MICROS = 10_000
 const Round = z.object({ status: z.string(), output: z.array(z.looseObject({ type: z.string() })), usage: Answer.shape.usage })
 
-export async function think({ model, input, tools, person, most, signal, cost }: { model: Model; input: Item[]; tools: Tool[]; person: string; most: number; signal: AbortSignal; cost: (micros: number) => void }): Promise<Item[]> {
-  const body = JSON.stringify({ model, store: false, include: ['reasoning.encrypted_content'], reasoning: { effort: 'low' }, max_output_tokens: most, safety_identifier: nameless(person), prompt_cache_key: nameless(person), input, tools })
+export async function think({ model, input, tools, person, most, signal, cost, shape }: { model: Model; input: Item[]; tools: Tool[]; person: string; most: number; signal: AbortSignal; cost: (micros: number) => void; /** What its last words have to look like, when our own code reads them. */ shape?: { name: string; schema: Record<string, unknown> } }): Promise<Item[]> {
+  const body = JSON.stringify({ model, store: false, include: ['reasoning.encrypted_content'], reasoning: { effort: 'low' }, max_output_tokens: most, safety_identifier: nameless(person), prompt_cache_key: nameless(person), input, tools, ...(shape && { text: { format: { type: 'json_schema', strict: true, ...shape } } }) })
   const whole = Round.safeParse(await (await send(body, signal)).json().catch(() => undefined))
   if (!whole.success) throw new Fault('openai-down', said('unexpected answer'))
   const { status, output, usage } = whole.data

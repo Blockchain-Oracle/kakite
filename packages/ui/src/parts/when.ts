@@ -18,6 +18,12 @@ export function whenAgain(iso: string, now = new Date()) {
   return days === 1 ? `${timeOf(iso)} tomorrow` : `${timeOf(iso)} on ${when.toLocaleDateString(undefined, { weekday: 'long' })}`
 }
 
+/** "today at 17:30", "tomorrow at 9:00", or "on Friday 3 January at 9:00": for something still to come. */
+export function comesOn(iso: string, now = new Date()) {
+  const when = new Date(iso), days = Math.round((day(when) - day(now)) / DAY_MS)
+  return `${days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${dayOf(iso, now)}`} at ${timeOf(iso)}`
+}
+
 const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS
 export function agoOf(iso: string, now = Date.now()) {
   const ago = now - new Date(iso).getTime()

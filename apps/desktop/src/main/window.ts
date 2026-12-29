@@ -24,6 +24,16 @@ export function openWindow(path?: string) {
   void made.loadURL(pageAt('window', path ?? '/home'))
 }
 
+/** The app they were in needs a moment to come back. */
+const STEPS_ASIDE_MS = 350
+/** So something can go into the app they were in before. The Mac gives the keyboard back to it. */
+export async function stepAside(): Promise<boolean> {
+  if (!window?.isFocused()) return false
+  app.hide()
+  await new Promise((aside) => { setTimeout(aside, STEPS_ASIDE_MS) })
+  return true
+}
+
 /** It's in the Dock while its window is open, like any other app. */
 function show(it: BrowserWindow) {
   if (quiet) return

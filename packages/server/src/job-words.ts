@@ -123,6 +123,19 @@ function inWords(value: string, zone: string) {
   const isDay = value.length === 10, at = new Date(isDay || !time[1] ? `${value}${isDay ? 'T00:00:00' : ''}Z` : value)
   return Number.isNaN(at.getTime()) ? value : new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(!isDay && { hour: '2-digit', minute: '2-digit' }), timeZone: time[1] ? zone : 'UTC' }).format(at)
 }
+const A_LOCAL_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/
+/** How far a zone's own clocks are ahead at that moment. */
+function aheadMs(at: Date, zone: string) {
+  const is = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(at).map(({ type, value }) => [type, value]))
+  return Date.parse(`${is.year}-${is.month}-${is.day}T${is.hour}:${is.minute}:${is.second}Z`) - Math.floor(at.getTime() / 1_000) * 1_000
+}
+/** "2026-12-31T09:00", by the clocks where they are, as a moment. Looked at twice, because the clocks may change in between. */
+export function momentThere(words: string, zone: string): Date | undefined {
+  const [, day, time] = A_LOCAL_TIME.exec(words) ?? [], as = Date.parse(`${day}T${time}:00Z`)
+  return day && !Number.isNaN(as) ? new Date(as - aheadMs(new Date(as - aheadMs(new Date(as), zone)), zone)) : undefined
+}
+export const nowThere = (at: Date, zone: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'short', timeZone: zone }).format(at)
+
 /** Something is there, also when it's "no" or "none": that says who isn't told. */
 const isThere = (value: unknown): boolean => (Array.isArray(value) ? value.some(isThere) : typeof value === 'object' && value !== null ? Object.values(value).some(isThere) : value !== undefined && value !== null && value !== '')
 const THE_USUAL = ['primary', 'me', 'default']

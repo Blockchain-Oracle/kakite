@@ -4,10 +4,11 @@ import type { Ability } from '@kakite/core/abilities'
 import type { JobStands, Job, Step } from '@kakite/core/jobs'
 import type { SomeWays } from '@kakite/core/ways'
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 const when = (name: string) => timestamp(name, { withTimezone: true })
 const now = (name: string) => when(name).notNull().defaultNow()
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' })
 const count = (name: string) => bigint(name, { mode: 'number' }).notNull().default(0)
 
 /* ---------- people, and how they come back. Better Auth reads and writes these four ---------- */
@@ -154,6 +155,8 @@ export const jobs = pgTable('jobs', {
   micros: count('micros'),
   /** Worked on, without the waiting. */
   tookMs: integer('took_ms').notNull().default(0),
+  /** It said it would go on by itself then. */
+  wakesAt: when('wakes_at'),
   /** Who is working on it, and until when nobody else may. */
   heldBy: uuid('held_by'),
   heldUntil: when('held_until'),
@@ -161,6 +164,35 @@ export const jobs = pgTable('jobs', {
   madeAt: now('made_at'),
   stoodAt: now('stood_at'),
 }, (t) => [uniqueIndex('jobs_owner_n').on(t.owner, t.n), index('jobs_open').on(t.stands).where(sql`${t.stands} in ('going', 'waits')`), index('jobs_halfway').on(t.heldUntil).where(sql`${t.stands} = 'stopped' and ${t.heldUntil} is not null`)])
+
+/** A file that was made for them. Its bytes lie beside it, so a list never carries them along. */
+export const files = pgTable('files', {
+  id: uuid('id').primaryKey(),
+  owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  n: bigint('n', { mode: 'number' }).notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').notNull(),
+  size: integer('size').notNull(),
+  asked: text('asked').notNull(),
+  /** What they didn't say, so it stands open in there. */
+  open: jsonb('open').$type<string[]>().notNull().default([]),
+  /** What it was made in. The job can be deleted, and the file stays. */
+  job: uuid('job').notNull(),
+  step: text('step').notNull(),
+  /** From one, among those they can pick from. */
+  number: integer('number'),
+  picked: boolean('picked').notNull().default(false),
+  /** The one it took the place of. */
+  before: uuid('before'),
+  wide: integer('wide'),
+  high: integer('high'),
+  prints: boolean('prints').notNull().default(false),
+  gone: boolean('gone').notNull().default(false),
+  goneAt: when('gone_at'),
+  madeAt: now('made_at'),
+}, (t) => [uniqueIndex('files_owner_n').on(t.owner, t.n), index('files_job').on(t.job)])
+/** Only `files.ts` reads this. */
+export const fileBytes = pgTable('file_bytes', { id: uuid('id').primaryKey().references(() => files.id, { onDelete: 'cascade' }), whole: bytes('whole').notNull(), picture: bytes('picture'), print: bytes('print') })
 
 /** An app they connected. The key to it is at Composio, or locked in here for one they added by its address. */
 export const connected = pgTable('connected', {

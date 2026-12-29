@@ -34,20 +34,26 @@ export async function toJobs(client: QueryClient, asked: ToJobs): Promise<Job | 
 export function useToJobs() { const client = useQueryClient(); return (asked: ToJobs) => toJobs(client, asked) }
 
 /** Asks for something to be done, and gives back its name. When the answer got lost, it's asked once more: the same name is the same job. */
-export async function begin(client: QueryClient, words: string, { sees, selected, about, signed }: { sees?: Sees | undefined; selected?: string | undefined; about?: string | undefined; signed?: boolean } = {}): Promise<string> {
-  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, device: await thisDevice(), can: canDo(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(signed && { signed }) }
+export async function begin(client: QueryClient, words: string, { sees, selected, about, file, signed }: { sees?: Sees | undefined; selected?: string | undefined; about?: string | undefined; /** The one in front of them. */ file?: string | undefined; signed?: boolean } = {}): Promise<string> {
+  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, device: await thisDevice(), can: canDo(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(file && { file }), ...(signed && { signed }) }
+  await device().does?.keepPlace(id).catch(() => {})
   await toJobs(client, asked).catch((error) => { if (asFault(error).code !== 'cant-reach-us') throw error; return toJobs(client, asked) })
   return id
 }
 
+const OPENS = new Set<Ability>(['open', 'use'])
 /** Two pages of one device hear of the same job. Our server lets the first one do it. */
 const taken = new Set<string>()
 async function doHere(client: QueryClient, { id, wants }: Job) {
   if (!wants || taken.has(`${id} ${wants.call}`) || wants.device !== (await thisDevice())) return
   taken.add(`${id} ${wants.call}`)
-  const { presses } = device(), does = (wants.does === 'use' ? presses && ((what: With<'use'>) => doInApp(client, presses, id, what)) : device().does?.with[wants.does]) as ((what: unknown) => Promise<Did>) | undefined
+  const { presses } = device(), does = (wants.does === 'use' ? presses && ((what: With<'use'>) => doInApp(client, presses, id, what)) : device().does?.with[wants.does]) as ((what: unknown, job: string) => Promise<Did>) | undefined
   if (!does || !(await toJobs(client, { do: 'begin', id, call: wants.call }).then(() => true, () => false))) return
-  const did = await does(wants.with).then((how) => ({ worked: true, ...how }), (error: unknown) => ({ worked: false, said: error instanceof Cannot ? error.message : 'It didn’t work on this computer.' }))
+  const did = await does(wants.with, id).then(async (how) => {
+    // What it opened for them is where a page of theirs goes next.
+    if (OPENS.has(wants.does) && !how.holds) await device().does?.keepPlace(id, true).catch(() => {})
+    return { worked: true, ...how }
+  }, (error: unknown) => ({ worked: false, said: error instanceof Cannot ? error.message : 'It didn’t work on this computer.' }))
   await toJobs(client, { do: 'did', id, call: wants.call, ...did }).catch(() => {})
 }
 async function doInApp(client: QueryClient, presses: Presses, job: string, what: With<'use'> & { wrote?: string[] }) {

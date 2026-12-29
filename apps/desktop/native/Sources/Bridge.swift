@@ -18,6 +18,16 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
     forgetAll()
     return try encoder.encode(true)
   case "put": return try encoder.encode(put(asked(Words.self)))
+  case "keepPlace":
+    try keepPlace(asked(Keeps.self))
+    return try encoder.encode(true)
+  case "page": return try encoder.encode(putPage(asked(Page.self)))
+  case "copyPage":
+    let page = try asked(Page.self)
+    onMain { copy(page.copied(below: false)) }
+    return try encoder.encode(true)
+  case "takePageOut": return try encoder.encode(takePageOut())
+  case "print": return try encoder.encode(printThis(asked(OnPaper.self)))
   case "look": return try encoder.encode(look(asked(LookAt.self)))
   case "picture": return try encoder.encode(picture(asked(PictureOf.self)))
   case "places": return try encoder.encode(places(of: asked([Spot].self)))

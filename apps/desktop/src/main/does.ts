@@ -1,7 +1,10 @@
 // What they asked for that happens on this very Mac. Each says what's different now, and what puts it back.
 import { ABILITIES, Cannot, type Ability, type Did, type With } from '@kakite/core/abilities'
+import { pageForms } from '@kakite/core/page'
 import { randomUUID } from 'node:crypto'
-import { appsHere, captions, dark, openThis, quitApp, showApps, softer, sound, windowsBefore, windowsBeside } from './mac.ts'
+import { kept } from './kept.ts'
+import { appsHere, captions, copyPage, dark, openThis, putPage, quitApp, showApps, softer, sound, takePageOut, windowsBefore, windowsBeside } from './mac.ts'
+import { openWindow, stepAside } from './window.ts'
 
 /** New each time Kakite starts, so nothing that was asked for yesterday happens today. */
 export const ITS_NAME = randomUUID()
@@ -11,7 +14,7 @@ const none = (names: string[]) => { if (names.length) throw new Cannot(`${and(na
 
 /** Using another app goes step by step, and has a file of its own. */
 type Own = Exclude<Ability, 'use'>
-const DOES: { [Name in Own]: (what: With<Name>) => Promise<Did> } = {
+const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<Did> } = {
   async sound(to) {
     const it = await sound(to)
     if (!it) throw new Cannot('What plays the sound here has its own knob, so I can’t change it.')
@@ -68,11 +71,32 @@ const DOES: { [Name in Own]: (what: With<Name>) => Promise<Did> } = {
     if (!done.length) throw new Cannot('I don’t know any more where they were.')
     return { said: `${and(done)} are back where they were` }
   },
+  async page({ page, here = false }, job) {
+    const form = pageForms(page)
+    if (!kept().types) { await copyPage(form); throw new Cannot(`They haven’t let me write in their apps yet: that’s “Put my words in the box”, in You. ${ON_THE_CLIPBOARD}`) }
+    const wasInWindow = await stepAside(), { landed, app = 'That app', isPlain, canTakeOut } = await putPage({ ...form, job, here })
+    if (wasInWindow && landed !== 'in' && landed !== 'unseen') openWindow()
+    if (landed === 'elsewhere') throw new Cannot('They’ve moved away from there, so nothing was written. Do it again with "here", and they’re asked to click where it goes.')
+    if (landed === 'nowhere') throw new Cannot(`The cursor isn’t in anything that can be written in, in ${app}. Nothing was written.`)
+    if (landed === 'password') throw new Cannot('The cursor is in a box for a password. Nothing was written.')
+    if (landed === 'notAllowed') throw new Cannot(`The Mac doesn’t let me write in their apps yet. ${ON_THE_CLIPBOARD}`)
+    if (landed === 'notTaken') throw new Cannot(`${app} didn’t take it. ${ON_THE_CLIPBOARD}`)
+    return { said: `It’s in ${app}${isPlain ? '. That takes only plain words, so the headings and lists are plain too' : ''}${landed === 'unseen' ? '. That app doesn’t say what’s in it, so I couldn’t look if all of it is there' : ''}`, ...(canTakeOut && { undo: { does: 'page_out', with: {} } }) }
+  },
+  async page_out() {
+    const wasInWindow = await stepAside(), how = await takePageOut()
+    if (wasInWindow && how !== 'out') openWindow()
+    if (how === 'elsewhere') throw new Cannot('They’re somewhere else now, so I left the page where it is.')
+    if (how === 'changed') throw new Cannot('Something in there was changed since, so I left it. ⌘Z in that app takes it back step by step.')
+    if (how === 'partly') throw new Cannot('I took a step back, and a part of the page is still there. ⌘Z in that app takes back the rest.')
+    return { said: 'The page is out again' }
+  },
 }
+const ON_THE_CLIPBOARD = 'It’s on the clipboard: they press ⌘V where it goes.'
 
 /** Our server asked for it, and it's still held to what each of them takes. */
-export async function doHere(name: Own, what: Record<string, unknown>): Promise<{ did: Did } | { cannot: string }> {
+export async function doHere(name: Own, what: Record<string, unknown>, job: string): Promise<{ did: Did } | { cannot: string }> {
   const takes = Object.hasOwn(ABILITIES, name) ? ABILITIES[name].with.safeParse(what) : undefined
   if (!takes?.success) return { cannot: 'I didn’t understand how.' }
-  try { return { did: await (DOES[name] as (what: unknown) => Promise<Did>)(takes.data) } } catch (error) { return { cannot: error instanceof Cannot ? error.message : 'It didn’t work on this Mac.' } }
+  try { return { did: await (DOES[name] as (what: unknown, job: string) => Promise<Did>)(takes.data, String(job)) } } catch (error) { return { cannot: error instanceof Cannot ? error.message : 'It didn’t work on this Mac.' } }
 }

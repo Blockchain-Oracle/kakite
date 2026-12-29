@@ -1,6 +1,6 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
 import type { Ability, Did } from '@kakite/core/abilities'
-import type { Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
+import type { InHand, Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
 import type { Pass } from '@kakite/core/hand-over'
 import type { Presses } from '@kakite/core/pressing'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
@@ -138,7 +138,13 @@ export type Asked = {
   /** This Mac's own name for as long as Kakite is open. Both pages have the same one. */
   itsName: () => string
   /** Something they asked for that happens on this Mac. */
-  doHere: (name: Exclude<Ability, 'use'>, what: Record<string, unknown>) => { did: Did } | { cannot: string }
+  doHere: (name: Exclude<Ability, 'use'>, what: Record<string, unknown>, job: string) => { did: Did } | { cannot: string }
+  /** Where they were when they started asking for this, or with `now` where the cursor is by now. What belongs in their document goes there. */
+  keepPlace: (job: string, now?: boolean) => void
+  /** A file that was made for them. */
+  openFile: (file: InHand) => 'opened' | 'shown'
+  printFile: (file: InHand) => void
+  shareFile: (file: InHand) => void
   /** Another app's boxes and buttons, one thing at a time. */
   presses: (name: keyof Presses, with_: unknown[]) => unknown
   /** They said yes to something here. */

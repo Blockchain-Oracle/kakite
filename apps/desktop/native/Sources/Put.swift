@@ -37,8 +37,8 @@ enum Landed: String, Encodable {
 }
 
 private let typedAtOnce = 20
-private let lookEvery: TimeInterval = 0.06
-private let looks = 20
+let lookEvery: TimeInterval = 0.06
+let looks = 20
 /// Of a box with more in it than this only the length is looked at.
 private let longestRead = 20_000
 
@@ -52,11 +52,11 @@ func inside(_ box: AXUIElement?) -> Inside {
 }
 
 /// Every app has its own spaces, line breaks and quotation marks. The letters stay the same, and in "👍" there are none.
-private func letters(_ text: String) -> String {
+func letters(_ text: String) -> String {
   let only = String(String.UnicodeScalarView(text.unicodeScalars.filter(CharacterSet.alphanumerics.contains)))
   return only.isEmpty ? text.filter { !$0.isWhitespace } : only
 }
-private func times(_ part: String, in whole: String) -> Int { part.isEmpty ? 0 : whole.components(separatedBy: part).count - 1 }
+func times(_ part: String, in whole: String) -> Int { part.isEmpty ? 0 : whole.components(separatedBy: part).count - 1 }
 
 /// What happened to a box after words were put in.
 enum Change { case ours, another, nothing }
@@ -96,7 +96,7 @@ func isExactly(_ was: Place) -> Bool {
 }
 
 /// Command and V goes to whoever has the keyboard. Right after typing to Kakite, that can still be us.
-private func isKeyboardTheirs() -> Bool {
+func isKeyboardTheirs() -> Bool {
   for _ in 0..<15 {
     if onMain({ NSApp.keyWindow?.styleMask.contains(.nonactivatingPanel) != true }) { return true }
     Thread.sleep(forTimeInterval: 0.02)
@@ -183,7 +183,7 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
 
     // Reading a long box takes a moment, and they can have clicked into another one.
     guard line.sync(execute: { isSame(part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app)), now.focused) }), onMain({ inFront()?.processIdentifier }) == app else { return .elsewhere }
-    guard paste(words) else { return .notTaken }
+    guard paste(Copied(words: words)) != .no else { return .notTaken }
     guard before.says else { return .unseen }
     if let landed = landed() { return landed }
     // It asked for the words and then did nothing with them. Browsers do that now and then. Typing them could make two, if it was only slow:

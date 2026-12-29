@@ -2,6 +2,7 @@ import { Hand } from 'lucide-react'
 import { useState } from 'react'
 import { useFilms } from '../data/films.ts'
 import { isOver } from '@kakite/core/cards'
+import { shownOf } from '@kakite/core/files'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
 import { CardOpen, CardsOpen } from '../frame/card.tsx'
@@ -11,7 +12,8 @@ import { useShape } from '../frame/shape-context.ts'
 import { useWhere } from '../frame/where.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { CardLine, DraftLine, JobLine, ThingLine } from '../parts/thing.tsx'
-import { JobOpen } from '../frame/job.tsx'
+import { goesOnLater, JobOpen } from '../frame/job.tsx'
+import { MadeLine } from '../parts/made.tsx'
 import { Timers } from '../frame/timers.tsx'
 import { One } from './library.tsx'
 
@@ -37,13 +39,15 @@ export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
 
 function All() {
   const { keep } = useShape()
-  const { things: all, cards, jobs: asked, loading } = useThings()
+  const { things: all, cards, jobs: asked, files, loading } = useThings()
   const films = useFilms()
   const notes = all.filter(isKind('note')), drafts = notes.filter(isDraft), things = notes.filter((note) => !isDraft(note))
   /** These need them. The others go on by themselves, and what waits for a yes is there as its card. */
-  const asking = [...asked.filter(({ stands }) => stands === 'asking'), ...asked.filter(({ stands }) => stands === 'stuck')], going = asked.filter(({ stands }) => stands === 'going')
+  const asking = [...asked.filter(({ stands }) => stands === 'asking'), ...asked.filter(({ stands }) => stands === 'stuck')], going = asked.filter((job) => job.stands === 'going' || goesOnLater(job))
   /** Things of one job are one line here. */
   const groups = [...Map.groupBy(cards.filter((card) => !isOver(card)), ({ id, group }) => group ?? id).values()]
+  /** What they wrote and what was made for them, the newest first. */
+  const lately = [...things.map((thing) => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })), ...shownOf(files).map((file) => ({ at: file.madeAt, line: <MadeLine key={file.id} file={file} all={files} /> }))].toSorted((a, b) => b.at.localeCompare(a.at)).slice(0, LATELY)
   const count = drafts.length + groups.length + films.length + asking.length
   return (
     <>
@@ -60,16 +64,16 @@ function All() {
       {going.length > 0 && <><h2 className={count ? 'part' : 'part first'}>Going on</h2><div className="list">{going.map((job) => <JobLine key={job.id} job={job} in="home" />)}</div></>}
       {films.map((film) => <WaitingFilm key={film.id} film={film} keep={keep} />)}
       {loading && <Loading />}
-      {!loading && !things.length && !count && !asked.length && (
+      {!loading && !lately.length && !count && !asked.length && (
         <section className="tries">
           <h2 className="part first">Try one</h2>
           <ul>{TRY.map((one) => <li key={one}><button type="button" onClick={() => void keep(one)}><Hand size={20} aria-hidden />{one}</button></li>)}</ul>
         </section>
       )}
-      {things.length > 0 && (
+      {lately.length > 0 && (
         <>
           <h2 className={count + going.length ? 'part' : 'part first'}>Lately</h2>
-          <div className="list">{things.slice(0, LATELY).map((thing) => <ThingLine key={thing.id} thing={thing} />)}</div>
+          <div className="list">{lately.map(({ line }) => line)}</div>
         </>
       )}
     </>

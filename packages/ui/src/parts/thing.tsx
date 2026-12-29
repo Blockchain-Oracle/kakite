@@ -5,7 +5,7 @@ import type { Body, Kind } from '@kakite/core/things'
 import type { Mine } from '../data/things.ts'
 import type { MyCard } from '../data/things.ts'
 import { CardMark, standsLine, titleOf } from '../frame/card.tsx'
-import { jobLine, waitsForYes } from '../frame/job.tsx'
+import { goesOnLater, jobLine, waitsForYes } from '../frame/job.tsx'
 import { howItWent, toWhom } from '../frame/send-out.tsx'
 import { Go } from '../frame/where.tsx'
 import { Face } from './face.tsx'
@@ -59,7 +59,7 @@ export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home'
 
 /** Something they asked for: how it goes, or what came of it. */
 export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }) {
-  const isUndone = didOf(job).length > 0 && didOf(job).every(({ stands }) => stands === 'undone'), Mark = isUndone ? Undo2 : waitsForYes(job) ? Clock : job.stands === 'done' ? Check : Zap
+  const isUndone = didOf(job).length > 0 && didOf(job).every(({ stands }) => stands === 'undone'), Mark = isUndone ? Undo2 : waitsForYes(job) || goesOnLater(job) ? Clock : job.stands === 'done' ? Check : Zap
   return (
     <Go className="item" to={[place, job.id]}>
       <span className="mark">{job.stands === 'going' ? <span className="spinner" aria-hidden /> : <Mark size={21} aria-hidden />}</span>

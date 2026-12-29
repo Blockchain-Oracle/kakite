@@ -1,0 +1,87 @@
+// The one way to the files that were made for somebody. Everything asked here is asked for one owner. Only this file knows where the bytes lie, so they can move to a bigger place later.
+import { Fault } from '@kakite/core/faults'
+import { cleanName, MOST_FILES_BYTES, wholeOf, type MadeFile, type PartOfAFile, type ToFiles } from '@kakite/core/files'
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm'
+import { v7 as newId } from 'uuid'
+import { z } from 'zod'
+import { db } from './db/index.ts'
+import { fileBytes, files } from './db/schema.ts'
+import { inTurn, type Turn } from './jobs.ts'
+import type { Made } from './making.ts'
+
+export type FileRow = typeof files.$inferSelect
+export const asFile = ({ id, n, name, kind, size, asked, open, job, step, number, picked, before, wide, high, prints, madeAt, gone }: FileRow): MadeFile =>
+  ({ id, n, name: gone ? '' : name, kind, size, asked: gone ? '' : asked, open: gone ? [] : open, job, step, ...(number !== null && { number }), ...(picked && { picked }), ...(before && { before }), ...(wide && high && { picture: { wide, high } }), ...(prints && { prints }), madeAt: madeAt.toISOString(), ...(gone && { gone }) })
+
+const theirs = (person: string) => and(eq(files.owner, person), eq(files.gone, false))
+const theBytes = { whole: fileBytes.whole, picture: fileBytes.picture, print: fileBytes.print } as const
+
+export const filesOf = (person: string) => ({
+  async do(asked: ToFiles): Promise<MadeFile[]> {
+    return inTurn(person, async ({ tx, next }) => {
+      const [row] = await tx.select().from(files).where(and(eq(files.id, asked.id), eq(files.owner, person)))
+      if (!row) throw new Fault('not-yours')
+      const set = async (id: string, to: Partial<FileRow>) => asFile((await tx.update(files).set({ ...to, n: next() }).where(eq(files.id, id)).returning())[0]!)
+      const each = async (which: string[], to: Partial<FileRow>) => { const done = []; for (const id of which) done.push(await set(id, to)); return done }
+      if (asked.do === 'bring back') {
+        const gone = row.goneAt ? await tx.select({ id: files.id }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(eq(files.owner, person), eq(files.goneAt, row.goneAt))) : []
+        return gone.length ? each(gone.map(({ id }) => id), { gone: false, goneAt: null }) : [asFile(row)]
+      }
+      if (row.gone) return [asFile(row)]
+      if (asked.do === 'as before') return [await set(row.id, { gone: true, goneAt: new Date() })]
+      if (asked.do === 'drop') return each(wholeOf(asFile(row), (await tx.select().from(files).where(theirs(person))).map(asFile)).map(({ id }) => id), { gone: true, goneAt: new Date() })
+      if (row.number === null) return [asFile(row)]
+      return pickIt({ tx, next }, person, row.id)
+    })
+  },
+  /** The bytes of one, with its name and kind. */
+  async part(id: string, part: PartOfAFile): Promise<{ file: MadeFile; bytes: Buffer }> {
+    if (!z.uuid().safeParse(id).success) throw new Fault('not-yours')
+    const [row] = await db().select({ file: files, bytes: theBytes[part] }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(eq(files.id, id), theirs(person)))
+    if (!row?.bytes) throw new Fault('not-yours')
+    return { file: asFile(row.file), bytes: row.bytes }
+  },
+  /** Those of one job, or the newest of all. */
+  async some({ job, most }: { job?: string; most: number }) {
+    return (await db().select().from(files).where(and(theirs(person), ...(job ? [eq(files.job, job)] : []))).orderBy(desc(files.madeAt)).limit(most)).map(asFile)
+  },
+  /** How much more fits. What was thrown away a moment ago can still come back, so it counts. */
+  async room() {
+    const [row] = await db().select({ size: sql<number>`coalesce(sum(${files.size}), 0)::float8` }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(eq(files.owner, person))
+    return MOST_FILES_BYTES - (row?.size ?? 0)
+  },
+})
+
+/** This one of several, and no other. */
+async function pickIt({ tx, next }: Pick<Turn, 'tx' | 'next'>, owner: string, id: string): Promise<MadeFile[]> {
+  const [row] = await tx.select().from(files).where(and(eq(files.id, id), theirs(owner)))
+  if (!row || row.number === null) return []
+  const wrong = await tx.select({ id: files.id, picked: files.picked }).from(files).where(and(eq(files.job, row.job), eq(files.step, row.step), theirs(owner), sql`${files.picked} is distinct from (${files.id} = ${id})`)), done = []
+  for (const one of wrong) done.push(asFile((await tx.update(files).set({ picked: one.id === id, n: next() }).where(eq(files.id, one.id)).returning())[0]!))
+  return done.length ? done : [asFile(row)]
+}
+
+export type ToKeep = Made & { id: string; name: string; asked: string; job: string; step: string; number?: number; before?: string }
+/** Saved in the same step as whatever says that they're there. So after Stop nothing is. */
+export async function keepFiles({ tx, next }: Pick<Turn, 'tx' | 'next'>, owner: string, made: ToKeep[]) {
+  // A new version of one they could pick from: so that's the one they want.
+  for (const { before } of made) if (before) await pickIt({ tx, next }, owner, before)
+  for (const { id, name, kind, whole, picture, print, open, asked, job, step, number, before } of made) {
+    await tx.insert(files).values({ id, owner, n: next(), name: cleanName(name), kind, size: whole.length, asked, open, job, step, ...(number !== undefined && { number }), ...(before && { before }), ...(picture && { wide: picture.wide, high: picture.high }), prints: Boolean(print) })
+    await tx.insert(fileBytes).values({ id, whole, ...(picture && { picture: picture.bytes }), ...(print && { print }) })
+  }
+}
+export const newFile = () => newId()
+/** Undo. The one it took the place of is there again by itself. */
+export async function dropFiles({ tx, next }: Pick<Turn, 'tx' | 'next'>, owner: string, which: string[]) {
+  const all = which.length ? await tx.select({ id: files.id }).from(files).where(and(inArray(files.id, which), theirs(owner))) : []
+  for (const { id } of all) await tx.update(files).set({ gone: true, goneAt: new Date(), n: next() }).where(eq(files.id, id))
+}
+
+const COMES_BACK_WITHIN = '1 day'
+/** Thrown away a day ago, so nobody brings it back any more. The empty row stays, so that their other devices hear about it. */
+export async function forgetFiles() {
+  const old = db().select({ id: files.id }).from(files).where(and(eq(files.gone, true), lt(files.goneAt, sql`now() - ${COMES_BACK_WITHIN}::interval`)))
+  await db().delete(fileBytes).where(inArray(fileBytes.id, old))
+  await db().update(files).set({ name: '', asked: '', open: [] }).where(and(eq(files.gone, true), lt(files.goneAt, sql`now() - ${COMES_BACK_WITHIN}::interval`), sql`${files.name} <> ''`))
+}

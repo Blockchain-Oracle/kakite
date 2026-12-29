@@ -13,7 +13,7 @@ export const MOST_DOING = 5
 export const DEVICE_ANSWERS_WITHIN_MS = 25_000
 
 /**
- * `going`: somebody's working on it. `asking`: it waits for an answer. `waits`: it goes on after their yes.
+ * `going`: somebody's working on it. `asking`: it waits for an answer. `waits`: it goes on after their yes, or by itself at `wakesAt`.
  * `stuck`: it can't go on by itself, and `says` tells why. `again`: whether "Go on" can help.
  */
 export type JobStands = 'going' | 'asking' | 'waits' | 'done' | 'stopped' | 'stuck'
@@ -36,6 +36,10 @@ export type Step = {
   canUndo?: boolean
   /** Its card, when others will see it. */
   card?: string
+  /** The files it made. */
+  files?: string[]
+  /** How many it's making right now. */
+  makes?: number
 }
 export type Link = { says: string; to: string }
 /** For one device: do this, and say how it went. */
@@ -55,6 +59,8 @@ export type Job = {
   /** An app it needs that they haven't connected, or were signed out of. `id`: that one of theirs. */
   needs?: { app: string; name: string; id?: string }
   wants?: Wanted
+  /** It goes on by itself then. */
+  wakesAt?: string
   /** "Go on" or "Try again" can help. */
   again?: boolean
   madeAt: string
@@ -79,6 +85,8 @@ export const ToJobs = z.discriminatedUnion('do', [
     signed: z.boolean().optional(),
     /** They were looking at this one, so "the other one" can be about it. */
     about: id.optional(),
+    /** They were looking at this file, so "make it blue" is about it. */
+    file: id.optional(),
   }),
   /** The answer to its question, or something about what it's doing: "no, the other one". */
   z.strictObject({ do: z.literal('say'), id, words }),

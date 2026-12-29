@@ -6,6 +6,7 @@ import { Language } from './languages.ts'
 import { MOST_HOW } from './ways.ts'
 import type { App } from './apps.ts'
 import type { Card } from './cards.ts'
+import type { MadeFile } from './files.ts'
 import type { Job } from './jobs.ts'
 
 export const MOST_WORDS = 100_000
@@ -93,7 +94,7 @@ export const Thing = z.object({
 })
 
 export const Changes = z.strictObject({ changes: z.array(Change).min(1).max(MOST_CHANGES_AT_ONCE) })
-export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing), cards: z.array(z.custom<Card>()), jobs: z.array(z.custom<Job>()), apps: z.array(z.custom<App>()) })
+export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing), cards: z.array(z.custom<Card>()), jobs: z.array(z.custom<Job>()), apps: z.array(z.custom<App>()), files: z.array(z.custom<MadeFile>()) })
 
 export type Change = z.infer<typeof Change>
 export type Thing = z.infer<typeof Thing>

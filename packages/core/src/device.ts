@@ -43,6 +43,9 @@ export type MaySee = {
   allowed: NeverLooked[]
 }
 
+/** A file Kakite made, with all that's in it. */
+export type InHand = { id: string; name: string; kind: string; bytes: ArrayBuffer }
+
 /** What a device brings along. What isn't here, it can't do, and the screen leaves it out or says so. */
 export type Device = {
   app: App
@@ -74,9 +77,11 @@ export type Device = {
   /** Kakite steps aside, and the words go into the box they were in before. `out`: they didn't, and it's back. */
   putInBox?: (words: string) => Promise<'in' | 'unseen' | 'out'>
   /** What it can do by itself for something they asked. `id` is its own name for as long as it's on, the same for all its windows. */
-  does?: { id: () => Promise<string>; with: DoesHere }
+  does?: { id: () => Promise<string>; with: DoesHere; /** Remembers where they were when they started asking for this. By the time it's done they can be somewhere else. `now`: where the cursor is at this moment, because a new document was opened for them. */ keepPlace: (job: string, now?: boolean) => Promise<void> }
   /** Other apps' boxes and buttons. Only a computer lets anybody do that. */
   presses?: Presses & { /** They said yes on this computer. */ isHere: () => void }
+  /** A file that was made for them, handed to this computer. `shown`: it does something by itself when it's opened, so it's only shown where it lies. Elsewhere it's saved and given on the way a browser does that. */
+  files?: { open: (file: InHand) => Promise<'opened' | 'shown'>; print: (file: InHand) => Promise<void>; share: (file: InHand) => Promise<void> }
   /** Puts a picture where this computer keeps them. Elsewhere it's a download. */
   savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** The key was pressed while they were in here. */

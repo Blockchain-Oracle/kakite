@@ -7,7 +7,8 @@ import { MOST_MARKS, type Change, type Kind, type News, type Thing } from '@kaki
 import { db } from './db/index.ts'
 import { asCard } from './cards.ts'
 import { asApp } from './connected.ts'
-import { cards, connected, jobs, people, things, used } from './db/schema.ts'
+import { cards, connected, files, jobs, people, things, used } from './db/schema.ts'
+import { asFile } from './files.ts'
 import { asJob } from './jobs.ts'
 import { hold, tellDevices } from './turn.ts'
 
@@ -35,14 +36,15 @@ export function thingsOf(person: string) {
     /** Everything that changed after number `after`. */
     async since(after: number): Promise<News> {
       // They share one count. So it's cut where the first of the lists was cut, or something could be missed.
-      const [rows, waiting, doing, theirs] = await db().transaction(async (tx) => [
+      const [rows, waiting, doing, theirs, made] = await db().transaction(async (tx) => [
         await tx.select().from(things).where(and(eq(things.owner, person), gt(things.n, after))).orderBy(asc(things.n)).limit(MOST_AT_ONCE),
         await tx.select().from(cards).where(and(eq(cards.owner, person), gt(cards.n, after))).orderBy(asc(cards.n)).limit(MOST_AT_ONCE),
         await tx.select().from(jobs).where(and(eq(jobs.owner, person), gt(jobs.n, after))).orderBy(asc(jobs.n)).limit(MOST_AT_ONCE),
         await tx.select().from(connected).where(and(eq(connected.owner, person), gt(connected.n, after))).orderBy(asc(connected.n)).limit(MOST_AT_ONCE),
+        await tx.select().from(files).where(and(eq(files.owner, person), gt(files.n, after))).orderBy(asc(files.n)).limit(MOST_AT_ONCE),
       ] as const, { isolationLevel: 'repeatable read', accessMode: 'read only' })
-      const all = [...rows, ...waiting, ...doing, ...theirs].map(({ n }) => n).toSorted((a, b) => a - b).slice(0, MOST_AT_ONCE), n = all.at(-1) ?? after
-      return { person, n, more: all.length === MOST_AT_ONCE, things: rows.filter((row) => row.n <= n).map(asThing), cards: waiting.filter((row) => row.n <= n).map((row) => asCard(row)), jobs: doing.filter((row) => row.n <= n).map(asJob), apps: theirs.filter((row) => row.n <= n).map(asApp) }
+      const all = [...rows, ...waiting, ...doing, ...theirs, ...made].map(({ n }) => n).toSorted((a, b) => a - b).slice(0, MOST_AT_ONCE), n = all.at(-1) ?? after
+      return { person, n, more: all.length === MOST_AT_ONCE, things: rows.filter((row) => row.n <= n).map(asThing), cards: waiting.filter((row) => row.n <= n).map((row) => asCard(row)), jobs: doing.filter((row) => row.n <= n).map(asJob), apps: theirs.filter((row) => row.n <= n).map(asApp), files: made.filter((row) => row.n <= n).map(asFile) }
     },
 
     /** Saves all of these or none, and says how each of them stands now. */
@@ -100,7 +102,7 @@ export async function moveThings(guest: string, person: string) {
     if (!from || !to) throw new Fault('who-is-this')
     // The same account in the same app twice is one too many. The key they used as a guest is given back.
     await tx.execute(sql`update ${connected} g set gone = true, stands = 'off', account = null, link = null from ${connected} t where g.owner = ${guest} and t.owner = ${person} and not g.gone and not t.gone and g.app = t.app and g.who = t.who and t.stands = 'works'`)
-    const theirs = (await Promise.all([things, cards, jobs, connected].map(async (table) => (await tx.select({ id: table.id, n: table.n }).from(table).where(eq(table.owner, guest))).map((row) => ({ ...row, table }))))).flat().toSorted((a, b) => a.n - b.n)
+    const theirs = (await Promise.all([things, cards, jobs, connected, files].map(async (table) => (await tx.select({ id: table.id, n: table.n }).from(table).where(eq(table.owner, guest))).map((row) => ({ ...row, table }))))).flat().toSorted((a, b) => a.n - b.n)
     for (const [i, { id, table }] of theirs.entries()) await tx.update(table).set({ owner: person, n: to.n + i + 1 }).where(eq(table.id, id))
     await tx.update(used).set({ person }).where(eq(used.person, guest))
     await tx.update(people).set({ n: to.n + theirs.length, worked: to.worked + from.worked, ways: { ...from.ways, ...to.ways } }).where(eq(people.id, person))

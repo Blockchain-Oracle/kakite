@@ -3,6 +3,7 @@ import { and, eq, gt, lt, notInArray } from 'drizzle-orm'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { db } from './db/index.ts'
 import { forgetWhatWasRead } from './doing.ts'
+import { forgetFiles } from './files.ts'
 import { asks, broke, codes, deleted, people, sessions, used } from './db/schema.ts'
 
 const HOUR_MS = 3_600_000, DAY_MS = 24 * HOUR_MS
@@ -16,6 +17,7 @@ export async function tidyUp(now = new Date()) {
   await db().delete(codes).where(lt(codes.expiresAt, now))
   await db().delete(asks).where(lt(asks.lastRequest, now.getTime() - HOUR_MS))
   await forgetWhatWasRead()
+  await forgetFiles()
   const old = new Date(now.getTime() - COUNTS_STAY_DAYS * DAY_MS)
   await db().delete(used).where(lt(used.at, old))
   await db().delete(broke).where(lt(broke.last, old))

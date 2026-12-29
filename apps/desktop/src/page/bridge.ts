@@ -8,8 +8,8 @@ declare global { interface Window { mac: Kakite } }
 export const mac = window.mac
 
 /** All of them happen in the main program. Why one couldn't comes back in words. */
-const does = Object.fromEntries(Ability.options.filter((name) => name !== 'use').map((name) => [name, async (what: Record<string, unknown>) => {
-  const how = await mac.ask('doHere', name, what)
+const does = Object.fromEntries(Ability.options.filter((name) => name !== 'use').map((name) => [name, async (what: Record<string, unknown>, job: string) => {
+  const how = await mac.ask('doHere', name, what, job)
   if ('cannot' in how) throw new Cannot(how.cannot)
   return how.did
 }])) as DoesHere
@@ -36,7 +36,8 @@ export const thisMac: Device = {
   throughBrowser: { open: () => mac.ask('openBrowser'), stop: () => mac.ask('stopBrowser'), hear: (back) => mac.hear('cameBack', back), take: () => mac.ask('takePass') },
   connects: { open: (to) => mac.ask('openPage', to), hear: (back) => mac.hear('appBack', back), take: () => mac.ask('takeApp') },
   keepsNew: { waiting: () => mac.ask('newKakite'), hear: (is) => mac.hear('newKakite', is), startAgain: () => mac.ask('startAgain'), news: () => mac.ask('whatsNew'), knows: () => mac.ask('knowsWhatsNew') },
-  does: { id: () => mac.ask('itsName'), with: does },
+  does: { id: () => mac.ask('itsName'), with: does, keepPlace: (job, now) => mac.ask('keepPlace', job, now) },
+  files: { open: (file) => mac.ask('openFile', file), print: (file) => mac.ask('printFile', file), share: (file) => mac.ask('shareFile', file) },
   presses: {
     begin: (app) => using('begin', app), look: (run, menus) => using('look', run, menus), whole: (run, spot) => using('whole', run, spot), act: (run, step) => using('act', run, step),
     light: (run, pieces) => using('light', run, pieces), hold: (run, ready) => using('hold', run, ready), end: (run, isLit) => using('end', run, isLit),

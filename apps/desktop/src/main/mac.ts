@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { Key, Pressed } from '@kakite/core/device'
+import type { PageForms } from '@kakite/core/page'
 import type { Box, Piece, Unseen } from '@kakite/core/seeing'
 import { app, type BrowserWindow } from 'electron'
 import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
@@ -33,6 +34,14 @@ export const appAt = (path: string) => call<string>('appAt', path)
 export const forgetSelected = () => call('forgetSelected')
 export const forgetAll = () => call('forgetAll')
 export const putWords = (words: string, goes: Goes, old?: string) => call<Landed>('put', { words, here: goes === 'here', ...(goes !== 'here' && goes !== 'there' && { over: goes, old }) })
+/** Where they were when they asked for this, for later. `now`: where the cursor is at this moment. */
+export const keepPlace = (job: string, now: boolean) => call('keepPlace', { job, now })
+/** A whole page, in every form an app may want. `isPlain`: it only took the words. */
+export const putPage = (page: PageForms & { job: string; here: boolean }) => call<{ landed: Landed; app?: string; isPlain: boolean; canTakeOut: boolean }>('page', page)
+export const copyPage = (page: PageForms) => call('copyPage', { ...page, job: '', here: true })
+export const takePageOut = () => call<'out' | 'changed' | 'elsewhere' | 'partly'>('takePageOut')
+/** The Mac's own window for it. False when it can't go on paper. */
+export const printThis = (path: string, name: string, on: BrowserWindow) => call<boolean>('print', { path, name, window: Number(on.getNativeWindowHandle().readBigUInt64LE()) })
 export const copyWords = (words: string) => call('copy', words)
 /** With `asking` the Mac shows its own question. Never at the start of the app. */
 export const mayType = (into: number, asking = false) => call<boolean>('mayType', { app: into, asking })

@@ -28,7 +28,7 @@ export const WAYS_OUT: Ways = {
       const app = at ? await oneOf(owner, at) : undefined
       if (!app) throw new SaidNo('That app isn’t connected any more.')
       if (as && app.works && !isStillAs(app, as)) throw new SaidNo(`You’ve signed in to ${app.name} again since${app.as.who ? `, as ${app.as.who}` : ''}. Ask me once more, so it goes out from the right one.`)
-      const ran: Ran = app.works ? await runIn(app, action, wordsIn ? { ...args, [wordsIn]: words } : args) : { worked: false, why: '', certain: true, broken: true }
+      const ran: Ran = app.works ? await runIn(owner, app, action, wordsIn ? { ...args, [wordsIn]: words } : args) : { worked: false, why: '', certain: true, broken: true }
       if (ran.worked) { const link = linkIn(ran.data); return { ...(link && { link }) } }
       if (ran.broken) throw new SaidNo(`${app.name} signed you out. Sign in again under Apps, then press it once more.`)
       if (ran.certain) throw new SaidNo(ran.why)

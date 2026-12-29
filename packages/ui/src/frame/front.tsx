@@ -103,12 +103,13 @@ export function useFront({ front, at, say, aside = say, keep }: { front: RefObje
   useEffect(() => { for (const { id, print, group } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group) } })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
   const forJob = (signed?: Signed) => {
-    const job = jobInFront(), begins: Making['begin'] = async (asked, with_) => {
-      const id = await begin(client, asked, { ...with_, about: job?.id, ...(signed && { signed: true }) })
+    const job = jobInFront(), file = front.current?.file, begins: Making['begin'] = async (asked, with_) => {
+      const id = await begin(client, asked, { ...with_, about: job?.id, file: file?.id, ...(signed && { signed: true }) })
       if (signed) films.current.set(id, { words: asked, signed })
       return id
     }
-    return { doing: job && { doing: { asked: job.asked, said: jobLine(job) } }, begin: begins }
+    const doing = file ? { asked: file.asked, said: `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.` } : job && { asked: job.asked, said: jobLine(job) }
+    return { doing: doing && { doing }, begin: begins }
   }
   /**
    * Says whether it was about what's in front of them. A card that lies there comes first: "send" is never the answer to a job's question, and while it counts, "stop" is for it.
@@ -117,6 +118,8 @@ export function useFront({ front, at, say, aside = say, keep }: { front: RefObje
   const toWhatWaits = (words: string, signed: Signed | undefined, show: Show) => {
     const { seen, counts = false } = front.current ?? {}, job = jobInFront(), isCardFirst = counts || tookBack.current || (seen !== undefined && !(saidToJob(words) && job && isOpen(job)))
     tookBack.current = false
+    const heard = front.current?.heard?.(words)
+    if (heard !== undefined) { show(heard && <Reply done={() => aside(null)}>{heard}</Reply>); return true }
     return isCardFirst ? toCard(words, signed, show) || toJob(words, signed, show) : toJob(words, signed, show) || toCard(words, signed, show)
   }
   /** They begin to sign or type. What counts down waits for what they have to say, and "stop" is about that then. */

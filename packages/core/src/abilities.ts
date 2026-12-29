@@ -3,6 +3,8 @@
 import { z } from 'zod'
 import { MOST_FIND, MOST_WRITES, MOST_WRITTEN, type Holds } from './pressing.ts'
 
+/** About ten sheets. A longer one is a file. */
+export const MOST_ON_A_PAGE = 24_000
 const percent = z.number().min(0).max(100)
 const on = z.boolean()
 /** An app by the name people call it, the address of a page, or where a file is. */
@@ -27,6 +29,12 @@ export const ABILITIES = {
     reads: true, takes: 120_000,
   },
   as_before: { says: 'Put the windows back where they were before "beside".', with: z.strictObject({}) },
+  page: {
+    says: `Write a whole page into the document that's open in front of them, where the cursor is: a letter, an invitation, notes, a plan. It only adds, and writes over nothing. "page": all of it in Markdown, with real headings, lists and tables where they help. What they didn't tell you stays open in there, like "[the time]", and you name it in your answer. "here": only when you were told that they've moved away. Then they're asked to click where it goes.
+No document is open: when one of their connected apps makes documents from a whole text, use that, and open it for them. Otherwise open an app that writes documents with "use", until a new, empty document is there with the cursor in it. Then the page goes in there.`,
+    with: z.strictObject({ page: z.string().trim().min(1).max(MOST_ON_A_PAGE), here: z.boolean().optional() }),
+  },
+  page_out: { says: 'Take the page out again that you wrote last with "page", as long as nothing in there was changed since. Also before you write it anew: "shorter", "add Sam".', with: z.strictObject({}) },
 } as const satisfies Record<string, Is>
 export type Ability = keyof typeof ABILITIES
 export const Ability = z.enum(Object.keys(ABILITIES) as [Ability, ...Ability[]])
@@ -38,4 +46,5 @@ export const abilityOf = (name: Ability): Is => ABILITIES[name]
 export type Did = { said: string; undo?: { does: Ability; with: Record<string, unknown> }; /** All that's left is one press, and that needs their yes. */ holds?: Holds }
 /** It couldn't, and why, in words a person can read. */
 export class Cannot extends Error {}
-export type DoesHere = Partial<Record<Ability, (what: never) => Promise<Did>>>
+/** `job`: the request it's for. */
+export type DoesHere = Partial<Record<Ability, (what: never, job: string) => Promise<Did>>>

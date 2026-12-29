@@ -2,15 +2,17 @@
 // We keep this list ourselves. The service that carries them forgets one that broke, and then nobody could say so.
 import { createHash, randomBytes } from 'node:crypto'
 import { CAME_BACK, MOST_USES, type Answered, type App, type MayDo, type ToApps } from '@kakite/core/apps'
-import { Fault } from '@kakite/core/faults'
+import { asFault, Fault } from '@kakite/core/faults'
+import { fileNameOf, typeOf } from '@kakite/core/files'
 import { USUAL_WAYS } from '@kakite/core/ways'
 import { and, eq, inArray, isNotNull, lt, lte, ne, or, sql } from 'drizzle-orm'
-import { actionOf, allBroken, appOf, find, giveBack, isGoogles, isThem, MOST_OF_ONE, run, signInTo, standsHow, whoIn, type Action, type Ran } from './apps.ts'
+import { actionOf, allBroken, appOf, carry, filesIn, find, giveBack, isGoogles, isThem, MOST_OF_ONE, run, signInTo, standsHow, whoIn, type Action, type Ran } from './apps.ts'
 import { askedTooOften } from './asks.ts'
 import { itBroke } from './broke.ts'
 import { db } from './db/index.ts'
 import { connected, givenBack, jobs, people } from './db/schema.ts'
 import { env } from './env.ts'
+import { filesOf } from './files.ts'
 import { goOn, inTurn, type Turn } from './jobs.ts'
 import { actionName, asAction, cameBack, giveBackThere, goTo, look, runThere, SignedOut, type Keys, type Met } from './own-app.ts'
 import { seal, unseal } from './seal.ts'
@@ -116,9 +118,20 @@ export async function whereIs(apps: Connected[], name: string): Promise<{ action
 /** They've said that this only looks, and not a word of it has changed since. */
 export const isTrusted = (one: Connected, action: Action) => Object.values(one.trusts).includes(action.print)
 
+/** The files that go along, by their own names here. They're brought there now, and not before. */
+async function withFiles(person: string, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const action = await actionOf(name), its = Object.entries(filesIn(action)).filter(([input]) => args[input] !== undefined && args[input] !== null && args[input] !== '')
+  const bring = async (id: unknown) => { const { file, bytes } = await filesOf(person).part(String(id), 'whole'); return carry({ name: fileNameOf(file), type: typeOf(file.kind), bytes }, action) }
+  const brought = await Promise.all(its.map(async ([input, many]) => { const all = await Promise.all([args[input]].flat().map(bring)); return [input, many === 'several' ? all : all[0]] as const }))
+  return { ...args, ...Object.fromEntries(brought) }
+}
+
 /** Does it, with exactly this account. When they turn out to be signed out there, that's written down at once. */
-export async function runIn(one: Connected, name: string, args: Record<string, unknown>): Promise<Ran> {
-  const ran = one.isOwn ? await runOwn(one, name, args) : one.account ? await run({ there: one.there, app: one.app, account: one.account }, name, args) : { worked: false as const, why: 'That app isn’t connected.', certain: true, broken: true }
+export async function runIn(person: string, one: Connected, name: string, args: Record<string, unknown>): Promise<Ran> {
+  let given = args
+  // Nothing was begun yet, so it's certain that nothing happened.
+  if (!one.isOwn) try { given = await withFiles(person, name, args) } catch (error) { return { worked: false, why: asFault(error).code === 'not-yours' ? 'That file isn’t there any more.' : asFault(error).says, certain: true } }
+  const ran = one.isOwn ? await runOwn(one, name, args) : one.account ? await run({ there: one.there, app: one.app, account: one.account }, name, given) : { worked: false as const, why: 'That app isn’t connected.', certain: true, broken: true }
   if (!ran.worked && ran.broken) await itIsBroken(one.id, one.account)
   return ran
 }

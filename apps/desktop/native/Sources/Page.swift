@@ -1,0 +1,152 @@
+// Puts a whole page into the document somebody has open, with its headings, lists and tables. No app is named here: each takes the form it likes best.
+// It only adds. And it can be taken out again, as long as nothing in there was changed since.
+import AppKit
+@preconcurrency import ApplicationServices
+import Carbon.HIToolbox
+
+struct Page: Decodable {
+  struct Rtf: Decodable { let head, body: String }
+  let html: String, rtf: Rtf, words: String
+  /// Each line by itself. An app shows the marks of a list and the edges of a table in its own way, so the page is known again by these.
+  let lines: [String]
+  /// The request it's for. It goes where they were when they asked.
+  let job: String
+  /// Wherever they are now: they were asked to click there.
+  let here: Bool
+
+  /// `below`: something stands in front of the cursor. A heading would melt into that line.
+  func copied(below: Bool) -> Copied {
+    Copied(words: (below ? "\n" : "") + words, html: (below ? "<p><br></p>" : "") + html, rtf: "\(rtf.head)\n\(below ? "\\pard\\plain\\par\n" : "")\(rtf.body)")
+  }
+}
+
+struct PageIn: Encodable {
+  let landed: Landed
+  /// What the app is called.
+  var app: String?
+  /// It only wanted the words.
+  var isPlain = false
+  /// It says what's in it, so the page can be taken out again.
+  var canTakeOut = false
+}
+
+/* ---- where they were when they asked ---- */
+
+private let mostPlaces = 20
+/// `now`: a document was opened for them, and it goes in there.
+struct Keeps: Decodable { let job: String, now: Bool }
+/// Only touched on `line`.
+nonisolated(unsafe) private var places: [(job: String, place: Place)] = []
+
+/// They can be somewhere else by the time a page is written, and have signed about something else there.
+func keepPlace(_ asked: Keeps) {
+  let app = asked.now ? onMain { inFront()?.processIdentifier } : nil
+  line.sync {
+    let new = app.map { mayType(into: $0, asking: false) ? place(in: $0) : nil } ?? (asked.now ? nil : held)
+    places.removeAll { $0.job == asked.job }
+    guard var new else { return }
+    new.selected = nil
+    places = places.suffix(mostPlaces - 1) + [(asked.job, new)]
+  }
+}
+/// Only on `line`.
+func forgetPlaces() {
+  places = []
+  lastPage = nil
+}
+
+/* ---- in ---- */
+
+/// Only touched on `line`.
+nonisolated(unsafe) private var lastPage: (place: Place, before: Inside, after: Inside)?
+
+/// Every line of it is in there once more than before.
+func isPageIn(_ lines: [String], from before: Inside, to now: Inside) -> Change {
+  guard now != before else { return .nothing }
+  guard let was = before.text, let text = now.text else { return .another }
+  let old = letters(was), new = letters(text)
+  return Set(lines.map(letters)).allSatisfy { times($0, in: new) > times($0, in: old) } ? .ours : .another
+}
+
+/// Something stands right in front of the cursor, on the same line.
+private func isBehindWords(in box: AXUIElement?) -> Bool {
+  guard let box, let at = selectedRange(of: box), at.location > 0, let last = words(in: CFRange(location: at.location - 1, length: 1), of: box)?.last else { return false }
+  return !last.isNewline
+}
+
+func putPage(_ page: Page) -> PageIn {
+  clipboardLine.sync {
+    guard let (app, name) = onMain({ inFront().map { ($0.processIdentifier, $0.localizedName) } }) else { return PageIn(landed: .nowhere) }
+    let whole = page.copied(below: false)
+    let (was, isAllowed) = line.sync { (places.last { $0.job == page.job }?.place, mayType(into: app, asking: false)) }
+    guard isAllowed else {
+      onMain { copy(whole) }
+      return PageIn(landed: .notAllowed, app: name)
+    }
+    let now = line.sync { place(in: app) }
+    if now.cursor == .password { return PageIn(landed: .password, app: name) }
+    if !page.here { guard let was, isStill(was, now) else { return PageIn(landed: .elsewhere, app: name) } }
+    if now.cursor == .nowhere { return PageIn(landed: .nowhere, app: name) }
+    guard isKeyboardTheirs(), line.sync(execute: { isBehindSelection(in: now) }) else { return PageIn(landed: .nowhere, app: name) }
+
+    let (before, below) = line.sync { (inside(now.focused), isBehindWords(in: now.focused)) }
+    // Reading a long document takes a moment, and they can have clicked into something else.
+    guard line.sync(execute: { isSame(part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app)), now.focused) }), onMain({ inFront()?.processIdentifier }) == app else { return PageIn(landed: .elsewhere, app: name) }
+    let taken = paste(page.copied(below: below))
+    guard taken != .no else { return PageIn(landed: .notTaken, app: name) }
+    var it = PageIn(landed: .unseen, app: name, isPlain: taken == .plain)
+    guard before.says else { return it }
+
+    var (change, after) = (Change.nothing, before)
+    for _ in 0..<looks {
+      after = line.sync { inside(now.focused) }
+      change = isPageIn(page.lines, from: before, to: after)
+      if change == .ours { break }
+      Thread.sleep(forTimeInterval: lookEvery)
+    }
+    switch change {
+    case .nothing:
+      onMain { copy(whole) }
+      it = PageIn(landed: .notTaken, app: name)
+    case .another: break
+    case .ours:
+      it = PageIn(landed: .isIn, app: name, isPlain: taken == .plain, canTakeOut: true)
+      line.sync {
+        // Looked at again: a new document often gets its name from its first line.
+        lastPut = nil
+        lastPage = (place(in: app), before, after)
+      }
+    }
+    return it
+  }
+}
+
+/* ---- and out again ---- */
+
+enum PageOut: String, Encodable {
+  case isOut = "out"
+  /// Something in there is different by now. Nothing was touched.
+  case changed
+  /// They're somewhere else. Nothing was touched.
+  case elsewhere
+  /// It went back a step, and that wasn't all of it.
+  case partly
+}
+
+/// With the app's own Command and Z. That takes back whatever came last, so it's only pressed when the page did.
+func takePageOut() -> PageOut {
+  clipboardLine.sync {
+    guard let page = line.sync(execute: { lastPage }) else { return .changed }
+    guard onMain({ inFront()?.processIdentifier }) == page.place.app, let keyZ = onMain({ keyCode(for: "z") }) else { return .elsewhere }
+    let now = line.sync { place(in: page.place.app) }
+    guard isSame(now.window, page.place.window), isSame(now.focused, page.place.focused), isKeyboardTheirs() else { return .elsewhere }
+    guard line.sync(execute: { inside(now.focused) == page.after }) else { return .changed }
+    line.sync { lastPage = nil }
+    guard press(keyZ, with: .maskCommand) else { return .changed }
+    for _ in 0..<looks {
+      Thread.sleep(forTimeInterval: lookEvery)
+      if let text = line.sync(execute: { inside(now.focused).text }), letters(text) == letters(page.before.text ?? "") { return .isOut }
+    }
+    return line.sync { inside(now.focused) == page.after } ? .changed : .partly
+  }
+}

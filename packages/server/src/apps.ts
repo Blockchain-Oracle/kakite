@@ -1,5 +1,6 @@
 // The service that carries people's apps. Everything we ask Composio goes through this one file: look for an app, sign in to it, find an action, do it, give the key back. Change it for another service, and nothing else changes.
 // Whose apps are whose is in connected.ts. Keys to people's apps stay there, and what comes back is never written down here.
+import { createHash } from 'node:crypto'
 import { FIRST_APPS, type Could, type Offered } from '@kakite/core/apps'
 import { Fault } from '@kakite/core/faults'
 import { z } from 'zod'
@@ -207,6 +208,30 @@ export async function whoIn(one: Account): Promise<string | undefined> {
 export async function appsFor(there: string, goals: string[]): Promise<Offered[]> {
   const { toolkit_connection_statuses: apps } = await search(await placeFor(there), goals)
   return (await Promise.all((apps ?? []).slice(0, MOST_GOALS).map(({ toolkit }) => appOf(toolkit).catch(() => undefined)))).filter((one) => one !== undefined && one.how !== 'not yet') as Offered[]
+}
+
+/* ---------- a file that goes along ---------- */
+
+type Shape = { anyOf?: Shape[]; items?: Shape; properties?: object }
+const isAFile = (its?: Shape) => its?.properties !== undefined && 's3key' in its.properties
+/** Which of its inputs are files, and whether it takes several there. The service says it the same way for every app. */
+export const filesIn = ({ takes }: Pick<Action, 'takes'>): Record<string, 'one' | 'several'> => Object.fromEntries(Object.entries((takes.properties ?? {}) as Record<string, Shape>).flatMap(([name, its]): [string, 'one' | 'several'][] => {
+  const ways = [its, ...(its.anyOf ?? [])]
+  return ways.some(({ items }) => isAFile(items)) ? [[name, 'several']] : ways.some(isAFile) ? [[name, 'one']] : []
+}))
+
+export type ToCarry = { name: string; type: string; bytes: Buffer }
+/** `key`: where it lies. `new_presigned_url`: where it's put, once. */
+const Place = z.object({ key: z.string(), new_presigned_url: z.url(), metadata: z.object({ storage_backend: z.string() }).nullish() })
+const aPlaceFor = ({ name, type, bytes }: ToCarry, { app, name: action }: Pick<Action, 'app' | 'name'>) => ask(Place, 'files/upload/request', { body: { toolkit_slug: app, tool_slug: action, filename: name, mimetype: type, md5: createHash('md5').update(bytes).digest('hex') } })
+/** Our key may not be allowed to. Then nobody is offered it, instead of hearing so after their yes. */
+export const carriesFiles = remember(STILL_TRUE_MS, async () => aPlaceFor({ name: 'nothing.txt', type: 'text/plain', bytes: Buffer.of() }, { app: 'gmail', name: 'GMAIL_SEND_EMAIL' }).then(() => true, (error) => { if (whyNot(error)) return false; throw error }))
+/** Puts it at the service, and gives what an action takes for it. Only once somebody has said yes, or for an app of their own. */
+export async function carry(file: ToCarry, action: Pick<Action, 'app' | 'name'>) {
+  const { key, new_presigned_url: to, metadata } = await aPlaceFor(file, action)
+  const got = await fetch(to, { method: 'PUT', headers: { 'content-type': file.type, ...(metadata?.storage_backend.startsWith('azure') && { 'x-ms-blob-type': 'BlockBlob' }) }, body: new Uint8Array(file.bytes), signal: AbortSignal.timeout(ANSWERS_WITHIN_MS) }).catch((cause: unknown) => { throw new Fault('apps-down', said('no place for a file', cause)) })
+  if (!got.ok) throw new Fault('apps-down', said(`a file ${got.status}`))
+  return { name: file.name, mimetype: file.type, s3key: key }
 }
 
 /* ---------- doing it ---------- */

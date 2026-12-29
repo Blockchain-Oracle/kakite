@@ -1,0 +1,95 @@
+// The files Kakite made for them, in their own hands: opened, saved, printed, or given to another app on this device.
+import { addressOf, canPrint, fileNameOf, isPicture, typeOf, type MadeFile, type PartOfAFile, type ToFiles } from '@kakite/core/files'
+import { asFault, Fault } from '@kakite/core/faults'
+import { useQueryClient } from '@tanstack/react-query'
+import { ask, take } from './ask.ts'
+import type { Gave } from './give-out.ts'
+import { useMe } from './me.ts'
+import { lookAgain, putNews } from './things.ts'
+import { device } from './this-device.ts'
+
+/** Picks one of several, throws one away, or brings it back. */
+export function useToFiles() {
+  const client = useQueryClient(), person = useMe().data?.person?.id
+  return async (asked: ToFiles) => {
+    if (!person) throw new Fault('who-is-this')
+    try {
+      const { files } = await ask<{ files: MadeFile[] }>('/api/files', { method: 'POST', as: person, body: asked })
+      putNews(client, person, { files })
+      return files
+    } catch (error) {
+      if (asFault(error).code === 'not-yours') await lookAgain(client)
+      throw asFault(error)
+    }
+  }
+}
+
+/** The last one that was fetched. A browser only opens some things right after a press, and by the second press it's here. */
+let lately: { of: string; bytes: Promise<Blob> } | undefined
+function bytesOf({ id }: MadeFile, part: PartOfAFile) {
+  const of = addressOf(id, part)
+  if (lately?.of !== of) {
+    const mine = { of, bytes: take(of) }
+    lately = mine
+    mine.bytes.catch(() => { if (lately === mine) lately = undefined })
+  }
+  return lately.bytes
+}
+const inHand = async (file: MadeFile, part: PartOfAFile = 'whole') => ({ id: file.id, name: file.name, kind: part === 'print' ? 'pdf' : file.kind, bytes: await (await bytesOf(file, part)).arrayBuffer() })
+
+/** On a phone, printing is in the list where it's given to other apps. */
+const isInHand = () => matchMedia('(hover: none) and (pointer: coarse)').matches
+export const prints = (file: MadeFile) => canPrint(file) && !isInHand()
+
+/* ---------- to another app ---------- */
+
+const named = (file: MadeFile, part: PartOfAFile, bytes: Blob[] = []) => { const kind = part === 'print' ? 'pdf' : file.kind; return new File(bytes, fileNameOf({ name: file.name, kind }), { type: typeOf(kind) }) }
+/** A browser only gives on the kinds it knows. An empty one of the same name is enough to ask. */
+const mayGive = (file: MadeFile, part: PartOfAFile) => { try { return navigator.canShare?.({ files: [named(file, part)] }) ?? false } catch { return false } }
+/** What can be given to other apps here: the file itself, or else how it looks on paper. */
+export const goesAs = (file: MadeFile): PartOfAFile | undefined => (device().files || mayGive(file, 'whole') ? 'whole' : file.prints && mayGive(file, 'print') ? 'print' : undefined)
+
+export async function giveFile(file: MadeFile): Promise<Gave> {
+  const { files } = device(), as = goesAs(file)
+  if (!as) throw new Fault('broke')
+  if (files) { await files.share(await inHand(file)); return 'perhaps' }
+  const bytes = await bytesOf(file, as)
+  try {
+    await navigator.share({ files: [named(file, as, [bytes])] })
+    return 'given'
+  } catch (error) {
+    const { name } = error as Error
+    if (name === 'AbortError') return 'closed'
+    if (name === 'NotAllowedError' && !navigator.userActivation?.isActive) return 'press'
+    throw error
+  }
+}
+
+/** Only where Kakite is an app of its own. In a browser it's saved, like every other file from there. */
+export const opensHere = () => Boolean(device().files)
+export const openFile = async (file: MadeFile) => device().files!.open(await inHand(file))
+
+/* ---------- on paper ---------- */
+
+const PAPER_STAYS_MS = 120_000
+export async function printFile(file: MadeFile): Promise<void> {
+  const part = file.prints ? 'print' : 'whole', { files } = device()
+  if (files) return files.print(await inHand(file, part))
+  const address = URL.createObjectURL(new Blob([await bytesOf(file, part)], { type: typeOf(part === 'print' ? 'pdf' : file.kind) }))
+  // The printer's own window looks at it for as long as it's open, and nobody says when that is.
+  setTimeout(() => URL.revokeObjectURL(address), PAPER_STAYS_MS)
+  if (!(await fromFrame(address, isPicture(file.kind)))) window.open(address, '_blank', 'noopener')
+}
+/** From a page nobody sees. Where the browser doesn't let us, it opens beside this one, and they print it there. */
+async function fromFrame(address: string, isPic: boolean) {
+  const frame = document.createElement('iframe')
+  frame.className = 'paper'
+  frame.ariaHidden = 'true'
+  frame.tabIndex = -1
+  const isThere = new Promise((there) => { frame.addEventListener('load', there, { once: true }) })
+  if (isPic) frame.srcdoc = `<style>@page{margin:10mm}body{margin:0}img{display:block;max-width:100%;max-height:100vh;margin:auto}</style><img src="${address}" alt="">`; else frame.src = address
+  document.body.append(frame)
+  setTimeout(() => frame.remove(), PAPER_STAYS_MS)
+  await isThere
+  try { frame.contentWindow!.focus(); frame.contentWindow!.print(); return true } catch { frame.remove(); return false }
+}

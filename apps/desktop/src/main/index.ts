@@ -2,12 +2,13 @@
 import { app, ipcMain, shell, ShareMenu } from 'electron'
 import type { Asked, Where } from '../contract.ts'
 import { doHere, ITS_NAME } from './does.ts'
+import { openFile, printFile, shareFile } from './files.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
 import { keep, kept } from './kept.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawing, showDrawing, signedAt, stopLooking, typesNow, wipe } from './look.ts'
 import { addNever, never, setSees } from './never.ts'
-import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, hearScrolls, mayType, putWords, whereTheyAre } from './mac.ts'
+import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
 import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, tellOver } from './over.ts'
@@ -16,14 +17,15 @@ import { isOurs, nameScheme, openPages } from './pages.ts'
 import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
 import { tell } from './tell.ts'
 import { hearBrowser, openBrowser, openPage, stopBrowser, takeApp, takePass } from './through-browser.ts'
-import { kakiteWindow, openWindow, quiet } from './window.ts'
+import { kakiteWindow, openWindow, quiet, stepAside } from './window.ts'
 
 /** Held for longer than this, letting go means "I'm done". */
 const HELD_MS = 400
 /** After a click the other app needs a moment to move its cursor. */
 const CLICK_SETTLES_MS = 180
-/** So does the app they were in, after Kakite's window stepped aside. */
-const STEPS_ASIDE_MS = 350
+
+/** What was opened needs a moment to put its cursor somewhere. */
+const OPENS_MS = 900
 
 nameScheme()
 
@@ -83,9 +85,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   },
   async putInBox(words) {
     if (!(await canType())) return 'out'
-    // The Mac then gives the keyboard back to the app they were in.
-    app.hide()
-    await new Promise((aside) => { setTimeout(aside, STEPS_ASIDE_MS) })
+    await stepAside()
     const landed = await putWords(words, 'here')
     if (landed === 'in' || landed === 'unseen') return landed
     openWindow()
@@ -139,6 +139,14 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   busy: (is) => { isWindowBusy = is },
   itsName: () => ITS_NAME,
   doHere,
+  // In Kakite's own window there's no document behind it that they meant.
+  async keepPlace(job, isNow = false) {
+    if (isNow) await new Promise((opened) => { setTimeout(opened, OPENS_MS) })
+    if (!kakiteWindow()?.isFocused()) await keepPlace(job, isNow)
+  },
+  openFile,
+  printFile,
+  shareFile,
   presses: (name, with_) => (presses[name] as (...with_: unknown[]) => unknown)(...with_),
   isHere,
   whatsNew,
