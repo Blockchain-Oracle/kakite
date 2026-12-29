@@ -7,6 +7,7 @@ import { askAgain, deleteEverything, signOut, useMe } from '../data/me.ts'
 import { useWaiting } from '../data/things.ts'
 import { useEnter } from '../frame/enter.tsx'
 import { useNote } from '../frame/note.tsx'
+import { Own } from '../frame/signer.tsx'
 import { useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { deviceName } from '../parts/device-name.ts'
@@ -54,7 +55,7 @@ function Devices({ person }: { person: string }) {
   return (
     <>
       <h2 className="part">Where you’re signed in</h2>
-      {error && !devices.length && <p className="soft">{asFault(error).says}</p>}
+      {error && !devices.length && <p className="soft"><Own>{asFault(error).says}</Own></p>}
       <div className="list">
         {devices.map(({ id, what, lastSeen, here }) => {
           const { name, kind } = deviceName(what), Icon = kind === 'phone' ? Smartphone : Laptop

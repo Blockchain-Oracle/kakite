@@ -18,10 +18,11 @@ import { writeIt } from '../data/writing.ts'
 import { CardOpen, titleOf } from '../frame/card.tsx'
 import { useNote } from '../frame/note.tsx'
 import { AsksGap, saysOpen, WithGaps } from '../frame/gaps.tsx'
+import { PageHead } from '../frame/page-head.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
 import { sendsVoice, Voiced } from '../frame/voiced.tsx'
 import { useFinds, useInFront, useSaysHow, useWords } from '../frame/shape-context.ts'
-import { SignIt } from '../frame/signer.tsx'
+import { Own, SignIt } from '../frame/signer.tsx'
 import { useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
@@ -71,9 +72,9 @@ function All() {
   const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !sent.length && !asked.length && !made.length && !links.length && !jobs.some(isOpen)
   return (
     <>
-      <header className="head"><h1>Library</h1></header>
+      <PageHead place="library" name="Library" />
       {loading && !fault && <Loading />}
-      {fault && isEmpty && <Empty title={fault.says} />}
+      {fault && isEmpty && <Empty title={<Own>{fault.says}</Own>} />}
       {!loading && isEmpty && <Empty title="What you sign shows up here." />}
       {!isEmpty && !found.length && !going.length && <Empty title="I didn’t find that." />}
       {going.length > 0 && <section><h2 className="part first">Going on</h2><div className="list">{going.map((job) => <JobLine key={job.id} job={job} in="library" />)}</div></section>}

@@ -6,8 +6,10 @@ import { shownOf } from '@kakite/core/files'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
 import { CardOpen, CardsOpen } from '../frame/card.tsx'
+import { PageHead } from '../frame/page-head.tsx'
 import { WaitingFilm } from '../frame/kept-films.tsx'
 import { KeepsNew } from '../frame/keeps-new.tsx'
+import { useWaits } from '../frame/needs-you.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { useWhere } from '../frame/where.tsx'
 import { Loading } from '../parts/empty.tsx'
@@ -48,10 +50,10 @@ function All() {
   const groups = [...Map.groupBy(cards.filter((card) => !isOver(card)), ({ id, group }) => group ?? id).values()]
   /** What they wrote and what was made for them, the newest first. */
   const lately = [...things.map((thing) => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })), ...shownOf(files).map((file) => ({ at: file.madeAt, line: <MadeLine key={file.id} file={file} all={files} /> }))].toSorted((a, b) => b.at.localeCompare(a.at)).slice(0, LATELY)
-  const count = drafts.length + groups.length + films.length + asking.length
+  const { count } = useWaits()
   return (
     <>
-      <header className="head"><h1>{count ? <>Waiting for you <small>{count}</small></> : 'Nothing’s waiting for you'}</h1></header>
+      <PageHead place="home" name="Home">{count ? <>Waiting for you <small>{count}</small></> : 'Nothing’s waiting for you'}</PageHead>
       <KeepsNew />
       <Timers />
       {drafts.length + groups.length + asking.length > 0 && (

@@ -7,6 +7,7 @@ import { dropFilm, readKept, type KeptFilm } from '../data/films.ts'
 import { Button } from '../parts/button.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { timeOf } from '../parts/when.ts'
+import { Own } from './signer.tsx'
 
 const NO_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
 
@@ -17,11 +18,11 @@ export function KeptUnread({ film, signAgain, type }: { film: KeptFilm; signAgai
   const typing = <button type="button" className="dark" onClick={type}>Type</button>
   if (stuck) {
     const drop = (next: () => void) => () => { void dropFilm(client, film.id); next() }
-    return <Reply more={<div className="gap"><button type="button" className="dark white" onClick={drop(signAgain)}>Sign it again</button><button type="button" className="dark" onClick={drop(type)}>Type it</button></div>}>{FAULTS[why].says}</Reply>
+    return <Reply more={<div className="gap"><button type="button" className="dark white" onClick={drop(signAgain)}>Sign it again</button><button type="button" className="dark" onClick={drop(type)}>Type it</button></div>}><Own>{FAULTS[why].says}</Own></Reply>
   }
   if (why === 'no-internet') return <Reply more={<div className="gap">{typing}</div>}>No internet. I’ll read it when it’s back.</Reply>
   if (NO_HOURS.includes(why)) return <Reply more={<><p className="fine">I kept it, and I’ll read it when there’s time again.</p><div className="gap">{typing}</div></>}>That’s all the signing for now.</Reply>
-  return <Reply more={<><p className="fine">I kept what you signed.</p><div className="gap"><button type="button" className="dark white" onClick={() => void readKept(client, film.id).catch(() => {})}>Try again</button>{typing}</div></>}>{FAULTS[why].says}</Reply>
+  return <Reply more={<><p className="fine">I kept what you signed.</p><div className="gap"><button type="button" className="dark white" onClick={() => void readKept(client, film.id).catch(() => {})}>Try again</button>{typing}</div></>}><Own>{FAULTS[why].says}</Own></Reply>
 }
 
 const sayWhy = ({ why, stuck }: KeptFilm) => {

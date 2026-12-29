@@ -6,6 +6,8 @@ import { asFault, Fault, FAULTS } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
 import { leavePlace } from '@kakite/core/signing/place'
+import { whereIs } from '@kakite/core/places'
+import { PLACES_SAY } from '@kakite/core/signing/own'
 import { asksToSign } from '@kakite/core/signing/to-sign'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
@@ -26,7 +28,7 @@ import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
 import type { Selecting } from './about.tsx'
 import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
-import { WHAT_IT_SAYS, type Meant, type Signs } from './signer.tsx'
+import { Own, WHAT_IT_SAYS, type Meant, type Signs } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 import type { Showing } from './showing.tsx'
 import { sendsVoice } from './voiced.tsx'
@@ -37,6 +39,9 @@ const SEE_IT_FIRST_MS = 1_600
 const A_FEW_WORDS = 12
 /** What pressing the button is the same as. */
 export const WHAT_TO_SAY = 'What should I say?'
+
+/** With nothing on it that could be meant, it's what the page is for. */
+const THE_PAGE = /\b(?:page|place|screen)\b/i
 
 export function useKeep(say: (answer: ReactNode) => void, path: string, showing: Showing, about: Selecting, front: RefObject<InFront | undefined>, signs: Signs & { /** What "sign this to me" is about, when nothing is selected. */ meant: () => Meant | undefined }) {
   const client = useQueryClient()
@@ -171,6 +176,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const picture = showing.forQuestion(), selected = about.now?.words, it = picture ? undefined : selected ? { words: selected } : signs.meant()
     if (picture) { signs.wants(); return void keep(WHAT_IT_SAYS, { typed: true }) }
     if (it) return void signs.signTo(it.words, it.how)
+    if (THE_PAGE.test(words)) return void signs.signTo(PLACES_SAY[whereIs(path)?.place ?? 'home'])
     const { show } = speaks()
     showing.stopWaiting()
     show(<Reply small={words} done={() => { showing.stopWaiting(); say(null) }} more={<div className="gap"><Give /></div>}>Show me what, and I’ll sign it.</Reply>)
@@ -244,7 +250,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       const fault = asFault(error)
       // A text they saved is on this device. That works without internet too.
       if (fault.code !== 'sign-in-first' && (await making).written?.is === 'saved') return kept()
-      show(there && fault.code !== 'sign-in-first' ? <Seen made={{ note, why: fault.code }} asked={words} keep={keep} done={() => say(null)} /> : <Reply small={words}>{fault.says}</Reply>)
+      show(there && fault.code !== 'sign-in-first' ? <Seen made={{ note, why: fault.code }} asked={words} keep={keep} done={() => say(null)} /> : <Reply small={words}><Own>{fault.says}</Own></Reply>)
       if (fault.code === 'sign-in-first') enter()
     }
   }

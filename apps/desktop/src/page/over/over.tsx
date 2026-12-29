@@ -15,7 +15,7 @@ import { ShapeContext } from '@kakite/ui/shape'
 import { useThings } from '@kakite/ui/things'
 import { useKeepUpToDate } from '@kakite/ui/live'
 import { useKeepPhone } from '@kakite/ui/phone'
-import { SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/signer'
+import { Own, SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/signer'
 import { Signing } from '@kakite/ui/frame/signing'
 import { Copy } from '@kakite/ui/parts/copy'
 import { hasFirst } from '@kakite/ui/making'
@@ -62,7 +62,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const isStanding = Boolean(signs.shown), hasStood = useRef(false), stand = useEffectEvent((is: boolean) => { if (is === hasStood.current) return; hasStood.current = is; void mac.ask('stand', is).then(setTop) })
   useEffect(() => stand(isStanding), [isStanding])
   return (
-    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {} }}><SignsContext value={{ signTo: signs.signTo, means }}><EnterContext value={() => open('/you/account')}>
+    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {} }}><SignsContext value={{ signTo: signs.signTo, own: signs.own, means }}><EnterContext value={() => open('/you/account')}>
     <Lid top={top} setTop={setTop} isAway={isAway}>
       {now.is === 'signing' && (
         <>
@@ -125,7 +125,7 @@ function OneLine({ says, mark, acts = [], next, stays, isStill }: Line & { isSti
   return (
     <p className={isTall ? 'strip tall' : 'strip'} role="status" {...hold}>
       {Mark && <Mark className={mark} size={20} aria-hidden />}
-      <span className="line">{says}</span>
+      <span className="line">{isStill ? says : <Own>{says}</Own>}</span>
       {acts.map(({ says: name, does, aside }, i) => <button key={i} type="button" className={i || aside ? 'dark' : 'dark white'} onClick={does}>{name}</button>)}
       {stays && !isStill && <button type="button" className="shuts" aria-label="Close" onClick={next}><X size={19} aria-hidden /></button>}
     </p>

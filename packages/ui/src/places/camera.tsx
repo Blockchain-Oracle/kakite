@@ -8,6 +8,7 @@ import { Check, Smartphone, Video, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useCameraNow, useIsPhone, usePhone } from '../data/phone.ts'
 import { setCamera, useCamera } from '../data/signing.ts'
+import { Own } from '../frame/signer.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
 import { Go } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
@@ -40,7 +41,7 @@ export function CameraPart() {
     <>
       <div className="cam">
         {on ? <Mine key={`${through} ${times}`} camera={through} off={() => setOn(false)} lost={stopped} /> : <div className="cam-off"><Button onClick={start}><Video size={19} aria-hidden />{lost ? 'Try again' : 'See what I see'}</Button></div>}
-        {lost && <p className="soft" role="status">{lost.says}{lost.code === 'camera-off' && ' Switch it on beside the address, at the top.'}</p>}
+        {lost && <p className="soft" role="status"><Own>{lost.says}</Own>{lost.code === 'camera-off' && ' Switch it on beside the address, at the top.'}</p>}
       </div>
       {all.length > 1 && (
         <>

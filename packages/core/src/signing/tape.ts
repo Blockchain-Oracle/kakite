@@ -94,10 +94,13 @@ export async function openTape(video: HTMLVideoElement, broke: () => void) {
   }
 }
 
+/** What opens a film. Fetched beforehand too, or a film that's here can't be shown without the internet. */
+export const filmOpener = () => import('mediabunny').catch(() => { throw new Fault('no-internet') })
+
 /** A film of one sentence, as our server gives it: colour above and cut-out below, like the live one. */
 export async function stripOf(film: Blob): Promise<Strip> {
   if (!('VideoDecoder' in globalThis)) throw new Fault('cant-show-signer')
-  const { ALL_FORMATS, BlobSource, EncodedPacketSink, Input } = await import('mediabunny').catch(() => { throw new Fault('no-internet') })
+  const { ALL_FORMATS, BlobSource, EncodedPacketSink, Input } = await filmOpener()
   const track = await new Input({ source: new BlobSource(film), formats: ALL_FORMATS }).getPrimaryVideoTrack(), config = await track?.getDecoderConfig()
   if (!track || !config) throw new Fault('sign-speak-down')
   if (!(await VideoDecoder.isConfigSupported(config)).supported) throw new Fault('cant-show-signer')

@@ -2,6 +2,7 @@ import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUser, Copy, Download, 
 import type { ReactNode } from 'react'
 import { GET_IT } from '@kakite/core/mac-app'
 import { device } from '../data/this-device.ts'
+import { PageHead } from '../frame/page-head.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Account } from './account.tsx'
 import { CameraPart } from './camera.tsx'
@@ -54,7 +55,7 @@ export function You() {
   return (
     <div className="you">
       <nav className="groups" aria-label="You" data-hidden={isIn ? '' : undefined}>
-        <header className="head phone-only"><h1>You</h1></header>
+        <PageHead place="you" name="You" isPhoneOnly />
         {GROUPS.map(([name, parts]) => (
           <div key={name}>
             <h2>{name}</h2>

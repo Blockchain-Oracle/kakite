@@ -7,7 +7,9 @@ import { toApps, wentTo } from '../data/apps.ts'
 import { useMe } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { CONNECT, nextAfter } from '../frame/connect.tsx'
+import { PageHead } from '../frame/page-head.tsx'
 import { useNote } from '../frame/note.tsx'
+import { Own } from '../frame/signer.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
@@ -30,7 +32,7 @@ export function AppBack() {
     void toApps(client, { do: 'came', brought }).then(({ apps: [app] }) => { if (app) done.current?.(app) }, (error) => setWent(asFault(error).code))
   }, [isReady, person, brought, client])
 
-  if (!why) return <><header className="head"><h1>Apps</h1></header><Loading /></>
+  if (!why) return <><PageHead place="apps" name="Apps" /><Loading /></>
   // It began in the app on this computer. This browser is only where they signed in.
   if (why === 'link-not-yours' && brought) {
     return (
@@ -52,5 +54,5 @@ export function AppBack() {
       </Empty>
     )
   }
-  return <Empty title={new Fault(why).says}><p className="gap foot"><Go className="btn" to={['apps']}>Back to Apps</Go></p></Empty>
+  return <Empty title={<Own>{new Fault(why).says}</Own>}><p className="gap foot"><Go className="btn" to={['apps']}>Back to Apps</Go></p></Empty>
 }

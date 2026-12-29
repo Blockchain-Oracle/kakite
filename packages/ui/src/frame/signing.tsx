@@ -16,6 +16,7 @@ import { Trace } from '../parts/trace.tsx'
 import { whenAgain } from '../parts/when.ts'
 import { AllOfIt } from './all-of-it.tsx'
 import { KeptUnread } from './kept-films.tsx'
+import { Own } from './signer.tsx'
 
 export type Signed = {
   /**
@@ -250,7 +251,7 @@ function NoCamera({ now: { fault }, again, type, close }: { now: TurnNow; again:
     return () => state?.removeEventListener('change', changed)
   }, [code])
   if (code === 'your-day-used' || code === 'hours-used') return <UsedUp until={undefined} type={type} close={close} />
-  if (code === 'cant-film') return <Reply done={close} more={<div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>}>{says}</Reply>
+  if (code === 'cant-film') return <Reply done={close} more={<div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>}><Own>{says}</Own></Reply>
   return (
     <Reply done={close} more={<>
       {shown && <p className="fine">{openSwitch ? 'Switch Kakite on in that list.' : 'Press the sign beside the address, at the top, and switch the camera on.'}</p>}
@@ -259,7 +260,7 @@ function NoCamera({ now: { fault }, again, type, close }: { now: TurnNow; again:
         {code !== 'camera-off' && other && <button type="button" className="dark" onClick={() => { setCamera({ id: other.id }); again() }}>Another camera</button>}
         {typing}
       </div>
-    </>}>{says}</Reply>
+    </>}><Own>{says}</Own></Reply>
   )
 }
 

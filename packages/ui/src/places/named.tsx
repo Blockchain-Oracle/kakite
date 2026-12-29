@@ -6,6 +6,7 @@ import { ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { asChange, useKind, useSave, type Of } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
+import { Own } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { Task } from '../parts/task.tsx'
@@ -39,7 +40,7 @@ export function NamedThings({ kind }: { kind: Named }) {
   const add = <Button look={things.length || kind === 'voice' ? 'plain' : 'main'} onClick={() => show()}><Plus size={19} aria-hidden />{says.add}</Button>
   return (
     <>
-      {!things.length && says.none && <Empty title={fault?.says ?? says.none}>{!fault && says.how}</Empty>}
+      {!things.length && says.none && <Empty title={fault ? <Own>{fault.says}</Own> : says.none}>{!fault && says.how}</Empty>}
       <ul className="list">
         {things.toSorted((a, b) => a.body.name.localeCompare(b.body.name)).map((thing) => (
           <li key={thing.id}>

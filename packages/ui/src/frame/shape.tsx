@@ -1,6 +1,8 @@
 // Kakite itself: the black shape. It asks, it answers, and it grows for what it has to say.
+import { inDanger } from '@kakite/core/danger'
+import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
 import { Hand, ImagePlus } from 'lucide-react'
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useLeft } from '../data/me.ts'
 import { Reply } from '../parts/reply.tsx'
@@ -15,7 +17,7 @@ import { useKeep, WHAT_TO_SAY } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
 import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor } from './shape-context.ts'
-import { useNote } from './note.tsx'
+import { TakesContext, useNote } from './note.tsx'
 import { SignsContext, TheSigner, useMeant, useSigns, CHANGED, type Meant } from './signer.tsx'
 import { Signing, type Signed } from './signing.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
@@ -77,16 +79,22 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }, [signing])
   // At once, because a phone only opens its keys while your finger is still on the button.
   const type = () => { flushSync(() => setSigning(undefined)); inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus() }
+  /** In a place that looks for things, these are still no search: somebody in danger, "sign this page to me", and "again" to whoever is signing. */
+  const isForKakite = (said: string) => Boolean(inDanger(said, false)) || asksToSign(said) || Boolean(signs.shown && saidToSigner(said))
   const got = (said: string, signed: Signed) => {
     setSigning(undefined)
     if (signing?.got) signing.got(said)
     // A place that looks for things: what you signed goes where you'd have typed it.
-    else if (finds) setWords(said.replace(/[.!?]+$/, ''))
+    else if (finds && !isForKakite(said)) setWords(said.replace(/[.!?]+$/, ''))
     else { void keep(said, { signed }); lately.current = undefined }
   }
 
   /** The same as signing "send", and only for what they've just seen signed. */
   const send = (its: string) => { if (meant()?.words === its) void keep('Send', { typed: true }); else tell({ words: CHANGED }) }
+
+  // What went wrong is signed instead of only written. Not while they're signing themselves.
+  const takesRef = use(TakesContext), takesIt = useEffectEvent((its: string) => !signing && signs.own(its, () => tell({ words: its })))
+  useEffect(() => { takesRef.current = (its) => takesIt(its); return () => { takesRef.current = undefined } }, [takesRef])
 
   const waves = useWaves(!signing, () => { makeRoom(); setSigning({ byWave: true }) })
   const close = () => {
@@ -119,7 +127,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
   return (
-    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView }}><ShowingContext value={showing}><SignsContext value={{ signTo: signs.signTo, means }}>
+    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView }}><ShowingContext value={showing}><SignsContext value={{ signTo: signs.signTo, own: signs.own, means }}>
       <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
@@ -128,7 +136,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {signing && <Signing says={signing.says} isAnswered={!signing.got && !finds} got={got} close={close} type={type} />}
-            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || finds) return; void keep(said, { typed: true }); setWords('') }}>
+            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setWords('') }}>
               <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
               <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
               {!given && !ask.finds && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}>What shall I look at?</Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}

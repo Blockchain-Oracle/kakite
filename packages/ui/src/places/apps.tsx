@@ -10,8 +10,10 @@ import { goThere, nameOf, useOffered, useToApps } from '../data/apps.ts'
 import { setWays, useWays } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { AddOne, BY_ADDRESS, Connect, CONNECT, plain } from '../frame/connect.tsx'
+import { PageHead } from '../frame/page-head.tsx'
 import { useNote } from '../frame/note.tsx'
 import { useFinds, useWords } from '../frame/shape-context.ts'
+import { Own } from '../frame/signer.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
@@ -49,7 +51,7 @@ function All({ apps }: { apps: App[] }) {
   const setMay = (sort: Sort, to: Allows) => void setWays(client, { apps: { ...ways.apps, [sort]: to } }).catch((error) => tell({ words: asFault(error).says }))
   return (
     <>
-      <header className="head"><h1>Apps</h1></header>
+      <PageHead place="apps" name="Apps" />
       {loading && !fault && <Loading />}
       {broken.length > 0 && <div className="list">{broken.map((app) => <Broke key={app.id} app={app} />)}</div>}
       {works.length > 0 && <><h2 className={broken.length ? 'part' : 'part first'}>Connected</h2><div className="list">{works.map((app) => <Line key={app.id} app={app} />)}</div></>}
@@ -112,14 +114,14 @@ function Found({ typed, apps }: { typed: string; apps: App[] }) {
   if (!mine.length && !more.length) {
     return (
       <>
-        <header className="head"><h1>Apps</h1></header>
-        {isLooking ? <Loading /> : cant ? <Empty title={cant.says} /> : <Empty title="I don’t have that one yet.">If the app has an address for assistants, I can use it.<p className="gap foot"><Go className="btn" to={['apps', CONNECT, BY_ADDRESS]}>Add it by its address</Go></p></Empty>}
+        <PageHead place="apps" name="Apps" />
+        {isLooking ? <Loading /> : cant ? <Empty title={<Own>{cant.says}</Own>} /> : <Empty title="I don’t have that one yet.">If the app has an address for assistants, I can use it.<p className="gap foot"><Go className="btn" to={['apps', CONNECT, BY_ADDRESS]}>Add it by its address</Go></p></Empty>}
       </>
     )
   }
   return (
     <>
-      <header className="head"><h1>Apps</h1></header>
+      <PageHead place="apps" name="Apps" />
       <h2 className="part first">Is it one of these?</h2>
       <div className="list">{mine.map((app) => <Line key={app.id} app={app} />)}{more.map((one) => <Other key={one.app} {...one} />)}</div>
       <p className="gap foot"><Go className="btn plain" to={['apps', CONNECT, BY_ADDRESS]}><Plus size={19} aria-hidden />Add another by its address</Go></p>

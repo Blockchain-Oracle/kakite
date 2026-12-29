@@ -25,7 +25,7 @@ async function inTurn<T>(work: () => Promise<T>) {
 }
 
 /** 20 MB becomes about 200 kB. */
-async function madeSmall(film: Buffer): Promise<Buffer<ArrayBuffer>> {
+export async function madeSmall(film: Buffer): Promise<Buffer<ArrayBuffer>> {
   const room = await mkdtemp(join(tmpdir(), 'kakite-signed-')), [from, to] = [join(room, 'in.mov'), join(room, 'out.mp4')]
   try {
     await writeFile(from, film)

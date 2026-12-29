@@ -11,6 +11,7 @@ import { cannotSay, sayIt, VOICES } from '../data/answering.ts'
 import { setWays, useWays } from '../data/me.ts'
 import { useNote } from './note.tsx'
 import type { useSendOut } from './send-out.tsx'
+import { Own } from './signer.tsx'
 
 /** The last one that was made. Going back to it costs them nothing, and a browser only hands it on right after a press. */
 let lately: { of: string; sound: Promise<Blob> } | undefined
@@ -44,7 +45,7 @@ export function Voiced({ note, out, words }: Props) {
 
   if (why) { const { language = ENGLISH } = note.body as Body<'note'>; return <><p className="fine">{why === 'long' ? 'It’s too long for a voice message.' : `My voice speaks only English, and this is in ${languageName(baseOf(language))}.`}</p><div className="gap">{rather}</div></> }
   if (!voice) return <><p className="fine">Which voice should they hear? I’ll use it every time. Sign-Speak says it, and may keep the words to learn from.</p><div className="gap">{VOICES.map(([one, says]) => <button key={one} type="button" className="dark white" onClick={() => choose(one)}>{says}</button>)}</div></>
-  if (now?.why) return <><p className="fine">{FAULTS[now.why].says}</p><div className="gap">{rather}{FAULTS[now.why].again && <button type="button" className="dark" onClick={() => setGot(undefined)}>Try again</button>}</div></>
+  if (now?.why) return <><p className="fine"><Own>{FAULTS[now.why].says}</Own></p><div className="gap">{rather}{FAULTS[now.why].again && <button type="button" className="dark" onClick={() => setGot(undefined)}>Try again</button>}</div></>
   // They've given it away. In case it said a name badly, the words go after it.
   if (isHeard) return <><p className="fine">Now the words, so they can read them too. It can say a name wrong.</p><div className="gap"><button type="button" className="dark white" onClick={() => void out.send()}>Send the words</button><button type="button" className="dark" onClick={out.enough}>Without them</button></div></>
   const other = VOICES.find(([one]) => one !== voice)!

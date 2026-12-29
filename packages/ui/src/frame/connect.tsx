@@ -12,6 +12,7 @@ import { AppMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
 import { Task } from '../parts/task.tsx'
 import { useNote } from './note.tsx'
+import { Own } from './signer.tsx'
 import { useWhere } from './where.tsx'
 
 /** Where it opens: over the Apps page, so it's one address on the web, on a phone and from over the Mac's screen. */
@@ -51,7 +52,7 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
     if (waits) go(`/home/${waits.id}`); else close()
   }, [isIn, name, waits, go, close, tell])
 
-  if (error && !its) return <Task title="I can’t find that app" open close={close}><p>{asFault(error).says}</p><div className="end"><Button look="plain" onClick={close}>Back to Apps</Button></div></Task>
+  if (error && !its) return <Task title="I can’t find that app" open close={close}><p><Own>{asFault(error).says}</Own></p><div className="end"><Button look="plain" onClick={close}>Back to Apps</Button></div></Task>
   const Pair = <div className="pair" aria-hidden><span className="mark ours"><Hand size={28} /></span><s /><AppMark app={app} name={name} /></div>
   if (away !== undefined) {
     return (

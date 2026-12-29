@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { asChange, useKind, useSave, type Of } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
 import { useShape } from '../frame/shape-context.ts'
+import { Own } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 
@@ -38,7 +39,7 @@ export function Names() {
         <label className="field"><span className="sr">A name or a word</span><input value={typed} placeholder="A name or a word" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" onChange={(now) => setTyped(now.target.value)} /></label>
         {typed.trim() ? <Button type="submit">Add</Button> : <Button look="plain" onClick={() => sign({ says: 'Spell it with your hand', got: add })}>Spell it</Button>}
       </form>
-      {!things.length && <Empty title={fault?.says ?? 'Which names should I get right?'}>{!fault && 'People, places, where you work. When you fix one in your words, I learn it too.'}</Empty>}
+      {!things.length && <Empty title={fault ? <Own>{fault.says}</Own> : 'Which names should I get right?'}>{!fault && 'People, places, where you work. When you fix one in your words, I learn it too.'}</Empty>}
       <ul className="list">
         {things.toSorted((a, b) => a.words.localeCompare(b.words)).map((one) => (
           <li className="item bare" key={one.id}>

@@ -6,9 +6,10 @@ import { Pause, Play, Timer, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { asChange, useKind, useSave, type Of } from '../data/things.ts'
 import { timeOf } from '../parts/when.ts'
+import { buzz } from './needs-you.tsx'
 import { useNote } from './note.tsx'
 
-const TICKS_MS = 250, MORE_MS = 5 * 60_000
+const TICKS_MS = 250, BUZZES_MS = 2_000, MORE_MS = 5 * 60_000
 /** Longer ago than this, it's only said on Home. Nobody wants a screen that lights up for yesterday's pasta. */
 const RINGS_FOR_MS = 10 * 60_000
 
@@ -68,6 +69,8 @@ export function Rings({ shows }: { shows?: (is: boolean) => void }) {
 function Ring({ timer }: { timer: Of<'timer'> }) {
   const { stop, more } = useTimer(timer), name = nameOf(timer), first = useRef<HTMLButtonElement>(null)
   useEffect(() => first.current?.focus(), [])
+  // The phone can lie face down. So it goes on buzzing until they stop it.
+  useEffect(() => { buzz(); const again = setInterval(buzz, BUZZES_MS); return () => { clearInterval(again); buzz([0]) } }, [])
   return (
     <div className="rings" role="alertdialog" aria-modal="true" aria-label={`${name}: time’s up`}>
       <h1>{name === 'Timer' ? 'Time’s up' : name}</h1>

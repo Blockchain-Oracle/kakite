@@ -11,7 +11,7 @@ import { secondsFor, type Part } from './to-sign.ts'
 
 export type SignServer = LineServer & { /** One sentence, signed. */ film: (signs: string, signer: Signer, gone: AbortSignal) => Promise<Blob> }
 /** `film`: the sentence with this number. Without a line, films are all there is: that's how somebody else sees it, who opened a link. */
-type Opens = { line?: LineServer; film: (part: number, gone: AbortSignal) => Promise<Blob>; signer: Signer; parts: Part[]; slower?: boolean }
+type Opens = { line?: LineServer; film: (part: number, gone: AbortSignal) => Promise<Blob>; /** A film of this sentence that came with the app. */ own?: (part: number) => (() => Promise<Blob>) | undefined; signer: Signer; parts: Part[]; slower?: boolean }
 export type SignerNow = {
   /** `coming`: the words are there, and the signer isn't yet. `words`: the signer can't come, and `fault` says why. */
   phase: 'coming' | 'signing' | 'waiting' | 'done' | 'words'
@@ -32,7 +32,7 @@ const MOST_KEPT = 60
 const LONGEST_STEP_MS = 100
 
 export type OpenSigner = ReturnType<typeof newSigner>
-export function newSigner({ line, film, signer, parts, slower = false }: Opens) {
+export function newSigner({ line, film, own, signer, parts, slower = false }: Opens) {
   let now: SignerNow = { phase: 'coming', at: 0, slower, isThere: false }, isOver = false
   const hearing = new Set<() => void>(), painter = newPainter()
   const tell = (change: Partial<SignerNow>) => {
@@ -44,7 +44,7 @@ export function newSigner({ line, film, signer, parts, slower = false }: Opens) 
   /* ---------- where the strips come from ---------- */
 
   const nameOf = (part: number) => `${signer} ${parts[part]!.signs}`
-  const strips: (Strip | undefined)[] = parts.map((_, part) => kept.get(nameOf(part))), asked = new Set<number>()
+  const strips: (Strip | undefined)[] = parts.map((_, part) => kept.get(nameOf(part))), asked = new Set<number>(), /** Our own film of it didn't open. */ lost = new Set<number>()
   let source: Source | undefined, onlyFilms = !line
   const isWhole = (part: number) => Boolean(strips[part]?.isWhole)
   const wholeNow = (part: number, strip: Strip) => {
@@ -69,9 +69,15 @@ export function newSigner({ line, film, signer, parts, slower = false }: Opens) 
   /** Asks for the next ones, no further ahead than needed: what's begun is paid for. */
   function more() {
     if (isOver || !runs) return
-    const until = Math.min(parts.length, now.at + 1 + (source?.ahead ?? 0))
-    for (let part = now.at; part < until; part += 1) {
+    for (let part = now.at; part < Math.min(parts.length, now.at + 1 + Math.max(source?.ahead ?? 0, own ? 1 : 0)); part += 1) {
       if (asked.has(part) || isWhole(part)) continue
+      const ours = lost.has(part) ? undefined : own?.(part)
+      if (ours) {
+        asked.add(part)
+        ours().then(stripOf).then((strip) => { if (!isOver) wholeNow(part, strip) }, () => { lost.add(part); asked.delete(part); more() })
+        continue
+      }
+      if (part > now.at + (source?.ahead ?? 0)) break
       if (!source) { source = line && !onlyFilms ? live(line) : fromFilms(); return more() }
       asked.add(part)
       source.sign(part)

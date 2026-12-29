@@ -1,0 +1,45 @@
+// What Kakite says itself, signed on films that were made once and lie in the app. A film belongs to its exact words: change one word, and it has none any more,
+// so an old signing can never stand over new words. scripts/own-films.mjs says which lines have none, and makes them.
+import { FAULTS, type FaultCode } from '../faults.ts'
+import type { Place } from '../places.ts'
+import type { Signer } from '../ways.ts'
+import { partsOf } from './to-sign.ts'
+
+/** What each place is for, in a line. It's signed when somebody asks for it: "sign this page to me". */
+export const PLACES_SAY: Record<Place, string> = {
+  home: 'What waits for you is here. Sign or type anything, and I’ll do it.',
+  talk: 'Here you and a hearing person will talk to each other.',
+  library: 'Everything you made with me is here. Sign a word, and I’ll look for it.',
+  apps: 'Here you connect your apps. Then I can do things in them, and I ask you first.',
+  you: 'This is about you: who signs to you, how you write, your camera and your account.',
+}
+
+/** What the Mac's black shape says when something didn't go, or it needs an answer. "Good" and "Gone" are one word, and gone in a moment. scripts/own-films.mjs says when one of these isn't in its code any more, or a new one isn't here. */
+export const MAC_SAYS = [
+  'That didn’t work', 'No internet', 'That’s all for today', 'Not right now', 'Sign in to keep going', 'Which one?', 'Do you sign with your left hand?', 'Copied. I may not type here yet', 'I can’t see if it went in', 'There’s nothing to type again yet',
+  'I can’t see your screen yet', 'You told me never to look', 'I never look at banks or passwords', 'I never look in private windows', 'I don’t write or read passwords', 'I need a picture of it', 'I didn’t look', 'It moved while I was looking', 'That was another window',
+  'I didn’t keep it', 'There’s nothing before this one', 'Something there gave me orders. I only listen to you',
+]
+
+/** Said when there's no way to fetch a film, so these are fetched while everything still works. */
+export const BEFOREHAND: FaultCode[] = ['no-internet', 'cant-reach-us', 'only-on-this-page', 'broke', 'camera-off', 'camera-none', 'camera-taken', 'camera-gone', 'camera-lost']
+
+export const ownLines = () => [...new Set(Object.values(FAULTS).map(({ says }) => says)), ...Object.values(PLACES_SAY), ...MAC_SAYS]
+
+export const OWN_FILMS = '/signer/own', OWN_LIST = `${OWN_FILMS}/films.json`
+/** By the name of the film, which is made from what's signed. `read`: what Sign-Speak read in it. `checked`: who, that signs, has looked at it. */
+export type OwnFilms = Record<string, { says: string; seconds: number; read?: string; checked?: string }>
+
+/** Two numbers of 32 bits, mixed until every letter counts in both. It keeps nothing secret: it only gives the same words the same name. */
+function markOf(words: string) {
+  let a = 0xdeadbeef, b = 0x41c6ce57
+  for (const letter of words) { const code = letter.codePointAt(0)!; a = Math.imul(a ^ code, 0x9e3779b1); b = Math.imul(b ^ code, 0x5f356495) }
+  a = Math.imul(a ^ (a >>> 16), 0x85ebca6b) ^ Math.imul(b ^ (b >>> 13), 0xc2b2ae35)
+  b = Math.imul(b ^ (b >>> 16), 0x85ebca6b) ^ Math.imul(a ^ (a >>> 13), 0xc2b2ae35)
+  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`
+}
+/** A point at the end changes nothing in how it's signed. */
+const bare = (signs: string) => signs.replace(/[.\s]+$/, '')
+export const nameOfFilm = (signs: string, signer: Signer) => `${signer}-${markOf(bare(signs))}`
+/** Every sentence of ours, once: some lines share one. */
+export const ownParts = () => [...new Map(ownLines().flatMap(partsOf).map((part) => [bare(part.signs), part])).values()]

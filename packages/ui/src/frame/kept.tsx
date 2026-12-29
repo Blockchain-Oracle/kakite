@@ -31,7 +31,7 @@ import { isAboutPicture, Seen } from './seen.tsx'
 import { TimerIn } from './timers.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from './send-out.tsx'
 import { useSaysHow, type Keep } from './shape-context.ts'
-import { SignIt } from './signer.tsx'
+import { Own, SignIt } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 import { Voiced } from './voiced.tsx'
 import { Go } from './where.tsx'
@@ -159,7 +159,7 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made, a
   const canSound = !busy && !isAsSigned && !isOpen && !offered && (written?.is === 'write' || written?.is === 'change') && written.tone
   return (
     <YourWords small={headline(busy, written, isAsSigned, body, gone !== undefined)} done={done} words={mine} over={language ? { words, language } : undefined} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} lookAgain={signed && !second ? () => void lookAgain(signed) : undefined} settle={settle}>
-      {why && !busy && <p className="fine">{FAULTS[why].says}</p>}
+      {why && !busy && <p className="fine"><Own>{FAULTS[why].says}</Own></p>}
       {second === 'looking' && <p className="fine">{draft ? 'I’m reading your signs once more, to be sure.' : 'I’m looking again.'} About half a minute.</p>}
       {second === 'same' && !busy && <p className="fine">I looked again, and it says the same.</p>}
       {written?.is === 'back' && !busy && <p className="fine">There’s nothing before this one.</p>}
@@ -213,7 +213,7 @@ export function Started({ timer, signed, gone, done }: { timer: Change; signed: 
 /** It couldn't be begun. Their words are kept, so nothing has to be signed twice. */
 function NotBegun({ why, note, typed, keep, done }: Pick<Props, 'note' | 'typed' | 'keep' | 'done'> & { why: NonNullable<Made['why']> }) {
   const save = useSave(), again = () => { void save(nextOf(note, { gone: true, words: '' })).catch(() => {}); void keep(note.words, { typed }) }
-  return <Reply small={note.words} done={done} more={<><p className="fine">I kept your words.</p>{FAULTS[why].again && <div className="gap"><button type="button" className="dark white" onClick={again}>Try again</button></div>}</>}>{FAULTS[why].says}</Reply>
+  return <Reply small={note.words} done={done} more={<><p className="fine">I kept your words.</p>{FAULTS[why].again && <div className="gap"><button type="button" className="dark white" onClick={again}>Try again</button></div>}</>}><Own>{FAULTS[why].says}</Own></Reply>
 }
 
 /* ---------- they told Kakite something about themselves ---------- */
