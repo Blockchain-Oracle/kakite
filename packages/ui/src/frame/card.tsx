@@ -3,6 +3,7 @@ import { asFault, type FaultCode } from '@kakite/core/faults'
 import { CHECKING_AFTER_MS, isGoing, isOld, isOver, isWaiting, LEAVES_AFTER_MS, type ToCards } from '@kakite/core/cards'
 import { Check, ChevronLeft, ExternalLink, Pencil, Send, Trash2, Zap } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { useIsElsewhere } from '../data/jobs.ts'
 import { useToCards, type MyCard } from '../data/things.ts'
 import { AppMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
@@ -27,6 +28,8 @@ const secondsLeft = ({ until = 0 }: MyCard, now: number) => Math.max(1, Math.cei
 
 /** Where it stands, in one line. The same words in a list and on the card. */
 export function standsLine(card: MyCard, now = Date.now()) {
+  const there = card.here && standsThere(card)
+  if (there) return there
   const { stands, app = 'The app', why } = card, to = card.to.length ? ` to ${names(card)}` : '', at = `${dayOf(card.stoodAt) === 'Today' ? '' : `${dayOf(card.stoodAt)} `}at ${timeOf(card.stoodAt)}`
   const isSent = isSend(card)
   if (stands === 'counting') return `${isSent ? 'Sending' : 'Doing it'} in ${secondsLeft(card, now)}`
@@ -37,6 +40,13 @@ export function standsLine(card: MyCard, now = Date.now()) {
   if (stands === 'left') return `Nobody knows if it ${isSent ? 'went' : 'worked'}`
   return `Not ${isSent ? 'sent' : 'done'} yet`
 }
+/** In an app without a connection nobody gives us a receipt. So it says what was seen in that window, and never "sent". */
+function standsThere({ stands, to, app = 'that app', does, stoodAt, why }: MyCard) {
+  if (stands === 'sent') return does !== SENDS ? `Pressed in ${app} at ${timeOf(stoodAt)}` : to.length ? `It’s in the chat with ${names({ to })}` : `It’s in ${app}`
+  if (stands === 'sending') return `Pressing it in ${app}`
+  return stands === 'unsure' ? why ?? undefined : undefined
+}
+
 /** A letter is sent. An event is made, and a task is given away. */
 const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
 
@@ -93,7 +103,7 @@ function useDoes(cards: MyCard[]) {
   }
   /** They've begun to sign or type. */
   const hold = () => { if (idsThat(cards).length) void back(); else if (isOnItsWay.current) held.current = true }
-  const drop = async (card: MyCard) => { if (await act({ do: 'drop', id: card.id })) tell({ words: 'Thrown away', undo: () => void act({ do: 'undrop', id: card.id }) }) }
+  const drop = async (card: MyCard) => { if (await act({ do: 'drop', id: card.id })) tell({ words: card.here && !card.fixed ? `Not sent. The words are still in the box in ${card.app}` : 'Thrown away', undo: () => void act({ do: 'undrop', id: card.id }) }) }
   return { busy, isFromBefore, act, yes, back, hold, drop }
 }
 const idsThat = (cards: Pick<MyCard, 'id' | 'stands'>[], stands: MyCard['stands'] = 'counting') => cards.filter((card) => card.stands === stands).map(({ id }) => id)
@@ -115,6 +125,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
   const { id, print, words, about, app, account, link, stands, more, fixed } = card
   const does = useDoes([card]), { busy } = does, now = useNow(isGoing(card))
   const [changing, setChanging] = useState<string>()
+  const isElsewhere = useIsElsewhere(card.here?.device)
   /** What they've seen, and whether other words came from another device since. */
   const [saw, setSaw] = useState({ print, words, isOther: false }), [rests, setRests] = useState(false)
   const [mine, setMine] = useState<string>()
@@ -153,6 +164,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
           : <textarea className="exact" aria-label="Change it" value={changing} ref={typeHere} onChange={(typed) => setChanging(typed.target.value)} onKeyDown={(press) => { if (press.key === 'Escape') { press.preventDefault(); setChanging(undefined) } if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) void keep() }} />}
         {more && <More more={more} />}
         {saw.isOther && waits && <p className="soft">{changing === undefined ? 'This changed a moment ago. It’s the new one.' : 'It changed somewhere else meanwhile. Your words are still here.'}</p>}
+        {isAsked && isElsewhere && <p className="soft">This one is waiting on your computer. It’s pressed there, so be at it.</p>}
         {isAsked && old && <p className="soft">You wrote this {onDay(card.changedAt)}. Still {isSend(card) ? 'send' : 'do'} it?</p>}
         {stands === 'not-sent' && changing === undefined && <Says><b>{standsLine(card)}</b></Says>}
         {changing !== undefined && <div className="gap">{waits && <Button busy={busy} onClick={() => void keep()}>Keep this</Button>}<Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></div>}
@@ -171,7 +183,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             <button type="button" className="dark" disabled={busy} onClick={() => void does.act({ do: 'looked', id, found: 'there' })}>It’s there</button>
             <button type="button" className="dark" disabled={busy} onClick={() => void does.act({ do: 'looked', id, found: 'not there' })}>It isn’t</button>
             <button type="button" className="dark" disabled={busy} onClick={() => void does.act({ do: 'looked', id, found: 'whatever' })}>Leave it</button>
-          </>}><b>{standsLine(card)}.</b> {app ?? 'The app'} hasn’t answered. I won’t do it twice. Look there first{account ? `, as ${account}` : ''}.</Says>
+          </>}><b>{standsLine(card)}.</b> {card.here ? `I pressed it once, and won’t do it twice. Look in ${app} if it’s still in the box.` : `${app ?? 'The app'} hasn’t answered. I won’t do it twice. Look there first${account ? `, as ${account}` : ''}.`}</Says>
         )}
         {isOver(card) && (
           <Says mark={stands === 'sent' && <Check size={21} aria-hidden />} more={stands === 'sent' && isWeb(link) && <a className="dark" href={link} target="_blank" rel="noreferrer"><ExternalLink size={17} aria-hidden />Open it</a>}><b>{standsLine(card)}</b></Says>

@@ -44,7 +44,7 @@ async function show(change: Partial<Glass>) {
   clearTimeout(going)
   it.setIgnoreMouseEvents(!now.isPen)
   tell(it, 'glass', now)
-  if (isEmpty(now)) { going = setTimeout(() => it.hide(), FADES_MS); return }
+  if (isEmpty(now)) { going = setTimeout(() => { if (!it.isDestroyed()) it.hide() }, FADES_MS); return }
   if (its) it.setBounds(its.bounds)
   if (!quiet && !it.isVisible()) it.showInactive()
 }

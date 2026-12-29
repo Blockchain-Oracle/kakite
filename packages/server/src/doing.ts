@@ -6,6 +6,7 @@ import { LEAVES_AFTER_MS, type Detail } from '@kakite/core/cards'
 import { asFault, whoseIs, type Fault } from '@kakite/core/faults'
 import { DEVICE_ANSWERS_WITHIN_MS, saysYes, type Link, type Step, type Wanted } from '@kakite/core/jobs'
 import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
+import { MOST_WRITES } from '@kakite/core/pressing'
 import { bareName, MOST_NAME, newNote, newThing, nextOf, type Body, type Change as OneChange, type Kind } from '@kakite/core/things'
 import { MOST_HOW } from '@kakite/core/ways'
 import { leftOf, LONGEST_TIMER_MS, newTimer } from '@kakite/core/timers'
@@ -329,8 +330,10 @@ class Working {
     return isYes ? 'yes' : 'no'
   }
   /** What has to be asked before their computer does it: a page nobody gave it, once it has read something, and quitting what they never named. */
-  private asksFirst(name: Ability, what: string): { says: string; yes: string } | undefined {
-    const said = saidIn(this.heard)
+  private asksFirst(name: Ability, args: Record<string, unknown>): { says: string; yes: string } | undefined {
+    const said = saidIn(this.heard), what = String(args.what ?? '')
+    // An address that only stood in what it read could take their words anywhere.
+    if (name === 'use') return this.hasRead && isMadeUp({ find: args.find, writes: args.writes }, this.around()) ? { says: `Shall I put an address you didn’t give me into ${typeof args.app === 'string' ? args.app : 'this window'}?`, yes: 'Do it' } : undefined
     if (name === 'open' && this.row.readOthers && /^[a-z][a-z\d+.-]*:/i.test(what) && !said.includes(what) && !isOwnLink(what, this.around().read)) { const site = URL.canParse(what) ? new URL(what).host : what; return { says: `Shall I open ${site}? I found that address, it isn’t from you.`, yes: 'Open it' } }
     if (abilityOf(name).asks && !bareName(said).includes(bareName(what))) return { says: `Shall I close ${what}?`, yes: 'Close it' }
     return undefined
@@ -343,11 +346,16 @@ class Working {
     // It had its time. Nobody answered.
     if (had) { await this.save((now) => ({ steps: now.steps.map((one) => (one.id === call.call_id ? { ...one, stands: one.stands === 'doing' ? 'unsure' : 'no' } : one)), shows: {}, ...this.hear(answer(call, had.stands === 'doing' ? { unknown: 'Their computer began this and never said how it went.' } : { did_not_work: 'Their computer didn’t answer. It may be asleep, or Kakite is closed there.' }))(now) })); return true }
     if (!given?.success) { await this.save(this.hear(answer(call, { did_not_work: its ? `That isn't what it takes: ${z.prettifyError(given!.error)}` : 'This computer can’t do that.' }))); return true }
-    const first = this.asksFirst(name, String(args.what ?? '')), theySay = first && (await this.mayI(call, first.says, first.yes))
+    const first = this.asksFirst(name, args), theySay = first && (await this.mayI(call, first.says, first.yes))
     if (theySay === 'asked') return false
     if (theySay === 'no') return true
-    await this.want({ call: call.call_id, does: name, with: given.data as Record<string, unknown> }, { says, looks: its?.looks ?? false })
+    const wrote = name === 'use' ? this.wroteBefore(call.call_id) : []
+    await this.want({ call: call.call_id, does: name, with: { ...this.filled(given.data as Record<string, unknown>), ...(wrote.length && { wrote }) } }, { says, looks: its?.looks ?? false })
     return false
+  }
+  /** What this same job put into boxes in an earlier go. It may lie there still, and then the next press could send it. */
+  private wroteBefore(now: string) {
+    return this.heard.filter(isCall).filter(({ name, call_id: id }) => name === `${HERE}use` && id !== now).flatMap((call) => { const { writes } = argsOf(call); return Array.isArray(writes) ? writes.map((one: { words?: unknown }) => this.filled(String(one?.words ?? ''))).filter(Boolean) : [] }).slice(-MOST_WRITES)
   }
   private want(wants: Omit<Wanted, 'device'>, { says, looks }: { says: string; looks: boolean }) {
     return this.step(wants.call, { says, stands: 'waits', ...(looks && { looks }) }, (now) => ({ shows: { ...now.shows, wants: { device: now.from.device, ...wants } } })).then(() =>

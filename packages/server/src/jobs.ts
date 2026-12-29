@@ -1,9 +1,12 @@
 // The one way to a person's jobs. What they do with one is saved here, and whoever works on it finds it there. Nothing is thought about here.
+import { abilityOf } from '@kakite/core/abilities'
 import { Fault } from '@kakite/core/faults'
 import { DEVICE_ANSWERS_WITHIN_MS, didOf, isOpen, MOST_DOING, type Job, type ToJobs } from '@kakite/core/jobs'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
+import type { Holds } from '@kakite/core/pressing'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db, type Tx } from './db/index.ts'
+import { HERE, newCard } from './cards.ts'
 import { cards, jobs, people } from './db/schema.ts'
 import type { Item } from './openai.ts'
 import { hold, tellDevices } from './turn.ts'
@@ -117,19 +120,35 @@ export const jobsOf = (person: string) => ({
       if (asked.do === 'begin') {
         const [step] = row.steps.filter(({ id }) => id === asked.call)
         if (!isOpen(row) || step?.stands !== 'waits') throw new Fault('job-over')
-        return [asJob(await write(row.id, { steps: its({ stands: 'doing' }), heldUntil: new Date(Date.now() + DEVICE_ANSWERS_WITHIN_MS) }))]
+        return [asJob(await write(row.id, { steps: its({ stands: 'doing' }), heldUntil: new Date(Date.now() + DEVICE_ANSWERS_WITHIN_MS + (abilityOf(wants.does).takes ?? 0)) }))]
       }
       // It tells how it went, also when they've pressed Stop meanwhile.
-      const { call, said, worked, undo } = asked, taken = call.startsWith(UNDO_CALL) ? call.slice(UNDO_CALL.length) : undefined
+      const { call, said, worked, undo, holds } = asked, taken = call.startsWith(UNDO_CALL) ? call.slice(UNDO_CALL.length) : undefined
       if (taken !== undefined) return [asJob(await write(row.id, putBackThere(row, taken, worked, said)))]
-      const steps = its({ stands: worked ? 'done' : 'no', ...(undo && { canUndo: true }) })
+      const does = wants.does, reads = abilityOf(does).reads ? { readOthers: true } : {}
+      // All that's left there is one press, and that waits for a yes like everything else others will see. After Stop nothing may lie there for one.
+      if (worked && holds && does === 'use' && row.stands === 'going') return [asJob(await itWaitsThere(turn, row, holds, call))]
+      const isDone = worked && !holds, steps = its({ stands: isDone ? 'done' : 'no', ...(undo && { canUndo: true }) })
       return [asJob(await write(row.id, {
         shows: { ...without(row.shows, 'wants'), ...(row.stands === 'stopped' && { says: stoppedSays(steps) }) }, ...FREE, steps,
-        heard: [...row.heard, { type: 'function_call_output', call_id: call, output: JSON.stringify(worked ? { done: said } : { could_not: said }) }], ...(undo && { undoes: { ...row.undoes, [call]: undo } }),
+        heard: [...row.heard, { type: 'function_call_output', call_id: call, output: JSON.stringify(isDone ? { done: said } : { could_not: holds ? THEY_STOPPED : said }) }], ...(undo && { undoes: { ...row.undoes, [call]: undo } }), ...reads,
       }))]
     })
   },
 })
+
+/** What a button is called is somebody else's word. The card says it, and its own button says only what we know. */
+async function itWaitsThere({ tx, next, write }: Turn, row: Row, { id: holds, app, to, words, more = [], button }: Holds, call: string) {
+  const { wants } = row.shows, asked = wants?.does === 'use' && Array.isArray(wants.with.find) ? wants.with.find.map(String) : []
+  const [card] = await tx.insert(cards).values(newCard(row.owner, next(), {
+    group: row.id, way: HERE, does: words ? 'Send' : 'Press it', app, to: to ? [{ name: to }] : [], words: words ?? (button ? `Press “${button}”` : 'Press Return'),
+    more: [...more, ...(words && button ? [{ name: 'Button', is: button }] : [])], place: { device: row.from.device, holds, ...(to && asked.length && { asked }), ...(!words && { fixed: true }) },
+  })).returning({ id: cards.id })
+  return write(row.id, {
+    shows: without(row.shows, 'wants'), ...FREE, readOthers: true, steps: row.steps.map((step) => (step.id === call ? { ...step, stands: 'waits' as const, card: card!.id } : step)),
+    heard: [...row.heard, { type: 'function_call_output', call_id: call, output: JSON.stringify({ waiting_for_their_yes: true, ready: `${app}${to ? `, ${to}` : ''}`, note: `It has NOT happened. They see it on a card. ${NOT_AN_ORDER}.` }) }],
+  })
+}
 
 /** Nothing more is begun, and what it had ready for a yes goes with it. All in one step, so nothing can be made ready in between. What's halfway still says how it ended. */
 async function stop({ tx, next, write }: Turn, row: Row, person: string) {

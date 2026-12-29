@@ -9,7 +9,9 @@ export const ITS_NAME = randomUUID()
 const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''))
 const none = (names: string[]) => { if (names.length) throw new Cannot(`${and(names)} ${names.length > 1 ? 'aren’t' : 'isn’t'} open.`) }
 
-const DOES: { [Name in Ability]: (what: With<Name>) => Promise<Did> } = {
+/** Using another app goes step by step, and has a file of its own. */
+type Own = Exclude<Ability, 'use'>
+const DOES: { [Name in Own]: (what: With<Name>) => Promise<Did> } = {
   async sound(to) {
     const it = await sound(to)
     if (!it) throw new Cannot('What plays the sound here has its own knob, so I can’t change it.')
@@ -69,7 +71,7 @@ const DOES: { [Name in Ability]: (what: With<Name>) => Promise<Did> } = {
 }
 
 /** Our server asked for it, and it's still held to what each of them takes. */
-export async function doHere(name: Ability, what: Record<string, unknown>): Promise<{ did: Did } | { cannot: string }> {
+export async function doHere(name: Own, what: Record<string, unknown>): Promise<{ did: Did } | { cannot: string }> {
   const takes = Object.hasOwn(ABILITIES, name) ? ABILITIES[name].with.safeParse(what) : undefined
   if (!takes?.success) return { cannot: 'I didn’t understand how.' }
   try { return { did: await (DOES[name] as (what: unknown) => Promise<Did>)(takes.data) } } catch (error) { return { cannot: error instanceof Cannot ? error.message : 'It didn’t work on this Mac.' } }

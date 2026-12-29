@@ -8,6 +8,7 @@ import { MOST_CHANGES_AT_ONCE, type Body, type Change, type Kind, type News, typ
 import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ask } from './ask.ts'
 import { askAgain, ME, somebody, THINGS, useMe } from './me.ts'
+import { device } from './this-device.ts'
 import { isFor, waiting, type Waiting } from './waiting.ts'
 
 /** What the server has, up to change number `n`. */
@@ -91,15 +92,20 @@ export function useToCards() {
   const client = useQueryClient(), person = useMe().data?.person?.id
   return async (asked: ToCards) => {
     if (!person) throw new Fault('who-is-this')
-    try {
-      const { cards } = await ask<{ cards: Card[] }>('/api/cards', { method: 'POST', as: person, body: asked })
-      putNews(client, person, { cards })
-      return cards
-    } catch (error) {
-      // It's different on the server. So it's looked at again, and shown the way it is.
-      if (['card-changed', 'not-yours'].includes(asFault(error).code)) await lookAgain(client)
-      throw asFault(error)
-    }
+    // What's pressed on this computer is only pressed while somebody is at it.
+    if (asked.do === 'yes') device().presses?.isHere()
+    return toCardsOf(client, person, asked)
+  }
+}
+export async function toCardsOf(client: QueryClient, person: string, asked: ToCards) {
+  try {
+    const { cards } = await ask<{ cards: Card[] }>('/api/cards', { method: 'POST', as: person, body: asked })
+    putNews(client, person, { cards })
+    return cards
+  } catch (error) {
+    // It's different on the server. So it's looked at again, and shown the way it is.
+    if (['card-changed', 'not-yours'].includes(asFault(error).code)) await lookAgain(client)
+    throw asFault(error)
   }
 }
 

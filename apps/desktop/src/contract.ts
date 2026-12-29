@@ -2,6 +2,7 @@
 import type { Ability, Did } from '@kakite/core/abilities'
 import type { Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
 import type { Pass } from '@kakite/core/hand-over'
+import type { Presses } from '@kakite/core/pressing'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
@@ -137,7 +138,11 @@ export type Asked = {
   /** This Mac's own name for as long as Kakite is open. Both pages have the same one. */
   itsName: () => string
   /** Something they asked for that happens on this Mac. */
-  doHere: (name: Ability, what: Record<string, unknown>) => { did: Did } | { cannot: string }
+  doHere: (name: Exclude<Ability, 'use'>, what: Record<string, unknown>) => { did: Did } | { cannot: string }
+  /** Another app's boxes and buttons, one thing at a time. */
+  presses: (name: keyof Presses, with_: unknown[]) => unknown
+  /** They said yes to something here. */
+  isHere: () => void
   /** After it updated itself, until they've seen it. */
   whatsNew: () => { says: string; to: string } | null
   knowsWhatsNew: () => void

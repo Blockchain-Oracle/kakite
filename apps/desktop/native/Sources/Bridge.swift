@@ -22,6 +22,22 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "picture": return try encoder.encode(picture(asked(PictureOf.self)))
   case "places": return try encoder.encode(places(of: asked([Spot].self)))
   case "isDrawingRight": return try encoder.encode(isDrawingRight())
+  case "beginUsing": return try encoder.encode(beginUsing(asked(Never.self)))
+  case "endUsing":
+    endUsing()
+    return try encoder.encode(true)
+  case "whole": return try encoder.encode(wholeOf(asked(Spots.self)))
+  case "press": return try encoder.encode(pressPiece(asked(Spots.self)))
+  case "showPiece": return try encoder.encode(showPiece(asked(Spots.self)))
+  case "fill": return try encoder.encode(fill(asked(Spots.self)))
+  case "enter": return try encoder.encode(enter(asked(Spots.self)))
+  case "hold": return try encoder.encode(holdReady(asked(ToHold.self)))
+  case "howIsIt": return try encoder.encode(howIsIt(asked(Which.self)))
+  case "pressReady": return try encoder.encode(pressReady(asked(Which.self)))
+  case "hands":
+    let isOn = try asked(Bool.self)
+    onMain { Hands.shared.watch(isOn) }
+    return try encoder.encode(true)
   case "copy":
     let words = try asked(String.self)
     onMain { copy(words) }
@@ -92,6 +108,8 @@ enum News: Encodable {
   case also(app: String)
   case click
   case scroll
+  /// They took the mouse or the keyboard themselves.
+  case hands
 }
 
 private nonisolated(unsafe) var teller: (@convention(c) (UnsafePointer<CChar>) -> Void)?

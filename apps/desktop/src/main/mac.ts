@@ -7,7 +7,7 @@ import { app, type BrowserWindow } from 'electron'
 import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
 
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
-type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object }
+type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object }
 
 let addon: Addon | undefined
 const load = () => (addon ??= createRequire(import.meta.url)(join(app.getAppPath(), 'native/out/mac.node')) as Addon)
@@ -20,8 +20,8 @@ export type Never = { apps: string[]; sites: string[]; siteWords: string[]; wind
 /** Remembers it too: words only go back to where this was. `never` once they've let Kakite write for them, with the places it doesn't look at. */
 export const whereTheyAre = (never: Never | null) => call<{ app?: number; name?: string; cursor: Cursor; selected?: Selected }>('where', never)
 /** The words of the window they were in, with their places. `leftOut` when it's one of those, and then nothing was read. */
-export type Seen = { leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] } }
-export const lookAt = (asked: { never: Never; mouse: [number, number] | null; ring: Box | null }) => call<Seen>('look', asked)
+export type Seen = { /** Which look it was. A piece's number only means something in its own list. */ list: number; leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] } }
+export const lookAt = (asked: { never: Never; mouse: [number, number] | null; ring: Box | null; /** With what's in the menu at the top. */ menus?: boolean }) => call<Seen>('look', asked)
 /** Where these are now, on the screen. */
 export const placesOf = (spots: { piece: number; words?: string }[]) => call<(Box | null)[]>('places', spots)
 export const isDrawingRight = () => call<boolean>('isDrawingRight')
@@ -44,6 +44,29 @@ export const learnKey = (on: boolean) => call('learnKey', on)
 export const nameKeys = (keys: Key[]) => call<Pressed[]>('nameKeys', keys)
 export const hearClicks = (on: boolean) => call('clicks', on)
 
+/* ---------- another app's boxes and buttons ---------- */
+
+/** What became of it. What the app answered to a press isn't in it, because that says nothing. */
+export type Acted = 'did' | 'gone' | 'off' | 'another' | 'password' | 'full' | 'notIn'
+type Spot = { list: number; piece: number; words?: string }
+export const beginUsing = (never: Never) => call<boolean>('beginUsing', never)
+export const endUsing = () => call('endUsing')
+/** What really takes a press there, by its whole name. */
+export const wholeOf = (spot: Spot) => call<{ name: string; is?: string } | null>('whole', spot)
+/** Only if it's still called exactly that. */
+export const pressPiece = (spot: Spot & { name: string }) => call<Acted>('press', spot)
+export const showPiece = (spot: Spot) => call<Acted>('showPiece', spot)
+/** `isFind`: something older that's in there may go. */
+export const fillPiece = (spot: Spot & { isFind: boolean }) => call<Acted>('fill', spot)
+export const enterIn = (spot: Spot) => call<Acted>('enter', spot)
+/** Which button it is, what it's called, what's in the boxes and whose chat it is, until they've said yes. */
+export const holdReady = (ready: Spot & { id: string; name?: string; to?: number; isKey: boolean; never: Never }) => call<{ isHeld: boolean; to?: string; stood: { name: string; words: string; goes: boolean }[] }>('hold', ready)
+export type HowReady = 'ready' | 'there' | 'gone' | 'another' | 'changed' | 'off' | 'never'
+export const howIsIt = (id: string, never: Never) => call<HowReady>('howIsIt', { id, never })
+/** Looks once more, presses it once, and looks what came of it. */
+export const pressReady = (asked: { id: string; never: Never; old?: string | undefined; words?: string | undefined }) => call<{ is: 'there' | 'changed' | 'unsure' | 'no'; why?: HowReady }>('pressReady', asked)
+export const hearHands = (on: boolean) => call('hands', on)
+
 /* ---------- what they ask for on the Mac itself. Null: this Mac has no such thing ---------- */
 
 export const sound = (to: { to?: number | undefined; by?: number | undefined; off?: boolean | undefined }) => call<{ was: number; now: number; wasOff: boolean; off: boolean } | null>('sound', to)
@@ -51,7 +74,7 @@ export const softer = (how: number) => call<{ was: number; now: number }>('softe
 export const dark = (on: boolean) => call<{ was: boolean; now: boolean } | null>('dark', on)
 export const captions = (to: { on?: boolean | undefined; size?: number | undefined }) => call<{ wasOn: boolean; on: boolean; was: number; size: number }>('captions', to)
 /** `isFar`: it's something that runs, and not in the places where apps are. */
-export const openThis = (what: string) => call<{ opened?: string; isFar?: boolean }>('open', what)
+export const openThis = (what: string) => call<{ opened?: string; isFar?: boolean; /** The program itself. */ app?: number }>('open', what)
 export const appsHere = () => call<{ front?: string; open: string[]; hidden: string[]; all: string[] }>('apps')
 /** The names of those that did, and what isn't open. */
 export const showApps = (asked: { names: string[]; isAllBut: boolean; hides: boolean }) => call<{ did: string[]; notThere: string[] }>('showApps', asked)

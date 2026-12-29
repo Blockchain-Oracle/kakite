@@ -1,5 +1,6 @@
 // A card: something other people will see, or that can't be undone. It waits for a yes, and says where it stands until the end.
 import { z } from 'zod'
+import { Ended } from './pressing.ts'
 import { bareName } from './things.ts'
 
 /** Between the yes and the sending. So long it can be taken back, because nothing has left. */
@@ -40,6 +41,8 @@ export type Card = {
   to: Reader[]
   about?: string
   more?: Detail[]
+  /** It's one press away in a window on this one computer of theirs, and only that one can do it. `begun`: it's at it. */
+  here?: { device: string; holds: string; begun?: boolean }
   /** Its words can't be changed here: there are none in that app, or they were made from the rest. */
   fixed?: boolean
   words: string
@@ -71,6 +74,10 @@ export const ToCards = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('undrop'), id }),
   /** They looked themselves, or don't mind. */
   z.strictObject({ do: z.literal('looked'), id, found: z.enum(['there', 'not there', 'whatever']) }),
+  /** Their computer is about to press it. Once for each yes. */
+  z.strictObject({ do: z.literal('begin'), id, device: z.string().min(1).max(80) }),
+  /** And this is what it saw then. `there` also counts before a yes: they pressed it themselves. */
+  z.strictObject({ do: z.literal('ended'), id, device: z.string().min(1).max(80), how: Ended }),
 ])
 export type ToCards = z.infer<typeof ToCards>
 

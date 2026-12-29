@@ -133,9 +133,10 @@ private func needsSpace(before box: AXUIElement?) -> Bool {
 }
 
 /// Off the main thread: that's where the app's request for the words is answered.
-func put(_ wanted: Words) -> Landed {
+/// `only`: into this box and no other.
+func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
   clipboardLine.sync {
-    guard let app = onMain({ NSWorkspace.shared.frontmostApplication?.processIdentifier }) else { return .nowhere }
+    guard let app = onMain({ inFront()?.processIdentifier }) else { return .nowhere }
     let (was, isAllowed) = line.sync { (held, mayType(into: app, asking: false)) }
     guard isAllowed else {
       onMain { copy(wanted.words) }
@@ -143,6 +144,7 @@ func put(_ wanted: Words) -> Landed {
     }
     let now = line.sync { place(in: app) }
     if now.cursor == .password { return .password }
+    if let only, !isSame(now.focused, only) { return .elsewhere }
     guard isKeyboardTheirs() else { return .elsewhere }
     var old: Selected?
     switch wanted.over {
@@ -180,7 +182,7 @@ func put(_ wanted: Words) -> Landed {
     }
 
     // Reading a long box takes a moment, and they can have clicked into another one.
-    guard line.sync(execute: { isSame(part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app)), now.focused) }), onMain({ NSWorkspace.shared.frontmostApplication?.processIdentifier }) == app else { return .elsewhere }
+    guard line.sync(execute: { isSame(part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app)), now.focused) }), onMain({ inFront()?.processIdentifier }) == app else { return .elsewhere }
     guard paste(words) else { return .notTaken }
     guard before.says else { return .unseen }
     if let landed = landed() { return landed }
@@ -190,7 +192,7 @@ func put(_ wanted: Words) -> Landed {
     if before.text != nil, !words.contains(where: \.isNewline) {
       if let landed = landed() { return landed }
       let isAsBefore = line.sync { isExactly(now) && inside(now.focused) == before && (old.map { isSelectedAgain($0, in: now) } ?? isBehindSelection(in: now)) }
-      if isAsBefore, onMain({ NSWorkspace.shared.frontmostApplication?.processIdentifier }) == app, type(words, into: app), let landed = landed() { return landed }
+      if isAsBefore, onMain({ inFront()?.processIdentifier }) == app, type(words, into: app), let landed = landed() { return landed }
     }
     onMain { copy(trimmed) }
     return .notTaken

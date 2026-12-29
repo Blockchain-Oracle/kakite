@@ -105,6 +105,8 @@ struct Look: Encodable {
     enum CodingKeys: String, CodingKey { case words, kind = "is", now, at }
   }
   struct Points: Encodable { let by: String; let pieces: [Int] }
+  /// Which look this was. The number of a piece only means something in its own list.
+  var list = 0
   /// The app or the site they told Kakite never to look at.
   var leftOut: LeftOut?
   /// Where the window is on the screen: x, y, width, height.
@@ -127,7 +129,7 @@ private struct Element {
   var name: String? { [title, about].compactMap { $0?.trimmed }.first { !$0.isEmpty } }
 }
 
-private extension String { var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) } }
+extension String { var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) } }
 
 private func frame(at: AnyObject?, size: AnyObject?) -> CGRect? {
   var origin = CGPoint.zero, wide = CGSize.zero
@@ -168,7 +170,7 @@ private func spaced(_ words: String, after last: String?) -> String {
 }
 
 /// All the words under these, in order, and how many questions that took.
-private func texts(under elements: [AXUIElement], atMost most: Int) -> ([Seen.Part], Int) {
+func texts(under elements: [AXUIElement], atMost most: Int) -> ([Seen.Part], Int) {
   var parts: [Seen.Part] = [], count = 0, waiting = Array(elements.reversed())
   while let next = waiting.popLast(), count < most {
     count += 1
@@ -191,7 +193,10 @@ private final class Looker {
   private let never: Never, until: Date, window: CGRect
   private var asked = 0, letters = 0, pieces = 0, blocks = 0
 
-  init(window: CGRect, never: Never) { self.window = window; self.never = never; until = Date(timeIntervalSinceNow: longestLook) }
+  /// In a browser, what isn't on the page is the browser's own: a box up there looks something up.
+  private let isBrowser: Bool
+
+  init(window: CGRect, never: Never, isBrowser: Bool = false) { self.window = window; self.never = never; self.isBrowser = isBrowser; until = Date(timeIntervalSinceNow: longestLook) }
 
   private func mayGoOn() -> Bool {
     if leftOutSite != nil { return false }
@@ -248,7 +253,7 @@ private final class Looker {
       let words = (it.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? it.name ?? ""
       return it.role == marker && dots.contains(words.trimmed) ? () : piece([.init(element: element, words: words)], block: way.block)
     }
-    if boxes.contains(it.role) { return piece([.init(element: element, words: "")], it.subrole == kAXSecureTextFieldSubrole ? "password box" : "box", now: inBox(element, it), label: label(of: element, it)) }
+    if boxes.contains(it.role) { return piece([.init(element: element, words: "")], it.subrole == kAXSecureTextFieldSubrole ? "password box" : it.subrole == kAXSearchFieldSubrole || isBrowser && !way.isPage ? "search box" : "box", now: inBox(element, it), label: label(of: element, it)) }
     if it.role == kAXImageRole {
       guard it.name != nil || (it.frame.map { min($0.width, $0.height) >= smallestPicture } ?? false) else { return }
       return piece([.init(element: element, words: "")], "picture", label: String((it.name ?? "").prefix(longestName)))
@@ -342,9 +347,13 @@ private final class Looker {
 
 /// What was seen, to draw on it. Only touched on `line`.
 nonisolated(unsafe) var seen: [Seen] = []
+/// Which look that was, and where. Somebody can sign about their screen while an app is being used, and then the same number is another button.
+nonisolated(unsafe) private(set) var seenList = 0, seenIn: Place?
 
 struct LookAt: Decodable {
   let never: Never
+  /// What's in the app's own menu at the top goes along, when the window itself had nothing that fits.
+  var menus: Bool?
   /// Where the mouse was, if it wasn't on Kakite itself.
   let mouse: [Double]?
   /// What they drew round.
@@ -358,20 +367,47 @@ func look(_ asked: LookAt) -> Look {
   line.sync {
     // What's drawn there stays until there's an answer, so what it's drawn on isn't forgotten yet.
     seen = []
-    guard let held, let window = held.window, let its = frame(of: window) else { return Look() }
-    if let why = leftOut(held, by: asked.never) { return Look(leftOut: why) }
+    seenList += 1
+    seenIn = held
+    guard let held, let window = held.window, let its = frame(of: window) else { return Look(list: seenList) }
+    if let why = leftOut(held, by: asked.never) { return Look(list: seenList, leftOut: why) }
     let isBrowser = isBrowser(held.app), end = Date(timeIntervalSinceNow: wakesWithin)
     while true {
-      let looker = Looker(window: its, never: asked.never), found = looker.all(in: window)
-      if let why = looker.leftOutSite { return Look(leftOut: why) }
+      let looker = Looker(window: its, never: asked.never, isBrowser: isBrowser), found = looker.all(in: window)
+      if let why = looker.leftOutSite { return Look(list: seenList, leftOut: why) }
       let isUnsure = isBrowser && (looker.isUnsure || looker.hasHole && !looker.hasPage)
       if isUnsure || looker.hasHole && !looker.hasPage, Date() < end { Thread.sleep(forTimeInterval: asksAgain); continue }
       // Nobody can say if it's a page that's left out. So nothing of it goes anywhere, unless they show it themselves.
-      if isUnsure { return Look() }
-      seen = found
-      return said(found, in: its, called: held.title, isCut: looker.isCut, asked)
+      if isUnsure { return Look(list: seenList) }
+      seen = found + (asked.menus == true ? menus(of: held.app, onlyShort: isBrowser) : [])
+      return said(seen, in: its, called: textOf(window, kAXTitleAttribute) ?? held.title, isCut: looker.isCut, asked)
     }
   }
+}
+
+private let mostMenus = 220
+/// "File > New event", without opening anything. Never the first menu: that's the Mac's own, with Shut Down and Log Out in it. Nothing that opens another menu, and nothing that's switched off.
+/// `onlyShort`: a browser has every page they've been to in there, so only what has a key of its own.
+private func menus(of app: pid_t, onlyShort: Bool) -> [Seen] {
+  func inside(_ element: AXUIElement) -> [AXUIElement] { read(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+  guard let bar = part(kAXMenuBarAttribute, of: AXUIElementCreateApplication(app)) else { return [] }
+  var found: [Seen] = []
+  for top in inside(bar).dropFirst() {
+    guard let name = textOf(top, kAXTitleAttribute), let menu = inside(top).first else { continue }
+    for item in inside(menu) where found.count < mostMenus {
+      guard let its = textOf(item, kAXTitleAttribute)?.trimmed, !its.isEmpty, read(item, kAXEnabledAttribute) as? Bool == true, inside(item).isEmpty else { continue }
+      if onlyShort, (textOf(item, kAXMenuItemCmdCharAttribute) ?? "").isEmpty { continue }
+      found.append(Seen(parts: [.init(element: item, words: "")], kind: "menu item", label: "\(name) > \(its)", frame: nil, block: 0))
+    }
+  }
+  return found
+}
+
+/// Every word that stands in a window now, to see if something got there. Nil: it's one that isn't looked at.
+func words(in window: AXUIElement, by never: Never) -> [Seen]? {
+  guard let its = frame(of: window) else { return [] }
+  let looker = Looker(window: its, never: never), found = looker.all(in: window)
+  return looker.leftOutSite == nil ? found : nil
 }
 
 /// The window they're in, as it is now: is it one that's left out, and what is it called? Nothing that's read for this is kept.
@@ -388,7 +424,7 @@ func whatIsThere(by never: Never) -> (leftOut: LeftOut?, title: String, isSure: 
 
 private func said(_ found: [Seen], in window: CGRect, called title: String, isCut: Bool, _ asked: LookAt) -> Look {
   let pieces = found.map { one in Look.Piece(words: one.words.trimmed, kind: one.kind, now: one.now, at: one.frame.map { list($0.offsetBy(dx: -window.minX, dy: -window.minY)) }) }
-  var look = Look(frame: list(window), title: title.isEmpty ? nil : String(title.prefix(longestName)), pieces: pieces, isCut: isCut)
+  var look = Look(list: seenList, frame: list(window), title: title.isEmpty ? nil : String(title.prefix(longestName)), pieces: pieces, isCut: isCut)
   if let ring = asked.ring.flatMap(box) {
     let inside = found.indices.filter { at in found[at].frame.map { covers(ring, $0) } ?? false }
     // A small ring inside a long paragraph.
@@ -473,7 +509,7 @@ private func bounds(of range: NSRange, in element: AXUIElement, of all: NSString
 private let oneLine: CGFloat = 34
 
 /// Nothing moved, and they're still in that window. Asked a few times a second while something is drawn.
-func isDrawingRight() -> Bool { onMain { NSWorkspace.shared.frontmostApplication?.processIdentifier }.map(isDrawingRight(in:)) ?? false }
+func isDrawingRight() -> Bool { onMain { inFront()?.processIdentifier }.map(isDrawingRight(in:)) ?? false }
 func isDrawingRight(in front: pid_t) -> Bool {
   line.sync {
     guard let was = drawnIn, front == was.app, frame(of: was.window) == was.frame else { return false }

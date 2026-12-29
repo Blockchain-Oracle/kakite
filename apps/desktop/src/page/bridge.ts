@@ -1,5 +1,6 @@
 import { Ability, Cannot, type DoesHere } from '@kakite/core/abilities'
 import { type Device } from '@kakite/core/device'
+import type { Presses } from '@kakite/core/pressing'
 import type { Kakite } from '../contract.ts'
 
 declare global { interface Window { mac: Kakite } }
@@ -7,11 +8,13 @@ declare global { interface Window { mac: Kakite } }
 export const mac = window.mac
 
 /** All of them happen in the main program. Why one couldn't comes back in words. */
-const does = Object.fromEntries(Ability.options.map((name) => [name, async (what: Record<string, unknown>) => {
+const does = Object.fromEntries(Ability.options.filter((name) => name !== 'use').map((name) => [name, async (what: Record<string, unknown>) => {
   const how = await mac.ask('doHere', name, what)
   if ('cannot' in how) throw new Cannot(how.cannot)
   return how.did
 }])) as DoesHere
+
+const using = <Name extends keyof Presses>(name: Name, ...with_: Parameters<Presses[Name]>) => mac.ask('presses', name, with_) as ReturnType<Presses[Name]>
 
 /** What this Mac can do for the pages everybody shares. */
 export const thisMac: Device = {
@@ -34,6 +37,11 @@ export const thisMac: Device = {
   connects: { open: (to) => mac.ask('openPage', to), hear: (back) => mac.hear('appBack', back), take: () => mac.ask('takeApp') },
   keepsNew: { waiting: () => mac.ask('newKakite'), hear: (is) => mac.hear('newKakite', is), startAgain: () => mac.ask('startAgain'), news: () => mac.ask('whatsNew'), knows: () => mac.ask('knowsWhatsNew') },
   does: { id: () => mac.ask('itsName'), with: does },
+  presses: {
+    begin: (app) => using('begin', app), look: (run, menus) => using('look', run, menus), whole: (run, spot) => using('whole', run, spot), act: (run, step) => using('act', run, step),
+    light: (run, pieces) => using('light', run, pieces), hold: (run, ready) => using('hold', run, ready), end: (run, isLit) => using('end', run, isLit),
+    press: (id, words) => using('press', id, words), how: (id) => using('how', id), isHere: () => void mac.ask('isHere'),
+  },
   putInBox: (words) => mac.ask('putInBox', words),
   share: (words) => mac.ask('share', words),
   busy: (is) => void mac.ask('busy', is),

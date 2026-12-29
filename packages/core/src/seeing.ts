@@ -111,7 +111,7 @@ function cardsAt(words: string) {
 /** The numbers of cards in this, the way they're written there. */
 export const cardsIn = (words: string) => [...new Set(cardsAt(words).map(({ from, to }) => words.slice(from, to)))]
 /** Every letter stays in its place. Only the digits go, but for the last ones. */
-const withoutCard = (words: string) => cardsAt(words).reduce((now, { from, to }) => {
+export const withoutCard = (words: string) => cardsAt(words).reduce((now, { from, to }) => {
   const digits = now.slice(from, to).replace(/\D/g, '').length
   let seen = 0
   return now.slice(0, from) + now.slice(from, to).replace(/\d/g, (one) => ((seen += 1) > digits - LEFT_TO_SEE ? one : '•')) + now.slice(to)

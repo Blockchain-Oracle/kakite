@@ -190,7 +190,7 @@ const fill = (words: string, texts: Text[]) => putBack(words.trim().replaceAll(B
 /** The same care for a job: the brain only gets the names of their texts, and our own code puts them in where it goes out. */
 export async function textsOf(person: string) {
   const { words, texts } = await theirWords(person)
-  return { words, names: texts.map(({ tag }) => tag), hide: hider([...texts]), fill: (text: string) => (namesIn(text).length ? fill(text, texts) : text) }
+  return { words, names: texts.map(({ tag }) => tag), hide: hider([...texts]), hideIn: (sees: Sees) => hidden(sees, hider([...texts]), [...texts]), fill: (text: string) => (namesIn(text).length ? fill(text, texts) : text) }
 }
 
 /** A card's number is hidden like a text of theirs: it never goes to OpenAI, and a letter that has it still has it afterwards. */

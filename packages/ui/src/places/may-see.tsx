@@ -34,7 +34,7 @@ export function MaySeePart() {
   const addSite = (site: string) => { setAdds(false); put({ apps: [...without(apps, site), { id: site, name: site }], allowed: allowed.filter(({ id }) => id !== site && !id.endsWith(`.${site}`)) }, `I never look at ${site}`) }
   return (
     <>
-      <Setting name="What’s in front of you" why="Only when you sign to me about it">
+      <Setting name="What’s in front of you" why="Only when you sign to me about it, or ask me to do something there. I don’t keep it">
         {isAllowed ? <Choice name="What’s in front of you" of={WHEN} now={when} change={(to) => set({ when: to })} /> : <Button look="main" onClick={() => void types?.set(true)}>Let me</Button>}
       </Setting>
       <InYourApps />

@@ -9,6 +9,7 @@ import { db } from '../src/db/index.ts'
 import { cards, jobs } from '../src/db/schema.ts'
 import { askAfterStopped, forgetWhatWasRead, workDue } from '../src/doing.ts'
 import { jobsOf } from '../src/jobs.ts'
+import { meantBefore } from '../src/pressing.ts'
 import { call, haveThem, pretend, says } from './pretend.ts'
 import { person } from './setup.ts'
 
@@ -112,6 +113,29 @@ test('stopped while their computer is at it: how it ended is still told, also wh
   await db().update(jobs).set({ heldUntil: new Date(0) }).where(eq(jobs.id, id))
   await askAfterStopped()
   assert.deepEqual((await row(id)).steps.map(({ stands }) => stands), ['done', 'unsure'])
+})
+
+test('one press is left in an app of theirs: a card for exactly that, and after Stop none', async () => {
+  const { thinks, heard } = pretend(TASKS), holds = { id: newId(), app: 'Chats', to: 'Papa (home)', words: 'I’m late', button: 'Send' }, find = ['Dad']
+  const { owner, mine, id } = await asks('Tell Dad I’m late', { can: ['use'] }), use = (as: string) => call('here_use', { app: 'Chats', goal: 'Dad’s chat, with the words in the box', find, writes: [{ what: 'the message', words: 'I’m late' }], others: true }, as)
+  const did = async (job: string) => { const { shows: { wants } } = await until(job, ({ shows }) => Boolean(shows.wants)); await mine.do({ do: 'begin', id: job, call: wants!.call }); return () => mine.do({ do: 'did', id: job, call: wants!.call, said: 'One press is left', worked: true, holds }) }
+  thinks.push(() => [use('one')], () => [says('It’s ready.')])
+  await (await did(id))()
+  const now = await over(id), [card] = await cardsIn(id)
+  assert.deepEqual([now.stands, now.steps[0]!.stands, now.steps[0]!.card, now.readOthers], ['done', 'waits', card!.id, true])
+  assert.deepEqual([card!.way, card!.stands, card!.app, card!.to, card!.words, card!.more, card!.place], ['here', 'waiting', 'Chats', [{ name: 'Papa (home)' }], 'I’m late', [{ name: 'Button', is: 'Send' }], { device: 'here', holds: holds.id, asked: find }])
+  assert.match(JSON.stringify(heard.at(-1)!.input), /has NOT happened/)
+  // Once it went there, "Dad" is that one. Not for somebody else, and not in another app.
+  assert.deepEqual(await meantBefore(owner, 'Chats', find), [])
+  await db().update(cards).set({ stands: 'sent' }).where(eq(cards.id, card!.id))
+  assert.deepEqual([await meantBefore(owner, 'Chats', ['dad']), await meantBefore(owner, 'Mail', find), await meantBefore((await person()).id, 'Chats', find)], [[{ name: 'dad', was: 'Papa (home)' }], [], []])
+  // They pressed Stop while it was getting it ready.
+  const other = await asks('Tell Dad I’m late', { can: ['use'] }, Promise.resolve({ id: owner, guest: false }))
+  thinks.push(() => [use('two')])
+  const ends = await did(other.id)
+  await mine.do({ do: 'stop', id: other.id })
+  const [stopped] = await ends() as [Job]
+  assert.deepEqual([stopped.stands, stopped.steps[0]!.stands, (await cardsIn(other.id)).length], ['stopped', 'no', 0])
 })
 
 test('after reading what others wrote, nothing gets out through an address, and no order lasts', async () => {

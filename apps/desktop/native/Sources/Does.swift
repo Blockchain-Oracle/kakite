@@ -155,7 +155,7 @@ struct AppsHere: Encodable { let front: String?, open: [String], hidden: [String
   return AppsHere(front: front?.processIdentifier == getpid() ? nil : front?.localizedName, open: open.compactMap(\.localizedName), hidden: open.filter(\.isHidden).compactMap(\.localizedName), all: installed().keys.sorted())
 }
 
-struct Opened: Encodable { var opened: String?, isFar: Bool? }
+struct Opened: Encodable { var opened: String?, isFar: Bool?; /** Which program it's in. */ var app: pid_t? }
 /// Only what's there to be read, looked at or listened to is opened by where it is. A page can have told Kakite to, and what's in Downloads can be anything: many kinds of file do something the moment they're opened.
 private let toLookAt: [UTType] = [.image, .audiovisualContent, .pdf, .rtf, .plainText, .spreadsheet, .presentation, .compositeContent, .epub] + ["com.apple.iwork.pages.pages", "com.apple.iwork.pages.sffpages", "com.apple.iwork.numbers.sffnumbers", "com.apple.iwork.keynote.sffkey", "org.openxmlformats.wordprocessingml.document", "com.microsoft.word.doc", "org.oasis-open.opendocument.text", "public.comma-separated-values-text"].compactMap { UTType($0) }
 private let toRun: [UTType] = [.executable, .script, .sourceCode, .application, .bundle, .html, .xml]
@@ -167,13 +167,21 @@ private func mayDoSomething(_ file: URL) -> Bool {
   guard let kind = its?.contentType, its?.isAliasFile != true else { return true }
   return !toLookAt.contains(where: kind.conforms) || toRun.contains(where: kind.conforms)
 }
+/// The browser whose window is nearest to the front: that's the one they're using, and signed in to. Nil when none is open, and then it's the Mac's own choice.
+@MainActor private func browserInUse(for page: URL) -> URL? {
+  let can = Set(NSWorkspace.shared.urlsForApplications(toOpen: page).map { $0.resolvingSymlinksInPath() })
+  let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+  let owners = all.filter { $0[kCGWindowLayer] as? Int == 0 }.compactMap { $0[kCGWindowOwnerPID] as? pid_t }
+  return owners.lazy.compactMap { NSRunningApplication(processIdentifier: $0)?.bundleURL }.first { can.contains($0.resolvingSymlinksInPath()) }
+}
 func open(_ what: String) -> Opened {
   func opens(_ url: URL, called name: String) -> Opened {
     let ready = DispatchSemaphore(value: 0)
-    nonisolated(unsafe) var worked = false
-    NSWorkspace.shared.open(url, configuration: .init()) { app, _ in worked = app != nil; ready.signal() }
+    nonisolated(unsafe) var its: pid_t?
+    let isOpen: @Sendable (NSRunningApplication?, (any Error)?) -> Void = { app, _ in its = app?.processIdentifier; ready.signal() }
+    if !url.isFileURL, let browser = onMain({ browserInUse(for: url) }) { NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: .init(), completionHandler: isOpen) } else { NSWorkspace.shared.open(url, configuration: .init(), completionHandler: isOpen) }
     _ = ready.wait(timeout: .now() + 12)
-    return Opened(opened: worked ? name : nil)
+    return Opened(opened: its == nil ? nil : name, app: its)
   }
   if let page = URL(string: what), page.scheme?.lowercased() == "https", let site = page.host() { return opens(page, called: site) }
   if what.hasPrefix("/") || what.hasPrefix("~") {

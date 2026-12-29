@@ -15,6 +15,13 @@ type Row = typeof cards.$inferSelect
 type On = Pick<Row, 'way' | 'does' | 'app' | 'account' | 'to' | 'about' | 'more' | 'words' | 'place'>
 export type NewCard = { id?: string; group?: string; way: string; does?: string; app?: string; account?: string; to: Reader[]; about?: string; /** What else they'll see, like the day and the place. */ more?: Detail[]; words: string; /** With `fixed` in it, its words can't be changed on the card. */ place?: Record<string, unknown> }
 
+/** The way out that's a window on their own computer. It presses, and we only say that it may. */
+export const HERE = 'here'
+/** A computer that's awake and has Kakite open hears of it at once. */
+const BEGINS_WITHIN_MS = 8_000
+const DIDNT_BEGIN = 'Your computer didn’t answer, so nothing was pressed. Is it awake, with Kakite open?'
+const HOW_ENDED = { there: 'sent', changed: 'sent', unsure: 'unsure', no: 'not-sent' } as const
+
 /** An app that hasn't answered by now has had its time. */
 const GIVES_UP_AFTER_MS = 60_000
 /** Longer than any try can still be going on. The program that sent it stopped halfway. */
@@ -29,7 +36,7 @@ export function asCard(row: Row, now = Date.now()): Card {
   const { id, n, group, does, app, account, to, about, more, words, place, print, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
   return {
     id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
-    ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: true }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
+    ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: true }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
     ...(stands === 'counting' && leavesAt && { leavesIn: Math.max(0, leavesAt.getTime() - now) }), ...(stands === 'sending' && { sendingFor: now - stoodAt.getTime() }),
   }
 }
@@ -99,6 +106,13 @@ export const cardsOf = (person: string) => ({
       return [asCard(await write(row.id, { words: asked.words, print: printOf({ ...row, words: asked.words }), stands: 'waiting', tries: row.tries + 1, why: null, changedAt: new Date() }))]
     }
     if (asked.do === 'drop') return [asCard(WAITS.includes(row.stands) ? await write(row.id, { stands: 'gone' }) : row)]
+    if (asked.do === 'begin' || asked.do === 'ended') {
+      if (row.way !== HERE || row.place.device !== asked.device) throw new Fault('not-yours')
+      const isAtIt = row.place.began === row.tries
+      if (asked.do === 'begin') { if (row.stands !== 'sending' || isAtIt) throw new Fault('card-changed'); return [asCard(await write(row.id, { place: { ...row.place, began: row.tries } }))] }
+      const { is, why } = asked.how, counts = isAtIt ? ['sending', 'unsure'].includes(row.stands) : is === 'there' && row.stands === 'waiting'
+      return [asCard(counts ? await write(row.id, { stands: HOW_ENDED[is], why: why ?? null }) : row)]
+    }
     // Back to where somebody has to say yes, whatever it was before.
     if (asked.do === 'undrop') return [asCard(row.stands === 'gone' ? await write(row.id, { stands: 'waiting' }) : row)]
     return [asCard(row.stands === 'unsure' ? await write(row.id, { stands: FOUND[asked.found] }) : row)]
@@ -137,9 +151,22 @@ async function lookFor(row: Row, ways: Ways): Promise<Ends> {
   return found ? { stands: 'sent', ...found } : { stands: 'unsure' }
 }
 
+/** It says itself that it begins, and how it ended. Both come in through the door above, so here it's only watched that it doesn't take too long. Holding the row, only one of "it began" and "it never did" can be true. */
+async function byTheirComputer({ id, tries }: Row, givesUpAfter: number) {
+  const unless = (hasBegun: boolean, to: Partial<Row>) => itsTurn(id, async ({ of, write }) => {
+    const now = await of(id)
+    if (now.stands === 'sending' && now.tries === tries && (now.place.began === tries) === hasBegun) await write(id, to)
+  })
+  await wait(Math.min(BEGINS_WITHIN_MS, givesUpAfter))
+  await unless(false, { stands: 'not-sent', why: DIDNT_BEGIN })
+  await wait(Math.max(0, givesUpAfter - BEGINS_WITHIN_MS))
+  await unless(true, { stands: 'unsure' })
+}
+
 async function letOut(id: string, ways: Ways, givesUpAfter: number) {
   const row = await claim(id)
   if (!row) return
+  if (row.way === HERE) return byTheirComputer(row, givesUpAfter)
   const way = ways[row.way]
   if (!way) return settle(row, { stands: 'not-sent', why: 'I can’t reach that app any more.' })
   const answer = Promise.resolve().then(() => way.go(leaving(row))).then((found): Ends => ({ stands: 'sent', ...found }), (error): Ends | undefined => (error instanceof SaidNo ? { stands: 'not-sent', why: error.message } : undefined))

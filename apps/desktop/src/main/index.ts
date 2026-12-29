@@ -9,6 +9,7 @@ import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawi
 import { addNever, never, setSees } from './never.ts'
 import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, hearScrolls, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
+import { isHere, presses, takeOver } from './pressing.ts'
 import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, tellOver } from './over.ts'
 import { hasStarted, keepNew, knowsWhatsNew, movesIn, newKakite, startAgain, whatsNew } from './new.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
@@ -28,11 +29,12 @@ nameScheme()
 
 let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false, isBeside = false
 /** Every press is another question, maybe in another app. What was asked before it may not look there. */
-let presses = 0
+let asks = 0
 
 /** The app in front is looked at first: once Kakite is there, it's too late. */
 async function start(what: 'start' | 'again') {
-  presses += 1
+  asks += 1
+  isHere()
   stopLooking()
   // In our own window, its own shape does it.
   if (kakiteWindow()?.isFocused()) return tell(kakiteWindow(), 'sign', null)
@@ -49,7 +51,7 @@ async function here(): Promise<Where> {
 function pressed(name: KeyName, isDown: boolean) {
   if (name === 'sign' && !isDown) { if (now === 'signing' && performance.now() - downAt > HELD_MS) tellOver('done', null); return }
   if (!isDown) return
-  if (name === 'stop') { void wipe(); return tellOver('stop', null) }
+  if (name === 'stop') { takeOver(); void wipe(); return tellOver('stop', null) }
   if (name === 'again') return void start('again')
   if (now === 'signing') return tellOver('done', null)
   downAt = performance.now()
@@ -93,11 +95,11 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   async forget() { await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
-  now(is) { now = is; setShown(is !== 'away' || isBeside); if (is === 'away') stopLooking(); settle() },
+  now(is) { now = is; if (is === 'signing') isHere(); setShown(is !== 'away' || isBeside); if (is === 'away') stopLooking(); settle() },
   beside(is) { isBeside = is; setShown(now !== 'away' || is) },
   ring,
   here,
-  look: (how) => { const its = presses; return look(how, () => now !== 'away' && presses === its) },
+  look: (how) => { const its = asks; return look(how, () => now !== 'away' && asks === its) },
   async draw(marks, next, stays) {
     const placed = await draw(marks, stays, gone), top = await keepClear(placed.flatMap(({ box }) => (box ? [{ x: box[0], y: box[1], width: box[2], height: box[3] }] : [])), next)
     settle()
@@ -137,6 +139,8 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   busy: (is) => { isWindowBusy = is },
   itsName: () => ITS_NAME,
   doHere,
+  presses: (name, with_) => (presses[name] as (...with_: unknown[]) => unknown)(...with_),
+  isHere,
   whatsNew,
   knowsWhatsNew,
 }
@@ -147,11 +151,13 @@ function listen() {
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => { if (isOurs(senderFrame?.url ?? '')) dragOurselves(sender) })
-  hearMac(({ key, learned, also, click, scroll }) => {
+  hearMac(({ key, learned, also, click, scroll, hands }) => {
     if (key) pressed(key.name as KeyName, key.isDown)
     if (learned) tell(kakiteWindow(), 'pressed', learned.key)
     if (also) alsoOpened(also.app)
     if (click) void clicked()
+    // Kakite's own shape is theirs to touch: "Stop" is on it.
+    if (hands && !isOnKakite) takeOver()
     // A long answer of ours can be scrolled too.
     if (scroll) void (isOnKakite ? hearScrolls(true) : wipe())
   })

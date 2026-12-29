@@ -3,6 +3,7 @@ import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Ability } from './abilities.ts'
 import type { Detail } from './cards.ts'
+import { Holds } from './pressing.ts'
 import { Sees } from './seeing.ts'
 import { bareName } from './things.ts'
 
@@ -88,7 +89,7 @@ export const ToJobs = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('drop'), id }),
   /** A device is about to do what's wanted of it. Only the first one may. */
   z.strictObject({ do: z.literal('begin'), id, call: z.string().max(200) }),
-  z.strictObject({ do: z.literal('did'), id, call: z.string().max(200), said: z.string().max(MOST_TOLD), worked: z.boolean(), undo: z.strictObject({ does: Ability, with: z.record(z.string(), z.unknown()) }).optional() }),
+  z.strictObject({ do: z.literal('did'), id, call: z.string().max(200), said: z.string().max(MOST_TOLD), worked: z.boolean(), undo: z.strictObject({ does: Ability, with: z.record(z.string(), z.unknown()) }).optional(), holds: Holds.optional() }),
 ])
 export type ToJobs = z.infer<typeof ToJobs>
 

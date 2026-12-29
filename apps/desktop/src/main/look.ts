@@ -51,12 +51,26 @@ export async function look(how: LooksHow, isWanted: () => boolean): Promise<Sees
   if (!kept().types || !(await mayType(process.pid))) return { unseen: 'notAllowed' }
   if (!isWanted()) return CLOSED
   if (how === 'picture') return picture(false, isWanted)
-  const { leftOut, frame, title, pieces, isCut, points } = await lookAt({ never: never(once), mouse: mouse ?? null, ring: ring ?? null })
+  const seen = await read({ mouse: mouse ?? null, ring: ring ?? null, never: never(once) }, isWanted)
+  return 'unseen' in seen && seen.unseen === 'picture' ? seen : 'pieces' in seen && !seen.pieces.length ? picture(false, isWanted) : seen
+}
+
+/** The window in front, to do something in it. They asked for that, so it isn't asked again whether it may look. */
+export async function lookToPress({ menus, never: where }: { menus: boolean; never: ReturnType<typeof never> }, isWanted: () => boolean): Promise<{ list: number; sees: Extract<Sees, { pieces: unknown }> } | Unseen> {
+  if (kept().sees.when === 'never') return { unseen: 'never' }
+  if (!kept().types || !(await mayType(process.pid))) return { unseen: 'notAllowed' }
+  let list = 0
+  const seen = await read({ mouse: null, ring: null, menus, never: where }, isWanted, (its) => { list = its })
+  return 'unseen' in seen ? seen : seen.pieces.length ? { list, sees: seen } : { unseen: 'nothing' }
+}
+
+async function read(asked: { mouse: [number, number] | null; ring: Box | null; menus?: boolean; never: ReturnType<typeof never> }, isWanted: () => boolean, whichList?: (list: number) => void): Promise<Extract<Sees, { pieces: unknown }> | Unseen> {
+  const { list, leftOut, frame, title, pieces, isCut, points } = await lookAt(asked)
   // They closed Kakite, or asked something else, while it was still looking.
   if (!isWanted()) return CLOSED
+  whichList?.(list)
   if (leftOut) return notThere(leftOut)
   if (!frame) return { unseen: 'picture' }
-  if (!pieces.length) return picture(false, isWanted)
   looking(frame)
   last = { frame, scale: 1, ink: [], isFront: true, words: pieces.flatMap(({ at }) => (at ? [[frame[0] + at[0], frame[1] + at[1], at[2], at[3]] as Box] : [])) }
   return { width: frame[2], height: frame[3], ...(title && { title }), pieces, isCut, ...(points && { points }) }

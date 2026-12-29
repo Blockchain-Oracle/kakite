@@ -30,6 +30,11 @@ export function never(once: string[] = []) {
     windowWords: privates ? PRIVATE.filter((words) => !once.includes(words)) : [], money: banks, allowed: [...allowed.map(({ id }) => id), ...once],
   }
 }
+/** Where nothing is ever pressed or written: the same places, whatever they let me look at. `mac`: the Mac's own questions. */
+export function neverPressed(mac: string[]) {
+  const { apps, privates } = kept().sees, theirs = apps.map(({ id }) => id)
+  return { apps: [...theirs, ...PASSWORDS.apps, ...mac], sites: [...theirs, ...PASSWORDS.sites, ...BANKS.sites], siteWords: BANKS.words, windowWords: privates ? PRIVATE : [], money: true, allowed: [] }
+}
 /** They told it so themselves, and it wasn't left out from the start. */
 export const isTheirs = (id: string) => kept().sees.apps.some((one) => id === one.id || id.endsWith(`.${one.id}`))
 

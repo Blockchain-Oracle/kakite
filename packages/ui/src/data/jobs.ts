@@ -1,18 +1,22 @@
 // What they asked Kakite to do. It's done on our server, so it goes on with this page closed. Only what has to happen on this very device is done here.
-import { Cannot, type Ability, type Did } from '@kakite/core/abilities'
+import { Cannot, type Ability, type Did, type With } from '@kakite/core/abilities'
 import { asFault, Fault } from '@kakite/core/faults'
 import { newJob, type Job, type ToJobs } from '@kakite/core/jobs'
+import type { Ended, Next, Presses } from '@kakite/core/pressing'
 import type { Sees } from '@kakite/core/seeing'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { ask } from './ask.ts'
 import { somebody } from './me.ts'
-import { lookAgain, putNews, useThings } from './things.ts'
+import { workInApp } from './pressing.ts'
+import { lookAgain, putNews, toCardsOf, useThings, type MyCard } from './things.ts'
 import { device } from './this-device.ts'
 
 /** A browser's page is a device of its own, for as long as it's open. */
 let page: string | undefined
 const thisDevice = async () => (await device().does?.id()) ?? (page ??= crypto.randomUUID())
+
+const canDo = (): Ability[] => { const { does, presses } = device(); return [...(Object.keys(does?.with ?? {}) as Ability[]), ...(presses ? ['use' as const] : [])] }
 
 /** What they do with a job, and how it stands then. */
 export async function toJobs(client: QueryClient, asked: ToJobs): Promise<Job | undefined> {
@@ -31,7 +35,7 @@ export function useToJobs() { const client = useQueryClient(); return (asked: To
 
 /** Asks for something to be done, and gives back its name. When the answer got lost, it's asked once more: the same name is the same job. */
 export async function begin(client: QueryClient, words: string, { sees, selected, about, signed }: { sees?: Sees | undefined; selected?: string | undefined; about?: string | undefined; signed?: boolean } = {}): Promise<string> {
-  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, device: await thisDevice(), can: Object.keys(device().does?.with ?? {}) as Ability[], zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(signed && { signed }) }
+  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, device: await thisDevice(), can: canDo(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(signed && { signed }) }
   await toJobs(client, asked).catch((error) => { if (asFault(error).code !== 'cant-reach-us') throw error; return toJobs(client, asked) })
   return id
 }
@@ -41,13 +45,62 @@ const taken = new Set<string>()
 async function doHere(client: QueryClient, { id, wants }: Job) {
   if (!wants || taken.has(`${id} ${wants.call}`) || wants.device !== (await thisDevice())) return
   taken.add(`${id} ${wants.call}`)
-  const does = device().does?.with[wants.does] as ((what: unknown) => Promise<Did>) | undefined
+  const { presses } = device(), does = (wants.does === 'use' ? presses && ((what: With<'use'>) => doInApp(client, presses, id, what)) : device().does?.with[wants.does]) as ((what: unknown) => Promise<Did>) | undefined
   if (!does || !(await toJobs(client, { do: 'begin', id, call: wants.call }).then(() => true, () => false))) return
   const did = await does(wants.with).then((how) => ({ worked: true, ...how }), (error: unknown) => ({ worked: false, said: error instanceof Cannot ? error.message : 'It didn’t work on this computer.' }))
   await toJobs(client, { do: 'did', id, call: wants.call, ...did }).catch(() => {})
 }
+async function doInApp(client: QueryClient, presses: Presses, job: string, what: With<'use'> & { wrote?: string[] }) {
+  const person = await somebody(client)
+  if (!person) throw new Fault('who-is-this')
+  return workInApp(presses, what, {
+    next: (asked) => ask<Next>('/api/pressing', { method: 'POST', as: person.id, body: asked }).catch((error) => { throw new Cannot(asFault(error).says) }),
+    isStopped: () => stopped.has(job),
+  })
+}
+const stopped = new Set<string>()
+
+/** Said yes, and the last press is on this computer. Our server lets only one page begin it, and only once. */
+async function pressHere(client: QueryClient, { id, here, words, fixed, stoodAt }: MyCard) {
+  if (taken.has(`${id} ${stoodAt}`)) return
+  taken.add(`${id} ${stoodAt}`)
+  const { presses } = device(), person = await somebody(client), mine = await thisDevice()
+  if (!presses || !here || !person || here.device !== mine) return
+  const say = (how: Ended) => toCardsOf(client, person.id, { do: 'ended', id, device: mine, how })
+  const asked = Date.now()
+  if (!(await toCardsOf(client, person.id, { do: 'begin', id, device: mine }).then(() => true, () => false))) return
+  // The computer slept in between, and by now the card may say that nobody knows.
+  const how: Ended = Date.now() - asked > BEGINS_WITHIN_MS ? { is: 'no', why: 'This computer was asleep, so I didn’t press it.' } : await presses.press(here.holds, fixed ? undefined : words).catch((): Ended => ({ is: 'unsure' }))
+  // Said again if it didn't arrive: nobody else knows how it went.
+  await say(how).catch(() => say(how)).catch(() => {})
+}
+/** They may have pressed it themselves meanwhile. Then the card says so. */
+async function seeHere(client: QueryClient, { id, here }: MyCard) {
+  const { presses } = device(), person = await somebody(client), mine = await thisDevice()
+  if (!presses || !here || !person || here.device !== mine || (await presses.how(here.holds)) !== 'there') return
+  await toCardsOf(client, person.id, { do: 'ended', id, device: mine, how: { is: 'there' } }).catch(() => {})
+}
+const LOOKS_EVERY_MS = 3_000, BEGINS_WITHIN_MS = 10_000
+
+/** Its last press is on another computer of theirs. */
+export function useIsElsewhere(there: string | undefined) {
+  const [mine, setMine] = useState<string>()
+  useEffect(() => { let isOn = true; if (there) void thisDevice().then((its) => { if (isOn) setMine(its) }); return () => { isOn = false } }, [there])
+  return there !== undefined && mine !== undefined && there !== mine
+}
+
 /** For as long as Kakite is open here. */
 export function useDoesHere() {
-  const client = useQueryClient(), wanted = useThings().jobs.filter(({ wants }) => wants)
-  useEffect(() => { for (const job of wanted) void doHere(client, job) })
+  const client = useQueryClient(), { jobs, cards } = useThings(), wanted = jobs.filter(({ wants }) => wants), here = cards.filter((card) => card.here && !card.here.begun), going = here.filter(({ stands }) => stands === 'sending'), isWaiting = here.some(({ stands }) => stands === 'waiting')
+  useEffect(() => {
+    for (const { id, stands } of jobs) if (stands === 'stopped') stopped.add(id); else stopped.delete(id)
+    for (const job of wanted) void doHere(client, job)
+    for (const card of going) void pressHere(client, card)
+  })
+  const look = useEffectEvent(() => { for (const card of here) if (card.stands === 'waiting') void seeHere(client, card) })
+  useEffect(() => {
+    if (!isWaiting || !device().presses) return
+    const timer = setInterval(look, LOOKS_EVERY_MS)
+    return () => clearInterval(timer)
+  }, [isWaiting])
 }

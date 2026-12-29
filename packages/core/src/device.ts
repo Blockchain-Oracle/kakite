@@ -2,6 +2,7 @@
 import type { DoesHere } from './abilities.ts'
 import type { FaultCode } from './faults.ts'
 import type { Pass } from './hand-over.ts'
+import type { Presses } from './pressing.ts'
 
 export type App = 'web' | 'mac' | 'windows' | 'iphone' | 'android'
 
@@ -74,6 +75,8 @@ export type Device = {
   putInBox?: (words: string) => Promise<'in' | 'unseen' | 'out'>
   /** What it can do by itself for something they asked. `id` is its own name for as long as it's on, the same for all its windows. */
   does?: { id: () => Promise<string>; with: DoesHere }
+  /** Other apps' boxes and buttons. Only a computer lets anybody do that. */
+  presses?: Presses & { /** They said yes on this computer. */ isHere: () => void }
   /** Puts a picture where this computer keeps them. Elsewhere it's a download. */
   savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** The key was pressed while they were in here. */

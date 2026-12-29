@@ -77,6 +77,8 @@ private func cursor(in focused: AXUIElement?) -> Cursor {
   return isBox ? .box : .nowhere
 }
 
+@MainActor func inFront() -> NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
+
 /// Only on `line`.
 func place(in app: pid_t) -> Place {
   let owner = wake(app), focused = part(kAXFocusedUIElementAttribute, of: owner)
@@ -113,7 +115,7 @@ struct Where: Encodable { var app: pid_t?; var name: String?; var cursor = Curso
 
 /// `never` once they've let us write for them, with the places Kakite doesn't look at. Before that only the app's name is known, and whether it's a password.
 func whereTheyAre(never: Never?) -> Where {
-  let front = onMain { NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.localizedName) } }
+  let front = onMain { inFront().map { ($0.processIdentifier, $0.localizedName) } }
   guard let (app, name) = front else { return Where() }
   return line.sync {
     var now = never != nil && mayType(into: app, asking: false) ? place(in: app) : nil

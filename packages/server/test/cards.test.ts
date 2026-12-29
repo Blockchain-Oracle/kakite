@@ -146,6 +146,46 @@ test('cards and notes share one count, no change is missed, and a guest’s come
   assert.equal((await cardsOf(account.id).do(yes(card!)))[0]!.stands, 'counting')
 })
 
+test('pressed on their own computer: only that one begins, and only once, however many ask', async () => {
+  const { mine, card } = await waiting({ way: 'here', place: { device: 'mac', holds: 'one' } }), begin = { do: 'begin' as const, id: card.id, device: 'mac' }
+  assert.deepEqual(card.here, { device: 'mac', holds: 'one' })
+  await assert.rejects(mine.do(begin), fault('card-changed'), 'not before the yes')
+  await mine.do(yes(card))
+  await assert.rejects(mine.do(begin), fault('card-changed'), 'and not while it can still be taken back')
+  await over(card.id)
+  const going = sendDue({ ways: {} })
+  await until(async () => (await now(card.id)).stands === 'sending')
+  await assert.rejects(mine.do({ ...begin, device: 'phone' }), fault('not-yours'))
+  const all = await Promise.allSettled([mine.do(begin), mine.do(begin), mine.do(begin)])
+  assert.equal(all.filter(({ status }) => status === 'fulfilled').length, 1)
+  await mine.do({ do: 'ended', id: card.id, device: 'mac', how: { is: 'there' } })
+  assert.equal((await now(card.id)).stands, 'sent')
+  await mine.do({ do: 'ended', id: card.id, device: 'mac', how: { is: 'no' } })
+  assert.equal((await now(card.id)).stands, 'sent', 'and what was sent stays sent')
+  await going
+})
+
+test('a computer that never answers pressed nothing, and one that stops halfway may have', async () => {
+  const [asleep, halfway] = [await waiting({ way: 'here', place: { device: 'mac', holds: 'one' } }), await waiting({ way: 'here', place: { device: 'mac', holds: 'two' } })]
+  for (const { mine, card } of [asleep, halfway]) { await mine.do(yes(card)); await over(card.id) }
+  await sendDue({ ways: {}, givesUpAfter: 300 })
+  await until(async () => (await now(halfway.card.id)).stands === 'sending')
+  await halfway.mine.do({ do: 'begin', id: halfway.card.id, device: 'mac' })
+  await until(async () => (await now(asleep.card.id)).stands === 'not-sent')
+  await until(async () => (await now(halfway.card.id)).stands === 'unsure')
+  await assert.rejects(asleep.mine.do({ do: 'begin', id: asleep.card.id, device: 'mac' }), fault('card-changed'), 'waking up later presses nothing')
+})
+
+test('they pressed it themselves while the card waited: it says so, and nobody presses it again', async () => {
+  const { mine, card } = await waiting({ way: 'here', place: { device: 'mac', holds: 'one' } })
+  await mine.do({ do: 'ended', id: card.id, device: 'mac', how: { is: 'no' } })
+  assert.equal((await now(card.id)).stands, 'waiting', 'only “it’s there” counts without a yes')
+  await mine.do({ do: 'ended', id: card.id, device: 'mac', how: { is: 'there' } })
+  assert.equal((await now(card.id)).stands, 'sent')
+  await mine.do(yes(card))
+  assert.equal((await now(card.id)).stands, 'sent')
+})
+
 test('only “send” is a yes', () => {
   for (const said of ['Send.', 'send it', 'Yes, send it!', 'Send them all'.replace(' all', ''), 'Send all of them', 'OK send', 'Send it now please']) assert.equal(saidToCard(said), 'send', said)
   for (const said of ['Don’t send it', 'Do not send', 'Looks good', 'Yes', 'OK', 'Send it tomorrow', 'Send it to Sam', 'Did you send it?', 'I send', 'Not send', 'Shorter', 'Sent']) assert.notEqual(saidToCard(said), 'send', said)
