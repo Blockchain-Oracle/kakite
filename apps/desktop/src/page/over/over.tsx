@@ -92,7 +92,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     </Lid>
     <Beside inFront={isAway ? undefined : theJob} isListed={!isAway} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
     <Rings shows={rings} />
-    <TheSigner signs={signs} send={sendMine} change={stay} />
+    <TheSigner signs={signs} send={sendMine} change={stay} give={(words) => void take(words, { typed: true })} />
     </EnterContext></SignsContext></ShapeContext></MovingContext>
   )
 }

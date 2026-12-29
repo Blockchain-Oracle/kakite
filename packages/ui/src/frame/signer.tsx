@@ -4,7 +4,7 @@ import { saysYes } from '@kakite/core/jobs'
 import { getPlace, leavePlace } from '@kakite/core/signing/place'
 import { looksEnglish } from '@kakite/core/signing/shorter'
 import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
-import { isShort, partsOf, saidToSigner, secondsFor } from '@kakite/core/signing/to-sign'
+import { isShort, partsOf, saidToSigner, secondsFor, whoGetsIt } from '@kakite/core/signing/to-sign'
 import { languageName } from '@kakite/core/languages'
 import { useQueryClient } from '@tanstack/react-query'
 import { Captions, CaptionsOff, Send, X } from 'lucide-react'
@@ -41,7 +41,7 @@ type Shown = {
 /** Their own words, signed back to them before they go. */
 export type Mine = { /** Who gets them. */ to?: string | undefined; /** "Send" is what they'd do with them next. */ sends?: boolean | undefined; /** Nothing about them can be changed any more. */ isFixed?: boolean | undefined }
 /** For somebody else who signs. It's named once, so trying again never makes a second one. */
-type Link = { id: string; is: 'asks' | 'making' | 'made'; address?: string; fault?: Fault }
+type Link = { id: string; is: 'asks' | 'making' | 'made'; /** They said who gets it. */ to?: string | undefined; address?: string; fault?: Fault }
 type How = { /** Nobody asked: Kakite answers in signs, because that's their way. */ byItself?: boolean; /** All of it, and not the short version. */ whole?: boolean | undefined; /** Never made short: they want to know what exactly goes out. */ mine?: Mine | undefined }
 export type Signs = ReturnType<typeof useSigns>
 
@@ -74,15 +74,15 @@ export function useSigns() {
   }
   const close = () => { turn.current += 1; put(undefined) }
   const setLink = (link: Link | undefined) => { const it = now.current; if (!it) return; const { link: _, ...rest } = it; put(link ? { ...rest, link } : rest) }
-  const askLink = () => { now.current?.signer?.wait(); setLink({ id: crypto.randomUUID(), is: 'asks' }) }
+  const askLink = (to?: string) => { now.current?.signer?.wait(); setLink({ id: crypto.randomUUID(), is: 'asks', to }) }
   /** What was just signed, sentence by sentence. `withAll`: what it was made short from, too. */
   const makeLink = async (withAll: boolean) => {
-    const it = now.current, { id } = it?.link ?? {}
+    const it = now.current, { id, to } = it?.link ?? {}
     if (!it?.signer || !id || it.link?.is !== 'asks') return
     const still = (link: Link) => { if (now.current?.link?.id === id) setLink(link) }
-    setLink({ id, is: 'making' })
-    try { still({ id, is: 'made', address: (await giveLink(client, { id, words: it.signer.parts.map(({ says }) => says).join('\n'), ...(withAll && { of: it.of }) })).address }) }
-    catch (error) { still({ id, is: 'asks', fault: asFault(error) }) }
+    setLink({ id, to, is: 'making' })
+    try { still({ id, to, is: 'made', address: (await giveLink(client, { id, words: it.signer.parts.map(({ says }) => says).join('\n'), ...(withAll && { of: it.of }) })).address }) }
+    catch (error) { still({ id, to, is: 'asks', fault: asFault(error) }) }
   }
   /** They asked for the next answer in signs, also when that isn't their usual way. */
   const isAsked = useRef(false), wants = () => { isAsked.current = true; getPlace(lineServer(client), waysNow(client).signer) }
@@ -97,7 +97,7 @@ export function useSigns() {
     if (it.link && what === 'stop') { setLink(undefined); return true }
     if (!what || !it.signer) { close(); return what === 'stop' }
     const { signer } = it, isOver = signer.now.phase === 'done'
-    if (what === 'link') { askLink(); return true }
+    if (what === 'link') { askLink(whoGetsIt(words)); return true }
     if (it.link) setLink(undefined)
     if (what === 'stop') close()
     if (what === 'all') void signTo(it.of, { whole: true })
@@ -126,14 +126,14 @@ export type Meant = { words: string; how?: How }
 
 /* ---------- they stand there ---------- */
 
-type Next = { /** It says what they mean, so it may go. What's sent is what was signed, or nothing. */ send: (words: string) => void; /** It doesn't. */ change: () => void }
-export function TheSigner({ signs: { shown, close, signTo, askLink, makeLink, noLink }, send, change }: { signs: Signs } & Next) {
+type Next = { /** It says what they mean, so it may go. What's sent is what was signed, or nothing. */ send: (words: string) => void; /** It doesn't. */ change: () => void; /** The link goes to whoever they named, the way anything goes that they ask for: with a yes before it. */ give: (words: string) => void }
+export function TheSigner({ signs: { shown, close, signTo, askLink, makeLink, noLink }, send, change, give }: { signs: Signs } & Next) {
   if (!shown) return null
   const { of, mine } = shown, leaves = (then: () => void) => () => { close(); then() }
-  const all = { again: () => void signTo(of, { whole: shown.is === 'all', mine }), all: () => void signTo(of, { whole: true, mine }), close, send: leaves(() => send(of)), change: leaves(change), askLink, noLink, makeLink: (withAll: boolean) => void makeLink(withAll) }
+  const all = { again: () => void signTo(of, { whole: shown.is === 'all', mine }), all: () => void signTo(of, { whole: true, mine }), close, send: leaves(() => send(of)), change: leaves(change), give: (words: string) => leaves(() => give(words))(), askLink, noLink, makeLink: (withAll: boolean) => void makeLink(withAll) }
   return shown.signer ? <Standing key={shown.id} {...shown} {...all} signer={shown.signer} /> : <Coming key={shown.id} {...shown} {...all} />
 }
-type Does = { again: () => void; all: () => void; close: () => void; send: () => void; change: () => void; askLink: () => void; makeLink: (withAll: boolean) => void; noLink: () => void }
+type Does = { again: () => void; all: () => void; close: () => void; send: () => void; change: () => void; give: (words: string) => void; askLink: () => void; makeLink: (withAll: boolean) => void; noLink: () => void }
 
 /** It's being made short, or it can't be. */
 function Coming({ of, fault, again, close }: Shown & Does) {
@@ -152,7 +152,7 @@ function Coming({ of, fault, again, close }: Shown & Does) {
 
 const about = (seconds: number) => (seconds < 55 ? `${Math.max(5, Math.round(seconds / 5) * 5)} s` : `${Math.round(seconds / 60)} min`)
 
-function Standing({ signer, of, is, says, byItself, mine, link, all, close, send, change, askLink, makeLink, noLink }: Shown & Does & { signer: OpenSigner }) {
+function Standing({ signer, of, is, says, byItself, mine, link, all, close, send, change, give, askLink, makeLink, noLink }: Shown & Does & { signer: OpenSigner }) {
   const now = useSyncExternalStore(signer.listen, () => signer.now), { phase, at, slower, isThere, fault } = now, { parts } = signer
   const client = useQueryClient(), { beside, answers } = useWays(), room = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { room.current?.replaceChildren(signer.canvas) }, [signer])
@@ -162,11 +162,11 @@ function Standing({ signer, of, is, says, byItself, mine, link, all, close, send
   const part = parts[at], isWritten = phase === 'words', rest = is === 'short' ? secondsFor(partsOf(of)) : 0
   const slow = (to: boolean) => { signer.slower(to); if (phase === 'done') signer.again(); if (phase === 'waiting') signer.goOn() }
   return (
-    <Stand close={close} isThere={isThere && !isWritten} isAlone={byItself && answers === 'signs' && !isWritten} room={room} says={link ? <Links link={link} hasMore={is === 'short'} make={makeLink} not={noLink} /> :
+    <Stand close={close} isThere={isThere && !isWritten} isAlone={byItself && answers === 'signs' && !isWritten} room={room} says={link ? <Links link={link} hasMore={is === 'short'} make={makeLink} give={give} not={noLink} /> :
       <>
         {says && at === 0 && <small>{says}</small>}
         {mine?.to && phase !== 'done' && <small>{mine.to} gets:</small>}
-        {mine && phase === 'done' && <small>Is this what you mean?</small>}
+        {mine?.sends && phase === 'done' && <small>Is this what you mean?</small>}
         {isWritten ? <p role="status" className="all" dir="auto">{parts.map((one) => one.says).join(' ')}<small>{fault?.says}</small></p>
           : (beside || !isThere) && part && <p dir="auto"><Marked words={part.says} /></p>}
         {!isWritten && !isThere && <small role="status">The signer is coming</small>}
@@ -179,7 +179,8 @@ function Standing({ signer, of, is, says, byItself, mine, link, all, close, send
               {isThere && parts.length > 1 && <button type="button" className="dark" onClick={signer.back}>Back</button>}
               {isThere && <button type="button" className="dark" onClick={() => slow(!slower)}>{slower ? 'Usual speed' : 'Slower'}</button>}
               {is === 'short' && <button type="button" className="dark" onClick={all}>All of it, {about(rest)}</button>}
-              {phase === 'done' && (mine ? !mine.isFixed && <button type="button" className="dark" onClick={change}>Change it</button> : <button type="button" className="dark" onClick={askLink}>Send it signed</button>)}
+              {phase === 'done' && mine?.sends && !mine.isFixed && <button type="button" className="dark" onClick={change}>Change it</button>}
+              {phase === 'done' && !mine?.sends && <button type="button" className="dark" onClick={() => askLink()}>Send it signed</button>}
               {isThere && <button type="button" className="captions" aria-label={beside ? 'Hide the words' : 'Show the words'} title={beside ? 'Hide the words' : 'Show the words'} onClick={() => void setWays(client, { beside: !beside }).catch(() => {})}>{beside ? <Captions size={20} aria-hidden /> : <CaptionsOff size={20} aria-hidden />}</button>}
             </>
           )}
@@ -190,7 +191,7 @@ function Standing({ signer, of, is, says, byItself, mine, link, all, close, send
 }
 
 /** A link for somebody else who signs. Nothing is made before they say so, and it says what's in it. */
-function Links({ link: { is, address, fault }, hasMore, make, not }: { link: Link; hasMore: boolean; make: (withAll: boolean) => void; not: () => void }) {
+function Links({ link: { is, to, address, fault }, hasMore, make, give, not }: { link: Link; hasMore: boolean; make: (withAll: boolean) => void; give: (words: string) => void; not: () => void }) {
   const person = useMe().data?.person, enter = useEnter(), [opened, setOpened] = useState(false)
   if (!person || person.guest) return (
     <>
@@ -203,8 +204,9 @@ function Links({ link: { is, address, fault }, hasMore, make, not }: { link: Lin
       <p role="status">Here’s your link.<small className="address">{address}</small></p>
       {opened && <small>Did it go? If not, the link is still here, and in your Library.</small>}
       <div className="gap">
-        {hasShare() && <button type="button" className="dark white" onClick={() => void giveOut(address).then((it) => setOpened(it !== 'given' && it !== 'closed'))}>Send it</button>}
-        <Copy className={hasShare() ? 'dark' : 'dark white'} words={address} />
+        {to && <button type="button" className="dark white" onClick={() => give(`Send this link to ${to}: ${address}`)}>Send it to {to}</button>}
+        {hasShare() && <button type="button" className={to ? 'dark' : 'dark white'} onClick={() => void giveOut(address).then((it) => setOpened(it !== 'given' && it !== 'closed'))}>{to ? 'Another way' : 'Send it'}</button>}
+        <Copy className={to || hasShare() ? 'dark' : 'dark white'} words={address} />
         <button type="button" className="dark" onClick={not}>Done</button>
       </div>
     </>
@@ -212,7 +214,7 @@ function Links({ link: { is, address, fault }, hasMore, make, not }: { link: Lin
   const isMaking = is === 'making'
   return (
     <>
-      <p>I’ll make a link. Anybody who has it can watch this and read the words.<small>{person.name.trim() ? `It says it’s from ${person.name.trim()}. ` : ''}You can take it back in your Library.</small></p>
+      <p>I’ll make a link{to && ` for ${to}`}. Anybody who has it can watch this and read the words.<small>{person.name.trim() ? `It says it’s from ${person.name.trim()}. ` : ''}You can take it back in your Library.</small></p>
       {fault && <small role="status">{fault.says}</small>}
       <div className="gap">
         <button type="button" className="dark white" disabled={isMaking} aria-busy={isMaking || undefined} onClick={() => make(false)}>{isMaking && <span className="spinner" aria-hidden />}Make the link</button>

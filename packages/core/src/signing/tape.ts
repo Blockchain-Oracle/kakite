@@ -39,7 +39,8 @@ export async function openTape(video: HTMLVideoElement, broke: () => void) {
       about = decoderConfig ?? about
       const place = places.get(chunk.timestamp)
       places.delete(chunk.timestamp)
-      if (!place || !about) return
+      // One that comes after the sentence is over: whoever plays it was told already that there's no more.
+      if (!place || !about || place.strip.isWhole) return
       place.strip.config ??= about
       place.strip.pictures.push({ at: place.at, chunk })
     },

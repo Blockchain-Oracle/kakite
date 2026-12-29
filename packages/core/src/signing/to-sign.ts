@@ -85,3 +85,5 @@ export function saidToSigner(words: string): ToSigner | undefined {
   const bare = bareName(words).replace(/^(?:(?:ok|okay|please|now) )+/, '').replace(/ please$/, '')
   return TO_SIGNER.find(([, how]) => how.test(bare))?.[0]
 }
+/** "Send this signed to Tola": who gets it, the way they said it. */
+export const whoGetsIt = (words: string) => /\b(?:to|with|for)\s+(?!me\b)([^,.;:!?]+?)(?:[,\s]+(?:signed|please|in\s+(?:sign(?:s|\s+language)?|asl)))*[.!?\s]*$/i.exec(words)?.[1]?.trim()

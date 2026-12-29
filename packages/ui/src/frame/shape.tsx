@@ -140,7 +140,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
           </div>
         </div>
       </aside>
-      <TheSigner signs={signs} send={send} change={() => { makeRoom(); setSigning({ says: 'What should change?' }) }} />
+      <TheSigner signs={signs} send={send} give={(asked) => void keep(asked, { typed: true })} change={() => { makeRoom(); setSigning({ says: 'What should change?' }) }} />
     </SignsContext></ShowingContext></ShapeContext>
   )
 }
