@@ -69,7 +69,8 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const draft = theDraft(await thingsNow(client).catch(() => []), letter), isShown = draft?.id === letter
     if (!draft) return false
     const { english, language } = draft.body as Body<'note'>, its = english ?? draft.words, [gap] = gapsIn({ words: its }), to = gap && isShown ? saidToGap(its, gap, words) : undefined
-    if (to) {
+    if (to && !to.words) { show(letterIn(Promise.resolve({ note: draft }), draft)); tell({ words: to.says }); return true }
+    if (to?.words) {
       // The sentence round it may be another one in that language, so it's written there anew.
       const making = language ? makeAgain({ client, save, note: draft, from: to.words, signed: its, how: { tidy: 'little', language } }) : Promise.resolve<Made>({ note: withWords(draft, to.words, its), was: draft })
       if (!language) void making.then(({ note }) => putAway(note))

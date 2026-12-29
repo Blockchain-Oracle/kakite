@@ -36,6 +36,8 @@ export type Step = {
   canUndo?: boolean
   /** Its card, when others will see it. */
   card?: string
+  /** They threw that card away. Nothing went wrong there. */
+  dropped?: boolean
   /** The files it made. */
   files?: string[]
   /** How many it's making right now. */
@@ -105,7 +107,7 @@ export const ToJobs = z.discriminatedUnion('do', [
     file: id.optional(),
   }),
   /** The answer to its question, or something about what it's doing: "no, the other one". */
-  z.strictObject({ do: z.literal('say'), id, words }),
+  z.strictObject({ do: z.literal('say'), id, words, signed: z.boolean().optional() }),
   z.strictObject({ do: z.literal('stop'), id }),
   /** Takes back one step, or everything that can be. */
   z.strictObject({ do: z.literal('undo'), id, step: z.string().max(100).optional() }),
@@ -123,6 +125,17 @@ export const isOpen = ({ stands }: Pick<Job, 'stands'>) => stands === 'going' ||
 export const isWorking = ({ stands }: Pick<Job, 'stands'>) => stands === 'going'
 /** What was really changed, and can be shown afterwards. */
 export const didOf = ({ steps }: Pick<Job, 'steps'>) => steps.filter(({ looks, stands }) => !looks && stands !== 'no')
+/** What didn't work, unless the very same went well when it was tried again. */
+export const failedIn = ({ steps }: Pick<Job, 'steps'>) => steps.filter((step, i) => !step.looks && !step.dropped && step.stands === 'no' && !steps.slice(i + 1).some((later) => later.stands !== 'no' && later.app === step.app && bareName(later.says) === bareName(step.says)))
+/** What became of all of it, with no word about it from whoever did it. Nothing when it changed nothing. */
+export function becameOf(job: Pick<Job, 'steps'>): string | undefined {
+  const did = didOf(job), bad = failedIn(job).length, all = did.length + bad, unsure = did.filter(({ stands }) => stands === 'unsure').length
+  if (!all) return job.steps.some(({ dropped }) => dropped) ? 'You threw it away' : undefined
+  if (did.some(({ stands }) => stands === 'doing')) return 'Doing it now'
+  if (!bad && !unsure) return did.every(({ stands }) => stands === 'undone') ? 'Taken back' : all > 1 ? (all === 2 ? 'Both are done' : `All ${all} are done`) : 'It’s done'
+  if (all === 1) return bad ? 'It didn’t work' : 'I’m not sure it worked'
+  return [bad && (bad === all ? 'None of it worked' : `${bad} of ${all} didn’t work`), unsure && `I’m not sure about ${unsure === all ? 'any of it' : `${unsure} of ${all}`}`].filter(Boolean).join('. ')
+}
 export const canUndo = (job: Pick<Job, 'steps'>) => job.steps.some(({ canUndo: can, stands }) => can && stands === 'done')
 
 const A_YES = ['yes', 'yes please', 'ok', 'okay', 'sure', 'do it', 'go ahead']

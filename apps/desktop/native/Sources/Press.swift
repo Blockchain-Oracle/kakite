@@ -229,6 +229,8 @@ private struct Ready {
   let boxes: [(box: AXUIElement, words: String, now: String, times: Int)]
   /// What else stands in a box there, and is on the card. It has to be the same, and says nothing about whether it went.
   let beside: [(box: AXUIElement, words: String)]
+  /// What stood in every box, and how each choice stood. An empty box was on no card, so whatever comes into one since then, nobody has said yes to.
+  let filledIn: [String]
   /// Whose chat it is, as it stands on top of it. A list beside it says "Dad" too, and still says it when another chat is open.
   let to: Marked?
   /// Or as the window itself is called.
@@ -241,6 +243,24 @@ private nonisolated(unsafe) var ready: [(id: String, it: Ready)] = []
 
 private func isIn(_ column: CGRect?, _ one: CGRect?) -> Bool { guard let column else { return true }; return one.map { $0.minX < column.maxX && $0.maxX > column.minX } ?? false }
 private func around(_ all: [Seen], _ column: CGRect?) -> Set<String> { Set(all.filter { $0.now == nil && $0.kind != "menu item" && isIn(column, $0.frame) }.map { $0.words.trimmed }.filter { !$0.isEmpty }) }
+
+/// What somebody picks or turns on, by the names `Looker` has for them.
+private let choices: Set<String> = ["checkbox", "option", "choice", "number"]
+/// Not where they look for something: that goes nowhere. By what's in them, because an app can draw a box again while nobody touches it.
+private func filledIn(_ all: [Seen]) -> [String] {
+  all.compactMap { one in
+    if one.kind == "box" { return one.parts.first.flatMap { inside($0.element).text?.trimmed }.flatMap { $0.isEmpty ? nil : $0 } }
+    return one.kind.map(choices.contains) == true ? one.now.map { "\(one.words.trimmed): \($0)" } : nil
+  }
+}
+private func hasMore(_ all: [Seen], than before: [String]) -> Bool {
+  var left = before
+  return filledIn(all).contains { now in
+    guard let at = left.firstIndex(where: { isSameText($0, now) }) else { return true }
+    left.remove(at: at)
+    return false
+  }
+}
 
 /* whose chat it is */
 
@@ -330,7 +350,7 @@ func holdReady(_ asked: ToHold) -> Holding {
       app: place.app, window: window, title: title,
       button: button.map { Marked(element: $0, name: whole($0), words: seen[asked.piece].words.trimmed, at: there(seen[asked.piece].frame)) },
       boxes: boxes.map { ($0.box, $0.words, $0.now, times($0.words, among: all)) }, beside: written.filter { one in !isOurs(one.box, one.words) && !boxes.contains { isSame($0.box, one.box) } }.map { ($0.box, $0.words) },
-      to: to, titled: titled, site: site, around: to == nil && titled == nil ? around(all, low.flatMap(frame(of:))) : [])
+      filledIn: filledIn(all), to: to, titled: titled, site: site, around: to == nil && titled == nil ? around(all, low.flatMap(frame(of:))) : [])
     ready = ready.filter { $0.id != asked.id }.suffix(mostHeld - 1) + [(asked.id, it)]
     filled = []
     let isRow = to != nil && over?.1 == .row
@@ -367,7 +387,7 @@ private func times(_ words: String, among all: [Seen]) -> Int { bare(all.filter 
 private func stands(_ it: Ready, by never: Never) -> Stands {
   guard NSRunningApplication(processIdentifier: it.app)?.isTerminated == false, frame(of: it.window) != nil else { return .gone }
   let called = textOf(it.window, kAXTitleAttribute) ?? ""
-  if leftOut(app: it.app, by: never) != nil || leftOut(window: called, by: never) != nil || KakiteMac.words(in: it.window, by: never) == nil { return .never }
+  guard leftOut(app: it.app, by: never) == nil, leftOut(window: called, by: never) == nil, let all = KakiteMac.words(in: it.window, by: never) else { return .never }
   if let to = it.to, again(to, in: it.window, by: never) == nil { return .another }
   if let titled = it.titled, !isCalled(called, titled, in: it.app, on: it.site) { return .another }
   let now = Place(app: it.app, window: it.window, title: called, focused: nil, label: "", cursor: .nowhere)
@@ -375,11 +395,11 @@ private func stands(_ it: Ready, by never: Never) -> Stands {
   if it.to == nil, it.titled == nil, !isStill(Place(app: it.app, window: it.window, title: it.title, focused: nil, label: "", cursor: .nowhere), now) { return .another }
   for (box, words, was, before) in it.boxes where !isSameText(inside(box).text ?? "", was) {
     let isEmpty = bare(inside(box).text ?? "").isEmpty
-    return isEmpty && times(words, among: KakiteMac.words(in: it.window, by: never) ?? []) > before ? .there : .changed
+    return isEmpty && times(words, among: all) > before ? .there : .changed
   }
-  if it.beside.contains(where: { !isSameText(inside($0.box).text ?? "", $0.words) }) { return .changed }
+  if it.beside.contains(where: { !isSameText(inside($0.box).text ?? "", $0.words) }) || hasMore(all, than: it.filledIn) { return .changed }
   // Looked at last: what they pressed themselves changes the page too.
-  if it.to == nil, it.titled == nil, let all = KakiteMac.words(in: it.window, by: never), !it.around.isSubset(of: around(all, nil)) { return .another }
+  if it.to == nil, it.titled == nil, !it.around.isSubset(of: around(all, nil)) { return .another }
   guard let button = it.button else { return .ready }
   guard let its = again(button, in: it.window, by: never) else { return .another }
   return isOn(its) ? .ready : .off
@@ -410,10 +430,11 @@ private func swap(_ it: Ready, _ old: String, to new: String) -> Ready? {
     return false
   }
   guard isReady, put(Words(words: new, here: true, over: .these, old: old)) == .isIn else { return nil }
-  var boxes = it.boxes
+  var boxes = it.boxes, filledIn = it.filledIn
+  if let was = filledIn.firstIndex(where: { isSameText($0, boxes[at].now) }) { filledIn[was] = new }
   boxes[at].words = new
   boxes[at].now = new
-  return Ready(app: it.app, window: it.window, title: it.title, button: it.button, boxes: boxes, beside: it.beside, to: it.to, titled: it.titled, site: it.site, around: it.around)
+  return Ready(app: it.app, window: it.window, title: it.title, button: it.button, boxes: boxes, beside: it.beside, filledIn: filledIn, to: it.to, titled: it.titled, site: it.site, around: it.around)
 }
 
 /// Once, and never again for the same yes: whatever happens, it isn't held any more afterwards.

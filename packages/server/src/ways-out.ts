@@ -1,5 +1,6 @@
 // How a card gets out: one entry for each kind of way, such as a connected app. A piece that can send something adds its own here, and nothing else about cards changes.
 import type { Reader } from '@kakite/core/cards'
+import type { Sort } from '@kakite/core/apps'
 import { isStillAs, oneOf, runIn, type As } from './connected.ts'
 import type { Ran } from './apps.ts'
 import { linkIn } from './job-words.ts'
@@ -23,10 +24,12 @@ export const WAYS_OUT: Ways = {
   /** Any connected app. The words come from the card, so what they changed there is what goes out. */
   app: {
     async go({ owner, words, place }) {
-      const { action, args, at, as, words: wordsIn } = place as { action: string; args: Record<string, unknown>; at?: string; as?: As; words?: string }
+      const { action, args, at, as, words: wordsIn, kind } = place as { action: string; args: Record<string, unknown>; at?: string; as?: As; words?: string; /** What they decide about it under. */ kind?: Sort }
       // It goes out with exactly the account that was on the card, or not at all.
       const app = at ? await oneOf(owner, at) : undefined
       if (!app) throw new SaidNo('That app isn’t connected any more.')
+      // Said after the card was ready, or while it counted down. It's looked at here, so there's no way round it.
+      if (kind && app.may[kind] === 'never') throw new SaidNo(`You’ve told me never to do this in ${app.name}. You can change that under Apps.`)
       if (as && app.works && !isStillAs(app, as)) throw new SaidNo(`You’ve signed in to ${app.name} again since${app.as.who ? `, as ${app.as.who}` : ''}. Ask me once more, so it goes out from the right one.`)
       const ran: Ran = app.works ? await runIn(owner, app, action, wordsIn ? { ...args, [wordsIn]: words } : args) : { worked: false, why: '', certain: true, broken: true }
       if (ran.worked) { const link = linkIn(ran.data); return { ...(link && { link }) } }

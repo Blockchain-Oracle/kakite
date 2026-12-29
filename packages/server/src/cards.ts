@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { Fault } from '@kakite/core/faults'
 import { gapsIn, isOld, LEAVES_AFTER_MS, type AnAnswer, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
-import { and, eq, lt, lte } from 'drizzle-orm'
+import { and, eq, lt, lte, sql } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { v7 as newId } from 'uuid'
 import { db, type Tx } from './db/index.ts'
@@ -58,7 +58,7 @@ async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Prom
     const done = await work({
       next: () => (n += 1),
       of: async (id) => one(await tx.select().from(cards).where(and(eq(cards.id, id), eq(cards.owner, person)))),
-      write: async (id, to) => one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }), ...(to.stands === 'sent' && { answers: [] }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()),
+      write: async (id, to) => one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }), ...(to.stands === 'sent' && { answers: [] }), ...((to.stands === 'sent' || to.stands === 'left') && { more: onlyTheirs }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()),
       add: async (row) => one(await tx.insert(cards).values(row).returning()),
     })
     if (n > before) {
@@ -68,6 +68,11 @@ async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Prom
     return done
   })
 }
+
+/** What else stood in a window on their computer was only there for them to look at before the yes. Others may have written it, so it goes with the card's end. */
+const onlyTheirs = sql`case when ${cards.way} = ${HERE} then '[]'::jsonb else ${cards.more} end`
+/** The same for one they threw away. For a day it can still come back as it was. */
+export const forgetWhatStoodThere = () => db().update(cards).set({ more: [] }).where(and(eq(cards.way, HERE), eq(cards.stands, 'gone'), sql`${cards.stoodAt} < now() - interval '1 day'`))
 
 /** What they saw when they looked themselves. */
 const FOUND = { 'there': 'sent', 'not there': 'waiting', 'whatever': 'left' } as const

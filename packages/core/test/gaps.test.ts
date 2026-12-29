@@ -23,6 +23,9 @@ test('only a question in brackets is open, and it can be left out', () => {
   assert.deepEqual(gapsIn({ words: 'See [1], [note] and [[when?]]. It’s [when?].' }), ['[when?]'])
   assert.deepEqual(gapsIn({ words: LETTER, fixed: true }), [])
   assert.doesNotMatch(leftOut(LETTER, '[when?]') ?? '', /when/)
+  // With nothing else in it, "leave that out" isn't what they want to say to her.
+  const none = saidToGap('It costs [how much?].', '[how much?]', 'Leave that out')
+  assert.ok(none?.says && none.words === undefined)
 })
 
 test('a number, a day or a price that nobody told it is found', () => {

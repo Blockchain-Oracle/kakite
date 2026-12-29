@@ -2,7 +2,7 @@
 import type { Detail, Reader } from '@kakite/core/cards'
 import type { Link } from '@kakite/core/jobs'
 import { randomBytes } from 'node:crypto'
-import { isFilled } from './kinds.ts'
+import { CUT, isFilled, OTHERS_IN_IT } from './kinds.ts'
 
 export const HOW = `You are Kakite. A person signs to you in American Sign Language instead of talking, and you do what they ask. Their signing arrives as text and may be rough: work out what they meant, and never call it a mistake of theirs.
 How you work:
@@ -59,7 +59,8 @@ function tidied(value: unknown, codes: Codes, name = '', deep = 0): unknown {
   if (typeof value !== 'object' || value === null) return value ?? undefined
   if (deep > DEEPEST) return undefined
   if (Array.isArray(value)) return value.map((one) => tidied(one, codes, name, deep + 1)).filter((one) => one !== undefined)
-  return Object.fromEntries(Object.entries(value).map(([key, is]) => [key, tidied(is, codes, key, deep + 1)] as const).filter(([, is]) => is !== undefined && !EMPTY.includes(JSON.stringify(is))))
+  // "Nobody else is in it" is worth more than an empty line: without it, nobody knows.
+  return Object.fromEntries(Object.entries(value).map(([key, is]) => [key, tidied(is, codes, key, deep + 1) ?? (OTHERS_IN_IT.test(key) ? null : undefined)] as const).filter(([key, is]) => is !== undefined && (OTHERS_IN_IT.test(key) || !EMPTY.includes(JSON.stringify(is)))))
 }
 /** How far it goes down, a list not counted. */
 const insidesOf = (value: unknown): number => (typeof value !== 'object' || value === null ? 0 : Math.max(0, ...Object.values(value).map(insidesOf)) + (Array.isArray(value) ? 0 : 1))
@@ -78,6 +79,7 @@ function fitted(value: unknown, room: number): unknown {
   for (const { name, is, extra, shares: its } of parts) {
     const some = fitted(is, (left * its) / shares - extra)
     shares -= its
+    if (OTHERS_IN_IT.test(name) && !isList) { got.set(name, some === undefined || (sizeOf(some) < sizeOf(is) && !isFilled(some)) ? CUT : Array.isArray(some) && Array.isArray(is) && some.length < is.length ? [...some, CUT] : some); left -= sizeOf(got.get(name)) + extra; continue }
     if (some === undefined || EMPTY.includes(JSON.stringify(some))) continue
     got.set(name, some)
     left -= sizeOf(some) + extra
@@ -147,9 +149,23 @@ function calledIn(address: string, read: unknown[]) {
 }
 const flat = (value: unknown): string[] => (Array.isArray(value) ? value.flatMap(flat) : typeof value === 'object' && value !== null ? Object.values(value).flatMap(flat) : isFilled(value) ? [String(value)] : [])
 
+const ALL_EMAILS = new RegExp(EMAIL, 'g'), BETWEEN_TWO = /[,;\n]\s*(?=(?:[^"]*"[^"]*")*[^"]*$)/
+/** One box can hold several: "maya@…, "Cole, Tom" <tom@…>". Each is somebody, and none may be missing on the card. What has no address belongs to the next one, or stands there by itself. */
+function eachIn(text: string): string[] {
+  if ((text.match(ALL_EMAILS)?.length ?? 0) < 2) return [text]
+  const all: string[] = []
+  let before = ''
+  for (const part of text.split(BETWEEN_TWO).map((one) => one.trim()).filter(Boolean)) {
+    const its = part.match(ALL_EMAILS) ?? []
+    if (!its.length) before += `${part}, `
+    else if (NAMED.test(part)) { all.push(before + part); before = '' }
+    else { if (before) all.push(before.slice(0, -2)); before = ''; all.push(...its); const rest = its.reduce((left, one) => left.replace(one, ' '), part).replaceAll(/[<>()\s]+/g, ' ').trim(); if (rest) all.push(rest) }
+  }
+  return before ? [...all, before.slice(0, -2)] : all
+}
 /** Who gets it, taken from what really goes to the app and not from what the brain says about it. */
 export function readersOf(args: Record<string, unknown>, to: string[], said: string, read: unknown[], codes: Codes = {}): Reader[] {
-  const all = [...new Set(to.flatMap((name) => flat(args[name])))]
+  const all = [...new Set(to.flatMap((name) => flat(args[name])).flatMap(eachIn))]
   return all.map((one) => {
     const [, called, inside] = NAMED.exec(one) ?? [], address = (inside ?? EMAIL.exec(one)?.[0])?.toLowerCase()
     if (!address) return { name: nameOf(one, read) ?? realIn(one, codes) }

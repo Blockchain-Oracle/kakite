@@ -13,8 +13,10 @@ export type Keep = (words: string, how?: { signed?: Signed | undefined; typed?: 
 export type InFront = {
   /** `hold`: they've begun to sign or type while it counts, so it waits for what they have to say. What it gives back is said, and `undefined` means it isn't for this one. */
   said: (what: 'send' | 'back' | 'drop' | 'hold') => string | undefined
-  /** For what really leaves by a yes: exactly what they're looking at. A yes is for that and nothing newer, and a signed one is read twice. */
+  /** For what really leaves by a yes: exactly what they're looking at. */
   seen?: string
+  /** The part of it that "send" is a yes to, and nothing newer. Signed, it's read twice. A calendar or a bin isn't sent, so those aren't in here. */
+  sends?: string
   /** It's gone out. Only the exact words are about it then, and any other sentence is one of its own. */
   over?: boolean
   /** It's on its way out right now, and "stop" is for that before anything else. */
@@ -28,7 +30,7 @@ export type InFront = {
   /** The names of what they can pick from here, so they're there to see while they sign which one. */
   which?: string[]
   /** For a card. A note is found by itself, as the last one they had open. */
-  card?: { words: string; change: (words: string) => Promise<unknown> }
+  card?: { id: string; words: string; change: (words: string) => Promise<unknown> }
 }
 type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void }
 

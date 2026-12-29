@@ -102,8 +102,8 @@ export function goOn(row: Row): Change {
   const isBusy = isAtIt(row).length > 0, { wants } = row.shows
   return { stands: 'going', shows: isBusy && wants ? { wants } : {}, forgotten: false, ...(isOpen(row) ? {} : AFRESH), ...(!isBusy && FREE) }
 }
-/** They said something more to it, here or by way of another one. */
-export const saidMore = (row: Row, words: string): Change => ({ ...goOn(row), saidSince: [...row.saidSince, words].slice(-MOST_SAID), ...(row.wakesAt && { wakesAt: null, steps: row.steps.filter(({ id }) => !id.startsWith(LATER)), heard: [...row.heard, { role: 'developer', content: 'They say something before the time you set. So nothing goes on by itself any more. If it still should, use come_back_later again.' }] }) })
+/** They said something more to it, here or by way of another one. Signed and read once, it counts no more than a wish that was: nothing goes out by itself on that. */
+export const saidMore = (row: Row, words: string, signed = false): Change => ({ ...goOn(row), ...(signed && { from: { ...row.from, signed } }), saidSince: [...row.saidSince, words].slice(-MOST_SAID), ...(row.wakesAt && { wakesAt: null, steps: row.steps.filter(({ id }) => !id.startsWith(LATER)), heard: [...row.heard, { role: 'developer', content: 'They say something before the time you set. So nothing goes on by itself any more. If it still should, use come_back_later again.' }] }) })
 /** What it does when it goes on by itself is a step of its own until then. */
 export const LATER = 'later:'
 /** It's over, unless it said that it goes on by itself later. */
@@ -135,7 +135,7 @@ export const jobsOf = (person: string) => ({
       }
       const row = await of(asked.id)
       if (row.gone && asked.do !== 'drop') throw new Fault('job-over')
-      if (asked.do === 'say') { if (row.stands !== 'going') await mayGoOn(!isOpen(row)); return [asJob(await write(row.id, saidMore(row, asked.words)))] }
+      if (asked.do === 'say') { if (row.stands !== 'going') await mayGoOn(!isOpen(row)); return [asJob(await write(row.id, saidMore(row, asked.words, asked.signed)))] }
       if (asked.do === 'go on') { if (row.stands !== 'stuck' && row.stands !== 'asking') return [asJob(row)]; await mayGoOn(false); return [asJob(await write(row.id, goOn(row)))] }
       if (asked.do === 'drop') return [asJob(isOpen(row) ? row : await write(row.id, { gone: true, asked: '', from: withoutWords(row), steps: [], shows: {}, heard: [], codes: {}, saidSince: [], undoes: {} }))]
       if (asked.do === 'stop') return [asJob(isOpen(row) ? await stop(turn, row, person) : row)]

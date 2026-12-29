@@ -120,7 +120,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
     setIsFilling(false)
   }
   useSaysHow(draft && isStill && !gap)
-  useInFront(draft && isStill ? { said(what) { if (what === 'hold') return undefined; if (what === 'send' && gap) return saysOpen(gap); if (what === 'send') void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' }, ...(gap && { heard: (said: string) => { const to = saidToGap(english ?? words, gap, said); if (!to) return undefined; void fill(to.words, to.says); return '' } }) } : undefined)
+  useInFront(draft && isStill ? { said(what) { if (what === 'hold') return undefined; if (what === 'send' && gap) return saysOpen(gap); if (what === 'send') void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' }, ...(gap && { heard: (said: string) => { const to = saidToGap(english ?? words, gap, said); if (!to?.words) return to?.says; void fill(to.words, to.says); return '' } }) } : undefined)
   /** Other words, and what they came from. One press brings the last ones back. */
   const swap = (to: string, its: Body<'note'>, says: string) => {
     const now = changeOf({ id, saw, kind, words: to, body: its, madeAt, gone: false })

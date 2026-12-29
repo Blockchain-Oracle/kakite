@@ -10,6 +10,8 @@ import { sendDue, cardsOf } from '../src/cards.ts'
 import { cards, connected, givenBack, jobs, people } from '../src/db/schema.ts'
 import { workDue } from '../src/doing.ts'
 import { jobsOf } from '../src/jobs.ts'
+import { forBrain, readersOf } from '../src/job-words.ts'
+import { may as decides, whosInIt } from '../src/kinds.ts'
 import { atMost, isAllowed, isPublic } from '../src/public-fetch.ts'
 import { seal, unseal } from '../src/seal.ts'
 import { thingsOf } from '../src/things.ts'
@@ -97,6 +99,47 @@ test('always, ask me and never are kept', async () => {
   await may({ others: 'always', reads: 'always' })
   await over(await ask(a.id))
   assert.deepEqual((await db().select().from(cards).orderBy(cards.madeAt)).map(({ stands, place }) => [stands, place.always === true]), [['counting', true], ['waiting', true], ['waiting', false]])
+})
+
+test('“never” also holds for what was ready before, and what counts down already', async () => {
+  const { thinks, did } = pretend(CHAT), a = await person(), may = (to: Partial<MayDo>) => db().update(connected).set({ may: to }).where(eq(connected.owner, a.id))
+  await haveThem(a.id, { may: { others: 'always' } })
+  thinks.push(() => [send()])
+  await over(await ask(a.id))
+  await may({ others: 'never' })
+  await db().update(cards).set({ leavesAt: new Date(Date.now() - 1) })
+  await sendDue()
+  for (let i = 0; i < 100; i++) { const [now] = await db().select().from(cards); if (!['counting', 'sending'].includes(now!.stands)) break; await wait(10) }
+  const [card] = await db().select().from(cards)
+  assert.deepEqual([card!.stands, did.length], ['not-sent', 0])
+  assert.match(card!.why!, /never/)
+})
+
+test('an answer they signed was read once, so nothing goes by itself after it', async () => {
+  const { thinks } = pretend(CHAT), a = await person()
+  await haveThem(a.id, { may: { others: 'always' } })
+  thinks.push(() => [call('ask_the_person', { question: 'Which Maya?', answers: [] })], () => [send()])
+  const id = await ask(a.id)
+  await over(id)
+  await jobsOf(a.id).do({ do: 'say', id, words: 'Maya Cole', signed: true })
+  await over(id)
+  assert.deepEqual((await db().select().from(cards)).map(({ stands, place }) => [stands, place.always === true]), [['waiting', true]])
+})
+
+const readers = (text: unknown) => readersOf({ to: text }, ['to'], '', []).map(({ name, address }) => [name, address])
+test('who gets it, and who is in what it changes, stands on the card, whoever it is', () => {
+  assert.deepEqual(readers('maya@a.com, "Cole, Tom" <tom@b.com>; sam@c.com'), [['maya@a.com', undefined], ['Cole, Tom', 'tom@b.com'], ['sam@c.com', undefined]])
+  assert.deepEqual(readers('Cole, Maya <maya@a.com>, sam@c.com and all of us'), [['Cole, Maya', 'maya@a.com'], ['sam@c.com', undefined], ['and all of us', undefined]])
+  assert.deepEqual(readers(['maya@a.com sam@c.com']), [['maya@a.com', undefined], ['sam@c.com', undefined]])
+  const inputs = { people: [], place: [], changes: ['event_id'], to: [], about: [], words: [] }, args = { event_id: 'e1' }
+  const seen = (event: object) => { const read = [JSON.parse(forBrain({ items: [event] }, {})) as unknown]; return [decides({ is: 'mine', inputs }, args, { read, known: '', hasRead: true }), whosInIt(inputs, args, read).map(({ is }) => is).join(' | ')] }
+  assert.deepEqual(seen({ id: 'e1', summary: 'Dentist', organizer: { self: true } }), ['go', ''])
+  assert.deepEqual(seen({ id: 'e1', title: 'Team', members: [] }), ['go', ''])
+  assert.deepEqual(seen({ id: 'e1', summary: 'Dinner' }), ['card', 'I couldn’t see if others are in it. They may be told.'], 'it only said its name')
+  assert.deepEqual(seen({ id: 'e1', summary: 'Dinner', attendees: [{ email: 'me@a.com', self: true }, { displayName: 'Maya', email: 'maya@a.com' }, { email: 'tom@b.com' }] }), ['card', 'Maya, tom@b.com'])
+  const many = Array.from({ length: 900 }, (_, i) => ({ email: `somebody-with-a-long-name-${i}@example.com` })), [is, who] = seen({ id: 'e1', organizer: { self: true }, description: 'x'.repeat(30_000), attendees: many })
+  assert.equal(is, 'card')
+  assert.match(who!, /More people|I couldn’t see|more$/, 'too many to keep isn’t nobody')
 })
 
 test('two accounts of one app: it says which, or it isn’t done', async () => {

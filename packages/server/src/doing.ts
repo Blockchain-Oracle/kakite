@@ -3,7 +3,7 @@
 import { ABILITIES, abilityOf, type Ability } from '@kakite/core/abilities'
 import { MOST_USE, type Allows } from '@kakite/core/apps'
 import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/answering'
-import { gapsIn, LEAVES_AFTER_MS, MOST_ON_CARD, type AnAnswer, type Detail } from '@kakite/core/cards'
+import { gapsIn, LEAVES_AFTER_MS, MOST_ON_CARD, UNDROP_WITHIN_MS, type AnAnswer, type Detail } from '@kakite/core/cards'
 import { asFault, Fault, whoseIs } from '@kakite/core/faults'
 import { fileNameOf, MOST_FILES_AT_ONCE, MOST_GIVEN, runsWhenOpened } from '@kakite/core/files'
 import { DEVICE_ANSWERS_WITHIN_MS, MOST_ASKED, MOST_NEXT, MOST_ROWS, saysYes, type Choice, type Link, type Step, type Wanted } from '@kakite/core/jobs'
@@ -28,7 +28,7 @@ import { dropFiles, filesOf, keepFiles, newFile, type ToKeep } from './files.ts'
 import { answerIn, citedIn, detailsOf, forBrain, HOW, linkIn, momentThere, nowThere, ownIn, plainName, readersOf, realIn, type Codes } from './job-words.ts'
 import { answer, ENDS, endsAs, FREE, inTurn, IS_BACK, isCall, LATER, NOT_AN_ORDER, notDone, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, withoutWords, type Call, type Change, type Row } from './jobs.ts'
 import { leadsOut } from './inside.ts'
-import { isAddress, isFilled, isGiven, isMadeUp, may, namesASite, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
+import { isAddress, isFilled, isGiven, isMadeUp, may, namesASite, pagesIn, sorted, whosInIt, type Around, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take, type Asker } from './limits.ts'
 import { make, type Given, type Made } from './making.ts'
 import { think, type Item, type Tool } from './openai.ts'
@@ -190,7 +190,7 @@ class Working {
     if (!its.length) return
     const all = await db().select().from(cards).where(eq(cards.group, this.row.id)), over = its.flatMap((step) => { const card = all.find(({ id }) => id === step.card); return card && card.stands in STEP_OF ? [{ step, card }] : [] })
     if (over.length) await this.save((now) => ({
-      steps: now.steps.map((step) => { const card = over.find((one) => one.step.id === step.id)?.card; return card ? { ...step, stands: STEP_OF[card.stands]!, ...(card.link && { link: card.link }) } : step }),
+      steps: now.steps.map((step) => { const card = over.find((one) => one.step.id === step.id)?.card; return card ? { ...step, stands: STEP_OF[card.stands]!, ...(card.stands === 'gone' && { dropped: true }), ...(card.link && { link: card.link }) } : step }),
       ...this.hear({ role: 'developer', content: `Meanwhile: ${over.map(({ step, card }) => `"${step.says}" ${BECAME[card.stands]}${card.link ? ` (${card.link})` : ''}`).join('; ')}.` })(now),
     }))
   }
@@ -391,7 +391,7 @@ class Working {
     if (open) return back({ did_not_work: open })
     if (way === 'card') { await this.card(call, args, plan, shown, allows === 'always', read, all); return true }
     if (allows === 'ask') {
-      const theySay = await this.mayI(call, `Shall I do this in ${at.name}? ${says}`, 'Do it', detailsOf(this.filled(args), [], this.row.from.zone, read, this.codes))
+      const theySay = await this.mayI(call, `Shall I do this in ${at.name}? ${says}`, 'Do it', [...whosInIt(kind.inputs, args, this.around().read), ...detailsOf(this.filled(args), [], this.row.from.zone, read, this.codes)])
       if (theySay === 'asked') return false
       if (theySay === 'no') return true
     }
@@ -437,8 +437,8 @@ class Working {
     const goes = isAlways && !gaps.length && !this.hasRead && !isMadeUp(raw, this.around()), counts = goes && !this.row.from.signed
     const card = newCard(this.row.owner, 0, {
       id, group: this.row.id, way: 'app', does: isSending ? 'Send' : 'Do it', app: at.name, ...(at.hasTwin && { account: at.label }), to: readersOf(args, inputs.to.length ? inputs.to : inputs.people, said, appsIn(this.heard), this.codes), ...(aboutIn && { about: String(realIn(args[aboutIn], this.codes)) }),
-      more: detailsOf(args, [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])], this.row.from.zone, read, this.codes),
-      words, ...(answers.length > 1 && !goes && { answers }), place: { action: call.name, args: this.real(raw), at: at.id, as: at.as, ...(!at.isOwn && { logo: at.app }), ...(goes && { always: true }), ...(wordsIn ? { words: wordsIn } : { fixed: true }) },
+      more: [...whosInIt(inputs, raw, this.around().read), ...detailsOf(args, [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])], this.row.from.zone, read, this.codes)],
+      words, ...(answers.length > 1 && !goes && { answers }), place: { action: call.name, kind: is === 'mine' ? 'others' : is, args: this.real(raw), at: at.id, as: at.as, ...(!at.isOwn && { logo: at.app }), ...(goes && { always: true }), ...(wordsIn ? { words: wordsIn } : { fixed: true }) },
     })
     await this.step(call.call_id, { ...shown, stands: 'waits', card: id }, this.hear(answer(call, goes ? { goes_by_itself: true, note: 'It has NOT happened yet. They always allow this, so it goes in a few seconds, unless they stop it.' } : { waiting_for_their_yes: true, note: 'It has NOT happened. They see it on a card.', ...(gaps.length && { still_open: gaps, and: 'They fill that in on the card, or leave it out. It can’t go before.' }) })), { also: ({ tx, next }) => tx.insert(cards).values({ ...card, n: next(), ...(counts && { stands: 'counting' as const, leavesAt: new Date(Date.now() + LEAVES_AFTER_MS), tries: 1 }) }) })
   }
@@ -570,7 +570,7 @@ class Working {
       if (!other) return back({ did_not_work: 'They deleted that one. So take this as something new.' })
       // It's said there and ends here in the same step, so their words are never lost between the two.
       const words = [this.row.asked, ...this.row.saidSince].join('\n')
-      await this.save((now) => ({ gone: true, stands: 'done', asked: '', from: withoutWords(now), steps: [], heard: [], codes: {}, saidSince: [], shows: { movedTo: about }, ...FREE }), { also: async ({ of, write }) => write(about, saidMore(await of(about), words)) })
+      await this.save((now) => ({ gone: true, stands: 'done', asked: '', from: withoutWords(now), steps: [], heard: [], codes: {}, saidSince: [], shows: { movedTo: about }, ...FREE }), { also: async ({ of, write }) => write(about, saidMore(await of(about), words, this.row.from.signed)) })
       return false
     }
     if (call.name === 'remember_how') {
@@ -797,7 +797,7 @@ export async function workDue() {
   if (landing.now) return
   // What waited for a yes goes on once none of its cards waits any more.
   await wake()
-  await db().update(jobs).set({ stands: 'going', ...FREE }).where(and(eq(jobs.stands, 'waits'), isNull(jobs.wakesAt), sql`not exists (select 1 from ${cards} where ${cards.group} = ${jobs.id} and ${cards.stands} in ('waiting', 'counting', 'sending', 'not-sent'))`))
+  await db().update(jobs).set({ stands: 'going', ...FREE }).where(and(eq(jobs.stands, 'waits'), isNull(jobs.wakesAt), sql`not exists (select 1 from ${cards} where ${cards.group} = ${jobs.id} and (${cards.stands} in ('waiting', 'counting', 'sending', 'not-sent') or (${cards.stands} = 'gone' and ${cards.stoodAt} > now() - ${UNDROP_WITHIN_MS / 1_000} * interval '1 second')))`))
   const due = await db().select({ id: jobs.id }).from(jobs).where(and(eq(jobs.stands, 'going'), isFree())).orderBy(asc(jobs.stoodAt)).limit(MOST_AT_ONCE)
   for (const { id } of due) if (!going.has(id)) going.set(id, workOn(id).catch(writeDown).finally(() => going.delete(id)))
 }

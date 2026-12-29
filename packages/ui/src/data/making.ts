@@ -50,7 +50,7 @@ export type Making = {
   /** Something went in here last that isn't a note. Then "my last one again" is about that. */
   hasLast?: boolean
   /** What's open in front of them and waits for their yes. Then "shorter" is about that. */
-  card?: { words: string; change: (words: string) => Promise<unknown> } | undefined
+  card?: { id: string; words: string; change: (words: string) => Promise<unknown> } | undefined
   /** They drew round something, or showed a picture. Then it's about that, and nobody has to find out first. */
   isAboutScreen?: boolean
 }
@@ -77,8 +77,8 @@ const before = new Map<string, Pick<Change, 'words' | 'body'>[]>()
 /** Something else took its place, and it can be brought back. */
 export const remember = ({ id, words, body }: Change) => void before.set(id, [...(before.get(id) ?? []), { words, body }])
 
-/** The same for a card's words: what stood there before them. */
-const cardBefore = new Map<string, string>()
+/** The same for a card's words: what stood there before them. Two of them can say the same. */
+const cardBefore = new Map<string, string>(), ofThat = ({ id }: { id: string }, words: string) => `${id} ${words}`
 
 /** What "shorter" is about: whatever was made or changed last on this device, if that was just now. */
 function theRecent(notes: ReturnType<typeof notesIn>) {
@@ -171,9 +171,9 @@ export async function make({ client, save, note, signed, how, first, look, begin
 
     if (card && (is === 'change' || is === 'back')) {
       await notANote()
-      const to = is === 'back' ? cardBefore.get(card.words) : words
+      const to = is === 'back' ? cardBefore.get(ofThat(card, card.words)) : words
       if (to === undefined || !isWanted()) return { note, written, gone, ofCard: { says: to === undefined ? 'There’s nothing before this one.' : 'Nothing changed.' } }
-      const ofCard = await card.change(to).then(() => { cardBefore.set(to, card.words); return { says: 'Changed. Look at it once more.', was: card.words } }, (error) => ({ says: asFault(error).says }))
+      const ofCard = await card.change(to).then(() => { cardBefore.set(ofThat(card, to), card.words); return { says: 'Changed. Look at it once more.', was: card.words } }, (error) => ({ says: asFault(error).says }))
       return { note, written, gone, ofCard }
     }
     // They may have selected just what Kakite wrote. Then it's the same note, and how it was before still belongs to it.

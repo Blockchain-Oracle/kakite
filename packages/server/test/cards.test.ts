@@ -163,7 +163,7 @@ test('cards and notes share one count, no change is missed, and a guest’s come
 })
 
 test('pressed on their own computer: only that one begins, and only once, however many ask', async () => {
-  const { mine, card } = await waiting({ way: 'here', place: { device: 'mac', holds: 'one' } }), begin = { do: 'begin' as const, id: card.id, device: 'mac' }
+  const { mine, card } = await waiting({ way: 'here', place: { device: 'mac', holds: 'one' }, more: [{ name: 'Another box', is: 'What Ada wrote there' }] }), begin = { do: 'begin' as const, id: card.id, device: 'mac' }
   assert.deepEqual(card.here, { device: 'mac', holds: 'one' })
   await assert.rejects(mine.do(begin), fault('card-changed'), 'not before the yes')
   await mine.do(yes(card))
@@ -176,6 +176,7 @@ test('pressed on their own computer: only that one begins, and only once, howeve
   assert.equal(all.filter(({ status }) => status === 'fulfilled').length, 1)
   await mine.do({ do: 'ended', id: card.id, device: 'mac', how: { is: 'there' } })
   assert.equal((await now(card.id)).stands, 'sent')
+  assert.deepEqual((await now(card.id)).more, [], 'and what others wrote in that window isn’t kept')
   await mine.do({ do: 'ended', id: card.id, device: 'mac', how: { is: 'no' } })
   assert.equal((await now(card.id)).stands, 'sent', 'and what was sent stays sent')
   await going

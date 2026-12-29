@@ -5,6 +5,8 @@ import { bareName } from './things.ts'
 
 /** Between the yes and the sending. So long it can be taken back, because nothing has left. */
 export const LEAVES_AFTER_MS = 5_000
+/** Throwing one away can be taken back for a moment. The job it's from only goes on after that, or it would say that it was thrown away while it lies there again. */
+export const UNDROP_WITHIN_MS = 8_000
 /** With no answer from the app after this long, it says that it's checking. */
 export const CHECKING_AFTER_MS = 10_000
 /** After this long it's asked once more: they may have answered in another way by now. Guess. */
@@ -110,12 +112,13 @@ const OPEN = '\uE000'
 
 /** An answer to what's open is short. Anything longer is something they want done with it, and so is a question, a sentence of its own, or a word that asks for a change. */
 const A_SHORT_ANSWER = 8, A_WISH = /^(?:(?:please|no|ok|okay|and|now) )*(?:make|change|write|rewrite|put|use|remove|add|undo|go back|try|show|give|say it|i|im|ill|ive|he|she|we|they|you|shorter|longer|warmer|kinder|nicer|colder|friendlier|simpler|easier|official|again|more|less|too)\b/, LEAVE = /^(?:please )?(?:leave|take) (?:it|that|this|that part|this part) out(?: please)?$/
-/** They said this with something open in front of them. Nothing at all when it isn't for that. */
-export function saidToGap(its: string, gap: string, said: string): { words: string; says: string } | undefined {
+const NOTHING_LEFT = 'Then nothing would be left. Tell me that part, or throw it away.'
+/** They said this with something open in front of them. Nothing at all when it isn't for that, and no words when it can't be done: then it only says why. */
+export function saidToGap(its: string, gap: string, said: string): { words?: string; says: string } | undefined {
   const bare = bareName(said)
   if (saidToCard(said) || couldBeSend(said) || said.trim().split(/\s+/).length > A_SHORT_ANSWER || /[?？؟]$/u.test(said.trim()) || A_WISH.test(bare)) return undefined
-  const without = LEAVE.test(bare) ? leftOut(its, gap) : undefined
-  return without ? { words: without, says: 'Left out' } : bare ? { words: filledIn(its, gap, said), says: 'It’s in' } : undefined
+  if (LEAVE.test(bare)) { const rest = leftOut(its, gap); return rest ? { words: rest, says: 'Left out' } : { says: NOTHING_LEFT } }
+  return bare ? { words: filledIn(its, gap, said), says: 'It’s in' } : undefined
 }
 
 export const isWaiting = ({ stands }: Pick<Card, 'stands'>) => stands === 'waiting' || stands === 'not-sent'

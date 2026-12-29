@@ -92,13 +92,28 @@ function isOnlyTheirs(id: unknown, read: unknown[]) {
   return signs.length > 0 && signs.every((is) => is === false || is === null || is === 0 || (Array.isArray(is) && is.length === 0))
 }
 
-const OTHERS_IN_IT = /attendee|guest|member|shared|collaborat|assignee|recipient|participant/i
+export const OTHERS_IN_IT = /attendee|guest|member|shared|collaborat|assignee|recipient|participant/i
+/** Whose it is. An app that says this showed the thing as it is, and not only its name and day. */
+const WHOSE_IT_IS = /creat(?:or|ed_?by)|organi[sz]er|owner|author|added_?by|assign|responsible|sender|user/i
 const isSelf = (one: unknown) => typeof one === 'object' && one !== null && (one as { self?: unknown }).self === true
-/** It was looked at first, and nobody else is in it. An event with guests tells them all when it moves. */
+const othersIn = (seen: Record<string, unknown>[]) => seen.flatMap((one) => Object.entries(one).filter(([key]) => OTHERS_IN_IT.test(key))).flatMap(([, is]) => (Array.isArray(is) ? is.filter((one) => !isSelf(one)) : [is])).filter(isFilled)
+const saysWhose = (seen: Record<string, unknown>[]) => seen.some((one) => Object.keys(one).some((key) => OTHERS_IN_IT.test(key) || WHOSE_IT_IS.test(key)))
+/** It was looked at first, and nobody else is in it. An event with guests tells them all when it moves. An answer that says nothing about people doesn't prove that there are none. */
 function isAlone(id: unknown, read: unknown[]) {
   if (!isFilled(id)) return true
   const seen = [...holders(read, id)]
-  return seen.length > 0 && !seen.flatMap((one) => Object.entries(one).filter(([key]) => OTHERS_IN_IT.test(key))).some(([, is]) => (Array.isArray(is) ? is.some((one) => !isSelf(one) && isFilled(one)) : isFilled(is)))
+  return saysWhose(seen) && !othersIn(seen).length
+}
+const A_NAME = ['displayName', 'display_name', 'real_name', 'name', 'email', 'address']
+const calledOf = (one: unknown) => { if (typeof one !== 'object' || one === null) return typeof one === 'string' && one !== CUT ? one : undefined; const its = one as Record<string, unknown>; return A_NAME.map((key) => its[key]).find((is): is is string => typeof is === 'string' && is !== '') }
+/** Stands where an app's answer was too long to keep who is in it. */
+export const CUT = '… and more people'
+/** For a card: who else is in what it changes, moves or takes away. They may be told, and the app's own code for it doesn't say that. */
+export function whosInIt({ changes }: Sorted['inputs'], args: Record<string, unknown>, read: unknown[]): { name: string; is: string }[] {
+  const ids = changes.flatMap((one) => [args[one]].flat()).filter(isFilled)
+  if (!ids.length) return []
+  const all = ids.map((id) => [...holders(read, id)]), others = all.flatMap(othersIn), called = [...new Set(others.flatMap((one) => calledOf(one) ?? []))], isSure = all.every(saysWhose) && called.length > 0 === others.length > 0 && !others.includes(CUT)
+  return [...(called.length ? [{ name: 'Who’s in it', is: called.join(', ') }] : []), ...(isSure ? [] : [{ name: called.length ? 'And' : 'Who’s in it', is: called.length ? 'More people, who I can’t show here.' : 'I couldn’t see if others are in it. They may be told.' }])]
 }
 
 const AN_ADDRESS = /^(?:url|uri|link|href|website|webhook|endpoint|domain)$|_(?:url|uri|link)$|(?:Url|Uri|Link)$/i, A_PAGE = /https?:\/\/[^\s"'<>()[\]]+|(?<![\w@./-])(?:www\.[^\s"'<>()[\]]+|(?:[\p{L}\d-]+\.)+\p{L}{2,}(?::\d+)?[/?#][^\s"'<>()[\]]+)/giu

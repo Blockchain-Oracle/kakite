@@ -60,10 +60,10 @@ export function useFront({ front, at, say, aside = say, keep }: { front: RefObje
   }
   /** Says whether it was about the card. */
   const toCard = (words: string, signed: Signed | undefined, show: Show) => {
-    const { seen, over = false } = front.current ?? {}
-    if (signed && seen !== undefined && couldBeSend(words)) {
+    const { sends, over = false } = front.current ?? {}
+    if (signed && sends !== undefined && couldBeSend(words)) {
       void makeSure(words, signed, {
-        is: 'send', press: 'Send it', isStill: () => front.current?.seen === seen,
+        is: 'send', press: 'Send it', isStill: () => front.current?.sends === sends,
         yes: () => { const says = front.current?.said('send'); aside(says ? <Reply done={() => aside(null)}>{says}</Reply> : null) }, no: () => aside(orKeep('Nothing went out.', words, signed)),
         again: (said) => { const what = saidToCard(said, true); return what === 'send' ? 'yes' : what === 'back' ? 'no' : undefined },
       }, show)
@@ -87,25 +87,27 @@ export function useFront({ front, at, say, aside = say, keep }: { front: RefObje
     // It has ended already. Then they only want it out of the way.
     if (job && what === 'stop' && !isOpen(job)) { putJob(); say(null); return true }
     if (!job || !(what === 'stop' ? isOpen(job) : what === 'undo' ? canUndo(job) : job.stands === 'asking')) return false
-    const answer = (said: string) => { void toJobs(client, what ? { do: what, id: job.id } : { do: 'say', id: job.id, words: said }).catch((error) => tell({ words: asFault(error).says })); if (front.current?.job !== job.id) showJob(job.id); else say(null) }
+    /** `isSure`: read twice, or typed. Everything else they signed is remembered as read once. */
+    const answer = (said: string, isSure = !signed) => { if (!what && !isSure && signed) filmed(job.id, words, signed); void toJobs(client, what ? { do: what, id: job.id } : { do: 'say', id: job.id, words: said, ...(!isSure && { signed: true }) }).catch((error) => tell({ words: asFault(error).says })); if (front.current?.job !== job.id) showJob(job.id); else say(null) }
     // Something really happens after this yes. A no costs nothing.
     const { question } = job, [press = 'Yes'] = question?.choices ?? []
-    if (signed && !what && question?.may && saysYes(words, press)) void makeSure(words, signed, { is: 'yes', press, yes: () => answer(press), no: () => answer('No'), isStill: () => isAsking(jobNow(client, job.id), question.says), again: (said) => (saysYes(said, press) ? 'yes' : saysYes(said) ? undefined : /^no\b/i.test(said.trim()) ? 'no' : undefined) }, show)
+    if (signed && !what && question?.may && saysYes(words, press)) void makeSure(words, signed, { is: 'yes', press, yes: () => answer(press, true), no: () => answer('No', true), isStill: () => isAsking(jobNow(client, job.id), question.says), again: (said) => (saysYes(said, press) ? 'yes' : saysYes(said) ? undefined : /^no\b/i.test(said.trim()) ? 'no' : undefined) }, show)
     else answer(words)
     return true
   }
-  /** What they signed to begin a job. Something they've said may always go out only goes by itself when a second reading says the same. */
-  const films = useRef(new Map<string, { words: string; signed: Signed; same?: Promise<boolean> }>()), rereads = useThings().cards.filter(({ always, stands }) => always && stands === 'waiting'), toCards = useToCards()
+  /** What they signed to begin a job, and to answer it. Something they've said may always go out only goes by itself when a second reading says the same, of every one of them. */
+  const films = useRef(new Map<string, { words: string; signed: Signed; same?: Promise<boolean> }[]>()), filmed = (id: string, words: string, signed: Signed) => { films.current.set(id, [...(films.current.get(id) ?? []), { words, signed }]) }
+  const rereads = useThings().cards.filter(({ always, stands }) => always && stands === 'waiting'), toCards = useToCards()
   const reread = useEffectEvent(async (id: string, print: string, group: string) => {
-    const film = films.current.get(group)
-    if (film && (await (film.same ??= film.signed.makeSure().then((said) => agrees(film.words, said), () => false)))) await toCards({ do: 'yes', cards: [{ id, print }] }).catch(() => {}) // Then it waits, like any other.
+    const all = films.current.get(group) ?? [], same = await Promise.all(all.map((film) => (film.same ??= film.signed.makeSure().then((said) => agrees(film.words, said), () => false))))
+    if (all.length && same.every(Boolean)) await toCards({ do: 'yes', cards: [{ id, print }] }).catch(() => {}) // Then it waits, like any other.
   }), looked = useRef(new Set<string>())
   useEffect(() => { for (const { id, print, group } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group) } })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
   const forJob = (signed?: Signed, typed?: string) => {
     const job = jobInFront(), file = front.current?.file, begins: Making['begin'] = async (asked, with_) => {
       const id = await begin(client, asked, { ...with_, about: job?.id, file: file?.id, typed, ...(signed && { signed: true }) })
-      if (signed) films.current.set(id, { words: asked, signed })
+      if (signed) filmed(id, asked, signed)
       return id
     }
     const doing = file ? { asked: file.asked, said: `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.` } : job && { asked: job.asked, said: jobLine(job) }

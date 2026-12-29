@@ -54,6 +54,8 @@ function standsThere({ stands, to, app = 'that app', does, stoodAt, why }: MyCar
 
 /** A letter is sent. An event is made, and a task is given away. */
 const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
+/** "Send" is a yes to a letter, and to nothing else. Whatever this one does is only done by its own button. */
+const isOnlyPressed = ({ does }: Pick<MyCard, 'does'>) => `“Send” is only for messages. For this one, press “${does}”.`
 
 /** They said something to it that can't be done now. This is why. */
 function whyNot(cards: MyCard[]) {
@@ -160,6 +162,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       if (!waits) return whyNot([card])
       if (what === 'back') return 'Nothing’s going out.'
       if (!isAsked) return 'Keep your change first.'
+      if (what === 'send' && !isSend(card)) return isOnlyPressed(card)
       if (what === 'send' && gap) return saysOpen(gap)
       if (what === 'send' && rests) return CHANGED
       if (what === 'send') yes(); else void does.drop(card)
@@ -168,13 +171,14 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
     ...(isAsked && (gap || answers.length > 1) && {
       heard(said: string) {
         const at = whichOne(said), to = at === undefined && gap ? saidToGap(words, gap, said) : undefined
-        if (at !== undefined) pick(at); else if (to) void put(to.words, to.says); else return undefined
+        if (to && !to.words) return to.says
+        if (at !== undefined) pick(at); else if (to?.words) void put(to.words, to.says); else return undefined
         return ''
       },
     }),
     ...(isAsked && answers.length > 1 && { which: answers.map(({ says }) => says) }),
     ...(isOver(card) && { over: true }), ...(stands === 'counting' && { counts: true }),
-    ...(isAsked && { seen: print }), ...(isAsked && !fixed && { card: { words, change: async (to) => { if (!(await change(to))) throw new Error('not changed') } } }),
+    ...(isAsked && { seen: print, ...(isSend(card) && { sends: print }) }), ...(isAsked && !fixed && { card: { id, words, change: async (to) => { if (!(await change(to))) throw new Error('not changed') } } }),
   })
 
   return (
@@ -254,8 +258,10 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
   const prints = waits.map(({ print }) => print).join(), [saw, setSaw] = useState(prints), [rests, setRests] = useState(false)
   if (saw !== prints) { setSaw(prints); setRests(true) }
   useEffect(() => { if (!rests) return; const timer = setTimeout(() => setRests(false), RESTS_MS); return () => clearTimeout(timer) }, [rests])
-  const yes = () => { if (picked.length && !rests && !does.busy) void does.yes(picked, does.isFromBefore || picked.some((card) => isOld(card, now))) }
-  const isGoingOut = cards.some(isGoing), isAsked = waits.length > 0 && !counting.length, doesWhat = picked[0]?.does ?? waits[0]?.does ?? SENDS
+  const yes = (which = picked) => { if (which.length && !rests && !does.busy) void does.yes(which, does.isFromBefore || which.some((card) => isOld(card, now))) }
+  /** What the word "send" covers, signed or typed. The others wait for the button. */
+  const letters = picked.filter(isSend)
+  const isGoingOut = cards.some(isGoing), isAsked = waits.length > 0 && !counting.length, [first = waits[0]] = picked, doesWhat = picked.every((card) => card.does === first?.does) ? (first?.does ?? SENDS) : 'Do all'
   useEscape(counting.length > 0, () => void does.back())
   useSaysHow(isAsked && doesWhat === SENDS)
   useInFront({
@@ -266,11 +272,11 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
       if (what === 'back') return 'Nothing’s going out.'
       if (what === 'drop') return 'Open the one you mean first.'
       if (rests) return CHANGED
-      yes()
-      return picked.length ? '' : 'You’ve ticked none of them.'
+      yes(letters)
+      return letters.length ? '' : first && picked.length ? isOnlyPressed({ does: doesWhat }) : 'You’ve ticked none of them.'
     },
     ...(cards.every(isOver) && { over: true }), ...(counting.length > 0 && { counts: true }),
-    ...(isAsked && { seen: picked.map(({ print }) => print).join() }),
+    ...(isAsked && { seen: picked.map(({ print }) => print).join() }), ...(isAsked && letters.length > 0 && { sends: letters.map(({ print }) => print).join() }),
   })
   return (
     <>
@@ -293,7 +299,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
           })}
         </ul>
         {counting.length > 0 && <Counting key={counting[0]!.until} cards={counting} now={now} back={() => void does.back()} />}
-        {isAsked && <div className="gap"><Button busy={does.busy} disabled={rests || !picked.length} onClick={yes}>{doesWhat === SENDS ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{doesWhat}{picked.length > 0 && ` ${picked.length}`}</Button><Go className="btn plain" to={['home']}>Not now</Go></div>}
+        {isAsked && <div className="gap"><Button busy={does.busy} disabled={rests || !picked.length} onClick={() => yes()}>{doesWhat === SENDS ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{doesWhat}{picked.length > 0 && ` ${picked.length}`}</Button><Go className="btn plain" to={['home']}>Not now</Go></div>}
       </article>
     </>
   )

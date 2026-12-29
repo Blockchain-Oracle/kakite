@@ -461,7 +461,7 @@ export function useOver() {
     if (!its) return false
     if (fills) {
       const to = saidToGap(fills.its, fills.gap, words)
-      if (to) void fill(fills.made, fills.its, to.words); else if (isSend) aside(createElement(Reply, null, saysOpen(fills.gap))); else return false
+      if (to?.words) void fill(fills.made, fills.its, to.words); else if (to) aside(createElement(Reply, null, to.says)); else if (isSend) aside(createElement(Reply, null, saysOpen(fills.gap))); else return false
       return true
     }
     const { got, asked, was } = its, at = whichOffered(words, namesOf(got).map((says) => ({ says })))

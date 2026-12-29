@@ -1,6 +1,6 @@
 // Something they asked for, from "Thinking" to done: what it's doing now, what's done, its question, and Stop. The same in the black shape and as a page of its own.
 import { asFault } from '@kakite/core/faults'
-import { canUndo, didOf, isOpen, type Job, type Step, type ToJobs } from '@kakite/core/jobs'
+import { becameOf, canUndo, didOf, failedIn, isOpen, type Job, type Step, type ToJobs } from '@kakite/core/jobs'
 import { Check, ChevronLeft, CircleHelp, Clock, ExternalLink, ShieldCheck, Undo2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { useToJobs } from '../data/jobs.ts'
@@ -16,7 +16,7 @@ import { useNote } from './note.tsx'
 import { useInFront, useShape } from './shape-context.ts'
 import { Go, useWhere } from './where.tsx'
 
-/** Of a long one only the last few, so Stop never leaves the screen. */
+/** Of a long one only so many at first, so Stop never leaves the screen. */
 const MOST_SHOWN = 4
 
 /** How it stands, in a few words. The same in a list, beside the shape and in it. */
@@ -26,9 +26,8 @@ export function jobLine(job: Job) {
   if (stands === 'going') return steps.findLast((step) => step.stands === 'doing')?.says ?? 'Thinking'
   if (stands === 'asking') return question?.says ?? (needs ? `It needs ${needs.name}` : 'It has a question')
   if (stands === 'waits' || waitsForYes(job)) return 'It waits for your yes'
-  // What it said then was about the card. This is what became of it.
-  const { card, stands: how } = steps.findLast((step) => step.card) ?? {}
-  if (card && stands === 'done') return how === 'done' ? 'You said yes, and it’s done' : how === 'doing' ? 'Doing it now' : how === 'unsure' ? 'I’m not sure it worked' : 'It didn’t work'
+  // What it said then was about its cards. This is what became of them, and of everything else in it.
+  if (stands === 'done' && steps.some((step) => step.card)) return becameOf(job) ?? says ?? 'Done'
   return says ?? (stands === 'done' ? 'Done' : 'Stopped')
 }
 
@@ -54,12 +53,14 @@ const MARKS: Record<Step['stands'], ReactNode> = {
 }
 
 /** While it goes on, everything it does. Afterwards only what it changed. */
-export function Steps({ job, undo }: { job: Job; undo?: ((step: string) => void) | undefined }) {
-  const did = new Set(didOf(job)), all = job.stands === 'going' ? job.steps : job.steps.filter((step) => did.has(step) || step.warns || (goesOnLater(job) && step.stands === 'waits')), shown = all.slice(-MOST_SHOWN), more = all.length - shown.length, many = job.steps.filter(({ canUndo: can, stands }) => can && stands === 'done').length > 1
+export function Steps({ job, undo, isPage = false }: { job: Job; undo?: ((step: string) => void) | undefined; /** There's room for all of it. */ isPage?: boolean }) {
+  const [isWhole, setIsWhole] = useState(isPage), failed = new Set(failedIn(job)), did = new Set([...didOf(job), ...failed]), all = job.stands === 'going' ? job.steps : job.steps.filter((step) => did.has(step) || step.warns || (goesOnLater(job) && step.stands === 'waits'))
+  // What went wrong is never among the ones that are left out.
+  const last = new Set([...all.filter((step) => failed.has(step)), ...all.filter((step) => !failed.has(step)).toReversed()].slice(0, MOST_SHOWN)), shown = isWhole ? all : all.filter((step) => last.has(step)), more = all.length - shown.length, many = job.steps.filter(({ canUndo: can, stands }) => can && stands === 'done').length > 1
   if (!all.length) return null
   return (
     <ul className="steps">
-      {more > 0 && <li className="before">{more} more before {more === 1 ? 'that' : 'those'}</li>}
+      {more > 0 && <li className="before"><button type="button" onClick={() => setIsWhole(true)}>Show all {all.length}</button></li>}
       {shown.map(({ id, says, stands, app, logo, link, canUndo: can, card, warns }) => (warns ? <Warned key={id} says={says} words={warns} /> : (
         <li key={id} data-stands={stands}>
           {MARKS[stands]}
@@ -141,7 +142,7 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
       <article className="letter" data-lit={stands === 'asking' ? '' : undefined}>
         <h1 dir="auto">{asked}</h1>
         <p className="soft">{dayOf(madeAt)} at {timeOf(madeAt)}</p>
-        <div className="says-so job"><div role="status">{says && <p><b>{says}</b></p>}<Steps job={job} undo={(step) => void does.undo(step)} /><Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />{job.question?.more && <More more={job.question.more} />}</div><Presses job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} /></div>
+        <div className="says-so job"><div role="status">{says && <p><b>{says}</b></p>}<Steps isPage job={job} undo={(step) => void does.undo(step)} /><Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />{job.question?.more && <More more={job.question.more} />}</div><Presses job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} /></div>
       </article>
       {(made.length > 0 || making > 0) && (
         <section className="which made-here">

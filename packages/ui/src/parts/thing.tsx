@@ -1,5 +1,5 @@
-import { AtSign, Check, ChevronRight, Clock, Feather, Send, Signature, StickyNote, Timer, Undo2, Zap } from 'lucide-react'
-import { didOf, type Job } from '@kakite/core/jobs'
+import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, Send, Signature, StickyNote, Timer, Undo2, Zap } from 'lucide-react'
+import { didOf, failedIn, type Job } from '@kakite/core/jobs'
 import { FAULTS } from '@kakite/core/faults'
 import type { Body, Kind } from '@kakite/core/things'
 import type { Mine } from '../data/things.ts'
@@ -59,7 +59,7 @@ export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home'
 
 /** Something they asked for: how it goes, or what came of it. */
 export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }) {
-  const isUndone = didOf(job).length > 0 && didOf(job).every(({ stands }) => stands === 'undone'), Mark = isUndone ? Undo2 : waitsForYes(job) || goesOnLater(job) ? Clock : job.stands === 'done' ? Check : Zap
+  const isUndone = didOf(job).length > 0 && didOf(job).every(({ stands }) => stands === 'undone'), Mark = isUndone ? Undo2 : waitsForYes(job) || goesOnLater(job) ? Clock : job.stands !== 'done' ? Zap : failedIn(job).length ? CircleAlert : Check
   return (
     <Go className="item" to={[place, job.id]}>
       <span className="mark">{job.stands === 'going' ? <span className="spinner" aria-hidden /> : <Mark size={21} aria-hidden />}</span>

@@ -131,7 +131,7 @@
 .steps small { display: inline-block; padding: 0; white-space: nowrap; font-size: 15px; color: var(--quiet); }
 .steps a, .steps button { display: grid; place-items: center; min-width: 40px; height: 40px; flex: none; border-radius: 12px; font-size: 15.5px; font-weight: 600; color: var(--quiet); }
 .steps a:hover, .steps button:hover { background: var(--key); color: var(--on-black); }
-.steps .before { min-height: 30px; font-size: 15.5px; color: var(--quiet); }
+.steps .before button { height: 34px; margin-left: -10px; padding: 0 10px; }
 .steps [data-stands='undone'] > span, .steps [data-stands='no'] > span { color: var(--quiet); }
 .steps [data-stands='undone'] > span { text-decoration: line-through; }
 .says-so.job { display: block; padding: 16px 18px 18px; }
