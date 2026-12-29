@@ -44,17 +44,17 @@ async function allSent(person: string): Promise<Went[]> {
   ].filter(({ words }) => words.trim()).toSorted((a, b) => Number(b.isSure) - Number(a.isSure) || b.at.getTime() - a.at.getTime()).map(({ to, words, isSure }) => ({ to, words, isSure }))
 }
 
-/** With two of them called Maya, and only "Maya" there, nobody knows which one it is. */
-function toThem(all: Went[], around: string) {
+/** With two of them called Maya, and only "Maya" there, nobody knows which one it is. Then neither of the two counts, and what went to one of them never shows in an answer to the other. */
+function toThem(all: Went[], around: string): Went[] {
   const how = all.map((one) => ({ one, as: eachOf(one.to).map((name) => ({ name, is: namedAs(name, around) })) })), sure = how.filter(({ as }) => as.some(({ is }) => is === 'one'))
   if (sure.length) return sure.map(({ one }) => one)
   const maybe = how.filter(({ as }) => as.some(({ is }) => is)), called = [...new Set(maybe.flatMap(({ as }) => as.filter(({ is }) => is).map(({ name }) => bareName(name))))]
-  return called.length === 1 ? maybe.map(({ one }) => one) : []
+  return called.length === 1 ? maybe.map(({ one }) => one) : all.filter((one) => !maybe.some((its) => its.one === one))
 }
 /** The ones to somebody who's named in `around`. Only when there are none, the newest to others: what was meant for one person isn't shown for an answer to another without a reason. */
 export async function sentBefore(person: string, around: string): Promise<Sent[]> {
-  const all = await allSent(person), theirs = toThem(all, around), some: Sent[] = []
-  for (const one of theirs.length ? theirs : all) {
+  const some: Sent[] = []
+  for (const one of toThem(await allSent(person), around)) {
     if (some.length === MOST_BEFORE) break
     if (!some.some(({ words }) => words === one.words) && some.filter(({ to }) => to === one.to).length < MOST_TO_ONE) some.push(one)
   }

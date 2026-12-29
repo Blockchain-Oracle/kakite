@@ -92,9 +92,10 @@ test('it learns how they write to that very person, and only from what they wrot
   assert.deepEqual(await asked('Maya Cole: when?'), ['Hey hey, sure thing!', 'Put in a box.'])
   assert.deepEqual(await asked('From Maya. Are you there?'), ['Hey hey, sure thing!', 'Put in a box.'])
   for (const [name, around, is] of [['Maya Cole', 'Maya Bello: when?', false], ['Maya Cole', 'Ann Cole\nHello', false], ['Maya Cole', 'Hi Maya! You there?', true], ['Maya', 'Maya Bello: when?', true], ['Sam, Maya Cole', 'Maya\nWhen?', true], ['Your landlord', 'your landlord wrote', true], ['Your landlord', 'your sister wrote', false]] as const) assert.equal(isNamed(name, around), is, `${name} in ${around}`)
-  // "Cole" alone can be both of them, so neither is taken for the one.
-  assert.equal((await asked('Cole asks')).length, 3)
+  // "Cole" alone can be both of them, so what went to one never shows in an answer to the other.
+  assert.deepEqual(await asked('Cole asks'), [])
   await wrote(who.id, 'Maya Bello', 'Good evening, Mrs Bello.')
-  assert.equal((await asked('Maya asks')).length, 4)
+  assert.deepEqual(await asked('Maya asks'), ['Dear Mr Cole, thank you.'])
+  assert.equal((await asked('Ada asks')).length, 4, 'nobody of that name: how they write to anybody')
   assert.deepEqual(await asked('Maya Bello asks'), ['Good evening, Mrs Bello.'])
 })

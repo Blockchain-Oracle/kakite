@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { couldBeSend, saidToCard, type Card } from '@kakite/core/cards'
 import { newNote } from '@kakite/core/things'
 import { eq, sql } from 'drizzle-orm'
-import { askAfterLost, cardsOf, keepDrafts, sendDue, type NewCard } from '../src/cards.ts'
+import { askAfterLost, cardsOf, forgetWhatStoodThere, keepDrafts, sendDue, type NewCard } from '../src/cards.ts'
 import { db } from '../src/db/index.ts'
 import { cards } from '../src/db/schema.ts'
 import { asDraft, type Draft } from '../src/drafts.ts'
@@ -181,6 +181,16 @@ test('pressed on their own computer: only that one begins, and only once, howeve
   await mine.do({ do: 'ended', id: card.id, device: 'mac', how: { is: 'no' } })
   assert.equal((await now(card.id)).stands, 'sent', 'and what was sent stays sent')
   await going
+})
+
+test('a day later nothing is kept of what stood in their window, and a yes from before doesn’t count', async () => {
+  const { mine, card } = await waiting({ way: 'here', place: { device: 'mac', holds: 'one' }, more: [{ name: 'Another box', is: 'What Ada wrote there' }] }), other = await waiting({ more: [{ name: 'When', is: 'Friday' }] })
+  await forgetWhatStoodThere(); assert.match(JSON.stringify((await now(card.id)).more), /Ada/)
+  for (const { id } of [card, other.card]) await db().update(cards).set({ stoodAt: new Date(Date.now() - 25 * 3_600_000) }).where(eq(cards.id, id))
+  await forgetWhatStoodThere(); const after = await now(card.id); await forgetWhatStoodThere()
+  assert.doesNotMatch(JSON.stringify(after), /Ada/); assert.match(JSON.stringify(after.more), /Look there first/)
+  assert.deepEqual([(await now(card.id)).n, (await now(other.card.id)).more], [after.n, [{ name: 'When', is: 'Friday' }]])
+  await assert.rejects(mine.do(yes(card)), { code: 'card-changed' })
 })
 
 test('a computer that never answers pressed nothing, and one that stops halfway may have', async () => {

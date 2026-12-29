@@ -96,24 +96,34 @@ export const OTHERS_IN_IT = /attendee|guest|member|shared|collaborat|assignee|re
 /** Whose it is. An app that says this showed the thing as it is, and not only its name and day. */
 const WHOSE_IT_IS = /creat(?:or|ed_?by)|organi[sz]er|owner|author|added_?by|assign|responsible|sender|user/i
 const isSelf = (one: unknown) => typeof one === 'object' && one !== null && (one as { self?: unknown }).self === true
-const othersIn = (seen: Record<string, unknown>[]) => seen.flatMap((one) => Object.entries(one).filter(([key]) => OTHERS_IN_IT.test(key))).flatMap(([, is]) => (Array.isArray(is) ? is.filter((one) => !isSelf(one)) : [is])).filter(isFilled)
-const saysWhose = (seen: Record<string, unknown>[]) => seen.some((one) => Object.keys(one).some((key) => OTHERS_IN_IT.test(key) || WHOSE_IT_IS.test(key)))
+const A_NAME = ['displayName', 'display_name', 'real_name', 'name'], AN_EMAIL = ['email', 'address', 'emailAddress']
+/** Somebody else's: they asked everybody, and they hear of it. */
+const WHO_ASKED = /^(?:organi[sz]er|owner|host)$/i, IS_THEIR_OWN = /^is_?(?:organi[sz]er|owner|host|mine)$/i
+const isSomebody = (one: unknown): boolean => typeof one === 'object' && one !== null && [...A_NAME, ...AN_EMAIL].some((key) => isFilled((one as Record<string, unknown>)[key]))
+const whoAsked = (one: Record<string, unknown>) => (Object.entries(one).some(([key, is]) => IS_THEIR_OWN.test(key) && is === true) ? [] : Object.entries(one).filter(([key, is]) => WHO_ASKED.test(key) && isSomebody(is) && !isSelf(is)).map(([, is]) => is))
+const othersIn = (seen: Record<string, unknown>[]) => seen.flatMap((all) => [...Object.entries(all).filter(([key]) => OTHERS_IN_IT.test(key)).flatMap(([, is]) => (Array.isArray(is) ? is.filter((one) => !isSelf(one)) : [is])), ...whoAsked(all)]).filter(isFilled)
+/** Only a list of who's in it says that there's nobody. Without one, whose it is says that too, as long as the whole of it was read. */
+const saysWhose = (id: unknown, { read, partly }: Read) => [...holders(read, id)].some((one) => Object.keys(one).some((key) => OTHERS_IN_IT.test(key))) || [...holders(read.filter((one) => !partly?.has(one)), id)].some((one) => Object.keys(one).some((key) => WHOSE_IT_IS.test(key)))
 /** It was looked at first, and nobody else is in it. An event with guests tells them all when it moves. An answer that says nothing about people doesn't prove that there are none. */
-function isAlone(id: unknown, read: unknown[]) {
-  if (!isFilled(id)) return true
-  const seen = [...holders(read, id)]
-  return saysWhose(seen) && !othersIn(seen).length
+const isAlone = (id: unknown, had: Read) => !isFilled(id) || (saysWhose(id, had) && !othersIn([...holders(had.read, id)]).length)
+const whoIs = (one: unknown): { name: string; address?: string } | undefined => {
+  if (typeof one !== 'object' || one === null) return typeof one === 'string' && one !== CUT ? { name: one } : undefined
+  const its = { ...(one as Record<string, unknown>), ...((one as { emailAddress?: unknown }).emailAddress as object | undefined) } as Record<string, unknown>, first = (keys: string[]) => keys.map((key) => its[key]).find((is): is is string => typeof is === 'string' && is !== ''), address = first(AN_EMAIL), name = first(A_NAME) ?? address
+  return name === undefined ? undefined : { name, ...(address !== undefined && { address }) }
 }
-const A_NAME = ['displayName', 'display_name', 'real_name', 'name', 'email', 'address']
-const calledOf = (one: unknown) => { if (typeof one !== 'object' || one === null) return typeof one === 'string' && one !== CUT ? one : undefined; const its = one as Record<string, unknown>; return A_NAME.map((key) => its[key]).find((is): is is string => typeof is === 'string' && is !== '') }
+/** Two people can be called the same. Then their addresses tell them apart. */
+function called(others: unknown[]) {
+  const all = others.flatMap((one) => whoIs(one) ?? []), each = all.filter((one, i) => all.findIndex(({ name, address }) => (address ?? name).toLowerCase() === (one.address ?? one.name).toLowerCase()) === i)
+  return each.map(({ name, address }) => (address !== undefined && address !== name && each.filter((one) => one.name === name).length > 1 ? `${name} (${address})` : name))
+}
 /** Stands where an app's answer was too long to keep who is in it. */
 export const CUT = '… and more people'
 /** For a card: who else is in what it changes, moves or takes away. They may be told, and the app's own code for it doesn't say that. */
-export function whosInIt({ changes }: Sorted['inputs'], args: Record<string, unknown>, read: unknown[]): { name: string; is: string }[] {
+export function whosInIt({ changes }: Sorted['inputs'], args: Record<string, unknown>, had: Read): { name: string; is: string }[] {
   const ids = changes.flatMap((one) => [args[one]].flat()).filter(isFilled)
   if (!ids.length) return []
-  const all = ids.map((id) => [...holders(read, id)]), others = all.flatMap(othersIn), called = [...new Set(others.flatMap((one) => calledOf(one) ?? []))], isSure = all.every(saysWhose) && called.length > 0 === others.length > 0 && !others.includes(CUT)
-  return [...(called.length ? [{ name: 'Who’s in it', is: called.join(', ') }] : []), ...(isSure ? [] : [{ name: called.length ? 'And' : 'Who’s in it', is: called.length ? 'More people, who I can’t show here.' : 'I couldn’t see if others are in it. They may be told.' }])]
+  const others = ids.flatMap((id) => othersIn([...holders(had.read, id)])), who = called(others), isSure = ids.every((id) => saysWhose(id, had)) && who.length > 0 === others.length > 0 && !others.includes(CUT)
+  return [...(who.length ? [{ name: 'Who’s in it', is: who.join(', ') }] : []), ...(isSure ? [] : [{ name: who.length ? 'And' : 'Who’s in it', is: who.length ? 'More people, who I can’t show here.' : 'I couldn’t see if others are in it. They may be told.' }])]
 }
 
 const AN_ADDRESS = /^(?:url|uri|link|href|website|webhook|endpoint|domain)$|_(?:url|uri|link)$|(?:Url|Uri|Link)$/i, A_PAGE = /https?:\/\/[^\s"'<>()[\]]+|(?<![\w@./-])(?:www\.[^\s"'<>()[\]]+|(?:[\p{L}\d-]+\.)+\p{L}{2,}(?::\d+)?[/?#][^\s"'<>()[\]]+)/giu
@@ -137,7 +147,8 @@ const NAMES_A_PLACE = /^(?:[a-z][a-z\d+.-]*:|[^\s/?#]+\.[^\s/?#.]+\.?(?:[/?#:]|$
 export const isAddress = (text: string) => NAMES_A_PLACE.test(text.trim())
 
 /** What's known where this happens. */
-export type Around = { /** What came back from their apps in this job. */ read: unknown[]; /** Every word it was given, to see where an address comes from. */ known: string; /** It has read what's private, or what others wrote. */ hasRead: boolean }
+type Read = { /** What came back from their apps in this job. */ read: unknown[]; /** Of these only some fields were asked for. What isn't in there says nothing. */ partly?: Set<unknown> }
+export type Around = Read & { /** Every word it was given, to see where an address comes from. */ known: string; /** It has read what's private, or what others wrote. */ hasRead: boolean }
 /** `card`: it waits for their yes. `theirs`: it's never done for them, only made ready. */
 export type May = 'go' | 'card' | 'theirs'
 export function may({ is, inputs }: Sorted, args: Record<string, unknown>, around: Around): May {
@@ -146,5 +157,5 @@ export function may({ is, inputs }: Sorted, args: Record<string, unknown>, aroun
   if (is === 'reads') return 'go'
   if (is === 'others' || is === 'gone') return 'card'
   const { read } = around
-  return [...inputs.people, ...inputs.to].some((one) => isFilled(args[one])) || inputs.changes.some((one) => !isAlone(args[one], read)) || inputs.place.some((one) => !isOnlyTheirs(args[one], read)) ? 'card' : 'go'
+  return [...inputs.people, ...inputs.to].some((one) => isFilled(args[one])) || inputs.changes.some((one) => !isAlone(args[one], around)) || inputs.place.some((one) => !isOnlyTheirs(args[one], read)) ? 'card' : 'go'
 }

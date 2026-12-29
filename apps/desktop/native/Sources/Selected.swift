@@ -60,7 +60,7 @@ extension Selected {
 
 private func isBlank(_ words: String) -> Bool { words.allSatisfy(\.isWhitespace) }
 
-private func ask(_ element: AXUIElement, _ name: String, about what: CFTypeRef) -> CFTypeRef? {
+func ask(_ element: AXUIElement, _ name: String, about what: CFTypeRef) -> CFTypeRef? {
   var answer: CFTypeRef?
   return AXUIElementCopyParameterizedAttributeValue(element, name as CFString, what, &answer) == .success ? answer : nil
 }

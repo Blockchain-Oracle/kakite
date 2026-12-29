@@ -65,7 +65,24 @@ private let terminals: Set<String> = ["com.apple.Terminal", "com.googlecode.iter
 private func isTerminal(_ place: Place) -> Bool { terminals.contains(NSRunningApplication(processIdentifier: place.app)?.bundleIdentifier ?? "") || place.label.hasPrefix("Terminal ") }
 
 /// Only touched on `line`.
-nonisolated(unsafe) private var lastPage: (which: String, place: Place, before: Inside, after: Inside)?
+nonisolated(unsafe) private var lastPage: (which: String, place: Place, before: Inside, after: Inside, drawn: [Drawn]?)?
+
+/// Of a longer one it isn't looked at.
+private let longestLooks = 20_000
+/// What they can change without a word being different. The Mac's own marks under a word it doesn't know come by themselves, so those don't count.
+private let drawn = ["AXFont", "AXForegroundColor", "AXBackgroundColor", "AXUnderline", "AXStrikethrough", "AXSuperscript"].map { NSAttributedString.Key(rawValue: $0) }
+/// How it looks, as far as the app says: from where to where, and what.
+private struct Drawn: Equatable { let key: NSAttributedString.Key, at: NSRange, look: NSObject }
+private func howDrawn(_ box: AXUIElement?) -> [Drawn]? {
+  guard let box, let count = read(box, kAXNumberOfCharactersAttribute) as? Int, count > 0, count <= longestLooks else { return nil }
+  var all = CFRange(location: 0, length: count)
+  guard let range = AXValueCreate(.cfRange, &all), let text = ask(box, kAXAttributedStringForRangeParameterizedAttribute, about: range) as? NSAttributedString else { return nil }
+  return drawn.flatMap { key in
+    var its: [Drawn] = []
+    text.enumerateAttribute(key, in: NSRange(location: 0, length: text.length)) { value, at, _ in if let value = value as? NSObject { its.append(Drawn(key: key, at: at, look: value)) } }
+    return its
+  }
+}
 
 /// Every line of it is in there once more than before.
 func isPageIn(_ lines: [String], from before: Inside, to now: Inside) -> Change {
@@ -125,7 +142,8 @@ func putPage(_ page: Page) -> PageIn {
       line.sync {
         // Looked at again: a new document often gets its name from its first line.
         lastPut = nil
-        lastPage = (page.which, place(in: app), before, after)
+        let there = place(in: app)
+        lastPage = (page.which, there, before, after, howDrawn(there.focused))
       }
     }
     return it
@@ -156,13 +174,16 @@ func takePageOut(_ asked: ToPageOut) -> PageOut {
     guard onMain({ inFront()?.processIdentifier }) == page.place.app, let keyZ = onMain({ keyCode(for: "z") }) else { return .elsewhere }
     let now = line.sync { place(in: page.place.app) }
     guard isSame(now.window, page.place.window), isSame(now.focused, page.place.focused), isKeyboardTheirs() else { return .elsewhere }
-    guard line.sync(execute: { inside(now.focused) == page.after }) else { return .changed }
+    guard line.sync(execute: { inside(now.focused) == page.after && (page.drawn == nil || howDrawn(now.focused) == page.drawn) }) else { return .changed }
     line.sync { lastPage = nil }
     guard press(keyZ, with: .maskCommand) else { return .changed }
     for _ in 0..<looks {
       Thread.sleep(forTimeInterval: lookEvery)
       if let text = line.sync(execute: { inside(now.focused).text }), letters(text) == letters(page.before.text ?? "") { return .isOut }
     }
-    return line.sync { inside(now.focused) == page.after } ? .changed : .partly
+    guard line.sync(execute: { inside(now.focused) == page.after }) else { return .partly }
+    // Not a word of it went, so it was something else that was taken back: a colour, or a word made bold. They get that again.
+    if onMain({ inFront()?.processIdentifier }) == page.place.app { _ = press(keyZ, with: [.maskCommand, .maskShift]) }
+    return .changed
   }
 }

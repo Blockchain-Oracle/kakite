@@ -122,12 +122,12 @@ test('Undo takes away what was made, and only that', async () => {
 test('what their computer did, it puts back itself, and nobody has to think about it', async () => {
   const { thinks, heard } = pretend(TASKS), { mine, id } = await asks('Dark please')
   thinks.push(() => [call('here_dark', { on: true })], () => [says('It’s dark.')])
-  const does = async (undo?: Extract<ToJobs, { do: 'did' }>['undo']) => { const { shows: { wants } } = await until(id, ({ shows }) => Boolean(shows.wants)); await mine.do({ do: 'begin', id, call: wants!.call }); return mine.do({ do: 'did', id, call: wants!.call, said: 'ok', worked: true, ...(undo && { undo }) }) }
+  const does = async (undo?: Extract<ToJobs, { do: 'did' }>['undo']) => { const { shows: { wants } } = await until(id, ({ shows }) => Boolean(shows.wants)); await mine.do({ do: 'begin', id, call: wants!.call }); return mine.do({ do: 'did', id, call: wants!.call, said: undo ? 'Everything is dark' : 'Mail is back. Notes was moved since, so I left it', worked: true, ...(undo && { undo }) }) }
   await does({ does: 'dark', with: { on: false } })
   await over(id)
   await mine.do({ do: 'undo', id })
   const [now] = await does() as [Job]
-  assert.deepEqual([now.stands, now.says, now.steps.map(({ stands }) => stands), heard.length], ['done', 'It’s as it was.', ['undone'], 2])
+  assert.deepEqual([now.stands, now.says, now.steps.map(({ stands }) => stands), heard.length], ['done', 'Mail is back. Notes was moved since, so I left it.', ['undone'], 2])
 })
 
 test('stopped while their computer is at it: how it ended is still told, also when nobody says', async () => {

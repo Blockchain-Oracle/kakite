@@ -252,7 +252,7 @@ func quit(_ name: String) -> Quit {
 struct ToBeside: Decodable { let apps: [String], which: String }
 struct Beside: Encodable { var done: [String] = [], why: String?, name: String? }
 struct ToBefore: Decodable { let which: String? }
-/// `left`: they were moved since, so they stay where they are.
+/// `left`: they were moved since, by hand or for another request, so they stay where they are.
 struct AsBefore: Encodable { var done: [String] = [], left: [String] = [] }
 private struct Moved { let window: AXUIElement, was: CGRect, app: String; var put = CGRect.zero }
 private let mostBefore = 10
@@ -304,8 +304,10 @@ func asBefore(_ asked: ToBefore) -> AsBefore {
   moving.sync {
     guard let at = asked.which.map({ which in before.lastIndex { $0.which == which } }) ?? before.indices.last else { return AsBefore() }
     var it = AsBefore()
-    for one in before.remove(at: at).all {
-      guard let now = frame(of: one.window), abs(now.minX - one.put.minX) < nearlyThere, abs(now.minY - one.put.minY) < nearlyThere, abs(now.width - one.put.width) < nearlyThere, abs(now.height - one.put.height) < nearlyThere else {
+    let mine = before.remove(at: at).all, later = before[at...].flatMap(\.all)
+    for one in mine {
+      // A later request can have put it on the very same spot, and then it only looks as if nobody moved it.
+      guard !later.contains(where: { isSame($0.window, one.window) }), let now = frame(of: one.window), abs(now.minX - one.put.minX) < nearlyThere, abs(now.minY - one.put.minY) < nearlyThere, abs(now.width - one.put.width) < nearlyThere, abs(now.height - one.put.height) < nearlyThere else {
         it.left.append(one.app)
         continue
       }

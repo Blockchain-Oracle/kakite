@@ -132,11 +132,16 @@ test('who gets it, and who is in what it changes, stands on the card, whoever it
   assert.deepEqual(readers('Cole, Maya <maya@a.com>, sam@c.com and all of us'), [['Cole, Maya', 'maya@a.com'], ['sam@c.com', undefined], ['and all of us', undefined]])
   assert.deepEqual(readers(['maya@a.com sam@c.com']), [['maya@a.com', undefined], ['sam@c.com', undefined]])
   const inputs = { people: [], place: [], changes: ['event_id'], to: [], about: [], words: [] }, args = { event_id: 'e1' }
-  const seen = (event: object) => { const read = [JSON.parse(forBrain({ items: [event] }, {})) as unknown]; return [decides({ is: 'mine', inputs }, args, { read, known: '', hasRead: true }), whosInIt(inputs, args, read).map(({ is }) => is).join(' | ')] }
+  const seen = (event: object, isPartly = false) => { const read = [JSON.parse(forBrain({ items: [event] }, {})) as unknown]; const around = { read, known: '', hasRead: true, ...(isPartly && { partly: new Set(read) }) }; return [decides({ is: 'mine', inputs }, args, around), whosInIt(inputs, args, around).map(({ is }) => is).join(' | ')] }
   assert.deepEqual(seen({ id: 'e1', summary: 'Dentist', organizer: { self: true } }), ['go', ''])
   assert.deepEqual(seen({ id: 'e1', title: 'Team', members: [] }), ['go', ''])
   assert.deepEqual(seen({ id: 'e1', summary: 'Dinner' }), ['card', 'I couldn’t see if others are in it. They may be told.'], 'it only said its name')
   assert.deepEqual(seen({ id: 'e1', summary: 'Dinner', attendees: [{ email: 'me@a.com', self: true }, { displayName: 'Maya', email: 'maya@a.com' }, { email: 'tom@b.com' }] }), ['card', 'Maya, tom@b.com'])
+  assert.deepEqual(seen({ id: 'e1', organizer: { self: true } }, true)[0], 'card', 'only some of it was asked for, so nobody being in there says nothing')
+  assert.deepEqual(seen({ id: 'e1', attendees: [] }, true), ['go', ''])
+  assert.deepEqual(seen({ id: 'e1', summary: 'Dinner', organizer: { email: 'maya@a.com', displayName: 'Maya' } }), ['card', 'Maya'], 'somebody else asked everybody')
+  assert.deepEqual(seen({ id: 'e1', isOrganizer: true, organizer: { emailAddress: { name: 'Kemi', address: 'me@a.com' } }, attendees: [] }), ['go', ''])
+  assert.deepEqual(seen({ id: 'e1', attendees: [{ displayName: 'Maya', email: 'maya@a.com' }, { displayName: 'Maya', email: 'maya@b.com' }, { displayName: 'Tom', email: 'tom@b.com' }] })[1], 'Maya (maya@a.com), Maya (maya@b.com), Tom')
   const many = Array.from({ length: 900 }, (_, i) => ({ email: `somebody-with-a-long-name-${i}@example.com` })), [is, who] = seen({ id: 'e1', organizer: { self: true }, description: 'x'.repeat(30_000), attendees: many })
   assert.equal(is, 'card')
   assert.match(who!, /More people|I couldn’t see|more$/, 'too many to keep isn’t nobody')

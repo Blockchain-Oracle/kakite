@@ -118,6 +118,13 @@ function withOurFiles(action: Action, carries: boolean): Action {
 const argsOf = ({ arguments: said }: Call): Record<string, unknown> => { try { return (typeof said === 'string' ? JSON.parse(said) : said) ?? {} } catch { return {} } }
 /** What came back from their apps in this job, as data again. */
 const readIn = (heard: Item[]) => heard.flatMap(({ type, output }) => { if (type !== 'function_call_output' || typeof output !== 'string') return []; try { return [JSON.parse(output) as unknown] } catch { return [] } })
+/** Asked for some fields only. This list only makes it more careful. */
+const ONLY_SOME = /^(?:(?:response|return|include)_?)?(?:fields?|select|projection|mask|columns|properties|attributes)$/i
+function readHow(heard: Item[]) {
+  const narrow = new Set(heard.filter(isCall).filter((call) => Object.entries(argsOf(call)).some(([name, is]) => ONLY_SOME.test(name) && isFilled(is))).map(({ call_id: id }) => id))
+  const all = heard.flatMap((item) => readIn([item]).map((read) => ({ read, isNarrow: narrow.has(String(item.call_id)) })))
+  return { read: all.map(({ read }) => read), partly: new Set(all.filter(({ isNarrow }) => isNarrow).map(({ read }) => read)) }
+}
 /** The words of something that was said. A picture beside them has none. */
 const wordsOf = ({ content }: Item) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((part: { text?: string }) => part.text ?? '').join('\n') : '')
 /** What they said when they were asked something. */
@@ -359,7 +366,8 @@ class Working {
   /** It has read something that isn't from them. A page on the web counts too: anybody can have written that. */
   private get hasRead() { return this.row.readOthers || this.heard.some(({ type }) => type === 'web_search_call') }
   private around(): Around {
-    return { read: readIn(this.heard), hasRead: this.hasRead, known: [...givenIn(this.heard), ...this.row.steps.flatMap(({ link }) => link ?? [])].join('\n') }
+    const { read, partly } = readHow(this.heard)
+    return { read, partly, hasRead: this.hasRead, known: [...givenIn(this.heard), ...this.row.steps.flatMap(({ link }) => link ?? [])].join('\n') }
   }
   /** It has read what others wrote, and now there's an address in its words that nobody gave. */
   private isStrange(words: string) { const { known, hasRead } = this.around(); return hasRead && pagesIn(words).some((page) => !isGiven(page, known)) }
@@ -391,7 +399,7 @@ class Working {
     if (open) return back({ did_not_work: open })
     if (way === 'card') { await this.card(call, args, plan, shown, allows === 'always', read, all); return true }
     if (allows === 'ask') {
-      const theySay = await this.mayI(call, `Shall I do this in ${at.name}? ${says}`, 'Do it', [...whosInIt(kind.inputs, args, this.around().read), ...detailsOf(this.filled(args), [], this.row.from.zone, read, this.codes)])
+      const theySay = await this.mayI(call, `Shall I do this in ${at.name}? ${says}`, 'Do it', [...whosInIt(kind.inputs, args, this.around()), ...detailsOf(this.filled(args), [], this.row.from.zone, read, this.codes)])
       if (theySay === 'asked') return false
       if (theySay === 'no') return true
     }
@@ -437,7 +445,7 @@ class Working {
     const goes = isAlways && !gaps.length && !this.hasRead && !isMadeUp(raw, this.around()), counts = goes && !this.row.from.signed
     const card = newCard(this.row.owner, 0, {
       id, group: this.row.id, way: 'app', does: isSending ? 'Send' : 'Do it', app: at.name, ...(at.hasTwin && { account: at.label }), to: readersOf(args, inputs.to.length ? inputs.to : inputs.people, said, appsIn(this.heard), this.codes), ...(aboutIn && { about: String(realIn(args[aboutIn], this.codes)) }),
-      more: [...whosInIt(inputs, raw, this.around().read), ...detailsOf(args, [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])], this.row.from.zone, read, this.codes)],
+      more: [...whosInIt(inputs, raw, this.around()), ...detailsOf(args, [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])], this.row.from.zone, read, this.codes)],
       words, ...(answers.length > 1 && !goes && { answers }), place: { action: call.name, kind: is === 'mine' ? 'others' : is, args: this.real(raw), at: at.id, as: at.as, ...(!at.isOwn && { logo: at.app }), ...(goes && { always: true, ...(this.row.from.signed && { signed: this.row.from.signed }) }), ...(wordsIn ? { words: wordsIn } : { fixed: true }) },
     })
     await this.step(call.call_id, { ...shown, stands: 'waits', card: id }, this.hear(answer(call, goes ? { goes_by_itself: true, note: 'It has NOT happened yet. They always allow this, so it goes in a few seconds, unless they stop it.' } : { waiting_for_their_yes: true, note: 'It has NOT happened. They see it on a card.', ...(gaps.length && { still_open: gaps, and: 'They fill that in on the card, or leave it out. It can’t go before.' }) })), { also: ({ tx, next }) => tx.insert(cards).values({ ...card, n: next(), ...(counts && { stands: 'counting' as const, leavesAt: new Date(Date.now() + LEAVES_AFTER_MS), tries: 1 }) }) })

@@ -196,10 +196,11 @@ async function stop({ tx, next, write }: Turn, row: Row, person: string) {
 function putBackThere(row: Row, taken: string, worked: boolean, said: string): Change {
   const undoing = row.undoing.filter((id) => id !== taken), isAll = row.stands === 'going' && !undoing.length && !row.saidSince.length, [its] = row.steps.filter(({ id }) => id === taken)
   const steps = row.steps.filter(({ id }) => id !== `${UNDO_CALL}${taken}`).map((step) => (step.id === taken && worked ? { ...step, stands: 'undone' as const, canUndo: false } : step))
-  const says = isAll ? (worked ? IS_BACK : `I couldn’t put it back. ${said}`) : row.stands === 'stopped' ? stoppedSays(steps) : undefined
+  // Its own words say it best: one of two windows can have been moved since, and that one stays.
+  const says = isAll ? (worked ? `${said || 'It’s back'}.` : `I couldn’t put it back. ${said}`) : row.stands === 'stopped' ? stoppedSays(steps) : undefined
   return {
     undoing, steps, ...FREE, shows: { ...without(row.shows, 'wants'), ...(says && { says }) }, ...(isAll && { stands: endsAs(row) }),
-    heard: [...row.heard, ...(isAll ? notDone(openCalls(row.heard), THEY_STOPPED) : []), { role: 'developer', content: `They pressed Undo, and "${its?.says ?? 'that'}" ${worked ? 'is back to how it was' : `could not be put back: ${said}`}.` }],
+    heard: [...row.heard, ...(isAll ? notDone(openCalls(row.heard), THEY_STOPPED) : []), { role: 'developer', content: `They pressed Undo, and "${its?.says ?? 'that'}" ${worked ? `was put back: ${said}` : `could not be put back: ${said}`}.` }],
   }
 }
 /** Putting something back on a device is a step of its own, and only as long as it goes on. */

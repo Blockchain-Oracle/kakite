@@ -72,8 +72,14 @@ async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Prom
 
 /** What else stood in a window on their computer was only there for them to look at before the yes. Others may have written it, so it goes with the card's end. */
 const onlyTheirs = sql`case when ${cards.way} = ${HERE} then '[]'::jsonb else ${cards.more} end`
-/** The same for one they threw away. For a day it can still come back as it was. */
-export const forgetWhatStoodThere = () => db().update(cards).set({ more: [] }).where(and(eq(cards.way, HERE), eq(cards.stands, 'gone'), sql`${cards.stoodAt} < now() - interval '1 day'`))
+const A_DAY_ON: Detail[] = [{ name: 'Also there', is: 'This is from another day, so I don’t keep what else stood there. Look there first.' }]
+/** The same for every other one, a day later: thrown away, waiting, or nobody knows how it went. A yes from before that doesn't count any more, because they'd say it to something they can't see. */
+export async function forgetWhatStoodThere() {
+  const old = await db().select({ id: cards.id }).from(cards).where(and(eq(cards.way, HERE), inArray(cards.stands, [...WAITS, 'gone', 'unsure']), sql`${cards.more} not in ('[]'::jsonb, ${JSON.stringify(A_DAY_ON)}::jsonb)`, sql`${cards.stoodAt} < now() - interval '1 day'`)).limit(MOST_OLD)
+  for (const { id } of old) await itsTurn(id, async ({ of, write }) => { const row = await of(id); if (row.stands !== 'counting' && row.stands !== 'sending') await write(id, { more: A_DAY_ON, print: printOf({ ...row, more: A_DAY_ON }) }) })
+}
+/** Each time it looks. */
+const MOST_OLD = 200
 
 /** What they saw when they looked themselves. */
 const FOUND = { 'there': 'sent', 'not there': 'waiting', 'whatever': 'left' } as const

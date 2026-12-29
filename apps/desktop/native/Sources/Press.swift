@@ -19,6 +19,8 @@ private let staysAwake: TimeInterval = 5 * 60
 private let strip: CGFloat = 160
 /// What fills this much of a window is a page they're writing, and not a message.
 private let wholePage: CGFloat = 0.4, mostBoxes = 6
+/// So many steps out from a box, for what belongs to it.
+private let mostAround = 8
 /// From asking for a press to the press. Longer, and this Mac slept in between.
 private let staysTrue: TimeInterval = 20
 
@@ -231,6 +233,8 @@ private struct Ready {
   let beside: [(box: AXUIElement, words: String)]
   /// What stood in every box, and how each choice stood. An empty box was on no card, so whatever comes into one since then, nobody has said yes to.
   let filledIn: [String]
+  /// What stood beside the other boxes.
+  let rows: [String]
   /// Whose chat it is, as it stands on top of it. A list beside it says "Dad" too, and still says it when another chat is open.
   let to: Marked?
   /// Or as the window itself is called.
@@ -253,9 +257,23 @@ private func filledIn(_ all: [Seen]) -> [String] {
     return one.kind.map(choices.contains) == true ? one.now.map { "\(one.words.trimmed): \($0)" } : nil
   }
 }
-private func hasMore(_ all: [Seen], than before: [String]) -> Bool {
+/// A name put into "Cc" becomes a button beside that box, and the box is empty again. So this is what stands with each of the other boxes, in the smallest low strip that has something in it. Not with ours: there it's only smileys.
+private func besideBoxes(_ all: [Seen], but ours: [AXUIElement]) -> [String] {
+  let words = all.filter { $0.kind != "box" && !$0.words.trimmed.isEmpty && $0.frame != nil }
+  return all.filter { one in one.kind == "box" && !ours.contains { its in one.parts.first.map { isSame($0.element, its) } ?? false } }.flatMap { box -> [String] in
+    var now = box.parts.first.flatMap { part(kAXParentAttribute, of: $0.element) }
+    for _ in 0..<mostAround {
+      guard let here = now, let its = frame(of: here), its.height <= strip else { return [] }
+      let there = words.filter { $0.frame.map { its.contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false }
+      if !there.isEmpty { return there.map(\.words.trimmed) }
+      now = part(kAXParentAttribute, of: here)
+    }
+    return []
+  }
+}
+private func hasMore(_ all: [String], than before: [String]) -> Bool {
   var left = before
-  return filledIn(all).contains { now in
+  return all.contains { now in
     guard let at = left.firstIndex(where: { isSameText($0, now) }) else { return true }
     left.remove(at: at)
     return false
@@ -350,7 +368,7 @@ func holdReady(_ asked: ToHold) -> Holding {
       app: place.app, window: window, title: title,
       button: button.map { Marked(element: $0, name: whole($0), words: seen[asked.piece].words.trimmed, at: there(seen[asked.piece].frame)) },
       boxes: boxes.map { ($0.box, $0.words, $0.now, times($0.words, among: all)) }, beside: written.filter { one in !isOurs(one.box, one.words) && !boxes.contains { isSame($0.box, one.box) } }.map { ($0.box, $0.words) },
-      filledIn: filledIn(all), to: to, titled: titled, site: site, around: to == nil && titled == nil ? around(all, low.flatMap(frame(of:))) : [])
+      filledIn: filledIn(all), rows: besideBoxes(all, but: boxes.map(\.box)), to: to, titled: titled, site: site, around: to == nil && titled == nil ? around(all, low.flatMap(frame(of:))) : [])
     ready = ready.filter { $0.id != asked.id }.suffix(mostHeld - 1) + [(asked.id, it)]
     filled = []
     let isRow = to != nil && over?.1 == .row
@@ -397,7 +415,7 @@ private func stands(_ it: Ready, by never: Never) -> Stands {
     let isEmpty = bare(inside(box).text ?? "").isEmpty
     return isEmpty && times(words, among: all) > before ? .there : .changed
   }
-  if it.beside.contains(where: { !isSameText(inside($0.box).text ?? "", $0.words) }) || hasMore(all, than: it.filledIn) { return .changed }
+  if it.beside.contains(where: { !isSameText(inside($0.box).text ?? "", $0.words) }) || hasMore(filledIn(all), than: it.filledIn) || hasMore(besideBoxes(all, but: it.boxes.map(\.box)), than: it.rows) { return .changed }
   // Looked at last: what they pressed themselves changes the page too.
   if it.to == nil, it.titled == nil, !it.around.isSubset(of: around(all, nil)) { return .another }
   guard let button = it.button else { return .ready }
@@ -434,7 +452,7 @@ private func swap(_ it: Ready, _ old: String, to new: String) -> Ready? {
   if let was = filledIn.firstIndex(where: { isSameText($0, boxes[at].now) }) { filledIn[was] = new }
   boxes[at].words = new
   boxes[at].now = new
-  return Ready(app: it.app, window: it.window, title: it.title, button: it.button, boxes: boxes, beside: it.beside, filledIn: filledIn, to: it.to, titled: it.titled, site: it.site, around: it.around)
+  return Ready(app: it.app, window: it.window, title: it.title, button: it.button, boxes: boxes, beside: it.beside, filledIn: filledIn, rows: it.rows, to: it.to, titled: it.titled, site: it.site, around: it.around)
 }
 
 /// Once, and never again for the same yes: whatever happens, it isn't held any more afterwards.
