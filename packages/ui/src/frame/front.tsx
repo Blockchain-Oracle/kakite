@@ -24,8 +24,8 @@ type Show = (answer: ReactNode) => void
 /** What they mean by it, if it's about something that waits. Read from signing it may be a little different from the exact words. */
 export const saidAbout = (words: string, signed: Signed | undefined, isOver: boolean) => { const exactly = saidToCard(words); return { what: exactly ?? (signed && !isOver ? saidToCard(words, true) : undefined), exactly: Boolean(exactly) } }
 
-/** `at`: where they are. A yes only counts there. `say`: puts something on the shape, or takes it away. */
-export function useFront({ front, at, say, keep }: { front: RefObject<InFront | undefined>; at: string; say: Show; keep: Keep }) {
+/** `at`: where they are. A yes only counts there. `say`: puts something on the shape, or takes it away. `aside`: the same about what's in front of them, and that stays where it is. */
+export function useFront({ front, at, say, aside = say, keep }: { front: RefObject<InFront | undefined>; at: string; say: Show; aside?: Show; keep: Keep }) {
   const client = useQueryClient(), save = useSave(), tell = useNote(), here = useRef(at)
   useEffect(() => { here.current = at }, [at])
 
@@ -34,18 +34,18 @@ export function useFront({ front, at, say, keep }: { front: RefObject<InFront | 
   /** A signed yes that's being read again. They began to say something else: then nothing goes out by itself. */
   const surely = useRef<object>(undefined), tookBack = useRef(false), notYet = () => { surely.current = undefined }
   /** Taken for a yes or a no. It may still have been a sentence of its own, so that's one press away. */
-  const orKeep = (says: string, words: string, signed: Signed | undefined) => <Reply done={() => say(null)} more={signed && <div className="gap"><button type="button" className="dark" onClick={() => void keep(words, { signed, wants: 'words' })}>Keep “{shortly(words)}”</button></div>}>{says}</Reply>
+  const orKeep = (says: string, words: string, signed: Signed | undefined) => <Reply done={() => aside(null)} more={signed && <div className="gap"><button type="button" className="dark" onClick={() => void keep(words, { signed, wants: 'words' })}>Keep “{shortly(words)}”</button></div>}>{says}</Reply>
 
   /** With something in front of them that waits, these few words are about that and nothing else. */
   const makeSure = async (words: string, signed: Signed, seen: string, show: Show) => {
-    const mine = (surely.current = {}), from = here.current, close = () => { notYet(); say(null) }
+    const mine = (surely.current = {}), from = here.current, close = () => { notYet(); aside(null) }
     // Kept at once, like everything they sign. If they walk away now, or sign the next thing, it's still there. Only a clear yes or no takes it away.
     const note = newNote(words), saving = save(note).catch(() => {}), drop = () => { notYet(); void saving.then(() => save(asDeleted(note))).catch(() => {}) }
-    const no = () => { drop(); say(orKeep('Nothing went out.', words, signed)) }, kept = () => { drop(); void keep(words, { signed, wants: 'words' }) }
+    const no = () => { drop(); aside(orKeep('Nothing went out.', words, signed)) }, kept = () => { drop(); void keep(words, { signed, wants: 'words' }) }
     const yes = () => {
       drop()
       const says = front.current?.seen === seen ? front.current.said('send') : 'It changed meanwhile. Look at it once more.'
-      say(says ? <Reply done={() => say(null)}>{says}</Reply> : null)
+      aside(says ? <Reply done={() => aside(null)}>{says}</Reply> : null)
     }
     const ask = (isLooking: boolean) => show(
       <Reply small={words} done={close} more={<>{isLooking && <p className="fine">I’m making sure. About 15 seconds.</p>}<div className="gap"><button type="button" className="dark white" onClick={yes}>Send it</button><button type="button" className="dark" onClick={no}>No</button><button type="button" className="dark" onClick={kept}>Keep these words</button></div></>}>Did you sign “send”?</Reply>,

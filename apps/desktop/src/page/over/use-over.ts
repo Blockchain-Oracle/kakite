@@ -85,9 +85,13 @@ export function useOver() {
   const meanwhile = (says: string, more: Partial<Line> = {}) => { if (cameraNow().yes) show({ is: 'signing', stays: true, under: { is: 'line', says, next, ...more } }); else line(says, more) }
   /** The camera is there already, under what it says. */
   const hang = (what: ReactNode) => { if (!what) return next(); show(cameraNow().yes ? { is: 'signing', stays: true, under: { is: 'says', what } } : { is: 'says', what }) }
+  /** What hangs there stays, with this under it, or with nothing. A card that counts down can't go out of sight: "Take it back" is on it. */
+  const hung = useRef<Says>(undefined)
+  useEffect(() => { hung.current = now.is === 'says' ? now : 'under' in now && now.under?.is === 'says' ? now.under : undefined }, [now])
+  const aside = (more: ReactNode) => { const its = hung.current; if (!its) return hang(more); const what: Says = { is: 'says', what: its.what, more }; show(cameraNow().yes ? { is: 'signing', stays: true, under: what } : what) }
   /** The card or the job that hangs there, or a page of ours they went on to from there. */
   const front = useRef<InFront>(undefined), inFront = useCallback((what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }, [])
-  const toFront = useFront({ front, at: 'over', say: hang, keep: (words, how = {}) => take(words, how) }), { theJob } = toFront
+  const toFront = useFront({ front, at: 'over', say: hang, aside, keep: (words, how = {}) => take(words, how) }), { theJob } = toFront
   /** Those that were asked for in here. They go on beside the resting shape. */
   const [begun, setBegun] = useState<string[]>([])
   const password = () => line('I don’t write or read passwords', { mark: 'lock', next: away })
@@ -223,7 +227,7 @@ export function useOver() {
   const take = async (words: string, { typed = false, signed, wants, about: this_ = about, sees }: { typed?: boolean; signed?: Signed | undefined; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick' } = {}) => {
     toFront.notYet()
     // "Send" is for the card that hangs there, and "stop" for the job.
-    if (!wants && !sees && toFront.toWhatWaits(words, signed, hang)) return
+    if (!wants && !sees && toFront.toWhatWaits(words, signed, aside)) return
     const job = toFront.forJob(), mine = show({ is: 'writing', words }), note = newNote(words), isRound = glass.current?.is === 'round'
     // They never drew round anything, or it wasn't about that.
     if (glass.current?.is === 'pen' || (wants === 'words' && isRound)) clearGlass()

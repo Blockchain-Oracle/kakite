@@ -72,7 +72,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
         </>
       )}
       {now.is === 'answer' && <><Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} /><div className="to-type"><button type="button" onClick={() => type(now)}>Ask me more</button></div></>}
-      {now.is === 'says' && <Hung what={now.what} job={job} away={away}><div className="to-type"><button type="button" onClick={() => type(now)}>{job?.stands === 'asking' ? 'Type an answer' : 'Type something about it'}</button></div></Hung>}
+      {now.is === 'says' && <Hung what={<>{now.what}{now.more}</>} job={job} away={away}><div className="to-type"><button type="button" onClick={() => type(now)}>{job?.stands === 'asking' ? 'Type an answer' : 'Type something about it'}</button></div></Hung>}
       {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} answer={now.about && (() => answerInstead(now.made, now.asked, now.about!))} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
       {now.is === 'writing' && <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line lit">{now.words}</span>{now.looksAt && <span className="looks"><Eye size={18} aria-hidden />Looking at {now.looksAt}</span>}</p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
@@ -109,7 +109,7 @@ function usePasses(ms: number, then: () => void) {
 }
 
 /** The last thing, over the camera or the line to type in. It doesn't go by itself then: that would take what's under it along. */
-const Under = (it: (Answer | Line | Says) & { wipe: (() => void) | undefined }) => (it.is === 'says' ? it.what : it.is === 'answer' ? <Answered {...it} /> : <OneLine {...it} isStill />)
+const Under = (it: (Answer | Line | Says) & { wipe: (() => void) | undefined }) => (it.is === 'says' ? <>{it.what}{it.more}</> : it.is === 'answer' ? <Answered {...it} /> : <OneLine {...it} isStill />)
 
 /** More letters than this, buttons too, and the buttons go under the words. */
 const IN_A_ROW = 52
