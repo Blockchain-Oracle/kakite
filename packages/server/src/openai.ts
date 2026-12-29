@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { env } from './env.ts'
 
 /** Dollars for a million tokens. From developers.openai.com/api/docs/pricing, 29 December 2026. */
-const PRICES = {
+export const PRICES = {
   'gpt-6.2-sol': { read: 2, readAgain: 0.1, written: 10 },
   'gpt-6.1-terra': { read: 1, readAgain: 0.05, written: 5 },
   'gpt-6-luna': { read: 0.1, readAgain: 0.01, written: 0.5 },

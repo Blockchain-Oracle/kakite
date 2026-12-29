@@ -12,6 +12,8 @@ scripts/db.sh
 node scripts/hands.mjs
 export DATABASE_URL="postgres://kakite@127.0.0.1:${KAKITE_DB_PORT:-5477}/kakite"
 export AUTH_SECRET=${AUTH_SECRET:-only-for-this-computer-and-nowhere-else} LIVE_SECRET=${LIVE_SECRET:-only-for-this-computer} KEY_SECRET=${KEY_SECRET:-only-for-this-computer-too}
+# No question of ours is paid for while we build: OpenAI's answers come from .data/openai.
+export NODE_OPTIONS="--import file://$PWD/scripts/kept-openai.mjs ${NODE_OPTIONS:-}"
 # Where apps/desktop/release.sh puts what it made, to try the download and an update here.
 export DOWNLOADS=${DOWNLOADS:-$PWD/apps/desktop/dist/give}
 # Whatever is signed here is one of our own tests: its own key, its own hours, and it stops first.
