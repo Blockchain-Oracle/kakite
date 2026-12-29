@@ -4,6 +4,8 @@ directories: { output: dist/release }
 artifactName: Kakite-${version}.${ext}
 # Who gets which version is said by our own server, in packages/server/src/mac-app.ts.
 publish: null
+# Between signing and packing, so what's packed has Apple's answer in it.
+afterSign: build/apple.mjs
 mac:
   target: [dmg, zip]
 # The page /get/next draws this very window. What changes here changes there.
