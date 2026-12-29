@@ -26,7 +26,7 @@ import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
 import type { Selecting } from './about.tsx'
 import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
-import { WHAT_IT_SAYS, type Signs } from './signer.tsx'
+import { WHAT_IT_SAYS, type Meant, type Signs } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 import type { Showing } from './showing.tsx'
 import { sendsVoice } from './voiced.tsx'
@@ -38,7 +38,7 @@ const A_FEW_WORDS = 12
 /** What pressing the button is the same as. */
 export const WHAT_TO_SAY = 'What should I say?'
 
-export function useKeep(say: (answer: ReactNode) => void, path: string, showing: Showing, about: Selecting, front: RefObject<InFront | undefined>, signs: Signs & { /** What "sign this to me" is about, when nothing is selected. */ meant: () => string | undefined }) {
+export function useKeep(say: (answer: ReactNode) => void, path: string, showing: Showing, about: Selecting, front: RefObject<InFront | undefined>, signs: Signs & { /** What "sign this to me" is about, when nothing is selected. */ meant: () => Meant | undefined }) {
   const client = useQueryClient()
   const save = useSave()
   const enter = useEnter()
@@ -168,9 +168,9 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
 
   /** What they selected, or else what lies there: an answer, a letter, a card. A picture is read first, and what it says is signed. */
   const signIt = (words: string) => {
-    const picture = showing.forQuestion(), it = picture ? undefined : (about.now?.words ?? signs.meant())
+    const picture = showing.forQuestion(), selected = about.now?.words, it = picture ? undefined : selected ? { words: selected } : signs.meant()
     if (picture) { signs.wants(); return void keep(WHAT_IT_SAYS, { typed: true }) }
-    if (it) return void signs.signTo(it)
+    if (it) return void signs.signTo(it.words, it.how)
     const { show } = speaks()
     showing.stopWaiting()
     show(<Reply small={words} done={() => { showing.stopWaiting(); say(null) }} more={<div className="gap"><Give /></div>}>Show me what, and I’ll sign it.</Reply>)

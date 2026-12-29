@@ -111,4 +111,4 @@ body { user-select: none; }
 .signer { --shape-from-edge: 18px; }
 @media (max-width: 760px) { .signer { visibility: hidden; } }
 /* They want signs and not both, so what's written waits until this is over. */
-[data-signer='alone'] .lid .card:has(> .answer) { display: none; }
+[data-signer='alone'] .lid .card:has(> .answer):not(:has([data-asks])) { display: none; }

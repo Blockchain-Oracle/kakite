@@ -23,6 +23,7 @@ const RULES = `Somebody deaf wants a text signed to them in American Sign Langua
 "text", when they want all of it: every sentence, in its order, nothing left out. Long ones become two. When the text is already plain English, leave its words as they are.
 
 Write so that it can be signed: one thing in a sentence, said straight. No idioms, no brackets, no lists, no links. Every name, day, time, amount and "not" stays exactly as it is there. "Your rent goes up by $40 on 1 April." and never "a small increase soon".
+A number that stands there as a word stays a word, in another language too: "a las nueve" is "at nine", and never "at 9".
 Speak to them as "you". What the writer says about themselves is told by name: "Maya can't come tomorrow."
 
 Only say what's there. Never add a day, a number, a name, a reason, advice, a warning or what you think of it. When it's rude, say it the way it is. When it isn't clear, say that it isn't clear.
@@ -49,7 +50,7 @@ export async function shorten(who: Asker, { words, whole }: ToShorten): Promise<
     // In another language a day has another name, so there only the numbers can be looked at.
     const isWrong = baseOf(language) === ENGLISH ? wrong : numbersMadeUp(there, text)
     if (isWrong.length) {
-      if (triesLeft > 1) return attempt(triesLeft - 1, `\nIn your last try you said this, and it isn't there: ${isWrong.join(', ')}.`)
+      if (triesLeft > 1) return attempt(triesLeft - 1, `\nIn your last try you said this, and it isn't there: ${isWrong.join(', ')}. If it's there as a word, write it as a word.`)
       throw new Fault('not-written')
     }
     return { words: text, ...(baseOf(language) !== ENGLISH && { language }), ...(tried && { tried }) }

@@ -17,7 +17,7 @@ import { dayOf, timeOf } from '../parts/when.ts'
 import { useNote } from './note.tsx'
 import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
 import { useInFront, useSaysHow, useShape } from './shape-context.ts'
-import { SignIt } from './signer.tsx'
+import { CHANGED, SignIt } from './signer.tsx'
 import { Go } from './where.tsx'
 
 /** It changed under their finger. For so long nothing is sent, so they press what they've read. */
@@ -70,7 +70,6 @@ function whyNot(cards: MyCard[]) {
   return cards.length > 1 ? 'That’s all of them.' : `${standsLine(cards[0]!)}.`
 }
 const isCutOff = (code: FaultCode) => code === 'cant-reach-us' || code === 'no-internet'
-const CHANGED = 'It changed a moment ago. Look at it once more.'
 
 /** Moves on by itself, and quickly while something counts. */
 function useNow(isMoving: boolean) {
@@ -206,7 +205,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
           <div className="gap">
             <Button busy={busy} disabled={rests || Boolean(gap)} onClick={yes}>{isSend(card) ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{stands === 'not-sent' ? `${card.does} again` : card.does}</Button>
             {!fixed && <Button look="plain" onClick={() => setChanging(words)}><Pencil size={19} aria-hidden />Change it</Button>}
-            <SignIt words={asCard(card)} isOnPage />
+            <SignIt words={asCard(card)} isOnPage mine={{ sends: isSend(card) && !gap, isFixed: fixed }} />
             <Button look="round" aria-label="Throw it away" onClick={() => void does.drop(card)}><Trash2 size={20} aria-hidden /></Button>
           </div>
         )}

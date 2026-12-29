@@ -18,6 +18,7 @@
 .under .away:hover, .under .captions:hover { background: var(--key); color: var(--on-black); }
 .under .gap { padding-top: 12px; }
 .under > .gap:first-of-type:nth-child(2) { padding: 0 40px 0 0; }
+.under .gap svg { flex: none; }
 .under .captions { display: grid; place-items: center; width: 40px; height: 36px; margin-left: auto; border-radius: 12px; color: var(--quiet); }
 .under .spinner { display: inline-block; width: 18px; height: 18px; vertical-align: -2px; }
 .under :focus-visible { outline-color: var(--lit); }
@@ -25,7 +26,7 @@
 @media (min-width: 720px) {
   /* Nothing of Kakite's is behind a face or a hand. */
   [data-signer] .shape-in { max-height: max(76px, calc(100dvh - var(--signer-height, 0px) - 34px)); }
-  [data-signer='alone'] .shape .reply { display: none; }
+  [data-signer='alone'] .shape .reply:not(:has([data-asks])) { display: none; }
 }
 @media (max-width: 719px) {
   /* A phone has no room beside them, so they stand on a wall of their own, light where the hands are, right above Kakite. */

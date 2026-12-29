@@ -179,7 +179,7 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made, a
           {draft && !isOpen && <button type="button" className={canPutIn && out.is !== 'press' ? 'dark' : 'dark white'} data-lit={out.is === 'press' ? '' : undefined} onClick={() => void out.send()}><Send size={16} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</button>}
           {body.went && body.to !== undefined && <button type="button" className="dark" onClick={() => put(asDraft(now.note), written && { written })}>It still waits</button>}
           {!isOpen && <Copy className={draft || body.went || meantSend ? 'dark' : 'dark white'} words={words} {...(draft && { did: () => out.went('copied') })} />}
-          <SignIt words={mine} />
+          <SignIt words={mine} mine={{ to: draft ? body.to : undefined, sends: draft && !isOpen }} />
           {draft && !isOpen && <button type="button" className="dark" onClick={() => setIsVoice(true)}>As a voice message</button>}
           {before && <button type="button" className="dark" onClick={() => showOthers(now.note, before)}>The other answers</button>}
           {!draft && !body.went && !meantSend && hasShare() && <button type="button" className="dark" onClick={() => void out.send()}>Send</button>}

@@ -126,7 +126,7 @@ export function JobIn({ id, done }: { id: string; done: () => void }) {
   const says = headOf(job), itsWords = toSign(job)
   return (
     <div className="reply job">
-      {itsWords && <SignsItself id={job.id} words={itsWords} />}
+      {itsWords && <SignsItself id={job.id} words={itsWords} asks />}
       <button type="button" className="away" aria-label="Close" onClick={done}><X size={19} aria-hidden /></button>
       <p><small>{job.asked}</small>{says && <>{job.stands === 'going' && <span className="spinner" aria-hidden />} {says}</>}</p>
       <Steps job={job} undo={(step) => void does.undo(step)} />

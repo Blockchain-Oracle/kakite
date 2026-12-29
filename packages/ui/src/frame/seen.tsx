@@ -43,7 +43,7 @@ export function Seen({ made: { note, written, unseen, why }, asked, keep, done }
   const { is, words, marks = [] } = written
   if (is === 'keep') return <KeepIt done={close} />
   if (is === 'clear') return say('Gone.', null)
-  if (is === 'which') return say(<><SignsItself id={note.id} words={words} />{words}</>, marks.slice(0, THE_ONE.length).map((_: Mark, i) => <button key={i} type="button" className="dark white" onClick={() => void keep(THE_ONE[i]!)}>{i + 1}</button>))
+  if (is === 'which') return say(<><SignsItself id={note.id} words={words} asks />{words}</>, marks.slice(0, THE_ONE.length).map((_: Mark, i) => <button key={i} type="button" className="dark white" onClick={() => void keep(THE_ONE[i]!)}>{i + 1}</button>))
   if (is === 'draw') return say(<><SignsItself id={note.id} words={words} />{words}</>, <><SaveIt /><SignIt words={words} />{away}</>)
   return say(<><SignsItself id={note.id} words={words} /><span className="fixes">{words}</span></>, <><Copy className="dark white" words={words} /><SignIt words={words} />{away}{write}</>)
 }

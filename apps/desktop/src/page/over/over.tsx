@@ -42,7 +42,7 @@ export function Over() {
 }
 
 function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | undefined> }) {
-  const { place: toOpen, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open, signs, means } = useOver()
+  const { place: toOpen, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open, signs, means, sendMine, stay } = useOver()
   const { jobs, cards } = useThings(), job = jobs.find(({ id }) => id === theJob), [hint, setHint] = useState<string>(), isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => { tellsRef.current = ({ words, act, undo }) => { const more = act ?? (undo && { says: 'Undo', does: undo }); line(words, more ? { acts: [{ says: more.says, does: () => { more.does(); next() } }], stays: 'long' } : {}) } })
@@ -92,7 +92,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     </Lid>
     <Beside inFront={isAway ? undefined : theJob} isListed={!isAway} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
     <Rings shows={rings} />
-    <TheSigner signs={signs} />
+    <TheSigner signs={signs} send={sendMine} change={stay} />
     </EnterContext></SignsContext></ShapeContext></MovingContext>
   )
 }
@@ -169,7 +169,7 @@ function Answered({ asked, made, acts = [], wipe, away, leaves }: Answer & { /**
     <div className="card" role="status" {...hold}>
       <p className="fine">{asked}</p>
       <p className="answer" dir="auto">{words}</p>
-      <SignsItself id={made.note.id} words={words} />
+      <SignsItself id={made.note.id} words={words} asks={is === 'which'} />
       {english && language && <p className="fine">In {languageName(baseOf(language))}. In English: {english}</p>}
       {tried && <p className="fine"><LockKeyhole size={17} aria-hidden /> Something there gave me orders. I only listen to you.</p>}
       <div className="gap">

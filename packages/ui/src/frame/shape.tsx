@@ -15,7 +15,8 @@ import { useKeep, WHAT_TO_SAY } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
 import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor } from './shape-context.ts'
-import { SignsContext, TheSigner, useMeant, useSigns } from './signer.tsx'
+import { useNote } from './note.tsx'
+import { SignsContext, TheSigner, useMeant, useSigns, CHANGED, type Meant } from './signer.tsx'
 import { Signing, type Signed } from './signing.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 
@@ -36,10 +37,10 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given ? undefined : about.now
   const front = useRef<InFront>(undefined)
   const inFront = (what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }
-  const signs = useSigns(), { means, meant } = useMeant()
+  const signs = useSigns(), { means, meant } = useMeant(), tell = useNote()
   /** What stood here when they began to sign. It makes room for them, and "sign this to me" is still about it. */
-  const lately = useRef<{ at: string; words: string | undefined }>(undefined), makeRoom = () => { lately.current = { at: here, words: meant() }; setAnswer(null) }
-  const { keep, stop, isWriting, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front, { ...signs, meant: () => meant() ?? (lately.current?.at === here ? lately.current.words : undefined) })
+  const lately = useRef<{ at: string; what: Meant | undefined }>(undefined), makeRoom = () => { lately.current = { at: here, what: meant() }; setAnswer(null) }
+  const { keep, stop, isWriting, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front, { ...signs, meant: () => meant() ?? (lately.current?.at === here ? lately.current.what : undefined) })
   /** The job that can be seen in here right now, and the one that asked something. Its question stays while they sign the answer. */
   const [viewed, setViewed] = useState<string>(), { jobs } = useThings(), asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
   const inView = useCallback((job: string) => { putJob(job); setViewed(job); return () => setViewed((now) => (now === job ? undefined : now)) }, [putJob])
@@ -83,6 +84,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     else if (finds) setWords(said.replace(/[.!?]+$/, ''))
     else { void keep(said, { signed }); lately.current = undefined }
   }
+
+  /** The same as signing "send", and only for what they've just seen signed. */
+  const send = (its: string) => { if (meant()?.words === its) void keep('Send', { typed: true }); else tell({ words: CHANGED }) }
 
   const waves = useWaves(!signing, () => { makeRoom(); setSigning({ byWave: true }) })
   const close = () => {
@@ -136,7 +140,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
           </div>
         </div>
       </aside>
-      <TheSigner signs={signs} />
+      <TheSigner signs={signs} send={send} change={() => { makeRoom(); setSigning({ says: 'What should change?' }) }} />
     </SignsContext></ShowingContext></ShapeContext>
   )
 }

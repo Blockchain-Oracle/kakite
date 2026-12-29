@@ -23,7 +23,7 @@ import { theLast } from '@kakite/ui/last'
 import { whenLeft, whileHere } from '@kakite/ui/me'
 import { Started } from '@kakite/ui/frame/kept'
 import { useFront } from '@kakite/ui/frame/front'
-import { useMeant, useSigns, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
+import { CHANGED, useMeant, useSigns, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
 import type { InFront } from '@kakite/ui/shape'
 import type { Signed } from '@kakite/ui/frame/signing'
 import { asWent, bringBack, goBack, hasFirst, isDraft, make, makeAgain, withWords, type Made } from '@kakite/ui/making'
@@ -129,11 +129,13 @@ export function useOver() {
   const stay = () => { const under = now.is === 'signing' || now.is === 'typing' ? now.under : now.is === 'answer' || now.is === 'says' ? now : undefined; if (cameraNow().yes) show({ is: 'signing', stays: true, under }); else if (under) show(under); else away() }
   /** "Sign this to me": what they selected, or else what hangs there. With neither it's what's on their screen, which is read first. */
   const signIt = () => {
-    const its = about?.words ?? meant()
-    if (its) { stay(); return void signs.signTo(its) }
+    const its = about ? { words: about.words } : meant()
+    if (its) { stay(); return void signs.signTo(its.words, its.how) }
     signs.wants()
     void take(WHAT_IT_SAYS, { typed: true })
   }
+  /** The same as signing "send", and only for what they've just seen signed. */
+  const sendMine = (its: string) => { if (meant()?.words === its) void take('Send', { typed: true }); else line(CHANGED) }
 
   /* ---------- your words, into the box ---------- */
 
@@ -372,8 +374,8 @@ export function useOver() {
   /** The line round the window goes, and what was drawn there before stays. */
   const stopsLooking = () => { looksItself.current = false; void mac.ask('draw', [], 'card', glass.current?.is === 'drawing') }
 
-  const hangOffers = (got: Answers, asked?: ToAnswer, was?: Made['note']) => {
-    const what = createElement(ToPick, { got, pick: (one: Offered) => pick(one, got, was), to: (to: string) => void offer({ asked: { ...asked, to } }), isAgain: Boolean(was), done: next, ...(asked && !asked.found && { lookUp: () => void look(asked) }) })
+  const hangOffers = (got: Answers, asked?: ToAnswer, was?: Made['note'], isByItself = false) => {
+    const what = createElement(ToPick, { got, pick: (one: Offered) => pick(one, got, was), to: (to: string) => void offer({ asked: { ...asked, to } }), isAgain: Boolean(was), isByItself, done: next, ...(asked && !asked.found && { lookUp: () => void look(asked) }) })
     offered.current = got.is === 'nothing' ? undefined : { what, got, asked, was }
     return what
   }
@@ -484,7 +486,7 @@ export function useOver() {
     if (!isHere()) return
     if (got) before.current = { saw, got }
     if (mine === round.current && looksItself.current) stopsLooking()
-    if (got && got.is !== 'nothing' && isStill()) setNow(withUnder({ is: 'says', what: hangOffers(got, { sees: seen, app: app.current }), asks: WHICH }))
+    if (got && got.is !== 'nothing' && isStill()) setNow(withUnder({ is: 'says', what: hangOffers(got, { sees: seen, app: app.current }, undefined, true), asks: WHICH }))
   }
   const mayOffer = (offers: boolean) => {
     mayAsk.current = undefined
@@ -570,5 +572,5 @@ export function useOver() {
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }
   const noPlace = now.is === 'waits' && now.why === 'nowhere' ? now : undefined, { of } = noPlace ?? {}, isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
-  return { place: noPlace && { isReply, open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply) }, now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { handsIn.current = round.current; if (looksItself.current) stopsLooking(); toFront.holdOn(); signs.holdOn(); void here() }, type: (under?: Answer | Line | Says) => { signs.holdOn(); void type(under) }, signs, means, hang, inFront, toFront, theJob, begun, line, open }
+  return { place: noPlace && { isReply, open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply) }, now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { handsIn.current = round.current; if (looksItself.current) stopsLooking(); toFront.holdOn(); signs.holdOn(); void here() }, type: (under?: Answer | Line | Says) => { signs.holdOn(); void type(under) }, signs, means, sendMine, stay, hang, inFront, toFront, theJob, begun, line, open }
 }
