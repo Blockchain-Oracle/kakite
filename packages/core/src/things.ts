@@ -28,6 +28,8 @@ const BODIES = {
     english: plainText.optional(),
     /** It's a letter for somebody, and this is who. Empty when they didn't say. It waits on Home until it went. */
     to: shortText.optional(),
+    /** Kakite offered it and they picked it. So none of it was ever signed. */
+    offered: z.literal(true).optional(),
     /** It was sent, copied or typed, by them or for them. */
     went: z.strictObject({ at: z.iso.datetime(), how: z.enum(['given', 'copied', 'typed']) }).optional(),
   }),

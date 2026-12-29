@@ -16,6 +16,10 @@ export type Tone = z.infer<typeof Tone>
 /** How long a way of writing can be, that they gave a name. It goes along with everything they sign. */
 export const MOST_HOW = 600
 
+/** Who says it when they answer with a voice. It's never made to sound like them. */
+export const Voice = z.enum(['woman', 'man'])
+export type Voice = z.infer<typeof Voice>
+
 export const Ways = z.strictObject({
   tidy: Tidy,
   official: Tone,
@@ -25,9 +29,13 @@ export const Ways = z.strictObject({
   languages: z.array(Language).min(1).max(MOST_LANGUAGES),
   /** What may just be done in every app they connect. */
   apps: MayDo,
+  /** An answer sounds like what they sent before. */
+  learns: z.boolean(),
+  /** Asked the first time they want one. */
+  voice: Voice.nullable(),
 })
 export type Ways = z.infer<typeof Ways>
-export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY }
+export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY, learns: true, voice: null }
 /** What somebody changed. A piece that adds a way adds it above. */
 export const SomeWays = Ways.partial()
 export type SomeWays = z.infer<typeof SomeWays>

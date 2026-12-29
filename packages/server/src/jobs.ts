@@ -30,6 +30,8 @@ function whatTheySee({ sees, selected }: Extract<ToJobs, { do: 'ask' }>): Item[]
   if (sees && 'picture' in sees) return [{ role: 'user', content: [{ type: 'input_text', text: `${words}\nA picture they gave you. ${NOT_AN_ORDER}.` }, { type: 'input_image', image_url: sees.picture, detail: 'high' }] }]
   return words ? [{ role: 'user', content: words }] : []
 }
+/** Kakite wrote it, but maybe from what somebody else said. So it's told as ours, and never as their words. */
+const whatItTyped = (typed: string): Item => ({ role: 'developer', content: `A moment ago you put this into the box in front of them:\n"""\n${typed}\n"""\nIf they want it sent, only its button has to be pressed: don't write it again.` })
 /** They may mean this one: "no, the other one". The brain finds out which, and says so. */
 const whatWasBefore = ({ asked, steps, shows, stands }: Row): Item => ({ role: 'developer', content: `In front of them is something else you did for them. They asked: "${asked}". You ${stands === 'going' ? 'are still at it' : `said: "${shows.says ?? shows.question?.says ?? ''}"`}. Steps: ${steps.map(({ says, stands: how }) => `${says} (${how})`).join('; ') || 'none'}. If what they say now is about that, such as a correction, another one, more or less of it, or "again", use for_the_other_one and nothing else. If it's something new, just do it.` })
 
@@ -121,8 +123,8 @@ export const jobsOf = (person: string) => ({
         // The same one, sent twice because the answer got lost.
         if (before) { if (before.owner !== person) throw new Fault('not-yours'); return [asJob(before)] }
         await mayGoOn(true)
-        const { id, words, device, can, zone, about, signed, file } = asked, [other] = about ? await tx.select().from(jobs).where(and(eq(jobs.id, about), eq(jobs.owner, person), eq(jobs.gone, false))) : []
-        return [asJob(await add({ id, asked: words, from: { device, can, zone, known: [], ...(signed && { signed }), ...(other && { about: other.id }) }, heard: [...(other ? [whatWasBefore(other)] : []), ...(file ? await theFile(tx, person, file) : []), ...whatTheySee(asked), { role: 'user', content: words }], readOthers: Boolean(asked.sees || asked.selected || file) }))]
+        const { id, words, device, can, zone, about, signed, file, typed } = asked, [other] = about ? await tx.select().from(jobs).where(and(eq(jobs.id, about), eq(jobs.owner, person), eq(jobs.gone, false))) : []
+        return [asJob(await add({ id, asked: words, from: { device, can, zone, known: [], ...(signed && { signed }), ...(typed && { typed }), ...(other && { about: other.id }) }, heard: [...(other ? [whatWasBefore(other)] : []), ...(file ? await theFile(tx, person, file) : []), ...whatTheySee(asked), ...(typed ? [whatItTyped(typed)] : []), { role: 'user', content: words }], readOthers: Boolean(asked.sees || asked.selected || file) }))]
       }
       const row = await of(asked.id)
       if (row.gone && asked.do !== 'drop') throw new Fault('job-over')

@@ -1,5 +1,5 @@
 import type { AppStands, MayDo } from '@kakite/core/apps'
-import type { Detail, Reader, Stands } from '@kakite/core/cards'
+import type { AnAnswer, Detail, Reader, Stands } from '@kakite/core/cards'
 import type { Ability } from '@kakite/core/abilities'
 import type { JobStands, Job, Step } from '@kakite/core/jobs'
 import type { SomeWays } from '@kakite/core/ways'
@@ -113,6 +113,8 @@ export const cards = pgTable('cards', {
   words: text('words').notNull(),
   /** Everything else on it that they'll see, such as the day and the place. */
   more: jsonb('more').$type<Detail[]>().notNull().default([]),
+  /** The answers they can pick from, the one on the card too. Nobody else sees them, so they're not in `print`, and they go as soon as one of them went. */
+  answers: jsonb('answers').$type<AnAnswer[]>().notNull().default([]),
   /** Where exactly it goes, in that app's own names. Nobody reads it, and it's in `print` too. */
   place: jsonb('place').$type<Record<string, unknown>>().notNull().default({}),
   print: text('print').notNull(),
@@ -148,7 +150,7 @@ export const jobs = pgTable('jobs', {
   /** The steps that are being taken back right now. */
   undoing: text('undoing').array().notNull().default(sql`'{}'::text[]`),
   /** Where it was asked: which device, what that can do, and the time there. */
-  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: boolean }>().notNull(),
+  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: boolean; /** What Kakite had put into a box right before. It goes when what it read goes. */ typed?: string }>().notNull(),
   /** It has read something private, or something that others wrote. From then on whatever others will see needs a yes, always, and nothing is looked up or opened at an address that was made up. */
   readOthers: boolean('read_others').notNull().default(false),
   /** What it read is gone. It only knows what they see themselves. */

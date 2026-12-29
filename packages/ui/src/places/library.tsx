@@ -1,4 +1,4 @@
-import { isOver } from '@kakite/core/cards'
+import { gapsIn, isOver, saidToGap } from '@kakite/core/cards'
 import { didOf, isOpen, type Job } from '@kakite/core/jobs'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
 import { shownOf, whatIs } from '@kakite/core/files'
@@ -9,13 +9,16 @@ import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useWays } from '../data/me.ts'
 import { hasShare } from '../data/give-out.ts'
+import { cannotSay } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
 import { asDraft, isDraft } from '../data/making.ts'
 import { asChange, isKind, useSave, useThings, type Of } from '../data/things.ts'
 import { writeIt } from '../data/writing.ts'
 import { CardOpen, titleOf } from '../frame/card.tsx'
 import { useNote } from '../frame/note.tsx'
+import { AsksGap, saysOpen, WithGaps } from '../frame/gaps.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
+import { Voiced } from '../frame/voiced.tsx'
 import { useFinds, useInFront, useSaysHow, useWords } from '../frame/shape-context.ts'
 import { useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
@@ -108,8 +111,16 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
   const { signed, language, english } = body, out = useSendOut(asChange(thing), (next) => void send(next)), canPutIn = useCanPutIn(), isStill = changing === undefined
   // "Shorter" is about this one now, also when it's from last week.
   useEffect(() => { if (draft) theLast.is(id) }, [draft, id])
-  useSaysHow(draft && isStill)
-  useInFront(draft && isStill ? { said(what) { if (what === 'hold') return undefined; if (what === 'send') void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' } } : undefined)
+  /** What nobody told Kakite is open in it. In another language it's asked in English, and written there anew. */
+  const gaps = draft && isStill ? gapsIn({ words: english ?? words }) : [], [gap] = gaps, [isVoice, setIsVoice] = useState(false), showsVoice = isVoice && draft && isStill && !gap, [isFilling, setIsFilling] = useState(false)
+  const fill = async (to: string, says: string) => {
+    if (!language) return swap(to, body, says)
+    setIsFilling(true)
+    try { const written = await writeIt(client, to, { tidy: 'little', language }); swap(written.words, { ...body, english: written.english ?? to }, says) } catch (error) { note({ words: asFault(error).says }) }
+    setIsFilling(false)
+  }
+  useSaysHow(draft && isStill && !gap)
+  useInFront(draft && isStill ? { said(what) { if (what === 'hold') return undefined; if (what === 'send' && gap) return saysOpen(gap); if (what === 'send') void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' }, ...(gap && { heard: (said: string) => { const to = saidToGap(english ?? words, gap, said); if (!to) return undefined; void fill(to.words, to.says); return '' } }) } : undefined)
   /** Other words, and what they came from. One press brings the last ones back. */
   const swap = (to: string, its: Body<'note'>, says: string) => {
     const now = changeOf({ id, saw, kind, words: to, body: its, madeAt, gone: false })
@@ -143,14 +154,16 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
           <span><b>{toWhom(body) ?? 'A note to yourself'}</b><small>{whatIsWrong(thing) ?? (went ? howItWent(went) : draft ? `Not sent yet. Written ${dayOf(madeAt).toLowerCase()} at ${timeOf(madeAt)}` : `${dayOf(madeAt)} at ${timeOf(madeAt)}`)}</small></span>
         </div>
         {changing === undefined
-          ? <h1 className="words" data-long={isLong(words) ? '' : undefined} lang={language} dir="auto">{words}</h1>
+          ? <h1 className="words" data-long={isLong(words) ? '' : undefined} lang={language} dir="auto"><WithGaps words={words} gaps={draft ? gapsIn({ words }) : []} /></h1>
           : <textarea className="words" data-long={isLong(words) ? '' : undefined} aria-label="Change it" value={changing.words} ref={typeHere} onChange={(typed) => setChanging({ ...changing, words: typed.target.value })} onKeyDown={(press) => { if (press.key === 'Escape') setChanging(undefined); if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) keep() }} />}
-        {out.is === 'press' && <p className="soft asks-you">Press Send, and pick the app. That needs your finger.</p>}
+        {gap && <AsksGap words={english ?? words} gaps={gaps} busy={isFilling} put={(to, says) => void fill(to, says)} />}
+        {showsVoice && !out.asks && <div className="says-so voiced"><Voiced note={asChange(thing)} out={out} words={() => { setIsVoice(false); if (cannotSay(thing)) void out.send() }} /></div>}
+        {!showsVoice && out.is === 'press' && <p className="soft asks-you">Press Send, and pick the app. That needs your finger.</p>}
         {out.is === 'not in' && <p className="soft asks-you">It didn’t go in. It’s still here.</p>}
         {went?.how === 'given' && isStill && <p className="soft asks-you">Press Send in that app, if you haven’t yet.</p>}
-        {out.asks && isStill ? <><p className="soft asks-you">{out.asks.says}</p><div className="gap"><Button onClick={out.asks.yes}>Yes</Button><Button look="plain" onClick={out.notYet}>Not yet</Button></div></> : <div className="gap">
+        {out.asks && isStill ? <><p className="soft asks-you">{out.asks.says}</p><div className="gap"><Button onClick={out.asks.yes}>Yes</Button><Button look="plain" onClick={out.notYet}>Not yet</Button></div></> : !showsVoice && <div className="gap">
           {changing === undefined
-            ? <>{canPutIn && draft && <Button onClick={() => void out.putIn()}>Put it in the box</Button>}{draft && <Button look={canPutIn ? 'plain' : 'main'} onClick={() => void out.send()}><Send size={19} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</Button>}<Button look={draft ? 'plain' : 'main'} onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button>{went && body.to !== undefined && <Button look="plain" onClick={() => void send(asDraft(asChange(thing)))}>It still waits</Button>}{!draft && !went && hasShare() && <Button look="plain" onClick={() => void out.send()}>Send</Button>}<Copy className="btn plain" words={words} {...(draft && { did: () => out.went('copied') })} />{!signed && !language && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
+            ? <>{canPutIn && draft && !gap && <Button onClick={() => void out.putIn()}>Put it in the box</Button>}{draft && !gap && <Button look={canPutIn ? 'plain' : 'main'} onClick={() => void out.send()}><Send size={19} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</Button>}{draft && !gap && <Button look="plain" onClick={() => setIsVoice(true)}>As a voice message</Button>}<Button look={draft ? 'plain' : 'main'} onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button>{went && body.to !== undefined && <Button look="plain" onClick={() => void send(asDraft(asChange(thing)))}>It still waits</Button>}{!draft && !went && hasShare() && <Button look="plain" onClick={() => void out.send()}>Send</Button>}{!gap && <Copy className="btn plain" words={words} {...(draft && { did: () => out.went('copied') })} />}{!signed && !language && !body.offered && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
             : <><Button onClick={keep}>Keep this</Button><Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></>}
         </div>}
         {english !== undefined && changing === undefined && (

@@ -2,7 +2,7 @@
 // Every change here first holds the person's own row, like every change to their notes. So the yes, "Take it back" and the sending come one after the other, and only one of them can have it.
 import { createHash } from 'node:crypto'
 import { Fault } from '@kakite/core/faults'
-import { gapsIn, isOld, LEAVES_AFTER_MS, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
+import { gapsIn, isOld, LEAVES_AFTER_MS, type AnAnswer, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
 import { and, eq, lt, lte } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { v7 as newId } from 'uuid'
@@ -13,7 +13,7 @@ import { SaidNo, WAYS_OUT, type Leaving, type Ways } from './ways-out.ts'
 
 type Row = typeof cards.$inferSelect
 type On = Pick<Row, 'way' | 'does' | 'app' | 'account' | 'to' | 'about' | 'more' | 'words' | 'place'>
-export type NewCard = { id?: string; group?: string; way: string; does?: string; app?: string; account?: string; to: Reader[]; about?: string; /** What else they'll see, like the day and the place. */ more?: Detail[]; words: string; /** With `fixed` in it, its words can't be changed on the card. */ place?: Record<string, unknown> }
+export type NewCard = { id?: string; group?: string; way: string; does?: string; app?: string; account?: string; to: Reader[]; about?: string; /** What else they'll see, like the day and the place. */ more?: Detail[]; words: string; answers?: AnAnswer[]; /** With `fixed` in it, its words can't be changed on the card. */ place?: Record<string, unknown> }
 
 /** The way out that's a window on their own computer. It presses, and we only say that it may. */
 export const HERE = 'here'
@@ -32,11 +32,16 @@ const MOST_AT_ONCE = 20
 
 const printOf = ({ way, does, app, account, to, about, more, words, place }: On) => createHash('sha256').update(JSON.stringify([way, does, app, account, to, about, more, words, place])).digest('base64url')
 
+const WAITS: Stands[] = ['waiting', 'not-sent']
+/** What they changed in one of the answers stays in it, so it's still there after looking at another one. */
+const withThis = ({ answers, words: was }: Row, words: string) => (answers.some((one) => one.words === words) ? answers : answers.map((one) => (one.words === was ? { ...one, words } : one)))
+
 export function asCard(row: Row, now = Date.now()): Card {
   const { id, n, group, does, app, account, to, about, more, words, place, print, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
   return {
     id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
     ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: true }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
+    ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),
     ...(stands === 'counting' && leavesAt && { leavesIn: Math.max(0, leavesAt.getTime() - now) }), ...(stands === 'sending' && { sendingFor: now - stoodAt.getTime() }),
   }
 }
@@ -53,7 +58,7 @@ async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Prom
     const done = await work({
       next: () => (n += 1),
       of: async (id) => one(await tx.select().from(cards).where(and(eq(cards.id, id), eq(cards.owner, person)))),
-      write: async (id, to) => one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()),
+      write: async (id, to) => one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }), ...(to.stands === 'sent' && { answers: [] }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()),
       add: async (row) => one(await tx.insert(cards).values(row).returning()),
     })
     if (n > before) {
@@ -64,14 +69,13 @@ async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Prom
   })
 }
 
-const WAITS: Stands[] = ['waiting', 'not-sent']
 /** What they saw when they looked themselves. */
 const FOUND = { 'there': 'sent', 'not there': 'waiting', 'whatever': 'left' } as const
 
 /** Only our own code makes a card, from a job of theirs. */
-export function newCard(owner: string, n: number, { id = newId(), group, way, does = 'Send', app, account, to, about, more = [], words, place = {} }: NewCard): typeof cards.$inferInsert {
+export function newCard(owner: string, n: number, { id = newId(), group, way, does = 'Send', app, account, to, about, more = [], words, answers = [], place = {} }: NewCard): typeof cards.$inferInsert {
   const on = { way, does, app: app ?? null, account: account ?? null, to, about: about ?? null, more, words, place }
-  return { id, owner, group: group ?? null, n, ...on, print: printOf(on) }
+  return { id, owner, group: group ?? null, n, ...on, answers, print: printOf(on) }
 }
 
 export const cardsOf = (person: string) => ({
@@ -104,7 +108,7 @@ export const cardsOf = (person: string) => ({
     const row = await of(asked.id)
     if (asked.do === 'change') {
       if (row.print !== asked.print || !WAITS.includes(row.stands) || row.place.fixed === true) throw new Fault('card-changed')
-      return [asCard(await write(row.id, { words: asked.words, print: printOf({ ...row, words: asked.words }), stands: 'waiting', tries: row.tries + 1, why: null, changedAt: new Date() }))]
+      return [asCard(await write(row.id, { words: asked.words, answers: withThis(row, asked.words), print: printOf({ ...row, words: asked.words }), stands: 'waiting', tries: row.tries + 1, why: null, changedAt: new Date() }))]
     }
     if (asked.do === 'drop') return [asCard(WAITS.includes(row.stands) ? await write(row.id, { stands: 'gone' }) : row)]
     if (asked.do === 'begin' || asked.do === 'ended') {

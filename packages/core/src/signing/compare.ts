@@ -201,3 +201,12 @@ export function numbersChanged(english: string, other: string): Changed {
   const mayBe = (number: number) => was.has(number) || said.has(number) || (isLater && was.has(number - HALF_A_DAY)) || SAID_IN_WORDS.test(english)
   return { lost: [...was].filter((number) => !has(number)).map(String), added: [...now].filter((number) => !mayBe(number)).map(String) }
 }
+
+/** Written out, these can be any number: "half past three" is 3:30. */
+const ANY_NUMBER = /\b(?:thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|quarter)\b/i
+/** The numbers in an answer that stand nowhere in what it answers. 3 PM and 15:00 are the same. */
+export function numbersMadeUp(there: string, answer: string) {
+  if (ANY_NUMBER.test(there)) return []
+  const known = digitsIn(there), said = new Set(wordsOf(there).flatMap(({ plain }) => (/^\d+$/.test(plain) ? [Number(plain)] : [])))
+  return [...digitsIn(answer)].filter((number) => ![0, HALF_A_DAY, -HALF_A_DAY].some((later) => known.has(number + later) || said.has(number + later))).map(String)
+}

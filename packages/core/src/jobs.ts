@@ -3,7 +3,7 @@ import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Ability } from './abilities.ts'
 import type { Detail } from './cards.ts'
-import { Holds } from './pressing.ts'
+import { Holds, MOST_WRITTEN } from './pressing.ts'
 import { Sees } from './seeing.ts'
 import { bareName } from './things.ts'
 
@@ -92,6 +92,8 @@ export const ToJobs = z.discriminatedUnion('do', [
     sees: Sees.optional(),
     /** What they selected. */
     selected: z.string().max(MOST_TOLD).optional(),
+    /** What Kakite put into a box in front of them a moment ago. "Send it" is about that. */
+    typed: z.string().trim().min(1).max(MOST_WRITTEN).optional(),
     /** It was signed, and read once. Something they always allow still doesn't go out on that alone. */
     signed: z.boolean().optional(),
     /** They were looking at this one, so "the other one" can be about it. */

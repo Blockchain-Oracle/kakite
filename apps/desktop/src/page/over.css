@@ -27,12 +27,12 @@ body { user-select: none; }
 .signs:has(> .reply) + .about { justify-content: start; max-width: none; margin: 0; }
 .card + .to-type { padding-top: 0; }
 /* under an answer: small while it waits, and in the middle while you sign the next question */
-.card + .signs { margin-inline: auto; }
-.card + .signs:has([data-now='reading'], [data-now='waiting']) { margin-inline: 0; }
+:is(.card, .reply, .strip) + .signs { margin-inline: auto; }
+:is(.card, .reply, .strip) + .signs:has([data-now='reading'], [data-now='waiting']) { margin-inline: 0; }
 .card:has(+ .signs [data-now='watching']) .answer { max-height: 170px; }
 
 .strip.tall { position: relative; flex-wrap: wrap; gap: 8px; width: 430px; padding: 10px 14px 16px 20px; white-space: normal; }
-.strip.tall .line { flex: 1 0 calc(100% - 80px); max-height: 180px; overflow-y: auto; padding: 0 40px 6px 0; line-height: 1.32; }
+.strip.tall .line { flex: 1 0 100%; max-height: 180px; overflow-y: auto; padding: 0 40px 6px 0; line-height: 1.32; }
 .strip.tall .line + .dark { margin-left: 0; }
 .strip.tall > svg { align-self: start; margin-top: 1px; }
 .strip.tall .shuts { position: absolute; top: 4px; right: 10px; }

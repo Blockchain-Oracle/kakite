@@ -123,9 +123,16 @@ textarea.words { field-sizing: content; min-height: 2.6em; outline: 3px solid va
 .letter .found { color: var(--trouble); }
 .exact { display: block; width: 100%; margin: 18px 0 22px; border: 0; border-radius: 8px; background: none; resize: none; font-size: 22px; font-weight: 480; letter-spacing: -0.015em; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
 .about-line + .exact { margin-top: 8px; }
-.exact mark { padding: 1px 7px 2px; border-radius: 8px; background: var(--lit); color: var(--on-lit); font-weight: 600; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+:is(.exact, .words) mark { padding: 1px 7px 2px; border-radius: 8px; background: var(--lit); color: var(--on-lit); font-weight: 600; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 textarea.exact { field-sizing: content; min-height: 2.6em; outline: 3px solid var(--lit); outline-offset: 6px; }
 .letter > .soft, .asks-you { padding-bottom: 14px; }
+
+/* A few answers, and one of them is on the card */
+.which { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+.which button { min-height: 44px; padding: 0 14px; border-radius: 13px; background: var(--plain); font-size: 16px; font-weight: 560; color: var(--soft); transition: background-color 0.15s, color 0.15s; }
+.which button b { margin-right: 4px; font-weight: 640; opacity: 0.6; }
+.which button:hover { color: var(--ink); }
+.which button[data-checked] { background: light-dark(#fff, #47474d); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 
 /* Kakite says what's happening with it */
 .says-so { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; min-height: 64px; padding: 12px 12px 12px 18px; border-radius: 20px; background: var(--black); box-shadow: 0 0 0 1px var(--black-edge); color: var(--on-black); line-height: 1.4; animation: appear 0.2s; }

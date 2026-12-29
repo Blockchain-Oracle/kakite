@@ -2,12 +2,15 @@
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { LinePass } from '@kakite/core/signing/contract'
 import { FILM_SLACK_S, PASS_LASTS_S, PICTURE } from '@kakite/core/signing/numbers'
+import type { Voice } from '@kakite/core/ways'
 import { z } from 'zod'
 import { env } from './env.ts'
 
 const ADDRESS = 'https://api.sign-speak.com/v1'
 const ANSWERS_WITHIN_MS = 20_000, FILM_SENT_WITHIN_MS = 50_000
 const CHECKED_WITHIN_MS = 25_000, LOOK_AGAIN_MS = 400
+/** Its voices, by our names for them. They speak English only: every other language was refused, 29 December 2026. */
+const VOICES: Record<Voice, string> = { woman: 'default-female', man: 'default-male' }
 
 /** The quick one reads live, and films too. The careful one reads again, so that "both say so" means something. */
 const QUICK = 'iris.5.glance', DRAFT = 'iris.5.glimpse', CAREFUL = 'iris.5.gaze'
@@ -92,3 +95,6 @@ export async function secondsLeft() {
   const { quota: { input_seconds: { limit_seconds: limit, used_seconds: used } } } = await ask(Hours, `/usage?start_time=${Math.floor(Date.now() / 1_000) - 3_600}`)
   return limit === null ? undefined : Math.max(0, limit - used)
 }
+
+/** Says this aloud, as an MP3. */
+export const speak = async (words: string, voice: Voice, within: number) => (await call('/audio/speech', { ...json({ input: words, voice: VOICES[voice], language: 'en' }), within })).arrayBuffer()

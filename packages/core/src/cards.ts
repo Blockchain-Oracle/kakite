@@ -21,6 +21,9 @@ export type Stands = 'waiting' | 'counting' | 'sending' | 'sent' | 'not-sent' | 
 
 export type Reader = { name: string; /** Small, under the name. */ address?: string; /** It was found in an email or on a page, and doesn't come from them. */ found?: boolean }
 
+/** One of a few answers they can pick from. The one that goes is the one whose words are on the card. */
+export type AnAnswer = { says: string; words: string }
+
 /** One more thing on it that others will see: "When", "Saturday 2 January, 7:00 PM". */
 export type Detail = { name: string; is: string }
 
@@ -46,6 +49,8 @@ export type Card = {
   /** Its words can't be changed here: there are none in that app, or they were made from the rest. */
   fixed?: boolean
   words: string
+  /** All it could say, this one too. Picking another is a change like any other. */
+  answers?: AnAnswer[]
   /** Stands for everything on it that others will see. A yes is for exactly this. */
   print: string
   stands: Stands
@@ -87,8 +92,13 @@ const A_GAP = /(?<!\[)\[(?!\[)[^[\]\n]{1,80}[?？؟]\](?!\])/gu
 export const gapsIn = ({ words: its, fixed }: Pick<Card, 'words' | 'fixed'>) => (fixed ? [] : [...new Set([...its.matchAll(A_GAP)].map(([gap]) => gap))])
 /** "[how much?]" is "How much?". */
 export const gapSays = (gap: string) => { const inside = gap.slice(1, -1).trim(); return inside.charAt(0).toUpperCase() + inside.slice(1) }
+/** Small words. A sentence of its own begins with a capital, and these have none in the middle of one. Names keep theirs. */
+const SMALL = /^(?:on|in|at|by|to|for|from|with|without|until|before|after|around|about|the|a|an|my|your|his|her|our|their|this|that|next|last|every|some|maybe|not|no|yes|today|tomorrow|tonight|now|soon|later|early|half|quarter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i
+/** Signed, a short answer is often read as a whole sentence: "It’s on Friday." */
+const ITS = /^(?:it[’']?s|it is|it was|that[’']?s|that is) (?=\S)/i
+const beginsOne = (its: string, at: number) => /(?:^|[.!?。？！؟]\s*|\n\s*)$/u.test(its.slice(0, at))
 /** What they said, in its place. A sentence of its own ends with a point, and in there it's only a part of one. */
-export const filledIn = (its: string, gap: string, said: string) => its.replaceAll(gap, () => said.trim().replace(/(?<!\.)[.。]$/u, ''))
+export const filledIn = (its: string, gap: string, said: string) => { const part = said.trim().replace(ITS, '').replace(/(?<!\.)[.。]$/u, ''); const rest = part.slice(1), big = part.charAt(0).toUpperCase() + rest, small = SMALL.test(part) ? part.charAt(0).toLowerCase() + rest : part; return its.replaceAll(gap, (_, at: number) => (beginsOne(its, at) ? big : small)) }
 /** Without the sentence it stands in. Nothing when that was all there is. */
 export function leftOut(its: string, gap: string): string | undefined {
   const cut = (line: string) => (line.includes(gap) ? [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(line.replaceAll(gap, OPEN))].map(({ segment }) => segment).filter((one) => !one.includes(OPEN)).join('').trimEnd() : line)
@@ -97,6 +107,16 @@ export function leftOut(its: string, gap: string): string | undefined {
 }
 /** Stands for it while the sentences are told apart, because its question mark would end one. */
 const OPEN = '\uE000'
+
+/** An answer to what's open is short. Anything longer is something they want done with it, and so is a question, a sentence of its own, or a word that asks for a change. */
+const A_SHORT_ANSWER = 8, A_WISH = /^(?:(?:please|no|ok|okay|and|now) )*(?:make|change|write|rewrite|put|use|remove|add|undo|go back|try|show|give|say it|i|im|ill|ive|he|she|we|they|you|shorter|longer|warmer|kinder|nicer|colder|friendlier|simpler|easier|official|again|more|less|too)\b/, LEAVE = /^(?:please )?(?:leave|take) (?:it|that|this|that part|this part) out(?: please)?$/
+/** They said this with something open in front of them. Nothing at all when it isn't for that. */
+export function saidToGap(its: string, gap: string, said: string): { words: string; says: string } | undefined {
+  const bare = bareName(said)
+  if (saidToCard(said) || couldBeSend(said) || said.trim().split(/\s+/).length > A_SHORT_ANSWER || /[?？؟]$/u.test(said.trim()) || A_WISH.test(bare)) return undefined
+  const without = LEAVE.test(bare) ? leftOut(its, gap) : undefined
+  return without ? { words: without, says: 'Left out' } : bare ? { words: filledIn(its, gap, said), says: 'It’s in' } : undefined
+}
 
 export const isWaiting = ({ stands }: Pick<Card, 'stands'>) => stands === 'waiting' || stands === 'not-sent'
 /** Something is happening with it right now. */

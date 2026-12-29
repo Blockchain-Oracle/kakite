@@ -20,7 +20,7 @@ export type Line = {
 export type Answer = { is: 'answer'; asked: string; made: Made; /** The words it's about. */ of?: string | undefined; acts?: Act[] }
 
 /** Something with a life of its own: a job, a card that waits for a yes, a timer. */
-export type Says = { is: 'says'; what: ReactNode; /** What there is to say about it, under it. */ more?: ReactNode }
+export type Says = { is: 'says'; what: ReactNode; /** What the camera asks for meanwhile. */ asks?: string | undefined; /** What there is to say about it, under it. */ more?: ReactNode }
 
 export type Now =
   | { is: 'away' }

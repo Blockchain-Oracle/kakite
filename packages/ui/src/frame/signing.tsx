@@ -6,7 +6,7 @@ import { MISSES_BEFORE_TYPING, TAKE_BACK_MS } from '@kakite/core/signing/numbers
 import { newTurn, type Turn, type TurnNow } from '@kakite/core/signing/turn'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Keyboard, X } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
 import { useMe } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
@@ -28,7 +28,7 @@ export type Signed = {
 }
 type Props = {
   /** What to say while watching, when it isn't "Watching you sign". */
-  says?: string | undefined
+  says?: ReactNode
   got: (words: string, signed: Signed) => void
   close: () => void
   type: () => void
@@ -178,7 +178,7 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
   )
 }
 
-function Says({ now: { phase, words, help, blind, lastMinute, weak, instead }, usual }: { now: TurnNow; usual: string }) {
+function Says({ now: { phase, words, help, blind, lastMinute, weak, instead }, usual }: { now: TurnNow; usual: ReactNode }) {
   if (phase === 'opening') return <Opening />
   if (phase === 'reading' || phase === 'read') return <p className={words ? 'say got' : 'say'}>{words || 'Reading your signs'}</p>
   if (blind) return <p className="say">Sign, and tell me when you’re done</p>

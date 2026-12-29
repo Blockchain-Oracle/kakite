@@ -45,13 +45,15 @@ function notThere(leftOut: NonNullable<Seen['leftOut']>): Unseen {
 export async function look(how: LooksHow, isWanted: () => boolean): Promise<Sees | Unseen> {
   if (!isWanted()) return CLOSED
   if (how === 'pick') return picture(true, isWanted)
-  const { when } = kept().sees
+  const { when, offers } = kept().sees, isItself = how === 'itself'
   if (when === 'never') return { unseen: 'never' }
+  if (isItself && (!offers || when !== 'always')) return CLOSED
   if (when === 'ask' && how === 'words') return { unseen: 'ask' }
   if (!kept().types || !(await mayType(process.pid))) return { unseen: 'notAllowed' }
   if (!isWanted()) return CLOSED
   if (how === 'picture') return picture(false, isWanted)
-  const seen = await read({ mouse: mouse ?? null, ring: ring ?? null, never: never(once) }, isWanted)
+  const seen = await read({ mouse: isItself ? null : mouse ?? null, ring: isItself ? null : ring ?? null, never: never(once) }, isWanted)
+  if (isItself) return 'pieces' in seen && !seen.pieces.length ? { unseen: 'nothing' } : seen
   return 'unseen' in seen && seen.unseen === 'picture' ? seen : 'pieces' in seen && !seen.pieces.length ? picture(false, isWanted) : seen
 }
 

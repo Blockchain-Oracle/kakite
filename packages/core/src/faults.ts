@@ -37,6 +37,7 @@ export const FAULTS = {
   'file-too-big': { status: 422, says: 'That file got bigger than I can hold.', again: false },
   'files-full': { status: 429, says: 'I can’t hold more files for you. Delete some in the Library, and I’ll go on.', again: true },
   'not-written': { status: 422, says: 'I left this one just as it was.', again: false },
+  'nothing-to-say': { status: 422, says: 'There’s nothing in it that a voice could say.', again: false },
   'film-gone': { status: 410, says: 'I lost that film on the way. It’s still on this device.', again: true },
   'film-unreadable': { status: 422, says: 'I couldn’t read that. Sign it again, or type it.', again: false },
   'camera-off': { status: 0, says: 'The camera is off for me.', again: true },

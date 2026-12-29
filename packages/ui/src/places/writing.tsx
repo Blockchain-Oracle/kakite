@@ -4,9 +4,10 @@ import type { For, SomeWays, Tidy, Tone } from '@kakite/core/ways'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
+import { VOICES } from '../data/answering.ts'
 import { setWays, useWays } from '../data/me.ts'
 import { useNote } from '../frame/note.tsx'
-import { Choice, Setting } from '../parts/settings.tsx'
+import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
 import { TONES } from '../parts/tones.ts'
 import { NamedThings } from './named.tsx'
 
@@ -52,6 +53,8 @@ export function Writing() {
       {ORDER.map((one) => (
         <Setting key={one} name={READERS[one].name} why={READERS[one].why}><Choice name={READERS[one].name} of={TONES} now={ways[one]} change={(to) => { setReader(one); change({ [one]: to }) }} /></Setting>
       ))}
+      <SwitchSetting name="Learn from what I’ve sent" why="So an answer sounds like you, and most like how you write to that person" on={ways.learns} change={(to) => change({ learns: to })} />
+      <Setting name="Voice messages" why="The voice somebody hears. It’s never yours"><Choice name="Voice messages" of={VOICES} now={ways.voice ?? ''} change={(to) => change({ voice: to })} /></Setting>
       <h2 className="part">Your own ways</h2>
       <NamedThings kind="voice" />
     </>

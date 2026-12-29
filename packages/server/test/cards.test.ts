@@ -73,6 +73,22 @@ test('a yes is for exactly the words they saw', async () => {
   assert.equal((await mine.do(yes(changed!)))[0]!.stands, 'counting')
 })
 
+test('of a few answers only the one on the card goes, and what was filled in stays in it', async () => {
+  const answers = [{ says: 'Yes', words: 'Yes, it costs [how much?].' }, { says: 'No', words: 'No, sorry.' }], { mine, card } = await waiting({ words: answers[0]!.words, answers }), { got, ways } = app()
+  assert.deepEqual(card.answers, answers)
+  await assert.rejects(mine.do(yes(card)), fault('card-gap'))
+  const [filled] = await mine.do({ do: 'change', id: card.id, print: card.print, words: 'Yes, it costs 20 euros.' })
+  const [other] = await mine.do({ do: 'change', id: card.id, print: filled!.print, words: 'No, sorry.' })
+  assert.deepEqual([other!.words, other!.answers], ['No, sorry.', [{ says: 'Yes', words: 'Yes, it costs 20 euros.' }, answers[1]]])
+  // A yes to the one before isn't a yes to this one.
+  await assert.rejects(mine.do(yes(filled!)), fault('card-changed'))
+  await mine.do(yes(other!))
+  await over(card.id)
+  await sendDue({ ways })
+  await until(async () => (await now(card.id)).stands === 'sent')
+  assert.deepEqual([got.map(({ words }) => words), JSON.stringify(got).includes('20 euros'), (await now(card.id)).answers], [['No, sorry.'], false, []])
+})
+
 test('of several together, all or none get the yes', async () => {
   const { person: id, mine, card } = await waiting(), [other] = await cardsOf(id).make([letter])
   await assert.rejects(mine.do({ do: 'yes', cards: [{ id: card.id, print: card.print }, { id: other!.id, print: 'old' }] }), fault('card-changed'))

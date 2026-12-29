@@ -23,17 +23,17 @@ type Asking = {
   within?: number
 }
 
-export async function ask<T>(path: string, { method = 'GET', body, file, as, last = false, within = TOO_LONG_MS }: Asking = {}): Promise<T> {
-  const answer = await reach(path, { method, headers: { [FROM]: fromApp(device().app), ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.timeout(within) })
-  if (!answer.ok) throw new Fault(await whatWentWrong(answer))
-  return answer.json() as Promise<T>
+export async function ask<T>(path: string, asked: Asking = {}): Promise<T> {
+  return (await got(path, asked)).json() as Promise<T>
 }
 
 /** A file, whole. It can be big, and a phone can be slow. */
-export async function take(path: string, within = 120_000): Promise<Blob> {
-  const answer = await reach(path, { headers: { [FROM]: fromApp(device().app) }, signal: AbortSignal.timeout(within) })
+export const take = async (path: string, asked: Asking = {}): Promise<Blob> => (await got(path, { within: 120_000, ...asked })).blob()
+
+async function got(path: string, { method = 'GET', body, file, as, last = false, within = TOO_LONG_MS }: Asking) {
+  const answer = await reach(path, { method, headers: { [FROM]: fromApp(device().app), ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.timeout(within) })
   if (!answer.ok) throw new Fault(await whatWentWrong(answer))
-  return answer.blob()
+  return answer
 }
 
 /** The query library waits without a word until the internet is back. Whoever needs an answer now asks this first. */

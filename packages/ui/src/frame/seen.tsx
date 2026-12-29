@@ -23,6 +23,8 @@ export const isAboutPicture = ({ written, unseen, why }: Made, had: boolean) => 
 /** A question isn't kept for later, so it can't say that. */
 const IN_SHORT: Partial<Record<FaultCode, string>> = { 'no-internet': 'There’s no internet.', 'cant-reach-us': 'I can’t reach Kakite right now.', broke: 'Something broke on our side.', 'not-written': 'That didn’t work.' }
 
+export const inShort = (why: FaultCode) => IN_SHORT[why] ?? FAULTS[why].says
+
 type Props = { made: Made; asked: string; keep: Keep; done: () => void }
 
 export function Seen({ made: { note, written, unseen, why }, asked, keep, done }: Props) {
@@ -35,7 +37,7 @@ export function Seen({ made: { note, written, unseen, why }, asked, keep, done }
   const away = showing.now.marks.length > 0 && <button type="button" className="dark" onClick={() => { showing.wipe(); done() }}>Take it away</button>
   const say = (words: ReactNode, buttons: ReactNode, small: ReactNode = asked) => <Reply small={small} done={close} more={<>{written?.tried && <p className="fine">Something in it gave me orders. I only listen to you.</p>}{buttons && <div className="gap">{buttons}</div>}</>}>{words}</Reply>
 
-  if (why) return say(IN_SHORT[why] ?? FAULTS[why].says, <>{(FAULTS[why].again || why === 'not-written') && <button type="button" className="dark white" onClick={again}>Try again</button>}{write}</>)
+  if (why) return say(inShort(why), <>{(FAULTS[why].again || why === 'not-written') && <button type="button" className="dark white" onClick={again}>Try again</button>}{write}</>)
   if (unseen || !written) return say('Show me, and I’ll look.', <><Give />{write}</>)
   const { is, words, marks = [] } = written
   if (is === 'keep') return <KeepIt done={close} />

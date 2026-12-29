@@ -2,14 +2,17 @@ import './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Job, ToJobs } from '@kakite/core/jobs'
+import { newThing } from '@kakite/core/things'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { kindOf } from '../src/broke.ts'
+import { cardsOf, newCard } from '../src/cards.ts'
 import { db } from '../src/db/index.ts'
-import { cards, jobs } from '../src/db/schema.ts'
+import { cards, jobs, people } from '../src/db/schema.ts'
 import { askAfterStopped, forgetWhatWasRead, workDue } from '../src/doing.ts'
 import { jobsOf } from '../src/jobs.ts'
 import { meantBefore } from '../src/pressing.ts'
+import { thingsOf } from '../src/things.ts'
 import { call, haveThem, pretend, says } from './pretend.ts'
 import { person } from './setup.ts'
 
@@ -62,6 +65,34 @@ test('a card is there with its step and its answer, or not at all, and Stop take
   await over(id)
   const [now] = await mine.do({ do: 'stop', id }) as [Job]
   assert.deepEqual([now.stands, now.steps, (await cardsIn(id)).map(({ stands }) => stands), did.length], ['stopped', [], ['gone', 'gone'], 0])
+})
+
+test('the other answers lie on the card, and none of them goes to the app', async () => {
+  const { thinks, did } = pretend(TASKS), { mine, id } = await asks('Answer Maya')
+  thinks.push(() => [call('mail_send', { to: 'maya@example.com', body: 'Yes, Friday.', kakite_answer: 'Yes', kakite_others: [{ says: 'No', words: 'Sorry, I can’t.' }, { says: 'yes', words: 'The same name again' }, { says: 'Later', words: 'Yes, Friday.' }, { says: 'Ask', words: 'Can it be [which day?]?' }, { says: 'Fourth', words: 'One too many' }] })])
+  await over(id)
+  const [card] = await cardsIn(id)
+  assert.deepEqual(card!.answers, [{ says: 'Yes', words: 'Yes, Friday.' }, { says: 'No', words: 'Sorry, I can’t.' }, { says: 'Ask', words: 'Can it be [which day?]?' }])
+  assert.deepEqual([(card!.place as { args: object }).args, card!.more, did.length], [{ to: 'maya@example.com', body: 'Yes, Friday.' }, [], 0])
+  await mine.do({ do: 'stop', id })
+})
+
+const sent = async (owner: string, to: string, words: string) => db().insert(cards).values({ ...newCard(owner, (await cardsOf(owner).make([{ way: 'pretend', to: [{ name: to }], words: `never sent ${to}` }]))[0]!.n + 1_000, { way: 'pretend', to: [{ name: to }], words }), stands: 'sent' })
+test('it writes like they do: only from what they really sent, never from somebody else’s, with their texts hidden, and not when they said no', async () => {
+  const { thinks } = pretend(TASKS), other = await person()
+  await sent(other.id, 'Maya', 'Somebody else wrote this')
+  const { owner, mine, id } = await asks('Answer Maya')
+  await sent(owner, 'Tobi', 'Hey Tobi, ok!')
+  await thingsOf(owner).save([newThing('text', 'Main Street 12', { name: 'My address' })])
+  await db().insert(cards).values({ ...newCard(owner, 5_000, { way: 'pretend', to: [{ name: 'Maya Cole' }], words: 'Hiii Maya!! Come to Main Street 12' }), stands: 'sent' })
+  thinks.push(() => [call('how_they_write', { to: 'Maya' })])
+  const [first] = output(await over(id), 'call_how_they_write')
+  assert.match(first!, /Hiii Maya.*Hey Tobi/s)
+  assert.doesNotMatch(first!, /Main Street|Somebody else|never sent/)
+  await db().update(people).set({ ways: { ...(await db().select({ ways: people.ways }).from(people).where(eq(people.id, owner)))[0]!.ways, learns: false } }).where(eq(people.id, owner))
+  thinks.push(() => [call('how_they_write', { to: 'Maya' }, 'again')])
+  await mine.do({ do: 'say', id, words: 'Shorter' })
+  assert.doesNotMatch(output(await over(id), 'again')[0]!, /Maya!!|Tobi/)
 })
 
 test('Undo takes away what was made, and only that', async () => {

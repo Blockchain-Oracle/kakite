@@ -10,16 +10,19 @@ import { useUnfinished } from '../data/unfinished.ts'
 import { useThings } from '../data/things.ts'
 import { AboutWords, useAbout } from './about.tsx'
 import { Beside } from './beside.tsx'
-import { useKeep } from './keep.tsx'
+import { Names } from './answers.tsx'
+import { useKeep, WHAT_TO_SAY } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
 import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor } from './shape-context.ts'
 import { Signing, type Signed } from './signing.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 
+const ONLY_A_NAME = 2
+
 export function ShapeAround({ path, children }: { path: string; children: ReactNode }) {
   const [ask, setAsk] = useState<Ask>(USUAL)
-  const [hint, setHint] = useState<string>()
+  const [hint, setHints] = useState<{ says: string; isFirst: boolean }>(), setHint = useCallback((says: string | undefined, isFirst = false) => setHints(says === undefined ? undefined : { says, isFirst }), [setHints])
   const [answer, setAnswer] = useState<ReactNode>(null)
   const [words, setWords] = useState('')
   const [signing, setSigning] = useState<Partial<SignFor> & { byWave?: boolean }>()
@@ -32,15 +35,17 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given ? undefined : about.now
   const front = useRef<InFront>(undefined)
   const inFront = (what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }
-  const { keep, stop, isWriting, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front)
+  const { keep, stop, isWriting, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front)
   /** The job that can be seen in here right now, and the one that asked something. Its question stays while they sign the answer. */
   const [viewed, setViewed] = useState<string>(), { jobs } = useThings(), asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
   const inView = useCallback((job: string) => { putJob(job); setViewed(job); return () => setViewed((now) => (now === job ? undefined : now)) }, [putJob])
   // With a picture there, something selected or a question that can be seen, your words are about that and look for nothing.
-  const answers = Boolean(asks) && viewed === theJob && !given && !selected, finds = ask.finds && !given && !selected && !answers, says = answers ? 'Your answer?' : given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint ?? ask.says)
+  const answers = Boolean(asks) && viewed === theJob && !given && !selected, finds = ask.finds && !given && !selected && !answers, says = answers ? 'Your answer?' : hint?.isFirst ? hint.says : given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint?.says ?? ask.says)
   // Their hands came up while something counts down. Reading "stop" would take longer than that.
   const begins = useEffectEvent(holdOn)
   useEffect(() => { if (signing) begins() }, [signing])
+  /** There's something in front of them that could be a message. One or two words aren't. */
+  const canAnswer = !signing && !answer && Boolean(given ?? (selected && selected.words.split(/\s+/).length > ONLY_A_NAME))
   // Nothing takes Kakite away in the middle of this, and a newer one waits.
   const isBusy = [useUnfinished(), signing, isWriting].some(Boolean)
   useEffect(() => device().busy?.(isBusy), [isBusy])
@@ -82,7 +87,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }
 
   // The key that works everywhere. The first press starts, and the next one says "I'm done", like Enter.
-  const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else { setAnswer(null); setSigning(asks ? { says: asks } : {}) } })
+  const sign = () => { setAnswer(null); setSigning({ says: asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }) }
+  const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else sign() })
   useEffect(() => device().hearSign?.(() => byKey()), [])
 
   const answered = Boolean(answer) && !signing
@@ -115,12 +121,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
           <div className="shape-in" ref={inside}>
             {signing && <Signing says={signing.says} got={got} close={close} type={type} />}
             <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || finds) return; void keep(said, { typed: true }); setWords('') }}>
-              <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={() => { setAnswer(null); setSigning(asks ? { says: asks } : {}) }}><Hand size={24} strokeWidth={2} aria-hidden /></button>
+              <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
               <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
               {!given && !ask.finds && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}>What shall I look at?</Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
               <PictureFile file={file} giveFile={showing.giveFile} />
             </form>
             {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
+            {canAnswer && <div className="asks"><button type="button" className="dark" onClick={() => void offer()}>{WHAT_TO_SAY}</button></div>}
             <div role="status" hidden={Boolean(signing)}>{answer}</div>
           </div>
         </div>

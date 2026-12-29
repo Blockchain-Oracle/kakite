@@ -5,8 +5,8 @@ import { dialog, nativeImage, type BrowserWindow } from 'electron'
 import { keep, kept } from './kept.ts'
 import { appAt } from './mac.ts'
 
-export type Sees = Pick<MaySee, 'when' | 'passwords' | 'banks' | 'privates' | 'apps' | 'allowed'>
-/** Looking is for what they sign about, and never by itself. */
+export type Sees = Pick<MaySee, 'when' | 'passwords' | 'banks' | 'privates' | 'apps' | 'allowed' | 'offers'>
+/** Looking is for what they sign about, and never by itself, unless they said yes to that (`offers`). */
 export const USUAL_SEES: Sees = { when: 'always', passwords: true, banks: true, privates: true, apps: [], allowed: [] }
 
 const PASSWORDS = {

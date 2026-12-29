@@ -26,3 +26,17 @@ export async function giveOut(words: string): Promise<Gave> {
     return name === 'NotAllowedError' && !navigator.userActivation?.isActive ? 'press' : byEmail(words)
   }
 }
+
+/** A file, to any app that takes it. A browser only gives on the kinds it knows, so ask it first. */
+export async function giveToApps(file: File): Promise<Gave> {
+  try {
+    await navigator.share({ files: [file] })
+    return saysTooEarly() ? 'perhaps' : 'given'
+  } catch (error) {
+    const { name } = error as Error
+    if (name === 'AbortError') return 'closed'
+    if (name === 'NotAllowedError' && !navigator.userActivation?.isActive) return 'press'
+    throw error
+  }
+}
+export const canGiveToApps = (file: File) => { try { return navigator.canShare?.({ files: [file] }) ?? false } catch { return false } }

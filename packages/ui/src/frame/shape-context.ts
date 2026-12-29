@@ -7,7 +7,7 @@ import type { Signed } from './signing.tsx'
 /** What the box says here. Where it `finds`, your words look for something. Everywhere else they're kept and written out. */
 export type Ask = { says: string; finds?: boolean }
 /** Signing that's for something else, like one word that was read wrong. */
-export type SignFor = { says: string; got: (words: string) => void }
+export type SignFor = { says?: ReactNode; got: (words: string) => void }
 export type Keep = (words: string, how?: { signed?: Signed | undefined; typed?: boolean; /** It was taken for something else. */ wants?: ToWrite['wants'] }) => Promise<void>
 /** What's open in front of them and waits for a yes. "Send", signed or typed, is for this one, and so is "shorter". */
 export type InFront = {
@@ -25,10 +25,12 @@ export type InFront = {
   file?: { id: string; asked: string; name: string }
   /** What only this page understands, such as "the second one". What it gives back is said, and `undefined` means it isn't for this one. */
   heard?: (words: string) => string | undefined
+  /** The names of what they can pick from here, so they're there to see while they sign which one. */
+  which?: string[]
   /** For a card. A note is found by itself, as the last one they had open. */
   card?: { words: string; change: (words: string) => Promise<unknown> }
 }
-type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void }
+type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void }
 
 export const USUAL: Ask = { says: 'Sign or type anything' }
 
@@ -41,10 +43,10 @@ export function useInFront(what: InFront | undefined) {
   useEffect(() => (what ? inFront(what) : undefined))
 }
 
-/** What the box says for as long as this is open. */
-export function useHint(says: string | undefined) {
+/** What the box says for as long as this is open. `isFirst`: also when there's a picture, because it's what they're asked right now. */
+export function useHint(says: string | undefined, isFirst = false) {
   const { hint } = useShape()
-  useEffect(() => { if (!says) return; hint(says); return () => hint(undefined) }, [hint, says])
+  useEffect(() => { if (!says) return; hint(says, isFirst); return () => hint(undefined) }, [hint, says, isFirst])
 }
 /** The box shows the sign that sends it, for as long as something waits in front of them. */
 export const useSaysHow = (isOn: boolean) => useHint(isOn ? SIGN_TO_SEND : undefined)

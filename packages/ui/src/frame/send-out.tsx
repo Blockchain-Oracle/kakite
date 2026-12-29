@@ -1,6 +1,7 @@
 // A letter goes to whoever it's for, through any app on this device. They press Send there, so Kakite never says that it was sent.
 import type { Body, Change } from '@kakite/core/things'
 import { useEffect, useState } from 'react'
+import { giveSound } from '../data/answering.ts'
 import { giveOut, type Gave } from '../data/give-out.ts'
 import { asWent } from '../data/making.ts'
 import { device } from '../data/this-device.ts'
@@ -16,12 +17,13 @@ export const howItWent = ({ at, how }: Went) => `${HOW[how]} ${dayOf(at) === 'To
 
 /** `put` saves what became of it. `gave`: they said "send" already, and this came of it. */
 export function useSendOut(note: Change, put: (next: Change) => void, gave?: Gave) {
-  const [now, setNow] = useState<{ words: string; is: 'perhaps' | 'press' | 'not in' | 'unseen' } | undefined>(gave === 'perhaps' || gave === 'press' ? { words: note.words, is: gave } : undefined)
+  const [now, setNow] = useState<{ words: string; is: 'perhaps' | 'press' | 'not in' | 'unseen' | 'saved' } | undefined>(gave === 'perhaps' || gave === 'press' ? { words: note.words, is: gave } : undefined)
   // Other words haven't been anywhere yet.
   const is = now?.words === note.words ? now.is : undefined, says = (what: NonNullable<typeof now>['is']) => setNow({ words: note.words, is: what })
   const went = (how: Went['how']) => { put(asWent(note, how)); setNow(undefined) }
-  const send = async () => {
-    const what = await giveOut(note.words)
+  /** The words, or how they sound. */
+  const send = async (sound?: Blob) => {
+    const what = await (sound ? giveSound(sound) : giveOut(note.words))
     if (what === 'given') went('given'); else if (what === 'closed') setNow(undefined); else says(what)
   }
   const putIn = async () => { const landed = await device().putInBox?.(note.words); if (landed === 'in') went('typed'); else says(landed === 'unseen' ? landed : 'not in') }

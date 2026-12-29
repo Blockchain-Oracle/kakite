@@ -3,7 +3,7 @@ import { addressOf, canPrint, fileNameOf, isPicture, typeOf, type MadeFile, type
 import { asFault, Fault } from '@kakite/core/faults'
 import { useQueryClient } from '@tanstack/react-query'
 import { ask, take } from './ask.ts'
-import type { Gave } from './give-out.ts'
+import { canGiveToApps, giveToApps, type Gave } from './give-out.ts'
 import { useMe } from './me.ts'
 import { lookAgain, putNews } from './things.ts'
 import { device } from './this-device.ts'
@@ -44,8 +44,8 @@ export const prints = (file: MadeFile) => canPrint(file) && !isInHand()
 /* ---------- to another app ---------- */
 
 const named = (file: MadeFile, part: PartOfAFile, bytes: Blob[] = []) => { const kind = part === 'print' ? 'pdf' : file.kind; return new File(bytes, fileNameOf({ name: file.name, kind }), { type: typeOf(kind) }) }
-/** A browser only gives on the kinds it knows. An empty one of the same name is enough to ask. */
-const mayGive = (file: MadeFile, part: PartOfAFile) => { try { return navigator.canShare?.({ files: [named(file, part)] }) ?? false } catch { return false } }
+/** An empty one of the same name is enough to ask. */
+const mayGive = (file: MadeFile, part: PartOfAFile) => canGiveToApps(named(file, part))
 /** What can be given to other apps here: the file itself, or else how it looks on paper. */
 export const goesAs = (file: MadeFile): PartOfAFile | undefined => (device().files || mayGive(file, 'whole') ? 'whole' : file.prints && mayGive(file, 'print') ? 'print' : undefined)
 
@@ -53,16 +53,7 @@ export async function giveFile(file: MadeFile): Promise<Gave> {
   const { files } = device(), as = goesAs(file)
   if (!as) throw new Fault('broke')
   if (files) { await files.share(await inHand(file)); return 'perhaps' }
-  const bytes = await bytesOf(file, as)
-  try {
-    await navigator.share({ files: [named(file, as, [bytes])] })
-    return 'given'
-  } catch (error) {
-    const { name } = error as Error
-    if (name === 'AbortError') return 'closed'
-    if (name === 'NotAllowedError' && !navigator.userActivation?.isActive) return 'press'
-    throw error
-  }
+  return giveToApps(named(file, as, [await bytesOf(file, as)]))
 }
 
 /** Only where Kakite is an app of its own. In a browser it's saved, like every other file from there. */

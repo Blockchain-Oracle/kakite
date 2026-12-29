@@ -36,8 +36,8 @@ export type Asks = { list: string; how: 'drag' | 'plus' }
 /** The screen Kakite comes down on: how high the camera sits in it, and how wide. */
 export type Top = { width: number; height: number }
 
-/** `picture`: only if the Mac lets us without asking. `pick`: they choose the window in the Mac's own list. `yes`: they were asked first, and said so. */
-export type LooksHow = 'words' | 'yes' | 'picture' | 'pick'
+/** `picture`: only if the Mac lets us without asking. `pick`: they choose the window in the Mac's own list. `yes`: they were asked first, and said so. `itself`: nobody asked anything yet, so only its words, and only if they said once that it may. */
+export type LooksHow = 'words' | 'yes' | 'picture' | 'pick' | 'itself'
 /** What's on the glass over the screen. */
 export type Glass = { /** Of the screen it's over. The page itself only knows after a while. */ width: number; height: number; /** The window Kakite is looking at. */ looksAt?: Box | undefined; marks: Placed[]; /** Where there are words, so no number lies on one. */ words?: Box[]; /** On a picture: where something stands. */ ink?: Box[]; /** They draw round something themselves. */ isPen: boolean }
 /** A picture of the window, and what's drawn on it in the picture's own points. `one` of the screen's is this many of those. */
@@ -87,7 +87,7 @@ export type Asked = {
   here: () => Where
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */
   touch: (on: boolean) => void
-  /** Looks at the window they signed about. Never by itself. */
+  /** Looks at the window they signed about. By itself only with `itself`. */
   look: (how: LooksHow) => Sees | Unseen
   /** On what was seen last. No marks take away what's there. The shape steps aside for them, as far as what it says next needs. Says if anything could be drawn. */
   draw: (marks: Mark[], next: 'line' | 'card', stays: boolean) => { isDrawn: boolean; top?: Top }

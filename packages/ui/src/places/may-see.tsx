@@ -7,7 +7,7 @@ import { useNote } from '../frame/note.tsx'
 import { Go } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
-import { Choice, Setting } from '../parts/settings.tsx'
+import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
 import { Task } from '../parts/task.tsx'
 
 const WHEN = [['always', 'Always'], ['ask', 'Ask me'], ['never', 'Never']] as const
@@ -34,9 +34,10 @@ export function MaySeePart() {
   const addSite = (site: string) => { setAdds(false); put({ apps: [...without(apps, site), { id: site, name: site }], allowed: allowed.filter(({ id }) => id !== site && !id.endsWith(`.${site}`)) }, `I never look at ${site}`) }
   return (
     <>
-      <Setting name="What’s in front of you" why="Only when you sign to me about it, or ask me to do something there. I don’t keep it">
+      <Setting name="What’s in front of you" why={now.offers && when === 'always' ? 'When you sign to me about it, ask me to do something there, or press your key. I don’t keep it' : 'Only when you sign to me about it, or ask me to do something there. I don’t keep it'}>
         {isAllowed ? <Choice name="What’s in front of you" of={WHEN} now={when} change={(to) => set({ when: to })} /> : <Button look="main" onClick={() => void types?.set(true)}>Let me</Button>}
       </Setting>
+      {isAllowed && when === 'always' && <SwitchSetting name="Offer answers" why="Each time you press your key, I read the window, and offer a few answers if a message waits there" on={now.offers === true} change={(offers) => set({ offers })} />}
       <InYourApps />
       <h2 className="part">I never look in these</h2>
       <ul className="list">

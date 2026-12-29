@@ -41,6 +41,8 @@ export type MaySee = {
   /** What they left out themselves, and what they let it look at after all. */
   apps: NeverLooked[]
   allowed: NeverLooked[]
+  /** Each time they press the key it may look by itself, and offer answers to a message that's there. `undefined`: nobody has asked them yet. */
+  offers?: boolean
 }
 
 /** A file Kakite made, with all that's in it. */

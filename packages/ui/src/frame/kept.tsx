@@ -4,12 +4,15 @@ import { baseOf, ENGLISH, isChecked, languageName } from '@kakite/core/languages
 import type { Person } from '@kakite/core/me'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { compareReadings, namesChanged } from '@kakite/core/signing/compare'
+import type { Answers } from '@kakite/core/answering'
+import { gapsIn } from '@kakite/core/cards'
 import { bareName, MOST_READ, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
 import type { Tone } from '@kakite/core/ways'
 import type { Written } from '@kakite/core/writing'
 import { useQueryClient } from '@tanstack/react-query'
 import { Send } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { cannotSay, othersOf } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
 import { hasShare, type Gave } from '../data/give-out.ts'
 import { asDraft, bringBack, isDraft, makeAgain, withWords, type How, type Made } from '../data/making.ts'
@@ -21,6 +24,7 @@ import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { Choice } from '../parts/settings.tsx'
 import { TONES } from '../parts/tones.ts'
+import { AsksGap } from './gaps.tsx'
 import { JobIn } from './job.tsx'
 import { useNote } from './note.tsx'
 import { isAboutPicture, Seen } from './seen.tsx'
@@ -28,13 +32,14 @@ import { TimerIn } from './timers.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from './send-out.tsx'
 import { useSaysHow, type Keep } from './shape-context.ts'
 import type { Signed } from './signing.tsx'
+import { Voiced } from './voiced.tsx'
 import { Go } from './where.tsx'
 import { wordsIn, YourWords, type Doubt } from './your-words.tsx'
 
 /** With less signing left today than this, it's kept for them to sign with. */
 const ENOUGH_TO_LOOK_AGAIN = 600
 
-type Props = { note: Change; /** Typed, and not signed. */ typed: boolean; /** They said "send", and this came of it. */ gave?: Gave; making: Promise<Made>; signed?: Signed | undefined; person: Person | undefined; /** There was a picture, and it was about that. */ hadPicture: boolean; enter: () => void; keep: Keep; /** What they signed was taken for "send", and may have been a sentence of its own. */ said?: { words: string; signed: Signed }; /** It was about the card in front of them, and that gets these words now. */ changeCard?: (to: string) => Promise<void>; /** Something waited for a yes, and these few words may have been it. */ meantSend?: (() => void) | undefined; done: () => void }
+type Props = { note: Change; /** They said "as a voice message". */ asVoice?: boolean; /** What else it could have said, to pick from again. */ others?: (now: Change, got: Answers) => void; /** Typed, and not signed. */ typed: boolean; /** They said "send", and this came of it. */ gave?: Gave; making: Promise<Made>; signed?: Signed | undefined; person: Person | undefined; /** There was a picture, and it was about that. */ hadPicture: boolean; enter: () => void; keep: Keep; /** What they signed was taken for "send", and may have been a sentence of its own. */ said?: { words: string; signed: Signed }; /** It was about the card in front of them, and that gets these words now. */ changeCard?: (to: string) => Promise<void>; /** Something waited for a yes, and these few words may have been it. */ meantSend?: (() => void) | undefined; done: () => void }
 
 export function Kept(props: Props) {
   const { note, typed, making, signed, person, hadPicture, enter, keep, done } = props
@@ -65,7 +70,7 @@ export function Kept(props: Props) {
 /** Read once more already. Their signing time isn't spent twice on one film. */
 const lookedAt = new WeakSet<Signed>()
 
-function Words({ note, typed, gave, signed, said, keep, meantSend, done, made }: Props & { made: Made }) {
+function Words({ note, typed, gave, signed, said, keep, meantSend, done, made, asVoice = false, others: showOthers }: Props & { made: Made }) {
   const client = useQueryClient()
   const save = useSave()
   const tell = useNote()
@@ -90,9 +95,9 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made }:
   }
   /** What they signed was something else. */
   const anew = (to: string) => { setFirst(to); return again(to, to, typed ? { tidy: 'nothing' } : {}) }
-  const { written, why, was, gone } = now, { words } = now.note, { language, english } = now.note.body as Body<'note'>
+  const { written, why, was, gone } = now, { words } = now.note, { language, english, offered } = now.note.body as Body<'note'>
   /** What can be put right: a sign was misread into English, so it's fixed there, also when it went out in Spanish. */
-  const mine = english ?? words, isAsSigned = !language && withoutEnd(words) === withoutEnd(first)
+  const mine = english ?? words, isAsSigned = !offered && !language && withoutEnd(words) === withoutEnd(first)
 
   const learn = async (old: string, fixed: string) => {
     const { lost, added } = namesChanged(old, fixed), [read] = lost, [name] = added
@@ -110,7 +115,10 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made }:
     put(withWords(now.note, to, first), written && { written: { ...written, words: to, look: written.look.filter((part) => to.includes(part)) } })
   }
   const body = now.note.body as Body<'note'>, draft = isDraft(now.note), out = useSendOut(now.note, (next) => put(next, written && { written }), gave), canPutIn = useCanPutIn()
-  useSaysHow(draft)
+  /** What nobody told Kakite. With that open it doesn't go anywhere. */
+  const gaps = draft && !busy ? gapsIn({ words: mine }) : [], isOpen = gaps.length > 0, fill = (to: string) => (language ? change(to, false) : put(withWords(now.note, to, first), { ...(written && { written: { ...written, words: to } }), was: now.note }))
+  const [isVoice, setIsVoice] = useState(asVoice), showsVoice = isVoice && draft && !isOpen && !busy, before = showOthers && draft && othersOf(now.note)
+  useSaysHow(draft && !isOpen && !showsVoice)
   const lookAgain = async (film: Signed) => {
     setSecond('looking')
     try {
@@ -147,7 +155,7 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made }:
   }
   /** A letter is written anew from what they asked for. Something they changed starts from how it is now. */
   const sound = (tone: Tone) => void again(written?.is === 'write' ? first : mine, first, { tone, ...(language && { language }) }, written?.is)
-  const canSound = !busy && !isAsSigned && (written?.is === 'write' || written?.is === 'change') && written.tone
+  const canSound = !busy && !isAsSigned && !isOpen && !offered && (written?.is === 'write' || written?.is === 'change') && written.tone
   return (
     <YourWords small={headline(busy, written, isAsSigned, body, gone !== undefined)} done={done} words={mine} over={language ? { words, language } : undefined} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} lookAgain={signed && !second ? () => void lookAgain(signed) : undefined} settle={settle}>
       {why && !busy && <p className="fine">{FAULTS[why].says}</p>}
@@ -158,19 +166,23 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made }:
       {written && written.left.length > 0 && !isAsSigned && <p className="fine">I left out: {written.left.map(asWritten).join(', ')}.</p>}
       {canSound && <Choice className="choice" name="How it sounds" of={TONES} now={canSound} change={sound} />}
       {!busy && out.asks && <><p className="fine">{out.asks.says}</p><div className="gap"><button type="button" className="dark white" onClick={out.asks.yes}>Yes</button><button type="button" className="dark" onClick={out.notYet}>Not yet</button></div></>}
-      {!busy && out.is === 'press' && <p className="fine">Press Send, and pick the app. That needs your finger.</p>}
+      {isOpen && <AsksGap inShape words={mine} gaps={gaps} put={fill} />}
+      {showsVoice && !out.asks && <Voiced note={now.note} out={out} words={() => { setIsVoice(false); if (cannotSay(now.note)) void out.send() }} />}
+      {!busy && !showsVoice && out.is === 'press' && <p className="fine">Press Send, and pick the app. That needs your finger.</p>}
       {!busy && out.is === 'not in' && <p className="fine">It didn’t go in. It’s still here.</p>}
       {!busy && body.went && <p className="fine">{howItWent(body.went)}.{body.went.how === 'given' && ' Press Send in that app.'}</p>}
-      {!busy && !out.asks && (
+      {!busy && !out.asks && !showsVoice && (
         <div className="gap">
           {meantSend && now.note.id === note.id && isAsSigned && <button type="button" className="dark white" onClick={meantSend}>I meant “send”</button>}
-          {canPutIn && !body.went && <button type="button" className={draft ? 'dark white' : 'dark'} onClick={() => void out.putIn()}>Put it in the box</button>}
-          {draft && <button type="button" className={canPutIn && out.is !== 'press' ? 'dark' : 'dark white'} data-lit={out.is === 'press' ? '' : undefined} onClick={() => void out.send()}><Send size={16} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</button>}
+          {canPutIn && !body.went && !isOpen && <button type="button" className={draft ? 'dark white' : 'dark'} onClick={() => void out.putIn()}>Put it in the box</button>}
+          {draft && !isOpen && <button type="button" className={canPutIn && out.is !== 'press' ? 'dark' : 'dark white'} data-lit={out.is === 'press' ? '' : undefined} onClick={() => void out.send()}><Send size={16} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</button>}
           {body.went && body.to !== undefined && <button type="button" className="dark" onClick={() => put(asDraft(now.note), written && { written })}>It still waits</button>}
-          <Copy className={draft || body.went || meantSend ? 'dark' : 'dark white'} words={words} {...(draft && { did: () => out.went('copied') })} />
+          {!isOpen && <Copy className={draft || body.went || meantSend ? 'dark' : 'dark white'} words={words} {...(draft && { did: () => out.went('copied') })} />}
+          {draft && !isOpen && <button type="button" className="dark" onClick={() => setIsVoice(true)}>As a voice message</button>}
+          {before && <button type="button" className="dark" onClick={() => showOthers(now.note, before)}>The other answers</button>}
           {!draft && !body.went && !meantSend && hasShare() && <button type="button" className="dark" onClick={() => void out.send()}>Send</button>}
           {others.map((one) => <button key={one} type="button" className="dark" onClick={() => into(one)}>In {languageName(one)}</button>)}
-          {!isAsSigned && !language && !was && <button type="button" className="dark" onClick={() => put(bringBack(now.note, first), written && { written })}>My own words</button>}
+          {!isAsSigned && !offered && !language && !was && <button type="button" className="dark" onClick={() => put(bringBack(now.note, first), written && { written })}>My own words</button>}
           {was && !isAsSigned && <button type="button" className="dark" onClick={() => put(nextOf(now.note, { words: was.words, body: was.body }))}>The one before</button>}
           {gone && <button type="button" className="dark" onClick={keepSigned}>Keep “{shortly(note.words)}”</button>}
           {said && <button type="button" className="dark" onClick={() => void keep(said.words, { signed: said.signed, wants: 'words' })}>Keep “{shortly(said.words)}”</button>}

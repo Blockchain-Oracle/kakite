@@ -96,7 +96,8 @@
   .shape { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: 30px 30px 0 0; box-shadow: 0 0 0 1px var(--black-edge), 0 -18px 40px -22px light-dark(rgb(24 28 66 / 0.5), #000); }
   .shape::before, .shape::after { display: none; }
   .shape-in { inset: auto 0 0; display: flex; flex-direction: column; padding-bottom: 74px; }
-  .shape .about { order: -1; padding: 8px 10px 0 20px; }
+  .shape .about, .shape .asks { order: -1; padding: 8px 10px 0 20px; }
+  .shape .asks { padding-block: 14px 0; }
   .shape-in > [role='status'] { order: -2; }
   .reply { padding: 18px 20px 12px; }
   .reply .away { top: 8px; }
@@ -197,3 +198,24 @@
   /* The end of the page can still be brought above it. */
   .kakite:has(.beside) main { padding-bottom: calc(var(--under) + 130px); scroll-padding-bottom: calc(var(--under) + 130px); }
 }
+
+/* a few answers to a message, and what was left open in one */
+.asks { padding: 0 20px 14px; animation: appear 0.2s; }
+.answers small { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2; white-space: pre-line; }
+.rows mark { border-radius: 5px; background: none; box-shadow: 0 0 0 2px var(--lit); color: var(--on-black); }
+.fixes .open { margin-inline: 3px; padding-block: 1px 2px; margin-block: -1px; }
+.unbroken { white-space: nowrap; }
+.unbroken button { white-space: normal; }
+.names { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
+.names b { font-weight: 640; color: var(--lit); }
+
+/* how somebody hears it */
+.player { display: flex; align-items: center; gap: 14px; padding-top: 14px; }
+.player .hand { order: 0; width: 44px; height: 44px; border-radius: 15px; background: #fff; color: #14151a; }
+.player .goes { flex: 1; height: 5px; overflow: hidden; border-radius: 3px; background: var(--key); }
+.player .goes i { display: block; height: 100%; border-radius: inherit; background: var(--lit); transform-origin: 0 50%; transition: transform 0.25s linear; }
+.player .long { font-size: 17px; font-weight: 580; font-variant-numeric: tabular-nums; color: var(--on-black); }
+.player .spinner { border-color: var(--key); border-top-color: var(--lit); }
+.says-so.voiced { display: block; padding: 4px 18px 16px; }
+.says-so.voiced .fine { padding-top: 12px; }
+.says-so.voiced .gap { padding-top: 14px; }

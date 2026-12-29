@@ -58,7 +58,8 @@ export type Making = {
 /** The words as they were signed go along beside what was made of them, and so does the English. */
 export function withWords(note: Change, words: string, signed: string, { language, english, to = (note.body as Body<'note'>).to }: Pick<Written, 'language' | 'english' | 'to'> = {}) {
   // Other words haven't gone anywhere yet, whatever became of the old ones.
-  return nextOf(note, { words, body: { ...(words !== signed && { signed }), ...(language && { language }), ...(english !== undefined && { english }), ...(to !== undefined && { to }) } satisfies Body<'note'> })
+  const { offered } = note.body as Body<'note'>
+  return nextOf(note, { words, body: { ...(offered ? { offered } : words !== signed && { signed }), ...(language && { language }), ...(english !== undefined && { english }), ...(to !== undefined && { to }) } satisfies Body<'note'> })
 }
 /** A letter for somebody that's still here. It waits on Home. */
 export const isDraft = ({ kind, body }: Pick<Change, 'kind' | 'body'>) => { const { to, went } = body as Body<'note'>; return kind === 'note' && to !== undefined && !went }
@@ -72,6 +73,9 @@ export const bringBack = (gone: Change, signed: string) => nextOf(gone, { words:
 
 /** How a note was before each change, the oldest first. Only while the page is open: "go back to the first one" is about just now. */
 const before = new Map<string, Pick<Change, 'words' | 'body'>[]>()
+
+/** Something else took its place, and it can be brought back. */
+export const remember = ({ id, words, body }: Change) => void before.set(id, [...(before.get(id) ?? []), { words, body }])
 
 /** The same for a card's words: what stood there before them. */
 const cardBefore = new Map<string, string>()
@@ -183,7 +187,7 @@ export async function make({ client, save, note, signed, how, first, look, begin
       const next = withWords(lastOne, words, recent.body.signed ?? recent.words, written)
       await notANote()
       if (!(await change(next, lastOne))) return { note, written, gone }
-      before.set(next.id, [...(before.get(next.id) ?? []), { words: lastOne.words, body: lastOne.body }])
+      remember(lastOne)
       return { note: next, written, was: lastOne, old: lastOne.words, gone }
     }
     if (is === 'back' && lastOne) {

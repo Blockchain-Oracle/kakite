@@ -182,7 +182,7 @@ function hidden(sees: Sees, hide: (words: string) => string, texts: Text[]): See
 }
 
 /** The saved texts that go in here, by their bare tags. */
-const namesIn = (words: string) => [...words.matchAll(BRACKETS)].map(([, name = '']) => bare(name))
+export const namesIn = (words: string) => [...words.matchAll(BRACKETS)].map(([, name = '']) => bare(name))
 const tagged = (name: string, texts: Text[]) => texts.find(({ tag }) => bare(tag) === bare(name))
 /** Where they go in, by our own hand, letter by letter. */
 const fill = (words: string, texts: Text[]) => putBack(words.trim().replaceAll(BRACKETS, (_, name: string) => tagged(name, texts)?.words ?? name))

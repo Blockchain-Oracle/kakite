@@ -1,4 +1,5 @@
 // Your words, and a way to put each one right without doing the rest again.
+import { gapsIn } from '@kakite/core/cards'
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Reply } from '../parts/reply.tsx'
 import { useShape } from './shape-context.ts'
@@ -23,9 +24,12 @@ function sayAgain(words: string, said: string) {
   return first < 0 ? undefined : [...sentences.slice(0, first), `${said.trim()} `, ...sentences.slice(last + 1)].join('').trim()
 }
 
+/** A part that's left open is one thing to press, however many words are in it. */
+const BETWEEN = /(\s+)(?![^[\]\n]*\])/, OPEN = /\[[^[\]\n]+\]/, isGap = (part: string) => gapsIn({ words: part }).length > 0
+
 /** One word becomes another. What stood around it stays: "Friday." turns into "Monday." */
 export function putIn(words: string, at: number, said: string) {
-  const parts = words.split(/(\s+)/), old = parts[at] ?? '', core = bare(old)
+  const parts = words.split(BETWEEN), old = parts[at] ?? '', core = isGap(old) ? OPEN.exec(old)![0] : bare(old)
   let now = said.trim().replace(/[.!?]+$/, '')
   // A word signed by itself comes back as a sentence, with a capital. In the middle of yours it's only a word.
   if (/^\p{Ll}/u.test(core) && /^\p{Lu}\p{Ll}/u.test(now)) now = now.charAt(0).toLowerCase() + now.slice(1)
@@ -72,7 +76,7 @@ export function YourWords({ small, words, over, still = false, look = [], doubt,
   const [typed, setTyped] = useState<string>()
   const [at, setAt] = useState(0)
   const line = useRef<HTMLSpanElement>(null)
-  const parts = words.split(/(\s+)/), unsure = marked(parts, look, doubt?.words ?? [])
+  const parts = words.split(BETWEEN), unsure = marked(parts, look, doubt?.words ?? [])
   const shut = () => { setPicked(undefined); setTyped(undefined) }
   const put = (said: string) => {
     if (picked !== undefined && said.trim()) { const whole = sayAgain(words, said); change(whole ?? putIn(words, picked, said), whole !== undefined) }
@@ -116,7 +120,12 @@ export function YourWords({ small, words, over, still = false, look = [], doubt,
       {over && <span className="fixes over-it" lang={over.language} dir="auto">{over.words}</span>}
       {still ? <span className="fixes still" data-under={over && ''}>{words}</span> : (
         <span className="fixes" data-under={over && ''} ref={line}>
-          {parts.map((part, i) => (part.trim() ? <button key={i} type="button" tabIndex={i === at || (i === 0 && !parts[at]?.trim()) ? 0 : -1} className={unsure[i] ? 'unsure' : undefined} aria-pressed={picked === i} onKeyDown={walk} onFocus={() => setAt(i)} onClick={() => { setTyped(undefined); setPicked(picked === i ? undefined : i) }}>{part}</button> : part))}
+          {parts.map((part, i) => {
+            if (!part.trim()) return part
+            // What stands right behind it isn't open.
+            const gap = isGap(part) ? OPEN.exec(part) : null, press = <button key={i} type="button" tabIndex={i === at || (i === 0 && !parts[at]?.trim()) ? 0 : -1} className={gap ? 'unsure open' : unsure[i] ? 'unsure' : undefined} aria-pressed={picked === i} onKeyDown={walk} onFocus={() => setAt(i)} onClick={() => { setTyped(undefined); setPicked(picked === i ? undefined : i) }}>{gap ? gap[0].slice(1, -1) : part}</button>
+            return gap ? <span key={i} className="unbroken">{part.slice(0, gap.index)}{press}{part.slice(gap.index + gap[0].length)}</span> : press
+          })}
         </span>
       )}
     </Reply>

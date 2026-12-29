@@ -1,6 +1,6 @@
 // Does something in another app, one step at a time: looks at its window, asks which box or button comes next, does that, and looks again. The last press, the one that others see, is only made ready here.
 import { Cannot, type Did, type With } from '@kakite/core/abilities'
-import { isBox, isSecret, kindOf, MOST_ON_CARD, MOST_STEPS, NOT_IN_A_PAGE, riskier, riskOf, SEARCHES, type Before, type Held, type Holds, type Next, type Presses, type Task, type ToPress, type Whole } from '@kakite/core/pressing'
+import { isBox, isSecret, kindOf, lettersOf, MOST_ON_CARD, MOST_STEPS, NOT_IN_A_PAGE, riskier, riskOf, SEARCHES, type Before, type Held, type Holds, type Next, type Presses, type Task, type ToPress, type Whole } from '@kakite/core/pressing'
 import { toSend, withoutCard, withoutCards, type Piece } from '@kakite/core/seeing'
 import { bareName } from '@kakite/core/things'
 
@@ -59,7 +59,7 @@ export async function workInApp(presses: Presses, { app: wanted, wrote, notInPag
           await presses.light(run, [piece])
           if (judged === 'theirs') throw new Cannot(`${YOURS} It’s called “${name}”.`)
           if (whole && !whole.name.trim()) throw new Cannot(NO_NAME)
-          return { said: `One press is left in ${seen.app}, and it waits for their yes.`, holds: await ready(presses, run, task, isIn, { app: seen.app, sees }, what, whole) }
+          return { said: `One press is left in ${seen.app}, and it waits for their yes.`, holds: await ready(presses, run, { ...task, ...(wrote && { wrote }) }, isIn, { app: seen.app, sees }, what, whole) }
         }
       }
       if (what.does === 'write' && isSecret(its.words)) throw new Cannot(A_CODE)
@@ -80,11 +80,13 @@ const ofWhole = (asked: ToPress, whole: Whole | undefined, its?: string) => (who
 
 const upper = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
 /** Only the computer knows which button it is. The card gets its name, and whose chat it is as that app shows it. Its own words are only what we wrote there. What lay there before is said beside it, as something that may go out too. */
-async function ready(presses: Presses, run: string, task: Task, isIn: number[], { app, sees: { pieces, title } }: Seen, what: Extract<Next, { does: 'press' | 'enter' }>, whole: Whole | undefined): Promise<Holds> {
-  const written = isIn.map((at) => task.writes![at]!), longest = task.others ? written.toSorted((a, b) => b.words.length - a.words.length)[0] : undefined, isPress = what.does === 'press'
+async function ready(presses: Presses, run: string, task: Task & { wrote?: string[] }, isIn: number[], { app, sees: { pieces, title } }: Seen, what: Extract<Next, { does: 'press' | 'enter' }>, whole: Whole | undefined): Promise<Holds> {
+  const written = isIn.map((at) => task.writes![at]!), lies = task.others && !written.length ? liesIn(pieces, task.wrote) : undefined, mine = task.others ? written.toSorted((a, b) => b.words.length - a.words.length)[0] : undefined, isPress = what.does === 'press', longest = mine ?? (lies === undefined ? undefined : { what: 'message', words: lies })
   const held = isPress && !whole ? undefined : await presses.hold(run, { piece: what.piece, ...(isPress && what.words && { words: what.words }), ...(whole && { name: whole.name }), ...(what.to !== undefined && !isBox(pieces[what.to]?.is) && { to: what.to }), isKey: !isPress, ...(longest && { text: longest.words }) })
   if (!held) throw new Cannot('Something moved there, so nothing was pressed.')
-  const { id, hasMore } = held, words = longest?.words, to = held.to && short(withoutCard(held.to), LONGEST_TO), row = held.row && short(withoutCard(held.row), LONGEST_CHOICE), stood = shown(held.stood)
+  // Kakite put it there before this began. It's only ours to say if that's what this press sends, to the letter.
+  const isLying = (one: Held['stood'][number]) => one.goes && lies !== undefined && isTheSame(one.words, lies), isOurs = mine !== undefined || held.stood.some(isLying)
+  const { id, hasMore } = held, words = isOurs ? longest?.words : undefined, to = held.to && short(withoutCard(held.to), LONGEST_TO), row = held.row && short(withoutCard(held.row), LONGEST_CHOICE), stood = shown(held.stood.filter((one) => !isLying(one)))
   // What they have to know comes first, so it's never what gets cut off.
   const all = [
     // Never guessed: without a name on top of it, they have to look themselves.
@@ -98,6 +100,9 @@ async function ready(presses: Presses, run: string, task: Task, isIn: number[], 
   ], more = all.length > MOST_ON_CARD ? [...all.slice(0, MOST_ON_CARD - 1), { name: 'And more', is: `${all.length - MOST_ON_CARD + 1} more boxes there have something in them. Look there first.` }] : all
   return { id, app, button: isPress ? short(withoutCard(whole!.name)) : '', ...(to && { to }), ...(words && { words }), ...(more.length && { more }) }
 }
+const isTheSame = (one: string, other: string) => lettersOf(one) === lettersOf(other)
+/** Something Kakite wrote earlier lies in a box there, just as it was. */
+const liesIn = (pieces: Piece[], wrote: string[] = []) => wrote.findLast((words) => pieces.some(({ is, now }) => isBox(is) && now !== undefined && isTheSame(now, words)))
 const LONGEST_BOX = 80, LONGEST_STOOD = 5_000
 /** What's in a box that we didn't fill is theirs. A code or a card's numbers never leave this computer, also not for the card. */
 function shown(stood: Held['stood']) {
