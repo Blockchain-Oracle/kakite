@@ -1,6 +1,6 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
 import type { Ability, Did } from '@kakite/core/abilities'
-import type { InHand, Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
+import type { InHand, ItsNow, Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
 import type { Pass } from '@kakite/core/hand-over'
 import type { Presses } from '@kakite/core/pressing'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
@@ -146,7 +146,8 @@ export type Asked = {
   printFile: (file: InHand) => 'printed' | 'opened'
   shareFile: (file: InHand) => void
   /** What became of the one they opened from here, and what they changed in it. */
-  fileNow: (id: string) => 'same' | 'changed' | 'gone'
+  fileNow: (id: string) => ItsNow
+  fileIsTheirs: (id: string, isIt: boolean) => void
   theirFile: (id: string) => { bytes: ArrayBuffer; picture?: ArrayBuffer } | null
   fileBecame: (id: string, its: string) => void
   /** Another app's boxes and buttons, one thing at a time. */

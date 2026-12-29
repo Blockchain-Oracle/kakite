@@ -48,6 +48,9 @@ export type MaySee = {
 /** A file Kakite made, with all that's in it. */
 export type InHand = { id: string; name: string; kind: string; bytes: ArrayBuffer }
 
+/** `gone`: it doesn't lie there any more, so nobody knows what they changed. `other`: something else lies in its place under its name, and only they know if that's still the one. */
+export type ItsNow = 'same' | 'changed' | 'other' | 'gone'
+
 /** What a device brings along. What isn't here, it can't do, and the screen leaves it out or says so. */
 export type Device = {
   app: App
@@ -88,8 +91,10 @@ export type Device = {
     /** `opened`: they changed it, and only its own app can put that on paper. */
     print: (file: InHand) => Promise<'printed' | 'opened'>
     share: (file: InHand) => Promise<void>
-    /** What became of the one they opened from here. `gone`: it doesn't lie there any more, so nobody knows what they changed. */
-    now: (id: string) => Promise<'same' | 'changed' | 'gone'>
+    /** What became of the one they opened from here. */
+    now: (id: string) => Promise<ItsNow>
+    /** They were asked if what lies there is still that one. With a no, the one they opened is forgotten. */
+    isTheirs: (id: string, isIt: boolean) => Promise<void>
     /** What they changed, and how it looks. */
     theirs: (id: string) => Promise<{ bytes: ArrayBuffer; picture?: ArrayBuffer } | null>
     /** That's a version of its own by now, and the one on their computer belongs to it. */

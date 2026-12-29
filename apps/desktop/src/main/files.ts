@@ -1,11 +1,11 @@
 // The files Kakite made for somebody, in the hands of this Mac: opened in the app they always use, printed, and given to other apps.
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { lstat, mkdir, open, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { promisify } from 'node:util'
-import type { InHand } from '@kakite/core/device'
+import type { InHand, ItsNow } from '@kakite/core/device'
 import { A_KIND, canPrint, fileNameOf, runsWhenOpened } from '@kakite/core/files'
 import { app, nativeImage, shell, ShareMenu } from 'electron'
 import { keep, kept } from './kept.ts'
@@ -46,17 +46,35 @@ function checked(file: InHand): InHand {
 }
 
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+type Had = NonNullable<ReturnType<typeof kept>['files']>[string]
+/** Most apps write a new file and put it in the place of the old one, and keep when it was made, to a few nanoseconds. */
+const NEARLY_MS = 1
+/** What lies where they opened it. Their own private letter can lie there by now, under the same name. So it's only taken for the same one when the Mac says so, and otherwise they're asked. Never through a link to somewhere else. */
+async function liesThere(id: string): Promise<{ is: Exclude<ItsNow, 'gone'>; had: Had; bytes: Buffer } | undefined> {
+  const had = kept().files?.[id], file = had && (await open(had.path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch(() => undefined))
+  if (!had || !file) return undefined
+  try {
+    const its = await file.stat()
+    if (!its.isFile()) return undefined
+    const bytes = await file.readFile(), isIt = its.ino === had.ino || (had.born !== undefined && Math.abs(its.birthtimeMs - had.born) < NEARLY_MS)
+    return { is: digest(bytes) === had.was ? 'same' : isIt ? 'changed' : 'other', had, bytes }
+  } finally { await file.close() }
+}
 /** The one they opened from here, when it isn't any more how they got it. */
 async function changedOf(id: string) {
-  const had = kept().files?.[id], bytes = had && (await readFile(had.path).catch(() => undefined))
-  return bytes && digest(bytes) !== had.was ? { path: had.path, bytes } : undefined
+  const it = await liesThere(id)
+  return it?.is === 'changed' ? { path: it.had.path, bytes: it.bytes } : undefined
 }
-const remember = (id: string, it: { path: string; was: string }, not: string[] = []) => keep({ files: Object.fromEntries([...Object.entries(kept().files ?? {}).filter(([its]) => its !== id && !not.includes(its)), [id, it]].slice(-MOST_REMEMBERED)) })
+const others = (id: string) => Object.entries(kept().files ?? {}).filter(([its]) => its !== id)
+const remember = (id: string, it: Had) => keep({ files: Object.fromEntries([...others(id), [id, it]].slice(-MOST_REMEMBERED)) })
+/** As the Mac knows it. */
+const whichOne = (path: string) => lstat(path).then(({ ino, birthtimeMs: born }) => ({ ino, born }), () => undefined)
 
 export async function openFile(file: InHand): Promise<'opened' | 'shown'> {
-  const { id, kind, bytes } = checked(file), had = kept().files?.[id]?.path, isThere = had !== undefined && existsSync(had), path = isThere ? had : await saveForThem(file)
-  if (!isThere) remember(id, { path, was: digest(new Uint8Array(bytes)) })
-  await fromTheWeb(path).catch((error: unknown) => { if (runsWhenOpened(kind)) throw error })
+  const { id, kind, bytes } = checked(file), there = await liesThere(id), path = there?.had.path ?? (await saveForThem(file))
+  if (!there) remember(id, { path, was: digest(new Uint8Array(bytes)), ...(await whichOne(path)) })
+  // It may be something of their own by now. They see what it is, and nothing is done to it.
+  if (there?.is !== 'other') await fromTheWeb(path).catch((error: unknown) => { if (runsWhenOpened(kind)) throw error })
   return openThere(path, kind)
 }
 async function openThere(path: string, kind: string): Promise<'opened' | 'shown'> {
@@ -80,9 +98,10 @@ export async function shareFile(file: InHand): Promise<void> {
   await new Promise<void>((closed) => { new ShareMenu({ filePaths: [path] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() }) })
 }
 
-export async function fileNow(id: string): Promise<'same' | 'changed' | 'gone'> {
-  const had = kept().files?.[id]
-  return had && !existsSync(had.path) ? 'gone' : (await changedOf(id)) ? 'changed' : 'same'
+export const fileNow = async (id: string): Promise<ItsNow> => (kept().files?.[id] ? ((await liesThere(id))?.is ?? 'gone') : 'same')
+export async function fileIsTheirs(id: string, isIt: boolean): Promise<void> {
+  const had = kept().files?.[id], now = had && isIt ? await whichOne(had.path) : undefined
+  if (had && now) remember(id, { ...had, ...now }); else keep({ files: Object.fromEntries(others(id)) })
 }
 
 /** How big its first page is drawn, and how clear. */
@@ -100,5 +119,6 @@ export async function theirFile(id: string): Promise<{ bytes: ArrayBuffer; pictu
 const alone = (bytes: Buffer) => new Uint8Array(bytes).buffer
 export function fileBecame(id: string, its: string): void {
   const had = kept().files?.[id], was = handed.get(id)
-  if (had && was) remember(its, { path: had.path, was }, [id])
+  // The old one still knows of it too: from its page, what goes out is theirs, and never what they took out of it.
+  if (had && was) remember(its, { ...had, was })
 }

@@ -27,8 +27,8 @@ type Kept = {
   sees: Sees
   /** The browser they named the last time, for when more than one is open. */
   browser?: string | undefined
-  /** Where the files lie that they opened from Kakite, and what was in them. The second time it's the same one, with what they changed in it. */
-  files?: Record<string, { path: string; was: string }> | undefined
+  /** Where the files lie that they opened from Kakite, and what was in them. The second time it's the same one, with what they changed in it. `ino` and `born` are how the Mac itself tells one file from another of the same name. */
+  files?: Record<string, { path: string; was: string; ino?: number; born?: number }> | undefined
 }
 
 const file = () => join(app.getPath('userData'), 'this-mac.json')

@@ -249,6 +249,7 @@ textarea.exact { field-sizing: content; min-height: 2.6em; outline: 3px solid va
 .made-by { display: flex; align-items: center; gap: 9px; min-height: 30px; padding: 2px 0 20px; font-size: 17px; }
 .made-by svg { flex: none; }
 .for-now { padding-bottom: 20px; text-wrap: pretty; }
+.for-now > p { padding-bottom: 12px; }
 .made-by:has(+ .for-now) { padding-bottom: 4px; }
 /* How the first page looks, in its own shape. Under it a thin edge, because most of them are white. */
 .look { display: block; width: 100%; height: auto; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--edge); }

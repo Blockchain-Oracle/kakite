@@ -46,11 +46,14 @@ export const filesOf = (person: string) => ({
   /** They changed it themselves, in its own app. So that's the newest version, and the one before is still there. `as`: its name, so asked twice it's there once. */
   async changed(id: string, as: string, whole: Buffer, picture?: Buffer): Promise<MadeFile[]> {
     if (whole.length > MOST_FILE_BYTES) throw new Fault('file-too-big')
-    if (whole.length + (picture?.length ?? 0) > (await this.room())) throw new Fault('files-full')
     return inTurn(person, async ({ tx, next }) => {
       const [was, there] = [id, as].map((one) => tx.select().from(files).where(and(eq(files.id, one), theirs(person)))), [row] = await was!, [done] = await there!
       if (done) return [asFile(done)]
       if (!row || !whole.length) throw new Fault('not-yours')
+      const [same] = await tx.select({ file: files }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(theirs(person), eq(files.before, id), eq(files.step, BY_THEM), eq(files.size, whole.length), eq(fileBytes.whole, whole))).limit(1)
+      if (same) return [asFile(same.file)]
+      // Looked at while nobody else can add something. Two at once would both find the same room.
+      if (whole.length + (picture?.length ?? 0) > (await roomFor(tx, person))) throw new Fault('files-full')
       const { name, kind, asked, job, outOf, until } = row
       // What was still open in there they may have filled in, so nothing is said about it.
       await keepFiles({ tx, next }, person, [{ id: as, name, kind, whole, open: [], asked, job, step: BY_THEM, before: id, ...(picture && looksOf(picture)), ...(outOf && { outOf }), ...(until && { until }) }])
@@ -62,11 +65,13 @@ export const filesOf = (person: string) => ({
     return (await db().select().from(files).where(and(theirs(person), ...(job ? [eq(files.job, job)] : []), ...(ids ? [inArray(files.id, ids)] : []))).orderBy(desc(files.madeAt)).limit(most)).map(asFile)
   },
   /** How much more fits. What was thrown away a moment ago can still come back, so it counts. */
-  async room() {
-    const [row] = await db().select({ size: sql<number>`coalesce(sum(${files.size} + coalesce(length(${fileBytes.picture}), 0) + coalesce(length(${fileBytes.print}), 0)), 0)::float8` }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(eq(files.owner, person))
-    return MOST_FILES_BYTES - (row?.size ?? 0)
-  },
+  room: () => roomFor(db(), person),
 })
+
+async function roomFor(where: Pick<Turn['tx'], 'select'>, person: string) {
+  const [row] = await where.select({ size: sql<number>`coalesce(sum(${files.size} + coalesce(length(${fileBytes.picture}), 0) + coalesce(length(${fileBytes.print}), 0)), 0)::float8` }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(eq(files.owner, person))
+  return MOST_FILES_BYTES - (row?.size ?? 0)
+}
 
 /** This one of several, and no other. */
 async function pickIt({ tx, next }: Pick<Turn, 'tx' | 'next'>, owner: string, id: string): Promise<MadeFile[]> {

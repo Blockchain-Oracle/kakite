@@ -68,6 +68,11 @@ export function useItsNow({ id }: MadeFile) {
   const { files } = device()
   return useQuery({ queryKey: ['file-now', id], queryFn: () => files!.now(id), enabled: Boolean(files), networkMode: 'always', staleTime: 0, refetchOnWindowFocus: 'always' }).data
 }
+/** They say if what lies there under its name is still this one. */
+export function useSayIfItsTheirs() {
+  const client = useQueryClient()
+  return async (id: string, isIt: boolean) => { await device().files?.isTheirs(id, isIt); await client.invalidateQueries({ queryKey: ['file-now', id] }) }
+}
 const TAKES_MS = 55_000
 /** Something about this file is asked for. When they changed it in its own app, that's the one they mean: it comes here first, as a new version, and nothing they did gets lost. */
 export async function asTheyHaveIt(client: QueryClient, id: string, person: string): Promise<string> {
@@ -78,8 +83,10 @@ export async function asTheyHaveIt(client: QueryClient, id: string, person: stri
   if (theirs.picture) all.set('picture', new Blob([theirs.picture]))
   const { files: news } = await ask<{ files: MadeFile[] }>(`${addressOf(id)}?as=${its}`, { method: 'PUT', as: person, file: all, within: TAKES_MS })
   putNews(client, person, { files: news })
-  await files.became(id, its)
-  return its
+  // It can be there already, from the last time they asked.
+  const now = news[0]?.id ?? its
+  await files.became(id, now)
+  return now
 }
 
 /* ---------- on paper ---------- */

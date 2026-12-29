@@ -37,7 +37,7 @@ export const thisMac: Device = {
   connects: { open: (to) => mac.ask('openPage', to), hear: (back) => mac.hear('appBack', back), take: () => mac.ask('takeApp') },
   keepsNew: { waiting: () => mac.ask('newKakite'), hear: (is) => mac.hear('newKakite', is), startAgain: () => mac.ask('startAgain'), news: () => mac.ask('whatsNew'), knows: () => mac.ask('knowsWhatsNew') },
   does: { id: () => mac.ask('itsName'), with: does, keepPlace: (job, now) => mac.ask('keepPlace', job, now) },
-  files: { open: (file) => mac.ask('openFile', file), print: (file) => mac.ask('printFile', file), share: (file) => mac.ask('shareFile', file), now: (id) => mac.ask('fileNow', id), theirs: (id) => mac.ask('theirFile', id), became: (id, its) => mac.ask('fileBecame', id, its) },
+  files: { open: (file) => mac.ask('openFile', file), print: (file) => mac.ask('printFile', file), share: (file) => mac.ask('shareFile', file), now: (id) => mac.ask('fileNow', id), isTheirs: (id, isIt) => mac.ask('fileIsTheirs', id, isIt), theirs: (id) => mac.ask('theirFile', id), became: (id, its) => mac.ask('fileBecame', id, its) },
   presses: {
     begin: (app) => using('begin', app), look: (run, menus) => using('look', run, menus), whole: (run, spot) => using('whole', run, spot), act: (run, step) => using('act', run, step),
     light: (run, pieces) => using('light', run, pieces), hold: (run, ready) => using('hold', run, ready), end: (run, isLit) => using('end', run, isLit),

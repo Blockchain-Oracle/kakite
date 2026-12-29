@@ -19,8 +19,9 @@ export const GET = forSomebody(async ({ request, who, at }) => {
 const AND_MORE = 4_000_000
 /** They changed it in its own app, and it comes back as a new version of this one. */
 export const PUT = forSomebody(async ({ request, who, at }) => {
-  // Looked at before it's read, so nobody can fill the server with one big file.
-  if (!(Number(request.headers.get('content-length')) <= MOST_FILE_BYTES + AND_MORE)) throw new Fault('file-too-big')
+  // Looked at before it's read, so nobody can fill the server with one big file. One that doesn't say how big it is isn't read at all.
+  const long = Number(request.headers.get('content-length') ?? Infinity)
+  if (!(long <= MOST_FILE_BYTES + AND_MORE)) throw new Fault('file-too-big')
   const given = await request.formData(), [whole, picture] = await Promise.all(['whole', 'picture'].map(async (name) => { const it = given.get(name); return it instanceof Blob ? Buffer.from(await it.arrayBuffer()) : undefined }))
   if (!whole) throw new Fault('not-understood')
   return { person: who.id, files: await filesOf(who.id).changed(z.uuid().parse(at.id), z.uuid().parse(new URL(request.url).searchParams.get('as')), whole, picture) }

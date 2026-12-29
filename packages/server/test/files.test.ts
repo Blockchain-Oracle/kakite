@@ -1,7 +1,7 @@
 import { call, haveThem, pretend } from './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MOST_FILE_BYTES, saidWhich, shownOf } from '@kakite/core/files'
+import { MOST_FILE_BYTES, MOST_FILES_BYTES, saidWhich, shownOf } from '@kakite/core/files'
 import type { Job, ToJobs } from '@kakite/core/jobs'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
@@ -224,7 +224,18 @@ test('they changed it themselves: that’s the newest version, once, and only th
   assert.deepEqual([now!.id, now!.before, now!.name, now!.asked, now!.open, now!.picture], [as, id, 'January', 'Make my budget', [], undefined])
   const there = (await mine.some({ most: 9 })); assert.equal(there.length, 2); assert.deepEqual(shownOf(there).map((one) => one.id), [as]); assert.deepEqual((await mine.part(as, 'whole')).bytes, added)
   await assert.rejects(filesOf((await person()).id).changed(id, newId(), added), { code: 'not-yours' }); await assert.rejects(mine.changed(id, newId(), Buffer.alloc(MOST_FILE_BYTES + 1)), { code: 'file-too-big' })
+  // Asked from the old page once more, under another name: it's still that one. Changed again, it's a new one.
+  assert.deepEqual((await mine.changed(id, newId(), added)).map((one) => one.id), [as]); assert.equal((await mine.some({ most: 9 })).length, 2)
   await mine.do({ do: 'as before', id: as }); assert.deepEqual(shownOf(await mine.some({ most: 9 })).map((one) => one.id), [id])
+})
+
+test('two at the same moment never find the same room', async () => {
+  const { id: owner } = await person(), mine = filesOf(owner), id = newId(), much = Buffer.alloc(1_000_000, 1)
+  await inTurn(owner, (turn) => keepFiles(turn, owner, [{ id, name: 'January', kind: 'xlsx', whole: Buffer.from('one'), open: [], asked: 'Make my budget', job: newId(), step: 'made' }]))
+  await db().update(files).set({ size: MOST_FILES_BYTES - 1_500_000 }).where(eq(files.id, id))
+  const both = await Promise.allSettled([1, 2].map((n) => mine.changed(id, newId(), Buffer.concat([much, Buffer.from([n])]))))
+  assert.deepEqual(both.map(({ status }) => status).toSorted(), ['fulfilled', 'rejected'])
+  assert.equal(both.flatMap((one) => (one.status === 'rejected' ? [one.reason.code] : []))[0], 'files-full')
 })
 
 test('“the second one” is an answer, and a wish that begins like one isn’t', () => {
