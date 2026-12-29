@@ -14,7 +14,7 @@ import { AnyLine } from '../parts/thing.tsx'
 import { Apple, Google } from '../parts/logos.tsx'
 import { useNote } from './note.tsx'
 
-const EnterContext = createContext<() => void>(() => {})
+export const EnterContext = createContext<() => void>(() => {})
 export const useEnter = () => use(EnterContext)
 
 export function EnterAround({ children }: { children: ReactNode }) {

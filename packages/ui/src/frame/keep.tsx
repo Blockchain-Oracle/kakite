@@ -26,7 +26,7 @@ import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
 import type { Selecting } from './about.tsx'
 import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
-import type { Signs } from './signer.tsx'
+import { WHAT_IT_SAYS, type Signs } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 import type { Showing } from './showing.tsx'
 import { sendsVoice } from './voiced.tsx'
@@ -35,8 +35,6 @@ import { sendsVoice } from './voiced.tsx'
 const SEE_IT_FIRST_MS = 1_600
 /** "Send the message" once came back as nine words about something else. */
 const A_FEW_WORDS = 12
-/** What there is to sign when it's a picture: what it says. */
-const WHAT_IT_SAYS = 'What does it say?'
 /** What pressing the button is the same as. */
 export const WHAT_TO_SAY = 'What should I say?'
 

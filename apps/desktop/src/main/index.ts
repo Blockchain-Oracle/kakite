@@ -11,7 +11,7 @@ import { addNever, never, setSees } from './never.ts'
 import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
-import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, tellOver } from './over.ts'
+import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, stand, tellOver } from './over.ts'
 import { hasStarted, keepNew, knowsWhatsNew, movesIn, newKakite, startAgain, whatsNew } from './new.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
 import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
@@ -29,7 +29,8 @@ const OPENS_MS = 900
 
 nameScheme()
 
-let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false, isBeside = false
+let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false, isBeside = false, isStanding = false
+const isSeen = () => now !== 'away' || isBeside || isStanding
 /** Every press is another question, maybe in another app. What was asked before it may not look there. */
 let asks = 0
 
@@ -67,9 +68,9 @@ async function clicked() {
 
 /** Before they've let it write for them, nothing of theirs is read. */
 const mayRead = () => (kept().types ? never() : null)
-/** A drawing can stay when Kakite has gone up again. As long as it's there, Escape takes it away, and what's under it is remembered. */
+/** A drawing can stay when Kakite has gone up again, and somebody can still be signing. As long as they're there, Escape takes them away, and what's under a drawing is remembered. */
 function settle() {
-  holdEscape(now !== 'away' || isDrawn())
+  holdEscape(now !== 'away' || isDrawn() || isStanding)
   if (now === 'away' && !isDrawn()) void forgetSelected()
 }
 const gone = () => { tellOver('wiped', null); settle() }
@@ -95,8 +96,9 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   async forget() { await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
-  now(is) { now = is; if (is === 'signing') isHere(); setShown(is !== 'away' || isBeside); if (is === 'away') stopLooking(); settle() },
-  beside(is) { isBeside = is; setShown(now !== 'away' || is) },
+  now(is) { now = is; if (is === 'signing') isHere(); setShown(isSeen()); if (is === 'away') stopLooking(); settle() },
+  beside(is) { isBeside = is; setShown(isSeen()) },
+  stand(is) { isStanding = is; const top = stand(is); setShown(isSeen()); settle(); return top },
   ring,
   here,
   look: (how) => { const its = asks; return look(how, () => now !== 'away' && asks === its) },

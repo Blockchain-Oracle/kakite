@@ -16,6 +16,8 @@ export function Lid({ top, setTop, isAway, children }: { top: Top; setTop: (top:
     return () => look.disconnect()
   }, [])
   useTouch()
+  // For what goes on beside it, too.
+  useLayoutEffect(() => document.documentElement.style.setProperty('--aside', `${top.aside ?? 0}px`), [top.aside])
   const rest = top.width || NARROWEST
   return (
     <aside className="lid" aria-label="Kakite" data-away={isAway ? '' : undefined} onPointerDown={(down) => push(down, setTop)} style={{ '--top': `${Math.max(top.height, FREE)}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? top.height : size.height } as CSSProperties}>
@@ -41,7 +43,7 @@ function useTouch() {
   useEffect(() => {
     let on = false, at: [number, number] = [-1, -1]
     const look = () => {
-      const now = Boolean(document.elementFromPoint(...at)?.closest('.lid, .beside, .rings'))
+      const now = Boolean(document.elementFromPoint(...at)?.closest('.lid, .beside, .rings, .signer'))
       if (now !== on) { on = now; void mac.ask('touch', now) }
     }
     const moved = ({ clientX, clientY }: MouseEvent) => { at = [clientX, clientY]; look() }

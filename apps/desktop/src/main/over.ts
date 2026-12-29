@@ -42,11 +42,13 @@ export function makeOver() {
 }
 
 async function topOf({ id, bounds, workArea }: Display, far: number): Promise<Top> {
+  const its = stands ? { aside: middleOf(bounds) + far - middleOf(workArea) } : {}
   // Beside the camera there's only the edge of the screen to hang from.
-  if (far) return { width: 0, height: 0 }
+  if (far) return { width: 0, height: 0, ...its }
   const housing = (await housings().catch(() => [])).find((one) => one.screen === id)
-  return housing ? { width: housing.width, height: housing.height } : { width: 0, height: Math.min(1, workArea.y - bounds.y) }
+  return housing ? { width: housing.width, height: housing.height, ...its } : { width: 0, height: Math.min(1, workArea.y - bounds.y), ...its }
 }
+const middleOf = ({ x, width }: { x: number; width: number }) => x + width / 2
 
 /** Down from the top of the screen they're working on, and then it's told. It keeps clear of what they're pointing at. */
 export async function comeDown(clear?: Selected['frame']) {
@@ -78,8 +80,8 @@ export async function keepClear(them: Frame[], next: 'line' | 'card'): Promise<T
 let its: Display | undefined, from: number | undefined
 export const itsDisplay = () => (its ??= screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
 
-/** This far from the middle of the screen it's on, and never over its side. Says how far it became. */
-let rings = false
+/** What needs more of the screen than the shape: a timer that has ended, and somebody who signs to them. */
+let rings = false, stands = false
 /** All of the screen they're on. Then it goes back to where it was. */
 export async function ring(is: boolean) {
   if (is === rings || !over) return
@@ -87,9 +89,18 @@ export async function ring(is: boolean) {
   if (is) { its = undefined; over.setBounds(itsDisplay().bounds); if (!quiet) over.showInactive() } else aside = put(aside)
   setTouch(is)
 }
+/** All of the screen above the Dock, so they can be put anywhere on it. */
+export async function stand(is: boolean): Promise<Top> {
+  stands = is
+  aside = put(aside)
+  return topOf(itsDisplay(), aside)
+}
+/** This far from the middle of the screen it's on, and never over its side. Says how far it became. */
 function put(wanted: number, isSlow = false) {
-  const { x, y, width } = itsDisplay().bounds, most = Math.max(0, width / 2 - HALF_OF_IT), far = Math.round(Math.min(most, Math.max(-most, wanted)))
-  if (!rings) over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM }, isSlow)
+  const { bounds: { x, y, width }, workArea } = itsDisplay(), most = Math.max(0, width / 2 - HALF_OF_IT), far = Math.round(Math.min(most, Math.max(-most, wanted)))
+  if (rings) return far
+  if (stands) over?.setBounds({ x: workArea.x, y, width: workArea.width, height: workArea.y + workArea.height - y })
+  else over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM }, isSlow)
   return far
 }
 

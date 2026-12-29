@@ -15,7 +15,7 @@ import { useKeep, WHAT_TO_SAY } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
 import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor } from './shape-context.ts'
-import { SignsContext, TheSigner, useSigns } from './signer.tsx'
+import { SignsContext, TheSigner, useMeant, useSigns } from './signer.tsx'
 import { Signing, type Signed } from './signing.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 
@@ -36,10 +36,10 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given ? undefined : about.now
   const front = useRef<InFront>(undefined)
   const inFront = (what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }
-  const signs = useSigns(), meant = useRef<string[]>([]), means = useCallback((what: string) => { meant.current = [...meant.current, what]; return () => { const its = meant.current.lastIndexOf(what); if (its >= 0) meant.current = meant.current.toSpliced(its, 1) } }, [])
+  const signs = useSigns(), { means, meant } = useMeant()
   /** What stood here when they began to sign. It makes room for them, and "sign this to me" is still about it. */
-  const lately = useRef<{ at: string; words: string | undefined }>(undefined), makeRoom = () => { lately.current = { at: here, words: meant.current.at(-1) }; setAnswer(null) }
-  const { keep, stop, isWriting, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front, { ...signs, meant: () => meant.current.at(-1) ?? (lately.current?.at === here ? lately.current.words : undefined) })
+  const lately = useRef<{ at: string; words: string | undefined }>(undefined), makeRoom = () => { lately.current = { at: here, words: meant() }; setAnswer(null) }
+  const { keep, stop, isWriting, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front, { ...signs, meant: () => meant() ?? (lately.current?.at === here ? lately.current.words : undefined) })
   /** The job that can be seen in here right now, and the one that asked something. Its question stays while they sign the answer. */
   const [viewed, setViewed] = useState<string>(), { jobs } = useThings(), asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
   const inView = useCallback((job: string) => { putJob(job); setViewed(job); return () => setViewed((now) => (now === job ? undefined : now)) }, [putJob])

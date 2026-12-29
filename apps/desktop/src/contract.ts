@@ -34,7 +34,7 @@ export type Where = { cursor: Cursor; app: string; selected?: Selected }
 export type Asks = { list: string; how: 'drag' | 'plus' }
 
 /** The screen Kakite comes down on: how high the camera sits in it, and how wide. */
-export type Top = { width: number; height: number }
+export type Top = { width: number; height: number; /** Where the shape is, from the middle of its window. It's only anywhere else while that's as wide as the screen. */ aside?: number }
 
 /** `picture`: only if the Mac lets us without asking. `pick`: they choose the window in the Mac's own list. `yes`: they were asked first, and said so. `itself`: nobody asked anything yet, so only its words, and only if they said once that it may. */
 export type LooksHow = 'words' | 'yes' | 'picture' | 'pick' | 'itself'
@@ -83,6 +83,8 @@ export type Asked = {
   beside: (is: boolean) => void
   /** A timer has ended: the shape takes the whole screen, until they've seen it. */
   ring: (is: boolean) => void
+  /** Somebody signs to them, and stands anywhere on the screen. The shape stays where it was. */
+  stand: (is: boolean) => Top
   /** The words that come are for wherever they are at this moment. */
   here: () => Where
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */

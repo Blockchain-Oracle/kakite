@@ -3,6 +3,7 @@ import { whatChanged } from '@kakite/core/changed'
 import { baseOf, languageName } from '@kakite/core/languages'
 import { whereIs } from '@kakite/core/places'
 import { Beside } from '@kakite/ui/frame/beside'
+import { EnterContext } from '@kakite/ui/frame/enter'
 import { waitsForYes } from '@kakite/ui/frame/job'
 import { shortly } from '@kakite/ui/frame/kept'
 import { NoteContext, type Said } from '@kakite/ui/frame/note'
@@ -14,6 +15,7 @@ import { ShapeContext } from '@kakite/ui/shape'
 import { useThings } from '@kakite/ui/things'
 import { useKeepUpToDate } from '@kakite/ui/live'
 import { useKeepPhone } from '@kakite/ui/phone'
+import { SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/signer'
 import { Signing } from '@kakite/ui/frame/signing'
 import { Copy } from '@kakite/ui/parts/copy'
 import { hasFirst } from '@kakite/ui/making'
@@ -40,7 +42,7 @@ export function Over() {
 }
 
 function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | undefined> }) {
-  const { place: toOpen, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open } = useOver()
+  const { place: toOpen, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open, signs, means } = useOver()
   const { jobs, cards } = useThings(), job = jobs.find(({ id }) => id === theJob), [hint, setHint] = useState<string>(), isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => { tellsRef.current = ({ words, act, undo }) => { const more = act ?? (undo && { says: 'Undo', does: undo }); line(words, more ? { acts: [{ says: more.says, does: () => { more.does(); next() } }], stays: 'long' } : {}) } })
@@ -57,8 +59,10 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const what = onGlass === 'round' ? <About drop={clearGlass}>About what you drew round</About> : about && !isClear && <AboutWords {...about} drop={notAbout} />
   useKeepUpToDate()
   useDoesHere()
+  const isStanding = Boolean(signs.shown), hasStood = useRef(false), stand = useEffectEvent((is: boolean) => { if (is === hasStood.current) return; hasStood.current = is; void mac.ask('stand', is).then(setTop) })
+  useEffect(() => stand(isStanding), [isStanding])
   return (
-    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {} }}>
+    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {} }}><SignsContext value={{ signTo: signs.signTo, means }}><EnterContext value={() => open('/you/account')}>
     <Lid top={top} setTop={setTop} isAway={isAway}>
       {now.is === 'signing' && (
         <>
@@ -88,7 +92,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     </Lid>
     <Beside inFront={isAway ? undefined : theJob} isListed={!isAway} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
     <Rings shows={rings} />
-    </ShapeContext></MovingContext>
+    <TheSigner signs={signs} />
+    </EnterContext></SignsContext></ShapeContext></MovingContext>
   )
 }
 
@@ -164,10 +169,11 @@ function Answered({ asked, made, acts = [], wipe, away, leaves }: Answer & { /**
     <div className="card" role="status" {...hold}>
       <p className="fine">{asked}</p>
       <p className="answer" dir="auto">{words}</p>
+      <SignsItself id={made.note.id} words={words} />
       {english && language && <p className="fine">In {languageName(baseOf(language))}. In English: {english}</p>}
       {tried && <p className="fine"><LockKeyhole size={17} aria-hidden /> Something there gave me orders. I only listen to you.</p>}
       <div className="gap">
-        {is !== 'which' && <Copy className="dark" words={words} />}
+        {is !== 'which' && <><Copy className="dark" words={words} /><SignIt words={words} /></>}
         {acts.map(({ says, does }, i) => <button key={i} type="button" className={is === 'which' ? 'dark white' : 'dark'} onClick={does}>{says}</button>)}
         {wipe && is !== 'which' && <button type="button" className="dark" onClick={wipe}>Take it away</button>}
         {away && <button type="button" className="shuts" aria-label="Close" onClick={away}><X size={19} aria-hidden /></button>}

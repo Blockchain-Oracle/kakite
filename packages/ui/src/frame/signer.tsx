@@ -8,7 +8,7 @@ import { isShort, partsOf, saidToSigner, secondsFor } from '@kakite/core/signing
 import { languageName } from '@kakite/core/languages'
 import { useQueryClient } from '@tanstack/react-query'
 import { Captions, CaptionsOff, X } from 'lucide-react'
-import { createContext, use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as Pressed, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as Pressed, type ReactNode } from 'react'
 import { giveOut, hasShare } from '../data/give-out.ts'
 import { setWays, useMe, useWays, waysNow } from '../data/me.ts'
 import { giveLink } from '../data/links.ts'
@@ -108,6 +108,14 @@ export function useSigns() {
   /** Their hands are up, or they've begun to type. Nobody goes on talking then. */
   const holdOn = () => { now.current?.signer?.wait() }
   return { shown, signTo, wants, soon, close, heard, holdOn, askLink, makeLink, noLink: () => setLink(undefined) }
+}
+
+/** Asked for them, when something has to be read before it can be signed. */
+export const WHAT_IT_SAYS = 'What does it say?'
+/** What "sign this to me" is about: the last thing that came and still lies there. */
+export function useMeant() {
+  const all = useRef<string[]>([]), means = useCallback((what: string) => { all.current = [...all.current, what]; return () => { const its = all.current.lastIndexOf(what); if (its >= 0) all.current = all.current.toSpliced(its, 1) } }, [])
+  return { means, meant: useCallback(() => all.current.at(-1), []) }
 }
 
 /* ---------- they stand there ---------- */

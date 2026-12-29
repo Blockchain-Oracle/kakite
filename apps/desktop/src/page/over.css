@@ -2,7 +2,7 @@
 html, body { background: none; }
 body { user-select: none; }
 
-.lid { position: fixed; z-index: 1; top: 0; left: 50%; translate: -50% 0; color: var(--on-black); background: var(--black); border-radius: 0 0 24px 24px; box-shadow: 0 0 0 1px var(--black-edge), 0 24px 44px -26px rgb(0 0 0 / 0.7); transition: width var(--spring-time) var(--spring), height var(--spring-time) var(--spring), border-radius 0.4s, box-shadow 0.3s; }
+.lid { position: fixed; z-index: 1; top: 0; left: calc(50% + var(--aside, 0px)); translate: -50% 0; color: var(--on-black); background: var(--black); border-radius: 0 0 24px 24px; box-shadow: 0 0 0 1px var(--black-edge), 0 24px 44px -26px rgb(0 0 0 / 0.7); transition: width var(--spring-time) var(--spring), height var(--spring-time) var(--spring), border-radius 0.4s, box-shadow 0.3s; }
 .lid[data-away] { border-radius: 0 0 11px 11px; box-shadow: none; }
 .lid:has(.you-here[data-now='watching']) { border-radius: 0 0 32px 32px; }
 .lid::before, .lid::after { content: ''; position: absolute; top: 0; width: 12px; height: 12px; background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--black) 12px); transition: opacity 0.2s; }
@@ -104,5 +104,11 @@ body { user-select: none; }
 /* While somebody signs, nothing else moves. */
 .lid:has([data-now='watching']) .spinner { animation-play-state: paused; }
 /* what goes on meanwhile, beside the resting shape */
-.beside { top: 0; right: auto; left: calc(50% + 100px); width: 268px; border-radius: 0 0 18px 18px; }
+.beside { top: 0; right: auto; left: calc(50% + var(--aside, 0px) + 100px); width: 268px; border-radius: 0 0 18px 18px; }
 .beside li > button:first-child { min-height: 44px; }
+
+/* Somebody signs to them, anywhere on the screen. This window is made as wide as that first. */
+.signer { --shape-from-edge: 18px; }
+@media (max-width: 760px) { .signer { visibility: hidden; } }
+/* They want signs and not both, so what's written waits until this is over. */
+[data-signer='alone'] .lid .card:has(> .answer) { display: none; }
