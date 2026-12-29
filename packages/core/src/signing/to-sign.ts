@@ -66,8 +66,11 @@ const ALL = new RegExp(`^${POLITE}(?:sign |show )?(?:me )?(?:all of (?:it|this|t
 /** The usual ways to ask for it. In any other words it's for the writer. */
 export const asksToSign = (words: string) => SIGN.test(bareName(words)) || (/\bsign\b/.test(bareName(words)) && ALL.test(bareName(words)))
 
-export type ToSigner = 'again' | 'back' | 'slower' | 'usual' | 'wait' | 'go on' | 'all' | 'stop'
+export type ToSigner = 'link' | 'again' | 'back' | 'slower' | 'usual' | 'wait' | 'go on' | 'all' | 'stop'
+const TO_SOMEBODY = '(?: (?:to|with) .+)?', SIGNED = '(?:signed|in (?:sign(?:s| language)|asl))'
 const TO_SIGNER: [ToSigner, RegExp][] = [
+  // "Send it to Tola" can be the letter itself, so the signs have to be in it.
+  ['link', new RegExp(`^(?:send|share|give) (?:${WHAT}${TO_SOMEBODY} ${SIGNED}|${WHAT} ${SIGNED}${TO_SOMEBODY}|(?:the|these|this) (?:signs|signing|signed (?:one|version|video))${TO_SOMEBODY})$|^(?:make|give me|get me) (?:me )?a link(?: (?:of|for|to) .+)?$`)],
   ['all', ALL],
   ['again', /^(?:(?:sign|show|say|do) (?:it |that |this |me )?)?(?:once more|one more time|again|repeat(?: (?:it|that|this))?)$/],
   ['back', /^(?:go )?back(?: a (?:bit|little))?$|^(?:the )?(?:last|previous|one before)(?: (?:one|sentence))?(?: again)?$/],

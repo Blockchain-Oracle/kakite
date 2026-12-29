@@ -1,7 +1,9 @@
 .out { height: 100%; overflow: auto; display: flex; flex-direction: column; }
 .out > header { flex: none; display: flex; align-items: center; height: 64px; padding: 0 clamp(16px, 4vw, 48px); }
-.out > header a { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 22px; font-weight: 700; letter-spacing: -0.035em; }
+.out > header a:first-child { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 22px; font-weight: 700; letter-spacing: -0.035em; }
 .out > main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 24px 56px; width: 100%; max-width: 1100px; margin: 0 auto; padding: 12px clamp(16px, 4vw, 48px) 76px; }
+.out > header a + * { margin-left: auto; }
+.out[data-turned] > main > :nth-child(2) { order: -1; }
 .out h1 { padding-bottom: 22px; font-size: clamp(34px, 4.8vw, 56px); font-weight: 640; letter-spacing: -0.042em; line-height: 1.04; text-wrap: balance; }
 .out .btn.big { min-height: 56px; padding: 0 26px; border-radius: 17px; font-size: 18px; }
 .out .fine { max-width: 420px; padding-top: 14px; color: var(--soft); text-wrap: pretty; }

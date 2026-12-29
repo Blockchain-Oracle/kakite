@@ -2,7 +2,8 @@ import type { AppStands, MayDo } from '@kakite/core/apps'
 import type { AnAnswer, Detail, Reader, Stands } from '@kakite/core/cards'
 import type { Ability } from '@kakite/core/abilities'
 import type { JobStands, Job, Step } from '@kakite/core/jobs'
-import type { SomeWays } from '@kakite/core/ways'
+import type { Part } from '@kakite/core/signing/to-sign'
+import type { Signer, SomeWays } from '@kakite/core/ways'
 import { sql } from 'drizzle-orm'
 import type { Draft } from '../drafts.ts'
 import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
@@ -204,6 +205,21 @@ export const files = pgTable('files', {
 }, (t) => [uniqueIndex('files_owner_n').on(t.owner, t.n), index('files_job').on(t.job)])
 /** Only `files.ts` reads this. */
 export const fileBytes = pgTable('file_bytes', { id: uuid('id').primaryKey().references(() => files.id, { onDelete: 'cascade' }), whole: bytes('whole').notNull(), picture: bytes('picture'), print: bytes('print') })
+
+/** Something signed, behind a link. Whoever has the code can watch it. Taken back, only who it was from stays for a while, so the page can say so. */
+export const shared = pgTable('shared', {
+  id: uuid('id').primaryKey(),
+  owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  code: text('code').notNull().unique(),
+  signer: text('signer').$type<Signer>().notNull(),
+  parts: jsonb('parts').$type<Part[]>().notNull(),
+  /** What it was made from, when they wanted that behind it too. */
+  of: text('of'),
+  madeAt: now('made_at'),
+  goneAt: when('gone_at'),
+}, (t) => [index('shared_owner').on(t.owner, t.madeAt)])
+/** One sentence of it, made the first time somebody needs it. */
+export const sharedFilms = pgTable('shared_films', { shared: uuid('shared').notNull().references(() => shared.id, { onDelete: 'cascade' }), part: integer('part').notNull(), film: bytes('film').notNull() }, (t) => [primaryKey({ columns: [t.shared, t.part] })])
 
 /** An app they connected. The key to it is at Composio, or locked in here for one they added by its address. */
 export const connected = pgTable('connected', {

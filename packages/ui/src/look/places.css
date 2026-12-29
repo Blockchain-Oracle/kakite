@@ -5,6 +5,7 @@
 .who small { display: block; font-size: 16px; line-height: 1.35; color: var(--soft); overflow-wrap: anywhere; }
 .who span { min-width: 0; }
 .words { display: block; width: 100%; margin: 22px 0 24px; border: 0; border-radius: 8px; background: none; resize: none; font-size: 34px; font-weight: 580; letter-spacing: -0.03em; line-height: 1.18; white-space: pre-wrap; overflow-wrap: anywhere; }
+.one .address { margin: -8px 0 16px; color: var(--soft); overflow-wrap: anywhere; user-select: text; }
 .words[data-long] { font-size: 22px; font-weight: 480; letter-spacing: -0.015em; line-height: 1.42; }
 textarea.words { field-sizing: content; min-height: 2.6em; outline: 3px solid var(--lit); outline-offset: 6px; }
 .first-said { padding-top: 26px; }

@@ -5,6 +5,7 @@ import { db } from './db/index.ts'
 import { forgetWhatStoodThere } from './cards.ts'
 import { forgetWhatWasRead } from './doing.ts'
 import { forgetFiles } from './files.ts'
+import { forgetShared } from './shared.ts'
 import { asks, broke, codes, deleted, people, sessions, used } from './db/schema.ts'
 
 const HOUR_MS = 3_600_000, DAY_MS = 24 * HOUR_MS
@@ -20,6 +21,7 @@ export async function tidyUp(now = new Date()) {
   await forgetWhatWasRead()
   await forgetWhatStoodThere()
   await forgetFiles()
+  await forgetShared(now)
   const old = new Date(now.getTime() - COUNTS_STAY_DAYS * DAY_MS)
   await db().delete(used).where(lt(used.at, old))
   await db().delete(broke).where(lt(broke.last, old))

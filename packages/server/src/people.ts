@@ -3,14 +3,14 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { anonymous, emailOTP } from 'better-auth/plugins'
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { USUAL_WAYS, type SomeWays, type Ways } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { askedTooOften } from './asks.ts'
-import { accounts, asks, cards, codes, connected, deleted, files, jobs, people, sessions, things } from './db/schema.ts'
+import { accounts, asks, cards, codes, connected, deleted, files, jobs, people, sessions, shared, things } from './db/schema.ts'
 import { env } from './env.ts'
 import { handOver, MAKE_PASS, USE_PASS } from './hand-over.ts'
 import { moveThings } from './things.ts'
@@ -130,6 +130,7 @@ export async function copyOf(person: string) {
   const asked = await db().select().from(jobs).where(and(eq(jobs.owner, person), eq(jobs.gone, false))).orderBy(asc(jobs.madeAt)), out = await db().select().from(cards).where(eq(cards.owner, person)).orderBy(asc(cards.madeAt))
   const apps = await db().select().from(connected).where(and(eq(connected.owner, person), eq(connected.gone, false))).orderBy(asc(connected.madeAt))
   const made = await db().select().from(files).where(and(eq(files.owner, person), eq(files.gone, false))).orderBy(asc(files.madeAt))
+  const links = await db().select().from(shared).where(and(eq(shared.owner, person), isNull(shared.goneAt))).orderBy(asc(shared.madeAt))
   return {
     you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, since: who.createdAt, ways: { ...USUAL_WAYS, ...who.ways } },
     things: theirs.map(({ kind, words, body, madeAt, changedAt }) => ({ kind, words, ...body, madeAt, changedAt })),
@@ -137,6 +138,7 @@ export async function copyOf(person: string) {
     asked: asked.map(({ asked: words, steps, shows, madeAt }) => ({ asked: words, done: steps.map(({ says, app, stands, link }) => ({ says, app, stands, link })), said: shows.says, madeAt })),
     // The files themselves are saved from the Library, one by one.
     made: made.map(({ name, kind, size, asked: words, open, madeAt }) => ({ name, kind, size, asked: words, open, madeAt })),
+    links: links.map(({ parts, of, madeAt }) => ({ words: parts.map(({ says }) => says).join(' '), of, madeAt })),
     sent: out.map(({ to, about, words, app, stands, link, madeAt, stoodAt }) => ({ to, about, words, app, stands, link, madeAt, stoodAt })),
   }
 }
