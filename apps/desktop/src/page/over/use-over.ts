@@ -1,6 +1,7 @@
 // What happens over the screen: the key, your words, and where they end up.
 import { asksForAnswers, whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
+import { inDanger } from '@kakite/core/danger'
 import { asFault, Fault as AFault, FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
 import { saysYes } from '@kakite/core/jobs'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
@@ -13,6 +14,7 @@ import { answersTo, asLetter, othersOf } from '@kakite/ui/answering'
 import { begin } from '@kakite/ui/jobs'
 import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
 import { namesOf, ToPick } from '@kakite/ui/frame/answers'
+import { InDanger } from '@kakite/ui/frame/danger'
 import { saysOpen } from '@kakite/ui/frame/gaps'
 import { nameOf, shortly } from '@kakite/ui/frame/kept'
 import { theLast } from '@kakite/ui/last'
@@ -25,7 +27,7 @@ import { asWent, bringBack, goBack, hasFirst, isDraft, make, makeAgain, withWord
 import { asPicture } from '@kakite/ui/parts/drawn'
 import { Reply } from '@kakite/ui/parts/reply'
 import { asChange, useKind, useSave } from '@kakite/ui/things'
-import { toldOnce } from '@kakite/ui/told'
+import { toldOnce, untold } from '@kakite/ui/told'
 import { useQueryClient } from '@tanstack/react-query'
 import { createElement, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { Cursor, Goes, LooksHow, Selected, Tells, Top, Where } from '../../contract.ts'
@@ -34,7 +36,7 @@ import { ToFill } from './to-fill.tsx'
 import type { Act, Answer, Line, Now, Says } from './now.ts'
 
 /** Asked so often, and then only You, "What I see", still knows about it. */
-const ASKED_TIMES = [1, 2, 3]
+const ASKED_TIMES = [1, 2, 3], OFFERS = 'offers-'
 const WHAT_TO_SAY = 'What should I say?', WHICH = 'Which one? Or sign your own'
 /** So long "send it" can still be about what I put in the box. */
 const STILL_THERE_MS = 600_000
@@ -245,8 +247,11 @@ export function useOver() {
   }
 
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */
-  const take = async (words: string, { typed = false, signed, wants, about: this_ = about, sees }: { typed?: boolean; signed?: Signed | undefined; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick' } = {}) => {
+  const take = async (words: string, { typed = false, signed, wants, about: this_ = about, sees, isSafe = false }: { typed?: boolean; signed?: Signed | undefined; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick'; /** They said it's no emergency. */ isSafe?: boolean } = {}) => {
     toFront.notYet()
+    // Before anything else. It needs no internet, and it's kept nowhere.
+    const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
+    if (danger) return hang(createElement(InDanger, { danger, isPhone: false, notIt: () => void take(words, { typed, signed, sees, isSafe: true }), done: next }))
     if (!wants && !sees && toOffers(words)) return
     if (!wants && asksForAnswers(words)) { const last = sees ? undefined : lastPicked(); return void (last ? showOthers(last) : offer({ words, typed, sees })) }
     // "Send" is for the card that hangs there, and "stop" for the job.
@@ -382,23 +387,23 @@ export function useOver() {
   /** It's in the box. The last press is theirs, and "yes" to the card that comes is what presses it. */
   const askToSend = ({ note, written }: Made, says = '') => {
     const to = toOf(note), all = [says, written && inEnglish(written), `Send it${to ? ` to ${shortly(to)}` : ''}?`].filter(Boolean).join(' ')
-    meanwhile(all, { acts: [{ says: 'Press Send', does: () => void ask(`Send it${to ? ` to ${to}` : ''}.`, note.words) }, ...theOthers(note)], stays: 'long' })
+    meanwhile(all, { acts: [{ says: 'Press Send', does: () => void ask('Send it.', { typed: note.words, to }) }, ...theOthers(note)], stays: 'long' })
   }
   /** They were in no box. In an app with a chat or a letter open, the reply can be opened for them, and the card is the yes. */
-  const openReply = (note: Made['note']) => { const to = toOf(note); return ask(`Answer ${to || 'the message'} in ${app.current || 'the window'} in front of me. Open the reply there first. Write exactly this: “${note.words}”`) }
+  const openReply = (note: Made['note']) => ask(`Open the reply to this message in ${app.current || 'the window'} in front of me, and write my answer there.`, { picked: note.words, to: toOf(note) })
   const theOthers = (note: Made['note']): Act[] => (othersOf(note) ? [{ says: 'The other answers', does: () => showOthers(note), aside: true }] : [])
-  /** Something for a job of its own, that they pressed. `typed`: what lies in the box. */
-  const ask = async (words: string, typed?: string) => {
+  /** Something for a job of its own, that they pressed. `typed` lies in the box already, and `picked` doesn't. Neither they nor who it's to stand in `words`: a name can say anything. */
+  const ask = async (words: string, its: { typed?: string; picked?: string; to?: string | undefined } = {}) => {
     const mine = show({ is: 'writing', words })
     try {
-      const id = await begin(client, words, { typed })
+      const id = await begin(client, words, its)
       setBegun((all) => [...all, id])
       toFront.putJob(id)
       if (mine === round.current) toFront.showJob(id)
     } catch (error) {
       const { code } = asFault(error)
       if (mine !== round.current) return
-      if (code === 'sign-in-first' || code === 'who-is-this') signIn('Sign in to keep going')(); else line(IN_SHORT[code] ?? 'That didn’t work', { acts: [{ says: 'Try again', does: () => void ask(words, typed) }], stays: 'long' })
+      if (code === 'sign-in-first' || code === 'who-is-this') signIn('Sign in to keep going')(); else line(IN_SHORT[code] ?? 'That didn’t work', { acts: [{ says: 'Try again', does: () => void ask(words, its) }], stays: 'long' })
     }
   }
 
@@ -429,14 +434,16 @@ export function useOver() {
     const [{ when, offers }, isAllowed] = await Promise.all([mac.ask('sees'), mac.ask('types')])
     if (when !== 'always' || !isAllowed || offers === false || !isStill()) return
     if (offers === undefined) {
-      if (!cameraNow().yes || !ASKED_TIMES.some((time) => toldOnce(`offers-${time}`))) return
+      if (!cameraNow().yes || !ASKED_TIMES.some((time) => toldOnce(`${OFFERS}${time}`))) return
       mayAsk.current = { is: 'line', says: 'Shall I offer answers when there’s a message in front of you?', acts: [{ says: 'Yes', does: () => mayOffer(true) }, { says: 'No', does: () => mayOffer(false) }], next, stays: 'long' }
       return setNow(withUnder(mayAsk.current))
     }
     looksItself.current = true
     const seen = await mac.ask('look', 'itself').catch(() => CLOSED)
     if ('unseen' in seen || !('pieces' in seen) || mine !== round.current) { looksItself.current = false; return }
-    const saw = JSON.stringify([app.current, seen.title, seen.pieces.map(({ words, now: its }) => [words, its])]), got = before.current?.saw === saw ? before.current.got : await answersTo(client, { sees: seen, app: app.current, byItself: true }).catch(() => undefined)
+    const saw = JSON.stringify([app.current, seen.title, seen.pieces.map(({ words, now: its }) => [words, its])]), isHere = whileHere(), got = before.current?.saw === saw ? before.current.got : await answersTo(client, { sees: seen, app: app.current, byItself: true }).catch(() => undefined)
+    // Whoever is here by now may be somebody else.
+    if (!isHere()) return
     if (got) before.current = { saw, got }
     if (mine === round.current && looksItself.current) stopsLooking()
     if (got && got.is !== 'nothing' && isStill()) setNow(withUnder({ is: 'says', what: hangOffers(got, { sees: seen, app: app.current }), asks: WHICH }))
@@ -520,7 +527,7 @@ export function useOver() {
   useEffect(() => { if (is !== 'typing') return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [is])
 
   /** Signed out, maybe in Kakite's own window. What was theirs isn't the next person's to see, or to change. */
-  const hasLeft = useEffectEvent(() => { void mac.ask('forget'); lastIn.current = before.current = offered.current = undefined; clearGlass(); away() })
+  const hasLeft = useEffectEvent(() => { void mac.ask('forget'); void mac.ask('setSees', { offers: undefined }); untold((what) => what.startsWith(OFFERS)); mayAsk.current = undefined; lastIn.current = before.current = offered.current = undefined; clearGlass(); away() })
   useEffect(() => whenLeft(() => hasLeft()), [])
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }

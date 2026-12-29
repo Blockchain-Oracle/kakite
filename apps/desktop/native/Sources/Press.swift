@@ -159,6 +159,15 @@ private func focus(_ box: AXUIElement, in app: pid_t) -> Bool {
   if actions(of: box).contains(kAXPressAction) { press(box); Thread.sleep(forTimeInterval: settles) }
   return isSame(part(kAXFocusedUIElementAttribute, of: owner), box)
 }
+/// The same text to the letter. Only spaces, lines and the shape of quotes may differ, because apps change those: "$14.50" isn't "$1450". The card compares the same way, in core/pressing.ts.
+private func asWritten(_ words: String) -> String {
+  String(String.UnicodeScalarView(words.precomposedStringWithCanonicalMapping.unicodeScalars.compactMap { one -> Unicode.Scalar? in
+    if one.properties.isWhitespace || (0x200B...0x200F).contains(one.value) || [0x2060, 0xFEFF, 0xFFFC].contains(one.value) { return nil }
+    if "\u{2018}\u{2019}\u{201A}\u{201B}\u{02BC}\u{2032}".unicodeScalars.contains(one) { return "'" }
+    return "\u{201C}\u{201D}\u{201E}\u{201F}\u{2033}\u{00AB}\u{00BB}".unicodeScalars.contains(one) ? "\"" : one
+  }))
+}
+private func isSameText(_ one: String, _ other: String) -> Bool { asWritten(one) == asWritten(other) }
 private func bare(_ words: String) -> String { let only = String(String.UnicodeScalarView(words.unicodeScalars.filter(CharacterSet.alphanumerics.contains))); return only.isEmpty ? words.filter { !$0.isWhitespace } : only }
 
 func fill(_ spot: Spots) -> Acted {
@@ -216,7 +225,8 @@ private struct Ready {
   /// Nil: the Return key, in the last box.
   let button: Marked?
   /// `times`: how often the same words stood in the window already. "Ok" often does.
-  let boxes: [(box: AXUIElement, words: String, times: Int)]
+  /// `now` is how it stood in there when the card was made. The app may have changed a mark or two in our words, and nothing may change after that.
+  let boxes: [(box: AXUIElement, words: String, now: String, times: Int)]
   /// What else stands in a box there, and is on the card. It has to be the same, and says nothing about whether it went.
   let beside: [(box: AXUIElement, words: String)]
   /// Whose chat it is, as it stands on top of it. A list beside it says "Dad" too, and still says it when another chat is open.
@@ -303,7 +313,12 @@ func holdReady(_ asked: ToHold) -> Holding {
     }
     let stood = written.filter(\.isSmall).prefix(mostBoxes), theirs = stood.filter { !isOurs($0.box, $0.words) }, cursor = part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(place.app))
     let goes = !filled.isEmpty ? nil : asked.isKey ? stood.first { isSame($0.box, one) } : theirs.first { isSame($0.box, cursor) } ?? (theirs.count == 1 ? theirs.first : nil)
-    let boxes = goes.map { [(box: $0.box, words: $0.words)] } ?? filled
+    let boxes = (goes.map { [(box: $0.box, words: $0.words)] } ?? filled).map { one -> (box: AXUIElement, words: String, now: String) in
+      let now = inside(one.box).text?.trimmed ?? ""
+      return (one.box, one.words, bare(now) == bare(one.words) ? now : one.words)
+    }
+    // Then the card says what's really in there.
+    let altered = boxes.filter { !isSameText($0.now, $0.words) }.map { one in Holding.Stood(name: seen.first { $0.parts.first.map { isSame($0.element, one.box) } ?? false }?.words.trimmed ?? "", words: one.now, goes: true) }
     if button == nil, !asked.isKey || !boxes.contains(where: { isSame($0.box, one) }) { return Holding(isHeld: false) }
     let named = asked.to.flatMap { seen.indices.contains($0) ? seen[$0].words.trimmed : nil } ?? "", low = boxes.last?.box
     let title = textOf(window, kAXTitleAttribute) ?? ""
@@ -314,12 +329,12 @@ func holdReady(_ asked: ToHold) -> Holding {
     let it = Ready(
       app: place.app, window: window, title: title,
       button: button.map { Marked(element: $0, name: whole($0), words: seen[asked.piece].words.trimmed, at: there(seen[asked.piece].frame)) },
-      boxes: boxes.map { ($0.box, $0.words, times($0.words, among: all)) }, beside: written.filter { one in !isOurs(one.box, one.words) && !boxes.contains { isSame($0.box, one.box) } }.map { ($0.box, $0.words) },
+      boxes: boxes.map { ($0.box, $0.words, $0.now, times($0.words, among: all)) }, beside: written.filter { one in !isOurs(one.box, one.words) && !boxes.contains { isSame($0.box, one.box) } }.map { ($0.box, $0.words) },
       to: to, titled: titled, site: site, around: to == nil && titled == nil ? around(all, low.flatMap(frame(of:))) : [])
     ready = ready.filter { $0.id != asked.id }.suffix(mostHeld - 1) + [(asked.id, it)]
     filled = []
     let isRow = to != nil && over?.1 == .row
-    return Holding(isHeld: true, to: isRow ? nil : to?.words ?? titled, row: isRow ? to?.words : nil, stood: stood.map { one in .init(name: one.name, words: one.words, goes: goes.map { isSame($0.box, one.box) } ?? false) }, hasMore: written.count > stood.count)
+    return Holding(isHeld: true, to: isRow ? nil : to?.words ?? titled, row: isRow ? to?.words : nil, stood: altered + stood.map { one in .init(name: one.name, words: one.words, goes: goes.map { isSame($0.box, one.box) } ?? false) }, hasMore: written.count > stood.count)
   }
 }
 /// The same thing, or what the app drew in its place: called the same, at the same spot.
@@ -358,11 +373,11 @@ private func stands(_ it: Ready, by never: Never) -> Stands {
   let now = Place(app: it.app, window: it.window, title: called, focused: nil, label: "", cursor: .nowhere)
   // Its title often counts what's new, or says that it's being written.
   if it.to == nil, it.titled == nil, !isStill(Place(app: it.app, window: it.window, title: it.title, focused: nil, label: "", cursor: .nowhere), now) { return .another }
-  for (box, words, before) in it.boxes where bare(inside(box).text ?? "") != bare(words) {
+  for (box, words, was, before) in it.boxes where !isSameText(inside(box).text ?? "", was) {
     let isEmpty = bare(inside(box).text ?? "").isEmpty
     return isEmpty && times(words, among: KakiteMac.words(in: it.window, by: never) ?? []) > before ? .there : .changed
   }
-  if it.beside.contains(where: { bare(inside($0.box).text ?? "") != bare($0.words) }) { return .changed }
+  if it.beside.contains(where: { !isSameText(inside($0.box).text ?? "", $0.words) }) { return .changed }
   // Looked at last: what they pressed themselves changes the page too.
   if it.to == nil, it.titled == nil, let all = KakiteMac.words(in: it.window, by: never), !it.around.isSubset(of: around(all, nil)) { return .another }
   guard let button = it.button else { return .ready }
@@ -397,6 +412,7 @@ private func swap(_ it: Ready, _ old: String, to new: String) -> Ready? {
   guard isReady, put(Words(words: new, here: true, over: .these, old: old)) == .isIn else { return nil }
   var boxes = it.boxes
   boxes[at].words = new
+  boxes[at].now = new
   return Ready(app: it.app, window: it.window, title: it.title, button: it.button, boxes: boxes, beside: it.beside, to: it.to, titled: it.titled, site: it.site, around: it.around)
 }
 

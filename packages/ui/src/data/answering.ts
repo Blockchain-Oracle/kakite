@@ -2,6 +2,7 @@
 import { MOST_TO_SAY, SAID_WITHIN_MS, toSay, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { Fault } from '@kakite/core/faults'
 import { baseOf, ENGLISH } from '@kakite/core/languages'
+import { toSend } from '@kakite/core/seeing'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import type { Voice } from '@kakite/core/ways'
 import { WRITTEN_WITHIN_MS } from '@kakite/core/writing'
@@ -17,7 +18,7 @@ import { device } from './this-device.ts'
 const ON_THE_WAY_MS = 5_000
 
 const who = async (client: QueryClient) => { const person = await somebody(client); if (!person) throw new Fault('who-is-this'); return person.id }
-export const answersTo = async (client: QueryClient, asked: ToAnswer) => ask<Answers>('/api/answering', { method: 'POST', as: await who(client), body: asked, within: WRITTEN_WITHIN_MS + ON_THE_WAY_MS })
+export const answersTo = async (client: QueryClient, asked: ToAnswer) => ask<Answers>('/api/answering', { method: 'POST', as: await who(client), body: { ...asked, ...(asked.sees && { sees: toSend(asked.sees) }) }, within: WRITTEN_WITHIN_MS + ON_THE_WAY_MS })
 
 /* ---------- the one they picked ---------- */
 

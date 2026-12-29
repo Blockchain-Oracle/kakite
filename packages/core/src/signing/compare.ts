@@ -202,11 +202,28 @@ export function numbersChanged(english: string, other: string): Changed {
   return { lost: [...was].filter((number) => !has(number)).map(String), added: [...now].filter((number) => !mayBe(number)).map(String) }
 }
 
-/** Written out, these can be any number: "half past three" is 3:30. */
-const ANY_NUMBER = /\b(?:thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|quarter)\b/i
+const TEENS = ['thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'], MANY: Record<string, number> = { thousand: 1_000, million: 1_000_000, billion: 1_000_000_000 }
+/** Half past, half of it, half a dozen, half a million. A quarter past, a quarter to, a quarter of it. */
+const PARTS: Record<string, number[]> = { half: [30, 50, 6, 500, 500_000], quarter: [15, 45, 25] }
+/** What numbers that are written out can be in digits: "twenty-five" is 25, "two hundred and ten" is 210, "a quarter to four" is 3:45. */
+function saidAsWords(text: string) {
+  const all = new Set<number>()
+  let whole = 0, now: number | undefined, isAfterTo = false
+  const ends = () => { whole = 0; now = undefined }
+  for (const word of text.toLowerCase().match(/[a-z]+|\d+(?:\.\d+)?/g) ?? []) {
+    const small = NUMBERS.indexOf(word), teen = TEENS.indexOf(word), ten = TENS.indexOf(word), digits = /^\d/.test(word) ? Number(word) : undefined
+    const its = digits ?? (small >= 0 ? small : teen >= 0 ? teen + 13 : ten >= 0 ? (ten + 2) * 10 : undefined)
+    if (its !== undefined) { if (now !== undefined && digits === undefined && its < 100 && now % (its < 10 ? 10 : 100) === 0) now += its; else { ends(); now = its } } else if (word === 'hundred') now = (now ?? 1) * 100
+    else if (word === 'dozen') now = (now ?? 1) * 12
+    else if (MANY[word]) { whole += (now ?? 1) * MANY[word]; now = 0 } else if (word !== 'and') ends()
+    if (now !== undefined) { all.add(whole + now); if (its !== undefined) all.add(its); if (isAfterTo && its) all.add(its - 1) }
+    for (const part of PARTS[word] ?? []) all.add(part)
+    isAfterTo = word === 'to'
+  }
+  return all
+}
 /** The numbers in an answer that stand nowhere in what it answers. 3 PM and 15:00 are the same. */
 export function numbersMadeUp(there: string, answer: string) {
-  if (ANY_NUMBER.test(there)) return []
-  const known = digitsIn(there), said = new Set(wordsOf(there).flatMap(({ plain }) => (/^\d+$/.test(plain) ? [Number(plain)] : [])))
+  const known = new Set([...digitsIn(there), ...saidAsWords(there)]), said = new Set(wordsOf(there).flatMap(({ plain }) => (/^\d+$/.test(plain) ? [Number(plain)] : [])))
   return [...digitsIn(answer)].filter((number) => ![0, HALF_A_DAY, -HALF_A_DAY].some((later) => known.has(number + later) || said.has(number + later))).map(String)
 }

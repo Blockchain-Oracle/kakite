@@ -54,7 +54,7 @@ export function Writing() {
         <Setting key={one} name={READERS[one].name} why={READERS[one].why}><Choice name={READERS[one].name} of={TONES} now={ways[one]} change={(to) => { setReader(one); change({ [one]: to }) }} /></Setting>
       ))}
       <SwitchSetting name="Learn from what I’ve sent" why="So an answer sounds like you, and most like how you write to that person" on={ways.learns} change={(to) => change({ learns: to })} />
-      <Setting name="Voice messages" why="The voice somebody hears. It’s never yours"><Choice name="Voice messages" of={VOICES} now={ways.voice ?? ''} change={(to) => change({ voice: to })} /></Setting>
+      <Setting name="Voice messages" why="The voice somebody hears. It’s never yours. Sign-Speak says it, and may keep the words to learn from"><Choice name="Voice messages" of={VOICES} now={ways.voice ?? ''} change={(to) => change({ voice: to })} /></Setting>
       <h2 className="part">Your own ways</h2>
       <NamedThings kind="voice" />
     </>

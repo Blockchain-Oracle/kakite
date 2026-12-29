@@ -110,6 +110,10 @@ export const isSecret = (box: string) => SECRET.test(box) || (ANY_CODE.test(box)
 /** Only the letters and numbers. Apps change quotes, spaces and lines, and it's still the same text. */
 export const lettersOf = (words: string) => words.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '') || words.replaceAll(/\s/g, '')
 
+/** The same text to the letter. Only spaces, lines and the shape of quotes may differ, because apps change those: "$14.50" isn't "$1450". The Mac compares the same way, in Press.swift. */
+const asWritten = (words: string) => words.normalize('NFC').replaceAll(/[\s\u200b-\u200f\u2060\ufeff\ufffc]/gu, '').replaceAll(/[‘’‚‛ʼ′]/gu, "'").replaceAll(/[“”„‟″«»]/gu, '"')
+export const isSameText = (one: string, other: string) => asWritten(one) === asWritten(other)
+
 /** What fills this much of a window is a page they're writing, and not a message. */
 const A_WHOLE_PAGE = 0.4
 /** Words lie in a box there that a button could send: written for this same request, or a name to look for that went into an ordinary box, or, when it's for others, anything at all. */

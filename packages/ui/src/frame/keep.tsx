@@ -1,6 +1,7 @@
 // What you signed or typed is kept at once, and then becomes the English you meant. The same in every place.
 import { asksForAnswers, asksForVoice, whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
+import { inDanger } from '@kakite/core/danger'
 import { asFault, Fault, FAULTS } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
@@ -12,8 +13,10 @@ import { Reply } from '../parts/reply.tsx'
 import { useEnter } from './enter.tsx'
 import { answersTo, asLetter, othersOf } from '../data/answering.ts'
 import { giveOut, type Gave } from '../data/give-out.ts'
+import { isPhone } from '../data/phone.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
 import { Names, namesOf, ToPick } from './answers.tsx'
+import { InDanger, openPhone } from './danger.tsx'
 import { saidAbout, useFront } from './front.tsx'
 import { saysOpen } from './gaps.tsx'
 import { Kept } from './kept.tsx'
@@ -143,7 +146,15 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     return true
   }
 
-  const keep: Keep = async (words, { signed, typed = false, wants } = {}) => {
+  const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false } = {}) => {
+    // Before anything else. It needs no internet, and it's kept nowhere.
+    const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
+    if (danger) {
+      speaks()
+      say(<InDanger key={turn.current} danger={danger} isPhone={isPhone()} notIt={() => void keep(words, { signed, typed, isSafe: true })} done={() => say(null)} />)
+      if (isPhone()) openPhone(danger)
+      return
+    }
     if (!wants && (toOffers(words) || (await asksAgain(words)))) return
     const { mine, isWanted, show } = speaks()
     // With a picture in front of them it's about that, until they put it away.

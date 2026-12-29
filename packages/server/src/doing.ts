@@ -26,7 +26,7 @@ import { db } from './db/index.ts'
 import { cards, jobs, people, things } from './db/schema.ts'
 import { dropFiles, filesOf, keepFiles, newFile, type ToKeep } from './files.ts'
 import { answerIn, citedIn, detailsOf, forBrain, HOW, linkIn, momentThere, nowThere, ownIn, plainName, readersOf, realIn, type Codes } from './job-words.ts'
-import { answer, ENDS, endsAs, FREE, inTurn, IS_BACK, isCall, LATER, NOT_AN_ORDER, notDone, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, type Call, type Change, type Row } from './jobs.ts'
+import { answer, ENDS, endsAs, FREE, inTurn, IS_BACK, isCall, LATER, NOT_AN_ORDER, notDone, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, withoutWords, type Call, type Change, type Row } from './jobs.ts'
 import { leadsOut } from './inside.ts'
 import { isAddress, isFilled, isGiven, isMadeUp, may, namesASite, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take, type Asker } from './limits.ts'
@@ -483,7 +483,7 @@ class Working {
     return more.length ? { says: `Shall I write this into ${where}? It has something in it that I found, and a page can read it at once.`, yes: 'Write it', more } : undefined
   }
   /** Something from their apps can be in there, and they've never seen these words. An app of theirs keeps them until they're sent. A page doesn't have to. */
-  private readElsewhere(args: Record<string, unknown>, said: string) { return this.around().read.length > 0 && textsToWrite(args.writes).some(({ words }) => !isSaid(words, said)) }
+  private readElsewhere(args: Record<string, unknown>, said: string) { return this.around().read.length > 0 && textsToWrite(args.writes).some(({ words }) => !isSaid(words, `${said}\n${this.row.from.typed ?? ''}`)) }
 
   private async onDevice(call: Call, name: Ability, args: Record<string, unknown>, said: string): Promise<boolean> {
     const its = this.row.from.can.includes(name) ? abilityOf(name) : undefined, given = its?.with.safeParse(args)
@@ -570,7 +570,7 @@ class Working {
       if (!other) return back({ did_not_work: 'They deleted that one. So take this as something new.' })
       // It's said there and ends here in the same step, so their words are never lost between the two.
       const words = [this.row.asked, ...this.row.saidSince].join('\n')
-      await this.save(() => ({ gone: true, stands: 'done', asked: '', steps: [], heard: [], codes: {}, saidSince: [], shows: { movedTo: about }, ...FREE }), { also: async ({ of, write }) => write(about, saidMore(await of(about), words)) })
+      await this.save((now) => ({ gone: true, stands: 'done', asked: '', from: withoutWords(now), steps: [], heard: [], codes: {}, saidSince: [], shows: { movedTo: about }, ...FREE }), { also: async ({ of, write }) => write(about, saidMore(await of(about), words)) })
       return false
     }
     if (call.name === 'remember_how') {

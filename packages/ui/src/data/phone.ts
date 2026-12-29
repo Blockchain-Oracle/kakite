@@ -85,6 +85,6 @@ export function useMyComputer() {
 }
 
 const never = () => () => {}
-const isPhone = () => cameFromSquare || isRoom(location.hash.slice(1)) || matchMedia('(pointer: coarse) and (hover: none)').matches
+export const isPhone = () => cameFromSquare || isRoom(location.hash.slice(1)) || matchMedia('(pointer: coarse) and (hover: none)').matches
 /** Not known until the page runs. A computer can stand in for a phone too, when it opens what the square says. */
 export const useIsPhone = () => useSyncExternalStore(never, isPhone, () => undefined)

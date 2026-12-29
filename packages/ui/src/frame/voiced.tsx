@@ -30,7 +30,7 @@ export function Voiced({ note, out, words }: Props) {
   const rather = <button type="button" className={now?.sound ? 'dark' : 'dark white'} onClick={words}>Send the words</button>
 
   if (why) { const { language = ENGLISH } = note.body as Body<'note'>; return <><p className="fine">{why === 'long' ? 'It’s too long for a voice message.' : `My voice speaks only English, and this is in ${languageName(baseOf(language))}.`}</p><div className="gap">{rather}</div></> }
-  if (!voice) return <><p className="fine">Which voice should they hear? I’ll use it every time.</p><div className="gap">{VOICES.map(([one, says]) => <button key={one} type="button" className="dark white" onClick={() => choose(one)}>{says}</button>)}</div></>
+  if (!voice) return <><p className="fine">Which voice should they hear? I’ll use it every time. Sign-Speak says it, and may keep the words to learn from.</p><div className="gap">{VOICES.map(([one, says]) => <button key={one} type="button" className="dark white" onClick={() => choose(one)}>{says}</button>)}</div></>
   if (now?.why) return <><p className="fine">{FAULTS[now.why].says}</p><div className="gap">{rather}{FAULTS[now.why].again && <button type="button" className="dark" onClick={() => setGot(undefined)}>Try again</button>}</div></>
   const { sound } = now ?? {}, other = VOICES.find(([one]) => one !== voice)!
   return (

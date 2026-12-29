@@ -55,7 +55,7 @@ test('Stop while it’s being made: nothing is kept, and it never says it may be
   const its = pretend(APPS), { owner, mine, id } = await asks('Make me a budget')
   its.thinks.push(() => [makes({})])
   its.makes.push(async () => { await mine.do({ do: 'stop', id }); return { 'finished.xlsx': 'x' } })
-  await workDue(); await wait(300)
+  await over(id); await wait(300)
   const now = await row(id)
   assert.deepEqual([now.stands, now.steps, now.shows.says, (await theirs(owner)).length], ['stopped', [], 'Stopped. Nothing was changed.', 0])
 })

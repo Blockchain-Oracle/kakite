@@ -124,5 +124,7 @@ export function useFront({ front, at, say, aside = say, keep }: { front: RefObje
   }
   /** They begin to sign or type. What counts down waits for what they have to say, and "stop" is about that then. */
   const holdOn = () => { if (front.current?.counts) tookBack.current = true; front.current?.said('hold'); notYet() }
-  return { toWhatWaits, holdOn, notYet, orKeep, theJob, putJob, showJob, forJob }
+  /** "The police." can be the answer to what it asked them. */
+  const hasAsked = () => jobInFront()?.stands === 'asking'
+  return { toWhatWaits, holdOn, notYet, orKeep, theJob, putJob, showJob, forJob, hasAsked }
 }

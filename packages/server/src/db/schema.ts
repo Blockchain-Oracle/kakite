@@ -150,7 +150,7 @@ export const jobs = pgTable('jobs', {
   /** The steps that are being taken back right now. */
   undoing: text('undoing').array().notNull().default(sql`'{}'::text[]`),
   /** Where it was asked: which device, what that can do, and the time there. */
-  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: boolean; /** What Kakite had put into a box right before. It goes when what it read goes. */ typed?: string }>().notNull(),
+  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: boolean; /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string }>().notNull(),
   /** It has read something private, or something that others wrote. From then on whatever others will see needs a yes, always, and nothing is looked up or opened at an address that was made up. */
   readOthers: boolean('read_others').notNull().default(false),
   /** What it read is gone. It only knows what they see themselves. */

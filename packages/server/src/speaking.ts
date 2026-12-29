@@ -2,7 +2,7 @@
 import { SAID_WITHIN_MS, toSay, type ToSay } from '@kakite/core/answering'
 import { Fault } from '@kakite/core/faults'
 import { giveBack, take, type Asker } from './limits.ts'
-import { speak } from './sign-speak.ts'
+import { saidNo, speak } from './sign-speak.ts'
 
 /** What comes back is 48 kilobits a second, always. */
 const BYTES_A_SECOND = 6_000
@@ -16,10 +16,14 @@ export async function sayIt(who: Asker, { words, voice }: ToSay): Promise<ArrayB
   // Only a 🎉, for example.
   if (!/[\p{L}\p{N}]/u.test(said)) throw new Fault('nothing-to-say')
   const most = Math.ceil(said.length / LETTERS_A_SECOND), id = await take(who, 'speaking', most)
-  let seconds = 0
+  // Broken off halfway, nobody says what it cost. So all of it stays counted.
+  let seconds = most
   try {
     const sound = await speak(said, voice, SAID_WITHIN_MS)
     seconds = Math.ceil(sound.byteLength / BYTES_A_SECOND)
     return sound
+  } catch (error) {
+    if (saidNo(error)) seconds = 0
+    throw error
   } finally { await giveBack(id, who.id, seconds, seconds * MICROS_A_SECOND) }
 }

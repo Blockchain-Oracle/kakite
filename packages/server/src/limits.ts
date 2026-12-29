@@ -5,7 +5,7 @@ import { Fault, type FaultCode } from '@kakite/core/faults'
 import { LIMITS, SERVICE_OF, type Limit, type Service, type Use } from '@kakite/core/limits'
 import { SECONDS_AHEAD } from '@kakite/core/signing/numbers'
 import { db, type Tx } from './db/index.ts'
-import { limits, switches, used } from './db/schema.ts'
+import { limits, people, switches, used } from './db/schema.ts'
 
 /** Somebody who vanished holds their place this long, and no longer. */
 const HOLDS_WITHOUT_A_WORD = '30 seconds'
@@ -41,6 +41,9 @@ const total = sql<number>`coalesce(sum(${used.amount}), 0)::float8`
 const usedByPerson = async (tx: Reader, person: string, use: Use) =>
   (await tx.select({ total }).from(used).where(and(eq(used.person, person), eq(used.use, use), gt(used.at, since(A_DAY)))))[0]?.total ?? 0
 
+const usedByGuests = async (tx: Reader, use: Use) =>
+  (await tx.select({ total }).from(used).innerJoin(people, eq(people.id, used.person)).where(and(eq(people.isAnonymous, true), eq(used.test, false), eq(used.use, use), gt(used.at, since(A_DAY)))))[0]?.total ?? 0
+
 export async function signingHours(tx: Reader = db()) {
   const rows = await tx.select({ test: used.test, total }).from(used).where(and(eq(used.use, 'signing'), gt(used.at, since(THE_MONTH)))).groupBy(used.test)
   const of = (test: boolean) => rows.find((row) => row.test === test)?.total ?? 0
@@ -63,10 +66,15 @@ export const uptoLastWord = sql`case when ${used.live} then least(${used.amount}
 const settleLost = (tx: Tx, service: Service) =>
   tx.update(used).set({ open: false, amount: uptoLastWord }).where(and(eq(used.service, service), eq(used.open, true), lt(used.seenAt, since(LOST_AFTER))))
 
+/** Half of somebody's day. What nobody asked for only happens while there's more than that left. */
+export const halfADay = async (use: Use, { guest }: Asker) => { const now = await limitsNow(); return Math.ceil((await dayFor(db(), use, guest, now)) / 2) }
+
 /** What's left for one person, and what stops them first. */
 async function roomFor(tx: Reader, { id, guest, test = false }: Asker, use: Use, now: Record<Limit, number>): Promise<{ left: number; stops: FaultCode }> {
   const rooms: { left: number; stops: FaultCode }[] = []
   if (!test) rooms.push({ left: (await dayFor(tx, use, guest, now)) - (await usedByPerson(tx, id, use)), stops: 'your-day-used' })
+  // Anybody can be a guest as often as they like. So all of them together have a day too, and whoever signs in has their own.
+  if (guest && !test && use !== 'signing') rooms.push({ left: now[`${use}-a-day-guests` as const] - (await usedByGuests(tx, use)), stops: 'sign-in-first' })
   if (use === 'signing') {
     const hours = await signingHours(tx)
     rooms.push({ left: now['signing-hours'] - hours.people - hours.tests, stops: 'hours-used' })

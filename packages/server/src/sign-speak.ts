@@ -31,6 +31,9 @@ async function call(path: string, { within = ANSWERS_WITHIN_MS, ...init }: Call 
   throw new Fault(CODES[code] ?? (UNREADABLE.includes(answer.status) ? 'film-unreadable' : 'sign-speak-down'), said(`${answer.status} ${code}`))
 }
 
+/** It answered, and wouldn't. So nothing was used. When nobody answered, nobody knows. */
+export const saidNo = (error: unknown) => error instanceof Fault && /^\d/.test(String((error.cause as { code?: unknown } | undefined)?.code))
+
 async function ask<T extends z.ZodType>(shape: T, path: string, init?: Call): Promise<z.infer<T>> {
   const found = shape.safeParse(await (await call(path, init)).json().catch(() => undefined))
   if (!found.success) throw new Fault('sign-speak-down', said('unexpected answer'))

@@ -86,8 +86,8 @@ export const ToCards = z.discriminatedUnion('do', [
 ])
 export type ToCards = z.infer<typeof ToCards>
 
-/** Something nobody told Kakite stands in the words as a question: "It costs [how much?]." A bracket of any other kind is only a bracket. */
-const A_GAP = /(?<!\[)\[(?!\[)[^[\]\n]{1,80}[?？؟]\](?!\])/gu
+/** Something nobody told Kakite stands in the words as a question: "It costs [how much?]." A bracket of any other kind is only a bracket. Greek asks with a ";". */
+const A_GAP = /(?<!\[)\[(?!\[)[^[\]\n]{1,80}[?？؟;;]\](?!\])/gu
 /** What's still open in it, with the brackets. Until it's filled in, or left out, nothing goes. */
 export const gapsIn = ({ words: its, fixed }: Pick<Card, 'words' | 'fixed'>) => (fixed ? [] : [...new Set([...its.matchAll(A_GAP)].map(([gap]) => gap))])
 /** "[how much?]" is "How much?". */

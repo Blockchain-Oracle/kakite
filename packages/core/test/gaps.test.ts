@@ -28,6 +28,9 @@ test('only a question in brackets is open, and it can be left out', () => {
 test('a number, a day or a price that nobody told it is found', () => {
   assert.ok(numbersMadeUp('When can you finish the design?', 'It’s ready at 5.').length)
   assert.equal(numbersMadeUp('Can you come at 5?', 'Yes, 5 is fine.').length, 0)
+  // Written out in the message, it's known. That one there is written out is no reason to let any other through.
+  for (const [there, answer] of [['It’s half past three', '3:30 is fine.'], ['A quarter to four?', '3:45 is good.'], ['It’s two hundred and fifty', '250 works.'], ['Twenty-five of us, or 5 million', 'So 25, or 5000000.'], ['Half of it now', '50% is fine.']] as const) assert.deepEqual(numbersMadeUp(there, answer), [], answer)
+  assert.deepEqual(numbersMadeUp('Twenty people came to the half-day talk', 'It costs $1450 on the 7th.'), ['1450', '7'])
 })
 
 test('the usual ways to ask, to pick and to say it aloud', () => {

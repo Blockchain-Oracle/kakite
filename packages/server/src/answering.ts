@@ -3,13 +3,14 @@ import { MOST_ANSWERS, MOST_SAYS, type Answers, type Offered, type ToAnswer } fr
 import { Fault } from '@kakite/core/faults'
 import { asLanguage, baseOf, ENGLISH } from '@kakite/core/languages'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
-import { LONGEST_SIDE, withoutCard } from '@kakite/core/seeing'
+import { gapsIn } from '@kakite/core/cards'
+import { LONGEST_SIDE, toSend, withoutCard } from '@kakite/core/seeing'
 import { factsChanged, namesChanged, numbersChanged, numbersMadeUp } from '@kakite/core/signing/compare'
 import { bareName as bare, MOST_NAME } from '@kakite/core/things'
 import { WRITTEN_WITHIN_MS } from '@kakite/core/writing'
 import { z } from 'zod'
-import { isNamed, sentBefore } from './before.ts'
-import { giveBack, take, type Asker } from './limits.ts'
+import { isNamed, sentBefore, type Sent } from './before.ts'
+import { giveBack, halfADay, take, type Asker } from './limits.ts'
 import { ask, atMost, sizeOf, tokensOf } from './openai.ts'
 import { known } from './people.ts'
 import { described, quoted, wordsOf } from './seeing.ts'
@@ -56,33 +57,56 @@ const Answer = z.strictObject({
 })
 type One = z.infer<typeof Answer>['answers'][number]
 
-/** What's left open is no fact yet. */
-const withoutGaps = (words: string) => words.replaceAll(/(?<!\[)\[(?!\[)[^[\]\n]+\](?!\])/g, '')
+/** What's left open is no fact yet. Brackets that ask nothing are looked at like everything else: "[Friday at 5]" can be sent. */
+const withoutGaps = (words: string) => gapsIn({ words }).reduce((left, gap) => left.replaceAll(gap, ''), words)
+const BRACKETS = /(?<!\[)\[(?!\[)[^[\]\n]+\](?!\])/g
+/** So many words in a row, out of one letter, are no chance. What stands in several of them is only how they write. */
+const IN_A_ROW = 6
+const rowsIn = (words: string) => { const all = bare(words).split(' '); return new Set(all.slice(IN_A_ROW - 1).map((_, i) => all.slice(i, i + IN_A_ROW).join(' '))) }
+const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|app|dev|co|me|ly|xyz|info)\b\S*/gi
+
+/** What it took out of what they once sent to somebody. That was only there to show how they write. */
+function takenOut(its: string, there: string, sent: Sent[]) {
+  const inFront = rowsIn(there), letters = sent.map(({ words }) => rowsIn(words)), words = new Set(its.match(/\p{L}+/gu)), isThere = new Set(bare(there).split(' '))
+  return [
+    ...[...rowsIn(its)].filter((row) => !inFront.has(row) && letters.filter((letter) => letter.has(row)).length === 1).slice(0, 1).map((row) => `“${row}”, which they once sent to somebody`),
+    // A name in there is somebody else's. Who this one is to stands in front of them.
+    ...new Set(sent.flatMap(({ to, words: said }) => [...(to.match(/\p{Lu}\p{L}+/gu) ?? []), ...namesChanged('', said).added]).filter((name) => words.has(name) && !isThere.has(bare(name)))),
+  ]
+}
 const NOTHING: Omit<Answers, 'is'> = { from: '', wants: '', isGroup: false, to: [], offered: [], learned: { all: 0, same: 0 } }
 
+const isEnglish = (language: string) => baseOf(language) === ENGLISH
 /** What an answer says that nobody told it: a day, a number, a name, or a saved text that wasn't there. A "no" is theirs to choose. */
-function madeUp({ text, other }: One, language: string, there: string, names: string[]) {
-  const its = withoutGaps(text), isOther = baseOf(language) !== ENGLISH, { lost, added } = isOther ? numbersChanged(text, other) : { lost: [], added: [] }, isThere = new Set(namesIn(there))
+function madeUp({ text, other }: One, language: string, there: string, names: string[], sent: Sent[]) {
+  const its = withoutGaps(text), all = isEnglish(language) ? text : `${text}\n${other}`, around = `${there}\n${names.join(' ')}`, isOther = !isEnglish(language), { lost, added } = isOther ? numbersChanged(text, other) : { lost: [], added: [] }, isThere = new Set(namesIn(there))
   return [
     ...factsChanged('', its, there).added.filter((fact) => fact !== 'not'),
     ...numbersMadeUp(there, its),
-    ...namesChanged(`${there}\n${names.join(' ')}`, its).added,
+    ...namesChanged(around, its).added,
+    ...(isOther ? numbersMadeUp(`${there}\n${text}`, withoutGaps(other)) : []),
+    // The other language is what goes out, and they may only have read the English.
+    ...takenOut(all, around, sent),
+    ...(all.match(ADDRESS) ?? []).filter((to) => !there.toLowerCase().includes(to.toLowerCase().replace(/[.,!?]+$/, ''))),
+    ...(withoutGaps(all).match(BRACKETS) ?? []).filter((one) => !there.includes(one)).map((one) => `${one}, in brackets without a question`),
+    ...(isOther && gapsIn({ words: text }).length !== gapsIn({ words: other }).length ? ['a question in brackets that only stands in one of the two languages'] : []),
     ...[...lost, ...added].map((number) => `${number}, in the other language`),
     ...[...namesIn(text), ...namesIn(other)].filter((name) => !isThere.has(name)).map((name) => `[[${name}]]`),
     ...(isOther && (!other.trim() || bare(other) === bare(text)) ? ['the language of the message, which goes under "other"'] : []),
   ]
 }
 
-export async function answersFor(who: Asker & { name?: string }, { sees, selected, to, byItself = false, app }: ToAnswer): Promise<Answers> {
+export async function answersFor(who: Asker & { name?: string }, { sees: seen, selected, to, byItself = false, app }: ToAnswer): Promise<Answers> {
   const [{ ways, worked }, texts] = await Promise.all([known(who.id), textsOf(who.id)])
   if (who.guest && worked >= FREE_BEFORE_SIGN_IN) throw new Fault('sign-in-first')
-  const screen = sees && texts.hideIn(sees), message = selected && withoutCard(texts.hide(selected)), there = [screen ? wordsOf(screen) : '', message ?? ''].join('\n')
-  const sent = ways.learns ? await sentBefore(who.id, [there, to ?? ''].join('\n')) : []
+  // Looked at here once more: no card number goes on from here, whatever sent it.
+  const sees = seen && toSend(seen), screen = sees && texts.hideIn(sees), message = selected && withoutCard(texts.hide(selected)), there = [screen ? wordsOf(screen) : '', message ?? ''].join('\n')
+  const before = ways.learns ? (await sentBefore(who.id, [there, to ?? ''].join('\n'))).map((one) => ({ ...one, words: texts.hide(one.words) })) : []
   const asked = [
     who.name ? `Their name: ${who.name}\n` : '',
     `How it sounds: official ${ways.official}, friends ${ways.friends}, else ${ways.else}. What they sent before counts more.\n`,
     app ? `The app they're in: ${app}\n` : '',
-    sent.length ? `Words they sent before:\n${sent.map((one) => `To ${one.to || 'somebody'}: ${quoted(texts.hide(one.words))}`).join('\n')}\n` : 'Words they sent before: none.\n',
+    before.length ? `Words they sent before:\n${before.map((one) => `To ${one.to || 'somebody'}: ${quoted(one.words)}`).join('\n')}\n` : 'Words they sent before: none.\n',
     to ? `They said who the answer is to: ${to}. So it's never "choose".\n` : '',
     byItself ? 'They didn\'t ask for this. So when it isn\'t clear that a person waits for an answer from them, it\'s "nothing".\n' : '',
     screen ? described(screen) : '',
@@ -90,7 +114,7 @@ export async function answersFor(who: Asker & { name?: string }, { sees, selecte
   ].join('')
   const picture = sees && 'picture' in sees ? sees.picture : undefined, size = picture ? sizeOf(picture) : undefined
   if (size && Math.max(size.width, size.height) > LONGEST_SIDE) throw new Fault('not-understood')
-  const oneTry = atMost(WRITER, RULES.length + asked.length + (size ? tokensOf(size) : 0), ROOM), id = await take(who, 'thinking', TRIES * oneTry, { least: 1 })
+  const oneTry = atMost(WRITER, RULES.length + asked.length + (size ? tokensOf(size) : 0), ROOM), id = await take(who, 'thinking', TRIES * oneTry, { least: byItself ? await halfADay('thinking', who) : 1 })
   const signal = AbortSignal.timeout(WRITTEN_WITHIN_MS), names = [who.name ?? '', to ?? '', ...texts.words.map(({ word }) => word)]
   let micros = 0, isAnswered = true
 
@@ -101,14 +125,14 @@ export async function answersFor(who: Asker & { name?: string }, { sees, selecte
     if (got.is === 'nothing') return { ...NOTHING, is: 'nothing', ...more }
     const choices = [...new Set(got.to.map((one) => one.trim().slice(0, MOST_NAME)).filter(Boolean))].slice(0, MOST_TO)
     if (got.is === 'choose' && !to && choices.length > 1) return { ...NOTHING, is: 'choose', from, wants, to: choices, ...more }
-    const language = asLanguage(got.language) ?? ENGLISH, seen = [there, texts.hide(got.read)].join('\n')
-    const all = got.answers.filter(({ text }, i) => text.trim() && got.answers.findIndex((one) => bare(one.text) === bare(text)) === i).slice(0, MOST_ANSWERS).map((one) => ({ one, wrong: madeUp(one, language, seen, [from, ...names]) }))
+    const language = asLanguage(got.language) ?? ENGLISH, around = [there, texts.hide(got.read)].join('\n')
+    const all = got.answers.filter(({ text }, i) => text.trim() && got.answers.findIndex((one) => bare(one.text) === bare(text)) === i).slice(0, MOST_ANSWERS).map((one) => ({ one, wrong: madeUp(one, language, around, [from, ...names], before) }))
     const good = all.filter(({ wrong }) => !wrong.length), wrong = all.flatMap((one) => one.wrong)
     if (wrong.length && triesLeft > 1) return attempt(triesLeft - 1, `\nIn your last try nobody had told you this: ${[...new Set(wrong)].join(', ')}. Leave it open, or leave it out.`)
     if (!good.length) throw new Fault('not-written')
     const offered = good.map(({ one: { says, text, other } }): Offered => ({ says: texts.fill(says.trim() || text.trim()).slice(0, MOST_SAYS), ...(baseOf(language) === ENGLISH ? { words: texts.fill(text.trim()) } : { words: texts.fill(other.trim()), language, english: texts.fill(text.trim()) }) }))
-    const same = from ? sent.filter((one) => isNamed(one.to, from)).length : 0
-    return { is: 'message', from: to ?? from, wants, isGroup: got.group, to: [], offered, learned: { all: sent.length, same }, ...more }
+    const same = from ? before.filter((one) => isNamed(one.to, from)).length : 0
+    return { is: 'message', from: to ?? from, wants, isGroup: got.group, to: [], offered, learned: { all: before.length, same }, ...more }
   }
   try {
     return await attempt(TRIES)

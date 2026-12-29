@@ -5,7 +5,7 @@ import { Ability } from './abilities.ts'
 import type { Detail } from './cards.ts'
 import { Holds, MOST_WRITTEN } from './pressing.ts'
 import { Sees } from './seeing.ts'
-import { bareName } from './things.ts'
+import { bareName, MOST_NAME } from './things.ts'
 
 export const MOST_ASKED = 4_000, MOST_TOLD = 40_000
 export const MOST_DOING = 5
@@ -94,6 +94,9 @@ export const ToJobs = z.discriminatedUnion('do', [
     selected: z.string().max(MOST_TOLD).optional(),
     /** What Kakite put into a box in front of them a moment ago. "Send it" is about that. */
     typed: z.string().trim().min(1).max(MOST_WRITTEN).optional(),
+    /** An answer they picked, that still has to be written there, and who it's to. Kakite wrote it to what somebody else said, so it never stands in `words`. */
+    picked: z.string().trim().min(1).max(MOST_WRITTEN).optional(),
+    to: z.string().trim().min(1).max(MOST_NAME).optional(),
     /** It was signed, and read once. Something they always allow still doesn't go out on that alone. */
     signed: z.boolean().optional(),
     /** They were looking at this one, so "the other one" can be about it. */
