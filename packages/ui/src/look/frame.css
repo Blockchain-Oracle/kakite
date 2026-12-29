@@ -53,6 +53,8 @@
 .dark::after { content: ''; position: absolute; inset: -4px 0; }
 .dark:hover { background: var(--key-hover); }
 .dark.white { background: #fff; color: #14151a; }
+/* Only their finger can do this one. */
+.dark[data-lit] { background: var(--lit); color: var(--on-lit); }
 
 /* gives it a picture, where it can't look by itself */
 .give { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin-left: -8px; border-radius: 14px; color: var(--dim); }

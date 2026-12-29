@@ -1,50 +1,63 @@
+import { isOver } from '@kakite/core/cards'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
-import { ChevronLeft, Pencil, StickyNote, Trash2 } from 'lucide-react'
+import { ChevronLeft, Pencil, Send, StickyNote, Trash2 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useWays } from '../data/me.ts'
-import { useKind, useSave, type Mine } from '../data/things.ts'
+import { hasShare } from '../data/give-out.ts'
+import { theLast } from '../data/last.ts'
+import { asDraft, isDraft } from '../data/making.ts'
+import { asChange, isKind, useSave, useThings, type Of } from '../data/things.ts'
 import { writeIt } from '../data/writing.ts'
+import { CardOpen, titleOf } from '../frame/card.tsx'
 import { useNote } from '../frame/note.tsx'
-import { useFinds, useWords } from '../frame/shape-context.ts'
+import { howItWent, toWhom, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
+import { useFinds, useInFront, useSaysHow, useWords } from '../frame/shape-context.ts'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { ThingLine, whatIsWrong } from '../parts/thing.tsx'
+import { CardLine, ThingLine, whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 
 export function Library() {
   const { inside: [id] } = useWhere()
-  return id ? <One key={id} id={id} /> : <All />
+  const { cards } = useThings(), card = cards.find((one) => one.id === id)
+  if (card) return <CardOpen key={card.id} card={card} from="library" />
+  return id ? <One key={id} id={id} from="library" /> : <All />
 }
 
 /** Every word you typed has to be in it, in any order. */
 const finds = (typed: string) => {
   const words = typed.toLocaleLowerCase().split(/\s+/).filter(Boolean)
-  return ({ words: said }: Mine) => words.every((word) => said.toLocaleLowerCase().includes(word))
+  return (...said: (string | undefined)[]) => { const all = said.join(' ').toLocaleLowerCase(); return words.every((word) => all.includes(word)) }
 }
 
 function All() {
   const typed = useWords()
-  const { things, loading, fault } = useKind('note')
+  const { things: all, cards, loading, fault } = useThings()
   useFinds('What are you looking for?')
-  const found = things.filter(finds(typed))
-  const days = Map.groupBy(found, (thing) => dayOf(thing.madeAt))
+  // What you wrote, and what went out for you. Each on its own day, the newest first.
+  const things = all.filter(isKind('note')), sent = cards.filter(isOver), isIt = finds(typed)
+  const found = [
+    ...things.filter(({ words, body: { to } }) => isIt(words, to)).map((thing) => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })),
+    ...sent.filter((card) => isIt(card.words, titleOf(card), card.about, card.app)).map((card) => ({ at: card.stoodAt, line: <CardLine key={card.id} card={card} in="library" /> })),
+  ].toSorted((a, b) => b.at.localeCompare(a.at))
+  const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !sent.length
   return (
     <>
       <header className="head"><h1>Library</h1></header>
       {loading && !fault && <Loading />}
-      {fault && !things.length && <Empty title={fault.says} />}
-      {!loading && !things.length && <Empty title="What you sign shows up here." />}
-      {things.length > 0 && !found.length && <Empty title="I didn’t find that." />}
+      {fault && isEmpty && <Empty title={fault.says} />}
+      {!loading && isEmpty && <Empty title="What you sign shows up here." />}
+      {!isEmpty && !found.length && <Empty title="I didn’t find that." />}
       {[...days].map(([day, theirs], i) => (
         <section key={day}>
           <h2 className={i ? 'part' : 'part first'}>{day}</h2>
-          <div className="list">{theirs.map((thing) => <ThingLine key={thing.id} thing={thing} />)}</div>
+          <div className="list">{theirs.map(({ line }) => line)}</div>
         </section>
       ))}
     </>
@@ -55,10 +68,16 @@ function All() {
 const BIG_UNTIL = 90
 const isLong = (words: string) => words.length > BIG_UNTIL || words.includes('\n')
 
-const Back = () => <header className="head"><Go className="back" to={['library']}><ChevronLeft size={20} aria-hidden />Library</Go></header>
+type From = 'home' | 'library'
+const Back = ({ to }: { to: From }) => <header className="head"><Go className="back" to={[to]}><ChevronLeft size={20} aria-hidden />{to === 'home' ? 'Home' : 'Library'}</Go></header>
 
-function One({ id }: { id: string }) {
-  const { things, loading } = useKind('note')
+/** One of them, from the Library, or a letter that waits on Home. */
+export function One({ id, from }: { id: string; from: From }) {
+  const { things, loading } = useThings(), thing = things.filter(isKind('note')).find((one) => one.id === id)
+  return thing ? <Opened thing={thing} from={from} /> : <><Back to={from} />{loading ? <Loading /> : <Empty title="This one isn’t here any more." />}</>
+}
+
+function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
   const { go } = useWhere()
   const note = useNote()
   const save = useSave()
@@ -66,22 +85,23 @@ function One({ id }: { id: string }) {
   const { tidy } = useWays()
   const [tidying, setTidying] = useState(false)
   const [changing, setChanging] = useState<{ words: string; saw: string[] }>()
-  const thing = things.find((one) => one.id === id)
-  if (!thing) return <><Back />{loading ? <Loading /> : <Empty title="This one isn’t here any more." />}</>
-
-  const { kind, words, body, madeAt, saw } = thing
+  const { id, kind, words, body, madeAt, saw } = thing, { went } = body, draft = isDraft(thing)
   /** Kept here either way. A note only when it isn't on the server yet. */
   const send = (change: Change) => save(change).catch((error) => note({ words: asFault(error).says }))
   const remove = () => {
     const gone = changeOf({ id, saw, kind, words: '', body, madeAt, gone: true })
     void send(gone)
-    go('/library')
+    go(`/${from}`)
     note({ words: 'Deleted', undo: () => void send(nextOf(gone, { words, body, gone: false })) })
   }
-  const { signed, language, english } = body
+  const { signed, language, english } = body, out = useSendOut(asChange(thing), (next) => void send(next)), canPutIn = useCanPutIn(), isStill = changing === undefined
+  // "Shorter" is about this one now, also when it's from last week.
+  useEffect(() => { if (draft) theLast.is(id) }, [draft, id])
+  useSaysHow(draft && isStill)
+  useInFront(draft && isStill ? { said(what) { if (what === 'hold') return undefined; if (what === 'send') void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' } } : undefined)
   /** Other words, and what they came from. One press brings the last ones back. */
-  const swap = (to: string, from: Body<'note'>, says: string) => {
-    const now = changeOf({ id, saw, kind, words: to, body: from, madeAt, gone: false })
+  const swap = (to: string, its: Body<'note'>, says: string) => {
+    const now = changeOf({ id, saw, kind, words: to, body: its, madeAt, gone: false })
     void send(now)
     note({ words: says, undo: () => void send(nextOf(now, { words, body })) })
   }
@@ -99,26 +119,29 @@ function One({ id }: { id: string }) {
   const keep = () => {
     const now = changing?.words.trim()
     // What was there when they began. If it changed on another device meanwhile, both are kept.
-    if (now && now !== words) void send(changeOf({ id, saw: changing?.saw ?? saw, kind, words: now, body, madeAt, gone: false }))
+    if (now && now !== words) { const { went: _, ...rest } = body; void send(changeOf({ id, saw: changing?.saw ?? saw, kind, words: now, body: rest, madeAt, gone: false })) }
     setChanging(undefined)
   }
 
   return (
     <>
-      <Back />
-      <article className="one">
+      <Back to={from} />
+      <article className={draft ? 'one letter' : 'one'} data-lit={draft && isStill ? '' : undefined}>
         <div className="who">
-          <span className="mark"><StickyNote size={21} aria-hidden /></span>
-          <span><b>{whatIsWrong(thing) ?? 'A note to yourself'}</b><small>{dayOf(madeAt)} at {timeOf(madeAt)}</small></span>
+          <span className="mark">{body.to === undefined ? <StickyNote size={21} aria-hidden /> : <Send size={20} aria-hidden />}</span>
+          <span><b>{toWhom(body) ?? 'A note to yourself'}</b><small>{whatIsWrong(thing) ?? (went ? howItWent(went) : draft ? `Not sent yet. Written ${dayOf(madeAt).toLowerCase()} at ${timeOf(madeAt)}` : `${dayOf(madeAt)} at ${timeOf(madeAt)}`)}</small></span>
         </div>
         {changing === undefined
           ? <h1 className="words" data-long={isLong(words) ? '' : undefined} lang={language} dir="auto">{words}</h1>
           : <textarea className="words" data-long={isLong(words) ? '' : undefined} aria-label="Change it" value={changing.words} ref={typeHere} onChange={(typed) => setChanging({ ...changing, words: typed.target.value })} onKeyDown={(press) => { if (press.key === 'Escape') setChanging(undefined); if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) keep() }} />}
-        <div className="gap">
+        {out.is === 'press' && <p className="soft asks-you">Press Send, and pick the app. That needs your finger.</p>}
+        {out.is === 'not in' && <p className="soft asks-you">It didn’t go in. It’s still here.</p>}
+        {went?.how === 'given' && isStill && <p className="soft asks-you">Press Send in that app, if you haven’t yet.</p>}
+        {out.asks && isStill ? <><p className="soft asks-you">{out.asks.says}</p><div className="gap"><Button onClick={out.asks.yes}>Yes</Button><Button look="plain" onClick={out.notYet}>Not yet</Button></div></> : <div className="gap">
           {changing === undefined
-            ? <><Button onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button><Copy className="btn plain" words={words} />{!signed && !language && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
+            ? <>{canPutIn && draft && <Button onClick={() => void out.putIn()}>Put it in the box</Button>}{draft && <Button look={canPutIn ? 'plain' : 'main'} onClick={() => void out.send()}><Send size={19} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</Button>}<Button look={draft ? 'plain' : 'main'} onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button>{went && body.to !== undefined && <Button look="plain" onClick={() => void send(asDraft(asChange(thing)))}>It still waits</Button>}{!draft && !went && hasShare() && <Button look="plain" onClick={() => void out.send()}>Send</Button>}<Copy className="btn plain" words={words} {...(draft && { did: () => out.went('copied') })} />{!signed && !language && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
             : <><Button onClick={keep}>Keep this</Button><Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></>}
-        </div>
+        </div>}
         {english !== undefined && changing === undefined && (
           <div className="first-said">
             <h2 className="part">In English, before I wrote it in {languageName(language ?? ENGLISH)}</h2>

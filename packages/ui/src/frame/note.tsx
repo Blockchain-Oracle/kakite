@@ -3,7 +3,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react'
 
 const STAYS_MS = 6_000
 
-type Said = { words: string; undo?: () => void }
+type Said = { words: string; undo?: () => void; act?: { says: string; does: () => void } }
 const NoteContext = createContext<(said: Said) => void>(() => {})
 export const useNote = () => use(NoteContext)
 
@@ -15,6 +15,7 @@ export function NoteAround({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => setSaid(undefined), STAYS_MS)
     return () => clearTimeout(timer)
   }, [said, held])
+  const act = said?.act ?? (said?.undo && { says: 'Undo', does: said.undo })
   const hold = { onPointerEnter: () => setHeld(true), onPointerLeave: () => setHeld(false), onFocus: () => setHeld(true), onBlur: () => setHeld(false) }
   return (
     <NoteContext value={setSaid}>
@@ -23,7 +24,7 @@ export function NoteAround({ children }: { children: ReactNode }) {
         {said && (
           <p className="note" key={said.words} {...hold}>
             {said.words}
-            {said.undo && <button type="button" className="dark" onClick={() => { said.undo?.(); setSaid(undefined); setHeld(false) }}>Undo</button>}
+            {act && <button type="button" className="dark" onClick={() => { setSaid(undefined); setHeld(false); act.does() }}>{act.says}</button>}
           </p>
         )}
       </div>

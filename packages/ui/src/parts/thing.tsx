@@ -1,8 +1,12 @@
-import { AtSign, Feather, Signature, StickyNote } from 'lucide-react'
+import { AtSign, ChevronRight, Feather, Send, Signature, StickyNote } from 'lucide-react'
 import { FAULTS } from '@kakite/core/faults'
 import type { Body, Kind } from '@kakite/core/things'
 import type { Mine } from '../data/things.ts'
+import type { MyCard } from '../data/things.ts'
+import { CardMark, standsLine, titleOf } from '../frame/card.tsx'
+import { howItWent, toWhom } from '../frame/send-out.tsx'
 import { Go } from '../frame/where.tsx'
+import { Face } from './face.tsx'
 import { timeOf } from './when.ts'
 
 /** Only when it isn't where it should be. */
@@ -20,12 +24,33 @@ export function inOneLine(words: string) {
 }
 
 export function ThingLine({ thing }: { thing: Mine }) {
-  const wrong = whatIsWrong(thing)
+  const wrong = whatIsWrong(thing), { to, went } = thing.body as Body<'note'>, says = [toWhom({ to }), went ? howItWent(went) : to !== undefined && 'Not sent yet'].filter(Boolean).join('. ')
   return (
     <Go className="item" to={['library', thing.id]}>
-      <span className="mark"><StickyNote size={21} aria-hidden /></span>
-      <span><b>{inOneLine(thing.words)}</b>{wrong && <small>{wrong}</small>}</span>
+      {to === undefined ? <span className="mark"><StickyNote size={21} aria-hidden /></span> : <ToMark to={to} />}
+      <span><b>{inOneLine(thing.words)}</b>{(wrong ?? says) && <small>{wrong ?? says}</small>}</span>
       <time dateTime={thing.madeAt}>{timeOf(thing.madeAt)}</time>
+    </Go>
+  )
+}
+
+/** A name gets its letter. "Your landlord" isn't one. */
+const ToMark = ({ to }: { to: string }) => (/^\p{Lu}/u.test(to) ? <Face name={to} /> : <span className="mark"><Send size={20} aria-hidden /></span>)
+
+/** On Home: somebody's waiting for it, so that comes first. */
+export function DraftLine({ thing: { id, words, body } }: { thing: Mine }) {
+  const { to = '' } = body as Body<'note'>
+  return <Go className="item" to={['home', id]}><ToMark to={to} /><span><b>{toWhom({ to })}</b><small className="one-line">{inOneLine(words)}</small></span><ChevronRight size={20} aria-hidden /></Go>
+}
+
+/** Something that was sent, or still waits. `of` is how many go out with it. */
+export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home' | 'library'; of?: number }) {
+  const isPlain = card.stands === 'waiting' || card.stands === 'sent'
+  return (
+    <Go className="item" to={[place, card.id]}>
+      <CardMark card={card} />
+      <span><b>{titleOf(card)}{of > 1 && ` and ${of - 1} more`}</b><small className="one-line">{isPlain ? inOneLine(card.words) : standsLine(card)}</small></span>
+      {place === 'home' ? <ChevronRight size={20} aria-hidden /> : <time dateTime={card.stoodAt}>{timeOf(card.stoodAt)}</time>}
     </Go>
   )
 }

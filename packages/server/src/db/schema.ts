@@ -1,3 +1,4 @@
+import type { Reader, Stands } from '@kakite/core/cards'
 import type { SomeWays } from '@kakite/core/ways'
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
@@ -90,6 +91,35 @@ export const things = pgTable('things', {
   /** The names of its last changes, newest at the end. So the same one sent twice counts once, and a late one is seen for what it is. */
   marks: uuid('marks').array().notNull().default(sql`'{}'::uuid[]`),
 }, (t) => [uniqueIndex('things_owner_n').on(t.owner, t.n)])
+
+/** What waits for a yes, and what became of it. This row is also what sends it: there's no other list, so nothing can be sent from two places. */
+export const cards = pgTable('cards', {
+  id: uuid('id').primaryKey(),
+  owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  n: bigint('n', { mode: 'number' }).notNull(),
+  /** Things of one job that are shown together. */
+  group: uuid('group'),
+  /** Which way out it takes: `ways-out.ts`. */
+  way: text('way').notNull(),
+  does: text('does').notNull(),
+  app: text('app'),
+  account: text('account'),
+  to: jsonb('to').$type<Reader[]>().notNull(),
+  about: text('about'),
+  words: text('words').notNull(),
+  /** Where exactly it goes, in that app's own names. Nobody reads it, and it's in `print` too. */
+  place: jsonb('place').$type<Record<string, unknown>>().notNull().default({}),
+  print: text('print').notNull(),
+  stands: text('stands').$type<Stands>().notNull().default('waiting'),
+  /** How often it was let out. An answer that comes late is for the try it belongs to. */
+  tries: integer('tries').notNull().default(0),
+  leavesAt: when('leaves_at'),
+  why: text('why'),
+  link: text('link'),
+  madeAt: now('made_at'),
+  changedAt: now('changed_at'),
+  stoodAt: now('stood_at'),
+}, (t) => [uniqueIndex('cards_owner_n').on(t.owner, t.n), index('cards_going').on(t.stands).where(sql`${t.stands} in ('counting', 'sending')`)])
 
 /* ---------- running it: what's used, what's switched off, what broke. Never anybody's words ---------- */
 

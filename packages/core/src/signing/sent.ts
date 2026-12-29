@@ -3,7 +3,7 @@
 // But a line takes seconds to be ready, and people start signing at once. Those first pictures are held here, and played to the line
 // late, at the speed they were signed. The time between two sentences is left out, so it catches up by itself.
 import { Fault } from '../faults.ts'
-import { HELD_AROUND_MS, HELD_QUALITY } from './numbers.ts'
+import { CAME_UP_WITHIN_MS, HELD_AROUND_MS, HELD_QUALITY } from './numbers.ts'
 import type { Picture } from './picture.ts'
 
 type Held = { at: number; picture: Promise<Blob | null> }
@@ -37,7 +37,7 @@ export function openSent(picture: Picture) {
   const stop = picture.painted((at) => {
     if (how !== 'live') {
       // Once somebody looks for hands, only the last moment before the signing is held: a hand is seen a little after it moved.
-      if (isWatched && !stretches.length) held = held.filter((one) => one.at > at - HELD_AROUND_MS)
+      if (isWatched && !stretches.length) held = held.filter((one) => one.at > at - HELD_AROUND_MS - CAME_UP_WITHIN_MS)
       held.push({ at, picture: new Promise((done) => { picture.canvas.toBlob(done, 'image/jpeg', HELD_QUALITY) }) })
     }
     if (how !== 'late') send(picture.canvas, at)

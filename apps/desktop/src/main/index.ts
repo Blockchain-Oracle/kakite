@@ -1,5 +1,5 @@
 // The Mac app. It waits for your key, and does nothing until then.
-import { app, ipcMain, shell } from 'electron'
+import { app, ipcMain, shell, ShareMenu } from 'electron'
 import type { Asked, Where } from '../contract.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
 import { keep, kept } from './kept.ts'
@@ -20,6 +20,8 @@ import { kakiteWindow, openWindow, quiet } from './window.ts'
 const HELD_MS = 400
 /** After a click the other app needs a moment to move its cursor. */
 const CLICK_SETTLES_MS = 180
+/** So does the app they were in, after Kakite's window stepped aside. */
+const STEPS_ASIDE_MS = 350
 
 nameScheme()
 
@@ -76,6 +78,17 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
     if (!kept().types) { await copyWords(words); return 'notAllowed' }
     return putWords(words, goes, old)
   },
+  async putInBox(words) {
+    if (!(await canType())) return 'out'
+    // The Mac then gives the keyboard back to the app they were in.
+    app.hide()
+    await new Promise((aside) => { setTimeout(aside, STEPS_ASIDE_MS) })
+    const landed = await putWords(words, 'here')
+    if (landed === 'in' || landed === 'unseen') return landed
+    openWindow()
+    return 'out'
+  },
+  share: (words) => new Promise((closed) => { const window = kakiteWindow(); new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() }) }),
   async forget() { await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },

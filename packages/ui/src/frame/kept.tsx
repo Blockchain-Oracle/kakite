@@ -8,11 +8,13 @@ import { bareName, MOST_READ, newThing, nextOf, type Body, type Change } from '@
 import type { Tone } from '@kakite/core/ways'
 import type { Written } from '@kakite/core/writing'
 import { useQueryClient } from '@tanstack/react-query'
+import { Send } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { theLast } from '../data/last.ts'
-import { bringBack, makeAgain, withWords, type How, type Made } from '../data/making.ts'
+import { hasShare, type Gave } from '../data/give-out.ts'
+import { asDraft, bringBack, isDraft, makeAgain, withWords, type How, type Made } from '../data/making.ts'
 import { useMe, useWays } from '../data/me.ts'
-import { asksHand, setCamera } from '../data/signing.ts'
+import { askLeft, asksHand, setCamera } from '../data/signing.ts'
 import { asChange, isKind, thingsNow, useSave } from '../data/things.ts'
 import { toldOnce } from '../data/told.ts'
 import { Copy } from '../parts/copy.tsx'
@@ -21,12 +23,16 @@ import { Choice } from '../parts/settings.tsx'
 import { TONES } from '../parts/tones.ts'
 import { useNote } from './note.tsx'
 import { isAboutPicture, Seen } from './seen.tsx'
-import type { Keep } from './shape-context.ts'
+import { howItWent, toWhom, useCanPutIn, useSendOut } from './send-out.tsx'
+import { useSaysHow, type Keep } from './shape-context.ts'
 import type { Signed } from './signing.tsx'
 import { Go } from './where.tsx'
 import { wordsIn, YourWords, type Doubt } from './your-words.tsx'
 
-type Props = { note: Change; /** Typed, and not signed. */ typed: boolean; making: Promise<Made>; signed?: Signed | undefined; person: Person | undefined; /** There was a picture, and it was about that. */ hadPicture: boolean; enter: () => void; keep: Keep; done: () => void }
+/** With less signing left today than this, it's kept for them to sign with. */
+const ENOUGH_TO_LOOK_AGAIN = 600
+
+type Props = { note: Change; /** Typed, and not signed. */ typed: boolean; /** They said "send", and this came of it. */ gave?: Gave; making: Promise<Made>; signed?: Signed | undefined; person: Person | undefined; /** There was a picture, and it was about that. */ hadPicture: boolean; enter: () => void; keep: Keep; /** What they signed was taken for "send", and may have been a sentence of its own. */ said?: { words: string; signed: Signed }; /** It was about the card in front of them, and that gets these words now. */ changeCard?: (to: string) => Promise<void>; /** Something waited for a yes, and these few words may have been it. */ meantSend?: (() => void) | undefined; done: () => void }
 
 export function Kept(props: Props) {
   const { note, typed, making, signed, person, hadPicture, enter, keep, done } = props
@@ -41,7 +47,7 @@ export function Kept(props: Props) {
   return (
     <>
       {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
-      {made && (isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
+      {made && (made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
       {made && asks && <WhichHand done={() => setAsks(false)} />}
       {isGuest && made && !asks && (isAbout ? left <= 1 : left > 0) && (
         <div className="reply after">
@@ -54,7 +60,10 @@ export function Kept(props: Props) {
 
 /* ---------- your words, and everything that can still be different about them ---------- */
 
-function Words({ note, typed, signed, done, made }: Props & { made: Made }) {
+/** Read once more already. Their signing time isn't spent twice on one film. */
+const lookedAt = new WeakSet<Signed>()
+
+function Words({ note, typed, gave, signed, said, keep, meantSend, done, made }: Props & { made: Made }) {
   const client = useQueryClient()
   const save = useSave()
   const tell = useNote()
@@ -98,6 +107,8 @@ function Words({ note, typed, signed, done, made }: Props & { made: Made }) {
     // A word was read wrong. What you first signed is still what you first signed.
     put(withWords(now.note, to, first), written && { written: { ...written, words: to, look: written.look.filter((part) => to.includes(part)) } })
   }
+  const body = now.note.body as Body<'note'>, draft = isDraft(now.note), out = useSendOut(now.note, (next) => put(next, written && { written }), gave), canPutIn = useCanPutIn()
+  useSaysHow(draft)
   const lookAgain = async (film: Signed) => {
     setSecond('looking')
     try {
@@ -107,6 +118,14 @@ function Words({ note, typed, signed, done, made }: Props & { made: Made }) {
     } catch (error) { setSecond(undefined); tell({ words: asFault(error).says }) }
   }
   const settle = (isOther: boolean) => { const other = doubt?.other; setDoubt(undefined); if (isOther && other) void anew(other) }
+
+  // A misread name or time in a letter hurts most, and a "not" that was lost leaves no trace in it. So it's read once more by itself, while they look at it.
+  const begin = useEffectEvent(() => {
+    if (!signed || !draft || lookedAt.has(signed)) return
+    lookedAt.add(signed)
+    void askLeft(client).then(({ left }) => { if (left > ENOUGH_TO_LOOK_AGAIN) void lookAgain(signed) }, () => {})
+  })
+  useEffect(() => begin(), [])
 
   /** It wasn't about the last one. That goes back to how it was, and what they signed is a note of its own. */
   const keepSigned = () => {
@@ -128,22 +147,32 @@ function Words({ note, typed, signed, done, made }: Props & { made: Made }) {
   const sound = (tone: Tone) => void again(written?.is === 'write' ? first : mine, first, { tone, ...(language && { language }) }, written?.is)
   const canSound = !busy && !isAsSigned && (written?.is === 'write' || written?.is === 'change') && written.tone
   return (
-    <YourWords small={headline(busy, written, isAsSigned, language, gone !== undefined)} done={done} words={mine} over={language ? { words, language } : undefined} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} lookAgain={signed && !second ? () => void lookAgain(signed) : undefined} settle={settle}>
+    <YourWords small={headline(busy, written, isAsSigned, body, gone !== undefined)} done={done} words={mine} over={language ? { words, language } : undefined} still={busy} look={isAsSigned ? [] : (written?.look ?? [])} doubt={busy ? undefined : doubt} change={change} lookAgain={signed && !second ? () => void lookAgain(signed) : undefined} settle={settle}>
       {why && !busy && <p className="fine">{FAULTS[why].says}</p>}
-      {second === 'looking' && <p className="fine">I’m looking again. About half a minute.</p>}
+      {second === 'looking' && <p className="fine">{draft ? 'I’m reading your signs once more, to be sure.' : 'I’m looking again.'} About half a minute.</p>}
       {second === 'same' && !busy && <p className="fine">I looked again, and it says the same.</p>}
       {written?.is === 'back' && !busy && <p className="fine">There’s nothing before this one.</p>}
       {written?.is === 'more' && !busy && <p className="fine">I can’t do that yet, so I kept it in your <Go className="link" to={['library']}>Library</Go>.</p>}
       {language && !busy && <Unchecked key={language} language={language} />}
       {written && written.left.length > 0 && !isAsSigned && <p className="fine">I left out: {written.left.map(asWritten).join(', ')}.</p>}
       {canSound && <Choice className="choice" name="How it sounds" of={TONES} now={canSound} change={sound} />}
-      {!busy && (
+      {!busy && out.asks && <><p className="fine">{out.asks.says}</p><div className="gap"><button type="button" className="dark white" onClick={out.asks.yes}>Yes</button><button type="button" className="dark" onClick={out.notYet}>Not yet</button></div></>}
+      {!busy && out.is === 'press' && <p className="fine">Press Send, and pick the app. That needs your finger.</p>}
+      {!busy && out.is === 'not in' && <p className="fine">It didn’t go in. It’s still here.</p>}
+      {!busy && body.went && <p className="fine">{howItWent(body.went)}.{body.went.how === 'given' && ' Press Send in that app.'}</p>}
+      {!busy && !out.asks && (
         <div className="gap">
-          <Copy className="dark white" words={words} />
+          {meantSend && now.note.id === note.id && isAsSigned && <button type="button" className="dark white" onClick={meantSend}>I meant “send”</button>}
+          {canPutIn && !body.went && <button type="button" className={draft ? 'dark white' : 'dark'} onClick={() => void out.putIn()}>Put it in the box</button>}
+          {draft && <button type="button" className={canPutIn && out.is !== 'press' ? 'dark' : 'dark white'} data-lit={out.is === 'press' ? '' : undefined} onClick={() => void out.send()}><Send size={16} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</button>}
+          {body.went && body.to !== undefined && <button type="button" className="dark" onClick={() => put(asDraft(now.note), written && { written })}>It still waits</button>}
+          <Copy className={draft || body.went || meantSend ? 'dark' : 'dark white'} words={words} {...(draft && { did: () => out.went('copied') })} />
+          {!draft && !body.went && !meantSend && hasShare() && <button type="button" className="dark" onClick={() => void out.send()}>Send</button>}
           {others.map((one) => <button key={one} type="button" className="dark" onClick={() => into(one)}>In {languageName(one)}</button>)}
-          {!isAsSigned && !language && !was && <button type="button" className="dark" onClick={() => put(withWords(now.note, first, first), written && { written })}>My own words</button>}
+          {!isAsSigned && !language && !was && <button type="button" className="dark" onClick={() => put(bringBack(now.note, first), written && { written })}>My own words</button>}
           {was && !isAsSigned && <button type="button" className="dark" onClick={() => put(nextOf(now.note, { words: was.words, body: was.body }))}>The one before</button>}
           {gone && <button type="button" className="dark" onClick={keepSigned}>Keep “{shortly(note.words)}”</button>}
+          {said && <button type="button" className="dark" onClick={() => void keep(said.words, { signed: said.signed, wants: 'words' })}>Keep “{shortly(said.words)}”</button>}
           {madeIt && <button type="button" className="dark" onClick={() => put(withWords(now.note, madeIt.words, first, madeIt), { written: madeIt })}>Yours</button>}
           {why && FAULTS[why].again && <button type="button" className="dark" onClick={() => void anew(first)}>Try again</button>}
         </div>
@@ -162,10 +191,26 @@ function Unchecked({ language }: { language: string }) {
 
 const InQuotes = ({ children }: { children: ReactNode }) => <b className="named">“{children}”</b>
 
-function Saved({ made: { written, gone }, note, done }: { made: Made; note: Change; done: () => void }) {
-  const save = useSave(), tell = useNote(), [picked, setPicked] = useState<{ name: string; words: string }>()
+/** It was about something else, so it isn't a note. Now it is after all. */
+function useKeepSigned({ gone }: Made, note: Change, done: () => void) {
+  const save = useSave(), tell = useNote()
+  return () => { if (gone) void save(bringBack(gone, note.words)).then(() => tell({ words: 'Kept' }), (error) => tell({ words: asFault(error).says })); done() }
+}
+
+/** "Shorter", with a card in front of them. That can go back too. */
+function OfCard({ made, note, changeCard, done }: Pick<Props, 'note' | 'changeCard' | 'done'> & { made: Made }) {
+  const { says, was } = made.ofCard!, keepSigned = useKeepSigned(made, note, done)
+  return (
+    <Reply done={done} more={<div className="gap">
+      {was !== undefined && changeCard && <button type="button" className="dark" onClick={() => void changeCard(was)}>The one before</button>}
+      <button type="button" className="dark" onClick={keepSigned}>Keep “{shortly(note.words)}”</button>
+    </div>}>{says}</Reply>
+  )
+}
+
+function Saved({ made, note, done }: { made: Made; note: Change; done: () => void }) {
+  const { written, gone } = made, [picked, setPicked] = useState<{ name: string; words: string }>(), keepSigned = useKeepSigned(made, note, done)
   const { words, which, name = '' } = written!, text = which ? picked : { name, words }
-  const keepSigned = () => { if (gone) void save(bringBack(gone, note.words)).then(() => tell({ words: 'Kept' }), (error) => tell({ words: asFault(error).says })); done() }
   // Signing only its name can't have meant anything else.
   const keep = gone && bareName(name) !== bareName(note.words) && <button type="button" className="dark" onClick={keepSigned}>Keep “{shortly(note.words)}”</button>
   if (!text) return <Reply done={done} more={<div className="gap">{which?.map((one, i) => <button key={i} type="button" className="dark" onClick={() => setPicked(one)}>{nameOf(one, which)}</button>)}{keep}</div>}>Which one?</Reply>
@@ -216,8 +261,10 @@ export function shortly(words: string) {
 export const nameOf = ({ name, words }: { name: string; words: string }, among: { name: string }[]) => (among.filter((one) => bareName(one.name) === bareName(name)).length > 1 ? shortly(words) : name)
 const asWritten = (fact: string) => fact.charAt(0).toUpperCase() + fact.slice(1)
 
-function headline(busy: boolean, written: Written | undefined, isAsSigned: boolean, language: string | undefined, isBefore: boolean) {
+function headline(busy: boolean, written: Written | undefined, isAsSigned: boolean, body: Body<'note'>, isBefore: boolean) {
   if (busy) return 'Writing it'
+  const { language } = body, to = toWhom(body)
+  if (to) return `${to}${language ? `, in ${languageName(language)}` : ''}${body.went ? '' : '. Not sent yet'}`
   const inIt = language ? ` in ${languageName(language)}` : ''
   if (written?.is === 'last' || (written?.is === 'back' && isBefore)) return 'Your last one'
   if (written && !isAsSigned && written.name) return written.name

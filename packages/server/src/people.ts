@@ -13,7 +13,8 @@ import { askedTooOften } from './asks.ts'
 import { accounts, asks, codes, deleted, people, sessions, things } from './db/schema.ts'
 import { env } from './env.ts'
 import { handOver, MAKE_PASS, USE_PASS } from './hand-over.ts'
-import { moveThings, tellDevices } from './things.ts'
+import { moveThings } from './things.ts'
+import { tellDevices } from './turn.ts'
 
 const MINUTE = 60, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 const SIGNED_IN_FOR = 90 * DAY

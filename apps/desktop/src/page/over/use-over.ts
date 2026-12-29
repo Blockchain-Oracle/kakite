@@ -10,7 +10,7 @@ import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
 import { nameOf, shortly } from '@kakite/ui/frame/kept'
 import { theLast } from '@kakite/ui/last'
 import { whenLeft, whileHere } from '@kakite/ui/me'
-import { bringBack, goBack, hasFirst, make, type Made } from '@kakite/ui/making'
+import { asWent, bringBack, goBack, hasFirst, isDraft, make, type Made } from '@kakite/ui/making'
 import { asPicture } from '@kakite/ui/parts/drawn'
 import { useKind, useSave } from '@kakite/ui/things'
 import { toldOnce } from '@kakite/ui/told'
@@ -89,17 +89,19 @@ export function useOver() {
 
   /** `old` is what they take the place of. `after` is what there still is to say about them, once they're in. */
   const lastIn = useRef<{ words: string; at: number }>(undefined)
-  const put = async (words: string, { goes = 'there', old, after }: { goes?: Goes; old?: string | undefined; after?: (() => void) | undefined } = {}) => {
+  const put = async (words: string, { goes = 'there', old, of, after }: { goes?: Goes; old?: string | undefined; of?: Made | undefined; after?: (() => void) | undefined } = {}) => {
     const mine = round.current, isHere = whileHere(), isInstead = goes === 'selected' || goes === 'ours' || goes === 'these'
     const landed = await mac.ask('put', words, goes, old).catch(async () => { await mac.ask('copy', words); return 'notTaken' as const })
     // Whoever is here by now may be somebody else.
+    const letter = of && isDraft(of.note) ? of : undefined, went = () => { if (letter && isHere()) { letter.note = asWent(letter.note, 'typed'); void save(letter.note).catch(() => {}) } }
     if (isHere() && (landed === 'in' || landed === 'unseen')) lastIn.current = { words, at: Date.now() }
+    if (landed === 'in') went()
     if (mine !== round.current) return
     if (landed === 'in') { doneWith(); return (after ?? next)() }
     if (landed === 'password') return password()
-    if (landed === 'nowhere' || landed === 'elsewhere') return void show({ is: 'waits', words, why: isInstead ? 'changed' : landed, old, after })
+    if (landed === 'nowhere' || landed === 'elsewhere') return void show({ is: 'waits', words, why: isInstead ? 'changed' : landed, old, of, after })
     if (landed === 'notAllowed') return line('Copied. I may not type here yet', { acts: [{ says: 'Let me', does: () => void letMe(words) }], stays: 'long', next: away })
-    if (landed === 'unseen') return line('I can’t see if it went in', { acts: [{ says: 'Copy it', does: () => { void mac.ask('copy', words); line('Copied', { mark: 'done' }) } }], stays: 'long' })
+    if (landed === 'unseen') return line('I can’t see if it went in', { acts: [...(letter ? [{ says: 'It’s there', does: () => { went(); line('Good', { mark: 'done' }) } }] : []), { says: 'Copy it', does: () => { void mac.ask('copy', words); line('Copied', { mark: 'done' }) } }], stays: 'long' })
     line('It didn’t go in. Press ⌘ and V', { stays: 'long' })
   }
 
@@ -195,7 +197,7 @@ export function useOver() {
     if (!made) return next()
     theLast.is(note.id)
     void save(made.note).catch(() => {})
-    await put(made.note.words, { goes: 'ours', old: made.old, after: () => changed(made) })
+    await put(made.note.words, { goes: 'ours', old: made.old, of: made, after: () => changed(made) })
   }
   /** Their own words again, however often they were changed since. What they signed can still be written, if that's what it was. */
   function mineBack({ note }: Made, asked: string) {
@@ -274,19 +276,19 @@ export function useOver() {
     if (is === 'change') {
       // With something selected they can still have meant the last one: "go back to the first one".
       const { old } = made, after = () => changed(made, words, old !== undefined && old.trim() === selected?.words ? this_ : undefined)
-      if (!selected || old?.trim() !== selected.words) return put(final, { goes: 'ours', old, after })
+      if (!selected || old?.trim() !== selected.words) return put(final, { goes: 'ours', old, of: made, after })
       if (!selected.canChange) return void show({ is: 'waits', words: final, why: this_?.isCut ? 'tooLong' : 'readOnly' })
-      if (this_?.hasLink) return void show({ is: 'waits', words: final, why: 'link', old, after })
-      return put(final, { goes: 'selected', old, after })
+      if (this_?.hasLink) return void show({ is: 'waits', words: final, why: 'link', old, of: made, after })
+      return put(final, { goes: 'selected', old, of: made, after })
     }
     // Something there tried to give me orders. What I wrote after reading that goes in when they say so.
     const who = await kept
     if (mine !== round.current) return
-    if (written?.tried) return void show({ is: 'waits', words: final, why: 'orders', after: leftToSay({ ...made, written: { ...written, tried: '' } }, who, !typed) })
-    await put(final, { after: leftToSay(made, who, !typed) })
+    if (written?.tried) return void show({ is: 'waits', words: final, why: 'orders', of: made, after: leftToSay({ ...made, written: { ...written, tried: '' } }, who, !typed) })
+    await put(final, { of: made, after: leftToSay(made, who, !typed) })
   }
   /** What was waiting goes in: where they say, or in the place of the old words. */
-  const putWaiting = () => { if (now.is === 'waits') void put(now.words, { goes: now.why === 'link' ? 'selected' : now.why === 'changed' ? 'these' : 'here', old: now.old, after: now.after }) }
+  const putWaiting = () => { if (now.is === 'waits') void put(now.words, { goes: now.why === 'link' ? 'selected' : now.why === 'changed' ? 'these' : 'here', old: now.old, of: now.of, after: now.after }) }
 
   /* ---------- the key, and everything else the Mac says ---------- */
 

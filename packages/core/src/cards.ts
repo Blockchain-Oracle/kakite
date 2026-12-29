@@ -1,0 +1,101 @@
+// A card: something other people will see, or that can't be undone. It waits for a yes, and says where it stands until the end.
+import { z } from 'zod'
+import { bareName } from './things.ts'
+
+/** Between the yes and the sending. So long it can be taken back, because nothing has left. */
+export const LEAVES_AFTER_MS = 5_000
+/** With no answer from the app after this long, it says that it's checking. */
+export const CHECKING_AFTER_MS = 10_000
+/** After this long it's asked once more: they may have answered in another way by now. Guess. */
+export const STILL_FRESH_MS = 12 * 3_600_000
+/** Things of one job, on one card together. */
+export const MOST_TOGETHER = 20
+export const MOST_ABOUT = 300, MOST_ON_CARD = 50_000
+
+/**
+ * `counting`: they said yes, and it can still be taken back. `sending`: it's on its way, and nobody has answered yet.
+ * `unsure`: nobody knows if it went. Then it's never sent again by itself. `left`: still nobody knows, and they left it at that. `gone`: thrown away.
+ */
+export type Stands = 'waiting' | 'counting' | 'sending' | 'sent' | 'not-sent' | 'unsure' | 'left' | 'gone'
+
+export type Reader = { name: string; /** Small, under the name. */ address?: string; /** It was found in an email or on a page, and doesn't come from them. */ found?: boolean }
+
+export type Card = {
+  id: string
+  /** This change's place in its owner's own count, the same one that their notes have. */
+  n: number
+  group?: string
+  /** What the yes does, as the button says it: "Send". */
+  does: string
+  app?: string
+  account?: string
+  to: Reader[]
+  about?: string
+  words: string
+  /** Stands for everything on it that others will see. A yes is for exactly this. */
+  print: string
+  stands: Stands
+  /** How much time is left, when it was asked. Clocks on two devices don't agree. */
+  leavesIn?: number
+  sendingFor?: number
+  /** What the app said, when it didn't take it. */
+  why?: string
+  /** The thing itself, to open. */
+  link?: string
+  madeAt: string
+  /** When its words last changed. */
+  changedAt: string
+  /** When it came to stand like this. */
+  stoodAt: string
+}
+
+const id = z.uuid(), print = z.string().min(1).max(100)
+const words = z.string().trim().min(1).max(MOST_ON_CARD).refine((said) => !said.includes('\0'))
+export const ToCards = z.discriminatedUnion('do', [
+  /** `old`: they've seen that it's from another day, and still want it. */
+  z.strictObject({ do: z.literal('yes'), cards: z.array(z.strictObject({ id, print })).min(1).max(MOST_TOGETHER), old: z.boolean().optional() }),
+  z.strictObject({ do: z.literal('back'), ids: z.array(id).min(1).max(MOST_TOGETHER) }),
+  z.strictObject({ do: z.literal('change'), id, print, words }),
+  z.strictObject({ do: z.literal('drop'), id }),
+  z.strictObject({ do: z.literal('undrop'), id }),
+  /** They looked themselves, or don't mind. */
+  z.strictObject({ do: z.literal('looked'), id, found: z.enum(['there', 'not there', 'whatever']) }),
+])
+export type ToCards = z.infer<typeof ToCards>
+
+export const isWaiting = ({ stands }: Pick<Card, 'stands'>) => stands === 'waiting' || stands === 'not-sent'
+/** Something is happening with it right now. */
+export const isGoing = ({ stands }: Pick<Card, 'stands'>) => stands === 'counting' || stands === 'sending'
+export const isOver = ({ stands }: Pick<Card, 'stands'>) => stands === 'sent' || stands === 'left'
+export const isOld = ({ changedAt }: Pick<Card, 'changedAt'>, now = Date.now()) => now - Date.parse(changedAt) > STILL_FRESH_MS
+
+/* ---------- what they sign or type with a card in front of them. Only these exact words count: "looks good" isn't "send", and "don't send it" even less ---------- */
+
+const SEND = /^(?:(?:yes|ok|okay|now|please|just) )*send(?: (?:it|this|that|them|these|both|all|all of them|the message|the email))?(?: (?:now|please|off))*$/
+const BACK = /^(?:(?:no|wait|please) )*(?:stop|wait|no|cancel|take it back|dont send|stop sending|cancel)(?: (?:it|that|this|them|please|now))*$/
+const DROP = /^(?:please )?(?:throw|delete|discard)(?: (?:it|this|that))?(?: away)?(?: please)?$/
+/**
+ * Signed, SEND moves towards somebody, and the reader always writes a person into it: "Send him", "I'll send it to you", "Don't send her".
+ * With the card in front of them that's this card. Anywhere else it's a message like any other.
+ */
+const WHOM = '(?:it|this|that|them|these|both|all|him|her|you|us|me)', SENDING = `send(?: ${WHOM})?(?: (?:the|your|my|a) (?:message|email|letter))?(?: to ${WHOM})?(?: (?:now|please|off))*$`
+const SIGNED_SEND = new RegExp(`^(?:(?:yes|ok|okay|now|please|just) )*(?:(?:ill|i will|im going to|i am going to) )?${SENDING}`)
+const SIGNED_BACK = new RegExp(`^(?:(?:no|wait|please) )*(?:(?:dont|do not|not|never|stop) ${SENDING}|(?:wait|hold on)(?: a (?:minute|moment|second))?$)`)
+/** A yes or a no is short. Anything longer is something they want to say. */
+const A_SHORT_YES = 8, A_NO = /\b(?:dont|not|never|no|wont|cant|didnt)\b/, isAboutSending = (bare: string) => { const all = bare.split(' '); return all.length <= A_SHORT_YES && all.some((word) => word === 'send' || word === 'sent') }
+/** What reads best as "send", measured: right every time, when "send it" often isn't. So that's what the page asks for. */
+export const SIGN_TO_SEND = 'Sign “send the message”'
+
+/**
+ * Read live, a yes is often another short sentence with "send" in it, and "don't send it" came back as "I'll send it to her" 3 times out of 12.
+ * So for something that really goes out, this is only a question. The film answers it: there "don't" was never lost.
+ */
+export function couldBeSend(said: string) { const what = saidToCard(said, true); return what === 'send' || (!what && isAboutSending(bareName(said))) }
+
+/** `inFront`: it was signed, and with that card open. Any "not" beside "send" is a no then, however the rest came out: a no costs nothing. */
+export function saidToCard(said: string, inFront = false): 'send' | 'back' | 'drop' | undefined {
+  const bare = bareName(said)
+  if (SEND.test(bare) || (inFront && SIGNED_SEND.test(bare))) return 'send'
+  if (BACK.test(bare) || (inFront && (SIGNED_BACK.test(bare) || (isAboutSending(bare) && A_NO.test(bare))))) return 'back'
+  return DROP.test(bare) && bare !== 'throw' ? 'drop' : undefined
+}

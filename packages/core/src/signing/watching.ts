@@ -1,6 +1,6 @@
 // What your hands say about the signing itself: when it starts, the small stop between two sentences, and when you've finished.
 // It only counts and compares. It never knows what was signed.
-import { HANDS_DOWN, HANDS_VANISHED, HELP_AFTER_MS, NOBODY_THERE_MS, SHORTEST_SIGNING_MS, SMALL_PAUSE } from './numbers.ts'
+import { CAME_UP_WITHIN_MS, HANDS_DOWN, HANDS_VANISHED, HELP_AFTER_MS, NOBODY_THERE_MS, SHORTEST_SIGNING_MS, SMALL_PAUSE } from './numbers.ts'
 
 /** 0 to 1 across the picture, from the top left. */
 export type Point = { x: number; y: number }
@@ -36,7 +36,7 @@ function speed(now: Look, before: Look | undefined) {
 }
 
 export function watchSigning(startedAt: number) {
-  let before: Look | undefined, ups = 0
+  let before: Look | undefined, ups = 0, down: number | undefined
   /** The time hands first came up, and last were. */
   let signing: { from: number; lastUp: number; height: number; sentence: number; stillSince: number | undefined; paused: boolean } | undefined
 
@@ -45,11 +45,13 @@ export function watchSigning(startedAt: number) {
     const moved = speed(now, before)
     before = now
     ups = up ? ups + 1 : 0
+    if (!up) down = now.at
 
     if (!signing) {
       if (ups >= UPS_TO_START) {
         signing = { from: now.at, lastUp: now.at, height, sentence: now.at, stillSince: undefined, paused: false }
-        return { happens: 'starts', moved, up }
+        // The hands came up somewhere after the last look without them. A first sign like "don't" is over in a third of a second, and it turns everything round.
+        return { happens: 'starts', ...(down !== undefined && { since: Math.max(down, now.at - CAME_UP_WITHIN_MS) }), moved, up }
       }
       const waited = now.at - startedAt
       if (up || waited < HELP_AFTER_MS) return { moved, up }

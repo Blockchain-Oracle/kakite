@@ -1,22 +1,15 @@
 // The one way to a person's things. Everything asked here is asked for one owner, so nobody can see or change what isn't theirs.
 import { isDeepStrictEqual } from 'node:util'
-import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm'
 import { Fault } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { MOST_MARKS, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
-import { db, type Tx } from './db/index.ts'
-import { people, things, used } from './db/schema.ts'
+import { db } from './db/index.ts'
+import { asCard } from './cards.ts'
+import { cards, people, things, used } from './db/schema.ts'
+import { hold, tellDevices } from './turn.ts'
 
-/** What Postgres tells the live line when a person has something new. */
-export const NEWS_CHANNEL = 'kakite_news'
 const MOST_AT_ONCE = 500
-
-/** Holds this person's row until it's all saved. So numbers are given out one after the other, and none can show up late. */
-async function hold(tx: Tx, person: string) {
-  const [row] = await tx.select({ n: people.n, worked: people.worked, guest: people.isAnonymous }).from(people).where(eq(people.id, person)).for('update')
-  if (!row) throw new Fault('who-is-this')
-  return row
-}
 
 type Row = typeof things.$inferSelect
 
@@ -32,9 +25,6 @@ function whatNow({ mark, saw, gone, words, body }: Change, there: Row | undefine
   return words === there.words && isDeepStrictEqual(body, there.body) ? 'leave' : 'keep both'
 }
 
-/** Heard only once it's really saved: Postgres holds it back until then. */
-export const tellDevices = (tx: Pick<Tx, 'execute'>, person: string) => tx.execute(sql`select pg_notify(${NEWS_CHANNEL}, ${person})`)
-
 const asThing = (row: Row): Thing =>
   ({ id: row.id, mark: newest(row), kind: row.kind as Thing['kind'], words: row.words, body: row.body, n: row.n, gone: row.gone, madeAt: row.madeAt.toISOString(), changedAt: row.changedAt.toISOString() })
 
@@ -42,9 +32,13 @@ export function thingsOf(person: string) {
   return {
     /** Everything that changed after number `after`. */
     async since(after: number): Promise<News> {
-      const rows = await db().select().from(things).where(and(eq(things.owner, person), gt(things.n, after))).orderBy(asc(things.n)).limit(MOST_AT_ONCE)
-      const n = rows.at(-1)?.n ?? after
-      return { person, n, more: rows.length === MOST_AT_ONCE, things: rows.map(asThing) }
+      // They share one count. So it's cut where the first of the two lists was cut, or something could be missed.
+      const [rows, waiting] = await db().transaction(async (tx) => [
+        await tx.select().from(things).where(and(eq(things.owner, person), gt(things.n, after))).orderBy(asc(things.n)).limit(MOST_AT_ONCE),
+        await tx.select().from(cards).where(and(eq(cards.owner, person), gt(cards.n, after))).orderBy(asc(cards.n)).limit(MOST_AT_ONCE),
+      ] as const, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+      const all = [...rows, ...waiting].map(({ n }) => n).toSorted((a, b) => a - b).slice(0, MOST_AT_ONCE), n = all.at(-1) ?? after
+      return { person, n, more: all.length === MOST_AT_ONCE, things: rows.filter((row) => row.n <= n).map(asThing), cards: waiting.filter((row) => row.n <= n).map((row) => asCard(row)) }
     },
 
     /** Saves all of these or none, and says how each of them stands now. */
@@ -100,8 +94,8 @@ export async function moveThings(guest: string, person: string) {
     const both = await tx.select({ id: people.id, n: people.n, worked: people.worked, ways: people.ways }).from(people).where(inArray(people.id, [guest, person])).orderBy(asc(people.id)).for('update')
     const [from, to] = [guest, person].map((id) => both.find((row) => row.id === id))
     if (!from || !to) throw new Fault('who-is-this')
-    const theirs = await tx.select({ id: things.id }).from(things).where(eq(things.owner, guest)).orderBy(asc(things.n))
-    for (const [i, { id }] of theirs.entries()) await tx.update(things).set({ owner: person, n: to.n + i + 1 }).where(eq(things.id, id))
+    const theirs = (await Promise.all([things, cards].map(async (table) => (await tx.select({ id: table.id, n: table.n }).from(table).where(eq(table.owner, guest))).map((row) => ({ ...row, table }))))).flat().toSorted((a, b) => a.n - b.n)
+    for (const [i, { id, table }] of theirs.entries()) await tx.update(table).set({ owner: person, n: to.n + i + 1 }).where(eq(table.id, id))
     await tx.update(used).set({ person }).where(eq(used.person, guest))
     await tx.update(people).set({ n: to.n + theirs.length, worked: to.worked + from.worked, ways: { ...from.ways, ...to.ways } }).where(eq(people.id, person))
     // The guest ends here, in the same step. Something they still send now finds nobody, so it stays on their device and comes along next.

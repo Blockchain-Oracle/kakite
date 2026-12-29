@@ -1,0 +1,170 @@
+// The one way to a person's cards, and the one place where something is let out. A yes is for exactly what they saw, and it's used once.
+// Every change here first holds the person's own row, like every change to their notes. So the yes, "Take it back" and the sending come one after the other, and only one of them can have it.
+import { createHash } from 'node:crypto'
+import { Fault } from '@kakite/core/faults'
+import { isOld, LEAVES_AFTER_MS, type Card, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
+import { and, eq, lt, lte } from 'drizzle-orm'
+import { setTimeout as wait } from 'node:timers/promises'
+import { v7 as newId } from 'uuid'
+import { db, type Tx } from './db/index.ts'
+import { cards, people } from './db/schema.ts'
+import { hold, tellDevices } from './turn.ts'
+import { SaidNo, WAYS_OUT, type Leaving, type Ways } from './ways-out.ts'
+
+type Row = typeof cards.$inferSelect
+type On = Pick<Row, 'way' | 'does' | 'app' | 'account' | 'to' | 'about' | 'words' | 'place'>
+export type NewCard = { id?: string; group?: string; way: string; does?: string; app?: string; account?: string; to: Reader[]; about?: string; words: string; place?: Record<string, unknown> }
+
+/** An app that hasn't answered by now has had its time. */
+const GIVES_UP_AFTER_MS = 60_000
+/** Longer than any try can still be going on. The program that sent it stopped halfway. */
+const LOST_AFTER_MS = 2 * GIVES_UP_AFTER_MS
+/** We were away when it should have gone. It never goes out late by itself. */
+const TOO_LATE_MS = 60_000
+const MOST_AT_ONCE = 20
+
+const printOf = ({ way, does, app, account, to, about, words, place }: On) => createHash('sha256').update(JSON.stringify([way, does, app, account, to, about, words, place])).digest('base64url')
+
+export function asCard(row: Row, now = Date.now()): Card {
+  const { id, n, group, does, app, account, to, about, words, print, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
+  return {
+    id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
+    ...(group && { group }), ...(app && { app }), ...(account && { account }), ...(about && { about }), ...(why && { why }), ...(link && { link }),
+    ...(stands === 'counting' && leavesAt && { leavesIn: Math.max(0, leavesAt.getTime() - now) }), ...(stands === 'sending' && { sendingFor: now - stoodAt.getTime() }),
+  }
+}
+
+type Turn = { of: (id: string) => Promise<Row>; write: (id: string, to: Partial<Row>) => Promise<Row>; add: (row: typeof cards.$inferInsert) => Promise<Row>; next: () => number }
+
+const one = ([row]: Row[]) => { if (!row) throw new Fault('not-yours'); return row }
+
+/** Holds this person's row until all of it is saved, or none of it. */
+async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Promise<T> {
+  return db().transaction(async (tx: Tx) => {
+    const { n: before } = await hold(tx, person)
+    let n = before
+    const done = await work({
+      next: () => (n += 1),
+      of: async (id) => one(await tx.select().from(cards).where(and(eq(cards.id, id), eq(cards.owner, person)))),
+      write: async (id, to) => one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()),
+      add: async (row) => one(await tx.insert(cards).values(row).returning()),
+    })
+    if (n > before) {
+      await tx.update(people).set({ n }).where(eq(people.id, person))
+      await tellDevices(tx, person)
+    }
+    return done
+  })
+}
+
+const WAITS: Stands[] = ['waiting', 'not-sent']
+/** What they saw when they looked themselves. */
+const FOUND = { 'there': 'sent', 'not there': 'waiting', 'whatever': 'left' } as const
+
+export const cardsOf = (person: string) => ({
+  /** Only our own code makes a card, from a job of theirs. */
+  make: (all: NewCard[]) => inTurn(person, async ({ add, next }) => {
+    const made: Card[] = []
+    for (const { id = newId(), group = null, way, does = 'Send', app = null, account = null, to, about = null, words, place = {} } of all) {
+      const on = { way, does, app, account, to, about, words, place }
+      made.push(asCard(await add({ id, owner: person, group, n: next(), ...on, print: printOf(on) })))
+    }
+    return made
+  }),
+
+  /** What they did with a card, on any device. It says how each of them stands now, also when somebody else was first. */
+  do: (asked: ToCards) => inTurn(person, async ({ of, write }): Promise<Card[]> => {
+    if (asked.do === 'yes') {
+      const now = Date.now(), all: Row[] = []
+      for (const { id, print } of asked.cards) {
+        const row = await of(id)
+        // Said already, here or on another device. A second yes is the same yes.
+        if (!WAITS.includes(row.stands)) { all.push(row); continue }
+        if (row.print !== print) throw new Fault('card-changed')
+        if (!asked.old && isOld(asCard(row), now)) throw new Fault('card-old')
+        all.push(await write(id, { stands: 'counting', leavesAt: new Date(now + LEAVES_AFTER_MS), tries: row.tries + 1, why: null }))
+      }
+      return all.map((row) => asCard(row, now))
+    }
+    if (asked.do === 'back') {
+      const all: Card[] = []
+      for (const id of asked.ids) { const row = await of(id); all.push(asCard(row.stands === 'counting' ? await write(id, { stands: 'waiting', leavesAt: null }) : row)) }
+      return all
+    }
+    const row = await of(asked.id)
+    if (asked.do === 'change') {
+      if (row.print !== asked.print || !WAITS.includes(row.stands)) throw new Fault('card-changed')
+      return [asCard(await write(row.id, { words: asked.words, print: printOf({ ...row, words: asked.words }), stands: 'waiting', tries: row.tries + 1, why: null, changedAt: new Date() }))]
+    }
+    if (asked.do === 'drop') return [asCard(WAITS.includes(row.stands) ? await write(row.id, { stands: 'gone' }) : row)]
+    // Back to where somebody has to say yes, whatever it was before.
+    if (asked.do === 'undrop') return [asCard(row.stands === 'gone' ? await write(row.id, { stands: 'waiting' }) : row)]
+    return [asCard(row.stands === 'unsure' ? await write(row.id, { stands: FOUND[asked.found] }) : row)]
+  }),
+})
+
+/* ---------- letting it out. The live program looks every half second ---------- */
+
+type Ends = { stands: 'sent' | 'not-sent' | 'unsure'; why?: string; link?: string }
+
+const leaving = ({ id, tries, owner, to, about, words, account, place }: Row): Leaving => ({ id: `${id}-${tries}`, owner, to, about, words, account, place })
+
+/** Whoever's it is by now: a guest may have signed in while it was on its way. Nothing happens when they deleted everything. `not` is who had it a moment ago, and doesn't any more. */
+async function itsTurn<T>(id: string, work: (turn: Turn) => Promise<T>, not?: string): Promise<T | undefined> {
+  const [its] = await db().select({ owner: cards.owner }).from(cards).where(eq(cards.id, id))
+  if (!its || its.owner === not) return undefined
+  return inTurn(its.owner, work).catch((error) => { if (error instanceof Fault && (error.code === 'who-is-this' || error.code === 'not-yours')) return itsTurn(id, work, its.owner); throw error })
+}
+
+/** "Sending" is saved before anybody is asked, so whatever happens next, it's never let out a second time for the same yes. */
+const claim = (id: string) => itsTurn(id, async ({ of, write }) => {
+  const row = await of(id), late = row.leavesAt ? Date.now() - row.leavesAt.getTime() : -1
+  if (row.stands !== 'counting' || late < 0) return undefined
+  if (late > TOO_LATE_MS) return void (await write(id, { stands: 'not-sent', leavesAt: null, why: 'I was away when it should have gone.' }))
+  return write(id, { stands: 'sending', leavesAt: null })
+})
+
+/** An answer from the app itself counts late too, as long as it wasn't let out again meanwhile. Without one, it only counts while we're still waiting. */
+const settle = ({ id, tries }: Row, { stands, why = undefined, link = undefined }: Ends) => itsTurn(id, async ({ of, write }) => {
+  const now = await of(id), from: Stands[] = stands === 'sent' ? ['sending', 'unsure', 'left', 'waiting', 'not-sent'] : ['sending']
+  if (now.tries === tries && from.includes(now.stands)) await write(id, { stands, why: why ?? null, link: link ?? null })
+})
+
+async function lookFor(row: Row, ways: Ways): Promise<Ends> {
+  const found = await ways[row.way]?.look?.(leaving(row)).catch(() => undefined)
+  return found ? { stands: 'sent', ...found } : { stands: 'unsure' }
+}
+
+async function letOut(id: string, ways: Ways, givesUpAfter: number) {
+  const row = await claim(id)
+  if (!row) return
+  const way = ways[row.way]
+  if (!way) return settle(row, { stands: 'not-sent', why: 'I can’t reach that app any more.' })
+  const answer = Promise.resolve().then(() => way.go(leaving(row))).then((found): Ends => ({ stands: 'sent', ...found }), (error): Ends | undefined => (error instanceof SaidNo ? { stands: 'not-sent', why: error.message } : undefined))
+  const enough = new AbortController()
+  const said = await Promise.race([answer, wait(givesUpAfter, undefined, { signal: enough.signal }).catch(() => undefined)])
+  enough.abort()
+  await settle(row, said ?? (await lookFor(row, ways)))
+  // It may still answer. Then nobody has to guess any more.
+  if (!said) void answer.then((late) => (late?.stands === 'sent' ? settle(row, late) : undefined)).catch(() => {})
+}
+
+/** On their way right now. A program that's told to stop waits for these first. */
+const going = new Set<Promise<unknown>>()
+let isStopping = false
+export const landAll = () => { isStopping = true; return Promise.allSettled(going) }
+
+/** Lets out everything whose five seconds are over. Each by itself: an app that takes a minute to answer holds nobody up. */
+export async function sendDue({ ways = WAYS_OUT, givesUpAfter = GIVES_UP_AFTER_MS } = {}) {
+  const due = await db().select({ id: cards.id }).from(cards).where(and(eq(cards.stands, 'counting'), lte(cards.leavesAt, new Date()))).orderBy(cards.leavesAt).limit(MOST_AT_ONCE)
+  if (!isStopping) for (const { id } of due) {
+    const out = letOut(id, ways, givesUpAfter).catch((error) => console.error('couldn’t say where a card stands', error?.code)).finally(() => going.delete(out))
+    going.add(out)
+  }
+}
+
+/** The program that let these out stopped before it heard back. So it's looked where they are, and never sent again. */
+export async function askAfterLost({ ways = WAYS_OUT, lostAfter = LOST_AFTER_MS } = {}) {
+  const lost = await db().select().from(cards).where(and(eq(cards.stands, 'sending'), lt(cards.stoodAt, new Date(Date.now() - lostAfter)))).limit(MOST_AT_ONCE)
+  for (const row of lost) await settle(row, await lookFor(row, ways))
+}

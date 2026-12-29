@@ -1,5 +1,6 @@
 // What a place can ask of the black shape, and what the shape gives to a place.
 import { createContext, use, useEffect, type ReactNode } from 'react'
+import { SIGN_TO_SEND } from '@kakite/core/cards'
 import type { ToWrite } from '@kakite/core/writing'
 import type { Signed } from './signing.tsx'
 
@@ -8,12 +9,35 @@ export type Ask = { says: string; finds?: boolean }
 /** Signing that's for something else, like one word that was read wrong. */
 export type SignFor = { says: string; got: (words: string) => void }
 export type Keep = (words: string, how?: { signed?: Signed | undefined; typed?: boolean; /** It was taken for something else. */ wants?: ToWrite['wants'] }) => Promise<void>
-type Shape = { say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep }
+/** What's open in front of them and waits for a yes. "Send", signed or typed, is for this one, and so is "shorter". */
+export type InFront = {
+  /** `hold`: they've begun to sign or type while it counts, so it waits for what they have to say. What it gives back is said, and `undefined` means it isn't for this one. */
+  said: (what: 'send' | 'back' | 'drop' | 'hold') => string | undefined
+  /** For what really leaves by a yes: exactly what they're looking at. A yes is for that and nothing newer, and a signed one is read twice. */
+  seen?: string
+  /** It's gone out. Only the exact words are about it then, and any other sentence is one of its own. */
+  over?: boolean
+  /** For a card. A note is found by itself, as the last one they had open. */
+  card?: { words: string; change: (words: string) => Promise<unknown> }
+}
+type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep }
 
 export const USUAL: Ask = { says: 'Sign or type anything' }
 
-export const ShapeContext = createContext<Shape>({ say: () => {}, ask: () => {}, sign: () => {}, keep: async () => {} })
+export const ShapeContext = createContext<Shape>({ inFront: () => () => {}, hint: () => {}, say: () => {}, ask: () => {}, sign: () => {}, keep: async () => {} })
 export const useShape = () => use(ShapeContext)
+
+/** For as long as it's open. It's put there anew each time, so it always knows the newest words. */
+export function useInFront(what: InFront | undefined) {
+  const { inFront } = useShape()
+  useEffect(() => (what ? inFront(what) : undefined))
+}
+
+/** The box shows the sign that sends it, for as long as something waits in front of them. */
+export function useSaysHow(isOn: boolean) {
+  const { hint } = useShape()
+  useEffect(() => { if (!isOn) return; hint(SIGN_TO_SEND); return () => hint(undefined) }, [hint, isOn])
+}
 
 export const WordsContext = createContext('')
 /** What's in the box right now, for a place that searches while you type. */

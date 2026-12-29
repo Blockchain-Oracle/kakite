@@ -58,6 +58,8 @@ export type Written = {
   english?: string
   /** How it sounds, when somebody else will read it. */
   tone?: Tone
+  /** Who a letter is for, as you'd name them to the person who signed: "your landlord". Empty when they didn't say. */
+  to?: string
   /** What a saved text or a way of writing is called. For a change, what's different in a word: "Shorter". For `back`, `first` or `before`. */
   name?: string
   /** What belongs to it on their screen. */

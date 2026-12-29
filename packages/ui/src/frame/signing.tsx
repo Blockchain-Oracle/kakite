@@ -23,6 +23,8 @@ export type Signed = {
    * So it only happens when they ask for it, or before something goes out to somebody. Never by itself.
    */
   lookAgain: () => Promise<string>
+  /** The film once more too, by the quick one. For a signed yes, which is only a second long. */
+  makeSure: () => Promise<string>
 }
 type Props = {
   /** What to say while watching, when it isn't "Watching you sign". */
@@ -108,13 +110,14 @@ async function finishAway(client: QueryClient, turn: Turn, owner: string | undef
   turn.close()
 }
 
-const signedOf = (client: QueryClient, turn: Turn): Signed => ({
-  async lookAgain() {
-    const readings = await Promise.all((await turn.films()).map((clip) => readFilm(client, clip, { careful: true })))
+const signedOf = (client: QueryClient, turn: Turn): Signed => {
+  const read = async (careful: boolean) => {
+    const readings = await Promise.all((await turn.films()).map((clip) => readFilm(client, clip, { careful })))
     void lookAtLeft(client)
     return readings.join(' ').trim()
-  },
-})
+  }
+  return { lookAgain: () => read(true), makeSure: () => read(false) }
+}
 
 function Watching({ says = 'Watching you sign', got, close, type, again, stays = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()

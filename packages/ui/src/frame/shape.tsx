@@ -11,12 +11,13 @@ import { AboutWords, useAbout } from './about.tsx'
 import { useKeep } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
-import { ShapeContext, USUAL, WordsContext, type Ask, type SignFor } from './shape-context.ts'
+import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor } from './shape-context.ts'
 import { Signing, type Signed } from './signing.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 
 export function ShapeAround({ path, children }: { path: string; children: ReactNode }) {
   const [ask, setAsk] = useState<Ask>(USUAL)
+  const [hint, setHint] = useState<string>()
   const [answer, setAnswer] = useState<ReactNode>(null)
   const [words, setWords] = useState('')
   const [signing, setSigning] = useState<Partial<SignFor> & { byWave?: boolean }>()
@@ -28,8 +29,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const file = useRef<HTMLInputElement>(null)
   const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given ? undefined : about.now
   // With a picture there, or something selected, your words are about that and look for nothing.
-  const finds = ask.finds && !given && !selected, says = given || selected ? 'Ask me about this' : ask.says
-  const { keep, stop, isWriting } = useKeep(setAnswer, path, showing, about)
+  const finds = ask.finds && !given && !selected, says = given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint ?? ask.says)
+  const front = useRef<InFront>(undefined)
+  const inFront = (what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }
+  const { keep, stop, notYet, isWriting } = useKeep(setAnswer, path, showing, about, front)
+  // Their hands came up while something counts down. Reading "stop" would take longer than that.
+  const holdOn = useEffectEvent(() => { front.current?.said('hold'); notYet() })
+  useEffect(() => { if (signing) holdOn() }, [signing])
   // Nothing takes Kakite away in the middle of this, and a newer one waits.
   const isBusy = [useUnfinished(), signing, isWriting].some(Boolean)
   useEffect(() => device().busy?.(isBusy), [isBusy])
@@ -94,7 +100,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
   return (
-    <ShapeContext value={{ say: setAnswer, ask: setAsk, sign: setSigning, keep }}><ShowingContext value={showing}>
+    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep }}><ShowingContext value={showing}>
       <WordsContext value={words}>{children}</WordsContext>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
@@ -104,7 +110,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
             {signing && <Signing says={signing.says} got={got} close={close} type={type} />}
             <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || finds) return; void keep(said, { typed: true }); setWords('') }}>
               <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={() => { setAnswer(null); setSigning({}) }}><Hand size={24} strokeWidth={2} aria-hidden /></button>
-              <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => setWords(typed.target.value)} />
+              <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { front.current?.said('hold'); notYet(); setWords(typed.target.value) }} />
               {!given && !ask.finds && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}>What shall I look at?</Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
               <PictureFile file={file} giveFile={showing.giveFile} />
             </form>

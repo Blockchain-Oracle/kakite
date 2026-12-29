@@ -66,6 +66,10 @@ export type Tells = {
 export type Asked = {
   /** `old` is what they take the place of. If that isn't what's there, nothing is touched. */
   put: (words: string, goes: Goes, old?: string) => Landed
+  /** From Kakite's own window: it steps aside, and the words go into the box they were in before. */
+  putInBox: (words: string) => 'in' | 'unseen' | 'out'
+  /** Opens the Mac's own list of where words can go, at the mouse. It never says what they picked. */
+  share: (words: string) => void
   /** Somebody signed out. */
   forget: () => void
   copy: (words: string) => void

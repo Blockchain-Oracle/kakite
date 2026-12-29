@@ -1,5 +1,6 @@
 // Everything a person made: what the server has, with what's still waiting to be sent laid over it.
 import { asFault, Fault, type FaultCode } from '@kakite/core/faults'
+import { isGoing, type Card, type ToCards } from '@kakite/core/cards'
 import type { Me } from '@kakite/core/me'
 import { MOST_CHANGES_AT_ONCE, type Body, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
 import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -8,7 +9,9 @@ import { askAgain, ME, somebody, THINGS, useMe } from './me.ts'
 import { isFor, waiting, type Waiting } from './waiting.ts'
 
 /** What the server has, up to change number `n`. */
-type Kept = { n: number; things: Record<string, Thing> }
+type Kept = { n: number; things: Record<string, Thing>; /** A copy from before there were any has none. */ cards?: Record<string, MyCard> }
+/** `until`: when it leaves. `since`: when it was let out. Both by this device's own clock, because no two agree. */
+export type MyCard = Card & { until?: number; since?: number }
 /** `saw` is every change to it that's on the screen: a change made from here says so. */
 export type Mine = Omit<Change, 'gone' | 'mark'> & { waiting: boolean; stuck?: FaultCode }
 
@@ -16,12 +19,15 @@ const WAITING = ['waiting']
 const keyOf = (person: string) => [...THINGS, person]
 /** The live line says when there's something new. This is for when that line is down. */
 const LOOK_ANYWAY_MS = 60_000
+/** Something is on its way, and they're looking at it. */
+const LOOK_NOW_MS = 1_000
 
 /** The newest of each. An answer that comes late never covers a newer one. */
-function together(kept: Kept | undefined, things: Thing[], n = kept?.n ?? 0): Kept {
-  const all = { ...kept?.things }
+function together(kept: Kept | undefined, { things = [], cards = [] }: Partial<Pick<News, 'things' | 'cards'>>, n = kept?.n ?? 0): Kept {
+  const all = { ...kept?.things }, theirs = { ...kept?.cards }, now = Date.now()
   for (const thing of things) if (thing.n >= (all[thing.id]?.n ?? 0)) all[thing.id] = thing
-  return { n, things: all }
+  for (const { leavesIn, sendingFor, ...card } of cards) if (card.n >= (theirs[card.id]?.n ?? 0)) theirs[card.id] = { ...card, ...(leavesIn !== undefined && { until: now + leavesIn }), ...(sendingFor !== undefined && { since: now - sendingFor }) }
+  return { n, things: all, cards: theirs }
 }
 
 async function catchUp(client: QueryClient, person: string): Promise<Kept> {
@@ -31,7 +37,7 @@ async function catchUp(client: QueryClient, person: string): Promise<Kept> {
     throw error
   })
   if (news.person !== person) { void askAgain(client); throw new Fault('who-is-this') }
-  const now = together(client.getQueryData<Kept>(keyOf(person)), news.things, news.n)
+  const now = together(client.getQueryData<Kept>(keyOf(person)), news, news.n)
   if (!news.more) return now
   client.setQueryData(keyOf(person), now)
   return catchUp(client, person)
@@ -51,10 +57,28 @@ export function useThings() {
   const client = useQueryClient()
   const me = useMe()
   const person = me.data?.person?.id
-  const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: LOOK_ANYWAY_MS })
+  const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
 
-  return { things: laidOver(kept.data, waits), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+}
+
+const cardsIn = (kept: Kept | undefined) => Object.values(kept?.cards ?? {}).filter(({ stands }) => stands !== 'gone').toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
+/** What they do with a card, and how it stands then. It needs our server: nothing is sent later without them knowing. */
+export function useToCards() {
+  const client = useQueryClient(), person = useMe().data?.person?.id
+  return async (asked: ToCards) => {
+    if (!person) throw new Fault('who-is-this')
+    try {
+      const { cards } = await ask<{ cards: Card[] }>('/api/cards', { method: 'POST', as: person, body: asked })
+      client.setQueryData<Kept>(keyOf(person), (kept) => together(kept, { cards }))
+      return cards
+    } catch (error) {
+      // It's different on the server. So it's looked at again, and shown the way it is.
+      if (['card-changed', 'not-yours'].includes(asFault(error).code)) await lookAgain(client)
+      throw asFault(error)
+    }
+  }
 }
 
 /** Newest first. */
@@ -98,7 +122,7 @@ async function sendAll(client: QueryClient): Promise<void> {
 async function sendSome(client: QueryClient, person: string, some: Waiting[]) {
   try {
     const saved = await ask<{ person: string; things: Thing[] }>('/api/things', { method: 'POST', as: person, body: { changes: some.map((one) => one.change) } })
-    client.setQueryData<Kept>(keyOf(saved.person), (kept) => together(kept, saved.things))
+    client.setQueryData<Kept>(keyOf(saved.person), (kept) => together(kept, saved))
     await waiting.sent(some.map((one) => one.change.mark))
   } catch (error) {
     const fault = asFault(error)

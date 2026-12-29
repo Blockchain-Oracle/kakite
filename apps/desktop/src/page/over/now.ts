@@ -29,7 +29,7 @@ export type Now =
   | { is: 'writing'; words: string; /** The app whose window it's reading. */ looksAt?: string }
   | Line
   /** They weren't in a box, or they've gone somewhere else since. Or it's a new version of words that are already in one. */
-  | { is: 'waits'; words: string; why: 'nowhere' | 'elsewhere' | 'changed' | 'readOnly' | 'tooLong' | 'link' | 'orders'; /** The words they'd take the place of. */ old?: string | undefined; /** What there still is to say, once they're in. */ after?: (() => void) | undefined }
+  | { is: 'waits'; words: string; why: 'nowhere' | 'elsewhere' | 'changed' | 'readOnly' | 'tooLong' | 'link' | 'orders'; /** The words they'd take the place of. */ old?: string | undefined; /** Whose words these are. A letter that's in the box isn't waiting any more. */ of?: Made | undefined; /** What there still is to say, once they're in. */ after?: (() => void) | undefined }
   /** The Mac has to be told once that Kakite may write. */
   | { is: 'letMe'; words: string; asks: Asks; /** It was to see their screen, and this goes on with it. */ goOn?: () => void }
   /** Only now does the shape take the keyboard. Before that, what they type is for the app underneath. */

@@ -27,6 +27,8 @@ export type Made = {
   sees?: Sees
   /** They meant something there, and it couldn't be seen. */
   unseen?: Unseen
+  /** It was about the card in front of them, and this is what there is to say about it. */
+  ofCard?: { says: string; /** Its words before this. */ was?: string }
 }
 export type How = Omit<ToWrite, 'words' | 'before'>
 /** Looks at what's in front of them, once it's sure that they mean something there. `picture`: its words aren't enough. */
@@ -40,18 +42,32 @@ type Making = {
   isWanted?: () => boolean
   /** Something went in here last that isn't a note. Then "my last one again" is about that. */
   hasLast?: boolean
+  /** What's open in front of them and waits for their yes. Then "shorter" is about that. */
+  card?: { words: string; change: (words: string) => Promise<unknown> } | undefined
   /** They drew round something, or showed a picture. Then it's about that, and nobody has to find out first. */
   isAboutScreen?: boolean
 }
 
 /** The words as they were signed go along beside what was made of them, and so does the English. */
-export const withWords = (note: Change, words: string, signed: string, { language, english }: Pick<Written, 'language' | 'english'> = {}) =>
-  nextOf(note, { words, body: { ...(words !== signed && { signed }), ...(language && { language }), ...(english !== undefined && { english }) } satisfies Body<'note'> })
+export function withWords(note: Change, words: string, signed: string, { language, english, to = (note.body as Body<'note'>).to }: Pick<Written, 'language' | 'english' | 'to'> = {}) {
+  // Other words haven't gone anywhere yet, whatever became of the old ones.
+  return nextOf(note, { words, body: { ...(words !== signed && { signed }), ...(language && { language }), ...(english !== undefined && { english }), ...(to !== undefined && { to }) } satisfies Body<'note'> })
+}
+/** A letter for somebody that's still here. It waits on Home. */
+export const isDraft = ({ kind, body }: Pick<Change, 'kind' | 'body'>) => { const { to, went } = body as Body<'note'>; return kind === 'note' && to !== undefined && !went }
+/** It's in another app now, or with them. */
+export const asWent = (note: Change, how: NonNullable<Body<'note'>['went']>['how']) => nextOf(note, { body: { ...note.body, went: { at: new Date().toISOString(), how } } })
+export const asDraft = (note: Change) => { const { went: _, ...body } = note.body as Body<'note'>; return nextOf(note, { body }) }
+/** What was in it goes too. `madeAt` stays, so it comes back to its own place. */
+export const asDeleted = (note: Change) => nextOf(note, { words: '', gone: true })
 /** It was meant as words after all. */
 export const bringBack = (gone: Change, signed: string) => nextOf(gone, { words: signed, body: {}, gone: false })
 
 /** How a note was before each change, the oldest first. Only while the page is open: "go back to the first one" is about just now. */
 const before = new Map<string, Pick<Change, 'words' | 'body'>[]>()
+
+/** The same for a card's words: what stood there before them. */
+const cardBefore = new Map<string, string>()
 
 /** What "shorter" is about: whatever was made or changed last on this device, if that was just now. */
 function theRecent(notes: ReturnType<typeof notesIn>) {
@@ -59,6 +75,8 @@ function theRecent(notes: ReturnType<typeof notesIn>) {
   const [found, at] = kept && (!newest || last.at >= Date.parse(newest.madeAt)) ? [kept, last.at] : [newest, Date.parse(newest?.madeAt ?? '')]
   return found && Date.now() - at < STILL_THE_LAST_MS ? found : undefined
 }
+/** The letter that still waits: the one in front of them, or the last thing they made. */
+export const theDraft = (all: Mine[], shown?: string) => { const notes = notesIn(all, ''), one = notes.find(({ id }) => id === shown) ?? theRecent(notes); return one && isDraft(one) ? asChange(one) : undefined }
 const notesIn = (all: Mine[], but: string) => all.filter(isKind('note')).filter(({ id, words }) => id !== but && words)
 
 /** The same words saved twice are one text. */
@@ -97,7 +115,7 @@ const NOT_KEPT: Written['is'][] = ['saved', 'answer', 'look', 'picture', 'draw',
 const IS_THEIRS: Written['is'][] = ['words', 'write', 'more']
 
 /** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
-export async function make({ client, save, note, signed, how, first, look, isWanted = () => true, hasLast = false, isAboutScreen }: Making): Promise<Made> {
+export async function make({ client, save, note, signed, how, first, look, isWanted = () => true, hasLast = false, card, isAboutScreen }: Making): Promise<Made> {
   const began = Date.now(), isHere = whileHere(), selected = how?.selected
   const all = await thingsNow(client).catch((): Mine[] => []), recent = theRecent(notesIn(all, note.id)), lastOne = recent && asChange(recent)
 
@@ -125,12 +143,19 @@ export async function make({ client, save, note, signed, how, first, look, isWan
   /** It wasn't a note, so the last one is still the one before it. */
   const notANote = async () => { theLast.isnt(note.id, lastOne?.id); await keep(gone) }
   try {
-    const { words: old = '', body = {} } = recent ?? {}, { english, language } = body as Body<'note'>, from = english ?? old
-    const { written, ...seen } = await writeSeeing((more) => writeIt(client, signed, { ...how, ...(from && from.length <= MOST_TO_WRITE && !selected && { before: { words: from, ...(language && { language }) } }), ...more }), look, isAboutScreen)
+    const { words: old = '', body = {} } = recent ?? {}, { english, language } = body as Body<'note'>, from = card?.words ?? english ?? old
+    const { written, ...seen } = await writeSeeing((more) => writeIt(client, signed, { ...how, ...(from && from.length <= MOST_TO_WRITE && !selected && { before: { words: from, ...(language && !card && { language }) } }), ...more }), look, isAboutScreen)
     const { is, words, name = '' } = written
     const stopped = () => { void notANote(); return { note, written, gone } }
     if (!isWanted() && !IS_THEIRS.includes(is)) return stopped()
 
+    if (card && (is === 'change' || is === 'back')) {
+      await notANote()
+      const to = is === 'back' ? cardBefore.get(card.words) : words
+      if (to === undefined || !isWanted()) return { note, written, gone, ofCard: { says: to === undefined ? 'There’s nothing before this one.' : 'Nothing changed.' } }
+      const ofCard = await card.change(to).then(() => { cardBefore.set(to, card.words); return { says: 'Changed. Look at it once more.', was: card.words } }, (error) => ({ says: asFault(error).says }))
+      return { note, written, gone, ofCard }
+    }
     // They may have selected just what Kakite wrote. Then it's the same note, and how it was before still belongs to it.
     if (is === 'change' && selected && selected.words !== lastOne?.words.trim()) {
       const next = withWords(note, words, signed, written)
@@ -165,7 +190,7 @@ export async function make({ client, save, note, signed, how, first, look, isWan
     if (is === 'back') return { note, written }
     // There's nothing before this one, so it can't have been about that.
     if (is === 'change' || is === 'last' || is === 'save') return { note, written: { ...written, is: is === 'save' ? is : 'words', words: note.words } }
-    if (words === note.words) return { note, written }
+    if (words === note.words && written.to === undefined) return { note, written }
     const next = withWords(note, words, signed, written)
     await keep(next)
     return { note: next, written }

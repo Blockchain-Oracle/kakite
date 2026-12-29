@@ -3,7 +3,7 @@ import { Fault } from '@kakite/core/faults'
 import { baseOf, asLanguage, ENGLISH, languageName } from '@kakite/core/languages'
 import { cardsIn, LONGEST_SIDE, type Sees } from '@kakite/core/seeing'
 import { factsChanged, namesChanged, numbersChanged, turnedAround } from '@kakite/core/signing/compare'
-import { bareName as bare, type Body } from '@kakite/core/things'
+import { bareName as bare, MOST_NAME, type Body } from '@kakite/core/things'
 import { FOR, MOST_HOW, Tone, type Tidy } from '@kakite/core/ways'
 import { WRITTEN_WITHIN_MS, type ToWrite, type Written } from '@kakite/core/writing'
 import { z } from 'zod'
@@ -25,7 +25,7 @@ const RULES = `You write for a Deaf person who signs to Kakite instead of typing
 
 First decide what it is:
 "words": the words themselves, to be kept or read by somebody else. A message, a question to somebody, a note, a list, a thought. This is the usual case. "Call me tonight" and "Can you send me the photos?" are words for somebody else.
-"write": they tell you to write something for them. "Tell my boss formally I can't come." "Write my landlord about the tap."
+"write": they tell you to write something for them. "Tell my boss formally I can't come." "Write my landlord about the tap." "Say thank you to Ben." "Ask my sister if she still has the key."
 "change": they want the last thing, shown to you under "The last thing", or what they selected, to be different: "Shorter." "No, kinder." "In Spanish." "Make it formal." "Take out the part about Sam." "Put Friday, not Thursday." Only when they say how it should change and nothing new for a reader. Under "name", say in one or two words what's different now: "Shorter", "Kinder", "In Spanish", "Friday".
 "back": they want the last thing the way it was before it was changed. "Go back to the first one." "The old one was better." "Undo that." Put "first" under "name" for the very first one, and "before" for the one before this.
 "answer": only when there is something under "What they selected". They ask about it, or want to know something from it. "What does this mean?" "Is this rude?" "What do they want from me?" "Is it due on Friday?"
@@ -58,6 +58,7 @@ Who it's for goes under "for":
 "friends": family, friends, a partner, a neighbour they know well.
 "else": you can't tell, or it's for themselves.
 The app they're in is only a hint, and who it's for counts first.
+Who exactly it's to goes under "to", only for "write", in one to three words, the way you'd name them to the person who signed: "Maya", "your landlord", "Dr. Cole", "your class". Never an address or a phone number. Leave it empty when they didn't say, and for everything else.
 
 How it sounds: they chose "warm", "plain" or "formal" for each of those three, and you're told which. If they say here how it should sound, or picked it for this text, that goes first. Put the one you used under "sounds".
 "warm": the way people write to a friend. Short everyday words, and "I'm", "can't", "I'll".
@@ -104,6 +105,7 @@ const Answer = z.strictObject({
   is: z.enum(ANY),
   took_back: z.array(z.string()),
   for: z.enum(FOR),
+  to: z.string(),
   sounds: Tone,
   name: z.string(),
   saved: z.array(z.string()),
@@ -365,7 +367,7 @@ function pick(names: string[], texts: Text[]): Written | undefined {
   return found.length === 1 ? { ...base, ...only } : { ...base, words: '', which: found }
 }
 
-function finished({ is, sounds, name, text, language, other }: Answer, { left, look, texts }: { left: string[]; look: string[]; texts: Text[] }): Written {
+function finished({ is, sounds, name, text, language, other, to }: Answer, { left, look, texts }: { left: string[]; look: string[]; texts: Text[] }): Written {
   /** There are two of that name, and the newest was taken. */
   const unsure = namesIn(text).flatMap((tag) => { const its = tagged(tag, texts); return its && texts.filter((one) => bare(one.name) === tag).length > 1 ? [its.words] : [] })
   const english = fill(text, texts), isOther = baseOf(language) !== ENGLISH, isKept = is === 'save' || is === 'teach', words = isOther && !isKept ? fill(other, texts) : english
@@ -375,5 +377,6 @@ function finished({ is, sounds, name, text, language, other }: Answer, { left, l
     ...(isOther && !isKept && { language, ...(!isRepeated({ text, other }) && { english }) }),
     ...(!isKept && is !== 'answer' && { tone: sounds }),
     ...(name.trim() && { name: name.trim() }),
+    ...(is === 'write' && { to: fill(to, texts).slice(0, MOST_NAME) }),
   }
 }

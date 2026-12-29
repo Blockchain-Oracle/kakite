@@ -4,6 +4,7 @@ import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Language } from './languages.ts'
 import { MOST_HOW } from './ways.ts'
+import type { Card } from './cards.ts'
 
 export const MOST_WORDS = 100_000
 /** The database can't hold this one. Nobody types it, but pasting can bring it along. */
@@ -22,6 +23,10 @@ const BODIES = {
     /** Written in another language: which one, and the English it was made from. */
     language: Language.optional(),
     english: plainText.optional(),
+    /** It's a letter for somebody, and this is who. Empty when they didn't say. It waits on Home until it went. */
+    to: shortText.optional(),
+    /** It was sent, copied or typed, by them or for them. */
+    went: z.strictObject({ at: z.iso.datetime(), how: z.enum(['given', 'copied', 'typed']) }).optional(),
   }),
   /** A name or a word that has to be spelled this way, and how it was read when it wasn't. */
   word: z.strictObject({ read: z.array(shortText).max(MOST_READ).optional() }),
@@ -82,7 +87,7 @@ export const Thing = z.object({
 })
 
 export const Changes = z.strictObject({ changes: z.array(Change).min(1).max(MOST_CHANGES_AT_ONCE) })
-export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing) })
+export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing), cards: z.array(z.custom<Card>()) })
 
 export type Change = z.infer<typeof Change>
 export type Thing = z.infer<typeof Thing>

@@ -4,7 +4,8 @@ import { createServer, type IncomingMessage } from 'node:http'
 import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
 import { env } from '@kakite/server/env'
 import { isOurRoom, readPass } from '@kakite/server/live-pass'
-import { NEWS_CHANNEL } from '@kakite/server/things'
+import { askAfterLost, landAll, sendDue } from '@kakite/server/cards'
+import { NEWS_CHANNEL } from '@kakite/server/turn'
 import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
 import { Client } from 'pg'
@@ -24,6 +25,11 @@ const TIDY_EVERY_MS = 3_600_000
 /** There are only two live places for signing, so one that was left behind is freed quickly. */
 const FREE_PLACES_EVERY_MS = 3_000
 const FORGET_FILMS_EVERY_MS = 300_000
+/** After "Sending in 1", nobody should wait for the next look. */
+const SEND_EVERY_MS = 500
+const ASK_AFTER_LOST_EVERY_MS = 30_000
+/** Our server gives a program ten seconds to stop. */
+const LANDS_WITHIN_MS = 8_000
 /** Open lines from one address. A whole school, or everybody on one phone network, can share it. Guess. */
 const MOST_FROM_ONE_ADDRESS = 400
 
@@ -93,35 +99,38 @@ web.on('upgrade', (request, socket, head) => {
   })
 })
 
-const looking = setInterval(() => {
+async function look() {
   for (const line of everyLine()) {
     if (!alive.has(line)) { line.terminate(); continue }
     alive.delete(line)
     line.ping()
   }
-}, STILL_THERE_MS)
-
+}
 const tidy = () => tidyUp().catch((error) => console.error('couldn’t tidy up', error))
-const tidying = setInterval(tidy, TIDY_EVERY_MS)
-let freeing = false
-const places = setInterval(async () => {
-  if (freeing) return
-  freeing = true
-  await hangUpLost().catch((error) => console.error('couldn’t free a place', error?.code))
-  freeing = false
-}, FREE_PLACES_EVERY_MS)
-const films = setInterval(() => forgetOldFilmsThere().catch((error) => console.error('couldn’t forget old films', error?.code)), FORGET_FILMS_EVERY_MS)
 
-function stop() {
-  clearInterval(looking)
-  clearInterval(tidying)
-  clearInterval(places)
-  clearInterval(films)
+/** One after the other: when one takes long, the next waits. */
+function every(ms: number, what: string, work: () => Promise<unknown>) {
+  let busy = false
+  return setInterval(async () => { if (busy) return; busy = true; await work().catch((error) => console.error(`couldn’t ${what}`, error?.code)); busy = false }, ms)
+}
+const clocks = [
+  every(STILL_THERE_MS, 'look who’s still there', look),
+  every(TIDY_EVERY_MS, 'tidy up', tidyUp),
+  every(FREE_PLACES_EVERY_MS, 'free a place', hangUpLost),
+  every(FORGET_FILMS_EVERY_MS, 'forget old films', forgetOldFilmsThere),
+  every(SEND_EVERY_MS, 'send what’s due', () => sendDue()),
+  every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was lost', () => askAfterLost()),
+]
+
+async function stop() {
+  clocks.forEach(clearInterval)
   for (const line of everyLine()) line.close(1012, 'a new version is starting')
+  // What's on its way comes first, or nobody would know if it went.
+  await Promise.race([landAll(), new Promise((enough) => { setTimeout(enough, LANDS_WITHIN_MS) })])
   web.close(() => process.exit(0))
 }
-process.on('SIGTERM', stop)
-process.on('SIGINT', stop)
+process.on('SIGTERM', () => void stop())
+process.on('SIGINT', () => void stop())
 
 await listen()
 void tidy()

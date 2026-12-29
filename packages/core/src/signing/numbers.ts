@@ -112,6 +112,8 @@ export const PHONE = {
 export const PICTURES_BEFORE = 10
 /** Held from before and after a sentence, when it's played to the line late. */
 export const HELD_AROUND_MS = 400
+/** Two looks for hands take this long on a slow computer. Hands are never taken to have come up longer ago than that. */
+export const CAME_UP_WITHIN_MS = 700
 export const HELD_QUALITY = 0.92
 /** From the first ask to a line that's really reading. Measured: 5 to 9 s. After this the film is read instead. */
 export const LINE_READY_WITHIN_MS = 15_000
