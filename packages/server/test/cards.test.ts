@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { couldBeSend, saidToCard, type Card } from '@kakite/core/cards'
 import { newNote } from '@kakite/core/things'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { askAfterLost, cardsOf, keepDrafts, sendDue, type NewCard } from '../src/cards.ts'
 import { db } from '../src/db/index.ts'
 import { cards } from '../src/db/schema.ts'
@@ -242,6 +242,35 @@ test('a letter that waits lies in their drafts once, follows what they change, a
   await until(async () => (await now(card.id)).stands === 'sent')
   assert.deepEqual(await look(), [])
   assert.equal((await now(card.id)).draft, null)
+})
+
+test('when nobody can look at the draft, it isn’t sent before they’ve heard that, and one that was perhaps made is never made twice', async () => {
+  let made = 0, sent = 0, isDead = true
+  const drafts = {
+    async keep({ draft, print }: Leaving, isWanted: boolean, begins: () => Promise<boolean>): Promise<Draft | null> {
+      if (draft?.making) return isWanted ? { none: true } : null
+      if (!isWanted) return null
+      if (!(await begins())) throw new Error('somebody else is at it')
+      made += 1
+      if (isDead) throw new Error('this program stopped')
+      return { of: print, id: 'd1' }
+    },
+    changed: async () => { throw new Error('nobody knows') },
+  }, ways = { app: { go: async () => { sent += 1; return {} }, drafts } }
+  const { mine, card } = await waiting({ way: 'app' }), look = async () => { await db().update(cards).set({ draft: sql`${cards.draft} - 'until'`, stoodAt: new Date(Date.now() - 60_000), changedAt: new Date(Date.now() - 60_000) }).where(eq(cards.id, card.id)); await keepDrafts(ways) }
+  await look(); await look(); await look()
+  assert.equal(made, 1)
+  assert.equal((await now(card.id)).draft?.none, true)
+  isDead = false
+  await db().update(cards).set({ draft: null }).where(eq(cards.id, card.id)); await look()
+  assert.equal((await now(card.id)).draft?.id, 'd1')
+  await mine.do(yes(card)); await over(card.id); await sendDue({ ways })
+  await until(async () => (await now(card.id)).stands === 'not-sent')
+  assert.match((await now(card.id)).why!, /couldn’t look/)
+  assert.equal(sent, 0)
+  await mine.do(yes(card)); await over(card.id); await sendDue({ ways })
+  await until(async () => (await now(card.id)).stands === 'sent')
+  assert.equal(sent, 1)
 })
 
 test('nothing of a letter is lost on its way to the drafts, or it isn’t made', () => {

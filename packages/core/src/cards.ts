@@ -41,8 +41,8 @@ export type Card = {
   logo?: string
   /** Which of their accounts there, when they have two. */
   account?: string
-  /** They've said this may always go. It only waits until what they signed was read a second time. */
-  always?: boolean
+  /** They've said this may always go. It only waits until what they signed was read a second time: so many things, and they can have signed them on several devices. */
+  always?: number
   to: Reader[]
   about?: string
   more?: Detail[]

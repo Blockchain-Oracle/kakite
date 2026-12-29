@@ -40,7 +40,7 @@ export function asCard(row: Row, now = Date.now()): Card {
   const { id, n, group, does, app, account, to, about, more, words, place, print, draft, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
   return {
     id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
-    ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: true }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
+    ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: Number(place.signed ?? 1) }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
     ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),
     ...(draft?.id && (draft.isTheirs || (WAITS.includes(stands) && draft.of === print)) && { draft: { ...(draft.link && { link: draft.link }), ...(draft.isTheirs && { isTheirs: true }) } }),
     ...(stands === 'counting' && leavesAt && { leavesIn: Math.max(0, leavesAt.getTime() - now) }), ...(stands === 'sending' && { sendingFor: now - stoodAt.getTime() }),
@@ -180,8 +180,11 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
   if (row.way === HERE) return byTheirComputer(row, givesUpAfter)
   const way = ways[row.way]
   if (!way) return settle(row, { stands: 'not-sent', why: 'I can’t reach that app any more.' })
-  if (row.draft?.id && way.drafts) {
-    const found = await Promise.race([way.drafts.changed(leaving(row)).catch(() => undefined), wait(LOOKS_FOR_MS, undefined)])
+  const { draft } = row
+  if (draft?.id && !draft.told && way.drafts) {
+    // Not knowing isn't "nothing changed": they may have sent it from there, and then it would go twice.
+    const cantLook = { why: `I couldn’t look if it’s still in your ${row.app ?? ''} drafts, so I haven’t sent it. If you didn’t send it from there, press Send once more.`, draft: { ...draft, told: true } }
+    const found = await Promise.race([way.drafts.changed(leaving(row)).catch(() => cantLook), wait(LOOKS_FOR_MS, cantLook)])
     // Said once. After that the yes is for the one on the card.
     if (found) { await db().update(cards).set({ draft: found.draft }).where(eq(cards.id, id)); return settle(row, { stands: 'not-sent', why: found.why }) }
   }
@@ -194,14 +197,19 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
   if (!said) void answer.then((late) => (late?.stands === 'sent' ? settle(row, late) : undefined)).catch(() => {})
 }
 
+/** On their way right now. A program that's told to stop waits for these first. */
+const going = new Set<Promise<unknown>>()
+let isStopping = false
+export const landAll = () => { isStopping = true; return Promise.allSettled(going) }
+
 /* ---------- in the app's own drafts, while it waits ---------- */
 
 /** They may still be picking another answer, or change a word. */
 const RESTS_FOR_MS = 4_000
-/** Not longer than this holds up what they said yes to. */
-const LOOKS_FOR_MS = 5_000
+/** Not longer than this holds up what they said yes to. After that it asks them. */
+const LOOKS_FOR_MS = 15_000
 /** One of them at a time, and so often before it's left at that. */
-const AT_IT_FOR_MS = 90_000, MOST_TRIES = 3, MOST_DRAFTS = 5
+const AT_IT_FOR_MS = 240_000, MOST_TRIES = 3, MOST_DRAFTS = 5
 const waitsLong = (ms: number, since: typeof cards.changedAt | typeof cards.stoodAt) => sql`${since} < now() - ${ms} * interval '1 millisecond'`
 /** It lies there and shouldn't, or the other way round. */
 const isDue = and(
@@ -216,20 +224,18 @@ async function keepOne(id: string, ways: Ways) {
   const [row] = await db().update(cards).set({ draft: sql`coalesce(${cards.draft}, '{}'::jsonb) || jsonb_build_object('until', ${until}::text, 'tries', coalesce((${cards.draft} ->> 'tries')::int, 0) + 1)` }).where(and(eq(cards.id, id), isDue)).returning()
   const way = row && ways[row.way]?.drafts
   if (!row || !way) return
-  const now = await way.keep(leaving(row), WAITS.includes(row.stands)).catch(() => undefined)
+  // Written down before one is put there. If this program stops right after, the next one knows that there may be one already.
+  const begins = async () => (await db().update(cards).set({ draft: { making: true, until, tries: row.draft?.tries ?? 1 } }).where(and(eq(cards.id, id), sql`${cards.draft} ->> 'until' = ${until}`)).returning({ id: cards.id })).length > 0
+  const now = await way.keep(leaving(row), WAITS.includes(row.stands), begins).catch(() => undefined)
   // Nobody knows what came of it. `tries` says how often it's tried, with a while between.
-  if (now !== undefined) await itsTurn(id, async ({ write }) => { await write(id, { draft: now }) })
+  // It took so long that another program is at it by now? Then only the one who knows what it's called there has something to say.
+  if (now !== undefined) await itsTurn(id, async ({ of, write }) => { if ((await of(id)).draft?.until === until || now?.id) await write(id, { draft: now }) })
 }
 /** Each by itself, beside everything else: an app that takes long holds nobody up. */
 export async function keepDrafts(ways: Ways = WAYS_OUT) {
   const due = await db().select({ id: cards.id }).from(cards).where(isDue).orderBy(cards.changedAt).limit(MOST_DRAFTS)
-  await Promise.all(due.map(({ id }) => keepOne(id, ways).catch((error) => console.error('couldn’t keep a draft', error?.code))))
+  if (!isStopping) await Promise.all(due.map(({ id }) => { const its = keepOne(id, ways).catch((error) => console.error('couldn’t keep a draft', error?.code)).finally(() => going.delete(its)); going.add(its); return its }))
 }
-
-/** On their way right now. A program that's told to stop waits for these first. */
-const going = new Set<Promise<unknown>>()
-let isStopping = false
-export const landAll = () => { isStopping = true; return Promise.allSettled(going) }
 
 /** Lets out everything whose five seconds are over. Each by itself: an app that takes a minute to answer holds nobody up. */
 export async function sendDue({ ways = WAYS_OUT, givesUpAfter = GIVES_UP_AFTER_MS } = {}) {

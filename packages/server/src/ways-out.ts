@@ -15,8 +15,8 @@ export type WayOut = {
   go: (card: Leaving) => Promise<Found>
   /** Looks in the app if it's there. Nothing found proves nothing: it can still be on its way. */
   look?: (card: Leaving) => Promise<Found | undefined>
-  /** The same letter in the app's own drafts, while it waits. `keep` brings it there or takes it away, and `changed` says why it shouldn't go out like this. */
-  drafts?: { keep: (card: Leaving, isWanted: boolean) => Promise<Draft | null>; changed: (card: Leaving) => Promise<{ why: string; draft: Draft } | undefined> }
+  /** The same letter in the app's own drafts, while it waits. `keep` brings it there or takes it away, and asks `begins` right before it puts one there. `changed` says why it shouldn't go out like this, and throws when it can't look. */
+  drafts?: { keep: (card: Leaving, isWanted: boolean, begins: () => Promise<boolean>) => Promise<Draft | null>; changed: (card: Leaving) => Promise<{ why: string; draft: Draft } | undefined> }
 }
 
 /** The app didn't take it, and said why in words a person can read. Nothing left. */
@@ -33,7 +33,7 @@ export const WAYS_OUT: Ways = {
       const app = at ? await oneOf(owner, at) : undefined
       if (!app) throw new SaidNo('That app isn’t connected any more.')
       // Said after the card was ready, or while it counted down. It's looked at here, so there's no way round it.
-      if (kind && app.may[kind] === 'never') throw new SaidNo(`You’ve told me never to do this in ${app.name}. You can change that under Apps.`)
+      if (app.may[kind ?? 'others'] === 'never') throw new SaidNo(`You’ve told me never to do this in ${app.name}. You can change that under Apps.`)
       if (as && app.works && !isStillAs(app, as)) throw new SaidNo(`You’ve signed in to ${app.name} again since${app.as.who ? `, as ${app.as.who}` : ''}. Ask me once more, so it goes out from the right one.`)
       const ran: Ran = app.works ? await runIn(owner, app, action, wordsIn ? { ...args, [wordsIn]: words } : args) : { worked: false, why: '', certain: true, broken: true }
       if (ran.worked) { const link = linkIn(ran.data); return { ...(link && { link }) } }

@@ -9,8 +9,8 @@ import { isFilled, sorted, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take } from './limits.ts'
 import type { Leaving } from './ways-out.ts'
 
-/** `of`: the print of the card it was made from. `looks`: how it looked right after that, so it shows when they've changed it there themselves. `none`: this one isn't kept there, or it's theirs by now. */
-export type Draft = { of?: string; id?: string; link?: string; looks?: string; none?: boolean; isTheirs?: boolean; tries?: number; /** Somebody is at it until then. */ until?: string }
+/** `of`: the print of the card it was made from. `looks`: how it looked right after that, so it shows when they've changed it there themselves. `none`: this one isn't kept there, or it's theirs by now. `making`: one was being put there, and nobody has said yet how that ended. `told`: they know that we couldn't look. */
+export type Draft = { of?: string; id?: string; link?: string; looks?: string; none?: boolean; isTheirs?: boolean; making?: boolean; told?: boolean; tries?: number; /** Somebody is at it until then. */ until?: string }
 
 const IS_DRAFT = /draft/i, STILL_TRUE_MS = 3_600_000, A_QUESTION_MICROS = 60_000
 type Shape = { type?: string; items?: unknown }
@@ -60,14 +60,20 @@ function idIn(data: unknown, name: string): string | undefined {
   return undefined
 }
 const lettersOf = (text: string) => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, '')
-const holdsIt = (data: unknown, words: string) => { const all = lettersOf(JSON.stringify(data)); return words.split('\n').map(lettersOf).every((line) => all.includes(line)) }
+/** The very same letter: its words, what it's about, and every address it goes to. Two short ones can say the same. */
+function holdsIt(data: unknown, { words, about, to }: Leaving) {
+  const all = lettersOf(JSON.stringify(data)), addresses = to.map(({ name, address }) => address ?? name).filter((one) => one.includes('@'))
+  return [...words.split('\n'), about ?? '', ...addresses].map(lettersOf).every((line) => all.includes(line))
+}
 /** An address made for this one look isn't a part of it. */
 const looksOf = (data: unknown) => createHash('sha256').update(JSON.stringify(data, (_, value: unknown) => (typeof value === 'string' && /^https?:/.test(value) ? '' : value))).digest('base64url')
 
+/** What an app says about something that isn't there. Any other no only means that we can't look. */
+const ISNT_THERE = /not.?found|no longer|n[o’'t]+ (?:longer )?(?:exist|available)|deleted|\bgone\b|trash/i
 /** `gone`: they sent it there or threw it away. `theirs`: they've written in it. */
 async function standsThere({ owner, draft }: Leaving, at: Connected, { reads, id }: Ways): Promise<'ours' | 'theirs' | 'gone' | 'unknown'> {
   const ran = await runIn(owner, at, reads.name, { [id]: draft!.id })
-  return ran.worked ? (looksOf(ran.data) === draft!.looks ? 'ours' : 'theirs') : ran.certain && !ran.broken ? 'gone' : 'unknown'
+  return ran.worked ? (looksOf(ran.data) === draft!.looks ? 'ours' : 'theirs') : ran.certain && !ran.broken && ISNT_THERE.test(ran.why) ? 'gone' : 'unknown'
 }
 async function where(card: Leaving) {
   const { at, as } = card.place as { at?: string; as?: As }, its = at ? await oneOf(card.owner, at) : undefined
@@ -75,10 +81,16 @@ async function where(card: Leaving) {
   return its?.works && !its.isOwn && (!as || isStillAs(its, as)) ? its : undefined
 }
 
-/** Brings it to how it should be: there with these words, or not there. Gives back what's to be remembered. */
-export async function keepDraft(card: Leaving, isWanted: boolean): Promise<Draft | null> {
-  const { owner, words, place, print, draft } = card, at = await where(card)
-  if (!at || (isWanted && at.may.mine !== 'always')) return { ...draft, none: true }
+/** It's looked at there, and taken away again. So what they never want done there holds for this too. */
+const mayKeep = ({ may }: Connected, isWanted: boolean) => (!isWanted || may.mine === 'always') && may.reads !== 'never' && may.gone !== 'never'
+
+/** Brings it to how it should be: there with these words, or not there. Gives back what's to be remembered. `begins` writes down that one is being put there, and says no when somebody else is at it by now. */
+export async function keepDraft(card: Leaving, isWanted: boolean, begins: () => Promise<boolean>): Promise<Draft | null> {
+  const { owner, words, place, print, draft } = card
+  // Whoever put it there never came back to say what it's called. So there may be one, and a second one would be worse.
+  if (draft?.making) return isWanted ? { none: true } : null
+  const at = await where(card)
+  if (!at || !mayKeep(at, isWanted)) return { ...draft, none: true }
   const ways = await waysOf(at, owner)
   if (!ways) return { none: true }
   if (draft?.id) {
@@ -88,26 +100,31 @@ export async function keepDraft(card: Leaving, isWanted: boolean): Promise<Draft
     // They took it out themselves, so it isn't put back.
     if (now === 'gone') return isWanted ? { none: true } : null
     const ran = await runIn(owner, at, ways.takesAway.name, { [ways.id]: draft.id })
-    if (!ran.worked && !ran.certain) throw new Error('nobody knows')
+    if (!ran.worked) throw new Error('it’s still there, or nobody knows')
   }
   if (!isWanted) return null
   // With something open in it, they could send it from there like that.
   if (gapsIn({ words }).length) return { of: print }
   const sends = await whereIs([at], String(place.action)), send = sends && (await sorted(sends.action, false, owner, () => Promise.reject(new Error('it was sorted for the card')))).inputs, its = send && ways.makes.map((one) => ({ one, args: asDraft(card, send, one) })).find(({ args }) => args)
   if (!its) return { none: true }
+  if (!(await begins())) throw new Error('somebody else is at it')
   const made = await runIn(owner, at, its.one.action.name, its.args!), id = made.worked ? idIn(made.data, ways.id) : undefined
   if (!made.worked) return { none: true }
   const read = id ? await runIn(owner, at, ways.reads.name, { [ways.id]: id }) : undefined
   // What it called it isn't what it can be found by. So none are made there from now on.
-  if (!id || !read?.worked || !holdsIt(read.data, words)) { known.set(at.app, { at: Date.now(), ways: undefined }); return { none: true } }
+  if (!id || !read?.worked || !holdsIt(read.data, card)) { known.set(at.app, { at: Date.now(), ways: undefined }); return { none: true } }
   const link = linkIn(made.data)
   return { of: print, id, looks: looksOf(read.data), ...(link && { link }) }
 }
 
-/** Asked right before it goes out. They may have sent it from there, or made it better there. Then it says so once, instead of sending the old one. */
+/** Asked right before it goes out. They may have sent it from there, or made it better there. Then it says so once, instead of sending the old one. Throws when it can't look: that isn't "nothing changed". */
 export async function changedThere(card: Leaving): Promise<{ why: string; draft: Draft } | undefined> {
   if (!card.draft?.id || card.draft.none) return undefined
-  const at = await where(card), ways = at && (await waysOf(at, card.owner)), now = ways && (await standsThere(card, at, ways))
-  if (now === 'theirs') return { why: `You changed it in your ${at!.name} drafts. This is still the one from here.`, draft: { ...card.draft, none: true, isTheirs: true } }
-  return now === 'gone' ? { why: `It isn’t in your ${at!.name} drafts any more. Did you send it from there?`, draft: { none: true } } : undefined
+  const at = await where(card)
+  // Then it can't go out either, and it's said why.
+  if (!at) return undefined
+  const ways = at.may.reads === 'never' ? undefined : await waysOf(at, card.owner), now = ways ? await standsThere(card, at, ways) : 'unknown'
+  if (now === 'unknown') throw new Error('nobody knows')
+  if (now === 'theirs') return { why: `You changed it in your ${at.name} drafts. This is still the one from here.`, draft: { ...card.draft, none: true, isTheirs: true } }
+  return now === 'gone' ? { why: `It isn’t in your ${at.name} drafts any more. Did you send it from there?`, draft: { none: true } } : undefined
 }

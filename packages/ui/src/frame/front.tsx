@@ -95,14 +95,14 @@ export function useFront({ front, at, say, aside = say, keep }: { front: RefObje
     else answer(words)
     return true
   }
-  /** What they signed to begin a job, and to answer it. Something they've said may always go out only goes by itself when a second reading says the same, of every one of them. */
+  /** What they signed to begin a job, and to answer it. Something they've said may always go out only goes by itself when a second reading says the same, of every one of them. What they signed on another device can't be read again here, so then it waits for their yes. */
   const films = useRef(new Map<string, { words: string; signed: Signed; same?: Promise<boolean> }[]>()), filmed = (id: string, words: string, signed: Signed) => { films.current.set(id, [...(films.current.get(id) ?? []), { words, signed }]) }
   const rereads = useThings().cards.filter(({ always, stands }) => always && stands === 'waiting'), toCards = useToCards()
-  const reread = useEffectEvent(async (id: string, print: string, group: string) => {
+  const reread = useEffectEvent(async (id: string, print: string, group: string, signed: number) => {
     const all = films.current.get(group) ?? [], same = await Promise.all(all.map((film) => (film.same ??= film.signed.makeSure().then((said) => agrees(film.words, said), () => false))))
-    if (all.length && same.every(Boolean)) await toCards({ do: 'yes', cards: [{ id, print }] }).catch(() => {}) // Then it waits, like any other.
+    if (all.length === signed && same.every(Boolean)) await toCards({ do: 'yes', cards: [{ id, print }] }).catch(() => {}) // Then it waits, like any other.
   }), looked = useRef(new Set<string>())
-  useEffect(() => { for (const { id, print, group } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group) } })
+  useEffect(() => { for (const { id, print, group, always = 0 } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group, always) } })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
   const forJob = (signed?: Signed, typed?: string) => {
     const job = jobInFront(), file = front.current?.file, begins: Making['begin'] = async (asked, with_) => {
