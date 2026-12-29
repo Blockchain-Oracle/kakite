@@ -116,7 +116,7 @@ export function useOver() {
   const aside = (more: ReactNode) => { const its = hung.current; if (!its) return hang(more); const what: Says = { ...its, more }; show(cameraNow().yes ? { is: 'signing', stays: true, under: what } : what) }
   /** The card or the job that hangs there, or a page of ours they went on to from there. */
   const front = useRef<InFront>(undefined), inFront = useCallback((what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }, [])
-  const toFront = useFront({ front, at: 'over', say: hang, aside, keep: (words, how = {}) => take(words, how) }), { theJob } = toFront
+  const toFront = useFront({ front, at: 'over', say: hang, aside, keep: (words, how = {}) => take(words, how), seen: (words) => signs.seen(words) }), { theJob } = toFront
   /** Those that were asked for in here. They go on beside the resting shape. */
   const [begun, setBegun] = useState<string[]>([])
   /** Somebody who signs to them. They stay when the shape goes up. */

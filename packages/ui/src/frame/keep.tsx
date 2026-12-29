@@ -60,7 +60,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
   /** A few answers they're picking from. They stay while they sign "the second one". */
   const offers = useRef<{ got: Answers; at: string; asked: ToAnswer | undefined; /** The letter that has one of them now. */ was?: Change }>(undefined)
   useEffect(() => { here.current = path }, [path])
-  const toFront = useFront({ front, at: path, say, keep: (...with_) => keep(...with_) })
+  const toFront = useFront({ front, at: path, say, keep: (...with_) => keep(...with_), seen: signs.seen })
   /** This one speaks now. What it wants to say is only said while they still want it, here. */
   const speaks = () => { toFront.notYet(); const mine = (turn.current += 1), isWanted = () => stopped.current < mine; return { mine, isWanted, show: (answer: ReactNode) => { if (turn.current === mine && isWanted() && here.current === path) say(answer) } } }
 

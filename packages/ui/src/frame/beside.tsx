@@ -12,7 +12,7 @@ const MOST = 3
 
 /** `inFront`: the one that the big shape shows. `look` puts another one there. */
 export function Beside({ inFront, isListed = false, of, passes, shows, look }: { inFront: string | undefined; /** The page itself shows them. */ isListed?: boolean; /** Only these are shown. */ of?: string[]; /** How it ended goes by itself after this long, where it's in the way of something else. */ passes?: number; shows?: (is: boolean) => void; look: (id: string) => void }) {
-  const { jobs: all, files } = useThings(), jobs = of ? all.filter(({ id }) => of.includes(id)) : all, toJobs = useToJobs(), { inside: [page] } = useWhere()
+  const { jobs: all, jobOf, files } = useThings(), theirs = of?.map((id) => jobOf(id)?.id), jobs = theirs ? all.filter(({ id }) => theirs.includes(id)) : all, toJobs = useToJobs(), { inside: [page] } = useWhere()
   /** Its own page is open, or that of something it made. So they're looking at it. */
   const isLookedAt = (job: Job) => page !== undefined && (job.id === page || job.steps.some(({ files: made }) => made?.includes(page)))
   /** Those this page saw going. So how one ended, or what it asks, is news until they've looked. */

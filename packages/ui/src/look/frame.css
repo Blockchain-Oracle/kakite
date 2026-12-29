@@ -94,7 +94,7 @@
   .head { height: auto; min-height: 60px; padding: 8px 6px 4px; }
   .head h1 { font-size: 30px; line-height: 1.12; }
 
-  .places { inset: auto 0 0; z-index: 8; width: auto; height: 78px; padding: 0 8px 16px; flex-direction: row; gap: 0; }
+  .places { inset: auto 0 0; z-index: 8; width: auto; height: 78px; padding: 0 8px 16px; flex-direction: row; gap: 0; background: var(--black); }
   .places a { flex: 1; height: 58px; font-size: 13.5px; color: var(--dim); }
   .places a:last-child { margin: 0; }
   .places a:hover { background: none; color: var(--dim); }
@@ -110,7 +110,8 @@
   .shape-in > [role='status'] { order: -2; }
   .reply { padding: 18px 20px 12px; }
   .reply .away { top: 8px; }
-  .ask { padding: 12px 14px 8px; }
+  /* A long answer goes by under it. What you say next always has its place. */
+  .ask { position: sticky; z-index: 1; bottom: 0; padding: 12px 14px 8px; background: var(--black); }
   .ask input { padding-left: 10px; }
   .shown { inset: 0 0 var(--shape-height, 150px); gap: 8px; padding: 10px 12px 14px; }
   body:has(.shape .reply) .shown .tip { display: none; }

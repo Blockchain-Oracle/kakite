@@ -23,6 +23,8 @@ export type InFront = {
   counts?: boolean
   /** Something they asked for, opened. What they say next can be about it. */
   job?: string
+  /** This page is the talk about it, so everything they say here is for that. */
+  talks?: boolean
   /** Something Kakite made for them, on its own page. "Make it blue" is about that. */
   file?: { id: string; asked: string; name: string }
   /** What only this page understands, such as "the second one". What it gives back is said, and `undefined` means it isn't for this one. */

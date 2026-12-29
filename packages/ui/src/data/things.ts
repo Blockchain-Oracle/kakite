@@ -71,7 +71,7 @@ export function useThings() {
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
 
-  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), jobOf: jobOf(kept.data), apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
 }
 
 const cardsIn = (kept: Kept | undefined) => Object.values(kept?.cards ?? {}).filter(({ stands }) => stands !== 'gone').toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
@@ -86,6 +86,8 @@ const appsIn = (kept: Kept | undefined) => Object.values(kept?.apps ?? {}).filte
 /** All there are, also the versions before and what they didn't pick. `shownOf` says which of them stand in a list. */
 const filesIn = (kept: Kept | undefined) => Object.values(kept?.files ?? {}).filter(({ gone }) => !gone).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || a.id.localeCompare(b.id))
 const jobsIn = (kept: Kept | undefined) => Object.values(kept?.jobs ?? {}).filter(({ gone }) => !gone).map((job) => withCards(job, kept?.cards ?? {})).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
+/** By its name, also when what they said turned out to be for another one. Then that's the one to look at. */
+const jobOf = (kept: Kept | undefined) => (id: string | undefined) => { const is = id && (kept?.jobs?.[id]?.movedTo ?? id); return is ? jobsIn(kept).find((job) => job.id === is) : undefined }
 /** One of them as it is now, also when it went somewhere else. */
 const jobsNow = (client: QueryClient) => { const person = client.getQueryData<Me>(ME)?.person?.id; return person ? client.getQueryData<Kept>(keyOf(person))?.jobs : undefined }
 export const openNow = (client: QueryClient): Job[] => Object.values(jobsNow(client) ?? {}).filter((job) => !job.gone && isOpen(job))

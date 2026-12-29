@@ -30,11 +30,11 @@ export function Home() {
 
 /** One that waits. Things of one job are opened together, because one yes is for all of them. */
 export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
-  const { cards, jobs } = useThings(), job = jobs.find((one) => one.id === id), card = cards.find((one) => one.id === id), together = card?.group && !isAlone ? cards.filter(({ group }) => group === card.group).toReversed() : []
+  const { cards, jobOf } = useThings(), job = jobOf(id), card = cards.find((one) => one.id === id), together = card?.group && !isAlone ? cards.filter(({ group }) => group === card.group).toReversed() : []
   // The card went while they looked at it. What it was for is still there.
-  const [was, setWas] = useState<string>(), after = card ? undefined : jobs.find((one) => one.id === was)
+  const [was, setWas] = useState<string>(), after = card ? undefined : jobOf(was)
   if (card?.group && card.group !== was) setWas(card.group)
-  if (job ?? after) return <JobOpen job={(job ?? after)!} from="home" />
+  if (job ?? after) return <JobOpen key={(job ?? after)!.id} job={(job ?? after)!} from="home" />
   if (!card) return <One id={id} from="home" />
   return together.length > 1 ? <CardsOpen cards={together} /> : <CardOpen card={card} from="home" />
 }

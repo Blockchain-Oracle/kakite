@@ -12,6 +12,10 @@ import { whileHere } from './me.ts'
 import { asChange, isKind, thingsNow, type Mine } from './things.ts'
 import { writeIt } from './writing.ts'
 
+const isNamed = <K extends 'text' | 'trick'>(kind: K, words: string) => (thing: Mine): thing is Mine & { kind: K; body: Body<K> } => isKind(kind)(thing) && bareName((thing.body as Body<K>).name) === bareName(words)
+/** What needs no thinking, and is done at once wherever they are: a saved text or something they taught it, by its name, and a timer. */
+export const isKnownHere = (all: Mine[], words: string) => Boolean(saidTimer(words)) || all.some((thing) => isNamed('text', words)(thing) || isNamed('trick', words)(thing))
+
 export type Made = {
   /** The note as it is now, or the text or way of writing they saved. */
   note: Change
@@ -143,7 +147,7 @@ export async function make({ client, save, note, signed, how, first, look, begin
   }
   const gone = nextOf(note, { gone: true })
   // Only the name of a saved text: it's on this device, so it's there at once, and without internet too.
-  const texts = apart(all.filter(isKind('text')).filter(({ body }) => bareName(body.name) === bareName(signed))), [text] = texts
+  const texts = apart(all.filter(isNamed('text', signed))), [text] = texts
   if (text) {
     void keep(gone)
     const same = { is: 'saved' as const, look: [], left: [] }
@@ -151,7 +155,7 @@ export async function make({ client, save, note, signed, how, first, look, begin
   }
 
   // Nobody has to think about these two either: something they taught it, by its name, and a timer that can't be anything else.
-  const trick = how?.wants ? undefined : all.filter(isKind('trick')).find(({ body }) => bareName(body.name) === bareName(signed)), timer = how?.wants || selected || isAboutScreen ? undefined : saidTimer(signed)
+  const trick = how?.wants ? undefined : all.find(isNamed('trick', signed)), timer = how?.wants || selected || isAboutScreen ? undefined : saidTimer(signed)
   if (timer) { const started = newTimer(timer.ms, timer.name); void keep(gone, started); return { note: started, gone } }
   /** What they told Kakite to do isn't a note. If it couldn't be begun, their words are still there. */
   const does = async (words: string, with_: Parameters<Making['begin']>[1] = {}): Promise<Made> => {

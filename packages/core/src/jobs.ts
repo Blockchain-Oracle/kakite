@@ -3,6 +3,7 @@ import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Ability } from './abilities.ts'
 import type { Detail } from './cards.ts'
+import type { HelpId } from './help.ts'
 import { Holds, MOST_WRITTEN } from './pressing.ts'
 import { Sees } from './seeing.ts'
 import { bareName, MOST_NAME } from './things.ts'
@@ -44,11 +45,20 @@ export type Step = {
   makes?: number
   /** Something it read tried to give it orders, in these very words. It didn't do it. */
   warns?: string
+  /** It looked there for its answer. What that is, in a few words: "Emails from Daniel". */
+  source?: string
 }
 /** One of a few they can pick from: who wants something, a paper, a time that's free. */
 export type Choice = { what: string; who?: string; when?: string; app?: string; /** What that app is called where its logo is. */ logo?: string; link?: string; /** Where that link goes, when the app itself didn't give it. */ site?: string; /** One of their files. */ file?: string }
 export const MOST_ROWS = 5, MOST_NEXT = 3
-export type Link = { says: string; to: string }
+export type Link = { says: string; to: string; /** What the page calls itself. */ name?: string }
+/** Something it looked at that isn't a page. */
+export type Looked = { says: string; app?: string; logo?: string }
+/** One thing they said to it, and what it answered. The newest one's answer stands in the job itself. */
+export type Exchange = { asked: string; at: string; says?: string; links?: Link[]; looked?: Looked[]; /** It answered without looking anywhere. */ isUnchecked?: boolean; rows?: Choice[] }
+/** More than that of one talk isn't kept. The oldest go first. */
+export const MOST_TALKED = 100
+export const THE_WEB = 'The web'
 /** For one device: do this, and say how it went. */
 export type Wanted = { device: string; call: string; does: Ability; with: Record<string, unknown> }
 
@@ -63,6 +73,15 @@ export type Job = {
   /** The answer, or how it ended. */
   says?: string
   links?: Link[]
+  /** What else the answer is from. */
+  looked?: Looked[]
+  isUnchecked?: boolean
+  /** They asked where it's from, so that lies open. */
+  opensFrom?: boolean
+  /** A part of Kakite itself that the answer is about, with its switches. */
+  part?: HelpId
+  /** Everything they said to it, once that's more than one thing. The last one is what's being answered now. */
+  talked?: Exchange[]
   /** What goes with the answer. "The second one" is about these. */
   rows?: Choice[]
   /** How many more there are. */
@@ -84,6 +103,8 @@ export type Job = {
 }
 
 const id = z.uuid(), words = z.string().trim().min(1).max(MOST_ASKED).refine((said) => !said.includes('\0'))
+/** They stopped the signer before the end. How much of the last answer they'd seen by then, in percent. */
+const Seen = z.number().int().min(0).max(100).optional()
 export const ToJobs = z.discriminatedUnion('do', [
   z.strictObject({
     do: z.literal('ask'), id, words,
@@ -105,9 +126,10 @@ export const ToJobs = z.discriminatedUnion('do', [
     about: id.optional(),
     /** They were looking at this file, so "make it blue" is about it. */
     file: id.optional(),
+    seen: Seen,
   }),
   /** The answer to its question, or something about what it's doing: "no, the other one". */
-  z.strictObject({ do: z.literal('say'), id, words, signed: z.boolean().optional() }),
+  z.strictObject({ do: z.literal('say'), id, words, signed: z.boolean().optional(), seen: Seen }),
   z.strictObject({ do: z.literal('stop'), id }),
   /** Takes back one step, or everything that can be. */
   z.strictObject({ do: z.literal('undo'), id, step: z.string().max(100).optional() }),
@@ -136,6 +158,9 @@ export function becameOf(job: Pick<Job, 'steps'>): string | undefined {
   if (all === 1) return bad ? 'It didn’t work' : 'I’m not sure it worked'
   return [bad && (bad === all ? 'None of it worked' : `${bad} of ${all} didn’t work`), unsure && `I’m not sure about ${unsure === all ? 'any of it' : `${unsure} of ${all}`}`].filter(Boolean).join('. ')
 }
+/** What's being answered right now. The first thing they asked stays its name. */
+export const askedNow = ({ asked, talked }: Pick<Job, 'asked' | 'talked'>) => talked?.at(-1)?.asked ?? asked
+export const saidBefore = ({ talked }: Pick<Job, 'talked'>): Exchange[] => talked?.slice(0, -1) ?? []
 export const canUndo = (job: Pick<Job, 'steps'>) => job.steps.some(({ canUndo: can, stands }) => can && stands === 'done')
 
 const A_YES = ['yes', 'yes please', 'ok', 'okay', 'sure', 'do it', 'go ahead']
@@ -146,8 +171,37 @@ export const saysYes = (said: string, yes = 'Yes') => [bareName(yes), ...A_YES].
 
 const STOP = /^(?:(?:no|please|ok|okay) )*(?:stop|stop it|stop that|cancel|cancel it|cancel that|never ?mind|forget it)(?: (?:now|please))*$/
 const UNDO = /^(?:(?:no|please|ok|okay) )*(?:undo|undo it|undo that|undo this|put it back|put that back|take it back|take that back|go back)(?: (?:now|please))*$/
+/** Asked about an answer. In other words it goes to the one who answered. */
+const FROM = /^(?:(?:and|but|ok|okay|wait) )*(?:how do you know(?: (?:that|this|it))?|how did you know(?: (?:that|this|it))?|where (?:is|was|did) (?:that|this|it|you) (?:from|(?:find|get|read|see|come|hear)(?: (?:that|this|it|from|that from|this from|it from))?)|who (?:says|said) (?:that|this|so)|says who|show (?:me )?(?:the |your )?sources?|what is your source|whats your source)$/
+export const asksWhere = (said: string) => FROM.test(bare(said))
 const bare = (said: string) => said.toLowerCase().replaceAll(/[’']/g, '').replaceAll(/[^\p{L}\p{N} ]/gu, ' ').replaceAll(/\s+/g, ' ').trim()
 export function saidToJob(said: string): 'stop' | 'undo' | undefined {
   const one = bare(said)
   return STOP.test(one) ? 'stop' : UNDO.test(one) ? 'undo' : undefined
+}
+
+/* ---------- where an answer is from ---------- */
+
+/** `isBefore`: nothing was looked up for this one, so it's what the answer before it was from. With nothing in it, it was never looked up. */
+export type From = { links: Link[]; looked: Looked[]; isBefore?: boolean }
+const holds = ({ links = [], looked = [] }: Pick<Exchange, 'links' | 'looked'>) => links.length + looked.length > 0
+const fromIn = ({ links = [], looked = [] }: Pick<Exchange, 'links' | 'looked'>): From => ({ links, looked: links.length ? looked.filter(({ says }) => says !== THE_WEB) : looked })
+/** Nothing when there's no answer yet, or when it's no answer but something that was done. */
+export function fromOf(it: Pick<Exchange, 'says' | 'links' | 'looked' | 'isUnchecked'> & Pick<Job, 'opensFrom'>, before: Exchange[] = []): From | undefined {
+  if (!it.says) return undefined
+  if (holds(it)) return fromIn(it)
+  if (!it.isUnchecked && !it.opensFrom) return undefined
+  const last = before.findLast(holds)
+  return last ? { ...fromIn(last), isBefore: true } : { links: [], looked: [] }
+}
+/** A number or a name in it is worth checking. "You're welcome" isn't. This only decides if it's said without being asked. */
+export const soundsLikeAFact = (says: string) => /\d/.test(says) || /(?<=[\p{L}\p{N},;:] )["“(]?(?!I\b)\p{Lu}/u.test(says)
+/** By name, and each one once: "bbc.com", "your Gmail". */
+export const placesIn = ({ links, looked }: From) => [...new Set([...links.map(({ says }) => says), ...looked.map(({ says, app }) => (app ? `your ${app}` : says.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase())))])]
+const together = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : (all[0] ?? ''))
+/** To be signed, and read. */
+export function saysFrom(from: From): string {
+  if (!from.links.length && !from.looked.length) return 'I didn’t look it up. It’s from what I learned before, so check it if it matters.'
+  const pages = placesIn({ ...from, looked: [] }), others = placesIn({ ...from, links: [] }), read = pages.length ? `I read it on ${together(pages)}` : ''
+  return `${from.isBefore ? 'I didn’t look again. Before, ' : ''}${[read, others.length && `${read ? 'and ' : ''}I looked at ${together(others)}`].filter(Boolean).join(', ')}.`
 }

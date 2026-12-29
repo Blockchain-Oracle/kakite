@@ -321,6 +321,35 @@ test('what it read is gone after a day, also while it waits, and it can still go
   assert.equal((await row(other.id)).readOthers, true)
 })
 
+test('a talk keeps every question with its answer, and goes on after all it read is gone', async () => {
+  const { thinks, heard } = pretend(TASKS), { mine, id } = await asks('Any mail?')
+  thinks.push(() => [call('mail_read', {}, 'first')], () => [says('Daniel wrote.')])
+  const first = await over(id)
+  assert.deepEqual([first.shows.looked, first.shows.isUnchecked], [[{ says: 'mail_read', app: 'mail', logo: 'mail' }], undefined])
+  // Nothing was looked up for this one, and it says so.
+  thinks.push(() => [says('He is 34.')])
+  await mine.do({ do: 'say', id, words: 'How old is he?', seen: 40 })
+  const now = await over(id)
+  assert.deepEqual(now.talked.map(({ asked, says: said }) => [asked, said]), [['Any mail?', 'Daniel wrote.'], ['How old is he?', undefined]])
+  assert.deepEqual([now.asked, now.shows.says, now.shows.isUnchecked, now.shows.looked], ['Any mail?', 'He is 34.', true, undefined])
+  assert.match(JSON.stringify(heard.at(-1)!.input), /about 40 percent/)
+  await db().update(jobs).set({ stoodAt: new Date(Date.now() - 25 * 3_600_000) }).where(eq(jobs.id, id))
+  await forgetWhatWasRead()
+  thinks.push(() => [says('In May.')])
+  await mine.do({ do: 'say', id, words: 'And his birthday?' })
+  const last = await over(id)
+  assert.deepEqual(heard.at(-1)!.input.slice(1).map(({ content }) => content), ['Any mail?', 'Daniel wrote.', 'How old is he?', 'He is 34.', 'And his birthday?'])
+  assert.deepEqual([last.talked.length, last.readOthers, last.talked[0]!.looked?.length], [3, true, 1])
+  // From somewhere else, by its name. It lands in there, and what's deleted is gone with every answer.
+  const again = await asks('Go on about Daniel', {}, Promise.resolve({ id: first.owner, guest: false }))
+  thinks.push(() => [call('go_on_in', { id })], () => [says('Gladly.')])
+  await until(id, ({ shows }) => shows.says === 'Gladly.')
+  assert.deepEqual([(await row(again.id)).shows.movedTo, (await row(id)).talked.at(-1)!.asked], [id, 'Go on about Daniel'])
+  await mine.do({ do: 'drop', id })
+  const gone = await row(id)
+  assert.deepEqual([gone.talked, gone.heard, gone.shows, gone.asked], [[], [], {}, ''])
+})
+
 test('five at once are five, also when they go on from before', async () => {
   pretend(TASKS)
   const { mine, id, owner } = await asks('One')

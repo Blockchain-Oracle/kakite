@@ -38,7 +38,7 @@ import { SharedLine, SharedOpen } from './shared.tsx'
 
 export function Library() {
   const { inside: [id, shows] } = useWhere()
-  const { cards, jobs, files } = useThings(), file = files.find((one) => one.id === id), card = cards.find((one) => one.id === id), job = jobs.find((one) => one.id === id)
+  const { cards, jobOf, files } = useThings(), file = files.find((one) => one.id === id), card = cards.find((one) => one.id === id), job = jobOf(id)
   const link = useShared().find((one) => one.id === id)
   if (link) return <SharedOpen key={link.id} shared={link} />
   if (file) return <MadeOpen key={file.id} file={file} shows={shows} from="library" />
@@ -66,7 +66,7 @@ function All() {
     ...things.filter(({ words, body: { to } }) => isIt(words, to)).map((thing) => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })),
     ...sent.filter((card) => isIt(card.words, titleOf(card), card.about, card.app)).map((card) => ({ at: card.stoodAt, line: <CardLine key={card.id} card={card} in="library" /> })),
     ...made.filter((file) => isIt(file.name, file.asked, whatIs(file.kind), 'Kakite')).map((file) => ({ at: file.madeAt, line: <MadeLine key={file.id} file={file} all={files} /> })),
-    ...asked.filter((job) => isIt(job.asked, job.says, ...didOf(job).flatMap(({ says, app }) => [says, app]))).map((job) => ({ at: job.stoodAt, line: <JobLine key={job.id} job={job} in="library" /> })),
+    ...asked.filter((job) => isIt(job.asked, job.says, ...(job.talked ?? []).flatMap(({ asked: also, says }) => [also, says]), ...didOf(job).flatMap(({ says, app }) => [says, app]))).map((job) => ({ at: job.stoodAt, line: <JobLine key={job.id} job={job} in="library" /> })),
     ...links.filter(({ words }) => isIt(words, 'Signed link')).map((link) => ({ at: link.madeAt, line: <SharedLine key={link.id} shared={link} /> })),
   ].toSorted((a, b) => b.at.localeCompare(a.at))
   const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !sent.length && !asked.length && !made.length && !links.length && !jobs.some(isOpen)

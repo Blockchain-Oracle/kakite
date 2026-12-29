@@ -35,15 +35,25 @@ function empty(shape) {
   if (type === 'object') return Object.fromEntries(Object.entries(shape.properties ?? {}).map(([name, one]) => [name, empty(one)]))
   return { array: [], string: '', boolean: false, integer: 0, number: 0 }[type] ?? null
 }
+const said = (content) => (typeof content === 'string' ? content : content?.find?.(({ type }) => type === 'input_text')?.text)
+const handMade = (output) => ({ status: 200, type: 'application/json', body: JSON.stringify({ status: 'completed', usage: { input_tokens: 0, output_tokens: 0 }, output }) })
+/** A job goes on in rounds: each one is what the brain gives back, and the next comes when everything it called for has been answered. `ends` is how their newest words end, and `has` what was said before that. */
+function roundByHand({ input, tools }) {
+  if (!tools || !Array.isArray(input)) return
+  const at = input.findLastIndex(({ role }) => role === 'user'), words = said(input[at]?.content), found = words && (read(BY_HAND) ?? []).findLast((one) => one.name === 'job' && words.endsWith(one.ends) && (!one.has || JSON.stringify(input.filter(({ role }) => role)).includes(one.has)))
+  let left = input.slice(at + 1).filter(({ type }) => type === 'function_call').length
+  const round = found?.rounds.find((output) => { if (!left) return true; left -= output.filter(({ type }) => type === 'function_call').length; return false })
+  return round && handMade(round.map((one) => (one.type === 'function_call' ? { ...one, call_id: `call_${mark([at, one])}` } : one)))
+}
 /** Written by hand, or found again in old notes: `ends` is how the question ends, `answer` is as much of it as is known. */
 function byHand(body) {
-  const { name, schema } = body?.text?.format ?? {}, last = body?.input?.at?.(-1)?.content, words = typeof last === 'string' ? last : last?.find?.(({ type }) => type === 'input_text')?.text
-  if (!schema || !words) return
+  const { name, schema } = body?.text?.format ?? {}, words = said(body?.input?.at?.(-1)?.content)
+  if (!schema) return body && roundByHand(body)
+  if (!words) return
   const found = (read(BY_HAND) ?? []).filter((one) => one.name === name && words.endsWith(one.ends) && Object.entries(one.answer).every(([field, is]) => { const its = schema.properties[field]; return its && (!its.enum || its.enum.includes(is)) }))
     .toSorted((a, b) => b.ends.length - a.ends.length)[0]
   if (!found) return
-  const text = JSON.stringify({ ...empty(schema), ...found.answer })
-  return { status: 200, type: 'application/json', body: JSON.stringify({ status: 'completed', usage: { input_tokens: 0, output_tokens: 0 }, output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] }] }) }
+  return handMade([{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: JSON.stringify({ ...empty(schema), ...found.answer }) }] }])
 }
 
 const asAnswer = ({ status, type, body, base64 }, how) => new Response(base64 ? Buffer.from(base64, 'base64') : body, { status, headers: { 'content-type': type, 'x-kept': how } })

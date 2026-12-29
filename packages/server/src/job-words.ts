@@ -209,12 +209,13 @@ export function detailsOf(args: Record<string, unknown>, shown: string[], zone: 
 }
 
 type Said = { type?: string; content?: { type?: string; text?: string; annotations?: { type?: string; url?: string; title?: string }[] }[] }
+const LONGEST_TITLE = 160
 /** Its last words, without the marks of a document, and the pages it took them from. */
 export function answerIn(output: Said[]): { says: string; links: Link[] } {
   const parts = output.filter(({ type }) => type === 'message').flatMap(({ content = [] }) => content)
   const says = parts.map(({ text = '' }) => text).join('\n')
     .replaceAll(/\s*\(\[[^\]]*\]\([^)]*\)(?:[;,]? *\[[^\]]*\]\([^)]*\))*\)/g, '').replaceAll(/\[([^\]]+)\]\((?:https?:)[^)]*\)/g, '$1').replaceAll(/\*\*|__|`/g, '').replaceAll(/^#+ /gm, '').trim()
-  const links = parts.flatMap(({ annotations = [] }) => annotations).flatMap(({ type, url }) => (type === 'url_citation' && url?.startsWith('https://') ? [{ says: new URL(url).hostname.replace(/^www\./, ''), to: withoutTraces(url) }] : []))
+  const links = parts.flatMap(({ annotations = [] }) => annotations).flatMap(({ type, url, title }) => (type === 'url_citation' && url?.startsWith('https://') ? [{ says: new URL(url).hostname.replace(/^www\./, ''), to: withoutTraces(url), ...(title?.trim() && { name: title.trim().slice(0, LONGEST_TITLE) }) }] : []))
   return { says, links: links.filter(({ to }, i) => links.findIndex((one) => one.to === to) === i).slice(0, 4) }
 }
 /** The pages that a search itself named. The clever part can't make these up. */

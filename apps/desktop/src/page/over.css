@@ -99,6 +99,8 @@ body { user-select: none; }
 /* a job, or a card that waits for a yes: the same as in Kakite's own window, hung from here */
 .lid .reply { position: relative; width: 430px; }
 .lid .head { display: none; }
+/* A part of the settings is long, and the camera stays in sight under it. */
+.lid .part-here { max-height: 380px; overflow-y: auto; }
 /* It scrolls, so what stands at its very edge needs a little room, or a line round it is cut off. */
 .lid .letter { max-height: 528px; overflow-y: auto; margin: -4px; padding: 4px; background: none; box-shadow: none; border-radius: 0; }
 /* While somebody signs, nothing else moves. */

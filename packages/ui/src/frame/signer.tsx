@@ -113,9 +113,12 @@ export function useSigns() {
   /** Something will be answered, and that takes a moment to think about. Until then the line is there. */
   const soon = () => { const { signer, answers } = waysNow(client); if (answers !== 'words') getPlace(lineServer(client), signer) }
 
+  /** What they stopped with what they've just said, and how much of it had been signed by then, in percent. */
+  const cut = useRef<{ of: string; seen: number }>(undefined), seen = (words: string | undefined) => (cut.current?.of === words ? cut.current?.seen : undefined)
   /** Says whether it was for whoever is signing. Anything else begins something new, and then they've finished. */
   const heard = (words: string) => {
     const it = now.current, what = saidToSigner(words)
+    cut.current = it?.signer && !it.isOwn && !['done', 'words'].includes(it.signer.now.phase) ? { of: it.of, seen: Math.round((100 * it.signer.now.at) / it.signer.parts.length) } : undefined
     if (!it) return false
     if (it.link?.is === 'asks' && saysYes(words)) { void makeLink(false); return true }
     if (it.link && what === 'stop') { setLink(undefined); return true }
@@ -134,7 +137,7 @@ export function useSigns() {
   }
   /** Their hands are up, or they've begun to type. Nobody goes on talking then. */
   const holdOn = () => { now.current?.signer?.wait() }
-  return { shown, signTo, own, wants, soon, close, heard, holdOn, askLink, makeLink, noLink: () => setLink(undefined) }
+  return { shown, signTo, own, wants, soon, close, heard, seen, holdOn, askLink, makeLink, noLink: () => setLink(undefined) }
 }
 
 /** What would go out isn't what they saw signed any more. */

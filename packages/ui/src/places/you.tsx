@@ -44,6 +44,7 @@ const GROUPS: [string, Part[]][] = [
   ]],
 ]
 const PARTS = GROUPS.flatMap(([, parts]) => parts)
+export const partOf = (id: string) => PARTS.find((one) => one.id === id && (one.isHere?.() ?? true))
 /** Pages one step further in, by the part they belong to. */
 const FURTHER: Record<string, { name: string; page: ReactNode }> = { 'camera/phone': { name: 'Your phone as the camera', page: <PhoneCamera /> } }
 /** On a computer something is always open beside the list. */
@@ -51,7 +52,7 @@ const OPENS_FIRST = 'account'
 
 export function You() {
   const { inside } = useWhere(), [id = OPENS_FIRST] = inside, isIn = inside.length > 0
-  const part = PARTS.find((one) => one.id === id && (one.isHere?.() ?? true)), further = inside.length > 1, open = further ? FURTHER[inside.join('/')] : part
+  const part = partOf(id), further = inside.length > 1, open = further ? FURTHER[inside.join('/')] : part
   return (
     <div className="you">
       <nav className="groups" aria-label="You" data-hidden={isIn ? '' : undefined}>
