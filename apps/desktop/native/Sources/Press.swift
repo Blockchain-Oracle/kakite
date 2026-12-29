@@ -94,6 +94,7 @@ func beginUsing(_ never: Never) -> Begun { Begun(can: wakes(never), isBrowser: l
 private func wakes(_ never: Never) -> Bool {
   line.sync {
     filled = []
+    nevers = never
     guard let held, let window = held.window else { return false }
     guard leftOut(held, by: never) == nil, !takesPresses(window, by: never) else { return true }
     if read(AXUIElementCreateApplication(held.app), "AXEnhancedUserInterface") as? Bool != true { isRead(held.app, true); woken.insert(held.app) }
@@ -148,6 +149,8 @@ func showPiece(_ spot: Spots) -> Acted {
 /* ---- words into a box ---- */
 
 /// Where they went in since this began, to look at once more before anything is pressed. Only touched on `line`.
+/// What's never looked at, as they had set it when this began.
+private nonisolated(unsafe) var nevers: Never?
 /// `beside`: what stood next to that box before.
 private nonisolated(unsafe) var filled: [(box: AXUIElement, words: String, beside: [String]?)] = []
 /// Names we looked for, and where. Only those may be taken out again: anything else in a box is theirs.
@@ -202,7 +205,15 @@ func fill(_ spot: Spots) -> Acted {
     if let box { line.sync { if spot.isFind == true { looked = looked.suffix(mostHeld) + [(box, words)] } else { filled.append((box, words, stood)) } } }
     return .did
   case .password: return .password
-  default: return .notIn
+  default:
+    // Some apps make a name of an address the moment it comes in. Then the box is empty, and it stands beside it.
+    let isBeside = line.sync { () -> Bool in
+      guard spot.isFind != true, let box, let nevers, let window = seenIn?.window, bare(inside(box).text ?? "").isEmpty, let all = KakiteMac.words(in: window, by: nevers) else { return false }
+      guard more(beside(box, among: all), than: stood).contains(where: { bare($0).contains(bare(words)) }) else { return false }
+      filled.append((box, words, stood))
+      return true
+    }
+    return isBeside ? .did : .notIn
   }
 }
 
@@ -365,8 +376,11 @@ func holdReady(_ asked: ToHold) -> Holding {
     }
     let stood = written.filter(\.isSmall).prefix(mostBoxes), theirs = stood.filter { !isOurs($0.box, $0.words) }, cursor = part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(place.app))
     let goes = !filled.isEmpty ? nil : asked.isKey ? stood.first { isSame($0.box, one) } : theirs.first { isSame($0.box, cursor) } ?? (theirs.count == 1 ? theirs.first : nil)
+    // A name can become another one, "Sam Cole". The message itself never does: gone from its box, with "typing…" beside it, it was sent or taken out.
+    let message = filled.map(\.words.count).max()
     let boxes = (goes.map { [(box: $0.box, words: $0.words, beside: nil)] } ?? filled).map { one -> (box: AXUIElement, words: String, now: String, became: [String]) in
-      let now = inside(one.box).text?.trimmed ?? "", became = now.isEmpty ? one.beside.map { more(beside(one.box, among: all), than: $0) } ?? [] : []
+      let now = inside(one.box).text?.trimmed ?? "", its = now.isEmpty ? one.beside.map { more(beside(one.box, among: all), than: $0) } ?? [] : []
+      let became = one.words.count < message ?? 0 || its.contains { bare($0).contains(bare(one.words)) } ? its : []
       return (one.box, one.words, bare(now) == bare(one.words) || !became.isEmpty ? now : one.words, became)
     }
     // Then the card says what's really in there.
