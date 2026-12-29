@@ -91,7 +91,7 @@ export type Asked = {
   saveDrawing: (png: ArrayBuffer) => void
   showDrawing: () => void
   /** What it just didn't look at isn't a bank after all, or they want it anyway. */
-  lookAnyway: () => void
+  lookAnyway: (how: 'once' | 'always') => void
   sees: () => MaySee
   setSees: (change: Partial<MaySee>) => MaySee
   addNever: () => MaySee
@@ -120,6 +120,8 @@ export type Asked = {
   /** A newer Kakite is here, and goes in the next time it starts. */
   newKakite: () => string | null
   startAgain: () => void
+  /** They're signing in Kakite's own window, or something of theirs is being written there. */
+  busy: (is: boolean) => void
   /** After it updated itself, until they've seen it. */
   whatsNew: () => { says: string; to: string } | null
   knowsWhatsNew: () => void

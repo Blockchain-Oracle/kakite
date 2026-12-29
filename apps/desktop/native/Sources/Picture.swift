@@ -54,7 +54,7 @@ func picture(_ asked: PictureOf) -> Pictured {
     // Nobody can say what page that is. Then they show it themselves.
   }
   guard asked.picks else { return Pictured(why: "picture") }
-  guard let filter = picked() else { return Pictured(why: "closed") }
+  guard let filter = picked(never: asked.never) else { return Pictured(why: "closed") }
   return Pictured(picture: shot(filter, filter.contentRect, title: nil, asked), why: "nothing", isPicked: true)
 }
 
@@ -77,15 +77,17 @@ private final class Picks: NSObject, SCContentSharingPickerObserver, @unchecked 
   func contentSharingPickerStartDidFailWithError(_ error: any Error) { found.put(Carried(it: nil)) }
 }
 
-private func picked() -> SCContentFilter? {
+/// The apps Kakite never looks at aren't in the list either. A page in their browser is: they see it, and choose to show it.
+private func picked(never: Never?) -> SCContentFilter? {
   let picks = Picks()
   onMain {
     let picker = SCContentSharingPicker.shared
     var only = SCContentSharingPickerConfiguration()
     only.allowedPickerModes = .singleWindow
     only.allowsChangingSelectedContent = false
+    let leftOut = never.map { never in NSWorkspace.shared.runningApplications.filter { KakiteMac.leftOut(app: $0.processIdentifier, by: never) != nil }.compactMap(\.bundleIdentifier) } ?? []
     // Kakite itself isn't what they mean.
-    only.excludedBundleIDs = [Bundle.main.bundleIdentifier].compactMap { $0 }
+    only.excludedBundleIDs = [Bundle.main.bundleIdentifier].compactMap { $0 } + leftOut
     picker.defaultConfiguration = only
     picker.add(picks)
     picker.isActive = true

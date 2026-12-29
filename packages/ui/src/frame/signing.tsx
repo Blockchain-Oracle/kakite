@@ -43,14 +43,22 @@ export function Signing(props: Props) {
   // It's big the first time, so it starts on its way while they're still reading or saying yes.
   useEffect(() => { void getHandFinder() }, [])
   if (!yes) return <FirstTime {...props} />
-  if (isUsedUp(left)) return <UsedUp until={left?.until} type={props.type} />
+  if (isUsedUp(left)) return <UsedUp until={left?.until} type={props.type} close={props.close} />
   return <Watching key={turns} {...props} again={() => setTurns(turns + 1)} />
 }
 
-function FirstTime({ type }: Props) {
+/** Before there's a camera, Escape goes back too. */
+function useEscape(back: () => void) {
+  const pressed = useEffectEvent((press: KeyboardEvent) => { if (press.key !== 'Escape' || press.defaultPrevented) return; press.preventDefault(); back() })
+  useEffect(() => { const keys = (press: KeyboardEvent) => pressed(press); document.addEventListener('keydown', keys); return () => document.removeEventListener('keydown', keys) }, [])
+}
+
+function FirstTime({ type, close }: Props) {
   const [all, setAll] = useState(false)
+  // What it opened closes first, by itself.
+  useEscape(() => { if (!all) close() })
   return (
-    <Reply more={
+    <Reply done={close} more={
       <>
         <p className="fine">Sign-Speak reads your video, and may keep a copy to learn from. <button type="button" className="link" onClick={() => setAll(true)}>All of it</button></p>
         <p className="fine">American Sign Language, 13 and up.</p>
@@ -64,9 +72,10 @@ function FirstTime({ type }: Props) {
   )
 }
 
-function UsedUp({ until, type }: { until: string | undefined; type: () => void }) {
+function UsedUp({ until, type, close }: { until: string | undefined; type: () => void; close: () => void }) {
+  useEscape(close)
   return (
-    <Reply more={
+    <Reply done={close} more={
       <>
         <p className="fine">Typing still does everything.</p>
         <div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>
@@ -142,9 +151,9 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
     return () => document.removeEventListener('keydown', keys)
   }, [turn])
 
-  if (phase === 'failed') return <NoCamera now={now} again={again} type={type} />
+  if (phase === 'failed') return <NoCamera now={now} again={again} type={type} close={close} />
   if (isIdle) return null
-  if (phase === 'nothing') return <Nothing again={again} type={type} />
+  if (phase === 'nothing') return <Nothing again={again} type={type} close={close} />
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
   if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
   const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && (!now.help || now.help === 'no-hands')
@@ -203,12 +212,12 @@ function Stopped({ now, goOn }: { now: TurnNow; goOn: () => void }) {
   )
 }
 
-function Nothing({ again, type }: { again: () => void; type: () => void }) {
+function Nothing({ again, type, close }: { again: () => void; type: () => void; close: () => void }) {
   const [misses, setMisses] = useMisses()
   const enough = misses + 1 >= MISSES_BEFORE_TYPING
   const more = <button key="again" type="button" className={enough ? 'dark' : 'dark white'} onClick={() => { setMisses(misses + 1); again() }}>Again</button>
   const typing = <button key="type" type="button" className={enough ? 'dark white' : 'dark'} onClick={() => { setMisses(0); type() }}>Type</button>
-  return <Reply more={<div className="gap">{enough ? [typing, more] : [more, typing]}</div>}>I didn’t see any signing</Reply>
+  return <Reply done={close} more={<div className="gap">{enough ? [typing, more] : [more, typing]}</div>}>I didn’t see any signing</Reply>
 }
 /** Counted over all the turns on this page, because a second miss is often a new turn. */
 let missed = 0
@@ -221,7 +230,7 @@ function useOtherCamera() {
   return others[0]
 }
 
-function NoCamera({ now: { fault }, again, type }: { now: TurnNow; again: () => void; type: () => void }) {
+function NoCamera({ now: { fault }, again, type, close }: { now: TurnNow; again: () => void; type: () => void; close: () => void }) {
   const [shown, setShown] = useState(false), { openCameraSwitch: openSwitch } = device()
   const other = useOtherCamera()
   const typing = <button type="button" className="dark" onClick={type}>Type</button>
@@ -235,10 +244,10 @@ function NoCamera({ now: { fault }, again, type }: { now: TurnNow; again: () => 
     navigator.permissions?.query({ name: 'camera' as PermissionName }).then((found) => { state = found; found.addEventListener('change', changed) }, () => {})
     return () => state?.removeEventListener('change', changed)
   }, [code])
-  if (code === 'your-day-used' || code === 'hours-used') return <UsedUp until={undefined} type={type} />
-  if (code === 'cant-film') return <Reply more={<div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>}>{says}</Reply>
+  if (code === 'your-day-used' || code === 'hours-used') return <UsedUp until={undefined} type={type} close={close} />
+  if (code === 'cant-film') return <Reply done={close} more={<div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>}>{says}</Reply>
   return (
-    <Reply more={<>
+    <Reply done={close} more={<>
       {shown && <p className="fine">{openSwitch ? 'Switch Kakite on in that list.' : 'Press the sign beside the address, at the top, and switch the camera on.'}</p>}
       <div className="gap">
         {code === 'camera-off' && !shown ? <button type="button" className="dark white" onClick={() => { setShown(true); openSwitch?.() }}>Show me the switch</button> : <button type="button" className="dark white" onClick={again}>Try again</button>}
@@ -274,7 +283,7 @@ function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; 
   const words = film?.words
   const take = useEffectEvent(async (read: string) => { if (id) await dropFilm(client, id); if (read) got(read) })
   useEffect(() => { if (words !== undefined) void take(words) }, [words])
-  if (words === '') return <Nothing again={again} type={type} />
+  if (words === '') return <Nothing again={again} type={type} close={close} />
   if (film?.why) return <KeptUnread film={film} signAgain={again} type={type} />
   return (
     <>

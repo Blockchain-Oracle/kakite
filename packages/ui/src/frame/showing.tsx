@@ -2,7 +2,7 @@
 import { inList, type Box, type Mark, type Placed, type Sees } from '@kakite/core/seeing'
 import type { ToWrite, Written } from '@kakite/core/writing'
 import { X } from 'lucide-react'
-import { createContext, use, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { createContext, use, useEffect, useEffectEvent, useRef, useState, type TouchEvent } from 'react'
 import { fromFile, fromWindow, pictureIn, type Given } from '../data/picture.ts'
 import { device } from '../data/this-device.ts'
 import { toldOnce } from '../data/told.ts'
@@ -108,15 +108,20 @@ const TOO_SMALL = 0.8
 /** With nothing marked, only when it would be no more than a stamp. Then its top is there. */
 const A_STAMP = 0.5
 
-/** How big it is and where, in a room of this size. */
-function fitted({ width, height }: Given, marks: Mark[], room: { wide: number; high: number }) {
+/** How big it is and where, in a room of this size. `whole`: they want to see all of it. */
+function fitted({ width, height }: Given, marks: Mark[], room: { wide: number; high: number }, isWhole: boolean) {
   const whole = Math.min(room.wide, width), all = Math.min(whole, (room.high * width) / height), boxes = marks.flatMap(({ box }) => (box ? [box] : []))
-  const isClose = all < whole * (boxes.length ? TOO_SMALL : A_STAMP), wide = isClose ? whole : all, one = width / wide, high = height / one
-  if (!isClose) return { wide, one, top: (room.high - high) / 2 }
-  if (!boxes.length) return { wide, one, top: 0 }
+  const canBeClose = all < whole * (boxes.length ? TOO_SMALL : A_STAMP), isClose = canBeClose && !isWhole, wide = isClose ? whole : all, one = width / wide, high = height / one
+  /** So far up it can be moved. */
+  const end = Math.min(0, room.high - high)
+  if (!isClose) return { wide, one, canBeClose, top: (room.high - high) / 2, end: undefined }
+  if (!boxes.length) return { wide, one, canBeClose, top: 0, end }
   const middle = (Math.min(...boxes.map(([, y]) => y)) + Math.max(...boxes.map(([, y, , h]) => y + h))) / 2 / one
-  return { wide, one, top: Math.min(0, Math.max(room.high - high, room.high / 2 - middle)) }
+  return { wide, one, canBeClose, top: Math.min(0, Math.max(end, room.high / 2 - middle)), end }
 }
+const between = (least: number, now: number, most: number) => Math.min(most, Math.max(least, now))
+/** How high two fingers are, and nothing for one. */
+const middleOf = ({ touches }: TouchEvent) => (touches.length > 1 ? (touches[0]!.clientY + touches[1]!.clientY) / 2 : undefined)
 
 export function Shown() {
   const { now: { given, marks, round }, isLooking, close, pointAt, sized } = usePicture()
@@ -127,7 +132,16 @@ export function Shown() {
     look.observe(inside.current)
     return () => look.disconnect()
   }, [])
-  const { wide, one, top } = given && room ? fitted(given, marks, room) : { wide: 0, one: 1, top: 0 }
+  const [isWhole, setIsWhole] = useState(false), [moved, setMoved] = useState<{ marks: Mark[]; by: number }>(), [isMoving, setIsMoving] = useState(false)
+  const { wide, one, top: usual, end, canBeClose } = given && room ? fitted(given, marks, room, isWhole) : { wide: 0, one: 1, top: 0, end: undefined, canBeClose: false }
+  // A new drawing brings them to where that is.
+  const top = end === undefined || moved?.marks !== marks ? usual : between(end, moved.by, 0)
+  const move = (by: number) => { if (end !== undefined) setMoved({ marks, by: between(end, top + by, 0) }) }
+  // One finger draws, so two of them move it. A mouse has its wheel.
+  const from = useRef<number>(undefined)
+  // Until both are lifted: one that stays a moment longer isn't drawing.
+  const fingers = (touch: TouchEvent) => { from.current = middleOf(touch); setIsMoving((was) => touch.touches.length > (was ? 0 : 1)) }
+  const go = (touch: TouchEvent) => { const at = middleOf(touch); if (at === undefined || from.current === undefined) return; move(at - from.current); from.current = at }
   const lines = one * Math.min(1, Math.max(THINNEST, wide / FULL_LINES))
   const measured = useEffectEvent(sized)
   useEffect(() => measured(lines), [lines])
@@ -135,13 +149,16 @@ export function Shown() {
   const { picture, width, height, ink } = given, drawn = marks.map(placed)
   return (
     <section className="shown" aria-label="Your picture">
-      <button type="button" className="btn plain round" aria-label="Put the picture away" onClick={close}><X size={20} aria-hidden /></button>
-      <div className="shown-room" ref={inside}>
-        <div className="shown-in" data-looks={isLooking || undefined} style={{ width: wide, height: height / one, translate: `0 ${top}px` }}>
+      <div className="shown-top">
+        <button type="button" className="btn plain round" aria-label="Put the picture away" onClick={close}><X size={20} aria-hidden /></button>
+        {canBeClose && <button type="button" className="btn plain" onClick={() => setIsWhole(!isWhole)}>{isWhole ? 'Closer' : 'Show all'}</button>}
+      </div>
+      <div className="shown-room" ref={inside} data-moves={end === undefined ? undefined : ''} onWheel={(turned) => { if (!turned.ctrlKey) move(-turned.deltaY) }} onTouchStart={fingers} onTouchMove={go} onTouchEnd={fingers} onTouchCancel={fingers}>
+        <div className="shown-in" data-looks={isLooking || undefined} data-moving={isMoving || (moved && moved.marks === marks) || undefined} style={{ width: wide, height: height / one, translate: `0 ${top}px` }}>
           <img src={picture} alt="" draggable={false} />
           {drawn.length > 0 && <Drawn key={JSON.stringify(drawn)} marks={drawn} width={width} height={height} one={lines} ink={ink} />}
           {!drawn.length && round && <div data-still=""><Drawn marks={[{ how: 'pen', path: round.path }]} width={width} height={height} one={lines} /></div>}
-          <Pad key={round?.path} width={width} height={height} one={one} drew={pointAt} />
+          <Pad key={round?.path} width={width} height={height} one={one} drew={pointAt} isOff={isMoving} />
         </div>
       </div>
       {tip && !round && <p className="tip">Draw round something, and “this” means that.</p>}
@@ -152,7 +169,7 @@ export function Shown() {
 /** Where it lands when they let go. */
 export const DropHere = () => <div className="drop-here"><p>Let go, and I’ll look at it</p></div>
 
-/** Saves it where this device keeps pictures. False when a finger has to press for it first. */
+/** Saves it where this device keeps pictures. False when a finger has to press for it first, or when they closed the list without saving. */
 export async function savePicture(picture: Blob, isPressed: boolean): Promise<boolean> {
   const { savePicture: save } = device(), name = `Kakite ${new Date().toLocaleString('sv').replaceAll(':', '.')}.png`
   if (save) { await save(await picture.arrayBuffer()); return true }
@@ -160,8 +177,7 @@ export async function savePicture(picture: Blob, isPressed: boolean): Promise<bo
   // On a phone that's the list where "Save to Photos" is.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     if (!isPressed) return false
-    await navigator.share({ files: [file] }).catch(() => {})
-    return true
+    return navigator.share({ files: [file] }).then(() => true, () => false)
   }
   const address = URL.createObjectURL(file)
   Object.assign(document.createElement('a'), { href: address, download: name }).click()

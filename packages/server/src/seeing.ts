@@ -38,11 +38,11 @@ export const ROOM_TO_DRAW = 6_000
 const round = (all: readonly number[]) => all.map(Math.round).join(' ')
 export const quoted = (words: string) => JSON.stringify(words)
 
-/** Every piece on a line of its own, with its number, place and words. `hide` keeps their saved texts out of it. */
-export function described(sees: Sees, hide: (words: string) => string) {
-  const { width, height, title } = sees, size = `${Math.round(width)} wide, ${Math.round(height)} high`, called = title ? `, called ${quoted(hide(title))}` : ''
+/** Every piece on a line of its own, with its number, place and words. Their saved texts are out of it by now. */
+export function described(sees: Sees) {
+  const { width, height, title } = sees, size = `${Math.round(width)} wide, ${Math.round(height)} high`, called = title ? `, called ${quoted(title)}` : ''
   if ('picture' in sees) return `Their screen, as a picture, ${size}${called}.\n${sees.points ? `They ${sees.points.by === 'pen' ? 'drew round' : 'point at'} this part of it: ${round(sees.points.box)}\n` : ''}`
-  const lines = sees.pieces.map(({ words, is, now, at }, i) => `${i} ${at ? `[${round(at)}]` : '[not in view]'}${is ? ` ${is}` : ''} ${quoted(hide(words))}${now === undefined ? '' : now ? ` has ${quoted(hide(now))}` : ' is empty'}`)
+  const lines = sees.pieces.map(({ words, is, now, at }, i) => `${i} ${at ? `[${round(at)}]` : '[not in view]'}${is ? ` ${is}` : ''} ${quoted(words)}${now === undefined ? '' : now ? ` has ${quoted(now)}` : ' is empty'}`)
   const points = sees.points && `${sees.points.by === 'pen' ? 'They drew round' : 'Their mouse is on'}: ${sees.points.pieces.join(', ')}\n`
   return `Their screen: a window ${size}${called}. Each piece has its number, its place as [x y width height], what it is, and its words.\n${lines.join('\n')}\n${sees.isCut ? 'There was more than fits here.\n' : ''}${points ?? ''}`
 }

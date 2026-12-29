@@ -6,11 +6,11 @@ import { Globe } from 'lucide-react'
 import { createContext, use, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { asFault, Fault } from '@kakite/core/faults'
 import { askAgain, forgetHere, sendCode, signInWith, signInWithCode, signInWithPass, signOut, useMe } from '../data/me.ts'
-import { lookAgain, useKind } from '../data/things.ts'
+import { lookAgain, useThings } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
 import { Button } from '../parts/button.tsx'
 import { typeHere, useComeBack } from '../parts/focus.ts'
-import { ThingLine } from '../parts/thing.tsx'
+import { AnyLine } from '../parts/thing.tsx'
 import { Apple, Google } from '../parts/logos.tsx'
 import { useNote } from './note.tsx'
 
@@ -85,7 +85,9 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
   // Google and Apple only sign people in on a page in a real browser, so an app sends them there.
   const ways = device().app === 'web' ? me?.ways : undefined, there = device().throughBrowser
   const [isThere, setIsThere] = useState(false)
-  const { things } = useKind('note')
+  // All of it comes along, and a saved address may be somebody else's. So the newest of each kind is shown first.
+  const { things: all } = useThings(), nth = (i: number) => all.slice(0, i).filter(({ kind }) => kind === all[i]!.kind).length
+  const things = all.map((thing, i) => ({ thing, nth: nth(i) })).toSorted((a, b) => a.nth - b.nth).map(({ thing }) => thing), more = things.length - SHOWN
   const { busy, wrong, run } = useWork()
   const [sure, setSure] = useState(false)
   const made = things.length > 0
@@ -96,7 +98,7 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
     <div className={made ? 'two' : 'two alone'}>
       <section>
         <Dialog.Title render={(props) => <h1 {...props}>{props.children}</h1>}>{made ? 'These are yours. Take them with you.' : 'Sign in'}</Dialog.Title>
-        {made && <div className="list">{things.slice(0, SHOWN).map((thing) => <ThingLine key={thing.id} thing={thing} still />)}</div>}
+        {made && <div className="list">{things.slice(0, SHOWN).map((thing) => <AnyLine key={thing.id} thing={thing} />)}{more > 0 && <p className="soft">And {more} more.</p>}</div>}
         {made && !sure && <p className="soft">Or they stay here for {GUEST_STAYS_DAYS} days. <button type="button" className="link" onClick={() => setSure(true)}>These aren’t mine</button></p>}
         {made && sure && (
           <>

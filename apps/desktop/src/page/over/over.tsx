@@ -16,12 +16,12 @@ import type { Answer, Line, Now } from './now.ts'
 import { useOver } from './use-over.ts'
 
 /** Long enough to read, and to reach for a button. */
-const READ_IT_MS = 2_600, PRESS_IT_MS = 9_000
+const READ_IT_MS = 2_600, PRESS_IT_MS = 9_000, A_LETTER_MS = 70
 /** Then they've walked away. The words are in the Library. */
 const WAITS_MS = 60_000
 
 export function Over() {
-  const { now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, show, here, type } = useOver()
+  const { now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type } = useOver()
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
   const drawn = onGlass === 'drawing' ? clearGlass : undefined
   // Under an answer about it, it's clear already.
@@ -42,7 +42,7 @@ export function Over() {
         </>
       )}
       {now.is === 'answer' && <><Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} /><div className="to-type"><button type="button" onClick={() => type(now)}>Ask me more</button></div></>}
-      {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
+      {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} answer={now.about && (() => answerInstead(now.made, now.asked, now.about!))} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
       {now.is === 'writing' && <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line lit">{now.words}</span>{now.looksAt && <span className="looks"><Eye size={18} aria-hidden />Looking at {now.looksAt}</span>}</p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
       {now.is === 'waits' && <Waits words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : putWaiting} away={() => away()} />}
@@ -76,7 +76,7 @@ const IN_A_ROW = 52
 const MARKS = { done: Check, lock: LockKeyhole }
 
 function OneLine({ says, mark, acts = [], next, stays, isStill }: Line & { isStill?: boolean }) {
-  const hold = usePasses(stays ? PRESS_IT_MS : READ_IT_MS, isStill ? () => {} : next), Mark = mark && MARKS[mark], isTall = [says, ...acts.map((act) => act.says)].join('').length > IN_A_ROW
+  const hold = usePasses(Math.max(stays ? PRESS_IT_MS : READ_IT_MS, says.length * A_LETTER_MS), isStill ? () => {} : next), Mark = mark && MARKS[mark], isTall = [says, ...acts.map((act) => act.says)].join('').length > IN_A_ROW
   return (
     <p className={isTall ? 'strip tall' : 'strip'} role="status" {...hold}>
       {Mark && <Mark className={mark} size={20} aria-hidden />}
@@ -136,7 +136,7 @@ function Answered({ asked, made, acts = [], wipe, away, leaves }: Answer & { /**
 }
 
 const CROSSED = { same: 'span', gone: 's', new: 'ins' } as const
-function Changes({ old, words, keep, undo, before }: { old: string; words: string; keep: () => void; undo: () => void; /** It was changed more than once, so theirs isn't the crossed-out one. */ before?: (() => void) | undefined }) {
+function Changes({ old, words, keep, undo, answer, before }: { old: string; words: string; keep: () => void; undo: () => void; /** It was about something they selected, so they may only have asked. */ answer: (() => void) | undefined; /** It was changed more than once, so theirs isn't the crossed-out one. */ before?: (() => void) | undefined }) {
   const hold = usePasses(WAITS_MS, keep)
   return (
     <div className="card" role="status" {...hold}>
@@ -145,6 +145,7 @@ function Changes({ old, words, keep, undo, before }: { old: string; words: strin
         <button type="button" className="dark white" onClick={keep}>Keep it</button>
         {before && <button type="button" className="dark" onClick={before}>The one before</button>}
         <button type="button" className="dark" onClick={undo}>Put mine back</button>
+        {answer && <button type="button" className="dark" onClick={answer}>Answer instead</button>}
       </div>
     </div>
   )

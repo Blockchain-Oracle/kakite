@@ -5,11 +5,11 @@ import type { Person } from '@kakite/core/me'
 import { baseOf, isChecked, languageName } from '@kakite/core/languages'
 import { bareName, newNote, nextOf } from '@kakite/core/things'
 import { inList, type Mark, type Unseen } from '@kakite/core/seeing'
-import type { ToWrite } from '@kakite/core/writing'
+import type { ToWrite, Written } from '@kakite/core/writing'
 import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
 import { nameOf, shortly } from '@kakite/ui/frame/kept'
 import { theLast } from '@kakite/ui/last'
-import { whenLeft } from '@kakite/ui/me'
+import { whenLeft, whileHere } from '@kakite/ui/me'
 import { bringBack, goBack, hasFirst, make, type Made } from '@kakite/ui/making'
 import { asPicture } from '@kakite/ui/parts/drawn'
 import { useKind, useSave } from '@kakite/ui/things'
@@ -35,6 +35,10 @@ const withItsWords = ({ piece: _, ...mark }: Mark, words: string | undefined): M
 const CLOSED: Unseen = { unseen: 'closed' }
 /** What I drew, with `isAsked` when they wanted the drawing itself: then it stays when I go. Or their own line round something, which says what "this" is. */
 type OnGlass = { is: 'drawing'; /** With the words they're on, because the numbers of the pieces are only good for one look. */ marks: Mark[]; isAsked: boolean } | { is: 'pen' } | { is: 'round' } | undefined
+
+/** What went in is in another language, so it's said in English too. Once for each language: nobody has checked it. */
+const inEnglish = ({ language, english }: Pick<Written, 'language' | 'english'>) =>
+  [language && !isChecked(language) && toldOnce(`unchecked:${baseOf(language)}`) ? `Nobody who reads ${languageName(language)} has checked mine yet.` : '', english ? `It says: ${english}` : ''].filter(Boolean).join(' ')
 
 export function useOver() {
   const client = useQueryClient(), save = useSave(), { things } = useKind('note')
@@ -73,6 +77,8 @@ export function useOver() {
   /** Who types never said yes to the camera, and isn't asked again after every line. */
   const next = () => { if (cameraNow().yes) show({ is: 'signing', stays: true }); else away() }
   const line = (says: string, more: Partial<Line> = {}) => { show({ is: 'line', says, next, ...more }) }
+  /** What there is to say once it's done. The camera is there already, because "no, kinder" can come at once. */
+  const meanwhile = (says: string, more: Partial<Line> = {}) => { if (cameraNow().yes) show({ is: 'signing', stays: true, under: { is: 'line', says, next, ...more } }); else line(says, more) }
   const password = () => line('I don’t write or read passwords', { mark: 'lock', next: away })
   const open = (path: string) => { void mac.ask('open', path); away() }
   const signIn = (says: string) => () => line(says, { acts: [{ says: 'Sign in', does: () => open('/you/account') }], stays: 'long' })
@@ -82,9 +88,12 @@ export function useOver() {
   const letMe = async (words: string, goOn?: () => void) => { const asks = await mac.ask('letMe'); show({ is: 'letMe', words, asks, ...(goOn && { goOn }) }) }
 
   /** `old` is what they take the place of. `after` is what there still is to say about them, once they're in. */
+  const lastIn = useRef<{ words: string; at: number }>(undefined)
   const put = async (words: string, { goes = 'there', old, after }: { goes?: Goes; old?: string | undefined; after?: (() => void) | undefined } = {}) => {
-    const mine = round.current, isInstead = goes === 'selected' || goes === 'ours' || goes === 'these'
+    const mine = round.current, isHere = whileHere(), isInstead = goes === 'selected' || goes === 'ours' || goes === 'these'
     const landed = await mac.ask('put', words, goes, old).catch(async () => { await mac.ask('copy', words); return 'notTaken' as const })
+    // Whoever is here by now may be somebody else.
+    if (isHere() && (landed === 'in' || landed === 'unseen')) lastIn.current = { words, at: Date.now() }
     if (mine !== round.current) return
     if (landed === 'in') { doneWith(); return (after ?? next)() }
     if (landed === 'password') return password()
@@ -94,21 +103,20 @@ export function useOver() {
     line('It didn’t go in. Press ⌘ and V', { stays: 'long' })
   }
 
-  const again = async (except?: string) => {
-    const last = things.find(({ id, words }) => id !== except && words)
-    if (last) await put(last.words); else line('There’s nothing to type again yet')
+  /** A saved text isn't a note, and can still be the last thing that went in. */
+  const theirLast = (note: { words: string; madeAt: string } | undefined) => (lastIn.current && (!note || lastIn.current.at >= Date.parse(note.madeAt)) ? lastIn.current.words : note?.words)
+  const again = async () => {
+    const last = theirLast(things.find(({ words }) => words))
+    if (last) await put(last); else line('There’s nothing to type again yet')
   }
 
   /** One thing at the most. The rest is in the Library. */
   function leftToSay({ written, why }: Made, kept: Person | Fault | undefined, signed: boolean) {
     if (kept instanceof Error) { if (kept.code === 'sign-in-first') return signIn('Sign in to keep going') } else if (kept?.guest && kept.worked === FREE_BEFORE_SIGN_IN) return signIn('Sign in, and I’ll keep them for you')
     if (why) return () => line(`That’s just as you ${signed ? 'signed' : 'typed'} it`)
-    const { look: [look] = [], left = [], language, english, tried } = written ?? {}
+    const { look: [look] = [], left = [], language, tried } = written ?? {}, says = look ? `Is “${look}” right?` : left.length ? `I left out: ${left.join(', ')}` : ''
     if (tried) return () => orders()
-    if (look) return () => line(`Is “${look}” right?`, { stays: 'long' })
-    if (left.length) return () => line(`I left out: ${left.join(', ')}`, { stays: 'long' })
-    if (language && !isChecked(language) && toldOnce(`unchecked:${baseOf(language)}`)) return () => line(`Nobody who reads ${languageName(language)} has checked mine yet`, { stays: 'long' })
-    if (english) return () => line(`It says: ${english}`)
+    if (says || language) return () => { const all = [says, written && inEnglish(written)].filter(Boolean).join(' '); if (all) meanwhile(all, { stays: 'long' }); else next() }
     if (signed && asksHand()) return () => line('Do you sign with your left hand?', { acts: (['left', 'right'] as const).map((hand) => ({ says: hand === 'left' ? 'Yes' : 'No', does: () => { setCamera({ hand, asked: true }); next() } })), stays: 'long', next: () => { setCamera({ asked: true }); next() } })
     return undefined
   }
@@ -130,9 +138,9 @@ export function useOver() {
     if (note.kind === 'note') return line(`Sign what to save, and then “save that as ${name}”`, { stays: 'long' })
     const undo = () => {
       for (const change of [was ? nextOf(note, { words: was.words }) : nextOf(note, { gone: true }), ...(gone ? [bringBack(gone, signed)] : [])]) void save(change).catch(() => {})
-      line('Undone', { acts: [writeInstead(signed)], stays: 'long' })
+      meanwhile('Undone', { acts: [writeInstead(signed)], stays: 'long' })
     }
-    line(`${was ? 'Changed' : 'Saved'}. Sign “${name}” to use it`, { mark: 'done', acts: [{ says: 'Good', does: next }, { says: 'Undo', does: undo }], stays: 'long' })
+    meanwhile(`${was ? 'Changed' : 'Saved'}. Sign “${name}” to use it`, { mark: 'done', acts: [{ says: 'Good', does: next }, { says: 'Undo', does: undo }], stays: 'long' })
   }
 
   /* ---------- their screen ---------- */
@@ -150,27 +158,36 @@ export function useOver() {
   /** They meant something there, and I couldn't look. */
   function notSeen({ unseen, what = '' }: Unseen, words: string, typed: boolean) {
     const go = (sees: 'yes' | 'pick') => () => void take(words, { typed, sees }), write = writeInstead(words)
-    const anyway: Act = { says: 'It’s okay here', does: () => void mac.ask('lookAnyway').then(go('yes')) }
+    // For this one question, or from now on. It's their bank, so that's two buttons, and the small one comes first.
+    const anyway = (how: 'once' | 'always'): Act => ({ says: how === 'once' ? 'Just this once' : 'Always here', does: () => void mac.ask('lookAnyway', how).then(go('yes')), aside: how === 'always' })
     if (unseen === 'closed') return line('I didn’t look', { acts: [write], stays: 'long' })
     if (unseen === 'ask') return line(`Shall I look at ${app.current || 'this window'}?`, { acts: [{ says: 'Look', does: go('yes') }, write], stays: 'long' })
     if (unseen === 'notAllowed') return line('I can’t see your screen yet', { acts: [{ says: 'Let me', does: () => void letMe('', go('yes')) }, { says: 'Show me once', does: go('pick'), aside: true }, write], stays: 'long' })
     if (unseen === 'never') return line('You told me never to look', { acts: [{ says: 'Change that', does: () => open('/you/sees') }, write], stays: 'long' })
-    if (unseen === 'leftOut') return line(`You told me never to look at ${what}`, { mark: 'lock', acts: [anyway, write], stays: 'long' })
-    if (unseen === 'private') return line('I never look at banks or passwords', { mark: 'lock', acts: [anyway, write], stays: 'long' })
-    if (unseen === 'privateWindow') return line('I never look in private windows', { mark: 'lock', acts: [{ says: 'Change that', does: () => open('/you/sees') }, write], stays: 'long' })
+    if (unseen === 'leftOut') return line(`You told me never to look at ${what}`, { mark: 'lock', acts: [anyway('once'), anyway('always'), write], stays: 'long' })
+    if (unseen === 'private') return line('I never look at banks or passwords', { mark: 'lock', acts: [anyway('once'), anyway('always'), write], stays: 'long' })
+    if (unseen === 'privateWindow') return line('I never look in private windows', { mark: 'lock', acts: [anyway('once'), { says: 'Change that', does: () => open('/you/sees'), aside: true }, write], stays: 'long' })
     line('I need a picture of it', { acts: [{ says: 'Show it to me', does: go('pick') }, write], stays: 'long' })
   }
 
   /* ---------- other words in the place of the old ones ---------- */
 
-  /** They're in. How it was before is one press away. Without `asked` they went back themselves. */
-  function changed(made: Made, asked?: string) {
+  /** They're in. How it was before is one press away. Without `asked` they went back themselves. `about`: what they had selected. */
+  function changed(made: Made, asked?: string, about_?: Selected) {
     const { note, written } = made, { left = [], look: [look] = [] } = written ?? {}
-    if (made.old === note.words) return line('It’s already like that', { acts: asked === undefined ? [] : [writeInstead(asked)] })
-    const see = { says: 'What changed', does: () => { show({ is: 'changes', made, asked: asked ?? '' }) }, aside: true }
-    const other = asked === undefined ? { says: 'The other one', does: () => void back(note), aside: true } : hasFirst(note) ? { says: 'The first one', does: () => void back(note, true), aside: true } : see
-    if (look) return line(`Is “${shortly(look)}” right?`, { acts: [see], stays: 'long' })
-    line(left.length ? `I left out: ${left.join(', ')}` : written?.name || 'Changed', { mark: 'done', acts: [left.length ? see : other], stays: 'long' })
+    if (made.old === note.words) return meanwhile('It’s already like that', { acts: asked === undefined ? [] : [writeInstead(asked)], stays: 'long' })
+    const acts: Act[] = [{ says: 'What changed', does: () => { show({ is: 'changes', made, asked: asked ?? '', about: about_ }) }, aside: true }]
+    if (asked === undefined) acts.push({ says: 'The other one', does: () => void back(note), aside: true })
+    else if (hasFirst(note)) acts.push({ says: 'The first one', does: () => void back(note, true), aside: true })
+    // "Is this kind?" is easily taken for "make it kinder".
+    else if (about_) acts.push({ says: 'Answer instead', does: () => answerInstead(made, asked, about_), aside: true })
+    const says = look ? `Is “${shortly(look)}” right?` : left.length ? `I left out: ${left.join(', ')}` : written?.name || 'Changed', english = written && inEnglish(written)
+    meanwhile(english ? `${says}${look ? '' : '.'} ${english}` : says, { ...(!look && { mark: 'done' }), acts, stays: 'long' })
+  }
+  /** They only asked. Their own words go back first. `gone` is there when it was a note of theirs that changed, and otherwise it was only made for this. */
+  function answerInstead({ note, gone }: Made, asked: string, about_: Selected) {
+    const made = goBack(note)
+    if (made) void put(made.note.words, { goes: 'ours', old: made.old, after: () => { if (gone) void save(made.note).catch(() => {}); else dropped(made.note); void take(asked, { wants: 'answer', about: about_ }) } })
   }
   /** Another version of it, without asking anybody. */
   async function back(note: Made['note'], toTheFirst = false) {
@@ -186,7 +203,7 @@ export function useOver() {
     if (!made) return next()
     theLast.is(note.id)
     void save(made.note).catch(() => {})
-    void put(made.note.words, { goes: 'ours', old: made.old, after: () => line('Yours is back', { mark: 'done', acts: [writeInstead(asked)], stays: 'long' }) })
+    void put(made.note.words, { goes: 'ours', old: made.old, after: () => meanwhile('Yours is back', { mark: 'done', acts: [writeInstead(asked)], stays: 'long' }) })
   }
 
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */
@@ -210,7 +227,7 @@ export function useOver() {
       return seen
     }
     const made = await make({
-      client, save, note, signed: words, first: saving, ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
+      client, save, note, signed: words, first: saving, isWanted: () => mine === round.current, hasLast: Boolean(lastIn.current), ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
       how: {
         ...(typed && { tidy: 'nothing' as const }), ...(app.current && { app: app.current }), ...(selected && { selected }), ...(answered.current && { answered: answered.current }), ...(wants && { wants }),
         ...(cursor.current === 'nowhere' && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks) }),
@@ -252,19 +269,21 @@ export function useOver() {
     }
     if (is === 'saved' && which) return line('Which one?', { acts: which.map((one) => ({ says: nameOf(one, which), does: () => void put(one.words) })), stays: 'long' })
     // Taken for one of these two, it may still have been words.
-    if (is === 'saved') return put(written!.words, bareName(name) === bareName(words) ? {} : { after: () => line(name, { mark: 'done', acts: [writeInstead(words)] }) })
-    if (is === 'last') return put(final, { after: () => line('Your last one', { mark: 'done', acts: [writeInstead(words)] }) })
+    if (is === 'saved') return put(written!.words, bareName(name) === bareName(words) ? {} : { after: () => meanwhile(name, { mark: 'done', acts: [writeInstead(words)] }) })
+    if (is === 'last') return put(theirLast(made.note.id === note.id ? undefined : made.note) ?? final, { after: () => meanwhile('Your last one', { mark: 'done', acts: [writeInstead(words)] }) })
     if (is === 'change') {
       // With something selected they can still have meant the last one: "go back to the first one".
-      const { old } = made, after = () => changed(made, words)
+      const { old } = made, after = () => changed(made, words, old !== undefined && old.trim() === selected?.words ? this_ : undefined)
       if (!selected || old?.trim() !== selected.words) return put(final, { goes: 'ours', old, after })
       if (!selected.canChange) return void show({ is: 'waits', words: final, why: this_?.isCut ? 'tooLong' : 'readOnly' })
       if (this_?.hasLink) return void show({ is: 'waits', words: final, why: 'link', old, after })
       return put(final, { goes: 'selected', old, after })
     }
     // Something there tried to give me orders. What I wrote after reading that goes in when they say so.
-    if (written?.tried) return void show({ is: 'waits', words: final, why: 'orders', after: leftToSay({ ...made, written: { ...written, tried: '' } }, await kept, !typed) })
-    await put(final, { after: leftToSay(made, await kept, !typed) })
+    const who = await kept
+    if (mine !== round.current) return
+    if (written?.tried) return void show({ is: 'waits', words: final, why: 'orders', after: leftToSay({ ...made, written: { ...written, tried: '' } }, who, !typed) })
+    await put(final, { after: leftToSay(made, who, !typed) })
   }
   /** What was waiting goes in: where they say, or in the place of the old words. */
   const putWaiting = () => { if (now.is === 'waits') void put(now.words, { goes: now.why === 'link' ? 'selected' : now.why === 'changed' ? 'these' : 'here', old: now.old, after: now.after }) }
@@ -317,9 +336,9 @@ export function useOver() {
   useEffect(() => { if (is !== 'typing') return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [is])
 
   /** Signed out, maybe in Kakite's own window. What was theirs isn't the next person's to see, or to change. */
-  const hasLeft = useEffectEvent(() => { void mac.ask('forget'); clearGlass(); away() })
+  const hasLeft = useEffectEvent(() => { void mac.ask('forget'); lastIn.current = undefined; clearGlass(); away() })
   useEffect(() => whenLeft(() => hasLeft()), [])
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }
-  return { now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, show, here: () => void here(), type: (under?: Answer | Line) => void type(under) }
+  return { now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => void here(), type: (under?: Answer | Line) => void type(under) }
 }

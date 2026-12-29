@@ -90,7 +90,7 @@ func place(in app: pid_t) -> Place {
 private func withoutCounts(_ title: String, inTheMiddle: Bool) -> String {
   title.replacingOccurrences(of: inTheMiddle ? "\\s*(?:\\(\\d{1,2}\\+?\\)|[●•*])\\s*" : "^\\s*(?:\\(\\d{1,2}\\+?\\)|[●•*])\\s*", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
 }
-private func isSame(_ one: AXUIElement?, _ other: AXUIElement?) -> Bool {
+func isSame(_ one: AXUIElement?, _ other: AXUIElement?) -> Bool {
   guard let one, let other else { return one == nil && other == nil }
   return CFEqual(one, other)
 }

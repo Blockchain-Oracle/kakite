@@ -23,7 +23,7 @@ const CLICK_SETTLES_MS = 180
 
 nameScheme()
 
-let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false
+let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false
 /** Every press is another question, maybe in another app. What was asked before it may not look there. */
 let presses = 0
 
@@ -93,7 +93,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   pictureWithMarks,
   saveDrawing,
   showDrawing: () => { showDrawing() },
-  lookAnyway: () => { lookAnyway() },
+  lookAnyway: (how) => { lookAnyway(how) },
   sees: () => kept().sees,
   setSees(change) { setSees(change); return kept().sees },
   async addNever() { const window = kakiteWindow(); if (window) await addNever(window); return kept().sees },
@@ -116,6 +116,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   takePass,
   newKakite,
   startAgain: () => { startAgain() },
+  busy: (is) => { isWindowBusy = is },
   whatsNew,
   knowsWhatsNew,
 }
@@ -148,7 +149,7 @@ else {
     if (await movesIn()) return
     const { opensQuietly } = hasStarted(), menu = { sign: () => void start('start'), again: () => void start('again') }
     // Before everything else: if something further down breaks, the next version can still put it right.
-    keepNew({ isBusy: () => now !== 'away', isThere: () => isDrawn() || Boolean(kakiteWindow()) }, (version) => { tell(kakiteWindow(), 'newKakite', version); if (!quiet) showMenu(menu, () => startAgain()) })
+    keepNew({ isBusy: () => now !== 'away' || (isWindowBusy && Boolean(kakiteWindow())), isThere: () => isDrawn() || Boolean(kakiteWindow()) }, (version) => { tell(kakiteWindow(), 'newKakite', version); if (!quiet) showMenu(menu, () => startAgain()) })
     makeAppMenu()
     openPages()
     listen()

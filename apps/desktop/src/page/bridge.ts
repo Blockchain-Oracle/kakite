@@ -24,6 +24,7 @@ export const thisMac: Device = {
   sees: { now: () => mac.ask('sees'), set: (change) => mac.ask('setSees', change), add: () => mac.ask('addNever') },
   throughBrowser: { open: () => mac.ask('openBrowser'), stop: () => mac.ask('stopBrowser'), hear: (back) => mac.hear('cameBack', back), take: () => mac.ask('takePass') },
   keepsNew: { waiting: () => mac.ask('newKakite'), hear: (is) => mac.hear('newKakite', is), startAgain: () => mac.ask('startAgain'), news: () => mac.ask('whatsNew'), knows: () => mac.ask('knowsWhatsNew') },
+  busy: (is) => void mac.ask('busy', is),
   savePicture: (picture) => mac.ask('saveDrawing', picture),
   openCameraSwitch: () => void mac.ask('openCameraSwitch'),
   hearSign: (sign) => mac.hear('sign', sign),

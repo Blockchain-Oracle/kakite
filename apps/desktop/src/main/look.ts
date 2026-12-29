@@ -18,7 +18,7 @@ const LOOKS_AT_MOST_MS = 60_000
 
 /** Where the mouse was when they signed, if it wasn't on Kakite, and the name of the app they were in. */
 let mouse: [number, number] | undefined, appName = ''
-export function signedAt(app_: string, isOnKakite: boolean) { const { x, y } = screen.getCursorScreenPoint(); mouse = isOnKakite ? undefined : [x, y]; appName = app_ }
+export function signedAt(app_: string, isOnKakite: boolean) { const { x, y } = screen.getCursorScreenPoint(); mouse = isOnKakite ? undefined : [x, y]; appName = app_; once = [] }
 let ring: Box | undefined
 /** They drew round it on the glass. Their line stays, so they can see what "this" is. */
 export async function drewRound(path: string, box: Box, whenGone: () => void) {
@@ -28,9 +28,9 @@ export async function drewRound(path: string, box: Box, whenGone: () => void) {
   await hearScrolls(true)
 }
 
-/** What wasn't looked at just now. */
-let refused: NeverLooked | undefined
-export const lookAnyway = () => { if (refused) allow(refused.id, refused.name) }
+/** What wasn't looked at just now, and what they let me look at for this question only: a bank in a private window is two. The next time their hands come up, it's another question. */
+let refused: NeverLooked | undefined, once: string[] = []
+export const lookAnyway = (how: 'once' | 'always') => { if (!refused) return; if (how === 'once') once.push(refused.id); else allow(refused.id, refused.name) }
 
 /** What was seen last. A picture has points of its own, so many to one on the screen. */
 let last: { frame: Box; scale: number; words: Box[]; /** Where something stands on a picture. */ ink: Box[]; /** It was the window in front, so it's known when that goes. */ isFront: boolean } | undefined
@@ -51,7 +51,7 @@ export async function look(how: LooksHow, isWanted: () => boolean): Promise<Sees
   if (!kept().types || !(await mayType(process.pid))) return { unseen: 'notAllowed' }
   if (!isWanted()) return CLOSED
   if (how === 'picture') return picture(false, isWanted)
-  const { leftOut, frame, title, pieces, isCut, points } = await lookAt({ never: never(), mouse: mouse ?? null, ring: ring ?? null })
+  const { leftOut, frame, title, pieces, isCut, points } = await lookAt({ never: never(once), mouse: mouse ?? null, ring: ring ?? null })
   // They closed Kakite, or asked something else, while it was still looking.
   if (!isWanted()) return CLOSED
   if (leftOut) return notThere(leftOut)
@@ -69,10 +69,10 @@ function looking(frame: Box) {
   looks = setTimeout(() => void glass.looksAt(undefined), LOOKS_AT_MOST_MS)
 }
 
-export function stopLooking() { clearTimeout(looks); void glass.looksAt(undefined) }
+export function stopLooking() { once = []; clearTimeout(looks); void glass.looksAt(undefined) }
 
 async function picture(picks: boolean, isWanted: () => boolean): Promise<Sees | Unseen> {
-  const { picture: seen, why, leftOut, isPicked } = await pictureOf({ picks, keeps: false, never: never() })
+  const { picture: seen, why, leftOut, isPicked } = await pictureOf({ picks, keeps: false, never: never(once) })
   if (!isWanted()) return CLOSED
   if (leftOut) return notThere(leftOut)
   if (!seen) return { unseen: why ?? 'nothing' }

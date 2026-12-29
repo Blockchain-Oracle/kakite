@@ -21,13 +21,13 @@ const BANKS = {
 /** How the browsers name such a window. In English only: in another language it isn't recognised. */
 const PRIVATE = ['(Incognito)', '[InPrivate]', '- InPrivate', 'Private Browsing', '(Private)', '— Private']
 
-/** For the Swift part, which decides before anything is read. */
-export function never() {
+/** For the Swift part, which decides before anything is read. `once` is what they said I may look at for this one question. */
+export function never(once: string[] = []) {
   const { passwords, banks, privates, apps, allowed } = kept().sees
   return {
     apps: [...apps.map(({ id }) => id), ...(passwords ? PASSWORDS.apps : [])],
     sites: [...apps.map(({ id }) => id), ...(passwords ? PASSWORDS.sites : []), ...(banks ? BANKS.sites : [])], siteWords: banks ? BANKS.words : [],
-    windowWords: privates ? PRIVATE : [], money: banks, allowed: allowed.map(({ id }) => id),
+    windowWords: privates ? PRIVATE.filter((words) => !once.includes(words)) : [], money: banks, allowed: [...allowed.map(({ id }) => id), ...once],
   }
 }
 /** They told it so themselves, and it wasn't left out from the start. */
@@ -35,10 +35,10 @@ export const isTheirs = (id: string) => kept().sees.apps.some((one) => id === on
 
 const without = (all: MaySee['apps'], id: string) => all.filter((one) => one.id !== id)
 export const setSees = (change: Partial<Sees>) => { keep({ sees: { ...kept().sees, ...change } }) }
-/** Only this one, though it looks like a bank. A private window has no name of its own, so then it's all of them. */
+/** From now on, though it looks like a bank. */
 export function allow(id: string, name: string) {
   const { apps, allowed } = kept().sees
-  setSees(PRIVATE.includes(id) ? { privates: false } : { apps: without(apps, id), allowed: [...without(allowed, id), { id, name }] })
+  setSees({ apps: without(apps, id), allowed: [...without(allowed, id), { id, name }] })
 }
 
 const ICON = { width: 64, height: 64 }

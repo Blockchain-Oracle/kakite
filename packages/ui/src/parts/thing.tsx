@@ -1,5 +1,6 @@
-import { StickyNote } from 'lucide-react'
+import { AtSign, Feather, Signature, StickyNote } from 'lucide-react'
 import { FAULTS } from '@kakite/core/faults'
+import type { Body, Kind } from '@kakite/core/things'
 import type { Mine } from '../data/things.ts'
 import { Go } from '../frame/where.tsx'
 import { timeOf } from './when.ts'
@@ -18,15 +19,26 @@ export function inOneLine(words: string) {
   return first.startsWith('- ') ? listed.map((line) => line.slice(2)).join(', ') : first
 }
 
-/** `still` shows it without opening it. */
-export function ThingLine({ thing, still = false }: { thing: Mine; still?: boolean }) {
+export function ThingLine({ thing }: { thing: Mine }) {
   const wrong = whatIsWrong(thing)
-  const inside = (
-    <>
+  return (
+    <Go className="item" to={['library', thing.id]}>
       <span className="mark"><StickyNote size={21} aria-hidden /></span>
       <span><b>{inOneLine(thing.words)}</b>{wrong && <small>{wrong}</small>}</span>
       <time dateTime={thing.madeAt}>{timeOf(thing.madeAt)}</time>
-    </>
+    </Go>
   )
-  return still ? <div className="item">{inside}</div> : <Go className="item" to={['library', thing.id]}>{inside}</Go>
+}
+
+const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather }
+/** Anything of theirs, only to look at: a note, a text or a way of writing by its name, or a name they gave me. */
+export function AnyLine({ thing: { kind, words, body, madeAt } }: { thing: Mine }) {
+  const Mark = MARKS[kind], { name } = body as Partial<Body<'text'>>
+  return (
+    <div className="item">
+      <span className="mark"><Mark size={21} aria-hidden /></span>
+      <span><b>{name ?? inOneLine(words)}</b>{name !== undefined && <small className="one-line">{words.split(/\s*\n\s*/).join(', ')}</small>}</span>
+      <time dateTime={madeAt}>{timeOf(madeAt)}</time>
+    </div>
+  )
 }

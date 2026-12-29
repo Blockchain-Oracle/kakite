@@ -11,6 +11,8 @@ private let sideLength = 20
 private let stepsUp = 12
 /// Of a box with more in it than this, the words are only looked for where they were.
 private let longestSearched = 200_000
+/// They've just pressed their key and are waiting. After so many parts, or this long, no more links are looked for.
+private let mostParts = 250, longestLinks: TimeInterval = 0.12
 
 struct Selected {
   /// The box or the page they're in.
@@ -26,6 +28,8 @@ struct Selected {
   let hasLink: Bool
   /// What stands before and after them.
   var sides: Sides?
+  /// A page's own way to say where they are. It can only be compared.
+  var marks: CFTypeRef?
 }
 
 struct Sides { let before, after: String }
@@ -100,8 +104,22 @@ func select(_ range: CFRange, in box: AXUIElement) -> Bool {
   return false
 }
 
-private func hasLink(in range: CFRange, of box: AXUIElement) -> Bool {
-  guard let range = boxed(range), let text = ask(box, kAXAttributedStringForRangeParameterizedAttribute, about: range) as? NSAttributedString else { return false }
+/// `answer`: the words with what the app says about each of them. Not every browser says there that it's a link, so its parts are looked through too.
+private func hasLink(_ words: String, in box: AXUIElement, saying answer: CFTypeRef?) -> Bool {
+  if let text = answer as? NSAttributedString, saysLink(text) { return true }
+  var parts = [box], at = 0
+  let until = Date(timeIntervalSinceNow: longestLinks)
+  while at < parts.count, at < mostParts, Date() < until {
+    let here = parts[at]
+    at += 1
+    AXUIElementSetMessagingTimeout(here, patience)
+    if textOf(here, kAXRoleAttribute) == "AXLink", let name = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].lazy.compactMap({ textOf(here, $0) }).first(where: { !isBlank($0) }), words.contains(name.trimmingCharacters(in: .whitespacesAndNewlines)) { return true }
+    parts += read(here, kAXChildrenAttribute) as? [AXUIElement] ?? []
+  }
+  return false
+}
+
+private func saysLink(_ text: NSAttributedString) -> Bool {
   var isThere = false
   text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, _, stop in
     guard attributes[.link] != nil || attributes[NSAttributedString.Key(kAXLinkTextAttribute.takeUnretainedValue() as String)] != nil else { return }
@@ -121,23 +139,38 @@ func selected(in focused: AXUIElement?, isBox: Bool) -> Selected? {
     return Selected(
       element: focused, words: words, range: range, canChange: canChange,
       frame: range.flatMap(boxed).flatMap { rect(ask(focused, kAXBoundsForRangeParameterizedAttribute, about: $0)) },
-      hasLink: canChange && (range.map { hasLink(in: $0, of: focused) } ?? false), sides: canChange ? range.flatMap { sides(of: $0, in: focused) } : nil)
+      hasLink: canChange && hasLink(words, in: focused, saying: range.flatMap(boxed).flatMap { ask(focused, kAXAttributedStringForRangeParameterizedAttribute, about: $0) }), sides: canChange ? range.flatMap { sides(of: $0, in: focused) } : nil)
   }
   // Browsers say it in their own way, and it's the page that knows, not what has the cursor.
   var element: AXUIElement? = focused
   for _ in 0..<stepsUp {
     guard let now = element else { return nil }
     if let marks = read(now, "AXSelectedTextMarkerRange"), let words = ask(now, "AXStringForTextMarkerRange", about: marks) as? String, !isBlank(words) {
-      return Selected(element: now, words: words, range: nil, canChange: canChange, frame: rect(ask(now, "AXBoundsForTextMarkerRange", about: marks)), hasLink: false)
+      return Selected(
+        element: now, words: words, range: nil, canChange: canChange, frame: rect(ask(now, "AXBoundsForTextMarkerRange", about: marks)),
+        hasLink: canChange && hasLink(words, in: focused, saying: ask(now, "AXAttributedStringForTextMarkerRange", about: marks)), marks: marks)
     }
     element = part(kAXParentAttribute, of: now)
   }
   return nil
 }
 
+/// The same sentence can be there twice. So where it stands counts too: the place, or on a page its own mark or the same spot on the screen, or what's on both sides of it.
+private func isThatOne(_ found: Selected, _ old: Selected) -> Bool {
+  guard found.words == old.words else { return false }
+  if let at = found.range, let was = old.range {
+    // Somewhere else, it can be the same sentence in a copy of the same paragraph. So then it's looked for, and has to be there only once.
+    return at.location == was.location
+  }
+  if let marks = found.marks, let were = old.marks, CFEqual(marks, were) { return true }
+  if found.frame != nil || found.marks != nil { return found.frame != nil && found.frame == old.frame }
+  // This app says nothing about where. Then the same words in the same box are as sure as it gets.
+  return isSame(found.element, old.element)
+}
+
 /// Selects the same words again, if they're still there just as they were. Otherwise nothing is touched.
 func isSelectedAgain(_ old: Selected, in now: Place) -> Bool {
-  if selected(in: now.focused, isBox: now.cursor == .box)?.words == old.words { return true }
+  if let found = selected(in: now.focused, isBox: now.cursor == .box), isThatOne(found, old) { return true }
   guard let box = now.focused, var range = old.range else { return false }
   if words(in: range, of: box) != old.words {
     // Something was written or taken out in front of them. If they're there exactly once, with the same words beside them, it's them.

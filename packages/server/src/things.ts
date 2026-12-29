@@ -84,11 +84,13 @@ export function thingsOf(person: string) {
   }
 }
 
-/** More than this many names, texts and ways together, and the oldest aren't looked at when something is written. */
-const MOST_KNOWN = 300
-/** Everything of these kinds, newest first. */
-export const ofKinds = (person: string, kinds: Kind[]) =>
-  db().select({ kind: things.kind, words: things.words, body: things.body }).from(things).where(and(eq(things.owner, person), eq(things.gone, false), inArray(things.kind, kinds))).orderBy(desc(things.n)).limit(MOST_KNOWN)
+/** More than this many names and ways together, and the oldest aren't looked at when something is written. */
+export const MOST_KNOWN = 300
+/** Everything of these kinds, newest first. Without `most` it's really all of them. */
+export function ofKinds(person: string, kinds: Kind[], most?: number) {
+  const all = db().select({ kind: things.kind, words: things.words, body: things.body }).from(things).where(and(eq(things.owner, person), eq(things.gone, false), inArray(things.kind, kinds))).orderBy(desc(things.n)).$dynamic()
+  return most === undefined ? all : all.limit(most)
+}
 
 /** Somebody signed in: what they made and used as a guest comes along in one step, with new numbers in the account's own count. */
 export async function moveThings(guest: string, person: string) {

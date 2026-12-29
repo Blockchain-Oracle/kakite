@@ -12,7 +12,7 @@ import { used } from './db/schema.ts'
 import { env } from './env.ts'
 import { giveBack, goOn, signingLeft, take, uptoLastWord, type Asker } from './limits.ts'
 import { deleteFilm, giveFilm, hangUp, howIsReading, newSecret, readFilm } from './sign-speak.ts'
-import { ofKinds } from './things.ts'
+import { MOST_KNOWN, ofKinds } from './things.ts'
 
 type Somebody = { id: string; guest: boolean }
 const asker = ({ id, guest }: Somebody): Asker => ({ id, guest, test: env.testing })
@@ -144,7 +144,7 @@ async function start(who: Somebody, { id, film, pieces, type, seconds, careful, 
 
 /** The names they use, so the one who reads can look for them. */
 async function namesOf(person: string) {
-  const names = (await ofKinds(person, ['word'])).map(({ words }) => words)
+  const names = (await ofKinds(person, ['word'], MOST_KNOWN)).map(({ words }) => words)
   let long = 0
   return names.filter((name) => (long += name.length + 2) <= MOST_HINT).join(', ') || undefined
 }

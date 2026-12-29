@@ -61,6 +61,8 @@ export type Device = {
   sees?: { now: () => Promise<MaySee>; set: (change: Partial<MaySee>) => Promise<MaySee>; /** They pick an app that's never looked at. */ add: () => Promise<MaySee> }
   /** It keeps itself new. `waiting`: a newer one is here, and goes in when it starts again. `news`: what's new in this one, until they've seen it. */
   keepsNew?: { waiting: () => Promise<string | null>; hear: (is: (version: string) => void) => () => void; startAgain: () => Promise<void>; news: () => Promise<{ says: string; to: string } | null>; knows: () => Promise<void> }
+  /** They're signing, typing, or something of theirs is being written. Then it isn't started again. */
+  busy?: (is: boolean) => void
   /** Google and Apple only sign people in on a page in a real browser. `hear` tells when they're back, and `take` gives what they brought, once. After `stop` nothing from there counts. */
   throughBrowser?: { open: () => Promise<void>; stop: () => Promise<void>; hear: (back: () => void) => () => void; take: () => Promise<Pass | 'too-late' | null> }
   /** Puts a picture where this computer keeps them. Elsewhere it's a download. */

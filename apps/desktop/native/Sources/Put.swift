@@ -18,14 +18,14 @@ enum Over: String, Decodable {
   case selected
   /// What we put there last.
   case ours
-  /// What they've selected themselves by now, and then said "put it here".
+  /// The same old words, which they've found and selected themselves by now. If it's anything else, the new ones only go beside it.
   case these
 }
 
 enum Landed: String, Encodable {
   /// The box has them. We looked.
   case isIn = "in"
-  /// The app asked for them, and doesn't say what's in its box.
+  /// The app asked for them. It doesn't say what's in its box, or something else is in there now.
   case unseen
   /// Nothing to write in here. Nothing was sent.
   case nowhere
@@ -43,25 +43,56 @@ private let looks = 20
 private let longestRead = 20_000
 
 /// What's in a box, as far as it says.
-private struct Inside: Equatable { let count: Int?; let text: String?; var says: Bool { count != nil || text != nil } }
+struct Inside: Equatable { let count: Int?; let text: String?; var says: Bool { count != nil || text != nil } }
 
-private func inside(_ box: AXUIElement?) -> Inside {
+func inside(_ box: AXUIElement?) -> Inside {
   guard let box else { return Inside(count: nil, text: nil) }
   let count = read(box, kAXNumberOfCharactersAttribute) as? Int
   return Inside(count: count, text: (count ?? 0) > longestRead ? nil : textOf(box, kAXValueAttribute))
 }
 
-/// The box isn't as it was. In a long box only its length is known, so for new words as long as the old ones it's looked at `start` if they're there.
-private func lands(_ words: String, at start: CFIndex?, in box: AXUIElement?, from before: Inside) -> Bool {
-  let isThere = { () -> Bool in
-    guard let box, let start else { return false }
-    return KakiteMac.words(in: CFRange(location: start, length: words.utf16.count), of: box) == words
+/// Every app has its own spaces, line breaks and quotation marks. The letters stay the same, and in "👍" there are none.
+private func letters(_ text: String) -> String {
+  let only = String(String.UnicodeScalarView(text.unicodeScalars.filter(CharacterSet.alphanumerics.contains)))
+  return only.isEmpty ? text.filter { !$0.isWhitespace } : only
+}
+private func times(_ part: String, in whole: String) -> Int { part.isEmpty ? 0 : whole.components(separatedBy: part).count - 1 }
+
+/// What happened to a box after words were put in.
+enum Change { case ours, another, nothing }
+
+/// Another person can write in the same box, and they themselves can go on typing. So it's looked if it's really these words. Only on `line`.
+/// `place` is what they went in for: where the cursor was, or what was selected.
+func change(in box: AXUIElement?, from before: Inside, by words: String, for place: CFRange?) -> Change {
+  let now = inside(box), length = words.utf16.count, its = letters(words)
+  if let box, let place, KakiteMac.words(in: CFRange(location: place.location, length: length), of: box) == words, now != before || place.length == length { return .ours }
+  guard now != before else { return .nothing }
+  // Right after they landed, the cursor is behind them.
+  if let box, let end = selectedRange(of: box), end.location >= length, let last = KakiteMac.words(in: CFRange(location: end.location - length, length: length), of: box), letters(last) == its { return .ours }
+  if let was = before.text, let text = now.text {
+    if times(its, in: letters(text)) > times(its, in: letters(was)) { return .ours }
+    // Shorter words can be a part of the old ones. Then they were there before too.
+    guard let place, place.location + place.length <= was.utf16.count else { return .another }
+    return letters(text) == letters((was as NSString).replacingCharacters(in: NSRange(location: place.location, length: place.length), with: words)) ? .ours : .another
   }
+  // Too long to read, and the app says nothing about where. As many letters more could be anybody's.
+  return .another
+}
+
+private func lands(_ words: String, for place: CFRange?, in box: AXUIElement?, from before: Inside) -> Change {
+  var last = Change.nothing
   for _ in 0..<looks {
-    if line.sync(execute: { inside(box) != before || isThere() }) { return true }
+    last = line.sync { change(in: box, from: before, by: words, for: place) }
+    if last == .ours { return last }
     Thread.sleep(forTimeInterval: lookEvery)
   }
-  return false
+  return last
+}
+
+/// Keys go to an app, and not to a box. So right before them it's looked at once more: is it still the very same box, with the cursor in it? Only on `line`.
+func isExactly(_ was: Place) -> Bool {
+  let now = place(in: was.app)
+  return now.cursor != .password && was.focused != nil && isSame(was.focused, now.focused) && isStill(was, now)
 }
 
 /// Command and V goes to whoever has the keyboard. Right after typing to Kakite, that can still be us.
@@ -116,12 +147,13 @@ func put(_ wanted: Words) -> Landed {
     var old: Selected?
     switch wanted.over {
     case .these:
-      old = line.sync { selected(in: now.focused, isBox: now.cursor == .box) }
-      if now.cursor == .nowhere || old?.canChange == false { return .nowhere }
+      let found = line.sync { selected(in: now.focused, isBox: now.cursor == .box) }
+      if now.cursor == .nowhere || found?.canChange == false { return .nowhere }
+      if let found, found.bare == wanted.old?.trimmingCharacters(in: .whitespacesAndNewlines) { old = found } else { guard line.sync(execute: { isBehindSelection(in: now) }) else { return .nowhere } }
     case .selected, .ours:
       // Nothing of theirs is written over that isn't exactly what it was, and exactly what the new words were made from.
       let (then, words) = line.sync { wanted.over == .ours ? (lastPut?.place, lastPut?.words) : (was, was?.selected) }
-      guard let then, let words, isStill(then, now), words.canChange, words.bare == wanted.old?.trimmingCharacters(in: .whitespacesAndNewlines), line.sync(execute: { isSelectedAgain(words, in: now) }) else { return .elsewhere }
+      guard let then, let words, isStill(then, now), then.focused != nil, isSame(then.focused, now.focused), words.canChange, words.bare == wanted.old?.trimmingCharacters(in: .whitespacesAndNewlines), line.sync(execute: { isSelectedAgain(words, in: now) }) else { return .elsewhere }
       old = words
     case nil:
       if !wanted.here {
@@ -133,24 +165,32 @@ func put(_ wanted: Words) -> Landed {
 
     // A line break at the end could send a message, or run a command.
     let trimmed = wanted.words.trimmingCharacters(in: .whitespacesAndNewlines)
-    let (before, space, at) = line.sync { (inside(now.focused), old == nil && needsSpace(before: now.focused), now.focused.flatMap(selectedRange)?.location) }
+    let (before, space, at) = line.sync { (inside(now.focused), old == nil && needsSpace(before: now.focused), now.focused.flatMap(selectedRange)) }
     let words = old.map { asLong(trimmed, as: $0.words) } ?? (space ? " " + trimmed : trimmed)
-    let start = old?.words.utf16.count == words.utf16.count ? at : nil
-    let landed = {
-      remember(space ? String(words.dropFirst()) : words, in: app)
-      return Landed.isIn
+    /// Nil: nothing happened at all.
+    let landed = { () -> Landed? in
+      // They were there already.
+      switch old?.words == words ? .ours : lands(words, for: at, in: now.focused, from: before) {
+      case .ours:
+        remember(space ? String(words.dropFirst()) : words, in: app)
+        return .isIn
+      case .another: return .unseen
+      case .nothing: return nil
+      }
     }
 
+    // Reading a long box takes a moment, and they can have clicked into another one.
+    guard line.sync(execute: { isSame(part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app)), now.focused) }), onMain({ NSWorkspace.shared.frontmostApplication?.processIdentifier }) == app else { return .elsewhere }
     guard paste(words) else { return .notTaken }
     guard before.says else { return .unseen }
-    if old?.words == words || lands(words, at: start, in: now.focused, from: before) { return landed() }
+    if let landed = landed() { return landed }
     // It asked for the words and then did nothing with them. Browsers do that now and then. Typing them could make two, if it was only slow:
     // so it gets the same time once more, and only where we can read that nothing came, and nothing else is selected by now.
     // A line break is never typed: it's the key that sends.
     if before.text != nil, !words.contains(where: \.isNewline) {
-      if lands(words, at: start, in: now.focused, from: before) { return landed() }
-      let isAsBefore = line.sync { old.map { old in selected(in: now.focused, isBox: true)?.words == old.words } ?? isBehindSelection(in: now) }
-      if isAsBefore, type(words, into: app), lands(words, at: start, in: now.focused, from: before) { return landed() }
+      if let landed = landed() { return landed }
+      let isAsBefore = line.sync { isExactly(now) && inside(now.focused) == before && (old.map { isSelectedAgain($0, in: now) } ?? isBehindSelection(in: now)) }
+      if isAsBefore, onMain({ NSWorkspace.shared.frontmostApplication?.processIdentifier }) == app, type(words, into: app), let landed = landed() { return landed }
     }
     onMain { copy(trimmed) }
     return .notTaken

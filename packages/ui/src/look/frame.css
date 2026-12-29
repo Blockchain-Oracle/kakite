@@ -34,6 +34,12 @@
 .hand { position: relative; display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--lit); color: var(--on-lit); transition: transform 0.2s; }
 .hand:active { transform: scale(0.94); }
 
+/* what they selected, and sign about next */
+.shape .about { display: flex; align-items: center; gap: 4px; padding: 0 10px 10px 20px; font-size: 16px; color: var(--quiet); animation: appear 0.2s; }
+.shape .about span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shape .about button { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; color: var(--dim); }
+.shape .about button:hover { background: var(--key); color: var(--on-black); }
+
 .reply { position: relative; padding: 6px 20px 20px; animation: pop var(--spring-time) var(--spring); }
 .reply .away { position: absolute; right: 10px; top: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: var(--dim); }
 .reply .away:hover { background: var(--key); color: var(--on-black); }
@@ -54,12 +60,15 @@
 
 /* the picture they gave it, as big as there's room for */
 .shown { position: fixed; z-index: 5; inset: 0 0 0 var(--places-width); display: flex; flex-direction: column; gap: 12px; padding: 20px calc(var(--shape-width) + var(--shape-from-edge) + 28px) 20px 20px; background: var(--page); animation: appear 0.2s; }
-.shown > .btn { align-self: start; }
+.shown-top { display: flex; align-items: center; gap: 10px; }
 .shown-room { flex: 1; min-height: 0; overflow: clip; overflow-clip-margin: 6px; }
 .shown-in { position: relative; margin: 0 auto; border-radius: 14px; transition: width 0.35s, height 0.35s, translate 0.35s; box-shadow: 0 0 0 1px var(--edge); }
+.shown-in[data-moving] { transition: none; }
 .shown-in[data-looks] { box-shadow: 0 0 0 3px var(--lit), 0 0 0 4px rgb(8 9 11 / 0.55); }
 .shown-in img { display: block; width: 100%; height: 100%; border-radius: inherit; user-select: none; }
 .shown .pad { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; cursor: crosshair; touch-action: pinch-zoom; }
+/* Two fingers move it here. When all of it can be seen, they make it bigger. */
+.shown-room[data-moves] .pad { touch-action: none; }
 .shown .tip { padding: 0; text-align: center; }
 .drop-here { position: fixed; z-index: 9; inset: 10px; display: grid; place-items: center; border: 3px dashed var(--lit); border-radius: 26px; background: rgb(8 9 11 / 0.72); pointer-events: none; animation: appear 0.15s; }
 .drop-here p { font-size: 24px; font-weight: 600; color: #fff; }
@@ -82,7 +91,8 @@
   .shape { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: 30px 30px 0 0; box-shadow: 0 0 0 1px var(--black-edge), 0 -18px 40px -22px light-dark(rgb(24 28 66 / 0.5), #000); }
   .shape::before, .shape::after { display: none; }
   .shape-in { inset: auto 0 0; display: flex; flex-direction: column; padding-bottom: 74px; }
-  .shape-in > [role='status'] { order: -1; }
+  .shape .about { order: -1; padding: 8px 10px 0 20px; }
+  .shape-in > [role='status'] { order: -2; }
   .reply { padding: 18px 20px 12px; }
   .reply .away { top: 8px; }
   .ask { padding: 12px 14px 8px; }

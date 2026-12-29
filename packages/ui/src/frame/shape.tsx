@@ -6,6 +6,8 @@ import { useLeft } from '../data/me.ts'
 import { Reply } from '../parts/reply.tsx'
 import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
+import { useUnfinished } from '../data/unfinished.ts'
+import { AboutWords, useAbout } from './about.tsx'
 import { useKeep } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
@@ -24,9 +26,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
 
   const showing = useShowing(here, () => setAnswer(null)), { given } = showing.now
   const file = useRef<HTMLInputElement>(null)
-  // With a picture there, your words are about that and look for nothing.
-  const finds = ask.finds && !given, says = given ? 'Ask me about this' : ask.says
-  const keep = useKeep(setAnswer, path, showing)
+  const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given ? undefined : about.now
+  // With a picture there, or something selected, your words are about that and look for nothing.
+  const finds = ask.finds && !given && !selected, says = given || selected ? 'Ask me about this' : ask.says
+  const { keep, stop, isWriting } = useKeep(setAnswer, path, showing, about)
+  // Nothing takes Kakite away in the middle of this, and a newer one waits.
+  const isBusy = [useUnfinished(), signing, isWriting].some(Boolean)
+  useEffect(() => device().busy?.(isBusy), [isBusy])
   const inside = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState<number>()
   useLayoutEffect(() => {
@@ -69,7 +75,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => device().hearSign?.(() => byKey()), [])
 
   const answered = Boolean(answer) && !signing
-  const byEscape = useEffectEvent(() => { showing.stopWaiting(); setAnswer(null) })
+  const byEscape = useEffectEvent(() => { stop(); showing.stopWaiting(); setAnswer(null) })
   useEffect(() => {
     if (!answered) return
     const shut = (press: KeyboardEvent) => {
@@ -82,26 +88,27 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     return () => document.removeEventListener('keydown', shut)
   }, [answered])
 
-  // The answer goes first, then what's drawn, and then the picture.
-  const shut = useEffectEvent((press: KeyboardEvent) => { if (press.key === 'Escape' && !press.defaultPrevented) { if (showing.now.marks.length) showing.wipe(); else showing.close() } })
-  const isOnlyPicture = Boolean(given) && !answer && !signing
-  useEffect(() => { if (!isOnlyPicture) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyPicture])
+  // The answer goes first, then what's drawn, and then the picture or what they selected.
+  const shut = useEffectEvent((press: KeyboardEvent) => { if (press.key === 'Escape' && !press.defaultPrevented) { if (selected) about.drop(); else if (showing.now.marks.length) showing.wipe(); else showing.close() } })
+  const isOnlyThat = Boolean(given ?? selected) && !answer && !signing
+  useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
   return (
     <ShapeContext value={{ say: setAnswer, ask: setAsk, sign: setSigning, keep }}><ShowingContext value={showing}>
       <WordsContext value={words}>{children}</WordsContext>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
-      <aside className={signing ? 'shape signing' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
+      <aside ref={shape} className={signing ? 'shape signing' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {signing && <Signing says={signing.says} got={got} close={close} type={type} />}
             <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || finds) return; void keep(said, { typed: true }); setWords('') }}>
               <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={() => { setAnswer(null); setSigning({}) }}><Hand size={24} strokeWidth={2} aria-hidden /></button>
-              <input aria-label={says} placeholder={waves !== 'off' && !finds && !given ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => setWords(typed.target.value)} />
+              <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => setWords(typed.target.value)} />
               {!given && !ask.finds && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}>What shall I look at?</Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
               <PictureFile file={file} giveFile={showing.giveFile} />
             </form>
+            {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
             <div role="status" hidden={Boolean(signing)}>{answer}</div>
           </div>
         </div>

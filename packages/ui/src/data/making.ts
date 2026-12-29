@@ -36,6 +36,10 @@ type Making = {
   /** The note's own way to the server. What's made of it comes after it. */
   first?: Promise<unknown>
   look?: Look
+  /** They haven't stopped it meanwhile. */
+  isWanted?: () => boolean
+  /** Something went in here last that isn't a note. Then "my last one again" is about that. */
+  hasLast?: boolean
   /** They drew round something, or showed a picture. Then it's about that, and nobody has to find out first. */
   isAboutScreen?: boolean
 }
@@ -89,13 +93,25 @@ async function writeSeeing(write: (more?: How) => Promise<Written>, look: Look |
 /** About their screen, or something Kakite was asked. It isn't something of theirs to keep. */
 const NOT_KEPT: Written['is'][] = ['saved', 'answer', 'look', 'picture', 'draw', 'which', 'clear', 'keep']
 
+/** Stopped on the way, these are still what they wrote. Everything else is something Kakite was told to do, and then it doesn't happen. */
+const IS_THEIRS: Written['is'][] = ['words', 'write', 'more']
+
 /** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
-export async function make({ client, save, note, signed, how, first, look, isAboutScreen }: Making): Promise<Made> {
+export async function make({ client, save, note, signed, how, first, look, isWanted = () => true, hasLast = false, isAboutScreen }: Making): Promise<Made> {
   const began = Date.now(), isHere = whileHere(), selected = how?.selected
   const all = await thingsNow(client).catch((): Mine[] => []), recent = theRecent(notesIn(all, note.id)), lastOne = recent && asChange(recent)
 
   // Kept on the device either way, and sent as soon as it can be. Not if they've gone meanwhile and took everything with them.
   const keep = async (...changes: Change[]) => { await first?.catch(() => {}); for (const change of changes) if (isHere()) await save(change).catch(() => {}) }
+  /** Only what they told Kakite to do. Every save takes its time, and they can stop it until the very end: then it's put back as it was. */
+  const change = async (next: Change, asItWas: Partial<Change>) => {
+    await first?.catch(() => {})
+    if (!isWanted()) return false
+    await keep(next)
+    if (isWanted()) return true
+    void keep(nextOf(next, asItWas))
+    return false
+  }
   const gone = nextOf(note, { gone: true })
   // Only the name of a saved text: it's on this device, so it's there at once, and without internet too.
   const texts = apart(all.filter(isKind('text')).filter(({ body }) => bareName(body.name) === bareName(signed))), [text] = texts
@@ -107,38 +123,43 @@ export async function make({ client, save, note, signed, how, first, look, isAbo
 
   theLast.is(note.id, began)
   /** It wasn't a note, so the last one is still the one before it. */
-  const notANote = async (...changes: Change[]) => { theLast.isnt(note.id, lastOne?.id); await keep(gone, ...changes) }
+  const notANote = async () => { theLast.isnt(note.id, lastOne?.id); await keep(gone) }
   try {
     const { words: old = '', body = {} } = recent ?? {}, { english, language } = body as Body<'note'>, from = english ?? old
     const { written, ...seen } = await writeSeeing((more) => writeIt(client, signed, { ...how, ...(from && from.length <= MOST_TO_WRITE && !selected && { before: { words: from, ...(language && { language }) } }), ...more }), look, isAboutScreen)
     const { is, words, name = '' } = written
+    const stopped = () => { void notANote(); return { note, written, gone } }
+    if (!isWanted() && !IS_THEIRS.includes(is)) return stopped()
 
     // They may have selected just what Kakite wrote. Then it's the same note, and how it was before still belongs to it.
     if (is === 'change' && selected && selected.words !== lastOne?.words.trim()) {
       const next = withWords(note, words, signed, written)
+      if (!(await change(next, { gone: true }))) return stopped()
       before.set(next.id, [{ words: selected.words, body: {} }])
-      await keep(next)
       return { note: next, written, old: selected.words }
     }
     if (is === 'change' && lastOne) {
       const next = withWords(lastOne, words, recent.body.signed ?? recent.words, written)
+      await notANote()
+      if (!(await change(next, lastOne))) return { note, written, gone }
       before.set(next.id, [...(before.get(next.id) ?? []), { words: lastOne.words, body: lastOne.body }])
-      await notANote(next)
       return { note: next, written, was: lastOne, old: lastOne.words, gone }
     }
     if (is === 'back' && lastOne) {
-      const back = goBack(lastOne, name === 'first')
-      await notANote(...(back ? [back.note] : []))
+      await notANote()
+      const back = isWanted() ? goBack(lastOne, name === 'first') : undefined
+      if (back) await keep(back.note)
       return { ...(back ?? { note: lastOne, written }), gone }
     }
-    if (is === 'last' && lastOne) { void notANote(); return { note: lastOne, written, gone } }
+    if (is === 'last' && (lastOne || hasLast)) { void notANote(); return { note: lastOne ?? note, written, gone } }
     if (NOT_KEPT.includes(is)) { void notANote(); return { note, written, gone, ...seen } }
     if ((is === 'save' && (words || selected || lastOne)) || is === 'teach') {
       const kind = is === 'teach' ? 'voice' : 'text', what = words || selected?.words || lastOne!.words
       const same = all.filter(isKind(kind)).find(({ body: { name: its } }) => bareName(its) === bareName(name)), was = same && asChange(same)
       const kept = kind === 'voice' ? what.slice(0, MOST_HOW) : what
       const next = was ? nextOf(was, { words: kept }) : newThing(kind, kept, { name: name.charAt(0).toLocaleUpperCase() + name.slice(1) })
-      await notANote(next)
+      await notANote()
+      if (!(await change(next, was ? { words: was.words } : { gone: true }))) return { note, written, gone }
       return { note: next, written, gone, ...(was && { was }) }
     }
     if (is === 'back') return { note, written }
