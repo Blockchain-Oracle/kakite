@@ -59,7 +59,7 @@ function find(typed: string, has: string[]) {
   return [...starts, ...all.filter((one) => !starts.includes(one) && one.by.some((name) => name.includes(looked)))].slice(0, FOUND_AT_ONCE)
 }
 
-function Pick({ has, pick }: { has: string[]; pick: (language: string) => void }) {
+export function Pick({ has, pick }: { has: string[]; pick: (language: string) => void }) {
   const [typed, setTyped] = useState(''), found = find(typed, has)
   return (
     <Combobox.Root inline open items={found} filteredItems={found} filter={null} autoHighlight inputValue={typed} onInputValueChange={(now, { reason }) => { if (reason !== 'item-press') setTyped(now) }} itemToStringLabel={({ name }: Named) => name} onValueChange={(one: Named | null) => { if (one) pick(one.language) }}>

@@ -183,6 +183,8 @@ export function turnedAround(from: string, to: string) {
 
 /** "Not", in the languages people here write most. It only makes what's shown more careful. */
 const NOT_ELSEWHERE = /(?<!\p{L})(?:no|nunca|jamás|nada|nadie|ni|ne|n['’]|pas|jamais|rien|nicht|kein(?:e[nmrs]?)?|nie|nichts|não|nem|ninguém|non|mai|niente|nessuno|niet|geen|nooit|inte|ikke|değil|hayır|hapana)(?!\p{L})/iu
+/** The languages these words are from. In any other nobody can look. */
+export const knowsNot = (language: string) => ['es', 'fr', 'de', 'pt', 'it', 'nl', 'sv', 'nb', 'no', 'da', 'tr', 'sw', 'ca'].includes(language)
 export const hasNot = (text: string, isEnglish = true) => (isEnglish ? inSentences(text).some(({ isNot }) => isNot) : NOT_ELSEWHERE.test(text))
 
 const lineByLine = (text: string) => text.replaceAll(PLACE_IN_LIST, '').split('\n').flatMap(wordsOf)

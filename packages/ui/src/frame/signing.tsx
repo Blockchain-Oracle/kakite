@@ -62,7 +62,7 @@ function useEscape(back: () => void) {
 }
 
 const SEE_YOU = 'I need your camera to see you sign.', [WHO_READS, WHICH_SIGNS] = CAMERA_SAYS
-function FirstTime({ type, close }: Props) {
+export function FirstTime({ type, close }: Pick<Props, 'type' | 'close'>) {
   const [all, setAll] = useState(false)
   // What it opened closes first, by itself.
   useEscape(() => { if (!all) close() })
@@ -81,7 +81,7 @@ function FirstTime({ type, close }: Props) {
   )
 }
 
-function UsedUp({ until, type, close }: { until: string | undefined; type: () => void; close: () => void }) {
+export function UsedUp({ until, type, close }: { until: string | undefined; type: () => void; close: () => void }) {
   useEscape(close)
   return (
     <Reply done={close} more={
@@ -186,7 +186,7 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
   )
 }
 
-function Says({ now: { phase, words, help, blind, lastMinute, weak, instead }, usual }: { now: TurnNow; usual: ReactNode }) {
+export function Says({ now: { phase, words, help, blind, lastMinute, weak, instead }, usual }: { now: TurnNow; usual: ReactNode }) {
   if (phase === 'opening') return <Opening />
   if (phase === 'reading' || phase === 'read') return <p className={words ? 'say got' : 'say'}>{words || 'Reading your signs'}</p>
   if (blind) return <p className="say">Sign, and tell me when you’re done</p>
@@ -205,7 +205,7 @@ function Opening() {
 }
 
 /** The very picture that's sent, turned round like a mirror. */
-function Shown({ picture }: { picture: HTMLElement }) {
+export function Shown({ picture }: { picture: HTMLElement }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { box.current?.replaceChildren(picture) }, [picture])
   return <div className="mirror" ref={box} aria-hidden />
@@ -241,7 +241,7 @@ function useOtherCamera() {
   return others[0]
 }
 
-function NoCamera({ now: { fault }, again, type, close }: { now: TurnNow; again: () => void; type: () => void; close: () => void }) {
+export function NoCamera({ now: { fault }, again, type, close }: { now: TurnNow; again: () => void; type: () => void; close: () => void }) {
   const [shown, setShown] = useState(false), { openCameraSwitch: openSwitch } = device()
   const other = useOtherCamera()
   const typing = <button type="button" className="dark" onClick={type}>Type</button>

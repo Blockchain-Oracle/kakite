@@ -115,6 +115,8 @@ export const HELD_AROUND_MS = 400
 /** Two looks for hands take this long on a slow computer. Hands are never taken to have come up longer ago than that. */
 export const CAME_UP_WITHIN_MS = 700
 export const HELD_QUALITY = 0.92
+/** In a talk the camera stays on. The live place goes back when nobody signs or is signed to, and is asked for again with the next hands. */
+export const IN_A_TALK = { lineRestsMs: 60_000, lineAgainMs: 20_000, filmsNothingMs: 20_000 } as const
 /** From the first ask to a line that's really reading. Measured: 5 to 9 s. After this the film is read instead. */
 export const LINE_READY_WITHIN_MS = 15_000
 /** Once the line is up, the picture is on its way in well under a second. After this it isn't coming: the camera went off, or the browser gave up. */

@@ -1,0 +1,43 @@
+// Your camera while you talk with somebody. It stays on, so nobody presses anything: you sign, and they hear it.
+import { getHandFinder } from '@kakite/core/signing/hands'
+import type { Talk } from '@kakite/core/talk/talk'
+import { newHands } from '@kakite/core/talk/your-hands'
+import { useQueryClient } from '@tanstack/react-query'
+import { X } from 'lucide-react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { waysNow } from '../data/me.ts'
+import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
+import { Trace } from '../parts/trace.tsx'
+import { FirstTime, NoCamera, Says, Shown, UsedUp } from './signing.tsx'
+
+export function TalkCamera({ talk, type }: { talk: Talk; type: () => void }) {
+  const { yes } = useCamera(), left = useLeft(), [isOff, setIsOff] = useState(false), off = () => setIsOff(true), types = () => { off(); type() }
+  useEffect(() => { void getHandFinder() }, [])
+  if (isOff) return <p className="orelse off"><button type="button" onClick={() => setIsOff(false)}>Turn the camera on</button> to sign to them</p>
+  if (!yes) return <FirstTime type={types} close={off} />
+  if (isUsedUp(left)) return <UsedUp until={left?.until} type={types} close={off} />
+  return <Watches talk={talk} type={types} off={off} />
+}
+
+function Watches({ talk, type, off }: { talk: Talk; type: () => void; off: () => void }) {
+  const client = useQueryClient()
+  const [hands] = useState(() => { const { id, hand } = cameraNow(); return newHands({ talk, server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, readFilm: (clip) => readFilm(client, clip, { careful: false }) }) })
+  useEffect(() => { hands.begin(); return () => { hands.close(); void lookAtLeft(client) } }, [client, hands])
+  const { turn, isReading, missed } = useSyncExternalStore(hands.listen, () => hands.now), { phase, picture, help, blind, signing } = turn
+  if (phase === 'failed') return <NoCamera now={turn} again={hands.begin} type={type} close={off} />
+  let usual: ReactNode = signing ? 'Watching you sign' : 'Just sign'
+  if (missed && !signing) usual = missed === 'nothing' ? <>I couldn’t read that<small>Sign it once more, or type it</small></> : <>{missed.says}<small>Sign it once more, or type it</small></>
+  const reads = isReading && !signing
+  return (
+    <>
+      <div className="you-here" data-now={reads ? 'reading' : signing ? 'watching' : 'waiting'} data-empty={picture ? undefined : ''}>{picture && <Shown key={picture.tagName} picture={picture} />}</div>
+      <button type="button" className="over stop" aria-label="Turn the camera off" title="Turn the camera off" onClick={off}><X size={21} aria-hidden /></button>
+      <div className={reads ? 'watch reading' : 'watch'}>
+        {reads && <Trace moves={hands.moves} />}
+        <div role="status">{reads ? <p className="say">Reading your signs</p> : <Says now={help === 'no-hands' ? { ...turn, help: undefined } : turn} usual={usual} />}</div>
+      </div>
+      {blind && <div className="gap under"><button type="button" className="dark white" onClick={hands.done}>I’m done</button></div>}
+      {help === 'two' && <p className="orelse"><button type="button" onClick={() => hands.pick('left')}>The left one</button> or <button type="button" onClick={() => hands.pick('right')}>the right one</button></p>}
+    </>
+  )
+}

@@ -1,0 +1,91 @@
+/* Two people and one screen: their words large, whoever signs them under that, and one line that says whose turn it is. */
+.kakite main:has(> .talk) { overflow: hidden; padding-bottom: 14px; }
+.talk { --room: clamp(150px, 42dvh, 400px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; height: 100%; }
+.talk:has(.talk-facing) { --room: clamp(120px, 28dvh, 300px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+
+.talk-words { display: flex; flex-direction: column; min-height: 0; padding: 0 6px 6px; overflow: hidden auto; overscroll-behavior: contain; }
+.talk-words > ol { display: grid; gap: 14px; margin-top: auto; }
+.talk-words:focus-visible { outline-offset: -3px; }
+.talk-words li { position: relative; max-width: 100%; justify-self: start; padding-right: 50px; font-size: 21px; font-weight: 540; line-height: 1.32; color: var(--mid); overflow-wrap: anywhere; text-wrap: pretty; transition: color 0.2s; }
+.talk-words li > button { position: absolute; right: 0; bottom: -6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--soft); }
+.talk-words li > button:hover { background: var(--hover); color: var(--ink); }
+.talk-words li[data-last] { color: var(--ink); }
+.talk-words li[data-last] > p:first-child { font-size: 40px; font-weight: 600; line-height: 1.14; letter-spacing: -0.03em; }
+.talk-words li[data-draft] > p { color: var(--soft); }
+.talk-words li small { display: block; padding-top: 4px; font-size: 17px; font-weight: 440; line-height: 1.35; color: var(--soft); }
+.talk-words .english { padding-top: 6px; font-size: 24px; font-weight: 540; line-height: 1.3; color: var(--ink); }
+.talk-words u { text-decoration: underline 3px var(--trouble); text-underline-offset: 0.14em; }
+/* Black is you. */
+.talk-words .yours { padding: 12px 20px 14px; margin-right: 50px; border-radius: 24px; background: var(--black); box-shadow: 0 0 0 1px var(--black-edge); }
+.talk-words li.yours { color: var(--on-black); }
+.talk-words .yours > button { right: -50px; bottom: 4px; }
+.talk-words .yours small { color: var(--quiet); }
+.talk-words .yours[data-is='waits'] > p { color: var(--dim); }
+.talk-words mark { margin: 0 -0.12em; padding: 0.02em 0.12em 0.06em; border-radius: 0.2em; background: var(--lit); color: var(--on-lit); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+.talk-hello { margin: auto 0; padding-bottom: 4vh; }
+.talk-hello p:first-child { font-size: clamp(38px, 5.2vw, 62px); font-weight: 640; line-height: 1.04; letter-spacing: -0.042em; text-wrap: balance; }
+.talk-hello p + p { padding-top: 14px; font-size: 23px; line-height: 1.35; color: var(--soft); text-wrap: balance; }
+
+/* It keeps its size, so the words never jump when somebody comes to sign them. Only beside a notice it grows a little: whoever signs always stays big enough to read. */
+.talk-room { display: flex; flex-direction: column; gap: 10px; min-height: var(--room); padding: 8px 6px 0; }
+.talk-signer { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; flex: 1 0 var(--least, 170px); min-height: 0; }
+.talk-signer[data-none] { flex-basis: 0; }
+.talk-signer > div { display: grid; width: 100%; height: 100%; min-height: 0; opacity: 0; transition: opacity 0.35s; }
+.talk-signer[data-there] > div { opacity: 1; transition-duration: 0.12s; }
+.talk-signer canvas { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: bottom; }
+.talk-signer > p { padding: 6px 4px 2px; font-size: 18px; font-weight: 540; line-height: 1.3; text-align: center; text-wrap: balance; color: var(--mid); }
+.talk-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 10px 10px 16px; border-radius: 20px; background: var(--plain); animation: appear 0.2s; }
+.talk-notice > p { flex: 1 1 220px; font-weight: 540; line-height: 1.35; text-wrap: pretty; }
+.talk-notice .btn.plain { background: var(--card); }
+.talk-type { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.talk-type input { flex: 1; min-width: 0; }
+
+.talk-foot { display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 8px 6px 0; }
+.talk-turn { display: flex; flex: 1; align-items: center; gap: 13px; min-width: 0; font-size: 20px; font-weight: 580; line-height: 1.2; }
+.talk-loud { display: flex; flex: none; align-items: center; gap: 4px; height: 30px; }
+.talk-loud i { width: 5px; height: calc(17% + 83% * var(--loud, 0) * var(--is)); border-radius: 3px; background: currentcolor; transition: height 0.09s linear; }
+.talk-loud[data-off] { opacity: 0.35; }
+
+.talk-facing { rotate: 180deg; padding: 14px 18px 16px; border-radius: 24px; background: var(--black); color: var(--on-black); }
+.talk-facing p { font-size: 29px; font-weight: 600; line-height: 1.15; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.talk-facing small { display: block; padding-top: 6px; font-size: 18px; color: var(--quiet); }
+
+.talk-over { display: grid; gap: 14px; padding: 18px 6px 14px; border-top: 1px solid var(--line); }
+.talk-over p { color: var(--mid); }
+.before-talk { max-width: 620px; padding: 10px 6px 0; }
+.before-talk h2 { padding-bottom: 8px; font-size: 30px; line-height: 1.16; text-wrap: balance; }
+.before-talk .lines { padding-bottom: 14px; }
+.before-talk .foot { padding-top: 22px; }
+
+/* your camera, in the black shape */
+.shape .orelse.off { padding: 18px 20px 4px; }
+.shape.talks .watch { min-height: 56px; padding-block: 8px 2px; }
+
+@media (min-width: 720px) {
+  body:has(.shape.talks) .kakite main { margin-right: calc(var(--shape-width) + 38px); }
+  body:has(.shape.talks) .head { padding-right: 0; }
+}
+@media (max-width: 1000px) { .talk-words li[data-last] > p:first-child { font-size: 31px; } }
+@media (max-width: 719px) {
+  /* Like a phone call: the whole screen is the talk, until End. */
+  body:has(.shape.talks) .places { display: none; }
+  .shape.talks .shape-in { padding-bottom: 14px; }
+  .shape.talks .mirror > * { max-height: 172px; }
+  .shape.talks .you-here { min-height: 172px; }
+  .shape.talks .you-here[data-empty] { width: 229px; margin-inline: auto; }
+  .shape.talks .watch { min-height: 44px; }
+  .kakite main:has(> .talk) { padding-bottom: calc(var(--shape-height, 0px) + 6px); }
+  .talk { --room: clamp(120px, 27dvh, 260px); --least: 150px; }
+  .talk:not([data-over]) > .head { display: none; }
+  .talk:not([data-over]) { grid-template-rows: minmax(0, 1fr) auto auto; padding-top: 12px; }
+  .talk:not([data-over]):has(.talk-facing) { --room: clamp(90px, 18dvh, 170px); grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .talk-words li { font-size: 19px; }
+  .talk-words li[data-last] > p:first-child { font-size: 29px; }
+  .talk-words .english { font-size: 21px; }
+  .talk-hello p + p { font-size: 20px; }
+  .talk-foot { min-height: 56px; }
+  .talk-turn { font-size: 18px; gap: 10px; }
+  .talk-facing p { font-size: 25px; }
+  .before-talk h2 { font-size: 26px; }
+}

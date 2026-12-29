@@ -1,0 +1,62 @@
+// The microphone, and how loud the room is. Nothing is recorded: the sound goes to whoever hears it, and is gone.
+import { Fault } from '../faults.ts'
+import { isPhone } from './ear.ts'
+import { LEVEL } from './numbers.ts'
+
+export type Mic = Awaited<ReturnType<typeof openMic>>
+
+const FAULT_OF: Record<string, 'mic-off' | 'mic-none' | 'mic-taken'> = { NotAllowedError: 'mic-off', SecurityError: 'mic-off', NotFoundError: 'mic-none', OverconstrainedError: 'mic-none', NotReadableError: 'mic-taken', AbortError: 'mic-taken' }
+
+/** 0 is a silent room, 1 is somebody shouting into it. */
+function meter(sound: MediaStream) {
+  const context = new AudioContext(), look = context.createAnalyser(), seen = new Float32Array((look.fftSize = 1_024))
+  context.createMediaStreamSource(sound).connect(look)
+  // A page nobody has pressed anything on may not listen to its own microphone either. The first press wakes it.
+  const wake = () => { void context.resume().catch(() => {}) }
+  for (const what of ['pointerdown', 'keydown']) document.addEventListener(what, wake)
+  wake()
+  return {
+    /** Nothing, as long as nobody can know. */
+    now() {
+      if (context.state !== 'running') return undefined
+      look.getFloatTimeDomainData(seen)
+      const loud = 20 * Math.log10(Math.sqrt(seen.reduce((sum, one) => sum + one * one, 0) / seen.length) || 1e-9)
+      return Math.min(1, Math.max(0, (loud - LEVEL.from) / (LEVEL.to - LEVEL.from)))
+    },
+    close() { for (const what of ['pointerdown', 'keydown']) document.removeEventListener(what, wake); void context.close().catch(() => {}) },
+  }
+}
+
+const open = async (audio: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio }).catch((error: unknown) => { throw new Fault(FAULT_OF[error instanceof DOMException ? error.name : ''] ?? 'mic-taken', error) })
+
+export async function openMic() {
+  // Without an address that starts with https there's nothing to ask.
+  if (!navigator.mediaDevices?.getUserMedia) throw new Fault('mic-none')
+  // What the voice says for you must not come back as something they said.
+  const sound = await open({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }), track = sound.getAudioTracks()[0]
+  if (!track) throw new Fault('mic-none')
+  const level = meter(sound)
+  /** The same microphone with nothing taken out, so it can be heard whether the voice really came out of the speaker. */
+  let raw: { sound: MediaStream; level: ReturnType<typeof meter> } | undefined, isOver = false
+  return {
+    track,
+    level: level.now,
+    /** Only where a second look at the same microphone doesn't silence the first: in Safari it does, and a phone has only one way in. */
+    async openRaw() {
+      if (raw || isOver || isPhone() || !('chrome' in globalThis)) return
+      const its = await open({ deviceId: track.getSettings().deviceId ?? '', echoCancellation: false, noiseSuppression: false, autoGainControl: false }).catch(() => undefined)
+      if (!its) return
+      if (isOver) { for (const one of its.getTracks()) one.stop(); return }
+      raw = { sound: its, level: meter(its) }
+    },
+    rawLevel: () => raw?.level.now(),
+    /** It was unplugged. What it gives back stops listening for that. */
+    gone(then: () => void) { track.addEventListener('ended', then, { once: true }); return () => track.removeEventListener('ended', then) },
+    close() {
+      isOver = true
+      for (const one of [...sound.getTracks(), ...(raw?.sound.getTracks() ?? [])]) one.stop()
+      level.close()
+      raw?.level.close()
+    },
+  }
+}

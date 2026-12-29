@@ -17,7 +17,7 @@ import { MovingContext, useWhere } from './frame/where.tsx'
 import { Apps } from './places/apps.tsx'
 import { Home } from './places/home.tsx'
 import { Library } from './places/library.tsx'
-import { Talk } from './places/not-yet.tsx'
+import { Talk } from './places/talk.tsx'
 import { You } from './places/you.tsx'
 
 const PLACES: Record<Place, { Page: ComponentType; title: string }> = {

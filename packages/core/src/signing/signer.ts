@@ -3,6 +3,7 @@
 import { asFault, Fault, type FaultCode } from '../faults.ts'
 import type { Signer } from '../ways.ts'
 import type { Said } from './call.ts'
+import { TALK } from '../talk/numbers.ts'
 import { SIGNER } from './numbers.ts'
 import { takePlace, type LineServer } from './place.ts'
 import { newPainter } from './see-through.ts'
@@ -11,7 +12,7 @@ import { secondsFor, type Part } from './to-sign.ts'
 
 export type SignServer = LineServer & { /** One sentence, signed. */ film: (signs: string, signer: Signer, gone: AbortSignal) => Promise<Blob> }
 /** `film`: the sentence with this number. Without a line, films are all there is: that's how somebody else sees it, who opened a link. */
-type Opens = { line?: LineServer; film: (part: number, gone: AbortSignal) => Promise<Blob>; /** A film of this sentence that came with the app. */ own?: (part: number) => (() => Promise<Blob>) | undefined; signer: Signer; parts: Part[]; slower?: boolean }
+type Opens = { line?: LineServer; film: (part: number, gone: AbortSignal) => Promise<Blob>; /** A film of this sentence that came with the app. */ own?: (part: number) => (() => Promise<Blob>) | undefined; signer: Signer; parts: Part[]; slower?: boolean; /** A talk: more comes, and the place stays this long after the last sentence. */ staysMs?: number }
 export type SignerNow = {
   /** `coming`: the words are there, and the signer isn't yet. `words`: the signer can't come, and `fault` says why. */
   phase: 'coming' | 'signing' | 'waiting' | 'done' | 'words'
@@ -20,6 +21,10 @@ export type SignerNow = {
   slower: boolean
   /** There's something to look at. */
   isThere: boolean
+  /** How many there are by now. */
+  of: number
+  /** Nobody had a live place for us, so it comes as films, a while later. */
+  isLate: boolean
   fault?: Fault | undefined
 }
 type Source = { /** How much signing comes in a second. */ pace?: number; sign: (part: number) => void; /** What isn't finished is dropped, and nothing more comes. */ close: (forMs?: number) => void; ahead: number }
@@ -34,8 +39,9 @@ export const forgetSigned = () => kept.clear()
 const LONGEST_STEP_MS = 100
 
 export type OpenSigner = ReturnType<typeof newSigner>
-export function newSigner({ line, film, own, signer, parts, slower = false }: Opens) {
-  let now: SignerNow = { phase: 'coming', at: 0, slower, isThere: false }, isOver = false
+export function newSigner({ line, film, own, signer, parts: atFirst, slower = false, staysMs = SIGNER.afterMs }: Opens) {
+  const parts = [...atFirst]
+  let now: SignerNow = { phase: 'coming', at: 0, slower, isThere: false, of: parts.length, isLate: false }, isOver = false
   const hearing = new Set<() => void>(), painter = newPainter()
   const tell = (change: Partial<SignerNow>) => {
     if (isOver || Object.entries(change).every(([name, value]) => now[name as keyof SignerNow] === value)) return
@@ -47,7 +53,7 @@ export function newSigner({ line, film, own, signer, parts, slower = false }: Op
 
   const nameOf = (part: number) => `${signer} ${parts[part]!.signs}`
   const strips: (Strip | undefined)[] = parts.map((_, part) => kept.get(nameOf(part))), asked = new Set<number>(), /** Our own film of it didn't open. */ lost = new Set<number>()
-  let source: Source | undefined, onlyFilms = !line
+  let source: Source | undefined, onlyFilms = !line, filmsSince = 0, /** What came before this one was let go. */ oldest = 0
   const isWhole = (part: number) => Boolean(strips[part]?.isWhole)
   const wholeNow = (part: number, strip: Strip) => {
     strip.isWhole = true
@@ -66,6 +72,8 @@ export function newSigner({ line, film, own, signer, parts, slower = false }: Op
     leave()
     if (onlyFilms || !FILMS_HELP.includes(fault.code)) return cannot(fault)
     onlyFilms = true
+    filmsSince = performance.now()
+    tell({ isLate: true })
     more()
   }
   /** Asks for the next ones, no further ahead than needed: what's begun is paid for. */
@@ -84,7 +92,7 @@ export function newSigner({ line, film, own, signer, parts, slower = false }: Op
       asked.add(part)
       source.sign(part)
     }
-    if (parts.every((_, part) => isWhole(part))) leave(SIGNER.afterMs)
+    if (parts.every((_, part) => part < oldest || isWhole(part))) leave(staysMs)
   }
 
   function live(server: LineServer): Source {
@@ -207,6 +215,7 @@ export function newSigner({ line, film, own, signer, parts, slower = false }: Op
     tell({ phase: strips[now.at] ? 'signing' : 'coming', fault: undefined })
     more()
   }
+  const tryAgain = () => { onlyFilms = !line; tell({ isLate: false }); goOn() }
   /** A page nobody can see gets no pictures. What was coming would be lost. */
   let wentAway = false
   const seen = () => { if (document.hidden) { wentAway = runs && now.phase !== 'done'; if (wentAway) { wait(); leave(SIGNER.afterMs) } } else if (wentAway) { wentAway = false; goOn() } }
@@ -225,8 +234,27 @@ export function newSigner({ line, film, own, signer, parts, slower = false }: Op
     /** One sentence they pressed. */
     from(part: number) { go(part, true); goOn() },
     slower(is: boolean) { tell({ slower: is }) },
+    /** Something else was said meanwhile. It's signed after what's there. */
+    add(some: Part[]) {
+      if (isOver || !some.length) return
+      const next = parts.length
+      parts.push(...some)
+      while (now.at - oldest > TALK.keepsSigned) { strips[oldest] = undefined; asked.delete(oldest); oldest += 1 }
+      if (onlyFilms && line && performance.now() - filmsSince > TALK.liveAgainMs) { leave(); onlyFilms = false; tell({ isLate: false }) }
+      tell({ of: parts.length })
+      if (now.phase === 'done') go(next); else more()
+    },
+    /** What nobody has seen yet is left out, up to this one. The place stays. */
+    skipTo(part: number) {
+      if (part <= now.at || part >= parts.length) return
+      if (now.phase === 'words') onlyFilms = !line
+      while (oldest < part) { strips[oldest] = undefined; asked.delete(oldest); oldest += 1 }
+      leave(SIGNER.restsMs)
+      go(part)
+      goOn()
+    },
     /** After it couldn't come. */
-    tryAgain() { onlyFilms = !line; goOn() },
+    tryAgain,
     /** With `forMs` the place stays ready, for what they sign next. */
     close(forMs: number = SIGNER.afterMs) {
       if (isOver) return

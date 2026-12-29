@@ -62,7 +62,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const isStanding = Boolean(signs.shown), hasStood = useRef(false), stand = useEffectEvent((is: boolean) => { if (is === hasStood.current) return; hasStood.current = is; void mac.ask('stand', is).then(setTop) })
   useEffect(() => stand(isStanding), [isStanding])
   return (
-    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {} }}><SignsContext value={{ signTo: signs.signTo, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
+    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
     <Lid top={top} setTop={setTop} isAway={isAway}>
       {now.is === 'signing' && (
         <>

@@ -1,6 +1,7 @@
 // What a place can ask of the black shape, and what the shape gives to a place.
 import { createContext, use, useEffect, type ReactNode } from 'react'
 import { SIGN_TO_SEND } from '@kakite/core/cards'
+import type { Talk } from '@kakite/core/talk/talk'
 import type { ToWrite } from '@kakite/core/writing'
 import type { Signed } from './signing.tsx'
 
@@ -34,11 +35,11 @@ export type InFront = {
   /** For a card. A note is found by itself, as the last one they had open. */
   card?: { id: string; words: string; change: (words: string) => Promise<unknown> }
 }
-type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void }
+type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void; /** Two people talk. As long as that goes on, what's signed and typed here is said to them. */ talks: (talk: Talk | undefined) => void }
 
 export const USUAL: Ask = { says: 'Sign or type anything' }
 
-export const ShapeContext = createContext<Shape>({ inFront: () => () => {}, hint: () => {}, say: () => {}, ask: () => {}, sign: () => {}, keep: async () => {}, inView: () => () => {} })
+export const ShapeContext = createContext<Shape>({ inFront: () => () => {}, hint: () => {}, say: () => {}, ask: () => {}, sign: () => {}, keep: async () => {}, inView: () => () => {}, talks: () => {} })
 export const useShape = () => use(ShapeContext)
 
 /** For as long as it's open. It's put there anew each time, so it always knows the newest words. */

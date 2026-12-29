@@ -35,7 +35,9 @@ export const SHAPE_SAYS = [
 /** Said when there's no way to fetch a film, so these are fetched while everything still works. */
 export const BEFOREHAND: FaultCode[] = ['no-internet', 'cant-reach-us', 'only-on-this-page', 'broke', 'camera-off', 'camera-none', 'camera-taken', 'camera-gone', 'camera-lost']
 
-export const ownLines = () => [...new Set(Object.values(FAULTS).map(({ says }) => says)), ...Object.values(PLACES_SAY), ...MAC_SAYS, 'I need your camera to see you sign.', ...CAMERA_SAYS, USED_UP_SAYS, KEPT_SAYS, ...SHAPE_SAYS]
+/** Said while two people talk. Kakite never signs its own lines over somebody who's talking to you, so there are no films of these. */
+const IN_A_TALK: FaultCode[] = ['mic-off', 'mic-none', 'mic-taken', 'mic-gone', 'cant-hear', 'cant-hear-that', 'hears-nothing', 'cant-turn']
+export const ownLines = () => [...new Set(Object.entries(FAULTS).flatMap(([code, { says }]) => (IN_A_TALK.includes(code as FaultCode) ? [] : [says]))), ...Object.values(PLACES_SAY), ...MAC_SAYS, 'I need your camera to see you sign.', ...CAMERA_SAYS, USED_UP_SAYS, KEPT_SAYS, ...SHAPE_SAYS]
 
 export const OWN_FILMS = '/signer/own', OWN_LIST = `${OWN_FILMS}/films.json`
 /** By the name of the film, which is made from what's signed. `read`: what Sign-Speak read in it. `checked`: who, that signs, has looked at it. */

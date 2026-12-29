@@ -1,5 +1,6 @@
 // Kakite itself: the black shape. It asks, it answers, and it grows for what it has to say.
 import { inDanger } from '@kakite/core/danger'
+import type { Talk } from '@kakite/core/talk/talk'
 import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
 import { Hand, ImagePlus } from 'lucide-react'
 import { use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -20,9 +21,11 @@ import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor
 import { TakesContext, useNote } from './note.tsx'
 import { Own, SignsContext, TheSigner, useMeant, useSigns, useWaitsForHands, CHANGED, type Meant } from './signer.tsx'
 import { Signing, type Signed } from './signing.tsx'
+import { TalkCamera } from './talk-camera.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 
 const ONLY_A_NAME = 2
+const ONLY_ME = 'Only I see this. They don’t hear it.'
 
 export function ShapeAround({ path, children }: { path: string; children: ReactNode }) {
   const [ask, setAsk] = useState<Ask>(USUAL)
@@ -31,13 +34,15 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [words, setWords] = useState('')
   /** `isQuiet`: somebody signs to them, and the camera only waits for their hands. Everything stands as if it wasn't there. */
   const [camera, setSigning] = useState<Partial<SignFor> & { byWave?: boolean; byHands?: boolean; isQuiet?: boolean }>(), signing = camera?.isQuiet ? undefined : camera
+  /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
+  const [talk, setTalk] = useState<Talk>()
   const here = `${path} ${useLeft()}`, [at, setAt] = useState(here)
   // Somewhere else, or somebody else: what it said before belongs to where you were, and to who that was.
   if (at !== here) { setAt(here); setAnswer(null); setWords(''); setSigning(undefined) }
 
   const showing = useShowing(here, () => setAnswer(null)), { given } = showing.now
   const file = useRef<HTMLInputElement>(null)
-  const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given ? undefined : about.now
+  const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given || talk ? undefined : about.now
   const front = useRef<InFront>(undefined)
   const inFront = (what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }
   const signs = useSigns(), { means, meant } = useMeant(), tell = useNote()
@@ -48,14 +53,16 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [viewed, setViewed] = useState<string>(), { jobs } = useThings(), asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
   const inView = useCallback((job: string) => { putJob(job); setViewed(job); return () => setViewed((now) => (now === job ? undefined : now)) }, [putJob])
   // With a picture there, something selected or a question that can be seen, your words are about that and look for nothing.
-  const answers = Boolean(asks) && viewed === theJob && !given && !selected, finds = ask.finds && !given && !selected && !answers, says = answers ? 'Your answer?' : hint?.isFirst ? hint.says : given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint?.says ?? ask.says)
+  const answers = Boolean(asks) && viewed === theJob && !given && !selected, finds = ask.finds && !given && !selected && !answers, says = talk ? 'Or type, and they hear it' : answers ? 'Your answer?' : hint?.isFirst ? hint.says : given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint?.says ?? ask.says)
   // Their hands came up while something counts down. Reading "stop" would take longer than that.
   const begins = useEffectEvent(() => { holdOn(); signs.holdOn() })
   useEffect(() => { if (signing) begins() }, [signing])
+  // Nobody signs to them while they tell me something, and the other person sees that it takes a moment.
+  useEffect(() => { if (!talk || !signing) return; talk.hands('up'); return () => talk.hands('down') }, [talk, signing])
   /** There's something in front of them that could be a message. One or two words aren't. */
   const canAnswer = !signing && !answer && Boolean(given ?? (selected && selected.words.split(/\s+/).length > ONLY_A_NAME))
   // Nothing takes Kakite away in the middle of this, and a newer one waits.
-  const isBusy = [useUnfinished(), signing, isWriting].some(Boolean)
+  const isBusy = [useUnfinished(), signing, isWriting, talk].some(Boolean)
   useEffect(() => device().busy?.(isBusy), [isBusy])
   const inside = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState<number>()
@@ -94,12 +101,12 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const send = (its: string, id: string | undefined) => { const it = meant(); if (it?.words === its && it.how?.mine?.id === id) void keep('Send', { typed: true }); else tell({ words: CHANGED }) }
 
   // What went wrong is signed instead of only written. Not while they're signing themselves.
-  const takesRef = use(TakesContext), takesIt = useEffectEvent((its: string) => !signing && signs.own(its, () => tell({ words: its })))
+  const takesRef = use(TakesContext), takesIt = useEffectEvent((its: string) => !signing && !talk && signs.own(its, () => tell({ words: its })))
   useEffect(() => { takesRef.current = (its) => takesIt(its); return () => { takesRef.current = undefined } }, [takesRef])
 
-  const waves = useWaves(!camera, () => { makeRoom(); setSigning({ byWave: true }) })
+  const waves = useWaves(!camera && !talk, () => { makeRoom(); setSigning({ byWave: true }) })
   // They signed, and somebody signs back: they go on with their hands. Whoever typed or pressed doesn't get a camera they didn't ask for.
-  const { mayBe, isAt } = useWaitsForHands(signs), { yes } = useCamera(), isUsed = isUsedUp(useLeftToday()), mayWait = mayBe && Boolean(yes) && !isUsed, [noCamera, setNoCamera] = useState<number>()
+  const { mayBe, isAt } = useWaitsForHands(signs), { yes } = useCamera(), isUsed = isUsedUp(useLeftToday()), mayWait = mayBe && Boolean(yes) && !isUsed && !talk, [noCamera, setNoCamera] = useState<number>()
   if (mayWait && isAt && !camera && noCamera !== signs.shown?.id) setSigning({ isQuiet: true, byHands: true })
   else if (!mayWait && camera?.isQuiet) setSigning(undefined)
   const close = () => {
@@ -110,7 +117,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }
 
   // The key that works everywhere. The first press starts, and the next one says "I'm done", like Enter.
-  const sign = () => { makeRoom(); setSigning({ says: asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }) }
+  const sign = () => { makeRoom(); setSigning({ says: talk ? ONLY_ME : asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }) }
   const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else sign() })
   useEffect(() => device().hearSign?.(() => byKey()), [])
 
@@ -134,19 +141,20 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
   return (
-    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView }}><ShowingContext value={showing}><SignsContext value={{ signTo: signs.signTo, own: signs.own, means, isSigning: signs.isSigning }}>
+    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
       <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
       <Beside inFront={viewed} isListed={path === '/home' || path === '/'} look={(job) => { setSigning(undefined); showJob(job) }} />
-      <aside ref={shape} className={signing ? 'shape signing' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
+      <aside ref={shape} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
-            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setWords('') }}>
-              <button type="button" className="hand" aria-label="Sign" title={camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
+            {talk && !camera && <TalkCamera talk={talk} type={type} />}
+            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setWords('') }}>
+              <button type="button" className="hand" aria-label={talk ? 'Sign to me, and not to them' : 'Sign'} title={talk ? 'Sign to me, and not to them' : camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
               <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
-              {!given && !ask.finds && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}><Own>What shall I look at?</Own></Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
+              {!given && !ask.finds && !talk && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}><Own>What shall I look at?</Own></Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
               <PictureFile file={file} giveFile={showing.giveFile} />
             </form>
             {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}

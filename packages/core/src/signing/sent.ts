@@ -64,6 +64,8 @@ export function openSent(picture: Picture) {
     ready() {
       if (stretches.length) { how = 'late'; void playLate() } else { how = 'live'; held = [] }
     },
+    /** Another line is on its way, and it has seen none of this. So pictures are held for it, like for the first. */
+    again() { how = 'early'; held = []; sent.length = 0; stretches.length = 0 },
     /** Hands are looked for, and there were none yet. Until then any picture could be signing. */
     watched() { isWatched = true },
     signing(from: number) { stretches.push({ from }) },
