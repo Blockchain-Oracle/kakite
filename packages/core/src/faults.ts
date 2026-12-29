@@ -47,6 +47,8 @@ export const FAULTS = {
   'camera-lost': { status: 0, says: 'Your camera went away. I kept what you signed.', again: true },
   'phone-away': { status: 0, says: 'I can’t find your phone. Open Kakite on it, and press “Be the camera”.', again: true },
   'cant-film': { status: 0, says: 'This browser can’t film you for me. Another one can. Typing works here.', again: false },
+  'cant-show-signer': { status: 0, says: 'This browser can’t show the signer. Another one can. The words are all here.', again: false },
+  'nothing-to-sign': { status: 422, says: 'There’s nothing in it to sign.', again: false },
   'wrong-code': { status: 400, says: 'That isn’t the code. Look at the newest email.', again: true },
   'code-too-old': { status: 400, says: 'That code is too old now. I can send a new one.', again: true },
   'code-tries': { status: 400, says: 'Too many tries with that code. I can send a new one.', again: true },

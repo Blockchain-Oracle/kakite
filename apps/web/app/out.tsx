@@ -23,7 +23,7 @@ export function Signer() {
   const first = useEffectEvent(sign)
   useEffect(() => { const timer = setTimeout(() => first(), FIRST_AFTER_MS); return () => clearTimeout(timer) }, [])
   return (
-    <button type="button" className="signer" data-is={is} onPointerEnter={sign} onClick={sign} aria-label={`Somebody signs, and Kakite writes: ${SAYS}`}>
+    <button type="button" className="shows" data-is={is} onPointerEnter={sign} onClick={sign} aria-label={`Somebody signs, and Kakite writes: ${SAYS}`}>
       <video ref={film} muted playsInline preload="auto" poster="/signer/rest.webp" onEnded={() => setIs('written')}>
         <source src="/signer/on-my-way.mov" type='video/mp4; codecs="hvc1"' />
         <source src="/signer/on-my-way.webm" type="video/webm" />

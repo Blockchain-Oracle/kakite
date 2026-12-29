@@ -3,13 +3,15 @@
 // Two things happen at once. Each sentence is read live, over the line. And everything is filmed here, on the device.
 // Whatever the line didn't bring is cut out of the film, and `rest` hands it over to be kept and read from there.
 import { asFault, Fault, type FaultCode } from '../faults.ts'
+import type { Signer } from '../ways.ts'
 import { openCamera, type Camera } from './camera.ts'
 import { couldBeYou, frameFor, hideFor, sameAs, type Face } from './cut.ts'
 import { startFilm, type Clip, type Film } from './film.ts'
 import { lookAt } from './hands.ts'
-import { openLine, type Line, type LineServer } from './line.ts'
+import { openLine, type Line } from './line.ts'
 import { FINDER_LATE_MS, LEFT_MS, LONGEST_FILM_S, NOBODY_THERE_MS, SECONDS_AHEAD, TWO_PEOPLE_FOR_MS } from './numbers.ts'
 import { openPicture, type Picture } from './picture.ts'
+import type { LineServer } from './place.ts'
 import { openSent } from './sent.ts'
 import { isSlow } from './speed.ts'
 import { areUp, watchSigning, type Help, type Look, type Side } from './watching.ts'
@@ -64,8 +66,11 @@ const together = (words: (string | undefined)[]) => words.filter(Boolean).join('
 /**
  * Nothing happens until `begin`. `hand` is the one they sign with. `waits` when they may not sign at all: there are only two live places for
  * everybody, so none is taken before their hands come up. What they sign until it's there is played to it a little later.
+ * `staysFor`: how long the place is kept when the words are there, because the answer will be signed. `isWatching`: they're looking at the signer, so
+ * nobody minds how long their hands stay down.
  */
-export function newTurn({ server, camera: wanted, hand = 'right', waits = false }: { server: LineServer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean }) {
+type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; staysFor?: () => number; isWatching?: () => boolean }
+export function newTurn({ server, signer, camera: wanted, hand = 'right', waits = false, staysFor = () => 0, isWatching = () => false }: Options) {
   const parts: Part[] = []
   let now: TurnNow = { phase: 'opening', words: '', ...USUAL }
   const listeners = new Set<() => void>()
@@ -107,7 +112,7 @@ export function newTurn({ server, camera: wanted, hand = 'right', waits = false 
     const callLine = () => {
       tries++
       line = openLine({
-        server, sent,
+        server, signer, sent, isAnswered: staysFor() > 0,
         ready: () => { tries = 0 },
         left: (seconds) => {
           set({ lastMinute: seconds < SECONDS_AHEAD })
@@ -180,7 +185,7 @@ export function newTurn({ server, camera: wanted, hand = 'right', waits = false 
       const signing = up && last()?.to === undefined && Boolean(last())
       if (signing !== now.signing) set({ signing })
       // While it's blind these looks are from a while ago, and there are newer ones to come.
-      if (happens === 'ends' || (happens === 'nobody' && !now.blind)) void done()
+      if (happens === 'ends' || (happens === 'nobody' && !now.blind && !isWatching())) void done()
     }
     /** It has now looked at everything since the camera came on, and there were no hands. */
     const caughtUp = () => { if (now.blind) { drop(); set({ blind: false }) } }
@@ -256,7 +261,7 @@ export function newTurn({ server, camera: wanted, hand = 'right', waits = false 
       camera.close()
       pick = undefined
       // The last sentence is still on its way. Then the place goes to somebody else.
-      void Promise.allSettled(mine.sentences.map((one) => one.live?.words)).then(() => { line?.close(); sent.close() })
+      void Promise.allSettled(mine.sentences.map((one) => one.live?.words)).then(() => { line?.close(staysFor()); sent.close() })
     }
     set({ phase: 'watching', picture: picture.canvas, instead: camera.instead ?? false })
   }

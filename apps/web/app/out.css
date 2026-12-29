@@ -15,17 +15,17 @@
 .out .logos .mark + .mark { margin-left: -12px; box-shadow: 0 0 0 3px var(--page); }
 
 /* somebody signing, cut out, and Kakite writing it down. Its line stands under them, so it's never over a hand. */
-.signer { position: relative; justify-self: center; align-self: end; width: min(560px, 112%); margin-bottom: 46px; text-align: center; border-radius: 0; }
+.shows { position: relative; justify-self: center; align-self: end; width: min(560px, 112%); margin-bottom: 46px; text-align: center; border-radius: 0; }
 /* In the dark her black shirt needs a little light behind it. */
-.signer::before { content: ''; position: absolute; inset: 4% 6% 0; background: radial-gradient(closest-side, light-dark(transparent, #3a3a40), transparent); }
-.signer video { position: relative; display: block; width: 100%; aspect-ratio: 1032 / 768; object-fit: contain; }
+.shows::before { content: ''; position: absolute; inset: 4% 6% 0; background: radial-gradient(closest-side, light-dark(transparent, #3a3a40), transparent); }
+.shows video { position: relative; display: block; width: 100%; aspect-ratio: 1032 / 768; object-fit: contain; }
 .writes { position: absolute; left: 50%; top: calc(100% - 6px); display: inline-flex; align-items: center; gap: 11px; min-height: 52px; padding: 0 20px 0 16px; border-radius: 18px; background: var(--black); color: var(--on-black); font-size: 17px; font-weight: 560; white-space: nowrap; transform: translateX(-50%); box-shadow: 0 0 0 1px var(--black-edge), 0 18px 34px -18px rgb(8 9 20 / 0.6); }
 .writes svg { color: var(--lit); }
 .writes i { display: flex; gap: 5px; }
 .writes s { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
-.signer[data-is='signing'] .writes s { background: var(--lit); animation: beats 0.7s infinite alternate; }
-.signer[data-is='signing'] .writes s:nth-child(2) { animation-delay: 0.16s; }
-.signer[data-is='signing'] .writes s:nth-child(3) { animation-delay: 0.32s; }
+.shows[data-is='signing'] .writes s { background: var(--lit); animation: beats 0.7s infinite alternate; }
+.shows[data-is='signing'] .writes s:nth-child(2) { animation-delay: 0.16s; }
+.shows[data-is='signing'] .writes s:nth-child(3) { animation-delay: 0.32s; }
 @keyframes beats { to { transform: translateY(-5px); } }
 
 /* the window that opens when it's downloaded, the way it really looks */
@@ -46,7 +46,7 @@
 @media (max-width: 799px) {
   .out > main { grid-template-columns: 1fr; align-content: start; gap: 18px; padding-top: 0; }
   .out > main > :nth-child(2) { order: -1; }
-  .signer { width: min(420px, 100%); }
+  .shows { width: min(420px, 100%); }
   .out .btn.big { width: 100%; }
   .disk .drags { --far: 178px; }
   .disk .drags > span, .disk .drags img { width: 78px; }

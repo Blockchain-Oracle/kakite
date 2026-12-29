@@ -2,13 +2,13 @@
 // It hands over your words, and knows nothing about what's done with them.
 import { cameraAllowed, camerasHere } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
-import { MISSES_BEFORE_TYPING, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
+import { MISSES_BEFORE_TYPING, SIGNER, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
 import { newTurn, type Turn, type TurnNow } from '@kakite/core/signing/turn'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Keyboard, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
-import { useMe } from '../data/me.ts'
+import { useMe, waysNow } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
 import { Reply } from '../parts/reply.tsx'
@@ -34,6 +34,8 @@ type Props = {
   type: () => void
   /** It stayed on after the last thing. When nobody signs, it goes without a word. */
   stays?: boolean
+  /** Kakite says something back to this one. So the line is kept a moment, and the signer can use it. */
+  isAnswered?: boolean
   /** Their hands came up for the first time. */
   began?: () => void
 }
@@ -87,10 +89,10 @@ function UsedUp({ until, type, close }: { until: string | undefined; type: () =>
 }
 
 /** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
-function useTurn(waits: boolean) {
+function useTurn(waits: boolean, isAnswered: boolean) {
   const client = useQueryClient()
   const person = useMe().data?.person?.id
-  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), camera: id, hand, waits }) })
+  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits, staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0) }) })
   const given = useRef(false)
   const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
   useEffect(() => {
@@ -119,9 +121,9 @@ const signedOf = (client: QueryClient, turn: Turn): Signed => {
   return { lookAgain: () => read(true), makeSure: () => read(false) }
 }
 
-function Watching({ says = 'Watching you sign', got, close, type, again, stays = false, began }: Props & { again: () => void }) {
+function Watching({ says = 'Watching you sign', got, close, type, again, stays = false, isAnswered = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()
-  const { turn, given } = useTurn(stays)
+  const { turn, given } = useTurn(stays, isAnswered)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const { phase } = now
 

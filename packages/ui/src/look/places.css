@@ -68,6 +68,7 @@ textarea.words { field-sizing: content; min-height: 2.6em; outline: 3px solid va
   .phone-only { display: none !important; }
 }
 @media (max-width: 719px) {
+  .wide-only { display: none; }
   .you { display: block; padding: 0; }
   .you .groups[data-hidden], .you .pane[data-hidden] { display: none; }
   .groups { position: static; padding: 0; }

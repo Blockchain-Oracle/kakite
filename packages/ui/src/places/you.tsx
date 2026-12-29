@@ -12,6 +12,7 @@ import { SavedTexts, Tricks } from './named.tsx'
 import { Names } from './names.tsx'
 import { NotYet } from './not-yet.tsx'
 import { PhoneCamera } from './phone-camera.tsx'
+import { SignerPart } from './signer.tsx'
 import { Writing } from './writing.tsx'
 import { YourKey } from './your-key.tsx'
 
@@ -27,7 +28,7 @@ const GROUPS: [string, Part[]][] = [
     { id: 'tricks', name: 'Things you taught me', Icon: Zap, page: <Tricks /> },
   ]],
   ['Signing', [
-    later('signer', 'The signer', User),
+    { id: 'signer', name: 'The signer', Icon: User, page: <SignerPart /> },
     { id: 'camera', name: 'Your camera', Icon: Video, page: <CameraPart /> },
     { id: 'key', name: 'Your key', Icon: Keyboard, page: <YourKey />, isHere: () => Boolean(device().key) },
     { id: 'writing', name: 'How I write', Icon: Pencil, page: <Writing /> },

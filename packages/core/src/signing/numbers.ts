@@ -133,6 +133,51 @@ export const SECONDS_AHEAD = 60
 export const LEAST_SECONDS = 5
 export const PASS_LASTS_S = 120
 
+/* ---------- the signer ---------- */
+
+export const SIGNER = {
+  /** Kept ready after somebody signed, while Kakite thinks of what to say back. A new line takes 5 seconds, and there are only two. */
+  restsMs: 20_000,
+  /** Kept after the last sentence, because they may answer it. */
+  afterMs: 6_000,
+  /** Then films are asked for instead. A new line was ready in 4 to 5 s. */
+  startsWithinMs: 12_000,
+  /** Slower, as a part of the usual speed. Under it a hand starts to jump: about 25 pictures a second come in. */
+  slower: 0.7,
+  /** Measured on 9 sentences: 11 to 17 letters a second. */
+  lettersASecond: 13,
+  /** Up to here all of it is signed at once. Longer, and the short version comes first. */
+  shortParts: 3,
+  shortSeconds: 20,
+  /** Sentences asked for ahead of the one you're watching. What's begun is paid, so live it's only one. A film takes 7 s to make. */
+  aheadLive: 1,
+  aheadFilms: 2,
+  /** The word that a sentence starts comes a moment before its picture. */
+  pictureLateMs: 350,
+  /** After "done" the hands still come down, for 1.2 s. When another sentence follows it starts 50 ms after, and nothing waits. */
+  settlesMs: 1_100,
+  /** Kept back at the start, so an uneven line doesn't show. */
+  cushionMs: 160,
+  /** How long it looks at how quickly pictures come in. */
+  pacedOverMs: 1_500,
+  /** With less than this in hand it plays a little slower, so it never stands still in the middle of a sign. */
+  thinMs: 300,
+  slowest: 0.5,
+  /** This long without the next picture, and it says so. */
+  stallsMs: 900,
+  /* what's kept of it on the device */
+  bitsASecond: 3_000_000,
+  fps: 30,
+  wholePictureEveryMs: 1_000,
+  /** Open pictures are big: a hundred of them bring a page down. */
+  mostWaiting: 6,
+} as const
+
+/** One sentence on a film. Nobody writes a longer one, but somebody can paste it. */
+export const MOST_SIGNED_AT_ONCE = 2_000
+/** A film of a sentence was there after 7 s, and three at once after 13. The server's front door gives up at 60. */
+export const FILM_SIGNED_WITHIN_MS = 45_000
+
 /* ---------- slow internet ---------- */
 
 /** Below this the live picture can't get through. A piece this small doesn't say how fast it is. */

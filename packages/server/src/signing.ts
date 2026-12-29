@@ -5,13 +5,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { and, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { Fault } from '@kakite/core/faults'
-import type { LineNews, LinePass, Reading, ReadingWanted } from '@kakite/core/signing/contract'
+import type { LineNews, LinePass, LineWanted, Reading, ReadingWanted } from '@kakite/core/signing/contract'
 import { FILM_KEPT_BY_US_S, GONE_AFTER_S, LEAST_SECONDS, MOST_HINT, MOST_PIECES, PASS_LASTS_S, PIECE_BYTES, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
+import type { Signer } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { used } from './db/schema.ts'
 import { env } from './env.ts'
 import { giveBack, goOn, signingLeft, take, uptoLastWord, type Asker } from './limits.ts'
 import { deleteFilm, giveFilm, hangUp, howIsReading, newSecret, readFilm } from './sign-speak.ts'
+import { known } from './people.ts'
 import { MOST_KNOWN, ofKinds } from './things.ts'
 
 type Somebody = { id: string; guest: boolean }
@@ -19,34 +21,37 @@ const asker = ({ id, guest }: Somebody): Asker => ({ id, guest, test: env.testin
 
 /** Making a pass takes Sign-Speak seconds. So one is made when somebody opens Kakite, and it's ready when they lift their hands. It costs nothing. */
 type Pass = ReturnType<typeof newSecret>
-let ready: { pass: Pass; at: number } | undefined
+/** One for each signer, because who signs back is fixed when it's made. */
+const ready = new Map<Signer, { pass: Pass; at: number }>()
 const PASS_IS_FRESH_MS = (PASS_LASTS_S / 2) * 1_000
 
-function getPassReady() {
-  if (ready && Date.now() - ready.at < PASS_IS_FRESH_MS) return
-  const mine = (ready = { pass: newSecret(), at: Date.now() })
-  mine.pass.catch(() => { if (ready === mine) ready = undefined })
+function passFor(signer: Signer) {
+  const before = ready.get(signer)
+  if (before && Date.now() - before.at < PASS_IS_FRESH_MS) return before.pass
+  const mine = { pass: newSecret(signer), at: Date.now() }
+  ready.set(signer, mine)
+  mine.pass.catch(() => { if (ready.get(signer) === mine) ready.delete(signer) })
+  return mine.pass
 }
 /** One pass opens one call, so nobody else gets this one. */
-function takePass() {
-  getPassReady()
-  const { pass } = ready!
-  ready = undefined
+function takePass(signer: Signer) {
+  const pass = passFor(signer)
+  ready.delete(signer)
   return pass
 }
 
 export async function leftFor(who: Somebody) {
   const left = await signingLeft(asker(who), LEAST_SECONDS)
-  if (left.left >= LEAST_SECONDS) getPassReady()
+  if (left.left >= LEAST_SECONDS) void known(who.id).then(({ ways }) => passFor(ways.signer)).catch(() => {}) // Then it's made when they sign.
   return left
 }
 
 /* ---------- the live line ---------- */
 
-export async function openLine(who: Somebody): Promise<LinePass> {
+export async function openLine(who: Somebody, { signer }: LineWanted): Promise<LinePass> {
   const id = await take(asker(who), 'signing', SECONDS_AHEAD, { live: true, least: LEAST_SECONDS })
   try {
-    const [secret, left] = await Promise.all([takePass(), signingLeft(asker(who), LEAST_SECONDS)])
+    const [secret, left] = await Promise.all([takePass(signer), signingLeft(asker(who), LEAST_SECONDS)])
     // What was just taken for this line is theirs to use.
     return { id, ...secret, left: left.left + SECONDS_AHEAD }
   } catch (error) {

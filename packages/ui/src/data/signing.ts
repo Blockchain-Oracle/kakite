@@ -1,14 +1,14 @@
 // What signing needs from our server, and what this device remembers about it.
 import { Fault } from '@kakite/core/faults'
-import type { Left, LineNews, LinePass, Reading, ReadingWanted } from '@kakite/core/signing/contract'
+import type { Left, LineNews, LinePass, LineWanted, Reading, ReadingWanted, ToSignBack } from '@kakite/core/signing/contract'
 import { cutOut, type Clip } from '@kakite/core/signing/film'
-import { FILM_READ_WITHIN_MS, LEADS_BEFORE_ASKING, LEAST_SECONDS, LOOK_AT_READING_EVERY_MS, PIECE_BYTES, PIECE_TRIES } from '@kakite/core/signing/numbers'
-import type { LineServer } from '@kakite/core/signing/line'
+import { FILM_READ_WITHIN_MS, FILM_SIGNED_WITHIN_MS, LEADS_BEFORE_ASKING, LEAST_SECONDS, LOOK_AT_READING_EVERY_MS, PIECE_BYTES, PIECE_TRIES } from '@kakite/core/signing/numbers'
+import type { SignServer } from '@kakite/core/signing/signer'
 import { isSlow, sentAt } from '@kakite/core/signing/speed'
 import type { Side } from '@kakite/core/signing/watching'
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import { ask, needsInternet } from './ask.ts'
+import { ask, needsInternet, take } from './ask.ts'
 import { somebody, useMe } from './me.ts'
 
 const ADDRESS = '/api/signing'
@@ -66,9 +66,10 @@ export async function readFilm(client: QueryClient, clip: Clip, { careful }: { c
   throw new Fault('sign-speak-down')
 }
 
-export const lineServer = (client: QueryClient): LineServer => ({
-  openLine: async () => ask<LinePass>(`${ADDRESS}/lines`, { method: 'POST', as: await myself(client) }),
+export const lineServer = (client: QueryClient): SignServer => ({
+  openLine: async (signer) => ask<LinePass>(`${ADDRESS}/lines`, { method: 'POST', as: await myself(client), body: { signer } satisfies LineWanted }),
   lineNews: async (id: string, news: LineNews) => ask<Left>(`${ADDRESS}/lines/${id}`, { method: 'POST', as: await myself(client), body: news, last: news.now === 'over' }),
+  film: async (signs, signer, gone) => take(`${ADDRESS}/back`, { method: 'POST', as: await myself(client), body: { signs, signer } satisfies ToSignBack, gone, within: FILM_SIGNED_WITHIN_MS }),
 })
 
 const LEFT = ['signing-left']

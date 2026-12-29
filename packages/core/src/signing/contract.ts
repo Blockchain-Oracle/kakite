@@ -1,6 +1,7 @@
 // What the apps and our server say to each other about signing.
 import { z } from 'zod'
-import { MOST_HINT, MOST_PIECES } from './numbers.ts'
+import { Signer } from '../ways.ts'
+import { MOST_HINT, MOST_PIECES, MOST_SIGNED_AT_ONCE } from './numbers.ts'
 
 const Seconds = z.number().min(0).max(86_400)
 
@@ -11,7 +12,10 @@ export const Left = z.object({ left: z.number(), until: z.iso.datetime().optiona
 export const IceServers = z.array(z.object({ urls: z.union([z.string(), z.array(z.string())]), username: z.string().optional(), credential: z.string().optional() }))
 export type IceServers = z.infer<typeof IceServers>
 
-/** A line to Sign-Speak, for one turn. The secret opens one call, for two minutes. */
+/** The same line reads you and signs back. Who signs is fixed when it's opened. */
+export const LineWanted = z.strictObject({ signer: Signer })
+
+/** A line to Sign-Speak. The secret opens one call, within two minutes. */
 export const LinePass = Left.extend({
   id: z.uuid(),
   secret: z.string(),
@@ -20,6 +24,9 @@ export const LinePass = Left.extend({
 
 /** `call` is Sign-Speak's own name for it, so our server can hang up when the app is gone. */
 export const LineNews = z.strictObject({ now: z.enum(['here', 'over']), seconds: Seconds, call: z.string().regex(/^[\w-]{1,100}$/).optional() })
+
+/** One sentence, to be signed on a film. */
+export const ToSignBack = z.strictObject({ signs: z.string().trim().min(1).max(MOST_SIGNED_AT_ONCE), signer: Signer })
 
 /** The device names the film and the reading, so asking twice is one reading. */
 export const ReadingWanted = z.strictObject({
@@ -42,5 +49,7 @@ export const Reading = z.discriminatedUnion('now', [
 export type Left = z.infer<typeof Left>
 export type LinePass = z.infer<typeof LinePass>
 export type LineNews = z.infer<typeof LineNews>
+export type LineWanted = z.infer<typeof LineWanted>
+export type ToSignBack = z.infer<typeof ToSignBack>
 export type ReadingWanted = z.infer<typeof ReadingWanted>
 export type Reading = z.infer<typeof Reading>

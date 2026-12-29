@@ -5,6 +5,8 @@ import { inDanger } from '@kakite/core/danger'
 import { asFault, Fault, FAULTS } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
+import { leavePlace } from '@kakite/core/signing/place'
+import { asksToSign } from '@kakite/core/signing/to-sign'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -24,6 +26,7 @@ import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
 import type { Selecting } from './about.tsx'
 import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
+import type { Signs } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 import type { Showing } from './showing.tsx'
 import { sendsVoice } from './voiced.tsx'
@@ -32,10 +35,12 @@ import { sendsVoice } from './voiced.tsx'
 const SEE_IT_FIRST_MS = 1_600
 /** "Send the message" once came back as nine words about something else. */
 const A_FEW_WORDS = 12
+/** What there is to sign when it's a picture: what it says. */
+const WHAT_IT_SAYS = 'What does it say?'
 /** What pressing the button is the same as. */
 export const WHAT_TO_SAY = 'What should I say?'
 
-export function useKeep(say: (answer: ReactNode) => void, path: string, showing: Showing, about: Selecting, front: RefObject<InFront | undefined>) {
+export function useKeep(say: (answer: ReactNode) => void, path: string, showing: Showing, about: Selecting, front: RefObject<InFront | undefined>, signs: Signs & { /** What "sign this to me" is about, when nothing is selected. */ meant: () => string | undefined }) {
   const client = useQueryClient()
   const save = useSave()
   const enter = useEnter()
@@ -161,6 +166,19 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     return true
   }
 
+  /* ---------- "sign this to me" ---------- */
+
+  /** What they selected, or else what lies there: an answer, a letter, a card. A picture is read first, and what it says is signed. */
+  const signIt = (words: string) => {
+    const picture = showing.forQuestion(), it = picture ? undefined : (about.now?.words ?? signs.meant())
+    if (picture) { signs.wants(); return void keep(WHAT_IT_SAYS, { typed: true }) }
+    if (it) return void signs.signTo(it)
+    const { show } = speaks()
+    showing.stopWaiting()
+    show(<Reply small={words} done={() => { showing.stopWaiting(); say(null) }} more={<div className="gap"><Give /></div>}>Show me what, and I’ll sign it.</Reply>)
+    showing.waitFor(() => signIt(words))
+  }
+
   const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false } = {}) => {
     // Before anything else. It needs no internet, and it's kept nowhere.
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
@@ -170,6 +188,9 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       if (isPhone()) openPhone(danger)
       return
     }
+    // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
+    if (!wants && !front.current?.counts && signs.heard(words)) return
+    if (!wants && asksToSign(words)) return signIt(words)
     if (!wants && (toOffers(words) || (await asksAgain(words)))) return
     const { mine, isWanted, show } = speaks()
     // With a picture in front of them it's about that, until they put it away.
@@ -181,6 +202,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const card = wants || there || selected ? undefined : front.current?.card
     const job = toFront.forJob(signed)
     setIsWriting(true)
+    if (there || selected) signs.soon()
     showing.stopWaiting()
     showing.setIsLooking(Boolean(there))
     show(<Reply small={there ? 'Looking at it' : typed ? 'Keeping it' : 'Writing it'}>{words}</Reply>)
@@ -200,6 +222,8 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const meantSend = () => { void save(asDeleted(note)).catch(() => {}); void keep('Send', { typed: true }) }
     void making.then(({ note: got, written, unseen, job: began, why }) => {
       if (began) toFront.putJob(began)
+      // There's nothing to sign back. Somebody else can have the line.
+      if (written?.is !== 'answer' && !began) leavePlace()
       if (turn.current !== mine) return
       if (why === 'sign-in-first') enter()
       if (isDraft(got)) shown.current = { id: got.id, at: path }; else if (!couldBeYes) shown.current = undefined

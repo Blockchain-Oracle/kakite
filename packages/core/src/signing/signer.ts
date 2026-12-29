@@ -1,0 +1,230 @@
+// Somebody signs to you, one sentence at a time. Live first, over the place you just signed on. When there's none, films are made instead.
+// Either way it lands on strips, and there's one hand that plays them: it waits, goes back, and is slower, wherever they came from.
+import { asFault, Fault, type FaultCode } from '../faults.ts'
+import type { Signer } from '../ways.ts'
+import type { Said } from './call.ts'
+import { SIGNER } from './numbers.ts'
+import { takePlace, type LineServer } from './place.ts'
+import { newPainter } from './see-through.ts'
+import { openReel, openTape, stripOf, type Reel, type Strip, type Tape } from './tape.ts'
+import { secondsFor, type Part } from './to-sign.ts'
+
+export type SignServer = LineServer & { /** One sentence, signed. */ film: (signs: string, signer: Signer, gone: AbortSignal) => Promise<Blob> }
+export type SignerNow = {
+  /** `coming`: the words are there, and the signer isn't yet. `words`: the signer can't come, and `fault` says why. */
+  phase: 'coming' | 'signing' | 'waiting' | 'done' | 'words'
+  /** The sentence it's at. */
+  at: number
+  slower: boolean
+  /** There's something to look at. */
+  isThere: boolean
+  fault?: Fault | undefined
+}
+type Source = { /** How much signing comes in a second. */ pace?: number; sign: (part: number) => void; /** What isn't finished is dropped, and nothing more comes. */ close: (forMs?: number) => void; ahead: number }
+/** Nobody has a place for us, or it broke. A film needs none. */
+const FILMS_HELP: FaultCode[] = ['places-taken', 'sign-speak-down']
+/** Signed once, it's played from here the next time: at once, and for nothing. The oldest go first. */
+const kept = new Map<string, Strip>()
+const MOST_KEPT = 60
+/** A page that was asleep doesn't jump ahead. */
+const LONGEST_STEP_MS = 100
+
+export type OpenSigner = ReturnType<typeof newSigner>
+export function newSigner({ server, signer, parts, slower = false }: { server: SignServer; signer: Signer; parts: Part[]; slower?: boolean }) {
+  let now: SignerNow = { phase: 'coming', at: 0, slower, isThere: false }, isOver = false
+  const hearing = new Set<() => void>(), painter = newPainter()
+  const tell = (change: Partial<SignerNow>) => {
+    if (isOver || Object.entries(change).every(([name, value]) => now[name as keyof SignerNow] === value)) return
+    now = { ...now, ...change }
+    for (const hear of hearing) hear()
+  }
+
+  /* ---------- where the strips come from ---------- */
+
+  const nameOf = (part: number) => `${signer} ${parts[part]!.signs}`
+  const strips: (Strip | undefined)[] = parts.map((_, part) => kept.get(nameOf(part))), asked = new Set<number>()
+  let source: Source | undefined, onlyFilms = false
+  const isWhole = (part: number) => Boolean(strips[part]?.isWhole)
+  const wholeNow = (part: number, strip: Strip) => {
+    strip.isWhole = true
+    strips[part] = strip
+    kept.set(nameOf(part), strip)
+    if (kept.size > MOST_KEPT) kept.delete(kept.keys().next().value!)
+    more()
+  }
+  const cannot = (fault: Fault) => { leave(); reel?.close(); reel = undefined; runs = false; tell({ phase: 'words', fault }) }
+  /** What was begun and never finished is signed again. */
+  const dropHalf = () => { for (const part of asked) if (!isWhole(part)) { asked.delete(part); strips[part] = undefined; if (part === now.at) { reel?.close(); reel = undefined; begun = false; moment = 0 } } }
+  function leave(forMs = 0) { source?.close(forMs); source = undefined; dropHalf() }
+  const broke = (from: Source) => (error: unknown) => {
+    if (source !== from || isOver) return
+    const fault = asFault(error)
+    leave()
+    if (onlyFilms || !FILMS_HELP.includes(fault.code)) return cannot(fault)
+    onlyFilms = true
+    more()
+  }
+  /** Asks for the next ones, no further ahead than needed: what's begun is paid for. */
+  function more() {
+    if (isOver || !runs) return
+    const until = Math.min(parts.length, now.at + 1 + (source?.ahead ?? 0))
+    for (let part = now.at; part < until; part += 1) {
+      if (asked.has(part) || isWhole(part)) continue
+      if (!source) { source = onlyFilms ? fromFilms() : live(); return more() }
+      asked.add(part)
+      source.sign(part)
+    }
+    if (parts.every((_, part) => isWhole(part))) leave(SIGNER.afterMs)
+  }
+
+  function live(): Source {
+    let tape: Tape | undefined, writes: number | undefined, settles: ReturnType<typeof setTimeout> | undefined, isClosed = false
+    const waiting: number[] = [], later = new Set<ReturnType<typeof setTimeout>>(), place = takePlace(server, signer)
+    /** Its picture is a moment behind what it says. */
+    const soon = (what: () => void) => { const it = setTimeout(() => { later.delete(it); if (!isClosed) what() }, SIGNER.pictureLateMs); later.add(it) }
+    const finish = () => { if (writes === undefined) return; const part = writes, strip = strips[part]; writes = undefined; tape?.rest(); if (strip?.config) wholeNow(part, strip) }
+    const starts = (part: number) => {
+      clearTimeout(settles)
+      const strip = strips[part]
+      if (writes === part) { if (strip && tape) strip.startsAt ??= tape.at; return }
+      finish()
+      if (!tape || !asked.has(part)) return
+      writes = part
+      strips[part] = Object.assign(tape.begin(), { startsAt: 0 })
+    }
+    const said = (one: Said) => {
+      if (one.type === 'slg.render.started' && one.client_event_id) { const part = Number(one.client_event_id.split(' ')[1]); if (Number.isInteger(part)) soon(() => starts(part)) }
+      if (one.type === 'slg.render.done') soon(() => { clearTimeout(settles); settles = setTimeout(() => { if (!isClosed) finish() }, SIGNER.settlesMs) })
+      if (one.type === 'error' && !one.fatal) failed(new Fault('sign-speak-down'))
+    }
+    const done = place.use({ signs: true, said, lost: (why) => failed(why) })
+    let call: Awaited<typeof place.admitted> | undefined
+    /** There's a picture. What's signed before that, nobody sees. */
+    let isReady = false
+    const tooLate = setTimeout(() => failed(new Fault('places-taken')), SIGNER.startsWithinMs)
+    const render = (part: number) => place.sign(`part ${part} ${crypto.randomUUID()}`, parts[part]!.signs)
+    const mine: Source = {
+      ahead: SIGNER.aheadLive,
+      get pace() { return tape?.pace ?? 1 },
+      sign(part) { if (isReady) render(part); else waiting.push(part) },
+      close(forMs) {
+        if (isClosed) return
+        isClosed = true
+        clearTimeout(tooLate)
+        clearTimeout(settles)
+        for (const it of later) clearTimeout(it)
+        tape?.close()
+        if (call && [...asked].some((part) => !isWhole(part))) call.hush()
+        done(forMs)
+      },
+    }
+    const failed = broke(mine)
+    void (async () => {
+      call = await place.admitted
+      if (isClosed) return
+      tape = await openTape(await place.picture, () => failed(new Fault('sign-speak-down')))
+      if (isClosed) return tape.close()
+      clearTimeout(tooLate)
+      isReady = true
+      for (const part of waiting.splice(0)) render(part)
+      // They already stand there, a moment before the first sign.
+      const first = [...asked].find((part) => !strips[part])
+      if (writes === undefined && first !== undefined) { writes = first; strips[first] = tape.begin() }
+    })().catch(failed)
+    return mine
+  }
+
+  function fromFilms(): Source {
+    const gone = new AbortController()
+    const mine: Source = {
+      ahead: SIGNER.aheadFilms,
+      sign(part) { server.film(parts[part]!.signs, signer, gone.signal).then(stripOf).then((strip) => { if (!gone.signal.aborted) wholeNow(part, strip) }).catch(failed) },
+      close() { gone.abort() },
+    }
+    const failed = broke(mine)
+    return mine
+  }
+
+  /* ---------- playing them ---------- */
+
+  /** `begun`: enough of this sentence was here, and it's being signed. */
+  let runs = true, begun = false, moment = 0, reel: Reel | undefined, before = performance.now(), stalledAt = before, frame = 0, rests: ReturnType<typeof setTimeout> | undefined
+  /** Played for the first time, they come into it. Again, it begins with the first sign. */
+  function go(part: number, isAgain = false) {
+    reel?.close()
+    reel = undefined
+    begun = false
+    moment = isAgain ? Math.max(0, (strips[part]?.startsAt ?? 0) - SIGNER.pictureLateMs) : 0
+    stalledAt = performance.now()
+    tell({ at: part, phase: strips[part] ? 'signing' : 'coming' })
+    more()
+  }
+  /** How much of a sentence has to be here, so that it can be signed to its end without waiting for more. */
+  const inHandFor = (part: number, speed: number) => { const all = secondsFor([parts[part]!]) * 1_000, pace = source?.pace || 1; return Math.min(all, Math.max(SIGNER.cushionMs, all * (1 - pace / speed))) }
+  function step(at: number) {
+    frame = requestAnimationFrame(step)
+    const passed = Math.min(at - before, LONGEST_STEP_MS), strip = strips[now.at], last = strip?.pictures.at(-1), speed = now.slower ? SIGNER.slower : 1
+    before = at
+    if (!runs || now.phase === 'done') return
+    if (!strip?.config || !last || (!reel && !strip.isWhole && last.at < SIGNER.cushionMs)) { if (at - stalledAt > SIGNER.stallsMs) tell({ phase: 'coming' }); return }
+    reel ??= openReel(strip, moment, () => { reel = undefined; const from = source; if (from) broke(from)(new Fault('sign-speak-down')); else cannot(new Fault('cant-show-signer')) })
+    if (strip.isWhole) moment = Math.min(moment + passed * speed, last.at)
+    else {
+      // Until there's enough to sign it through, they only stand there.
+      begun ||= strip.startsAt !== undefined && last.at - strip.startsAt >= inHandFor(now.at, speed)
+      const asFar = begun ? last.at : strip.startsAt === undefined ? last.at - SIGNER.cushionMs : strip.startsAt - SIGNER.pictureLateMs, thin = Math.min(1, Math.max(SIGNER.slowest, (last.at - moment) / SIGNER.thinMs))
+      moment = Math.max(moment, Math.min(moment + passed * speed * thin, asFar))
+    }
+    const picture = reel.at(moment)
+    if (picture) { painter.draw(picture); picture.close(); stalledAt = at; tell({ isThere: true, phase: 'signing' }) }
+    if (!strip.isWhole || moment < last.at) return
+    if (now.at + 1 < parts.length) go(now.at + 1); else tell({ phase: 'done' })
+  }
+  frame = requestAnimationFrame((at) => { before = stalledAt = at; step(at) })
+
+  const wait = () => {
+    if (!runs || now.phase === 'done' || now.phase === 'words') return
+    runs = false
+    tell({ phase: 'waiting' })
+    // Somebody else could use the place.
+    rests = setTimeout(leave, SIGNER.restsMs)
+  }
+  const goOn = () => {
+    clearTimeout(rests)
+    if (isOver || runs) return
+    runs = true
+    stalledAt = performance.now()
+    tell({ phase: strips[now.at] ? 'signing' : 'coming', fault: undefined })
+    more()
+  }
+  /** A page nobody can see gets no pictures. What was coming would be lost. */
+  let wentAway = false
+  const seen = () => { if (document.hidden) { wentAway = runs && now.phase !== 'done'; if (wentAway) { wait(); leave(SIGNER.afterMs) } } else if (wentAway) { wentAway = false; goOn() } }
+  document.addEventListener('visibilitychange', seen)
+
+  more()
+  return {
+    parts,
+    canvas: painter.canvas,
+    get now() { return now },
+    listen(hear: () => void) { hearing.add(hear); return () => { hearing.delete(hear) } },
+    wait, goOn,
+    /** The sentence it's at, from its first sign. When it's over, all of it. */
+    again() { const from = now.phase === 'done' ? 0 : now.at; go(from, true); goOn() },
+    back() { go(Math.max(0, now.phase === 'done' ? parts.length - 1 : now.at - 1), true); goOn() },
+    slower(is: boolean) { tell({ slower: is }) },
+    /** After it couldn't come. */
+    tryAgain() { onlyFilms = false; goOn() },
+    /** With `forMs` the place stays ready, for what they sign next. */
+    close(forMs: number = SIGNER.afterMs) {
+      if (isOver) return
+      cancelAnimationFrame(frame)
+      clearTimeout(rests)
+      document.removeEventListener('visibilitychange', seen)
+      leave(forMs)
+      reel?.close()
+      isOver = true
+      hearing.clear()
+    },
+  }
+}

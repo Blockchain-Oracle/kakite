@@ -20,6 +20,13 @@ export const MOST_HOW = 600
 export const Voice = z.enum(['woman', 'man'])
 export type Voice = z.infer<typeof Voice>
 
+/** Who signs to you. Sign-Speak has these three. */
+export const Signer = z.enum(['one', 'two', 'three'])
+export type Signer = z.infer<typeof Signer>
+/** What Kakite says to you: signed, written, or both. What it writes for somebody else is always words. */
+export const AnswersIn = z.enum(['signs', 'words', 'both'])
+export type AnswersIn = z.infer<typeof AnswersIn>
+
 export const Ways = z.strictObject({
   tidy: Tidy,
   official: Tone,
@@ -33,9 +40,15 @@ export const Ways = z.strictObject({
   learns: z.boolean(),
   /** Asked the first time they want one. */
   voice: Voice.nullable(),
+  signer: Signer,
+  answers: AnswersIn,
+  /** The signer signs slower, always. */
+  slower: z.boolean(),
+  /** The English stands under the signer. */
+  beside: z.boolean(),
 })
 export type Ways = z.infer<typeof Ways>
-export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY, learns: true, voice: null }
+export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY, learns: true, voice: null, signer: 'two', answers: 'both', slower: false, beside: true }
 /** What somebody changed. A piece that adds a way adds it above. */
 export const SomeWays = Ways.partial()
 export type SomeWays = z.infer<typeof SomeWays>

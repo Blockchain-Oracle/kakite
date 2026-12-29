@@ -21,6 +21,8 @@ type Asking = {
   /** Goes out even if the page is closing. */
   last?: boolean
   within?: number
+  /** They don't want it any more. */
+  gone?: AbortSignal
 }
 
 export async function ask<T>(path: string, asked: Asking = {}): Promise<T> {
@@ -30,8 +32,8 @@ export async function ask<T>(path: string, asked: Asking = {}): Promise<T> {
 /** A file, whole. It can be big, and a phone can be slow. */
 export const take = async (path: string, asked: Asking = {}): Promise<Blob> => (await got(path, { within: 120_000, ...asked })).blob()
 
-async function got(path: string, { method = 'GET', body, file, as, last = false, within = TOO_LONG_MS }: Asking) {
-  const answer = await reach(path, { method, headers: { [FROM]: fromApp(device().app), ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.timeout(within) })
+async function got(path: string, { method = 'GET', body, file, as, last = false, within = TOO_LONG_MS, gone }: Asking) {
+  const answer = await reach(path, { method, headers: { [FROM]: fromApp(device().app), ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.any([AbortSignal.timeout(within), ...(gone ? [gone] : [])]) })
   if (!answer.ok) throw new Fault(await whatWentWrong(answer))
   return answer
 }

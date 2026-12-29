@@ -12,6 +12,7 @@ import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { shortly } from './kept.tsx'
 import type { Keep } from './shape-context.ts'
+import { SignIt, SignsItself } from './signer.tsx'
 import { savePicture, usePicture, type Showing } from './showing.tsx'
 
 /** They press the number, and it's as if they had signed this. */
@@ -42,9 +43,9 @@ export function Seen({ made: { note, written, unseen, why }, asked, keep, done }
   const { is, words, marks = [] } = written
   if (is === 'keep') return <KeepIt done={close} />
   if (is === 'clear') return say('Gone.', null)
-  if (is === 'which') return say(words, marks.slice(0, THE_ONE.length).map((_: Mark, i) => <button key={i} type="button" className="dark white" onClick={() => void keep(THE_ONE[i]!)}>{i + 1}</button>))
-  if (is === 'draw') return say(words, <><SaveIt />{away}</>)
-  return say(<span className="fixes">{words}</span>, <><Copy className="dark white" words={words} />{away}{write}</>)
+  if (is === 'which') return say(<><SignsItself id={note.id} words={words} />{words}</>, marks.slice(0, THE_ONE.length).map((_: Mark, i) => <button key={i} type="button" className="dark white" onClick={() => void keep(THE_ONE[i]!)}>{i + 1}</button>))
+  if (is === 'draw') return say(<><SignsItself id={note.id} words={words} />{words}</>, <><SaveIt /><SignIt words={words} />{away}</>)
+  return say(<><SignsItself id={note.id} words={words} /><span className="fixes">{words}</span></>, <><Copy className="dark white" words={words} /><SignIt words={words} />{away}{write}</>)
 }
 
 /** A picture of theirs, or on a computer a window they show it. */

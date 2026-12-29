@@ -2,7 +2,7 @@
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { LinePass } from '@kakite/core/signing/contract'
 import { FILM_SLACK_S, PASS_LASTS_S, PICTURE } from '@kakite/core/signing/numbers'
-import type { Voice } from '@kakite/core/ways'
+import type { Signer, Voice } from '@kakite/core/ways'
 import { z } from 'zod'
 import { env } from './env.ts'
 
@@ -11,6 +11,12 @@ const ANSWERS_WITHIN_MS = 20_000, FILM_SENT_WITHIN_MS = 50_000
 const CHECKED_WITHIN_MS = 25_000, LOOK_AGAIN_MS = 400
 /** Its voices, by our names for them. They speak English only: every other language was refused, 29 December 2026. */
 const VOICES: Record<Voice, string> = { woman: 'default-female', man: 'default-male' }
+
+/** Its three signers that can be cut out, by our names for them. */
+const SIGNERS: Record<Signer, string> = { one: 'v2-subject-1', two: 'v2-subject-2', three: 'v2-subject-3' }
+/** Live it signs 29 pictures a second at the most. Without the last one it leaves out what it thinks nobody needs. */
+const SIGNS_LIVE = { background: 'transparent', fps: 29, discourse_management: false } as const
+const SIGNS_FILMS = 'slg.3.md'
 
 /** The quick one reads live, and films too. The careful one reads again, so that "both say so" means something. */
 const QUICK = 'iris.5.glance', DRAFT = 'iris.5.glimpse', CAREFUL = 'iris.5.gaze'
@@ -45,13 +51,14 @@ const Problem = z.object({ error: z.object({ code: z.string() }) })
 const Secret = z.object({ client_secret: z.object({ value: z.string() }), ice_servers: LinePass.shape.iceServers })
 const File = z.object({ id: z.string(), status: z.enum(['processing', 'ready', 'rejected']), duration_sec: z.number().nullish() })
 const Job = z.object({ id: z.string(), status: z.enum(['queued', 'in_progress', 'completed', 'failed', 'canceled']), text: z.string().nullish(), usage: z.object({ input_seconds: z.number() }).nullish() })
+const Signed = z.object({ id: z.string(), status: Job.shape.status, output: z.object({ file_id: z.string(), url: z.url() }).nullish(), usage: Job.shape.usage })
 const Hours = z.object({ quota: z.object({ input_seconds: z.object({ limit_seconds: z.number().nullable(), used_seconds: z.number() }) }) })
 
-/** Opens one call, straight from the device to Sign-Speak. */
-export async function newSecret() {
+/** Opens one call, straight from the device to Sign-Speak. It reads, and it signs back. */
+export async function newSecret(signer: Signer) {
   const { client_secret, ice_servers } = await ask(Secret, '/realtime/client_secrets', json({
     expires_after_seconds: PASS_LASTS_S,
-    session: { modalities: ['slr'], slr: { model: QUICK, fps: PICTURE.fps, interim: { model: DRAFT, rate_hz: 1 } } },
+    session: { modalities: ['slr', 'slg'], slr: { model: QUICK, fps: PICTURE.fps, interim: { model: DRAFT, rate_hz: 1 } }, slg: { avatar: SIGNERS[signer], ...SIGNS_LIVE } },
   }))
   return { secret: client_secret.value, iceServers: ice_servers }
 }
@@ -91,6 +98,23 @@ export async function howIsReading(id: string) {
   const { status, text, usage } = await ask(Job, `/sign/translations/${encodeURIComponent(id)}`)
   if (status === 'completed') return { now: 'read' as const, words: text?.trim() ?? '', seconds: usage?.input_seconds }
   return { now: status === 'failed' || status === 'canceled' ? ('unreadable' as const) : ('reading' as const) }
+}
+
+/** Signs this on a film, cut out. What comes back is its own big kind of film, 20 MB for 3 seconds. There it's deleted at once. */
+export async function signFilm(words: string, signer: Signer, within: number) {
+  const until = Date.now() + within, asked = json({ model: SIGNS_FILMS, input: { text: words }, avatar: SIGNERS[signer], background: 'transparent' })
+  let job = await ask(Signed, '/sign/generations', { ...asked, headers: { ...asked.headers, 'idempotency-key': crypto.randomUUID() } })
+  while (job.status === 'queued' || job.status === 'in_progress') {
+    if (Date.now() > until) { void call(`/sign/generations/${encodeURIComponent(job.id)}/cancel`, { method: 'POST' }).catch(() => {}); throw new Fault('sign-speak-down', said('still signing')) }
+    await pause(LOOK_AGAIN_MS)
+    job = await ask(Signed, `/sign/generations/${encodeURIComponent(job.id)}`)
+  }
+  if (job.status !== 'completed' || !job.output) throw new Fault('sign-speak-down', said(`film ${job.status}`))
+  try {
+    const film = await fetch(job.output.url, { signal: AbortSignal.timeout(FILM_SENT_WITHIN_MS) }).catch((cause: unknown) => { throw new Fault('sign-speak-down', said('no film', cause)) })
+    if (!film.ok) throw new Fault('sign-speak-down', said(`film ${film.status}`))
+    return { film: Buffer.from(await film.arrayBuffer()), seconds: job.usage?.input_seconds ?? 0 }
+  } finally { void deleteFilm(job.output.file_id) }
 }
 
 /** What Sign-Speak itself says is left, for everything we have. */

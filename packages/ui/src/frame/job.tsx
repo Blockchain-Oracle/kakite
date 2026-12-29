@@ -14,6 +14,7 @@ import { comesOn, dayOf, timeOf } from '../parts/when.ts'
 import { CONNECT } from './connect.tsx'
 import { useNote } from './note.tsx'
 import { useInFront, useShape } from './shape-context.ts'
+import { SignIt, SignsItself } from './signer.tsx'
 import { Go, useWhere } from './where.tsx'
 
 /** Of a long one only so many at first, so Stop never leaves the screen. */
@@ -86,7 +87,7 @@ const besideRows = (job: Job, all: Parameters<typeof madeIn>[1]) => (job.stands 
 /** What can be pressed. The first one is what most people want then. */
 function Presses({ job, stays }: { job: Job; /** What else there is, where it's shown. */ stays?: ReactNode }) {
   const { stands, question, needs, again, links = [], next = [], says } = job, { busy, say, stop, undo, goOn } = useDoes(job), { cards, files } = useThings(), made = besideRows(job, files)
-  const its = cards.filter(({ group, stands: how }) => group === job.id && (how === 'waiting' || how === 'not-sent'))
+  const itsWords = toSign(job), its = cards.filter(({ group, stands: how }) => group === job.id && (how === 'waiting' || how === 'not-sent'))
   return (
     <div className="gap">
       {question?.choices.map((one, i) => <button key={one} type="button" className={i ? 'dark' : 'dark white'} disabled={busy} onClick={() => void say(one)}>{one}</button>)}
@@ -99,6 +100,7 @@ function Presses({ job, stays }: { job: Job; /** What else there is, where it's 
       {!isOpen(job) && canUndo(job) && <button type="button" className="dark" disabled={busy} onClick={() => void undo()}><Undo2 size={16} aria-hidden />Undo</button>}
       {links.map(({ says: name, to }) => <a key={to} className="dark" href={to} target="_blank" rel="noreferrer">{name}</a>)}
       {stands === 'done' && says && !job.rows && !didOf(job).length && <Copy className="dark" words={says} />}
+      {itsWords && <SignIt words={itsWords} />}
       {stays}
     </div>
   )
@@ -106,6 +108,9 @@ function Presses({ job, stays }: { job: Job; /** What else there is, where it's 
 
 /** What there's to say about it, big. While it goes on that's the step it's at. */
 const headOf = (job: Job) => (job.stands === 'going' ? (job.steps.length ? undefined : 'Thinking') : goesOnLater(job) ? jobLine(job) : job.stands === 'waits' || waitsForYes(job) ? (job.says ?? 'It waits for your yes') : jobLine(job))
+
+/** The same to be signed, with every line of a list. While it goes on there's nothing to sign. */
+const toSign = (job: Job) => (job.stands === 'going' ? undefined : [headOf(job), ...(job.rows ?? []).map(({ what, who, when }) => [what, who, when].filter(Boolean).join(', '))].filter(Boolean).join('\n') || undefined)
 
 /** Cards that have opened by themselves. After that it's up to them. */
 const opened = new Set<string>()
@@ -118,9 +123,10 @@ export function JobIn({ id, done }: { id: string; done: () => void }) {
   const { cards, files } = useThings(), made = job ? besideRows(job, files) : [], ready = job && job.stands !== 'going' ? cards.find(({ group, stands }) => group === id && stands === 'waiting')?.id : undefined, open = useEffectEvent((card: string) => { if (opened.has(card)) return; opened.add(card); go(`/home/${card}`) })
   useEffect(() => { if (ready) open(ready) }, [ready])
   if (!job) return <div className="reply job"><p><span className="spinner" aria-hidden /> Thinking</p></div>
-  const says = headOf(job)
+  const says = headOf(job), itsWords = toSign(job)
   return (
     <div className="reply job">
+      {itsWords && <SignsItself id={job.id} words={itsWords} />}
       <button type="button" className="away" aria-label="Close" onClick={done}><X size={19} aria-hidden /></button>
       <p><small>{job.asked}</small>{says && <>{job.stands === 'going' && <span className="spinner" aria-hidden />} {says}</>}</p>
       <Steps job={job} undo={(step) => void does.undo(step)} />

@@ -17,6 +17,9 @@ const Said = z.discriminatedUnion('type', [
   z.object({ type: z.literal('session.waiting') }),
   z.object({ type: z.literal('slr.started') }),
   z.object({ type: z.literal('slr.transcript.done'), text: z.string() }),
+  /** It signs this now. `client_event_id` is our own name for what we asked, and one long text can start more than once. */
+  z.object({ type: z.literal('slg.render.started'), client_event_id: z.string().nullish(), item_id: z.string(), text: z.string().nullish() }),
+  z.object({ type: z.literal('slg.render.done'), item_id: z.string(), status: z.string() }),
   z.object({ type: z.literal('usage.update'), usage: z.object({ input_seconds: z.number() }) }),
   z.object({ type: z.literal('error'), error: z.object({ code: z.string() }), fatal: z.boolean() }),
 ])
@@ -27,16 +30,16 @@ function read(raw: unknown): Said | undefined {
 }
 const pause = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms) })
 
-type Options = { pass: Pick<LinePass, 'secret' | 'iceServers'>; said: (said: Said) => void; /** It broke, or never came up. Not after `hangUp`. */ lost: () => void }
+type Options = { pass: Pick<LinePass, 'secret' | 'iceServers'>; said: (said: Said) => void; /** The picture of the signer, colour above and cut-out below. It's there from the start, also while nobody's signing. */ signer: (picture: MediaStreamTrack) => void; /** It broke, or never came up. Not after `hangUp`. */ lost: () => void }
 export type Call = ReturnType<typeof openCall>
 
-export function openCall({ pass, said, lost }: Options) {
+export function openCall({ pass, said, signer, lost }: Options) {
   const authorization = `Bearer ${pass.secret}`
   const line = new RTCPeerConnection({ iceServers: pass.iceServers.map(({ urls, username, credential }) => ({ urls, ...(username && { username }), ...(credential && { credential }) })), bundlePolicy: 'max-bundle' })
   const channel = line.createDataChannel(CHANNEL)
   // It reads the first part as sound and the second as the picture, even when there's no sound.
   line.addTransceiver('audio', { direction: 'sendonly' })
-  const video = line.addTransceiver('video', { direction: 'sendonly' })
+  const video = line.addTransceiver('video', { direction: 'sendrecv' })
   preferCodecs(video)
 
   let place: URL | undefined, over = false, offered = false, silent: ReturnType<typeof setTimeout> | undefined
@@ -52,6 +55,7 @@ export function openCall({ pass, said, lost }: Options) {
     if (!candidate) allFound.resolve()
     if (offered) { found.push(candidate); tellFound() }
   })
+  line.addEventListener('track', ({ track }) => { if (track.kind === 'video') signer(track) })
   line.addEventListener('connectionstatechange', () => {
     clearTimeout(silent)
     // It may come back by itself. Waiting until it's called "failed" would take half a minute.
@@ -92,14 +96,22 @@ export function openCall({ pass, said, lost }: Options) {
 
   return {
     connect, hangUp, stats: () => line.getStats(),
-    async show(picture: MediaStreamTrack) {
-      picture.contentHint = 'motion'
+    /** Nothing at all, when nobody is to be seen. */
+    async show(picture: MediaStreamTrack | null) {
+      if (picture) picture.contentHint = 'motion'
       await video.sender.replaceTrack(picture)
+      if (!picture) return
       // On weak internet neither a smaller nor a jumpier picture can be read. Only newer Chrome knows this one.
       await video.sender.setParameters({ ...video.sender.getParameters(), degradationPreference: 'maintain-framerate-and-resolution' as RTCDegradationPreference }).catch(() => {})
     },
     start: (picturesBefore: number) => send({ type: 'slr.start', preroll_frames: picturesBefore }),
     stop: () => send({ type: 'slr.stop' }),
+    /** The signer's picture only comes while somebody looks at it. */
+    showSigner: (isOn: boolean) => send({ type: isOn ? 'slg.enable' : 'slg.disable' }),
+    /** Signs this after whatever it's signing now. It comes back under `name`. */
+    sign: (name: string, words: string) => send({ event_id: name, type: 'slg.render', text: words }),
+    /** What's begun is paid for, and the rest never starts. */
+    hush: () => send({ type: 'slg.cancel' }),
   }
 }
 

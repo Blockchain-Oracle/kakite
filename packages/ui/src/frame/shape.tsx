@@ -15,6 +15,7 @@ import { useKeep, WHAT_TO_SAY } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
 import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor } from './shape-context.ts'
+import { SignsContext, TheSigner, useSigns } from './signer.tsx'
 import { Signing, type Signed } from './signing.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 
@@ -35,14 +36,17 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given ? undefined : about.now
   const front = useRef<InFront>(undefined)
   const inFront = (what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }
-  const { keep, stop, isWriting, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front)
+  const signs = useSigns(), meant = useRef<string[]>([]), means = useCallback((what: string) => { meant.current = [...meant.current, what]; return () => { const its = meant.current.lastIndexOf(what); if (its >= 0) meant.current = meant.current.toSpliced(its, 1) } }, [])
+  /** What stood here when they began to sign. It makes room for them, and "sign this to me" is still about it. */
+  const lately = useRef<{ at: string; words: string | undefined }>(undefined), makeRoom = () => { lately.current = { at: here, words: meant.current.at(-1) }; setAnswer(null) }
+  const { keep, stop, isWriting, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front, { ...signs, meant: () => meant.current.at(-1) ?? (lately.current?.at === here ? lately.current.words : undefined) })
   /** The job that can be seen in here right now, and the one that asked something. Its question stays while they sign the answer. */
   const [viewed, setViewed] = useState<string>(), { jobs } = useThings(), asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
   const inView = useCallback((job: string) => { putJob(job); setViewed(job); return () => setViewed((now) => (now === job ? undefined : now)) }, [putJob])
   // With a picture there, something selected or a question that can be seen, your words are about that and look for nothing.
   const answers = Boolean(asks) && viewed === theJob && !given && !selected, finds = ask.finds && !given && !selected && !answers, says = answers ? 'Your answer?' : hint?.isFirst ? hint.says : given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint?.says ?? ask.says)
   // Their hands came up while something counts down. Reading "stop" would take longer than that.
-  const begins = useEffectEvent(holdOn)
+  const begins = useEffectEvent(() => { holdOn(); signs.holdOn() })
   useEffect(() => { if (signing) begins() }, [signing])
   /** There's something in front of them that could be a message. One or two words aren't. */
   const canAnswer = !signing && !answer && Boolean(given ?? (selected && selected.words.split(/\s+/).length > ONLY_A_NAME))
@@ -77,17 +81,17 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     if (signing?.got) signing.got(said)
     // A place that looks for things: what you signed goes where you'd have typed it.
     else if (finds) setWords(said.replace(/[.!?]+$/, ''))
-    else void keep(said, { signed })
+    else { void keep(said, { signed }); lately.current = undefined }
   }
 
-  const waves = useWaves(!signing, () => { setAnswer(null); setSigning({ byWave: true }) })
+  const waves = useWaves(!signing, () => { makeRoom(); setSigning({ byWave: true }) })
   const close = () => {
     setSigning(undefined)
     if (signing?.byWave && startedByMistake()) setAnswer(<WavesTooEasily leave={() => setAnswer(null)} />)
   }
 
   // The key that works everywhere. The first press starts, and the next one says "I'm done", like Enter.
-  const sign = () => { setAnswer(null); setSigning({ says: asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }) }
+  const sign = () => { makeRoom(); setSigning({ says: asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }) }
   const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else sign() })
   useEffect(() => device().hearSign?.(() => byKey()), [])
 
@@ -111,7 +115,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
   return (
-    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView }}><ShowingContext value={showing}>
+    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView }}><ShowingContext value={showing}><SignsContext value={{ signTo: signs.signTo, means }}>
       <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
@@ -119,7 +123,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       <aside ref={shape} className={signing ? 'shape signing' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
-            {signing && <Signing says={signing.says} got={got} close={close} type={type} />}
+            {signing && <Signing says={signing.says} isAnswered={!signing.got && !finds} got={got} close={close} type={type} />}
             <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || finds) return; void keep(said, { typed: true }); setWords('') }}>
               <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
               <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
@@ -132,7 +136,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
           </div>
         </div>
       </aside>
-    </ShowingContext></ShapeContext>
+      <TheSigner signs={signs} />
+    </SignsContext></ShowingContext></ShapeContext>
   )
 }
 
