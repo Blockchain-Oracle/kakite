@@ -135,7 +135,7 @@ export async function copyOf(person: string) {
     you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, since: who.createdAt, ways: { ...USUAL_WAYS, ...who.ways } },
     things: theirs.map(({ kind, words, body, madeAt, changedAt }) => ({ kind, words, ...body, madeAt, changedAt })),
     apps: apps.map(({ name, who: its, called, stands, may, uses, address, madeAt }) => ({ name, as: its, called, stands, may, uses, address, madeAt })),
-    asked: asked.map(({ asked: words, steps, shows, madeAt }) => ({ asked: words, done: steps.map(({ says, app, stands, link }) => ({ says, app, stands, link })), said: shows.says, madeAt })),
+    asked: asked.map(({ asked: words, talked, steps, shows, madeAt }) => ({ asked: words, ...(talked.length > 0 && { talked: talked.map(({ asked: then, says, rows, links: from, at }) => ({ asked: then, said: says, rows, from, at })) }), done: steps.map(({ says, app, stands, link }) => ({ says, app, stands, link })), said: shows.says, madeAt })),
     // The files themselves are saved from the Library, one by one.
     made: made.map(({ name, kind, size, asked: words, open, madeAt }) => ({ name, kind, size, asked: words, open, madeAt })),
     links: links.map(({ parts, of, madeAt }) => ({ words: parts.map(({ says }) => says).join(' '), of, madeAt })),

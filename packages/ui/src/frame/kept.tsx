@@ -179,7 +179,7 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made, a
           {draft && !isOpen && <button type="button" className={canPutIn && out.is !== 'press' ? 'dark' : 'dark white'} data-lit={out.is === 'press' ? '' : undefined} onClick={() => void out.send()}><Send size={16} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</button>}
           {body.went && body.to !== undefined && <button type="button" className="dark" onClick={() => put(asDraft(now.note), written && { written })}>It still waits</button>}
           {!isOpen && <Copy className={draft || body.went || meantSend ? 'dark' : 'dark white'} words={words} {...(draft && { did: () => out.went('copied') })} />}
-          <SignIt words={mine} mine={{ to: draft ? body.to : undefined, sends: draft && !isOpen }} />
+          <SignIt words={mine} mine={{ id: `${now.note.id} ${words}`, to: draft ? body.to : undefined, sends: draft && !isOpen }} />
           {draft && !isOpen && <button type="button" className="dark" onClick={() => setIsVoice(true)}>As a voice message</button>}
           {before && <button type="button" className="dark" onClick={() => showOthers(now.note, before)}>The other answers</button>}
           {!draft && !body.went && !meantSend && hasShare() && <button type="button" className="dark" onClick={() => void out.send()}>Send</button>}
@@ -242,7 +242,7 @@ function Saved({ made, note, done }: { made: Made; note: Change; done: () => voi
   const { words, which, name = '' } = written!, text = which ? picked : { name, words }
   // Signing only its name can't have meant anything else.
   const keep = gone && bareName(name) !== bareName(note.words) && <button type="button" className="dark" onClick={keepSigned}>Keep “{shortly(note.words)}”</button>
-  if (!text) return <Reply done={done} more={<div className="gap">{which?.map((one, i) => <button key={i} type="button" className="dark" onClick={() => setPicked(one)}>{nameOf(one, which)}</button>)}{keep}</div>}>Which one?</Reply>
+  if (!text) return <Reply done={done} more={<div className="gap">{which?.map((one, i) => <button key={i} type="button" className="dark" onClick={() => setPicked(one)}>{nameOf(one, which)}</button>)}{keep}</div>}><Own>Which one?</Own></Reply>
   return <Reply small={text.name} done={done} more={<div className="gap"><Copy className="dark white" words={text.words} />{keep}</div>}><span className="fixes">{text.words}</span></Reply>
 }
 

@@ -1,7 +1,7 @@
 // What's in front of them, and the few words that are about that: "send", "stop", "undo", or the answer to a question.
 // The same in the black shape and in the one over the Mac's screen, so a signed yes is read twice in both.
 import { couldBeSend, saidToCard } from '@kakite/core/cards'
-import { asFault } from '@kakite/core/faults'
+import { asFault, type Fault } from '@kakite/core/faults'
 import { asksWhere, askedNow, canUndo, fromOf, isOpen, saidBefore, saidToJob, saysYes, type Job } from '@kakite/core/jobs'
 import { agrees } from '@kakite/core/signing/agree'
 import { newNote } from '@kakite/core/things'
@@ -16,6 +16,7 @@ import { JobIn, jobLine, toSign } from './job.tsx'
 import { shortly } from './kept.tsx'
 import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
+import { Own } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 
 /** A yes that's read again later than this is only asked about. Nobody expects anything to go out by itself any more. */
@@ -46,7 +47,7 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
     // Kept at once, like everything they sign. If they walk away now, or sign the next thing, it's still there. Only a clear yes or no takes it away.
     const note = newNote(words), saving = save(note).catch(() => {}), drop = () => { notYet(); void saving.then(() => save(asDeleted(note))).catch(() => {}) }
     const no = () => { drop(); of.no() }, kept = () => { drop(); void keep(words, { signed, wants: 'words' }) }
-    const yes = () => { drop(); if (of.isStill()) of.yes(); else aside(<Reply done={() => aside(null)}>It changed meanwhile. Look at it once more.</Reply>) }
+    const yes = () => { drop(); if (of.isStill()) of.yes(); else aside(<Reply done={() => aside(null)}><Own>It changed meanwhile. Look at it once more.</Own></Reply>) }
     const ask = (isLooking: boolean) => show(
       <Reply small={words} done={close} more={<>{isLooking && <p className="fine">I’m making sure. About 15 seconds.</p>}<div className="gap"><button type="button" className="dark white" onClick={yes}>{of.press}</button><button type="button" className="dark" onClick={no}>No</button><button type="button" className="dark" onClick={kept}>Keep these words</button></div></>}>Did you sign “{of.is}”?</Reply>,
     )
@@ -81,6 +82,11 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
   const lastJob = useRef<string>(undefined), [theJob, setTheJob] = useState<string>(), putJob = useCallback((id?: string) => { lastJob.current = id; setTheJob(id) }, [setTheJob])
   const jobInFront = () => { const job = jobNow(client, front.current?.job ?? lastJob.current); return job && (isOpen(job) || front.current?.talks || Date.now() - Date.parse(job.stoodAt) < STILL_THE_LAST_MS) ? job : undefined }
   const showJob = (id: string, asksFrom = false) => say(<JobIn key={`${id} ${asksFrom}`} id={id} asksFrom={asksFrom} done={() => { putJob(); say(null) }} />)
+  /** It never heard them. Their words lie in the Library until it has. */
+  const notThere = (words: string, { says, again }: Fault, go: () => void) => {
+    const note = newNote(words), saving = save(note).catch(() => {})
+    aside(<Reply small={words} done={() => aside(null)} more={<><p className="fine">I kept your words.</p>{again && <div className="gap"><button type="button" className="dark white" onClick={() => { void saving.then(() => save(asDeleted(note))).catch(() => {}); aside(null); go() }}>Try again</button></div>}</>}><Own>{says}</Own></Reply>)
+  }
   /** "Stop" and "undo" are done at once, and while it asks something, whatever they say is the answer. On the page of a talk all of it is for that, but for what needs no thinking. The rest is for the writer to find out. */
   const toJob = (words: string, signed: Signed | undefined, show: Show) => {
     const said = saidToJob(words), open = said === 'stop' ? openNow(client) : [], job = jobInFront() ?? (open.length === 1 ? open[0] : undefined), talks = Boolean(front.current?.talks) && !isKnownHere(things, words), what = said === 'undo' && talks && job && !canUndo(job) ? undefined : said
@@ -91,7 +97,14 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
     if (!job || !(what === 'stop' ? isOpen(job) : what === 'undo' ? canUndo(job) : talks || job.stands === 'asking')) return false
     const saw = seen(toSign(job))
     /** `isSure`: read twice, or typed. Everything else they signed is remembered as read once. */
-    const answer = (its: string, isSure = !signed) => { if (!what && !isSure && signed) filmed(job.id, words, signed); void toJobs(client, what ? { do: what, id: job.id } : { do: 'say', id: job.id, words: its, ...(!isSure && { signed: true }), ...(saw !== undefined && { seen: saw }) }).catch((error) => tell({ words: asFault(error).says })); if (front.current?.job !== job.id) showJob(job.id); else say(null) }
+    const answer = (its: string, isSure = !signed) => {
+      if (!what && !isSure && signed) filmed(job.id, words, signed)
+      const as = crypto.randomUUID(), go = () => {
+        void toJobs(client, what ? { do: what, id: job.id } : { do: 'say', id: job.id, words: its, as, ...(!isSure && { signed: true }), ...(saw !== undefined && { seen: saw }) }).catch((error) => { const fault = asFault(error); if (what) tell({ words: fault.says }); else notThere(its, fault, go) })
+        if (front.current?.job !== job.id) showJob(job.id); else say(null)
+      }
+      go()
+    }
     // Something really happens after this yes. A no costs nothing.
     const { question } = job, [press = 'Yes'] = question?.choices ?? []
     if (signed && !what && question?.may && saysYes(words, press)) void makeSure(words, signed, { is: 'yes', press, yes: () => answer(press, true), no: () => answer('No', true), isStill: () => isAsking(jobNow(client, job.id), question.says), again: (its) => (saysYes(its, press) ? 'yes' : saysYes(its) ? undefined : /^no\b/i.test(its.trim()) ? 'no' : undefined) }, show)

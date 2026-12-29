@@ -28,6 +28,8 @@ const FILMS_HELP: FaultCode[] = ['places-taken', 'sign-speak-down']
 /** Signed once, it's played from here the next time: at once, and for nothing. The oldest go first. */
 const kept = new Map<string, Strip>()
 const MOST_KEPT = 60
+/** Somebody else may sit here next. */
+export const forgetSigned = () => kept.clear()
 /** A page that was asleep doesn't jump ahead. */
 const LONGEST_STEP_MS = 100
 

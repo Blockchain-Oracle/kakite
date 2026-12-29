@@ -7,6 +7,7 @@ import { giveBack, setLimit, setStopped, signingHours, signingLeft, goOn, take }
 import { itBroke, whatBroke } from '../src/broke.ts'
 import { makePass, readPass } from '../src/live-pass.ts'
 import { hangUpLost } from '../src/signing.ts'
+import { deleteEverything } from '../src/people.ts'
 import { person } from './setup.ts'
 
 const HOUR = 3_600
@@ -127,4 +128,28 @@ test('an app that went quiet loses its place within seconds, and pays only until
   assert.equal(await hangUpLost(), 1)
   await take(next, 'signing', 60, LIVE)
   assert.equal(await goOn(taken, who, 2), undefined)
+})
+
+test('a device can’t say less than it said, go on with nothing left, or keep one line for ever', async () => {
+  const who = await person()
+  await setLimit('signing-a-day', 100)
+  const first = await take(who, 'signing', 60, LIVE)
+  await goOn(first, who, 40)
+  await giveBack(first, who.id, 0)
+  assert.equal((await signingHours()).people, 40)
+  const second = await take(who, 'signing', 60, LIVE)
+  assert.ok(await goOn(second, who, 60))
+  assert.equal(await goOn(second, who, 80), undefined)
+  await setLimit('signing-a-day', HOUR)
+  const third = await take(await person(), 'signing', 60, LIVE)
+  await db().execute(sql`update used set at = now() - interval '21 minutes', theirs = 'call_2', seen_at = now() where id = ${third}`)
+  assert.equal(await hangUpLost(), 1)
+})
+
+test('what a guest used stays used when they delete everything', async () => {
+  await setLimit('thinking-a-day-guests', 100)
+  const guest = await person({ guest: true })
+  await take(guest, 'thinking', 90)
+  await deleteEverything(guest.id)
+  await assert.rejects(take(await person({ guest: true }), 'thinking', 20), { code: 'sign-in-first' })
 })

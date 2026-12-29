@@ -157,12 +157,13 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     const startedAt = performance.now()
     let look: ReturnType<typeof watchSigning> | undefined, werentUp = false
     /** Two people are there and it isn't clear yet who signs: since when, and since when hands have been up. */
-    let twoSince: number | undefined, upSince: number | undefined
+    let twoSince: number | undefined, upSince: number | undefined, watchedAt = startedAt
     const hands = (seen: Look) => {
+      if (isWatching()) watchedAt = seen.at
       if (twoSince !== undefined) {
         // Nobody is read before it's clear whose hands these are.
         upSince = areUp(seen.hands) ? (upSince ?? seen.at) : undefined
-        if (now.help === 'two' && seen.at - twoSince > NOBODY_THERE_MS) void done()
+        if (now.help === 'two' && seen.at - Math.max(twoSince, watchedAt) > NOBODY_THERE_MS) void done()
         return
       }
       look ??= watchSigning(seen.at)
@@ -185,7 +186,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       const signing = up && last()?.to === undefined && Boolean(last())
       if (signing !== now.signing) set({ signing })
       // While it's blind these looks are from a while ago, and there are newer ones to come.
-      if (happens === 'ends' || (happens === 'nobody' && !now.blind && !isWatching())) void done()
+      if (happens === 'ends' || (happens === 'nobody' && !now.blind && seen.at - watchedAt >= NOBODY_THERE_MS)) void done()
     }
     /** It has now looked at everything since the camera came on, and there were no hands. */
     const caughtUp = () => { if (now.blind) { drop(); set({ blind: false }) } }
@@ -241,7 +242,8 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       if (twoSince === undefined) show(); else decided()
     }
     // Nothing they sign while nobody's looking may be missed, so all of it counts.
-    const blind = () => { clearTimeout(late); if (last()) return; set({ blind: true }); open(startedAt) }
+    // While somebody signs to them they most likely only watch, and then there's nothing to read.
+    const blind = () => { clearTimeout(late); if (last() || isWatching()) return; set({ blind: true }); open(startedAt) }
     const late = setTimeout(blind, FINDER_LATE_MS)
     const stopLooking = lookAt(picture, { hands, faces, looking: () => clearTimeout(late), blind, caughtUp })
 

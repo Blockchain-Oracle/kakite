@@ -15,11 +15,15 @@ const put = async (id: string, part: number) => db().insert(sharedFilms).values(
 test('whoever has the link sees the words and the films, and nobody else can take it back', async () => {
   const mine = { id: (await person()).id, guest: false }, theirs = { id: (await person()).id, guest: false }, id = newId()
   const [link] = await share(mine, { do: 'give', id, words: WORDS, of: 'Dear Kemi, your rent will go up in April…' })
-  assert.equal((await share(mine, { do: 'give', id, words: WORDS })).length, 1)
+  // The answer got lost, and this time they don't want the whole letter behind it.
+  const [again] = await share(mine, { do: 'give', id, words: WORDS })
+  assert.deepEqual([again!.address, again!.hasOf], [link!.address, false])
   assert.equal((await sharedBy(theirs.id)).length, 0)
   const code = codeOf(link!.address)
   // No Sign-Speak in here, so what it began to make by itself comes to nothing.
   await assert.rejects(filmBehind(code, 1), { code: 'broke' })
+  // Whoever has the link can't have it tried again and again: that's its owner's time.
+  await assert.rejects(filmBehind(code, 1), { code: 'sign-speak-down' })
   await put(id, 1)
   const seen = await behind(code)
   assert.ok(seen && !seen.gone)

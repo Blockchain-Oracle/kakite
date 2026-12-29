@@ -10,7 +10,7 @@ import { AppMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
 import { Face } from '../parts/face.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { More } from '../parts/more.tsx'
+import { detailOf, More } from '../parts/more.tsx'
 import { SaysSo } from '../parts/says-so.tsx'
 import { Choice } from '../parts/settings.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
@@ -53,8 +53,8 @@ function standsThere({ stands, to, app = 'that app', does, stoodAt, why }: MyCar
   return stands === 'unsure' ? why ?? undefined : undefined
 }
 
-/** Before a yes, all of it: who it's for, what it's about, and every word. */
-const asCard = ({ to, about, words }: MyCard) => [to.length ? `To ${names({ to })}` : '', about, words].filter(Boolean).map((one) => (/[.!?]$/.test(one!) ? one : `${one}.`)).join('\n')
+/** Before a yes, all of it: who it's for, what it's about, every word, and everything that goes along. */
+const asCard = ({ to, about, words, more = [] }: MyCard) => [to.length ? `To ${names({ to })}` : '', to.some(({ found }) => found) ? 'This address came from something I read, not from you' : '', about, words, ...more.map(detailOf)].filter(Boolean).map((one) => (/[.!?]$/.test(one!) ? one : `${one}.`)).join('\n')
 /** A letter is sent. An event is made, and a task is given away. */
 const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
 /** "Send" is a yes to a letter, and to nothing else. Whatever this one does is only done by its own button. */
@@ -123,8 +123,9 @@ function useEscape(isOn: boolean, back: () => void) {
   useEffect(() => {
     if (!isOn) return
     const hear = (press: KeyboardEvent) => pressed(press)
-    document.addEventListener('keydown', hear, { capture: true })
-    return () => document.removeEventListener('keydown', hear, { capture: true })
+    // On the window, so it hears the key before anybody else on the page: the signer goes away on Escape too, and this can't wait.
+    window.addEventListener('keydown', hear, { capture: true })
+    return () => window.removeEventListener('keydown', hear, { capture: true })
   }, [isOn])
 }
 
@@ -205,7 +206,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
           <div className="gap">
             <Button busy={busy} disabled={rests || Boolean(gap)} onClick={yes}>{isSend(card) ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{stands === 'not-sent' ? `${card.does} again` : card.does}</Button>
             {!fixed && <Button look="plain" onClick={() => setChanging(words)}><Pencil size={19} aria-hidden />Change it</Button>}
-            <SignIt words={asCard(card)} isOnPage mine={{ sends: isSend(card) && !gap, isFixed: fixed }} />
+            <SignIt words={asCard(card)} isOnPage mine={{ id: `${id} ${print}`, sends: isSend(card) && !gap, isFixed: fixed }} />
             <Button look="round" aria-label="Throw it away" onClick={() => void does.drop(card)}><Trash2 size={20} aria-hidden /></Button>
           </div>
         )}
@@ -303,7 +304,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
           })}
         </ul>
         {counting.length > 0 && <Counting key={counting[0]!.until} cards={counting} now={now} back={() => void does.back()} />}
-        {isAsked && <div className="gap"><Button busy={does.busy} disabled={rests || !picked.length} onClick={() => yes()}>{doesWhat === SENDS ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{doesWhat}{picked.length > 0 && ` ${picked.length}`}</Button><Go className="btn plain" to={['home']}>Not now</Go></div>}
+        {isAsked && <div className="gap"><Button busy={does.busy} disabled={rests || !picked.length} onClick={() => yes()}>{doesWhat === SENDS ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{doesWhat}{picked.length > 0 && ` ${picked.length}`}</Button>{picked.length > 0 && <SignIt words={picked.map(asCard).join('\n')} isOnPage mine={{ id: picked.map(({ id, print }) => `${id} ${print}`).join(), isFixed: true }} />}<Go className="btn plain" to={['home']}>Not now</Go></div>}
       </article>
     </>
   )

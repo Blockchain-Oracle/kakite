@@ -6,12 +6,12 @@ import { join } from 'node:path'
 import { and, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { Fault } from '@kakite/core/faults'
 import type { LineNews, LinePass, LineWanted, Reading, ReadingWanted } from '@kakite/core/signing/contract'
-import { FILM_KEPT_BY_US_S, GONE_AFTER_S, LEAST_SECONDS, MOST_HINT, MOST_PIECES, PASS_LASTS_S, PIECE_BYTES, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
+import { FILM_KEPT_BY_US_S, GONE_AFTER_S, LEAST_SECONDS, LONGEST_LINE_S, MOST_HINT, MOST_PIECES, PASS_LASTS_S, PIECE_BYTES, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
 import type { Signer } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { used } from './db/schema.ts'
 import { env } from './env.ts'
-import { giveBack, goOn, signingLeft, take, uptoLastWord, type Asker } from './limits.ts'
+import { amountOf, giveBack, goOn, signingLeft, take, uptoLastWord, type Asker } from './limits.ts'
 import { deleteFilm, giveFilm, hangUp, howIsReading, newSecret, readFilm } from './sign-speak.ts'
 import { known } from './people.ts'
 import { MOST_KNOWN, ofKinds } from './things.ts'
@@ -51,9 +51,9 @@ export async function leftFor(who: Somebody) {
 export async function openLine(who: Somebody, { signer }: LineWanted): Promise<LinePass> {
   const id = await take(asker(who), 'signing', SECONDS_AHEAD, { live: true, least: LEAST_SECONDS })
   try {
-    const [secret, left] = await Promise.all([takePass(signer), signingLeft(asker(who), LEAST_SECONDS)])
-    // What was just taken for this line is theirs to use.
-    return { id, ...secret, left: left.left + SECONDS_AHEAD }
+    const [secret, left, theirs] = await Promise.all([takePass(signer), signingLeft(asker(who), LEAST_SECONDS), amountOf(id)])
+    // What was just taken for this line is theirs to use. Near the end of their day that's less than usual.
+    return { id, ...secret, left: left.left + theirs }
   } catch (error) {
     await giveBack(id, who.id, 0)
     throw error
@@ -70,10 +70,10 @@ export async function lineNews(who: Somebody, id: string, { now, seconds, call }
   return leftFor(who)
 }
 
-/** Apps that went away without a word. Sign-Speak would hold their place for 25 seconds, and there are only two. */
+/** Apps that went away without a word, and lines that have gone on for too long. Sign-Speak would hold their place for 25 seconds, and there are only two. */
 export async function hangUpLost() {
   const lost = await db().update(used).set({ open: false, amount: uptoLastWord })
-    .where(and(eq(used.live, true), eq(used.open, true), isNotNull(used.theirs), lt(used.seenAt, sql`now() - ${`${GONE_AFTER_S} seconds`}::interval`))).returning({ call: used.theirs })
+    .where(and(eq(used.live, true), eq(used.open, true), isNotNull(used.theirs), or(lt(used.seenAt, sql`now() - ${`${GONE_AFTER_S} seconds`}::interval`), lt(used.at, sql`now() - ${`${LONGEST_LINE_S} seconds`}::interval`)))).returning({ call: used.theirs })
   await Promise.all(lost.map(({ call }) => hangUp(call!)))
   return lost.length
 }

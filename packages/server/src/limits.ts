@@ -1,9 +1,9 @@
 // Who may use how much, and the Stop switches. Room is taken before something starts, and what wasn't used goes back.
-import { and, eq, gt, lt, sql } from 'drizzle-orm'
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { LIMITS, SERVICE_OF, type Limit, type Service, type Use } from '@kakite/core/limits'
-import { SECONDS_AHEAD } from '@kakite/core/signing/numbers'
+import { LAST_WORDS_S, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
 import { db, type Tx } from './db/index.ts'
 import { limits, people, switches, used } from './db/schema.ts'
 
@@ -41,8 +41,9 @@ const total = sql<number>`coalesce(sum(${used.amount}), 0)::float8`
 const usedByPerson = async (tx: Reader, person: string, use: Use) =>
   (await tx.select({ total }).from(used).where(and(eq(used.person, person), eq(used.use, use), gt(used.at, since(A_DAY)))))[0]?.total ?? 0
 
+/** Somebody who deleted everything isn't anybody any more, but what they used was used. Otherwise a guest who deletes themselves could begin again all day. */
 const usedByGuests = async (tx: Reader, use: Use) =>
-  (await tx.select({ total }).from(used).innerJoin(people, eq(people.id, used.person)).where(and(eq(people.isAnonymous, true), eq(used.test, false), eq(used.use, use), gt(used.at, since(A_DAY)))))[0]?.total ?? 0
+  (await tx.select({ total }).from(used).leftJoin(people, eq(people.id, used.person)).where(and(or(eq(people.isAnonymous, true), isNull(used.person)), eq(used.test, false), eq(used.use, use), gt(used.at, since(A_DAY)))))[0]?.total ?? 0
 
 export async function signingHours(tx: Reader = db()) {
   const rows = await tx.select({ test: used.test, total }).from(used).where(and(eq(used.use, 'signing'), gt(used.at, since(THE_MONTH)))).groupBy(used.test)
@@ -90,6 +91,9 @@ async function moreFrom(tx: Reader, { id }: Asker, stops: FaultCode, enough: num
   let back = 0
   return rows.find((row) => (back += row.amount) >= enough)?.free
 }
+
+/** How much of it was really theirs to take. */
+export const amountOf = async (id: string) => (await db().select({ amount: used.amount }).from(used).where(eq(used.id, id)))[0]?.amount ?? 0
 
 /** What somebody can still sign, asked before they start. */
 export async function signingLeft(asker: Asker, enough: number) {
@@ -146,6 +150,8 @@ export async function goOn(taken: string, asker: Asker, amount: number, theirs?:
     const [held] = await tx.select({ amount: used.amount }).from(used).where(and(mine(taken, asker.id), gt(used.seenAt, since(HOLDS_WITHOUT_A_WORD))))
     if (!held) return
     const { left } = await roomFor(tx, asker, row.use as Use, await limitsNow(tx))
+    // Their device was told that nothing is left, and it goes on all the same.
+    if (amount > held.amount + Math.max(0, left) + LAST_WORDS_S) return
     const wanted = Math.ceil(amount) + SECONDS_AHEAD
     const now = Math.min(Math.max(held.amount, wanted), held.amount + Math.max(0, left))
     await tx.update(used).set({ seenAt: sql`now()`, amount: now, ...(theirs && { theirs }) }).where(mine(taken, asker.id))
@@ -153,6 +159,8 @@ export async function goOn(taken: string, asker: Asker, amount: number, theirs?:
   })
 }
 
+/** Of a live line it's never less than what their device said before. */
+const saidBefore = sql`case when ${used.live} then greatest(0, ${used.amount} - ${SECONDS_AHEAD}) else 0 end`
 /** It's over. Only what was really used stays counted. */
 export const giveBack = (taken: string, person: string, amount: number, micros = 0) =>
-  db().update(used).set({ open: false, amount: Math.max(0, Math.round(amount)), micros, seenAt: new Date() }).where(mine(taken, person))
+  db().update(used).set({ open: false, amount: sql`greatest(${Math.max(0, Math.round(amount))}::bigint, ${saidBefore})`, micros, seenAt: new Date() }).where(mine(taken, person))

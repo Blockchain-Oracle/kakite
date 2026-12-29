@@ -30,7 +30,9 @@
 }
 @media (max-width: 719px) {
   /* A phone has no room beside them, so they stand on a wall of their own, light where the hands are, right above Kakite. */
-  .signer, .signer[data-size] { right: 0; left: 0; bottom: var(--shape-height, 150px); width: auto; cursor: default; }
+  .signer, .signer[data-size] { z-index: 6; right: 0; left: 0; bottom: var(--shape-height, 150px); width: auto; cursor: default; }
+  /* The bar grows up to them. Until it's there, what's open between them is black. */
+  .signer::after { content: ''; position: absolute; inset: calc(100% - 1px) 0 auto; height: 100dvh; background: var(--black); pointer-events: none; }
   .signer .under { border-radius: 30px 30px 0 0; box-shadow: none; padding: 18px 20px 6px; }
   .signer[data-there] { top: 0; display: flex; flex-direction: column; justify-content: flex-end; background: light-dark(linear-gradient(#cddcff, #fbe0e0), linear-gradient(#3a4663, #5a4a58)); }
   .signer .stands { display: grid; justify-items: center; min-height: 0; flex: 1; align-items: end; }
@@ -38,7 +40,12 @@
   .signer .stands canvas { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
   .signer[data-size='small'] .stands canvas { width: 74%; }
   [data-signer] .shape { border-radius: 0; box-shadow: none; }
-  [data-signer] .shape .reply, [data-signer] .shape .part-here { display: none; }
+  /* Nobody came. What went wrong stands above all of what was said. */
+  [data-signer='none'] .shape-in { max-height: calc(100dvh - var(--signer-height, 0px) - 14px); }
+  [data-signer]:not([data-signer='none']) .shape :is(.reply:not(:has([data-asks='now'])), .part-here) { display: none; }
+  /* What it says is being signed right above. What waits for a press stays. */
+  [data-signer]:not([data-signer='none']) .shape .reply:has([data-asks='now']) { max-height: 34dvh; overflow: auto; }
+  [data-signer]:not([data-signer='none']) .shape .reply:has([data-asks='now']) > :not(.gap, .rows:has(button)) { display: none; }
 }
 
 /* choosing who */

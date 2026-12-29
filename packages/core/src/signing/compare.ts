@@ -156,17 +156,34 @@ const inSentences = (text: string) => sentencesOf(text).map((shown) => { const w
 const isAbout = (a: Word[], b: Word[]) => { const least = Math.min(a.length, b.length); return least > 0 && (a.length - takeAway(a, b, stem).length) / least >= ENOUGH_IN_COMMON }
 
 /** The sentence where a yes became a no, or a no became a yes. As it is now. One that was only left out isn't one of these. */
-export function turnedAround(from: string, to: string) {
-  const [old, now] = [inSentences(from), inSentences(to)]
+function turnedIn(old: ReturnType<typeof inSentences>, now: ReturnType<typeof inSentences>) {
   /** "Hi Sam," was the beginning of one that had a "not", and the other half still has it. */
   const isKept = (one: (typeof old)[number]) => now.some(({ says, isNot }) => isNot === one.isNot && isAbout(one.says, says))
   const turned = now.find(({ says, isNot }) => { const same = old.filter((one) => isAbout(one.says, says)); return same.some((one) => !isKept(one)) && same.every((one) => one.isNot !== isNot) })
-  if (turned) return turned.shown
+  return turned?.shown
+}
+/** How much of the first one is in the second, from 0 to 1. */
+const alike = (a: Word[], b: Word[]) => (a.length ? (a.length - takeAway(a, b, stem).length) / a.length : 0)
+/** In a text that was made short: what's left out is left out on purpose, and what stays still has to say the same. "Don't take the blue one. Take the red one." isn't "Take the blue one.", so it's held against the sentence that's most like it. */
+export function turnedInShort(from: string, to: string) {
+  const [old, now] = [inSentences(from), inSentences(to)]
+  const nearest = ({ says }: (typeof now)[number], isNot: boolean) => Math.max(0, ...old.filter((one) => one.isNot === isNot).map((one) => alike(says, one.says)))
+  return turnedIn(old, now) ?? now.find((one) => { const other = nearest(one, !one.isNot); return other >= ENOUGH_IN_COMMON && other > nearest(one, one.isNot) })?.shown
+}
+
+/** The same in two texts that say all of it. */
+export function turnedAround(from: string, to: string) {
+  const [old, now] = [inSentences(from), inSentences(to)], turned = turnedIn(old, now)
+  if (turned) return turned
   // Written so differently that no sentence is like one before.
   const [was, is] = [old, now].map((all) => all.some(({ isNot }) => isNot))
   if (was === is) return undefined
   return now.find(({ shown, isNot }) => (is ? isNot : !old.some((one) => one.shown === shown)))?.shown ?? (is ? to : undefined)
 }
+
+/** "Not", in the languages people here write most. It only makes what's shown more careful. */
+const NOT_ELSEWHERE = /(?<!\p{L})(?:no|nunca|jamás|nada|nadie|ni|ne|n['’]|pas|jamais|rien|nicht|kein(?:e[nmrs]?)?|nie|nichts|não|nem|ninguém|non|mai|niente|nessuno|niet|geen|nooit|inte|ikke|değil|hayır|hapana)(?!\p{L})/iu
+export const hasNot = (text: string, isEnglish = true) => (isEnglish ? inSentences(text).some(({ isNot }) => isNot) : NOT_ELSEWHERE.test(text))
 
 const lineByLine = (text: string) => text.replaceAll(PLACE_IN_LIST, '').split('\n').flatMap(wordsOf)
 const namesOnlyIn = (some: Word[], others: Word[]) => {

@@ -82,6 +82,8 @@ export type Job = {
   part?: HelpId
   /** Everything they said to it, once that's more than one thing. The last one is what's being answered now. */
   talked?: Exchange[]
+  /** So many of its steps were done for what they asked before that. */
+  since?: number
   /** What goes with the answer. "The second one" is about these. */
   rows?: Choice[]
   /** How many more there are. */
@@ -129,7 +131,7 @@ export const ToJobs = z.discriminatedUnion('do', [
     seen: Seen,
   }),
   /** The answer to its question, or something about what it's doing: "no, the other one". */
-  z.strictObject({ do: z.literal('say'), id, words, signed: z.boolean().optional(), seen: Seen }),
+  z.strictObject({ do: z.literal('say'), id, words, signed: z.boolean().optional(), seen: Seen, /** Its own name. Sent twice because the answer got lost, it's said once. */ as: z.uuid().optional() }),
   z.strictObject({ do: z.literal('stop'), id }),
   /** Takes back one step, or everything that can be. */
   z.strictObject({ do: z.literal('undo'), id, step: z.string().max(100).optional() }),
@@ -160,6 +162,8 @@ export function becameOf(job: Pick<Job, 'steps'>): string | undefined {
 }
 /** What's being answered right now. The first thing they asked stays its name. */
 export const askedNow = ({ asked, talked }: Pick<Job, 'asked' | 'talked'>) => talked?.at(-1)?.asked ?? asked
+/** What was done for the newest question, without everything before it. */
+export const newestOf = ({ steps, since = 0 }: Pick<Job, 'steps' | 'since'>) => steps.slice(since)
 export const saidBefore = ({ talked }: Pick<Job, 'talked'>): Exchange[] => talked?.slice(0, -1) ?? []
 export const canUndo = (job: Pick<Job, 'steps'>) => job.steps.some(({ canUndo: can, stands }) => can && stands === 'done')
 
@@ -196,6 +200,8 @@ export function fromOf(it: Pick<Exchange, 'says' | 'links' | 'looked' | 'isUnche
 }
 /** A number or a name in it is worth checking. "You're welcome" isn't. This only decides if it's said without being asked. */
 export const soundsLikeAFact = (says: string) => /\d/.test(says) || /(?<=[\p{L}\p{N},;:] )["“(]?(?!I\b)\p{Lu}/u.test(says)
+/** "Can dogs eat grapes?" has no number in it, and "yes" is a dangerous answer. Only how somebody is isn't looked up anywhere. */
+export const isQuestion = (asked: string) => { const one = bare(asked); return (/\?\s*$/.test(asked) || /^(?:(?:and|but|so|ok|okay|please|hey|hi) )*(?:what|whats|who|whos|whose|which|when|where|wheres|why|how|is|are|was|were|am|do|does|did|can|could|should|will|would|has|have|tell me)\b/.test(one)) && !/^(?:(?:hey|hi|hello) )*(?:how are you|how is it going|hows it going|whats up|who are you|can you help(?: me)?)\b/.test(one) }
 /** By name, and each one once: "bbc.com", "your Gmail". */
 export const placesIn = ({ links, looked }: From) => [...new Set([...links.map(({ says }) => says), ...looked.map(({ says, app }) => (app ? `your ${app}` : says.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase())))])]
 const together = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : (all[0] ?? ''))

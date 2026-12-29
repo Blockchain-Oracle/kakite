@@ -3,7 +3,7 @@
 import { asFault, Fault } from '../faults.ts'
 import type { Signer } from '../ways.ts'
 import type { Call } from './call.ts'
-import { PICTURES_BEFORE, WORDS_WITHIN_MS } from './numbers.ts'
+import { PICTURES_BEFORE, PICTURES_FLOW_WITHIN_MS, WORDS_WITHIN_MS } from './numbers.ts'
 import { outgoing, takePlace, type LineServer } from './place.ts'
 import type { Sent } from './sent.ts'
 
@@ -73,5 +73,10 @@ export function openLine({ server, signer, isAnswered, sent, ready, lost, left, 
 
 /** Until the picture is really on its way. */
 async function flowing(call: Call, before: number, isOver: () => boolean) {
-  while (!isOver() && ((await outgoing(call))?.framesEncoded ?? 0) - before <= PICTURES_FLOW) await new Promise((done) => { setTimeout(done, LOOK_AGAIN_MS) })
+  const until = performance.now() + PICTURES_FLOW_WITHIN_MS
+  while (!isOver() && ((await outgoing(call))?.framesEncoded ?? 0) - before <= PICTURES_FLOW) {
+    // Then it's in the film, and somebody else can have the place.
+    if (performance.now() > until) throw new Fault('sign-speak-down')
+    await new Promise((done) => { setTimeout(done, LOOK_AGAIN_MS) })
+  }
 }

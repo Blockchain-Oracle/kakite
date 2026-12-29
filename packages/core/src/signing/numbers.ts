@@ -117,6 +117,8 @@ export const CAME_UP_WITHIN_MS = 700
 export const HELD_QUALITY = 0.92
 /** From the first ask to a line that's really reading. Measured: 5 to 9 s. After this the film is read instead. */
 export const LINE_READY_WITHIN_MS = 15_000
+/** Once the line is up, the picture is on its way in well under a second. After this it isn't coming: the camera went off, or the browser gave up. */
+export const PICTURES_FLOW_WITHIN_MS = 8_000
 /** The first addresses are there at once. Later ones are sent after it. */
 export const ADDRESS_WAIT_MS = 100
 export const DISCONNECTED_MS = 5_000
@@ -129,6 +131,10 @@ export const STILL_HERE_EVERY_MS = 3_000
 export const GONE_AFTER_S = 10
 /** Taken at the start of a line, and always this far ahead while it goes on. */
 export const SECONDS_AHEAD = 60
+/** With nothing left, the last sentence may still be read. Then our server hangs up. */
+export const LAST_WORDS_S = 15
+/** One line, whoever has it. The device says how much of it was used, so our server doesn't let one go on for ever. Whoever is still signing gets a new one by itself. */
+export const LONGEST_LINE_S = 1_200
 /** Less than this isn't worth starting for. */
 export const LEAST_SECONDS = 5
 export const PASS_LASTS_S = 120

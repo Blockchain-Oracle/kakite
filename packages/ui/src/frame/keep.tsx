@@ -8,7 +8,7 @@ import type { Person } from '@kakite/core/me'
 import { leavePlace } from '@kakite/core/signing/place'
 import { whereIs } from '@kakite/core/places'
 import { PLACES_SAY } from '@kakite/core/signing/own'
-import { asksToSign } from '@kakite/core/signing/to-sign'
+import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -28,7 +28,7 @@ import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
 import type { Selecting } from './about.tsx'
 import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
-import { Own, WHAT_IT_SAYS, type Meant, type Signs } from './signer.tsx'
+import { ALL_IT_SAYS, Own, WHAT_IT_SAYS, type Meant, type Signs } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 import type { Showing } from './showing.tsx'
 import { sendsVoice } from './voiced.tsx'
@@ -134,7 +134,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const { mine, isWanted, show } = speaks(), there = again ? undefined : showing.forQuestion(), selected = there ? undefined : about.now, asked = again ?? (there ? { sees: there.sees } : selected && { selected: selected.words })
     offers.current = undefined
     showing.stopWaiting()
-    if (!asked) { show(<Reply small={words} done={() => { showing.stopWaiting(); say(null) }} more={<div className="gap"><Give /></div>}>Show me the message, and I’ll think of a few.</Reply>); showing.waitFor(() => void offer()); return }
+    if (!asked) { show(<Reply small={words} done={() => { showing.stopWaiting(); say(null) }} more={<div className="gap"><Give /></div>}><Own>Show me the message, and I’ll think of a few.</Own></Reply>); showing.waitFor(() => void offer()); return }
     setIsWriting(true)
     showing.setIsLooking(Boolean(asked.sees))
     show(<Reply small={words} done={() => { stop(); say(null) }}>Reading it</Reply>)
@@ -174,12 +174,12 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
   /** What they selected, or else what lies there: an answer, a letter, a card. A picture is read first, and what it says is signed. */
   const signIt = (words: string) => {
     const picture = showing.forQuestion(), selected = about.now?.words, it = picture ? undefined : selected ? { words: selected } : signs.meant()
-    if (picture) { signs.wants(); return void keep(WHAT_IT_SAYS, { typed: true }) }
+    if (picture) { const isAll = asksForAll(words); signs.wants(isAll); return void keep(isAll ? ALL_IT_SAYS : WHAT_IT_SAYS, { typed: true }) }
     if (it) return void signs.signTo(it.words, it.how)
     if (THE_PAGE.test(words)) return void signs.signTo(PLACES_SAY[whereIs(path)?.place ?? 'home'])
     const { show } = speaks()
     showing.stopWaiting()
-    show(<Reply small={words} done={() => { showing.stopWaiting(); say(null) }} more={<div className="gap"><Give /></div>}>Show me what, and I’ll sign it.</Reply>)
+    show(<Reply small={words} done={() => { showing.stopWaiting(); say(null) }} more={<div className="gap"><Give /></div>}><Own>Show me what, and I’ll sign it.</Own></Reply>)
     showing.waitFor(() => signIt(words))
   }
 
@@ -192,8 +192,9 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       if (isPhone()) openPhone(danger)
       return
     }
+    signs.saidBy(Boolean(signed))
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
-    if (!wants && !front.current?.counts && signs.heard(words)) return
+    if (!wants && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(showing.now.given ?? about.now) })) return
     if (!wants && asksToSign(words)) return signIt(words)
     if (!wants && (toOffers(words) || (await asksAgain(words)))) return
     const { mine, isWanted, show } = speaks()

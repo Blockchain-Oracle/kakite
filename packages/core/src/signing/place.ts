@@ -83,7 +83,11 @@ function openPlace(server: LineServer, signer: Signer) {
 
   const beat = setInterval(async () => {
     if (!pass || !name) return
-    void server.lineNews(pass.id, { now: 'here', seconds: seconds(), call: name }).then((now) => { for (const { left } of users) left?.(now.left) }, (error) => { if (asFault(error).code === 'places-taken') close(new Fault('places-taken')) })
+    void server.lineNews(pass.id, { now: 'here', seconds: seconds(), call: name }).then((now) => {
+      for (const { left } of users) left?.(now.left)
+      // Whoever signs to them finds out why from the film that isn't made any more, and shows the words.
+      if (now.left < 1 && ![...users].some(({ left }) => left)) close()
+    }, (error) => { if (asFault(error).code === 'places-taken') close(new Fault('places-taken')) })
     if (call && readyAt && performance.now() - readyAt > LINE_HELD_BACK.notBeforeMs) await isHeldBack(call).then((is) => { if (is !== undefined && !over) { heldBack(is); for (const { slow } of users) slow?.(is) } }, () => {})
   }, STILL_HERE_EVERY_MS)
   const tooLate = setTimeout(() => close(new Fault('sign-speak-down')), LINE_READY_WITHIN_MS)

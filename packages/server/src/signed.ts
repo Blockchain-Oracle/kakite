@@ -42,8 +42,10 @@ export async function signBack(who: { id: string; guest: boolean }, { signs, sig
   try {
     const { film, seconds } = await signFilm(signs, signer, FILM_SIGNED_WITHIN_MS - MADE_SMALL_WITHIN_MS)
     used = seconds
-    return await inTurn(() => madeSmall(film))
+    // It's paid by now, so when that goes wrong it's tried once more with the same one.
+    return await inTurn(() => madeSmall(film).catch(() => madeSmall(film)))
   } catch (error) {
+    // Refused before it began. Later than that, nobody knows if it was counted, so it stays counted here.
     if (saidNo(error)) used = 0
     throw error instanceof Fault ? error : new Fault('broke', error)
   } finally { await giveBack(id, who.id, used) }

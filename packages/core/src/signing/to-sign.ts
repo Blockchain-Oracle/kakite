@@ -6,20 +6,39 @@ import { SIGNER } from './numbers.ts'
 export type Part = { /** As it's written. */ says: string; /** The same, the way it can be signed: "$14.50" was signed "14", and then "50". */ signs: string }
 
 const MONEY: Record<string, [whole: string, small: string]> = { '$': ['dollars', 'cents'], '€': ['euros', 'cents'], '£': ['pounds', 'pence'], '₦': ['naira', 'kobo'], '₹': ['rupees', 'paise'], '¥': ['yen', ''], 'GH₵': ['cedis', 'pesewas'] }
-const AMOUNT = /(GH₵|[$€£₦₹¥])\s?(\d[\d,]*)(?:\.(\d+))?(?:\s?(thousand|million|billion|trillion|k|m|bn)\b)?/gi
+const COIN = 'GH₵|[$€£₦₹¥]', NUMBER = '\\d(?:[\\d.,]*\\d)?', MANY = '(?:\\s?(thousand|million|billion|trillion|k|m|bn)\\b)?'
+/** Before the number or after it: "$50", "50 €". */
+const AMOUNT = new RegExp(`(${COIN})\\s?(${NUMBER})${MANY}|(${NUMBER})${MANY}\\s?(${COIN})(?!\\s?\\d)`, 'gi')
 const BIG: Record<string, string> = { k: 'thousand', m: 'million', bn: 'billion' }
+/** 1,200.50 and 1.200,50 are the same amount, written in two countries. What stands behind the last mark is only a part of one when it isn't three long. */
+function apart(number: string, isMany: boolean): [whole: string, small: string | undefined] {
+  const [, before = number, mark, after = ''] = /^(.*)([.,])(\d+)$/.exec(number) ?? [], isPart = mark !== undefined && (after.length !== 3 || /^0?$/.test(before) || (isMany && mark === '.') || (/[.,]/.test(before) && !before.includes(mark)))
+  return isPart ? [before.replaceAll(/[.,]/g, '') || '0', after] : [number.replaceAll(/[.,]/g, ''), undefined]
+}
 const one = (count: string, name: string) => (Number(count) === 1 ? name.replace(/^pence$/, 'penny').replace(/^(dollar|euro|pound|cent|cedi|rupee|pesewa)s$/, '$1') : name)
 
 /** Nobody spells a whole address on their fingers. It stands there to be read. */
 const LINK = /\b(?:https?:\/\/|www\.)[^\s<>)\]]*[^\s<>)\].,!?;:]/gi, EMAIL = /[^\s<>()@,;:]+@[^\s<>()@,;:]+\.\p{L}{2,}/gu
+const A_NUMBER = '(?=\\s?(?:GH₵|[$€£₦₹¥])?\\s?\\d)', aNumberAfter = (mark: string) => new RegExp(`${mark}${A_NUMBER}`, 'g')
+/** Dropped, these turn a sentence into its opposite, so they're said in words. A ">" that begins a line, with a space behind it, only says who wrote it. */
+const MARKS: [RegExp, string][] = [
+  // A heart.
+  [/<3+(?=\s*(?:$|[!.,?)]))/gm, ' '],
+  [aNumberAfter('(?:<=|≤)'), ' at most '], [aNumberAfter('(?:>=|≥)'), ' at least '], [aNumberAfter('<'), ' less than '], [/^\s*>\s/gm, ' '], [aNumberAfter('>'), ' more than '], [aNumberAfter('[~≈]'), ' about '], [aNumberAfter('±'), ' plus or minus '],
+  [aNumberAfter('(?<=^|\\s)[-−]'), ' minus '], [/(?<=\d)\s?–\s?(?=(?:GH₵|[$€£₦₹¥])?\d)/g, ' to '], [/(?<=\d)\+(?!\s?\d)/g, ' or more'], [/(?<=\d)\s?°(?:\s?[CF]\b)?/g, ' degrees'],
+]
+const WHICH = ['first', 'second', 'third', 'fourth', 'fifth']
 const siteOf = (link: string) => link.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0]
 
-const asSigned = (words: string) => toSay(words)
-  .replaceAll(LINK, (link) => `the link to ${siteOf(link)}`).replaceAll(EMAIL, 'the email address')
-  .replaceAll(AMOUNT, (_, sign: string, whole: string, small: string | undefined, big: string | undefined) => {
-    const [name, little] = MONEY[sign.toUpperCase()]!, count = whole.replaceAll(',', '')
+/** `addresses`: every one in the whole text. With more than one, which of them is meant has to be seen too. */
+const asSigned = (words: string, addresses: string[]) => MARKS.reduce((said, [mark, is]) => said.replaceAll(mark, is), toSay(words)
+  .replaceAll(LINK, (link) => `the link to ${siteOf(link)}`).replaceAll(EMAIL, (address) => `the ${addresses.length > 1 ? `${WHICH[addresses.indexOf(address)] ?? 'other'} ` : ''}email address`))
+  .replaceAll(AMOUNT, (_, first: string | undefined, after: string | undefined, bigAfter: string | undefined, ahead: string | undefined, bigAhead: string | undefined, last: string | undefined) => {
+    const [name, little] = MONEY[(first ?? last)!.toUpperCase()]!, big = bigAfter ?? bigAhead, [count, small] = apart((after ?? ahead)!, Boolean(big))
     if (big) return `${count}${small ? ` point ${small}` : ''} ${BIG[big.toLowerCase()] ?? big} ${name}`
-    return [`${count} ${one(count, name)}`, small && Number(small) && little ? `${Number(small.padEnd(2, '0').slice(0, 2))} ${one(small.padEnd(2, '0'), little)}` : ''].filter(Boolean).join(' and ')
+    if (small && small.length > 2) return `${count} point ${small} ${name}`
+    const isOnlySmall = !Number(count) && Number(small) > 0 && little
+    return [!isOnlySmall && `${count} ${one(count, name)}`, small && Number(small) && little ? `${Number(small.padEnd(2, '0').slice(0, 2))} ${one(small.padEnd(2, '0'), little)}` : ''].filter(Boolean).join(' and ')
   })
   .replaceAll(/(?<=\d),(?=\d{3}\b)/g, '')
   // A day like 29.12. and a version like 1.2.3 aren't numbers with a point.
@@ -37,16 +56,16 @@ let cutter: Intl.Segmenter | undefined
 /** Nothing comes back when there's nothing in it that can be signed: only a 🎉, for example. */
 export function partsOf(text: string): Part[] {
   cutter ??= new Intl.Segmenter('en', { granularity: 'sentence' })
-  const parts: Part[] = []
+  const parts: Part[] = [], addresses = [...new Set(text.match(EMAIL))]
   for (const line of text.split(/\n+/)) {
     let before = ''
     for (const { segment } of cutter.segment(line)) {
       before += segment
       if (GOES_ON.test(before) && before.length < line.length) continue
-      parts.push({ says: before.trim(), signs: ended(asSigned(before)) })
+      parts.push({ says: before.trim(), signs: ended(asSigned(before, addresses)) })
       before = ''
     }
-    if (before.trim()) parts.push({ says: before.trim(), signs: ended(asSigned(before)) })
+    if (before.trim()) parts.push({ says: before.trim(), signs: ended(asSigned(before, addresses)) })
   }
   return parts.filter(({ signs }) => /[\p{L}\p{N}]/u.test(signs))
 }
@@ -65,6 +84,9 @@ const ALL = new RegExp(`^${POLITE}(?:sign |show )?(?:me )?(?:all of (?:it|this|t
 
 /** The usual ways to ask for it. In any other words it's for the writer. */
 export const asksToSign = (words: string) => SIGN.test(bareName(words)) || (/\bsign\b/.test(bareName(words)) && ALL.test(bareName(words)))
+
+/** "All of it", and not only what matters most in it. */
+export const asksForAll = (words: string) => ALL.test(bareName(words))
 
 export type ToSigner = 'link' | 'again' | 'back' | 'slower' | 'usual' | 'wait' | 'go on' | 'all' | 'stop'
 const TO_SOMEBODY = '(?: (?:to|with) .+)?', SIGNED = '(?:signed|in (?:sign(?:s| language)|asl))'

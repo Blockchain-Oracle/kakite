@@ -3,10 +3,11 @@
 import { cameraAllowed, camerasHere } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { MISSES_BEFORE_TYPING, SIGNER, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
+import { CAMERA_SAYS, USED_UP_SAYS } from '@kakite/core/signing/own'
 import { newTurn, type Turn, type TurnNow } from '@kakite/core/signing/turn'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Keyboard, X } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { use, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
 import { useMe, waysNow } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
@@ -16,7 +17,7 @@ import { Trace } from '../parts/trace.tsx'
 import { whenAgain } from '../parts/when.ts'
 import { AllOfIt } from './all-of-it.tsx'
 import { KeptUnread } from './kept-films.tsx'
-import { Own } from './signer.tsx'
+import { Own, OwnSays, SignsContext } from './signer.tsx'
 
 export type Signed = {
   /**
@@ -35,6 +36,8 @@ type Props = {
   type: () => void
   /** It stayed on after the last thing. When nobody signs, it goes without a word. */
   stays?: boolean
+  /** It only waits for hands while somebody signs to them, and can't be seen. So it can't complain either. */
+  isQuiet?: boolean
   /** Kakite says something back to this one. So the line is kept a moment, and the signer can use it. */
   isAnswered?: boolean
   /** Their hands came up for the first time. */
@@ -58,6 +61,7 @@ function useEscape(back: () => void) {
   useEffect(() => { const keys = (press: KeyboardEvent) => pressed(press); document.addEventListener('keydown', keys); return () => document.removeEventListener('keydown', keys) }, [])
 }
 
+const SEE_YOU = 'I need your camera to see you sign.', [WHO_READS, WHICH_SIGNS] = CAMERA_SAYS
 function FirstTime({ type, close }: Props) {
   const [all, setAll] = useState(false)
   // What it opened closes first, by itself.
@@ -65,15 +69,15 @@ function FirstTime({ type, close }: Props) {
   return (
     <Reply done={close} more={
       <>
-        <p className="fine">Sign-Speak reads your video, and may keep a copy to learn from. <button type="button" className="link" onClick={() => setAll(true)}>All of it</button></p>
-        <p className="fine">American Sign Language, 13 and up.</p>
+        <p className="fine">{WHO_READS} <button type="button" className="link" onClick={() => setAll(true)}>All of it</button></p>
+        <p className="fine">{WHICH_SIGNS}</p>
         <div className="gap">
           <button type="button" className="dark white" onClick={() => setCamera({ yes: true })}>Use my camera</button>
           <button type="button" className="dark" onClick={type}>I’d rather type</button>
         </div>
         <AllOfIt open={all} close={() => setAll(false)} />
       </>
-    }>I need your camera to see you sign.</Reply>
+    }><OwnSays words={[SEE_YOU, ...CAMERA_SAYS].join('\n')} />{SEE_YOU}</Reply>
   )
 }
 
@@ -85,7 +89,7 @@ function UsedUp({ until, type, close }: { until: string | undefined; type: () =>
         <p className="fine">Typing still does everything.</p>
         <div className="gap"><button type="button" className="dark white" onClick={type}>Type</button></div>
       </>
-    }>{until ? `No more signing until ${whenAgain(until)}.` : 'No more signing for now.'}</Reply>
+    }>{until ? `No more signing until ${whenAgain(until)}.` : 'No more signing for now.'}<OwnSays words={USED_UP_SAYS} /></Reply>
   )
 }
 
@@ -93,7 +97,8 @@ function UsedUp({ until, type, close }: { until: string | undefined; type: () =>
 function useTurn(waits: boolean, isAnswered: boolean) {
   const client = useQueryClient()
   const person = useMe().data?.person?.id
-  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits, staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0) }) })
+  const { isSigning: isWatching } = use(SignsContext)
+  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits, isWatching, staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0) }) })
   const given = useRef(false)
   const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
   useEffect(() => {
@@ -122,7 +127,7 @@ const signedOf = (client: QueryClient, turn: Turn): Signed => {
   return { lookAgain: () => read(true), makeSure: () => read(false) }
 }
 
-function Watching({ says = 'Watching you sign', got, close, type, again, stays = false, isAnswered = false, began }: Props & { again: () => void }) {
+function Watching({ says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()
   const { turn, given } = useTurn(stays, isAnswered)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
@@ -142,7 +147,7 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
   if (now.signing && !hasBegun) setHasBegun(true)
   useEffect(() => { if (hasBegun) begins() }, [hasBegun])
 
-  const isIdle = stays && phase === 'nothing'
+  const isIdle = (stays && phase === 'nothing') || (isQuiet && phase === 'failed')
   const leave = useEffectEvent(close)
   useEffect(() => { if (isIdle) leave() }, [isIdle])
 
@@ -157,8 +162,8 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
     return () => document.removeEventListener('keydown', keys)
   }, [turn])
 
-  if (phase === 'failed') return <NoCamera now={now} again={again} type={type} close={close} />
   if (isIdle) return null
+  if (phase === 'failed') return <NoCamera now={now} again={again} type={type} close={close} />
   if (phase === 'nothing') return <Nothing again={again} type={type} close={close} />
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
   if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
@@ -223,7 +228,7 @@ function Nothing({ again, type, close }: { again: () => void; type: () => void; 
   const enough = misses + 1 >= MISSES_BEFORE_TYPING
   const more = <button key="again" type="button" className={enough ? 'dark' : 'dark white'} onClick={() => { setMisses(misses + 1); again() }}>Again</button>
   const typing = <button key="type" type="button" className={enough ? 'dark white' : 'dark'} onClick={() => { setMisses(0); type() }}>Type</button>
-  return <Reply done={close} more={<div className="gap">{enough ? [typing, more] : [more, typing]}</div>}>I didn’t see any signing</Reply>
+  return <Reply done={close} more={<div className="gap">{enough ? [typing, more] : [more, typing]}</div>}><Own>I didn’t see any signing</Own></Reply>
 }
 /** Counted over all the turns on this page, because a second miss is often a new turn. */
 let missed = 0

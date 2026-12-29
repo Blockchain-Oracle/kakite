@@ -8,15 +8,18 @@ import { useThings } from '../data/things.ts'
 import { toldOnce } from '../data/told.ts'
 import { Reply } from '../parts/reply.tsx'
 import { WithGaps } from './gaps.tsx'
-import { SignIt, SignsItself } from './signer.tsx'
+import { Own, SignIt, SignsItself } from './signer.tsx'
 
+const EVERYBODY = 'Everybody there will read it.', ORDERS = 'Something there gave me orders. I only listen to you.'
 type Props = { got: Answers; pick: (one: Offered) => void; /** Who it's to, when it was written to more than one. */ to: (name: string) => void; done?: () => void; /** They have one already, so nobody has to be told again that they can sign their own. */ isAgain?: boolean; /** Nobody asked for them, so nobody begins to sign either. */ isByItself?: boolean; /** Looks in their own apps for what the answer needs. "Yes, Friday at three" leaves nothing open, and they may be somewhere else then. */ lookUp?: (() => void) | undefined }
 export function ToPick({ got: { is, wants, offered, isGroup, learned, to: choices, tried }, pick, to, done, isAgain = false, isByItself = false, lookUp }: Props) {
   const { apps } = useThings()
   const { learns } = useWays(), [isPlain] = useState(() => is === 'message' && learns && !learned.all && toldOnce('answers-are-plain'))
-  const warned = tried && <p className="fine">Something there gave me orders. I only listen to you.</p>, language = offered[0]?.language
-  if (is === 'nothing') return <Reply done={done} more={warned}>Nothing here waits for an answer from you.</Reply>
-  const signs = !isAgain && !isByItself && <SignsItself id="wants" words={is === 'choose' ? `${wants}\nWho is it to?` : wants} asks />
+  const warned = tried && <p className="fine">{ORDERS}</p>, language = offered[0]?.language
+  if (is === 'nothing') return <Reply done={done} more={warned}><Own>Nothing here waits for an answer from you.</Own></Reply>
+  // All of what they have to know before they pick: who reads it, and what there is.
+  const all = [tried && ORDERS, wants, ...(is === 'choose' ? ['Who is it to?', ...choices] : [isGroup && EVERYBODY, ...offered.map(({ says }) => says)])].filter((one) => one !== false && one !== undefined).map((one, i, { length }) => (i > length - 1 - (is === 'choose' ? choices : offered).length ? `${one.replace(/[.!]$/, '')}.` : one)).join('\n')
+  const signs = !isAgain && !isByItself && <SignsItself id="wants" words={all} asks="now" isExact />
   if (is === 'choose') return <Reply small={wants} done={done} more={<>{signs}{warned}<div className="gap">{choices.map((name) => <button key={name} type="button" className="dark white" onClick={() => to(name)}>{name}</button>)}</div></>}>Who is it to?</Reply>
   return (
     <Reply small={language && `It goes out in ${languageName(language)}`} done={done} more={
@@ -28,9 +31,9 @@ export function ToPick({ got: { is, wants, offered, isGroup, learned, to: choice
           })}
         </ol>
         {signs}
-        <div className="gap">{lookUp && apps.length > 0 && <button type="button" className="dark" onClick={lookUp}>Look in my apps</button>}<SignIt words={wants} /></div>
+        <div className="gap">{lookUp && apps.length > 0 && <button type="button" className="dark" onClick={lookUp}>Look in my apps</button>}<SignIt words={all} isExact /></div>
         {warned}
-        {(!isAgain || isGroup || isPlain) && <p className="fine">{[!isAgain && 'Or sign your own.', isGroup && 'Everybody there will read it.', isPlain && 'I don’t know yet how you write, so these are plain.'].filter(Boolean).join(' ')}</p>}
+        {(!isAgain || isGroup || isPlain) && <p className="fine">{[!isAgain && 'Or sign your own.', isGroup && EVERYBODY, isPlain && 'I don’t know yet how you write, so these are plain.'].filter(Boolean).join(' ')}</p>}
       </>
     }>{wants}</Reply>
   )

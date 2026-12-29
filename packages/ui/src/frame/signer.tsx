@@ -3,14 +3,14 @@ import { FAULTS, Fault, asFault } from '@kakite/core/faults'
 import { saysYes } from '@kakite/core/jobs'
 import { getPlace, leavePlace } from '@kakite/core/signing/place'
 import { looksEnglish } from '@kakite/core/signing/shorter'
-import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
+import { forgetSigned, newSigner, type OpenSigner } from '@kakite/core/signing/signer'
 import { isShort, partsOf, saidToSigner, secondsFor, whoGetsIt } from '@kakite/core/signing/to-sign'
 import { languageName } from '@kakite/core/languages'
 import { useQueryClient } from '@tanstack/react-query'
 import { Captions, CaptionsOff, Send, X } from 'lucide-react'
 import { createContext, use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as Pressed, type ReactNode } from 'react'
 import { giveOut, hasShare } from '../data/give-out.ts'
-import { setWays, useMe, useWays, waysNow } from '../data/me.ts'
+import { setWays, useMe, useWays, waysNow, whenLeft } from '../data/me.ts'
 import { giveLink } from '../data/links.ts'
 import { bringOwnFilms, isOnFilm, ownFilm } from '../data/own-films.ts'
 import { lineServer } from '../data/signing.ts'
@@ -20,6 +20,7 @@ import { Copy } from '../parts/copy.tsx'
 import { Marked } from '../parts/marked.tsx'
 import { useEnter } from './enter.tsx'
 import { useNote } from './note.tsx'
+import type { Signed } from './signing.tsx'
 
 /** Nobody asked for it, so it doesn't stay for longer than they need to say "again". */
 const LEAVES_AFTER_MS = 8_000
@@ -27,6 +28,8 @@ const LEAVES_AFTER_MS = 8_000
 const OWN_LEAVES_AFTER_MS = 2_500
 /** The same thing going wrong again and again is signed once in a while, and always written. */
 const SAID_LATELY_MS = 60_000
+/** One of Kakite's own lines this long after they signed isn't about that any more. */
+const ANSWERS_WITHIN_MS = 60_000
 /** After everything they're waiting for. */
 const FETCHES_AFTER_MS = 2_000
 const lately = new Map<string, number>()
@@ -47,26 +50,37 @@ type Shown = {
   /** Kakite's own line, on a film that came with the app. `lost`: it didn't open. */
   isOwn?: { lost: () => void }
   link?: Link
+  /** What they said last was signed, so their hands are free, and the camera waits for them. */
+  isAnswerToSigning?: boolean
 }
 /** Their own words, signed back to them before they go. */
-export type Mine = { /** Who gets them. */ to?: string | undefined; /** "Send" is what they'd do with them next. */ sends?: boolean | undefined; /** Nothing about them can be changed any more. */ isFixed?: boolean | undefined }
+export type Mine = { /** Which letter, exactly the way it was then: two to two people can say the same. */ id?: string | undefined; /** Who gets them. */ to?: string | undefined; /** "Send" is what they'd do with them next. */ sends?: boolean | undefined; /** Nothing about them can be changed any more. */ isFixed?: boolean | undefined }
 /** For somebody else who signs. It's named once, so trying again never makes a second one. */
-type Link = { id: string; is: 'asks' | 'making' | 'made'; /** They said who gets it. */ to?: string | undefined; address?: string; fault?: Fault }
-type How = { /** Nobody asked: Kakite answers in signs, because that's their way. */ byItself?: boolean; /** All of it, and not the short version. */ whole?: boolean | undefined; /** Never made short: they want to know what exactly goes out. */ mine?: Mine | undefined }
+type Link = { id: string; is: 'asks' | 'making' | 'made'; /** They signed a yes, and that's being read once more. */ isRereading?: boolean; /** They said who gets it. */ to?: string | undefined; address?: string; fault?: Fault }
+type How = { /** With a button, and not in signs. */ isPressed?: boolean; /** Nobody asked: Kakite answers in signs, because that's their way. */ byItself?: boolean; /** All of it, and not the short version. */ whole?: boolean | undefined; /** Never made short: they want to know what exactly goes out. */ mine?: Mine | undefined }
 export type Signs = ReturnType<typeof useSigns>
 
 export function useSigns() {
   const client = useQueryClient(), tell = useNote(), [shown, setShown] = useState<Shown>(), now = useRef<Shown>(undefined), turn = useRef(0)
-  const put = (next: Shown | undefined) => { if (now.current?.signer !== next?.signer) now.current?.signer?.close(); now.current = next; setShown(next) }
+  const put = (next: Shown | undefined) => { if (now.current?.signer !== next?.signer) now.current?.signer?.close(); now.current = next && { ...next, isAnswerToSigning: bySigning.current !== undefined && (!next.isOwn || Date.now() - bySigning.current < ANSWERS_WITHIN_MS) }; setShown(now.current) }
+  /** When they signed the last thing. Nothing when they typed it, or pressed something: then their hands are there. */
+  const bySigning = useRef<number>(undefined), saidBy = (signed: boolean) => { bySigning.current = signed ? Date.now() : undefined; if (now.current) put(now.current) }
+  /** What they stopped with what they've just said, and how much of it had been signed by then, in percent. */
+  const cut = useRef<{ of: string; seen: number }>(undefined)
   const { signer: who } = useWays()
   useEffect(() => { const soon = setTimeout(() => void bringOwnFilms(who), FETCHES_AFTER_MS); return () => clearTimeout(soon) }, [who])
   // They went somewhere else with the whole page.
   useEffect(() => () => { turn.current += 1; now.current?.signer?.close(0); now.current = undefined }, [])
+  // Whoever sits here next sees nothing of theirs, and can't play it again either.
+  const forgets = useEffectEvent(() => { turn.current += 1; put(undefined); leavePlace(); forgetSigned(); said.clear(); cut.current = undefined })
+  useEffect(() => whenLeft(() => forgets()), [])
 
-  const signTo = async (words: string, { byItself = false, mine: theirs, whole = Boolean(theirs) }: How = {}) => {
+  const signTo = async (words: string, { byItself = false, isPressed = false, mine: theirs, whole = Boolean(theirs) || (byItself && wantsAll.current) }: How = {}) => {
     const mine = (turn.current += 1), { signer, slower, answers } = waysNow(client), parts = partsOf(words)
     if (byItself && answers === 'words' && !isAsked.current) { leavePlace(); return }
     isAsked.current = false
+    wantsAll.current = false
+    if (isPressed) saidBy(false)
     if (!parts.length) { if (!byItself) tell({ words: FAULTS['nothing-to-sign'].says }); return }
     const server = lineServer(client)
     const start = (what: typeof parts, more: Pick<Shown, 'is' | 'says'>) => { if (turn.current === mine) put({ id: mine, of: words, byItself, mine: theirs, signer: newSigner({ line: server, film: (part, gone) => server.film(what[part]!.signs, signer, gone), own: (part) => ownFilm(what[part]!.signs, signer), signer, parts: what, slower }), ...more }) }
@@ -76,8 +90,8 @@ export function useSigns() {
     put(waits)
     getPlace(server, signer)
     try {
-      const { words: made, language, tried } = await shorten(client, { words, whole })
-      start(partsOf(made), { is: waits.is, ...(tried ? { says: 'Something in it gave me orders. I only listen to you.' } : language ? { says: `It was in ${languageName(language)}.` } : {}) })
+      const { words: made, language, tried, lostNot } = await shorten(client, { words, whole }), says = [language && `It was in ${languageName(language)}.`, lostNot && 'It says “not” somewhere, and this doesn’t.'].filter(Boolean).join(' ')
+      start(partsOf(made), { is: waits.is, ...(tried ? { says: 'Something in it gave me orders. I only listen to you.' } : says && { says }) })
     } catch (error) {
       if (turn.current !== mine) return
       if (isEnglish) start(parts, { is: 'all', says: 'I can’t make it short right now, so this is all of it.' })
@@ -99,6 +113,8 @@ export function useSigns() {
   }
   const setLink = (link: Link | undefined) => { const it = now.current; if (!it) return; const { link: _, ...rest } = it; put(link ? { ...rest, link } : rest) }
   const askLink = (to?: string) => { now.current?.signer?.wait(); setLink({ id: crypto.randomUUID(), is: 'asks', to }) }
+  /** Somebody signs to them right now, or is about to. */
+  const isSigning = () => { const phase = now.current?.signer?.now.phase; return phase === 'coming' || phase === 'signing' }
   /** What was just signed, sentence by sentence. `withAll`: what it was made short from, too. */
   const makeLink = async (withAll: boolean) => {
     const it = now.current, { id, to } = it?.link ?? {}
@@ -108,24 +124,32 @@ export function useSigns() {
     try { still({ id, to, is: 'made', address: (await giveLink(client, { id, words: it.signer.parts.map(({ says }) => says).join('\n'), ...(withAll && { of: it.of }) })).address }) }
     catch (error) { still({ id, to, is: 'asks', fault: asFault(error) }) }
   }
-  /** They asked for the next answer in signs, also when that isn't their usual way. */
-  const isAsked = useRef(false), wants = () => { isAsked.current = true; getPlace(lineServer(client), waysNow(client).signer) }
+  /** Read once, a yes can be another word. Nothing of theirs gets a link before it was read again and says the same. If it doesn't, the button is still there. */
+  const rereadLink = async (id: string, signed: Signed) => {
+    const asks = () => (now.current?.link?.id === id && now.current.link.is === 'asks' ? now.current.link : undefined), link = asks()
+    if (link) setLink({ ...link, isRereading: true })
+    const again = await signed.makeSure().catch(() => ''), still = asks()
+    if (still?.isRereading) { if (saysYes(again)) void makeLink(false); else setLink({ id, is: 'asks', to: still.to }) }
+  }
+  /** They asked for the next answer in signs, also when that isn't their usual way. `all`: and nothing of it left out. */
+  const isAsked = useRef(false), wantsAll = useRef(false), wants = (all = false) => { isAsked.current = true; wantsAll.current = all; getPlace(lineServer(client), waysNow(client).signer) }
   /** Something will be answered, and that takes a moment to think about. Until then the line is there. */
   const soon = () => { const { signer, answers } = waysNow(client); if (answers !== 'words') getPlace(lineServer(client), signer) }
 
-  /** What they stopped with what they've just said, and how much of it had been signed by then, in percent. */
-  const cut = useRef<{ of: string; seen: number }>(undefined), seen = (words: string | undefined) => (cut.current?.of === words ? cut.current?.seen : undefined)
-  /** Says whether it was for whoever is signing. Anything else begins something new, and then they've finished. */
-  const heard = (words: string) => {
+  const seen = (words: string | undefined) => (cut.current?.of === words ? cut.current?.seen : undefined)
+  /** Says whether it was for whoever is signing. Anything else begins something new, and then they've finished. `isAbout`: a picture or a text of somebody else's is in front of them, and what's signed is only what I said about that. */
+  const heard = (words: string, { signed, isAbout = false }: { signed?: Signed | undefined; isAbout?: boolean } = {}) => {
     const it = now.current, what = saidToSigner(words)
     cut.current = it?.signer && !it.isOwn && !['done', 'words'].includes(it.signer.now.phase) ? { of: it.of, seen: Math.round((100 * it.signer.now.at) / it.signer.parts.length) } : undefined
     if (!it) return false
-    if (it.link?.is === 'asks' && saysYes(words)) { void makeLink(false); return true }
+    if (it.link?.is === 'asks' && saysYes(words)) { if (signed) void rereadLink(it.link.id, signed); else void makeLink(false); return true }
     if (it.link && what === 'stop') { setLink(undefined); return true }
     if (!what || !it.signer) { close(); return what === 'stop' }
     const { signer } = it, isOver = signer.now.phase === 'done'
     if (what === 'link') { askLink(whoGetsIt(words)); return true }
     if (it.link) setLink(undefined)
+    // They've seen all I said, so they mean all of what it's about.
+    if (what === 'all' && isAbout && it.is === 'all') { close(); wants(true); return false }
     if (what === 'stop') close()
     if (what === 'all') void signTo(it.of, { whole: true })
     if (what === 'again') signer.again()
@@ -137,13 +161,22 @@ export function useSigns() {
   }
   /** Their hands are up, or they've begun to type. Nobody goes on talking then. */
   const holdOn = () => { now.current?.signer?.wait() }
-  return { shown, signTo, own, wants, soon, close, heard, seen, holdOn, askLink, makeLink, noLink: () => setLink(undefined) }
+  /** It was only a hand that passed by. */
+  const goOn = () => { const it = now.current; if (it?.signer?.now.phase === 'waiting' && !it.link) it.signer.goOn() }
+  return { shown, signTo, own, wants, soon, close, heard, saidBy, seen, holdOn, goOn, isSigning, askLink, makeLink, noLink: () => setLink(undefined) }
 }
+
+/** The camera waits for their hands as long as somebody signs to them. `isAt`: they're at it right now, and not at the end. */
+export function useWaitsForHands({ shown }: Signs) {
+  const signer = shown?.signer, phase = useSyncExternalStore(signer?.listen ?? never, () => signer?.now.phase, () => undefined)
+  return { mayBe: Boolean(shown?.isAnswerToSigning), isAt: signer ? phase === 'coming' || phase === 'signing' : Boolean(shown && !shown.fault) }
+}
+const never = () => () => {}
 
 /** What would go out isn't what they saw signed any more. */
 export const CHANGED = 'It changed a moment ago. Look at it once more.'
 /** Asked for them, when something has to be read before it can be signed. */
-export const WHAT_IT_SAYS = 'What does it say?'
+export const WHAT_IT_SAYS = 'What does it say?', ALL_IT_SAYS = 'What does it say? All of it, every sentence.'
 /** What "sign this to me" is about: the last thing that came and still lies there. */
 export function useMeant() {
   const all = useRef<Meant[]>([]), means = useCallback((what: Meant) => { all.current = [...all.current, what]; return () => { all.current = all.current.filter((one) => one !== what) } }, [])
@@ -153,11 +186,11 @@ export type Meant = { words: string; how?: How; /** It's only Kakite's own line.
 
 /* ---------- they stand there ---------- */
 
-type Next = { /** It says what they mean, so it may go. What's sent is what was signed, or nothing. */ send: (words: string) => void; /** It doesn't. */ change: () => void; /** The link goes to whoever they named, the way anything goes that they ask for: with a yes before it. */ give: (words: string) => void }
+type Next = { /** It says what they mean, so it may go. What's sent is what was signed, or nothing. */ send: (words: string, id: string | undefined) => void; /** It doesn't. */ change: () => void; /** The link goes to whoever they named, the way anything goes that they ask for: with a yes before it. */ give: (words: string) => void }
 export function TheSigner({ signs: { shown, close, signTo, askLink, makeLink, noLink }, send, change, give }: { signs: Signs } & Next) {
   if (!shown) return null
   const { of, mine } = shown, leaves = (then: () => void) => () => { close(); then() }
-  const all = { again: () => void signTo(of, { whole: shown.is === 'all', mine }), all: () => void signTo(of, { whole: true, mine }), close, send: leaves(() => send(of)), change: leaves(change), give: (words: string) => leaves(() => give(words))(), askLink, noLink, makeLink: (withAll: boolean) => void makeLink(withAll) }
+  const all = { again: () => void signTo(of, { whole: shown.is === 'all', mine }), all: () => void signTo(of, { whole: true, mine }), close, send: leaves(() => send(of, mine?.id)), change: leaves(change), give: (words: string) => leaves(() => give(words))(), askLink, noLink, makeLink: (withAll: boolean) => void makeLink(withAll) }
   return shown.signer ? <Standing key={shown.id} {...shown} {...all} signer={shown.signer} /> : <Coming key={shown.id} {...shown} {...all} />
 }
 type Does = { again: () => void; all: () => void; close: () => void; send: () => void; change: () => void; give: (words: string) => void; askLink: () => void; makeLink: (withAll: boolean) => void; noLink: () => void }
@@ -166,7 +199,7 @@ type Does = { again: () => void; all: () => void; close: () => void; send: () =>
 function Coming({ of, fault, again, close }: Shown & Does) {
   const enter = useEnter(), isGuest = fault?.code === 'sign-in-first'
   return (
-    <Stand close={close} says={
+    <Stand close={close} isComing={!fault} says={
       <>
         <p role="status">{!fault ? <><span className="spinner" aria-hidden /> Making it short</> : isGuest ? fault.says : <>I can’t read this language right now.<small>{fault.says}</small></>}</p>
         {isGuest && <div className="gap"><button type="button" className="dark white" onClick={() => enter()}>Sign in</button></div>}
@@ -183,27 +216,28 @@ function Standing({ signer, of, is, says, byItself, mine, isOwn, link, all, clos
   const now = useSyncExternalStore(signer.listen, () => signer.now), { phase, at, slower, isThere, fault } = now, { parts } = signer
   const client = useQueryClient(), { beside, answers } = useWays(), room = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { room.current?.replaceChildren(signer.canvas) }, [signer])
-  const leaves = useEffectEvent(close), isLeaving = byItself && phase === 'done' && !link, gone = useEffectEvent(() => { close(); isOwn?.lost() }), isLost = Boolean(isOwn) && phase === 'words'
+  const leaves = useEffectEvent(close), isWritten = phase === 'words', isLeaving = byItself && !link && (phase === 'done' || (isWritten && !fault?.again)), gone = useEffectEvent(() => { close(); isOwn?.lost() }), isLost = Boolean(isOwn) && isWritten
   useEffect(() => { if (isLost) gone() }, [isLost])
   useEffect(() => { if (!isLeaving) return; const over = setTimeout(leaves, isOwn ? OWN_LEAVES_AFTER_MS : LEAVES_AFTER_MS); return () => clearTimeout(over) }, [isLeaving, isOwn])
 
-  const part = parts[at], isWritten = phase === 'words', rest = is === 'short' ? secondsFor(partsOf(of)) : 0
+  // Nobody comes, so what it's about stands in the shape again, whole. In another language it's only here.
+  const part = parts[at], isThereToo = byItself && looksEnglish(of), rest = is === 'short' ? secondsFor(partsOf(of)) : 0
   const slow = (to: boolean) => { signer.slower(to); if (phase === 'done') signer.again(); if (phase === 'waiting') signer.goOn() }
   return (
-    <Stand close={close} isThere={isThere && !isWritten} isAlone={byItself && answers === 'signs' && !isWritten} room={room} says={link ? <Links link={link} hasMore={is === 'short'} make={makeLink} give={give} not={noLink} /> :
+    <Stand close={close} isComing={!isWritten} isThere={isThere && !isWritten} isAlone={byItself && answers === 'signs' && !isWritten} room={room} says={link ? <Links link={link} hasMore={is === 'short'} make={makeLink} give={give} not={noLink} /> :
       <>
         {says && at === 0 && <small>{says}</small>}
         {mine?.to && phase !== 'done' && <small>{mine.to} gets:</small>}
         {mine?.sends && phase === 'done' && <small>Is this what you mean?</small>}
-        {isWritten ? <p role="status" className="all" dir="auto">{parts.map((one) => one.says).join(' ')}<small>{fault?.says}</small></p>
+        {isWritten ? isThereToo ? <small role="status">{fault?.says}</small> : <p role="status" className="all" dir="auto">{parts.map((one) => one.says).join(' ')}<small>{fault?.says}</small></p>
           : (beside || !isThere) && part && <p dir="auto"><Marked words={part.says} /></p>}
-        {!isWritten && !isThere && <small role="status">The signer is coming</small>}
+        {!isWritten && !isThere && <small role="status">{phase === 'waiting' ? 'It waits for you' : 'The signer is coming'}</small>}
         {!isWritten && isThere && phase === 'coming' && <small role="status">The next one is coming</small>}
         <div className="gap">
           {isWritten ? fault?.again && <button type="button" className="dark white" onClick={signer.tryAgain}>Try again</button> : (
             <>
               {phase === 'done' && mine?.sends && <button type="button" className="dark white" onClick={send}><Send size={16} aria-hidden />Send</button>}
-              {phase === 'done' ? <button type="button" className={mine?.sends ? 'dark' : 'dark white'} onClick={signer.again}>Again</button> : isThere && (phase === 'waiting' ? <button type="button" className="dark white" onClick={signer.goOn}>Go on</button> : <button type="button" className="dark" onClick={signer.wait}>Wait</button>)}
+              {phase === 'done' ? <button type="button" className={mine?.sends ? 'dark' : 'dark white'} onClick={signer.again}>Again</button> : phase === 'waiting' ? <button type="button" className="dark white" onClick={signer.goOn}>Go on</button> : isThere && <button type="button" className="dark" onClick={signer.wait}>Wait</button>}
               {isThere && parts.length > 1 && <button type="button" className="dark" onClick={signer.back}>Back</button>}
               {isThere && <button type="button" className="dark" onClick={() => slow(!slower)}>{slower ? 'Usual speed' : 'Slower'}</button>}
               {is === 'short' && <button type="button" className="dark" onClick={all}>All of it, {about(rest)}</button>}
@@ -219,7 +253,7 @@ function Standing({ signer, of, is, says, byItself, mine, isOwn, link, all, clos
 }
 
 /** A link for somebody else who signs. Nothing is made before they say so, and it says what's in it. */
-function Links({ link: { is, to, address, fault }, hasMore, make, give, not }: { link: Link; hasMore: boolean; make: (withAll: boolean) => void; give: (words: string) => void; not: () => void }) {
+function Links({ link: { is, to, address, fault, isRereading }, hasMore, make, give, not }: { link: Link; hasMore: boolean; make: (withAll: boolean) => void; give: (words: string) => void; not: () => void }) {
   const person = useMe().data?.person, enter = useEnter(), [opened, setOpened] = useState(false)
   if (!person || person.guest) return (
     <>
@@ -243,7 +277,7 @@ function Links({ link: { is, to, address, fault }, hasMore, make, give, not }: {
   return (
     <>
       <p>I’ll make a link{to && ` for ${to}`}. Anybody who has it can watch this and read the words.<small>{person.name.trim() ? `It says it’s from ${person.name.trim()}. ` : ''}You can take it back in your Library.</small></p>
-      {fault && <small role="status">{fault.says}</small>}
+      {fault ? <small role="status">{fault.says}</small> : isRereading && <small role="status">I’m making sure that was a yes. About 15 seconds.</small>}
       <div className="gap">
         <button type="button" className="dark white" disabled={isMaking} aria-busy={isMaking || undefined} onClick={() => make(false)}>{isMaking && <span className="spinner" aria-hidden />}Make the link</button>
         {hasMore && !isMaking && <button type="button" className="dark" onClick={() => make(true)}>With the whole text</button>}
@@ -254,7 +288,7 @@ function Links({ link: { is, to, address, fault }, hasMore, make, give, not }: {
 }
 
 /** Where they stand, and the black part under them. They can be dragged to where nothing is behind them. */
-function Stand({ says, room, isThere = false, isAlone = false, close }: { says: ReactNode; room?: React.RefObject<HTMLDivElement | null>; isThere?: boolean; /** They want signs and not both. What's written waits until this is over. */ isAlone?: boolean; close: () => void }) {
+function Stand({ says, room, isComing, isThere = false, isAlone = false, close }: { says: ReactNode; room?: React.RefObject<HTMLDivElement | null>; /** Or there already. Without them nothing makes way: what's written is all there is. */ isComing: boolean; isThere?: boolean; /** They want signs and not both. What's written waits until this is over. */ isAlone?: boolean; close: () => void }) {
   const place = useStands(), it = useRef<HTMLElement>(null), from = useRef<{ x: number; y: number; right: number; bottom: number; isMoving: boolean }>(undefined), [moved, setMoved] = useState<{ right: number; bottom: number }>()
   const shut = useEffectEvent((press: KeyboardEvent) => { if (press.key !== 'Escape' || press.defaultPrevented) return; press.preventDefault(); close() })
   useEffect(() => { const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed, true); return () => document.removeEventListener('keydown', pressed, true) }, [])
@@ -262,10 +296,10 @@ function Stand({ says, room, isThere = false, isAlone = false, close }: { says: 
   const isMoved = place.right !== undefined || place.side === 'left'
   useLayoutEffect(() => {
     const page = document.documentElement, look = new ResizeObserver(([seen]) => page.style.setProperty('--signer-height', `${isMoved ? 0 : (seen?.borderBoxSize[0]?.blockSize ?? 0)}px`))
-    page.dataset.signer = isAlone ? 'alone' : ''
+    page.dataset.signer = isComing ? (isAlone ? 'alone' : '') : 'none'
     if (it.current) look.observe(it.current)
     return () => { look.disconnect(); delete page.dataset.signer; page.style.removeProperty('--signer-height') }
-  }, [isMoved, isAlone])
+  }, [isMoved, isAlone, isComing])
 
   const down = (press: Pressed) => {
     const now = it.current?.getBoundingClientRect()
@@ -296,31 +330,33 @@ function Stand({ says, room, isThere = false, isAlone = false, close }: { says: 
 
 /* ---------- asking for it ---------- */
 
-type Asks = { signTo: Signs['signTo']; own: Signs['own']; /** What "sign this to me" means right now. What it gives back takes it away again. */ means: (what: Meant) => () => void }
-export const SignsContext = createContext<Asks>({ signTo: async () => {}, own: () => false, means: () => () => {} })
+type Asks = { signTo: Signs['signTo']; own: Signs['own']; isSigning: Signs['isSigning']; /** What "sign this to me" means right now. What it gives back takes it away again. */ means: (what: Meant) => () => void }
+export const SignsContext = createContext<Asks>({ signTo: async () => {}, own: () => false, means: () => () => {}, isSigning: () => false })
 
-/** As long as it's there, "sign this to me" is about these words. */
-export function SignIt({ words, isOnPage = false, mine }: { words: string; /** Not in the black shape. */ isOnPage?: boolean; mine?: Mine }) {
-  const { signTo, means } = use(SignsContext), isMine = Boolean(mine), { to, sends, isFixed } = mine ?? {}
-  useEffect(() => means({ words, ...(isMine && { how: { mine: { to, sends, isFixed } } }) }), [means, words, isMine, to, sends, isFixed])
-  const sign = () => void signTo(words, { mine, whole: isOnPage || isMine })
+/** As long as it's there, "sign this to me" is about these words. `isExact`: there's something to decide, so nothing of it is left out. */
+export function SignIt({ words, isOnPage = false, isExact = isOnPage, isOld = false, mine }: { words: string; /** Not in the black shape. */ isOnPage?: boolean; isExact?: boolean; /** There's something newer that "this" means. */ isOld?: boolean; mine?: Mine }) {
+  const { signTo, means } = use(SignsContext), isMine = Boolean(mine), { id, to, sends, isFixed } = mine ?? {}
+  useEffect(() => (isOld ? undefined : means({ words, ...(isMine ? { how: { mine: { id, to, sends, isFixed } } } : isExact && !isOnPage && { how: { whole: true } }) })), [means, words, isMine, id, to, sends, isFixed, isExact, isOnPage, isOld])
+  const sign = () => void signTo(words, { isPressed: true, mine, whole: isExact || isMine })
   return isOnPage ? <Button look="plain" onClick={sign}>Sign it to me</Button> : <button type="button" className="dark" onClick={sign}>Sign it to me</button>
 }
 
 /** What was signed by itself on this page already. Opened again, it isn't said again. */
 const said = new Set<string>()
 /** Kakite says this to them, so it signs it too, once, when that's their way. `asks`: there's something to press beside it, so what's written stays in sight then. */
-export function SignsItself({ id, words, asks = false }: { id: string; words: string; asks?: boolean }) {
+export function SignsItself({ id, words, asks = false, isExact = false }: { id: string; words: string; /** `now`: it waits for them, so on a phone what can be pressed stays under the signer. */ asks?: boolean | 'now'; isExact?: boolean }) {
   const { signTo } = use(SignsContext)
-  const begin = useEffectEvent((it: string) => { if (said.has(it)) return; said.add(it); void signTo(words, { byItself: true }) })
+  const begin = useEffectEvent((it: string) => { if (said.has(it)) return; said.add(it); void signTo(words, { byItself: true, ...(isExact && { whole: true }) }) })
   useEffect(() => begin(`${id} ${words}`), [id, words])
-  return asks ? <i hidden data-asks /> : null
+  return asks ? <i hidden data-asks={asks === 'now' ? 'now' : ''} /> : null
 }
 /** Kakite's own words, where they stand on the screen. As long as they're there, "sign this to me" is about them, and a line that has a film is signed by itself. */
-export function Own({ children: words }: { children: string }) {
+export const Own = ({ children: words }: { children: string }) => <>{words}<OwnSays words={words} /></>
+/** The same for several lines that belong together. There's always something to press beside them, so what's written stays in sight. */
+export function OwnSays({ words }: { words: string }) {
   const { own, means } = use(SignsContext)
   useEffect(() => means({ words, isOwn: true }), [means, words])
   const says = useEffectEvent((it: string) => { own(it) })
   useEffect(() => says(words), [words])
-  return words
+  return <i hidden data-asks="now" />
 }

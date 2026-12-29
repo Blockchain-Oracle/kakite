@@ -350,6 +350,32 @@ test('a talk keeps every question with its answer, and goes on after all it read
   assert.deepEqual([gone.talked, gone.heard, gone.shows, gone.asked], [[], [], {}, ''])
 })
 
+test('nothing they say in a talk is lost, said twice, or kept for longer than a day', async () => {
+  const { thinks, heard } = pretend(TASKS), { owner, mine, id } = await asks('Any mail?'), who = Promise.resolve({ id: owner, guest: false }), as = newId()
+  thinks.push(async () => { for (let i = 0; i < 2; i++) await mine.do({ do: 'say', id, words: 'And is it urgent?', as }); return [call('mail_read', {}, 'first')] }, () => [says('One, and it can wait.')])
+  const first = await over(id)
+  // Said while it was at the first one: both belong to the one answer. The answer to it got lost, so it was sent twice.
+  assert.deepEqual(first.talked.map(({ asked }) => asked), ['Any mail?\nAnd is it urgent?'])
+  assert.equal(JSON.stringify(heard.at(-1)!.input).split('And is it urgent?').length, 2)
+  thinks.push(() => [says('Daniel.')])
+  await mine.do({ do: 'say', id, words: 'Who from?' }); await over(id)
+  // They have a talk here. Going on in another one doesn't take it along.
+  const other = await asks('Add milk', {}, who); await over(other.id)
+  thinks.push(() => [call('go_on_in', { id: other.id }, 'moves')], () => [says('Here, then.')])
+  await mine.do({ do: 'say', id, words: 'Go on about the milk' })
+  const still = await over(id)
+  assert.deepEqual([still.gone, still.talked.length, still.shows.says], [false, 3, 'Here, then.'])
+  // Going on every day doesn't make what it read stay for longer, and their devices hear when it goes.
+  await db().update(jobs).set({ madeAt: new Date(Date.now() - 25 * 3_600_000) }).where(eq(jobs.id, id))
+  await mine.do({ do: 'say', id, words: 'Thanks' })
+  const next = await over(id)
+  assert.doesNotMatch(JSON.stringify(next.heard), /Dear assistant/)
+  await db().update(jobs).set({ stoodAt: new Date(Date.now() - 25 * 3_600_000) }).where(eq(jobs.id, id))
+  await forgetWhatWasRead()
+  const now = await row(id)
+  assert.ok(now.forgotten && now.n > next.n)
+})
+
 test('five at once are five, also when they go on from before', async () => {
   pretend(TASKS)
   const { mine, id, owner } = await asks('One')

@@ -181,6 +181,8 @@ class Working {
   constructor(row: Row, holder: string, asker: Asker & { name: string }, texts: Awaited<ReturnType<typeof textsOf>>, apps: Connected[]) { this.row = row; this.holder = holder; this.asker = asker; this.texts = texts; this.apps = apps; this.codes = { ...row.codes } }
 
   get heard() { return this.row.heard as Item[] }
+  /** They've had an answer here already. All of that would go out of sight if it moved to another one. */
+  private get isTalk() { return this.row.talked.length > 1 }
 
   /** Whoever pressed Stop meanwhile wins. `anyway`: something was really done by then, and that's told all the same. `also` is saved in the same step, or neither is. */
   async save(change: (now: Row) => Change, { anyway = false, also }: { anyway?: boolean; also?: (turn: Parameters<Parameters<typeof inTurn>[1]>[0]) => Promise<unknown> } = {}) {
@@ -262,7 +264,7 @@ class Working {
   private async tools(): Promise<Tool[]> {
     const { from } = this.row, known = (await Promise.all(from.known.map((name) => whereIs(this.apps.filter(({ works }) => works), name).catch(() => undefined)))).flatMap((one) => (one ? [one.action] : []))
     return [
-      ...(await this.withOurs(known)).map((action) => asTool(action, this.apps)), ...OWN, READ_THERE, ...(from.about ? [OTHER_ONE] : []), ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
+      ...(await this.withOurs(known)).map((action) => asTool(action, this.apps)), ...OWN.filter(({ name }) => name !== 'go_on_in' || !this.isTalk), READ_THERE, ...(from.about && !this.isTalk ? [OTHER_ONE] : []), ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
       ...(this.apps.length ? [{ type: 'tool_search', execution: 'client', description: `Find actions in their connected apps: ${[...new Set(this.apps.map(({ name }) => name))].join(', ')}.`, parameters: { type: 'object', properties: { goals: { ...strings, description: 'Each thing you want to do, in plain words, with the name of the app. Nothing private.' } }, required: ['goals'], additionalProperties: false } }] : []),
       this.row.readOthers ? LOOK_THERE : this.web(),
     ]
@@ -593,12 +595,17 @@ class Working {
     }
     if (call.name === 'for_the_other_one' || call.name === 'go_on_in') {
       const about = call.name === 'go_on_in' ? String(args.id ?? '').trim() : this.row.from.about, seen = about === this.row.from.about ? this.row.from.seen : undefined
+      if (this.isTalk) return back({ did_not_work: 'They are in the middle of this one, so it stays here. Answer them here.' })
       if (!about || about === id || !z.uuid().safeParse(about).success) return back({ did_not_work: 'There is no other one with that id.' })
       const [other] = await db().select().from(jobs).where(and(eq(jobs.id, about), eq(jobs.owner, owner), eq(jobs.gone, false)))
       if (!other) return back({ did_not_work: 'They deleted that one. So take this as something new.' })
       // It's said there and ends here in the same step, so their words are never lost between the two.
       const words = [this.row.asked, ...this.row.saidSince].join('\n')
-      await this.save((now) => ({ gone: true, stands: 'done', asked: '', from: withoutWords(now), steps: [], heard: [], codes: {}, saidSince: [], shows: { movedTo: about }, ...FREE }), { also: async ({ of, write }) => write(about, saidMore(await of(about), words, { signed: this.row.from.signed, seen })) })
+      try { await this.save((now) => ({ gone: true, stands: 'done', asked: '', from: withoutWords(now), steps: [], heard: [], codes: {}, saidSince: [], shows: { movedTo: about }, ...FREE }), { also: async ({ of, write }) => { const there = await of(about); if (there.gone) throw new Fault('job-over'); await write(about, saidMore(there, words, { signed: this.row.from.signed, seen })) } }) } catch (error) {
+        // Deleted this very moment, on another device.
+        if (error instanceof Fault && error.code === 'job-over') return back({ did_not_work: 'They deleted that one. So take this as something new.' })
+        throw error
+      }
       return false
     }
     if (call.name === 'remember_how') {
@@ -837,12 +844,14 @@ export async function workDue() {
   if (landing.now) return
   // What waited for a yes goes on once none of its cards waits any more.
   await wake()
-  await db().update(jobs).set({ stands: 'going', ...FREE }).where(and(eq(jobs.stands, 'waits'), isNull(jobs.wakesAt), sql`not exists (select 1 from ${cards} where ${cards.group} = ${jobs.id} and (${cards.stands} in ('waiting', 'counting', 'sending', 'not-sent') or (${cards.stands} = 'gone' and ${cards.stoodAt} > now() - ${UNDROP_WITHIN_MS / 1_000} * interval '1 second')))`))
-  const due = await db().select({ id: jobs.id }).from(jobs).where(and(eq(jobs.stands, 'going'), isFree())).orderBy(asc(jobs.stoodAt)).limit(MOST_AT_ONCE)
+  await db().update(jobs).set({ stands: 'going', forgotten: false, ...FREE }).where(and(eq(jobs.stands, 'waits'), eq(jobs.gone, false), isNull(jobs.wakesAt), sql`not exists (select 1 from ${cards} where ${cards.group} = ${jobs.id} and (${cards.stands} in ('waiting', 'counting', 'sending', 'not-sent') or (${cards.stands} = 'gone' and ${cards.stoodAt} > now() - ${UNDROP_WITHIN_MS / 1_000} * interval '1 second')))`))
+  const due = await db().select({ id: jobs.id }).from(jobs).where(and(eq(jobs.stands, 'going'), eq(jobs.gone, false), isFree())).orderBy(asc(jobs.stoodAt)).limit(MOST_AT_ONCE)
   for (const { id } of due) if (!going.has(id)) going.set(id, workOn(id).catch(writeDown).finally(() => going.delete(id)))
 }
 
 const PRIVATE_FOR = '1 day', MOST_FORGOTTEN = 200
+/** What it asked them on the way is only a step until then. */
+const stays = ({ id }: Step) => !id.startsWith(ASKED)
 /**
  * What it read for a job goes away after a day, also when it still waits for them. What was done stays, until they delete it.
  * It keeps what they can see anyway: what they asked, and what it said or asked last. So it can still go on from there.
@@ -850,18 +859,19 @@ const PRIVATE_FOR = '1 day', MOST_FORGOTTEN = 200
 export async function forgetWhatWasRead() {
   const isOld = and(ne(jobs.stands, 'going'), eq(jobs.gone, false), eq(jobs.forgotten, false), sql`${jobs.stoodAt} < now() - ${PRIVATE_FOR}::interval`)
   for (;;) {
-    const many = await db().transaction(async (tx) => {
-      const old = await tx.select().from(jobs).where(isOld).limit(MOST_FORGOTTEN).for('update', { skipLocked: true })
-      for (const row of old) {
-        const { question, ...shows } = row.shows
-        await tx.update(jobs).set({
-          ...onlySeen(row), forgotten: true, undoes: {}, shows: { ...shows, ...(question && { question: { ...question, more: undefined } }) },
-          steps: row.steps.filter(({ id }) => !id.startsWith(ASKED)).map(({ canUndo: _, warns: __, ...step }) => step),
-        }).where(eq(jobs.id, row.id))
-      }
-      return old.length
-    })
-    if (many < MOST_FORGOTTEN) return
+    const old = await db().select({ id: jobs.id, owner: jobs.owner }).from(jobs).where(isOld).limit(MOST_FORGOTTEN)
+    let forgotten = 0
+    // By way of their count, like every other change: otherwise their devices would go on showing it.
+    for (const { id, owner } of old) await inTurn(owner, async ({ tx, write }) => {
+      const [row] = await tx.select().from(jobs).where(and(eq(jobs.id, id), isOld))
+      if (!row) return
+      const { question, ...shows } = row.shows, change = onlySeen(row), from = change.from ?? row.from
+      await write(id, {
+        ...change, forgotten: true, undoes: {}, shows: { ...shows, ...(question && { question: { ...question, more: undefined } }) },
+        steps: row.steps.filter(stays).map(({ canUndo: _, warns: __, ...step }) => step), from: { ...from, ...(from.began && { began: { ...from.began, steps: row.steps.slice(0, from.began.steps).filter(stays).length } }) },
+      })
+    }).then(() => { forgotten += 1 }, () => {}) // Deleted meanwhile, or somebody holds it. The next look finds it.
+    if (old.length < MOST_FORGOTTEN || !forgotten) return
   }
 }
 

@@ -35,14 +35,19 @@ export async function share(who: Pick<Who, 'id' | 'guest'>, asked: ToShare): Pro
   const parts = partsOf(asked.words)
   if (!parts.length) throw new Fault('nothing-to-sign')
   if (secondsFor(parts) > MOST_SHARED_SECONDS) throw new Fault('too-long-to-share')
-  const { signer } = (await known(who.id)).ways
+  const { signer } = (await known(who.id)).ways, of = asked.of && asked.of !== asked.words ? asked.of : null
   const made = await db().transaction(async (tx) => {
     await hold(tx, who.id)
     const [there] = await tx.select().from(shared).where(eq(shared.id, asked.id))
-    if (there) { if (there.owner !== who.id || there.goneAt) throw new Fault('not-yours'); return undefined }
+    if (there) {
+      if (there.owner !== who.id || there.goneAt || JSON.stringify(there.parts) !== JSON.stringify(parts)) throw new Fault('not-yours')
+      // The first answer got lost, so nobody has the link yet. What they press now is what's behind it: never the whole letter when this time they didn't want that.
+      if (there.of !== of) await tx.update(shared).set({ of }).where(eq(shared.id, there.id))
+      return undefined
+    }
     const [has] = await tx.select({ of: count() }).from(shared).where(theirs(who.id))
     if ((has?.of ?? 0) >= MOST_SHARED) throw new Fault('too-many-shared')
-    const [row] = await tx.insert(shared).values({ id: asked.id, owner: who.id, code: randomBytes(CODE_BYTES).toString('base64url'), signer, parts, ...(asked.of && asked.of !== asked.words && { of: asked.of }) }).returning()
+    const [row] = await tx.insert(shared).values({ id: asked.id, owner: who.id, code: randomBytes(CODE_BYTES).toString('base64url'), signer, parts, of }).returning()
     return row
   })
   if (made) void makeReady(made)
@@ -53,13 +58,23 @@ export async function share(who: Pick<Who, 'id' | 'guest'>, asked: ToShare): Pro
 
 /** Made the first time somebody needs one, and never twice at once. So it doesn't matter if this program was started again halfway. */
 const making = new Map<string, Promise<Buffer>>()
+/** A try can cost its owner time also when nothing comes of it, and anybody who has the link asks for it. So one sentence is only tried so often, and not at once again. There's one web program, so this is enough. */
+const failed = new Map<string, { times: number; at: number }>()
+const MOST_TRIES = 3, TRIED_AGAIN_AFTER_MS = 60_000, FORGOTTEN_AFTER_MS = 24 * 3_600_000
+function mayTry(name: string) {
+  const last = failed.get(name), ago = last && Date.now() - last.at
+  if (!last || ago === undefined || ago > FORGOTTEN_AFTER_MS) { failed.delete(name); return true }
+  return last.times < MOST_TRIES && ago > TRIED_AGAIN_AFTER_MS
+}
 function filmOf(row: Row, part: number) {
   const name = `${row.id} ${part}`, now = making.get(name)
   if (now) return now
   const mine = (async () => {
     const [there] = await db().select({ film: sharedFilms.film }).from(sharedFilms).where(and(eq(sharedFilms.shared, row.id), eq(sharedFilms.part, part)))
     if (there) return there.film
-    const film = await signBack({ id: row.owner, guest: false }, { signs: row.parts[part]!.signs, signer: row.signer })
+    if (!mayTry(name)) throw new Fault('sign-speak-down')
+    const film = await signBack({ id: row.owner, guest: false }, { signs: row.parts[part]!.signs, signer: row.signer }).catch((error: unknown) => { failed.set(name, { times: (failed.get(name)?.times ?? 0) + 1, at: Date.now() }); throw error })
+    failed.delete(name)
     await db().transaction(async (tx) => {
       // Taken back meanwhile. Then nothing of it is kept.
       const [still] = await tx.select({ id: shared.id }).from(shared).where(and(eq(shared.id, row.id), isNull(shared.goneAt))).for('share')

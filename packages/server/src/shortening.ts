@@ -1,10 +1,11 @@
 // What a long text says, in a few sentences that can be signed. The rules here have never been tried with the real brain (OpenAI's balance is
 // empty since 29 December 2026): context/tools/brain/short.mjs does that. Change them only with it.
+// Our own checks after it are code, and were tried without it.
 import { asLanguage, baseOf, ENGLISH } from '@kakite/core/languages'
 import { Fault } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { withoutCard } from '@kakite/core/seeing'
-import { factsChanged, namesChanged, numbersMadeUp } from '@kakite/core/signing/compare'
+import { factsChanged, hasNot, namesChanged, numbersMadeUp, turnedInShort } from '@kakite/core/signing/compare'
 import { SHORT_WITHIN_MS, type Shortened, type ToShorten } from '@kakite/core/signing/shorter'
 import { z } from 'zod'
 import { giveBack, take, type Asker } from './limits.ts'
@@ -49,11 +50,16 @@ export async function shorten(who: Asker, { words, whole }: ToShorten): Promise<
     if (!text) throw new Fault('not-written')
     // In another language a day has another name, so there only the numbers can be looked at.
     const isWrong = baseOf(language) === ENGLISH ? wrong : numbersMadeUp(there, text)
-    if (isWrong.length) {
-      if (triesLeft > 1) return attempt(triesLeft - 1, `\nIn your last try you said this, and it isn't there: ${isWrong.join(', ')}. If it's there as a word, write it as a word.`)
+    // A "not" that got lost says the opposite.
+    const isEnglish = baseOf(language) === ENGLISH, turned = isEnglish ? turnedInShort(there, text) : undefined
+    if (isWrong.length || turned) {
+      const hints = [isWrong.length && `In your last try you said this, and it isn't there: ${isWrong.join(', ')}. If it's there as a word, write it as a word.`, turned && `In your last try you wrote "${turned}", and the text says the opposite. Keep every "not".`].filter(Boolean)
+      if (triesLeft > 1) return attempt(triesLeft - 1, `\n${hints.join('\n')}`)
       throw new Fault('not-written')
     }
-    return { words: text, ...(baseOf(language) !== ENGLISH && { language }), ...(tried && { tried }) }
+    // Left out on purpose, or lost on the way to English: that can't be told apart here, so they're told.
+    const lostNot = hasNot(there, isEnglish) && !hasNot(text)
+    return { words: text, ...(!isEnglish && { language }), ...(tried && { tried }), ...(lostNot && { lostNot }) }
   }
   try { return await attempt(TRIES) } finally {
     // Broken off halfway, nobody says what it cost. So what it could have cost stays counted.

@@ -1,5 +1,5 @@
 // Where an answer is from, right under it: the pages, their apps, what they gave along. Or that nobody looked it up, said just as plainly.
-import { placesIn, soundsLikeAFact, type From, type Link } from '@kakite/core/jobs'
+import { isQuestion, placesIn, soundsLikeAFact, type From, type Link } from '@kakite/core/jobs'
 import { ChevronDown, ExternalLink, Eye, Globe } from 'lucide-react'
 import { useState } from 'react'
 import { AppMark } from '../parts/app-mark.tsx'
@@ -14,12 +14,12 @@ const named = (from: From) => {
 }
 
 /** `isAsked`: they want to know, so it lies open. `ask`: says something to it, where that can still be done. */
-export function WhereFrom({ from, says, isAsked = false, busy = false, ask }: { from: From | undefined; says: string | undefined; isAsked?: boolean; busy?: boolean; ask?: ((words: string) => void) | undefined }) {
+export function WhereFrom({ from, asked, says, isAsked = false, busy = false, ask }: { from: From | undefined; asked: string; says: string | undefined; isAsked?: boolean; busy?: boolean; ask?: ((words: string) => void) | undefined }) {
   const [isOpen, setIsOpen] = useState(isAsked)
   if (!from || !says) return null
   const { links, looked, isBefore } = from
-  // "You're welcome" isn't from anywhere, and nobody wonders.
-  if (!links.length && !looked.length) return isAsked || soundsLikeAFact(says) ? <p className="from none">I didn’t look this up.{ask && <button type="button" className="dark" disabled={busy} onClick={() => ask(LOOK_IT_UP)}>{LOOK_IT_UP}</button>}</p> : null
+  // "You're welcome" isn't from anywhere, and nobody wonders. A poem isn't either.
+  if (!links.length && !looked.length) return isAsked || soundsLikeAFact(says) || isQuestion(asked) ? <p className="from none">I didn’t look this up.{ask && <button type="button" className="dark" disabled={busy} onClick={() => ask(LOOK_IT_UP)}>{LOOK_IT_UP}</button>}</p> : null
   return (
     <div className="from">
       <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}><span>{isBefore && !isAsked ? 'I didn’t look again' : `From ${named(from)}`}</span><ChevronDown size={18} aria-hidden /></button>

@@ -2,7 +2,7 @@
 import { asksForAnswers, whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
 import { leavePlace } from '@kakite/core/signing/place'
-import { asksToSign } from '@kakite/core/signing/to-sign'
+import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
 import { inDanger } from '@kakite/core/danger'
 import { asFault, Fault as AFault, FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
 import { saysYes } from '@kakite/core/jobs'
@@ -23,7 +23,7 @@ import { theLast } from '@kakite/ui/last'
 import { whenLeft, whileHere } from '@kakite/ui/me'
 import { Started } from '@kakite/ui/frame/kept'
 import { useFront } from '@kakite/ui/frame/front'
-import { CHANGED, useMeant, useSigns, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
+import { ALL_IT_SAYS, CHANGED, useMeant, useSigns, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
 import type { InFront } from '@kakite/ui/shape'
 import type { Signed } from '@kakite/ui/frame/signing'
 import { asWent, bringBack, goBack, hasFirst, isDraft, make, makeAgain, withWords, type Made } from '@kakite/ui/making'
@@ -128,14 +128,15 @@ export function useOver() {
   /** The camera goes on, and what hangs there stays. */
   const stay = () => { const under = now.is === 'signing' || now.is === 'typing' ? now.under : now.is === 'answer' || now.is === 'says' ? now : undefined; if (cameraNow().yes) show({ is: 'signing', stays: true, under }); else if (under) show(under); else away() }
   /** "Sign this to me": what they selected, or else what hangs there. With neither it's what's on their screen, which is read first. */
-  const signIt = () => {
+  const signIt = (words: string) => {
     const its = about ? { words: about.words } : meant()
     if (its) { stay(); return void signs.signTo(its.words, its.how) }
-    signs.wants()
-    void take(WHAT_IT_SAYS, { typed: true })
+    const isAll = asksForAll(words)
+    signs.wants(isAll)
+    void take(isAll ? ALL_IT_SAYS : WHAT_IT_SAYS, { typed: true })
   }
   /** The same as signing "send", and only for what they've just seen signed. */
-  const sendMine = (its: string) => { if (meant()?.words === its) void take('Send', { typed: true }); else line(CHANGED) }
+  const sendMine = (its: string, id: string | undefined) => { const it = meant(); if (it?.words === its && it.how?.mine?.id === id) void take('Send', { typed: true }); else line(CHANGED) }
 
   /* ---------- your words, into the box ---------- */
 
@@ -270,8 +271,8 @@ export function useOver() {
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
     if (danger) return hang(createElement(InDanger, { danger, isPhone: false, notIt: () => void take(words, { typed, signed, sees, isSafe: true }), done: next }))
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
-    if (!wants && !sees && !front.current?.counts && signs.heard(words)) return stay()
-    if (!wants && !sees && asksToSign(words)) return signIt()
+    if (!wants && !sees && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(about ?? answered.current) })) return stay()
+    if (!wants && !sees && asksToSign(words)) return signIt(words)
     if (!wants && !sees && toOffers(words)) return
     if (!wants && asksForAnswers(words)) { const last = sees ? undefined : lastPicked(); return void (last ? showOthers(last) : offer({ words, typed, sees })) }
     // "Send" is for the card that hangs there, and "stop" for the job.

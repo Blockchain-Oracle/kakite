@@ -6,11 +6,11 @@
 // A film that lost or turned round something isn't used, and isn't made again: .data/signer/own-refused.json says what was read. Take a line out of there to try it once more.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { factsChanged, turnedAround } from '../packages/core/src/signing/compare.ts'
-import { MAC_SAYS, nameOfFilm, OWN_FILMS, ownParts } from '../packages/core/src/signing/own.ts'
+import { MAC_SAYS, nameOfFilm, OWN_FILMS, ownParts, SHAPE_SAYS } from '../packages/core/src/signing/own.ts'
 import { secondsFor } from '../packages/core/src/signing/to-sign.ts'
 
 const DOLLARS_A_SECOND = 0.4 / 60, WHO = ['one', 'two', 'three']
@@ -29,6 +29,9 @@ const NO_NEED = new Set(['Good', 'Copied', 'It’s in your Pictures', 'It didn�
 const mac = readFileSync(join(root, 'apps/desktop/src/page/over/use-over.ts'), 'utf8')
 for (const says of MAC_SAYS) if (!mac.includes(`'${says}'`)) console.log(`The Mac doesn’t say this any more: ${says}`)
 for (const [, says] of mac.matchAll(/\bline\('([^']+)'(?=[^\n]*stays: 'long')/g)) if (!MAC_SAYS.includes(says) && !NO_NEED.has(says)) console.log(`The Mac says this too, and it isn’t in own.ts: ${says}`)
+const shape = globSync('packages/ui/src/**/*.tsx', { cwd: root }).map((file) => readFileSync(join(root, file), 'utf8')).join('\n')
+for (const says of SHAPE_SAYS) if (!shape.includes(`<Own>${says}</Own>`)) console.log(`The shape doesn’t say this any more: ${says}`)
+for (const [, says] of shape.matchAll(/<Own>([^<{]+)<\/Own>/g)) if (!SHAPE_SAYS.includes(says)) console.log(`The shape says this too, and it isn’t in own.ts: ${says}`)
 const missing = parts.filter(({ signs }) => !films[nameOfFilm(signs, who)] && !refused[nameOfFilm(signs, who)]), seconds = secondsFor(missing)
 console.log(`${parts.length} sentences. For “${who}” ${missing.length} have no film: about ${Math.round(seconds)} seconds of signing, ${(seconds * DOLLARS_A_SECOND).toFixed(2)} dollars.`)
 

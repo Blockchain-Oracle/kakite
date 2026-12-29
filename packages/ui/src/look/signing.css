@@ -80,7 +80,7 @@
 .being p { color: var(--quiet); }
 .being .dark { min-height: 54px; padding: 0 34px; font-size: 18px; }
 
-/* waiting for your wave: the camera is on, and you can always see that it is */
+/* waiting for your wave, or for your hands while somebody signs to you: the camera is on, and you can always see that it is */
 .hand[data-waves]::after { content: ''; position: absolute; right: -3px; top: -3px; width: 15px; height: 15px; border: 3px solid var(--black); border-radius: 50%; background: #34c759; }
 .hand[data-waves='seen'] svg { animation: waves 0.5s ease-in-out infinite alternate; transform-origin: 50% 85%; }
 @keyframes waves { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }

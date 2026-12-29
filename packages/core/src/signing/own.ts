@@ -21,10 +21,21 @@ export const MAC_SAYS = [
   'I didn’t keep it', 'There’s nothing before this one', 'Something there gave me orders. I only listen to you',
 ]
 
+/** Under the camera's first question. What happens to a film of you is nothing to leave in small print. */
+export const CAMERA_SAYS = ['Sign-Speak reads your video, and may keep a copy to learn from.', 'American Sign Language, 13 and up.'] as const
+/** The hour it goes on is written beside it. That can't be on a film made beforehand. */
+export const USED_UP_SAYS = 'No more signing for now. Typing still does everything.'
+export const KEPT_SAYS = 'That’s all the signing for now. I kept it, and I’ll read it when there’s time again.'
+/** What the black shape says when it needs something from them, or something didn't go. Each one stands in packages/ui inside <Own>, word for word. scripts/own-films.mjs says when that isn't so any more. */
+export const SHAPE_SAYS = [
+  'I didn’t see any signing', 'No internet. I’ll read it when it’s back.', 'It changed meanwhile. Look at it once more.', 'Show me the message, and I’ll think of a few.', 'Show me what, and I’ll sign it.', 'What shall I look at?',
+  'Show me, and I’ll look.', 'Which one?', 'Nothing here waits for an answer from you.',
+]
+
 /** Said when there's no way to fetch a film, so these are fetched while everything still works. */
 export const BEFOREHAND: FaultCode[] = ['no-internet', 'cant-reach-us', 'only-on-this-page', 'broke', 'camera-off', 'camera-none', 'camera-taken', 'camera-gone', 'camera-lost']
 
-export const ownLines = () => [...new Set(Object.values(FAULTS).map(({ says }) => says)), ...Object.values(PLACES_SAY), ...MAC_SAYS]
+export const ownLines = () => [...new Set(Object.values(FAULTS).map(({ says }) => says)), ...Object.values(PLACES_SAY), ...MAC_SAYS, 'I need your camera to see you sign.', ...CAMERA_SAYS, USED_UP_SAYS, KEPT_SAYS, ...SHAPE_SAYS]
 
 export const OWN_FILMS = '/signer/own', OWN_LIST = `${OWN_FILMS}/films.json`
 /** By the name of the film, which is made from what's signed. `read`: what Sign-Speak read in it. `checked`: who, that signs, has looked at it. */

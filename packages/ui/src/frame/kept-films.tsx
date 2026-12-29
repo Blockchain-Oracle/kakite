@@ -1,5 +1,6 @@
 // What you signed and couldn't be read yet, and what came back while you were somewhere else.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
+import { KEPT_SAYS } from '@kakite/core/signing/own'
 import { useQueryClient } from '@tanstack/react-query'
 import { Hand } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -7,7 +8,7 @@ import { dropFilm, readKept, type KeptFilm } from '../data/films.ts'
 import { Button } from '../parts/button.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { timeOf } from '../parts/when.ts'
-import { Own } from './signer.tsx'
+import { Own, OwnSays } from './signer.tsx'
 
 const NO_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
 
@@ -20,8 +21,8 @@ export function KeptUnread({ film, signAgain, type }: { film: KeptFilm; signAgai
     const drop = (next: () => void) => () => { void dropFilm(client, film.id); next() }
     return <Reply more={<div className="gap"><button type="button" className="dark white" onClick={drop(signAgain)}>Sign it again</button><button type="button" className="dark" onClick={drop(type)}>Type it</button></div>}><Own>{FAULTS[why].says}</Own></Reply>
   }
-  if (why === 'no-internet') return <Reply more={<div className="gap">{typing}</div>}>No internet. I’ll read it when it’s back.</Reply>
-  if (NO_HOURS.includes(why)) return <Reply more={<><p className="fine">I kept it, and I’ll read it when there’s time again.</p><div className="gap">{typing}</div></>}>That’s all the signing for now.</Reply>
+  if (why === 'no-internet') return <Reply more={<div className="gap">{typing}</div>}><Own>No internet. I’ll read it when it’s back.</Own></Reply>
+  if (NO_HOURS.includes(why)) return <Reply more={<><p className="fine">I kept it, and I’ll read it when there’s time again.</p><div className="gap">{typing}</div></>}><OwnSays words={KEPT_SAYS} />That’s all the signing for now.</Reply>
   return <Reply more={<><p className="fine">I kept what you signed.</p><div className="gap"><button type="button" className="dark white" onClick={() => void readKept(client, film.id).catch(() => {})}>Try again</button>{typing}</div></>}><Own>{FAULTS[why].says}</Own></Reply>
 }
 

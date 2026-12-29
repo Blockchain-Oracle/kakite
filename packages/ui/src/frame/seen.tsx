@@ -12,7 +12,7 @@ import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { shortly } from './kept.tsx'
 import type { Keep } from './shape-context.ts'
-import { SignIt, SignsItself } from './signer.tsx'
+import { Own, SignIt, SignsItself } from './signer.tsx'
 import { savePicture, usePicture, type Showing } from './showing.tsx'
 
 /** They press the number, and it's as if they had signed this. */
@@ -36,14 +36,16 @@ export function Seen({ made: { note, written, unseen, why }, asked, keep, done }
   /** With a picture in front of them they hardly meant to write it to somebody. */
   const write = !showing.now.given && <button key="write" type="button" className="dark" onClick={() => void keep(asked, { wants: 'words' })}>Write “{shortly(asked)}”</button>
   const away = showing.now.marks.length > 0 && <button type="button" className="dark" onClick={() => { showing.wipe(); done() }}>Take it away</button>
-  const say = (words: ReactNode, buttons: ReactNode, small: ReactNode = asked) => <Reply small={small} done={close} more={<>{written?.tried && <p className="fine">Something in it gave me orders. I only listen to you.</p>}{buttons && <div className="gap">{buttons}</div>}</>}>{words}</Reply>
+  /** Like under every other answer: where it's from. Nothing on the web was asked here. */
+  const from = written?.is === 'answer' && showing.now.given && <p className="from none">I only looked at your picture.</p>
+  const say = (words: ReactNode, buttons: ReactNode, small: ReactNode = asked) => <Reply small={small} done={close} more={<>{from}{written?.tried && <p className="fine">Something in it gave me orders. I only listen to you.</p>}{buttons && <div className="gap">{buttons}</div>}</>}>{words}</Reply>
 
   if (why) return say(inShort(why), <>{(FAULTS[why].again || why === 'not-written') && <button type="button" className="dark white" onClick={again}>Try again</button>}{write}</>)
-  if (unseen || !written) return say('Show me, and I’ll look.', <><Give />{write}</>)
+  if (unseen || !written) return say(<Own>Show me, and I’ll look.</Own>, <><Give />{write}</>)
   const { is, words, marks = [] } = written
   if (is === 'keep') return <KeepIt done={close} />
   if (is === 'clear') return say('Gone.', null)
-  if (is === 'which') return say(<><SignsItself id={note.id} words={words} asks />{words}</>, marks.slice(0, THE_ONE.length).map((_: Mark, i) => <button key={i} type="button" className="dark white" onClick={() => void keep(THE_ONE[i]!)}>{i + 1}</button>))
+  if (is === 'which') return say(<><SignsItself id={note.id} words={words} asks="now" />{words}</>, marks.slice(0, THE_ONE.length).map((_: Mark, i) => <button key={i} type="button" className="dark white" onClick={() => void keep(THE_ONE[i]!)}>{i + 1}</button>))
   if (is === 'draw') return say(<><SignsItself id={note.id} words={words} />{words}</>, <><SaveIt /><SignIt words={words} />{away}</>)
   return say(<><SignsItself id={note.id} words={words} /><span className="fixes">{words}</span></>, <><Copy className="dark white" words={words} /><SignIt words={words} />{away}{write}</>)
 }

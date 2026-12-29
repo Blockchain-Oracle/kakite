@@ -147,8 +147,8 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
   }
   const keep = () => {
     const now = changing?.words.trim()
-    // What was there when they began. If it changed on another device meanwhile, both are kept.
-    if (now && now !== words) { const { went: _, ...rest } = body; void send(changeOf({ id, saw: changing?.saw ?? saw, kind, words: now, body: rest, madeAt, gone: false })) }
+    // What was there when they began. If it changed on another device meanwhile, both are kept. The English belonged to the old words, so it isn't what these say.
+    if (now && now !== words) { const { went: _, english: __, ...rest } = body; void send(changeOf({ id, saw: changing?.saw ?? saw, kind, words: now, body: rest, madeAt, gone: false })) }
     setChanging(undefined)
   }
 

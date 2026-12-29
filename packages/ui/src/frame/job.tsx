@@ -1,6 +1,6 @@
 // Something they asked for, from "Thinking" to done: what it's doing now, what's done, its question, and Stop. The same in the black shape and as a page of its own.
 import { asFault } from '@kakite/core/faults'
-import { asksWhere, askedNow, becameOf, canUndo, didOf, failedIn, fromOf, isOpen, MOST_TALKED, saidBefore, saysFrom, type Exchange, type Job, type Step, type ToJobs } from '@kakite/core/jobs'
+import { asksWhere, askedNow, becameOf, canUndo, didOf, failedIn, fromOf, isOpen, MOST_TALKED, newestOf, saidBefore, saysFrom, type Exchange, type Job, type Step, type ToJobs } from '@kakite/core/jobs'
 import { Check, ChevronLeft, CircleHelp, Clock, ExternalLink, ShieldCheck, Undo2, X } from 'lucide-react'
 import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useToJobs } from '../data/jobs.ts'
@@ -8,7 +8,7 @@ import { useThings } from '../data/things.ts'
 import { AppMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
-import { More } from '../parts/more.tsx'
+import { detailOf, More } from '../parts/more.tsx'
 import { Look, madeIn, Thumbs } from '../parts/made.tsx'
 import { Rows } from '../parts/rows.tsx'
 import { comesOn, dayOf, timeOf } from '../parts/when.ts'
@@ -33,7 +33,8 @@ export function jobLine(job: Job) {
   if (stands === 'asking') return question?.says ?? (needs ? `It needs ${needs.name}` : 'It has a question')
   if (stands === 'waits' || waitsForYes(job)) return 'It waits for your yes'
   // What it said then was about its cards. This is what became of them, and of everything else in it.
-  if (stands === 'done' && steps.some((step) => step.card)) return becameOf(job) ?? says ?? 'Done'
+  const newest = newestOf(job)
+  if (stands === 'done' && newest.some((step) => step.card)) return becameOf({ steps: newest }) ?? says ?? 'Done'
   return says ?? (stands === 'done' ? 'Done' : 'Stopped')
 }
 
@@ -105,7 +106,7 @@ function Presses({ job, stays }: { job: Job; /** What else there is, where it's 
       {!isOpen(job) && canUndo(job) && <button type="button" className="dark" disabled={busy} onClick={() => void undo()}><Undo2 size={16} aria-hidden />Undo</button>}
       {stands === 'done' && !next.length && (job.links ?? job.looked) && <button type="button" className="dark" disabled={busy} onClick={() => void say(MORE)}>{MORE}</button>}
       {stands === 'done' && says && !job.rows && !didOf(job).length && <Copy className="dark" words={says} />}
-      {itsWords && <SignIt words={itsWords} />}
+      {itsWords && <SignIt words={itsWords} isExact={needsThem(job)} />}
       {stays}
     </div>
   )
@@ -114,8 +115,11 @@ function Presses({ job, stays }: { job: Job; /** What else there is, where it's 
 /** What there's to say about it, big. While it goes on that's the step it's at. */
 const headOf = (job: Job) => (job.stands === 'going' ? (job.steps.length ? undefined : 'Thinking') : goesOnLater(job) ? jobLine(job) : job.stands === 'waits' || waitsForYes(job) ? (job.says ?? 'It waits for your yes') : jobLine(job))
 
-/** The same to be signed, with every line of a list. While it goes on there's nothing to sign. */
-export const toSign = (job: Job) => (job.stands === 'going' ? undefined : [headOf(job), ...(job.rows ?? []).map(({ what, who, when }) => [what, who, when].filter(Boolean).join(', '))].filter(Boolean).join('\n') || undefined)
+/** The same to be signed: with every line of a list, and everything its question stands on. While it goes on there's nothing to sign. */
+const inLines = (rows: Job['rows'] = []) => rows.map(({ what, who, when }) => [what, who, when].filter(Boolean).join(', '))
+export const toSign = (job: Job) => (job.stands === 'going' ? undefined : [headOf(job), ...(job.question?.more ?? []).map(detailOf), ...inLines(job.rows)].filter(Boolean).join('\n') || undefined)
+/** Nothing goes on before they've said something. */
+const needsThem = (job: Job) => job.stands === 'asking' || waitsForYes(job)
 
 /** So many answers it has given. The same words said twice are signed twice. */
 const turnOf = (job: Job) => `${job.id} ${job.talked?.length ?? 1}`
@@ -138,14 +142,14 @@ export function JobIn({ id, asksFrom = false, done }: { id: string; /** "How do 
   return (
     <>
       <div className="reply job">
-        {itsWords && <SignsItself id={turnOf(job)} words={itsWords} asks />}
+        {itsWords && <SignsItself id={turnOf(job)} words={itsWords} asks={needsThem(job) ? 'now' : true} isExact={needsThem(job)} />}
         <button type="button" className="away" aria-label="Close" onClick={done}><X size={19} aria-hidden /></button>
         <p><small>{askedNow(job)}</small>{says && <>{job.stands === 'going' && <span className="spinner" aria-hidden />} {says}</>}</p>
         <Steps job={job} undo={(step) => void does.undo(step)} />
         <Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />
         {made.length > 0 && <Thumbs files={made} />}
         {job.question?.more && <More more={job.question.more} />}
-        <WhereFrom key={turnOf(job)} from={from} says={job.says} isAsked={isAsked} busy={does.busy} ask={(words) => void does.say(words)} />
+        <WhereFrom key={turnOf(job)} from={from} asked={askedNow(job)} says={job.says} isAsked={isAsked} busy={does.busy} ask={(words) => void does.say(words)} />
         <Presses job={job} stays={before > 0 && <Go className="dark" to={['library', job.id]}>All of it</Go>} />
       </div>
       <ThePart job={job} />
@@ -157,8 +161,9 @@ export function JobIn({ id, asksFrom = false, done }: { id: string; /** "How do 
 const MOST_BEFORE = 3
 /** What was said before, each with its answer. The first one's question is the name of the page. */
 function Before({ job, asked }: { job: Job; asked: string }) {
-  const all = saidBefore(job), [isWhole, setIsWhole] = useState(false), left = isWhole ? 0 : Math.max(0, all.length - MOST_BEFORE)
-  if (!all.length) return null
+  const all = saidBefore(job), [isWhole, setIsWhole] = useState(false), left = isWhole ? 0 : Math.max(0, all.length - MOST_BEFORE), more = askedNow(job).replace(`${asked}\n`, '')
+  // What they said while it was at the first one.
+  if (!all.length) return more === asked ? null : <p className="also" dir="auto">{more}</p>
   return (
     <>
       {all.length === MOST_TALKED - 1 && isWhole && <p className="soft">What came before this isn’t kept any more.</p>}
@@ -172,7 +177,8 @@ const Said = ({ one, before }: { one: Exchange; before: Exchange[] }) => (
   <div className="says-so job">
     <p><b dir="auto">{one.says ?? 'I didn’t answer that.'}</b></p>
     {one.rows && <ol className="rows">{one.rows.map(({ what, who, when }, i) => <li key={`${i} ${what}`}><span className="mark">{i + 1}</span><span><b dir="auto">{what}</b>{(who ?? when) && <small>{[who, when].filter(Boolean).join(', ')}</small>}</span></li>)}</ol>}
-    <WhereFrom from={fromOf(one, before)} says={one.says} />
+    <WhereFrom from={fromOf(one, before)} asked={one.asked} says={one.says} />
+    {one.says && <div className="gap"><SignIt words={[one.says, ...inLines(one.rows)].join('\n')} isOld /></div>}
   </div>
 )
 
@@ -194,7 +200,7 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
   useInFront({ said: () => undefined, job: job.id, talks: true, heard: (words) => { if (!its || !asksWhere(words)) return undefined; setAsksFrom(turn); return '' } })
   return (
     <>
-      {itsWords && <SignsItself id={turn} words={itsWords} />}
+      {itsWords && <SignsItself id={turn} words={itsWords} isExact={needsThem(job)} />}
       <header className="head"><Go className="back" to={[from]}><ChevronLeft size={20} aria-hidden />{from === 'home' ? 'Home' : 'Library'}</Go></header>
       <article className="letter talked" data-lit={stands === 'asking' ? '' : undefined}>
         <h1 dir="auto">{asked}</h1>
@@ -203,7 +209,7 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
         <div className="says-so job">
           {saidBefore(job).length > 0 && <InSight key={`${turn} ${stands} ${says}`} />}
           <div role="status">{says && <p><b>{says}</b></p>}<Steps isPage job={job} undo={(step) => void does.undo(step)} /><Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />{job.question?.more && <More more={job.question.more} />}</div>
-          <WhereFrom key={`${turn} ${isAsked}`} from={its} says={job.says} isAsked={isAsked} busy={does.busy} ask={(words) => void does.say(words)} />
+          <WhereFrom key={`${turn} ${isAsked}`} from={its} asked={askedNow(job)} says={job.says} isAsked={isAsked} busy={does.busy} ask={(words) => void does.say(words)} />
           <Presses job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} />
         </div>
         <ThePart job={job} />

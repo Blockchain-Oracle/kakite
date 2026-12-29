@@ -104,10 +104,12 @@ export async function howIsReading(id: string) {
 export async function signFilm(words: string, signer: Signer, within: number) {
   const until = Date.now() + within, asked = json({ model: SIGNS_FILMS, input: { text: words }, avatar: SIGNERS[signer], background: 'transparent' })
   let job = await ask(Signed, '/sign/generations', { ...asked, headers: { ...asked.headers, 'idempotency-key': crypto.randomUUID() } })
+  // Asked for by now. When only looking how far it is goes wrong, that isn't a no.
+  const look = (path: string) => ask(Signed, path).catch((cause: unknown) => { throw new Fault('sign-speak-down', said('lost sight of it', cause)) })
   while (job.status === 'queued' || job.status === 'in_progress') {
     if (Date.now() > until) { void call(`/sign/generations/${encodeURIComponent(job.id)}/cancel`, { method: 'POST' }).catch(() => {}); throw new Fault('sign-speak-down', said('still signing')) }
     await pause(LOOK_AGAIN_MS)
-    job = await ask(Signed, `/sign/generations/${encodeURIComponent(job.id)}`)
+    job = await look(`/sign/generations/${encodeURIComponent(job.id)}`)
   }
   if (job.status !== 'completed' || !job.output) throw new Fault('sign-speak-down', said(`film ${job.status}`))
   try {
