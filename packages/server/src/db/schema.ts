@@ -1,4 +1,6 @@
-import type { Reader, Stands } from '@kakite/core/cards'
+import type { Detail, Reader, Stands } from '@kakite/core/cards'
+import type { Ability } from '@kakite/core/abilities'
+import type { JobStands, Job, Step } from '@kakite/core/jobs'
 import type { SomeWays } from '@kakite/core/ways'
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
@@ -107,6 +109,8 @@ export const cards = pgTable('cards', {
   to: jsonb('to').$type<Reader[]>().notNull(),
   about: text('about'),
   words: text('words').notNull(),
+  /** Everything else on it that they'll see, such as the day and the place. */
+  more: jsonb('more').$type<Detail[]>().notNull().default([]),
   /** Where exactly it goes, in that app's own names. Nobody reads it, and it's in `print` too. */
   place: jsonb('place').$type<Record<string, unknown>>().notNull().default({}),
   print: text('print').notNull(),
@@ -120,6 +124,51 @@ export const cards = pgTable('cards', {
   changedAt: now('changed_at'),
   stoodAt: now('stood_at'),
 }, (t) => [uniqueIndex('cards_owner_n').on(t.owner, t.n), index('cards_going').on(t.stands).where(sql`${t.stands} in ('counting', 'sending')`)])
+
+/** What somebody asked for, how far it is, and what came of it. `heard` is all it knows about it, so whoever picks it up next can go on from here. */
+export const jobs = pgTable('jobs', {
+  id: uuid('id').primaryKey(),
+  owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  n: bigint('n', { mode: 'number' }).notNull(),
+  asked: text('asked').notNull(),
+  stands: text('stands').$type<JobStands>().notNull().default('going'),
+  steps: jsonb('steps').$type<Step[]>().notNull().default([]),
+  /** What a device shows beside the steps: its question, its answer, links, the app it needs. */
+  shows: jsonb('shows').$type<Pick<Job, 'question' | 'says' | 'links' | 'needs' | 'wants' | 'again' | 'movedTo'>>().notNull().default({}),
+  /** The whole conversation with the brain, and what it read on the way. Private, and gone a day after the job is over. */
+  heard: jsonb('heard').$type<Record<string, unknown>[]>().notNull().default([]),
+  /** They said this meanwhile. It's told to the brain with the next step. */
+  saidSince: text('said_since').array().notNull().default(sql`'{}'::text[]`),
+  /** What a device has to do to put something back, by the step it belongs to. */
+  undoes: jsonb('undoes').$type<Record<string, { does: Ability; with: Record<string, unknown> }>>().notNull().default({}),
+  /** The steps that are being taken back right now. */
+  undoing: text('undoing').array().notNull().default(sql`'{}'::text[]`),
+  /** Where it was asked: which device, what that can do, and the time there. */
+  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string }>().notNull(),
+  /** It has read something that others wrote. From then on whatever others will see needs a yes, always. */
+  readOthers: boolean('read_others').notNull().default(false),
+  rounds: integer('rounds').notNull().default(0),
+  micros: count('micros'),
+  /** Worked on, without the waiting. */
+  tookMs: integer('took_ms').notNull().default(0),
+  /** Who is working on it, and until when nobody else may. */
+  heldBy: uuid('held_by'),
+  heldUntil: when('held_until'),
+  gone: boolean('gone').notNull().default(false),
+  madeAt: now('made_at'),
+  stoodAt: now('stood_at'),
+}, (t) => [uniqueIndex('jobs_owner_n').on(t.owner, t.n), index('jobs_open').on(t.stands).where(sql`${t.stands} in ('going', 'waits')`)])
+
+/** What an action of an app does to the world. Worked out once from what its maker wrote, and the same for everybody. */
+export const actions = pgTable('actions', {
+  name: text('name').primaryKey(),
+  /** Stands for its maker's description. Another one means that it's worked out again. */
+  print: text('print').notNull(),
+  is: text('is').$type<'reads' | 'mine' | 'others' | 'gone' | 'money' | 'lock'>().notNull(),
+  /** Its inputs, by what they're for. */
+  inputs: jsonb('inputs').$type<{ people: string[]; place: string[]; changes: string[]; to: string[]; about: string[]; words: string[] }>().notNull(),
+  at: now('at'),
+})
 
 /* ---------- running it: what's used, what's switched off, what broke. Never anybody's words ---------- */
 

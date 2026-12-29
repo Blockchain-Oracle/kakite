@@ -3,8 +3,8 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react'
 
 const STAYS_MS = 6_000
 
-type Said = { words: string; undo?: () => void; act?: { says: string; does: () => void } }
-const NoteContext = createContext<(said: Said) => void>(() => {})
+export type Said = { words: string; undo?: () => void; act?: { says: string; does: () => void } }
+export const NoteContext = createContext<(said: Said) => void>(() => {})
 export const useNote = () => use(NoteContext)
 
 export function NoteAround({ children }: { children: ReactNode }) {

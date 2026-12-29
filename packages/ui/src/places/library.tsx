@@ -1,4 +1,5 @@
 import { isOver } from '@kakite/core/cards'
+import { didOf, isOpen } from '@kakite/core/jobs'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
 import { ChevronLeft, Pencil, Send, StickyNote, Trash2 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -20,12 +21,14 @@ import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { CardLine, ThingLine, whatIsWrong } from '../parts/thing.tsx'
+import { JobOpen } from '../frame/job.tsx'
+import { CardLine, JobLine, ThingLine, whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 
 export function Library() {
   const { inside: [id] } = useWhere()
-  const { cards } = useThings(), card = cards.find((one) => one.id === id)
+  const { cards, jobs } = useThings(), card = cards.find((one) => one.id === id), job = jobs.find((one) => one.id === id)
+  if (job) return <JobOpen key={job.id} job={job} from="library" />
   if (card) return <CardOpen key={card.id} card={card} from="library" />
   return id ? <One key={id} id={id} from="library" /> : <All />
 }
@@ -38,15 +41,16 @@ const finds = (typed: string) => {
 
 function All() {
   const typed = useWords()
-  const { things: all, cards, loading, fault } = useThings()
+  const { things: all, cards, jobs, loading, fault } = useThings()
   useFinds('What are you looking for?')
   // What you wrote, and what went out for you. Each on its own day, the newest first.
-  const things = all.filter(isKind('note')), sent = cards.filter(isOver), isIt = finds(typed)
+  const things = all.filter(isKind('note')), sent = cards.filter(isOver), asked = jobs.filter((job) => !isOpen(job)), isIt = finds(typed)
   const found = [
     ...things.filter(({ words, body: { to } }) => isIt(words, to)).map((thing) => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })),
     ...sent.filter((card) => isIt(card.words, titleOf(card), card.about, card.app)).map((card) => ({ at: card.stoodAt, line: <CardLine key={card.id} card={card} in="library" /> })),
+    ...asked.filter((job) => isIt(job.asked, job.says, ...didOf(job).flatMap(({ says, app }) => [says, app]))).map((job) => ({ at: job.stoodAt, line: <JobLine key={job.id} job={job} in="library" /> })),
   ].toSorted((a, b) => b.at.localeCompare(a.at))
-  const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !sent.length
+  const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !sent.length && !asked.length
   return (
     <>
       <header className="head"><h1>Library</h1></header>

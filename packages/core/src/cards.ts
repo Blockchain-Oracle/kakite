@@ -20,6 +20,9 @@ export type Stands = 'waiting' | 'counting' | 'sending' | 'sent' | 'not-sent' | 
 
 export type Reader = { name: string; /** Small, under the name. */ address?: string; /** It was found in an email or on a page, and doesn't come from them. */ found?: boolean }
 
+/** One more thing on it that others will see: "When", "Saturday 2 January, 7:00 PM". */
+export type Detail = { name: string; is: string }
+
 export type Card = {
   id: string
   /** This change's place in its owner's own count, the same one that their notes have. */
@@ -31,6 +34,9 @@ export type Card = {
   account?: string
   to: Reader[]
   about?: string
+  more?: Detail[]
+  /** Its words can't be changed here: there are none in that app, or they were made from the rest. */
+  fixed?: boolean
   words: string
   /** Stands for everything on it that others will see. A yes is for exactly this. */
   print: string

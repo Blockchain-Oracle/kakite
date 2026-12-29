@@ -79,9 +79,17 @@ let its: Display | undefined, from: number | undefined
 export const itsDisplay = () => (its ??= screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
 
 /** This far from the middle of the screen it's on, and never over its side. Says how far it became. */
+let rings = false
+/** All of the screen they're on. Then it goes back to where it was. */
+export async function ring(is: boolean) {
+  if (is === rings || !over) return
+  rings = is
+  if (is) { its = undefined; over.setBounds(itsDisplay().bounds); if (!quiet) over.showInactive() } else aside = put(aside)
+  setTouch(is)
+}
 function put(wanted: number, isSlow = false) {
   const { x, y, width } = itsDisplay().bounds, most = Math.max(0, width / 2 - HALF_OF_IT), far = Math.round(Math.min(most, Math.max(-most, wanted)))
-  over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM }, isSlow)
+  if (!rings) over?.setBounds({ x: Math.round(x + (width - ROOM.width) / 2) + far, y, ...ROOM }, isSlow)
   return far
 }
 
@@ -102,7 +110,7 @@ const GOES_UP_MS = 420
 let going: ReturnType<typeof setTimeout> | undefined
 export function setShown(on: boolean) {
   clearTimeout(going)
-  if (on) { if (!quiet) over?.showInactive(); return }
+  if (on || rings) { if (!quiet) over?.showInactive(); return }
   setTouch(false)
   going = setTimeout(() => over?.hide(), GOES_UP_MS)
 }

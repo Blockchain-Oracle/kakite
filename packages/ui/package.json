@@ -13,6 +13,8 @@
     "./live": "./src/data/live.ts",
     "./phone": "./src/data/phone.ts",
     "./making": "./src/data/making.ts",
+    "./jobs": "./src/data/jobs.ts",
+    "./shape": "./src/frame/shape-context.ts",
     "./last": "./src/data/last.ts",
     "./signing": "./src/data/signing.ts",
     "./told": "./src/data/told.ts",

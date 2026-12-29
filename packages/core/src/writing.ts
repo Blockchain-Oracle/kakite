@@ -31,6 +31,8 @@ export const ToWrite = z.strictObject({
   drawn: z.array(z.string().trim().max(LONGEST_IN_LIST)).max(MOST_IN_LIST).optional(),
   /** What they asked about it just before, and what we said. "Easier, please" is about that. */
   answered: z.strictObject({ asked: z.string().trim().min(1).max(MOST_TO_WRITE), said: z.string().trim().min(1).max(MOST_TO_WRITE) }).optional(),
+  /** What Kakite is doing for them, or has just done. "No, the other one" is about that. */
+  doing: z.strictObject({ asked: z.string().trim().min(1).max(MOST_TO_WRITE), said: z.string().trim().max(MOST_TO_WRITE) }).optional(),
   /** It was taken for something else, and they pressed what it really is. */
   wants: z.enum(['change', 'answer', 'words']).optional(),
   /** The name of the app they're in. Only a hint of who it's for. */

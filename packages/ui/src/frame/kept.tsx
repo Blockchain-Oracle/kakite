@@ -21,8 +21,10 @@ import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { Choice } from '../parts/settings.tsx'
 import { TONES } from '../parts/tones.ts'
+import { JobIn } from './job.tsx'
 import { useNote } from './note.tsx'
 import { isAboutPicture, Seen } from './seen.tsx'
+import { TimerIn } from './timers.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from './send-out.tsx'
 import { useSaysHow, type Keep } from './shape-context.ts'
 import type { Signed } from './signing.tsx'
@@ -47,7 +49,7 @@ export function Kept(props: Props) {
   return (
     <>
       {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
-      {made && (made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
+      {made && (made.job ? <JobIn id={made.job} done={done} /> : made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.notBegun ? <NotBegun why={made.why!} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
       {made && asks && <WhichHand done={() => setAsks(false)} />}
       {isGuest && made && !asks && (isAbout ? left <= 1 : left > 0) && (
         <div className="reply after">
@@ -152,7 +154,6 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made }:
       {second === 'looking' && <p className="fine">{draft ? 'I’m reading your signs once more, to be sure.' : 'I’m looking again.'} About half a minute.</p>}
       {second === 'same' && !busy && <p className="fine">I looked again, and it says the same.</p>}
       {written?.is === 'back' && !busy && <p className="fine">There’s nothing before this one.</p>}
-      {written?.is === 'more' && !busy && <p className="fine">I can’t do that yet, so I kept it in your <Go className="link" to={['library']}>Library</Go>.</p>}
       {language && !busy && <Unchecked key={language} language={language} />}
       {written && written.left.length > 0 && !isAsSigned && <p className="fine">I left out: {written.left.map(asWritten).join(', ')}.</p>}
       {canSound && <Choice className="choice" name="How it sounds" of={TONES} now={canSound} change={sound} />}
@@ -185,6 +186,20 @@ function Words({ note, typed, gave, signed, said, keep, meantSend, done, made }:
 function Unchecked({ language }: { language: string }) {
   const [says] = useState(() => !isChecked(language) && toldOnce(`unchecked:${baseOf(language)}`))
   return says && <p className="fine">Nobody who reads {languageName(language)} has checked mine yet. The English is what you meant.</p>
+}
+
+/* ---------- they asked for something to be done ---------- */
+
+export function Started({ timer, signed, gone, done }: { timer: Change; signed: string; gone: Change | undefined; done: () => void }) {
+  const save = useSave(), tell = useNote()
+  const undo = () => { for (const change of [nextOf(timer, { gone: true }), ...(gone ? [bringBack(gone, signed)] : [])]) void save(change).catch((error) => tell({ words: asFault(error).says })); done() }
+  return <Reply small={timer.words ? asWritten(timer.words) : 'Your timer'} done={done} more={<div className="gap"><button type="button" className="dark white" onClick={done}>Good</button><button type="button" className="dark" onClick={undo}>Not a timer</button></div>}><TimerIn id={timer.id} /></Reply>
+}
+
+/** It couldn't be begun. Their words are kept, so nothing has to be signed twice. */
+function NotBegun({ why, note, typed, keep, done }: Pick<Props, 'note' | 'typed' | 'keep' | 'done'> & { why: NonNullable<Made['why']> }) {
+  const save = useSave(), again = () => { void save(nextOf(note, { gone: true, words: '' })).catch(() => {}); void keep(note.words, { typed }) }
+  return <Reply small={note.words} done={done} more={<><p className="fine">I kept your words.</p>{FAULTS[why].again && <div className="gap"><button type="button" className="dark white" onClick={again}>Try again</button></div>}</>}>{FAULTS[why].says}</Reply>
 }
 
 /* ---------- they told Kakite something about themselves ---------- */

@@ -17,14 +17,16 @@ export type InFront = {
   seen?: string
   /** It's gone out. Only the exact words are about it then, and any other sentence is one of its own. */
   over?: boolean
+  /** Something they asked for, opened. What they say next can be about it. */
+  job?: string
   /** For a card. A note is found by itself, as the last one they had open. */
   card?: { words: string; change: (words: string) => Promise<unknown> }
 }
-type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep }
+type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void }
 
 export const USUAL: Ask = { says: 'Sign or type anything' }
 
-export const ShapeContext = createContext<Shape>({ inFront: () => () => {}, hint: () => {}, say: () => {}, ask: () => {}, sign: () => {}, keep: async () => {} })
+export const ShapeContext = createContext<Shape>({ inFront: () => () => {}, hint: () => {}, say: () => {}, ask: () => {}, sign: () => {}, keep: async () => {}, inView: () => () => {} })
 export const useShape = () => use(ShapeContext)
 
 /** For as long as it's open. It's put there anew each time, so it always knows the newest words. */

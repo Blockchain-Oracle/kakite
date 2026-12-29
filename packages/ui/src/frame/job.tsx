@@ -1,0 +1,126 @@
+// Something they asked for, from "Thinking" to done: what it's doing now, what's done, its question, and Stop. The same in the black shape and as a page of its own.
+import { asFault } from '@kakite/core/faults'
+import { canUndo, didOf, isOpen, type Job, type Step, type ToJobs } from '@kakite/core/jobs'
+import { Check, ChevronLeft, CircleHelp, Clock, ExternalLink, Undo2, X } from 'lucide-react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useToJobs } from '../data/jobs.ts'
+import { useThings } from '../data/things.ts'
+import { Copy } from '../parts/copy.tsx'
+import { dayOf, timeOf } from '../parts/when.ts'
+import { useNote } from './note.tsx'
+import { useInFront, useShape } from './shape-context.ts'
+import { Go, useWhere } from './where.tsx'
+
+/** Of a long one only the last few, so Stop never leaves the screen. */
+const MOST_SHOWN = 4
+
+/** How it stands, in a few words. The same in a list, beside the shape and in it. */
+export function jobLine(job: Job) {
+  const { stands, steps, question, needs, says } = job
+  if (stands === 'going') return steps.findLast((step) => step.stands === 'doing')?.says ?? 'Thinking'
+  if (stands === 'asking') return question?.says ?? (needs ? `It needs ${needs.name}` : 'It has a question')
+  if (stands === 'waits' || waitsForYes(job)) return 'It waits for your yes'
+  // What it said then was about the card. This is what became of it.
+  const { card, stands: how } = steps.findLast((step) => step.card) ?? {}
+  if (card && stands === 'done') return how === 'done' ? 'You said yes, and it’s done' : how === 'doing' ? 'Doing it now' : how === 'unsure' ? 'I’m not sure it worked' : 'It didn’t work'
+  return says ?? (stands === 'done' ? 'Done' : 'Stopped')
+}
+
+/** One of its cards still lies there. */
+export const waitsForYes = ({ steps }: Job) => steps.some(({ card, stands }) => card && stands === 'waits')
+
+/** Everything that can be done with one. What goes wrong is said at the bottom. */
+function useDoes({ id }: Pick<Job, 'id'>) {
+  const toJobs = useToJobs(), tell = useNote(), [busy, setBusy] = useState(false)
+  const act = async (asked: ToJobs) => { setBusy(true); try { await toJobs(asked) } catch (error) { tell({ words: asFault(error).says }) } finally { setBusy(false) } }
+  return {
+    busy,
+    say: (words: string) => act({ do: 'say', id, words }), stop: () => act({ do: 'stop', id }), goOn: () => act({ do: 'go on', id }), drop: () => act({ do: 'drop', id }),
+    undo: (step?: string) => act({ do: 'undo', id, ...(step && { step }) }),
+  }
+}
+
+const MARKS: Record<Step['stands'], ReactNode> = {
+  doing: <span className="spinner" aria-label="Doing it" />, done: <Check className="yes" size={19} aria-label="Done" />, no: <X size={18} aria-label="It didn’t work" />, unsure: <CircleHelp size={18} aria-label="I’m not sure" />,
+  waits: <Clock size={18} aria-label="It waits" />, undone: <Undo2 size={18} aria-label="Taken back" />,
+}
+
+/** While it goes on, everything it does. Afterwards only what it changed. */
+export function Steps({ job, undo }: { job: Job; undo?: ((step: string) => void) | undefined }) {
+  const all = job.stands === 'going' ? job.steps : didOf(job), shown = all.slice(-MOST_SHOWN), more = all.length - shown.length, many = job.steps.filter(({ canUndo: can, stands }) => can && stands === 'done').length > 1
+  if (!all.length) return null
+  return (
+    <ul className="steps">
+      {more > 0 && <li className="before">{more} more before {more === 1 ? 'that' : 'those'}</li>}
+      {shown.map(({ id, says, stands, app, link, canUndo: can, card }) => (
+        <li key={id} data-stands={stands}>
+          {MARKS[stands]}
+          <span>{says}{app && <> <small>{app}</small></>}</span>
+          {link?.startsWith('https://') && <a href={link} target="_blank" rel="noreferrer" aria-label={`Open “${says}”`}><ExternalLink size={18} aria-hidden /></a>}
+          {card && stands === 'waits' && <Go to={['home', card]}>Look</Go>}
+          {many && can && stands === 'done' && undo && <button type="button" aria-label={`Undo “${says}”`} onClick={() => undo(id)}><Undo2 size={18} aria-hidden /></button>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** What can be pressed. The first one is what most people want then. */
+function Presses({ job, stays }: { job: Job; /** What else there is, where it's shown. */ stays?: ReactNode }) {
+  const { stands, question, needs, again, links = [], says } = job, { busy, say, stop, undo, goOn } = useDoes(job), { cards } = useThings()
+  const its = cards.filter(({ group, stands: how }) => group === job.id && (how === 'waiting' || how === 'not-sent'))
+  return (
+    <div className="gap">
+      {question?.choices.map((one, i) => <button key={one} type="button" className={i ? 'dark' : 'dark white'} disabled={busy} onClick={() => void say(one)}>{one}</button>)}
+      {needs && <Go className="dark white" to={['apps', needs.app]}>Connect {needs.name}</Go>}
+      {its[0] && stands !== 'going' && <Go className="dark white" to={['home', its[0].id]}>{its.length > 1 ? `Look at the ${its.length}` : 'Look at it'}</Go>}
+      {again && <button type="button" className="dark white" disabled={busy} onClick={() => void goOn()}>{stands === 'stuck' && didOf(job).length ? 'Go on' : 'Try again'}</button>}
+      {isOpen(job) && <button type="button" className="dark" disabled={busy} onClick={() => void stop()}>Stop</button>}
+      {!isOpen(job) && canUndo(job) && <button type="button" className="dark" disabled={busy} onClick={() => void undo()}><Undo2 size={16} aria-hidden />Undo</button>}
+      {links.map(({ says: name, to }) => <a key={to} className="dark" href={to} target="_blank" rel="noreferrer">{name}</a>)}
+      {stands === 'done' && says && !didOf(job).length && <Copy className="dark" words={says} />}
+      {stays}
+    </div>
+  )
+}
+
+/** What there's to say about it, big. While it goes on that's the step it's at. */
+const headOf = (job: Job) => (job.stands === 'going' ? (job.steps.length ? undefined : 'Thinking') : job.stands === 'waits' || waitsForYes(job) ? (job.says ?? 'It waits for your yes') : jobLine(job))
+
+/** Cards that have opened by themselves. After that it's up to them. */
+const opened = new Set<string>()
+
+/** In the black shape. What they say next can be about this one. */
+export function JobIn({ id, done }: { id: string; done: () => void }) {
+  const { jobs } = useThings(), { inView } = useShape(), { go } = useWhere(), job = jobs.find((one) => one.id === id), does = useDoes({ id })
+  useEffect(() => inView(id), [id, inView])
+  // It's ready for their yes. That's something to look at, so it opens by itself, once.
+  const { cards } = useThings(), ready = job && job.stands !== 'going' ? cards.find(({ group, stands }) => group === id && stands === 'waiting')?.id : undefined, open = useEffectEvent((card: string) => { if (opened.has(card)) return; opened.add(card); go(`/home/${card}`) })
+  useEffect(() => { if (ready) open(ready) }, [ready])
+  if (!job) return <div className="reply job"><p><span className="spinner" aria-hidden /> Thinking</p></div>
+  const says = headOf(job)
+  return (
+    <div className="reply job">
+      <button type="button" className="away" aria-label="Close" onClick={done}><X size={19} aria-hidden /></button>
+      <p><small>{job.asked}</small>{says && <>{job.stands === 'going' && <span className="spinner" aria-hidden />} {says}</>}</p>
+      <Steps job={job} undo={(step) => void does.undo(step)} />
+      <Presses job={job} />
+    </div>
+  )
+}
+
+/** Opened from Home or the Library. */
+export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
+  const { go } = useWhere(), does = useDoes(job), says = headOf(job), { asked, madeAt, stands } = job
+  useInFront({ said: () => undefined, job: job.id })
+  return (
+    <>
+      <header className="head"><Go className="back" to={[from]}><ChevronLeft size={20} aria-hidden />{from === 'home' ? 'Home' : 'Library'}</Go></header>
+      <article className="letter" data-lit={stands === 'asking' ? '' : undefined}>
+        <h1 dir="auto">{asked}</h1>
+        <p className="soft">{dayOf(madeAt)} at {timeOf(madeAt)}</p>
+        <div className="says-so job"><div role="status">{says && <p><b>{says}</b></p>}<Steps job={job} undo={(step) => void does.undo(step)} /></div><Presses job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} /></div>
+      </article>
+    </>
+  )
+}

@@ -1,0 +1,111 @@
+// What an action of an app does to the world, and so whether it may just be done. The clever part sorts it once, from what its maker wrote. Then only our own code decides.
+// Tried on 35 real actions: context/tools/brain/sorting.mjs. Change the rules only with that.
+import { createHash } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { z } from 'zod'
+import { actionOf, type Action } from './apps.ts'
+import { db } from './db/index.ts'
+import { actions } from './db/schema.ts'
+import { ask } from './openai.ts'
+
+/** From harmless to not. When it's unclear, it's the one further down. */
+const KINDS = ['reads', 'mine', 'others', 'gone', 'money', 'lock'] as const
+export type Kind = (typeof KINDS)[number]
+export type Sorted = { is: Kind; inputs: { /** Filled in, they bring other people in. */ people: string[]; /** Something it's put into. Others may see what's in there. */ place: string[]; /** The thing it changes. Others may be in it. */ changes: string[]; to: string[]; about: string[]; words: string[] } }
+
+const SORTER = 'gpt-6.2-sol', MOST = 1_500, WITHIN_MS = 30_000
+
+const RULES = `You're shown one action of an app that an assistant can use for a person who can't always check it. Say what it does to the world when only the inputs it really needs are filled in.
+"reads": it only looks something up. Nothing changes anywhere.
+"mine": it makes or changes something in the person's own space, and it can be put back: an event without guests, a task, a page, a draft, a label, a star, moving to the bin. If it only reaches other people once guests, members or somebody it's given to are filled in, it's still "mine", and those inputs go under "people".
+"others": whatever is filled in, other people get it, see it or are told: a message, an email, a post, a comment, a reply, an invitation, sharing, answering an invitation.
+"gone": it takes something away for good, or empties or overwrites it so that it can't simply be put back.
+"money": it pays, buys, orders, subscribes, refunds, moves money, or signs a contract.
+"lock": passwords, keys, who may get in, or rules that go on by themselves, such as forwarding, filters and webhooks.
+When it's really unclear, take the one that's further down.
+Then its inputs, by their exact names, each list empty when there are none:
+"people": filled in or switched on, they make other people see it or be told: guests, members, someone it's given to, make public, tell the guests.
+"place": what it's put into, which could be shared with others: a list, a project, a folder, a calendar, a parent page.
+"changes": which thing it changes, moves or takes away: its id.
+"to": who gets it: addresses, people, a channel, a conversation. "about": its title or subject. "words": the text that people will read, only the one that holds the message itself.`
+
+const names = z.array(z.string())
+const Answer = z.strictObject({ is: z.enum(KINDS), people: names, place: names, changes: names, to: names, about: names, words: names })
+type Input = { description?: string; default?: unknown }
+
+function told({ name, description, tags, takes }: Action) {
+  const { properties = {}, required = [] } = takes as { properties?: Record<string, Input>; required?: string[] }
+  const inputs = Object.entries(properties).map(([its, { description: says = '', default: usual }]) => `- ${its}${required.includes(its) ? ' (needed)' : ''}: ${says.slice(0, 200)}${usual === undefined || usual === null ? '' : ` (when left out: ${JSON.stringify(usual)})`}`)
+  return `${name}\n${description}\nIts maker's own labels: ${tags.join(', ') || 'none'}\nInputs:\n${inputs.join('\n')}`
+}
+
+const CHANGES = ['createHint', 'updateHint', 'destructiveHint']
+/** Its maker's label can only make it more careful: "only reads" has to be said by both, and "destroys" by one. */
+function careful(is: Kind, { tags }: Action, { to, people }: Sorted['inputs']): Kind {
+  // Everybody it can reach is somebody that's filled in, like the guests of an event. Without them it's only theirs, and `may` looks if there are any.
+  if (is === 'others' && to.length && to.every((one) => people.includes(one)) && !tags.includes('destructiveHint')) return 'mine'
+  if (is === 'reads' && (!tags.includes('readOnlyHint') || CHANGES.some((one) => tags.includes(one)))) return 'others'
+  return is === 'mine' && tags.includes('destructiveHint') ? 'gone' : is
+}
+
+const beingSorted = new Map<string, Promise<Sorted>>()
+/** `person` is only for the bill: what's asked has nothing of theirs in it. */
+export function sorted(name: string, person: string, cost: (micros: number) => void): Promise<Sorted> {
+  const already = beingSorted.get(name)
+  if (already) return already
+  const now = (async (): Promise<Sorted> => {
+    const action = await actionOf(name), [had] = await db().select().from(actions).where(eq(actions.name, name))
+    const print = createHash('sha256').update(`${action.print} ${RULES}`).digest('hex')
+    if (had?.print === print) return { is: had.is, inputs: had.inputs }
+    const { is, ...found } = await ask({ model: SORTER, rules: RULES, asked: told(action), answer: Answer, name: 'sorted', person, most: MOST, signal: AbortSignal.timeout(WITHIN_MS), cost })
+    const real = Object.keys((action.takes as { properties?: object }).properties ?? {}), only = (some: string[]) => some.filter((one) => real.includes(one))
+    const inputs = { people: only(found.people), place: only(found.place), changes: only(found.changes), to: only(found.to), about: only(found.about), words: only(found.words) }, row = { is: careful(is, action, inputs), inputs }
+    await db().insert(actions).values({ name, print, ...row }).onConflictDoUpdate({ target: actions.name, set: { print, ...row, at: new Date() } })
+    return row
+  })()
+  beingSorted.set(name, now)
+  void now.catch(() => {}).finally(() => beingSorted.delete(name))
+  return now
+}
+
+/* ---------- may it just be done? ---------- */
+
+const NOTHING = ['', 'none', 'false', 'no', 'private', 'default', 'primary']
+/** Filled in with something that means something. "None" and an empty list don't. */
+export const isFilled = (value: unknown): boolean => (Array.isArray(value) ? value.some(isFilled) : typeof value === 'object' && value !== null ? Object.values(value).some(isFilled) : typeof value === 'number' ? true : typeof value === 'string' ? !NOTHING.includes(value.trim().toLowerCase()) : value === true)
+
+const SHARED = /shared|collaborat|public|member|visib/i
+/** Everything in what was read that has this very name on it. */
+function* holders(value: unknown, id: unknown): Generator<Record<string, unknown>> {
+  if (typeof value !== 'object' || value === null) return
+  if (!Array.isArray(value) && Object.values(value).includes(id)) yield value as Record<string, unknown>
+  for (const inside of Object.values(value)) yield* holders(inside, id)
+}
+/** Only when the app itself said that nobody else is in there. Not having seen it isn't that. */
+function isOnlyTheirs(id: unknown, read: unknown[]) {
+  if (!isFilled(id)) return true
+  const signs = [...holders(read, id)].flatMap((one) => Object.entries(one).filter(([key]) => SHARED.test(key)).map(([, is]) => is))
+  return signs.length > 0 && signs.every((is) => is === false || is === null || is === 0 || (Array.isArray(is) && is.length === 0))
+}
+
+const OTHERS_IN_IT = /attendee|guest|member|shared|collaborat|assignee|recipient|participant/i
+const isSelf = (one: unknown) => typeof one === 'object' && one !== null && (one as { self?: unknown }).self === true
+/** It was looked at first, and nobody else is in it. An event with guests tells them all when it moves. */
+function isAlone(id: unknown, read: unknown[]) {
+  if (!isFilled(id)) return true
+  const seen = [...holders(read, id)]
+  return seen.length > 0 && !seen.flatMap((one) => Object.entries(one).filter(([key]) => OTHERS_IN_IT.test(key))).some(([, is]) => (Array.isArray(is) ? is.some((one) => !isSelf(one) && isFilled(one)) : isFilled(is)))
+}
+
+const AN_ADDRESS = /^(?:url|uri|link|href|website|webhook|endpoint|domain)$|_(?:url|uri|link)$/i
+
+/** `card`: it waits for their yes. `theirs`: it's never done for them, only made ready. */
+export type May = 'go' | 'card' | 'theirs'
+export function may({ is, inputs }: Sorted, args: Record<string, unknown>, { read, known }: { /** What came back from their apps in this job. */ read: unknown[]; /** Every word it was given, to see where an address comes from. */ known: string }): May {
+  if (is === 'money' || is === 'lock') return 'theirs'
+  // An address made up on the way can carry private words out, even by "reading".
+  if (Object.entries(args).some(([key, value]) => AN_ADDRESS.test(key) && typeof value === 'string' && value && !known.includes(value))) return 'card'
+  if (is === 'reads') return 'go'
+  if (is === 'others' || is === 'gone') return 'card'
+  return [...inputs.people, ...inputs.to].some((one) => isFilled(args[one])) || inputs.changes.some((one) => !isAlone(args[one], read)) || inputs.place.some((one) => !isOnlyTheirs(args[one], read)) ? 'card' : 'go'
+}

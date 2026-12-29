@@ -43,6 +43,13 @@
       "when": 1798504468482,
       "tag": "0005_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798525152851,
+      "tag": "0006_jobs",
+      "breakpoints": true
     }
   ]
 }

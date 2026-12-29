@@ -10,15 +10,19 @@ import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
 import { nameOf, shortly } from '@kakite/ui/frame/kept'
 import { theLast } from '@kakite/ui/last'
 import { whenLeft, whileHere } from '@kakite/ui/me'
+import { Started } from '@kakite/ui/frame/kept'
+import { useFront } from '@kakite/ui/frame/front'
+import type { InFront } from '@kakite/ui/shape'
+import type { Signed } from '@kakite/ui/frame/signing'
 import { asWent, bringBack, goBack, hasFirst, isDraft, make, type Made } from '@kakite/ui/making'
 import { asPicture } from '@kakite/ui/parts/drawn'
 import { useKind, useSave } from '@kakite/ui/things'
 import { toldOnce } from '@kakite/ui/told'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { Cursor, Goes, Selected, Tells, Top, Where } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import type { Act, Answer, Line, Now } from './now.ts'
+import type { Act, Answer, Line, Now, Says } from './now.ts'
 
 const LAPTOP: Top = { width: 184, height: 30 }
 /** They press the number, and it's as if they had signed this. */
@@ -28,7 +32,7 @@ const THE_ONE = ['The first one.', 'The second one.', 'The third one.', 'The fou
 const IN_SHORT: Partial<Record<FaultCode, string>> = { 'no-internet': 'No internet', 'your-day-used': 'That’s all for today', stopped: 'Not right now' }
 
 /** Signing hears these two by itself, in the window too. */
-const press = (key: 'Enter' | 'Escape') => document.dispatchEvent(new KeyboardEvent('keydown', { key }))
+const press = (key: 'Enter' | 'Escape') => document.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
 
 const withItsWords = ({ piece: _, ...mark }: Mark, words: string | undefined): Mark => ({ ...mark, ...(words && { words }) })
 /** They're gone, or it isn't about that any more. */
@@ -79,6 +83,13 @@ export function useOver() {
   const line = (says: string, more: Partial<Line> = {}) => { show({ is: 'line', says, next, ...more }) }
   /** What there is to say once it's done. The camera is there already, because "no, kinder" can come at once. */
   const meanwhile = (says: string, more: Partial<Line> = {}) => { if (cameraNow().yes) show({ is: 'signing', stays: true, under: { is: 'line', says, next, ...more } }); else line(says, more) }
+  /** The camera is there already, under what it says. */
+  const hang = (what: ReactNode) => { if (!what) return next(); show(cameraNow().yes ? { is: 'signing', stays: true, under: { is: 'says', what } } : { is: 'says', what }) }
+  /** The card or the job that hangs there, or a page of ours they went on to from there. */
+  const front = useRef<InFront>(undefined), inFront = useCallback((what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }, [])
+  const toFront = useFront({ front, at: 'over', say: hang, keep: (words, how = {}) => take(words, how) }), { theJob } = toFront
+  /** Those that were asked for in here. They go on beside the resting shape. */
+  const [begun, setBegun] = useState<string[]>([])
   const password = () => line('I don’t write or read passwords', { mark: 'lock', next: away })
   const open = (path: string) => { void mac.ask('open', path); away() }
   const signIn = (says: string) => () => line(says, { acts: [{ says: 'Sign in', does: () => open('/you/account') }], stays: 'long' })
@@ -209,8 +220,11 @@ export function useOver() {
   }
 
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */
-  const take = async (words: string, { typed = false, wants, about: this_ = about, sees }: { typed?: boolean; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick' } = {}) => {
-    const mine = show({ is: 'writing', words }), note = newNote(words), isRound = glass.current?.is === 'round'
+  const take = async (words: string, { typed = false, signed, wants, about: this_ = about, sees }: { typed?: boolean; signed?: Signed | undefined; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick' } = {}) => {
+    toFront.notYet()
+    // "Send" is for the card that hangs there, and "stop" for the job.
+    if (!wants && !sees && (toFront.toJob(words) || toFront.toCard(words, signed, hang))) return
+    const job = toFront.forJob(), mine = show({ is: 'writing', words }), note = newNote(words), isRound = glass.current?.is === 'round'
     // They never drew round anything, or it wasn't about that.
     if (glass.current?.is === 'pen' || (wants === 'words' && isRound)) clearGlass()
     const there = glass.current?.is === 'drawing' ? glass.current : undefined
@@ -229,10 +243,10 @@ export function useOver() {
       return seen
     }
     const made = await make({
-      client, save, note, signed: words, first: saving, isWanted: () => mine === round.current, hasLast: Boolean(lastIn.current), ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
+      client, save, note, signed: words, first: saving, isWanted: () => mine === round.current, begin: job.begin, hasLast: Boolean(lastIn.current), ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
       how: {
         ...(typed && { tidy: 'nothing' as const }), ...(app.current && { app: app.current }), ...(selected && { selected }), ...(answered.current && { answered: answered.current }), ...(wants && { wants }),
-        ...(cursor.current === 'nowhere' && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks) }),
+        ...(!wants && job.doing), ...(cursor.current === 'nowhere' && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks) }),
       },
     })
     if (mine !== round.current) return
@@ -245,7 +259,9 @@ export function useOver() {
     if (moved) setTop(moved)
     if (hasSeen) setGlass(isDrawn ? { is: 'drawing', marks: [...(drawnBefore?.marks ?? []), ...marks.map((mark) => withItsWords(mark, onIt(mark)))], isAsked: is === 'draw' || Boolean(drawnBefore?.isAsked) } : undefined)
     if (mine !== round.current) return
-    if (made.why && (selected || hasTried)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, about: this_, ...(sees && { sees }) }))
+    if (made.job) { doneWith(); setBegun((all) => [...all, made.job!]); toFront.putJob(made.job); return toFront.showJob(made.job) }
+    if (made.note.kind === 'timer') return hang(createElement(Started, { timer: made.note, signed: words, gone: made.gone, done: next }))
+    if (made.why && (selected || hasTried || made.notBegun)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, about: this_, ...(sees && { sees }) }))
     if (made.unseen) return notSeen(made.unseen, words, typed)
     if (is === 'draw') {
       if (!isDrawn) return line('It moved while I was looking', { acts: [{ says: 'Try again', does: () => void take(words, { typed, sees: 'yes' }) }, writeInstead(words)], stays: 'long' })
@@ -256,7 +272,6 @@ export function useOver() {
     }
     if (is === 'clear') { clearGlass(); return line('Gone', { mark: 'done' }) }
     if (is === 'keep') return void keepIt()
-    if (is === 'more') return line('I can’t do that yet, so I kept it', { acts: [{ says: 'Show me', does: () => open('/library') }, writeInstead(words, made.note)], stays: 'long' })
     if (is === 'back') return line('There’s nothing before this one', { acts: [writeInstead(words, made.gone ? undefined : made.note)], stays: 'long' })
     if (is === 'save' || is === 'teach') return learned(made, words)
     if (is === 'answer' || is === 'which') {
@@ -298,16 +313,22 @@ export function useOver() {
   /** Their hands came up, or they're about to type. The words are for wherever they are now. */
   const here = async () => seen(await mac.ask('here'))
   /** The line to type in takes the keyboard, so where they were is looked at first. */
-  const type = async (under?: Answer | Line) => { if (await here()) show({ is: 'typing', under }) }
+  const type = async (under?: Answer | Line | Says) => { if (await here()) show({ is: 'typing', under }) }
 
   const heard = useEffectEvent(<Name extends keyof Tells>(name: Name, what: Tells[Name]) => {
-    if (name === 'start') return come(what as Tells['start'], () => show({ is: 'signing', stays: false }))
+    if (name === 'start') return come(what as Tells['start'], () => {
+      // A question or a card hangs there: it stays in sight, and what they sign may be for that.
+      const under = now.is === 'says' ? now : now.is === 'signing' && now.under?.is === 'says' ? now.under : undefined
+      show(under ? { is: 'signing', stays: true, under } : { is: 'signing', stays: false })
+    })
     if (name === 'again') return come(what as Tells['again'], () => { show({ is: 'writing', words: 'The same thing here too' }); void again() })
     if (name === 'done') return void press('Enter')
     if (name === 'stop') {
       // The pencil goes first. What they were reading stays.
       if (glass.current?.is === 'pen' && now.is !== 'signing') return setGlass(undefined)
-      return now.is === 'signing' ? void press('Escape') : away()
+      // Something counts down there: Escape takes it back, and it stays.
+      if (!press('Escape') || now.is === 'signing') return
+      return away()
     }
     if (name === 'click') return void (now.is === 'waits' && (what as { cursor: Cursor }).cursor === 'box' && putWaiting())
     if (name === 'letMe') { setTop((what as Tells['letMe']).top); return void letMe('') }
@@ -342,5 +363,5 @@ export function useOver() {
   useEffect(() => whenLeft(() => hasLeft()), [])
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }
-  return { now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => void here(), type: (under?: Answer | Line) => void type(under) }
+  return { now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { front.current?.said('hold'); toFront.notYet(); void here() }, type: (under?: Answer | Line | Says) => void type(under), hang, inFront, toFront, theJob, begun, line, open }
 }

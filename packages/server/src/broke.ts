@@ -11,6 +11,17 @@ const CODE = /[^a-z0-9 _.:-]/gi, LONGEST_CODE = 80
 
 export type Part = Service | 'kakite'
 
+const PLACES_SHOWN = 6
+const codeIn = (error: unknown) => (error as { code?: unknown } | undefined)?.code
+/** Never the message, not even in our own log: the database repeats what it was given in there, and that's somebody's words. */
+export function kindOf(error: unknown) {
+  if (!(error instanceof Error)) return { code: 'unknown', at: [] }
+  return {
+    code: [error.name, codeIn(error), codeIn(error.cause)].filter(Boolean).join(' '),
+    at: (error.stack ?? '').split('\n').map((line) => line.trim()).filter((line) => line.startsWith('at ')).slice(0, PLACES_SHOWN),
+  }
+}
+
 /** Writes it down. Says true when whoever runs Kakite hasn't heard about it yet, once for each trouble. */
 export async function itBroke(service: Part, code: string) {
   const row = { service, code: code.replace(CODE, '').slice(0, LONGEST_CODE) || 'unknown', release: env.release }

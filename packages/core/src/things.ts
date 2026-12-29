@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { Language } from './languages.ts'
 import { MOST_HOW } from './ways.ts'
 import type { Card } from './cards.ts'
+import type { Job } from './jobs.ts'
 
 export const MOST_WORDS = 100_000
 /** The database can't hold this one. Nobody types it, but pasting can bring it along. */
@@ -34,10 +35,14 @@ const BODIES = {
   text: z.strictObject({ name: shortText.min(1) }),
   /** How to write when they sign this name: "work voice". The words say how. */
   voice: z.strictObject({ name: shortText.min(1) }),
+  /** It ends at the same moment on every device. Its words are its name. `left`: it's held, with so much still to go. */
+  timer: z.strictObject({ ends: z.iso.datetime(), long: z.int().positive(), left: z.int().positive().optional() }),
+  /** Something they taught it: signing this name does what the words say. */
+  trick: z.strictObject({ name: shortText.min(1) }),
 } as const
 
 /** Names and ways of writing go along with everything they sign, so those can't be long. */
-const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW }
+const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW, timer: MOST_NAME, trick: MOST_HOW }
 
 /** How a name is compared: "My address!" and "my address" are the same one. */
 export const bareName = (name: string) => name.toLowerCase().replaceAll(/[^\p{L}\p{N} ]/gu, '').replaceAll(/\s+/g, ' ').trim()
@@ -87,7 +92,7 @@ export const Thing = z.object({
 })
 
 export const Changes = z.strictObject({ changes: z.array(Change).min(1).max(MOST_CHANGES_AT_ONCE) })
-export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing), cards: z.array(z.custom<Card>()) })
+export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing), cards: z.array(z.custom<Card>()), jobs: z.array(z.custom<Job>()) })
 
 export type Change = z.infer<typeof Change>
 export type Thing = z.infer<typeof Thing>

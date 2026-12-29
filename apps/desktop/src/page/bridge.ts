@@ -1,9 +1,17 @@
+import { Ability, Cannot, type DoesHere } from '@kakite/core/abilities'
 import { type Device } from '@kakite/core/device'
 import type { Kakite } from '../contract.ts'
 
 declare global { interface Window { mac: Kakite } }
 
 export const mac = window.mac
+
+/** All of them happen in the main program. Why one couldn't comes back in words. */
+const does = Object.fromEntries(Ability.options.map((name) => [name, async (what: Record<string, unknown>) => {
+  const how = await mac.ask('doHere', name, what)
+  if ('cannot' in how) throw new Cannot(how.cannot)
+  return how.did
+}])) as DoesHere
 
 /** What this Mac can do for the pages everybody shares. */
 export const thisMac: Device = {
@@ -24,6 +32,7 @@ export const thisMac: Device = {
   sees: { now: () => mac.ask('sees'), set: (change) => mac.ask('setSees', change), add: () => mac.ask('addNever') },
   throughBrowser: { open: () => mac.ask('openBrowser'), stop: () => mac.ask('stopBrowser'), hear: (back) => mac.hear('cameBack', back), take: () => mac.ask('takePass') },
   keepsNew: { waiting: () => mac.ask('newKakite'), hear: (is) => mac.hear('newKakite', is), startAgain: () => mac.ask('startAgain'), news: () => mac.ask('whatsNew'), knows: () => mac.ask('knowsWhatsNew') },
+  does: { id: () => mac.ask('itsName'), with: does },
   putInBox: (words) => mac.ask('putInBox', words),
   share: (words) => mac.ask('share', words),
   busy: (is) => void mac.ask('busy', is),

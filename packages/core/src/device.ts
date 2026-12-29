@@ -1,4 +1,5 @@
 // Which Kakite this is, and what it can do where it runs. Screens ask what's possible here, never what kind of computer it is.
+import type { DoesHere } from './abilities.ts'
 import type { FaultCode } from './faults.ts'
 import type { Pass } from './hand-over.ts'
 
@@ -69,6 +70,8 @@ export type Device = {
   share?: (words: string) => Promise<void>
   /** Kakite steps aside, and the words go into the box they were in before. `out`: they didn't, and it's back. */
   putInBox?: (words: string) => Promise<'in' | 'unseen' | 'out'>
+  /** What it can do by itself for something they asked. `id` is its own name for as long as it's on, the same for all its windows. */
+  does?: { id: () => Promise<string>; with: DoesHere }
   /** Puts a picture where this computer keeps them. Elsewhere it's a download. */
   savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** The key was pressed while they were in here. */

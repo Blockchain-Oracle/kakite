@@ -41,7 +41,7 @@ function useTouch() {
   useEffect(() => {
     let on = false, at: [number, number] = [-1, -1]
     const look = () => {
-      const now = Boolean(document.elementFromPoint(...at)?.closest('.lid, .task'))
+      const now = Boolean(document.elementFromPoint(...at)?.closest('.lid, .beside, .rings'))
       if (now !== on) { on = now; void mac.ask('touch', now) }
     }
     const moved = ({ clientX, clientY }: MouseEvent) => { at = [clientX, clientY]; look() }

@@ -1,9 +1,11 @@
-import { AtSign, ChevronRight, Feather, Send, Signature, StickyNote } from 'lucide-react'
+import { AtSign, Check, ChevronRight, Clock, Feather, Send, Signature, StickyNote, Timer, Undo2, Zap } from 'lucide-react'
+import { didOf, type Job } from '@kakite/core/jobs'
 import { FAULTS } from '@kakite/core/faults'
 import type { Body, Kind } from '@kakite/core/things'
 import type { Mine } from '../data/things.ts'
 import type { MyCard } from '../data/things.ts'
 import { CardMark, standsLine, titleOf } from '../frame/card.tsx'
+import { jobLine, waitsForYes } from '../frame/job.tsx'
 import { howItWent, toWhom } from '../frame/send-out.tsx'
 import { Go } from '../frame/where.tsx'
 import { Face } from './face.tsx'
@@ -55,7 +57,19 @@ export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home'
   )
 }
 
-const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather }
+/** Something they asked for: how it goes, or what came of it. */
+export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }) {
+  const isUndone = didOf(job).length > 0 && didOf(job).every(({ stands }) => stands === 'undone'), Mark = isUndone ? Undo2 : waitsForYes(job) ? Clock : job.stands === 'done' ? Check : Zap
+  return (
+    <Go className="item" to={[place, job.id]}>
+      <span className="mark">{job.stands === 'going' ? <span className="spinner" aria-hidden /> : <Mark size={21} aria-hidden />}</span>
+      <span><b>{inOneLine(job.asked)}</b><small className="one-line">{jobLine(job)}</small></span>
+      {place === 'home' ? <ChevronRight size={20} aria-hidden /> : <time dateTime={job.stoodAt}>{timeOf(job.stoodAt)}</time>}
+    </Go>
+  )
+}
+
+const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather, timer: Timer, trick: Zap }
 /** Anything of theirs, only to look at: a note, a text or a way of writing by its name, or a name they gave me. */
 export function AnyLine({ thing: { kind, words, body, madeAt } }: { thing: Mine }) {
   const Mark = MARKS[kind], { name } = body as Partial<Body<'text'>>

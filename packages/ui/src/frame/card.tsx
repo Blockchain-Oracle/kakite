@@ -1,7 +1,7 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
 import { asFault, type FaultCode } from '@kakite/core/faults'
 import { CHECKING_AFTER_MS, isGoing, isOld, isOver, isWaiting, LEAVES_AFTER_MS, type ToCards } from '@kakite/core/cards'
-import { Check, ChevronLeft, ExternalLink, Pencil, Send, Trash2 } from 'lucide-react'
+import { Check, ChevronLeft, ExternalLink, Pencil, Send, Trash2, Zap } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useToCards, type MyCard } from '../data/things.ts'
 import { Button } from '../parts/button.tsx'
@@ -26,14 +26,17 @@ const secondsLeft = ({ until = 0 }: MyCard, now: number) => Math.max(1, Math.cei
 /** Where it stands, in one line. The same words in a list and on the card. */
 export function standsLine(card: MyCard, now = Date.now()) {
   const { stands, app = 'The app', why } = card, to = card.to.length ? ` to ${names(card)}` : '', at = `${dayOf(card.stoodAt) === 'Today' ? '' : `${dayOf(card.stoodAt)} `}at ${timeOf(card.stoodAt)}`
-  if (stands === 'counting') return `Sending in ${secondsLeft(card, now)}`
-  if (stands === 'sending') return now - (card.since ?? now) > CHECKING_AFTER_MS ? 'Checking if it went' : 'Sending'
-  if (stands === 'sent') return `Sent${to} ${at}`
-  if (stands === 'not-sent') return `Not sent. ${why ?? `${app} didn’t take it.`}`
-  if (stands === 'unsure') return 'I’m not sure it went'
-  if (stands === 'left') return 'Nobody knows if it went'
-  return 'Not sent yet'
+  const isSent = isSend(card)
+  if (stands === 'counting') return `${isSent ? 'Sending' : 'Doing it'} in ${secondsLeft(card, now)}`
+  if (stands === 'sending') return now - (card.since ?? now) > CHECKING_AFTER_MS ? `Checking if it ${isSent ? 'went' : 'worked'}` : isSent ? 'Sending' : 'Doing it'
+  if (stands === 'sent') return `${isSent ? `Sent${to}` : 'Done'} ${at}`
+  if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}. ${why ?? `${app} didn’t take it.`}`
+  if (stands === 'unsure') return `I’m not sure it ${isSent ? 'went' : 'worked'}`
+  if (stands === 'left') return `Nobody knows if it ${isSent ? 'went' : 'worked'}`
+  return `Not ${isSent ? 'sent' : 'done'} yet`
 }
+/** A letter is sent. An event is made, and a task is given away. */
+const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
 
 /** They said something to it that can't be done now. This is why. */
 function whyNot(cards: MyCard[]) {
@@ -107,7 +110,7 @@ function useEscape(isOn: boolean, back: () => void) {
 /* ---------- one ---------- */
 
 export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library' }) {
-  const { id, print, words, about, app, account, link, stands } = card
+  const { id, print, words, about, app, account, link, stands, more, fixed } = card
   const does = useDoes([card]), { busy } = does, now = useNow(isGoing(card))
   const [changing, setChanging] = useState<string>()
   /** What they've seen, and whether other words came from another device since. */
@@ -134,7 +137,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       return ''
     },
     ...(isOver(card) && { over: true }),
-    ...(isAsked && { seen: print, card: { words, change: async (to) => { if (!(await change(to))) throw new Error('not changed') } } }),
+    ...(isAsked && { seen: print }), ...(isAsked && !fixed && { card: { words, change: async (to) => { if (!(await change(to))) throw new Error('not changed') } } }),
   })
 
   return (
@@ -146,14 +149,15 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         {changing === undefined
           ? <p className="exact" dir="auto">{words}</p>
           : <textarea className="exact" aria-label="Change it" value={changing} ref={typeHere} onChange={(typed) => setChanging(typed.target.value)} onKeyDown={(press) => { if (press.key === 'Escape') { press.preventDefault(); setChanging(undefined) } if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) void keep() }} />}
+        {more && <More more={more} />}
         {saw.isOther && waits && <p className="soft">{changing === undefined ? 'This changed a moment ago. It’s the new one.' : 'It changed somewhere else meanwhile. Your words are still here.'}</p>}
-        {isAsked && old && <p className="soft">You wrote this {onDay(card.changedAt)}. Still send it?</p>}
+        {isAsked && old && <p className="soft">You wrote this {onDay(card.changedAt)}. Still {isSend(card) ? 'send' : 'do'} it?</p>}
         {stands === 'not-sent' && changing === undefined && <Says><b>{standsLine(card)}</b></Says>}
         {changing !== undefined && <div className="gap">{waits && <Button busy={busy} onClick={() => void keep()}>Keep this</Button>}<Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></div>}
         {isAsked && (
           <div className="gap">
-            <Button busy={busy} disabled={rests} onClick={yes}><Send size={19} aria-hidden />{stands === 'not-sent' ? `${card.does} again` : card.does}</Button>
-            <Button look="plain" onClick={() => setChanging(words)}><Pencil size={19} aria-hidden />Change it</Button>
+            <Button busy={busy} disabled={rests} onClick={yes}>{isSend(card) ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{stands === 'not-sent' ? `${card.does} again` : card.does}</Button>
+            {!fixed && <Button look="plain" onClick={() => setChanging(words)}><Pencil size={19} aria-hidden />Change it</Button>}
             <Button look="round" aria-label="Throw it away" onClick={() => void does.drop(card)}><Trash2 size={20} aria-hidden /></Button>
           </div>
         )}
@@ -165,7 +169,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             <button type="button" className="dark" disabled={busy} onClick={() => void does.act({ do: 'looked', id, found: 'there' })}>It’s there</button>
             <button type="button" className="dark" disabled={busy} onClick={() => void does.act({ do: 'looked', id, found: 'not there' })}>It isn’t</button>
             <button type="button" className="dark" disabled={busy} onClick={() => void does.act({ do: 'looked', id, found: 'whatever' })}>Leave it</button>
-          </>}><b>I’m not sure it went.</b> {app ?? 'The app'} hasn’t answered. I won’t send it twice. Look there first{account ? `, as ${account}` : ''}.</Says>
+          </>}><b>{standsLine(card)}.</b> {app ?? 'The app'} hasn’t answered. I won’t do it twice. Look there first{account ? `, as ${account}` : ''}.</Says>
         )}
         {isOver(card) && (
           <Says mark={stands === 'sent' && <Check size={21} aria-hidden />} more={stands === 'sent' && isWeb(link) && <a className="dark" href={link} target="_blank" rel="noreferrer"><ExternalLink size={17} aria-hidden />Open it</a>}><b>{standsLine(card)}</b></Says>
@@ -176,6 +180,8 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
 }
 
 const Head = ({ card }: { card: MyCard }) => <div className="who"><CardMark card={card} /><span><ForWhom card={card} /></span></div>
+/** Everything else that goes along, so nothing leaves that they haven't seen. */
+const More = ({ more }: { more: NonNullable<MyCard['more']> }) => <span className="more">{more.map(({ name, is }) => <span key={name}><small>{name}</small> <span dir="auto">{is}</span></span>)}</span>
 /** Who it's for and where it goes out from, the same wherever a yes can be given. An address that didn't come from them says so. */
 function ForWhom({ card }: { card: MyCard }) {
   const { to, app, account } = card, from = [app, account && `from ${account}`].filter(Boolean).join(', '), found = to.filter((one) => one.found)
@@ -188,7 +194,7 @@ function ForWhom({ card }: { card: MyCard }) {
     </>
   )
 }
-export const CardMark = ({ card: { to: [first] } }: { card: MyCard }) => (first ? <Face name={first.name} /> : <span className="mark"><Send size={20} aria-hidden /></span>)
+export const CardMark = ({ card }: { card: MyCard }) => (card.to[0] ? <Face name={card.to[0].name} /> : <span className="mark">{isSend(card) ? <Send size={20} aria-hidden /> : <Zap size={20} aria-hidden />}</span>)
 
 /** Kakite itself speaks in black, under the words that are theirs. */
 const Says = ({ mark, more, children }: { mark?: ReactNode; more?: ReactNode; children: ReactNode }) => (
@@ -200,7 +206,7 @@ function Counting({ cards, now, back }: { cards: MyCard[]; now: number; back: ()
   return (
     <div className="says-so one-row">
       <span className="counts" aria-hidden><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19.5" /><circle cx="22" cy="22" r="19.5" pathLength="1" style={{ animationDuration: `${LEAVES_AFTER_MS}ms`, animationDelay: `${-gone}ms` }} /></svg>{left}</span>
-      <p role="status"><b>{cards.length > 1 ? `Sending ${cards.length}` : `Sending to ${first!.to.length ? names(first!) : (first!.app ?? 'them')}`}</b></p>
+      <p role="status"><b>{!cards.every(isSend) ? (cards.length > 1 ? `Doing all ${cards.length}` : 'Doing it') : cards.length > 1 ? `Sending ${cards.length}` : `Sending to ${first!.to.length ? names(first!) : (first!.app ?? 'them')}`}</b></p>
       <button type="button" className="dark white" onClick={back}>Take it back</button>
     </div>
   )
@@ -245,7 +251,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
               <li key={id}>
                 <label>
                   <CardMark card={card} />
-                  <span><ForWhom card={card} />{card.about && card.to.length > 0 && <b className="about">{card.about}</b>}<span className="exact" dir="auto">{card.words}</span>{(!waiting || card.stands === 'not-sent') && <small>{standsLine(card, now)}</small>}{waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}</span>
+                  <span><ForWhom card={card} />{card.about && card.to.length > 0 && <b className="about">{card.about}</b>}<span className="exact" dir="auto">{card.words}</span>{card.more && <More more={card.more} />}{(!waiting || card.stands === 'not-sent') && <small>{standsLine(card, now)}</small>}{waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}</span>
                   {waiting && <input type="checkbox" checked={isPicked} onChange={() => setOff(isPicked ? [...off, id] : off.filter((one) => one !== id))} />}
                 </label>
                 <Go className="link" to={['home', id, 'only']}>{waiting ? 'Change it' : 'Open'}</Go>
@@ -254,7 +260,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
           })}
         </ul>
         {counting.length > 0 && <Counting key={counting[0]!.until} cards={counting} now={now} back={() => void does.back()} />}
-        {isAsked && <div className="gap"><Button busy={does.busy} disabled={rests || !picked.length} onClick={yes}><Send size={19} aria-hidden />{doesWhat}{picked.length > 0 && ` ${picked.length}`}</Button><Go className="btn plain" to={['home']}>Not now</Go></div>}
+        {isAsked && <div className="gap"><Button busy={does.busy} disabled={rests || !picked.length} onClick={yes}>{doesWhat === SENDS ? <Send size={19} aria-hidden /> : <Check size={19} aria-hidden />}{doesWhat}{picked.length > 0 && ` ${picked.length}`}</Button><Go className="btn plain" to={['home']}>Not now</Go></div>}
       </article>
     </>
   )

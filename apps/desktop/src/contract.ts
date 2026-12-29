@@ -1,4 +1,5 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
+import type { Ability, Did } from '@kakite/core/abilities'
 import type { Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
 import type { Pass } from '@kakite/core/hand-over'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
@@ -77,6 +78,10 @@ export type Asked = {
   waitForClick: (on: boolean) => void
   /** `signing` when the next press of the key means "I'm done". */
   now: (is: 'away' | 'there' | 'signing') => void
+  /** Something goes on beside the resting shape, so it can still be seen. */
+  beside: (is: boolean) => void
+  /** A timer has ended: the shape takes the whole screen, until they've seen it. */
+  ring: (is: boolean) => void
   /** The words that come are for wherever they are at this moment. */
   here: () => Where
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */
@@ -126,6 +131,10 @@ export type Asked = {
   startAgain: () => void
   /** They're signing in Kakite's own window, or something of theirs is being written there. */
   busy: (is: boolean) => void
+  /** This Mac's own name for as long as Kakite is open. Both pages have the same one. */
+  itsName: () => string
+  /** Something they asked for that happens on this Mac. */
+  doHere: (name: Ability, what: Record<string, unknown>) => { did: Did } | { cannot: string }
   /** After it updated itself, until they've seen it. */
   whatsNew: () => { says: string; to: string } | null
   knowsWhatsNew: () => void

@@ -3,6 +3,7 @@
 import { asFault, type FaultCode } from '@kakite/core/faults'
 import { toSend, type Sees, type Unseen } from '@kakite/core/seeing'
 import { bareName, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
+import { newTimer, saidTimer } from '@kakite/core/timers'
 import { MOST_HOW } from '@kakite/core/ways'
 import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
 import type { QueryClient } from '@tanstack/react-query'
@@ -27,17 +28,23 @@ export type Made = {
   sees?: Sees
   /** They meant something there, and it couldn't be seen. */
   unseen?: Unseen
+  /** They asked for something to be done, and this is it. */
+  job?: string
+  /** It couldn't even be begun, and `why` says what's wrong. */
+  notBegun?: boolean
   /** It was about the card in front of them, and this is what there is to say about it. */
   ofCard?: { says: string; /** Its words before this. */ was?: string }
 }
 export type How = Omit<ToWrite, 'words' | 'before'>
 /** Looks at what's in front of them, once it's sure that they mean something there. `picture`: its words aren't enough. */
 export type Look = (how: 'words' | 'picture') => Promise<Sees | Unseen>
-type Making = {
+export type Making = {
   client: QueryClient; save: (change: Change) => Promise<unknown>; note: Change; signed: string; how?: How
   /** The note's own way to the server. What's made of it comes after it. */
   first?: Promise<unknown>
   look?: Look
+  /** Something else than writing: it's asked for, and gets a name. */
+  begin: (words: string, with_: { sees?: Sees; selected?: string }) => Promise<string>
   /** They haven't stopped it meanwhile. */
   isWanted?: () => boolean
   /** Something went in here last that isn't a note. Then "my last one again" is about that. */
@@ -112,10 +119,10 @@ async function writeSeeing(write: (more?: How) => Promise<Written>, look: Look |
 const NOT_KEPT: Written['is'][] = ['saved', 'answer', 'look', 'picture', 'draw', 'which', 'clear', 'keep']
 
 /** Stopped on the way, these are still what they wrote. Everything else is something Kakite was told to do, and then it doesn't happen. */
-const IS_THEIRS: Written['is'][] = ['words', 'write', 'more']
+const IS_THEIRS: Written['is'][] = ['words', 'write']
 
 /** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
-export async function make({ client, save, note, signed, how, first, look, isWanted = () => true, hasLast = false, card, isAboutScreen }: Making): Promise<Made> {
+export async function make({ client, save, note, signed, how, first, look, begin, isWanted = () => true, hasLast = false, card, isAboutScreen }: Making): Promise<Made> {
   const began = Date.now(), isHere = whileHere(), selected = how?.selected
   const all = await thingsNow(client).catch((): Mine[] => []), recent = theRecent(notesIn(all, note.id)), lastOne = recent && asChange(recent)
 
@@ -138,6 +145,15 @@ export async function make({ client, save, note, signed, how, first, look, isWan
     const same = { is: 'saved' as const, look: [], left: [] }
     return { note, gone, written: texts.length > 1 ? { ...same, words: '', which: texts.map(({ words, body: { name } }) => ({ name, words })) } : { ...same, words: text.words, name: text.body.name } }
   }
+
+  // Nobody has to think about these two either: something they taught it, by its name, and a timer that can't be anything else.
+  const trick = how?.wants ? undefined : all.filter(isKind('trick')).find(({ body }) => bareName(body.name) === bareName(signed)), timer = how?.wants || selected || isAboutScreen ? undefined : saidTimer(signed)
+  if (timer) { const started = newTimer(timer.ms, timer.name); void keep(gone, started); return { note: started, gone } }
+  /** What they told Kakite to do isn't a note. If it couldn't be begun, their words are still there. */
+  const does = async (words: string, with_: Parameters<Making['begin']>[1] = {}): Promise<Made> => {
+    try { const job = await begin(words, with_); void keep(gone); return { note, gone, job } } catch (error) { return { note, why: asFault(error).code, notBegun: true } }
+  }
+  if (trick) return does(trick.words)
 
   theLast.is(note.id, began)
   /** It wasn't a note, so the last one is still the one before it. */
@@ -177,6 +193,7 @@ export async function make({ client, save, note, signed, how, first, look, isWan
       return { ...(back ?? { note: lastOne, written }), gone }
     }
     if (is === 'last' && (lastOne || hasLast)) { void notANote(); return { note: lastOne ?? note, written, gone } }
+    if (is === 'more') { theLast.isnt(note.id, lastOne?.id); return does(signed, { ...(seen.sees && { sees: seen.sees }), ...(selected && { selected: selected.words }) }) }
     if (NOT_KEPT.includes(is)) { void notANote(); return { note, written, gone, ...seen } }
     if ((is === 'save' && (words || selected || lastOne)) || is === 'teach') {
       const kind = is === 'teach' ? 'voice' : 'text', what = words || selected?.words || lastOne!.words
@@ -200,7 +217,7 @@ export async function make({ client, save, note, signed, how, first, look, isWan
 }
 
 /** The same note once more: put right, in another language, or sounding another way. `from` is what it's made from, and `signed` what they began with. */
-export async function makeAgain({ client, save, note, from, signed, how }: Omit<Making, 'first'> & { from: string }): Promise<Made> {
+export async function makeAgain({ client, save, note, from, signed, how }: Omit<Making, 'first' | 'begin'> & { from: string }): Promise<Made> {
   const isHere = whileHere()
   theLast.is(note.id)
   try {

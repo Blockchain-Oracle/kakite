@@ -8,7 +8,7 @@ import { CameraPart } from './camera.tsx'
 import { LanguagesPart } from './languages.tsx'
 import { Looks } from './looks.tsx'
 import { MaySeePart } from './may-see.tsx'
-import { SavedTexts } from './named.tsx'
+import { SavedTexts, Tricks } from './named.tsx'
 import { Names } from './names.tsx'
 import { NotYet } from './not-yet.tsx'
 import { PhoneCamera } from './phone-camera.tsx'
@@ -24,7 +24,7 @@ const GROUPS: [string, Part[]][] = [
     later('people', 'People', Users),
     { id: 'words', name: 'Names and words', Icon: Type, page: <Names /> },
     { id: 'texts', name: 'Saved texts', Icon: Copy, page: <SavedTexts /> },
-    later('tricks', 'Things you taught me', Zap),
+    { id: 'tricks', name: 'Things you taught me', Icon: Zap, page: <Tricks /> },
   ]],
   ['Signing', [
     later('signer', 'The signer', User),

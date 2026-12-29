@@ -10,14 +10,16 @@ import { Button } from '../parts/button.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { Task } from '../parts/task.tsx'
 
-type Named = 'text' | 'voice'
+type Named = 'text' | 'voice' | 'trick'
 type Says = { none: string; how: string; add: string; title: string; name: string; nameLike: string; words: string; wordsLike: string; most: number }
 const SAYS: Record<Named, Says> = {
   text: { none: 'Nothing saved yet.', how: 'Sign your address, and then “save that as my address”.', add: 'Save a text', title: 'Save a text', name: 'What you’ll sign', nameLike: 'My address', words: 'What I write', wordsLike: '', most: MOST_WORDS },
   voice: { none: '', how: 'Sign its name, like “make it sound like me at work”.', add: 'Add a way', title: 'Your own way', name: 'What you’ll sign', nameLike: 'Me at work', words: 'How I write then', wordsLike: 'Short and polite. Always end with “Thanks, Kemi”.', most: MOST_HOW },
+  trick: { none: 'You haven’t taught me anything yet.', how: 'Sign “When I sign good morning, tell me the weather and my day.”', add: 'Teach me something', title: 'Teach me something', name: 'What you’ll sign', nameLike: 'Good morning', words: 'What I do then', wordsLike: 'Tell me the weather, my day, and who’s waiting for an answer.', most: MOST_HOW },
 }
 
 export const SavedTexts = () => <NamedThings kind="text" />
+export const Tricks = () => <NamedThings kind="trick" />
 
 export function NamedThings({ kind }: { kind: Named }) {
   const { things, loading, fault } = useKind(kind), says = SAYS[kind]
@@ -33,7 +35,7 @@ export function NamedThings({ kind }: { kind: Named }) {
     setOpen(false)
     note({ words: `“${gone.body.name}” is gone`, undo: () => void keep(nextOf(change, { gone: false })) })
   }
-  if (loading) return kind === 'text' ? <Loading /> : null
+  if (loading) return kind === 'voice' ? null : <Loading />
   const add = <Button look={things.length || kind === 'voice' ? 'plain' : 'main'} onClick={() => show()}><Plus size={19} aria-hidden />{says.add}</Button>
   return (
     <>
@@ -47,7 +49,7 @@ export function NamedThings({ kind }: { kind: Named }) {
           </li>
         ))}
       </ul>
-      {(things.length > 0 || !says.none) && <p className="tip">{kind === 'text' ? 'Sign its name, and I write the whole thing.' : says.how}</p>}
+      {(things.length > 0 || !says.none) && <p className="tip">{kind === 'text' ? 'Sign its name, and I write the whole thing.' : kind === 'trick' ? 'Sign its name, and I do all of it.' : says.how}</p>}
       <p className="gap foot">{add}</p>
       <Task title={one?.body.name ?? says.title} open={open} close={() => setOpen(false)}>
         <Fields key={times} one={one} says={says} taken={(name) => things.some(({ id, body }) => id !== one?.id && bareName(body.name) === bareName(name))} put={put} remove={remove} />

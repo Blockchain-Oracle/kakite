@@ -1,6 +1,7 @@
 // The Mac app. It waits for your key, and does nothing until then.
 import { app, ipcMain, shell, ShareMenu } from 'electron'
 import type { Asked, Where } from '../contract.ts'
+import { doHere, ITS_NAME } from './does.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
 import { keep, kept } from './kept.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
@@ -8,7 +9,7 @@ import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawi
 import { addNever, never, setSees } from './never.ts'
 import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, hearScrolls, mayType, putWords, whereTheyAre } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
-import { comeDown, itsDisplay, keepClear, makeOver, pushAside, setShown, setTouch, setTyping, tellOver } from './over.ts'
+import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, tellOver } from './over.ts'
 import { hasStarted, keepNew, knowsWhatsNew, movesIn, newKakite, startAgain, whatsNew } from './new.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
 import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
@@ -25,7 +26,7 @@ const STEPS_ASIDE_MS = 350
 
 nameScheme()
 
-let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false
+let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false, isBeside = false
 /** Every press is another question, maybe in another app. What was asked before it may not look there. */
 let presses = 0
 
@@ -92,7 +93,9 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   async forget() { await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
-  now(is) { now = is; setShown(is !== 'away'); if (is === 'away') stopLooking(); settle() },
+  now(is) { now = is; setShown(is !== 'away' || isBeside); if (is === 'away') stopLooking(); settle() },
+  beside(is) { isBeside = is; setShown(now !== 'away' || is) },
+  ring,
   here,
   look: (how) => { const its = presses; return look(how, () => now !== 'away' && presses === its) },
   async draw(marks, next, stays) {
@@ -130,6 +133,8 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   newKakite,
   startAgain: () => { startAgain() },
   busy: (is) => { isWindowBusy = is },
+  itsName: () => ITS_NAME,
+  doHere,
   whatsNew,
   knowsWhatsNew,
 }

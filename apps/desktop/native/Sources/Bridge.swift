@@ -48,6 +48,22 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
     let isOn = try asked(Bool.self)
     onMain { Scrolls.shared.watch(isOn) }
     return try encoder.encode(true)
+  case "sound": return try encoder.encode(sound(asked(Sound.self)))
+  case "softer":
+    let how = try asked(Double.self)
+    return try encoder.encode(onMain { Softer.shared.be(how) })
+  case "dark": return try encoder.encode(dark(asked(Bool.self)))
+  case "captions":
+    let wanted = try asked(Captions.self)
+    return try encoder.encode(onMain { captions(wanted) })
+  case "open": return try encoder.encode(open(asked(String.self)))
+  case "apps": return try encoder.encode(onMain { appsHere() })
+  case "showApps":
+    let wanted = try asked(ShowApps.self)
+    return try encoder.encode(showApps(wanted))
+  case "quit": return try encoder.encode(quit(asked(String.self)))
+  case "beside": return try encoder.encode(beside(asked([String].self)))
+  case "asBefore": return try encoder.encode(asBefore())
   case "housings": return try encoder.encode(onMain { housings() })
   case "keepInBackground":
     let view = try asked(UInt.self)

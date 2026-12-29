@@ -5,6 +5,7 @@ import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
 import { env } from '@kakite/server/env'
 import { isOurRoom, readPass } from '@kakite/server/live-pass'
 import { askAfterLost, landAll, sendDue } from '@kakite/server/cards'
+import { landJobs, workDue } from '@kakite/server/doing'
 import { NEWS_CHANNEL } from '@kakite/server/turn'
 import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
@@ -26,7 +27,7 @@ const TIDY_EVERY_MS = 3_600_000
 const FREE_PLACES_EVERY_MS = 3_000
 const FORGET_FILMS_EVERY_MS = 300_000
 /** After "Sending in 1", nobody should wait for the next look. */
-const SEND_EVERY_MS = 500
+const SEND_EVERY_MS = 500, WORK_EVERY_MS = 500
 const ASK_AFTER_LOST_EVERY_MS = 30_000
 /** Our server gives a program ten seconds to stop. */
 const LANDS_WITHIN_MS = 8_000
@@ -119,6 +120,7 @@ const clocks = [
   every(FREE_PLACES_EVERY_MS, 'free a place', hangUpLost),
   every(FORGET_FILMS_EVERY_MS, 'forget old films', forgetOldFilmsThere),
   every(SEND_EVERY_MS, 'send what’s due', () => sendDue()),
+  every(WORK_EVERY_MS, 'work on a job', () => workDue()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was lost', () => askAfterLost()),
 ]
 
@@ -126,7 +128,7 @@ async function stop() {
   clocks.forEach(clearInterval)
   for (const line of everyLine()) line.close(1012, 'a new version is starting')
   // What's on its way comes first, or nobody would know if it went.
-  await Promise.race([landAll(), new Promise((enough) => { setTimeout(enough, LANDS_WITHIN_MS) })])
+  await Promise.race([Promise.all([landAll(), landJobs()]), new Promise((enough) => { setTimeout(enough, LANDS_WITHIN_MS) })])
   web.close(() => process.exit(0))
 }
 process.on('SIGTERM', () => void stop())

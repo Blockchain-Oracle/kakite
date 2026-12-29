@@ -52,6 +52,16 @@ export function sizeOf(picture: string) {
 }
 export const tokensOf = ({ width, height }: { width: number; height: number }) => Math.ceil(Math.ceil(width / SQUARE) * Math.ceil(height / SQUARE) * TOKENS_A_SQUARE)
 
+const send = async (body: string, signal: AbortSignal, left = TRIES): Promise<Response> => {
+  const got = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { authorization: `Bearer ${env.openai}`, 'content-type': 'application/json' }, body, signal }).catch((cause: unknown) => {
+    throw new Fault('openai-down', said(cause instanceof Error ? cause.name : 'no answer', cause))
+  })
+  if (got.ok) return got
+  const { code, type } = Problem.safeParse(await got.json().catch(() => undefined)).data?.error ?? {}, why = code ?? type ?? 'none'
+  if (left > 1 && (got.status === 429 || got.status >= 500) && !OUT_OF_MONEY.includes(why)) { await new Promise((done) => { setTimeout(done, TRY_AGAIN_MS) }); return send(body, signal, left - 1) }
+  throw new Fault('openai-down', said(`${got.status} ${why}`))
+}
+
 /** One question, one answer in the shape that was asked for. */
 export async function ask<T extends z.ZodType>({ model, rules, asked, picture, answer, name, person, most, signal, cost }: Question<T>): Promise<z.infer<T>> {
   const { $schema: _, ...schema } = z.toJSONSchema(answer)
@@ -60,16 +70,7 @@ export async function ask<T extends z.ZodType>({ model, rules, asked, picture, a
     input: [{ role: 'developer', content: rules }, { role: 'user', content: picture ? [{ type: 'input_text', text: asked }, { type: 'input_image', image_url: picture, detail: 'original' }] : asked }],
     text: { format: { type: 'json_schema', name, strict: true, schema } },
   })
-  const send = async (left: number): Promise<Response> => {
-    const got = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { authorization: `Bearer ${env.openai}`, 'content-type': 'application/json' }, body, signal }).catch((cause: unknown) => {
-      throw new Fault('openai-down', said(cause instanceof Error ? cause.name : 'no answer', cause))
-    })
-    if (got.ok) return got
-    const { code, type } = Problem.safeParse(await got.json().catch(() => undefined)).data?.error ?? {}, why = code ?? type ?? 'none'
-    if (left > 1 && (got.status === 429 || got.status >= 500) && !OUT_OF_MONEY.includes(why)) { await new Promise((done) => { setTimeout(done, TRY_AGAIN_MS) }); return send(left - 1) }
-    throw new Fault('openai-down', said(`${got.status} ${why}`))
-  }
-  const whole = Answer.safeParse(await (await send(TRIES)).json().catch(() => undefined))
+  const whole = Answer.safeParse(await (await send(body, signal)).json().catch(() => undefined))
   if (!whole.success) throw new Fault('openai-down', said('unexpected answer'))
   cost(costOf(model, whole.data.usage))
   const text = whole.data.output.flatMap(({ content = [] }) => content.flatMap((part) => (part.type === 'output_text' ? [part.text ?? ''] : []))).join('')
@@ -77,4 +78,23 @@ export async function ask<T extends z.ZodType>({ model, rules, asked, picture, a
   const found = whole.data.status === 'completed' && text ? answer.safeParse(JSON.parse(text)) : undefined
   if (!found?.success) throw new Fault('not-written', said(whole.data.status))
   return found.data
+}
+
+/* ---------- a job: it thinks, asks for something to be done, hears what came of it, and thinks again ---------- */
+
+/** One thing that was said, thought, asked for or found out, as OpenAI writes it. We send all of them along again each time, because it keeps nothing. */
+export type Item = Record<string, unknown> & { type?: string }
+export type Tool = Record<string, unknown> & { type: string }
+/** Looking something up on the web. From the price page, 28 December 2026: 10 dollars for a thousand. */
+const A_SEARCH_MICROS = 10_000
+const Round = z.object({ status: z.string(), output: z.array(z.looseObject({ type: z.string() })), usage: Answer.shape.usage })
+
+export async function think({ model, input, tools, person, most, signal, cost }: { model: Model; input: Item[]; tools: Tool[]; person: string; most: number; signal: AbortSignal; cost: (micros: number) => void }): Promise<Item[]> {
+  const body = JSON.stringify({ model, store: false, include: ['reasoning.encrypted_content'], reasoning: { effort: 'low' }, max_output_tokens: most, safety_identifier: nameless(person), prompt_cache_key: nameless(person), input, tools })
+  const whole = Round.safeParse(await (await send(body, signal)).json().catch(() => undefined))
+  if (!whole.success) throw new Fault('openai-down', said('unexpected answer'))
+  const { status, output, usage } = whole.data
+  cost(costOf(model, usage) + A_SEARCH_MICROS * output.filter(({ type }) => type === 'web_search_call').length)
+  if (status !== 'completed') throw new Fault('openai-down', said(status))
+  return output
 }

@@ -2,7 +2,7 @@
 // Every change here first holds the person's own row, like every change to their notes. So the yes, "Take it back" and the sending come one after the other, and only one of them can have it.
 import { createHash } from 'node:crypto'
 import { Fault } from '@kakite/core/faults'
-import { isOld, LEAVES_AFTER_MS, type Card, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
+import { isOld, LEAVES_AFTER_MS, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
 import { and, eq, lt, lte } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { v7 as newId } from 'uuid'
@@ -12,8 +12,8 @@ import { hold, tellDevices } from './turn.ts'
 import { SaidNo, WAYS_OUT, type Leaving, type Ways } from './ways-out.ts'
 
 type Row = typeof cards.$inferSelect
-type On = Pick<Row, 'way' | 'does' | 'app' | 'account' | 'to' | 'about' | 'words' | 'place'>
-export type NewCard = { id?: string; group?: string; way: string; does?: string; app?: string; account?: string; to: Reader[]; about?: string; words: string; place?: Record<string, unknown> }
+type On = Pick<Row, 'way' | 'does' | 'app' | 'account' | 'to' | 'about' | 'more' | 'words' | 'place'>
+export type NewCard = { id?: string; group?: string; way: string; does?: string; app?: string; account?: string; to: Reader[]; about?: string; /** What else they'll see, like the day and the place. */ more?: Detail[]; words: string; /** With `fixed` in it, its words can't be changed on the card. */ place?: Record<string, unknown> }
 
 /** An app that hasn't answered by now has had its time. */
 const GIVES_UP_AFTER_MS = 60_000
@@ -23,13 +23,13 @@ const LOST_AFTER_MS = 2 * GIVES_UP_AFTER_MS
 const TOO_LATE_MS = 60_000
 const MOST_AT_ONCE = 20
 
-const printOf = ({ way, does, app, account, to, about, words, place }: On) => createHash('sha256').update(JSON.stringify([way, does, app, account, to, about, words, place])).digest('base64url')
+const printOf = ({ way, does, app, account, to, about, more, words, place }: On) => createHash('sha256').update(JSON.stringify([way, does, app, account, to, about, more, words, place])).digest('base64url')
 
 export function asCard(row: Row, now = Date.now()): Card {
-  const { id, n, group, does, app, account, to, about, words, print, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
+  const { id, n, group, does, app, account, to, about, more, words, place, print, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
   return {
     id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
-    ...(group && { group }), ...(app && { app }), ...(account && { account }), ...(about && { about }), ...(why && { why }), ...(link && { link }),
+    ...(group && { group }), ...(app && { app }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
     ...(stands === 'counting' && leavesAt && { leavesIn: Math.max(0, leavesAt.getTime() - now) }), ...(stands === 'sending' && { sendingFor: now - stoodAt.getTime() }),
   }
 }
@@ -65,8 +65,8 @@ export const cardsOf = (person: string) => ({
   /** Only our own code makes a card, from a job of theirs. */
   make: (all: NewCard[]) => inTurn(person, async ({ add, next }) => {
     const made: Card[] = []
-    for (const { id = newId(), group = null, way, does = 'Send', app = null, account = null, to, about = null, words, place = {} } of all) {
-      const on = { way, does, app, account, to, about, words, place }
+    for (const { id = newId(), group = null, way, does = 'Send', app = null, account = null, to, about = null, more = [], words, place = {} } of all) {
+      const on = { way, does, app, account, to, about, more, words, place }
       made.push(asCard(await add({ id, owner: person, group, n: next(), ...on, print: printOf(on) })))
     }
     return made
@@ -93,7 +93,7 @@ export const cardsOf = (person: string) => ({
     }
     const row = await of(asked.id)
     if (asked.do === 'change') {
-      if (row.print !== asked.print || !WAITS.includes(row.stands)) throw new Fault('card-changed')
+      if (row.print !== asked.print || !WAITS.includes(row.stands) || row.place.fixed === true) throw new Fault('card-changed')
       return [asCard(await write(row.id, { words: asked.words, print: printOf({ ...row, words: asked.words }), stands: 'waiting', tries: row.tries + 1, why: null, changedAt: new Date() }))]
     }
     if (asked.do === 'drop') return [asCard(WAITS.includes(row.stands) ? await write(row.id, { stands: 'gone' }) : row)]

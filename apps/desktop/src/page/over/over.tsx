@@ -1,6 +1,17 @@
+import { isOpen, type Job } from '@kakite/core/jobs'
 import { whatChanged } from '@kakite/core/changed'
 import { baseOf, languageName } from '@kakite/core/languages'
+import { whereIs } from '@kakite/core/places'
+import { Beside } from '@kakite/ui/frame/beside'
+import { waitsForYes } from '@kakite/ui/frame/job'
 import { shortly } from '@kakite/ui/frame/kept'
+import { NoteContext, type Said } from '@kakite/ui/frame/note'
+import { Rings } from '@kakite/ui/frame/timers'
+import { MovingContext } from '@kakite/ui/frame/where'
+import { useDoesHere } from '@kakite/ui/jobs'
+import { Opened } from '@kakite/ui/places/home'
+import { ShapeContext } from '@kakite/ui/shape'
+import { useThings } from '@kakite/ui/things'
 import { useKeepUpToDate } from '@kakite/ui/live'
 import { useKeepPhone } from '@kakite/ui/phone'
 import { Signing } from '@kakite/ui/frame/signing'
@@ -8,40 +19,60 @@ import { Copy } from '@kakite/ui/parts/copy'
 import { hasFirst } from '@kakite/ui/making'
 import { typeHere } from '@kakite/ui/focus'
 import { Check, Eye, Hand, LockKeyhole, Pencil, X } from 'lucide-react'
-import { Fragment, useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Asks, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { Lid } from './lid.tsx'
-import type { Answer, Line, Now } from './now.ts'
+import type { Answer, Line, Now, Says } from './now.ts'
 import { useOver } from './use-over.ts'
 
 /** Long enough to read, and to reach for a button. */
 const READ_IT_MS = 2_600, PRESS_IT_MS = 9_000, A_LETTER_MS = 70
 /** Then they've walked away. The words are in the Library. */
 const WAITS_MS = 60_000
+/** They've seen that it's at it. It goes on beside the resting shape, out of their way. */
+const GOES_ON_MS = 7_000
+const rings = (is: boolean) => void mac.ask('ring', is), beside = (is: boolean) => void mac.ask('beside', is)
 
 export function Over() {
-  const { now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type } = useOver()
+  const tellsRef = useRef<(said: Said) => void>(undefined)
+  return <NoteContext value={(said) => tellsRef.current?.(said)}><Hangs tellsRef={tellsRef} /></NoteContext>
+}
+
+function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | undefined> }) {
+  const { now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open } = useOver()
+  const { jobs, cards } = useThings(), job = jobs.find(({ id }) => id === theJob), [hint, setHint] = useState<string>(), isAway = now.is === 'away'
+  // What the shared parts say at the bottom of a window is a line in here.
+  useEffect(() => { tellsRef.current = ({ words, act, undo }) => { const more = act ?? (undo && { says: 'Undo', does: undo }); line(words, more ? { acts: [{ says: more.says, does: () => { more.does(); next() } }], stays: 'long' } : {}) } })
+  /** What waits for their yes hangs right here. Every other page is in Kakite's own window. */
+  const go = (path: string) => {
+    const { place, inside: [id, only] } = whereIs(path) ?? { place: 'home', inside: [] }
+    if (place === 'home' && cards.some((card) => card.id === id)) hang(<div className="reply hangs"><button type="button" className="away" aria-label="Close" onClick={() => away()}><X size={19} aria-hidden /></button><Opened key={path} id={id!} isAlone={only !== undefined} /></div>)
+    else open(path)
+  }
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
   const drawn = onGlass === 'drawing' ? clearGlass : undefined
   // Under an answer about it, it's clear already.
   const last = now.is === 'signing' || now.is === 'typing' ? now.under : undefined, isClear = last?.is === 'answer' && last.of === about?.words
   const what = onGlass === 'round' ? <About drop={clearGlass}>About what you drew round</About> : about && !isClear && <AboutWords {...about} drop={notAbout} />
   useKeepUpToDate()
+  useDoesHere()
   return (
-    <Lid top={top} setTop={setTop} isAway={now.is === 'away'}>
+    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {} }}>
+    <Lid top={top} setTop={setTop} isAway={isAway}>
       {now.is === 'signing' && (
         <>
           {now.under && <Under {...now.under} wipe={drawn} />}
           <div className="signs">
             <Phone />
-            <Signing key={turn} stays={now.stays} says={usual ?? (now.under?.is === 'answer' ? 'Ask me more' : now.stays ? 'What’s next?' : undefined)} began={() => void here()} got={(words) => void take(words)} close={() => { const { under } = now; if (under) show(under); else away() }} type={() => type(now.under)} />
+            <Signing key={turn} stays={now.stays} says={usual ?? hint ?? (now.under?.is === 'says' && job?.stands === 'asking' ? 'Your answer?' : now.under?.is === 'answer' ? 'Ask me more' : now.stays ? 'What’s next?' : undefined)} began={() => void here()} got={(words, signed) => void take(words, { signed })} close={() => { const { under } = now; if (under) show(under); else away() }} type={() => type(now.under)} />
             {!onGlass && <button type="button" className="over round" aria-label="Draw round something" onClick={drawRound}><Pencil size={20} aria-hidden /></button>}
           </div>
           {what}
         </>
       )}
       {now.is === 'answer' && <><Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} /><div className="to-type"><button type="button" onClick={() => type(now)}>Ask me more</button></div></>}
+      {now.is === 'says' && <Hung what={now.what} job={job} away={away}><div className="to-type"><button type="button" onClick={() => type(now)}>{job?.stands === 'asking' ? 'Type an answer' : 'Type something about it'}</button></div></Hung>}
       {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} answer={now.about && (() => answerInstead(now.made, now.asked, now.about!))} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
       {now.is === 'writing' && <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line lit">{now.words}</span>{now.looksAt && <span className="looks"><Eye size={18} aria-hidden />Looking at {now.looksAt}</span>}</p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
@@ -55,7 +86,16 @@ export function Over() {
         </>
       )}
     </Lid>
+    <Beside inFront={isAway ? undefined : theJob} isListed={!isAway} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
+    <Rings shows={rings} />
+    </ShapeContext></MovingContext>
   )
+}
+
+/** A job, or a card. How long it hangs there depends on what it needs of them. */
+function Hung({ what, job, away, children }: { children: ReactNode; what: ReactNode; job: Job | undefined; away: () => void }) {
+  const needsThem = !job || job.stands === 'asking' || job.stands === 'waits' || waitsForYes(job), hold = usePasses(needsThem ? WAITS_MS : isOpen(job) ? GOES_ON_MS : PRESS_IT_MS, away)
+  return <div role="status" {...hold}>{what}{children}</div>
 }
 
 /** The way to a phone that's this computer's camera is only open while it's needed. */
@@ -69,7 +109,7 @@ function usePasses(ms: number, then: () => void) {
 }
 
 /** The last thing, over the camera or the line to type in. It doesn't go by itself then: that would take what's under it along. */
-const Under = (it: (Answer | Line) & { wipe: (() => void) | undefined }) => (it.is === 'answer' ? <Answered {...it} /> : <OneLine {...it} isStill />)
+const Under = (it: (Answer | Line | Says) & { wipe: (() => void) | undefined }) => (it.is === 'says' ? it.what : it.is === 'answer' ? <Answered {...it} /> : <OneLine {...it} isStill />)
 
 /** More letters than this, buttons too, and the buttons go under the words. */
 const IN_A_ROW = 52

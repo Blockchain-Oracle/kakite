@@ -1,0 +1,256 @@
+// What Kakite does on the Mac itself: how loud it is, how soft or dark the screen is, captions, apps and their windows.
+// Each says how it was, so it can be put back, and how it really is afterwards. Nothing here needs a permission, but for windows beside each other.
+import AppKit
+import AudioToolbox
+@preconcurrency import ApplicationServices
+import MediaAccessibility
+import UniformTypeIdentifiers
+
+/// Some things have no public name. They're looked up, so where one is gone, that single thing can't be done and nothing breaks.
+private func unnamed<Function>(_ name: String, in library: String, as type: Function.Type) -> Function? {
+  _ = dlopen(library, RTLD_LAZY)
+  let anyLibrary = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
+  return dlsym(anyLibrary, name).map { unsafeBitCast($0, to: type) }
+}
+
+/* ---- how loud ---- */
+
+struct Sound: Decodable { let to: Double?, by: Double?, off: Bool? }
+struct SoundWas: Encodable { let was: Double, now: Double, wasOff: Bool, off: Bool }
+
+private func address(_ what: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress { .init(mSelector: what, mScope: scope, mElement: kAudioObjectPropertyElementMain) }
+private func get<Value: BitwiseCopyable>(_ what: AudioObjectPropertySelector, of device: AudioObjectID, _ start: Value, scope: AudioObjectPropertyScope = kAudioDevicePropertyScopeOutput) -> Value? {
+  var at = address(what, scope), value = start, size = UInt32(MemoryLayout<Value>.size)
+  return AudioObjectGetPropertyData(device, &at, 0, nil, &size, &value) == noErr ? value : nil
+}
+private func set<Value: BitwiseCopyable>(_ what: AudioObjectPropertySelector, of device: AudioObjectID, _ to: Value) {
+  var at = address(what, kAudioDevicePropertyScopeOutput), value = to
+  AudioObjectSetPropertyData(device, &at, 0, nil, UInt32(MemoryLayout<Value>.size), &value)
+}
+
+/// Nil when what plays the sound has its own knob, like many screens.
+func sound(_ asked: Sound) -> SoundWas? {
+  let level = kAudioHardwareServiceDeviceProperty_VirtualMainVolume, mute = kAudioDevicePropertyMute
+  guard let device = get(kAudioHardwarePropertyDefaultOutputDevice, of: AudioObjectID(kAudioObjectSystemObject), AudioObjectID(0), scope: kAudioObjectPropertyScopeGlobal), let was = get(level, of: device, Float32(0)) else { return nil }
+  let wasOff = get(mute, of: device, UInt32(0)) == 1, from = Double(was) * 100, wanted = asked.to ?? asked.by.map { from + $0 }
+  if let wanted { set(level, of: device, Float32(min(max(wanted, 0), 100) / 100)) }
+  // Louder means they want to hear it.
+  if let off = asked.off ?? (wanted.map { $0 > from } == true ? false : nil) { set(mute, of: device, UInt32(off ? 1 : 0)) }
+  return SoundWas(was: from.rounded(), now: (Double(get(level, of: device, Float32(0)) ?? was) * 100).rounded(), wasOff: wasOff, off: get(mute, of: device, UInt32(0)) == 1)
+}
+
+/* ---- a softer screen: warmer and dimmer. The Mac itself puts it back when Kakite quits ---- */
+
+struct SofterWas: Encodable { let was: Double, now: Double }
+
+@MainActor final class Softer {
+  static let shared = Softer()
+  private var how = 0.0, usual: [CGDirectDisplayID: [[CGGammaValue]]] = [:], watchers: [NSObjectProtocol] = []
+  private let steps: UInt32 = 256
+  /// How much of red, green and blue is gone when it's as soft as it gets.
+  private let less: [Double] = [0.3, 0.45, 0.68]
+
+  func be(_ new: Double) -> SofterWas {
+    let was = how
+    how = min(max(new, 0), 100)
+    if was == 0 { usual = [:] }
+    if how == 0 { CGDisplayRestoreColorSyncSettings() } else { draw() }
+    watch(how > 0)
+    return SofterWas(was: was, now: how)
+  }
+  private func draw() {
+    var all = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
+    CGGetOnlineDisplayList(16, &all, &count)
+    for display in all.prefix(Int(count)) {
+      guard let table = usual[display] ?? read(display) else { continue }
+      usual[display] = table
+      let softer = zip(table, less).map { line, gone in line.map { $0 * CGGammaValue(1 - gone * how / 100) } }
+      CGSetDisplayTransferByTable(display, UInt32(softer[0].count), softer[0], softer[1], softer[2])
+    }
+  }
+  private func read(_ display: CGDirectDisplayID) -> [[CGGammaValue]]? {
+    let empty = [CGGammaValue](repeating: 0, count: Int(steps))
+    var red = empty, green = empty, blue = empty, count: UInt32 = 0
+    guard CGGetDisplayTransferByTable(display, steps, &red, &green, &blue, &count) == .success, count > 0 else { return nil }
+    return [red, green, blue].map { Array($0.prefix(Int(count))) }
+  }
+  /// The Mac forgets it when a screen is plugged in, or wakes up.
+  private func watch(_ isOn: Bool) {
+    watchers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }
+    watchers = []
+    guard isOn else { return }
+    let again: @Sendable (Notification) -> Void = { _ in MainActor.assumeIsolated { Softer.shared.draw() } }
+    watchers = [
+      NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: again),
+      NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: again),
+    ]
+  }
+}
+
+/* ---- dark or light ---- */
+
+struct DarkWas: Encodable { let was: Bool, now: Bool }
+
+func dark(_ on: Bool) -> DarkWas? {
+  let library = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
+  guard let get = unnamed("SLSGetAppearanceThemeLegacy", in: library, as: (@convention(c) () -> Bool).self), let set = unnamed("SLSSetAppearanceThemeLegacy", in: library, as: (@convention(c) (Bool) -> Void).self) else { return nil }
+  let was = get()
+  if was != on { set(on) }
+  return DarkWas(was: was, now: get())
+}
+
+/* ---- captions ---- */
+
+struct Captions: Decodable { let on: Bool?, size: Double? }
+struct CaptionsWas: Encodable { let wasOn: Bool, on: Bool, was: Double, size: Double }
+
+@MainActor private var usualCaptions = MACaptionAppearanceDisplayType.forcedOnly
+@MainActor func captions(_ asked: Captions) -> CaptionsWas {
+  func isOn() -> Bool { MACaptionAppearanceGetDisplayType(.user) == .alwaysOn }
+  func size() -> Double { (Double(MACaptionAppearanceGetRelativeCharacterSize(.user, nil)) * 100).rounded() }
+  let wasOn = isOn(), was = size()
+  if let on = asked.on, on != wasOn {
+    // Off is how it was before we put them on. Some people have "only when I can't hear it".
+    if on { usualCaptions = MACaptionAppearanceGetDisplayType(.user) }
+    MACaptionAppearanceSetDisplayType(.user, on ? .alwaysOn : usualCaptions)
+  }
+  if let wanted = asked.size, wanted != was, let set = unnamed("MACaptionAppearancePrefSetRelativeCharacterSize", in: "/System/Library/Frameworks/MediaAccessibility.framework/MediaAccessibility", as: (@convention(c) (CFString?, CFNumber) -> Void).self) {
+    set(nil, NSNumber(value: wanted / 100))
+  }
+  return CaptionsWas(wasOn: wasOn, on: isOn(), was: was, size: size())
+}
+
+/* ---- apps ---- */
+
+private let appPlaces = ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/System/Library/CoreServices/Finder.app", "/System/Cryptexes/App/System/Applications", NSHomeDirectory() + "/Applications"]
+/// Names as people see them, with where each is.
+private func installed() -> [String: URL] {
+  var all: [String: URL] = [:]
+  for place in appPlaces.map({ URL(filePath: $0) }) {
+    let inside = place.pathExtension == "app" ? [place] : (try? FileManager.default.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? []
+    // Adobe and others put theirs in a folder of their own.
+    for one in inside.flatMap({ $0.pathExtension == "app" || !$0.hasDirectoryPath ? [$0] : (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }) where one.pathExtension == "app" {
+      all[FileManager.default.displayName(atPath: one.path).replacingOccurrences(of: ".app", with: "")] = one
+    }
+  }
+  return all
+}
+private func bare(_ name: String) -> String { name.lowercased().filter { $0.isLetter || $0.isNumber } }
+/// "Word" is "Microsoft Word", when there's only one like it.
+private func best<Named>(_ name: String, among all: [Named], called: (Named) -> String) -> Named? {
+  let wanted = bare(name)
+  guard !wanted.isEmpty else { return nil }
+  if let same = all.first(where: { bare(called($0)) == wanted }) { return same }
+  let close = all.filter { bare(called($0)).contains(wanted) }
+  return close.count == 1 ? close[0] : nil
+}
+@MainActor private func openApps() -> [NSRunningApplication] {
+  NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
+}
+@MainActor private func openApp(_ name: String) -> NSRunningApplication? { best(name, among: openApps()) { $0.localizedName ?? "" } }
+
+struct AppsHere: Encodable { let front: String?, open: [String], hidden: [String], all: [String] }
+@MainActor func appsHere() -> AppsHere {
+  let open = openApps(), front = NSWorkspace.shared.frontmostApplication
+  return AppsHere(front: front?.processIdentifier == getpid() ? nil : front?.localizedName, open: open.compactMap(\.localizedName), hidden: open.filter(\.isHidden).compactMap(\.localizedName), all: installed().keys.sorted())
+}
+
+struct Opened: Encodable { var opened: String?, isFar: Bool? }
+/// Things that run aren't opened by where they are. A page can have told Kakite to, and what's in Downloads can be anything.
+private func runs(_ file: URL) -> Bool {
+  if file.pathExtension == "app" { return !installed().values.contains { $0.resolvingSymlinksInPath() == file.resolvingSymlinksInPath() } }
+  let kind = (try? file.resourceValues(forKeys: [.contentTypeKey]))?.contentType
+  let isFolder = (try? file.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])).map { $0.isDirectory == true && $0.isPackage != true } ?? false
+  return !isFolder && (kind.map { one in [UTType.executable, .script, .application, .diskImage, .bundle, .systemPreferencesPane, UTType("com.apple.installer-package-archive"), UTType("com.apple.terminal.shell-script"), UTType("com.apple.shortcut")].contains { $0.map(one.conforms) ?? false } } ?? true || FileManager.default.isExecutableFile(atPath: file.path))
+}
+func open(_ what: String) -> Opened {
+  func opens(_ url: URL, called name: String) -> Opened {
+    let ready = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) var worked = false
+    NSWorkspace.shared.open(url, configuration: .init()) { app, _ in worked = app != nil; ready.signal() }
+    _ = ready.wait(timeout: .now() + 12)
+    return Opened(opened: worked ? name : nil)
+  }
+  if let page = URL(string: what), page.scheme?.lowercased() == "https", let site = page.host() { return opens(page, called: site) }
+  if what.hasPrefix("/") || what.hasPrefix("~") {
+    let file = URL(filePath: (what as NSString).expandingTildeInPath)
+    guard FileManager.default.fileExists(atPath: file.path) else { return Opened() }
+    return runs(file) ? Opened(isFar: true) : opens(file, called: FileManager.default.displayName(atPath: file.path))
+  }
+  return best(what, among: Array(installed())) { $0.key }.map { opens($0.value, called: $0.key) } ?? Opened()
+}
+
+struct ShowApps: Decodable { let names: [String], isAllBut: Bool, hides: Bool }
+struct Shown: Encodable { let did: [String], notThere: [String] }
+/// The Mac's own answer to hide() and unhide() is "no" even when it does it. So it's looked at afterwards, and that needs the main program to go on meanwhile.
+func showApps(_ asked: ShowApps) -> Shown {
+  let (its, notThere) = onMain {
+    let named = asked.names.map { ($0, openApp($0)) }, meant = named.compactMap(\.1)
+    let its = openApps().filter { app in asked.isAllBut != meant.contains(app) && app.isHidden != asked.hides }
+    // The one in front stays there. Somebody hidden can't be the one they look at.
+    if asked.hides, asked.isAllBut { meant.first?.activate() }
+    for app in its { _ = asked.hides ? app.hide() : app.unhide() }
+    return (its, named.filter { $0.1 == nil }.map(\.0))
+  }
+  for _ in 0..<15 where !onMain({ its.allSatisfy { $0.isHidden == asked.hides } }) { usleep(100_000) }
+  return onMain { Shown(did: its.filter { $0.isHidden == asked.hides }.compactMap(\.localizedName), notThere: notThere) }
+}
+
+struct Quit: Encodable { let name: String?, isGone: Bool }
+/// Nobody is forced. An app with something unsaved asks them itself, and stays.
+func quit(_ name: String) -> Quit {
+  guard let app = onMain({ openApp(name) }) else { return Quit(name: nil, isGone: false) }
+  app.terminate()
+  for _ in 0..<30 where !app.isTerminated { usleep(100_000) }
+  return Quit(name: app.localizedName, isGone: app.isTerminated)
+}
+
+/* ---- two windows beside each other ---- */
+
+struct Beside: Encodable { var done: [String] = [], why: String?, name: String? }
+private struct Moved { let window: AXUIElement, was: CGRect, app: String }
+private let moving = DispatchQueue(label: "kakite.windows")
+private nonisolated(unsafe) var before: [Moved] = []
+
+private func move(_ window: AXUIElement, to frame: CGRect) {
+  var at = frame.origin, size = frame.size
+  // Twice, because an app that can't be this narrow at the old place can be at the new one.
+  for _ in 0..<2 {
+    if let place = AXValueCreate(.cgPoint, &at) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, place) }
+    if let big = AXValueCreate(.cgSize, &size) { AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, big) }
+  }
+}
+func beside(_ names: [String]) -> Beside {
+  moving.sync {
+    var found: [Moved] = []
+    for name in names {
+      guard let app = onMain({ openApp(name) }) else { return Beside(why: "notThere", name: name) }
+      let its = app.localizedName ?? name
+      guard mayType(into: app.processIdentifier, asking: false) else { return Beside(why: "notAllowed", name: its) }
+      onMain { _ = app.unhide() }
+      let element = AXUIElementCreateApplication(app.processIdentifier)
+      guard let window = part(kAXFocusedWindowAttribute, of: element) ?? part(kAXMainWindowAttribute, of: element), let was = frame(of: window) else { return Beside(why: "noWindow", name: its) }
+      if (read(window, "AXFullScreen") as? Bool) == true || !canSet(window, kAXPositionAttribute) { return Beside(why: "wont", name: its) }
+      found.append(Moved(window: window, was: was, app: its))
+    }
+    // On the screen where the first one is. The Mac counts windows from the top, and screens from the bottom.
+    let middle = CGPoint(x: found[0].was.midX, y: found[0].was.midY), screen = onMain {
+      let all = NSScreen.screens, top = all.first?.frame.maxY ?? 0
+      func turned(_ rect: CGRect) -> CGRect { CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height) }
+      return turned((all.first { turned($0.frame).contains(middle) } ?? all[0]).visibleFrame)
+    }
+    before = found
+    let half = screen.width / 2
+    for (i, one) in found.enumerated() { move(one.window, to: CGRect(x: screen.minX + half * Double(i), y: screen.minY, width: half, height: screen.height)) }
+    for name in names.reversed() { onMain { _ = openApp(name)?.activate() } }
+    return Beside(done: found.map(\.app))
+  }
+}
+func asBefore() -> [String] {
+  moving.sync {
+    let its = before
+    before = []
+    for one in its { move(one.window, to: one.was) }
+    return its.map(\.app)
+  }
+}

@@ -6,7 +6,8 @@ import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { MOST_MARKS, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
 import { db } from './db/index.ts'
 import { asCard } from './cards.ts'
-import { cards, people, things, used } from './db/schema.ts'
+import { cards, jobs, people, things, used } from './db/schema.ts'
+import { asJob } from './jobs.ts'
 import { hold, tellDevices } from './turn.ts'
 
 const MOST_AT_ONCE = 500
@@ -32,13 +33,14 @@ export function thingsOf(person: string) {
   return {
     /** Everything that changed after number `after`. */
     async since(after: number): Promise<News> {
-      // They share one count. So it's cut where the first of the two lists was cut, or something could be missed.
-      const [rows, waiting] = await db().transaction(async (tx) => [
+      // They share one count. So it's cut where the first of the lists was cut, or something could be missed.
+      const [rows, waiting, doing] = await db().transaction(async (tx) => [
         await tx.select().from(things).where(and(eq(things.owner, person), gt(things.n, after))).orderBy(asc(things.n)).limit(MOST_AT_ONCE),
         await tx.select().from(cards).where(and(eq(cards.owner, person), gt(cards.n, after))).orderBy(asc(cards.n)).limit(MOST_AT_ONCE),
+        await tx.select().from(jobs).where(and(eq(jobs.owner, person), gt(jobs.n, after))).orderBy(asc(jobs.n)).limit(MOST_AT_ONCE),
       ] as const, { isolationLevel: 'repeatable read', accessMode: 'read only' })
-      const all = [...rows, ...waiting].map(({ n }) => n).toSorted((a, b) => a - b).slice(0, MOST_AT_ONCE), n = all.at(-1) ?? after
-      return { person, n, more: all.length === MOST_AT_ONCE, things: rows.filter((row) => row.n <= n).map(asThing), cards: waiting.filter((row) => row.n <= n).map((row) => asCard(row)) }
+      const all = [...rows, ...waiting, ...doing].map(({ n }) => n).toSorted((a, b) => a - b).slice(0, MOST_AT_ONCE), n = all.at(-1) ?? after
+      return { person, n, more: all.length === MOST_AT_ONCE, things: rows.filter((row) => row.n <= n).map(asThing), cards: waiting.filter((row) => row.n <= n).map((row) => asCard(row)), jobs: doing.filter((row) => row.n <= n).map(asJob) }
     },
 
     /** Saves all of these or none, and says how each of them stands now. */
@@ -94,7 +96,7 @@ export async function moveThings(guest: string, person: string) {
     const both = await tx.select({ id: people.id, n: people.n, worked: people.worked, ways: people.ways }).from(people).where(inArray(people.id, [guest, person])).orderBy(asc(people.id)).for('update')
     const [from, to] = [guest, person].map((id) => both.find((row) => row.id === id))
     if (!from || !to) throw new Fault('who-is-this')
-    const theirs = (await Promise.all([things, cards].map(async (table) => (await tx.select({ id: table.id, n: table.n }).from(table).where(eq(table.owner, guest))).map((row) => ({ ...row, table }))))).flat().toSorted((a, b) => a.n - b.n)
+    const theirs = (await Promise.all([things, cards, jobs].map(async (table) => (await tx.select({ id: table.id, n: table.n }).from(table).where(eq(table.owner, guest))).map((row) => ({ ...row, table }))))).flat().toSorted((a, b) => a.n - b.n)
     for (const [i, { id, table }] of theirs.entries()) await tx.update(table).set({ owner: person, n: to.n + i + 1 }).where(eq(table.id, id))
     await tx.update(used).set({ person }).where(eq(used.person, guest))
     await tx.update(people).set({ n: to.n + theirs.length, worked: to.worked + from.worked, ways: { ...from.ways, ...to.ways } }).where(eq(people.id, person))

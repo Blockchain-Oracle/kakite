@@ -44,5 +44,20 @@ export const learnKey = (on: boolean) => call('learnKey', on)
 export const nameKeys = (keys: Key[]) => call<Pressed[]>('nameKeys', keys)
 export const hearClicks = (on: boolean) => call('clicks', on)
 
+/* ---------- what they ask for on the Mac itself. Null: this Mac has no such thing ---------- */
+
+export const sound = (to: { to?: number | undefined; by?: number | undefined; off?: boolean | undefined }) => call<{ was: number; now: number; wasOff: boolean; off: boolean } | null>('sound', to)
+export const softer = (how: number) => call<{ was: number; now: number }>('softer', how)
+export const dark = (on: boolean) => call<{ was: boolean; now: boolean } | null>('dark', on)
+export const captions = (to: { on?: boolean | undefined; size?: number | undefined }) => call<{ wasOn: boolean; on: boolean; was: number; size: number }>('captions', to)
+/** `isFar`: it's something that runs, and not in the places where apps are. */
+export const openThis = (what: string) => call<{ opened?: string; isFar?: boolean }>('open', what)
+export const appsHere = () => call<{ front?: string; open: string[]; hidden: string[]; all: string[] }>('apps')
+/** The names of those that did, and what isn't open. */
+export const showApps = (asked: { names: string[]; isAllBut: boolean; hides: boolean }) => call<{ did: string[]; notThere: string[] }>('showApps', asked)
+export const quitApp = (name: string) => call<{ name?: string; isGone: boolean }>('quit', name)
+export const windowsBeside = (left: string, right: string) => call<{ done: string[]; why?: 'notAllowed' | 'notThere' | 'noWindow' | 'wont'; name?: string }>('beside', [left, right])
+export const windowsBefore = () => call<string[]>('asBefore')
+
 export const housings = () => call<{ screen: number; width: number; height: number }[]>('housings')
 export const keepInBackground = (window: BrowserWindow) => call<boolean>('keepInBackground', Number(window.getNativeWindowHandle().readBigUInt64LE()))

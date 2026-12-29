@@ -1,0 +1,93 @@
+// What's in front of them, and the few words that are about that: "send", "stop", "undo", or the answer to a question.
+// The same in the black shape and in the one over the Mac's screen, so a signed yes is read twice in both.
+import { couldBeSend, saidToCard } from '@kakite/core/cards'
+import { asFault } from '@kakite/core/faults'
+import { canUndo, isOpen, saidToJob } from '@kakite/core/jobs'
+import { newNote } from '@kakite/core/things'
+import { STILL_THE_LAST_MS } from '@kakite/core/writing'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { begin, toJobs } from '../data/jobs.ts'
+import { asDeleted, type Making } from '../data/making.ts'
+import { jobNow, openNow, useSave } from '../data/things.ts'
+import { Reply } from '../parts/reply.tsx'
+import { JobIn, jobLine } from './job.tsx'
+import { shortly } from './kept.tsx'
+import { useNote } from './note.tsx'
+import type { InFront, Keep } from './shape-context.ts'
+import type { Signed } from './signing.tsx'
+
+/** A yes that's read again later than this is only asked about. Nobody expects anything to go out by itself any more. */
+const SURE_WITHIN_MS = 40_000
+type Show = (answer: ReactNode) => void
+
+/** What they mean by it, if it's about something that waits. Read from signing it may be a little different from the exact words. */
+export const saidAbout = (words: string, signed: Signed | undefined, isOver: boolean) => { const exactly = saidToCard(words); return { what: exactly ?? (signed && !isOver ? saidToCard(words, true) : undefined), exactly: Boolean(exactly) } }
+
+/** `at`: where they are. A yes only counts there. `say`: puts something on the shape, or takes it away. */
+export function useFront({ front, at, say, keep }: { front: RefObject<InFront | undefined>; at: string; say: Show; keep: Keep }) {
+  const client = useQueryClient(), save = useSave(), tell = useNote(), here = useRef(at)
+  useEffect(() => { here.current = at }, [at])
+
+  /* ---------- a card ---------- */
+
+  /** A signed yes that's being read again. They began to say something else: then nothing goes out by itself. */
+  const surely = useRef<object>(undefined), notYet = () => { surely.current = undefined }
+  /** Taken for a yes or a no. It may still have been a sentence of its own, so that's one press away. */
+  const orKeep = (says: string, words: string, signed: Signed | undefined) => <Reply done={() => say(null)} more={signed && <div className="gap"><button type="button" className="dark" onClick={() => void keep(words, { signed, wants: 'words' })}>Keep “{shortly(words)}”</button></div>}>{says}</Reply>
+
+  /** With something in front of them that waits, these few words are about that and nothing else. */
+  const makeSure = async (words: string, signed: Signed, seen: string, show: Show) => {
+    const mine = (surely.current = {}), from = here.current, close = () => { notYet(); say(null) }
+    // Kept at once, like everything they sign. If they walk away now, or sign the next thing, it's still there. Only a clear yes or no takes it away.
+    const note = newNote(words), saving = save(note).catch(() => {}), drop = () => { notYet(); void saving.then(() => save(asDeleted(note))).catch(() => {}) }
+    const no = () => { drop(); say(orKeep('Nothing went out.', words, signed)) }, kept = () => { drop(); void keep(words, { signed, wants: 'words' }) }
+    const yes = () => {
+      drop()
+      const says = front.current?.seen === seen ? front.current.said('send') : 'It changed meanwhile. Look at it once more.'
+      say(says ? <Reply done={() => say(null)}>{says}</Reply> : null)
+    }
+    const ask = (isLooking: boolean) => show(
+      <Reply small={words} done={close} more={<>{isLooking && <p className="fine">I’m making sure. About 15 seconds.</p>}<div className="gap"><button type="button" className="dark white" onClick={yes}>Send it</button><button type="button" className="dark" onClick={no}>No</button><button type="button" className="dark" onClick={kept}>Keep these words</button></div></>}>Did you sign “send”?</Reply>,
+    )
+    ask(true)
+    const start = Date.now(), again = saidToCard(await signed.makeSure().catch(() => ''), true)
+    if (surely.current !== mine) return
+    if (again === 'send' && Date.now() - start < SURE_WITHIN_MS && here.current === from && front.current?.seen === seen) return yes()
+    if (again === 'back') return no()
+    notYet()
+    ask(false)
+  }
+  /** Says whether it was about the card. */
+  const toCard = (words: string, signed: Signed | undefined, show: Show) => {
+    const { seen, over = false } = front.current ?? {}
+    if (signed && seen !== undefined && couldBeSend(words)) { void makeSure(words, signed, seen, show); return true }
+    const { what, exactly } = saidAbout(words, signed, over), says = what && front.current?.said(what)
+    if (says === undefined) return false
+    show(says && orKeep(says, words, exactly ? undefined : signed))
+    return true
+  }
+
+  /* ---------- a job ---------- */
+
+  /** The one they looked at last, on the shape or on a page of its own. It may have begun to go on beside it. */
+  const lastJob = useRef<string>(undefined), [theJob, setTheJob] = useState<string>(), putJob = useCallback((id?: string) => { lastJob.current = id; setTheJob(id) }, [setTheJob])
+  const jobInFront = () => { const job = jobNow(client, front.current?.job ?? lastJob.current); return job && (isOpen(job) || Date.now() - Date.parse(job.stoodAt) < STILL_THE_LAST_MS) ? job : undefined }
+  const showJob = (id: string) => say(<JobIn key={id} id={id} done={() => { putJob(); say(null) }} />)
+  /** "Stop" and "undo" are done at once, and while it asks something, whatever they say is the answer. The rest is for the writer to find out. */
+  const toJob = (words: string) => {
+    const what = saidToJob(words), open = what === 'stop' ? openNow(client) : [], job = jobInFront() ?? (open.length === 1 ? open[0] : undefined)
+    // It has ended already. Then they only want it out of the way.
+    if (job && what === 'stop' && !isOpen(job)) { putJob(); say(null); return true }
+    if (!job || !(what === 'stop' ? isOpen(job) : what === 'undo' ? canUndo(job) : job.stands === 'asking')) return false
+    void toJobs(client, what ? { do: what, id: job.id } : { do: 'say', id: job.id, words }).catch((error) => tell({ words: asFault(error).says }))
+    if (front.current?.job !== job.id) showJob(job.id); else say(null)
+    return true
+  }
+  /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
+  const forJob = () => {
+    const job = jobInFront(), begins: Making['begin'] = (asked, with_) => begin(client, asked, { ...with_, about: job?.id })
+    return { doing: job && { doing: { asked: job.asked, said: jobLine(job) } }, begin: begins }
+  }
+  return { toCard, toJob, notYet, orKeep, theJob, putJob, showJob, forJob }
+}

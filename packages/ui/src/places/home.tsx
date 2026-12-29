@@ -1,4 +1,5 @@
 import { Hand } from 'lucide-react'
+import { useState } from 'react'
 import { useFilms } from '../data/films.ts'
 import { isOver } from '@kakite/core/cards'
 import { isDraft } from '../data/making.ts'
@@ -9,7 +10,9 @@ import { KeepsNew } from '../frame/keeps-new.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { useWhere } from '../frame/where.tsx'
 import { Loading } from '../parts/empty.tsx'
-import { CardLine, DraftLine, ThingLine } from '../parts/thing.tsx'
+import { CardLine, DraftLine, JobLine, ThingLine } from '../parts/thing.tsx'
+import { JobOpen } from '../frame/job.tsx'
+import { Timers } from '../frame/timers.tsx'
 import { One } from './library.tsx'
 
 const LATELY = 3
@@ -22,33 +25,42 @@ export function Home() {
 }
 
 /** One that waits. Things of one job are opened together, because one yes is for all of them. */
-function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
-  const { cards } = useThings(), card = cards.find((one) => one.id === id), together = card?.group && !isAlone ? cards.filter(({ group }) => group === card.group).toReversed() : []
+export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
+  const { cards, jobs } = useThings(), job = jobs.find((one) => one.id === id), card = cards.find((one) => one.id === id), together = card?.group && !isAlone ? cards.filter(({ group }) => group === card.group).toReversed() : []
+  // The card went while they looked at it. What it was for is still there.
+  const [was, setWas] = useState<string>(), after = card ? undefined : jobs.find((one) => one.id === was)
+  if (card?.group && card.group !== was) setWas(card.group)
+  if (job ?? after) return <JobOpen job={(job ?? after)!} from="home" />
   if (!card) return <One id={id} from="home" />
   return together.length > 1 ? <CardsOpen cards={together} /> : <CardOpen card={card} from="home" />
 }
 
 function All() {
   const { keep } = useShape()
-  const { things: all, cards, loading } = useThings()
+  const { things: all, cards, jobs: asked, loading } = useThings()
   const films = useFilms()
   const notes = all.filter(isKind('note')), drafts = notes.filter(isDraft), things = notes.filter((note) => !isDraft(note))
+  /** These need them. The others go on by themselves, and what waits for a yes is there as its card. */
+  const asking = [...asked.filter(({ stands }) => stands === 'asking'), ...asked.filter(({ stands }) => stands === 'stuck')], going = asked.filter(({ stands }) => stands === 'going')
   /** Things of one job are one line here. */
-  const jobs = [...Map.groupBy(cards.filter((card) => !isOver(card)), ({ id, group }) => group ?? id).values()]
-  const count = drafts.length + jobs.length + films.length
+  const groups = [...Map.groupBy(cards.filter((card) => !isOver(card)), ({ id, group }) => group ?? id).values()]
+  const count = drafts.length + groups.length + films.length + asking.length
   return (
     <>
       <header className="head"><h1>{count ? <>Waiting for you <small>{count}</small></> : 'Nothing’s waiting for you'}</h1></header>
       <KeepsNew />
-      {drafts.length + jobs.length > 0 && (
+      <Timers />
+      {drafts.length + groups.length + asking.length > 0 && (
         <div className="list waiting">
-          {jobs.map((its) => <CardLine key={its[0]!.id} card={its[0]!} in="home" of={its.length} />)}
+          {groups.map((its) => <CardLine key={its[0]!.id} card={its[0]!} in="home" of={its.length} />)}
           {drafts.map((thing) => <DraftLine key={thing.id} thing={thing} />)}
+          {asking.map((job) => <JobLine key={job.id} job={job} in="home" />)}
         </div>
       )}
+      {going.length > 0 && <><h2 className={count ? 'part' : 'part first'}>Going on</h2><div className="list">{going.map((job) => <JobLine key={job.id} job={job} in="home" />)}</div></>}
       {films.map((film) => <WaitingFilm key={film.id} film={film} keep={keep} />)}
       {loading && <Loading />}
-      {!loading && !things.length && !count && (
+      {!loading && !things.length && !count && !asked.length && (
         <section className="tries">
           <h2 className="part first">Try one</h2>
           <ul>{TRY.map((one) => <li key={one}><button type="button" onClick={() => void keep(one)}><Hand size={20} aria-hidden />{one}</button></li>)}</ul>
@@ -56,7 +68,7 @@ function All() {
       )}
       {things.length > 0 && (
         <>
-          <h2 className={count ? 'part' : 'part first'}>Lately</h2>
+          <h2 className={count + going.length ? 'part' : 'part first'}>Lately</h2>
           <div className="list">{things.slice(0, LATELY).map((thing) => <ThingLine key={thing.id} thing={thing} />)}</div>
         </>
       )}

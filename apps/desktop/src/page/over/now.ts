@@ -19,11 +19,15 @@ export type Line = {
 /** What they asked about something they selected, or about their screen, and what I said. `acts` are for when it was meant another way, or for picking one of two. */
 export type Answer = { is: 'answer'; asked: string; made: Made; /** The words it's about. */ of?: string | undefined; acts?: Act[] }
 
+/** Something with a life of its own: a job, a card that waits for a yes, a timer. */
+export type Says = { is: 'says'; what: ReactNode }
+
 export type Now =
   | { is: 'away' }
   /** The camera is on. `stays` after the last thing: "What's next?" The answer to that can still be read then, and asked about, and a drawing put right. */
-  | { is: 'signing'; stays: boolean; under?: Answer | Line | undefined }
+  | { is: 'signing'; stays: boolean; under?: Answer | Line | Says | undefined }
   | Answer
+  | Says
   /** The old words beside the new ones. */
   | { is: 'changes'; made: Made; asked: string; /** What they had selected, when it was about that. */ about?: Selected | undefined }
   | { is: 'writing'; words: string; /** The app whose window it's reading. */ looksAt?: string }
@@ -33,4 +37,4 @@ export type Now =
   /** The Mac has to be told once that Kakite may write. */
   | { is: 'letMe'; words: string; asks: Asks; /** It was to see their screen, and this goes on with it. */ goOn?: () => void }
   /** Only now does the shape take the keyboard. Before that, what they type is for the app underneath. */
-  | { is: 'typing'; under?: Answer | Line | undefined }
+  | { is: 'typing'; under?: Answer | Line | Says | undefined }

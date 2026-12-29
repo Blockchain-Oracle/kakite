@@ -1,0 +1,34 @@
+// What a computer or a phone can do for a job by itself. Each device says which of these it has, and the brain mixes them with everything else.
+// A new ability is one more entry here, and one function on the device that can do it. No request is named anywhere.
+import { z } from 'zod'
+
+const percent = z.number().min(0).max(100)
+const on = z.boolean()
+/** An app by the name people call it, the address of a page, or where a file is. */
+const what = z.string().trim().min(1).max(2_000)
+
+type Is = { says: string; with: z.ZodType; /** It only looks. */ looks?: boolean; /** It can lose something they haven't saved, so it needs a yes. */ asks?: boolean }
+export const ABILITIES = {
+  sound: { says: 'Change how loud their computer is. "to": exactly this loud, 0 to 100. "by": this much louder, or quieter with a minus. "off": silent, or not.', with: z.strictObject({ to: percent.optional(), by: z.number().min(-100).max(100).optional(), off: on.optional() }) },
+  softer: { says: 'Make the whole screen warmer and dimmer, for tired eyes. "how": 0 is how it always is, 100 is as soft as it gets. 45 is a good start.', with: z.strictObject({ how: percent }) },
+  dark: { says: 'Make everything dark, or light again.', with: z.strictObject({ on }) },
+  captions: { says: 'Captions for whatever plays on this computer: on or off, and how big their words are, 50 to 300. 100 is as usual.', with: z.strictObject({ on: on.optional(), size: z.number().min(50).max(300).optional() }) },
+  open: { says: 'Open something in front of them: an app by its name, a page by its https address, or a file by its path. For directions, a shop or a video, open its page. Never a page that pays, sends or signs up by being opened.', with: z.strictObject({ what }) },
+  apps: { says: 'Which apps are on this computer, which are open, and which one is in front.', with: z.strictObject({}), looks: true },
+  hide: { says: 'Hide apps, so their windows are out of the way and nothing is lost. "all_but": hide everything except these. "these": only these. Both empty shows the desktop.', with: z.strictObject({ all_but: z.array(what).max(20).optional(), these: z.array(what).max(20).optional() }) },
+  show: { says: 'Show apps again that were hidden.', with: z.strictObject({ these: z.array(what).max(20) }) },
+  quit: { says: 'Quit an app. It asks them itself about anything that isn\'t saved.', with: z.strictObject({ what }), asks: true },
+  beside: { says: 'Put two windows beside each other: the one in front of the first app on the left, and of the second one on the right.', with: z.strictObject({ left: what, right: what }) },
+  as_before: { says: 'Put the windows back where they were before "beside".', with: z.strictObject({}) },
+} as const satisfies Record<string, Is>
+export type Ability = keyof typeof ABILITIES
+export const Ability = z.enum(Object.keys(ABILITIES) as [Ability, ...Ability[]])
+/** What goes with each of them. */
+export type With<Name extends Ability> = z.infer<(typeof ABILITIES)[Name]['with']>
+export const abilityOf = (name: Ability): Is => ABILITIES[name]
+
+/** What a device says when it has done one. `undo` is the same or another ability that puts back what was there. */
+export type Did = { said: string; undo?: { does: Ability; with: Record<string, unknown> } }
+/** It couldn't, and why, in words a person can read. */
+export class Cannot extends Error {}
+export type DoesHere = Partial<Record<Ability, (what: never) => Promise<Did>>>

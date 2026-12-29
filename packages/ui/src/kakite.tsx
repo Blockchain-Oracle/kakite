@@ -2,6 +2,7 @@
 // Kakite, the same everywhere. The web, the Mac and the phone each say where you are and how to move.
 import type { Place } from '@kakite/core/places'
 import { useEffect, type ComponentType } from 'react'
+import { useDoesHere } from './data/jobs.ts'
 import { useKeepUpToDate } from './data/live.ts'
 import { useKeepPhone } from './data/phone.ts'
 import { Data } from './data/provider.tsx'
@@ -9,6 +10,7 @@ import { EnterAround } from './frame/enter.tsx'
 import { NoteAround } from './frame/note.tsx'
 import { Places } from './frame/places.tsx'
 import { ShapeAround } from './frame/shape.tsx'
+import { Rings } from './frame/timers.tsx'
 import { MovingContext, useWhere } from './frame/where.tsx'
 import { Home } from './places/home.tsx'
 import { Library } from './places/library.tsx'
@@ -43,12 +45,14 @@ function Here() {
   const { place } = useWhere()
   const { Page, title } = PLACES[place]
   useKeepUpToDate()
+  useDoesHere()
   useKeepPhone()
   useEffect(() => { document.title = `${title} · Kakite` }, [title])
   return (
     <div className="kakite">
       <Places />
       <main key={place} tabIndex={-1}><Page /></main>
+      <Rings />
     </div>
   )
 }

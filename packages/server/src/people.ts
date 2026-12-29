@@ -10,7 +10,7 @@ import { Fault, type FaultCode } from '@kakite/core/faults'
 import { USUAL_WAYS, type SomeWays, type Ways } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { askedTooOften } from './asks.ts'
-import { accounts, asks, codes, deleted, people, sessions, things } from './db/schema.ts'
+import { accounts, asks, cards, codes, deleted, jobs, people, sessions, things } from './db/schema.ts'
 import { env } from './env.ts'
 import { handOver, MAKE_PASS, USE_PASS } from './hand-over.ts'
 import { moveThings } from './things.ts'
@@ -127,9 +127,12 @@ export async function copyOf(person: string) {
   const [who] = await db().select().from(people).where(eq(people.id, person))
   if (!who) throw new Fault('who-is-this')
   const theirs = await db().select().from(things).where(and(eq(things.owner, person), eq(things.gone, false))).orderBy(asc(things.madeAt))
+  const asked = await db().select().from(jobs).where(and(eq(jobs.owner, person), eq(jobs.gone, false))).orderBy(asc(jobs.madeAt)), out = await db().select().from(cards).where(eq(cards.owner, person)).orderBy(asc(cards.madeAt))
   return {
     you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, since: who.createdAt, ways: { ...USUAL_WAYS, ...who.ways } },
     things: theirs.map(({ kind, words, body, madeAt, changedAt }) => ({ kind, words, ...body, madeAt, changedAt })),
+    asked: asked.map(({ asked: words, steps, shows, madeAt }) => ({ asked: words, done: steps.map(({ says, app, stands, link }) => ({ says, app, stands, link })), said: shows.says, madeAt })),
+    sent: out.map(({ to, about, words, app, stands, link, madeAt, stoodAt }) => ({ to, about, words, app, stands, link, madeAt, stoodAt })),
   }
 }
 
