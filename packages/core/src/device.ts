@@ -83,7 +83,18 @@ export type Device = {
   /** Other apps' boxes and buttons. Only a computer lets anybody do that. */
   presses?: Presses & { /** They said yes on this computer. */ isHere: () => void }
   /** A file that was made for them, handed to this computer. `shown`: it does something by itself when it's opened, so it's only shown where it lies. Elsewhere it's saved and given on the way a browser does that. */
-  files?: { open: (file: InHand) => Promise<'opened' | 'shown'>; print: (file: InHand) => Promise<void>; share: (file: InHand) => Promise<void> }
+  files?: {
+    open: (file: InHand) => Promise<'opened' | 'shown'>
+    /** `opened`: they changed it, and only its own app can put that on paper. */
+    print: (file: InHand) => Promise<'printed' | 'opened'>
+    share: (file: InHand) => Promise<void>
+    /** What became of the one they opened from here. `gone`: it doesn't lie there any more, so nobody knows what they changed. */
+    now: (id: string) => Promise<'same' | 'changed' | 'gone'>
+    /** What they changed, and how it looks. */
+    theirs: (id: string) => Promise<{ bytes: ArrayBuffer; picture?: ArrayBuffer } | null>
+    /** That's a version of its own by now, and the one on their computer belongs to it. */
+    became: (id: string, its: string) => Promise<void>
+  }
   /** Puts a picture where this computer keeps them. Elsewhere it's a download. */
   savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** The key was pressed while they were in here. */

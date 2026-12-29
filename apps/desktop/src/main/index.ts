@@ -2,7 +2,7 @@
 import { app, ipcMain, shell, ShareMenu } from 'electron'
 import type { Asked, Where } from '../contract.ts'
 import { doHere, ITS_NAME } from './does.ts'
-import { openFile, printFile, shareFile } from './files.ts'
+import { fileBecame, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
 import { keep, kept } from './kept.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
@@ -147,6 +147,9 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   openFile,
   printFile,
   shareFile,
+  fileNow,
+  theirFile,
+  fileBecame,
   presses: (name, with_) => (presses[name] as (...with_: unknown[]) => unknown)(...with_),
   isHere,
   whatsNew,

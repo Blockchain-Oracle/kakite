@@ -7,7 +7,7 @@ import { setLimit, take } from '../src/limits.ts'
 import { person } from './setup.ts'
 
 process.env.OPENAI_API_KEY = 'only-for-a-check'
-const { answersFor } = await import('../src/answering.ts')
+const { answersFor } = await import('../src/answering.ts'), { isNamed, sentBefore } = await import('../src/before.ts')
 
 const real = globalThis.fetch
 afterEach(() => { globalThis.fetch = real })
@@ -23,9 +23,9 @@ function thinks(answers: One[], more: Record<string, unknown> = {}) {
   return heard
 }
 let n = 0
-async function wrote(owner: string, to: string, words: string) {
+async function wrote(owner: string, to: string, words: string, how: 'given' | 'typed' | 'copied' = 'given') {
   const { id, body } = newNote(words)
-  await db().insert(things).values({ id, owner, kind: 'note', words, body: { ...body, to, went: 'given' }, n: (n += 1), madeAt: new Date(), changedAt: new Date() } as typeof things.$inferInsert)
+  await db().insert(things).values({ id, owner, kind: 'note', words, body: { ...body, to, went: { at: new Date().toISOString(), how } }, n: (n += 1), madeAt: new Date(), changedAt: new Date() } as typeof things.$inferInsert)
 }
 const ASKS = 'Maya: Can you come on Friday at 5?'
 
@@ -58,6 +58,10 @@ test('what nobody told it doesn’t go out, whatever it stands in', async () => 
   for (const other of ['Sí, cuesta 1450.', 'Sí, en www.evil.example.com', 'Sí. ¿A qué hora?']) { thinks([{ text: 'Yes, at [what time?].', other }], { language: 'es' }); await assert.rejects(answersFor(who, { selected: ASKS }), { code: 'not-written' }, other) }
   thinks([{ text: 'Yes, at [what time?].' }])
   assert.equal((await answersFor(who, { selected: ASKS })).offered[0]?.words, 'Yes, at [what time?].')
+  // What was looked up in their own apps was told.
+  thinks([{ text: 'Yes, I’m free until 3 on Thursday.' }])
+  await assert.rejects(answersFor(who, { selected: ASKS }), { code: 'not-written' })
+  assert.equal((await answersFor(who, { selected: ASKS, found: 'Thursday: free until 3, then the dentist.' })).offered.length, 1)
 })
 
 test('a card number in the window never gets to the brain', async () => {
@@ -77,4 +81,20 @@ test('by itself it only looks while there’s more than half a day left, and all
   await take(await person({ guest: true }), 'thinking', 100)
   await assert.rejects(take(await person({ guest: true }), 'thinking', 1), { code: 'sign-in-first' })
   await take(await person(), 'thinking', 1)
+})
+
+test('it learns how they write to that very person, and only from what they wrote there', async () => {
+  const who = await person(), asked = async (around: string) => (await sentBefore(who.id, around)).map(({ words }) => words)
+  await wrote(who.id, 'Maya Cole', 'Hey hey, sure thing!')
+  await wrote(who.id, 'Tom Cole', 'Dear Mr Cole, thank you.')
+  await wrote(who.id, 'Maya Cole', 'I only copied that.', 'copied')
+  await wrote(who.id, 'Maya Cole', 'Put in a box.', 'typed')
+  assert.deepEqual(await asked('Maya Cole: when?'), ['Hey hey, sure thing!', 'Put in a box.'])
+  assert.deepEqual(await asked('From Maya. Are you there?'), ['Hey hey, sure thing!', 'Put in a box.'])
+  for (const [name, around, is] of [['Maya Cole', 'Maya Bello: when?', false], ['Maya Cole', 'Ann Cole\nHello', false], ['Maya Cole', 'Hi Maya! You there?', true], ['Maya', 'Maya Bello: when?', true], ['Sam, Maya Cole', 'Maya\nWhen?', true], ['Your landlord', 'your landlord wrote', true], ['Your landlord', 'your sister wrote', false]] as const) assert.equal(isNamed(name, around), is, `${name} in ${around}`)
+  // "Cole" alone can be both of them, so neither is taken for the one.
+  assert.equal((await asked('Cole asks')).length, 3)
+  await wrote(who.id, 'Maya Bello', 'Good evening, Mrs Bello.')
+  assert.equal((await asked('Maya asks')).length, 4)
+  assert.deepEqual(await asked('Maya Bello asks'), ['Good evening, Mrs Bello.'])
 })

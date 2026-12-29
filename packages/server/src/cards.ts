@@ -2,8 +2,8 @@
 // Every change here first holds the person's own row, like every change to their notes. So the yes, "Take it back" and the sending come one after the other, and only one of them can have it.
 import { createHash } from 'node:crypto'
 import { Fault } from '@kakite/core/faults'
-import { gapsIn, isOld, LEAVES_AFTER_MS, type AnAnswer, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
-import { and, eq, lt, lte, sql } from 'drizzle-orm'
+import { gapsIn, isOld, LEAVES_AFTER_MS, UNDROP_WITHIN_MS, type AnAnswer, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
+import { and, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { v7 as newId } from 'uuid'
 import { db, type Tx } from './db/index.ts'
@@ -37,11 +37,12 @@ const WAITS: Stands[] = ['waiting', 'not-sent']
 const withThis = ({ answers, words: was }: Row, words: string) => (answers.some((one) => one.words === words) ? answers : answers.map((one) => (one.words === was ? { ...one, words } : one)))
 
 export function asCard(row: Row, now = Date.now()): Card {
-  const { id, n, group, does, app, account, to, about, more, words, place, print, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
+  const { id, n, group, does, app, account, to, about, more, words, place, print, draft, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
   return {
     id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
     ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: true }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
     ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),
+    ...(draft?.id && (draft.isTheirs || (WAITS.includes(stands) && draft.of === print)) && { draft: { ...(draft.link && { link: draft.link }), ...(draft.isTheirs && { isTheirs: true }) } }),
     ...(stands === 'counting' && leavesAt && { leavesIn: Math.max(0, leavesAt.getTime() - now) }), ...(stands === 'sending' && { sendingFor: now - stoodAt.getTime() }),
   }
 }
@@ -133,7 +134,7 @@ export const cardsOf = (person: string) => ({
 
 type Ends = { stands: 'sent' | 'not-sent' | 'unsure'; why?: string; link?: string }
 
-const leaving = ({ id, tries, owner, to, about, words, account, place }: Row): Leaving => ({ id: `${id}-${tries}`, owner, to, about, words, account, place })
+const leaving = ({ id, tries, owner, to, about, words, account, place, print, draft }: Row): Leaving => ({ id: `${id}-${tries}`, owner, to, about, words, account, place, print, draft })
 
 /** Whoever's it is by now: a guest may have signed in while it was on its way. Nothing happens when they deleted everything. `not` is who had it a moment ago, and doesn't any more. */
 async function itsTurn<T>(id: string, work: (turn: Turn) => Promise<T>, not?: string): Promise<T | undefined> {
@@ -179,6 +180,11 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
   if (row.way === HERE) return byTheirComputer(row, givesUpAfter)
   const way = ways[row.way]
   if (!way) return settle(row, { stands: 'not-sent', why: 'I can’t reach that app any more.' })
+  if (row.draft?.id && way.drafts) {
+    const found = await Promise.race([way.drafts.changed(leaving(row)).catch(() => undefined), wait(LOOKS_FOR_MS, undefined)])
+    // Said once. After that the yes is for the one on the card.
+    if (found) { await db().update(cards).set({ draft: found.draft }).where(eq(cards.id, id)); return settle(row, { stands: 'not-sent', why: found.why }) }
+  }
   const answer = Promise.resolve().then(() => way.go(leaving(row))).then((found): Ends => ({ stands: 'sent', ...found }), (error): Ends | undefined => (error instanceof SaidNo ? { stands: 'not-sent', why: error.message } : undefined))
   const enough = new AbortController()
   const said = await Promise.race([answer, wait(givesUpAfter, undefined, { signal: enough.signal }).catch(() => undefined)])
@@ -186,6 +192,38 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
   await settle(row, said ?? (await lookFor(row, ways)))
   // It may still answer. Then nobody has to guess any more.
   if (!said) void answer.then((late) => (late?.stands === 'sent' ? settle(row, late) : undefined)).catch(() => {})
+}
+
+/* ---------- in the app's own drafts, while it waits ---------- */
+
+/** They may still be picking another answer, or change a word. */
+const RESTS_FOR_MS = 4_000
+/** Not longer than this holds up what they said yes to. */
+const LOOKS_FOR_MS = 5_000
+/** One of them at a time, and so often before it's left at that. */
+const AT_IT_FOR_MS = 90_000, MOST_TRIES = 3, MOST_DRAFTS = 5
+const waitsLong = (ms: number, since: typeof cards.changedAt | typeof cards.stoodAt) => sql`${since} < now() - ${ms} * interval '1 millisecond'`
+/** It lies there and shouldn't, or the other way round. */
+const isDue = and(
+  eq(cards.way, 'app'), eq(cards.does, 'Send'), sql`coalesce(${cards.draft} ->> 'none', '') <> 'true' and coalesce((${cards.draft} ->> 'tries')::int, 0) < ${MOST_TRIES} and coalesce((${cards.draft} ->> 'until')::timestamptz, now()) <= now()`,
+  or(
+    and(inArray(cards.stands, WAITS), waitsLong(RESTS_FOR_MS, cards.changedAt), waitsLong(RESTS_FOR_MS, cards.stoodAt), sql`${cards.draft} ->> 'of' is distinct from ${cards.print}`),
+    and(eq(cards.stands, 'sent'), sql`${cards.draft} ? 'id'`), and(eq(cards.stands, 'gone'), waitsLong(UNDROP_WITHIN_MS, cards.stoodAt), sql`${cards.draft} ? 'id'`),
+  ),
+)
+async function keepOne(id: string, ways: Ways) {
+  const until = new Date(Date.now() + AT_IT_FOR_MS).toISOString()
+  const [row] = await db().update(cards).set({ draft: sql`coalesce(${cards.draft}, '{}'::jsonb) || jsonb_build_object('until', ${until}::text, 'tries', coalesce((${cards.draft} ->> 'tries')::int, 0) + 1)` }).where(and(eq(cards.id, id), isDue)).returning()
+  const way = row && ways[row.way]?.drafts
+  if (!row || !way) return
+  const now = await way.keep(leaving(row), WAITS.includes(row.stands)).catch(() => undefined)
+  // Nobody knows what came of it. `tries` says how often it's tried, with a while between.
+  if (now !== undefined) await itsTurn(id, async ({ write }) => { await write(id, { draft: now }) })
+}
+/** Each by itself, beside everything else: an app that takes long holds nobody up. */
+export async function keepDrafts(ways: Ways = WAYS_OUT) {
+  const due = await db().select({ id: cards.id }).from(cards).where(isDue).orderBy(cards.changedAt).limit(MOST_DRAFTS)
+  await Promise.all(due.map(({ id }) => keepOne(id, ways).catch((error) => console.error('couldn’t keep a draft', error?.code))))
 }
 
 /** On their way right now. A program that's told to stop waits for these first. */

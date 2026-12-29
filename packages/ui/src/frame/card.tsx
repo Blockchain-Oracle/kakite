@@ -43,7 +43,7 @@ export function standsLine(card: MyCard, now = Date.now()) {
   if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}. ${why ?? `${app} didn’t take it.`}`
   if (stands === 'unsure') return `I’m not sure it ${isSent ? 'went' : 'worked'}`
   if (stands === 'left') return `Nobody knows if it ${isSent ? 'went' : 'worked'}`
-  return `Not ${isSent ? 'sent' : 'done'} yet`
+  return `Not ${isSent ? 'sent' : 'done'} yet${card.draft && !card.draft.isTheirs ? `. Saved in your ${app} drafts` : ''}`
 }
 /** In an app without a connection nobody gives us a receipt. So it says what was seen in that window, and never "sent". */
 function standsThere({ stands, to, app = 'that app', does, stoodAt, why }: MyCard) {
@@ -193,6 +193,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
           : <textarea className="exact" aria-label="Change it" value={changing} ref={typeHere} onChange={(typed) => setChanging(typed.target.value)} onKeyDown={(press) => { if (press.key === 'Escape') { press.preventDefault(); setChanging(undefined) } if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) void keep() }} />}
         {more && <More more={more} />}
         {saw.isOther && waits && <p className="soft">{changing === undefined ? 'This changed a moment ago. It’s the new one.' : 'It changed somewhere else meanwhile. Your words are still here.'}</p>}
+        {card.draft && (isAsked || stands === 'sent') && <p className="soft">{card.draft.isTheirs ? `You changed the draft in ${app}, so it’s still there.` : `It’s in your ${app} drafts too.`}{isWeb(card.draft.link) && <> <a className="link" href={card.draft.link} target="_blank" rel="noreferrer">Look at it</a></>}</p>}
         {isAsked && isElsewhere && <p className="soft">This one is waiting on your computer. It’s pressed there, so be at it.</p>}
         {isAsked && old && <p className="soft">You wrote this {onDay(card.changedAt)}. Still {isSend(card) ? 'send' : 'do'} it?</p>}
         {stands === 'not-sent' && changing === undefined && <SaysSo><b>{standsLine(card)}</b></SaysSo>}

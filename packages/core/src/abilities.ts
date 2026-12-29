@@ -9,6 +9,8 @@ const percent = z.number().min(0).max(100)
 const on = z.boolean()
 /** An app by the name people call it, the address of a page, or where a file is. */
 const what = z.string().trim().min(1).max(2_000)
+/** Undo says exactly which time it means. */
+const which = z.string().max(80).optional().describe('Leave it out')
 
 type Is = { says: string; with: z.ZodType; /** It only looks. */ looks?: boolean; /** It can lose something they haven't saved, so it needs a yes. */ asks?: boolean; /** What it says has words in it that others wrote. */ reads?: boolean; /** It takes this long at the most, when that's more than a moment. */ takes?: number }
 export const ABILITIES = {
@@ -16,7 +18,7 @@ export const ABILITIES = {
   softer: { says: 'Make the whole screen warmer and dimmer, for tired eyes. "how": 0 is how it always is, 100 is as soft as it gets. 45 is a good start.', with: z.strictObject({ how: percent }) },
   dark: { says: 'Make everything dark, or light again.', with: z.strictObject({ on }) },
   captions: { says: 'Captions for whatever plays on this computer: on or off, and how big their words are, 50 to 300. 100 is as usual.', with: z.strictObject({ on: on.optional(), size: z.number().min(50).max(300).optional() }) },
-  open: { says: 'Open something in front of them: an app by its name, a page by its https address, or a file by its path. For directions, a shop or a video, open its page. Never a page that pays, sends or signs up by being opened.', with: z.strictObject({ what }) },
+  open: { says: 'Open something in front of them: an app by its name, a page by its https address, or a file by its path. For directions, a shop or a video, open its page. Never a page that pays, sends or signs up by being opened. "in": a browser by its name, only when they named one. Without it, a page opens in the one they’re using.', with: z.strictObject({ what, in: z.string().trim().min(1).max(80).optional() }) },
   apps: { says: 'Which apps are on this computer, which are open, and which one is in front.', with: z.strictObject({}), looks: true },
   hide: { says: 'Hide apps, so their windows are out of the way and nothing is lost. "all_but": hide everything except these. "these": only these. Both empty shows the desktop.', with: z.strictObject({ all_but: z.array(what).max(20).optional(), these: z.array(what).max(20).optional() }) },
   show: { says: 'Show apps again that were hidden.', with: z.strictObject({ these: z.array(what).max(20) }) },
@@ -28,13 +30,13 @@ export const ABILITIES = {
     with: z.strictObject({ app: what.optional(), goal: z.string().trim().min(1).max(2_000), find: z.array(z.string().trim().min(1).max(200)).max(MOST_FIND).optional(), writes: z.array(z.strictObject({ what: z.string().trim().min(1).max(80), words: z.string().trim().min(1).max(MOST_WRITTEN) })).max(MOST_WRITES).optional(), others: z.boolean() }),
     reads: true, takes: 120_000,
   },
-  as_before: { says: 'Put the windows back where they were before "beside".', with: z.strictObject({}) },
+  as_before: { says: 'Put the windows back where they were before the last "beside".', with: z.strictObject({ which }) },
   page: {
     says: `Write a whole page into the document that's open in front of them, where the cursor is: a letter, an invitation, notes, a plan. It only adds, and writes over nothing. "page": all of it in Markdown, with real headings, lists and tables where they help. What they didn't tell you stays open in there, like "[the time]", and you name it in your answer. "here": only when you were told that they've moved away. Then they're asked to click where it goes.
 No document is open: when one of their connected apps makes documents from a whole text, use that, and open it for them. Otherwise open an app that writes documents with "use", until a new, empty document is there with the cursor in it. Then the page goes in there.`,
     with: z.strictObject({ page: z.string().trim().min(1).max(MOST_ON_A_PAGE), here: z.boolean().optional() }),
   },
-  page_out: { says: 'Take the page out again that you wrote last with "page", as long as nothing in there was changed since. Also before you write it anew: "shorter", "add Sam".', with: z.strictObject({}) },
+  page_out: { says: 'Take the page out again that you wrote last with "page", as long as nothing in there was changed since. Also before you write it anew: "shorter", "add Sam".', with: z.strictObject({ which }) },
 } as const satisfies Record<string, Is>
 export type Ability = keyof typeof ABILITIES
 export const Ability = z.enum(Object.keys(ABILITIES) as [Ability, ...Ability[]])

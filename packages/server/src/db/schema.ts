@@ -4,6 +4,7 @@ import type { Ability } from '@kakite/core/abilities'
 import type { JobStands, Job, Step } from '@kakite/core/jobs'
 import type { SomeWays } from '@kakite/core/ways'
 import { sql } from 'drizzle-orm'
+import type { Draft } from '../drafts.ts'
 import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 const when = (name: string) => timestamp(name, { withTimezone: true })
@@ -118,6 +119,8 @@ export const cards = pgTable('cards', {
   /** Where exactly it goes, in that app's own names. Nobody reads it, and it's in `print` too. */
   place: jsonb('place').$type<Record<string, unknown>>().notNull().default({}),
   print: text('print').notNull(),
+  /** The same letter in that app's own drafts: `drafts.ts`. Only for them, so it's not in `print`. */
+  draft: jsonb('draft').$type<Draft>(),
   stands: text('stands').$type<Stands>().notNull().default('waiting'),
   /** How often it was let out. An answer that comes late is for the try it belongs to. */
   tries: integer('tries').notNull().default(0),
@@ -127,7 +130,7 @@ export const cards = pgTable('cards', {
   madeAt: now('made_at'),
   changedAt: now('changed_at'),
   stoodAt: now('stood_at'),
-}, (t) => [uniqueIndex('cards_owner_n').on(t.owner, t.n), index('cards_going').on(t.stands).where(sql`${t.stands} in ('counting', 'sending')`)])
+}, (t) => [uniqueIndex('cards_owner_n').on(t.owner, t.n), index('cards_going').on(t.stands).where(sql`${t.stands} in ('counting', 'sending')`), index('cards_drafts').on(t.changedAt).where(sql`${t.way} = 'app' and ${t.does} = 'Send' and (${t.stands} in ('waiting', 'not-sent') or ${t.draft} is not null)`)])
 
 /** What somebody asked for, how far it is, and what came of it. `heard` is all it knows about it, so whoever picks it up next can go on from here. */
 export const jobs = pgTable('jobs', {

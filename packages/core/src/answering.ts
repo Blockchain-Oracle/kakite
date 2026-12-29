@@ -10,6 +10,8 @@ import { MOST_TO_WRITE } from './writing.ts'
 export const MOST_ANSWERS = 3
 /** An answer's name, to pick it by. */
 export const MOST_SAYS = 60
+/** What was looked up for it. */
+export const MOST_FOUND = 4_000
 
 /** They gave it, or it stands in the window in front of them. */
 export const ToAnswer = z.strictObject({
@@ -19,6 +21,8 @@ export const ToAnswer = z.strictObject({
   to: z.string().trim().min(1).max(MOST_NAME).optional(),
   /** Nobody asked for it, so it only speaks up when there's really something to answer. */
   byItself: z.boolean().optional(),
+  /** What Kakite found in their own apps, so it needn't stay open: when they're free. */
+  found: z.string().trim().min(1).max(MOST_FOUND).optional(),
   app: z.string().trim().max(80).optional(),
 }).refine(({ sees, selected }) => sees !== undefined || selected !== undefined)
 export type ToAnswer = z.infer<typeof ToAnswer>

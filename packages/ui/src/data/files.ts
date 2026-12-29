@@ -1,7 +1,8 @@
 // The files Kakite made for them, in their own hands: opened, saved, printed, or given to another app on this device.
 import { addressOf, canPrint, fileNameOf, isPicture, typeOf, type MadeFile, type PartOfAFile, type ToFiles } from '@kakite/core/files'
 import { asFault, Fault } from '@kakite/core/faults'
-import { useQueryClient } from '@tanstack/react-query'
+import { newJob } from '@kakite/core/jobs'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ask, take } from './ask.ts'
 import { canGiveToApps, giveToApps, type Gave } from './give-out.ts'
 import { useMe } from './me.ts'
@@ -60,16 +61,39 @@ export async function giveFile(file: MadeFile): Promise<Gave> {
 export const opensHere = () => Boolean(device().files)
 export const openFile = async (file: MadeFile) => device().files!.open(await inHand(file))
 
+/* ---------- what they changed themselves ---------- */
+
+/** Of the one on this computer. Looked at again whenever they come back to Kakite. */
+export function useItsNow({ id }: MadeFile) {
+  const { files } = device()
+  return useQuery({ queryKey: ['file-now', id], queryFn: () => files!.now(id), enabled: Boolean(files), networkMode: 'always', staleTime: 0, refetchOnWindowFocus: 'always' }).data
+}
+const TAKES_MS = 55_000
+/** Something about this file is asked for. When they changed it in its own app, that's the one they mean: it comes here first, as a new version, and nothing they did gets lost. */
+export async function asTheyHaveIt(client: QueryClient, id: string, person: string): Promise<string> {
+  const { files } = device(), theirs = await files?.theirs(id)
+  if (!files || !theirs) return id
+  const its = newJob(), all = new FormData()
+  all.set('whole', new Blob([theirs.bytes]))
+  if (theirs.picture) all.set('picture', new Blob([theirs.picture]))
+  const { files: news } = await ask<{ files: MadeFile[] }>(`${addressOf(id)}?as=${its}`, { method: 'PUT', as: person, file: all, within: TAKES_MS })
+  putNews(client, person, { files: news })
+  await files.became(id, its)
+  return its
+}
+
 /* ---------- on paper ---------- */
 
 const PAPER_STAYS_MS = 120_000
-export async function printFile(file: MadeFile): Promise<void> {
+/** `opened`: they changed it, so its own app puts it on paper. */
+export async function printFile(file: MadeFile): Promise<'printed' | 'opened'> {
   const part = file.prints ? 'print' : 'whole', { files } = device()
   if (files) return files.print(await inHand(file, part))
   const address = URL.createObjectURL(new Blob([await bytesOf(file, part)], { type: typeOf(part === 'print' ? 'pdf' : file.kind) }))
   // The printer's own window looks at it for as long as it's open, and nobody says when that is.
   setTimeout(() => URL.revokeObjectURL(address), PAPER_STAYS_MS)
   if (!(await fromFrame(address, isPicture(file.kind)))) window.open(address, '_blank', 'noopener')
+  return 'printed'
 }
 /** From a page nobody sees. Where the browser doesn't let us, it opens beside this one, and they print it there. */
 async function fromFrame(address: string, isPic: boolean) {

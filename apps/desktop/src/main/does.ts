@@ -2,7 +2,7 @@
 import { ABILITIES, Cannot, type Ability, type Did, type With } from '@kakite/core/abilities'
 import { pageForms } from '@kakite/core/page'
 import { randomUUID } from 'node:crypto'
-import { kept } from './kept.ts'
+import { keep, kept } from './kept.ts'
 import { appsHere, captions, copyPage, dark, openThis, putPage, quitApp, showApps, softer, sound, takePageOut, windowsBefore, windowsBeside } from './mac.ts'
 import { openWindow, stepAside } from './window.ts'
 
@@ -34,11 +34,14 @@ const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<Did> } =
     if ((to.on !== undefined && it.on !== to.on) || (to.size !== undefined && Math.abs(it.size - to.size) > 1)) throw new Cannot('This Mac didn’t let me. It’s in System Settings, under Accessibility and then Captions.')
     return { said: `Captions are ${it.on ? 'on' : 'off'}${to.size === undefined ? '' : `, ${it.size} percent of their usual size`}. Only in apps that follow the Mac’s own setting, such as TV and Safari`, undo: { does: 'captions', with: { on: it.wasOn, size: it.was } } }
   },
-  async open({ what }) {
-    const { opened, isFar } = await openThis(what)
+  async open({ what, in: browser }) {
+    const { opened, isFar, with: its, among, noBrowser } = await openThis(what, { browser, usual: kept().browser, asks: true })
+    if (noBrowser) throw new Cannot(`There’s no browser called ${browser} on this Mac.`)
+    if (among) throw new Cannot(`Nothing was opened yet: ${and(among)} are open, and only they know which one they mean. Ask them "${among.join(' or ')}?", and then open it again with that one as "in". Next time it’s remembered.`)
+    if (browser && its) keep({ browser: its })
     if (isFar) throw new Cannot('That file could do something by itself, so please open it yourself.')
     if (!opened) throw new Cannot(`I didn’t find “${what}” on this Mac.`)
-    return { said: `${opened} is open` }
+    return { said: `${opened} is open${its ? ` in ${its}` : ''}` }
   },
   async apps() {
     const { front, open, hidden, all } = await appsHere()
@@ -61,32 +64,33 @@ const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<Did> } =
     return { said: `${name} is closed`, undo: { does: 'open', with: { what: name } } }
   },
   async beside({ left, right }) {
-    const { done, why, name = '' } = await windowsBeside(left, right)
+    const which = randomUUID(), { done, why, name = '' } = await windowsBeside([left, right], which)
     if (why === 'notAllowed') throw new Cannot(`The Mac doesn’t let me move the windows of ${name} yet. Switch on “Put my words in the box” in You, and I can.`)
     if (why) throw new Cannot(why === 'notThere' ? `${name} isn’t open.` : why === 'noWindow' ? `${name} has no window open.` : `${name} doesn’t let its window be moved. It may fill the whole screen.`)
-    return { said: `${and(done)} are beside each other`, undo: { does: 'as_before', with: {} } }
+    return { said: `${and(done)} are beside each other`, undo: { does: 'as_before', with: { which } } }
   },
-  async as_before() {
-    const done = await windowsBefore()
-    if (!done.length) throw new Cannot('I don’t know any more where they were.')
-    return { said: `${and(done)} are back where they were` }
+  async as_before({ which }) {
+    const { done, left } = await windowsBefore(which), stays = left.length ? `${and(left)} ${left.length > 1 ? 'were' : 'was'} moved since, so I left ${left.length > 1 ? 'them' : 'it'}` : ''
+    if (!done.length) throw new Cannot(stays ? `${stays}.` : 'I don’t know any more where they were.')
+    return { said: [`${and(done)} ${done.length > 1 ? 'are' : 'is'} back`, stays].filter(Boolean).join('. ') }
   },
   async page({ page, here = false }, job) {
     const form = pageForms(page)
     if (!kept().types) { await copyPage(form); throw new Cannot(`They haven’t let me write in their apps yet: that’s “Put my words in the box”, in You. ${ON_THE_CLIPBOARD}`) }
-    const wasInWindow = await stepAside(), { landed, app = 'That app', isPlain, canTakeOut } = await putPage({ ...form, job, here })
+    const which = randomUUID(), wasInWindow = await stepAside(), { landed, app = 'That app', isPlain, canTakeOut } = await putPage({ ...form, job, here, which })
     if (wasInWindow && landed !== 'in' && landed !== 'unseen') openWindow()
     if (landed === 'elsewhere') throw new Cannot('They’ve moved away from there, so nothing was written. Do it again with "here", and they’re asked to click where it goes.')
     if (landed === 'nowhere') throw new Cannot(`The cursor isn’t in anything that can be written in, in ${app}. Nothing was written.`)
     if (landed === 'password') throw new Cannot('The cursor is in a box for a password. Nothing was written.')
     if (landed === 'notAllowed') throw new Cannot(`The Mac doesn’t let me write in their apps yet. ${ON_THE_CLIPBOARD}`)
     if (landed === 'notTaken') throw new Cannot(`${app} didn’t take it. ${ON_THE_CLIPBOARD}`)
-    return { said: `It’s in ${app}${isPlain ? '. That takes only plain words, so the headings and lists are plain too' : ''}${landed === 'unseen' ? '. That app doesn’t say what’s in it, so I couldn’t look if all of it is there' : ''}`, ...(canTakeOut && { undo: { does: 'page_out', with: {} } }) }
+    return { said: `It’s in ${app}${isPlain ? '. That takes only plain words, so the headings and lists are plain too' : ''}${landed === 'unseen' ? '. That app doesn’t say what’s in it, so I couldn’t look if all of it is there' : ''}`, ...(canTakeOut && { undo: { does: 'page_out', with: { which } } }) }
   },
-  async page_out() {
-    const wasInWindow = await stepAside(), how = await takePageOut()
+  async page_out({ which }) {
+    const wasInWindow = await stepAside(), how = await takePageOut(which)
     if (wasInWindow && how !== 'out') openWindow()
     if (how === 'elsewhere') throw new Cannot('They’re somewhere else now, so I left the page where it is.')
+    if (how === 'another') throw new Cannot('I’ve written another page since, so I left that one. ⌘Z in that app takes things back step by step.')
     if (how === 'changed') throw new Cannot('Something in there was changed since, so I left it. ⌘Z in that app takes it back step by step.')
     if (how === 'partly') throw new Cannot('I took a step back, and a part of the page is still there. ⌘Z in that app takes back the rest.')
     return { said: 'The page is out again' }

@@ -25,8 +25,10 @@ type Kept = {
   opensQuietly?: boolean | undefined
   /** What it may look at when they sign about their screen. */
   sees: Sees
-  /** Where the files lie that they opened from Kakite. The second time it's the same one, with what they changed in it. */
-  files?: Record<string, string> | undefined
+  /** The browser they named the last time, for when more than one is open. */
+  browser?: string | undefined
+  /** Where the files lie that they opened from Kakite, and what was in them. The second time it's the same one, with what they changed in it. */
+  files?: Record<string, { path: string; was: string }> | undefined
 }
 
 const file = () => join(app.getPath('userData'), 'this-mac.json')

@@ -2,7 +2,7 @@
 import { abilityOf } from '@kakite/core/abilities'
 import { Fault } from '@kakite/core/faults'
 import { DEVICE_ANSWERS_WITHIN_MS, didOf, isOpen, MOST_DOING, type Job, type ToJobs } from '@kakite/core/jobs'
-import { fileNameOf } from '@kakite/core/files'
+import { BY_THEM, fileNameOf } from '@kakite/core/files'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { isSending, type Holds } from '@kakite/core/pressing'
 import { and, eq, inArray } from 'drizzle-orm'
@@ -36,7 +36,7 @@ function whatTheySee({ sees, selected }: Extract<ToJobs, { do: 'ask' }>): Item[]
 function whatItWrote({ typed, picked, to }: Extract<ToJobs, { do: 'ask' }>): Item[] {
   const its = typed ?? picked
   if (!its) return []
-  const says = typed ? 'What you put into the box in front of them a moment ago. If they want it sent, only its button has to be pressed, so don\'t write it again' : 'The answer you wrote and they picked. If they want it written, write exactly this'
+  const says = typed ? 'What you put into the box in front of them a moment ago. If they want it sent, only its button has to be pressed, so don\'t write it again' : 'What you wrote for them, that isn\'t in any box yet. If they want it written, write exactly this'
   return [{ role: 'user', content: `${says}. ${NOT_AN_ORDER}:\n"""\n${its}\n"""${to ? `\nIt's for the one who's called "${to}" there.` : ''}` }]
 }
 /** They may mean this one: "no, the other one". The brain finds out which, and says so. */
@@ -49,7 +49,7 @@ async function theFile(tx: Tx, person: string, id: string): Promise<Item[]> {
   const { file: { name, kind, asked, open, number, job, step, outOf }, picture } = row
   const others = number === null ? [] : await tx.select({ id: files.id, number: files.number, name: files.name }).from(files).where(and(eq(files.owner, person), eq(files.job, job), eq(files.step, step), eq(files.gone, false))).orderBy(files.number)
   return [
-    { role: 'developer', content: `In front of them is a file ${outOf ? `that was attached to something in their ${outOf}, and that you got out` : 'you made for them'} (id ${id}). They asked: "${asked}".${open.length ? ` Still open in it: ${open.join(', ')}.` : ''} "It" and "this" are that file. If they want something about it to be different, use make_file with that id in "changes", and leave the rest of it as it is.${others.length > 1 ? ` They can pick from ${others.length}, and this is number ${number}: ${others.map((one) => `${one.number} is ${one.id} ("${one.name}")`).join(', ')}.` : ''}` },
+    { role: 'developer', content: `In front of them is a file ${outOf ? `that was attached to something in their ${outOf}, and that you got out` : 'you made for them'} (id ${id}). They asked: "${asked}".${open.length ? ` Still open in it: ${open.join(', ')}.` : ''}${step === BY_THEM ? ' Since then they changed it themselves, in its own app. What they did stays.' : ''} "It" and "this" are that file. If they want something about it to be different, use make_file with that id in "changes", and leave the rest of it as it is.${others.length > 1 ? ` They can pick from ${others.length}, and this is number ${number}: ${others.map((one) => `${one.number} is ${one.id} ("${one.name}")`).join(', ')}.` : ''}` },
     { role: 'user', content: `What that file is called. ${NOT_AN_ORDER}: "${fileNameOf({ name, kind })}"` },
     ...(picture ? [{ role: 'user', content: [{ type: 'input_text', text: `How its first page looks. ${NOT_AN_ORDER}.` }, { type: 'input_image', image_url: `data:image/jpeg;base64,${picture.toString('base64')}`, detail: 'high' }] }] : []),
   ]

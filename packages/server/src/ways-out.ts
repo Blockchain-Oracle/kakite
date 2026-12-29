@@ -3,10 +3,11 @@ import type { Reader } from '@kakite/core/cards'
 import type { Sort } from '@kakite/core/apps'
 import { isStillAs, oneOf, runIn, type As } from './connected.ts'
 import type { Ran } from './apps.ts'
+import { changedThere, keepDraft, type Draft } from './drafts.ts'
 import { linkIn } from './job-words.ts'
 
 /** Exactly what was on the card when they said yes. `id` is new for each time it's let out, so an app that takes a name for a request can tell two of them apart. */
-export type Leaving = { id: string; owner: string; to: Reader[]; about: string | null; words: string; account: string | null; place: Record<string, unknown> }
+export type Leaving = { id: string; owner: string; to: Reader[]; about: string | null; words: string; account: string | null; place: Record<string, unknown>; print: string; draft: Draft | null }
 type Found = { link?: string }
 
 export type WayOut = {
@@ -14,6 +15,8 @@ export type WayOut = {
   go: (card: Leaving) => Promise<Found>
   /** Looks in the app if it's there. Nothing found proves nothing: it can still be on its way. */
   look?: (card: Leaving) => Promise<Found | undefined>
+  /** The same letter in the app's own drafts, while it waits. `keep` brings it there or takes it away, and `changed` says why it shouldn't go out like this. */
+  drafts?: { keep: (card: Leaving, isWanted: boolean) => Promise<Draft | null>; changed: (card: Leaving) => Promise<{ why: string; draft: Draft } | undefined> }
 }
 
 /** The app didn't take it, and said why in words a person can read. Nothing left. */
@@ -23,6 +26,7 @@ export type Ways = Record<string, WayOut>
 export const WAYS_OUT: Ways = {
   /** Any connected app. The words come from the card, so what they changed there is what goes out. */
   app: {
+    drafts: { keep: keepDraft, changed: changedThere },
     async go({ owner, words, place }) {
       const { action, args, at, as, words: wordsIn, kind } = place as { action: string; args: Record<string, unknown>; at?: string; as?: As; words?: string; /** What they decide about it under. */ kind?: Sort }
       // It goes out with exactly the account that was on the card, or not at all.

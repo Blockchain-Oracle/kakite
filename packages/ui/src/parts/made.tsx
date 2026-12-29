@@ -1,5 +1,5 @@
 // How something Kakite made looks: big on its page, small in a list, and in a row where there are several.
-import { addressOf, choicesOf, whatIs, type MadeFile } from '@kakite/core/files'
+import { addressOf, BY_THEM, choicesOf, whatIs, type MadeFile } from '@kakite/core/files'
 import type { Job } from '@kakite/core/jobs'
 import { FileText } from 'lucide-react'
 import { Go } from '../frame/where.tsx'
@@ -12,7 +12,7 @@ export function Look({ file: { id, kind, picture }, says = '' }: { file: MadeFil
 }
 
 /** Where it comes from. What was attached somewhere wasn't made here. */
-export const fromWhere = ({ kind, outOf }: Pick<MadeFile, 'kind' | 'outOf'>) => `${whatIs(kind)}, ${outOf ? `from ${outOf}` : 'made by Kakite'}`
+export const fromWhere = ({ kind, outOf, step }: Pick<MadeFile, 'kind' | 'outOf' | 'step'>) => `${whatIs(kind)}, ${step === BY_THEM ? 'changed by you' : outOf ? `from ${outOf}` : 'made by Kakite'}`
 export const madeLine = (file: MadeFile, all: MadeFile[]) => { const { length } = choicesOf(file, all); return length > 1 && !file.picked ? `${length} to pick from` : fromWhere(file) }
 
 export const MadeLine = ({ file, all, end }: { file: MadeFile; all: MadeFile[]; end?: React.ReactNode }) => (

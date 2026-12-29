@@ -37,9 +37,9 @@ export const putWords = (words: string, goes: Goes, old?: string) => call<Landed
 /** Where they were when they asked for this, for later. `now`: where the cursor is at this moment. */
 export const keepPlace = (job: string, now: boolean) => call('keepPlace', { job, now })
 /** A whole page, in every form an app may want. `isPlain`: it only took the words. */
-export const putPage = (page: PageForms & { job: string; here: boolean }) => call<{ landed: Landed; app?: string; isPlain: boolean; canTakeOut: boolean }>('page', page)
+export const putPage = (page: PageForms & { job: string; here: boolean; /** This page, for taking it out again. */ which: string }) => call<{ landed: Landed; app?: string; isPlain: boolean; canTakeOut: boolean }>('page', page)
 export const copyPage = (page: PageForms) => call('copyPage', { ...page, job: '', here: true })
-export const takePageOut = () => call<'out' | 'changed' | 'elsewhere' | 'partly'>('takePageOut')
+export const takePageOut = (which?: string) => call<'out' | 'changed' | 'elsewhere' | 'partly' | 'another'>('takePageOut', { which })
 /** The Mac's own window for it. False when it can't go on paper. */
 export const printThis = (path: string, name: string, on: BrowserWindow) => call<boolean>('print', { path, name, window: Number(on.getNativeWindowHandle().readBigUInt64LE()) })
 export const copyWords = (words: string) => call('copy', words)
@@ -83,13 +83,15 @@ export const softer = (how: number) => call<{ was: number; now: number }>('softe
 export const dark = (on: boolean) => call<{ was: boolean; now: boolean } | null>('dark', on)
 export const captions = (to: { on?: boolean | undefined; size?: number | undefined }) => call<{ wasOn: boolean; on: boolean; was: number; size: number }>('captions', to)
 /** `isFar`: it's something that runs, and not in the places where apps are. */
-export const openThis = (what: string) => call<{ opened?: string; isFar?: boolean; /** The program itself. */ app?: number }>('open', what)
+type InWhich = { /** They named one. */ browser?: string | undefined; /** The one they named the last time. */ usual?: string | undefined; /** When it isn't sure which one they mean, it opens none. */ asks?: boolean }
+export const openThis = (what: string, how: InWhich = {}) => call<{ opened?: string; isFar?: boolean; /** The program itself. */ app?: number; /** The browser. */ with?: string; /** Nothing was opened: it can be any of these. */ among?: string[]; noBrowser?: boolean }>('open', { what, ...how })
 export const appsHere = () => call<{ front?: string; open: string[]; hidden: string[]; all: string[] }>('apps')
 /** The names of those that did, and what isn't open. */
 export const showApps = (asked: { names: string[]; isAllBut: boolean; hides: boolean }) => call<{ did: string[]; notThere: string[] }>('showApps', asked)
 export const quitApp = (name: string) => call<{ name?: string; isGone: boolean }>('quit', name)
-export const windowsBeside = (left: string, right: string) => call<{ done: string[]; why?: 'notAllowed' | 'notThere' | 'noWindow' | 'wont'; name?: string }>('beside', [left, right])
-export const windowsBefore = () => call<string[]>('asBefore')
+export const windowsBeside = (apps: [left: string, right: string], which: string) => call<{ done: string[]; why?: 'notAllowed' | 'notThere' | 'noWindow' | 'wont'; name?: string }>('beside', { apps, which })
+/** `left`: they were moved since, so they stay. */
+export const windowsBefore = (which?: string) => call<{ done: string[]; left: string[] }>('asBefore', { which })
 
 export const housings = () => call<{ screen: number; width: number; height: number }[]>('housings')
 export const keepInBackground = (window: BrowserWindow) => call<boolean>('keepInBackground', Number(window.getNativeWindowHandle().readBigUInt64LE()))

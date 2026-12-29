@@ -15,8 +15,8 @@ const TOO_MANY = 429
 type Asking = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
-  /** A piece of a film, sent as it is. */
-  file?: Blob
+  /** A piece of a film, sent as it is, or a file with its picture. */
+  file?: Blob | FormData
   as?: string
   /** Goes out even if the page is closing. */
   last?: boolean

@@ -18,7 +18,7 @@ import { CardOpen, titleOf } from '../frame/card.tsx'
 import { useNote } from '../frame/note.tsx'
 import { AsksGap, saysOpen, WithGaps } from '../frame/gaps.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
-import { Voiced } from '../frame/voiced.tsx'
+import { sendsVoice, Voiced } from '../frame/voiced.tsx'
 import { useFinds, useInFront, useSaysHow, useWords } from '../frame/shape-context.ts'
 import { useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
@@ -120,7 +120,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
     setIsFilling(false)
   }
   useSaysHow(draft && isStill && !gap)
-  useInFront(draft && isStill ? { said(what) { if (what === 'hold') return undefined; if (what === 'send' && gap) return saysOpen(gap); if (what === 'send') void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' }, ...(gap && { heard: (said: string) => { const to = saidToGap(english ?? words, gap, said); if (!to?.words) return to?.says; void fill(to.words, to.says); return '' } }) } : undefined)
+  useInFront(draft && isStill ? { said(what) { if (what === 'hold') return undefined; if (what === 'send' && gap) return saysOpen(gap); if (what === 'send' && !sendsVoice(id)) void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' }, ...(gap && { heard: (said: string) => { const to = saidToGap(english ?? words, gap, said); if (!to?.words) return to?.says; void fill(to.words, to.says); return '' } }) } : undefined)
   /** Other words, and what they came from. One press brings the last ones back. */
   const swap = (to: string, its: Body<'note'>, says: string) => {
     const now = changeOf({ id, saw, kind, words: to, body: its, madeAt, gone: false })

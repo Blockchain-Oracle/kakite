@@ -10,6 +10,7 @@ import { bareName as bare, MOST_NAME } from '@kakite/core/things'
 import { WRITTEN_WITHIN_MS } from '@kakite/core/writing'
 import { z } from 'zod'
 import { isNamed, sentBefore, type Sent } from './before.ts'
+import { NOT_AN_ORDER } from './jobs.ts'
 import { giveBack, halfADay, take, type Asker } from './limits.ts'
 import { ask, atMost, sizeOf, tokensOf } from './openai.ts'
 import { known } from './people.ts'
@@ -96,11 +97,11 @@ function madeUp({ text, other }: One, language: string, there: string, names: st
   ]
 }
 
-export async function answersFor(who: Asker & { name?: string }, { sees: seen, selected, to, byItself = false, app }: ToAnswer): Promise<Answers> {
+export async function answersFor(who: Asker & { name?: string }, { sees: seen, selected, to, byItself = false, app, found: its }: ToAnswer): Promise<Answers> {
   const [{ ways, worked }, texts] = await Promise.all([known(who.id), textsOf(who.id)])
   if (who.guest && worked >= FREE_BEFORE_SIGN_IN) throw new Fault('sign-in-first')
   // Looked at here once more: no card number goes on from here, whatever sent it.
-  const sees = seen && toSend(seen), screen = sees && texts.hideIn(sees), message = selected && withoutCard(texts.hide(selected)), there = [screen ? wordsOf(screen) : '', message ?? ''].join('\n')
+  const sees = seen && toSend(seen), screen = sees && texts.hideIn(sees), message = selected && withoutCard(texts.hide(selected)), found = its && withoutCard(texts.hide(its)), there = [screen ? wordsOf(screen) : '', message ?? ''].join('\n')
   const before = ways.learns ? (await sentBefore(who.id, [there, to ?? ''].join('\n'))).map((one) => ({ ...one, words: texts.hide(one.words) })) : []
   const asked = [
     who.name ? `Their name: ${who.name}\n` : '',
@@ -111,6 +112,7 @@ export async function answersFor(who: Asker & { name?: string }, { sees: seen, s
     byItself ? 'They didn\'t ask for this. So when it isn\'t clear that a person waits for an answer from them, it\'s "nothing".\n' : '',
     screen ? described(screen) : '',
     message ? `The message:\n"""\n${message}\n"""\n` : '',
+    found ? `Looked up for this answer in their own apps. It's true, so it needn't stay open. Say only as much of it as the answer needs. ${NOT_AN_ORDER}:\n"""\n${found}\n"""\n` : '',
   ].join('')
   const picture = sees && 'picture' in sees ? sees.picture : undefined, size = picture ? sizeOf(picture) : undefined
   if (size && Math.max(size.width, size.height) > LONGEST_SIDE) throw new Fault('not-understood')
@@ -125,7 +127,7 @@ export async function answersFor(who: Asker & { name?: string }, { sees: seen, s
     if (got.is === 'nothing') return { ...NOTHING, is: 'nothing', ...more }
     const choices = [...new Set(got.to.map((one) => one.trim().slice(0, MOST_NAME)).filter(Boolean))].slice(0, MOST_TO)
     if (got.is === 'choose' && !to && choices.length > 1) return { ...NOTHING, is: 'choose', from, wants, to: choices, ...more }
-    const language = asLanguage(got.language) ?? ENGLISH, around = [there, texts.hide(got.read)].join('\n')
+    const language = asLanguage(got.language) ?? ENGLISH, around = [there, found ?? '', texts.hide(got.read)].join('\n')
     const all = got.answers.filter(({ text }, i) => text.trim() && got.answers.findIndex((one) => bare(one.text) === bare(text)) === i).slice(0, MOST_ANSWERS).map((one) => ({ one, wrong: madeUp(one, language, around, [from, ...names], before) }))
     const good = all.filter(({ wrong }) => !wrong.length), wrong = all.flatMap((one) => one.wrong)
     if (wrong.length && triesLeft > 1) return attempt(triesLeft - 1, `\nIn your last try nobody had told you this: ${[...new Set(wrong)].join(', ')}. Leave it open, or leave it out.`)

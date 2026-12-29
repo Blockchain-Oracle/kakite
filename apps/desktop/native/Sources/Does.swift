@@ -155,7 +155,8 @@ struct AppsHere: Encodable { let front: String?, open: [String], hidden: [String
   return AppsHere(front: front?.processIdentifier == getpid() ? nil : front?.localizedName, open: open.compactMap(\.localizedName), hidden: open.filter(\.isHidden).compactMap(\.localizedName), all: installed().keys.sorted())
 }
 
-struct Opened: Encodable { var opened: String?, isFar: Bool?; /** Which program it's in. */ var app: pid_t? }
+/// `with`: the browser. `among`: nothing was opened, because it can be any of these. `noBrowser`: there's none of that name.
+struct Opened: Encodable { var opened: String?, isFar: Bool?; /** Which program it's in. */ var app: pid_t?; var with: String?, among: [String]?, noBrowser: Bool? }
 /// Only what's there to be read, looked at or listened to is opened by where it is. A page can have told Kakite to, and what's in Downloads can be anything: many kinds of file do something the moment they're opened.
 private let toLookAt: [UTType] = [.image, .audiovisualContent, .pdf, .rtf, .plainText, .spreadsheet, .presentation, .compositeContent, .epub] + ["com.apple.iwork.pages.pages", "com.apple.iwork.pages.sffpages", "com.apple.iwork.numbers.sffnumbers", "com.apple.iwork.keynote.sffkey", "org.openxmlformats.wordprocessingml.document", "com.microsoft.word.doc", "org.oasis-open.opendocument.text", "public.comma-separated-values-text"].compactMap { UTType($0) }
 private let toRun: [UTType] = [.executable, .script, .sourceCode, .application, .bundle, .html, .xml]
@@ -167,23 +168,51 @@ private func mayDoSomething(_ file: URL) -> Bool {
   guard let kind = its?.contentType, its?.isAliasFile != true else { return true }
   return !toLookAt.contains(where: kind.conforms) || toRun.contains(where: kind.conforms)
 }
-/// The browser whose window is nearest to the front: that's the one they're using, and signed in to. Nil when none is open, and then it's the Mac's own choice.
-@MainActor private func browserInUse(for page: URL) -> URL? {
-  let can = Set(NSWorkspace.shared.urlsForApplications(toOpen: page).map { $0.resolvingSymlinksInPath() })
+/// `browser`: they named one. `usual`: the one they named the last time. `asks`: when it isn't sure which one they mean, it opens none and says so.
+struct ToOpen: Decodable { let what: String, browser: String?, usual: String?, asks: Bool? }
+private struct Browser { let its: URL, name: String, isFront: Bool }
+/// Those with a window on the screen, the nearest to the front first.
+@MainActor private func browsersHere(for page: URL) -> [Browser] {
+  let can = Set(NSWorkspace.shared.urlsForApplications(toOpen: page).map { $0.resolvingSymlinksInPath() }), front = NSWorkspace.shared.frontmostApplication?.processIdentifier
   let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
-  let owners = all.filter { $0[kCGWindowLayer] as? Int == 0 }.compactMap { $0[kCGWindowOwnerPID] as? pid_t }
-  return owners.lazy.compactMap { NSRunningApplication(processIdentifier: $0)?.bundleURL }.first { can.contains($0.resolvingSymlinksInPath()) }
-}
-func open(_ what: String) -> Opened {
-  func opens(_ url: URL, called name: String) -> Opened {
-    let ready = DispatchSemaphore(value: 0)
-    nonisolated(unsafe) var its: pid_t?
-    let isOpen: @Sendable (NSRunningApplication?, (any Error)?) -> Void = { app, _ in its = app?.processIdentifier; ready.signal() }
-    if !url.isFileURL, let browser = onMain({ browserInUse(for: url) }) { NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: .init(), completionHandler: isOpen) } else { NSWorkspace.shared.open(url, configuration: .init(), completionHandler: isOpen) }
-    _ = ready.wait(timeout: .now() + 12)
-    return Opened(opened: its == nil ? nil : name, app: its)
+  var found: [Browser] = []
+  for owner in all.filter({ $0[kCGWindowLayer] as? Int == 0 }).compactMap({ $0[kCGWindowOwnerPID] as? pid_t }) {
+    guard let app = NSRunningApplication(processIdentifier: owner), let its = app.bundleURL, can.contains(its.resolvingSymlinksInPath()), !found.contains(where: { $0.its == its }) else { continue }
+    found.append(Browser(its: its, name: app.localizedName ?? its.deletingPathExtension().lastPathComponent, isFront: owner == front))
   }
-  if let page = URL(string: what), page.scheme?.lowercased() == "https", let site = page.host() { return opens(page, called: site) }
+  return found
+}
+enum InWhich: Equatable { case one(Int), theirs, unsure }
+/// The one they named. Or the one they're in, or the only one that's open, or the one they named the last time. With none open it's the Mac's own choice.
+func whichBrowser(_ asked: ToOpen, names: [String], isFirstInFront: Bool) -> InWhich {
+  if names.isEmpty { return .theirs }
+  if isFirstInFront || names.count == 1 { return .one(0) }
+  if let usual = asked.usual, let at = names.firstIndex(of: usual) { return .one(at) }
+  return asked.asks == true ? .unsure : .one(0)
+}
+func open(_ asked: ToOpen) -> Opened {
+  let what = asked.what
+  func opens(_ url: URL, called name: String, with browser: Browser? = nil) -> Opened {
+    let ready = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) var its: pid_t?, called: String?
+    let isOpen: @Sendable (NSRunningApplication?, (any Error)?) -> Void = { app, _ in its = app?.processIdentifier; called = app?.localizedName; ready.signal() }
+    if let browser { NSWorkspace.shared.open([url], withApplicationAt: browser.its, configuration: .init(), completionHandler: isOpen) } else { NSWorkspace.shared.open(url, configuration: .init(), completionHandler: isOpen) }
+    _ = ready.wait(timeout: .now() + 12)
+    return Opened(opened: its == nil ? nil : name, app: its, with: url.isFileURL ? nil : browser?.name ?? called)
+  }
+  if let page = URL(string: what), page.scheme?.lowercased() == "https", let site = page.host() {
+    if let wanted = asked.browser {
+      let can = onMain { NSWorkspace.shared.urlsForApplications(toOpen: page).map { Browser(its: $0, name: FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: ""), isFront: false) } }
+      guard let it = best(wanted, among: can, called: \.name) else { return Opened(noBrowser: true) }
+      return opens(page, called: site, with: it)
+    }
+    let here = onMain { browsersHere(for: page) }, names = here.map(\.name)
+    switch whichBrowser(asked, names: names, isFirstInFront: here.first?.isFront == true) {
+    case .one(let at): return opens(page, called: site, with: here[at])
+    case .theirs: return opens(page, called: site)
+    case .unsure: return Opened(among: names)
+    }
+  }
   if what.hasPrefix("/") || what.hasPrefix("~") {
     let file = URL(filePath: (what as NSString).expandingTildeInPath)
     guard FileManager.default.fileExists(atPath: file.path) else { return Opened() }
@@ -219,10 +248,18 @@ func quit(_ name: String) -> Quit {
 
 /* ---- two windows beside each other ---- */
 
+/// `which`: this one time, so that putting it back never moves what was put somewhere for another request.
+struct ToBeside: Decodable { let apps: [String], which: String }
 struct Beside: Encodable { var done: [String] = [], why: String?, name: String? }
-private struct Moved { let window: AXUIElement, was: CGRect, app: String }
+struct ToBefore: Decodable { let which: String? }
+/// `left`: they were moved since, so they stay where they are.
+struct AsBefore: Encodable { var done: [String] = [], left: [String] = [] }
+private struct Moved { let window: AXUIElement, was: CGRect, app: String; var put = CGRect.zero }
+private let mostBefore = 10
+/// An app may round it, or can't be that narrow.
+private let nearlyThere = 3.0
 private let moving = DispatchQueue(label: "kakite.windows")
-private nonisolated(unsafe) var before: [Moved] = []
+private nonisolated(unsafe) var before: [(which: String, all: [Moved])] = []
 
 private func move(_ window: AXUIElement, to frame: CGRect) {
   var at = frame.origin, size = frame.size
@@ -232,8 +269,9 @@ private func move(_ window: AXUIElement, to frame: CGRect) {
     if let big = AXValueCreate(.cgSize, &size) { AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, big) }
   }
 }
-func beside(_ names: [String]) -> Beside {
+func beside(_ asked: ToBeside) -> Beside {
   moving.sync {
+    let names = asked.apps
     var found: [Moved] = []
     for name in names {
       guard let app = onMain({ openApp(name) }) else { return Beside(why: "notThere", name: name) }
@@ -251,18 +289,29 @@ func beside(_ names: [String]) -> Beside {
       func turned(_ rect: CGRect) -> CGRect { CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height) }
       return turned((all.first { turned($0.frame).contains(middle) } ?? all[0]).visibleFrame)
     }
-    before = found
     let half = screen.width / 2
-    for (i, one) in found.enumerated() { move(one.window, to: CGRect(x: screen.minX + half * Double(i), y: screen.minY, width: half, height: screen.height)) }
+    for (i, one) in found.enumerated() {
+      move(one.window, to: CGRect(x: screen.minX + half * Double(i), y: screen.minY, width: half, height: screen.height))
+      found[i].put = frame(of: one.window) ?? .zero
+    }
+    before = before.suffix(mostBefore - 1) + [(asked.which, found)]
     for name in names.reversed() { onMain { _ = openApp(name)?.activate() } }
     return Beside(done: found.map(\.app))
   }
 }
-func asBefore() -> [String] {
+/// Without a name it's the last time.
+func asBefore(_ asked: ToBefore) -> AsBefore {
   moving.sync {
-    let its = before
-    before = []
-    for one in its { move(one.window, to: one.was) }
-    return its.map(\.app)
+    guard let at = asked.which.map({ which in before.lastIndex { $0.which == which } }) ?? before.indices.last else { return AsBefore() }
+    var it = AsBefore()
+    for one in before.remove(at: at).all {
+      guard let now = frame(of: one.window), abs(now.minX - one.put.minX) < nearlyThere, abs(now.minY - one.put.minY) < nearlyThere, abs(now.width - one.put.width) < nearlyThere, abs(now.height - one.put.height) < nearlyThere else {
+        it.left.append(one.app)
+        continue
+      }
+      move(one.window, to: one.was)
+      it.done.append(one.app)
+    }
+    return it
   }
 }

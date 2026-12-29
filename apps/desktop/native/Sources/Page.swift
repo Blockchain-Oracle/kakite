@@ -11,6 +11,8 @@ struct Page: Decodable {
   let lines: [String]
   /// The request it's for. It goes where they were when they asked.
   let job: String
+  /// This page, for taking it out again.
+  let which: String
   /// Wherever they are now: they were asked to click there.
   let here: Bool
 
@@ -63,7 +65,7 @@ private let terminals: Set<String> = ["com.apple.Terminal", "com.googlecode.iter
 private func isTerminal(_ place: Place) -> Bool { terminals.contains(NSRunningApplication(processIdentifier: place.app)?.bundleIdentifier ?? "") || place.label.hasPrefix("Terminal ") }
 
 /// Only touched on `line`.
-nonisolated(unsafe) private var lastPage: (place: Place, before: Inside, after: Inside)?
+nonisolated(unsafe) private var lastPage: (which: String, place: Place, before: Inside, after: Inside)?
 
 /// Every line of it is in there once more than before.
 func isPageIn(_ lines: [String], from before: Inside, to now: Inside) -> Change {
@@ -123,7 +125,7 @@ func putPage(_ page: Page) -> PageIn {
       line.sync {
         // Looked at again: a new document often gets its name from its first line.
         lastPut = nil
-        lastPage = (place(in: app), before, after)
+        lastPage = (page.which, place(in: app), before, after)
       }
     }
     return it
@@ -140,12 +142,17 @@ enum PageOut: String, Encodable {
   case elsewhere
   /// It went back a step, and that wasn't all of it.
   case partly
+  /// They mean one from before the last one. Command and Z would take out that one.
+  case another
 }
+/// Without a name it's the last one.
+struct ToPageOut: Decodable { let which: String? }
 
 /// With the app's own Command and Z. That takes back whatever came last, so it's only pressed when the page did.
-func takePageOut() -> PageOut {
+func takePageOut(_ asked: ToPageOut) -> PageOut {
   clipboardLine.sync {
     guard let page = line.sync(execute: { lastPage }) else { return .changed }
+    if let which = asked.which, which != page.which { return .another }
     guard onMain({ inFront()?.processIdentifier }) == page.place.app, let keyZ = onMain({ keyCode(for: "z") }) else { return .elsewhere }
     let now = line.sync { place(in: page.place.app) }
     guard isSame(now.window, page.place.window), isSame(now.focused, page.place.focused), isKeyboardTheirs() else { return .elsewhere }

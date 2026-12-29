@@ -2,8 +2,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { CAME_BACK_APP } from '@kakite/core/apps'
 import { COMES_BACK, LOCK, OPEN_APP, PASS, SECRET_LASTS_MIN, type Pass } from '@kakite/core/hand-over'
-import { app, shell } from 'electron'
+import { app } from 'electron'
 import { tell } from './tell.ts'
+import { openInTheirs } from './their-browser.ts'
 import { kakiteWindow, openWindow } from './window.ts'
 
 declare const KAKITE_SERVER: string
@@ -20,7 +21,7 @@ const MOST_BROUGHT = 8_000
 export function openBrowser() {
   const secret = randomBytes(SECRET_BYTES).toString('base64url'), lock = createHash('sha256').update(secret).digest('base64url')
   waiting.set(lock, { secret, at: Date.now() })
-  void shell.openExternal(`${KAKITE_SERVER}${OPEN_APP}?${LOCK}=${lock}`)
+  void openInTheirs(`${KAKITE_SERVER}${OPEN_APP}?${LOCK}=${lock}`)
 }
 /** They skipped it, or came in another way. A page that's still open there can't change who's here later. */
 export const stopBrowser = () => { waiting.clear() }
@@ -41,5 +42,5 @@ export function hearBrowser() {
 }
 export const takeApp = () => { const it = broughtApp; broughtApp = null; return it }
 /** Only a real page, and never a file or another program. */
-export const openPage = (to: string) => { if (URL.parse(to)?.protocol === 'https:') void shell.openExternal(to) }
+export const openPage = (to: string) => { if (URL.parse(to)?.protocol === 'https:') void openInTheirs(to) }
 export const takePass = () => { const it = brought; brought = null; return it }

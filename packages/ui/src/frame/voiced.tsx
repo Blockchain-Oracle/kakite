@@ -6,7 +6,7 @@ import type { Voice } from '@kakite/core/ways'
 import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
 import { useQueryClient } from '@tanstack/react-query'
 import { Pause, Play } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cannotSay, sayIt, VOICES } from '../data/answering.ts'
 import { setWays, useWays } from '../data/me.ts'
 import { useNote } from './note.tsx'
@@ -14,6 +14,15 @@ import type { useSendOut } from './send-out.tsx'
 
 /** The last one that was made. Going back to it costs them nothing, and a browser only hands it on right after a press. */
 let lately: { of: string; sound: Promise<Blob> } | undefined
+
+/** The one in front of them. "Send" is about how it sounds then, and not about its words. */
+let inFront: { id: string; send: () => void } | undefined
+/** Says whether there is one. */
+export function sendsVoice(id: string): boolean {
+  if (inFront?.id !== id) return false
+  inFront.send()
+  return true
+}
 
 type Props = { note: Change; out: ReturnType<typeof useSendOut>; /** Rather the words. */ words: () => void }
 export function Voiced({ note, out, words }: Props) {
@@ -26,19 +35,25 @@ export function Voiced({ note, out, words }: Props) {
     lately.sound.then((sound) => { if (isHere) setGot({ of, sound }) }, (error) => { if (lately?.of === of) lately = undefined; if (isHere) setGot({ of, why: asFault(error).code }) })
     return () => { isHere = false }
   }, [client, its, now, of, voice, why])
+  const { sound } = now ?? {}, { id } = note, isHeard = out.is === 'heard'
+  const give = (it: Blob) => void out.sendVoice(it).catch((error) => tell({ words: asFault(error).says })), send = useEffectEvent(() => { if (isHeard) void out.send(); else if (sound) give(sound); else tell({ words: 'I’m still making it. Say it once more in a moment.' }) })
+  const isThere = Boolean(voice) && !why && !now?.why
+  useEffect(() => { if (!isThere) return; const mine = { id, send: () => send() }; inFront = mine; return () => { if (inFront === mine) inFront = undefined } }, [id, isThere])
   const choose = (one: Voice) => void setWays(client, { voice: one }).catch((error) => tell({ words: asFault(error).says }))
-  const rather = <button type="button" className={now?.sound ? 'dark' : 'dark white'} onClick={words}>Send the words</button>
+  const rather = <button type="button" className={sound ? 'dark' : 'dark white'} onClick={words}>Send the words</button>
 
   if (why) { const { language = ENGLISH } = note.body as Body<'note'>; return <><p className="fine">{why === 'long' ? 'It’s too long for a voice message.' : `My voice speaks only English, and this is in ${languageName(baseOf(language))}.`}</p><div className="gap">{rather}</div></> }
   if (!voice) return <><p className="fine">Which voice should they hear? I’ll use it every time. Sign-Speak says it, and may keep the words to learn from.</p><div className="gap">{VOICES.map(([one, says]) => <button key={one} type="button" className="dark white" onClick={() => choose(one)}>{says}</button>)}</div></>
   if (now?.why) return <><p className="fine">{FAULTS[now.why].says}</p><div className="gap">{rather}{FAULTS[now.why].again && <button type="button" className="dark" onClick={() => setGot(undefined)}>Try again</button>}</div></>
-  const { sound } = now ?? {}, other = VOICES.find(([one]) => one !== voice)!
+  // They've given it away. In case it said a name badly, the words go after it.
+  if (isHeard) return <><p className="fine">Now the words, so they can read them too. It can say a name wrong.</p><div className="gap"><button type="button" className="dark white" onClick={() => void out.send()}>Send the words</button><button type="button" className="dark" onClick={out.enough}>Without them</button></div></>
+  const other = VOICES.find(([one]) => one !== voice)!
   return (
     <>
       {sound ? <Player key={of} sound={sound} /> : <p className="fine player" role="status"><span className="spinner" aria-hidden />Making it</p>}
       {sound && namesChanged('', its).added.length > 0 && <p className="fine">It can say a name wrong.</p>}
-      {out.is === 'saved' ? <p className="fine">It’s in your downloads. Give it to them from there.</p> : out.is === 'press' && <p className="fine">Press it once more, and pick the app. That needs your finger.</p>}
-      {sound && <div className="gap"><button type="button" className="dark white" onClick={() => void out.send(sound).catch((error) => tell({ words: asFault(error).says }))}>Send it as a voice message</button>{rather}<button type="button" className="dark" onClick={() => choose(other[0])}>{other[1]}</button></div>}
+      {out.is === 'saved' ? <p className="fine">It’s in your downloads. Give it to them from there, and then the words.</p> : out.is === 'press' && <p className="fine">Press it once more, and pick the app. That needs your finger.</p>}
+      {sound && <div className="gap"><button type="button" className="dark white" onClick={() => give(sound)}>Send it as a voice message</button>{rather}<button type="button" className="dark" onClick={() => choose(other[0])}>{other[1]}</button></div>}
     </>
   )
 }

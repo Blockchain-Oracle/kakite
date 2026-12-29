@@ -214,7 +214,7 @@ export async function make({ client, save, note, signed, how, first, look, begin
     if (words === note.words && written.to === undefined) return { note, written }
     const next = withWords(note, words, signed, written)
     await keep(next)
-    return { note: next, written }
+    return { note: next, written, ...seen }
   } catch (error) {
     return { note, why: asFault(error).code }
   }

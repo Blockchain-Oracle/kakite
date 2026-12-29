@@ -1,5 +1,5 @@
 // A few answers to a message, and the letter that one of them becomes. The others stay with it for as long as the page is open.
-import { MOST_TO_SAY, SAID_WITHIN_MS, toSay, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
+import { MOST_FOUND, MOST_TO_SAY, SAID_WITHIN_MS, toSay, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { Fault } from '@kakite/core/faults'
 import { baseOf, ENGLISH } from '@kakite/core/languages'
 import { toSend } from '@kakite/core/seeing'
@@ -10,8 +10,10 @@ import type { QueryClient } from '@tanstack/react-query'
 import { ask, take } from './ask.ts'
 import { canGiveToApps, giveToApps, type Gave } from './give-out.ts'
 import { theLast } from './last.ts'
+import { begin } from './jobs.ts'
 import { remember, type Made } from './making.ts'
 import { somebody } from './me.ts'
+import { jobNow } from './things.ts'
 import { device } from './this-device.ts'
 
 /** A little longer than the server gives itself, so its own answer comes first. */
@@ -19,6 +21,23 @@ const ON_THE_WAY_MS = 5_000
 
 const who = async (client: QueryClient) => { const person = await somebody(client); if (!person) throw new Fault('who-is-this'); return person.id }
 export const answersTo = async (client: QueryClient, asked: ToAnswer) => ask<Answers>('/api/answering', { method: 'POST', as: await who(client), body: { ...asked, ...(asked.sees && { sees: toSend(asked.sees) }) }, within: WRITTEN_WITHIN_MS + ON_THE_WAY_MS })
+
+const LOOK_IT_UP = 'Look in my apps for what I need to answer this message, such as when I’m free, or what we agreed. Only tell me what you found, in a few lines: write to nobody, and change nothing.'
+/** Part of the answer may stand in their own apps. It's a job like any other, so it's shown while it looks. `found`: nothing when it has to ask them something, or came to nothing. */
+export async function lookUp(client: QueryClient, { sees, selected }: ToAnswer) {
+  const id = await begin(client, LOOK_IT_UP, { sees: sees && toSend(sees), selected })
+  const found = new Promise<string | undefined>((resolve) => {
+    const look = () => {
+      const job = jobNow(client, id)
+      if (job?.stands === 'going') return
+      stop()
+      const rows = job?.rows?.map(({ what, who: whose, when }) => [what, whose, when].filter(Boolean).join(', ')) ?? []
+      resolve(job?.stands === 'done' ? [job.says, ...rows].filter(Boolean).join('\n').slice(0, MOST_FOUND) || undefined : undefined)
+    }, stop = client.getQueryCache().subscribe(look)
+    look()
+  })
+  return { id, found }
+}
 
 /* ---------- the one they picked ---------- */
 

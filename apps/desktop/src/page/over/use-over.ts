@@ -10,7 +10,7 @@ import { baseOf, isChecked, languageName } from '@kakite/core/languages'
 import { bareName, newNote, nextOf, type Body } from '@kakite/core/things'
 import { inList, type Mark, type Unseen } from '@kakite/core/seeing'
 import type { ToWrite, Written } from '@kakite/core/writing'
-import { answersTo, asLetter, othersOf } from '@kakite/ui/answering'
+import { answersTo, asLetter, lookUp, othersOf } from '@kakite/ui/answering'
 import { begin } from '@kakite/ui/jobs'
 import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
 import { namesOf, ToPick } from '@kakite/ui/frame/answers'
@@ -351,9 +351,22 @@ export function useOver() {
   const stopsLooking = () => { looksItself.current = false; void mac.ask('draw', [], 'card', glass.current?.is === 'drawing') }
 
   const hangOffers = (got: Answers, asked?: ToAnswer, was?: Made['note']) => {
-    const what = createElement(ToPick, { got, pick: (one: Offered) => pick(one, got, was), to: (to: string) => void offer({ asked: { ...asked, to } }), isAgain: Boolean(was), done: next })
+    const what = createElement(ToPick, { got, pick: (one: Offered) => pick(one, got, was), to: (to: string) => void offer({ asked: { ...asked, to } }), isAgain: Boolean(was), done: next, ...(asked && !asked.found && { lookUp: () => void look(asked) }) })
     offered.current = got.is === 'nothing' ? undefined : { what, got, asked, was }
     return what
+  }
+  /** What's open in them may stand in their apps. Then they're thought of once more. */
+  const look = async (asked: ToAnswer) => {
+    const mine = show({ is: 'writing', words: 'Look in my apps' })
+    try {
+      const { id, found: comes } = await lookUp(client, asked)
+      setBegun((all) => [...all, id])
+      toFront.putJob(id)
+      if (mine !== round.current) return
+      toFront.showJob(id)
+      const isStill = round.current, found = await comes
+      if (found && isStill === round.current) { toFront.putJob(); void offer({ asked: { ...asked, found } }) }
+    } catch (error) { if (mine === round.current) line(IN_SHORT[asFault(error).code] ?? 'That didn’t work', { acts: [{ says: 'Try again', does: () => void look(asked) }], stays: 'long' }) }
   }
   const showOthers = (note: Made['note']) => { const got = othersOf(note); if (got) hang(hangOffers(got, undefined, note), WHICH) }
   function pick(one: Offered, got: Answers, was?: Made['note']) {
@@ -389,8 +402,11 @@ export function useOver() {
     const to = toOf(note), all = [says, written && inEnglish(written), `Send it${to ? ` to ${shortly(to)}` : ''}?`].filter(Boolean).join(' ')
     meanwhile(all, { acts: [{ says: 'Press Send', does: () => void ask('Send it.', { typed: note.words, to }) }, ...theOthers(note)], stays: 'long' })
   }
-  /** They were in no box. In an app with a chat or a letter open, the reply can be opened for them, and the card is the yes. */
-  const openReply = (note: Made['note']) => ask(`Open the reply to this message in ${app.current || 'the window'} in front of me, and write my answer there.`, { picked: note.words, to: toOf(note) })
+  /** They were in no box. Whatever that app calls it, the place for their words can be opened for them, and the card is the yes. `isReply`: they or Kakite had looked at a message there. */
+  const openPlace = (words: string, note: Made['note'] | undefined, isReply: boolean) => {
+    const there = `in ${app.current || 'the window'} in front of me`
+    return ask(isReply ? `Open the reply to this message ${there}, and write my answer there.` : `Open the place for these words ${there}, such as a new message, a comment or a note, and write them there.`, { picked: words, ...(note && { to: toOf(note) }) })
+  }
   const theOthers = (note: Made['note']): Act[] => (othersOf(note) ? [{ says: 'The other answers', does: () => showOthers(note), aside: true }] : [])
   /** Something for a job of its own, that they pressed. `typed` lies in the box already, and `picked` doesn't. Neither they nor who it's to stand in `words`: a name can say anything. */
   const ask = async (words: string, its: { typed?: string; picked?: string; to?: string | undefined } = {}) => {
@@ -531,6 +547,6 @@ export function useOver() {
   useEffect(() => whenLeft(() => hasLeft()), [])
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }
-  const reply = now.is === 'waits' && now.why === 'nowhere' && now.of && (now.of.note.body as Body<'note'>).offered ? now.of.note : undefined
-  return { reply: reply && (() => void openReply(reply)), now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { handsIn.current = round.current; if (looksItself.current) stopsLooking(); toFront.holdOn(); void here() }, type: (under?: Answer | Line | Says) => void type(under), hang, inFront, toFront, theJob, begun, line, open }
+  const noPlace = now.is === 'waits' && now.why === 'nowhere' ? now : undefined, { of } = noPlace ?? {}, isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
+  return { place: noPlace && { isReply, open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply) }, now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { handsIn.current = round.current; if (looksItself.current) stopsLooking(); toFront.holdOn(); void here() }, type: (under?: Answer | Line | Says) => void type(under), hang, inFront, toFront, theJob, begun, line, open }
 }

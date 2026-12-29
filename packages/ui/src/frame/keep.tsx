@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { thingsNow, useSave } from '../data/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { useEnter } from './enter.tsx'
-import { answersTo, asLetter, othersOf } from '../data/answering.ts'
+import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
 import { giveOut, type Gave } from '../data/give-out.ts'
 import { isPhone } from '../data/phone.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
@@ -26,6 +26,7 @@ import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
 import type { Signed } from './signing.tsx'
 import type { Showing } from './showing.tsx'
+import { sendsVoice } from './voiced.tsx'
 
 /** Long enough to see that it's done, before being asked who you are. */
 const SEE_IT_FIRST_MS = 1_600
@@ -79,7 +80,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     }
     if (isShown && asksForVoice(words)) { show(letterIn(Promise.resolve({ note: draft }), draft, { asVoice: true })); return true }
     if (!what || (!exactly && !isShown)) return false
-    if (what === 'send' && gap) { show(letterIn(Promise.resolve({ note: draft }), draft)); tell({ words: saysOpen(gap) }) } else if (what === 'send') {
+    if (what === 'send' && gap) { show(letterIn(Promise.resolve({ note: draft }), draft)); tell({ words: saysOpen(gap) }) } else if (what === 'send' && !sendsVoice(draft.id)) {
       const gave = await giveOut(draft.words), note = gave === 'given' ? asWent(draft, 'given') : draft
       if (note !== draft) void save(note).catch(() => {})
       show(letterIn(Promise.resolve({ note }), note, { gave, ...(said && { said: { words, signed: said } }) }))
@@ -105,7 +106,20 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
   }
   const showOffers = (got: Answers, asked: ToAnswer | undefined, show: (answer: ReactNode) => void, was?: Change) => {
     offers.current = got.is === 'nothing' ? undefined : { got, asked, at: path, ...(was && { was }) }
-    show(<ToPick key={turn.current} got={got} pick={pick} to={(to) => void offer({ ...asked, to })} isAgain={Boolean(was)} done={() => { stop(); say(null) }} />)
+    show(<ToPick key={turn.current} got={got} pick={pick} to={(to) => void offer({ ...asked, to })} isAgain={Boolean(was)} done={() => { stop(); say(null) }} {...(asked && !asked.found && { lookUp: () => void look(asked) })} />)
+  }
+  /** What's open in them may stand in their apps. Then they're thought of once more. */
+  const look = async (asked: ToAnswer) => {
+    const { mine, isWanted } = speaks()
+    offers.current = undefined
+    try {
+      const { id, found: comes } = await lookUp(client, asked)
+      toFront.putJob(id)
+      if (turn.current !== mine || !isWanted()) return
+      toFront.showJob(id)
+      const found = await comes
+      if (found && turn.current === mine && isWanted() && here.current === path) { toFront.putJob(); void offer({ ...asked, found }) }
+    } catch (error) { const { code, says } = asFault(error); if (code === 'sign-in-first') enter(); else tell({ words: says }) }
   }
   /** It reads the message in front of them, and thinks of what they could answer. */
   const offer = async (again?: ToAnswer, words = WHAT_TO_SAY) => {

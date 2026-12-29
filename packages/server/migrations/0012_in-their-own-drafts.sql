@@ -1,0 +1,2 @@
+ALTER TABLE "cards" ADD COLUMN "draft" jsonb;--> statement-breakpoint
+CREATE INDEX "cards_drafts" ON "cards" USING btree ("changed_at") WHERE "cards"."way" = 'app' and "cards"."does" = 'Send' and ("cards"."stands" in ('waiting', 'not-sent') or "cards"."draft" is not null);

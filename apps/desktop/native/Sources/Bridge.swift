@@ -26,7 +26,7 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
     let page = try asked(Page.self)
     onMain { copy(page.copied(below: false)) }
     return try encoder.encode(true)
-  case "takePageOut": return try encoder.encode(takePageOut())
+  case "takePageOut": return try encoder.encode(takePageOut(asked(ToPageOut.self)))
   case "print": return try encoder.encode(printThis(asked(OnPaper.self)))
   case "look": return try encoder.encode(look(asked(LookAt.self)))
   case "picture": return try encoder.encode(picture(asked(PictureOf.self)))
@@ -82,14 +82,14 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "captions":
     let wanted = try asked(Captions.self)
     return try encoder.encode(onMain { captions(wanted) })
-  case "open": return try encoder.encode(open(asked(String.self)))
+  case "open": return try encoder.encode(open(asked(ToOpen.self)))
   case "apps": return try encoder.encode(onMain { appsHere() })
   case "showApps":
     let wanted = try asked(ShowApps.self)
     return try encoder.encode(showApps(wanted))
   case "quit": return try encoder.encode(quit(asked(String.self)))
-  case "beside": return try encoder.encode(beside(asked([String].self)))
-  case "asBefore": return try encoder.encode(asBefore())
+  case "beside": return try encoder.encode(beside(asked(ToBeside.self)))
+  case "asBefore": return try encoder.encode(asBefore(asked(ToBefore.self)))
   case "housings": return try encoder.encode(onMain { housings() })
   case "keepInBackground":
     let view = try asked(UInt.self)

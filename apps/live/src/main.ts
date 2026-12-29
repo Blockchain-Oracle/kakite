@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage } from 'node:http'
 import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
 import { env } from '@kakite/server/env'
 import { isOurRoom, readPass } from '@kakite/server/live-pass'
-import { askAfterLost, landAll, sendDue } from '@kakite/server/cards'
+import { askAfterLost, keepDrafts, landAll, sendDue } from '@kakite/server/cards'
 import { forgetHalfway, giveKeysBack, lookForBroken } from '@kakite/server/connected'
 import { askAfterStopped, landJobs, workDue } from '@kakite/server/doing'
 import { NEWS_CHANNEL } from '@kakite/server/turn'
@@ -29,7 +29,7 @@ const FREE_PLACES_EVERY_MS = 3_000
 const FORGET_FILMS_EVERY_MS = 300_000
 /** After "Sending in 1", nobody should wait for the next look. */
 const SEND_EVERY_MS = 500, WORK_EVERY_MS = 500
-const ASK_AFTER_LOST_EVERY_MS = 30_000
+const ASK_AFTER_LOST_EVERY_MS = 30_000, KEEP_DRAFTS_EVERY_MS = 2_000
 const GIVE_KEYS_BACK_EVERY_MS = 5_000, LOOK_FOR_BROKEN_EVERY_MS = 900_000, FORGET_HALFWAY_EVERY_MS = 300_000
 /** Our server gives a program ten seconds to stop. */
 const LANDS_WITHIN_MS = 8_000
@@ -124,6 +124,7 @@ const clocks = [
   every(SEND_EVERY_MS, 'send what’s due', () => sendDue()),
   every(WORK_EVERY_MS, 'work on a job', () => workDue()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was lost', () => askAfterLost()),
+  every(KEEP_DRAFTS_EVERY_MS, 'keep a draft', () => keepDrafts()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was stopped halfway', askAfterStopped),
   every(GIVE_KEYS_BACK_EVERY_MS, 'give keys back', giveKeysBack),
   every(LOOK_FOR_BROKEN_EVERY_MS, 'look which apps signed somebody out', lookForBroken),

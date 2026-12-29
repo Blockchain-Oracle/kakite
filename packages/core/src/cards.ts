@@ -53,6 +53,8 @@ export type Card = {
   words: string
   /** All it could say, this one too. Picking another is a change like any other. */
   answers?: AnAnswer[]
+  /** It lies in that app's own drafts too. `isTheirs`: they've changed it there, so it stays. */
+  draft?: { link?: string; isTheirs?: boolean }
   /** Stands for everything on it that others will see. A yes is for exactly this. */
   print: string
   stands: Stands

@@ -143,8 +143,12 @@ export type Asked = {
   keepPlace: (job: string, now?: boolean) => void
   /** A file that was made for them. */
   openFile: (file: InHand) => 'opened' | 'shown'
-  printFile: (file: InHand) => void
+  printFile: (file: InHand) => 'printed' | 'opened'
   shareFile: (file: InHand) => void
+  /** What became of the one they opened from here, and what they changed in it. */
+  fileNow: (id: string) => 'same' | 'changed' | 'gone'
+  theirFile: (id: string) => { bytes: ArrayBuffer; picture?: ArrayBuffer } | null
+  fileBecame: (id: string, its: string) => void
   /** Another app's boxes and buttons, one thing at a time. */
   presses: (name: keyof Presses, with_: unknown[]) => unknown
   /** They said yes to something here. */

@@ -3,9 +3,10 @@ import { test } from 'node:test'
 import { couldBeSend, saidToCard, type Card } from '@kakite/core/cards'
 import { newNote } from '@kakite/core/things'
 import { eq } from 'drizzle-orm'
-import { askAfterLost, cardsOf, sendDue, type NewCard } from '../src/cards.ts'
+import { askAfterLost, cardsOf, keepDrafts, sendDue, type NewCard } from '../src/cards.ts'
 import { db } from '../src/db/index.ts'
 import { cards } from '../src/db/schema.ts'
+import { asDraft, type Draft } from '../src/drafts.ts'
 import { moveThings, thingsOf } from '../src/things.ts'
 import { SaidNo, type Leaving, type WayOut } from '../src/ways-out.ts'
 import { person } from './setup.ts'
@@ -213,4 +214,42 @@ test('only “send” is a yes', () => {
   for (const said of ['Send your comments.', 'You need to send her.', 'I sent it to her.', 'Send.', 'I\'ll send it to her.', 'OK, please just send all of them now, please.']) assert.ok(couldBeSend(said), said)
   for (const said of ['Don\'t send him.', 'Shorter.', 'Tell Maya I\'ll send it to her tomorrow after work.', 'Thank you.']) assert.ok(!couldBeSend(said), said)
   for (const said of ['She sent him.', 'I\'ll send it to you tomorrow.', 'Send it to Sam.', 'Did you send it?', 'That\'s it.', 'It looks good.', 'Send him a heck.', 'I look good.', 'Not yet']) assert.equal(saidToCard(said, true), undefined, said)
+})
+
+/* ---------- in the app's own drafts ---------- */
+
+test('a letter that waits lies in their drafts once, follows what they change, and is gone when it went', async () => {
+  const there = new Map<string, string>(), drafts = {
+    async keep({ words, print, draft }: Leaving, isWanted: boolean): Promise<Draft | null> { if (draft?.id) there.delete(draft.id); if (!isWanted) return null; const id = `d${there.size}-${words}`; there.set(id, words); return { of: print, id } },
+    changed: async () => (there.has('theirs') ? { why: 'You changed it there.', draft: { none: true, isTheirs: true, id: 'theirs' } } : undefined),
+  }, ways = { app: { go: async () => ({}), drafts } }
+  const { mine, card } = await waiting({ way: 'app' }), look = async () => { await db().update(cards).set({ stoodAt: new Date(Date.now() - 60_000), changedAt: new Date(Date.now() - 60_000) }).where(eq(cards.id, card.id)); await Promise.all([keepDrafts(ways), keepDrafts(ways), keepDrafts(ways)]); return [...there.values()] }
+  await keepDrafts(ways)
+  assert.equal(there.size, 0, 'not while they may still change it')
+  assert.deepEqual(await look(), [letter.words])
+  assert.deepEqual(await look(), [letter.words])
+  const [changed] = await mine.do({ do: 'change', id: card.id, print: card.print, words: 'Five minutes.' })
+  assert.deepEqual(await look(), ['Five minutes.'])
+  // They made it better there. Then the old one isn't sent before they've heard that.
+  there.set('theirs', 'Better.')
+  await mine.do(yes(changed!)); await over(card.id); await sendDue({ ways })
+  await until(async () => (await now(card.id)).stands === 'not-sent')
+  assert.equal((await now(card.id)).why, 'You changed it there.')
+  assert.equal((await look()).length, 2, 'what’s theirs is left alone')
+  await db().update(cards).set({ draft: null }).where(eq(cards.id, card.id)); there.clear()
+  assert.deepEqual(await look(), ['Five minutes.'])
+  await mine.do(yes(changed!)); await over(card.id); await sendDue({ ways })
+  await until(async () => (await now(card.id)).stands === 'sent')
+  assert.deepEqual(await look(), [])
+  assert.equal((await now(card.id)).draft, null)
+})
+
+test('nothing of a letter is lost on its way to the drafts, or it isn’t made', () => {
+  const none = { people: [], place: [], changes: [], to: [], about: [], words: [] }, action = { name: 'MAIL_MAKE_DRAFT', app: 'mail', description: '', tags: [], print: '', takes: { properties: { recipient: { type: 'string' }, copies: { type: 'array' }, body: { type: 'string' }, thread_id: { type: 'string' } }, required: ['recipient'] } }
+  const make = (args: Record<string, unknown>) => asDraft({ words: 'New words', place: { args, words: 'message_body' } }, { ...none, to: ['to', 'copies'], words: ['message_body'] }, { action, kind: { is: 'mine', inputs: { ...none, to: ['recipient', 'copies'], words: ['body'] } } })
+  assert.deepEqual(make({ to: ['maya@example.com'], message_body: 'Old words', thread_id: 't1', is_html: false }), { recipient: 'maya@example.com', body: 'New words', thread_id: 't1' })
+  assert.deepEqual(make({ to: 'maya@example.com', copies: 'sam@example.com' }), { recipient: 'maya@example.com', copies: ['sam@example.com'], body: 'New words' })
+  assert.equal(make({ to: 'maya@example.com', secret_copy: 'sam@example.com' }), undefined)
+  assert.equal(make({ to: ['maya@example.com', 'sam@example.com'] }), undefined)
+  assert.equal(make({ thread_id: 't1' }), undefined)
 })

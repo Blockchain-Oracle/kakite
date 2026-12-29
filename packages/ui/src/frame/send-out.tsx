@@ -17,19 +17,22 @@ export const howItWent = ({ at, how }: Went) => `${HOW[how]} ${dayOf(at) === 'To
 
 /** `put` saves what became of it. `gave`: they said "send" already, and this came of it. */
 export function useSendOut(note: Change, put: (next: Change) => void, gave?: Gave) {
-  const [now, setNow] = useState<{ words: string; is: 'perhaps' | 'press' | 'not in' | 'unseen' | 'saved' } | undefined>(gave === 'perhaps' || gave === 'press' ? { words: note.words, is: gave } : undefined)
+  const [now, setNow] = useState<{ words: string; is: 'perhaps' | 'press' | 'not in' | 'unseen' | 'saved' | 'heard' } | undefined>(gave === 'perhaps' || gave === 'press' ? { words: note.words, is: gave } : undefined)
   // Other words haven't been anywhere yet.
   const is = now?.words === note.words ? now.is : undefined, says = (what: NonNullable<typeof now>['is']) => setNow({ words: note.words, is: what })
   const went = (how: Went['how']) => { put(asWent(note, how)); setNow(undefined) }
-  /** The words, or how they sound. */
-  const send = async (sound?: Blob) => {
-    const what = await (sound ? giveSound(sound) : giveOut(note.words))
+  const send = async () => {
+    const what = await giveOut(note.words)
+    // The sound went already, so there's only this left.
+    if (is === 'heard' && (what === 'closed' || what === 'press')) return
     if (what === 'given') went('given'); else if (what === 'closed') setNow(undefined); else says(what)
   }
+  /** How they sound. The words go after it, because a name can come out badly. Not together: WhatsApp on an iPhone then takes the words, and drops the sound. */
+  const sendVoice = async (sound: Blob) => { const what = await giveSound(sound); if (what === 'closed') setNow(undefined); else says(what === 'press' || what === 'saved' ? what : 'heard') }
   const putIn = async () => { const landed = await device().putInBox?.(note.words); if (landed === 'in') went('typed'); else says(landed === 'unseen' ? landed : 'not in') }
   /** Only they can know. Until they say so, it still waits. */
   const asks = is === 'perhaps' ? { says: 'Did you send it?', yes: () => went('given') } : is === 'unseen' ? { says: 'I can’t see if it went in. Is it there?', yes: () => went('typed') } : undefined
-  return { is, asks, send, went, putIn, notYet: () => setNow(undefined) }
+  return { is, asks, send, sendVoice, enough: () => says('perhaps'), went, putIn, notYet: () => setNow(undefined) }
 }
 
 /** On a Mac it can go straight into the box they were in, once Kakite may type there. */

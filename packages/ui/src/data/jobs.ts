@@ -7,6 +7,7 @@ import type { Sees } from '@kakite/core/seeing'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { ask } from './ask.ts'
+import { asTheyHaveIt } from './files.ts'
 import { somebody } from './me.ts'
 import { workInApp } from './pressing.ts'
 import { lookAgain, putNews, toCardsOf, useThings, type MyCard } from './things.ts'
@@ -35,7 +36,8 @@ export function useToJobs() { const client = useQueryClient(); return (asked: To
 
 /** Asks for something to be done, and gives back its name. When the answer got lost, it's asked once more: the same name is the same job. */
 export async function begin(client: QueryClient, words: string, { sees, selected, about, file, signed, typed, picked, to }: { sees?: Sees | undefined; selected?: string | undefined; about?: string | undefined; /** The one in front of them. */ file?: string | undefined; signed?: boolean; /** What's in the box in front of them by now, because Kakite put it there. */ typed?: string | undefined; /** An answer they picked, that has to be written there first, and who it's to. */ picked?: string | undefined; to?: string | undefined } = {}): Promise<string> {
-  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, device: await thisDevice(), can: canDo(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(file && { file }), ...(signed && { signed }), ...(typed && { typed }), ...(picked && { picked }), ...(to && { to }) }
+  const person = file && (await somebody(client)), its = person ? await asTheyHaveIt(client, file, person.id) : file
+  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, device: await thisDevice(), can: canDo(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(its && { file: its }), ...(signed && { signed }), ...(typed && { typed }), ...(picked && { picked }), ...(to && { to }) }
   await device().does?.keepPlace(id).catch(() => {})
   await toJobs(client, asked).catch((error) => { if (asFault(error).code !== 'cant-reach-us') throw error; return toJobs(client, asked) })
   return id

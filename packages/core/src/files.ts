@@ -9,6 +9,8 @@ export const MOST_FILES_BYTES = 300 * A_MILLION
 export const MOST_FILES_AT_ONCE = 10
 /** What it starts from: files that were made before, and pictures they gave. */
 export const MOST_GIVEN = 6
+/** The step of a version that they made themselves, in the file's own app. */
+export const BY_THEM = 'by them'
 export const LONGEST_FILE_NAME = 80
 
 export type MadeFile = {

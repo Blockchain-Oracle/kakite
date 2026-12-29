@@ -4,7 +4,7 @@ import { asFault } from '@kakite/core/faults'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Bookmark, Download, FileText, Hand, Printer, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { giveFile, goesAs, openFile, opensHere, printFile, prints, useToFiles } from '../data/files.ts'
+import { giveFile, goesAs, openFile, opensHere, printFile, prints, useItsNow, useToFiles } from '../data/files.ts'
 import { begin } from '../data/jobs.ts'
 import { useThings } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
@@ -34,7 +34,7 @@ function Alone({ file, others, from }: { file: MadeFile; others: number; from: '
   const { id, name, asked, open, before, outOf, until } = file, { tell, busy, act } = useActs(), toFiles = useToFiles(), { go } = useWhere(), { files } = useThings()
   const had = files.find((one) => one.id === before), canSend = goesAs(file) !== undefined
   const send = () => act('send', async () => { if ((await giveFile(file)) === 'press') tell({ words: 'It’s ready to go.', act: { says: 'Send it', does: () => void send() } }) })
-  const print = () => act('print', () => printFile(file))
+  const print = () => act('print', async () => { if ((await printFile(file)) === 'opened') tell({ words: 'You changed it, so print it from there.' }) }), now = useItsNow(file)
   const openIt = () => act('open', async () => { if ((await openFile(file)) === 'shown') tell({ words: 'This kind does something by itself when it’s opened. So here’s where it lies, and you open it.' }) })
   const remove = () => act('drop', async () => { await toFiles({ do: 'drop', id }); go(`/${from}`); tell({ words: 'Deleted', undo: () => void act('back', () => toFiles({ do: 'bring back', id })) }) })
   const asItWas = () => act('before', async () => { await toFiles({ do: 'as before', id }); go(`/library/${before}`); tell({ words: 'As it was', undo: () => void act('back', async () => { await toFiles({ do: 'bring back', id }); go(`/library/${id}`) }) }) })
@@ -51,6 +51,8 @@ function Alone({ file, others, from }: { file: MadeFile; others: number; from: '
           <h1><bdi>{name}</bdi></h1>
           <p className="made-by">{outOf ? <FileText size={20} aria-hidden /> : <Hand size={20} aria-hidden />}{fromWhere(file)}</p>
           {until && <p className="soft for-now">It’s only here until {comesOn(until)}. Keep it, and it stays in Library.</p>}
+          {now === 'changed' && <p className="soft for-now">You changed it since, so I’ll use yours.</p>}
+          {now === 'gone' && <p className="soft for-now">The one you opened isn’t where it was. This is the one I made.</p>}
           {open.length > 0 && <p className="soft still-open">You didn’t say {open.length > 1 ? 'these, so they’re' : 'this, so it’s'} left open in there: <b>{open.join(', ')}</b>. Tell me, and I put {open.length > 1 ? 'them' : 'it'} in.</p>}
           <div className="gap">
             {opensHere() ? <Button busy={busy === 'open'} onClick={() => void openIt()}><ArrowRight size={19} aria-hidden />Open it</Button> : <a className="btn" href={addressOf(id)} download={fileNameOf(file)}><Download size={19} aria-hidden />Save it</a>}

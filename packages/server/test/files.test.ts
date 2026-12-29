@@ -1,7 +1,7 @@
 import { call, haveThem, pretend } from './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { saidWhich, shownOf } from '@kakite/core/files'
+import { MOST_FILE_BYTES, saidWhich, shownOf } from '@kakite/core/files'
 import type { Job, ToJobs } from '@kakite/core/jobs'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
@@ -9,9 +9,9 @@ import { carriesFiles } from '../src/apps.ts'
 import { db } from '../src/db/index.ts'
 import { cards, fileBytes, files, jobs } from '../src/db/schema.ts'
 import { workDue } from '../src/doing.ts'
-import { asFile, filesOf, forgetFiles } from '../src/files.ts'
+import { asFile, filesOf, forgetFiles, keepFiles } from '../src/files.ts'
 import { momentThere } from '../src/job-words.ts'
-import { jobsOf } from '../src/jobs.ts'
+import { inTurn, jobsOf } from '../src/jobs.ts'
 import { person } from './setup.ts'
 
 const A_FILE = { type: 'object', properties: { name: {}, mimetype: {}, s3key: {} } }
@@ -215,6 +215,16 @@ test('thrown away with all that belongs to it, and back again. “As it was” t
   assert.deepEqual([(await theirs(owner)).filter(({ gone }) => !gone).length, await shown()], [3, [big.id]])
   // Nobody else picks, drops or brings back.
   for (const what of ['pick', 'drop', 'as before', 'bring back'] as const) await assert.rejects(async () => filesOf((await person()).id).do({ do: what, id: red!.id }), { code: 'not-yours' })
+})
+
+test('they changed it themselves: that’s the newest version, once, and only theirs. “As it was” brings back the one before', async () => {
+  const { id: owner } = await person(), mine = filesOf(owner), id = newId(), as = newId(), added = Buffer.from('one, and what they added')
+  await inTurn(owner, (turn) => keepFiles(turn, owner, [{ id, name: 'January', kind: 'xlsx', whole: Buffer.from('one'), open: ['the rent'], asked: 'Make my budget', job: newId(), step: 'made' }]))
+  const [now] = await mine.changed(id, as, added, Buffer.from('no picture')); await mine.changed(id, as, added)
+  assert.deepEqual([now!.id, now!.before, now!.name, now!.asked, now!.open, now!.picture], [as, id, 'January', 'Make my budget', [], undefined])
+  const there = (await mine.some({ most: 9 })); assert.equal(there.length, 2); assert.deepEqual(shownOf(there).map((one) => one.id), [as]); assert.deepEqual((await mine.part(as, 'whole')).bytes, added)
+  await assert.rejects(filesOf((await person()).id).changed(id, newId(), added), { code: 'not-yours' }); await assert.rejects(mine.changed(id, newId(), Buffer.alloc(MOST_FILE_BYTES + 1)), { code: 'file-too-big' })
+  await mine.do({ do: 'as before', id: as }); assert.deepEqual(shownOf(await mine.some({ most: 9 })).map((one) => one.id), [id])
 })
 
 test('“the second one” is an answer, and a wish that begins like one isn’t', () => {

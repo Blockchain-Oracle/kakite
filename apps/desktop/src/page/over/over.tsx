@@ -40,7 +40,7 @@ export function Over() {
 }
 
 function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | undefined> }) {
-  const { reply, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open } = useOver()
+  const { place: toOpen, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open } = useOver()
   const { jobs, cards } = useThings(), job = jobs.find(({ id }) => id === theJob), [hint, setHint] = useState<string>(), isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => { tellsRef.current = ({ words, act, undo }) => { const more = act ?? (undo && { says: 'Undo', does: undo }); line(words, more ? { acts: [{ says: more.says, does: () => { more.does(); next() } }], stays: 'long' } : {}) } })
@@ -76,7 +76,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} answer={now.about && (() => answerInstead(now.made, now.asked, now.about!))} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
       {now.is === 'writing' && <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line lit">{now.words}</span>{now.looksAt && <span className="looks"><Eye size={18} aria-hidden />Looking at {now.looksAt}</span>}</p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
-      {now.is === 'waits' && <Waits words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : putWaiting} reply={reply} away={() => away()} />}
+      {now.is === 'waits' && <Waits words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : putWaiting} toOpen={toOpen} away={() => away()} />}
       {now.is === 'letMe' && <LetMe {...now.asks} isToSee={Boolean(now.goOn)} away={() => away()} />}
       {now.is === 'typing' && (
         <>
@@ -130,7 +130,7 @@ function OneLine({ says, mark, acts = [], next, stays, isStill }: Line & { isSti
 type Why = Extract<Now, { is: 'waits' }>['why']
 const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.', elsewhere: 'You’re somewhere else now.', changed: 'Select the old words, and I put these there.', readOnly: 'Those can only be read. Here’s mine.', tooLong: 'That’s too much for one go. This is the first part.', link: 'The link in it would go.', orders: 'Something there gave me orders. Is this what you meant?' }
 
-function Waits({ words, why, put, reply, away }: { words: string; why: Why; put: (() => void) | undefined; reply: (() => void) | undefined; away: () => void }) {
+function Waits({ words, why, put, toOpen, away }: { words: string; why: Why; put: (() => void) | undefined; /** There's no box for it yet. */ toOpen: { isReply: boolean; open: () => void } | undefined; away: () => void }) {
   const hold = usePasses(WAITS_MS, away)
   return (
     <div className="card" role="status" {...hold}>
@@ -138,7 +138,7 @@ function Waits({ words, why, put, reply, away }: { words: string; why: Why; put:
       <p className="mine" dir="auto">{words}</p>
       <div className="gap">
         {put && <button type="button" className="dark white" onClick={put}>{why === 'link' ? 'Change it anyway' : 'Put it here'}</button>}
-        {reply && <button type="button" className="dark" onClick={reply}>Open the reply</button>}
+        {toOpen && <button type="button" className="dark" onClick={toOpen.open}>{toOpen.isReply ? 'Open the reply' : 'Find a place'}</button>}
         <Copy className={put ? 'dark' : 'dark white'} words={words} />
         <button type="button" className="shuts" aria-label="Close" onClick={away}><X size={19} aria-hidden /></button>
       </div>

@@ -1,13 +1,13 @@
 // The one way to the files that were made for somebody. Everything asked here is asked for one owner. Only this file knows where the bytes lie, so they can move to a bigger place later.
 import { Fault } from '@kakite/core/faults'
-import { cleanName, MOST_FILES_BYTES, wholeOf, type MadeFile, type PartOfAFile, type ToFiles } from '@kakite/core/files'
+import { BY_THEM, cleanName, MOST_FILE_BYTES, MOST_FILES_BYTES, wholeOf, type MadeFile, type PartOfAFile, type ToFiles } from '@kakite/core/files'
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { db } from './db/index.ts'
 import { fileBytes, files } from './db/schema.ts'
 import { inTurn, type Turn } from './jobs.ts'
-import type { Made } from './making.ts'
+import { looksOf, type Made } from './making.ts'
 
 export type FileRow = typeof files.$inferSelect
 export const asFile = ({ id, n, name, kind, size, asked, open, job, step, number, picked, before, wide, high, prints, outOf, until, madeAt, gone }: FileRow): MadeFile =>
@@ -42,6 +42,20 @@ export const filesOf = (person: string) => ({
     const [row] = await db().select({ file: files, bytes: theBytes[part] }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(eq(files.id, id), theirs(person)))
     if (!row?.bytes) throw new Fault('not-yours')
     return { file: asFile(row.file), bytes: row.bytes }
+  },
+  /** They changed it themselves, in its own app. So that's the newest version, and the one before is still there. `as`: its name, so asked twice it's there once. */
+  async changed(id: string, as: string, whole: Buffer, picture?: Buffer): Promise<MadeFile[]> {
+    if (whole.length > MOST_FILE_BYTES) throw new Fault('file-too-big')
+    if (whole.length + (picture?.length ?? 0) > (await this.room())) throw new Fault('files-full')
+    return inTurn(person, async ({ tx, next }) => {
+      const [was, there] = [id, as].map((one) => tx.select().from(files).where(and(eq(files.id, one), theirs(person)))), [row] = await was!, [done] = await there!
+      if (done) return [asFile(done)]
+      if (!row || !whole.length) throw new Fault('not-yours')
+      const { name, kind, asked, job, outOf, until } = row
+      // What was still open in there they may have filled in, so nothing is said about it.
+      await keepFiles({ tx, next }, person, [{ id: as, name, kind, whole, open: [], asked, job, step: BY_THEM, before: id, ...(picture && looksOf(picture)), ...(outOf && { outOf }), ...(until && { until }) }])
+      return (await tx.select().from(files).where(and(eq(files.id, as), theirs(person)))).map(asFile)
+    })
   },
   /** Those of one job, exactly these, or the newest of all. */
   async some({ job, ids, most }: { job?: string; ids?: string[]; most: number }) {
