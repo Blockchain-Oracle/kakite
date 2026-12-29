@@ -136,7 +136,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       if (what === 'send') yes(); else void does.drop(card)
       return ''
     },
-    ...(isOver(card) && { over: true }),
+    ...(isOver(card) && { over: true }), ...(stands === 'counting' && { counts: true }),
     ...(isAsked && { seen: print }), ...(isAsked && !fixed && { card: { words, change: async (to) => { if (!(await change(to))) throw new Error('not changed') } } }),
   })
 
@@ -236,7 +236,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
       yes()
       return picked.length ? '' : 'You’ve ticked none of them.'
     },
-    ...(cards.every(isOver) && { over: true }),
+    ...(cards.every(isOver) && { over: true }), ...(counting.length > 0 && { counts: true }),
     ...(isAsked && { seen: picked.map(({ print }) => print).join() }),
   })
   return (

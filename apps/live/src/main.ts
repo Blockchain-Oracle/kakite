@@ -5,7 +5,7 @@ import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
 import { env } from '@kakite/server/env'
 import { isOurRoom, readPass } from '@kakite/server/live-pass'
 import { askAfterLost, landAll, sendDue } from '@kakite/server/cards'
-import { landJobs, workDue } from '@kakite/server/doing'
+import { askAfterStopped, landJobs, workDue } from '@kakite/server/doing'
 import { NEWS_CHANNEL } from '@kakite/server/turn'
 import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
@@ -122,6 +122,7 @@ const clocks = [
   every(SEND_EVERY_MS, 'send what’s due', () => sendDue()),
   every(WORK_EVERY_MS, 'work on a job', () => workDue()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was lost', () => askAfterLost()),
+  every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was stopped halfway', askAfterStopped),
 ]
 
 async function stop() {

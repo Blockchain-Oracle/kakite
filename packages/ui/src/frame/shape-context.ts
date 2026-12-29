@@ -17,6 +17,8 @@ export type InFront = {
   seen?: string
   /** It's gone out. Only the exact words are about it then, and any other sentence is one of its own. */
   over?: boolean
+  /** It's on its way out right now, and "stop" is for that before anything else. */
+  counts?: boolean
   /** Something they asked for, opened. What they say next can be about it. */
   job?: string
   /** For a card. A note is found by itself, as the last one they had open. */

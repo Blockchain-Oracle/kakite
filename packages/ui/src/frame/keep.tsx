@@ -61,7 +61,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const mine = (turn.current += 1), isWanted = () => stopped.current < mine, show = (answer: ReactNode) => { if (turn.current === mine && isWanted() && here.current === path) say(answer) }
     // With a picture in front of them it's about that, until they put it away.
     const there = wants === 'words' ? undefined : showing.forQuestion(), selected = there || wants === 'words' ? undefined : about.now, before = answered.current
-    if (!wants && !there && !selected && (toFront.toJob(words) || toFront.toCard(words, signed, show) || (await toDraft(words, signed, show)))) return
+    if (!wants && !there && !selected && (toFront.toWhatWaits(words, signed, show) || (await toDraft(words, signed, show)))) return
     // Something waited for a yes, and this could have been one that was read wrong.
     const couldBeYes = Boolean(signed) && words.trim().split(/\s+/).length <= A_FEW_WORDS && (front.current ? !front.current.over : shown.current?.at === path)
     const card = wants || there || selected ? undefined : front.current?.card

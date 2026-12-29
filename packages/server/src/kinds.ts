@@ -23,6 +23,7 @@ const RULES = `You're shown one action of an app that an assistant can use for a
 "money": it pays, buys, orders, subscribes, refunds, moves money, or signs a contract.
 "lock": passwords, keys, who may get in, or rules that go on by themselves, such as forwarding, filters and webhooks.
 When it's really unclear, take the one that's further down.
+"nobody_else": true only when you're sure that nobody but the person sees it or is told, as long as everything under "people" and "to" is left out: an event without guests. False for a post, a comment, a message to a fixed place, and whenever you don't know.
 Then its inputs, by their exact names, each list empty when there are none:
 "people": filled in or switched on, they make other people see it or be told: guests, members, someone it's given to, make public, tell the guests.
 "place": what it's put into, which could be shared with others: a list, a project, a folder, a calendar, a parent page.
@@ -30,7 +31,7 @@ Then its inputs, by their exact names, each list empty when there are none:
 "to": who gets it: addresses, people, a channel, a conversation. "about": its title or subject. "words": the text that people will read, only the one that holds the message itself.`
 
 const names = z.array(z.string())
-const Answer = z.strictObject({ is: z.enum(KINDS), people: names, place: names, changes: names, to: names, about: names, words: names })
+const Answer = z.strictObject({ is: z.enum(KINDS), nobody_else: z.boolean(), people: names, place: names, changes: names, to: names, about: names, words: names })
 type Input = { description?: string; default?: unknown }
 
 function told({ name, description, tags, takes }: Action) {
@@ -41,25 +42,27 @@ function told({ name, description, tags, takes }: Action) {
 
 const CHANGES = ['createHint', 'updateHint', 'destructiveHint']
 /** Its maker's label can only make it more careful: "only reads" has to be said by both, and "destroys" by one. */
-function careful(is: Kind, { tags }: Action, { to, people }: Sorted['inputs']): Kind {
-  // Everybody it can reach is somebody that's filled in, like the guests of an event. Without them it's only theirs, and `may` looks if there are any.
-  if (is === 'others' && to.length && to.every((one) => people.includes(one)) && !tags.includes('destructiveHint')) return 'mine'
+function careful(is: Kind, reachesNobody: boolean, { tags }: Action, { to, people }: Sorted['inputs']): Kind {
+  // Everybody it can reach is somebody that's filled in, like the guests of an event. Without them it's only theirs, and `may` looks if there are any. A post nobody is named in still goes to everyone, so it has to be said as well.
+  if (is === 'others' && reachesNobody && to.length && to.every((one) => people.includes(one)) && !tags.includes('destructiveHint')) return 'mine'
   if (is === 'reads' && (!tags.includes('readOnlyHint') || CHANGES.some((one) => tags.includes(one)))) return 'others'
   return is === 'mine' && tags.includes('destructiveHint') ? 'gone' : is
 }
 
 const beingSorted = new Map<string, Promise<Sorted>>()
-/** `person` is only for the bill: what's asked has nothing of theirs in it. */
-export function sorted(name: string, person: string, cost: (micros: number) => void): Promise<Sorted> {
+/** Pays for one question to the clever part. */
+export type Pay = <T>(work: (cost: (micros: number) => void) => Promise<T>) => Promise<T>
+/** `person` and `pay` are only for the bill: what's asked has nothing of theirs in it. */
+export function sorted(name: string, person: string, pay: Pay): Promise<Sorted> {
   const already = beingSorted.get(name)
   if (already) return already
   const now = (async (): Promise<Sorted> => {
     const action = await actionOf(name), [had] = await db().select().from(actions).where(eq(actions.name, name))
     const print = createHash('sha256').update(`${action.print} ${RULES}`).digest('hex')
     if (had?.print === print) return { is: had.is, inputs: had.inputs }
-    const { is, ...found } = await ask({ model: SORTER, rules: RULES, asked: told(action), answer: Answer, name: 'sorted', person, most: MOST, signal: AbortSignal.timeout(WITHIN_MS), cost })
+    const { is, nobody_else: reachesNobody, ...found } = await pay((cost) => ask({ model: SORTER, rules: RULES, asked: told(action), answer: Answer, name: 'sorted', person, most: MOST, signal: AbortSignal.timeout(WITHIN_MS), cost }))
     const real = Object.keys((action.takes as { properties?: object }).properties ?? {}), only = (some: string[]) => some.filter((one) => real.includes(one))
-    const inputs = { people: only(found.people), place: only(found.place), changes: only(found.changes), to: only(found.to), about: only(found.about), words: only(found.words) }, row = { is: careful(is, action, inputs), inputs }
+    const inputs = { people: only(found.people), place: only(found.place), changes: only(found.changes), to: only(found.to), about: only(found.about), words: only(found.words) }, row = { is: careful(is, reachesNobody, action, inputs), inputs }
     await db().insert(actions).values({ name, print, ...row }).onConflictDoUpdate({ target: actions.name, set: { print, ...row, at: new Date() } })
     return row
   })()
@@ -97,15 +100,27 @@ function isAlone(id: unknown, read: unknown[]) {
   return seen.length > 0 && !seen.flatMap((one) => Object.entries(one).filter(([key]) => OTHERS_IN_IT.test(key))).some(([, is]) => (Array.isArray(is) ? is.some((one) => !isSelf(one) && isFilled(one)) : isFilled(is)))
 }
 
-const AN_ADDRESS = /^(?:url|uri|link|href|website|webhook|endpoint|domain)$|_(?:url|uri|link)$/i
+const AN_ADDRESS = /^(?:url|uri|link|href|website|webhook|endpoint|domain)$|_(?:url|uri|link)$|(?:Url|Uri|Link)$/i, A_PAGE = /https?:\/\/[^\s"'<>()[\]]+/gi
+/** Every text in it, however deep, with the name it's under. */
+function* texts(value: unknown, name = ''): Generator<[string, string]> {
+  if (typeof value === 'string') yield [name, value]
+  else if (typeof value === 'object' && value !== null) for (const [key, inside] of Object.entries(value)) yield* texts(inside, Array.isArray(value) ? name : key)
+}
+/** The addresses of pages in a text, without the full stop behind one. */
+export const pagesIn = (text: string) => [...text.matchAll(A_PAGE)].map(([page]) => page.replace(/[.,;:!?]+$/, ''))
+/** An address made up on the way can carry private words out, even by "reading", or by a picture that's only looked at. */
+const isMadeUp = (args: Record<string, unknown>, { known, hasRead }: Pick<Around, 'known' | 'hasRead'>) =>
+  [...texts(args)].some(([name, text]) => (AN_ADDRESS.test(name) && text !== '' && !known.includes(text)) || (hasRead && pagesIn(text).some((page) => !known.includes(page))))
 
+/** What's known where this happens. */
+export type Around = { /** What came back from their apps in this job. */ read: unknown[]; /** Every word it was given, to see where an address comes from. */ known: string; /** It has read what's private, or what others wrote. */ hasRead: boolean }
 /** `card`: it waits for their yes. `theirs`: it's never done for them, only made ready. */
 export type May = 'go' | 'card' | 'theirs'
-export function may({ is, inputs }: Sorted, args: Record<string, unknown>, { read, known }: { /** What came back from their apps in this job. */ read: unknown[]; /** Every word it was given, to see where an address comes from. */ known: string }): May {
+export function may({ is, inputs }: Sorted, args: Record<string, unknown>, around: Around): May {
   if (is === 'money' || is === 'lock') return 'theirs'
-  // An address made up on the way can carry private words out, even by "reading".
-  if (Object.entries(args).some(([key, value]) => AN_ADDRESS.test(key) && typeof value === 'string' && value && !known.includes(value))) return 'card'
+  if (isMadeUp(args, around)) return 'card'
   if (is === 'reads') return 'go'
   if (is === 'others' || is === 'gone') return 'card'
+  const { read } = around
   return [...inputs.people, ...inputs.to].some((one) => isFilled(args[one])) || inputs.changes.some((one) => !isAlone(args[one], read)) || inputs.place.some((one) => !isOnlyTheirs(args[one], read)) ? 'card' : 'go'
 }

@@ -1,0 +1,2 @@
+ALTER TABLE "jobs" ADD COLUMN "forgotten" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE INDEX "jobs_halfway" ON "jobs" USING btree ("held_until") WHERE "jobs"."stands" = 'stopped' and "jobs"."held_until" is not null;

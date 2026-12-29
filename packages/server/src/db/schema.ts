@@ -135,7 +135,7 @@ export const jobs = pgTable('jobs', {
   steps: jsonb('steps').$type<Step[]>().notNull().default([]),
   /** What a device shows beside the steps: its question, its answer, links, the app it needs. */
   shows: jsonb('shows').$type<Pick<Job, 'question' | 'says' | 'links' | 'needs' | 'wants' | 'again' | 'movedTo'>>().notNull().default({}),
-  /** The whole conversation with the brain, and what it read on the way. Private, and gone a day after the job is over. */
+  /** The whole conversation with the brain, and what it read on the way. Private, and gone after a day. */
   heard: jsonb('heard').$type<Record<string, unknown>[]>().notNull().default([]),
   /** They said this meanwhile. It's told to the brain with the next step. */
   saidSince: text('said_since').array().notNull().default(sql`'{}'::text[]`),
@@ -145,8 +145,10 @@ export const jobs = pgTable('jobs', {
   undoing: text('undoing').array().notNull().default(sql`'{}'::text[]`),
   /** Where it was asked: which device, what that can do, and the time there. */
   from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string }>().notNull(),
-  /** It has read something that others wrote. From then on whatever others will see needs a yes, always. */
+  /** It has read something private, or something that others wrote. From then on whatever others will see needs a yes, always, and nothing is looked up or opened at an address that was made up. */
   readOthers: boolean('read_others').notNull().default(false),
+  /** What it read is gone. It only knows what they see themselves. */
+  forgotten: boolean('forgotten').notNull().default(false),
   rounds: integer('rounds').notNull().default(0),
   micros: count('micros'),
   /** Worked on, without the waiting. */
@@ -157,7 +159,7 @@ export const jobs = pgTable('jobs', {
   gone: boolean('gone').notNull().default(false),
   madeAt: now('made_at'),
   stoodAt: now('stood_at'),
-}, (t) => [uniqueIndex('jobs_owner_n').on(t.owner, t.n), index('jobs_open').on(t.stands).where(sql`${t.stands} in ('going', 'waits')`)])
+}, (t) => [uniqueIndex('jobs_owner_n').on(t.owner, t.n), index('jobs_open').on(t.stands).where(sql`${t.stands} in ('going', 'waits')`), index('jobs_halfway').on(t.heldUntil).where(sql`${t.stands} = 'stopped' and ${t.heldUntil} is not null`)])
 
 /** What an action of an app does to the world. Worked out once from what its maker wrote, and the same for everybody. */
 export const actions = pgTable('actions', {

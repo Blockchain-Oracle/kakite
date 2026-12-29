@@ -223,7 +223,7 @@ export function useOver() {
   const take = async (words: string, { typed = false, signed, wants, about: this_ = about, sees }: { typed?: boolean; signed?: Signed | undefined; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick' } = {}) => {
     toFront.notYet()
     // "Send" is for the card that hangs there, and "stop" for the job.
-    if (!wants && !sees && (toFront.toJob(words) || toFront.toCard(words, signed, hang))) return
+    if (!wants && !sees && toFront.toWhatWaits(words, signed, hang)) return
     const job = toFront.forJob(), mine = show({ is: 'writing', words }), note = newNote(words), isRound = glass.current?.is === 'round'
     // They never drew round anything, or it wasn't about that.
     if (glass.current?.is === 'pen' || (wants === 'words' && isRound)) clearGlass()
@@ -363,5 +363,5 @@ export function useOver() {
   useEffect(() => whenLeft(() => hasLeft()), [])
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }
-  return { now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { front.current?.said('hold'); toFront.notYet(); void here() }, type: (under?: Answer | Line | Says) => void type(under), hang, inFront, toFront, theJob, begun, line, open }
+  return { now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { toFront.holdOn(); void here() }, type: (under?: Answer | Line | Says) => void type(under), hang, inFront, toFront, theJob, begun, line, open }
 }

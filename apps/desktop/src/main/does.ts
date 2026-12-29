@@ -31,7 +31,7 @@ const DOES: { [Name in Ability]: (what: With<Name>) => Promise<Did> } = {
   },
   async open({ what }) {
     const { opened, isFar } = await openThis(what)
-    if (isFar) throw new Cannot('That’s something that runs, so please open it yourself.')
+    if (isFar) throw new Cannot('That file could do something by itself, so please open it yourself.')
     if (!opened) throw new Cannot(`I didn’t find “${what}” on this Mac.`)
     return { said: `${opened} is open` }
   },

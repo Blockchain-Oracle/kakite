@@ -61,14 +61,16 @@ const WAITS: Stands[] = ['waiting', 'not-sent']
 /** What they saw when they looked themselves. */
 const FOUND = { 'there': 'sent', 'not there': 'waiting', 'whatever': 'left' } as const
 
+/** Only our own code makes a card, from a job of theirs. */
+export function newCard(owner: string, n: number, { id = newId(), group, way, does = 'Send', app, account, to, about, more = [], words, place = {} }: NewCard): typeof cards.$inferInsert {
+  const on = { way, does, app: app ?? null, account: account ?? null, to, about: about ?? null, more, words, place }
+  return { id, owner, group: group ?? null, n, ...on, print: printOf(on) }
+}
+
 export const cardsOf = (person: string) => ({
-  /** Only our own code makes a card, from a job of theirs. */
   make: (all: NewCard[]) => inTurn(person, async ({ add, next }) => {
     const made: Card[] = []
-    for (const { id = newId(), group = null, way, does = 'Send', app = null, account = null, to, about = null, more = [], words, place = {} } of all) {
-      const on = { way, does, app, account, to, about, more, words, place }
-      made.push(asCard(await add({ id, owner: person, group, n: next(), ...on, print: printOf(on) })))
-    }
+    for (const card of all) made.push(asCard(await add(newCard(person, next(), card))))
     return made
   }),
 

@@ -156,12 +156,16 @@ struct AppsHere: Encodable { let front: String?, open: [String], hidden: [String
 }
 
 struct Opened: Encodable { var opened: String?, isFar: Bool? }
-/// Things that run aren't opened by where they are. A page can have told Kakite to, and what's in Downloads can be anything.
-private func runs(_ file: URL) -> Bool {
+/// Only what's there to be read, looked at or listened to is opened by where it is. A page can have told Kakite to, and what's in Downloads can be anything: many kinds of file do something the moment they're opened.
+private let toLookAt: [UTType] = [.image, .audiovisualContent, .pdf, .rtf, .plainText, .spreadsheet, .presentation, .compositeContent, .epub] + ["com.apple.iwork.pages.pages", "com.apple.iwork.pages.sffpages", "com.apple.iwork.numbers.sffnumbers", "com.apple.iwork.keynote.sffkey", "org.openxmlformats.wordprocessingml.document", "com.microsoft.word.doc", "org.oasis-open.opendocument.text", "public.comma-separated-values-text"].compactMap { UTType($0) }
+private let toRun: [UTType] = [.executable, .script, .sourceCode, .application, .bundle, .html, .xml]
+private func mayDoSomething(_ file: URL) -> Bool {
   if file.pathExtension == "app" { return !installed().values.contains { $0.resolvingSymlinksInPath() == file.resolvingSymlinksInPath() } }
-  let kind = (try? file.resourceValues(forKeys: [.contentTypeKey]))?.contentType
-  let isFolder = (try? file.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])).map { $0.isDirectory == true && $0.isPackage != true } ?? false
-  return !isFolder && (kind.map { one in [UTType.executable, .script, .application, .diskImage, .bundle, .systemPreferencesPane, UTType("com.apple.installer-package-archive"), UTType("com.apple.terminal.shell-script"), UTType("com.apple.shortcut")].contains { $0.map(one.conforms) ?? false } } ?? true || FileManager.default.isExecutableFile(atPath: file.path))
+  let real = file.resolvingSymlinksInPath(), its = try? real.resourceValues(forKeys: [.contentTypeKey, .isDirectoryKey, .isPackageKey, .isAliasFileKey])
+  if its?.isDirectory == true && its?.isPackage != true { return false }
+  // An alias looks like one file and opens another.
+  guard let kind = its?.contentType, its?.isAliasFile != true else { return true }
+  return !toLookAt.contains(where: kind.conforms) || toRun.contains(where: kind.conforms)
 }
 func open(_ what: String) -> Opened {
   func opens(_ url: URL, called name: String) -> Opened {
@@ -175,7 +179,7 @@ func open(_ what: String) -> Opened {
   if what.hasPrefix("/") || what.hasPrefix("~") {
     let file = URL(filePath: (what as NSString).expandingTildeInPath)
     guard FileManager.default.fileExists(atPath: file.path) else { return Opened() }
-    return runs(file) ? Opened(isFar: true) : opens(file, called: FileManager.default.displayName(atPath: file.path))
+    return mayDoSomething(file) ? Opened(isFar: true) : opens(file, called: FileManager.default.displayName(atPath: file.path))
   }
   return best(what, among: Array(installed())) { $0.key }.map { opens($0.value, called: $0.key) } ?? Opened()
 }

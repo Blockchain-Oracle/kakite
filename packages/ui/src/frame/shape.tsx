@@ -32,15 +32,15 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given ? undefined : about.now
   const front = useRef<InFront>(undefined)
   const inFront = (what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }
-  const { keep, stop, isWriting, toFront: { notYet, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front)
+  const { keep, stop, isWriting, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front)
   /** The job that can be seen in here right now, and the one that asked something. Its question stays while they sign the answer. */
   const [viewed, setViewed] = useState<string>(), { jobs } = useThings(), asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
   const inView = useCallback((job: string) => { putJob(job); setViewed(job); return () => setViewed((now) => (now === job ? undefined : now)) }, [putJob])
   // With a picture there, something selected or a question that can be seen, your words are about that and look for nothing.
   const answers = Boolean(asks) && viewed === theJob && !given && !selected, finds = ask.finds && !given && !selected && !answers, says = answers ? 'Your answer?' : given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint ?? ask.says)
   // Their hands came up while something counts down. Reading "stop" would take longer than that.
-  const holdOn = useEffectEvent(() => { front.current?.said('hold'); notYet() })
-  useEffect(() => { if (signing) holdOn() }, [signing])
+  const begins = useEffectEvent(holdOn)
+  useEffect(() => { if (signing) begins() }, [signing])
   // Nothing takes Kakite away in the middle of this, and a newer one waits.
   const isBusy = [useUnfinished(), signing, isWriting].some(Boolean)
   useEffect(() => device().busy?.(isBusy), [isBusy])
@@ -116,7 +116,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
             {signing && <Signing says={signing.says} got={got} close={close} type={type} />}
             <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (!said || finds) return; void keep(said, { typed: true }); setWords('') }}>
               <button type="button" className="hand" aria-label="Sign" data-waves={waves === 'off' ? undefined : waves} ref={hand} onClick={() => { setAnswer(null); setSigning(asks ? { says: asks } : {}) }}><Hand size={24} strokeWidth={2} aria-hidden /></button>
-              <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { front.current?.said('hold'); notYet(); setWords(typed.target.value) }} />
+              <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
               {!given && !ask.finds && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}>What shall I look at?</Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
               <PictureFile file={file} giveFile={showing.giveFile} />
             </form>

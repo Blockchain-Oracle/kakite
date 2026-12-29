@@ -81,7 +81,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       {now.is === 'typing' && (
         <>
           {now.under && <Under {...now.under} wipe={drawn} />}
-          <Type says={now.under?.is === 'answer' ? 'Ask me more' : undefined} take={(words) => void take(words, { typed: true })} />
+          <Type says={now.under?.is === 'answer' ? 'Ask me more' : undefined} begins={toFront.holdOn} take={(words) => void take(words, { typed: true })} />
           {what}
         </>
       )}
@@ -204,11 +204,11 @@ function LetMe({ list, how, isToSee, away }: Asks & { isToSee: boolean; away: ()
   )
 }
 
-function Type({ says = 'Type to Kakite', take }: { says?: string | undefined; take: (words: string) => void }) {
+function Type({ says = 'Type to Kakite', begins, take }: { says?: string | undefined; begins: () => void; take: (words: string) => void }) {
   const [words, setWords] = useState('')
   return (
     <form className="to-type" onSubmit={(sent) => { sent.preventDefault(); if (words.trim()) take(words.trim()) }}>
-      <input aria-label={says} placeholder={says} autoComplete="off" value={words} ref={typeHere} onChange={(typed) => setWords(typed.target.value)} />
+      <input aria-label={says} placeholder={says} autoComplete="off" value={words} ref={typeHere} onChange={(typed) => { begins(); setWords(typed.target.value) }} />
     </form>
   )
 }

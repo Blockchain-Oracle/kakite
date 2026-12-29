@@ -32,7 +32,7 @@ export function useFront({ front, at, say, keep }: { front: RefObject<InFront | 
   /* ---------- a card ---------- */
 
   /** A signed yes that's being read again. They began to say something else: then nothing goes out by itself. */
-  const surely = useRef<object>(undefined), notYet = () => { surely.current = undefined }
+  const surely = useRef<object>(undefined), tookBack = useRef(false), notYet = () => { surely.current = undefined }
   /** Taken for a yes or a no. It may still have been a sentence of its own, so that's one press away. */
   const orKeep = (says: string, words: string, signed: Signed | undefined) => <Reply done={() => say(null)} more={signed && <div className="gap"><button type="button" className="dark" onClick={() => void keep(words, { signed, wants: 'words' })}>Keep “{shortly(words)}”</button></div>}>{says}</Reply>
 
@@ -89,5 +89,16 @@ export function useFront({ front, at, say, keep }: { front: RefObject<InFront | 
     const job = jobInFront(), begins: Making['begin'] = (asked, with_) => begin(client, asked, { ...with_, about: job?.id })
     return { doing: job && { doing: { asked: job.asked, said: jobLine(job) } }, begin: begins }
   }
-  return { toCard, toJob, notYet, orKeep, theJob, putJob, showJob, forJob }
+  /**
+   * Says whether it was about what's in front of them. A card that lies there comes first: "send" is never the answer to a job's question, and while it counts, "stop" is for it.
+   * With a card that only waits there's nothing to stop, so then it's for a job that still goes on.
+   */
+  const toWhatWaits = (words: string, signed: Signed | undefined, show: Show) => {
+    const { seen, counts = false } = front.current ?? {}, job = jobInFront(), isCardFirst = counts || tookBack.current || (seen !== undefined && !(saidToJob(words) && job && isOpen(job)))
+    tookBack.current = false
+    return isCardFirst ? toCard(words, signed, show) || toJob(words) : toJob(words) || toCard(words, signed, show)
+  }
+  /** They begin to sign or type. What counts down waits for what they have to say, and "stop" is about that then. */
+  const holdOn = () => { if (front.current?.counts) tookBack.current = true; front.current?.said('hold'); notYet() }
+  return { toWhatWaits, holdOn, notYet, orKeep, theJob, putJob, showJob, forJob }
 }
