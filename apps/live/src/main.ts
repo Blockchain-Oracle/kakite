@@ -5,6 +5,7 @@ import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
 import { env } from '@kakite/server/env'
 import { isOurRoom, readPass } from '@kakite/server/live-pass'
 import { askAfterLost, landAll, sendDue } from '@kakite/server/cards'
+import { forgetHalfway, giveKeysBack, lookForBroken } from '@kakite/server/connected'
 import { askAfterStopped, landJobs, workDue } from '@kakite/server/doing'
 import { NEWS_CHANNEL } from '@kakite/server/turn'
 import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
@@ -29,6 +30,7 @@ const FORGET_FILMS_EVERY_MS = 300_000
 /** After "Sending in 1", nobody should wait for the next look. */
 const SEND_EVERY_MS = 500, WORK_EVERY_MS = 500
 const ASK_AFTER_LOST_EVERY_MS = 30_000
+const GIVE_KEYS_BACK_EVERY_MS = 5_000, LOOK_FOR_BROKEN_EVERY_MS = 900_000, FORGET_HALFWAY_EVERY_MS = 300_000
 /** Our server gives a program ten seconds to stop. */
 const LANDS_WITHIN_MS = 8_000
 /** Open lines from one address. A whole school, or everybody on one phone network, can share it. Guess. */
@@ -123,6 +125,9 @@ const clocks = [
   every(WORK_EVERY_MS, 'work on a job', () => workDue()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was lost', () => askAfterLost()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was stopped halfway', askAfterStopped),
+  every(GIVE_KEYS_BACK_EVERY_MS, 'give keys back', giveKeysBack),
+  every(LOOK_FOR_BROKEN_EVERY_MS, 'look which apps signed somebody out', lookForBroken),
+  every(FORGET_HALFWAY_EVERY_MS, 'forget sign-ins that were never finished', forgetHalfway),
 ]
 
 async function stop() {

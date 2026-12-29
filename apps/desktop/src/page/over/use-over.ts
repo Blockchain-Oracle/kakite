@@ -228,7 +228,7 @@ export function useOver() {
     toFront.notYet()
     // "Send" is for the card that hangs there, and "stop" for the job.
     if (!wants && !sees && toFront.toWhatWaits(words, signed, aside)) return
-    const job = toFront.forJob(), mine = show({ is: 'writing', words }), note = newNote(words), isRound = glass.current?.is === 'round'
+    const job = toFront.forJob(signed), mine = show({ is: 'writing', words }), note = newNote(words), isRound = glass.current?.is === 'round'
     // They never drew round anything, or it wasn't about that.
     if (glass.current?.is === 'pen' || (wants === 'words' && isRound)) clearGlass()
     const there = glass.current?.is === 'drawing' ? glass.current : undefined

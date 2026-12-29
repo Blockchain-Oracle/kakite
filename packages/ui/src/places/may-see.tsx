@@ -4,11 +4,11 @@ import { EyeOff, Globe, Landmark, Lock, Plus, X, type LucideIcon } from 'lucide-
 import { useEffect, useState, type FormEvent } from 'react'
 import { device } from '../data/this-device.ts'
 import { useNote } from '../frame/note.tsx'
+import { Go } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { Choice, Setting } from '../parts/settings.tsx'
 import { Task } from '../parts/task.tsx'
-import { NotYet } from './not-yet.tsx'
 
 const WHEN = [['always', 'Always'], ['ask', 'Ask me'], ['never', 'Never']] as const
 /** Left out from the start. */
@@ -24,7 +24,7 @@ export function MaySeePart() {
   // What's allowed while a window was in front is there when they come back.
   useEffect(() => { const look = () => void sees?.now().then(setNow); look(); addEventListener('focus', look); return () => removeEventListener('focus', look) }, [sees])
   useEffect(() => { void types?.now().then(setIsAllowed); return types?.hear(setIsAllowed) }, [types])
-  if (!sees) return <NotYet />
+  if (!sees) return <InYourApps />
   if (!now) return <Loading />
 
   const set = (change: Partial<MaySee>) => void sees.set(change).then(setNow)
@@ -37,6 +37,7 @@ export function MaySeePart() {
       <Setting name="What’s in front of you" why="Only when you sign to me about it">
         {isAllowed ? <Choice name="What’s in front of you" of={WHEN} now={when} change={(to) => set({ when: to })} /> : <Button look="main" onClick={() => void types?.set(true)}>Let me</Button>}
       </Setting>
+      <InYourApps />
       <h2 className="part">I never look in these</h2>
       <ul className="list">
         {USUAL.filter(({ id }) => now[id]).map(({ id, name, Icon }) => <One key={id} name={name} Icon={Icon} press={() => put({ [id]: false }, `I may look in ${name.toLowerCase()} now`)} says={`Allow ${name}`} />)}
@@ -56,6 +57,9 @@ export function MaySeePart() {
     </>
   )
 }
+
+/** Each app has its own page for it, so here's only the way there. */
+const InYourApps = () => <Setting name="What’s in the apps you connected" why="Only when you ask me for something there"><Go className="btn plain" to={['apps']}>Open Apps</Go></Setting>
 
 const One = ({ id = '', name, icon, Icon = id === name ? Globe : undefined, press, says }: { id?: string; name: string; icon?: string; Icon?: LucideIcon | undefined; press: () => void; says: string }) => (
   <li className="item">

@@ -2,7 +2,9 @@
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Ability } from './abilities.ts'
+import type { Detail } from './cards.ts'
 import { Sees } from './seeing.ts'
+import { bareName } from './things.ts'
 
 export const MOST_ASKED = 4_000, MOST_TOLD = 40_000
 export const MOST_DOING = 5
@@ -24,7 +26,10 @@ export type Step = {
   /** It only looked. It's shown while it goes on, and not in what was done. */
   looks?: boolean
   app?: string
+  /** What that app is called where its logo is. */
   logo?: string
+  /** Which of their connected apps it was done in. */
+  at?: string
   /** The thing itself, to open. */
   link?: string
   canUndo?: boolean
@@ -42,12 +47,12 @@ export type Job = {
   asked: string
   stands: JobStands
   steps: Step[]
-  question?: { says: string; choices: string[] }
+  question?: { says: string; choices: string[]; /** Everything that goes along, when it asks whether it may. */ more?: Detail[]; /** It's a yes or a no to something that's then done. A signed one is read twice. */ may?: boolean }
   /** The answer, or how it ended. */
   says?: string
   links?: Link[]
-  /** An app it needs that they haven't connected. */
-  needs?: { app: string; name: string; logo?: string }
+  /** An app it needs that they haven't connected, or were signed out of. `id`: that one of theirs. */
+  needs?: { app: string; name: string; id?: string }
   wants?: Wanted
   /** "Go on" or "Try again" can help. */
   again?: boolean
@@ -69,6 +74,8 @@ export const ToJobs = z.discriminatedUnion('do', [
     sees: Sees.optional(),
     /** What they selected. */
     selected: z.string().max(MOST_TOLD).optional(),
+    /** It was signed, and read once. Something they always allow still doesn't go out on that alone. */
+    signed: z.boolean().optional(),
     /** They were looking at this one, so "the other one" can be about it. */
     about: id.optional(),
   }),
@@ -92,6 +99,10 @@ export const isWorking = ({ stands }: Pick<Job, 'stands'>) => stands === 'going'
 /** What was really changed, and can be shown afterwards. */
 export const didOf = ({ steps }: Pick<Job, 'steps'>) => steps.filter(({ looks, stands }) => !looks && stands !== 'no')
 export const canUndo = (job: Pick<Job, 'steps'>) => job.steps.some(({ canUndo: can, stands }) => can && stands === 'done')
+
+const A_YES = ['yes', 'yes please', 'ok', 'okay', 'sure', 'do it', 'go ahead']
+/** `yes`: what its own button says. Anything else is a no, or something else they want. */
+export const saysYes = (said: string, yes = 'Yes') => [bareName(yes), ...A_YES].includes(bareName(said))
 
 /* ---------- said to what's in front of them. Exact words only, so nothing they mean for somebody else is taken for an order ---------- */
 

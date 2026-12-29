@@ -6,15 +6,17 @@ import { useDoesHere } from './data/jobs.ts'
 import { useKeepUpToDate } from './data/live.ts'
 import { useKeepPhone } from './data/phone.ts'
 import { Data } from './data/provider.tsx'
+import { useConnectedBack } from './frame/connect.tsx'
 import { EnterAround } from './frame/enter.tsx'
 import { NoteAround } from './frame/note.tsx'
 import { Places } from './frame/places.tsx'
 import { ShapeAround } from './frame/shape.tsx'
 import { Rings } from './frame/timers.tsx'
 import { MovingContext, useWhere } from './frame/where.tsx'
+import { Apps } from './places/apps.tsx'
 import { Home } from './places/home.tsx'
 import { Library } from './places/library.tsx'
-import { Apps, Talk } from './places/not-yet.tsx'
+import { Talk } from './places/not-yet.tsx'
 import { You } from './places/you.tsx'
 
 const PLACES: Record<Place, { Page: ComponentType; title: string }> = {
@@ -47,6 +49,7 @@ function Here() {
   useKeepUpToDate()
   useDoesHere()
   useKeepPhone()
+  useConnectedBack()
   useEffect(() => { document.title = `${title} · Kakite` }, [title])
   return (
     <div className="kakite">

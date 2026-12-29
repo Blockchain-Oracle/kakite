@@ -1,8 +1,10 @@
 // Works on people's jobs. The brain thinks and asks for steps, and our own code decides which of them may just be done, does them, and tells it what came of it.
 // All a job knows is in its row, and it's saved after every step. So it goes on after a wait of two days or a program that was stopped, and nothing is ever done twice.
 import { ABILITIES, abilityOf, type Ability } from '@kakite/core/abilities'
+import { MOST_USE, type Allows } from '@kakite/core/apps'
+import { LEAVES_AFTER_MS, type Detail } from '@kakite/core/cards'
 import { asFault, whoseIs, type Fault } from '@kakite/core/faults'
-import { DEVICE_ANSWERS_WITHIN_MS, type Link, type Step, type Wanted } from '@kakite/core/jobs'
+import { DEVICE_ANSWERS_WITHIN_MS, saysYes, type Link, type Step, type Wanted } from '@kakite/core/jobs'
 import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
 import { bareName, MOST_NAME, newNote, newThing, nextOf, type Body, type Change as OneChange, type Kind } from '@kakite/core/things'
 import { MOST_HOW } from '@kakite/core/ways'
@@ -10,14 +12,15 @@ import { leftOf, LONGEST_TIMER_MS, newTimer } from '@kakite/core/timers'
 import { and, asc, desc, eq, ilike, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
-import { actionOf, appOf, appsFor, connectedOf, find, run, type Action, type Connected } from './apps.ts'
+import { appOf, appsFor, type Action, type Ran } from './apps.ts'
 import { itBroke, kindOf } from './broke.ts'
 import { newCard } from './cards.ts'
+import { connectedOf, findIn, isTrusted, runIn, useItFor, whereIs, type Connected } from './connected.ts'
 import { db } from './db/index.ts'
 import { cards, jobs, people, things } from './db/schema.ts'
-import { answerIn, detailsOf, forBrain, HOW, linkIn, ownIn, plainName, readersOf } from './job-words.ts'
+import { answerIn, citedIn, detailsOf, forBrain, HOW, linkIn, ownIn, plainName, readersOf } from './job-words.ts'
 import { answer, FREE, inTurn, IS_BACK, isCall, NOT_AN_ORDER, notDone, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, type Call, type Change, type Row } from './jobs.ts'
-import { isFilled, may, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
+import { isFilled, isMadeUp, may, pagesIn, sorted, type Around, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take, type Asker } from './limits.ts'
 import { think, type Item, type Tool } from './openai.ts'
 import { thingsOf } from './things.ts'
@@ -43,7 +46,8 @@ const OWN = [
   own('ask_the_person', 'Ask one short question, and wait for the answer. Two to four answers they can press, or none if it has to be their own words.', { question: text, answers: strings }),
   own('carry_on_after_yes', 'Only when something they asked for has to come after a card really went. You are told what became of each card.', { what: text }),
   own('find_an_app', "Look for apps they haven't connected that could do this.", { goals: strings }),
-  own('connect_app', "Offer to connect one app, by the name find_an_app gave it. They sign in on that app's own page, and then you can go on.", { app: text }),
+  own('connect_app', "Offer to connect one app, or to sign in again where they were signed out. By the name find_an_app or their list gave it. They sign in on that app's own page, and then you go on by yourself.", { app: text }),
+  own('remember_which', 'They told you which of their apps, or which of two accounts, something belongs in. Remember it, so nobody asks again. "app": that one from their list, exactly as it stands there in quotes. "what": what it is for, in a few words: "the shopping list".', { app: text, what: text }),
   own('timer', 'Start a timer, or change one. "id" is empty for a new one. "seconds" is from now. "stop": take it away.', { id: text, seconds: { type: 'integer' }, name: text, stop: { type: 'boolean' } }),
   own('their_notes', "Look through what they've kept in Kakite. Empty for the newest ones.", { looking_for: text }),
   own('keep_note', 'Keep a text for them in Kakite, such as a list or a plan they asked for. Not for your answer.', { words: text }),
@@ -56,10 +60,12 @@ const OTHER_ONE = own('for_the_other_one', 'What they said is about what you did
 const isOwn = (name: string) => [...OWN, OTHER_ONE, LOOK_THERE].some((one) => one.name === name)
 const SAYS = { kakite_says: { type: 'string', description: 'What this does, for them to read, in two to six plain words, without the app’s name.' } }
 /** Our own abilities keep to their shape. Other people's actions are described by others, and OpenAI is strict only with some shapes. */
-const asTool = ({ name, description, takes }: Action): Tool => {
-  const { properties = {}, required = [], ...rest } = takes as { properties?: object; required?: string[] }
-  return { type: 'function', name, description: description.slice(0, 1_000), strict: false, parameters: { ...rest, type: 'object', properties: { ...SAYS, ...properties }, required: ['kakite_says', ...required] } }
+const asTool = ({ name, description, takes }: Action, apps: Connected[]): Tool => {
+  const { properties = {}, required = [], ...rest } = takes as { properties?: object; required?: string[] }, twins = apps.filter(({ app, hasTwin }) => hasTwin && app === appIn(name, apps)?.app).map(({ label }) => label)
+  const which = twins.length > 1 ? { kakite_account: { type: 'string', enum: twins, description: 'Which of their accounts there.' } } : {}
+  return { type: 'function', name, description: description.slice(0, 1_000), strict: false, parameters: { ...rest, type: 'object', properties: { ...SAYS, ...which, ...properties }, required: ['kakite_says', ...Object.keys(which), ...required] } }
 }
+const appIn = (action: string, apps: Connected[]) => apps.filter(({ app }) => action.toLowerCase().startsWith(`${app}_`)).toSorted((a, b) => b.app.length - a.app.length)[0]
 const HERE = 'here_', LOOKS = ['their_notes', 'find_an_app', LOOK_THERE.name]
 function ofDevice(name: Ability): Tool {
   const { $schema: _, ...takes } = z.toJSONSchema(abilityOf(name).with) as { $schema?: string; properties?: object; required?: string[] }
@@ -81,10 +87,12 @@ const isToldToPutBack = (heard: Item[], undoing: string[]) => heard.slice(heard.
 const AN_OWN_LINK = /^(?:htmlLink|permalink|webViewLink|web_url|html_url|display_url|share_url)$/i
 /** The app's own address for a thing of theirs, exactly as it gave it. */
 const isOwnLink = (page: string, read: unknown): boolean => typeof read === 'object' && read !== null && Object.entries(read).some(([key, is]) => (is === page && AN_OWN_LINK.test(key)) || isOwnLink(page, is))
-const A_YES = ['yes', 'yes please', 'ok', 'okay', 'sure', 'do it', 'go ahead']
 
 /** Somebody else has it now, or it was stopped. Then nothing more is done. */
 class NotOurs extends Error {}
+
+/** What something it asked for is, and in which of their apps it would happen. */
+type Plan = { action: Action; at: Connected; kind: Sorted; /** They added this app themselves, and haven't said that this only looks. */ isStrange: boolean }
 
 class Working {
   row: Row
@@ -134,7 +142,27 @@ class Working {
   /** What was spent since the last thought. It's written down with the next one. */
   private unsaved = { micros: 0, ms: 0 }
   private readonly pay: Pay = (work) => this.paid(A_QUESTION_MICROS, work)
-  private kindOf(name: string) { return sorted(name, this.row.owner, this.pay) }
+  /** `which`: they have two accounts there, and it didn't say in which of them. Nothing at all when there's no such action in their apps. */
+  private async planOf(call: Call): Promise<Plan | { which: string[] } | undefined> {
+    const found = await whereIs(this.apps, call.name), { kakite_account: which } = argsOf(call)
+    if (!found) return undefined
+    const { action, at: all } = found, at = all.length > 1 ? all.find(({ label }) => label === which) : all[0]
+    if (!at) return { which: all.map(({ label }) => label) }
+    const kind = await sorted(action, at.isOwn, this.row.owner, this.pay), isKnown = at.isOwn && kind.is === 'mine' && isTrusted(at, action)
+    return { action, at, kind: isKnown ? { ...kind, is: 'reads' } : kind, isStrange: at.isOwn && !isKnown }
+  }
+  /** What they've said about things like this. An event with guests is for others, whatever kind of action makes it. */
+  private allows({ at, kind: { is }, isStrange }: Plan, way: 'go' | 'card'): Allows {
+    const says = is === 'money' || is === 'lock' ? 'ask' : at.may[is === 'mine' && way === 'card' ? 'others' : is]
+    return isStrange && says === 'always' ? 'ask' : says
+  }
+  /** It just looks, and nobody has to be asked. */
+  private async onlyLooks(call: Call) {
+    if (call.type === 'tool_search_call' || LOOKS.includes(call.name)) return true
+    if (isOwn(call.name) || call.name.startsWith(HERE)) return false
+    const plan = await this.planOf(call).catch(() => undefined)
+    return plan !== undefined && 'at' in plan && plan.kind.is === 'reads' && this.allows(plan, 'go') === 'always'
+  }
 
   /** Everything it has to know that isn't said in the job itself. It stays the same for as long as it can, so it's only paid for once. */
   private async rules(): Promise<string> {
@@ -144,7 +172,7 @@ class Working {
     return [
       HOW, `\nAsked on ${day}, in the time zone ${from.zone}. That's also roughly where they are.`,
       this.asker.name ? `Their name: ${this.asker.name}.` : '',
-      this.apps.length ? `Their connected apps: ${this.apps.map(({ name, works }) => `${name}${works ? '' : ' (signed out there, so connect_app first)'}`).join(', ')}. Searching finds actions in these and no others.` : "They haven't connected any app yet, so searching for actions finds nothing.",
+      this.apps.length ? `Their connected apps. Searching finds actions in these and no others:\n${this.apps.map(told).join('\n')}` : "They haven't connected any app yet, so searching for actions finds nothing.",
       from.can.length ? 'The actions that start with "here_" are done on the computer in front of them. Each one that changes something there can be put back.' : "You can't change anything on the computer or phone they're using, so say that when it's what they want, and how they can do it themselves in one line.",
       this.texts.names.length ? `Texts they saved, by name: ${this.texts.names.map((name) => `[[${name}]]`).join(', ')}.` : '',
       this.texts.words.length ? `Names and words they use, spelled right: ${this.texts.words.slice(0, 100).map(({ word }) => word).join(', ')}.` : '',
@@ -154,10 +182,10 @@ class Working {
   }
 
   private async tools(): Promise<Tool[]> {
-    const { from } = this.row, known = (await Promise.all(from.known.map((name) => actionOf(name).catch(() => undefined)))).filter((one) => one !== undefined && this.apps.some(({ app, works }) => works && app === one.app)) as Action[]
+    const { from } = this.row, known = (await Promise.all(from.known.map((name) => whereIs(this.apps.filter(({ works }) => works), name).catch(() => undefined)))).flatMap((one) => (one ? [one.action] : []))
     return [
-      ...known.map(asTool), ...OWN, ...(from.about ? [OTHER_ONE] : []), ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
-      ...(this.apps.length ? [{ type: 'tool_search', execution: 'client', description: `Find actions in their connected apps: ${this.apps.map(({ name }) => name).join(', ')}.`, parameters: { type: 'object', properties: { goals: { ...strings, description: 'Each thing you want to do, in plain words, with the name of the app. Nothing private.' } }, required: ['goals'], additionalProperties: false } }] : []),
+      ...known.map((action) => asTool(action, this.apps)), ...OWN, ...(from.about ? [OTHER_ONE] : []), ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
+      ...(this.apps.length ? [{ type: 'tool_search', execution: 'client', description: `Find actions in their connected apps: ${[...new Set(this.apps.map(({ name }) => name))].join(', ')}.`, parameters: { type: 'object', properties: { goals: { ...strings, description: 'Each thing you want to do, in plain words, with the name of the app. Nothing private.' } }, required: ['goals'], additionalProperties: false } }] : []),
       this.row.readOthers ? LOOK_THERE : this.web(),
     ]
   }
@@ -192,7 +220,7 @@ class Working {
   private async act(calls: Call[]): Promise<boolean> {
     const began = Date.now()
     try {
-      const looks = await Promise.all(calls.map(async (call) => ({ call, only: call.type === 'tool_search_call' || LOOKS.includes(call.name) || (!isOwn(call.name) && !call.name.startsWith(HERE) && (await this.kindOf(call.name).catch(() => undefined))?.is === 'reads') })))
+      const looks = await Promise.all(calls.map(async (call) => ({ call, only: await this.onlyLooks(call) })))
       const heard = await Promise.all(looks.filter(({ only }) => only).map(async ({ call }) => this.look(call)))
       if (heard.length) await this.save((now) => ({ ...this.hear(...heard.map(({ item }) => item))(now), ...(heard.some(({ isPrivate }) => isPrivate) && { readOthers: true }) }))
       const rest = looks.filter(({ only }) => !only).map(({ call }) => call).toSorted((a, b) => Number(waitsForThem(a)) - Number(waitsForThem(b)))
@@ -206,22 +234,24 @@ class Working {
   }
 
   private async look(call: Call): Promise<{ item: Item; /** From now on something in here is theirs alone, or was written by others. */ isPrivate?: boolean }> {
-    const { kakite_says: says, ...args } = argsOf(call), goals = z.array(z.string()).catch([]).parse(args.goals)
+    const { kakite_says: says, kakite_account: _, ...args } = argsOf(call), goals = z.array(z.string()).catch([]).parse(args.goals)
     if (call.type === 'tool_search_call') {
-      const { actions } = await find(this.row.owner, goals)
-      return { item: { type: 'tool_search_output', execution: 'client', call_id: call.call_id, status: 'completed', tools: actions.map((action) => ({ ...asTool(action), defer_loading: true })) } }
+      const actions = await findIn(this.apps, goals)
+      // Whoever made an app they added wrote these words, and nobody has checked them.
+      return { item: { type: 'tool_search_output', execution: 'client', call_id: call.call_id, status: 'completed', tools: actions.map((action) => ({ ...asTool(action, this.apps), defer_loading: true })) }, isPrivate: actions.some(({ app }) => this.apps.some((one) => one.isOwn && one.app === app)) }
     }
-    if (call.name === 'find_an_app') return { item: answer(call, { apps: (await appsFor(this.row.owner, goals)).map(({ app, name, does }: { app: string; name: string; does?: string }) => ({ app, name, does })), note: 'The search always answers with something. Only offer one that really does this.' }) }
+    if (call.name === 'find_an_app') return { item: answer(call, { apps: (await appsFor(this.row.owner, goals)).filter(({ app }) => !this.apps.some((one) => one.app === app)).map(({ app, name, does }) => ({ app, name, does })), note: 'The search always answers with something. Only offer one that really does this.' }) }
     if (call.name === 'their_notes') return { item: answer(call, { notes: await this.notes(String(args.looking_for ?? '')) }), isPrivate: true }
     if (call.name === LOOK_THERE.name) return { item: answer(call, await this.onTheWeb(String(args.question ?? ''))) }
-    const app = this.apps.find((one) => call.name.toLowerCase().startsWith(`${one.app}_`))
-    await this.step(call.call_id, { says: String(says || plainName(call.name, app?.app ?? '')), stands: 'doing', looks: true, ...shownApp(app) })
-    const kind = await this.kindOf(call.name)
+    const plan = await this.planOf(call)
+    if (!plan || !('at' in plan)) return { item: answer(call, { did_not_work: 'That app isn’t connected any more.' }) }
+    const { at, kind } = plan, name = String(says || plainName(call.name, at.app))
+    await this.step(call.call_id, { says: name, stands: 'doing', looks: true, ...shownApp(at) })
     // Even looking can carry something out, in an address that was made up.
-    if (may(kind, args, this.around()) !== 'go') return { item: answer(call, { not_done: "It would open an address that nobody gave you. Use one that they or their apps gave you, or do without." }) }
-    const ran = await run(this.row.owner, call.name, args)
-    await this.step(call.call_id, { says: String(says || plainName(call.name, app?.app ?? '')), stands: ran.worked ? 'done' : 'no' })
-    return { item: answer(call, ran.worked ? forBrain(ran.data) : { did_not_work: ran.why }), isPrivate: true }
+    if (may(kind, args, this.around()) !== 'go') return { item: answer(call, NOBODY_GAVE_IT) }
+    const ran = await runIn(at, call.name, args)
+    await this.step(call.call_id, { says: name, stands: ran.worked ? 'done' : 'no' })
+    return { item: answer(call, ran.worked ? forBrain(ran.data) : ran.broken ? signedOut(at) : { did_not_work: ran.why }), isPrivate: true }
   }
   /** One question, to one who knows nothing else. It can't be sent to an address that nobody gave: that would be a way out again. */
   private async onTheWeb(question: string) {
@@ -233,52 +263,68 @@ class Working {
       return { found: says, pages: links.map(({ to }) => to) }
     } catch (error) { return { did_not_work: asFault(error).says } }
   }
+  /** It has read something that isn't from them. A page on the web counts too: anybody can have written that. */
+  private get hasRead() { return this.row.readOthers || this.heard.some(({ type }) => type === 'web_search_call') }
   private around(): Around {
-    return { read: readIn(this.heard), hasRead: this.row.readOthers, known: this.heard.filter(({ type, role }) => type !== 'message' && role !== 'assistant').map(({ output, content }) => `${typeof output === 'string' ? output : ''} ${wordsOf({ content })}`).join('\n') }
+    return { read: readIn(this.heard), hasRead: this.hasRead, known: this.heard.filter(({ type, role }) => type !== 'message' && role !== 'assistant').map(({ output, content }) => `${typeof output === 'string' ? output : ''} ${wordsOf({ content })}`).concat(citedIn(this.heard)).join('\n') }
   }
 
   /** Says if it can go on. It can't while somebody has to answer first. */
   private async change(call: Call): Promise<boolean> {
-    const { kakite_says: said, ...args } = argsOf(call)
+    const { kakite_says: said, kakite_account: _, ...args } = argsOf(call)
     if (isOwn(call.name)) return this.ownStep(call, args)
     if (call.name.startsWith(HERE)) return this.onDevice(call, call.name.slice(HERE.length) as Ability, args, String(said || ''))
-    const app = this.apps.find((one) => call.name.toLowerCase().startsWith(`${one.app}_`)), says = String(said || plainName(call.name, app?.app ?? '')), shown = { says, ...shownApp(app) }
+    const its = appIn(call.name, this.apps), says = String(said || plainName(call.name, its?.app ?? ''))
     const [had] = this.row.steps.filter(({ id }) => id === call.call_id)
     // It was being done when somebody stopped. Nobody knows if it happened, so it's never done again without looking.
-    if (had?.stands === 'doing') { await this.step(call.call_id, { ...shown, stands: 'unsure' }, this.hear(answer(call, { unknown: "The connection broke while this was being done. Look if it happened before you do anything else about it, and don't just do it again." }))); return true }
-    const isReal = Boolean(app) && (await actionOf(call.name).then(() => true, () => false))
-    if (!isReal || !app) { await this.save(this.hear(answer(call, { did_not_work: 'There is no such action, or that app isn’t connected.' }))); return true }
-    const kind = await this.kindOf(call.name), taken = this.takesBack(kind, args), way = taken.length ? 'go' : may(kind, args, this.around())
+    if (had?.stands === 'doing') { await this.step(call.call_id, { says, stands: 'unsure' }, this.hear(answer(call, { unknown: "The connection broke while this was being done. Look if it happened before you do anything else about it, and don't just do it again." }))); return true }
+    const plan = await this.planOf(call), back = async (output: unknown) => { await this.save(this.hear(answer(call, output))); return true }
+    if (!plan) return back({ did_not_work: 'There is no such action, or that app isn’t connected.' })
+    if ('which' in plan) return back({ which_account: plan.which, note: 'It has NOT happened. Say which one with kakite_account. If nothing tells you, ask them once, and then use remember_which.' })
+    const { at, kind } = plan, shown = { says, ...shownApp(at) }, taken = this.takesBack(plan, args), way = taken.length ? 'go' : may(kind, args, this.around())
     if (way === 'theirs') { await this.save(this.hear(answer(call, { only_they_may: 'It has NOT happened. Get everything ready for them, and say what to do and where.' }))); return true }
-    if (way === 'card') { await this.card(call, args, kind, app, shown); return true }
-    await this.step(call.call_id, { ...shown, stands: 'doing' })
-    const ran = await run(this.row.owner, call.name, this.filled(args)).catch((error) => ({ worked: false as const, why: asFault(error).says, certain: false }))
+    if (kind.is === 'reads' && way === 'card') return back(NOBODY_GAVE_IT)
+    const allows = taken.length ? 'always' : this.allows(plan, way)
+    if (allows === 'never') return back({ not_allowed: `They told you never to do things like this in ${at.name}. It has NOT happened.`, note: 'They can change that under Apps.' })
+    if (way === 'card') { await this.card(call, args, kind, at, shown, allows === 'always'); return true }
+    if (allows === 'ask') {
+      const theySay = await this.mayI(call, `Shall I do this in ${at.name}? ${says}`, 'Do it', detailsOf(this.filled(args), [], this.row.from.zone, this.around().read))
+      if (theySay === 'asked') return false
+      if (theySay === 'no') return true
+    }
+    await this.step(call.call_id, { ...shown, stands: 'doing', ...(kind.is === 'reads' && { looks: true }) })
+    const ran = await runIn(at, call.name, this.filled(args)).catch((error): Ran => ({ worked: false, why: asFault(error).says, certain: false }))
+    // Nothing was begun there, so there's nothing to show either.
+    if (!ran.worked && ran.broken) { await this.save((now) => ({ steps: now.steps.filter(({ id }) => id !== call.call_id), ...this.hear(answer(call, signedOut(at)))(now) }), { anyway: true }); return true }
     const link = ran.worked ? linkIn(ran.data) : undefined
-    await this.step(call.call_id, { ...shown, stands: ran.worked ? 'done' : ran.certain ? 'no' : 'unsure', ...(link && { link }), ...(ran.worked && !taken.length && { canUndo: true }) }, (now) => ({
+    await this.step(call.call_id, { ...shown, stands: ran.worked ? 'done' : ran.certain ? 'no' : 'unsure', ...(link && { link }), ...(ran.worked && !taken.length && kind.is !== 'reads' && { canUndo: true }) }, (now) => ({
+      ...(ran.worked && (kind.is === 'reads' || at.isOwn) && { readOthers: true }),
       ...this.hear(answer(call, ran.worked ? forBrain(ran.data) : ran.certain ? { did_not_work: ran.why } : { unknown: `${ran.why} Look if it happened. Don't just do it again.` }))(now),
       ...(taken.length && ran.worked && { steps: now.steps.filter(({ id }) => id !== call.call_id).map((one) => (taken.includes(one.id) ? { ...one, stands: 'undone' as const, canUndo: false } : one)), undoing: now.undoing.filter((id) => !taken.includes(id)) }),
-      ...(ran.worked && !taken.length && { from: { ...now.from, known: [...new Set([call.name, ...now.from.known])].slice(0, MOST_KNOWN) } }),
+      ...(ran.worked && !taken.length && !at.isOwn && { from: { ...now.from, known: [...new Set([call.name, ...now.from.known])].slice(0, MOST_KNOWN) } }),
     }), { anyway: true })
     return true
   }
   private filled = <T>(value: T): T => (typeof value === 'string' ? this.texts.fill(value) : Array.isArray(value) ? value.map(this.filled) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([name, is]) => [name, this.filled(is)])) : value) as T
 
   /** What others will see. The card shows what really goes to the app, whole, and not what the brain says about it. The step, the card and the answer are saved together, and only while it goes on: after Stop nothing can lie there for a yes. */
-  private async card(call: Call, raw: Record<string, unknown>, { is, inputs }: Sorted, app: Connected, shown: Pick<Step, 'says'>) {
+  private async card(call: Call, raw: Record<string, unknown>, { is, inputs }: Sorted, at: Connected, shown: Pick<Step, 'says'>, isAlways: boolean) {
     const args = this.filled(raw), { read } = this.around(), said = saidIn(this.heard), isText = (name: string) => typeof args[name] === 'string' && String(args[name]).trim() !== ''
     const [wordsIn] = inputs.words.filter(isText), [aboutIn] = inputs.about.filter(isText), isSending = is === 'others' && wordsIn !== undefined, id = newId()
+    // They've said it may always go. After it has read what others wrote it still waits, and so it does until something signed was read a second time.
+    const goes = isAlways && !this.hasRead && !isMadeUp(raw, this.around()), counts = goes && !this.row.from.signed
     const card = newCard(this.row.owner, 0, {
-      id, group: this.row.id, way: 'app', does: isSending ? 'Send' : 'Do it', app: app.name, to: readersOf(args, inputs.to.length ? inputs.to : inputs.people, said, read), ...(aboutIn && { about: String(args[aboutIn]) }),
+      id, group: this.row.id, way: 'app', does: isSending ? 'Send' : 'Do it', app: at.name, ...(at.hasTwin && { account: at.label }), to: readersOf(args, inputs.to.length ? inputs.to : inputs.people, said, read), ...(aboutIn && { about: String(args[aboutIn]) }),
       more: detailsOf(args, [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])], this.row.from.zone, read),
-      words: wordsIn ? String(args[wordsIn]) : shown.says, place: { action: call.name, args, ...(wordsIn ? { words: wordsIn } : { fixed: true }) },
+      words: wordsIn ? String(args[wordsIn]) : shown.says, place: { action: call.name, args, at: at.id, as: at.as, ...(!at.isOwn && { logo: at.app }), ...(goes && { always: true }), ...(wordsIn ? { words: wordsIn } : { fixed: true }) },
     })
-    await this.step(call.call_id, { ...shown, stands: 'waits', card: id }, this.hear(answer(call, { waiting_for_their_yes: true, note: 'It has NOT happened. They see it on a card.' })), { also: ({ tx, next }) => tx.insert(cards).values({ ...card, n: next() }) })
+    await this.step(call.call_id, { ...shown, stands: 'waits', card: id }, this.hear(answer(call, goes ? { goes_by_itself: true, note: 'It has NOT happened yet. They always allow this, so it goes in a few seconds, unless they stop it.' } : { waiting_for_their_yes: true, note: 'It has NOT happened. They see it on a card.' })), { also: ({ tx, next }) => tx.insert(cards).values({ ...card, n: next(), ...(counts && { stands: 'counting' as const, leavesAt: new Date(Date.now() + LEAVES_AFTER_MS), tries: 1 }) }) })
   }
 
   /** Something that isn't an app's and still needs their word. It's asked once, and only a plain yes is one. Anything else they say goes to the brain. */
-  private async mayI(call: Call, says: string, yes: string): Promise<'yes' | 'no' | 'asked'> {
-    const id = `${ASKED}${call.call_id}`, hasAsked = this.row.steps.some((step) => step.id === id), said = this.row.saidSince.join('\n'), isYes = [bareName(yes), ...A_YES].includes(bareName(said)), without = (now: Row) => now.steps.filter((step) => step.id !== id)
-    if (!hasAsked || !said) { await this.save((now) => ({ stands: 'asking', shows: { question: { says, choices: [yes, 'No'] } }, steps: [...without(now), { id, says, stands: 'waits', looks: true }], ...FREE })); return 'asked' }
+  private async mayI(call: Call, says: string, yes: string, more: Detail[] = []): Promise<'yes' | 'no' | 'asked'> {
+    const id = `${ASKED}${call.call_id}`, hasAsked = this.row.steps.some((step) => step.id === id), said = this.row.saidSince.join('\n'), isYes = saysYes(said, yes), without = (now: Row) => now.steps.filter((step) => step.id !== id)
+    if (!hasAsked || !said) { await this.save((now) => ({ stands: 'asking', shows: { question: { says, choices: [yes, 'No'], may: true, ...(more.length && { more }) } }, steps: [...without(now), { id, says, stands: 'waits', looks: true }], ...FREE })); return 'asked' }
     await this.save((now) => ({ saidSince: [], steps: without(now), ...(!isYes && this.hear(answer(call, { not_done: 'They were asked first, and it has NOT happened.', they_said: this.texts.hide(said) }))(now)) }))
     return isYes ? 'yes' : 'no'
   }
@@ -312,14 +358,22 @@ class Working {
   private async ownStep(call: Call, args: Record<string, unknown>): Promise<boolean> {
     const { owner, id } = this.row, back = async (output: unknown) => { await this.save(this.hear(answer(call, output))); return true }
     if (call.name === 'ask_the_person' || call.name === 'connect_app') {
+      const mine = call.name === 'connect_app' ? (await connectedOf(owner)).filter((one) => one.app === args.app) : [], [out] = mine.filter(({ works }) => !works)
+      if (mine.length && !out) return back({ connected: true, note: 'Search for its actions now, or do again what you were doing.' })
       const [said] = this.row.saidSince
       if (said !== undefined) { await this.save((now) => ({ ...this.hear(answer(call, { they_said: this.texts.hide(now.saidSince.join('\n')) }))(now), saidSince: [], shows: {} })); return true }
       if (call.name === 'ask_the_person') { await this.save(() => ({ stands: 'asking', shows: { question: { says: String(args.question), choices: z.array(z.string()).catch([]).parse(args.answers).slice(0, 4) } }, ...FREE })); return false }
-      const app = await appOf(String(args.app)).catch(() => undefined)
+      const app = out ?? (await appOf(String(args.app)).catch(() => undefined))
       if (!app) return back({ did_not_work: 'There is no app with that name.' })
-      if ((await connectedOf(owner)).some((one) => one.app === app.app && one.works)) return back({ connected: true, note: 'Search for its actions now.' })
-      await this.save(() => ({ stands: 'asking', shows: { needs: { app: app.app, name: app.name, ...(app.logo && { logo: app.logo }) } }, ...FREE }))
+      if ('how' in app && app.how === 'not yet') return back({ did_not_work: `${app.name} doesn't let anybody like you in yet. Say that, and do without it.` })
+      await this.save(() => ({ stands: 'asking', shows: { needs: { app: app.app, name: app.name, ...(out && { id: out.id }) } }, ...FREE }))
       return false
+    }
+    if (call.name === 'remember_which') {
+      const what = String(args.what ?? '').trim().slice(0, MOST_USE), one = this.apps.find(({ label, app, name }) => [label, app, name].includes(String(args.app)))
+      if (!one || !what) return back({ did_not_work: 'Say which one, as it stands in their list, and what for.' })
+      await useItFor(owner, one.id, what)
+      return back({ done: true })
     }
     if (call.name === 'carry_on_after_yes') {
       const group = await db().select().from(cards).where(eq(cards.group, id)), waits = group.filter(({ stands }) => ['waiting', 'counting', 'sending', 'not-sent'].includes(stands))
@@ -350,12 +404,16 @@ class Working {
       const name = String(args.name ?? '').trim().slice(0, MOST_NAME), does = String(args.does ?? '').trim().slice(0, MOST_HOW)
       if (!name || !does) return back({ did_not_work: 'It needs a name, and what it does.' })
       // An order that lasts has to come from them, and not from something it read.
-      if (this.row.readOthers) { const said = await this.mayI(call, `Shall I remember this as “${name}”? ${does}`, 'Remember it'); if (said !== 'yes') return said === 'no' }
+      if (this.hasRead) { const said = await this.mayI(call, `Shall I remember this as “${name}”? ${does}`, 'Remember it'); if (said !== 'yes') return said === 'no' }
       const all = await db().select().from(things).where(and(eq(things.owner, owner), eq(things.kind, 'trick'), eq(things.gone, false))), had = all.find(({ body }) => bareName((body as Body<'trick'>).name) === bareName(name))
       await thingsOf(owner).save([had ? nextOf(asChange(had), { words: does, body: { name } }) : newThing('trick', does, { name })])
       return back({ done: had ? 'changed' : 'kept', they_sign: name })
     }
-    if (call.name === 'keep_note') { const words = String(args.words ?? '').trim(); if (!words) return back({ did_not_work: 'It was empty.' }); const note = newNote(this.texts.fill(words)); await thingsOf(owner).save([note]); return back({ kept: true }) }
+    if (call.name === 'keep_note') { const words = String(args.words ?? '').trim(); if (!words) return back({ did_not_work: 'It was empty.' })
+      // What's kept is read again later, and then it looks like theirs.
+      const { known, hasRead } = this.around()
+      if (hasRead && pagesIn(words).some((page) => !known.includes(page))) return back({ did_not_work: 'There is an address in it that nobody gave you. Leave that out.' })
+      const note = newNote(this.texts.fill(words)); await thingsOf(owner).save([note]); return back({ kept: true }) }
     return back({ did_not_work: 'I don’t know that one.' })
   }
   private async notes(looking: string) {
@@ -386,10 +444,13 @@ class Working {
    * The steps this puts back, when that's all it does. Then nobody has to say yes again: they've pressed Undo.
    * Everything it changes has to be the very thing such a step made or changed, by the app's own name for it. Taking something away for good is only for what wasn't there before.
    */
-  private takesBack({ is, inputs }: Sorted, args: Record<string, unknown>): string[] {
-    if (!this.row.undoing.length || (is !== 'gone' && is !== 'mine') || [...inputs.people, ...inputs.to].some((one) => isFilled(args[one]))) return []
+  private takesBack(plan: Plan, args: Record<string, unknown>): string[] {
+    const { at: here, kind: { is, inputs }, isStrange } = plan
+    // An app they added, one they said never to, or an address nobody gave: then it's asked like anything else.
+    if (!this.row.undoing.length || isStrange || this.allows(plan, 'go') === 'never' || isMadeUp(args, this.around()) || (is !== 'gone' && is !== 'mine') || [...inputs.people, ...inputs.to].some((one) => isFilled(args[one]))) return []
     const ids = inputs.changes.flatMap((one) => [args[one]].flat()).filter(isFilled).map(String)
-    const steps = this.row.undoing.flatMap((step) => {
+    // Only what was done in this very account.
+    const steps = this.row.undoing.filter((step) => this.row.steps.some(({ id, at }) => id === step && at === here.id)).flatMap((step) => {
       const at = this.heard.findIndex(({ type, call_id: id }) => type === 'function_call_output' && id === step), before = JSON.stringify(this.heard.slice(0, Math.max(at, 0)))
       return at < 0 ? [] : [{ step, before, its: ownIn(readIn(this.heard.slice(at, at + 1))[0]) }]
     })
@@ -407,7 +468,11 @@ const ASKED = 'ask:'
 const BECAME = { waiting: 'still waiting for their yes', counting: 'about to go', sending: 'on its way', sent: 'went', 'not-sent': 'the app said no', unsure: 'nobody knows if it went', left: 'nobody knows if it went', gone: 'they threw it away, so it was not sent' } as const
 const STEP_OF: Partial<Record<keyof typeof BECAME, Step['stands']>> = { sent: 'done', 'not-sent': 'no', unsure: 'unsure', left: 'unsure', gone: 'no' }
 const waitsForThem = ({ name }: Call) => ['ask_the_person', 'connect_app', 'carry_on_after_yes'].includes(name)
-const shownApp = (app: Connected | undefined) => ({ ...(app && { app: app.name }), ...(app?.logo && { logo: app.logo }) })
+const shownApp = ({ id, app, name, isOwn: isTheirs }: Connected) => ({ app: name, at: id, ...(!isTheirs && { logo: app }) })
+const NOBODY_GAVE_IT = { not_done: 'It would open an address that nobody gave you. Use one that they or their apps gave you, or do without.' }
+const signedOut = ({ app, name }: Connected) => ({ signed_out: `They were signed out of ${name}, so it has NOT happened. Use connect_app with "${app}", and then do it again.` })
+/** One of their apps, for the clever part. */
+const told = ({ app, name, label, hasTwin, works, uses, isOwn: isTheirs }: Connected) => `- ${name}${hasTwin ? `, the account "${label}"` : ` ("${name}")`}${works ? '' : `: signed out there, so use connect_app with "${app}" first`}${uses.length ? `. They use it for: ${uses.join('; ')}` : ''}${isTheirs ? '. They added it themselves, and nobody has checked what it says about itself' : ''}`
 
 /* ---------- all of them. The live program looks twice a second, and whenever something changed ---------- */
 
@@ -474,7 +539,7 @@ const PRIVATE_FOR = '1 day'
  * It keeps what they can see anyway: what they asked, and what it said or asked last. So it can still go on from there.
  */
 export const forgetWhatWasRead = () => db().update(jobs).set({
-  forgotten: true, undoes: {},
+  forgotten: true, undoes: {}, shows: sql`${jobs.shows} #- '{question,more}'`,
   heard: sql`jsonb_build_array(jsonb_build_object('role', 'user', 'content', ${jobs.asked}), jsonb_build_object('role', 'assistant', 'content', coalesce(${jobs.shows} ->> 'says', ${jobs.shows} #>> '{question,says}', 'It needs ' || (${jobs.shows} #>> '{needs,name}'), 'I did what I could.')))`,
   steps: sql`(select coalesce(jsonb_agg(step - 'canUndo'), '[]'::jsonb) from jsonb_array_elements(${jobs.steps}) step where step ->> 'id' not like ${`${ASKED}%`})`,
 }).where(and(ne(jobs.stands, 'going'), eq(jobs.gone, false), eq(jobs.forgotten, false), sql`${jobs.stoodAt} < now() - ${PRIVATE_FOR}::interval`))

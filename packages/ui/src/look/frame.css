@@ -6,6 +6,7 @@
 .places a:last-child { margin-top: auto; }
 .places a:hover { background: var(--hover); color: var(--ink); }
 .places a[aria-current] { background: var(--plain); color: var(--ink); font-weight: 620; }
+.places .dot { position: absolute; left: calc(50% + 9px); top: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--trouble); box-shadow: 0 0 0 2.5px var(--page); }
 .places .face { width: 26px; height: 26px; margin: -2px 0; border-radius: 9px; font-size: 14px; }
 
 .kakite main { height: 100%; margin-left: var(--places-width); padding: 0 30px 40px 24px; overflow: auto; scroll-padding-block: 80px; }
@@ -86,7 +87,8 @@
   .places { inset: auto 0 0; z-index: 8; width: auto; height: 78px; padding: 0 8px 16px; flex-direction: row; gap: 0; }
   .places a { flex: 1; height: 58px; font-size: 13.5px; color: var(--dim); }
   .places a:last-child { margin: 0; }
-  .places a:hover, .places a[aria-current] { background: none; color: #fff; }
+  .places a:hover { background: none; color: var(--dim); }
+  .places a[aria-current] { background: none; color: #fff; }
   .places :focus-visible { outline-color: var(--lit); }
 
   /* On a phone Kakite is where the keys were, with the five places under it. */

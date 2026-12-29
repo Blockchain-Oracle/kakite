@@ -30,8 +30,8 @@ export async function toJobs(client: QueryClient, asked: ToJobs): Promise<Job | 
 export function useToJobs() { const client = useQueryClient(); return (asked: ToJobs) => toJobs(client, asked) }
 
 /** Asks for something to be done, and gives back its name. When the answer got lost, it's asked once more: the same name is the same job. */
-export async function begin(client: QueryClient, words: string, { sees, selected, about }: { sees?: Sees | undefined; selected?: string | undefined; about?: string | undefined } = {}): Promise<string> {
-  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, device: await thisDevice(), can: Object.keys(device().does?.with ?? {}) as Ability[], zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }) }
+export async function begin(client: QueryClient, words: string, { sees, selected, about, signed }: { sees?: Sees | undefined; selected?: string | undefined; about?: string | undefined; signed?: boolean } = {}): Promise<string> {
+  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, device: await thisDevice(), can: Object.keys(device().does?.with ?? {}) as Ability[], zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(signed && { signed }) }
   await toJobs(client, asked).catch((error) => { if (asFault(error).code !== 'cant-reach-us') throw error; return toJobs(client, asked) })
   return id
 }

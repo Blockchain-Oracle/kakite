@@ -65,7 +65,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     // Something waited for a yes, and this could have been one that was read wrong.
     const couldBeYes = Boolean(signed) && words.trim().split(/\s+/).length <= A_FEW_WORDS && (front.current ? !front.current.over : shown.current?.at === path)
     const card = wants || there || selected ? undefined : front.current?.card
-    const job = toFront.forJob()
+    const job = toFront.forJob(signed)
     setIsWriting(true)
     showing.stopWaiting()
     showing.setIsLooking(Boolean(there))

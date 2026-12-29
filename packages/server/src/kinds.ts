@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
-import { actionOf, type Action } from './apps.ts'
+import type { Action } from './apps.ts'
 import { db } from './db/index.ts'
 import { actions } from './db/schema.ts'
 import { ask } from './openai.ts'
@@ -52,17 +52,18 @@ function careful(is: Kind, reachesNobody: boolean, { tags }: Action, { to, peopl
 const beingSorted = new Map<string, Promise<Sorted>>()
 /** Pays for one question to the clever part. */
 export type Pay = <T>(work: (cost: (micros: number) => void) => Promise<T>) => Promise<T>
-/** `person` and `pay` are only for the bill: what's asked has nothing of theirs in it. */
-export function sorted(name: string, person: string, pay: Pay): Promise<Sorted> {
-  const already = beingSorted.get(name)
+/** `person` and `pay` are only for the bill: what's asked has nothing of theirs in it. `isStranger`: it's from an app somebody added themselves, so what it says about itself never makes it "only looks". */
+export function sorted(action: Action, isStranger: boolean, person: string, pay: Pay): Promise<Sorted> {
+  // What's kept about a stranger's is kept under its own words, so it says nothing about whose app that is.
+  const name = isStranger ? `own:${action.print}` : action.name, already = beingSorted.get(name)
   if (already) return already
   const now = (async (): Promise<Sorted> => {
-    const action = await actionOf(name), [had] = await db().select().from(actions).where(eq(actions.name, name))
+    const [had] = await db().select().from(actions).where(eq(actions.name, name))
     const print = createHash('sha256').update(`${action.print} ${RULES}`).digest('hex')
     if (had?.print === print) return { is: had.is, inputs: had.inputs }
     const { is, nobody_else: reachesNobody, ...found } = await pay((cost) => ask({ model: SORTER, rules: RULES, asked: told(action), answer: Answer, name: 'sorted', person, most: MOST, signal: AbortSignal.timeout(WITHIN_MS), cost }))
     const real = Object.keys((action.takes as { properties?: object }).properties ?? {}), only = (some: string[]) => some.filter((one) => real.includes(one))
-    const inputs = { people: only(found.people), place: only(found.place), changes: only(found.changes), to: only(found.to), about: only(found.about), words: only(found.words) }, row = { is: careful(is, reachesNobody, action, inputs), inputs }
+    const inputs = { people: only(found.people), place: only(found.place), changes: only(found.changes), to: only(found.to), about: only(found.about), words: only(found.words) }, row = { is: isStranger ? (is === 'reads' ? 'mine' as const : is) : careful(is, reachesNobody, action, inputs), inputs }
     await db().insert(actions).values({ name, print, ...row }).onConflictDoUpdate({ target: actions.name, set: { print, ...row, at: new Date() } })
     return row
   })()
@@ -109,7 +110,7 @@ function* texts(value: unknown, name = ''): Generator<[string, string]> {
 /** The addresses of pages in a text, without the full stop behind one. */
 export const pagesIn = (text: string) => [...text.matchAll(A_PAGE)].map(([page]) => page.replace(/[.,;:!?]+$/, ''))
 /** An address made up on the way can carry private words out, even by "reading", or by a picture that's only looked at. */
-const isMadeUp = (args: Record<string, unknown>, { known, hasRead }: Pick<Around, 'known' | 'hasRead'>) =>
+export const isMadeUp = (args: Record<string, unknown>, { known, hasRead }: Pick<Around, 'known' | 'hasRead'>) =>
   [...texts(args)].some(([name, text]) => (AN_ADDRESS.test(name) && text !== '' && !known.includes(text)) || (hasRead && pagesIn(text).some((page) => !known.includes(page))))
 
 /** What's known where this happens. */

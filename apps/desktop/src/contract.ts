@@ -125,6 +125,9 @@ export type Asked = {
   openBrowser: () => void
   /** They don't want to any more, or came in another way. */
   stopBrowser: () => void
+  /** An app's own page to sign in on. */
+  openPage: (to: string) => void
+  takeApp: () => string | null
   takePass: () => Pass | 'too-late' | null
   /** A newer Kakite is here, and goes in the next time it starts. */
   newKakite: () => string | null
@@ -141,7 +144,7 @@ export type Asked = {
 }
 
 /** From the main program to Kakite's own window. */
-export type WindowTells = { go: string; key: KeyNow; pressed: Pressed; /** The key, while they're in here. */ sign: null; types: boolean; newKakite: string; /** From the browser. */ cameBack: null }
+export type WindowTells = { go: string; key: KeyNow; pressed: Pressed; /** The key, while they're in here. */ sign: null; types: boolean; newKakite: string; /** From the browser. */ cameBack: null; /** And from an app's page. */ appBack: null }
 
 /** And to the glass. */
 export type GlassTells = { glass: Glass }

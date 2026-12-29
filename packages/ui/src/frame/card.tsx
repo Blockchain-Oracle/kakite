@@ -4,9 +4,11 @@ import { CHECKING_AFTER_MS, isGoing, isOld, isOver, isWaiting, LEAVES_AFTER_MS, 
 import { Check, ChevronLeft, ExternalLink, Pencil, Send, Trash2, Zap } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useToCards, type MyCard } from '../data/things.ts'
+import { AppMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
 import { Face } from '../parts/face.tsx'
 import { typeHere } from '../parts/focus.ts'
+import { More } from '../parts/more.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { useNote } from './note.tsx'
 import { useInFront, useSaysHow, useShape } from './shape-context.ts'
@@ -180,8 +182,6 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
 }
 
 const Head = ({ card }: { card: MyCard }) => <div className="who"><CardMark card={card} /><span><ForWhom card={card} /></span></div>
-/** Everything else that goes along, so nothing leaves that they haven't seen. */
-const More = ({ more }: { more: NonNullable<MyCard['more']> }) => <span className="more">{more.map(({ name, is }) => <span key={name}><small>{name}</small> <span dir="auto">{is}</span></span>)}</span>
 /** Who it's for and where it goes out from, the same wherever a yes can be given. An address that didn't come from them says so. */
 function ForWhom({ card }: { card: MyCard }) {
   const { to, app, account } = card, from = [app, account && `from ${account}`].filter(Boolean).join(', '), found = to.filter((one) => one.found)
@@ -194,7 +194,7 @@ function ForWhom({ card }: { card: MyCard }) {
     </>
   )
 }
-export const CardMark = ({ card }: { card: MyCard }) => (card.to[0] ? <Face name={card.to[0].name} /> : <span className="mark">{isSend(card) ? <Send size={20} aria-hidden /> : <Zap size={20} aria-hidden />}</span>)
+export const CardMark = ({ card }: { card: MyCard }) => (card.to[0] ? <Face name={card.to[0].name} /> : card.logo ? <AppMark app={card.logo} name={card.app ?? ''} /> : <span className="mark">{isSend(card) ? <Send size={20} aria-hidden /> : <Zap size={20} aria-hidden />}</span>)
 
 /** Kakite itself speaks in black, under the words that are theirs. */
 const Says = ({ mark, more, children }: { mark?: ReactNode; more?: ReactNode; children: ReactNode }) => (

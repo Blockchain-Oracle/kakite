@@ -31,6 +31,7 @@ export const thisMac: Device = {
   types: { now: () => mac.ask('types'), set: (on) => mac.ask('setTypes', on), hear: (changed) => mac.hear('types', changed) },
   sees: { now: () => mac.ask('sees'), set: (change) => mac.ask('setSees', change), add: () => mac.ask('addNever') },
   throughBrowser: { open: () => mac.ask('openBrowser'), stop: () => mac.ask('stopBrowser'), hear: (back) => mac.hear('cameBack', back), take: () => mac.ask('takePass') },
+  connects: { open: (to) => mac.ask('openPage', to), hear: (back) => mac.hear('appBack', back), take: () => mac.ask('takeApp') },
   keepsNew: { waiting: () => mac.ask('newKakite'), hear: (is) => mac.hear('newKakite', is), startAgain: () => mac.ask('startAgain'), news: () => mac.ask('whatsNew'), knows: () => mac.ask('knowsWhatsNew') },
   does: { id: () => mac.ask('itsName'), with: does },
   putInBox: (words) => mac.ask('putInBox', words),

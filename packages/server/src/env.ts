@@ -12,6 +12,8 @@ export const env = {
   get secret() { return need('AUTH_SECRET') },
   /** Signs the short passes that open the live line. */
   get liveSecret() { return need('LIVE_SECRET') },
+  /** Locks the keys to apps that people added themselves. */
+  get keySecret() { return need('KEY_SECRET') },
   get address() { return get('KAKITE_ADDRESS') ?? 'http://localhost:3400' },
   get liveAddress() { return get('LIVE_ADDRESS') ?? 'ws://localhost:3401' },
   get release() { return get('APP_COMMIT') ?? 'here' },

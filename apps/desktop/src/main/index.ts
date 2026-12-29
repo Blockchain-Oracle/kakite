@@ -14,7 +14,7 @@ import { hasStarted, keepNew, knowsWhatsNew, movesIn, newKakite, startAgain, wha
 import { isOurs, nameScheme, openPages } from './pages.ts'
 import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
 import { tell } from './tell.ts'
-import { hearBrowser, openBrowser, takePass, stopBrowser } from './through-browser.ts'
+import { hearBrowser, openBrowser, openPage, stopBrowser, takeApp, takePass } from './through-browser.ts'
 import { kakiteWindow, openWindow, quiet } from './window.ts'
 
 /** Held for longer than this, letting go means "I'm done". */
@@ -130,6 +130,8 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   openBrowser: () => { openBrowser() },
   stopBrowser,
   takePass,
+  openPage: (to) => { openPage(to) },
+  takeApp,
   newKakite,
   startAgain: () => { startAgain() },
   busy: (is) => { isWindowBusy = is },

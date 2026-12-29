@@ -18,8 +18,8 @@ export const SwitchSetting = ({ name, why, on, change }: { name: string; why?: s
 )
 
 /** One of a few, all of them in sight. */
-export const Choice = <T extends string>({ name, of, now, change, className = 'choice', item }: { name: string; of: readonly (readonly [T, ReactNode])[]; now: T; change: (to: T) => void; className?: string; item?: string }) => (
-  <RadioGroup className={className} aria-label={name} value={now} onValueChange={(to) => change(to)}>
+export const Choice = <T extends string>({ name, of, now, change, className = 'choice', item }: { name: string; of: readonly (readonly [T, ReactNode])[]; /** Something else, like "some", and none of them is on. */ now: string; change: (to: T) => void; className?: string; item?: string }) => (
+  <RadioGroup className={className} aria-label={name} value={now} onValueChange={(to) => change(to as T)}>
     {of.map(([value, says]) => <Radio.Root key={value} value={value} nativeButton render={(props) => <button {...props} type="button">{props.children}</button>} className={item}>{says}</Radio.Root>)}
   </RadioGroup>
 )

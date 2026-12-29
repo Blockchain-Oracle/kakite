@@ -170,3 +170,63 @@ textarea.exact { field-sizing: content; min-height: 2.6em; outline: 3px solid va
 .timers li { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 10px 0 18px; border-radius: 20px; background: var(--card); box-shadow: var(--lift); }
 .timers b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .timers time { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+/* ---------- Apps ---------- */
+/* Logos are drawn for white. */
+.mark.app { overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px light-dark(var(--line), transparent); color: #14151a; font-weight: 620; }
+.mark.app.plain { background: var(--plain); box-shadow: none; color: var(--ink); }
+.mark.app img { object-fit: contain; }
+.app-small { display: inline-block; margin: -3px 5px 0 0; padding: 1px; border-radius: 4px; background: #fff; object-fit: contain; vertical-align: middle; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.tiles a { display: grid; justify-items: center; align-content: start; gap: 10px; padding: 20px 8px 16px; border-radius: 22px; text-align: center; }
+.tiles a:hover { background: var(--hover); }
+.tiles b { font-weight: 560; line-height: 1.25; }
+.tiles .mark { width: 60px; height: 60px; border-radius: 19px; }
+.tiles .mark img { width: 34px; height: 34px; }
+.tip.with { display: flex; gap: 11px; }
+.tip.with svg { flex: none; margin-top: 1px; }
+.list:has(> .broke) { margin-top: 18px; }
+.broke { margin-bottom: 6px; padding: 12px 14px 12px 12px; background: var(--card); box-shadow: var(--lift); }
+.broke small { color: var(--trouble); }
+.item .btn { min-height: 44px; }
+.app-page { max-width: 700px; }
+.app-page h2.part { padding-left: 0; }
+.app-page .item.bare { padding-left: 0; }
+.app-page .says-so { margin-top: 20px; }
+.app-page .tip, .app-page .set { padding-inline: 0; }
+.set .theirs { margin-right: 14px; color: var(--soft); }
+.set .small { white-space: nowrap; }
+.set small[dir] { overflow-wrap: anywhere; }
+
+/* what I can do there, and what I can't */
+.pair { display: flex; align-items: center; padding: 14px 0 4px; }
+.pair .mark { width: 62px; height: 62px; border-radius: 20px; }
+.pair .mark img { width: 34px; height: 34px; }
+.mark.ours { background: var(--black); box-shadow: 0 0 0 1px var(--black-edge); color: #fff; }
+.pair s { width: 38px; height: 3px; background: var(--line); }
+.task h2 + .pair { padding-top: 12px; }
+.can { padding: 12px 0 0; }
+.can li { display: flex; gap: 12px; padding: 6px 0; font-weight: 540; line-height: 1.36; }
+.can svg { flex: none; margin-top: 2px; }
+.can b { display: block; font-weight: 600; }
+.can small { display: block; font-size: 16px; font-weight: 460; line-height: 1.36; color: var(--soft); }
+.can .no { color: var(--soft); }
+.two-lines { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.task > .small { padding-top: 12px; font-size: 16px; line-height: 1.4; color: var(--soft); }
+.kept-line { display: flex; gap: 11px; margin-top: 16px; padding: 13px 16px; border-radius: 16px; background: var(--plain); line-height: 1.38; }
+.kept-line svg { flex: none; margin-top: 2px; }
+.kept-line b { font-weight: 600; overflow-wrap: anywhere; }
+.task .says.bad:empty { display: none; }
+.task .set { margin-top: 14px; padding-inline: 0; }
+.quote { margin-top: 4px; padding: 16px 18px; border-radius: 18px; background: var(--plain); color: var(--ink); line-height: 1.42; }
+@media (max-width: 719px) {
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .tiles a { padding: 14px 2px 12px; }
+  .tiles b { font-size: 16px; }
+  .broke { grid-template-columns: 48px 1fr; }
+  .broke .end { grid-column: 1 / -1; }
+  .broke .end .btn { width: 100%; }
+  .kakite main .set:has(.choice) { flex-wrap: wrap; }
+  .kakite main .set > .choice { width: 100%; }
+  .kakite main .set > .choice button { flex: 1; padding: 0 8px; }
+}

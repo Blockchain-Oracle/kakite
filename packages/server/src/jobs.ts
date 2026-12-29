@@ -41,7 +41,7 @@ export const openCalls = (heard: Item[]) => { const done = new Set(heard.filter(
 export const notDone = (calls: Call[], why: string): Item[] => calls.map((call) => (call.type === 'tool_search_call' ? { type: 'tool_search_output', execution: 'client', call_id: call.call_id, status: 'completed', tools: [] } : answer(call, { not_done: why })))
 export const THEY_STOPPED = 'They stopped you before this. It has NOT happened.'
 
-type Turn = { me: { worked: number; guest: boolean }; tx: Tx; /** The next place in their count, for something else that's saved in the same step. */ next: () => number; of: (id: string) => Promise<Row>; write: (id: string, to: Change) => Promise<Row>; add: (row: Omit<typeof jobs.$inferInsert, 'owner' | 'n'>) => Promise<Row> }
+export type Turn = { me: { worked: number; guest: boolean }; tx: Tx; /** The next place in their count, for something else that's saved in the same step. */ next: () => number; of: (id: string) => Promise<Row>; write: (id: string, to: Change) => Promise<Row>; add: (row: Omit<typeof jobs.$inferInsert, 'owner' | 'n'>) => Promise<Row> }
 const one = ([row]: Row[]) => { if (!row) throw new Fault('not-yours'); return row }
 
 /** Holds this person's row until all of it is saved, or none of it. The same as for a card. */
@@ -69,13 +69,13 @@ const without = <T extends object, K extends keyof T>(all: T, ...names: K[]) => 
 /** Something is being done this very moment, by us or by their computer. Whoever is at it still says how it went. */
 const isAtIt = ({ steps, shows }: Row) => steps.filter(({ id, stands, looks }) => stands === 'doing' && (!looks || id === shows.wants?.call))
 /** What it asked, said or needed before is over with the next thing they say. Whoever is at it already finds out by itself: two at once would do everything twice. */
-function goingOn(row: Row): Change {
+export function goOn(row: Row): Change {
   if (row.stands === 'going') return {}
   const isBusy = isAtIt(row).length > 0, { wants } = row.shows
   return { stands: 'going', shows: isBusy && wants ? { wants } : {}, forgotten: false, ...(isOpen(row) ? {} : AFRESH), ...(!isBusy && FREE) }
 }
 /** They said something more to it, here or by way of another one. */
-export const saidMore = (row: Row, words: string): Change => ({ ...goingOn(row), saidSince: [...row.saidSince, words].slice(-MOST_SAID) })
+export const saidMore = (row: Row, words: string): Change => ({ ...goOn(row), saidSince: [...row.saidSince, words].slice(-MOST_SAID) })
 export function stoppedSays(steps: Row['steps']) {
   const did = didOf({ steps })
   return did.some(({ stands }) => stands === 'doing') ? 'Stopped. I was in the middle of one thing, so I’m looking how that ended.' : did.some(({ stands }) => stands === 'done') ? 'Stopped. This much is done already.' : did.some(({ stands }) => stands === 'unsure') ? 'Stopped. I’m not sure about one thing, so please look.' : 'Stopped. Nothing was changed.'
@@ -98,18 +98,18 @@ export const jobsOf = (person: string) => ({
         // The same one, sent twice because the answer got lost.
         if (before) { if (before.owner !== person) throw new Fault('not-yours'); return [asJob(before)] }
         await mayGoOn(true)
-        const { id, words, device, can, zone, about } = asked, [other] = about ? await tx.select().from(jobs).where(and(eq(jobs.id, about), eq(jobs.owner, person), eq(jobs.gone, false))) : []
-        return [asJob(await add({ id, asked: words, from: { device, can, zone, known: [], ...(other && { about: other.id }) }, heard: [...(other ? [whatWasBefore(other)] : []), ...whatTheySee(asked), { role: 'user', content: words }], readOthers: Boolean(asked.sees || asked.selected) }))]
+        const { id, words, device, can, zone, about, signed } = asked, [other] = about ? await tx.select().from(jobs).where(and(eq(jobs.id, about), eq(jobs.owner, person), eq(jobs.gone, false))) : []
+        return [asJob(await add({ id, asked: words, from: { device, can, zone, known: [], ...(signed && { signed }), ...(other && { about: other.id }) }, heard: [...(other ? [whatWasBefore(other)] : []), ...whatTheySee(asked), { role: 'user', content: words }], readOthers: Boolean(asked.sees || asked.selected) }))]
       }
       const row = await of(asked.id)
       if (row.gone && asked.do !== 'drop') throw new Fault('job-over')
       if (asked.do === 'say') { if (row.stands !== 'going') await mayGoOn(!isOpen(row)); return [asJob(await write(row.id, saidMore(row, asked.words)))] }
-      if (asked.do === 'go on') { if (row.stands !== 'stuck' && row.stands !== 'asking') return [asJob(row)]; await mayGoOn(false); return [asJob(await write(row.id, goingOn(row)))] }
+      if (asked.do === 'go on') { if (row.stands !== 'stuck' && row.stands !== 'asking') return [asJob(row)]; await mayGoOn(false); return [asJob(await write(row.id, goOn(row)))] }
       if (asked.do === 'drop') return [asJob(isOpen(row) ? row : await write(row.id, { gone: true, asked: '', steps: [], shows: {}, heard: [], saidSince: [], undoes: {} }))]
       if (asked.do === 'stop') return [asJob(isOpen(row) ? await stop(turn, row, person) : row)]
       if (asked.do === 'undo') {
         const which = row.steps.filter(({ id, canUndo, stands }) => canUndo && stands === 'done' && (!asked.step || id === asked.step)).map(({ id }) => id)
-        return [asJob(which.length ? await write(row.id, { ...goingOn(row), undoing: [...new Set([...row.undoing, ...which])] }) : row)]
+        return [asJob(which.length ? await write(row.id, { ...goOn(row), undoing: [...new Set([...row.undoing, ...which])] }) : row)]
       }
       const { wants } = row.shows
       if (!wants || wants.call !== asked.call) throw new Fault('job-over')

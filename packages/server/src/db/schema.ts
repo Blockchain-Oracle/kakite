@@ -1,3 +1,4 @@
+import type { AppStands, MayDo } from '@kakite/core/apps'
 import type { Detail, Reader, Stands } from '@kakite/core/cards'
 import type { Ability } from '@kakite/core/abilities'
 import type { JobStands, Job, Step } from '@kakite/core/jobs'
@@ -144,7 +145,7 @@ export const jobs = pgTable('jobs', {
   /** The steps that are being taken back right now. */
   undoing: text('undoing').array().notNull().default(sql`'{}'::text[]`),
   /** Where it was asked: which device, what that can do, and the time there. */
-  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string }>().notNull(),
+  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: boolean }>().notNull(),
   /** It has read something private, or something that others wrote. From then on whatever others will see needs a yes, always, and nothing is looked up or opened at an address that was made up. */
   readOthers: boolean('read_others').notNull().default(false),
   /** What it read is gone. It only knows what they see themselves. */
@@ -160,6 +161,51 @@ export const jobs = pgTable('jobs', {
   madeAt: now('made_at'),
   stoodAt: now('stood_at'),
 }, (t) => [uniqueIndex('jobs_owner_n').on(t.owner, t.n), index('jobs_open').on(t.stands).where(sql`${t.stands} in ('going', 'waits')`), index('jobs_halfway').on(t.heldUntil).where(sql`${t.stands} = 'stopped' and ${t.heldUntil} is not null`)])
+
+/** An app they connected. The key to it is at Composio, or locked in here for one they added by its address. */
+export const connected = pgTable('connected', {
+  id: uuid('id').primaryKey(),
+  owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  n: bigint('n', { mode: 'number' }).notNull(),
+  app: text('app').notNull(),
+  name: text('name').notNull(),
+  /** Who they are at Composio. It stays the same when a guest signs in, so what they connected before still works. */
+  there: uuid('there').notNull(),
+  /** This one connection's own number at Composio. Everything is done with exactly this one. */
+  account: text('account'),
+  /** On its page right now. `lock`: only what comes back with its secret counts. */
+  link: jsonb('link').$type<{ account?: string; there?: string; lock: string; at: number }>(),
+  who: text('who'),
+  called: text('called'),
+  stands: text('stands').$type<AppStands>().notNull().default('coming'),
+  may: jsonb('may').$type<Partial<MayDo>>().notNull().default({}),
+  uses: text('uses').array().notNull().default(sql`'{}'::text[]`),
+  /** Only for one they added themselves. */
+  address: text('address'),
+  /** Locked with a secret that isn't in here: `seal.ts`. */
+  keys: text('keys'),
+  /** What it said it can do when it was last looked at. `print` stands for every word of it. */
+  does: jsonb('does').$type<{ name: string; says: string; print: string; /** It says itself that it changes something. */ changes?: true; /** Or that it only looks. */ looks?: true }[]>().notNull().default([]),
+  /** They said that these only look. It counts for these very words. */
+  trusts: jsonb('trusts').$type<Record<string, string>>().notNull().default({}),
+  endsAt: when('ends_at'),
+  gone: boolean('gone').notNull().default(false),
+  madeAt: now('made_at'),
+  stoodAt: now('stood_at'),
+}, (t) => [uniqueIndex('connected_owner_n').on(t.owner, t.n), index('connected_account').on(t.account)])
+
+/** Keys that nobody needs any more. The database writes them here itself, in the same step in which an app is disconnected or somebody deletes everything, so none is ever left behind. The live program gives them back. */
+export const givenBack = pgTable('given_back', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  account: text('account'),
+  /** Which app it was: a locked key only opens with that. */
+  of: uuid('of').notNull(),
+  app: text('app').notNull(),
+  address: text('address'),
+  keys: text('keys'),
+  tries: integer('tries').notNull().default(0),
+  nextAt: now('next_at'),
+}, (t) => [index('given_back_next').on(t.nextAt)])
 
 /** What an action of an app does to the world. Worked out once from what its maker wrote, and the same for everybody. */
 export const actions = pgTable('actions', {

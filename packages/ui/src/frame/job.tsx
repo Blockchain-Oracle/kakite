@@ -5,8 +5,11 @@ import { Check, ChevronLeft, CircleHelp, Clock, ExternalLink, Undo2, X } from 'l
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { useToJobs } from '../data/jobs.ts'
 import { useThings } from '../data/things.ts'
+import { AppMark } from '../parts/app-mark.tsx'
 import { Copy } from '../parts/copy.tsx'
+import { More } from '../parts/more.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
+import { CONNECT } from './connect.tsx'
 import { useNote } from './note.tsx'
 import { useInFront, useShape } from './shape-context.ts'
 import { Go, useWhere } from './where.tsx'
@@ -52,10 +55,10 @@ export function Steps({ job, undo }: { job: Job; undo?: ((step: string) => void)
   return (
     <ul className="steps">
       {more > 0 && <li className="before">{more} more before {more === 1 ? 'that' : 'those'}</li>}
-      {shown.map(({ id, says, stands, app, link, canUndo: can, card }) => (
+      {shown.map(({ id, says, stands, app, logo, link, canUndo: can, card }) => (
         <li key={id} data-stands={stands}>
           {MARKS[stands]}
-          <span>{says}{app && <> <small>{app}</small></>}</span>
+          <span>{says}{app && <> <small>{logo && <AppMark app={logo} name={app} small />}{app}</small></>}</span>
           {link?.startsWith('https://') && <a href={link} target="_blank" rel="noreferrer" aria-label={`Open “${says}”`}><ExternalLink size={18} aria-hidden /></a>}
           {card && stands === 'waits' && <Go to={['home', card]}>Look</Go>}
           {many && can && stands === 'done' && undo && <button type="button" aria-label={`Undo “${says}”`} onClick={() => undo(id)}><Undo2 size={18} aria-hidden /></button>}
@@ -65,6 +68,7 @@ export function Steps({ job, undo }: { job: Job; undo?: ((step: string) => void)
   )
 }
 
+const WITHOUT = 'Do it without that app.'
 /** What can be pressed. The first one is what most people want then. */
 function Presses({ job, stays }: { job: Job; /** What else there is, where it's shown. */ stays?: ReactNode }) {
   const { stands, question, needs, again, links = [], says } = job, { busy, say, stop, undo, goOn } = useDoes(job), { cards } = useThings()
@@ -72,7 +76,7 @@ function Presses({ job, stays }: { job: Job; /** What else there is, where it's 
   return (
     <div className="gap">
       {question?.choices.map((one, i) => <button key={one} type="button" className={i ? 'dark' : 'dark white'} disabled={busy} onClick={() => void say(one)}>{one}</button>)}
-      {needs && <Go className="dark white" to={['apps', needs.app]}>Connect {needs.name}</Go>}
+      {needs && <><Go className="dark white" to={['apps', ...(needs.app.startsWith('own_') && needs.id ? [needs.id] : [CONNECT, needs.app])]}>{needs.id ? `Sign in to ${needs.name}` : `Connect ${needs.name}`}</Go><button type="button" className="dark" disabled={busy} onClick={() => void say(WITHOUT)}>Without it</button></>}
       {its[0] && stands !== 'going' && <Go className="dark white" to={['home', its[0].id]}>{its.length > 1 ? `Look at the ${its.length}` : 'Look at it'}</Go>}
       {again && <button type="button" className="dark white" disabled={busy} onClick={() => void goOn()}>{stands === 'stuck' && didOf(job).length ? 'Go on' : 'Try again'}</button>}
       {isOpen(job) && <button type="button" className="dark" disabled={busy} onClick={() => void stop()}>Stop</button>}
@@ -104,6 +108,7 @@ export function JobIn({ id, done }: { id: string; done: () => void }) {
       <button type="button" className="away" aria-label="Close" onClick={done}><X size={19} aria-hidden /></button>
       <p><small>{job.asked}</small>{says && <>{job.stands === 'going' && <span className="spinner" aria-hidden />} {says}</>}</p>
       <Steps job={job} undo={(step) => void does.undo(step)} />
+      {job.question?.more && <More more={job.question.more} />}
       <Presses job={job} />
     </div>
   )
@@ -119,7 +124,7 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
       <article className="letter" data-lit={stands === 'asking' ? '' : undefined}>
         <h1 dir="auto">{asked}</h1>
         <p className="soft">{dayOf(madeAt)} at {timeOf(madeAt)}</p>
-        <div className="says-so job"><div role="status">{says && <p><b>{says}</b></p>}<Steps job={job} undo={(step) => void does.undo(step)} /></div><Presses job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} /></div>
+        <div className="says-so job"><div role="status">{says && <p><b>{says}</b></p>}<Steps job={job} undo={(step) => void does.undo(step)} />{job.question?.more && <More more={job.question.more} />}</div><Presses job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} /></div>
       </article>
     </>
   )

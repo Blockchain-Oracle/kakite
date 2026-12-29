@@ -31,7 +31,12 @@ export type Card = {
   /** What the yes does, as the button says it: "Send". */
   does: string
   app?: string
+  /** What that app is called where its logo is. */
+  logo?: string
+  /** Which of their accounts there, when they have two. */
   account?: string
+  /** They've said this may always go. It only waits until what they signed was read a second time. */
+  always?: boolean
   to: Reader[]
   about?: string
   more?: Detail[]

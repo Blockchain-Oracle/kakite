@@ -66,6 +66,8 @@ export type Device = {
   busy?: (is: boolean) => void
   /** Google and Apple only sign people in on a page in a real browser. `hear` tells when they're back, and `take` gives what they brought, once. After `stop` nothing from there counts. */
   throughBrowser?: { open: () => Promise<void>; stop: () => Promise<void>; hear: (back: () => void) => () => void; take: () => Promise<Pass | 'too-late' | null> }
+  /** An app's own page to sign in on, in their browser. `take` gives what they came back with, once. */
+  connects?: { open: (to: string) => Promise<void>; hear: (back: () => void) => () => void; take: () => Promise<string | null> }
   /** Opens this computer's own list of where words can go. It doesn't say what they picked. A browser has its own. */
   share?: (words: string) => Promise<void>
   /** Kakite steps aside, and the words go into the box they were in before. `out`: they didn't, and it's back. */

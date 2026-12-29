@@ -1,5 +1,6 @@
 // Everything a person made: what the server has, with what's still waiting to be sent laid over it.
 import { asFault, Fault, type FaultCode } from '@kakite/core/faults'
+import type { App } from '@kakite/core/apps'
 import { isGoing, type Card, type ToCards } from '@kakite/core/cards'
 import { isOpen, isWorking, type Job, type Step } from '@kakite/core/jobs'
 import type { Me } from '@kakite/core/me'
@@ -10,7 +11,7 @@ import { askAgain, ME, somebody, THINGS, useMe } from './me.ts'
 import { isFor, waiting, type Waiting } from './waiting.ts'
 
 /** What the server has, up to change number `n`. */
-type Kept = { n: number; things: Record<string, Thing>; /** A copy from before there were any has none. */ cards?: Record<string, MyCard>; jobs?: Record<string, Job> }
+type Kept = { n: number; things: Record<string, Thing>; /** A copy from before there were any has none. */ cards?: Record<string, MyCard>; jobs?: Record<string, Job>; apps?: Record<string, App> }
 /** `until`: when it leaves. `since`: when it was let out. Both by this device's own clock, because no two agree. */
 export type MyCard = Card & { until?: number; since?: number }
 /** `saw` is every change to it that's on the screen: a change made from here says so. */
@@ -26,15 +27,16 @@ const LOOK_NOW_MS = 1_000
 const LOOK_SOON_MS = 3_000
 
 /** The newest of each. An answer that comes late never covers a newer one. */
-function together(kept: Kept | undefined, { things = [], cards = [], jobs = [] }: Partial<Pick<News, 'things' | 'cards' | 'jobs'>>, n = kept?.n ?? 0): Kept {
-  const all = { ...kept?.things }, theirs = { ...kept?.cards }, asked = { ...kept?.jobs }, now = Date.now()
+function together(kept: Kept | undefined, { things = [], cards = [], jobs = [], apps = [] }: Partial<Pick<News, 'things' | 'cards' | 'jobs' | 'apps'>>, n = kept?.n ?? 0): Kept {
+  const all = { ...kept?.things }, theirs = { ...kept?.cards }, asked = { ...kept?.jobs }, theirApps = { ...kept?.apps }, now = Date.now()
   for (const thing of things) if (thing.n >= (all[thing.id]?.n ?? 0)) all[thing.id] = thing
   for (const { leavesIn, sendingFor, ...card } of cards) if (card.n >= (theirs[card.id]?.n ?? 0)) theirs[card.id] = { ...card, ...(leavesIn !== undefined && { until: now + leavesIn }), ...(sendingFor !== undefined && { since: now - sendingFor }) }
   for (const job of jobs) if (job.n >= (asked[job.id]?.n ?? 0)) asked[job.id] = job
-  return { n, things: all, cards: theirs, jobs: asked }
+  for (const app of apps) if (app.n >= (theirApps[app.id]?.n ?? 0)) theirApps[app.id] = app
+  return { n, things: all, cards: theirs, jobs: asked, apps: theirApps }
 }
 /** An answer of our server that already says how something stands now. */
-export const putNews = (client: QueryClient, person: string, news: Partial<Pick<News, 'cards' | 'jobs'>>) => client.setQueryData<Kept>(keyOf(person), (kept) => together(kept, news))
+export const putNews = (client: QueryClient, person: string, news: Partial<Pick<News, 'cards' | 'jobs' | 'apps'>>) => client.setQueryData<Kept>(keyOf(person), (kept) => together(kept, news))
 
 async function catchUp(client: QueryClient, person: string): Promise<Kept> {
   const news = await ask<News>(`/api/things?after=${client.getQueryData<Kept>(keyOf(person))?.n ?? 0}`).catch((error) => {
@@ -66,7 +68,7 @@ export function useThings() {
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
 
-  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), apps: appsIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
 }
 
 const cardsIn = (kept: Kept | undefined) => Object.values(kept?.cards ?? {}).filter(({ stands }) => stands !== 'gone').toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
@@ -76,6 +78,8 @@ const withCards = (job: Job, cards: Record<string, MyCard>): Job => ({ ...job, s
   const card = step.card ? cards[step.card] : undefined
   return step.stands !== 'waits' || !card ? [step] : card.stands === 'gone' ? [] : [{ ...step, stands: OF_CARDS[card.stands] ?? 'waits', ...(card.link && { link: card.link }) }]
 }) })
+/** Those they began to connect aren't there yet. */
+const appsIn = (kept: Kept | undefined) => Object.values(kept?.apps ?? {}).filter(({ gone, stands }) => !gone && stands !== 'coming').toSorted((a, b) => a.name.localeCompare(b.name) || (a.who ?? '').localeCompare(b.who ?? ''))
 const jobsIn = (kept: Kept | undefined) => Object.values(kept?.jobs ?? {}).filter(({ gone }) => !gone).map((job) => withCards(job, kept?.cards ?? {})).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
 /** One of them as it is now, also when it went somewhere else. */
 const jobsNow = (client: QueryClient) => { const person = client.getQueryData<Me>(ME)?.person?.id; return person ? client.getQueryData<Kept>(keyOf(person))?.jobs : undefined }

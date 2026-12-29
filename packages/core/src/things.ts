@@ -4,6 +4,7 @@ import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Language } from './languages.ts'
 import { MOST_HOW } from './ways.ts'
+import type { App } from './apps.ts'
 import type { Card } from './cards.ts'
 import type { Job } from './jobs.ts'
 
@@ -92,7 +93,7 @@ export const Thing = z.object({
 })
 
 export const Changes = z.strictObject({ changes: z.array(Change).min(1).max(MOST_CHANGES_AT_ONCE) })
-export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing), cards: z.array(z.custom<Card>()), jobs: z.array(z.custom<Job>()) })
+export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing), cards: z.array(z.custom<Card>()), jobs: z.array(z.custom<Job>()), apps: z.array(z.custom<App>()) })
 
 export type Change = z.infer<typeof Change>
 export type Thing = z.infer<typeof Thing>

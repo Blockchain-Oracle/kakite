@@ -29,7 +29,7 @@ export function asCard(row: Row, now = Date.now()): Card {
   const { id, n, group, does, app, account, to, about, more, words, place, print, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
   return {
     id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
-    ...(group && { group }), ...(app && { app }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
+    ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: true }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
     ...(stands === 'counting' && leavesAt && { leavesIn: Math.max(0, leavesAt.getTime() - now) }), ...(stands === 'sending' && { sendingFor: now - stoodAt.getTime() }),
   }
 }
