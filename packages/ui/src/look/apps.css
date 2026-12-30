@@ -82,7 +82,7 @@
   body:has(.app-shelf) .shape:not(.signing):has(.reply) .shape-in { max-height: calc(100dvh - var(--answer-y, 0px) - 14px) }
   body:has(.app-shelf) .shape:not(.signing):has(.reply)::before,
   body:has(.app-shelf) .shape:not(.signing):has(.reply)::after { display: var(--answer-wing, block) }
-  body:has(.shape:not([hidden],.signing) .reply) .app-shelf > :is(.app-paper, .app-row):not(:focus-within, :hover) { opacity: .48; filter: blur(2px) }
+  body:has(.shape:not([hidden],.signing) .reply) .app-shelf > :is(.app-paper, .app-row):not(:focus-within) { opacity: .48; filter: blur(2px) }
 }
 @container (width < 654px) {
   .app-shelf { --sheet-type: 30px; --heading: 20px; --small: clamp(12px,3.85cqw,14px) }

@@ -21,6 +21,15 @@
 .library-search input { min-width: 0; flex: 1; background: none; color: var(--ink); font: 540 var(--text) var(--says); border: none; outline: none }
 .library-search input::placeholder { color: var(--soft); opacity: 1 }
 .library-days { flex: 1; overflow: auto; overscroll-behavior: contain; padding-bottom: 60px; scroll-padding-block: 24px }
+.first-library { padding-top: 34px; max-width: 560px; --dash: color-mix(in oklab, var(--soft), transparent 45%) }
+.first-library h2 { font: 640 clamp(26px,5cqw,32px)/1.2 var(--says); letter-spacing: -.026em }
+[data-app=mac] .first-library h2 { font-size: 28px }
+.first-library ul { margin-top: 24px; border-radius: 20px; border: 1.5px dashed var(--dash); padding: 6px }
+.first-library li { display: flex; align-items: center; gap: 15px; min-height: 72px; padding: 8px 14px; font: 540 var(--text)/1.35 var(--says); color: var(--soft) }
+.first-library li + li { border-top: 1.5px dashed color-mix(in oklab,var(--soft),transparent 65%) }
+.first-library li::before { content: ""; width: 44px; height: 44px; border: 1.5px dashed var(--dash); border-radius: 50%; flex: none }
+.first-library li:nth-child(2)::before { border-radius: 13px }
+.first-library li:nth-child(3)::before { width: 38px; margin: 0 3px; height: 48px; border-radius: 5px }
 .library-day, .library-filters { display: grid; grid-template-columns: var(--rail) minmax(0,1fr); align-items: start; margin-bottom: 26px }
 .library-filters { min-height: 78px; padding-block: 14px; align-items: center; margin-bottom: 14px }
 .library-filters > div { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; align-items: center }

@@ -4,7 +4,7 @@ import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
 import { shownOf, whatIs } from '@kakite/core/files'
 import { ChevronDown, Hand, Pencil, Send, StickyNote, Trash2, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useWays } from '../data/me.ts'
@@ -41,9 +41,10 @@ import { SharedLine, SharedOpen } from './shared.tsx'
 export function Library() {
   const { path } = use(MovingContext)
   const { inside: [id, shows], go } = useWhere()
-  const { cards, jobOf, files, things } = useThings()
+  const data = useThings(), links = useShared()
+  const { cards, jobOf, files, things } = data
   const talk = things.filter(isKind('talk')).find(one => one.id === id)
-  const link = useShared().find(one => one.id === id)
+  const link = links.find(one => one.id === id)
   const file = files.find(one => one.id === id), card = cards.find(one => one.id === id), job = jobOf(id)
   const space = useRef<HTMLDivElement>(null)
   const [over, overlay] = useState(false)
@@ -90,7 +91,7 @@ export function Library() {
   // A second selection changes the same pane. Back goes to the list.
   return <MovingContext value={{ path, go: (next, replace) => go(next, replace ?? Boolean(id && (next === '/library' || next.startsWith('/library/')))) }}>
     <div ref={space} className="library-space" data-over={over || undefined}>
-      <div className="library-pane" inert={Boolean(id && over)}><All /></div>
+      <div className="library-pane" inert={Boolean(id && over)}><All data={data} links={links} /></div>
       {id && <>
         {over && <button type="button" className="library-shade" tabIndex={-1} aria-label="Return to Library" onClick={() => go('/library', true)} />}
         <aside key={id} className="library-aside" tabIndex={-1} data-wide={talk ? '' : undefined} aria-label="Saved item">
@@ -112,7 +113,7 @@ const monthYear = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'num
 const monthOf = (at: string) => monthYear.format(new Date(at))
 const namesOf = (names: (string | undefined)[]) => names.filter((name): name is string => Boolean(name?.trim()))
 const kinds = ['Notes', 'Conversations', 'Messages', 'Files', 'Questions', 'Signed links'] as const
-type Entry = { id: string; at: string; kind: typeof kinds[number]; line: ReactNode; people: string[]; words: (string | undefined)[] }
+type Entry = { later?: boolean; id: string; at: string; kind: typeof kinds[number]; line: ReactNode; people: string[]; words: (string | undefined)[] }
 
 function Filter({ label, value, choices, choose }: { label: string; value: string; choices: string[]; choose: (next: string) => void }) {
   return <label className="library-filter"><span>{value || label}</span><ChevronDown size={14} aria-hidden />
@@ -126,18 +127,9 @@ function Filter({ label, value, choices, choose }: { label: string; value: strin
 /** What it made stands in the list by itself. */
 const onlyMade = (job: Job) => { const did = didOf(job); return did.length > 0 && did.every(({ files }) => files?.length) }
 
-function All() {
-  const { inside: [selected] } = useWhere()
-  const { things, cards, jobs, files, loading, fault, stale, retry } = useThings(), links = useShared()
-  const { sign, ask, keep } = useShape(), { active, isForKakite } = useDesk()
-  const [up, upcoming] = useState(false), [text, search] = useState('')
-  const [kind, filter] = useState(''), [month, when] = useState(''), [person, who] = useState('')
-  const field = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (selected) return
-    ask({ says: searchHint, search: { finds: true, says: searchHint, typeInstead: () => field.current?.focus(), got: query => search(cleanQuery(query)) } })
-    return () => ask(USUAL)
-  }, [selected, ask])
+type Records = { data: ReturnType<typeof useThings>; links: ReturnType<typeof useShared> }
+
+function libraryIndex({ data: { things, files, jobs, cards }, links }: Records, up: boolean) {
   const entries: Entry[] = []
   for (const thing of things.filter(isKind('note'))) entries.push({
     id: thing.id, at: thing.madeAt, kind: 'Notes', words: [thing.words], people: namesOf([thing.body.to]), line: <ThingLine thing={thing} />,
@@ -154,11 +146,12 @@ function All() {
     id: file.id, at: file.madeAt, kind: 'Files', people: [], words: [file.name, file.asked, whatIs(file.kind), 'Kakite'], line: <MadeLine file={file} all={files} />,
   })
   for (const job of jobs) {
-    if (goesOnLater(job) !== up || (!isOpen(job) && onlyMade(job))) continue
+    if (!isOpen(job) && onlyMade(job)) continue
+    const later = goesOnLater(job)
     const turns = [job, ...(job.talked ?? [])]
     const rows = turns.flatMap(turn => turn.rows ?? [])
     entries.push({
-      id: job.id, at: up && job.wakesAt ? job.wakesAt : job.stoodAt, kind: 'Questions',
+      id: job.id, later, at: later && job.wakesAt ? job.wakesAt : job.stoodAt, kind: 'Questions',
       people: namesOf(rows.map(row => row.who)),
       words: [...turns.flatMap(turn => [turn.asked, turn.says]), ...rows.flatMap(row => [row.what, row.app, row.when]), ...didOf(job).flatMap(step => [step.says, step.app])],
       line: <JobLine job={job} in="library" />,
@@ -167,10 +160,38 @@ function All() {
   for (const link of links) entries.push({
     id: link.id, at: link.madeAt, kind: 'Signed links', people: [], words: [link.words, 'Signed link'], line: <SharedLine shared={link} />,
   })
-  const all = entries.filter(entry => !up || entry.kind === 'Questions').toSorted((a, b) => up ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at))
-  const timers = up ? things.filter(isKind('timer')) : []
+  const all = entries.filter(entry => Boolean(entry.later) === up).toSorted((a, b) => up ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at))
+  const clocks = things.filter(isKind('timer')), timers = up ? clocks : []
   const months = [...new Set([...all.map(item => monthOf(item.at)), ...timers.map(item => monthOf(timerDate(item)))])]
   const people = [...new Set(all.flatMap(item => item.people))].toSorted((a, b) => a.localeCompare(b))
+  return { all, months, timers, people, empty: !entries.length && !clocks.length }
+}
+
+function FirstLibrary({ upcoming }: { upcoming: boolean }) {
+  const examples = upcoming
+    ? ['“Set a timer for ten minutes.”', '“Remind me tomorrow at eight.”']
+    : ['Whoever you write to, with your words', 'What I do for you, and in which app', 'Notes, cards and talks you keep']
+  return <section className="first-library">
+    <h2>{upcoming ? 'What will happen by itself shows up here.' : 'What you sign shows up here.'}</h2>
+    <ul>{examples.map(example => <li key={example}>{example}</li>)}</ul>
+  </section>
+}
+
+function All({ data, links }: Records) {
+  const { inside: [selected] } = useWhere()
+  const { loading, fault, stale, retry } = data
+  const { sign, ask, keep } = useShape(), { active, isForKakite } = useDesk()
+  const [up, upcoming] = useState(false), [text, search] = useState('')
+  const [kind, filter] = useState(''), [month, when] = useState(''), [person, who] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  // Keep the index across keystrokes. Only this view owns the query.
+  const { all, months, timers, people, empty } = useMemo(() => libraryIndex({ data, links }, up), [data, links, up])
+  const first = !loading && !fault && !stale && empty
+  useEffect(() => {
+    if (selected || first) return
+    ask({ says: searchHint, search: { finds: true, says: searchHint, typeInstead: () => field.current?.focus(), got: query => search(cleanQuery(query)) } })
+    return () => ask(USUAL)
+  }, [selected, first, ask])
   const words = text.toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const found = all.filter(item => {
     if ((kind && item.kind !== kind) || (month && monthOf(item.at) !== month) || (person && !item.people.includes(person))) return false
@@ -190,7 +211,7 @@ function All() {
         <button type="button" aria-pressed={!up} onClick={() => change(false)}>So far</button>
         <button type="button" aria-pressed={up} onClick={() => change(true)}>Coming up</button>
       </div>
-      <div className="library-search" role="search">
+      <div className="library-search" role="search" hidden={first}>
         <button type="button" aria-label="Sign what you’re looking for" disabled={active} onClick={() => sign({ finds: true, typeInstead: () => field.current?.focus(), says: searchHint, got: query => search(cleanQuery(query)) })}><Hand size={21} aria-hidden /></button>
         <input ref={field} value={text} aria-label={searchHint} placeholder={searchHint} autoComplete="off" enterKeyHint="search" onChange={e => search(e.target.value)}
           onKeyDown={e => {
@@ -216,7 +237,8 @@ function All() {
         <button onClick={() => void retry()}>Try again</button>
       </div>}
       {running.length > 0 && <TimerList things={running} />}
-      {!loading && !fault && !found.length && !running.length && <Empty title={filtered ? 'I didn’t find that.' : up ? 'Nothing coming up.' : 'What you sign shows up here.'} />}
+      {first && <FirstLibrary upcoming={up} />}
+      {!first && !loading && !fault && !found.length && !running.length && <Empty title={filtered ? 'I didn’t find that.' : up ? 'Nothing coming up.' : 'What you sign shows up here.'} />}
       {[...days].map(([day, theirs]) => (
         <section className="library-day" key={day}>
           <h2>{day}</h2>
