@@ -33,7 +33,15 @@ export type Signed = {
   makeSure: () => Promise<string>
 }
 type Destination = (words: string, signed: Signed) => boolean
-type Desk = { pin: () => Destination; busy: (active: boolean) => void }
+type Desk = {
+  pin: () => Destination | { ready: Promise<boolean>; deliver: Destination }
+  busy?: (active: boolean) => void
+  signing?: (active: boolean) => void
+  discard?: () => boolean
+  fold?: number
+  small?: boolean
+  expand?: boolean
+}
 type Props = {
   desk?: Desk | undefined
   /** What to say while watching, when it isn't "Watching you sign". */
@@ -112,13 +120,16 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
   const tell = useNote()
   const [pending, setPending] = useState(0)
   const [finished, setFinished] = useState(0)
-  const [{ turn, connect }] = useState(() => {
-    let mounted: Desk | undefined, destination: Destination | undefined
+  const [{ turn, connect, isApproved }] = useState(() => {
+    let mounted: Desk | undefined, destination: Destination | undefined, approved: Promise<boolean> | undefined
+    let cleared = true
     const attach = (target: Desk | undefined) => { mounted = target }
     const { id, hand } = cameraNow()
-    const receive = async (said: Said, deliver?: Destination) => {
+    const receive = async (said: Said, deliver?: Destination, allowed?: Promise<boolean>) => {
       try {
+        if (allowed && !await allowed) return
         const words = await said.words
+        if (desk?.discard?.()) return
         if (words === '') {
           if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })
           return
@@ -135,30 +146,43 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
       }
     }
     const each = (said: Said, cancelled: boolean) => {
-      const deliver = destination
-      destination = undefined
+      const deliver = destination, allowed = approved
+      destination = approved = undefined
       if (!mounted) return
       if (cancelled) {
-        tell({ words: 'Stopped', undo: () => void receive(said) })
+        tell({ words: 'Stopped', undo: () => void receive(said, undefined, allowed) })
         return
       }
       setFinished(n => n + 1)
       setPending(n => n + 1)
-      void receive(said, deliver).finally(() => { if (mounted) setPending(n => n - 1) })
+      void receive(said, deliver, allowed).finally(() => { if (mounted) setPending(n => n - 1) })
     }
     const session = newTurn({
       server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits: true, atDesk: !stays, isWatching,
       staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0),
-      ...(desk && { starting: () => { destination = mounted?.pin() }, each }),
+      ...(desk && { starting: () => {
+        const pinned = mounted?.pin()
+        cleared = typeof pinned === 'function'
+        if (typeof pinned === 'function') { destination = pinned; approved = undefined; return }
+        destination = pinned?.deliver
+        approved = pinned?.ready ?? Promise.resolve(false)
+        const awaiting = approved
+        void awaiting.then(ok => { if (approved === awaiting) cleared = ok })
+        return approved
+      }, each }),
     })
-    return { turn: session, connect: attach }
+    return { turn: session, connect: attach, isApproved: () => cleared }
   })
   useLayoutEffect(() => {
     connect(desk)
     return () => connect(undefined)
   }, [desk, connect])
   const given = useRef(false)
-  const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
+  const leave = useEffectEvent(() => {
+    if (desk?.discard?.() || !isApproved()) turn.discard()
+    else if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close()
+    else void finishAway(client, turn, person)
+  })
   useEffect(() => {
     // A mount immediately abandoned by React never asks for the camera.
     let current = true
@@ -211,7 +235,7 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
   if (now.signing && !hasBegun) setHasBegun(true)
   useEffect(() => { if (hasBegun) begins() }, [hasBegun])
 
-  const busy = desk?.busy
+  const busy = desk?.busy, continuous = Boolean(desk)
   const capturing = phase !== 'watching' || turn.signed || pending > 0
   useLayoutEffect(() => { busy?.(capturing) }, [busy, capturing])
   useLayoutEffect(() => () => busy?.(false), [busy])
@@ -223,7 +247,7 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
   useEffect(() => {
     const keys = (press: KeyboardEvent) => {
       if (press.defaultPrevented || press.isComposing) return
-      if (busy && turn.now.phase === 'watching') {
+      if (continuous && turn.now.phase === 'watching') {
         if (press.key === 'Escape' && turn.signed) { press.preventDefault(); turn.cancelSentence() }
         return
       }
@@ -232,11 +256,24 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
-  }, [busy, turn])
+  }, [continuous, turn])
 
   const canResize = Boolean(resizable && !isQuiet && phase === 'watching' && now.picture && !now.blind && !now.lastMinute && (!now.help || now.help === 'no-hands'))
-  const size = useCameraSize(canResize)
+  const size = useCameraSize(canResize, desk?.small)
+  const { signing, fold } = desk ?? {}
+  const active = turn.signed
+  useLayoutEffect(() => { signing?.(active) }, [signing, active])
+  useLayoutEffect(() => () => signing?.(false), [signing])
   const { shrink } = size
+  const previous = useRef(fold)
+  useLayoutEffect(() => {
+    if (fold !== previous.current) shrink()
+    previous.current = fold
+  }, [fold, shrink])
+  const { expand } = size, bigger = desk?.expand
+  useLayoutEffect(() => { if (bigger) expand() }, [bigger, expand])
+  const { pin } = size
+  useLayoutEffect(() => { if (now.signing) pin() }, [now.signing, pin])
   useLayoutEffect(() => { if (finished) { signedWith(turn.leads); shrink() } }, [finished, shrink, turn])
   const idleInApps = Boolean(appIdeas && !hasBegun && !now.signing && canResize)
   useEffect(() => {
@@ -272,6 +309,7 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
   return (
     <div ref={size.panel} className="watch-panel"
       data-portrait={now.picture instanceof HTMLCanvasElement && now.picture.height > now.picture.width ? '' : undefined}
+      data-warning={now.help && now.help !== 'no-hands' || now.weak || now.instead ? '' : undefined}
       data-started={hasBegun || now.signing ? '' : undefined} data-size={canResize ? size.small ? 'small' : 'big' : undefined}
       onPointerEnter={size.enter} onPointerLeave={size.leave}>
       <div className="you-here" data-now={reading ? 'reading' : isWaiting ? 'waiting' : 'watching'} data-empty={now.picture ? undefined : ''}>

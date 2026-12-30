@@ -4,12 +4,13 @@ const openAfterMs = 250, shrinkAfterMs = 400
 
 // Resizing is entirely visual. The same video element, input track and
 // recognition turn stay mounted, including while the user works elsewhere.
-export function useCameraSize(enabled: boolean) {
-  const [folded, fold] = useState(false)
+export function useCameraSize(enabled: boolean, smallAtFirst = false) {
+  const [folded, fold] = useState(smallAtFirst)
   const [peek, preview] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const cancel = useCallback(() => clearTimeout(timer.current), [])
+  const expand = useCallback(() => { cancel(); preview(false); fold(false) }, [cancel])
   const shrink = useCallback(() => { cancel(); preview(false); fold(true) }, [cancel])
   useEffect(() => {
     if (!enabled) return
@@ -26,9 +27,13 @@ export function useCameraSize(enabled: boolean) {
     if (!enabled || !folded || event.pointerType !== 'mouse') return
     timer.current = setTimeout(() => preview(entering), entering ? openAfterMs : shrinkAfterMs)
   }
+  const pin = useCallback(() => {
+    cancel()
+    if (peek) { preview(false); fold(false) }
+  }, [cancel, peek])
   const small = enabled && folded && !peek
   return {
-    panel, small, shrink,
+    panel, small, shrink, pin, expand,
     enter: (event: PointerEvent) => over(event, true),
     leave: (event: PointerEvent) => over(event, false),
     toggle: () => { cancel(); preview(false); fold(!folded) },

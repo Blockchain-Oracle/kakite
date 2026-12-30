@@ -76,7 +76,7 @@ const together = (words: (string | undefined)[]) => words.filter(Boolean).join('
  * `raised`: one hand held up over their head. Nothing, when that means nothing right now.
  * `each`: a talk or the desk. `starting` fixes the destination of this sentence. The camera stays on when the hands come down, what they said is handed over, and the next thing can begin right away.
  */
-type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; atDesk?: boolean; staysFor?: () => number; isWatching?: () => boolean; starting?: () => void; each?: ((said: Said, cancelled: boolean) => void) | undefined; raised?: () => (() => void) | undefined }
+type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; atDesk?: boolean; staysFor?: () => number; isWatching?: () => boolean; starting?: () => void | Promise<boolean>; each?: ((said: Said, cancelled: boolean) => void) | undefined; raised?: () => (() => void) | undefined }
 export function newTurn({ server, signer, camera: wanted, hand = 'right', waits = false, atDesk = false, staysFor = () => 0, isWatching = () => false, starting, each, raised }: Options) {
   const parts: Part[] = []
   let now: TurnNow = { phase: 'opening', words: '', ...USUAL }
@@ -85,7 +85,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
   /** How much the hands moved, look by look: the shape of what was signed. */
   const moves: number[] = []
   const which = watchWhich(hand === 'left')
-  let closeAll: (() => void) | undefined, round = 0, pick: ((side: Side) => void) | undefined
+  let closeAll: ((discard?: boolean) => void) | undefined, round = 0, pick: ((side: Side) => void) | undefined
   let cancelSentence: (() => void) | undefined
   /** Something is being signed, or could be. */
   const isBusy = () => now.signing || now.blind
@@ -172,16 +172,26 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       }
       void read.then(release, release)
     }
-    const open = (from: number) => {
-      if (!last()) starting?.()
-      const sentence: Sentence = { from }
+    const connect = (sentence: Sentence) => {
       if (!isCalled) { isCalled = true; callLine() }
-      mine.sentences.push(sentence)
+      const { from } = sentence
       sent.signing(from)
       // No line at all: it's in the film.
       if (!line) return
       sentence.live = line.sentence(from)
       sentence.live.words.then((words) => { sentence.words = words; set({ words: wordsNow() }) }, () => {})
+    }
+    // On the Mac we must know this is not a secure field before sending
+    // even the first frame. Keep pre-roll locally until the answer arrives.
+    let permission: void | Promise<boolean>
+    const open = (from: number) => {
+      if (!last()) permission = starting?.()
+      const sentence: Sentence = { from }
+      mine.sentences.push(sentence)
+      if (!permission) return connect(sentence)
+      void permission.then(ok => {
+        if (ok && !over && last() === sentence && sentence.to === undefined) connect(sentence)
+      })
     }
     const shut = (to: number) => { const sentence = last(); if (sentence && sentence.to === undefined) { sentence.to = to; sent.still(to); sentence.live?.end(to) } }
 
@@ -374,7 +384,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
 
     const stopWaiting = camera.gone(unplugged)
     document.addEventListener('visibilitychange', hidden)
-    closeAll = () => {
+    closeAll = (discard = false) => {
       over = true
       cancelSentence = undefined
       closeAll = undefined
@@ -389,6 +399,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       picture.close()
       camera.close()
       pick = undefined
+      if (discard) { sent.close(); line?.close(0); return }
       // The last sentence is still on its way. Then the place goes to somebody else.
       void Promise.allSettled([pending, ...mine.sentences.map((one) => one.live?.words)]).then(() => { line?.close(staysFor()); sent.close() })
     }
@@ -459,6 +470,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     /** Films of everything that was signed, to be read once more by the careful one. */
     films: () => Promise.all(parts.filter((one) => one.sentences.length).map(({ film, sentences }) => film.clip(sentences[0]!.from, sentences.at(-1)!.to ?? performance.now()))),
     /** Somebody left. Nothing stays on. */
+    discard() { round++; closeAll?.(true); parts.length = moves.length = 0; listeners.clear() },
     close() { round++; closeAll?.(); listeners.clear() },
   }
 }
