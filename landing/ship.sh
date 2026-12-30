@@ -17,7 +17,7 @@ read -r load free < <(ssh "$DEPLOY_HOST" "awk '{printf \"%d \", \$1}' /proc/load
 ((load < MAX_LOAD && free > MIN_FREE_MB)) || fail "server busy (load $load, $free MB free), try again shortly"
 
 echo "building ${commit:0:7}"
-git archive "$commit:landing" | ssh "$DEPLOY_HOST" "docker build --quiet --memory 2g --build-arg APP_COMMIT=$commit --tag $IMAGE:$commit - && docker push --quiet $IMAGE:$commit" >/dev/null
+git -C .. archive "$commit:landing" | ssh "$DEPLOY_HOST" "docker build --quiet --memory 2g --build-arg APP_COMMIT=$commit --tag $IMAGE:$commit - && docker push --quiet $IMAGE:$commit" >/dev/null
 
 curl -s -m 3 -o /dev/null "http://localhost:$TUNNEL_PORT/api/health" || ssh -o ExitOnForwardFailure=yes -f -N -L "127.0.0.1:$TUNNEL_PORT:localhost:8000" "$DEPLOY_HOST"
 coolify app update "$DEPLOY_APP" --docker-tag "$commit" >/dev/null
