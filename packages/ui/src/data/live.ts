@@ -56,25 +56,37 @@ export function useKeepUpToDate() {
 
   useEffect(() => {
     if (!person) return
+    // Signing out can race the request for a pass. Bind every callback
+    // to this account and this socket, even across a sleep or network change.
+    const owner = new AbortController()
+    const { signal } = owner
+    let connecting = false
     let line: WebSocket | undefined
     const stop = keepTrying(async () => {
-      if (line && line.readyState <= WebSocket.OPEN) return 'done'
+      if (connecting || line || signal.aborted) return 'done'
+      connecting = true
       try {
-        const { address, pass } = await ask<{ address: string; pass: string }>('/api/live')
+        const { address, pass } = await ask<{ address: string; pass: string }>('/api/live', { gone: signal, as: person })
+        if (signal.aborted) return 'done'
         await new Promise<void>((closed) => {
-          line = new WebSocket(address)
-          line.addEventListener('open', () => line?.send(pass))
-          line.addEventListener('message', ({ data }) => {
+          const socket = new WebSocket(address)
+          line = socket
+          socket.addEventListener('open', () => socket.send(pass), { signal })
+          socket.addEventListener('message', ({ data }) => {
             const knock = readAs(AtDoor, data)
             if (knock) return atDoor.set(knock.door.guests.length ? knock.door : undefined)
             void lookAgain(client)
             void askAgain(client).catch(() => {})
-          })
-          line.addEventListener('close', () => { atDoor.set(undefined); closed() })
+          }, { signal })
+          socket.addEventListener('close', () => {
+            if (!signal.aborted) atDoor.set(undefined)
+            closed()
+          }, { once: true })
         })
-      } catch { /* it looks by itself every minute until the line is back */ }
+      } catch { /* Periodic reads continue until the live connection returns. */ }
+      finally { line = undefined; connecting = false }
       return 'again'
     })
-    return () => { stop(); line?.close() }
+    return () => { stop(); owner.abort(); line?.close(); atDoor.set(undefined) }
   }, [client, person])
 }

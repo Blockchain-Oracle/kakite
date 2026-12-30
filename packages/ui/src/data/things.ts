@@ -71,7 +71,13 @@ export function useThings() {
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
 
-  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), jobOf: jobOf(kept.data), apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), jobOf: jobOf(kept.data), apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
+    fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
+    stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
+    retry: async () => {
+      const fresh = await me.refetch()
+      if (person && fresh.data?.person?.id === person) await kept.refetch()
+    } }
 }
 
 const cardsIn = (kept: Kept | undefined) => Object.values(kept?.cards ?? {}).filter(({ stands }) => stands !== 'gone').toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
