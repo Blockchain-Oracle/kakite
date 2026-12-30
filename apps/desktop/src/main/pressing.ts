@@ -5,6 +5,7 @@ import { app, powerMonitor } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { kept } from './kept.ts'
+import { sawPage } from './known-here.ts'
 import { draw, lookToPress, stopLooking, wipe } from './look.ts'
 import { beginUsing, endUsing, enterIn, fillPiece, hearHands, holdReady, howIsIt, mayType, openThis, pressPiece, pressReady, showPiece, whereTheyAre, wholeOf, type Acted, type HowReady } from './mac.ts'
 import { neverPressed } from './never.ts'
@@ -91,6 +92,7 @@ export const presses: Presses = {
     if ('other' in seen) return { cannot: `${seen.other} came to the front, so I stopped. I was in ${mine.app}.` }
     if ('unseen' in seen) return { cannot: UNSEEN[seen.unseen] || UNSEEN.nothing }
     const saw = saysAll(seen.sees.pieces), changed = saw !== mine.saw
+    if (seen.site && changed) sawPage({ site: seen.site, title: seen.sees.title, browser: mine.app, pieces: seen.sees.pieces })
     mine.saw = saw
     mine.list = seen.list
     return { app: mine.app, sees: seen.sees, changed }

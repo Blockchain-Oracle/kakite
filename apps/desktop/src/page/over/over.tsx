@@ -9,6 +9,7 @@ import { waitsForYes } from '@kakite/ui/frame/job'
 import { Hears } from '@kakite/ui/frame/hears'
 import { shortly } from '@kakite/ui/frame/kept'
 import { NoteContext, type Said } from '@kakite/ui/frame/note'
+import { useSaysWhoThatWas, useTellsLine } from '@kakite/ui/frame/remembered'
 import { Rings } from '@kakite/ui/frame/timers'
 import { MovingContext } from '@kakite/ui/frame/where'
 import { useDoesHere } from '@kakite/ui/jobs'
@@ -62,6 +63,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const what = onGlass === 'round' ? <About drop={clearGlass}>About what you drew round</About> : about && !isClear && (quiet ? <About drop={notAbout}>About your selection</About> : <AboutWords {...about} drop={notAbout} />)
   useKeepUpToDate()
   useDoesHere()
+  // Only where something of ours hangs already: it never comes up by itself for this. Otherwise it's said in the window, or the next time.
+  useSaysWhoThatWas(useTellsLine(), now.is === 'says' || now.is === 'line' || (now.is === 'signing' && now.stays && now.under !== undefined))
   // In a call other people may be looking at this screen too, so nothing comes up on it by itself.
   const isSigned = Boolean(signs.shown), call = useCall({ setTop, isSigned }), [callStands, setCallStands] = useState(false), isInCall = Boolean(call.now && !call.now.isOver)
   const isAfter = Boolean(useAfterCall()) && !quiet && !call.isShown, play = usePlays({ isFree: isAway && !call.isShown && !isAfter && !isSigned, isInCall, isSigned, isSigning: Boolean(camera) })

@@ -163,9 +163,11 @@ function eachIn(text: string): string[] {
   }
   return before ? [...all, before.slice(0, -2)] : all
 }
+/** Each one it goes to, as it was written into the action. */
+export const eachReader = (args: Record<string, unknown>, to: string[]) => [...new Set(to.flatMap((name) => flat(args[name])).flatMap(eachIn))]
 /** Who gets it, taken from what really goes to the app and not from what the brain says about it. */
 export function readersOf(args: Record<string, unknown>, to: string[], said: string, read: unknown[], codes: Codes = {}): Reader[] {
-  const all = [...new Set(to.flatMap((name) => flat(args[name])).flatMap(eachIn))]
+  const all = eachReader(args, to)
   return all.map((one) => {
     const [, called, inside] = NAMED.exec(one) ?? [], address = (inside ?? EMAIL.exec(one)?.[0])?.toLowerCase()
     if (!address) return { name: nameOf(one, read) ?? realIn(one, codes) }
@@ -181,17 +183,6 @@ function inWords(value: string, zone: string) {
   if (!time) return value
   const isDay = value.length === 10, at = new Date(isDay || !time[1] ? `${value}${isDay ? 'T00:00:00' : ''}Z` : value)
   return Number.isNaN(at.getTime()) ? value : new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(!isDay && { hour: '2-digit', minute: '2-digit' }), timeZone: time[1] ? zone : 'UTC' }).format(at)
-}
-const A_LOCAL_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/
-/** How far a zone's own clocks are ahead at that moment. */
-function aheadMs(at: Date, zone: string) {
-  const is = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(at).map(({ type, value }) => [type, value]))
-  return Date.parse(`${is.year}-${is.month}-${is.day}T${is.hour}:${is.minute}:${is.second}Z`) - Math.floor(at.getTime() / 1_000) * 1_000
-}
-/** "2026-12-31T09:00", by the clocks where they are, as a moment. Looked at twice, because the clocks may change in between. */
-export function momentThere(words: string, zone: string): Date | undefined {
-  const [, day, time] = A_LOCAL_TIME.exec(words) ?? [], as = Date.parse(`${day}T${time}:00Z`)
-  return day && !Number.isNaN(as) ? new Date(as - aheadMs(new Date(as - aheadMs(new Date(as), zone)), zone)) : undefined
 }
 export const nowThere = (at: Date, zone: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'short', timeZone: zone }).format(at)
 

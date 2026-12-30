@@ -1,6 +1,7 @@
 // From what was signed to the words that were meant. The rules were tried on sentences with traps: context/tools/brain/write.mjs and yours.mjs. Change them only with those.
 import { Fault } from '@kakite/core/faults'
 import { baseOf, asLanguage, ENGLISH, languageName } from '@kakite/core/languages'
+import { isKin, isPerson, SHORT_KEEPS } from '@kakite/core/memory'
 import { cardsIn, LONGEST_SIDE, type Sees } from '@kakite/core/seeing'
 import { factsChanged, namesChanged, numbersChanged, turnedAround } from '@kakite/core/signing/compare'
 import { bareName as bare, MOST_NAME, type Body } from '@kakite/core/things'
@@ -9,6 +10,7 @@ import { WRITTEN_WITHIN_MS, type ToWrite, type Written } from '@kakite/core/writ
 import { z } from 'zod'
 import { giveBack, take, type Asker } from './limits.ts'
 import { ask, atMost, sizeOf, tokensOf } from './openai.ts'
+import { rememberedFor } from './memory.ts'
 import { known } from './people.ts'
 import { described, Marks, marksOn, quoted, ROOM_TO_DRAW, SEEING, wordsOf } from './seeing.ts'
 import { MOST_KNOWN, ofKinds, oneMore } from './things.ts'
@@ -123,7 +125,7 @@ const WhenSeen = Answer.extend({ is: z.enum(SEEN), tried: z.string(), read: z.st
 type Answer = Omit<z.infer<typeof Answer>, 'is'> & Partial<Omit<z.infer<typeof WhenSeen>, 'is'>> & { is: Is }
 /** What they saved, newest first. Two devices can each have saved another one under the same name. `tag` is what stands for it while it's written. */
 type Text = { name: string; words: string; tag: string }
-type Theirs = { words: { word: string; read: string[] }[]; texts: Text[]; voices: { name: string; how: string }[] }
+type Theirs = { words: { word: string; read: string[] }[]; texts: Text[]; voices: { name: string; how: string }[]; /** How they like what's written for them. */ likes: string[] }
 
 const BRACKETS = /\[\[([^\]]*)\]\]/g
 /** Double brackets that they typed or pasted themselves are only brackets. While it's written they're these. */
@@ -210,14 +212,17 @@ function savedTexts(all: { name: string; words: string }[]): Text[] {
   return apart.map((text, i) => { const before = apart.slice(0, i).filter(({ name }) => bare(name) === bare(text.name)).length; return { ...text, tag: before ? `${text.name} ${before + 1}` : text.name } })
 }
 
-async function theirWords(person: string): Promise<Theirs> {
+async function theirWords(person: string, said = ''): Promise<Theirs> {
   // Every single text, because each of them has to be found and hidden.
-  const all = (await Promise.all([ofKinds(person, ['word', 'voice'], MOST_KNOWN), ofKinds(person, ['text'])])).flat()
+  const [some, texts, has] = await Promise.all([ofKinds(person, ['word', 'voice'], MOST_KNOWN), ofKinds(person, ['text']), rememberedFor(person, said)]), all = [...some, ...texts]
+  // The names of their people help to read what was signed. Somebody they closed isn't named to anybody, unless they do it themselves.
+  const called = has.all.filter(isPerson).filter((one) => !has.closed.some(({ id }) => id === one.id)).flatMap(({ words, body }) => [...(isKin(words) ? [] : [words]), ...(body.name ? [body.name] : [])]).slice(0, MOST_KNOWN)
   const of = <K extends 'word' | 'text' | 'voice'>(kind: K) => all.filter((one) => one.kind === kind).map(({ words, body }) => ({ words, body: body as Body<K> }))
   return {
-    words: of('word').map(({ words, body }) => ({ word: words, read: body.read ?? [] })),
+    words: [...of('word').map(({ words, body }) => ({ word: words, read: body.read ?? [] })), ...called.filter((name, i) => called.indexOf(name) === i && !of('word').some(({ words }) => bare(words) === bare(name))).map((word) => ({ word, read: [] }))],
     texts: savedTexts(of('text').map(({ words, body }) => ({ name: body.name, words }))),
     voices: of('voice').map(({ words, body }) => ({ name: body.name, how: words.slice(0, MOST_HOW) })),
+    likes: [...has.how.map(({ words }) => words), ...has.people.flatMap(({ words, body: { how }, isNearly }) => (how && !isNearly ? [`To ${words}: ${how}`] : []))],
   }
 }
 
@@ -285,7 +290,7 @@ function listed(says: string, lines: string[]) {
 }
 
 export async function write(who: Asker & { name?: string }, { words, tidy, tone, language, before, selected, answered, wants, app, sees, isReading, cannotSee, drawn, doing }: ToWrite): Promise<Written> {
-  const [{ ways }, mine] = await Promise.all([known(who.id), theirWords(who.id)])
+  const [{ ways }, mine] = await Promise.all([known(who.id), theirWords(who.id, words)])
   // Only its name, and nothing else: that needs nobody to think about it.
   const saved = pick([words], mine.texts)
   if (saved && !wants) return saved
@@ -305,6 +310,8 @@ export async function write(who: Asker & { name?: string }, { words, tidy, tone,
     listed('Names and words they use:', mine.words.map(({ word, read }) => (read.length ? `${word} (misread before as: ${read.join(', ')})` : word))),
     listed('Their saved texts, by name:', mine.texts.filter(({ name, tag }) => name === tag).map(({ name }) => name)),
     listed('Ways of writing they gave a name:', mine.voices.map(({ name, how }) => `"${name}": ${how}`)),
+    // Never tried with the real writer yet: OpenAI's balance is empty since 29 December.
+    listed(`How they like it. What they sign now, or picked for this text, goes first. ${SHORT_KEEPS}`, mine.likes),
     tone ? `They picked how this text sounds: ${tone}\n` : `How it sounds: official ${ways.official}, friends ${ways.friends}, else ${ways.else}\n`,
     `Written in: ${languageName(usual)} (${usual})${language ? ', which they picked for this text' : ''}\n`,
     app ? `The app they're in: ${app}\n` : '',

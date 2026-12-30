@@ -10,6 +10,7 @@ import { asApp, FORGOTTEN } from './connected.ts'
 import { accounts, cards, codes, connected, files, goneSince, jobs, joined, people, sessions, shared, talkLinks, things, used } from './db/schema.ts'
 import { asFile } from './files.ts'
 import { asJob } from './jobs.ts'
+import { bringForgotten, isRemembered, mayStay } from './memory.ts'
 import { hold, nowOf, TALK_CHANNEL, tellDevices } from './turn.ts'
 
 const MOST_AT_ONCE = 500
@@ -75,7 +76,8 @@ export function thingsOf(whose: string) {
         const before = await tries([...there.values()])
         let { n } = me
         const now = new Map<string, Row>()
-        const write = async (id: string, { mark, kind, words, body, madeAt, gone }: Change) => {
+        const write = async (id: string, change: Change) => {
+          const { mark, kind, words, body, madeAt } = change, stays = !isRemembered(kind) || (await mayStay(tx, person, there.get(id), change)), gone = change.gone || !stays
           const holds = { n: ++n, changedAt: new Date(), gone, words: gone ? '' : words, body: gone ? {} : body, marks: [...(there.get(id)?.marks ?? []), mark].slice(-MOST_MARKS) }
           const [row] = await tx.insert(things).values({ id, owner: person, kind, madeAt: new Date(madeAt), ...holds }).onConflictDoUpdate({ target: things.id, set: holds, setWhere: eq(things.owner, person) }).returning()
           if (!row) throw new Fault('not-yours')
@@ -85,7 +87,8 @@ export function thingsOf(whose: string) {
           const { id, mark } = change, does = whatNow(change, there.get(id))
           if (does === 'write') await write(id, since.has(id) ? { ...change, gone: true } : change)
           // Changed in two places: the late one goes beside it, under its own name, so sending it again can't make a third.
-          if (does === 'keep both' && !there.has(mark)) await write(mark, change)
+          // Of what's remembered there's never a second one: the newer word is the true one, and what was forgotten stays that.
+          if (does === 'keep both' && isRemembered(change.kind)) { if (!there.get(id)?.gone) await write(id, change) } else if (does === 'keep both' && !there.has(mark)) await write(mark, change)
           for (const one of [id, mark]) { const row = there.get(one); if (row) now.set(one, row) }
         }
         if (n > me.n) {
@@ -147,6 +150,7 @@ export async function bringTogether(from: string, person: string) {
     for (const [i, { id, table }] of theirs.entries()) await tx.update(table).set({ owner: person, n: to.n + i + 1 }).where(eq(table.id, id))
     await tx.update(used).set({ person, ofGuest: false }).where(eq(used.person, from))
     await moveTalkLinks(tx, from, person, other.isGuest)
+    await bringForgotten(tx, from, person)
     await tx.update(joined).set({ now: person }).where(eq(joined.now, from))
     // Remembered for a guest too: what's still being done for them finds them, and when they delete everything, no copy brings the guest back.
     await tx.insert(joined).values({ person: from, email: other.isGuest ? null : other.email.toLowerCase(), now: person })

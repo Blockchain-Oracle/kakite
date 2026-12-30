@@ -3,6 +3,7 @@ import { ABILITIES, Cannot, type Ability, type Did, type With } from '@kakite/co
 import { pageForms } from '@kakite/core/page'
 import { randomUUID } from 'node:crypto'
 import { keep, kept } from './kept.ts'
+import { browserOf, openedPage } from './known-here.ts'
 import { appsHere, captions, copyPage, dark, openThis, putPage, quitApp, showApps, softer, sound, takePageOut, windowsBefore, windowsBeside } from './mac.ts'
 import { openWindow, stepAside } from './window.ts'
 
@@ -35,7 +36,10 @@ const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<Did> } =
     return { said: `Captions are ${it.on ? 'on' : 'off'}${to.size === undefined ? '' : `, ${it.size} percent of their usual size`}. Only in apps that follow the Mac’s own setting, such as TV and Safari`, undo: { does: 'captions', with: { on: it.wasOn, size: it.was } } }
   },
   async open({ what, in: browser }) {
-    const { opened, isFar, with: its, among, noBrowser } = await openThis(what, { browser, usual: kept().browser, asks: true })
+    // The one where they're signed in, if that's known. It may be gone from this Mac by now.
+    const usual = kept().browser, known = browser ? undefined : browserOf(what), there = known ? await openThis(what, { browser: known, usual, asks: true }) : undefined
+    const { opened, isFar, with: its, among, noBrowser } = there && !there.noBrowser ? there : await openThis(what, { browser, usual, asks: true })
+    if (opened) openedPage(what)
     if (noBrowser) throw new Cannot(`There’s no browser called ${browser} on this Mac.`)
     if (among) throw new Cannot(`Nothing was opened yet: ${and(among)} are open, and only they know which one they mean. Ask them "${among.join(' or ')}?", and then open it again with that one as "in". Next time it’s remembered.`)
     if (browser && its) keep({ browser: its })

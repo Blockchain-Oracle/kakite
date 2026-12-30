@@ -12,6 +12,7 @@ import { queueReview, resumeReviews } from '../data/letter-reviews.ts'
 import { whenLeft, whileHere } from '../data/me.ts'
 import { begin, toJobs } from '../data/jobs.ts'
 import { asDeleted, isKnownHere, type Making } from '../data/making.ts'
+import { toldHere, type InFront as MemoryInFront } from '../data/memory.ts'
 import { jobNow, openNow, partsOf, useSave, useThings } from '../data/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { JobIn, jobLine, toSign } from './job.tsx'
@@ -32,7 +33,7 @@ export const saidAbout = (words: string, signed: Signed | undefined, isOver: boo
 
 /** `at`: where they are. A yes only counts there. `say`: puts something on the shape, or takes it away. `aside`: the same about what's in front of them, and that stays where it is. `seen`: how much of these words they'd seen signed when they stopped them. */
 export function useFront({ front, at, say, aside = say, keep, seen }: { front: RefObject<InFront | undefined>; at: string; say: Show; aside?: Show; keep: Keep; seen: (words: string | undefined) => number | undefined }) {
-  const client = useQueryClient(), save = useSave(), tell = useNote(), here = useRef(at), { things, cards, reviewRecords } = useThings()
+  const client = useQueryClient(), save = useSave(), tell = useNote(), here = useRef(at), { things, remembered, cards, reviewRecords } = useThings()
   useEffect(() => { here.current = at }, [at])
 
   /* ---------- a card ---------- */
@@ -89,9 +90,13 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
     const note = newNote(words), saving = save(note).catch(() => {})
     aside(<Reply small={words} done={() => aside(null)} more={<><p className="fine">I kept your words.</p>{again && <div className="gap"><button type="button" className="dark white" onClick={() => { void saving.then(() => save(asDeleted(note))).catch(() => {}); aside(null); go() }}>Try again</button></div>}</>}><Own>{says}</Own></Reply>)
   }
+  /** What it did, and who that went to. */
+  const inFrontOf = (job: Job | undefined): MemoryInFront | undefined => job && { job, readers: cards.filter(({ group }) => group === job.id).flatMap(({ to, app }) => to.map((reader) => ({ reader, app }))) }
   /** "Stop" and "undo" are done at once, and while it asks something, whatever they say is the answer. On the page of a talk all of it is for that, but for what needs no thinking. The rest is for the writer to find out. */
   const toJob = (words: string, signed: Signed | undefined, show: Show) => {
     const said = saidToJob(words), open = said === 'stop' ? openNow(client) : [], job = jobInFront() ?? (open.length === 1 ? open[0] : undefined), talks = Boolean(front.current?.talks) && !isKnownHere(things, words), what = said === 'undo' && talks && job && !canUndo(job) ? undefined : said
+    // "Remember that…", "Forget that", "How did you know that?": what's remembered is on this device. While it asks them something, it's the answer.
+    if (job?.stands !== 'asking' && toldHere(client, remembered, words, { isSigned: Boolean(signed), front: inFrontOf(job) })) return false
     // It has ended already. Then they only want it out of the way.
     if (job && what === 'stop' && !isOpen(job)) { putJob(); say(null); return true }
     // What it's from is known here already. While it asks them something, that's a question back.
@@ -185,7 +190,7 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
       return id
     }
     const doing = file ? { asked: file.asked, said: `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.` } : reads === 'not-kept' ? { asked: 'What did they say?', said: 'A talk of theirs has just ended. They haven’t said yet if its words are kept, so you can’t read them. If they ask about it, tell them: press “Keep them” first, then ask me.' } : reads ? { asked: 'What did they say?', said: `They’re reading a talk they kept: “${reads.name}”. It’s in front of them now, and they can ask about it.` } : job && { asked: askedNow(job), said: jobLine(job) }
-    return { doing: doing && { doing }, begin: begins }
+    return { doing: doing && { doing }, begin: begins, front: inFrontOf(job) }
   }
   /**
    * Says whether it was about what's in front of them. A card that lies there comes first: "send" is never the answer to a job's question, and while it counts, "stop" is for it.

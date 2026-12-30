@@ -34,7 +34,7 @@ export async function settleAfterCopy(gone: Gone) {
       'people who deleted everything': await each(gone.people, (ids) => tx.delete(people).where(inArray(people.id, ids))),
       // With a new name for this change: one that was made elsewhere without knowing about it can't undo it.
       'things deleted again': (await each(gone.things, (ids) => tx.update(things).set({ gone: true, words: '', body: {}, changedAt: new Date(), marks: sql`${things.marks} || gen_random_uuid()` }).where(and(inArray(things.id, ids), eq(things.gone, false)))))
-        + (await each(gone.jobs, (ids) => tx.update(jobs).set({ ...emptyJob(), stands: 'stopped', from: sql`${jobs.from} - 'typed'` }).where(and(inArray(jobs.id, ids), eq(jobs.gone, false)))))
+        + (await each(gone.jobs, (ids) => tx.update(jobs).set({ ...emptyJob(), stands: 'stopped', from: sql`${jobs.from} - 'typed' - 'here'` }).where(and(inArray(jobs.id, ids), eq(jobs.gone, false)))))
         + (await each(gone.files, async (ids) => { await tx.delete(fileBytes).where(inArray(fileBytes.id, ids)); return tx.update(files).set({ ...FORGOTTEN_FILE, goneAt: new Date() }).where(inArray(files.id, ids)) }))
         + (await each(gone.shared, async (ids) => { await tx.delete(sharedFilms).where(inArray(sharedFilms.shared, ids)); return tx.update(shared).set(takenBack()).where(and(inArray(shared.id, ids), isNull(shared.goneAt))) })),
       'letters thrown away again': await each(gone.cards, (ids) => tx.update(cards).set({ ...emptyCard(), stands: 'gone', leavesAt: null, stoodAt: new Date() }).where(inArray(cards.id, ids))),

@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { db } from '../src/db/index.ts'
-import { accounts, cards, codes, connected, fileBytes, files, jobs, joined, sessions, shared, sharedFilms, talkLinks, things, used } from '../src/db/schema.ts'
+import { accounts, cards, codes, connected, fileBytes, files, jobs, joined, sessions, shared, sharedFilms, talkLinks, things, unlearned, used } from '../src/db/schema.ts'
 import { itBroke } from '../src/broke.ts'
 import { copyOf, everythingOf } from '../src/copy-of.ts'
 import { deleteEverything } from '../src/people.ts'
@@ -40,6 +40,7 @@ async function fill(owner: string, email: string) {
   await db().insert(joined).values({ person: newId(), email: word('joined'), now: owner })
   await db().insert(codes).values({ id: newId(), identifier: `sign-in-otp-${email}`, value: 'x', expiresAt: new Date(now.getTime() + HOUR_MS) })
   await db().insert(used).values({ id: newId(), person: owner, service: word('used'), use: 'signing', amount: 7 })
+  await db().insert(unlearned).values({ owner, mark: word('unlearned') })
   await itBroke('kakite', 'something')
 }
 /** Every table, with every row as words. A new table that nobody thought of here is found by itself. */
@@ -73,8 +74,10 @@ test('a copy has something from every table, and deleting leaves only a bare num
 
   const copy = JSON.stringify((await everythingOf(kemi.id)).words)
   // What's in the files stands beside it, and a code to sign in is of no use to anybody.
-  for (const name of theirs) if (!['people', 'codes', 'file_bytes', 'shared_films'].includes(name)) assert.ok(copy.includes(word(name)), `${name} isn’t in the copy`)
+  for (const name of theirs) if (!['people', 'codes', 'file_bytes', 'shared_films', 'unlearned'].includes(name)) assert.ok(copy.includes(word(name)), `${name} isn’t in the copy`)
   assert.ok(copy.includes(email) && !copy.includes('somebody else'))
+  // What they made it forget is only a number in there: nobody can read any more what it was.
+  assert.ok(copy.includes('"neverLearnedAgain":1') && !copy.includes(word('unlearned')))
 
   await deleteEverything(kemi.id)
   const after = await allRows(), left = Object.entries(after).flatMap(([name, rows]) => rows.filter((row) => row.includes(kemi.id) || row.includes(email) || (row.includes('word-of-') && !['used', 'given_back'].includes(name))).map(() => name))

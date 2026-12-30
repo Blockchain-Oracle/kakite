@@ -10,7 +10,9 @@ import { MOST_HOW } from '@kakite/core/ways'
 import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
 import type { QueryClient } from '@tanstack/react-query'
 import { theLast } from './last.ts'
-import { whileHere } from './me.ts'
+import { waysNow, whileHere } from './me.ts'
+import { notAgain, wishedAgain } from './often.ts'
+import { toldHere, undoOf, type InFront, type ToldBack } from './memory.ts'
 import { asChange, isKind, thingsNow, type Mine } from './things.ts'
 import { writeIt } from './writing.ts'
 
@@ -40,6 +42,10 @@ export type Made = {
   notBegun?: string
   /** It was about the card in front of them, and this is what there is to say about it. */
   ofCard?: { says: string; /** Its words before this. */ was?: string }
+  /** They told Kakite to remember or forget something, or asked how it knew. It's done. */
+  told?: ToldBack
+  /** They've asked for the same three times by now, so that's how they like it. */
+  learned?: { line: string; undo: () => Change[] }
 }
 export type How = Omit<ToWrite, 'words' | 'before'>
 /** Looks at what's in front of them, once it's sure that they mean something there. `picture`: its words aren't enough. */
@@ -59,6 +65,10 @@ export type Making = {
   hasLast?: boolean
   /** What's open in front of them and waits for their yes. Then "shorter" is about that. */
   card?: { id: string; words: string; change: (words: string) => Promise<unknown> } | undefined
+  /** What Kakite did last and lies there. "How did you know that?" is about that. */
+  front?: InFront | undefined
+  /** Typed, and not signed. */
+  typed?: boolean
   /** They drew round something, or showed a picture. Then it's about that, and nobody has to find out first. */
   isAboutScreen?: boolean
 }
@@ -134,7 +144,7 @@ const NOT_KEPT: Written['is'][] = ['saved', 'answer', 'look', 'picture', 'draw',
 const IS_THEIRS: Written['is'][] = ['words', 'write']
 
 /** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
-export async function make({ client, save, note, signed, how, first, look, begin, as = newJob(), isWanted = () => true, hasLast = false, card, isAboutScreen }: Making): Promise<Made> {
+export async function make({ client, save, note, signed, how, first, look, begin, as = newJob(), isWanted = () => true, hasLast = false, card, front, typed = false, isAboutScreen }: Making): Promise<Made> {
   const began = Date.now(), isHere = whileHere(), selected = how?.selected
   const all = await thingsNow(client).catch((): Mine[] => []), recent = theRecent(notesIn(all, note.id)), lastOne = recent && asChange(recent)
 
@@ -160,6 +170,10 @@ export async function make({ client, save, note, signed, how, first, look, begin
     return { note, gone, written: texts.length > 1 ? { ...same, words: '', which: texts.map(({ words, body: { name } }) => ({ name, words })) } : { ...same, words: text.words, name: text.body.name } }
   }
 
+  // What they tell Kakite to remember or to forget is theirs alone: it's done here, and nobody else reads it.
+  const told = how?.wants || selected || isAboutScreen ? undefined : toldHere(client, all, signed, { isSigned: !typed, front })
+  if (told) { for (const one of told.changes) adds(one); void keep(gone); return { note, gone, told: told.told } }
+
   // Nobody has to think about these two either: something they taught it, by its name, and a timer that can't be anything else.
   const trick = how?.wants ? undefined : all.find(isNamed('trick', signed)), timer = how?.wants || selected || isAboutScreen ? undefined : saidTimer(signed)
   if (timer) { const started = newTimer(timer.ms, timer.name); adds(started); void keep(gone); return { note: started, gone } }
@@ -179,6 +193,13 @@ export async function make({ client, save, note, signed, how, first, look, begin
   }
   if (trick) return does(trick.words)
 
+  /** The third time in two weeks. It's said beside what they asked for, and one press takes it back. */
+  const again = () => {
+    const kept = all.map(asChange), line = waysNow(client).remembers && isHere() ? wishedAgain(kept, signed) : undefined
+    if (!line) return {}
+    adds(line)
+    return { learned: { line: line.words, undo: () => { notAgain([line]); return undoOf(all, [line]) } } }
+  }
   theLast.is(note.id, began)
   /** It wasn't a note, so the last one is still the one before it. */
   const notANote = async () => { theLast.isnt(note.id, lastOne?.id); await keep(gone) }
@@ -194,7 +215,7 @@ export async function make({ client, save, note, signed, how, first, look, begin
       const to = is === 'back' ? cardBefore.get(ofThat(card, card.words)) : words
       if (to === undefined || !isWanted()) return { note, written, gone, ofCard: { says: to === undefined ? 'There’s nothing before this one.' : 'Nothing changed.' } }
       const ofCard = await card.change(to).then(() => { cardBefore.set(ofThat(card, to), card.words); return { says: 'Changed. Look at it once more.', was: card.words } }, (error) => ({ says: asFault(error).says }))
-      return { note, written, gone, ofCard }
+      return { note, written, gone, ofCard, ...(is === 'change' && 'was' in ofCard && again()) }
     }
     // They may have selected just what Kakite wrote. Then it's the same note, and how it was before still belongs to it.
     if (is === 'change' && selected && selected.words !== lastOne?.words.trim()) {
@@ -208,7 +229,7 @@ export async function make({ client, save, note, signed, how, first, look, begin
       await notANote()
       if (!(await change(next, lastOne))) return { note, written, gone }
       remember(lastOne)
-      return { note: next, written, was: lastOne, old: lastOne.words, gone }
+      return { note: next, written, was: lastOne, old: lastOne.words, gone, ...again() }
     }
     if (is === 'back' && lastOne) {
       await notANote()

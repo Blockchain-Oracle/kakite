@@ -6,7 +6,7 @@ import { cleanName, fileNameOf } from '@kakite/core/files'
 import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
 import { USUAL_WAYS } from '@kakite/core/ways'
 import { db } from './db/index.ts'
-import { accounts, cards, connected, files, jobs, joined, people, sessions, shared, sharedFilms, talkLinks, things, used } from './db/schema.ts'
+import { accounts, cards, connected, files, jobs, joined, people, sessions, shared, sharedFilms, talkLinks, things, unlearned, used } from './db/schema.ts'
 import { env } from './env.ts'
 import { filesOf } from './files.ts'
 import { zipOf, type InZip } from './zip.ts'
@@ -52,10 +52,13 @@ export async function everythingOf(person: string) {
     const here = await tx.select().from(sessions).where(eq(sessions.userId, person)).orderBy(asc(sessions.createdAt))
     const others = await tx.select({ email: joined.email }).from(joined).where(eq(joined.now, person)), ways = await tx.select().from(accounts).where(eq(accounts.userId, person))
     const spent = await tx.select().from(used).where(eq(used.person, person)).orderBy(asc(used.at)), alsoOpenedBy = others.flatMap(({ email }) => (email ? [email] : []))
+    // Only how many: what they were can't be read by anybody, us neither.
+    const forgotten = await tx.$count(unlearned, eq(unlearned.owner, person))
     const words = {
       you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, ...(alsoOpenedBy.length > 0 && { alsoOpenedBy }), since: who.createdAt, ways: { ...USUAL_WAYS, ...who.ways, apps: permissions(who.ways.apps ?? USUAL_WAYS.apps) } },
       things: theirs.map(({ kind, words: says, body: its, madeAt, changedAt: at }) => ({ kind, words: says, ...its, madeAt, changedAt: at })),
       talks: kept.map(({ as, words: says, madeAt, changedAt: at }) => ({ file: as, words: says, madeAt, changedAt: at })),
+      ...(forgotten > 0 && { neverLearnedAgain: forgotten }),
       apps: apps.map(({ name, who: its, called: theirName, stands, may, uses, trusts, address, madeAt }) => ({ name, as: its, called: theirName, stands, may, uses, onlyLooks: Object.keys(trusts), address, madeAt })),
       asked: asked.map(({ asked: says, talked, saidSince, from: { typed, saw }, steps, shows, stands, madeAt, as }) => ({
         asked: says, ...(typed && { inTheBox: typed }), ...(saw && { shown: saw }), ...(saidSince.length > 0 && { alsoSaid: saidSince }), ...(as && { itReadToday: as }), ...(talked.length > 0 && { talked: talked.map(({ asked: then, says: said, rows, links: from, at }) => ({ asked: then, said, rows, from, at })) }),

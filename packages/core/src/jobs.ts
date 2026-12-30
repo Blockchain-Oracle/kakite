@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { Ability } from './abilities.ts'
 import type { Detail } from './cards.ts'
 import type { HelpId } from './help.ts'
+import { LONGEST_HERE, MOST_TOLD_HERE } from './known-here.ts'
 import { Holds, MOST_WRITTEN } from './pressing.ts'
 import { Sees } from './seeing.ts'
 import { bareName, MOST_NAME } from './things.ts'
@@ -80,6 +81,10 @@ export type Job = {
   /** What else the answer is from. */
   looked?: Looked[]
   isUnchecked?: boolean
+  /** Lines it remembered and used here, by their ids. */
+  remembered?: string[]
+  /** They don't want this one kept. */
+  isUnkept?: boolean
   /** They asked where it's from, so that lies open. */
   opensFrom?: boolean
   /** A part of Kakite itself that the answer is about, with its switches. */
@@ -123,6 +128,8 @@ export const ToJobs = z.discriminatedUnion('do', [
     /** Which device this is, for as long as it's open, and what it can do. */
     device: z.string().min(1).max(80), can: z.array(Ability).max(50),
     zone: z.string().max(80),
+    /** How things work on this computer: "Gmail is signed in, in Zen." */
+    here: z.array(z.string().max(LONGEST_HERE)).max(MOST_TOLD_HERE).optional(),
     /** What's on their screen, or a picture they gave, when it's about that. Others may have written it. */
     sees: Sees.optional(),
     /** What they selected. */
@@ -138,6 +145,8 @@ export const ToJobs = z.discriminatedUnion('do', [
     about: id.optional(),
     /** They were looking at this file, so "make it blue" is about it. */
     file: id.optional(),
+    /** "Don't keep this." */
+    unkept: z.literal(true).optional(),
     seen: Seen,
   }),
   /** The answer to its question, or something about what it's doing: "no, the other one". */
@@ -147,6 +156,8 @@ export const ToJobs = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('undo'), id, step: z.string().max(100).optional() }),
   z.strictObject({ do: z.literal('go on'), id }),
   z.strictObject({ do: z.literal('drop'), id }),
+  /** "Don't keep this", said while it's open. There's no way back: something may be missing in it by then. */
+  z.strictObject({ do: z.literal('unkept'), id }),
   /** A device is about to do what's wanted of it. Only the first one may. */
   z.strictObject({ do: z.literal('begin'), id, call: z.string().max(200) }),
   z.strictObject({ do: z.literal('did'), id, call: z.string().max(200), said: z.string().max(MOST_TOLD), worked: z.boolean(), undo: z.strictObject({ does: Ability, with: z.record(z.string(), z.unknown()) }).optional(), holds: Holds.optional() }),

@@ -15,6 +15,7 @@
     "./phone": "./src/data/phone.ts",
     "./answering": "./src/data/answering.ts",
     "./making": "./src/data/making.ts",
+    "./memory": "./src/data/memory.ts",
     "./jobs": "./src/data/jobs.ts",
     "./shape": "./src/frame/shape-context.ts",
     "./last": "./src/data/last.ts",

@@ -10,7 +10,7 @@ import { db } from '../src/db/index.ts'
 import { cards, fileBytes, files, jobs } from '../src/db/schema.ts'
 import { workDue } from '../src/doing.ts'
 import { asFile, filesOf, forgetFiles, keepFiles } from '../src/files.ts'
-import { momentThere } from '../src/job-words.ts'
+import { momentThere } from '@kakite/core/zones'
 import { inTurn, jobsOf } from '../src/jobs.ts'
 import { person } from './setup.ts'
 

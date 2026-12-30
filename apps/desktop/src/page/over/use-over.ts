@@ -22,6 +22,7 @@ import { namesOf, ToPick } from '@kakite/ui/frame/answers'
 import { InDanger } from '@kakite/ui/frame/danger'
 import { saysOpen } from '@kakite/ui/frame/gaps'
 import { KeptPhrase, nameOf, shortly, Started } from '@kakite/ui/frame/kept'
+import { Told, useTellsLine } from '@kakite/ui/frame/remembered'
 import { theLast } from '@kakite/ui/last'
 import { nameNow, whenLeft, whileHere } from '@kakite/ui/me'
 import { useFront } from '@kakite/ui/frame/front'
@@ -45,6 +46,8 @@ const ASKED_TIMES = [1, 2, 3], OFFERS = 'offers-'
 const WHAT_TO_SAY = 'What should I say?', WHICH = 'Which one? Or sign your own'
 /** So long "send it" can still be about what I put in the box. */
 const STILL_THERE_MS = 600_000
+/** By then the words stand where they were typing. */
+const SAYS_LEARNED_AFTER_MS = 1_500
 const SELECTION_END_MS = 6_000, SHORT_END_MS = 7_000, COPIED_MS = 2_000
 type Session = { discarded: boolean; selected: boolean; peek: boolean }
 const LAPTOP: Top = { width: 196, height: 34 }
@@ -81,6 +84,7 @@ const toOf = ({ body }: Made['note']) => (body as Body<'note'>).to ?? ''
 const lookAt = (how: LooksHow, target?: string) => mac.ask('look', how, target).catch((): Unseen => ({ unseen: 'nothing' }))
 
 export function useOver() {
+  const tellsLine = useTellsLine()
   const client = useQueryClient(), save = useSave(), { things } = useKind('note')
   const { quiet } = useAudience()
   const [currentView, setNow] = useState<Now>({ is: 'away' })
@@ -373,7 +377,7 @@ export function useOver() {
       return seen
     }
     const made = await make({
-      client, save, note, signed: words, first: saving, isWanted: () => mine === round.current, begin: job.begin, as, hasLast: Boolean(lastIn.current), ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
+      client, save, note, signed: words, first: saving, isWanted: () => mine === round.current, begin: job.begin, as, front: job.front, typed: Boolean(typed), hasLast: Boolean(lastIn.current), ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
       how: {
         ...(typed && { tidy: 'nothing' as const }), ...(app.current && { app: app.current }), ...(selected && { selected }), ...(answered.current && { answered: answered.current }), ...(wants && { wants }),
         ...(!wants && job.doing), ...(cursor.current === 'nowhere' && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks) }),
@@ -392,6 +396,9 @@ export function useOver() {
     if (hasSeen) setGlass(isDrawn ? { is: 'drawing', marks: [...(drawnBefore?.marks ?? []), ...marks.map((mark) => withItsWords(mark, onIt(mark)))], isAsked: is === 'draw' || Boolean(drawnBefore?.isAsked) } : undefined)
     if (mine !== round.current) return
     if (made.job) { doneWith(); setBegun((all) => [...all, made.job!]); toFront.putJob(made.job); return toFront.showJob(made.job) }
+    if (made.told) return hang(createElement(Told, { told: made.told, words, gone: made.gone, done: next }))
+    // The third time they wanted it like that. It comes after the words are there.
+    if (made.learned) setTimeout(() => { if (mine === round.current) tellsLine(made.learned!) }, SAYS_LEARNED_AFTER_MS)
     if (made.note.kind === 'phrase') return hang(createElement(KeptPhrase, { made, signed: words, done: next }))
     if (made.note.kind === 'timer') return hang(createElement(Started, { timer: made.note, signed: words, gone: made.gone, done: next }))
     if (made.why && (selected || hasTried || made.notBegun)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, target, about: this_, as: made.notBegun, ...(sees && { sees }) }), target)

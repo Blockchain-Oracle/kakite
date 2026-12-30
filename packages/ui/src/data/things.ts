@@ -95,7 +95,8 @@ export function useThings() {
     return is ? jobs.find(job => job.id === is) : undefined
   }
 
-  return { things: laidOver(kept.data, waits), cards, reviewRecords: kept.data?.cards, removed, jobs, jobOf, apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
+  const all = laidOver(kept.data, waits), remembered = all.filter(isOfMemory)
+  return { things: all.filter(one => !isOfMemory(one)), remembered, cards, reviewRecords: kept.data?.cards, removed, jobs, jobOf, apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
     fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
     returning: (kept.data?.n ?? 0) > 0,
     stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
@@ -176,6 +177,7 @@ export async function toCardsOf(client: QueryClient, person: string, asked: ToCa
   }
 }
 
+const isOfMemory = ({ kind }: Mine) => kind === 'person' || kind === 'fact'
 /** Newest first. */
 function laidOver(kept: Kept | undefined, waits: Waiting[]) {
   const all = new Map<string, Mine>()
@@ -193,8 +195,8 @@ export const isKind = <K extends Kind>(kind: K) => (thing: Mine): thing is Of<K>
 export const asChange = ({ id, saw, kind, words, body, madeAt }: Mine): Change => ({ id, saw: saw.slice(0, -1), mark: saw.at(-1)!, kind, words, body, madeAt, gone: false })
 /** Only one kind of them: the notes, the names, the saved texts. */
 export function useKind<K extends Kind>(kind: K) {
-  const { things, ...rest } = useThings()
-  return { things: things.filter(isKind(kind)), ...rest }
+  const { things, remembered, ...rest } = useThings()
+  return { things: [...things, ...remembered].filter(isKind(kind)), ...rest }
 }
 /** The same, asked once and not from the screen. */
 export async function thingsNow(client: QueryClient) {

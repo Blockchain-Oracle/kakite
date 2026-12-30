@@ -1,5 +1,5 @@
 import { question } from '@kakite/core/signing/disputes'
-import { AtSign, ChevronRight, Feather, MessageSquareText, Signature, StickyNote, Timer, Users, Zap } from 'lucide-react'
+import { AtSign, ChevronRight, Lightbulb, UserRound, Feather, MessageSquareText, Signature, StickyNote, Timer, Users, Zap } from 'lucide-react'
 import { savedAction } from '../data/result.ts'
 import { askedNow, type Job } from '@kakite/core/jobs'
 import { FAULTS } from '@kakite/core/faults'
@@ -94,7 +94,7 @@ export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }
   )
 }
 
-const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather, timer: Timer, trick: Zap, talk: Users, phrase: MessageSquareText }
+const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather, timer: Timer, trick: Zap, talk: Users, phrase: MessageSquareText, person: UserRound, fact: Lightbulb }
 /** Anything of theirs, only to look at: a note, a text or a way of writing by its name, or a name they gave me. */
 export function AnyLine({ thing: { kind, words, body, madeAt } }: { thing: Mine }) {
   const Mark = MARKS[kind], { name } = body as Partial<Body<'text'>>
