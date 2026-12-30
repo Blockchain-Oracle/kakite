@@ -12,8 +12,16 @@ export type MacHeard =
   | { heard: { words: string; isFinal: boolean; pieces: Piece[]; /** What it could have been too, the likeliest first. */ others: string[] } }
   | { ear: { is: EarIs; /** Of a language that's being fetched, from 0 to 1. */ part?: number | null } }
   | { loud: { decibels: number } }
+  /** The sound of an app, for telling its voices apart: whole numbers of two bytes, 16,000 a second, written as letters. */
+  | { piece: { sound: string } }
 /** `feed`: only for a sound that comes from our own page. */
 export type MacHears = { open: (language: string) => void; close: () => void; hear: (news: (it: MacHeard) => void) => () => void; feed?: (rate: number, sound: Float32Array) => void }
+
+/** As a page has its sound: from -1 to 1. */
+export function soundOf(letters: string) {
+  const bytes = Uint8Array.from(atob(letters), (one) => one.charCodeAt(0))
+  return Float32Array.from(new Int16Array(bytes.buffer, 0, bytes.length >> 1), (one) => one / 32_768)
+}
 
 const WHY: Partial<Record<EarIs, FaultCode>> = { tooOld: 'mac-too-old', notThat: 'cant-hear-that', notAllowed: 'may-not-hear', noInternet: 'no-internet', lost: 'hears-nothing' }
 const ENDS = /[.?!…。？！]["”’)\]]*\s*$/
@@ -30,7 +38,7 @@ export const macEar = (mac: MacHears, names: () => readonly string[] = () => [])
     unsure = []
   }
   const stops = mac.hear((news) => {
-    if (isOver) return
+    if (isOver || 'piece' in news) return
     if ('loud' in news) {
       const now = performance.now()
       if (news.loud.decibels > MAC.voiceFrom) loudAt = now
@@ -66,6 +74,7 @@ export const macEar = (mac: MacHears, names: () => readonly string[] = () => [])
   function open() { if (isOver) return; mac.open(language); if (track && mac.feed) { stopsFeeding?.(); stopsFeeding = feeds(track, mac.feed) } }
   open()
   return {
+    lateMs: MAC.lateMs,
     // What the Mac says itself doesn't make it deaf.
     again() {},
     close() { isOver = true; clearTimeout(ends); clearTimeout(again); stops(); stopsFeeding?.(); mac.close() },

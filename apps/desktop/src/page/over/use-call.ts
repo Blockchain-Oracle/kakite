@@ -1,7 +1,7 @@
 // A call in another app, with Kakite beside it. What they say there is signed, and what you sign is said there.
 // It begins and ends with the call. Nothing of it is kept, and nothing of Kakite's own talk with you gets in.
 import type { CallWays } from '@kakite/core/device'
-import { macEar, type MacHears } from '@kakite/core/hearing/mac'
+import { macEar, soundOf, type MacHears } from '@kakite/core/hearing/mac'
 import { levelOf, type Mic } from '@kakite/core/hearing/mic'
 import { ENGLISH } from '@kakite/core/languages'
 import type { Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
@@ -26,7 +26,7 @@ const EARS: MacHears = { open: (language) => void mac.ask('hearCall', language),
 async function opens(): Promise<Mic> {
   let loud: number | undefined
   const close = mac.hear('heard', (news) => { if ('loud' in news) loud = levelOf(news.loud.decibels) })
-  return { level: () => loud, rawLevel: () => undefined, openRaw: async () => {}, gone: () => () => {}, close }
+  return { level: () => loud, rawLevel: () => undefined, sound: (take) => mac.hear('heard', (news) => { if ('piece' in news) take(soundOf(news.piece.sound)) }), openRaw: async () => {}, gone: () => () => {}, close }
 }
 
 export type CallNow = {

@@ -2,7 +2,7 @@
 // And a number, a day or a "not" that kept changing isn't sure, also when whoever heard it says it is.
 import { WAVERS } from './numbers.ts'
 
-export type Unsure = { /** As it stands there now. */ word: string; /** What it was, too. */ or: string }
+export type Unsure = { /** As it stands there now. */ word: string; /** What it was, too. Nothing: the whole of it wasn't clear. */ or?: string }
 
 const tokens = (words: string) => words.split(/\s+/).filter(Boolean)
 const bare = (word: string) => word.toLowerCase().replaceAll('’', "'").replaceAll(/^[^\p{L}\p{N}$€£₦]+|[^\p{L}\p{N}%]+$/gu, '')
@@ -45,4 +45,4 @@ export function settle(final: string, drafts: string[], needs: number = WAVERS.d
 }
 
 /** What's asked when it matters: "Sorry, was that 15 or 50?" */
-export const askWhich = ({ word, or }: Unsure) => (isNot(bare(word)) || isNot(bare(or)) ? `Sorry, did you say “${bare(word)}” or “${bare(or)}”?` : `Sorry, was that ${word} or ${or}?`)
+export const askWhich = ({ word, or }: Unsure) => (or === undefined ? `Sorry, did you say “${bare(word)}”?` : isNot(bare(word)) || isNot(bare(or)) ? `Sorry, did you say “${bare(word)}” or “${bare(or)}”?` : `Sorry, was that ${word} or ${or}?`)

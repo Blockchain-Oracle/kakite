@@ -12,7 +12,7 @@ import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
 type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object
   sounds?: { apps: SoundApp[] }
-  heard?: { ear: WhichEar; words: string; isFinal: boolean; pieces: Heard[]; others: string[] }; ear?: { ear: WhichEar; is: EarIs; part?: number }; loud?: { ear: WhichEar; decibels: number }
+  heard?: { ear: WhichEar; words: string; isFinal: boolean; pieces: Heard[]; others: string[] }; ear?: { ear: WhichEar; is: EarIs; part?: number }; loud?: { ear: WhichEar; decibels: number }; piece?: { ear: WhichEar; sound: string }
   voice?: { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 }
 /** What an app plays, or the microphone of one of our pages. */

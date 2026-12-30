@@ -43,7 +43,8 @@ export function browserEar({ track, language, hears, sound, lost, back }: EarOpt
       isBack()
       const all = Array.from((event as Event & { results: ArrayLike<Result> }).results), isDone = (one: Result) => one.isFinal && !(isAndroid && one[0]?.confidence === 0)
       const finals = all.filter(isDone)
-      for (const one of finals.slice(given)) { const words = clean(one[0]?.transcript ?? ''); if (words) hears({ id: `${name}.${given}`, words, isFinal: true }); given += 1; draft = '' }
+      // It ends some with nothing, when it isn't sure after all. Somebody was really talking 13 times out of 13, so what it had stays, and is marked.
+      for (const one of finals.slice(given)) { const words = clean(one[0]?.transcript ?? ''), id = `${name}.${given}`; if (words) hears({ id, words, isFinal: true }); else if (draft) hears({ id, words: draft, isFinal: true, isUnclear: true }); given += 1; draft = '' }
       const words = clean(all.filter((one) => !isDone(one)).map((one) => one[0]?.transcript ?? '').join(' '))
       if (words && words !== draft) { draft = words; hears({ id: `${name}.${given}`, words, isFinal: false }) }
     })
@@ -72,6 +73,7 @@ export function browserEar({ track, language, hears, sound, lost, back }: EarOpt
   function drop() { const was = now; now = undefined; try { was?.abort() } catch { /* it never began */ } }
   start()
   return {
+    lateMs: HEAR.lateMs,
     again() { if (isOver) return; drop(); clearTimeout(later); later = setTimeout(start, HEAR.afterVoiceMs) },
     close() { ends(); drop() },
   }

@@ -2,12 +2,15 @@
 import { Fault } from '../faults.ts'
 import { isPhone } from './ear.ts'
 import { LEVEL } from './numbers.ts'
+import { listenTo, type GivesSound } from './voices.ts'
 
 /** Where the sound of a talk comes from. In a call it's another app, and then there's no track of ours. */
 export type Mic = {
   track?: MediaStreamTrack | undefined
   /** 0 to 1. Nothing, as long as nobody can know. */
   level: () => number | undefined
+  /** For telling voices apart, on this device. */
+  sound: GivesSound
   openRaw: () => Promise<void>
   rawLevel: () => number | undefined
   /** What it gives back stops listening for that. */
@@ -49,10 +52,15 @@ export async function openMic(): Promise<Mic> {
   if (!track) throw new Fault('mic-none')
   const level = meter(sound)
   /** The same microphone with nothing taken out, so it can be heard whether the voice really came out of the speaker. */
-  let raw: { sound: MediaStream; level: ReturnType<typeof meter> } | undefined, isOver = false
+  let raw: { sound: MediaStream; level: ReturnType<typeof meter> } | undefined, isOver = false, stops: (() => void) | undefined
   return {
     track,
     level: level.now,
+    sound(take) {
+      let isStopped = false, close: (() => void) | undefined
+      void listenTo(sound, (piece) => { if (!isStopped) take(piece) }).then((its) => { if (isStopped || isOver) its(); else close = stops = its }, (error: unknown) => console.error('Voices can’t be told apart here.', error))
+      return () => { isStopped = true; close?.() }
+    },
     /** Only where a second look at the same microphone doesn't silence the first: in Safari it does, and a phone has only one way in. */
     async openRaw() {
       if (raw || isOver || isPhone() || !('chrome' in globalThis)) return
@@ -67,6 +75,7 @@ export async function openMic(): Promise<Mic> {
     close() {
       isOver = true
       for (const one of [...sound.getTracks(), ...(raw?.sound.getTracks() ?? [])]) one.stop()
+      stops?.()
       level.close()
       raw?.level.close()
     },

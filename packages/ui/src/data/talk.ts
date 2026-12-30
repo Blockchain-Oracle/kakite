@@ -1,20 +1,22 @@
 // The talk that's going on. There's one at a time on a page. Nothing of it leaves this page: whoever sits here next sees none of it.
 import { macEar } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
-import { newTalk, type Talk, type TalkNow } from '@kakite/core/talk/talk'
+import { saidBy } from '@kakite/core/talk/people'
+import { newTalk, type Line, type Talk, type TalkNow } from '@kakite/core/talk/talk'
 import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { sayIt } from './answering.ts'
 import { getReady, into } from './into.ts'
-import { waysNow, whenLeft } from './me.ts'
+import { nameNow, waysNow, whenLeft } from './me.ts'
 import { lineServer } from './signing.ts'
+import { shorten } from './signs.ts'
 import { namesNow } from './things.ts'
 import { device } from './this-device.ts'
 
 /* ---------- what this device remembers ---------- */
 
-type Remembers = { /** They read what it isn't for, and who hears it. */ knows: boolean; /** Before the first words it says who's talking. */ hello: boolean }
-const NAME = 'kakite-talk', USUAL: Remembers = { knows: false, hello: true }
+type Remembers = { /** They read what it isn't for, and who hears it. */ knows: boolean; /** Before the first words it says who's talking. */ hello: boolean; /** Laughing, shouting, maybe joking. */ how: boolean }
+const NAME = 'kakite-talk', USUAL: Remembers = { knows: false, hello: true, how: true }
 let remembers: Remembers | undefined
 const saved = (): Remembers => { try { return { ...USUAL, ...JSON.parse(localStorage.getItem(NAME) ?? '{}') } } catch { return USUAL } }
 const remembersNow = () => (remembers ??= saved())
@@ -37,9 +39,11 @@ export const useTalk = () => useSyncExternalStore(hear, () => here, () => NOTHIN
 /** Everything a talk needs that isn't about where it happens. */
 export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'ear' | 'call'>) => newTalk({
   server: lineServer(client),
-  ways: () => { const { signer, slower } = waysNow(client); return { signer, slower, hello: remembersNow().hello } },
+  ways: () => { const { signer, slower } = waysNow(client); return { signer, slower, hello: remembersNow().hello, name: nameNow(client) } },
   sound: chosenVoice(client),
   into: (words, from, to) => into(client, words, from, to),
+  short: async (words) => (await shorten(client, { words, whole: false })).words,
+  isHere: device().app !== 'web',
   ...more,
 })
 export const chosenVoice = (client: QueryClient) => (words: string) => sayIt(client, words, waysNow(client).voice ?? 'woman')
@@ -62,12 +66,14 @@ export function startTalk(client: QueryClient) {
   put({ talk })
   talk.open()
 }
+/** Voices are forgotten when they leave, so only the names stay on what was said. */
+const withNames = (now: TalkNow) => now.lines.map((one): Line => { const its = one.by === 'them' && now.people.length > 1 ? saidBy(now, one) : undefined; return one.by === 'them' && its ? { ...one, voice: undefined, name: its.name } : one })
 /** Nobody listens to a page they aren't on. */
 export function leaveTalk() {
   const { talk } = here, isOver = !talk || talk.now.phase === 'over'
   ends?.()
   // Ended is ended, and what they asked not to be kept isn't kept.
-  if (!isOver && !talk.now.isForgetting && talk.now.lines.length) before = { lines: talk.now.lines, language: talk.now.language }
+  if (!isOver && !talk.now.isForgetting && talk.now.lines.length) before = { lines: withNames(talk.now), language: talk.now.language }
   put({})
 }
 export function forgetTalk() {

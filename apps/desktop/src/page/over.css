@@ -142,7 +142,7 @@ body { user-select: none; }
 .signer[data-call] { --wide: 290px; }
 .signer[data-call][data-size='small'] { --wide: 230px; }
 .signer[data-call][data-size='big'] { --wide: 420px; }
-.call-says { display: grid; gap: 8px; }
+.call-says { color-scheme: dark; display: grid; gap: 8px; }
 .under .call-says p { font-size: 18px; line-height: 1.35; }
-.call-says strong { font-weight: 660; }
+.call-says strong { font-weight: 660; color: var(--who); }
 .call-says p + p { color: var(--quiet); }

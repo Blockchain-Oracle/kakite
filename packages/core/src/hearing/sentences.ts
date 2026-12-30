@@ -2,12 +2,12 @@
 // a question that's signed like a statement isn't a question.
 import { baseOf, ENGLISH } from '../languages.ts'
 import type { Hearing } from './ear.ts'
-import { DRAFTS_KEPT, LONG } from './numbers.ts'
+import { A_WORD_MS, DRAFTS_KEPT, LONG } from './numbers.ts'
 import { settle, type Unsure } from './sure.ts'
 
-export type Sentence = { id: string; words: string; unsure: Unsure[] }
+export type Sentence = { id: string; words: string; unsure: Unsure[]; /** When each word was first written down. */ at?: number[] }
 type Options = { language: string; /** What they're saying right now, without what was handed over already. */ draft: (id: string, words: string) => void; sentence: (it: Sentence) => void }
-type Going = { drafts: { words: string[]; at: number }[]; /** How many words of it were handed over, and how often. */ taken: number; times: number; /** The last of them, to find the place again. */ last: string[] }
+type Going = { drafts: { words: string[]; at: number }[]; /** How many words of it were handed over, and how often. */ taken: number; times: number; /** The last of them, to find the place again. */ last: string[]; /** When there were this many words for the first time. */ seen: number[] }
 
 const tokens = (words: string) => words.split(/\s+/).filter(Boolean)
 const bare = (word: string) => word.toLowerCase().replaceAll(/[^\p{L}\p{N}']/gu, '')
@@ -17,10 +17,10 @@ const same = (a: string[], b: string[]) => { let count = 0; while (count < a.len
 
 export function sentencesFrom({ language, draft, sentence }: Options) {
   const all = new Map<string, Going>(), isEnglish = baseOf(language) === ENGLISH
-  const give = (id: string, going: Going, words: string[], drafts: string[], told: Unsure[] = []) => {
-    const { words: its, unsure: wavered } = settle(words.join(' '), drafts), unsure = [...wavered, ...told.filter(({ word }) => its.includes(word) && !wavered.some((one) => one.word === word))]
+  const give = (id: string, going: Going, words: string[], drafts: string[], from: number, now: number, told: Unsure[] = []) => {
+    const { words: its, unsure: wavered } = settle(words.join(' '), drafts), unsure = [...wavered, ...told.filter(({ word }) => its.toLowerCase().includes(word.toLowerCase()) && !wavered.some((one) => one.word === word))]
     going.times += 1
-    if (/[\p{L}\p{N}]/u.test(its)) sentence({ id: `${id}/${going.times}`, words: isEnglish ? withMarks(its) : its, unsure })
+    if (/[\p{L}\p{N}]/u.test(its)) sentence({ id: `${id}/${going.times}`, words: isEnglish ? withMarks(its) : its, unsure, at: whenSaid(words.map((_, i) => going.seen[from + i] ?? now)) })
   }
   /** Where the rest begins. The end can have a word more or less than the drafts did. */
   const restOf = (words: string[], { taken, last }: Going) => {
@@ -28,11 +28,12 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
     for (const off of [0, 1, -1, 2, -2, 3, -3]) { const at = taken + off; if (at > 0 && last.every((word, i) => bare(words[at - last.length + i] ?? '') === bare(word))) return at }
     return Math.min(taken, words.length)
   }
-  return ({ id, words, isFinal, unsure }: Hearing, at = performance.now()) => {
-    const its = tokens(words), going = all.get(id) ?? { drafts: [], taken: 0, times: 0, last: [] }, from = restOf(its, going)
+  return ({ id, words, isFinal, unsure, isUnclear }: Hearing, at = performance.now()) => {
+    const its = tokens(words), going = all.get(id) ?? { drafts: [], taken: 0, times: 0, last: [], seen: [] }, from = restOf(its, going)
     all.set(id, going)
     const draftsNow = () => going.drafts.map((one) => one.words.slice(restOf(one.words, going)).join(' '))
-    if (isFinal) { all.delete(id); give(id, going, its.slice(from), draftsNow(), unsure); return }
+    if (isFinal) { all.delete(id); give(id, going, its.slice(from), draftsNow(), from, at, isUnclear ? its.slice(from).map((word) => ({ word: word.replace(/[.,!?;:]+$/, '') })) : unsure); return }
+    while (going.seen.length < its.length) going.seen.push(at)
     going.drafts.push({ words: its, at })
     if (going.drafts.length > DRAFTS_KEPT) going.drafts.shift()
     // What every draft of the last moment says, and one from before it.
@@ -40,12 +41,19 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
     const cut = cutAt(its, from, Math.min(settled, its.length - LONG.keeps))
     if (cut) {
       const drafts = going.drafts.map((one) => one.words.slice(from, cut).join(' '))
-      give(id, going, its.slice(from, cut), drafts)
+      give(id, going, its.slice(from, cut), drafts, from, at)
       going.taken = cut
       going.last = its.slice(Math.max(0, cut - 2), cut)
       draft(`${id}/${going.times + 1}`, its.slice(cut).join(' '))
     } else draft(`${id}/${going.times + 1}`, its.slice(from).join(' '))
   }
+}
+
+/** Several words often come at once. Nobody says two at the same moment, so the ones before the last were said earlier. */
+function whenSaid(seen: number[]) {
+  const at = [...seen]
+  for (let i = at.length - 2; i >= 0; i -= 1) at[i] = Math.min(at[i]!, at[i + 1]! - A_WORD_MS)
+  return at
 }
 
 /** Where it can be cut, or nothing. `to`: up to here it doesn't change any more. */

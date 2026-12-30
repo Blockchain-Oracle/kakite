@@ -19,18 +19,25 @@ type Held = { tip: number; height: number; long: number }
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-/** An open hand held up beside this face, or nothing. */
-function heldUp(hand: Point[], face: SeenFace): Held | undefined {
+/** With every finger straight, or nothing. */
+export function openHand(hand: Point[]) {
   const [wrist, knuckle, tip] = [hand[WRIST], hand[KNUCKLE], hand[MIDDLE_TIP]]
   if (!wrist || !knuckle || !tip) return undefined
-  const long = apart(wrist, tip)
-  const isTheirs = long > face.width * WAVE.hand.least && long < face.width * WAVE.hand.most && Math.abs(wrist.x - face.x) < face.width * WAVE.reach
-  const isUp = wrist.y - tip.y > long * WAVE.upright && tip.y < face.y + face.width
   const isOpen = FINGERS.every(([joint, end]) => {
     const [a, b] = [hand[joint], hand[end]]
     return a !== undefined && b !== undefined && apart(b, wrist) > apart(a, wrist) * WAVE.straight
   })
-  return isTheirs && isUp && isOpen ? { tip: tip.x - face.x, height: knuckle.y - face.y, long } : undefined
+  return isOpen ? { wrist, knuckle, tip, long: apart(wrist, tip) } : undefined
+}
+
+/** An open hand held up beside this face, or nothing. */
+function heldUp(hand: Point[], face: SeenFace): Held | undefined {
+  const its = openHand(hand)
+  if (!its) return undefined
+  const { wrist, knuckle, tip, long } = its
+  const isTheirs = long > face.width * WAVE.hand.least && long < face.width * WAVE.hand.most && Math.abs(wrist.x - face.x) < face.width * WAVE.reach
+  const isUp = wrist.y - tip.y > long * WAVE.upright && tip.y < face.y + face.width
+  return isTheirs && isUp ? { tip: tip.x - face.x, height: knuckle.y - face.y, long } : undefined
 }
 
 /** The nearest person, if they're close and looking at the camera. */

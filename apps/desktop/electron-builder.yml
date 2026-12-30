@@ -12,6 +12,7 @@ files:
   - package.json
   # Only the web's own pages have these.
   - '!out/renderer/{signer,get}'
+  - '!out/renderer/**/*.br'
   # Everything the app needs is in "out" already.
   - '!node_modules'
 asarUnpack: ['**/*.node']

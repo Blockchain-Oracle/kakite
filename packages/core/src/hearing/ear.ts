@@ -2,7 +2,7 @@
 import { Fault } from '../faults.ts'
 import type { Unsure } from './sure.ts'
 
-export type Hearing = { /** Drafts of the same sentence have the same name. */ id: string; words: string; isFinal: boolean; /** What whoever heard it isn't sure of. */ unsure?: Unsure[] }
+export type Hearing = { /** Drafts of the same sentence have the same name. */ id: string; words: string; isFinal: boolean; /** What whoever heard it isn't sure of. */ unsure?: Unsure[]; /** It gave this, and took it back. */ isUnclear?: boolean }
 export type EarOptions = {
   /** Nothing, when it isn't this page that hears. */
   track: MediaStreamTrack | undefined
@@ -17,7 +17,7 @@ export type EarOptions = {
   /** This language comes from the internet first: how much of it is here, from 0 to 1. Nothing, once it is. */
   getting?: (part: number | undefined) => void
 }
-export type Ear = { /** A new start, after the voice of this device was heard. */ again: () => void; close: () => void }
+export type Ear = { /** A word is written down this long after it was said. */ lateMs: number; /** A new start, after the voice of this device was heard. */ again: () => void; close: () => void }
 
 /** Who gets to hear it, when a browser does it itself. Said before the first talk. */
 export type Maker = 'Google' | 'Apple' | 'Microsoft'

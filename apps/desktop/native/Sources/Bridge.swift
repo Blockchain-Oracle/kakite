@@ -150,6 +150,8 @@ enum News: Encodable {
   case heard(ear: Ear, words: String, isFinal: Bool, pieces: [Piece], others: [String])
   case ear(ear: Ear, is: EarIs, part: Double?)
   case loud(ear: Ear, decibels: Float)
+  /// A moment of the sound itself: 16,000 whole numbers a second.
+  case piece(ear: Ear, sound: Data)
   /// What Kakite says in a call.
   case voice(id: String, is: VoiceIs, seconds: Double)
 }

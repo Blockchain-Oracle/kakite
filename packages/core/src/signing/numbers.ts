@@ -86,6 +86,20 @@ export const WAVE = {
   mistakes: 3,
 } as const
 
+/** A hand held up in a talk with several people. */
+export const RAISED = {
+  /** The top of the head, over the middle of the face, in widths of the face. The fingertips are above that. */
+  headTop: 0.6,
+  reach: 2.4,
+  upright: 0.6,
+  /** It stays where it is, this near, for this long. No sign does that up there. */
+  still: 0.25,
+  forMs: 900,
+  missedMs: 250,
+  /** It came up on its way there. Hands that were up for longer before that were signing. */
+  comesUpMs: 1_200,
+} as const
+
 /* ---------- your phone as the camera ---------- */
 
 export const PHONE = {

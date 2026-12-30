@@ -92,6 +92,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const got = (said: string, signed: Signed) => {
     setSigning(undefined)
     if (signing?.got) signing.got(said)
+    // In a talk: "my turn", and "what did I miss?".
+    else if (talk?.asked(said)) return
     // A place that looks for things: what you signed goes where you'd have typed it.
     else if (finds && !isForKakite(said)) setWords(said.replace(/[.!?]+$/, ''))
     else { void keep(said, { signed }); lately.current = undefined }

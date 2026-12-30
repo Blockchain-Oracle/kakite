@@ -12,11 +12,19 @@ export const SAY = {
   again: 'Sorry, could you say that again?',
   slower: 'Could you talk a little slower, please?',
   closer: 'Sorry, it’s loud here. Could you come a little closer?',
+  oneAtATime: 'Sorry, could you talk one at a time, please? I can only follow one of you.',
 } as const
 export function steerOf(words: string): string | undefined {
   const its = plain(words)
   return AGAIN.test(its) ? SAY.again : SLOWER.test(its) ? SAY.slower : undefined
 }
+
+/** What the room hears when you want in. */
+export const wantsToSay = (name?: string) => (name ? `${name} wants to say something.` : 'Excuse me, I’d like to say something.')
+const MY_TURN = /^(?:(?:please|excuse me|sorry|wait|hey|hold on) )*(?:my turn|i want (?:to )?(?:say|tell|add) something|(?:can|may|could) i (?:say|add) something|i have something to say|let me (?:say something|speak|talk))(?: please)?$/
+export const isMyTurn = (words: string) => MY_TURN.test(plain(words))
+const MISSED = /^(?:(?:please|sorry|wait|ok|okay) )*(?:what did i miss|what have i missed|i missed (?:it|that|something)|what (?:did|are) they (?:say|saying|talk about|talking about)|what are we talking about|catch me up|what happened)(?: just now| so far)?(?: please)?$/
+export const isMissed = (words: string) => MISSED.test(plain(words))
 
 /** How much of a sentence may be another one, before it's a new thing they say. */
 const MOST_CHANGED = 2, LEAST_WORDS = 3, ALIKE = 0.6

@@ -1,0 +1,122 @@
+// Who said what in a talk, and how. A name can come a moment after the words, and it can still change: the words never wait for it.
+// Nobody is recorded and nobody is known from before. What's kept is how a voice sounded, until the talk ends.
+import type { Mic } from '../hearing/mic.ts'
+import { A_WORD_MS } from '../hearing/numbers.ts'
+import { withMarks } from '../hearing/sentences.ts'
+import { newVoices } from '../hearing/voices.ts'
+import type { SoundName } from '../hearing/sounds.ts'
+import { partsOf } from '../signing/to-sign.ts'
+import { PEOPLE } from './numbers.ts'
+import type { Line, TalkNow, Theirs } from './talk.ts'
+
+export type Person = { id: number; /** The how manieth voice that was heard. It's also their colour. */ n: number; name?: string; /** It's the one who signs, talking. */ isMe?: boolean }
+/** `joking`: only a guess. Somebody else laughed right after it. */
+export type How = 'shouting' | 'crying' | 'laughing' | 'joking'
+export const SOMEONE = 'Someone', ME = 'Me'
+export const nameOf = ({ n, name, isMe }: Person) => (isMe ? ME : name ?? `Person ${n}`)
+/** Nothing, as long as there's only one of them and nobody said who. */
+export function saidBy({ people, who }: Pick<TalkNow, 'people' | 'who'>, line: Pick<Theirs, 'voice' | 'name'>): { name: string; person?: Person } | undefined {
+  if (line.name) return { name: line.name }
+  if (people.length < 2) return who ? { name: who } : undefined
+  const person = people.find(({ id }) => id === line.voice)
+  return person ? { name: nameOf(person), person } : line.voice === 'someone' ? { name: SOMEONE } : undefined
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const ENDS = /[.?!…。？！]["”’)]*$/
+type Times = { /** When each word was written down, on the page's own clock. */ at: number[]; isCut?: boolean; /** It doesn't change any more by itself. */ isDone?: boolean }
+type Options = { now: () => TalkNow; tell: (change: Partial<TalkNow>) => void; /** A word is written down this long after it was said. */ late: () => number; /** Its files came with the app. */ isHere: boolean; /** Their words can be cut, because they're signed the way they are. */ mayCut: () => boolean }
+
+export function newPeople({ now, tell, late, isHere, mayCut }: Options) {
+  const voices = newVoices({ changed: () => look(), isHere }), times = new Map<string, Times>(), numbers = new Map<number, number>(), names = new Map<number, Pick<Person, 'name' | 'isMe'>>()
+  let isOver = false, stops: (() => void) | undefined, calms: ReturnType<typeof setTimeout> | undefined, togetherAgainAt = 0
+
+  /** From the first word to the last, as it was said. */
+  const span = ({ at }: Times) => ({ from: at[0]! - late() - A_WORD_MS, to: at.at(-1)! - late() + A_WORD_MS })
+
+  function everybody(): readonly Person[] {
+    // Two voices that turned out to be one keep the name somebody gave.
+    for (const [id, its] of names) { const is = voices.now(id); if (is === id) continue; names.delete(id); if (!names.has(is)) names.set(is, its) }
+    const ids = voices.people
+    for (const id of ids) if (!numbers.has(id)) numbers.set(id, numbers.size + 1)
+    const all = ids.length > 1 ? ids.map((id) => ({ id, n: numbers.get(id)!, ...names.get(id) })).toSorted((a, b) => a.n - b.n) : []
+    return same(all, now().people) ? now().people : all
+  }
+
+  /** Two people in one sentence: it's cut where the voice changes, at the end of a thought when there's one near. */
+  function cut(line: Theirs, its: Times): Theirs[] {
+    const words = line.words.split(/\s+/).filter(Boolean), { from, to } = span(its), turns = voices.stretches(from, to).filter(({ id }) => id !== undefined)
+    if (words.length !== its.at.length || turns.length < 2) return [line]
+    const cuts = turns.slice(1).map((turn, i) => {
+      const when = (turns[i]!.to + turn.from) / 2 + late(), at = its.at.findIndex((one) => one > when), near = at < 0 ? words.length : at
+      const ends = words.flatMap((word, j) => (ENDS.test(word) && Math.abs(j + 1 - near) <= PEOPLE.cutsWithin ? [j + 1] : [])).toSorted((a, b) => Math.abs(a - near) - Math.abs(b - near))
+      return ends[0] ?? near
+    }).filter((at, i, all) => at > 0 && at < words.length && at > (all[i - 1] ?? 0))
+    if (!cuts.length) return [line]
+    let signed = line.signed?.from
+    return [0, ...cuts].map((start, i): Theirs => {
+      const end = cuts[i] ?? words.length, some = words.slice(start, end).join(' '), id = i ? `${line.id}~${i}` : line.id, said = withMarks(ENDS.test(some) ? some : `${some.replace(/[,;:]$/, '')}`), count = partsOf(said).length
+      const range = line.signed && signed !== undefined ? { from: Math.min(signed, line.signed.to - 1), to: i === cuts.length ? line.signed.to : Math.min(line.signed.to, signed + count) } : undefined
+      if (range) signed = range.to
+      times.set(id, { at: its.at.slice(start, end), isCut: true })
+      return { ...line, id, words: said, unsure: line.unsure.filter(({ word }) => said.includes(word)), ...(range && { signed: range }) }
+    })
+  }
+
+  /** How it was said, from what could be heard with it and right after it. */
+  function howOf(voice: Theirs['voice'], { from, to }: { from: number; to: number }, isAlone: boolean): How | undefined {
+    const id = typeof voice === 'number' ? voice : undefined
+    if (!isAlone && id === undefined) return undefined
+    const theirs = (at: number) => isAlone || voices.at(at - PEOPLE.soundMs, at)?.id === id, other = (at: number) => { const its = voices.at(at - PEOPLE.soundMs, at); return its?.id !== undefined && its.id !== id }
+    if (voices.isRaised(from, to, id)) return 'shouting'
+    if (voices.sounds('crying', from, to + PEOPLE.soundMs).some(theirs)) return 'crying'
+    const laughs = voices.sounds('laughing', from, to + PEOPLE.laughsWithinMs)
+    if (laughs.some((at) => at < to + PEOPLE.soundMs && theirs(at))) return 'laughing'
+    return !isAlone && laughs.some((at) => at > to && other(at)) ? 'joking' : undefined
+  }
+
+  function look(isAll = false) {
+    if (isOver) return
+    const is = now(), people = everybody(), all = isAll || (people.length > 0 && !is.people.length), { upTo } = voices, isAlone = !people.length
+    for (const id of times.keys()) if (!is.lines.some((one) => one.id === id)) times.delete(id)
+    const decide = (line: Theirs): Theirs => {
+      const its = times.get(line.id)
+      if (!its || (its.isDone && !all)) return line
+      const at = span(its), after = upTo - at.to
+      if (upTo < at.from + A_WORD_MS) return line
+      const who = isAlone ? undefined : voices.at(at.from, at.to), voice = who?.id ?? (!isAlone && after > PEOPLE.settledMs ? 'someone' as const : undefined), how = line.isDraft ? undefined : howOf(voice, at, isAlone)
+      its.isDone = !line.isDraft && after > PEOPLE.doneMs
+      return line.voice === voice && line.how === how ? line : { ...line, voice, how }
+    }
+    const lines = is.lines.flatMap((line): Line[] => {
+      if (line.by !== 'them') return [line]
+      const its = times.get(line.id), isCuttable = its && !isAlone && !line.isDraft && !its.isCut && upTo - span(its).to > PEOPLE.settledMs
+      if (isCuttable) its.isCut = true
+      return (isCuttable && mayCut() ? cut(line, its) : [line]).map(decide)
+    }), isChanged = lines.length !== is.lines.length || lines.some((one, i) => one !== is.lines[i])
+    const heard = performance.now(), sound = (['crying', 'laughing'] satisfies SoundName[]).find((name) => voices.sounds(name, heard - PEOPLE.soundShownMs, Infinity).length > 0)
+    if (sound) { clearTimeout(calms); calms = setTimeout(look, PEOPLE.soundShownMs) }
+    const together = isAlone ? 0 : voices.together(upTo - PEOPLE.togetherInMs, upTo), isTogether = is.hard === 'together' ? together > PEOPLE.apartMs : !is.hard && heard > togetherAgainAt && together > PEOPLE.togetherMs
+    tell({ people, sound, isNaming: voices.state !== 'slow', ...(isChanged && { lines }), ...(isTogether !== (is.hard === 'together') && { hard: isTogether ? 'together' as const : undefined }) })
+  }
+
+  const spanOf = (id: string) => { const its = times.get(id); return its && span(its) }
+  return {
+    /** From here on it listens to this one. */
+    hear(mic: Mic) { stops?.(); stops = mic.sound(voices.take) },
+    hush: voices.hush,
+    /** Their first word of it was written down just now. */
+    begins(id: string) { times.set(id, { at: [performance.now()] }) },
+    said(id: string, at: number[] | undefined) { if (at?.length) times.set(id, { at }) },
+    /** It's the one who signs, so nobody signs it to them. */
+    isMine(at: number[] | undefined) { const id = at?.length ? voices.at(at[0]! - late(), at.at(-1)! - late())?.id : undefined; return id !== undefined && Boolean(names.get(id)?.isMe) },
+    name(id: number, is: Pick<Person, 'name' | 'isMe'>) { voices.told(id); names.set(id, is); look(true) },
+    same(keeps: number, goes: number) { voices.same(keeps, goes); look(true) },
+    /** Who really said these. `undefined`: somebody who isn't there yet. All the way back, what sounds like them becomes theirs. */
+    was(lines: readonly string[], id: number | undefined) { let is = id; for (const line of lines) { const its = spanOf(line); if (its) is = voices.was(its.from, its.to, is) } for (const one of times.values()) one.isDone = false; look(true) },
+    canFix: (line: string) => times.has(line),
+    /** They said it's fine, so it isn't said again at once. */
+    fine() { togetherAgainAt = performance.now() + PEOPLE.fineForMs },
+    close() { isOver = true; clearTimeout(calms); stops?.(); voices.close(); times.clear(); names.clear() },
+  }
+}

@@ -16,7 +16,7 @@ RUN pnpm install --frozen-lockfile --filter @kakite/web...
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web
-COPY scripts/hands.mjs scripts/
+COPY scripts/big-files.mjs scripts/
 RUN pnpm --filter @kakite/web build
 
 FROM parts AS live

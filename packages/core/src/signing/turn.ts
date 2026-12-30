@@ -9,9 +9,10 @@ import { couldBeYou, frameFor, hideFor, sameAs, type Face } from './cut.ts'
 import { startFilm, type Clip, type Film } from './film.ts'
 import { lookAt } from './hands.ts'
 import { openLine, type Line } from './line.ts'
-import { FINDER_LATE_MS, IN_A_TALK, LEFT_MS, LONGEST_FILM_S, NOBODY_THERE_MS, SECONDS_AHEAD, TWO_PEOPLE_FOR_MS } from './numbers.ts'
+import { FINDER_LATE_MS, IN_A_TALK, LEFT_MS, LONGEST_FILM_S, NOBODY_THERE_MS, RAISED, SECONDS_AHEAD, TWO_PEOPLE_FOR_MS } from './numbers.ts'
 import { openPicture, type Picture } from './picture.ts'
 import type { LineServer } from './place.ts'
+import { watchForRaised } from './raised.ts'
 import { openSent } from './sent.ts'
 import { isSlow } from './speed.ts'
 import { areUp, watchSigning, type Help, type Look, type Side } from './watching.ts'
@@ -70,10 +71,11 @@ const together = (words: (string | undefined)[]) => words.filter(Boolean).join('
  * everybody, so none is taken before their hands come up. What they sign until it's there is played to it a little later.
  * `staysFor`: how long the place is kept when the words are there, because the answer will be signed. `isWatching`: they're looking at the signer, so
  * nobody minds how long their hands stay down.
+ * `raised`: one hand held up over their head. Nothing, when that means nothing right now.
  * `each`: a talk. The camera stays on when the hands come down, what they said is handed over, and the next thing can begin right away.
  */
-type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; staysFor?: () => number; isWatching?: () => boolean; each?: ((said: Said) => void) | undefined }
-export function newTurn({ server, signer, camera: wanted, hand = 'right', waits = false, staysFor = () => 0, isWatching = () => false, each }: Options) {
+type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; staysFor?: () => number; isWatching?: () => boolean; each?: ((said: Said) => void) | undefined; raised?: () => (() => void) | undefined }
+export function newTurn({ server, signer, camera: wanted, hand = 'right', waits = false, staysFor = () => 0, isWatching = () => false, each, raised }: Options) {
   const parts: Part[] = []
   let now: TurnNow = { phase: 'opening', words: '', ...USUAL }
   const listeners = new Set<() => void>()
@@ -174,6 +176,22 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
 
     const startedAt = performance.now()
     let look: ReturnType<typeof watchSigning> | undefined, werentUp = false
+    const raises = watchForRaised()
+    /** They're holding a hand up, and it stays no sign until it's down. */
+    let isRaised = false
+    const isRaising = (seen: Look) => {
+      const means = raised?.()
+      if (isRaised) { if (areUp(seen.hands)) return true; isRaised = false; look = undefined; return false }
+      if (!means || !you) return false
+      const { width, height } = picture.camera, its = raises(seen.hands.map((points) => points.map(({ x, y }) => ({ x: (x * frame.width) / frame.height, y }))), { x: (you.x * width - frame.x) / frame.height, y: (you.y * height - frame.y) / frame.height, width: (you.width * width) / frame.height }, seen.at)
+      if (!its || (last() && last()!.to === undefined && its.since - last()!.from > RAISED.comesUpMs)) return false
+      isRaised = true
+      drop()
+      moves.length = 0
+      set({ signing: false, words: '' })
+      means()
+      return true
+    }
     /** Two people are there and it isn't clear yet who signs: since when, and since when hands have been up. */
     let twoSince: number | undefined, upSince: number | undefined, watchedAt = startedAt
     const hands = (seen: Look) => {
@@ -190,6 +208,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
         if (now.help === 'two' && seen.at - Math.max(twoSince, watchedAt) > NOBODY_THERE_MS) void done()
         return
       }
+      if (isRaising(seen)) return
       look ??= watchSigning(seen.at)
       const { happens, since = seen.at, help, moved, up } = look(seen)
       which.look(seen)

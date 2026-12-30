@@ -16,5 +16,6 @@ CLAUDE.md
 .env
 .env.*
 
-# Copied from packages/core/hand-files and node_modules before every build.
+# Copied from packages/core and node_modules before every build.
 apps/*/public/hands/
+apps/*/public/voices/

@@ -7,8 +7,8 @@ export type SayNews = { /** The first of it can be heard. */ begins: () => void;
 export type Voice = {
   /** Something here speaks this language. */
   can: (language: string) => Promise<boolean>
-  /** One after the other. Whoever calls waits for the one before. */
-  say: (words: string, language: string, news: SayNews) => Promise<Spoken>
+  /** One after the other. Whoever calls waits for the one before. `isLoud`: over people who are talking. */
+  say: (words: string, language: string, news: SayNews, isLoud?: boolean) => Promise<Spoken>
   /** In the middle of a press: from then on this page may speak. */
   wake: () => void
   /** Another voice was chosen: it's tried at once. */
@@ -59,12 +59,25 @@ function theChosen(sound: Sound) {
   }
 }
 
+/** The same words, louder than any speaker setting makes them: what's quiet in it comes up, and nothing goes over the top. */
+async function louder(sound: Blob): Promise<Blob> {
+  const { louder: times } = VOICE
+  try {
+    const all = await new OfflineAudioContext(1, 1, 44_100).decodeAudioData(await sound.arrayBuffer()), from = all.getChannelData(0), file = new DataView(new ArrayBuffer(44 + from.length * 2))
+    const letters = (at: number, words: string) => [...words].forEach((one, i) => file.setUint8(at + i, one.codePointAt(0)!))
+    letters(0, 'RIFF'); file.setUint32(4, 36 + from.length * 2, true); letters(8, 'WAVEfmt '); file.setUint32(16, 16, true); file.setUint16(20, 1, true); file.setUint16(22, 1, true)
+    file.setUint32(24, all.sampleRate, true); file.setUint32(28, all.sampleRate * 2, true); file.setUint16(32, 2, true); file.setUint16(34, 16, true); letters(36, 'data'); file.setUint32(40, from.length * 2, true)
+    from.forEach((one, i) => file.setInt16(44 + i * 2, Math.tanh(one * times) * 32_000, true))
+    return new Blob([file], { type: 'audio/wav' })
+  } catch { return sound }
+}
+
 export function newVoice({ sound }: { sound: Sound }): Voice {
   const audio = new Audio(), its = theChosen(sound)
   let turn = 0, stopNow: (() => void) | undefined
 
-  async function chosen(words: string, language: string, news: SayNews, isOver: () => boolean): Promise<Spoken | undefined> {
-    const got = await its.get(words, language)
+  async function chosen(words: string, language: string, news: SayNews, isOver: () => boolean, isLoud: boolean): Promise<Spoken | undefined> {
+    const plain = await its.get(words, language), got = plain && isLoud ? await louder(plain) : plain
     if (isOver()) return 'stopped'
     if (!got) return undefined
     const address = URL.createObjectURL(got), at = pacer(words), done = Promise.withResolvers<Spoken>()
@@ -111,8 +124,8 @@ export function newVoice({ sound }: { sound: Sound }): Voice {
   const stop = () => { turn += 1; stopNow?.(); stopNow = undefined }
   return {
     can: canSay,
-    async say(words, language, news) {
-      const mine = ++turn, isOver = () => mine !== turn, got = await chosen(words, language, news, isOver)
+    async say(words, language, news, isLoud = false) {
+      const mine = ++turn, isOver = () => mine !== turn, got = await chosen(words, language, news, isOver, isLoud)
       const is = got === undefined || got === 'cannot' ? await own(words, language, news, isOver) : got
       if (is === 'said') news.upTo(words.length)
       return isOver() ? 'stopped' : is
@@ -139,11 +152,11 @@ export function newVoiceInto({ sound, plays }: { sound: Sound; plays: Plays }): 
   const stop = () => { turn += 1; plays.stop(); stopNow?.() }
   return {
     can: plays.can,
-    async say(words, language, news) {
+    async say(words, language, news, isLoud = false) {
       const mine = ++turn, isOver = () => mine !== turn, id = crypto.randomUUID()
       if (!plays.isHeard()) return 'press'
       // Cut off because nobody could hear it any more isn't said.
-      const ends = (): Spoken => (plays.isHeard() ? 'stopped' : 'press'), its = await chosen.get(words, language), bytes = its && new Uint8Array(await its.arrayBuffer())
+      const ends = (): Spoken => (plays.isHeard() ? 'stopped' : 'press'), plain = await chosen.get(words, language), its = plain && isLoud ? await louder(plain) : plain, bytes = its && new Uint8Array(await its.arrayBuffer())
       if (isOver()) return ends()
       if (!plays.isHeard()) return 'press'
       const at = pacer(words), done = Promise.withResolvers<Spoken>()

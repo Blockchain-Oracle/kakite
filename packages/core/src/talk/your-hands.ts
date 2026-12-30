@@ -33,7 +33,7 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
   function begin() {
     turn?.close()
     isOver = false
-    const mine = newTurn({ ...options, isWatching: () => talk.now.turn === 'signing', staysFor: () => TALK.placeRestsMs, each: (said) => { moves = said.moves; take(said); tell({ missed: undefined }) } })
+    const mine = newTurn({ ...options, isWatching: () => talk.now.turn === 'signing', raised: () => (talk.now.people.length > 1 ? talk.myTurn : undefined), staysFor: () => TALK.placeRestsMs, each: (said) => { moves = said.moves; take(said); tell({ missed: undefined }) } })
     turn = mine
     mine.listen(() => {
       if (turn !== mine) return

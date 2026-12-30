@@ -1,7 +1,10 @@
 /* Two people and one screen: their words large, whoever signs them under that, and one line that says whose turn it is. */
 .kakite main:has(> .talk) { overflow: hidden; padding-bottom: 14px; }
-.talk { --room: clamp(150px, 42dvh, 400px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; height: 100%; }
-.talk:has(.talk-facing) { --room: clamp(120px, 28dvh, 300px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+.talk { --room: clamp(150px, 42dvh, 400px); display: flex; flex-direction: column; height: 100%; }
+.talk > * { flex: none; }
+.talk > .talk-words { flex: 1 1 0; }
+.talk:has(.talk-facing) { --room: clamp(120px, 28dvh, 300px); }
+.talk:has(.talk-people) { --room: clamp(150px, 36dvh, 360px); }
 
 .talk-words { display: flex; flex-direction: column; min-height: 0; padding: 0 6px 6px; overflow: hidden auto; overscroll-behavior: contain; }
 .talk-words > ol { display: grid; gap: 14px; margin-top: auto; }
@@ -10,11 +13,36 @@
 .talk-words li > button { position: absolute; right: 0; bottom: -6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--soft); }
 .talk-words li > button:hover { background: var(--hover); color: var(--ink); }
 .talk-words li[data-last] { color: var(--ink); }
-.talk-words li[data-last] > p:first-child { font-size: 40px; font-weight: 600; line-height: 1.14; letter-spacing: -0.03em; }
+.talk-words li[data-last] > p:first-of-type { font-size: 40px; font-weight: 600; line-height: 1.14; letter-spacing: -0.03em; }
 .talk-words li[data-draft] > p { color: var(--soft); }
 .talk-words li small { display: block; padding-top: 4px; font-size: 17px; font-weight: 440; line-height: 1.35; color: var(--soft); }
 .talk-words .english { padding-top: 6px; font-size: 24px; font-weight: 540; line-height: 1.3; color: var(--ink); }
 .talk-words u { text-decoration: underline 3px var(--trouble); text-underline-offset: 0.14em; }
+/* Who said it, over their words. */
+/* The same one goes on. */
+.talk-words li[data-on] { margin-top: -10px; }
+.said-by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; font-size: 18px; font-weight: 640; line-height: 1.3; letter-spacing: 0; color: var(--who, var(--soft)); }
+.said-by > button { margin: -8px -8px -4px; padding: 8px 8px 4px; border-radius: 10px; font-weight: inherit; color: inherit; }
+.said-by > button:hover { background: var(--hover); }
+.said-by > i { font-style: normal; font-weight: 480; color: var(--soft); }
+.who-face { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--who, var(--plain)); font-size: 16px; font-style: normal; font-weight: 640; line-height: 1; color: var(--page); }
+.who-face.none { color: var(--ink); }
+.talk-people { display: flex; gap: 6px; margin: 0 -6px; padding: 2px 6px 10px; overflow: auto hidden; scrollbar-width: none; }
+.talk-people button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 7px 15px 7px 8px; border-radius: 22px; background: var(--plain); font-size: 18px; font-weight: 580; white-space: nowrap; color: var(--ink); }
+.talk-people button:not(:disabled):hover { background: var(--line); }
+.talk-people [data-on] button { background: var(--ink); color: var(--on-ink); }
+.who-words { padding-bottom: 10px; font-size: 20px; font-weight: 540; line-height: 1.35; overflow-wrap: anywhere; }
+.who-which { display: grid; gap: 4px; max-height: 32dvh; margin: 0 -10px 10px; overflow: hidden auto; }
+.who-which button { outline-offset: -3px; display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: start; min-height: 44px; padding: 9px 10px; border-radius: 14px; font-size: 19px; font-weight: 520; line-height: 1.35; text-align: start; overflow-wrap: anywhere; color: var(--soft); }
+.who-which svg { width: 24px; height: 24px; padding: 3px; border-radius: 8px; background: var(--plain); color: transparent; }
+.who-which [aria-checked='true'] { color: var(--ink); }
+.who-which [aria-checked='true'] svg { background: var(--ink); color: var(--on-ink); }
+.who-type { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
+.who-type input { flex: 1; min-width: 0; }
+.who-list .item { grid-template-columns: 44px 1fr auto; }
+.who-list .who-face { width: 38px; height: 38px; font-size: 18px; }
+.who-list [aria-pressed='true'] { background: var(--plain); }
+
 /* Black is you. */
 .talk-words .yours { padding: 12px 20px 14px; margin-right: 50px; border-radius: 24px; background: var(--black); box-shadow: 0 0 0 1px var(--black-edge); }
 .talk-words li.yours { color: var(--on-black); }
@@ -27,6 +55,26 @@
 .talk-hello p:first-child { font-size: clamp(38px, 5.2vw, 62px); font-weight: 640; line-height: 1.04; letter-spacing: -0.042em; text-wrap: balance; }
 .talk-hello p + p { padding-top: 14px; font-size: 23px; line-height: 1.35; color: var(--soft); text-wrap: balance; }
 
+.talk-asks { padding: 10px 6px 0; }
+.talk-missed { position: relative; max-height: 40dvh; padding: 12px 52px 14px 18px; border-radius: 20px; overflow: hidden auto; background: var(--plain); animation: appear 0.2s; }
+.talk-missed small { font-size: 17px; font-weight: 540; color: var(--soft); }
+.talk-missed p { font-size: 21px; font-weight: 540; line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
+.talk-missed .gap { padding-top: 10px; }
+.talk-missed .btn.plain { background: var(--card); }
+.talk-missed .shuts { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--soft); }
+
+/* Where there's little room, the card gives way first. */
+.talk > .talk-room:has(.talk-missed) { flex: 0 1 auto; min-height: 0; }
+.talk-room:has(.talk-missed) .talk-signer { flex: 1 1 var(--least, 170px); min-height: 96px; }
+.talk-room > .talk-missed { flex: 0 1 auto; min-height: 88px; }
+
+/* You want to say something. The whole screen says so. It goes dark and light once a second: more than three times in one can start a seizure. */
+.talk-wants { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 8vw; background: var(--lit); color: var(--on-lit); text-align: center; animation: wants 1s step-end 3; }
+.talk-wants p { font-size: clamp(44px, 9vw, 110px); font-weight: 680; line-height: 1.02; letter-spacing: -0.045em; text-wrap: balance; }
+.talk-wants[data-flat] p { rotate: 180deg; }
+@keyframes wants { 50% { background: var(--black); color: var(--lit); } }
+@media (prefers-reduced-motion: reduce) { .talk-wants { animation: none; } }
+
 /* It keeps its size, so the words never jump when somebody comes to sign them. Only beside a notice it grows a little: whoever signs always stays big enough to read. */
 .talk-room { display: flex; flex-direction: column; gap: 10px; min-height: var(--room); padding: 8px 6px 0; }
 .talk-signer { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; flex: 1 0 var(--least, 170px); min-height: 0; }
@@ -35,6 +83,7 @@
 .talk-signer[data-there] > div { opacity: 1; transition-duration: 0.12s; }
 .talk-signer canvas { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: bottom; }
 .talk-signer > p { padding: 6px 4px 2px; font-size: 18px; font-weight: 540; line-height: 1.3; text-align: center; text-wrap: balance; color: var(--mid); }
+.talk-signer > p b { display: block; color: var(--who, var(--soft)); }
 .talk-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 10px 10px 16px; border-radius: 20px; background: var(--plain); animation: appear 0.2s; }
 .talk-notice > p { flex: 1 1 220px; font-weight: 540; line-height: 1.35; text-wrap: pretty; }
 .talk-notice .btn.plain { background: var(--card); }
@@ -66,7 +115,7 @@
   body:has(.shape.talks) .kakite main { margin-right: calc(var(--shape-width) + 38px); }
   body:has(.shape.talks) .head { padding-right: 0; }
 }
-@media (max-width: 1000px) { .talk-words li[data-last] > p:first-child { font-size: 31px; } }
+@media (max-width: 1000px) { .talk-words li[data-last] > p:first-of-type { font-size: 31px; } }
 @media (max-width: 719px) {
   /* Like a phone call: the whole screen is the talk, until End. */
   body:has(.shape.talks) .places { display: none; }
@@ -78,10 +127,16 @@
   .kakite main:has(> .talk) { padding-bottom: calc(var(--shape-height, 0px) + 6px); }
   .talk { --room: clamp(120px, 27dvh, 260px); --least: 150px; }
   .talk:not([data-over]) > .head { display: none; }
-  .talk:not([data-over]) { grid-template-rows: minmax(0, 1fr) auto auto; padding-top: 12px; }
-  .talk:not([data-over]):has(.talk-facing) { --room: clamp(90px, 18dvh, 170px); grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .talk:not([data-over]) { padding-top: 12px; }
+  .talk:not([data-over]):has(.talk-facing) { --room: clamp(90px, 18dvh, 170px); }
+  .talk:not([data-over]):has(.talk-people) { --room: clamp(90px, 20dvh, 190px); }
+  .talk-room:has(.talk-missed) .talk-signer > p { display: none; }
+  .talk-missed p { font-size: 19px; }
+  .talk-missed .gap { flex-wrap: nowrap; }
+  .talk-missed .btn { padding-inline: 14px; white-space: nowrap; }
+  .talk-asks .btn { flex: 1; padding-inline: 12px; }
   .talk-words li { font-size: 19px; }
-  .talk-words li[data-last] > p:first-child { font-size: 29px; }
+  .talk-words li[data-last] > p:first-of-type { font-size: 29px; }
   .talk-words .english { font-size: 21px; }
   .talk-hello p + p { font-size: 20px; }
   .talk-foot { min-height: 56px; }

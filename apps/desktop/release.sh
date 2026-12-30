@@ -26,7 +26,7 @@ if $ASK_APPLE; then asc notarization list > /dev/null 2>&1 || { echo "Apple canâ
 native/build.sh
 native/microphone/build.sh
 native/helper/build.sh
-node ../../scripts/hands.mjs
+node ../../scripts/big-files.mjs
 KAKITE_ADDRESS=$address npx electron-vite build
 rm -rf dist/release
 npx electron-builder --mac --config electron-builder.give.yml --publish never -c.extraMetadata.version="$version" $($ASK_APPLE || echo -c.mac.timestamp=none)

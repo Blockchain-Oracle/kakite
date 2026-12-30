@@ -19,10 +19,21 @@ export const TALK = {
   noise: 0.42,
   /** Out of all the looks at how loud it is. */
   mostly: 0.7,
+  /** Names and half words look like another language, so it's guessed from this many sentences, with at least this many words in them. */
+  foreignIn: 3,
+  foreignWords: 10,
   /** They're in the middle of a word. The voice waits for them this long, like anybody would. */
   waitsForThemMs: 2_000,
   /** A sentence signed nearly the same again so soon is one that was put right. */
   meantWithinMs: 20_000,
+  /** Asked for your turn again so soon, it's said louder. And it stays on the screen for this long. */
+  louderWithinMs: 30_000,
+  wantsMs: 3_000,
+  /** They're all talking, so nobody waits long for a pause. */
+  turnWaitsMs: 500,
+  /** "What did I miss?" is about this long, and the last words are this many sentences. */
+  missedMs: 10 * 60_000,
+  lastWords: 6,
   /** What waited longer than this for somebody to hear it may not fit any more. So it isn't just said. */
   stillFitsMs: 20_000,
 } as const
@@ -38,6 +49,8 @@ export const VOICE = {
   beginsWithinMs: 4_000,
   /** After it's over, what's still heard of it isn't theirs. */
   echoMs: 2_500,
+  /** The room has let go of it. */
+  leavesMs: 400,
   /** The room before it began, and how much louder it has to get for it to have come out of the speaker. */
   roomMs: 600,
   louderBy: 0.05,
@@ -45,4 +58,26 @@ export const VOICE = {
   tooLoudToTell: 0.4,
   /** Shorter than this says nothing about it. */
   leastMs: 900,
+  /** For getting in while others talk. */
+  louder: 2.4,
+} as const
+
+/** Who said what. The voices themselves: WHO, in hearing/numbers.ts. */
+export const PEOPLE = {
+  /** This long after a sentence it's known who said it, or it isn't known. */
+  settledMs: 1_500,
+  /** And after this long only a person changes it. */
+  doneMs: 5_000,
+  /** The end of a thought this many words from where the voice changed is where it's cut. */
+  cutsWithin: 3,
+  /** What one look for sounds hears, and how long after it "laughing" stands there. */
+  soundMs: 960,
+  soundShownMs: 1_600,
+  /** Somebody else laughs this soon after it, so maybe it was a joke. */
+  laughsWithinMs: 2_500,
+  /** Out of the last seconds, this much was said by two at once. Under the other they've sorted it out. */
+  togetherInMs: 6_000,
+  togetherMs: 2_400,
+  apartMs: 700,
+  fineForMs: 60_000,
 } as const

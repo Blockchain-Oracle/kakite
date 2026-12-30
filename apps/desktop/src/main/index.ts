@@ -188,7 +188,7 @@ function listen() {
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => { if (isOurs(senderFrame?.url ?? '')) dragOurselves(sender) })
-  hearMac(({ key, learned, also, click, scroll, hands, sounds, heard, ear, loud, voice }) => {
+  hearMac(({ key, learned, also, click, scroll, hands, sounds, heard, ear, loud, piece, voice }) => {
     if (key) pressed(key.name as KeyName, key.isDown)
     if (learned) tell(kakiteWindow(), 'pressed', learned.key)
     if (also) alsoOpened(also.app)
@@ -200,6 +200,7 @@ function listen() {
     if (heard) toItsPage(heard.ear, { heard })
     if (ear) toItsPage(ear.ear, { ear })
     if (loud) toItsPage(loud.ear, { loud })
+    if (piece) toItsPage(piece.ear, { piece })
     // A long answer of ours can be scrolled too.
     if (scroll) void (isOnKakite ? hearScrolls(true) : wipe())
   })

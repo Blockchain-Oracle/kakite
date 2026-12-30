@@ -33,6 +33,16 @@
   --on-lit: #14151a;
   --black-edge: light-dark(transparent, rgb(255 255 255 / 0.2));
 
+  /* People in a talk, each as easy to read as the words. */
+  --who-1: light-dark(#1558c0, #8fbcff);
+  --who-2: light-dark(#a84300, #ffa66b);
+  --who-3: light-dark(#1f7038, #7fd995);
+  --who-4: light-dark(#b0257f, #ff9ad2);
+  --who-5: light-dark(#7a5200, #e6c368);
+  --who-6: light-dark(#6b3fd1, #bfa8ff);
+  --who-7: light-dark(#00697a, #66d6e6);
+  --who-8: light-dark(#b3261e, #ff9d92);
+
   --font: 'Google Sans Flex Variable', system-ui, sans-serif;
 
   --bar: 150px;

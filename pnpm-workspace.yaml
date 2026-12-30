@@ -34,6 +34,7 @@ catalog:
   marked: 18.4.2
   mediabunny: 1.66.8
   next: 16.5.3
+  onnxruntime-web: 1.31.1
   oxlint: 1.100.0
   pg: 8.23.1
   react: 19.3.1
@@ -52,6 +53,7 @@ allowBuilds:
   electron: true
   electron-winstaller: false
   esbuild: true
+  protobufjs: false
   sharp: false
 
 minimumReleaseAgeExclude:

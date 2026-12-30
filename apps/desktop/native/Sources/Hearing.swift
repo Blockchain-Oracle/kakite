@@ -48,6 +48,9 @@ private final class Writes: Hears, @unchecked Sendable {
   private var work: Task<Void, Swift.Never>?, give: AsyncStream<AnalyzerInput>.Continuation?, format: AVAudioFormat?, turns: AVAudioConverter?, isOver = false
   /// How loud it is, told ten times a second.
   private var loud: Float = 0, count = 0
+  /// The same sound for telling voices apart, which the page does. Only of an app: our own page has its own already.
+  private var forPage: AVAudioConverter?, kept: [Int16] = []
+  private static let small = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true)!
 
   init(_ ear: Ear, _ language: String) {
     self.ear = ear
@@ -88,18 +91,32 @@ private final class Writes: Hears, @unchecked Sendable {
       loud += its.reduce(0) { $0 + $1 * $1 }
       count += its.count
       if Double(count) >= sound.format.sampleRate / 10 { tell(.loud(ear: ear, decibels: 10 * log10(loud / Float(count) + 1e-12))); loud = 0; count = 0 }
+      if ear == .app { toPage(sound) }
       guard let format, let give else { return }
       if turns?.inputFormat != sound.format { turns = AVAudioConverter(from: sound.format, to: format) }
-      guard let turns, let made = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(Double(sound.frameLength) * format.sampleRate / sound.format.sampleRate) + 32) else { return }
-      nonisolated(unsafe) var isGiven = false
-      turns.convert(to: made, error: nil) { _, says in
-        if isGiven { says.pointee = .noDataNow; return nil }
-        isGiven = true
-        says.pointee = .haveData
-        return sound
-      }
-      if made.frameLength > 0 { give.yield(AnalyzerInput(buffer: made)) }
+      if let turns, let made = made(from: sound, by: turns, format) { give.yield(AnalyzerInput(buffer: made)) }
     }
+  }
+  private func made(from sound: AVAudioPCMBuffer, by turns: AVAudioConverter, _ format: AVAudioFormat) -> AVAudioPCMBuffer? {
+    guard let made = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(Double(sound.frameLength) * format.sampleRate / sound.format.sampleRate) + 32) else { return nil }
+    nonisolated(unsafe) let sound = sound
+    nonisolated(unsafe) var isGiven = false
+    turns.convert(to: made, error: nil) { _, says in
+      if isGiven { says.pointee = .noDataNow; return nil }
+      isGiven = true
+      says.pointee = .haveData
+      return sound
+    }
+    return made.frameLength > 0 ? made : nil
+  }
+  /// A tenth of a second at a time. It stays on this Mac.
+  private func toPage(_ sound: AVAudioPCMBuffer) {
+    if forPage?.inputFormat != sound.format { forPage = AVAudioConverter(from: sound.format, to: Self.small) }
+    guard let forPage, let made = made(from: sound, by: forPage, Self.small) else { return }
+    kept.append(contentsOf: UnsafeBufferPointer(start: made.int16ChannelData![0], count: Int(made.frameLength)))
+    guard kept.count >= 1_600 else { return }
+    tell(.piece(ear: ear, sound: kept.withUnsafeBytes { Data($0) }))
+    kept.removeAll(keepingCapacity: true)
   }
   func stop() {
     queue.sync { isOver = true; give?.finish(); give = nil }

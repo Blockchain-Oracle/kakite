@@ -9,7 +9,7 @@ for file in iris-speak kakite; do
 done
 
 scripts/db.sh
-node scripts/hands.mjs
+node scripts/big-files.mjs
 export DATABASE_URL="postgres://kakite@127.0.0.1:${KAKITE_DB_PORT:-5477}/kakite"
 export AUTH_SECRET=${AUTH_SECRET:-only-for-this-computer-and-nowhere-else} LIVE_SECRET=${LIVE_SECRET:-only-for-this-computer} KEY_SECRET=${KEY_SECRET:-only-for-this-computer-too}
 # No question of ours is paid for while we build: OpenAI's answers come from .data/openai.

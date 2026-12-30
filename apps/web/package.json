@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --port 3400",
-    "build": "node ../../scripts/hands.mjs && next build",
+    "build": "node ../../scripts/big-files.mjs && next build",
     "start": "next start --port 3400",
     "types": "next typegen && tsc --noEmit"
   },

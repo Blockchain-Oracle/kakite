@@ -68,6 +68,8 @@ async function newGuest(client: QueryClient) {
 
 /** For what doesn't change on the screen when they do. */
 export const waysNow = (client: QueryClient) => client.getQueryData<Me>(ME)?.person?.ways ?? USUAL_WAYS
+/** What they're called when somebody talks about them: only the first name. */
+export const nameNow = (client: QueryClient) => client.getQueryData<Me>(ME)?.person?.name.trim().split(' ')[0] || undefined
 export const useWays = () => useMe().data?.person?.ways ?? USUAL_WAYS
 
 /** It changes on the screen at once. If it can't be kept, it goes back and says so. */
