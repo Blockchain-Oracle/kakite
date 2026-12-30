@@ -10,7 +10,7 @@ import { Fault, type FaultCode } from '@kakite/core/faults'
 import { USUAL_WAYS, type SomeWays, type Ways } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { askedTooOften } from './asks.ts'
-import { accounts, asks, cards, codes, connected, deleted, files, jobs, people, sessions, shared, things } from './db/schema.ts'
+import { accounts, cards, codes, connected, deleted, files, jobs, people, sessions, shared, things } from './db/schema.ts'
 import { env } from './env.ts'
 import { handOver, MAKE_PASS, USE_PASS } from './hand-over.ts'
 import { moveThings } from './things.ts'
@@ -22,7 +22,7 @@ export const CODE_LASTS = 10 * MINUTE
 const CODE_LENGTH = 6
 const CODE_TRIES = 5
 const SEND_CODE = '/email-otp/send-verification-otp'
-/** For one address. A whole classroom, or everybody on one phone network, can share it. It counts until nobody came for as long as the window, so a long one would shut a busy network out for as long. */
+/** For one address. A whole classroom, or everybody on one phone network, can share it. */
 const ASKS = { codes: { window: 10 * MINUTE, max: 60 }, tries: { window: 10 * MINUTE, max: 200 }, guests: { window: 10 * MINUTE, max: 60 }, rest: { window: MINUTE, max: 120 } }
 
 /** For one inbox, whoever asks. So nobody can fill somebody else's with codes. */
@@ -54,14 +54,15 @@ const makeAuth = ({ sendCode }: Mail) => betterAuth({
   appName: 'Kakite',
   baseURL: env.address,
   secret: env.secret,
-  database: drizzleAdapter(db(), { provider: 'pg', transaction: true, schema: { user: people, session: sessions, account: accounts, verification: codes, rateLimit: asks } }),
+  database: drizzleAdapter(db(), { provider: 'pg', transaction: true, schema: { user: people, session: sessions, account: accounts, verification: codes } }),
   // Our server's front door writes this header itself, and throws away what a visitor puts in it. It's only for counting who asks too often.
   advanced: { cookiePrefix: 'kakite', ipAddress: { ipAddressHeaders: ['x-forwarded-for'] }, database: { generateId: () => newId() } },
   session: { expiresIn: SIGNED_IN_FOR, updateAge: DAY },
   // Where somebody was is nobody's business. Their browser's name stays, so they can see where they're signed in.
   databaseHooks: { session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null } }) } } },
   rateLimit: {
-    enabled: true, storage: 'database', ...ASKS.rest,
+    // Counted by us. The library starts anew only when nobody came for the whole time, which shuts a busy school out, and it throws away what others count here for an hour.
+    enabled: true, customStorage: { consume: async (key, rule) => ({ allowed: !(await askedTooOften(key, rule)), retryAfter: null }) }, ...ASKS.rest,
     customRules: { [SEND_CODE]: ASKS.codes, '/sign-in/email-otp': ASKS.tries, [USE_PASS]: ASKS.tries, '/sign-in/anonymous': ASKS.guests },
   },
   socialProviders: { ...(env.google && { google: { ...env.google, prompt: 'select_account' as const } }), ...(env.apple && { apple: env.apple }) },

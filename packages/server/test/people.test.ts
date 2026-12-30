@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getAuthTables } from 'better-auth/db'
-import { getTableColumns } from 'drizzle-orm'
+import { eq, getTableColumns, like } from 'drizzle-orm'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { newNote } from '@kakite/core/things'
+import { askedTooOften } from '../src/asks.ts'
+import { db } from '../src/db/index.ts'
 import { accounts, asks, codes, people, sessions } from '../src/db/schema.ts'
 import { copyOf, deleteEverything, devicesOf, known, openAuth, setWays, signOutElsewhere, wasDeleted, whoIs } from '../src/people.ts'
 import { thingsOf } from '../src/things.ts'
@@ -35,7 +37,7 @@ function browser() {
 }
 
 test('our tables hold everything the sign-in part needs', () => {
-  const ours = { user: people, session: sessions, account: accounts, verification: codes, rateLimit: asks }
+  const ours = { user: people, session: sessions, account: accounts, verification: codes }
   for (const [name, table] of Object.entries(getAuthTables(auth.options))) {
     const columns = Object.keys(getTableColumns(ours[name as keyof typeof ours]))
     for (const field of Object.keys(table.fields)) assert.ok(columns.includes(field), `${name} has no ${field}`)
@@ -107,6 +109,22 @@ test('one inbox can’t be filled with codes, and the last code that was sent st
   assert.equal(await ask(), 429)
   assert.equal(await browser().ask('/email-otp/send-verification-otp', { email: 'FILLED@example.com', type: 'sign-in' }), 429)
   assert.equal(await browser().ask('/sign-in/email-otp', { email, otp: sent.get(email) }), 200)
+})
+
+const oneGuest = () => browser().ask('/sign-in/anonymous'), GUESTS = like(asks.key, '%/sign-in/anonymous'), ago = (minutes: number) => Date.now() - minutes * 60_000
+const row = async () => (await db().select().from(asks).where(GUESTS))[0]!, puts = (count: number, minutes: number) => db().update(asks).set({ count, lastRequest: ago(minutes) }).where(GUESTS)
+test('a busy address isn’t shut out for longer than it says, and nobody else’s count goes with it', async () => {
+  await askedTooOften('an hour long', { window: 3_600, max: 60 })
+  await db().update(asks).set({ count: 60, lastRequest: ago(30) }).where(eq(asks.key, 'an hour long'))
+  await oneGuest()
+  await puts(59, 9)
+  const { lastRequest } = await row()
+  assert.equal(await oneGuest(), 200)
+  assert.equal((await row()).lastRequest, lastRequest, 'one more doesn’t make it longer')
+  assert.equal(await oneGuest(), 429)
+  await puts(60, 11)
+  assert.equal(await oneGuest(), 200)
+  assert.equal(await askedTooOften('an hour long', { window: 3_600, max: 60 }), true)
 })
 
 test('the doors we don’t use are shut', async () => {
