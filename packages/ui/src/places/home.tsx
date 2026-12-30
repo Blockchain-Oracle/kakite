@@ -1,5 +1,6 @@
 import { Sheet, Starters } from './sheet.tsx'
-import { useDesk } from '../frame/desk.tsx'
+import { useDesk, useDeskDraft } from '../frame/desk.tsx'
+import { LetterSheet } from './letter-sheet.tsx'
 import { Fragment, useState } from 'react'
 import { useFilms } from '../data/films.ts'
 import { isOver } from '@kakite/core/cards'
@@ -38,6 +39,7 @@ export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
 function All() {
   const { keep } = useShape()
   const { active, onPaper } = useDesk()
+  const { letter } = useDeskDraft()
   const data = useThings(), links = useShared()
   const { things: all, cards, jobs: asked, files, loading, fault, stale, retry, returning } = data
   const films = useFilms()
@@ -65,7 +67,7 @@ function All() {
       <h1 className="sr">Home</h1>
       <KeepsNew />
       <Timers />
-      <Sheet />
+      {letter ? <LetterSheet letter={letter} /> : <Sheet />}
       {(fault || stale) && <div className="refresh-desk" role="status">
         <span>{fault ? 'I couldn’t load your work.' : 'Showing your last saved work.'}</span>
         <button onClick={() => void retry()}>Try again</button>

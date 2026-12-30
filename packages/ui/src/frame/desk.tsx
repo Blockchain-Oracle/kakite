@@ -4,7 +4,14 @@ import { ownerOf } from '../data/things.ts'
 
 // This is an unsent draft. It can outlive its page, never the session that
 // started it. A practice request can only enter here by an explicit press.
-type Draft = { value: string; change: (words: string) => void; take: () => () => void }
+export type Letter = { words: string; to: string; saving?: boolean }
+type Draft = {
+  value: string
+  change: (words: string) => void
+  take: () => () => void
+  letter?: Letter
+  editLetter: (letter?: Letter) => void
+}
 const DraftContext = createContext<Draft | null>(null)
 export const useDeskDraft = () => use(DraftContext)!
 
@@ -17,8 +24,9 @@ export function DeskDraft({ children }: { children: ReactNode }) {
 
 function Session({ children }: { children: ReactNode }) {
   const [value, set] = useState('')
+  const [letter, editLetter] = useState<Letter>()
   const revision = useRef(0)
-  const hasDraft = Boolean(value.trim())
+  const hasDraft = Boolean(value.trim() || letter)
   useEffect(() => {
     if (!hasDraft) return
     const leaving = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
@@ -32,7 +40,7 @@ function Session({ children }: { children: ReactNode }) {
     const at = revision.current
     return () => { if (at === revision.current) change(value) }
   }
-  return <DraftContext value={{ value, change, take }}>{children}</DraftContext>
+  return <DraftContext value={{ value, change, take, letter, editLetter }}>{children}</DraftContext>
 }
 
 // The answer stays mounted once. Only Home supplies a sheet to put it on.

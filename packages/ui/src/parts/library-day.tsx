@@ -2,6 +2,7 @@ import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { CALENDAR } from '@kakite/core/calendar'
 import type { Slip } from '../data/calendar.ts'
+import { LibraryRow } from './library-bin.tsx'
 import { AppMark } from './app-mark.tsx'
 import type { MyCard } from '../data/things.ts'
 import { Go } from '../frame/where.tsx'
@@ -10,7 +11,7 @@ import { inOneLine } from './thing.tsx'
 import { timeOf } from './when.ts'
 
 const pileSize = 3
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
+export const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
 const dated = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 export function localDay(when: Date, offset = 0) {
@@ -80,7 +81,7 @@ function Pile({ entry, rest, selected }: { entry: Entry; rest: MyCard[]; selecte
   }
   return <li>
     <div className="pile-head" data-selected={entry.id === selected || (!open && reading) || undefined}>
-      {entry.line()}
+      <LibraryRow id={entry.id}>{entry.line()}</LibraryRow>
       <button type="button" className="pile" aria-controls={panel} aria-expanded={open}
         aria-label={(open ? 'Fewer' : rest.length + ' more') + ' messages to ' + rest[0]!.to[0]!.name}
         onClick={() => expand(!open)}>
@@ -89,9 +90,9 @@ function Pile({ entry, rest, selected }: { entry: Entry; rest: MyCard[]; selecte
     </div>
     <div className="pile-rest" id={panel} hidden={!open}>
       {open && rest.map(card => <div key={card.id} data-selected={card.id === selected || undefined}>
-        <Go className="item" to={['library', card.id]} aria-current={card.id === selected || undefined}>
+        <LibraryRow id={card.id}><Go className="item" to={['library', card.id]} aria-current={card.id === selected || undefined}>
           <span className="one-line" dir="auto"><span className="sr">{card.to[0]?.name}, {timeOf(card.stoodAt)}. </span>{inOneLine(card.words)}</span>
-        </Go>
+        </Go></LibraryRow>
       </div>)}
     </div>
   </li>
@@ -106,6 +107,6 @@ export function LibraryDay({ day, today, entries, selected, fold, slip }: { day:
     </h2>
     <ul>{rowsOf(entries, fold).map(({ entry, key, rest }) => rest.length
       ? <Pile key={key} entry={entry} rest={rest} selected={selected} />
-      : <li key={entry.id} data-selected={entry.id === selected || undefined}>{entry.line()}</li>)}</ul>
+      : <li key={entry.id} data-selected={entry.id === selected || undefined}><LibraryRow id={entry.id}>{entry.line()}</LibraryRow></li>)}</ul>
   </section>
 }

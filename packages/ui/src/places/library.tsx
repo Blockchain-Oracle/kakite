@@ -1,4 +1,4 @@
-import { gapsIn, saidToGap } from '@kakite/core/cards'
+import { gapsIn, isOver, saidToGap } from '@kakite/core/cards'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
 import { ChevronDown, Hand, Pencil, Send, Trash2, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -6,7 +6,7 @@ import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObj
 import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useCalendar } from '../data/calendar.ts'
-import { useWays } from '../data/me.ts'
+import { useMe, useWays } from '../data/me.ts'
 import { hasShare } from '../data/give-out.ts'
 import { cannotSay } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
@@ -14,7 +14,7 @@ import { asDraft, isDraft } from '../data/making.ts'
 import { useShared } from '../data/links.ts'
 import { asChange, isKind, useSave, useThings, type Of } from '../data/things.ts'
 import { writeIt } from '../data/writing.ts'
-import { CardOpen } from '../frame/card.tsx'
+import { CardOpen, isSend } from '../frame/card.tsx'
 import { notYet, useNote } from '../frame/note.tsx'
 import { AsksGap, saysOpen, WithGaps } from '../frame/gaps.tsx'
 import { useDesk } from '../frame/desk.tsx'
@@ -30,6 +30,8 @@ import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { JobOpen } from '../frame/job.tsx'
 import { dateOf, frequent, LibraryDay, localDay, useToday } from '../parts/library-day.tsx'
+import { LibraryBin, useBin } from '../parts/library-bin.tsx'
+import { SavedLetter, letterCommand } from '../parts/saved-letter.tsx'
 import { LibraryMonth } from '../parts/library-month.tsx'
 import { LibraryPeople } from '../parts/library-people.tsx'
 import { kinds, savedEntries, type Records } from '../parts/saved.tsx'
@@ -42,6 +44,14 @@ import { KeptTalkOpen } from './kept-talk.tsx'
 import { SharedOpen } from './shared.tsx'
 
 export function Library() {
+  const account = useMe().data?.person?.id
+  return <LibraryBin key={account}><Visit /></LibraryBin>
+}
+
+function Visit() {
+  const { marked, undo } = useBin()
+  const before = useRef(marked)
+  const tell = useNote()
   const { path } = use(MovingContext)
   const { inside: [id, shows], go } = useWhere()
   const data = useThings(), links = useShared()
@@ -49,6 +59,8 @@ export function Library() {
   const talk = things.filter(isKind('talk')).find(one => one.id === id)
   const link = links.find(one => one.id === id)
   const file = files.find(one => one.id === id), card = cards.find(one => one.id === id), job = jobOf(id)
+  const handed = things.filter(isKind('note')).find(one => one.id === id && one.body.to !== undefined && one.body.went)
+  const letter = card && isSend(card) && isOver(card) ? card : handed
   const space = useRef<HTMLDivElement>(null)
   const [over, overlay] = useState(false)
   const { type } = useDesk()
@@ -85,20 +97,31 @@ export function Library() {
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [id, go])
+  useLayoutEffect(() => {
+    if (id && marked.has(id)) { go('/library', true); return }
+    for (const [key, one] of marked) {
+      if (before.current.has(key)) continue
+      const button = space.current?.querySelector<HTMLButtonElement>('[data-undo="' + CSS.escape(key) + '"]')
+      if (button && button.getClientRects().length) button.focus({ preventScroll: true })
+      else tell({ words: one.label + ' deleted', undo: () => undo(key) })
+    }
+    before.current = marked
+  }, [id, marked, go, tell, undo])
   const detail = talk ? <KeptTalkOpen thing={talk} from="library" />
     : link ? <SharedOpen shared={link} />
     : file ? <MadeOpen file={file} shows={shows} from="library" />
     : job ? <JobOpen job={job} from="library" />
+    : letter ? <SavedLetter record={letter} />
     : card ? <CardOpen card={card} from="library" />
     : id ? <One id={id} from="library" /> : null
   // A second selection changes the same pane. Back goes to the list.
-  return <MovingContext value={{ path, go: (next, replace) => go(next, replace ?? Boolean(id && (next === '/library' || next.startsWith('/library/')))) }}>
+  return <MovingContext value={{ path, go: (next, replace) => go(id && next === path ? '/library' : next, replace ?? Boolean(id && (next === '/library' || next.startsWith('/library/')))) }}>
     <div ref={space} className="library-space" data-over={over || undefined}>
-      <div className="library-pane" inert={Boolean(id && over)}><All data={data} links={links} root={space} /></div>
+      <div className="library-pane" inert={Boolean(id && over)}><All hasLetter={Boolean(letter)} data={data} links={links} root={space} /></div>
       {id && <>
         {over && <button type="button" className="library-shade" tabIndex={-1} aria-label="Return to Library" onClick={() => go('/library', true)} />}
         <aside key={id} className="library-aside" tabIndex={-1} data-wide={talk ? '' : undefined} aria-label="Saved item">
-          {job ? detail : <>
+          {job || letter ? detail : <>
             <div className="library-other">{detail}</div>
             <footer className="reading-actions"><button type="button" className="btn" onClick={type}><Hand size={20} aria-hidden />Sign or type</button></footer>
           </>}
@@ -143,7 +166,7 @@ function FirstLibrary({ upcoming }: { upcoming: boolean }) {
   </section>
 }
 
-function All({ data, links, root }: Records & { root: RefObject<HTMLDivElement | null> }) {
+function All({ data, links, root, hasLetter }: Records & { hasLetter: boolean; root: RefObject<HTMLDivElement | null> }) {
   const { inside: [selected] } = useWhere()
   const { loading, fault, stale, retry } = data
   const { sign, ask, keep } = useShape(), { active, isForKakite } = useDesk()
@@ -193,12 +216,12 @@ function All({ data, links, root }: Records & { root: RefObject<HTMLDivElement |
         <button type="button" aria-pressed={up} onClick={() => change(true)}>Coming up</button>
       </div>
       <div className="library-search" role="search" hidden={first}>
-        <button type="button" aria-label="Sign what you’re looking for" disabled={active} onClick={() => sign({ finds: true, typeInstead: () => field.current?.focus(), says: searchHint, got: query => search(cleanQuery(query)) })}><Hand size={21} aria-hidden /></button>
+        <button type="button" aria-label="Sign what you’re looking for" disabled={active} onClick={() => sign({ finds: true, ...(hasLetter && { command: letterCommand }), typeInstead: () => field.current?.focus(), says: searchHint, got: query => search(cleanQuery(query)) })}><Hand size={21} aria-hidden /></button>
         <input type="search" ref={field} value={text} aria-label={searchHint} placeholder={searchHint} autoComplete="off" enterKeyHint="search" onChange={e => search(e.target.value)}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Escape') { e.preventDefault(); if (text) search(''); else field.current?.blur() }
-            if (e.key === 'Enter' && isForKakite(text.trim())) { e.preventDefault(); void keep(text.trim(), { typed: true }); search('') }
+            if (e.key === 'Enter' && (isForKakite(text.trim()) || (hasLetter && letterCommand(text)))) { e.preventDefault(); void keep(text.trim(), { typed: true }); search('') }
           }} />
         {text && <button type="button" aria-label="Clear search" onClick={() => { search(''); field.current?.focus() }}><X size={18} aria-hidden /></button>}
       </div>
@@ -306,7 +329,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
         {went?.how === 'given' && isStill && <p className="soft asks-you">Press Send in that app, if you haven’t yet.</p>}
         {out.asks && isStill ? <><p className="soft asks-you">{out.asks.says}</p><div className="gap"><Button onClick={out.asks.yes}>Yes</Button><Button look="plain" onClick={out.notYet}>Not yet</Button></div></> : !showsVoice && <div className="gap">
           {changing === undefined
-            ? <>{canPutIn && draft && !gap && <Button onClick={() => void out.putIn()}>Put it in the box</Button>}{draft && !gap && <Button look={canPutIn ? 'plain' : 'main'} onClick={() => void out.send()}><Send size={19} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</Button>}<SignIt words={english ?? words} isOnPage />{draft && !gap && <Button look="plain" onClick={() => setIsVoice(true)}>As a voice message</Button>}<Button look={draft ? 'plain' : 'main'} onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button>{went && body.to !== undefined && <Button look="plain" onClick={() => void send(asDraft(asChange(thing)))}>It still waits</Button>}{!draft && !went && hasShare() && <Button look="plain" onClick={() => void out.send()}>Send</Button>}{!gap && <Copy className="btn plain" words={words} {...(draft && { did: () => out.went('copied') })} />}{!signed && !language && !body.offered && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
+            ? <>{canPutIn && draft && !gap && <Button onClick={() => void out.putIn()}>Put it in the box</Button>}{draft && !gap && <Button look={canPutIn ? 'plain' : 'main'} onClick={() => void out.send()}><Send size={19} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</Button>}<SignIt words={english ?? words} isOnPage />{draft && !gap && <Button look="plain" onClick={() => setIsVoice(true)}>As a voice message</Button>}{!went && <Button look={draft ? 'plain' : 'main'} onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button>}{went && body.to !== undefined && <Button look="plain" onClick={() => void send(asDraft(asChange(thing)))}>It still waits</Button>}{!draft && !went && hasShare() && <Button look="plain" onClick={() => void out.send()}>Send</Button>}{!gap && <Copy className="btn plain" words={words} {...(draft && { did: () => out.went('copied') })} />}{!went && !signed && !language && !body.offered && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
             : <><Button onClick={keep}>Keep this</Button><Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></>}
         </div>}
         {english !== undefined && changing === undefined && (
@@ -319,7 +342,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
           <div className="first-said">
             <h2 className="part">Your own words</h2>
             <p>{signed}</p>
-            <Button look="plain" onClick={() => swap(signed, {}, 'Back to your own words')}>Go back to this</Button>
+            {!went && <Button look="plain" onClick={() => swap(signed, {}, 'Back to your own words')}>Go back to this</Button>}
           </div>
         )}
       </article>

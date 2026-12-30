@@ -97,3 +97,15 @@
 }
 
 .recent-work .item > :is(time,.end) { display: none }
+
+.letter-recipient { display: flex; gap: 10px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line) }
+.letter-recipient input { flex: 1; min-width: 0; font: 640 22px/1.25 var(--says); background: none; border: none; border-radius: 6px }
+.letter-recipient input:focus-visible { outline: 2px solid var(--line); outline-offset: 5px }
+.letter-recipient input::placeholder { color: var(--soft) }
+.letter-recipient button { display: grid; place-items: center; width: 44px; height: 44px; background: var(--fill); border-radius: 12px }
+.letter-sheet .sheet-input { font: 400 clamp(21px, 3.4cqw, 30px)/1.32 var(--yours) }
+.letter-sheet .sheet-actions button { padding-inline: 14px; min-height: 44px; border-radius: 13px }
+@media (max-width: 380px) {
+  .letter-sheet .sheet-actions { gap: 5px }
+  .letter-sheet .sheet-actions button { gap: 5px; padding-inline: 8px }
+}

@@ -115,7 +115,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isForKakite = (said: string) => Boolean(inDanger(said, false)) || asksToSign(said) || saidPhrase(said) !== undefined || Boolean(asksToShow(said)) || Boolean(signs.shown && saidToSigner(said))
   const got = (said: string, signed: Signed) => {
     setSigning(undefined)
-    if (signing?.got && !(signing.finds && isForKakite(said))) signing.got(said)
+    if (signing?.got && !(signing.finds && (isForKakite(said) || signing.command?.(said)))) signing.got(said)
     // In a talk: "my turn", and "what did I miss?".
     else if (talk?.asked(said)) return
     // "Keep that for when I'm out": what they've just said there.
@@ -132,7 +132,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const takesRef = use(TakesContext), takesIt = useEffectEvent((its: string) => !signing && !talk && signs.own(its, () => tell({ words: its })))
   useEffect(() => { takesRef.current = (its) => takesIt(its); return () => { takesRef.current = undefined } }, [takesRef])
 
-  const waves = useWaves(!camera && !talk, () => { makeRoom(); setSigning({ byWave: true }) })
+  const literal = ask.literal && !talk ? ask.search : undefined
+  const waves = useWaves(!camera && !talk, () => { makeRoom(); setSigning({ ...literal, byWave: true }) })
   // They signed, and somebody signs back: they go on with their hands. Whoever typed or pressed doesn't get a camera they didn't ask for.
   const { mayBe, isAt } = useWaitsForHands(signs), { yes } = useCamera(), isUsed = isUsedUp(useLeftToday()), mayWait = mayBe && Boolean(yes) && !isUsed && !talk, [noCamera, setNoCamera] = useState<number>()
   if (mayWait && isAt && !camera && noCamera !== signs.shown?.id) setSigning({ isQuiet: true, byHands: true })
@@ -151,7 +152,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   // The key that works everywhere. The first press starts, and the next one says "I'm done", like Enter.
   const sign = () => {
     if (!onPaper) makeRoom()
-    setSigning(ask.search && !answer && !given && !selected && !talk ? ask.search : { says: talk ? ONLY_ME : asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) })
+    setSigning(literal ?? (ask.search && !answer && !given && !selected && !talk ? ask.search : { says: talk ? ONLY_ME : asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }))
   }
   const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else sign() })
   useEffect(() => device().hearSign?.(() => byKey()), [])
@@ -206,7 +207,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       <aside ref={shape} hidden={desk || (onPaper && !camera && !signs.shown)} data-on-paper={onPaper && !camera || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
-            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
+            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ ...literal, byHands: true }) } })} /></div>}
             {talk && !camera && <TalkCamera talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
             <form className="ask" hidden={Boolean(signing)}
               onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>
