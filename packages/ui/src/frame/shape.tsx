@@ -42,6 +42,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [words, setWords] = useState('')
   const [typing, setTyping] = useState(false)
   /** `isQuiet`: somebody signs to them, and the camera only waits for their hands. Everything stands as if it wasn't there. */
+  const [preview, setPreview] = useState(false)
   const [camera, setSigning] = useState<Partial<SignFor> & { byWave?: boolean; byHands?: boolean; isQuiet?: boolean }>(), signing = camera?.isQuiet ? undefined : camera
   /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
   const [talk, setTalk] = useState<Talk>(), teaches = lesson.useNow()
@@ -102,7 +103,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       focus()
       return
     }
-    flushSync(() => { setSigning(undefined); if (path === '/apps') setTyping(true) })
+    flushSync(() => { setSigning(undefined); if (inApps) setTyping(true) })
     const sheet = document.querySelector<HTMLTextAreaElement>('.sheet-input')
     if (sheet?.checkVisibility()) sheet.focus()
     else inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus()
@@ -168,7 +169,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const desk = ((inApps && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
   return (
     <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
-      <DeskTools value={{ start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
+      <DeskTools value={{ endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
         <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       </DeskTools>
       {given && <Shown key={given.picture} />}
@@ -177,7 +178,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       <aside ref={shape} hidden={desk} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
-            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
+            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
             {talk && !camera && <TalkCamera talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
             <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>
               <button type="button" className="hand" aria-label={talk ? 'Sign to me, and not to them' : 'Sign'} title={talk ? 'Sign to me, and not to them' : camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>

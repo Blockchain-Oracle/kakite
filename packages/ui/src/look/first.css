@@ -177,12 +177,12 @@
 .first-minute .fm-keys kbd { display: grid; place-items: center; min-width: 88px; height: 88px; background: var(--ink); color: var(--wall); font: 620 24px var(--says); border-radius: 14px; padding: 0 28px; box-shadow: 0 4px 0 var(--soft) }
 .first-minute .ask-here { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; max-width: 100% }
 .first-minute .ask-here input { min-width: 0; background: transparent; border: 0; border-bottom: 2px solid var(--soft); font: 400 26px var(--yours); padding: 6px 0 }
-.first-camera { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 252px; max-width: 84cqw; height: min(28cqh, 200px); padding: 8px 8px 32px; color: white; background: #000; border-radius: 0 0 30px 30px; transition: width .46s var(--spring), height .46s var(--spring); z-index: 2; animation: camera-down .46s var(--spring) }
+.first-camera { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 252px; max-width: 84cqw; height: min(28cqh, 200px); padding: 8px 8px 42px; color: white; background: #000; border-radius: 0 0 30px 30px; transition: width .46s var(--spring), height .46s var(--spring); z-index: 2; animation: camera-down .46s var(--spring) }
 @keyframes camera-down { from { translate: 0 -100% } }
-.first-camera .mirror { width: 100%; height: 100%; overflow: hidden; border-radius: 19px }
+.first-camera .mirror { width: 100%; height: 100%; overflow: hidden; border-radius: 22px }
 .first-camera .mirror > * { display: block; width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 0 }
-.first-camera:not(.example) span { position: absolute; bottom: 39px; left: 16px; font-size: 14px; padding: 2px 9px; border-radius: 12px; background: #000a }
-.first-camera svg { position: absolute; bottom: 5px; left: 7%; width: 86%; height: 22px; fill: none; stroke: var(--marker); stroke-width: 3; stroke-linecap: round }
+.first-camera:not(.example) span { position: absolute; bottom: 50px; left: 17px; font: 560 13px/1.35 var(--says); padding: 2px 9px 3px; border-radius: 12px; background: #000a }
+.first-camera svg { position: absolute; bottom: 9px; left: 18px; width: calc(100% - 36px); height: 26px; fill: none; stroke: var(--marker); stroke-width: 3; stroke-linecap: round }
 .first-camera[data-small=true] { width: 172px; height: 44px; padding: 6px; border-radius: 0 0 18px 18px }
 .first-camera[data-small=true] .mirror { width: 43px; border-radius: 12px }
 .first-camera[data-small=true] span { display: none }

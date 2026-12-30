@@ -35,6 +35,7 @@ type Props = {
   /** What to say while watching, when it isn't "Watching you sign". */
   says?: ReactNode
   appIdeas?: boolean
+  preview?: (ready: boolean) => void
   resizable?: boolean
   got: (words: string, signed: Signed) => void
   close: () => void
@@ -135,7 +136,7 @@ const signedOf = (client: QueryClient, turn: Turn): Signed => {
   return { lookAgain: () => read(true), makeSure: () => read(false) }
 }
 
-function Watching({ appIdeas, resizable, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
+function Watching({ appIdeas, preview, resizable, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()
   const { turn, given } = useTurn(stays, isAnswered)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
@@ -172,13 +173,19 @@ function Watching({ appIdeas, resizable, says = 'Watching you sign', got, close,
 
   const canResize = Boolean(resizable && !isQuiet && phase === 'watching' && now.picture && !now.blind && !now.lastMinute && (!now.help || now.help === 'no-hands'))
   const size = useCameraSize(canResize)
+  const idleInApps = Boolean(appIdeas && !hasBegun && !now.signing && canResize)
+  useEffect(() => {
+    if (!idleInApps || !preview) return
+    preview(true)
+    return () => preview(false)
+  }, [idleInApps, preview])
   if (isIdle) return null
   if (phase === 'failed') return <NoCamera now={now} again={again} type={type} close={close} />
   if (phase === 'nothing') return <Nothing again={again} type={type} close={close} />
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
   if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
   const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && (!now.help || now.help === 'no-hands')
-  const suggest = appIdeas && !hasBegun && !now.signing && canResize && !now.weak && !now.instead
+  const suggest = idleInApps && !now.weak && !now.instead
   const controls = <>
     {!reading && <button type="button" className="over type" aria-label="Type instead" onClick={type}><Keyboard size={21} aria-hidden /></button>}
     <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
@@ -198,11 +205,14 @@ function Watching({ appIdeas, resizable, says = 'Watching you sign', got, close,
     </>
   }
   return (
-    <div ref={size.panel} className="watch-panel" data-size={canResize ? size.small ? 'small' : 'big' : undefined}
+    <div ref={size.panel} className="watch-panel"
+      data-portrait={now.picture instanceof HTMLCanvasElement && now.picture.height > now.picture.width ? '' : undefined}
+      data-started={hasBegun || now.signing ? '' : undefined} data-size={canResize ? size.small ? 'small' : 'big' : undefined}
       onPointerEnter={size.enter} onPointerLeave={size.leave}>
       <div className="you-here" data-now={reading ? 'reading' : isWaiting ? 'waiting' : 'watching'} data-empty={now.picture ? undefined : ''}>
         {now.picture && <Shown key={now.picture.tagName} picture={now.picture} />}
         {canResize && <>
+          <span className="watch-me">You</span>
           <Movement turn={turn} />
           <button type="button" className="fold-camera" aria-expanded={!size.small}
             aria-label={size.small ? 'Expand camera' : 'Shrink camera'} onClick={size.toggle} />

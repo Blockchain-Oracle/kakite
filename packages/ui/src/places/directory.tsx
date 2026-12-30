@@ -3,7 +3,7 @@ import { addressOf } from '@kakite/core/places'
 import type { KeyNow } from '@kakite/core/device'
 import { Hand, Plus, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { exampleFor, questionFor, usable } from '../data/app-examples.ts'
+import { exampleFor, onPaper, questionFor, usable } from '../data/app-examples.ts'
 import { nameOf, useAppPages } from '../data/apps.ts'
 import { useWays } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
@@ -27,7 +27,7 @@ const linked = (app: App): Item => ({ app: app.app, name: nameOf(app), connected
 const idOf = (item: Item) => item.connected?.id ?? item.app
 function Tile({ item }: { item: Item }) {
   const { app, name, connected } = item
-  return <><AppMark app={connected && isOwn(connected) ? undefined : app} name={name} /><span>{item.accounts && item.accounts.length > 1 ? item.accounts.length + ' accounts' : connected?.called ? name : shortName.get(app) ?? name}</span></>
+  return <><AppMark app={connected && isOwn(connected) ? undefined : app} name={name} /><span>{item.accounts && item.accounts.length > 1 ? shortName.get(app) ?? connected?.name : connected?.called ? name : shortName.get(app) ?? name}</span>{item.accounts && item.accounts.length > 1 && <small>{item.accounts.length} accounts</small>}</>
 }
 
 function Tiles({ choices }: { choices: Offered[] }) {
@@ -66,8 +66,14 @@ function Directory({ search, apps }: { search: string; apps: App[] }) {
   </>
 }
 
-function Shortcut() {
+function Shortcut({ canTry }: { canTry: boolean }) {
   const [current, update] = useState<KeyNow>()
+  const { start, active, type, endPreview } = useDesk()
+  const blocked = active && !endPreview
+  const web = device().app === 'web'
+  const mac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
+  const windows = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
+  const shortcut = windows ? 'KeyK' : 'Space'
   useEffect(() => {
     const { key } = device()
     if (!key) return
@@ -76,36 +82,54 @@ function Shortcut() {
     const stop = key.hear(value => { fresh = false; update(value) })
     return () => { fresh = false; stop() }
   }, [])
-  if (!current || current.also) return null
-  return <span>{current.says.map(label => <kbd key={label}>{label}</kbd>)} and sign it, or</span>
+  useEffect(() => {
+    if (!web || blocked) return
+    const pressed = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.shiftKey || !event.altKey || event.code !== shortcut) return
+      if (document.querySelector('[role="dialog"]') || (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return
+      event.preventDefault()
+      if (endPreview) endPreview()
+      else start()
+    }
+    window.addEventListener('keydown', pressed)
+    return () => window.removeEventListener('keydown', pressed)
+  }, [blocked, endPreview, shortcut, start, web])
+  const keys = web ? [mac ? '⌥' : 'Alt', windows ? 'K' : 'Space'] : current?.also ? undefined : current?.says
+  return <>
+    <button className="app-key" aria-label={endPreview ? 'Close camera' : 'Sign'} aria-keyshortcuts={web ? windows ? 'Alt+K' : 'Alt+Space' : undefined} disabled={blocked} onClick={endPreview ?? start}>
+      {keys?.map(label => <kbd key={label}>{label}</kbd>)}
+      <span hidden={!keys} className="key-help">{canTry ? 'and sign it, or' : 'and sign it'}</span>
+      <span className="key-touch"><Hand size={18} aria-hidden />{endPreview ? 'Close camera' : 'Sign'}</span>
+    </button>
+    <button className="app-type" disabled={blocked} onClick={type}>Type a request</button>
+  </>
 }
 
 export function TryExample({ app, disabled, before }: { app: App; disabled: boolean; before?: () => void }) {
-  const { clear, active } = useDesk()
+  const { clear, active, endPreview } = useDesk()
+  const blocked = disabled || (active && !endPreview)
   const { keep } = useShape()
   const example = exampleFor(app, useWays().apps)
   if (!example) return null
   const run = () => {
-    if (disabled || !usable(app) || active) return
+    if (blocked || !usable(app)) return
+    endPreview?.()
     before?.()
     clear()
     void keep(example, { typed: true, example: { id: app.id, n: app.n } })
   }
-  return <button className="do" onClick={run} disabled={disabled || active}>Try it</button>
+  return <button className="do" onClick={run} disabled={blocked}>Try it</button>
 }
 
 function Paper({ item, actionable, beside }: { item: Item; actionable: boolean; beside: boolean }) {
   const { connected, app, name } = item
   const defaults = useWays().apps
-  const { start, type, active } = useDesk()
   const example = connected ? exampleFor(connected, defaults) : app === 'gmail' ? 'What’s new?' : questionFor(app)
   return <article className="app-paper">
     <div key={idOf(item)} className="app-topic">
-      <p>{example ?? name}</p>
+      <p>{example ? onPaper(app, example) : name}</p>
       {connected ? <div className="app-try">
-        <button disabled={active} onClick={start}><Hand size={18} aria-hidden />Sign</button>
-        <button disabled={active} onClick={type}>Type a request</button>
-        {example && <Shortcut />}
+        <Shortcut canTry={!!example} />
         <TryExample app={connected} disabled={!actionable} />
       </div> : <div className="app-try">
         <Go className="do" to={['apps', CONNECT, app]}>Connect {name}</Go>
@@ -119,6 +143,23 @@ function Paper({ item, actionable, beside }: { item: Item; actionable: boolean; 
     </div>}
     {!connected && <div className="app-invoke">{app === 'gmail' || app.startsWith('google') ? 'Google' : name} asks you to sign in, on its own page.</div>}
   </article>
+}
+
+// The pointer follows the selected tile even when navigation folds or
+// the row wraps. Only the bottom row touches the paper.
+function pointAt(button: HTMLButtonElement | null) {
+  const row = button?.parentElement
+  if (!row || !button) return
+  const align = () => {
+    const last = row.lastElementChild
+    row.style.setProperty('--point', (button.offsetLeft + button.offsetWidth / 2) + 'px')
+    row.toggleAttribute('data-tail', !(last instanceof HTMLElement) || last.offsetTop === button.offsetTop)
+  }
+  const watch = new ResizeObserver(align)
+  watch.observe(row)
+  watch.observe(button)
+  align()
+  return () => watch.disconnect()
 }
 
 export function AppShelf({ apps, loading, stale, children }: { apps: App[]; loading: boolean; stale: boolean; children: ReactNode }) {
@@ -172,7 +213,7 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
     {showAll ? <Directory search={query} apps={apps} /> : loading ? <Loading /> : <>
       {children}
       <div className="app-row" role="group" aria-label={list.length ? 'Your connections' : 'Apps to connect'}>
-        {items.map(one => <button key={idOf(one)} aria-pressed={one === item} onClick={() => pick(one)} aria-label={one.accounts && one.accounts.length > 1 ? one.name + ', ' + one.accounts.length + ' accounts' : undefined}><Tile item={one} /></button>)}
+        {items.map(one => <button key={idOf(one)} ref={one === item ? pointAt : undefined} aria-pressed={one === item} onClick={() => pick(one)} aria-label={one.accounts && one.accounts.length > 1 ? one.name + ', ' + one.accounts.length + ' accounts' : undefined}><Tile item={one} /></button>)}
       </div>
       <Paper item={item} actionable={!stale} beside={beside} />
       <div className="more-apps"><h2>{list.length ? 'Connect more' : 'Or one of these'}</h2><button onClick={() => switchTo(true)}>All apps</button></div>

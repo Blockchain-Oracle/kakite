@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { exampleFor } from '../data/app-examples.ts'
+import { exampleFor, inCamera } from '../data/app-examples.ts'
 import { useThings } from '../data/things.ts'
 import { useLook } from '../data/look.ts'
 import { useWays } from '../data/me.ts'
@@ -40,7 +40,10 @@ export function AppIdeas({ paused, children }: { paused: boolean; children: (ide
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wait) }
   }, [at, more, paused, still])
   if (!app || !suggestionsAllowed()) return children()
+  const question = inCamera(app.app, exampleFor(app, defaults)!)
+  const start = question.toLowerCase().indexOf(app.name.toLowerCase())
+  const end = start < 0 ? 0 : start + app.name.length
   return children(<span key={app.id} className="app-idea" aria-live="off">
-    <AppMark app={app.app} name={app.name} />{exampleFor(app, defaults)}
+    {question.slice(0, Math.max(0, start))}<span className="idea-name"><AppMark small app={app.app} name={app.name} />{start >= 0 && question.slice(start, end)}</span>{question.slice(end)}
   </span>)
 }
