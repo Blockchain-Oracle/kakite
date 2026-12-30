@@ -7,9 +7,9 @@ import type { ToWrite } from '@kakite/core/writing'
 import type { Signed } from './signing.tsx'
 
 /** What the box says here. Where it `finds`, your words look for something. Everywhere else they're kept and written out. */
-export type Ask = { says: string; finds?: boolean }
+export type Ask = { says: string; finds?: boolean; search?: SignFor }
 /** Signing that's for something else, like one word that was read wrong. */
-export type SignFor = { says?: ReactNode; typeInstead?: () => void; got: (words: string) => void }
+export type SignFor = { finds?: boolean; says?: ReactNode; typeInstead?: () => void; got: (words: string) => void }
 export type Keep = (words: string, how?: { signed?: Signed | undefined; typed?: boolean; /** An example starts its own request. */ example?: true | AppExample; /** It was taken for something else. */ wants?: ToWrite['wants']; /** They said it's no emergency. */ isSafe?: boolean; /** The writing sheet can take this back if saving fails. */ recover?: () => void }) => Promise<void>
 /** What's open in front of them and waits for a yes. "Send", signed or typed, is for this one, and so is "shorter". */
 export type InFront = {
@@ -40,11 +40,11 @@ export type InFront = {
   /** For a card. A note is found by itself, as the last one they had open. */
   card?: { id: string; words: string; change: (words: string) => Promise<unknown> }
 }
-type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void; /** Two people talk. As long as that goes on, what's signed and typed here is said to them. */ talks: (talk: Talk | undefined) => void }
+type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; isForKakite: (words: string) => boolean; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void; /** Two people talk. As long as that goes on, what's signed and typed here is said to them. */ talks: (talk: Talk | undefined) => void }
 
 export const USUAL: Ask = { says: 'Sign or type anything' }
 
-export const ShapeContext = createContext<Shape>({ inFront: () => () => {}, hint: () => {}, say: () => {}, ask: () => {}, sign: () => {}, keep: async () => {}, inView: () => () => {}, talks: () => {} })
+export const ShapeContext = createContext<Shape>({ inFront: () => () => {}, hint: () => {}, say: () => {}, ask: () => {}, sign: () => {}, isForKakite: () => false, keep: async () => {}, inView: () => () => {}, talks: () => {} })
 export const useShape = () => use(ShapeContext)
 
 /** For as long as it's open. It's put there anew each time, so it always knows the newest words. */

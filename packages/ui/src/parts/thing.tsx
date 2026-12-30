@@ -1,4 +1,4 @@
-import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, MessageSquareText, Send, Signature, StickyNote, Timer, Undo2, Users, Zap } from 'lucide-react'
+import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, Hand, MessageSquareText, Send, Signature, StickyNote, Timer, Undo2, Users, Zap } from 'lucide-react'
 import { outcome } from '../data/result.ts'
 import type { Job } from '@kakite/core/jobs'
 import { FAULTS } from '@kakite/core/faults'
@@ -8,7 +8,7 @@ import type { Mine, MyCard, Of } from '../data/things.ts'
 import { CardMark, standsLine, titleOf } from '../frame/card.tsx'
 import { goesOnLater, jobLine, waitsForYes } from '../frame/job.tsx'
 import { howItWent, toWhom } from '../frame/send-out.tsx'
-import { Go } from '../frame/where.tsx'
+import { Go, useWhere } from '../frame/where.tsx'
 import { Face } from './face.tsx'
 import { timeOf } from './when.ts'
 
@@ -72,13 +72,18 @@ export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home'
 
 /** Something they asked for: how it goes, or what came of it. */
 export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }) {
+  const { inside: [selected] } = useWhere()
   const { failed, waiting, undone } = outcome(job)
+  if (place === 'library') return <Go className="item question-line" aria-current={selected === job.id ? 'true' : undefined} to={[place, job.id]}>
+    <span className="mark asked-mark"><Hand size={22} aria-hidden /></span>
+    <span><b dir="auto">{inOneLine(job.asked)}</b><small className="one-line" dir="auto">{jobLine(job)}</small></span>
+  </Go>
   const Mark = failed ? CircleAlert : waiting || waitsForYes(job) || goesOnLater(job) ? Clock : job.stands !== 'done' ? Zap : undone ? Undo2 : Check
   return (
     <Go className="item" to={[place, job.id]}>
       <span className="mark">{job.stands === 'going' ? <span className="spinner" aria-hidden /> : <Mark size={21} aria-hidden />}</span>
       <span><b>{inOneLine(job.asked)}</b><small className="one-line">{jobLine(job)}</small></span>
-      {place === 'home' ? <ChevronRight size={20} aria-hidden /> : <time dateTime={job.stoodAt}>{timeOf(job.stoodAt)}</time>}
+      <ChevronRight size={20} aria-hidden />
     </Go>
   )
 }

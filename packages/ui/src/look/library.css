@@ -1,0 +1,102 @@
+/* The list and the reader have independent scroll positions. */
+.kakite.kakite-desk main:has(.library-space) { padding: 0; overflow: hidden; margin-right: 0 }
+.kakite main > .library-space {
+  --card: light-dark(#fcfdfb,#363c3e); --fill: light-dark(#12191a0f,#f0f5f216);
+  --text: 16.5px; --small: 15px; --mine: 21px; --heading: 24px;
+  max-width: none; height: 100%; display: flex; position: relative; font-size: 16px
+}
+[data-app=mac] .library-space { --text: 16px; --small: 14.5px; --mine: 19.5px; --heading: 22px }
+.library-pane { container-type: inline-size; flex: 1; min-width: 0; display: flex; flex-direction: column }
+.library-pane > * { --edge: max(34px, (100cqw - 972px) / 2); --rail: 178px; padding-inline: var(--edge) }
+[data-app=mac] .library-pane > * { --edge: max(30px, (100cqw - 852px) / 2); --rail: 152px }
+.library-top { display: flex; align-items: center; justify-content: space-between; padding-block: 48px 14px; gap: 18px }
+[data-app=mac] .library-top { padding-block: 16px 10px }
+.library-tabs { flex: none; display: flex; gap: 28px }
+.library-tabs button { color: var(--soft); font: 640 var(--heading)/1.2 var(--says); letter-spacing: -.022em; min-height: 44px; border-bottom: 3px solid transparent }
+.library-tabs button[aria-pressed=true] { color: var(--ink); border-color: light-dark(#a6c400,var(--marker)) }
+.library-search { display: flex; align-items: center; gap: 10px; padding: 3px; min-width: 0; flex: 0 1 330px; background: var(--card); border-radius: 14px; box-shadow: 0 0 0 .5px var(--line), 0 6px 18px -10px var(--shade) }
+.library-search:focus-within { outline: 2px solid var(--soft) }
+.library-search button { display: grid; place-items: center; width: 44px; height: 40px; flex: none; border-radius: 11px; color: var(--soft) }
+.library-search button:first-child { width: 46px; background: var(--ink); color: var(--card) }
+.library-search input { min-width: 0; flex: 1; background: none; color: var(--ink); font: 540 var(--text) var(--says); border: none; outline: none }
+.library-search input::placeholder { color: var(--soft); opacity: 1 }
+.library-days { flex: 1; overflow: auto; overscroll-behavior: contain; padding-bottom: 60px; scroll-padding-block: 24px }
+.library-day, .library-filters { display: grid; grid-template-columns: var(--rail) minmax(0,1fr); align-items: start; margin-bottom: 26px }
+.library-filters { min-height: 78px; padding-block: 14px; align-items: center; margin-bottom: 14px }
+.library-filters > div { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; align-items: center }
+.library-filters button, .library-filter { width: fit-content; max-width: 100%; min-height: 40px; padding-inline: .8em; font: 600 var(--text)/1.15 var(--says); border-radius: 12px; display: inline-flex; gap: .4em; align-items: center; position: relative }
+.library-filter { background: var(--fill) }
+.library-filter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.library-filter svg { flex: none }
+.library-filter:focus-within { outline: 2px solid var(--ink) }
+.library-filter select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font: inherit }
+.library-day h2 { padding: 8px 14px 0 0; font-size: var(--heading); letter-spacing: -.022em; font-weight: 640; line-height: 1.24; overflow-wrap: anywhere; position: sticky; top: 8px }
+.library-day ul { padding: 6px; min-width: 0; background: var(--card); border-radius: 20px; box-shadow: 0 0 0 .5px var(--line), 0 1px 2px #1224100b, 0 14px 34px -14px var(--shade) }
+.library-day li { position: relative }
+.library-day li + li::before { content: ""; position: absolute; inset: 0 12px auto 74px; height: 1px; background: var(--line) }
+.library-day .item { grid-template-columns: 46px minmax(0,1fr); gap: 15px; padding: 11px 12px; min-height: 74px; border-radius: 15px }
+.library-day .item:hover, .library-day [data-selected] .item { background: var(--fill) }
+.library-day .item > time, .library-day .item > .end { display: none }
+.library-day .item b { font: 640 var(--text)/1.3 var(--says) }
+.library-day .question-line b { font: 400 var(--mine)/1.24 var(--yours); letter-spacing: -.01em }
+.library-day .item small { font: 520 var(--small)/1.3 var(--says); margin-top: 3px }
+.asked-mark { background: var(--btn); color: var(--on-btn); border-radius: 13px }
+.library-aside, .reading-paper[data-from=home] { width: 392px; flex: none; display: flex; flex-direction: column; min-height: 0; margin: 10px; border-radius: 18px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 .5px var(--line), 0 18px 44px -18px var(--shade); overflow-wrap: anywhere }
+.library-aside[data-wide] { width: 432px }
+.library-aside:focus { outline: 0 }
+.library-space[data-over] .library-aside { position: absolute; z-index: 4; inset: 0 0 0 auto; max-width: calc(100% - 20px) }
+.library-shade { position: absolute; z-index: 3; inset: 0; background: var(--behind) }
+.library-other { min-height: 0; flex: 1; overflow: auto; padding: 0 20px 18px }
+.library-other .head { height: 64px; padding: 0 }
+.library-other .work { display: block }
+.library-other .letter { margin: 0; background: transparent; padding: 0; box-shadow: none }
+.library-other :is(.after,.one) { padding: 0 }
+.library-other :is(.after,.one,.work,.letter) h1 { font-size: var(--heading) }
+.reading-paper { min-height: 0; display: flex; flex: 1; flex-direction: column }
+.kakite main > .reading-paper[data-from=home] { width: min(717px,100%); height: min(820px,calc(100% - 40px)); margin: 22px auto }
+.reading-title { display: flex; align-items: center; gap: 13px; padding: 17px 14px 11px 22px; font: 640 var(--text,16.5px)/1.25 var(--says) }
+.reading-title time { display: block; color: var(--soft); font: 520 var(--small,15px)/1.3 var(--says); margin-top: 2px }
+.reading-close, .remove-saved { margin-left: auto; display: grid; place-items: center; min-height: 44px; min-width: 44px; padding-inline: 9px; color: var(--soft); border-radius: 12px; font-weight: 600 }
+.reading-close:hover, .remove-saved:hover { background: var(--fill); color: var(--ink) }
+.reading-body { padding: 14px 22px 18px; overflow: auto; flex: 1; min-height: 0; overscroll-behavior: contain }
+.reading-body .talked > :is(h1,h2) { font: 400 23px/1.32 var(--yours); letter-spacing: -.012em; overflow-wrap: anywhere; text-wrap: pretty }
+.reading-body .talked > h2 { padding: 20px 0 0; margin-top: 18px; border-top: 1px solid var(--line) }
+.reading-body .talked > h2:has(+ .earlier-actions) { font: 600 var(--small,15px)/1.3 var(--says); color: var(--soft); padding-top: 14px }
+.reading-paper .says-so.job { background: none; color: var(--ink); padding: 0; min-height: 0; margin-top: 14px; box-shadow: none; border-radius: 0 }
+.reading-paper .says-so.job > p > b, .reading-paper .job > [role=status] > p > b { font: 640 var(--heading,24px)/1.25 var(--says); letter-spacing: -.02em }
+.reading-paper .job .gap:empty { display: none }
+.reading-paper .steps li { font: 520 var(--text,16.5px)/1.35 var(--says) }
+.reading-actions { display: flex; gap: 8px; padding: 12px 16px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--line) }
+.reading-actions .btn { padding: 0 14px; min-height: 44px; height: auto; border-radius: 13px; font: 600 var(--text,16.5px)/1.2 var(--says); color: var(--on-btn); background: var(--btn) }
+.reading-actions .btn.plain { background: var(--fill); color: var(--ink) }
+@media (min-width: 720px) {
+  body:has(.library-space:not([data-over]) .library-aside) .shape { right: 456px }
+}
+@container (max-width: 800px) {
+  .library-pane > :is(.library-top,.library-days) { --edge: 22px; --rail: 132px }
+  .library-tabs { gap: 18px }
+  .library-tabs button, .library-day h2 { font-size: 20px }
+}
+@container (max-width: 620px) {
+  .library-pane > :is(.library-top,.library-days) { --edge: 16px }
+  .library-top { flex-direction: column; align-items: stretch; gap: 14px; padding-block: 22px 10px }
+  .library-search { flex: none }
+  .library-day, .library-filters { display: flex; flex-direction: column; align-items: start; gap: 10px }
+  .library-filters { flex-direction: row; flex-wrap: wrap; min-height: 0 }
+  .library-day h2 { padding: 0; position: static }
+  .library-day ul { width: 100% }
+}
+@media (max-width: 719px) {
+  .library-days { padding-bottom: var(--under) }
+  .library-space[data-over] .library-aside { position: fixed; z-index: 6; margin-block: max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom)) }
+  .library-shade { position: fixed; z-index: 6 }
+  body:has(.library-aside) .shape-in { padding-bottom: max(10px,env(safe-area-inset-bottom)) }
+  body:has(.library-aside) .places { visibility: hidden }
+  body:has(.shape:not([hidden])) .library-aside { padding-bottom: var(--shape-height) }
+}
+@media (max-width: 380px) {
+  .reading-body { padding-inline: 14px }
+  .reading-title { padding-inline: 14px 8px }
+  .reading-actions { padding-inline: 9px; gap: 5px }
+  .reading-actions .btn { padding-inline: 9px; font-size: 15px }
+}

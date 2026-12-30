@@ -2,7 +2,7 @@ import { FIRST_APPS, isOwn, type App, type Offered } from '@kakite/core/apps'
 import { addressOf } from '@kakite/core/places'
 import type { KeyNow } from '@kakite/core/device'
 import { Hand, Plus, Search, X } from 'lucide-react'
-import { createContext, use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { createContext, use, useEffect, useEffectEvent, useRef, useState, type ReactNode, type KeyboardEvent as KeyPress } from 'react'
 import { exampleFor, onPaper, questionFor, usable } from '../data/app-examples.ts'
 import { nameOf, useAppPages } from '../data/apps.ts'
 import { useNote } from '../frame/note.tsx'
@@ -217,6 +217,17 @@ function roomForReply(tabs: HTMLDivElement | null) {
   }
 }
 
+function moveBetweenApps(event: KeyPress<HTMLButtonElement>) {
+  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+  const row = event.currentTarget.parentElement
+  if (!row) return
+  const buttons = Array.from(row.querySelectorAll('button'))
+  const at = buttons.findIndex(button => button === event.target)
+  if (at < 0) return
+  event.preventDefault()
+  buttons[(at + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]?.focus()
+}
+
 export function AppShelf({ apps, loading, stale, children }: { apps: App[]; loading: boolean; stale: boolean; children: ReactNode }) {
   const [search, change] = useState('')
   const [all, browse] = useState(false)
@@ -268,20 +279,13 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
             if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); if (search) change(''); else browse(false) }
           }} />
         {search && <button aria-label="Clear search" onClick={() => { change(''); field.current?.focus() }}><X size={18} aria-hidden /></button>}
-        <button aria-label="Sign an app name" disabled={active} onClick={() => sign({ typeInstead: () => field.current?.focus(), says: 'Which app?', got: name => change(name.trim().replace(/[.!?]+$/, '')) })}><Hand size={19} aria-hidden /></button>
+        <button aria-label="Sign an app name" disabled={active} onClick={() => sign({ finds: true, typeInstead: () => field.current?.focus(), says: 'Which app?', got: name => change(name.trim().replace(/[.!?]+$/, '')) })}><Hand size={19} aria-hidden /></button>
       </div>
     </div>
     {showAll ? <Directory search={query} apps={apps} /> : loading ? <Loading /> : <>
       {children}
-      <div className="app-row" role="group" aria-label={list.length ? 'Your connections' : 'Apps to connect'} onKeyDown={event => {
-        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
-        const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
-        const at = buttons.findIndex(button => button === event.target)
-        if (at < 0) return
-        event.preventDefault()
-        buttons[(at + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]?.focus()
-      }}>
-        {items.map(one => <button key={idOf(one)} ref={one === item ? pointAt : undefined} aria-pressed={one === item} onClick={() => pick(one)} aria-label={one.accounts && one.accounts.length > 1 ? one.name + ', ' + one.accounts.length + ' accounts' : undefined}><Tile item={one} /></button>)}
+      <div className="app-row" role="group" aria-label={list.length ? 'Your connections' : 'Apps to connect'}>
+        {items.map(one => <button key={idOf(one)} ref={one === item ? pointAt : undefined} onKeyDown={moveBetweenApps} aria-pressed={one === item} onClick={() => pick(one)} aria-label={one.accounts && one.accounts.length > 1 ? one.name + ', ' + one.accounts.length + ' accounts' : undefined}><Tile item={one} /></button>)}
       </div>
       {item ? <Paper item={item} actionable={!stale} beside={beside} /> :
         <p role="status" className="app-description">That connection is unavailable. Choose an app above.</p>}

@@ -37,7 +37,11 @@ function useTimer(timer: Of<'timer'>) {
 
 /** All that run, the one that ends first on top. */
 export function Timers() {
-  const { things } = useKind('timer'), now = useNow(things.length > 0)
+  const { things } = useKind('timer')
+  return <TimerList things={things} />
+}
+export function TimerList({ things }: { things: Of<'timer'>[] }) {
+  const now = useNow(things.length > 0)
   if (!things.length) return null
   return <ul className="timers">{things.toSorted((a, b) => leftOf(a.body, now) - leftOf(b.body, now)).map((one) => <Line key={one.id} timer={one} now={now} />)}</ul>
 }

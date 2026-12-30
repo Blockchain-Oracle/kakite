@@ -4,7 +4,7 @@ import { asksToShow, saidPhrase } from '@kakite/core/talk/phrases'
 import type { Talk } from '@kakite/core/talk/talk'
 import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
 import { Hand, ImagePlus } from 'lucide-react'
-import { use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useLeft } from '../data/me.ts'
 import { Reply } from '../parts/reply.tsx'
@@ -41,6 +41,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [answer, setAnswer] = useState<ReactNode>(null)
   const [words, setWords] = useState('')
   const [typing, setTyping] = useState(false)
+  const leaveAsk = (event: FocusEvent<HTMLElement>) => {
+    if (!words && !event.currentTarget.closest('form')?.contains(event.relatedTarget)) setTyping(false)
+  }
   /** `isQuiet`: somebody signs to them, and the camera only waits for their hands. Everything stands as if it wasn't there. */
   const [preview, setPreview] = useState(false)
   const [camera, setSigning] = useState<Partial<SignFor> & { byWave?: boolean; byHands?: boolean; isQuiet?: boolean }>(), signing = camera?.isQuiet ? undefined : camera
@@ -103,7 +106,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       focus()
       return
     }
-    flushSync(() => { setSigning(undefined); if (inApps) setTyping(true) })
+    flushSync(() => { setSigning(undefined); if (inApps || inLibrary) setTyping(true) })
     const sheet = document.querySelector<HTMLTextAreaElement>('.sheet-input')
     if (sheet?.checkVisibility()) sheet.focus()
     else inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus()
@@ -112,7 +115,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isForKakite = (said: string) => Boolean(inDanger(said, false)) || asksToSign(said) || saidPhrase(said) !== undefined || Boolean(asksToShow(said)) || Boolean(signs.shown && saidToSigner(said))
   const got = (said: string, signed: Signed) => {
     setSigning(undefined)
-    if (signing?.got) signing.got(said)
+    if (signing?.got && !(signing.finds && isForKakite(said))) signing.got(said)
     // In a talk: "my turn", and "what did I miss?".
     else if (talk?.asked(said)) return
     // "Keep that for when I'm out": what they've just said there.
@@ -142,7 +145,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }
 
   // The key that works everywhere. The first press starts, and the next one says "I'm done", like Enter.
-  const sign = () => { makeRoom(); setSigning({ says: talk ? ONLY_ME : asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }) }
+  const sign = () => { makeRoom(); setSigning(ask.search && !answer && !given && !selected && !talk ? ask.search : { says: talk ? ONLY_ME : asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }) }
   const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else sign() })
   useEffect(() => device().hearSign?.(() => byKey()), [])
 
@@ -170,13 +173,14 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const outlet = !camera && !talk && !given && !selected ? paper : null
   const onPaper = Boolean(outlet && viewed && answer)
   const inApps = path === '/apps' || path.startsWith('/apps/')
-  const appReply = inApps && answered
+  const inLibrary = path === '/library' || path.startsWith('/library/')
+  const appReply = inApps && answered && Boolean(viewed)
   useEffect(() => {
     if (!appReply) return
     const pane = inside.current, previous = document.activeElement
     if (!pane || pane.contains(previous)) return
-    const close = pane.querySelector<HTMLElement>('.away')
-    close?.focus({ preventScroll: true })
+    const dismiss = pane.querySelector<HTMLElement>('.away')
+    dismiss?.focus({ preventScroll: true })
     return () => {
       if (document.activeElement !== document.body && !pane.contains(document.activeElement)) return
       const back = previous instanceof HTMLElement && previous.isConnected && previous !== document.body
@@ -184,9 +188,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       back?.focus({ preventScroll: true })
     }
   }, [appReply])
-  const desk = ((inApps && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
+  const desk = (((inApps || inLibrary) && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
   return (
-    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
+    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, isForKakite, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
       <DeskTools value={{ onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
         <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       </DeskTools>
@@ -198,12 +202,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
           <div className="shape-in" ref={inside}>
             {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
             {talk && !camera && <TalkCamera talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
-            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>
-              <button type="button" className="hand" aria-label={talk ? 'Sign to me, and not to them' : 'Sign'} title={talk ? 'Sign to me, and not to them' : camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
-              <input onKeyDown={e => {
-                if (e.key === 'Escape' && inApps && !e.nativeEvent.isComposing && !answer) { e.preventDefault(); setTyping(false); setWords('') }
-              }} onBlur={() => { if (!words) setTyping(false) }} aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
-              {!given && !ask.finds && !talk && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}><Own>What shall I look at?</Own></Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
+            <form className="ask" hidden={Boolean(signing)}
+              onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>
+              <button type="button" onMouseDown={e => e.preventDefault()} onBlur={leaveAsk} className="hand" aria-label={talk ? 'Sign to me, and not to them' : 'Sign'} title={talk ? 'Sign to me, and not to them' : camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
+              <input onBlur={leaveAsk} onKeyDown={e => {
+                if (e.key === 'Escape' && (inApps || inLibrary) && !e.nativeEvent.isComposing && !answer) { e.preventDefault(); setTyping(false); setWords('') }
+              }} aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
+              {!given && !ask.finds && !talk && <button type="button" onMouseDown={e => e.preventDefault()} onBlur={leaveAsk} className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}><Own>What shall I look at?</Own></Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
               <PictureFile file={file} giveFile={showing.giveFile} />
             </form>
             {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}

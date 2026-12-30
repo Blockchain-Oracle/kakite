@@ -1,10 +1,10 @@
 // Something they asked for, from "Thinking" to done: what it's doing now, what's done, its question, and Stop. The same in the black shape and as a page of its own.
 import { asFault } from '@kakite/core/faults'
 import { asksWhere, askedNow, didOf, failedIn, fromOf, isOpen, MOST_TALKED, newestOf, originOf, saidBefore, saysFrom, undoTargets, type Exchange, type Job, type Step, type ToJobs } from '@kakite/core/jobs'
-import { Check, ChevronLeft, CircleHelp, Clock, ExternalLink, ShieldCheck, Undo2, X } from 'lucide-react'
+import { Check, CircleHelp, Hand, Trash2, Clock, ExternalLink, ShieldCheck, Undo2, X } from 'lucide-react'
 import { Fragment, lazy, Suspense, use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AnswerOnPaper } from './desk.tsx'
+import { AnswerOnPaper, useDesk } from './desk.tsx'
 import { useToJobs } from '../data/jobs.ts'
 import { answerApp, outcome, pendingIn, readFailed } from '../data/result.ts'
 import { useThings } from '../data/things.ts'
@@ -14,7 +14,7 @@ import { Copy } from '../parts/copy.tsx'
 import { detailOf, More } from '../parts/more.tsx'
 import { Look, madeIn, Thumbs } from '../parts/made.tsx'
 import { EarlierRows, Rows } from '../parts/rows.tsx'
-import { comesOn, dayOf, timeOf } from '../parts/when.ts'
+import { comesOn } from '../parts/when.ts'
 import { CONNECT } from './connect.tsx'
 import { WhereFrom } from './from.tsx'
 import { useNote } from './note.tsx'
@@ -121,7 +121,7 @@ function Presses({ job, stays, isPage }: { job: Job; isPage?: boolean; /** What 
       {showAll && <button type="button" className="dark" disabled={busy} onClick={() => void undo()}><Undo2 size={16} aria-hidden />Undo all changes</button>}
       {stands === 'done' && !next.length && Boolean(job.links?.length || job.looked?.length) && <button type="button" className="dark" disabled={busy} onClick={() => void say(MORE)}>{MORE}</button>}
       {stands === 'done' && says && !job.rows && !didOf({ steps: newestOf(job) }).length && <Copy className="dark" words={jobLine(job)} />}
-      {itsWords && <SignIt words={itsWords} isExact={needsThem(job)} />}
+      {!isPage && itsWords && <SignIt words={itsWords} isExact={needsThem(job)} />}
       {stays}
     </div>
   )
@@ -223,8 +223,14 @@ function InSight() {
   return <span ref={here} hidden />
 }
 
+function readingDate(at: string, now = new Date()) {
+  const when = new Date(at)
+  return when.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(when.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
+}
+
 /** Opened from Home or the Library. Everything they say here is for this one. */
 export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
+  const { type } = useDesk(), signWords = toSign(job)
   const { go } = useWhere(), does = useDoes(job), says = headOf(job), { asked, madeAt, stands } = job, { files } = useThings(), made = job.rows?.some(({ file }) => file) ? [] : madeIn(job, files), making = stands === 'going' ? (job.steps.findLast((step) => step.stands === 'doing')?.makes ?? 0) : 0
   const turn = turnOf(job), its = fromHere(job), [asksFrom, setAsksFrom] = useState<string>(), isAsked = asksFrom === turn || Boolean(job.opensFrom)
   // An old one isn't signed again only because they look at it. What comes while they're here is.
@@ -234,30 +240,42 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
   return (
     <>
       {itsWords && <SignsItself id={turn} words={itsWords} isExact={needsThem(job)} />}
-      <header className="head"><Go className="back" to={[from]}><ChevronLeft size={20} aria-hidden />{from === 'home' ? 'Home' : 'Library'}</Go></header>
-      <article className="letter talked" data-lit={stands === 'asking' ? '' : undefined}>
-        <h1 dir="auto">{asked}</h1>
-        <p className="soft">{dayOf(madeAt)} at {timeOf(madeAt)}</p>
-        <Before job={job} asked={asked}>
-          <Steps isPage earlier job={job} undo={does.busy ? undefined : (step) => void does.undo(step)} />
-        </Before>
-        <div className="says-so job">
-          {saidBefore(job).length > 0 && <InSight key={`${turn} ${stands} ${says}`} />}
-          <div role="status">{says && <p><b>{says}</b></p>}<Steps isPage job={job} undo={does.busy ? undefined : (step) => void does.undo(step)} /><Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />{job.question?.more && <More more={job.question.more} />}</div>
-          <WhereFrom key={`${turn} ${isAsked}`} from={its} asked={askedNow(job)} says={job.says} isAsked={isAsked} busy={does.busy} ask={(words) => void does.say(words)} />
-          <Presses isPage job={job} stays={!isOpen(job) && <button type="button" className="dark" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`) }}>Delete</button>} />
+      <section className="reading-paper" data-from={from}>
+        <header className="reading-title">
+          <span className="mark asked-mark"><Hand size={22} aria-hidden /></span>
+          <span>You asked<time dateTime={madeAt}>{readingDate(madeAt)}</time></span>
+          <Go to={[from]} replace className="reading-close">{from === 'home' ? 'Home' : 'Close'}</Go>
+        </header>
+        <div className="reading-body">
+          <article className="talked" data-lit={stands === 'asking' ? '' : undefined}>
+            <h1 dir="auto">{asked}</h1>
+            <Before job={job} asked={asked}>
+              <Steps isPage earlier job={job} undo={does.busy ? undefined : (step) => void does.undo(step)} />
+            </Before>
+            <div className="says-so job">
+              {saidBefore(job).length > 0 && <InSight key={`${turn} ${stands} ${says}`} />}
+              <div role="status">{says && <p><b>{says}</b></p>}<Steps isPage job={job} undo={does.busy ? undefined : (step) => void does.undo(step)} /><Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />{job.question?.more && <More more={job.question.more} />}</div>
+              <WhereFrom key={`${turn} ${isAsked}`} from={its} asked={askedNow(job)} says={job.says} isAsked={isAsked} busy={does.busy} ask={(words) => void does.say(words)} />
+              <Presses isPage job={job} />
+            </div>
+            <ThePart job={job} />
+          </article>
+          {(made.length > 0 || making > 0) && (
+            <section className="which made-here">
+              {making > 0 && <p className="soft">You can go and do something else.</p>}
+              <ol>
+                {made.map((file) => <li key={file.id}><Go to={['library', file.id]}><Look file={file} /><b>{file.number ?? file.name}</b></Go></li>)}
+                {Array.from({ length: making }, (_, i) => <li key={i}><span className="soon">{i === 0 && <span className="spinner" aria-hidden />}</span></li>)}
+              </ol>
+            </section>
+          )}
         </div>
-        <ThePart job={job} />
-      </article>
-      {(made.length > 0 || making > 0) && (
-        <section className="which made-here">
-          {making > 0 && <p className="soft">You can go and do something else.</p>}
-          <ol>
-            {made.map((file) => <li key={file.id}><Go to={['library', file.id]}><Look file={file} /><b>{file.number ?? file.name}</b></Go></li>)}
-            {Array.from({ length: making }, (_, i) => <li key={i}><span className="soon">{i === 0 && <span className="spinner" aria-hidden />}</span></li>)}
-          </ol>
-        </section>
-      )}
+        <footer className="reading-actions">
+          <button type="button" className="btn" onClick={type}>Ask on</button>
+          {signWords && <SignIt isOnPage words={signWords} isExact={needsThem(job)} />}
+          {!isOpen(job) && <button type="button" className="remove-saved" aria-label="Delete" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`, true) }}><Trash2 size={20} aria-hidden /></button>}
+        </footer>
+      </section>
     </>
   )
 }

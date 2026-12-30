@@ -40,7 +40,7 @@
    the one shared draft and its normal submit and signing controls. */
 .sheet-compose { flex: 1; display: flex; flex-direction: column; gap: inherit }
 .paper-answer:empty { display: none }
-.paper-answer {
+:is(.paper-answer,.reading-paper,.library-other) {
   --on-black: var(--ink); --quiet: var(--soft); --key: var(--fill); --key-hover: var(--line);
   --black: var(--card); --raised: var(--fill); --lit: var(--ink); --on-lit: var(--card)
 }
@@ -50,8 +50,8 @@
 .paper-answer .reply.job .away { right: -9px; top: -9px }
 .paper-answer .reply.job .asked { font: 400 20px/1.3 var(--yours); min-height: 26px }
 .paper-answer .reply.job header + p:not(.from) { margin-top: 12px; font: 620 clamp(27px, 4.55cqw, 36px)/1.12 var(--says); letter-spacing: -.028em; text-wrap: balance }
-.paper-answer .dark { background: var(--fill); color: var(--ink) }
-.paper-answer .dark.white { background: var(--btn); color: var(--on-btn) }
+:is(.paper-answer,.reading-paper,.library-other) .dark { background: var(--fill); color: var(--ink) }
+:is(.paper-answer,.reading-paper,.library-other) .dark.white { background: var(--btn); color: var(--on-btn) }
 .paper-answer .rows .face { width: 48px; height: 48px }
 .paper-answer .rows .card-recipient .app-small { width: 23px; height: 23px }
 .paper-answer:not(:empty) + form { gap: 14px; border-top: 1px solid var(--line); padding-top: 16px }
