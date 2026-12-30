@@ -15,7 +15,7 @@ import { useUnfinished } from '../data/unfinished.ts'
 import { useThings } from '../data/things.ts'
 import { AboutWords, useAbout } from './about.tsx'
 import { CONNECT } from './connect.tsx'
-import { DeskTools } from './desk.tsx'
+import { AnswerOnPaper, DeskTools } from './desk.tsx'
 import { Beside } from './beside.tsx'
 import { Names } from './answers.tsx'
 import { useKeep, WHAT_TO_SAY } from './keep.tsx'
@@ -165,17 +165,20 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isOnlyThat = Boolean(given ?? selected) && !answer && !signing
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
+  const [paper, setPaper] = useState<HTMLDivElement | null>(null)
+  const outlet = !camera && !talk && !given && !selected ? paper : null
+  const onPaper = Boolean(outlet && viewed && answer)
   const inApps = path === '/apps' || path.startsWith('/apps/')
   const desk = ((inApps && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
   return (
     <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
-      <DeskTools value={{ endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
+      <DeskTools value={{ onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
         <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       </DeskTools>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
       <Beside inFront={viewed} isListed={path === '/home' || path === '/'} look={(job) => { setSigning(undefined); showJob(job) }} />
-      <aside ref={shape} hidden={desk} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
+      <aside ref={shape} hidden={desk || (onPaper && !signs.shown)} data-on-paper={onPaper || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
@@ -190,7 +193,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
             </form>
             {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
             {canAnswer && <div className="asks"><button type="button" className="dark" onClick={() => void offer()}>{WHAT_TO_SAY}</button></div>}
-            <div role="status" hidden={Boolean(signing)}>{answer}</div>
+            <div role="status" hidden={Boolean(signing)}><AnswerOnPaper value={outlet}>{answer}</AnswerOnPaper></div>
           </div>
         </div>
       </aside>

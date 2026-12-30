@@ -37,7 +37,7 @@ export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
 
 function All() {
   const { keep } = useShape()
-  const { active } = useDesk()
+  const { active, onPaper } = useDesk()
   const { things: all, cards, jobs: asked, files, loading, fault, stale, retry, returning } = useThings()
   const films = useFilms()
   const notes = all.filter(isKind('note')), drafts = notes.filter(isDraft), things = notes.filter((note) => !isDraft(note))
@@ -55,7 +55,7 @@ function All() {
     ...asking.map(job => <JobLine key={job.id} job={job} in="home" />),
     ...films.map(film => <WaitingFilm key={film.id} film={film} keep={keep} />),
   ]
-  const work = [...going.map(job => <JobLine key={job.id} job={job} in="home" />), ...lately.map(item => item.line)]
+  const work = [...going.filter(job => job.id !== onPaper).map(job => <JobLine key={job.id} job={job} in="home" />), ...lately.map(item => item.line)]
   const room = LATELY - Number(Boolean(count))
   const firstDay = !returning && !count && !work.length && !asked.length && !all.length && !files.length
   const need = count === groups.length ? 'your yes' : 'you'

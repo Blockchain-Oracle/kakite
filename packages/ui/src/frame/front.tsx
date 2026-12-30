@@ -2,7 +2,7 @@
 // The same in the black shape and in the one over the Mac's screen, so a signed yes is read twice in both.
 import { couldBeSend, saidToCard } from '@kakite/core/cards'
 import { asFault, type Fault } from '@kakite/core/faults'
-import { asksWhere, askedNow, canUndo, fromOf, isOpen, MOST_TOLD, saidBefore, saidToJob, saysYes, type Job } from '@kakite/core/jobs'
+import { asksWhere, askedNow, canUndo, fromOf, isOpen, MOST_TOLD, saidBefore, saidToJob, saysYes, undoTargets, type Job, type ToJobs } from '@kakite/core/jobs'
 import { agrees } from '@kakite/core/signing/agree'
 import { newNote } from '@kakite/core/things'
 import { STILL_THE_LAST_MS } from '@kakite/core/writing'
@@ -98,12 +98,18 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
     // What it's from is known here already. While it asks them something, that's a question back.
     if (job && !isOpen(job) && asksWhere(words) && fromOf(job, saidBefore(job))) { showJob(job.id, true); return true }
     if (!job || !(what === 'stop' ? isOpen(job) : what === 'undo' ? canUndo(job) : talks || job.stands === 'asking')) return false
+    const targets = what === 'undo' ? undoTargets(job) : []
+    if (what === 'undo' && (isOpen(job) || targets.length !== 1)) {
+      tell({ words: isOpen(job) ? 'Stop this request first.' : targets.length ? 'Choose Undo beside the change you mean.' : 'There’s nothing to undo in this answer.' })
+      return true
+    }
+    const command: ToJobs | undefined = what === 'undo' ? { do: what, id: job.id, step: targets[0]!.id } : what ? { do: what, id: job.id } : undefined
     const saw = seen(toSign(job))
     /** `isSure`: read twice, or typed. Everything else they signed is remembered as read once. */
     const answer = (its: string, isSure = !signed) => {
       if (!what && !isSure && signed) filmed(job.id, words, signed)
       const as = crypto.randomUUID(), go = () => {
-        void toJobs(client, what ? { do: what, id: job.id } : { do: 'say', id: job.id, words: its, as, ...(!isSure && { signed: true }), ...(saw !== undefined && { seen: saw }) }).catch((error) => { const fault = asFault(error); if (what) tell({ words: fault.says }); else notThere(its, fault, go) })
+        void toJobs(client, command ?? { do: 'say', id: job.id, words: its, as, ...(!isSure && { signed: true }), ...(saw !== undefined && { seen: saw }) }).catch((error) => { const fault = asFault(error); if (what) tell({ words: fault.says }); else notThere(its, fault, go) })
         if (front.current?.job !== job.id) showJob(job.id); else say(null)
       }
       go()

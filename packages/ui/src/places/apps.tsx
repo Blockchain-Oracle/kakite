@@ -20,7 +20,7 @@ import { Task } from '../parts/task.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { Accounts, AppWorkspace, groupOf } from './app-panel.tsx'
 import { AppRules } from './app-rules.tsx'
-import { AppShelf, TryExample } from './directory.tsx'
+import { AppExamples, AppShelf, TryExample } from './directory.tsx'
 import { AppBack } from './app-back.tsx'
 
 export function Apps() {
@@ -28,9 +28,9 @@ export function Apps() {
   if (what === 'back') return <AppBack />
   const close = () => go('/apps', true), one = apps.find(({ id }) => id === what)
   if (!one && what && what !== CONNECT) return <><Back />{loading ? <Loading /> : <Empty title="This app isn’t connected any more." />}</>
-  return <><AppWorkspace name={one?.name} close={close} detail={one && <One key={one.id} app={one} section={app} close={close} />}>
+  return <><AppExamples><AppWorkspace name={one?.name} close={close} detail={one && <One key={one.id} app={one} section={app} close={close} />}>
     <All apps={apps} />
-  </AppWorkspace>{what === CONNECT && app && (app === BY_ADDRESS ? <AddOne close={close} /> : <Connect key={app} app={app} close={close} />)}</>
+  </AppWorkspace></AppExamples>{what === CONNECT && app && (app === BY_ADDRESS ? <AddOne close={close} /> : <Connect key={app} app={app} close={close} />)}</>
 }
 
 const Back = () => <header className="head"><Go className="back" to={['apps']}><ChevronLeft size={20} aria-hidden />Apps</Go></header>
@@ -95,14 +95,14 @@ const pages = new Map([
   ['outlook', 'https://outlook.live.com/'], ['trello', 'https://trello.com/'], ['dropbox', 'https://www.dropbox.com/'],
 ])
 
-function Activity({ app, close }: { app: App; close: () => void }) {
+function Activity({ app }: { app: App }) {
   const { jobs, stale } = useThings(), example = exampleFor(app, useWays().apps)
   const activity = jobs.flatMap(job => didOf(job)
     .filter(step => step.at === app.id && (step.stands === 'done' || step.stands === 'undone'))
     .toReversed().map(step => ({ step, job: job.id, when: job.stoodAt })))
     .toSorted((a, b) => Date.parse(b.when) - Date.parse(a.when))
   if (!activity.length) return <div className="app-first"><p>Nothing yet.</p>
-    {example && <><p>You could sign</p><blockquote>{example}</blockquote><TryExample app={app} disabled={stale} before={close} /></>}
+    {example && <><p>You could sign</p><blockquote>{example}</blockquote><TryExample app={app} disabled={stale} /></>}
   </div>
   return <>
     <ol className="app-log">{activity.slice(0, MOST_DID).map(({ step, job, when }) => <li key={job + step.id}>
@@ -143,7 +143,7 @@ function One({ app, section, close }: { app: App; section: string | undefined; c
         {(stands !== 'works' || needsThem(app)) && (
           <div className="says-so"><p><b>{under(app)}.</b> {stands === 'off' ? 'What you allowed there is still here.' : usable(app) ? 'You can still use it until then.' : 'Until you sign in again, I can’t do anything there.'}</p><div className="gap">{own ? <button type="button" className="dark white" disabled={busy} onClick={() => void goes()}>Sign in again</button> : <Go className="dark white" to={['apps', ...again(app)]}>{stands === 'off' ? 'Connect it again' : 'Sign in again'}</Go>}</div></div>
         )}
-        {history ? <Activity app={app} close={close} /> : <>
+        {history ? <Activity app={app} /> : <>
           <AppRules app={app} />
           {own && <p className="tip">Nobody has checked this app. I ask before each change.</p>}
           {does && does.length > 0 && <ItCan does={does} trust={(on, which) => act({ do: 'trust', id, on, prints: which.map(({ print }) => print) })} />}

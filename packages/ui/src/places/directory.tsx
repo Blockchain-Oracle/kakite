@@ -2,9 +2,11 @@ import { FIRST_APPS, isOwn, type App, type Offered } from '@kakite/core/apps'
 import { addressOf } from '@kakite/core/places'
 import type { KeyNow } from '@kakite/core/device'
 import { Hand, Plus, Search, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { exampleFor, onPaper, questionFor, usable } from '../data/app-examples.ts'
 import { nameOf, useAppPages } from '../data/apps.ts'
+import { useNote } from '../frame/note.tsx'
+import { useThings } from '../data/things.ts'
 import { useWays } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { BY_ADDRESS, CONNECT } from '../frame/connect.tsx'
@@ -105,20 +107,47 @@ function Shortcut({ canTry }: { canTry: boolean }) {
   </>
 }
 
-export function TryExample({ app, disabled, before }: { app: App; disabled: boolean; before?: () => void }) {
-  const { clear, active, endPreview } = useDesk()
-  const blocked = disabled || (active && !endPreview)
-  const { keep } = useShape()
-  const example = exampleFor(app, useWays().apps)
-  if (!example) return null
-  const run = () => {
-    if (blocked || !usable(app)) return
+const TryFrom = createContext<((app: App) => void) | null>(null)
+
+// A fast answer can arrive before a panel closes. Start it on the shelf,
+// where it will be read. A queued click pins the original account version.
+export function AppExamples({ children }: { children: ReactNode }) {
+  const { inside: [panel], go } = useWhere()
+  const { apps, stale, fault } = useThings()
+  const { active, endPreview, clear } = useDesk()
+  const { keep } = useShape(), defaults = useWays().apps, tell = useNote()
+  const queued = useRef<{ id: string; n: number; panel: string }>(null)
+  const run = ({ id, n }: Pick<App, 'id' | 'n'>) => {
+    const app = apps.find(item => item.id === id && item.n === n)
+    const words = app && exampleFor(app, defaults)
+    if (!words || fault || stale || (active && !endPreview)) {
+      tell({ words: 'Check the connection and try again.' })
+      return
+    }
     endPreview?.()
-    before?.()
     clear()
-    void keep(example, { typed: true, example: { id: app.id, n: app.n } })
+    void keep(words, { typed: true, example: { id, n } })
   }
-  return <button className="do" onClick={run} disabled={blocked}>Try it</button>
+  const afterClose = useEffectEvent(run)
+  useEffect(() => {
+    const pending = queued.current
+    if (!pending || pending.panel === panel) return
+    queued.current = null
+    if (!panel) afterClose(pending)
+  }, [panel])
+  const choose = (app: App) => {
+    if (!panel) return run(app)
+    queued.current = { id: app.id, n: app.n, panel }
+    go('/apps', true)
+  }
+  return <TryFrom value={choose}>{children}</TryFrom>
+}
+
+export function TryExample({ app, disabled }: { app: App; disabled: boolean }) {
+  const { active, endPreview } = useDesk()
+  const choose = use(TryFrom)
+  if (!exampleFor(app, useWays().apps) || !choose) return null
+  return <button className="do" onClick={() => choose(app)} disabled={disabled || (active && !endPreview)}>Try it</button>
 }
 
 function Paper({ item, actionable, beside }: { item: Item; actionable: boolean; beside: boolean }) {
@@ -129,8 +158,8 @@ function Paper({ item, actionable, beside }: { item: Item; actionable: boolean; 
     <div key={idOf(item)} className="app-topic">
       <p>{example ? onPaper(app, example) : name}</p>
       {connected ? <div className="app-try">
-        <Shortcut canTry={!!example} />
-        <TryExample app={connected} disabled={!actionable} />
+        <Shortcut canTry={!!example && !beside} />
+        {!beside && <TryExample app={connected} disabled={!actionable} />}
       </div> : <div className="app-try">
         <Go className="do" to={['apps', CONNECT, app]}>Connect {name}</Go>
       </div>}
@@ -166,6 +195,7 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
   const [search, change] = useState('')
   const [all, browse] = useState(false)
   const [id, choose] = useState<string>()
+  const [preview, suggest] = useState<string>()
   const query = search.trim().toLowerCase()
   const showAll = all || Boolean(query)
   const { inside: [open, section], go } = useWhere()
@@ -180,16 +210,21 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
   // Closing the panel keeps the exact selection on the paper, including
   // switches made in the account dropdown or via browser navigation.
   if (beside && id !== open) choose(open)
-  const chosen = beside ? open : id
+  const firstConnection = groups.values().next().value?.[0]
+  if (!loading && !beside && !id && firstConnection) choose(firstConnection.id)
+  const chosen = beside ? open : id ?? (firstConnection ? firstConnection.id : preview)
   const list = [...groups.values()].map(accounts => {
     const current = accounts.find(app => app.id === chosen) ?? accounts[0]!
     return { ...linked(current), accounts }
   })
   const items: Item[] = list.length ? list : first
-  const item = items.find(one => idOf(one) === chosen) ?? items[0]!
+  // Initial entry can suggest a connection. Losing the selected account
+  // cannot select a different one, even another account of the same app.
+  const item = chosen ? items.find(one => idOf(one) === chosen && (!id || one.connected)) : items[0]
   const pick = (one: Item) => {
-    choose(idOf(one))
-    if (one.connected) go(addressOf('apps', one.connected.id, beside && section === 'permissions' ? 'permissions' : 'history'), beside)
+    choose(one.connected?.id)
+    if (!one.connected) suggest(one.app)
+    else go(addressOf('apps', one.connected.id, beside && section === 'permissions' ? 'permissions' : 'history'), beside)
   }
   const more = inOrder.filter(candidate => !items.some(one => candidate.app === one.app)).slice(0, moreCount)
   const field = useRef<HTMLInputElement>(null)
@@ -215,7 +250,8 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
       <div className="app-row" role="group" aria-label={list.length ? 'Your connections' : 'Apps to connect'}>
         {items.map(one => <button key={idOf(one)} ref={one === item ? pointAt : undefined} aria-pressed={one === item} onClick={() => pick(one)} aria-label={one.accounts && one.accounts.length > 1 ? one.name + ', ' + one.accounts.length + ' accounts' : undefined}><Tile item={one} /></button>)}
       </div>
-      <Paper item={item} actionable={!stale} beside={beside} />
+      {item ? <Paper item={item} actionable={!stale} beside={beside} /> :
+        <p role="status" className="app-description">That connection is unavailable. Choose an app above.</p>}
       <div className="more-apps"><h2>{list.length ? 'Connect more' : 'Or one of these'}</h2><button onClick={() => switchTo(true)}>All apps</button></div>
       <Tiles choices={more} />
       {device().app === 'web' && <p className="app-description">For WhatsApp and Messages, I write it and you paste it there.</p>}

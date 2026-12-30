@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { exampleFor, inCamera } from '../data/app-examples.ts'
+import { cameraHints } from '../data/app-examples.ts'
 import { useThings } from '../data/things.ts'
 import { useLook } from '../data/look.ts'
 import { useWays } from '../data/me.ts'
-import { AppMark } from '../parts/app-mark.tsx'
+import { AppSentence } from '../parts/app-mark.tsx'
 import { suggestionsAllowed } from '../data/local.ts'
 
 const dwellMs = 4400
@@ -13,13 +13,13 @@ export function AppIdeas({ paused, children }: { paused: boolean; children: (ide
   const { apps, stale, fault } = useThings()
   const defaults = useWays().apps
   const [frozen, freeze] = useState<string[]>()
-  const order = frozen ?? [...new Set(apps.map(app => app.app))]
+  const available = cameraHints(stale || fault ? [] : apps, defaults)
+  const order = frozen ?? [...available.keys()]
   if (!frozen && !stale && !fault && order.length) freeze(order)
   const [index, move] = useState(0)
-  const available = stale || fault ? [] : apps.filter(app => exampleFor(app, defaults))
-  const at = order.findIndex((slug, i) => i >= index && available.some(app => app.app === slug))
-  const app = available.find(item => item.app === order[at])
-  const more = at >= 0 && order.slice(at + 1).some(slug => available.some(item => item.app === slug))
+  const at = order.findIndex((key, i) => i >= index && available.has(key))
+  const key = order[at], idea = key && available.get(key)
+  const more = at >= 0 && order.slice(at + 1).some(next => available.has(next))
   const [systemStill, reduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const still = useLook().still || systemStill
   useEffect(() => {
@@ -39,11 +39,6 @@ export function AppIdeas({ paused, children }: { paused: boolean; children: (ide
     document.addEventListener('visibilitychange', wait)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wait) }
   }, [at, more, paused, still])
-  if (!app || !suggestionsAllowed()) return children()
-  const question = inCamera(app.app, exampleFor(app, defaults)!)
-  const start = question.toLowerCase().indexOf(app.name.toLowerCase())
-  const end = start < 0 ? 0 : start + app.name.length
-  return children(<span key={app.id} className="app-idea" aria-live="off">
-    {question.slice(0, Math.max(0, start))}<span className="idea-name"><AppMark small app={app.app} name={app.name} />{start >= 0 && question.slice(start, end)}</span>{question.slice(end)}
-  </span>)
+  if (!idea || !suggestionsAllowed()) return children()
+  return children(<span key={key} className="app-idea" aria-live="off"><AppSentence parts={idea} /></span>)
 }

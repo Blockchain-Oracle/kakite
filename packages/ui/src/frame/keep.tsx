@@ -12,7 +12,7 @@ import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { thingsNow, useSave } from '../data/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { useEnter } from './enter.tsx'
@@ -67,7 +67,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
   const answered = useRef<{ at: string; of: string; asked: string; said: string }>(undefined)
   /** A few answers they're picking from. They stay while they sign "the second one". */
   const offers = useRef<{ got: Answers; at: string; asked: ToAnswer | undefined; /** The letter that has one of them now. */ was?: Change }>(undefined)
-  useEffect(() => { here.current = path }, [path])
+  useLayoutEffect(() => { here.current = path }, [path])
   // No work that settles after sign-out may speak to the next person.
   const active = useRef(true)
   useLayoutEffect(() => {
@@ -215,7 +215,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       looking(mine)
       try {
         const id = await begin(client, words, { example })
-        if (!active.current || turn.current !== mine || !isWanted()) return
+        if (!active.current || turn.current !== mine || !isWanted() || here.current !== path) return
         toFront.putJob(id)
         toFront.showJob(id)
       } catch (error) {

@@ -52,16 +52,22 @@ export function Kept(props: Props) {
   const { data: me } = useMe(), isGuest = Boolean(person?.guest && me?.person?.guest), left = isGuest ? FREE_BEFORE_SIGN_IN - person!.worked : 0
   const [asks, setAsks] = useState(() => Boolean(signed) && asksHand())
   const is = made?.written?.is, isAbout = made && isAboutPicture(made, hadPicture), toSignIn = <button type="button" className="link" onClick={enter}>Sign in</button>
-  return (
+  const after = (
     <>
-      {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
-      {made && (made.job ? <JobIn id={made.job} done={done} /> : made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.note.kind === 'phrase' ? <KeptPhrase made={made} signed={note.words} done={done} /> : made.notBegun ? <NotBegun why={made.why!} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
       {made && asks && <WhichHand done={() => setAsks(false)} />}
       {isGuest && made && !asks && (isAbout ? left <= 1 : left > 0) && (
         <div className="reply after">
           <p className="fine">{left === 1 ? (isAbout ? 'One more, and then sign in to go on.' : 'One more, and then sign in to keep them.') : <>{toSignIn} {isAbout ? 'to go on.' : 'to keep it on every device.'}</>}</p>
         </div>
       )}
+    </>
+  )
+  if (made?.job) return <JobIn id={made.job} done={done}>{after}</JobIn>
+  return (
+    <>
+      {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
+      {made && (made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.note.kind === 'phrase' ? <KeptPhrase made={made} signed={note.words} done={done} /> : made.notBegun ? <NotBegun why={made.why!} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
+      {after}
     </>
   )
 }

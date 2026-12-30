@@ -1,5 +1,6 @@
 import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, MessageSquareText, Send, Signature, StickyNote, Timer, Undo2, Users, Zap } from 'lucide-react'
-import { didOf, failedIn, type Job } from '@kakite/core/jobs'
+import { outcome } from '../data/result.ts'
+import type { Job } from '@kakite/core/jobs'
 import { FAULTS } from '@kakite/core/faults'
 import { beganWith, longIn } from '@kakite/core/talk/kept'
 import type { Body, Kind } from '@kakite/core/things'
@@ -71,7 +72,8 @@ export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home'
 
 /** Something they asked for: how it goes, or what came of it. */
 export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }) {
-  const isUndone = didOf(job).length > 0 && didOf(job).every(({ stands }) => stands === 'undone'), Mark = isUndone ? Undo2 : waitsForYes(job) || goesOnLater(job) ? Clock : job.stands !== 'done' ? Zap : failedIn(job).length ? CircleAlert : Check
+  const { failed, waiting, undone } = outcome(job)
+  const Mark = failed ? CircleAlert : waiting || waitsForYes(job) || goesOnLater(job) ? Clock : job.stands !== 'done' ? Zap : undone ? Undo2 : Check
   return (
     <Go className="item" to={[place, job.id]}>
       <span className="mark">{job.stands === 'going' ? <span className="spinner" aria-hidden /> : <Mark size={21} aria-hidden />}</span>

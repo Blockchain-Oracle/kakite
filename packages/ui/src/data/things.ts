@@ -1,12 +1,13 @@
 // Everything a person made: what the server has, with what's still waiting to be sent laid over it.
 import { asFault, Fault, type FaultCode } from '@kakite/core/faults'
-import type { App } from '@kakite/core/apps'
+import { isOwn, type App } from '@kakite/core/apps'
 import type { MadeFile } from '@kakite/core/files'
-import { isGoing, type Card, type ToCards } from '@kakite/core/cards'
+import { isGoing, isWaiting, type Card, type ToCards } from '@kakite/core/cards'
 import { isOpen, isWorking, type Job, type Step } from '@kakite/core/jobs'
 import type { Me, Person } from '@kakite/core/me'
 import { MOST_CHANGES_AT_ONCE, type Body, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
 import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { usable } from './app-examples.ts'
 import { ask } from './ask.ts'
 import { askAgain, ME, personNow, somebody, THINGS, useMe } from './me.ts'
 import { device } from './this-device.ts'
@@ -70,8 +71,14 @@ export function useThings() {
   const person = me.data?.person?.id
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
+  const cards = cardsIn(kept.data, !me.error && !kept.error)
+  const jobs = jobsIn(kept.data, cards)
+  const jobOf = (id: string | undefined) => {
+    const is = id && (kept.data?.jobs?.[id]?.movedTo ?? id)
+    return is ? jobs.find(job => job.id === is) : undefined
+  }
 
-  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), jobOf: jobOf(kept.data), apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
+  return { things: laidOver(kept.data, waits), cards, jobs, jobOf, apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
     fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
     returning: (kept.data?.n ?? 0) > 0,
     stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
@@ -81,20 +88,41 @@ export function useThings() {
     } }
 }
 
-const cardsIn = (kept: Kept | undefined) => Object.values(kept?.cards ?? {}).filter(({ stands }) => stands !== 'gone').toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
+// A pending approval must point at the exact connected account. Keep
+// delivered receipts unchanged even when that connection is later removed.
+function cardMark(card: MyCard, kept: Kept | undefined, fresh: boolean): MyCard {
+  if (!card.logo || (!isWaiting(card) && !isGoing(card))) return card
+  const job = card.group && kept?.jobs?.[card.group]
+  const id = job && !job.gone && job.steps.find(step => step.card === card.id)?.at
+  const app = id && kept?.apps?.[id]
+  if (fresh && app && !app.gone && !isOwn(app) && app.app === card.logo && usable(app)) return card
+  const { logo: _, ...rest } = card
+  return rest
+}
+const cardsIn = (kept: Kept | undefined, fresh: boolean) => Object.values(kept?.cards ?? {}).filter(({ stands }) => stands !== 'gone').map(card => cardMark(card, kept, fresh)).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
 const OF_CARDS: Partial<Record<MyCard['stands'], Step['stands']>> = { counting: 'doing', sending: 'doing', sent: 'done', 'not-sent': 'no', unsure: 'unsure', left: 'unsure' }
-/** A step that became a card stands how the card stands. One they threw away isn't a step any more. */
-const withCards = (job: Job, cards: Record<string, MyCard>): Job => ({ ...job, steps: job.steps.flatMap((step) => {
-  const card = step.card ? cards[step.card] : undefined
-  return step.stands !== 'waits' || !card ? [step] : card.stands === 'gone' ? [] : [{ ...step, stands: OF_CARDS[card.stands] ?? 'waits', ...(card.link && { link: card.link }) }]
-}) })
+// Project the same card onto the step without shifting the boundary of
+// the next question when someone discards an earlier approval.
+function withCards(job: Job, cards: Map<string, MyCard>, kept: Kept): Job {
+  return { ...job, steps: job.steps.map(step => {
+    if (!step.card || step.stands !== 'waits') return step
+    if (kept.cards?.[step.card]?.stands === 'gone') return { ...step, stands: 'no', dropped: true }
+    const card = cards.get(step.card)
+    const { logo: _, ...base } = step
+    if (!card) return base
+    return { ...base, stands: OF_CARDS[card.stands] ?? 'waits', ...(card.logo && { logo: card.logo }), ...(card.link && { link: card.link }) }
+  }) }
+}
 /** Those they began to connect aren't there yet. */
 const appsIn = (kept: Kept | undefined) => Object.values(kept?.apps ?? {}).filter(({ gone, stands }) => !gone && stands !== 'coming').toSorted((a, b) => a.name.localeCompare(b.name) || (a.who ?? '').localeCompare(b.who ?? ''))
 /** All there are, also the versions before and what they didn't pick. `shownOf` says which of them stand in a list. */
 const filesIn = (kept: Kept | undefined) => Object.values(kept?.files ?? {}).filter(({ gone }) => !gone).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || a.id.localeCompare(b.id))
-const jobsIn = (kept: Kept | undefined) => Object.values(kept?.jobs ?? {}).filter(({ gone }) => !gone).map((job) => withCards(job, kept?.cards ?? {})).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
-/** By its name, also when what they said turned out to be for another one. Then that's the one to look at. */
-const jobOf = (kept: Kept | undefined) => (id: string | undefined) => { const is = id && (kept?.jobs?.[id]?.movedTo ?? id); return is ? jobsIn(kept).find((job) => job.id === is) : undefined }
+function jobsIn(kept: Kept | undefined, cards: MyCard[]) {
+  if (!kept?.jobs) return []
+  const byId = new Map(cards.map(card => [card.id, card]))
+  return Object.values(kept.jobs).filter(job => !job.gone)
+    .map(job => withCards(job, byId, kept)).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
+}
 /** One of them as it is now, also when it went somewhere else. */
 const jobsNow = (client: QueryClient) => { const person = client.getQueryData<Me>(ME)?.person?.id; return person ? client.getQueryData<Kept>(keyOf(person))?.jobs : undefined }
 export const openNow = (client: QueryClient): Job[] => Object.values(jobsNow(client) ?? {}).filter((job) => !job.gone && isOpen(job))

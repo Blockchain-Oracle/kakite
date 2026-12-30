@@ -1,21 +1,43 @@
-// A few things under an answer, to pick from: who still waits, what was attached, when they're free. "The second one" is about these.
+// A numbered row in a current answer can be chosen. An older exchange
+// keeps the same evidence but must never send a choice to a newer question.
 import type { MadeFile } from '@kakite/core/files'
-import type { Job } from '@kakite/core/jobs'
+import { originOf, type Choice, type Exchange, type Job, type Looked } from '@kakite/core/jobs'
 import { ExternalLink } from 'lucide-react'
 import { Fragment } from 'react'
 import { Go } from '../frame/where.tsx'
-import { AppMark } from './app-mark.tsx'
-import { Face } from './face.tsx'
+import { AppMark, PersonMark } from './app-mark.tsx'
 import { Look } from './made.tsx'
 
-export function Rows({ job: { rows = [], others }, files, busy, say }: { job: Job; files: MadeFile[]; busy: boolean; /** Pressing one is the same as signing it. */ say: (words: string) => void }) {
+function Contents({ row, sources, number, file }: {
+  row: Choice; sources: Looked[] | undefined; number: number; file?: MadeFile | undefined
+}) {
+  const { who, what, when, site } = row
+  const source = originOf(row, sources)
+  const { app, logo, account } = source ?? {}
+  const under = [who, app, account, when, site].filter((one) => one !== undefined)
+  const mark = file ? <span className="mark thumb"><Look file={file} /></span>
+    : who ? <PersonMark name={who} logo={logo} />
+    : app ? <AppMark app={logo} name={app} /> : <span className="mark">{number}</span>
+  return <>{mark}<span><b dir="auto">{what}</b>{under.length > 0 &&
+    <small>{under.map((one, k) => <Fragment key={k}>{k > 0 && ', '}<bdi>{one}</bdi></Fragment>)}</small>}
+  </span></>
+}
+
+export function EarlierRows({ exchange }: { exchange: Exchange }) {
+  if (!exchange.rows?.length) return null
+  return <ol className="rows earlier">{exchange.rows.map((row, i) =>
+    <li key={i}><Contents row={row} sources={exchange.looked} number={i + 1} /></li>
+  )}</ol>
+}
+
+export function Rows({ job: { rows = [], others, looked }, files, busy, say }: { job: Job; files: MadeFile[]; busy: boolean; /** Pressing one is the same as signing it. */ say: (words: string) => void }) {
   if (!rows.length) return null
   return (
     <ol className="rows">
-      {rows.map(({ what, who, when, app, logo, link, site, file: id }, i) => {
-        const file = files.find((one) => one.id === id), under = [who, app, when, site].filter((one) => one !== undefined)
-        const mark = file ? <span className="mark thumb"><Look file={file} /></span> : who ? <Face name={who} /> : app ? <AppMark app={logo} name={app} /> : <span className="mark">{i + 1}</span>
-        const its = <>{mark}<span><b dir="auto">{what}</b>{under.length > 0 && <small>{under.map((one, k) => <Fragment key={one}>{k > 0 && ', '}<bdi>{one}</bdi></Fragment>)}</small>}</span></>
+      {rows.map((row, i) => {
+        const { what, link } = row
+        const file = files.find(one => one.id === row.file)
+        const its = <Contents row={row} sources={looked} number={i + 1} file={file} />
         return (
           <li key={`${i} ${what}`}>
             {file ? <Go to={['library', file.id]}>{its}</Go> : <button type="button" disabled={busy} onClick={() => say(`Number ${i + 1}`)}>{its}</button>}

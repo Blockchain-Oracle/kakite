@@ -35,6 +35,8 @@ function Session({ children }: { children: ReactNode }) {
   return <DraftContext value={{ value, change, take }}>{children}</DraftContext>
 }
 
-type Composer = { endPreview?: (() => void) | undefined; type: () => void; start: () => void; active: boolean; hold: () => void; clear: () => void }
+// The answer stays mounted once. Only Home supplies a sheet to put it on.
+export const AnswerOnPaper = createContext<HTMLDivElement | null>(null)
+type Composer = { onPaper: string | undefined; paper: (node: HTMLDivElement | null) => void; endPreview?: (() => void) | undefined; type: () => void; start: () => void; active: boolean; hold: () => void; clear: () => void }
 export const DeskTools = createContext<Composer | null>(null)
 export const useDesk = () => use(DeskTools)!

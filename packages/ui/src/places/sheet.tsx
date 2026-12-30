@@ -9,7 +9,7 @@ import { SignsContext } from '../frame/signer.tsx'
 
 export function Sheet() {
   const { value, change, take } = useDeskDraft()
-  const { start, hold, clear } = useDesk()
+  const { start, hold, clear, paper } = useDesk()
   const { keep } = useShape()
   const { giveWindow, giveFile, isLooking } = usePicture()
   const file = useRef<HTMLInputElement>(null)
@@ -49,25 +49,28 @@ export function Sheet() {
     void keep(words, { typed: true, recover }).catch(recover)
   }
   const canShare = canGiveWindow()
-  return <form className="writing-sheet" onSubmit={e => { e.preventDefault(); submit() }}>
-    <textarea className="sheet-input" aria-label="Sign or type anything" rows={2}
-      placeholder={online ? 'Sign or type anything' : 'No internet. Type it, and I’ll keep it.'}
-      value={value} onChange={e => { hold(); change(e.target.value) }}
-      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
-    <div className="sheet-actions">
-      {online && <button type="button" className="primary" onClick={start}><Hand size={20} aria-hidden />Sign</button>}
-      <div ref={picker} className="pick-source">
-        <button ref={trigger} type="button" aria-expanded={show} disabled={isLooking}
-          onClick={() => canShare ? open(!show) : file.current?.click()}>{canShare ? 'Add a file or a tab' : 'Add a picture'}</button>
-        {show && <div className="source-list">
-          <button type="button" onClick={() => { open(false); file.current?.click() }}><FileImage size={19} aria-hidden />A picture</button>
-          <button type="button" onClick={() => { open(false); void giveWindow() }}><PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window</button>
-        </div>}
-        <PictureFile file={file} giveFile={giveFile} />
+  return <section className="writing-sheet" aria-label="Ask Kakite">
+    <div ref={paper} className="paper-answer" role="status" />
+    <form className="sheet-compose" onSubmit={e => { e.preventDefault(); submit() }}>
+      <textarea className="sheet-input" aria-label="Sign or type anything" rows={2}
+        placeholder={online ? 'Sign or type anything' : 'No internet. Type it, and I’ll keep it.'}
+        value={value} onChange={e => { hold(); change(e.target.value) }}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
+      <div className="sheet-actions">
+        {online && <button type="button" className="primary" onClick={start}><Hand size={20} aria-hidden />Sign</button>}
+        <div ref={picker} className="pick-source">
+          <button ref={trigger} type="button" aria-expanded={show} disabled={isLooking}
+            onClick={() => canShare ? open(!show) : file.current?.click()}>{canShare ? 'Add a file or a tab' : 'Add a picture'}</button>
+          {show && <div className="source-list">
+            <button type="button" onClick={() => { open(false); file.current?.click() }}><FileImage size={19} aria-hidden />A picture</button>
+            <button type="button" onClick={() => { open(false); void giveWindow() }}><PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window</button>
+          </div>}
+          <PictureFile file={file} giveFile={giveFile} />
+        </div>
+        {value.trim() && <button className="primary sheet-send" aria-label="Ask Kakite"><ArrowUp size={20} aria-hidden /></button>}
       </div>
-      {value.trim() && <button className="primary sheet-send" aria-label="Ask Kakite"><ArrowUp size={20} aria-hidden /></button>}
-    </div>
-  </form>
+    </form>
+  </section>
 }
 
 const firstLetter = 'From 1 April, your rent will be 1,250 a month. Until then it stays 1,180.'

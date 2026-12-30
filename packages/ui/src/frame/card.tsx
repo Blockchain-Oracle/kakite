@@ -6,9 +6,8 @@ import { Check, ChevronLeft, ExternalLink, Pencil, Send, Trash2, Zap } from 'luc
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useIsElsewhere } from '../data/jobs.ts'
 import { useToCards, type MyCard } from '../data/things.ts'
-import { AppMark } from '../parts/app-mark.tsx'
+import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
-import { Face } from '../parts/face.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { detailOf, More } from '../parts/more.tsx'
 import { SaysSo } from '../parts/says-so.tsx'
@@ -241,7 +240,10 @@ function ForWhom({ card }: { card: MyCard }) {
     </>
   )
 }
-export const CardMark = ({ card }: { card: MyCard }) => (card.to[0] ? <span className="card-recipient"><Face name={card.to[0].name} />{card.logo && <AppMark key={card.logo} small app={card.logo} name={card.app ?? ''} />}</span> : card.logo ? <AppMark app={card.logo} name={card.app ?? ''} /> : <span className="mark">{isSend(card) ? <Send size={20} aria-hidden /> : <Zap size={20} aria-hidden />}</span>)
+export const CardMark = ({ card }: { card: MyCard }) => card.to[0]
+  ? <PersonMark name={card.to[0].name} logo={card.logo} />
+  : card.logo ? <AppMark app={card.logo} name={card.app ?? ''} />
+  : <span className="mark">{isSend(card) ? <Send size={20} aria-hidden /> : <Zap size={20} aria-hidden />}</span>
 
 function Counting({ cards, now, back }: { cards: MyCard[]; now: number; back: () => void }) {
   const [first] = cards, left = secondsLeft(first!, now), [gone] = useState(() => LEAVES_AFTER_MS - Math.max(0, (first!.until ?? now) - now))
