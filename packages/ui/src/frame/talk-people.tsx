@@ -73,7 +73,7 @@ export function WhoIsIt({ talk, people, asked, close: shut, names }: Whose) {
         {others.map((one) => <button key={one.id} type="button" className="item bare" onClick={() => { talk.same(one.id, person.id); shut() }}><Dot person={one} /><span><b>The same as {nameOf(one)}</b></span></button>)}
         <button type="button" className="item bare" onClick={() => { talk.name(person.id, { isMe: true }); shut() }}><i className="who-face none" aria-hidden><Hand size={18} /></i><span><b>That’s me</b><small>I won’t sign your own voice to you.</small></span></button>
       </div>
-      <p className="tip">I forget the name and the voice when this talk ends.</p>
+      <p className="tip">I forget the voice when this talk ends, and the name with the words.</p>
     </>
   )
 }

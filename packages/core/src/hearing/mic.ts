@@ -56,9 +56,9 @@ export async function openMic(): Promise<Mic> {
   return {
     track,
     level: level.now,
-    sound(take) {
+    sound(take, cannot) {
       let isStopped = false, close: (() => void) | undefined
-      void listenTo(sound, (piece) => { if (!isStopped) take(piece) }).then((its) => { if (isStopped || isOver) its(); else close = stops = its }, (error: unknown) => console.error('Voices can’t be told apart here.', error))
+      void listenTo(sound, (piece) => { if (!isStopped) take(piece) }).then((its) => { if (isStopped || isOver) its(); else close = stops = its }, (error: unknown) => { console.error('Voices can’t be told apart here.', error); if (!isStopped) cannot() })
       return () => { isStopped = true; close?.() }
     },
     /** Only where a second look at the same microphone doesn't silence the first: in Safari it does, and a phone has only one way in. */

@@ -4,7 +4,7 @@ import { makerHere } from '@kakite/core/hearing/ear'
 import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import { SAY } from '@kakite/core/talk/steer'
-import { nameOf, saidBy } from '@kakite/core/talk/people'
+import { nameOf, saidBy, signedOf } from '@kakite/core/talk/people'
 import type { Lost, Talk as Talking, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Clock, Ear, EarOff, Ellipsis, EraserIcon, Hand, Languages, ShieldAlert, Users, Volume2 } from 'lucide-react'
@@ -73,7 +73,7 @@ function Live({ talk, again }: { talk: Talking; again: () => void }) {
     <section className="talk" data-over={isOver ? '' : undefined}>
       <PageHead place="talk" name="Talk" />
       {isFlat && !isOver && <Facing now={now} name={name} />}
-      <Everybody now={now} ask={isOver ? undefined : setAsked} />
+      {!isOver && <Everybody now={now} ask={setAsked} />}
       <Words talk={talk} now={now} isOver={isOver} canKeep={!isForgetting} ask={isOver ? undefined : setAsked}>{!lines.length && <Hello isDeaf={Boolean(now.deaf)} canType={canType} />}</Words>
       {isOver ? <Over now={now} name={name} again={again} /> : (
         <>
@@ -168,7 +168,7 @@ function Stands({ signer, now }: { signer: OpenSigner; now: TalkNow }) {
   useLayoutEffect(() => { room.current?.replaceChildren(signer.canvas) }, [signer])
   const isHere = isThere && phase !== 'done' && phase !== 'words', newest = (lines.findLast((one) => one.by === 'them' && one.signed) as Theirs | undefined)?.signed
   // What's written last isn't what's signed right now, so they say which one it is.
-  const isBehind = isHere && newest && at < newest.from, line = isHere && people.length > 1 ? lines.findLast((one): one is Theirs => one.by === 'them' && Boolean(one.signed && one.signed.from <= at && at < one.signed.to)) : undefined, by = line && saidBy(now, line)
+  const isBehind = isHere && newest && at < newest.from, by = isHere && people.length > 1 ? signedOf(now, at)?.by : undefined
   return (
     <div className="talk-signer" data-there={isHere ? '' : undefined} data-none={phase === 'words' ? '' : undefined}>
       <div ref={room} aria-hidden />
@@ -217,7 +217,7 @@ function TheyType({ talk }: { talk: Talking }) {
 /* ---------- this talk, the way they want it ---------- */
 
 type Has = [boolean, (is: boolean) => void]
-function About({ talk, now: { language, isForgetting, isNaming }, isOpen, close, flat, types }: { talk: Talking; now: TalkNow; isOpen: boolean; close: () => void; flat: Has; types: Has }) {
+function About({ talk, now: { language, isForgetting, cantName }, isOpen, close, flat, types }: { talk: Talking; now: TalkNow; isOpen: boolean; close: () => void; flat: Has; types: Has }) {
   const client = useQueryClient(), { voice } = useWays(), { hello, how } = useTalks(), { keep } = useShape(), [picks, setPicks] = useState(false), isEnglish = baseOf(language) === ENGLISH
   const shut = () => { setPicks(false); close() }
   if (picks) return <Task title="What do they speak?" open={isOpen} close={shut}><Pick has={[language]} pick={(one) => { speaks(one); shut() }} /></Task>
@@ -230,7 +230,7 @@ function About({ talk, now: { language, isForgetting, isNaming }, isOpen, close,
       <SwitchSetting name="Lay it between us" why="Your words turn round to them." on={flat[0]} change={flat[1]} />
       <SwitchSetting name="They type" why="When it’s too loud, or they’d rather not talk." on={types[0]} change={types[1]} />
       <SwitchSetting name="Write nothing down" why="Every sentence goes when the next one comes." on={isForgetting} change={talk.forget} />
-      {!isNaming && <p className="tip">This device is too slow to tell voices apart, so I can’t say who’s talking.</p>}
+      {cantName && <p className="tip">{cantName === 'slow' ? 'This device is too slow to tell voices apart, so I can’t say who’s talking.' : 'I can’t tell voices apart right now, so I can’t say who’s talking.'}</p>}
       <div className="end"><Button look="plain" onClick={() => { shut(); void keep('Emergency', { typed: true }) }}>Emergency</Button></div>
     </Task>
   )

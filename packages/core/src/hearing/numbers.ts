@@ -105,6 +105,11 @@ export const LISTENS = {
   printS: 5,
   leastS: 0.4,
   effortS: 2,
+  /** Nothing came for longer than this, so it was a break and not one piece after the other. */
+  breakMs: 400,
+  /** Something of it couldn't be fetched. */
+  againAfterMs: 15_000,
+  mostTries: 8,
 } as const
 
 /** A raised voice, against how the same person usually talks: 90% of the shouted sentences, none of the plain ones. */

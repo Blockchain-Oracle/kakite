@@ -148,7 +148,7 @@ export function CallSigner({ call, isHidden, stands }: { call: Calls; /** Kakite
   const { talkNow: now } = call, { how } = useTalks(), signer = now?.signer, its = useSigner(signer), room = useRef<HTMLDivElement>(null)
   const theirs = (now?.lines ?? []).filter((one): one is Theirs => one.by === 'them'), newest = theirs.at(-1), isThere = Boolean(its?.isThere && its.phase !== 'done' && its.phase !== 'words')
   // What's written last isn't always what's being signed. Then both are there.
-  const signed = isThere && its ? theirs.findLast((one) => one.signed && one.signed.from <= its.at && its.at < one.signed.to) : undefined, shown = signed && signed !== newest ? [signed, newest!] : newest ? [newest] : []
+  const signed = isThere && its ? theirs.filter((one) => one.signed && one.signed.from <= its.at && its.at < one.signed.to) : [], shown = newest ? [...signed.filter((one) => one !== newest), newest] : []
   const [leftAt, setLeftAt] = useState<string>(), last = newest && `${newest.id} ${newest.words}`, isResting = !isThere && its?.phase !== 'coming' && !newest?.isDraft
   useEffect(() => { if (!isResting || !last) return; const timer = setTimeout(() => setLeftAt(last), LEAVES_AFTER_MS); return () => clearTimeout(timer) }, [isResting, last])
   const isHere = !isHidden && shown.length > 0 && (leftAt !== last || !isResting)

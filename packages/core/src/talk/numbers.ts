@@ -58,14 +58,15 @@ export const VOICE = {
   tooLoudToTell: 0.4,
   /** Shorter than this says nothing about it. */
   leastMs: 900,
-  /** For getting in while others talk. */
-  louder: 2.4,
+  /** For getting in while others talk. Asked again, it's louder. */
+  louder: [2.4, 5],
 } as const
 
 /** Who said what. The voices themselves: WHO, in hearing/numbers.ts. */
 export const PEOPLE = {
   /** This long after a sentence it's known who said it, or it isn't known. */
   settledMs: 1_500,
+  mineEveryMs: 100,
   /** And after this long only a person changes it. */
   doneMs: 5_000,
   /** The end of a thought this many words from where the voice changed is where it's cut. */

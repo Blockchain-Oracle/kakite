@@ -97,7 +97,9 @@ export const RAISED = {
   forMs: 900,
   missedMs: 250,
   /** It came up on its way there. Hands that were up for longer before that were signing. */
-  comesUpMs: 1_200,
+  comesUpMs: 900,
+  /** On its way down it's still a hand that's up. After this long somewhere else, it's signing. */
+  leavesMs: 700,
 } as const
 
 /* ---------- your phone as the camera ---------- */

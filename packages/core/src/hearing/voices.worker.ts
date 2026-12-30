@@ -23,8 +23,11 @@ async function open(name: 'turns' | 'prints' | 'sounds') {
   if (!file.ok) throw new Error(`${name}: ${file.status}`)
   return ort!.InferenceSession.create(new Uint8Array(await file.arrayBuffer()), { executionProviders: ['wasm'] })
 }
-/** Fetched when it's needed for the first time. Without it the rest goes on. */
-const later = (name: 'prints' | 'sounds') => { const its = opened.get(name) ?? open(name).catch((error: unknown) => { console.error('A model could not be opened.', error); return undefined }); opened.set(name, its); return its }
+/** Fetched when it's needed for the first time. Without it the rest goes on, and a while later it's tried again. */
+const later = (name: 'prints' | 'sounds') => {
+  if (opened.has(name)) return
+  opened.set(name, open(name).catch((error: unknown) => { console.error('A model could not be opened.', error); setTimeout(() => { opened.delete(name); if (name === 'sounds') later(name) }, LISTENS.againAfterMs); return undefined }))
+}
 
 async function start(files: string, isHere: boolean) {
   address = `${files}${VOICE_FILES}`
@@ -33,16 +36,20 @@ async function start(files: string, isHere: boolean) {
   ort.env.wasm.numThreads = 1
   ort.env.logLevel = 'error'
   turns = await open('turns')
-  void later('sounds')
-  if (isHere) void later('prints')
+  later('sounds')
+  if (isHere) later('prints')
 }
 
 /* ---------- the last ten seconds ---------- */
 
 const last = new Float32Array(WINDOW)
+/** Until when a voice was heard alone, so somebody who only talks after a long pause is still somebody who may be new. */
+let aloneUntil = -Infinity
 let end = 0, filled = 0, sinceLook = 0, sinceSound = 0, voiceAt = -Infinity, isLooking = false, everyMs: number = LISTENS.everyMs[0], tooSlow = 0
 function hear(sound: Float32Array, at: number) {
-  const its = sound.length > WINDOW ? sound.subarray(-WINDOW) : sound
+  const its = sound.length > WINDOW ? sound.subarray(-WINDOW) : sound, gap = end ? at - (sound.length / RATE) * 1_000 - end : 0
+  // The microphone was gone for a while. What was said before that isn't what's said now, so there's silence between them.
+  if (gap > LISTENS.breakMs) { const quiet = Math.min(WINDOW, Math.round((gap / 1_000) * RATE)); last.copyWithin(0, quiet); last.fill(0, WINDOW - quiet) }
   last.copyWithin(0, its.length)
   last.set(its, WINDOW - its.length)
   end = at
@@ -83,8 +90,9 @@ async function hearVoices() {
     if (one !== undefined && other === undefined) alone[one]!.push(f)
   }
   // Where a voice talks alone, the newest of it. One voice in all of it doesn't have to be told from another.
-  const isSomebodyElse = alone.filter((one) => one.length).length > 1
-  if (isSomebodyElse) void later('prints')
+  const those = alone.flat(), timeOf = (f: number) => at - WHO.windowMs + ((f + 1) * step * 1_000) / RATE, isLater = those.length > 0 && aloneUntil > -Infinity && timeOf(Math.min(...those)) > aloneUntil + LISTENS.breakMs
+  if (alone.filter((one) => one.length).length > 1 || isLater) later('prints')
+  if (those.length) aloneUntil = timeOf(Math.max(...those))
   const model = opened.get('prints') && (await Promise.race([opened.get('prints'), undefined]))
   const cut = (all: number[], seconds: number) => { const newest = all.slice(-Math.round((seconds * RATE) / step)), size = Math.floor(step), piece = new Float32Array(newest.length * size); newest.forEach((f, i) => piece.set(sound.subarray(Math.round(f * step), Math.round(f * step) + size), i * size)); return piece }
   const prints: VoiceLook['prints'][number][] = [], efforts: (Effort | undefined)[] = []

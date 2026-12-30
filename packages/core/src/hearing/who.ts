@@ -13,12 +13,14 @@ const VOICES_IN: readonly (readonly number[])[] = [[], [0], [1], [2], [0, 1], [0
 const alike = (a: Float32Array, b: Float32Array) => { let sum = 0; for (let i = 0; i < a.length; i += 1) sum += a[i]! * b[i]!; return sum }
 const plus = (a: Float32Array | undefined, b: Float32Array, times: number) => { const sum = a ? Float32Array.from(a) : new Float32Array(b.length); for (let i = 0; i < b.length; i += 1) sum[i]! += b[i]! * times; return sum }
 const asOne = (a: Float32Array) => { const long = Math.sqrt(alike(a, a)) || 1; return a.map((one) => one / long) }
+/** Two of them, about as much as each other. */
+const NOBODY = -1
 const tickOf = (at: number) => Math.floor(at / WHO.tickMs)
 
 export function newWho() {
   let people: Someone[] = [], ids = 0, lastEnd = 0
   /** Who talked in each tenth of a second. */
-  const ticks = new Map<number, number[]>(), pinned = new Set<number>()
+  const ticks = new Map<number, number[]>(), /** Somebody said whose these are, about this sentence. */ pinned = new Map<number, string>()
   let heard: Heard[] = []
   /** Who turned out to be who. */
   const became = new Map<number, number>()
@@ -115,6 +117,13 @@ export function newWho() {
   }
 
   const isShown = (id: number) => { const one = find(id); return Boolean(one?.isKnown && (one.isTold || one.times >= WHO.shownAfter)) }
+  /** Whoever talked most in it, whether they're certain or not. */
+  function mostIn(from: number, to: number): number | undefined {
+    const counts = new Map<number, number>()
+    for (let tick = tickOf(from); tick <= tickOf(to); tick += 1) for (const id of ticks.get(tick) ?? []) counts.set(id, (counts.get(id) ?? 0) + 1)
+    const [first, second] = [...counts].toSorted((a, b) => b[1] - a[1])
+    return first && (first[1] > (second?.[1] ?? 0) * WHO.mostly ? first[0] : NOBODY)
+  }
   /** One after the other, small gaps closed, and what's too short for a turn left out. */
   function stretches(from: number, to: number): Stretch[] {
     const all: { id: number; from: number; to: number }[] = []
@@ -141,23 +150,21 @@ export function newWho() {
     get people() { return people.filter(({ id }) => isShown(id)).map(({ id }) => id) },
     /** Whoever talked most in it. Nothing: nobody did, as far as it knows. */
     at(from: number, to: number): { id?: number } | undefined {
-      const counts = new Map<number, number>()
-      for (let tick = tickOf(from); tick <= tickOf(to); tick += 1) for (const id of ticks.get(tick) ?? []) counts.set(id, (counts.get(id) ?? 0) + 1)
-      const [first, second] = [...counts].toSorted((a, b) => b[1] - a[1])
-      if (!first) return undefined
-      return isShown(first[0]) && first[1] > (second?.[1] ?? 0) * WHO.mostly ? { id: first[0] } : {}
+      const id = mostIn(from, to)
+      return id === undefined ? undefined : isShown(id) ? { id } : {}
     },
     stretches,
     /** For how long more than one of them talked at once. */
     together(from: number, to: number) { let count = 0; for (let tick = tickOf(from); tick <= tickOf(to); tick += 1) if ((ticks.get(tick)?.length ?? 0) > 1) count += 1; return count * WHO.tickMs },
-    /** Said by somebody who was there. `id` is nothing for somebody new. */
-    was(from: number, to: number, id: number | undefined) {
+    /** Said by somebody who was there. `id` is nothing for somebody new, and `line` is the sentence they mean: what they said about another one stays. */
+    was(line: string, from: number, to: number, id: number | undefined) {
       const one = (id === undefined ? undefined : find(id)) ?? { id: ++ids, times: WHO.shownAfter, isKnown: true, isTold: true, lastAt: to }
       one.isTold = true
       if (!people.includes(one)) people.push(one)
-      const wrong = this.at(from, to)?.id
-      for (let tick = tickOf(from); tick <= tickOf(to); tick += 1) { if (!ticks.get(tick)?.length) continue; ticks.set(tick, [one.id]); pinned.add(tick) }
-      for (const its of heard) if (its.ticks.some((tick) => tick >= tickOf(from) && tick <= tickOf(to)) && (wrong === undefined || its.id === wrong)) its.id = one.id
+      const wrong = mostIn(from, to), mine = new Set<number>()
+      // Where two talked at once, nobody can say whose sound it is. So nothing is learned from it, and only the sentence gets the name.
+      for (let tick = tickOf(from); tick <= tickOf(to); tick += 1) { if (ticks.get(tick)?.length !== 1 || (pinned.get(tick) ?? line) !== line) continue; mine.add(tick); if (ticks.get(tick)![0] === wrong) { ticks.set(tick, [one.id]); pinned.set(tick, line) } }
+      if (wrong !== NOBODY) for (const its of heard) if (its.id === wrong && its.ticks.filter((tick) => mine.has(tick)).length * 2 > its.ticks.length) its.id = one.id
       again()
       return one.id
     },

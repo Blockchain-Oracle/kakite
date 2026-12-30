@@ -177,15 +177,24 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     const startedAt = performance.now()
     let look: ReturnType<typeof watchSigning> | undefined, werentUp = false
     const raises = watchForRaised()
-    /** They're holding a hand up, and it stays no sign until it's down. */
-    let isRaised = false
+    /** They were last seen holding a hand up then, and it's no sign until it has come down. */
+    let raisedAt: number | undefined
     const isRaising = (seen: Look) => {
       const means = raised?.()
-      if (isRaised) { if (areUp(seen.hands)) return true; isRaised = false; look = undefined; return false }
-      if (!means || !you) return false
+      if (raisedAt !== undefined && (!areUp(seen.hands) || !you)) { raisedAt = look = undefined; return false }
+      if (!you || (!means && raisedAt === undefined)) return false
       const { width, height } = picture.camera, its = raises(seen.hands.map((points) => points.map(({ x, y }) => ({ x: (x * frame.width) / frame.height, y }))), { x: (you.x * width - frame.x) / frame.height, y: (you.y * height - frame.y) / frame.height, width: (you.width * width) / frame.height }, seen.at)
-      if (!its || (last() && last()!.to === undefined && its.since - last()!.from > RAISED.comesUpMs)) return false
-      isRaised = true
+      if (raisedAt !== undefined) {
+        if (its.isHigh) raisedAt = seen.at
+        if (seen.at - raisedAt < RAISED.leavesMs) return true
+        // It isn't up there any more, and it isn't down either. So they're signing, since it left.
+        raisedAt = undefined
+        look = undefined
+        upSince ??= seen.at - RAISED.leavesMs
+        return false
+      }
+      if (!means || its.since === undefined || (last() && last()!.to === undefined && its.since - last()!.from > RAISED.comesUpMs)) return false
+      raisedAt = seen.at
       drop()
       moves.length = 0
       set({ signing: false, words: '' })

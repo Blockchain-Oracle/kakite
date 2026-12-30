@@ -37,7 +37,7 @@ const NOTHING: Here = {}
 export const useTalk = () => useSyncExternalStore(hear, () => here, () => NOTHING)
 
 /** Everything a talk needs that isn't about where it happens. */
-export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'ear' | 'call'>) => newTalk({
+export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'numbered' | 'ear' | 'call'>) => newTalk({
   server: lineServer(client),
   ways: () => { const { signer, slower } = waysNow(client); return { signer, slower, hello: remembersNow().hello, name: nameNow(client) } },
   sound: chosenVoice(client),
@@ -49,13 +49,14 @@ export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTa
 export const chosenVoice = (client: QueryClient) => (words: string) => sayIt(client, words, waysNow(client).voice ?? 'woman')
 
 /** They went to another page, and come back to the same talk. */
-let before: Pick<TalkNow, 'lines' | 'language'> | undefined, ends: (() => void) | undefined
+let before: (Pick<TalkNow, 'lines' | 'language'> & { numbered: number }) | undefined, ends: (() => void) | undefined, /** The next new voice isn't "Person 1" once more. */ numbered = 0
 
 export function startTalk(client: QueryClient) {
   ends?.()
   // Who's around them most likely speaks what they write in.
   const language = before?.language ?? waysNow(client).languages[0] ?? ENGLISH
-  const { ear } = device(), talk = makeTalk(client, { language, ...(before && { lines: before.lines }), ...(ear && { ear: macEar(ear, () => namesNow(client)) }) })
+  const { ear } = device(), talk = makeTalk(client, { language, ...(before && { lines: before.lines, numbered: before.numbered }), ...(ear && { ear: macEar(ear, () => namesNow(client)) }) })
+  numbered = before?.numbered ?? 0
   before = undefined
   const wake = () => talk.wake(), pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)
@@ -73,7 +74,7 @@ export function leaveTalk() {
   const { talk } = here, isOver = !talk || talk.now.phase === 'over'
   ends?.()
   // Ended is ended, and what they asked not to be kept isn't kept.
-  if (!isOver && !talk.now.isForgetting && talk.now.lines.length) before = { lines: withNames(talk.now), language: talk.now.language }
+  if (!isOver && !talk.now.isForgetting && talk.now.lines.length) before = { lines: withNames(talk.now), language: talk.now.language, numbered: Math.max(numbered, ...talk.now.people.map(({ n }) => n)) }
   put({})
 }
 export function forgetTalk() {
