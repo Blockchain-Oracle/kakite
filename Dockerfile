@@ -29,8 +29,8 @@ RUN pnpm --filter @kakite/live build
 
 FROM node:24.21.0-alpine
 ARG APP_COMMIT=unknown
-# Makes the films of the signer small.
-RUN apk add --no-cache ffmpeg
+# ffmpeg makes the films of the signer small. The other two make the locked copies of the database, and the first has to be as new as our Postgres.
+RUN apk add --no-cache ffmpeg postgresql16-client age
 # HOSTNAME=:: listens on IPv4 and IPv6. The server's own health check uses localhost, which is IPv6 here.
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=:: PORT=3000 APP_COMMIT=$APP_COMMIT
 COPY --from=live --chown=node:node /repo/apps/live/dist /live

@@ -1,0 +1,14 @@
+// The one part of Kakite that isn't on our server: it notices when that server is gone. Put online by hand with `wrangler deploy`, once Kakite is.
+{
+  "name": "kakite-watch",
+  "main": "src/watch.ts",
+  "compatibility_date": "2026-06-18",
+  "workers_dev": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "kv_namespaces": [{ "binding": "DOWN", "id": "made-when-it-goes-online" }],
+  "vars": {
+    "LOOKS_AT": "https://app.getkakite.xyz/api/health https://app.getkakite.xyz/live/health",
+    "FROM": "Kakite <hello@getkakite.xyz>",
+    "MAILS": "https://api.resend.com/emails"
+  }
+}

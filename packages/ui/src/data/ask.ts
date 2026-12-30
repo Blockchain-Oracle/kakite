@@ -1,12 +1,10 @@
 // The one way the app asks our server for anything. It gives back what it asked for, or a Fault with words a person can read.
 import { FROM, fromApp } from '@kakite/core/device'
-import { Fault, isFaultCode, type FaultCode } from '@kakite/core/faults'
+import { Fault, FROM_SIGN_IN, isFaultCode, type FaultCode } from '@kakite/core/faults'
 import { FOR } from '@kakite/core/me'
 import { device } from './this-device.ts'
 
 const TOO_LONG_MS = 20_000
-/** The sign-in library has its own names for these. */
-const FROM_SIGN_IN: Record<string, FaultCode> = { INVALID_OTP: 'wrong-code', OTP_EXPIRED: 'code-too-old', TOO_MANY_ATTEMPTS: 'code-tries' }
 /** The server's front door answers with these by itself while the app behind it is starting. */
 const NOBODY_BEHIND_THE_DOOR = [502, 503, 504]
 const TOO_MANY = 429

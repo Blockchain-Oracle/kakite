@@ -191,13 +191,18 @@ export function makeTalks({ person, behind, find, guessedWrong, idOf, tell }: Ne
           if (!link || link.isOver) return line.close(HUNG_UP.over, 'over')
           // It hung up while we were looking.
           if (line.readyState !== line.OPEN) return
-          const room: Room = rooms.get(comes.code) ?? { code: comes.code, owner: link.owner, guests: new Map(), has: new Map(), wishes: new Map(), knocks: new Map() }
+          const there = rooms.get(comes.code)
+          // A guest who made the link may have signed in since.
+          if (there) there.owner = link.owner
+          const room: Room = there ?? { code: comes.code, owner: link.owner, guests: new Map(), has: new Map(), wishes: new Map(), knocks: new Map() }
           rooms.set(room.code, room)
           room.emptySince = undefined
           if (comes.as === 'host') hostComes(line, room, comes); else guestComes(line, room, comes, address)
         } catch (error) { console.error('couldn’t open a talk', error instanceof Error ? error.name : 'unknown'); line.close(SOMETHING_BROKE, 'broke') }
       })
     },
+    /** Whoever made the link has signed in since, or two accounts of theirs became one. Whoever is at the door is told to all of their pages. */
+    belongsTo(code: string, owner: string) { const room = rooms.get(code); if (!room || room.owner === owner) return; room.owner = owner; tellAll(room) },
     /** Its link was ended, or its owner is gone. */
     over(code: string) { const room = rooms.get(code); if (room) close(room, HUNG_UP.over, 'over') },
     /** Another page of theirs was opened. */

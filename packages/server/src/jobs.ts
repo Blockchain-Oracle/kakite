@@ -22,6 +22,8 @@ const MOST_SAID = 10
 const MOST_HEARD = 240_000
 /** What it read on the way, before only what was said stays. */
 export const KEPT_FOR_MS = 86_400_000
+/** Deleted: only its number stays, so that their other devices hear about it. */
+export const emptyJob = () => ({ gone: true, asked: '', talked: [], steps: [], shows: {}, heard: [], codes: {}, saidSince: [], undoes: {}, stoodAt: new Date() })
 /** When it's deleted, or goes on in another one, what was written for them goes too. */
 export const withoutWords = ({ from: { typed: _, ...from } }: Pick<Row, 'from'>) => from
 
@@ -83,13 +85,13 @@ export const ENDS = { asks: ['ask_the_person', 'connect_app', 'carry_on_after_ye
 export const notDone = (calls: Call[], why: string): Item[] => calls.map((call) => (call.type === 'tool_search_call' ? { type: 'tool_search_output', execution: 'client', call_id: call.call_id, status: 'completed', tools: [] } : answer(call, { not_done: why })))
 export const THEY_STOPPED = 'They stopped you before this. It has NOT happened.'
 
-export type Turn = { me: { worked: number; guest: boolean }; tx: Tx; /** The next place in their count, for something else that's saved in the same step. */ next: () => number; of: (id: string) => Promise<Row>; write: (id: string, to: Change) => Promise<Row>; add: (row: Omit<typeof jobs.$inferInsert, 'owner' | 'n'>) => Promise<Row> }
+export type Turn = { me: { id: string; worked: number; guest: boolean }; tx: Tx; /** The next place in their count, for something else that's saved in the same step. */ next: () => number; of: (id: string) => Promise<Row>; write: (id: string, to: Change) => Promise<Row>; add: (row: Omit<typeof jobs.$inferInsert, 'owner' | 'n'>) => Promise<Row> }
 const one = ([row]: Row[]) => { if (!row) throw new Fault('not-yours'); return row }
 
 /** Holds this person's row until all of it is saved, or none of it. The same as for a card. */
-export async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Promise<T> {
+export async function inTurn<T>(whose: string, work: (turn: Turn) => Promise<T>): Promise<T> {
   return db().transaction(async (tx) => {
-    const me = await hold(tx, person)
+    const me = await hold(tx, whose), person = me.id
     let { n } = me
     const done = await work({
       me, tx, next: () => (n += 1),
@@ -162,11 +164,11 @@ export function stoppedSays(steps: Row['steps']) {
 }
 export const IS_BACK = 'It’s as it was.'
 
-export const jobsOf = (person: string) => ({
+export const jobsOf = (whose: string) => ({
   /** What they do with a job, on any device. It says how it stands now. */
   async do(asked: ToJobs): Promise<Job[]> {
-    return inTurn(person, async (turn) => {
-      const { me, tx, of, write, add } = turn
+    return inTurn(whose, async (turn) => {
+      const { me, tx, of, write, add } = turn, person = me.id
       /** One more that's going on. A guest's three count here too, for something new. */
       const mayGoOn = async (isNew: boolean) => {
         if (isNew && me.guest && me.worked >= FREE_BEFORE_SIGN_IN) throw new Fault('sign-in-first')
@@ -190,7 +192,7 @@ export const jobsOf = (person: string) => ({
         return [asJob(await write(row.id, { ...more, ...(asked.as && { from: { ...(more.from ?? row.from), said: asked.as } }) }))]
       }
       if (asked.do === 'go on') { if (row.stands !== 'stuck' && row.stands !== 'asking') return [asJob(row)]; await mayGoOn(false); return [asJob(await write(row.id, goOn(row)))] }
-      if (asked.do === 'drop') return [asJob(isOpen(row) ? row : await write(row.id, { gone: true, asked: '', talked: [], from: withoutWords(row), steps: [], shows: {}, heard: [], codes: {}, saidSince: [], undoes: {} }))]
+      if (asked.do === 'drop') return [asJob(isOpen(row) ? row : await write(row.id, { ...emptyJob(), from: withoutWords(row) }))]
       if (asked.do === 'stop') return [asJob(isOpen(row) ? await stop(turn, row, person) : row)]
       if (asked.do === 'undo') {
         const which = row.steps.filter(({ id, canUndo, stands }) => canUndo && stands === 'done' && (!asked.step || id === asked.step)).map(({ id }) => id)

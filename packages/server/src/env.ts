@@ -31,6 +31,11 @@ export const env = {
   get testing() { return get('SIGNING_IS_A_TEST') === '1' },
   get signSpeak() { return need(this.testing ? 'SIGN_SPEAK_KEY_DEV' : 'SIGN_SPEAK_KEY_PUBLIC') },
   get openai() { return need('OPENAI_API_KEY') },
+  /** Where the copies of the database lie, away from our server. `lock` only closes them: what opens them isn't here. */
+  get outside() {
+    const id = get('R2_ACCESS_KEY_ID'), secret = get('R2_SECRET_ACCESS_KEY'), account = get('CLOUDFLARE_ACCOUNT_ID'), lock = get('COPY_LOCK'), address = get('R2_ADDRESS') ?? (account && `https://${account}.r2.cloudflarestorage.com`)
+    return id && secret && lock && address ? { id, secret, lock, address, box: get('R2_BOX') ?? 'kakite-copies' } : undefined
+  },
   key: get,
 }
 

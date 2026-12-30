@@ -17,6 +17,7 @@ const CODE_BYTES = 16
 const AT_ONCE = 2
 
 const asShared = ({ id, code, parts, of, madeAt }: Row): Shared => ({ id, address: `${env.address}${SHARED_AT}/${code}`, words: parts.map(({ says }) => says).join(' '), hasOf: of !== null, madeAt: madeAt.toISOString() })
+export const takenBack = () => ({ goneAt: new Date(), parts: [], of: null })
 const theirs = (person: string) => and(eq(shared.owner, person), isNull(shared.goneAt))
 
 /** Everything they have out there, newest first. */
@@ -27,7 +28,7 @@ export async function share(who: Pick<Who, 'id' | 'guest'>, asked: ToShare): Pro
   if (who.guest) throw new Fault('sign-in-first')
   if (asked.do === 'take back') {
     await db().transaction(async (tx) => {
-      const [gone] = await tx.update(shared).set({ goneAt: new Date(), parts: [], of: null }).where(and(eq(shared.id, asked.id), theirs(who.id))).returning({ id: shared.id })
+      const [gone] = await tx.update(shared).set(takenBack()).where(and(eq(shared.id, asked.id), theirs(who.id))).returning({ id: shared.id })
       if (gone) await tx.delete(sharedFilms).where(eq(sharedFilms.shared, gone.id))
     })
     return sharedBy(who.id)

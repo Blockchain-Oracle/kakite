@@ -1,11 +1,12 @@
 // Who may use how much, and the Stop switches. Room is taken before something starts, and what wasn't used goes back.
-import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { LIMITS, SERVICE_OF, type Limit, type Service, type Use } from '@kakite/core/limits'
 import { LAST_WORDS_S, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
 import { db, type Tx } from './db/index.ts'
 import { limits, people, switches, used } from './db/schema.ts'
+import { hold, nowOf } from './turn.ts'
 
 /** Somebody who vanished holds their place this long, and no longer. */
 const HOLDS_WITHOUT_A_WORD = '30 seconds'
@@ -65,7 +66,8 @@ const oneAtATime = (tx: Tx, service: string) => tx.execute(sql`select pg_advisor
 /** An app that died never said what it used. For a live line that's until we last heard from it. For money, or a film, nobody knows, so all of it stays counted. */
 export const uptoLastWord = sql`case when ${used.live} then least(${used.amount}, ceil(extract(epoch from ${used.seenAt} - ${used.at} + ${HOLDS_WITHOUT_A_WORD}::interval))::bigint) else ${used.amount} end`
 const settleLost = (tx: Tx, service: Service) =>
-  tx.update(used).set({ open: false, amount: uptoLastWord }).where(and(eq(used.service, service), eq(used.open, true), lt(used.seenAt, since(LOST_AFTER))))
+  // One that somebody else is at right now isn't lost, and waiting for it could make two wait for each other.
+  tx.update(used).set({ open: false, amount: uptoLastWord }).where(inArray(used.id, tx.select({ id: used.id }).from(used).where(and(eq(used.service, service), eq(used.open, true), lt(used.seenAt, since(LOST_AFTER)))).for('update', { skipLocked: true })))
 
 /** Half of somebody's day. What nobody asked for only happens while there's more than that left. */
 export const halfADay = async (use: Use, { guest }: Asker) => { const now = await limitsNow(); return Math.ceil((await dayFor(db(), use, guest, now)) / 2) }
@@ -113,10 +115,12 @@ type How = {
   least?: number
 }
 
-/** Makes sure there's room, and takes it. Two people asking at once are looked at one after the other. */
-export async function take(asker: Asker, use: Use, amount: number, { id = newId(), live = false, least = amount }: How = {}) {
+/** Makes sure there's room, and takes it. Two people asking at once are looked at one after the other. It counts for who they are now: they may have signed in, or put two accounts together, since it was begun. */
+export async function take(from: Asker, use: Use, amount: number, { id = newId(), live = false, least = amount }: How = {}) {
   const service = SERVICE_OF[use]
   return db().transaction(async (tx) => {
+    // Always the person first, here and everywhere else. So no two ever wait for each other.
+    const me = await hold(tx, from.id), asker = { ...from, id: me.id, guest: Boolean(me.guest) }
     await oneAtATime(tx, service)
     const [before] = await tx.select({ person: used.person }).from(used).where(eq(used.id, id))
     if (before) { if (before.person !== asker.id) throw new Fault('not-yours'); return id }
@@ -136,7 +140,8 @@ async function aPlace(tx: Tx, now: Record<Limit, number>) {
   if ((taken?.places ?? 0) >= now['signing-places']) throw new Fault('places-taken')
 }
 
-const mine = (taken: string, person: string) => and(eq(used.id, taken), eq(used.person, person), eq(used.open, true))
+/** Also when they've signed in since, or two accounts of theirs became one. */
+const mine = (taken: string, person: string) => and(eq(used.id, taken), eq(used.person, nowOf(person)), eq(used.open, true))
 
 /**
  * "I'm still here, and I've signed this much." Keeps the place, and takes more time as it's needed, up to what's left for them.

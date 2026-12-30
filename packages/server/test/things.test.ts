@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Change, newNote, nextOf } from '@kakite/core/things'
 import { setLimit, take } from '../src/limits.ts'
-import { moveThings, thingsOf } from '../src/things.ts'
+import { bringTogether, thingsOf } from '../src/things.ts'
 import { person } from './setup.ts'
 
 const fault = (code: string) => ({ name: 'Fault', code })
@@ -51,7 +51,7 @@ test('a guest’s things all come along, behind what the account already had', a
   await thingsOf(phone.id).save([newNote('phone 2')])
   await thingsOf(mac.id).save([newNote('mac')])
   const before = (await thingsOf(account.id).since(0)).n
-  await Promise.all([moveThings(phone.id, account.id), moveThings(mac.id, account.id)])
+  await Promise.all([bringTogether(phone.id, account.id), bringTogether(mac.id, account.id)])
   assert.deepEqual((await wordsOf(account.id)).toSorted(), ['mac', 'old', 'phone 1', 'phone 2'])
   assert.equal((await thingsOf(account.id).since(before)).things.length, 3)
   assert.deepEqual([...(await wordsOf(phone.id)), ...(await wordsOf(mac.id))], [])
@@ -60,7 +60,7 @@ test('a guest’s things all come along, behind what the account already had', a
 test('moving to somebody who isn’t there loses nothing', async () => {
   const guest = await person({ guest: true })
   await thingsOf(guest.id).save([newNote('still here')])
-  await assert.rejects(moveThings(guest.id, '018f0000-0000-7000-8000-000000000000'), fault('who-is-this'))
+  await assert.rejects(bringTogether(guest.id, '018f0000-0000-7000-8000-000000000000'), fault('who-is-this'))
   assert.deepEqual(await wordsOf(guest.id), ['still here'])
 })
 
@@ -116,8 +116,9 @@ test('a guest’s late save isn’t lost while they sign in, and their day comes
   await setLimit('signing-a-day', 100)
   await setLimit('signing-a-day-guest', 100)
   await take(guest, 'signing', 90)
-  await moveThings(guest.id, account.id)
-  await assert.rejects(thingsOf(guest.id).save([late]), fault('who-is-this'))
+  await bringTogether(guest.id, account.id)
+  // It was on its way as the guest's. They're somebody with an account by now, so it's in there, and sent again it's still only one.
+  await thingsOf(guest.id).save([late])
   await thingsOf(account.id).save([late])
   assert.deepEqual(await wordsOf(account.id), ['just in time'])
   await assert.rejects(take(account, 'signing', 20), { code: 'your-day-used' })

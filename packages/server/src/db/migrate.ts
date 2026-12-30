@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { env } from '../env.ts'
+import { isHalfBack, makeCopy } from '../outside.ts'
 import { closeDb, db } from './index.ts'
 
 const FOLDER = join(import.meta.dirname, '../../migrations')
@@ -22,7 +24,18 @@ export async function changeDatabase() {
   return entries.length
 }
 
+/** Before something changes, there's a copy of how it was. When that can't be made, nothing changes and the old version stays. */
+async function copyBefore() {
+  const { rows: [now] } = await db().execute<{ isOurs: boolean }>(sql`select to_regclass('noted') is not null as "isOurs"`)
+  if (!env.outside || !now?.isOurs) return
+  const { entries } = JSON.parse(await readFile(join(FOLDER, 'meta/_journal.json'), 'utf8')) as Journal
+  const { rows: [had] } = await db().execute<{ many: number }>(sql`select count(*)::int as many from drizzle.__drizzle_migrations`)
+  if ((had?.many ?? 0) < entries.length) console.log(`A copy from before: ${(await makeCopy())?.name}`)
+}
+
 if (import.meta.main) {
+  if (await isHalfBack()) throw new Error('This database was only half brought back. Run scripts/bring-back.sh on it once more.')
+  await copyBefore()
   console.log(`The database has all ${await changeDatabase()} changes.`)
   await closeDb()
 }

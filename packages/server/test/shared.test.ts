@@ -20,8 +20,8 @@ test('whoever has the link sees the words and the films, and nobody else can tak
   assert.deepEqual([again!.address, again!.hasOf], [link!.address, false])
   assert.equal((await sharedBy(theirs.id)).length, 0)
   const code = codeOf(link!.address)
-  // No Sign-Speak in here, so what it began to make by itself comes to nothing.
-  await assert.rejects(filmBehind(code, 1), { code: 'broke' })
+  // No Sign-Speak in here, so what it began to make by itself comes to nothing. Whoever looks now is there for the end of that, or comes right after it.
+  await assert.rejects(filmBehind(code, 1), (error: { code?: string }) => ['broke', 'sign-speak-down'].includes(error.code!))
   // Whoever has the link can't have it tried again and again: that's its owner's time.
   await assert.rejects(filmBehind(code, 1), { code: 'sign-speak-down' })
   await put(id, 1)

@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { db } from './db/index.ts'
 import { fileBytes, files } from './db/schema.ts'
 import { inTurn, type Turn } from './jobs.ts'
+import { nowOf } from './turn.ts'
 import { looksOf, type Made } from './making.ts'
 
 export type FileRow = typeof files.$inferSelect
@@ -14,12 +15,12 @@ export const asFile = ({ id, n, name, kind, size, asked, open, job, step, number
   ({ id, n, name: gone ? '' : name, kind, size, asked: gone ? '' : asked, open: gone ? [] : open, job, step, ...(number !== null && { number }), ...(picked && { picked }), ...(before && { before }), ...(wide && high && { picture: { wide, high } }), ...(prints && { prints }), ...(outOf && { outOf }), ...(until && { until: until.toISOString() }), madeAt: madeAt.toISOString(), ...(gone && { gone }) })
 
 /** What came out of an app is over after its day, also when nobody has cleared it away yet. */
-const theirs = (person: string) => and(eq(files.owner, person), eq(files.gone, false), or(isNull(files.until), gt(files.until, new Date())))
+const theirs = (person: string) => and(eq(files.owner, nowOf(person)), eq(files.gone, false), or(isNull(files.until), gt(files.until, new Date())))
 const theBytes = { whole: fileBytes.whole, picture: fileBytes.picture, print: fileBytes.print } as const
 
-export const filesOf = (person: string) => ({
+export const filesOf = (whose: string) => ({
   async do(asked: ToFiles): Promise<MadeFile[]> {
-    return inTurn(person, async ({ tx, next }) => {
+    return inTurn(whose, async ({ me: { id: person }, tx, next }) => {
       const [row] = await tx.select().from(files).where(and(eq(files.id, asked.id), eq(files.owner, person)))
       if (!row) throw new Fault('not-yours')
       const set = async (id: string, to: Partial<FileRow>) => asFile((await tx.update(files).set({ ...to, n: next() }).where(eq(files.id, id)).returning())[0]!)
@@ -39,37 +40,37 @@ export const filesOf = (person: string) => ({
   /** The bytes of one, with its name and kind. */
   async part(id: string, part: PartOfAFile): Promise<{ file: MadeFile; bytes: Buffer }> {
     if (!z.uuid().safeParse(id).success) throw new Fault('not-yours')
-    const [row] = await db().select({ file: files, bytes: theBytes[part] }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(eq(files.id, id), theirs(person)))
+    const [row] = await db().select({ file: files, bytes: theBytes[part] }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(eq(files.id, id), theirs(whose)))
     if (!row?.bytes) throw new Fault('not-yours')
     return { file: asFile(row.file), bytes: row.bytes }
   },
   /** They changed it themselves, in its own app. So that's the newest version, and the one before is still there. `as`: its name, so asked twice it's there once. */
   async changed(id: string, as: string, whole: Buffer, picture?: Buffer): Promise<MadeFile[]> {
     if (whole.length > MOST_FILE_BYTES) throw new Fault('file-too-big')
-    return inTurn(person, async ({ tx, next }) => {
-      const [was, there] = [id, as].map((one) => tx.select().from(files).where(and(eq(files.id, one), theirs(person)))), [row] = await was!, [done] = await there!
+    return inTurn(whose, async ({ me: { id: person }, tx, next }) => {
+      const [was, there] = [id, as].map((one) => tx.select().from(files).where(and(eq(files.id, one), theirs(whose)))), [row] = await was!, [done] = await there!
       if (done) return [asFile(done)]
       if (!row || !whole.length) throw new Fault('not-yours')
-      const [same] = await tx.select({ file: files }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(theirs(person), eq(files.before, id), eq(files.step, BY_THEM), eq(files.size, whole.length), eq(fileBytes.whole, whole))).limit(1)
+      const [same] = await tx.select({ file: files }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(and(theirs(whose), eq(files.before, id), eq(files.step, BY_THEM), eq(files.size, whole.length), eq(fileBytes.whole, whole))).limit(1)
       if (same) return [asFile(same.file)]
       // Looked at while nobody else can add something. Two at once would both find the same room.
       if (whole.length + (picture?.length ?? 0) > (await roomFor(tx, person))) throw new Fault('files-full')
       const { name, kind, asked, job, outOf, until } = row
       // What was still open in there they may have filled in, so nothing is said about it.
       await keepFiles({ tx, next }, person, [{ id: as, name, kind, whole, open: [], asked, job, step: BY_THEM, before: id, ...(picture && looksOf(picture)), ...(outOf && { outOf }), ...(until && { until }) }])
-      return (await tx.select().from(files).where(and(eq(files.id, as), theirs(person)))).map(asFile)
+      return (await tx.select().from(files).where(and(eq(files.id, as), theirs(whose)))).map(asFile)
     })
   },
   /** Those of one job, exactly these, or the newest of all. */
   async some({ job, ids, most }: { job?: string; ids?: string[]; most: number }) {
-    return (await db().select().from(files).where(and(theirs(person), ...(job ? [eq(files.job, job)] : []), ...(ids ? [inArray(files.id, ids)] : []))).orderBy(desc(files.madeAt)).limit(most)).map(asFile)
+    return (await db().select().from(files).where(and(theirs(whose), ...(job ? [eq(files.job, job)] : []), ...(ids ? [inArray(files.id, ids)] : []))).orderBy(desc(files.madeAt)).limit(most)).map(asFile)
   },
   /** How much more fits. What was thrown away a moment ago can still come back, so it counts. */
-  room: () => roomFor(db(), person),
+  room: () => roomFor(db(), whose),
 })
 
 async function roomFor(where: Pick<Turn['tx'], 'select'>, person: string) {
-  const [row] = await where.select({ size: sql<number>`coalesce(sum(${files.size} + coalesce(length(${fileBytes.picture}), 0) + coalesce(length(${fileBytes.print}), 0)), 0)::float8` }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(eq(files.owner, person))
+  const [row] = await where.select({ size: sql<number>`coalesce(sum(${files.size} + coalesce(length(${fileBytes.picture}), 0) + coalesce(length(${fileBytes.print}), 0)), 0)::float8` }).from(files).innerJoin(fileBytes, eq(fileBytes.id, files.id)).where(eq(files.owner, nowOf(person)))
   return MOST_FILES_BYTES - (row?.size ?? 0)
 }
 
@@ -100,6 +101,8 @@ export async function dropFiles({ tx, next }: Pick<Turn, 'tx' | 'next'>, owner: 
 }
 
 const COMES_BACK_WITHIN = '1 day'
+/** What's left of one that nobody brings back any more. Its bytes go too. */
+export const FORGOTTEN_FILE = { gone: true, name: '', asked: '', open: [] as string[] }
 /** Thrown away a day ago, so nobody brings it back any more. The empty row stays, so that their other devices hear about it. */
 export async function forgetFiles() {
   // What was taken out of an app only for what they asked. Its day is over, and nobody brings it back.
@@ -109,5 +112,5 @@ export async function forgetFiles() {
   }).catch(() => {}) // Signed in meanwhile, or gone. The next look finds it.
   const old = db().select({ id: files.id }).from(files).where(and(eq(files.gone, true), lt(files.goneAt, sql`now() - ${COMES_BACK_WITHIN}::interval`)))
   await db().delete(fileBytes).where(inArray(fileBytes.id, old))
-  await db().update(files).set({ name: '', asked: '', open: [] }).where(and(eq(files.gone, true), lt(files.goneAt, sql`now() - ${COMES_BACK_WITHIN}::interval`), sql`${files.name} <> ''`))
+  await db().update(files).set(FORGOTTEN_FILE).where(and(eq(files.gone, true), lt(files.goneAt, sql`now() - ${COMES_BACK_WITHIN}::interval`), sql`${files.name} <> ''`))
 }

@@ -12,6 +12,7 @@ import { askedTooOften } from './asks.ts'
 import { itBroke } from './broke.ts'
 import { db } from './db/index.ts'
 import { connected, givenBack, jobs, people } from './db/schema.ts'
+import { nowOf } from './turn.ts'
 import { env } from './env.ts'
 import { filesOf } from './files.ts'
 import { goOn, inTurn, type Turn } from './jobs.ts'
@@ -44,7 +45,7 @@ export function asApp({ id, n, app, name, who, called, stands, may, uses, addres
 export type Connected = { id: string; app: string; name: string; /** What it's called when they have two: "Work". */ label: string; hasTwin: boolean; works: boolean; may: MayDo; uses: string[]; isOwn: boolean; there: string; account: string | null; address: string | null; trusts: Record<string, string>; /** As whom they're signed in, so a card can tell if that has changed. `at` is this one sign-in, for an app that doesn't say who. */ as: As }
 export type As = { who: string | null; at: string }
 export async function connectedOf(person: string): Promise<Connected[]> {
-  const [[who], rows] = await Promise.all([db().select({ ways: people.ways }).from(people).where(eq(people.id, person)), db().select().from(connected).where(and(eq(connected.owner, person), eq(connected.gone, false), inArray(connected.stands, ['works', 'broken']))).orderBy(connected.madeAt)])
+  const [[who], rows] = await Promise.all([db().select({ ways: people.ways }).from(people).where(eq(people.id, nowOf(person))), db().select().from(connected).where(and(eq(connected.owner, nowOf(person)), eq(connected.gone, false), inArray(connected.stands, ['works', 'broken']))).orderBy(connected.madeAt)])
   const every = { ...USUAL_WAYS.apps, ...who?.ways.apps }
   const labels: string[] = []
   /** The clever part chooses between two by these, so no two are the same. */
@@ -79,7 +80,7 @@ async function saysIt(id: string): Promise<Met> {
   if (had && Date.now() - had.at < STILL_SAYS_MS) return had.met
   const met = await alone(id, async (row) => {
     const now = await look(doorOf(row)), does = keptOf(now)
-    if (JSON.stringify(does) !== JSON.stringify(row.does)) await inTurn(row.owner, (turn) => put(turn, row.owner, id, { does })).catch(() => {})
+    if (JSON.stringify(does) !== JSON.stringify(row.does)) await inTurn(row.owner, (turn) => put(turn, id, { does })).catch(() => {})
     return now
   })
   lately.set(id, { at: Date.now(), met })
@@ -152,7 +153,7 @@ export async function oneOf(person: string, id: string): Promise<Connected | und
 /** `account`: the one that broke. If they've signed in again meanwhile, it isn't that one any more. */
 async function itIsBroken(id: string, account: string | null) {
   const [row] = await db().select({ owner: connected.owner }).from(connected).where(eq(connected.id, id))
-  if (row) await inTurn(row.owner, async (turn) => { const now = await oneNow(turn, row.owner, id); if (now.stands === 'works' && now.account === account) await put(turn, row.owner, id, { stands: 'broken' }) }).catch(() => {}) // Signed in meanwhile, or gone.
+  if (row) await inTurn(row.owner, async (turn) => { const now = await oneNow(turn, id); if (now.stands === 'works' && now.account === account) await put(turn, id, { stands: 'broken' }) }).catch(() => {}) // Signed in meanwhile, or gone.
 }
 
 /** For what: "your shopping list". From then on nobody has to ask which of two apps. */
@@ -161,15 +162,15 @@ export async function useItFor(person: string, id: string, what: string) {
   await inTurn(person, async (turn) => {
     const all = await turn.tx.select().from(connected).where(and(eq(connected.owner, person), eq(connected.gone, false)))
     // It's for one of them now, so no longer for another.
-    for (const now of all) if (now.id === id) await put(turn, person, id, { uses: uses(now) }); else if (now.uses.includes(what)) await put(turn, person, now.id, { uses: now.uses.filter((one) => one !== what) })
+    for (const now of all) if (now.id === id) await put(turn, id, { uses: uses(now) }); else if (now.uses.includes(what)) await put(turn, now.id, { uses: now.uses.filter((one) => one !== what) })
   })
 }
 
 /* ---------- what they do with one, on any device ---------- */
 
-const oneNow = async ({ tx }: Turn, person: string, id: string): Promise<Row> => { const [row] = await tx.select().from(connected).where(and(eq(connected.id, id), eq(connected.owner, person), eq(connected.gone, false))); if (!row) throw new Fault('not-yours'); return row }
-async function put({ tx, next }: Turn, person: string, id: string, to: To): Promise<Row> {
-  const [row] = await tx.update(connected).set({ ...to, n: next(), ...(to.stands && { stoodAt: new Date() }) }).where(and(eq(connected.id, id), eq(connected.owner, person))).returning()
+const oneNow = async ({ me, tx }: Turn, id: string): Promise<Row> => { const [row] = await tx.select().from(connected).where(and(eq(connected.id, id), eq(connected.owner, me.id), eq(connected.gone, false))); if (!row) throw new Fault('not-yours'); return row }
+async function put({ me, tx, next }: Turn, id: string, to: To): Promise<Row> {
+  const [row] = await tx.update(connected).set({ ...to, n: next(), ...(to.stands && { stoodAt: new Date() }) }).where(and(eq(connected.id, id), eq(connected.owner, me.id))).returning()
   if (!row) throw new Fault('not-yours')
   return row
 }
@@ -185,9 +186,17 @@ function addressIn(typed: string): string {
   return to.href
 }
 
+export const DISCONNECTED = { stands: 'off' as const, account: null, keys: null, link: null, does: [], trusts: {}, endsAt: null }
+export const FORGOTTEN = { ...DISCONNECTED, gone: true, who: null, called: null, may: {}, uses: [], address: null }
+
+async function hasRoom({ me, tx }: Turn, app: string) {
+  const mine = await tx.select({ app: connected.app, stands: connected.stands }).from(connected).where(and(eq(connected.owner, me.id), eq(connected.gone, false)))
+  if (mine.length >= MOST_APPS || mine.filter((one) => one.app === app && one.stands !== 'coming').length >= MOST_OF_ONE) throw new Fault('too-many-apps')
+}
+
 export const appsOf = (person: string) => ({
   async do(asked: ToApps): Promise<Answered> {
-    const now = async (rows: Row[], more: Partial<Answered> = {}): Promise<Answered> => ({ person, apps: rows.map(asApp), ...more }), change = async (id: string, to: (row: Row) => To) => now([await inTurn(person, async (turn) => put(turn, person, id, to(await oneNow(turn, person, id))))])
+    const now = async (rows: Row[], more: Partial<Answered> = {}): Promise<Answered> => ({ person, apps: rows.map(asApp), ...more }), change = async (id: string, to: (row: Row) => To) => now([await inTurn(person, async (turn) => put(turn, id, to(await oneNow(turn, id))))])
 
     if (asked.do === 'connect' || asked.do === 'add') {
       if (await askedTooOften(`apps:${person}`, OFTEN)) throw new Fault('too-fast')
@@ -196,7 +205,7 @@ export const appsOf = (person: string) => ({
       if (asked.do === 'add' || had?.address) return add(had, asked.do === 'add' ? asked : { id: asked.id, address: had!.address! }, now)
       const { app, name } = await appOf(had?.app ?? asked.app), secret = newSecret(), { to, account } = await signInTo({ there: person, app, back: `${BACK()}?with=${secret}` }), link = { account, there: person, lock: lockOf(secret), at: Date.now() }
       return now([await inTurn(person, async (turn) => {
-        if (had) return put(turn, person, had.id, { link })
+        if (had) return put(turn, had.id, { link })
         await hasRoom(turn, app)
         return insert(turn, { id: asked.id, app, name, link })
       })], { to })
@@ -205,10 +214,10 @@ export const appsOf = (person: string) => ({
     if (asked.do === 'came') return now([await came(person, new URLSearchParams(asked.brought))])
 
     if (asked.do === 'keep') return now([await inTurn(person, async (turn) => {
-      const row = await oneNow(turn, person, asked.id)
+      const row = await oneNow(turn, asked.id)
       if (row.stands === 'works') return row
       if (!row.address || !row.does.length || row.link) throw new Fault('link-not-yours')
-      return works(turn, person, row, {})
+      return works(turn, row, {})
     })])
 
     if (asked.do === 'set') return change(asked.id, (row) => ({ ...(asked.may && { may: { ...row.may, ...asked.may } }), ...(asked.called !== undefined && { called: asked.called || null }) }))
@@ -223,15 +232,11 @@ export const appsOf = (person: string) => ({
     // The key goes back in both cases. What they allowed there, and what it's for, only stays when they want that.
     return change(asked.id, (row) => {
       lately.delete(row.id)
-      return { account: null, keys: null, link: null, does: [], trusts: {}, endsAt: null, ...(asked.forget || row.stands === 'coming' ? { gone: true, stands: 'off' as const, who: null, called: null, may: {}, uses: [], address: null } : { stands: 'off' as const }) }
+      return asked.forget || row.stands === 'coming' ? FORGOTTEN : DISCONNECTED
     })
 
-    async function hasRoom({ tx }: Turn, app: string) {
-      const mine = await tx.select({ app: connected.app, stands: connected.stands }).from(connected).where(and(eq(connected.owner, person), eq(connected.gone, false)))
-      if (mine.length >= MOST_APPS || mine.filter((one) => one.app === app && one.stands !== 'coming').length >= MOST_OF_ONE) throw new Fault('too-many-apps')
-    }
-    async function insert({ tx, next }: Turn, row: Pick<typeof connected.$inferInsert, 'id' | 'app' | 'name' | 'link' | 'address' | 'keys' | 'does'>) {
-      const [made] = await tx.insert(connected).values({ ...row, owner: person, there: person, n: next() }).returning()
+    async function insert({ me, tx, next }: Turn, row: Pick<typeof connected.$inferInsert, 'id' | 'app' | 'name' | 'link' | 'address' | 'keys' | 'does'>) {
+      const [made] = await tx.insert(connected).values({ ...row, owner: me.id, there: person, n: next() }).returning()
       return made!
     }
     /** By its address. The first time it only says what it is, and what it can do. */
@@ -242,7 +247,7 @@ export const appsOf = (person: string) => ({
       const sealed = Object.keys(keys).length ? seal(JSON.stringify(keys), id) : null, met = 'met' in got ? got.met : undefined
       if (met && !met.can.length) throw new Fault('not-an-app')
       const to = { address, keys: sealed, name: met?.name || had?.name || hostOf(address), link: 'to' in got ? { lock: lockOf(secret), at: Date.now() } : null, ...(met && { does: keptOf(met) }) }
-      const row = await inTurn(person, async (turn) => { if (had) { if (had.keys && sealed) await turn.tx.insert(givenBack).values({ of: had.id, app: had.app, address: had.address, keys: had.keys }); return put(turn, person, had.id, to) } await hasRoom(turn, app); return insert(turn, { id, app, ...to }) })
+      const row = await inTurn(person, async (turn) => { if (had) { if (had.keys && sealed) await turn.tx.insert(givenBack).values({ of: had.id, app: had.app, address: had.address, keys: had.keys }); return put(turn, had.id, to) } await hasRoom(turn, app); return insert(turn, { id, app, ...to }) })
       return answer([row], { ...('to' in got && { to: got.to }), ...('wantsKey' in got && { asks: 'key' as const }) })
     }
   },
@@ -269,10 +274,10 @@ async function came(person: string, brought: URLSearchParams): Promise<Row> {
   // The one-time code is used up by the first try, so nobody comes in between.
   const met = await alone(row.id, (now) => cameBack(doorOf(now), brought)).catch(async (error) => { await notYet(person, row); throw error })
   lately.set(row.id, { at: Date.now(), met })
-  return inTurn(person, async (turn) => works(turn, person, await oneNow(turn, person, row.id), { does: keptOf(met), ...(met.name && { name: met.name }) }))
+  return inTurn(person, async (turn) => works(turn, await oneNow(turn, row.id), { does: keptOf(met), ...(met.name && { name: met.name }) }))
 }
 /** Nothing came of it. Everything is as it was before they pressed Connect. */
-const notYet = (person: string, row: Row) => inTurn(person, (turn) => put(turn, person, row.id, { link: null })).catch(() => {})
+const notYet = (person: string, row: Row) => inTurn(person, (turn) => put(turn, row.id, { link: null })).catch(() => {})
 
 async function done(person: string, row: Row): Promise<Row> {
   const { account, there } = row.link as { account: string; there: string }, one = { there, app: row.app, account }
@@ -281,23 +286,23 @@ async function done(person: string, row: Row): Promise<Row> {
   if (how !== 'works') { await notYet(person, row); throw new Fault('app-said-no') }
   const who = await whoIn(one).catch(() => undefined)
   return inTurn(person, async (turn) => {
-    const now = await oneNow(turn, person, row.id)
+    const now = await oneNow(turn, row.id)
     // On another device it was finished, or begun again, a moment ago.
     if (now.link?.account !== account) return now
-    return works(turn, person, now, { account, there, who: who ?? null, endsAt: isGoogles(row.app) ? new Date(Date.now() + GOOGLE_LASTS_MS) : null })
+    return works(turn, now, { account, there, who: who ?? null, endsAt: isGoogles(row.app) ? new Date(Date.now() + GOOGLE_LASTS_MS) : null })
   })
 }
 /** From here on it can be used, and whatever waited for it goes on by itself. */
-async function works(turn: Turn, person: string, row: Row, to: To): Promise<Row> {
-  const { tx, write } = turn, who = to.who
+async function works(turn: Turn, row: Row, to: To): Promise<Row> {
+  const { me: { id: person }, tx, write } = turn, who = to.who
   // The very same account, connected once more: that's the one they have already, with a fresh key.
   const [same] = who ? await tx.select().from(connected).where(and(eq(connected.owner, person), eq(connected.app, row.app), eq(connected.who, who), eq(connected.gone, false), ne(connected.id, row.id), inArray(connected.stands, ['works', 'broken']))) : []
   if (!same && row.stands !== 'works' && (await tx.$count(connected, and(eq(connected.owner, person), eq(connected.app, row.app), eq(connected.gone, false), ne(connected.id, row.id), inArray(connected.stands, ['works', 'broken'])))) >= MOST_OF_ONE) throw new Fault('too-many-apps')
   // Somebody else's account in the place of the old one. What it was called, was for and may do was said about that one.
   const isAnother = !same && row.who !== null && row.who !== who
-  const its = await put(turn, person, same?.id ?? row.id, { ...(isAnother && { called: null, uses: [], may: {} }), ...to, link: null, stands: 'works' })
+  const its = await put(turn, same?.id ?? row.id, { ...(isAnother && { called: null, uses: [], may: {} }), ...to, link: null, stands: 'works' })
   // They wanted to fix another one of theirs, and signed in as this one. Then that one is as broken as before.
-  if (same) await put(turn, person, row.id, row.stands === 'coming' ? { gone: true, stands: 'off', link: null, account: null } : { link: null })
+  if (same) await put(turn, row.id, row.stands === 'coming' ? { gone: true, stands: 'off', link: null, account: null } : { link: null })
   const waits = await tx.select().from(jobs).where(and(eq(jobs.owner, person), eq(jobs.stands, 'asking'), sql`${jobs.shows} #>> '{needs,app}' = ${row.app}`))
   for (const job of waits) await write(job.id, goOn(job))
   return its
@@ -316,7 +321,7 @@ export async function lookForBroken() {
 /** They went to an app's page and never came back. A new one is gone, and one they had stays as it was. */
 export async function forgetHalfway() {
   const old = await db().select({ id: connected.id, owner: connected.owner }).from(connected).where(and(eq(connected.gone, false), lt(connected.madeAt, new Date(Date.now() - LINK_LASTS_MS)), sql`(${connected.stands} = 'coming' or (${connected.link} ->> 'at')::bigint < ${Date.now() - LINK_LASTS_MS})`)).limit(MOST_AT_ONCE * 10)
-  for (const { id, owner } of old) await inTurn(owner, async (turn) => { const row = await oneNow(turn, owner, id); if (row.stands === 'coming') { if (!row.link || Date.now() - row.link.at >= LINK_LASTS_MS) await put(turn, owner, id, { gone: true, stands: 'off', link: null, keys: null, address: null, does: [] }) } else await put(turn, owner, id, { link: null }) }).catch(() => {}) // Signed in meanwhile, or gone.
+  for (const { id, owner } of old) await inTurn(owner, async (turn) => { const row = await oneNow(turn, id); if (row.stands === 'coming') { if (!row.link || Date.now() - row.link.at >= LINK_LASTS_MS) await put(turn, id, { gone: true, stands: 'off', link: null, keys: null, address: null, does: [] }) } else await put(turn, id, { link: null }) }).catch(() => {}) // Signed in meanwhile, or gone.
 }
 
 const TRY_AGAIN_MS = 60_000, LONGEST_WAIT_MS = DAY_MS, TELL_AFTER = 5, TRIES_AT_A_STRANGERS = 30

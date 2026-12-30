@@ -346,7 +346,7 @@ class Working {
     // Even looking can carry something out, in an address that was made up.
     if (may(kind, args, this.around()) !== 'go') return { item: answer(call, NOBODY_GAVE_IT) }
     const ran = await runIn(this.row.owner, at, call.name, realIn(args, this.codes)), { data, kept } = ran.worked ? await this.cameWith(call, ran.data, at) : { kept: [] }
-    await this.step(call.call_id, { says: name, stands: ran.worked ? 'done' : 'no', source: name, ...filesOn(kept) }, undefined, { also: (turn) => keepFiles(turn, this.row.owner, kept) })
+    await this.step(call.call_id, { says: name, stands: ran.worked ? 'done' : 'no', source: name, ...filesOn(kept) }, undefined, { also: (turn) => keepFiles(turn, turn.me.id, kept) })
     return { item: answer(call, ran.worked ? forBrain(data, this.codes) : ran.broken ? signedOut(at) : { did_not_work: ran.why }), isPrivate: true }
   }
   /** So that an answer sounds like them. They can switch it off, and it never says why there's nothing. */
@@ -434,7 +434,7 @@ class Working {
       ...this.hear(answer(call, ran.worked ? forBrain(data, this.codes) : ran.certain ? { did_not_work: ran.why } : { unknown: `${ran.why} Look if it happened. Don't just do it again.` }))(now),
       ...(taken.length && ran.worked && { steps: now.steps.filter(({ id }) => id !== call.call_id).map((one) => (taken.includes(one.id) ? { ...one, stands: 'undone' as const, canUndo: false } : one)), undoing: now.undoing.filter((id) => !taken.includes(id)) }),
       ...(ran.worked && !taken.length && !at.isOwn && { from: { ...now.from, known: [...new Set([call.name, ...now.from.known])].slice(0, MOST_KNOWN) } }),
-    }), { anyway: true, also: (turn) => keepFiles(turn, this.row.owner, kept) })
+    }), { anyway: true, also: (turn) => keepFiles(turn, turn.me.id, kept) })
     return true
   }
   private filled = <T>(value: T): T => (typeof value === 'string' ? this.texts.fill(value) : Array.isArray(value) ? value.map(this.filled) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([name, is]) => [name, this.filled(is)])) : value) as T
@@ -469,7 +469,7 @@ class Working {
       more: [...whosInIt(inputs, raw, this.around()), ...detailsOf(args, [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])], this.row.from.zone, read, this.codes)],
       words, ...(answers.length > 1 && !goes && { answers }), place: { action: call.name, kind: is === 'mine' ? 'others' : is, args: this.real(raw), at: at.id, as: at.as, ...(!at.isOwn && { logo: at.app }), ...(goes && { always: true, ...(this.row.from.signed && { signed: this.row.from.signed }) }), ...(wordsIn ? { words: wordsIn } : { fixed: true }) },
     })
-    await this.step(call.call_id, { ...shown, stands: 'waits', card: id }, this.hear(answer(call, goes ? { goes_by_itself: true, note: 'It has NOT happened yet. They always allow this, so it goes in a few seconds, unless they stop it.' } : { waiting_for_their_yes: true, note: 'It has NOT happened. They see it on a card.', ...(gaps.length && { still_open: gaps, and: 'They fill that in on the card, or leave it out. It can’t go before.' }) })), { also: ({ tx, next }) => tx.insert(cards).values({ ...card, n: next(), ...(counts && { stands: 'counting' as const, leavesAt: new Date(Date.now() + LEAVES_AFTER_MS), tries: 1 }) }) })
+    await this.step(call.call_id, { ...shown, stands: 'waits', card: id }, this.hear(answer(call, goes ? { goes_by_itself: true, note: 'It has NOT happened yet. They always allow this, so it goes in a few seconds, unless they stop it.' } : { waiting_for_their_yes: true, note: 'It has NOT happened. They see it on a card.', ...(gaps.length && { still_open: gaps, and: 'They fill that in on the card, or leave it out. It can’t go before.' }) })), { also: ({ tx, me, next }) => tx.insert(cards).values({ ...card, owner: me.id, n: next(), ...(counts && { stands: 'counting' as const, leavesAt: new Date(Date.now() + LEAVES_AFTER_MS), tries: 1 }) }) })
   }
 
   /** Something that isn't an app's and still needs their word. It's asked once, and only a plain yes is one. Anything else they say goes to the brain. */
@@ -689,7 +689,7 @@ class Working {
     await this.step(call.call_id, { ...shown, stands: 'done', looks: false, canUndo: true, files: kept.map(({ id }) => id) }, this.hear(answer(call, {
       made: kept.map(({ id, name: called, kind, open, number, looks }) => ({ id, name: this.texts.hide(fileNameOf({ name: called, kind })), ...(number && { number, looks }), ...(open.length && { left_open: open }) })), ...(not.length && { not_made: not }),
       note: 'They see it right now, with buttons to open, print and send it. If something is left open, name it in your answer.',
-    })), { also: (turn) => keepFiles(turn, owner, kept) })
+    })), { also: (turn) => keepFiles(turn, turn.me.id, kept) })
     return true
   }
   /** Those that would go along, by the name they have here. Nothing when one of them isn't there. */
@@ -805,8 +805,11 @@ async function workOn(id: string) {
     const working = new Working(row, holder, { id: who.id, guest: Boolean(who.isAnonymous), name: who.isAnonymous ? '' : who.name }, texts, apps)
     if (row !== first) await working.save(() => ({ from: row.from }))
     await working.cardsNow()
-    while (!landing.now && (await working.next())) { /* one step after the other */ }
-    if (landing.now) await db().update(jobs).set(FREE).where(and(eq(jobs.id, id), eq(jobs.heldBy, holder), eq(jobs.stands, 'going')))
+    // Signed in meanwhile, or two accounts of theirs became one: then it's picked up anew, with everything that person has.
+    const isStillFor = async () => (await db().select({ owner: jobs.owner }).from(jobs).where(eq(jobs.id, id)))[0]?.owner === who.id
+    let isTheirs = true
+    while (!landing.now && (isTheirs = await isStillFor()) && (await working.next())) { /* one step after the other */ }
+    if (landing.now || !isTheirs) await db().update(jobs).set(FREE).where(and(eq(jobs.id, id), eq(jobs.heldBy, holder), eq(jobs.stands, 'going')))
   } catch (error) {
     if (error instanceof NotOurs) return
     const fault = asFault(error)
