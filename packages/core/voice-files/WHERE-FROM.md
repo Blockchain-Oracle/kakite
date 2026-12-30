@@ -7,3 +7,5 @@ Three small models that run on the device. Nothing they hear leaves it.
 | `sounds.onnx` | Knows 521 sounds | YAMNet by Google, [as ONNX by audiojs](https://huggingface.co/audiojs/yamnet) | Apache 2.0 |
 
 Changed by us: the numbers inside the first two are stored in half the size (16 bits), and made 32 again when they're opened. The answers are the same.
+
+And the third one says one more thing now: besides the names, it gives the 1,024 numbers it has just before it decides on a name. Two sounds that are alike have numbers that are alike, and that's how somebody can teach Kakite their own door.

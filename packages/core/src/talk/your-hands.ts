@@ -23,25 +23,29 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
 
   const wordsOf = async (said: Pick<Said, 'words' | 'rest'>) => (await said.words) ?? (await Promise.all((await said.rest()).map((part) => (typeof part === 'string' ? part : readFilm(part))))).join(' ')
   /** One after the other: what they signed first is said first, also when its film takes longer. */
-  const take = (said: Pick<Said, 'words' | 'rest'>) => {
+  const take = (said: Pick<Said, 'words' | 'rest'> & Partial<Pick<Said, 'from' | 'to'>>) => {
     const got = wordsOf(said)
     got.catch(() => {})
     waits += 1
-    inTurn = inTurn.then(() => got).then((its) => { talk.tell(its); return its.trim() ? undefined : 'nothing' as const }, (error: unknown) => asFault(error)).then((missed) => { waits -= 1; tell({ missed }) })
+    inTurn = inTurn.then(() => got).then((its) => { talk.signed(its, said.from, said.to); return its.trim() ? undefined : 'nothing' as const }, (error: unknown) => asFault(error)).then((missed) => { waits -= 1; tell({ missed }) })
   }
 
   function begin() {
     turn?.close()
     isOver = false
-    const mine = newTurn({ ...options, isWatching: () => talk.now.turn === 'signing', raised: () => (talk.now.people.length > 1 ? talk.myTurn : undefined), staysFor: () => TALK.placeRestsMs, each: (said) => { moves = said.moves; take(said); tell({ missed: undefined }) } })
+    const mine = newTurn({ ...options, isWatching: () => talk.now.turn === 'signing', raised: () => (talk.now.people.length > 1 && !talk.isTrying ? talk.myTurn : undefined), staysFor: () => TALK.placeRestsMs, each: (said) => { from = undefined; moves = said.moves; take(said); tell({ missed: undefined }) } })
     turn = mine
+    /** Read later, it's still from when they signed it. */
+    let from: number | undefined, to: number | undefined
     mine.listen(() => {
       if (turn !== mine) return
       const { phase, words } = mine.now
+      if (mine.now.signing) from ??= performance.now()
+      if (phase === 'reading') to ??= performance.now()
       tell({ turn: mine.now, ...(mine.now.signing && { missed: undefined }) })
       // It ended by itself, or they said so: where nobody can look for hands, that's the only way. So the next one begins.
-      if (phase === 'read') { take({ words: Promise.resolve(words), rest: async () => [] }); begin() }
-      if (phase === 'film') { take({ words: Promise.resolve(undefined), rest: mine.rest }); begin() }
+      if (phase === 'read') { take({ from: from ?? to, to, words: Promise.resolve(words), rest: async () => [] }); begin() }
+      if (phase === 'film') { take({ from: from ?? to, to, words: Promise.resolve(undefined), rest: mine.rest }); begin() }
       if (phase === 'nothing') whenSeen(begin)
     })
     mine.begin()

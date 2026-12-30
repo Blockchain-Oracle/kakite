@@ -9,13 +9,13 @@ import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
+import { HomeSounds } from './home-sounds.tsx'
 import { One } from './may-see.tsx'
-import { NotYet } from './not-yet.tsx'
 
 const SPEAKS = [['always', 'Always'], ['ask', 'Ask me'], ['never', 'Never']] as const
 export function SoundsPart() {
   const { calls } = device()
-  return <><Words />{calls ? <Calls calls={calls} /> : <NotYet />}</>
+  return <><Words />{calls && <Calls calls={calls} />}<HomeSounds /></>
 }
 
 const KEEPS = [['ask', 'Ask me'], ['always', 'Always'], ['never', 'Never']] as const

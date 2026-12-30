@@ -7,6 +7,7 @@
 .places a:hover { background: var(--hover); color: var(--ink); }
 .places a[aria-current] { background: var(--plain); color: var(--ink); font-weight: 620; }
 .places .dot { position: absolute; left: calc(50% + 9px); top: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--trouble); box-shadow: 0 0 0 2.5px var(--page); }
+.places .ears { position: absolute; left: calc(50% + 7px); top: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--page); box-shadow: 0 0 0 2px var(--page); }
 .places .face { width: 26px; height: 26px; margin: -2px 0; border-radius: 9px; font-size: 14px; }
 
 .kakite main { height: 100%; margin-left: var(--places-width); padding: 0 30px 40px 24px; overflow: auto; scroll-padding-block: 80px; }
@@ -195,10 +196,16 @@
 /* a timer has ended: the whole room should see it */
 .rings { position: fixed; z-index: 20; inset: 0; display: grid; align-content: center; justify-items: center; gap: 36px; padding: 24px; text-align: center; background: var(--lit); color: var(--on-lit); animation: rings 1.1s steps(1) infinite; }
 .rings h1 { max-width: 100%; font-size: clamp(56px, 15vw, 190px); font-weight: 650; line-height: 0.98; letter-spacing: -0.045em; overflow-wrap: anywhere; }
-.rings .gap { justify-content: center; }
-.rings .btn { height: 64px; padding: 0 34px; font-size: 21px; background: #0c0d10; color: #fff; }
+.rings .gap { justify-content: center; gap: 14px; }
+/* The ring keeps it in sight while everything behind it is as black as it is. */
+.rings .btn { height: 64px; padding: 0 34px; font-size: 21px; background: #0c0d10; color: #fff; box-shadow: 0 0 0 2.5px #fff; }
 .rings .btn.plain { background: #fff; color: #0c0d10; }
 @keyframes rings { 0% { background: var(--lit); color: var(--on-lit); } 50% { background: #0c0d10; color: var(--lit); } }
+/* A sound at home. It flashes for a minute, then stands there still until they press. */
+.rings.heard h1 { font-size: clamp(52px, 11vw, 150px); text-wrap: balance; }
+.rings.heard p { display: grid; gap: 10px; font-size: 24px; font-weight: 560; line-height: 1.3; }
+.rings.heard q { font-size: clamp(26px, 3.4vw, 44px); line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.rings[data-calm] { animation: none; }
 @media (prefers-reduced-motion: reduce) { .rings { animation: none; } }
 /* Something needs them. It glows twice, slowly, and with less movement it only stays lit for as long. */
 .edge { position: fixed; z-index: 19; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 7px var(--lit), inset 0 0 70px color-mix(in oklab, var(--lit) 55%, transparent); animation: glows 1.6s ease-in-out 2 both; }

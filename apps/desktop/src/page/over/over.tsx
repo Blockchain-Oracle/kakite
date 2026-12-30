@@ -5,6 +5,7 @@ import { whereIs } from '@kakite/core/places'
 import { Beside } from '@kakite/ui/frame/beside'
 import { EnterContext } from '@kakite/ui/frame/enter'
 import { waitsForYes } from '@kakite/ui/frame/job'
+import { Hears } from '@kakite/ui/frame/hears'
 import { shortly } from '@kakite/ui/frame/kept'
 import { NoteContext, type Said } from '@kakite/ui/frame/note'
 import { Rings } from '@kakite/ui/frame/timers'
@@ -32,7 +33,7 @@ import { useOver } from './use-over.ts'
 
 /** They've seen that it's at it. It goes on beside the resting shape, out of their way. */
 const GOES_ON_MS = 7_000
-const rings = (is: boolean) => void mac.ask('ring', is), beside = (is: boolean) => void mac.ask('beside', is)
+const beside = (is: boolean) => void mac.ask('beside', is)
 
 export function Over() {
   const tellsRef = useRef<(said: Said) => void>(undefined)
@@ -64,6 +65,9 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const isAfter = Boolean(useAfterCall()) && !call.isShown, calls = isAway && (call.isShown || isAfter), [isInKakite, setIsInKakite] = useState(false)
   useEffect(() => mac.hear('inKakite', setIsInKakite), [])
   useEffect(() => void mac.ask('calling', calls), [calls])
+  // A timer that ended, or a sound at home: either of them has the whole screen.
+  const [rings, setRings] = useState(false), [isHeard, setIsHeard] = useState(false), isLit = rings || isHeard
+  useEffect(() => void mac.ask('ring', isLit), [isLit])
   return (
     <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, close: signs.close, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
     <Lid top={top} setTop={setTop} isAway={isAway && !call.isShown && !isAfter}>
@@ -95,7 +99,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       )}
     </Lid>
     <Beside inFront={isAway ? undefined : job?.id} isListed={!isAway || isInCall} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
-    <Rings shows={rings} />
+    <Rings shows={setRings} />
+    <Hears shows={setIsHeard} />
     {call.now?.talk && <CallSigner key={call.now.call.id} call={call} isHidden={isSigned} stands={setCallStands} />}
     <TheSigner signs={signs} send={sendMine} change={stay} give={(words) => void take(words, { typed: true })} />
     </EnterContext></SignsContext></ShapeContext></MovingContext>

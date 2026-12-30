@@ -45,6 +45,12 @@ function meter(sound: MediaStream) {
 
 const open = async (audio: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio }).catch((error: unknown) => { throw new Fault(FAULT_OF[error instanceof DOMException ? error.name : ''] ?? 'mic-taken', error) })
 
+/** The room as it is. What a call takes out as noise is exactly a knock, a bell and a kettle. */
+export async function openRoom(): Promise<MediaStream> {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Fault('mic-none')
+  return open({ echoCancellation: false, noiseSuppression: false, autoGainControl: false })
+}
+
 /** `isSent`: somebody else writes it down, so this browser's own hearing doesn't need the microphone. */
 export async function openMic(isSent = false): Promise<Mic> {
   // Without an address that starts with https there's nothing to ask.

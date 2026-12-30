@@ -2,7 +2,9 @@
 import { asksForAnswers, whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
 import { leavePlace } from '@kakite/core/signing/place'
+import { addressOf } from '@kakite/core/places'
 import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
+import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { inDanger } from '@kakite/core/danger'
 import { asFault, Fault as AFault, FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
 import { saysYes } from '@kakite/core/jobs'
@@ -18,10 +20,9 @@ import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
 import { namesOf, ToPick } from '@kakite/ui/frame/answers'
 import { InDanger } from '@kakite/ui/frame/danger'
 import { saysOpen } from '@kakite/ui/frame/gaps'
-import { nameOf, shortly } from '@kakite/ui/frame/kept'
+import { KeptPhrase, nameOf, shortly, Started } from '@kakite/ui/frame/kept'
 import { theLast } from '@kakite/ui/last'
-import { whenLeft, whileHere } from '@kakite/ui/me'
-import { Started } from '@kakite/ui/frame/kept'
+import { nameNow, whenLeft, whileHere } from '@kakite/ui/me'
 import { useFront } from '@kakite/ui/frame/front'
 import { ALL_IT_SAYS, CHANGED, useMeant, useSigns, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
 import type { InFront } from '@kakite/ui/shape'
@@ -273,6 +274,10 @@ export function useOver() {
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
     if (!wants && !sees && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(about ?? answered.current) })) return stay()
     if (!wants && !sees && asksToSign(words)) return signIt(words)
+    const learns = wants || sees ? undefined : asksToShow(words)
+    if (learns?.who === 'me') { stay(); return void signs.signTo(withName(learns.words, nameNow(client))) }
+    // Somebody in front of them wants to see it too, so it's done on the big page.
+    if (learns) return open(addressOf('talk', 'show', learns.words))
     if (!wants && !sees && toOffers(words)) return
     if (!wants && asksForAnswers(words)) { const last = sees ? undefined : lastPicked(); return void (last ? showOthers(last) : offer({ words, typed, sees })) }
     // "Send" is for the card that hangs there, and "stop" for the job.
@@ -317,6 +322,7 @@ export function useOver() {
     if (hasSeen) setGlass(isDrawn ? { is: 'drawing', marks: [...(drawnBefore?.marks ?? []), ...marks.map((mark) => withItsWords(mark, onIt(mark)))], isAsked: is === 'draw' || Boolean(drawnBefore?.isAsked) } : undefined)
     if (mine !== round.current) return
     if (made.job) { doneWith(); setBegun((all) => [...all, made.job!]); toFront.putJob(made.job); return toFront.showJob(made.job) }
+    if (made.note.kind === 'phrase') return hang(createElement(KeptPhrase, { made, signed: words, done: next }))
     if (made.note.kind === 'timer') return hang(createElement(Started, { timer: made.note, signed: words, gone: made.gone, done: next }))
     if (made.why && (selected || hasTried || made.notBegun)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, about: this_, ...(sees && { sees }) }))
     if (made.unseen) return notSeen(made.unseen, words, typed)

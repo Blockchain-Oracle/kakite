@@ -84,6 +84,8 @@ export type Tells = {
   /** Kakite's own window is in front, or isn't any more. What they sign then is for Kakite, and not for a call. */
   inKakite: boolean
   heard: MacHeard
+  /** The same, from the microphone, while it listens for their name. */
+  homeHeard: MacHeard
   voiced: Voiced
 }
 
@@ -115,6 +117,9 @@ export type Asked = {
   /** Or to the microphone of this page, in the pieces it feeds. */
   hearPage: (language: string) => void
   feed: (rate: number, sound: Float32Array) => void
+  /** The same, for whoever listens at home: they want to know when somebody says their name. A talk in Kakite's window goes first. */
+  hearHome: (language: string) => void
+  stopHearingHome: () => void
   stopHearing: () => void
   /** How much of the screen is free on each side of the call's own window. */
   besideCall: () => { left: number; right: number } | null

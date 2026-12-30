@@ -1,15 +1,18 @@
 'use client'
 // Kakite, the same everywhere. The web, the Mac and the phone each say where you are and how to move.
 import type { Place } from '@kakite/core/places'
-import type { ComponentType } from 'react'
+import { useEffect, type ComponentType } from 'react'
 import { useDoesHere } from './data/jobs.ts'
 import { useFindsLost } from './data/kept-talks.ts'
 import { useKeepUpToDate } from './data/live.ts'
 import { useKeepPhone } from './data/phone.ts'
+import { lesson } from './data/phrases.ts'
 import { Data } from './data/provider.tsx'
 import { AtTheDoor } from './frame/at-the-door.tsx'
+import { BigWords } from './frame/big.tsx'
 import { useConnectedBack } from './frame/connect.tsx'
 import { EnterAround } from './frame/enter.tsx'
+import { Hears } from './frame/hears.tsx'
 import { NeedsYou } from './frame/needs-you.tsx'
 import { NoteAround } from './frame/note.tsx'
 import { Places } from './frame/places.tsx'
@@ -48,13 +51,15 @@ export function Kakite({ path, go }: { path: string; go: (path: string) => void 
 }
 
 function Here() {
-  const { place } = useWhere()
+  const { place, inside: [what] } = useWhere(), isInFront = place === 'talk' && what !== 'link' && what !== 'phrases'
   const { Page, title } = PLACES[place]
   useKeepUpToDate()
   useDoesHere()
   useKeepPhone()
   useConnectedBack()
   useFindsLost()
+  // Somebody was being shown a sign. In another place nobody is in front of you any more, and over a link their hands would speak.
+  useEffect(() => { if (!isInFront) lesson.set(undefined) }, [isInFront])
   return (
     <div className="kakite">
       <Places />
@@ -62,6 +67,8 @@ function Here() {
       <Rings />
       <AtTheDoor />
       <WordsWait />
+      <Hears />
+      <BigWords />
       <NeedsYou title={title} />
     </div>
   )

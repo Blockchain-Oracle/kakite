@@ -49,6 +49,8 @@ export const FAULTS = {
   'mic-none': { status: 0, says: 'I can’t find a microphone.', again: true },
   'mic-taken': { status: 0, says: 'Another app is using your microphone.', again: true },
   'mic-gone': { status: 0, says: 'Your microphone went away.', again: true },
+  'mic-ask': { status: 0, says: 'I need your microphone for that.', again: true },
+  'cant-listen': { status: 0, says: 'I can’t listen for sounds in here right now.', again: true },
   'cant-hear': { status: 0, says: 'I can’t hear them in here. In Chrome, Safari or Edge I can.', again: false },
   'cant-hear-that': { status: 0, says: 'I can’t hear this language here.', again: false },
   'hears-nothing': { status: 0, says: 'I can’t hear them right now. I keep trying.', again: true },

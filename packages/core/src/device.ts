@@ -119,6 +119,8 @@ export type Device = {
   savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** Writes down what the microphone of this page hears, by itself. */
   ear?: MacHears
+  /** Sounds at home. Another window of this app has its ear open and shows what it hears, over whatever they're doing. `name`: somebody says their name, and only this computer knows. */
+  home?: { isHere: boolean; name?: MacHears }
   /** Signing and speaking in a call of another app. */
   calls?: { ways: () => Promise<CallWays>; setWays: (change: Partial<CallWays>) => Promise<CallWays>; microphone: () => Promise<OurMicrophone>; putIn: () => Promise<PutIn>; takeOut: () => Promise<PutIn> }
   /** The key was pressed while they were in here. */

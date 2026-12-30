@@ -103,7 +103,9 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   stand(is, inCall) { isStanding = is; holdsForSigner = is && !inCall; const top = stand(is); setShown(isSeen()); settle(); return top },
   calling(is) { isCalling = is; setShown(isSeen()) },
   hearCall: (language) => { void hearCall(language, (news) => tellOver('heard', news)) },
-  async hearPage(language) { await hear({ ear: 'page', language }) },
+  async hearPage(language) { pageIs = 'window'; await hear({ ear: 'page', language }) },
+  async hearHome(language) { pageIs = 'home'; await hear({ ear: 'page', language }) },
+  async stopHearingHome() { if (pageIs === 'home') await stopHearing('page') },
   async feed(rate, sound) { await feed(rate, sound) },
   besideCall: () => besideCall(itsDisplay().workArea),
   // Only their own: the window doesn't stop what the shape listens to.
@@ -178,13 +180,20 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   knowsWhatsNew,
 }
 
-/** The call is told to the shape, and what our own page hears to the window. */
-const toItsPage = (from: WhichEar, news: MacHeard) => (from === 'app' ? tellOver('heard', news) : tell(kakiteWindow(), 'pageHeard', news))
+/** The call is told to the shape, and what our own page hears to the window. Except when it's the shape itself that listens for their name. */
+let pageIs: 'window' | 'home' = 'window'
+const toItsPage = (from: WhichEar, news: MacHeard) => {
+  if (from === 'app') return tellOver('heard', news)
+  if (pageIs !== 'home') return tell(kakiteWindow(), 'pageHeard', news)
+  tellOver('homeHeard', news)
+  // Whether it can hear their name at all is asked where they switch it on, and that's the window.
+  if ('ear' in news) tell(kakiteWindow(), 'homeHeard', news)
+}
 
 function listen() {
   ipcMain.handle('ask', (from, name: keyof Asked, ...with_: unknown[]) => {
     if (!isOurs(from.senderFrame?.url ?? '') || !Object.hasOwn(answers, name)) throw new Error('not for you')
-    if (name === 'stopHearing') return from.sender === kakiteWindow()?.webContents ? stopHearing('page') : stopHearingCall()
+    if (name === 'stopHearing') return from.sender === kakiteWindow()?.webContents ? (pageIs === 'window' ? stopHearing('page') : undefined) : stopHearingCall()
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => { if (isOurs(senderFrame?.url ?? '')) dragOurselves(sender) })

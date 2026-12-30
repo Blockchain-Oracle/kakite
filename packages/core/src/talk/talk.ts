@@ -239,7 +239,10 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
   let failedAt = -Infinity
   /** What they said, signed. It's gone with the talk. */
   const signed: Signed = new Map()
-  function sign(id: string, words: string) { const its = signs(words); if (its) change<Theirs>(id, { signed: its }) }
+  function sign(id: string, words: string) {
+    if (learns) { learns.waits = [...learns.waits.filter((one) => one.id !== id), { id, words }]; return }
+    const its = signs(words); if (its) change<Theirs>(id, { signed: its })
+  }
   /** Which of the signer's sentences it became. */
   function signs(words: string): { from: number; to: number } | undefined {
     const parts = partsOf(words)
@@ -340,6 +343,38 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     tell({})
   }
 
+  /** In a call they've been talking already, and hear a new voice. */
+  function greets() {
+    if (hasTalked || (!call && now.lines.length) || !ways().hello) return
+    const tellsKept = Boolean(ways().keeps) && !now.isForgetting
+    say(tellsKept ? SAY.helloKept : SAY.hello, { isHello: true, tellsKept })
+  }
+  function tellThem(words: string) {
+    const its = words.trim(), last = now.lines.at(-1)
+    if (!its || isOver()) return
+    if (isMyTurn(its)) return myTurn()
+    greets()
+    const isRightAfter = last?.by === 'you' && !last.isHello && Date.now() - last.at < TALK.meantWithinMs
+    say(steerOf(its) ?? (isRightAfter ? meantBy(last.words, its) : undefined) ?? its)
+  }
+  /** Somebody here learns a sign. There's one signer, so what the others say meanwhile is signed afterwards. */
+  let learns: { by: number; shown?: { words: string; signer: OpenSigner; from: number } | undefined; waits: { id: string; words: string }[] } | undefined
+  /** Who tried a sign, and when. What was read comes a while after the hands. */
+  const tried: { from: number; to: number; got: (words: string) => void }[] = []
+  function beginsLesson() {
+    const { signer } = now, at = signer && signer.now.phase !== 'done' && signer.now.phase !== 'words' ? signer.now.at : Infinity
+    learns = { by: 0, waits: now.lines.flatMap((one) => (one.by === 'them' && one.signed && one.signed.to > at ? [{ id: one.id, words: one.english ?? one.words }] : [])) }
+    signer?.stop()
+    return learns
+  }
+  function endsLesson() {
+    const waits = learns?.waits ?? []
+    learns = undefined
+    now.signer?.slower(ways().slower)
+    now.signer?.stop()
+    for (const { id, words } of waits) sign(id, words)
+  }
+
   /* ---------- your turn, and what you missed ---------- */
 
   let wanted = { at: -Infinity, times: 0 }, rests: ReturnType<typeof setTimeout> | undefined
@@ -363,7 +398,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     return { since: since || Date.now(), words: all.some(({ by }) => by === 'them') ? its.join('\n') : '' }
   }
   /** They look at this now, so what's still to be signed of the talk is left out. Its words are all there. */
-  const signsNow = (words: string) => { const its = signs(words); if (its) now.signer?.skipTo(its.from) }
+  const signsNow = (words: string) => { if (learns) return; const its = signs(words); if (its) now.signer?.skipTo(its.from) }
   let asksFor = 0
   async function missed() {
     const { since, words } = lately(), mine = ++asksFor
@@ -484,21 +519,46 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
       tell({})
     },
     /** What you signed or typed. They hear it. */
-    tell(words: string) {
-      const its = words.trim(), last = now.lines.at(-1)
-      if (!its || isOver()) return
-      if (isMyTurn(its)) return myTurn()
-      // In a call they've been talking already, and hear a new voice.
-      if (!hasTalked && (call || !now.lines.length) && ways().hello) { const tellsKept = Boolean(ways().keeps) && !now.isForgetting; say(tellsKept ? SAY.helloKept : SAY.hello, { isHello: true, tellsKept }) }
-      const isRightAfter = last?.by === 'you' && !last.isHello && Date.now() - last.at < TALK.meantWithinMs
-      say(steerOf(its) ?? (isRightAfter ? meantBy(last.words, its) : undefined) ?? its)
-    },
+    tell: tellThem,
+    /** One of your phrases, exactly as it is. One that says you're Deaf is a hello by itself, unless they still have to be told that the words are kept. */
+    phrase(words: string) { if (isOver()) return; if (ways().keeps || !/\bdeaf\b/i.test(words)) greets(); say(words) },
     /** Exactly this, for a button that says so. */
     say: (words: string) => say(words),
     /** They typed it here themselves. It's theirs, and it's signed like anything they say. */
     typed(words: string, by?: { id: string; language: string }) { const its = words.trim(); if (!its || isOver()) return; lively(); sentence({ id: by?.id ?? crypto.randomUUID(), words: its, unsure: [] }, by?.language) },
     /** One of theirs, signed once more. */
     signAgain(id: string) { const line = now.lines.find((one) => one.id === id); if (line?.by === 'them') sign(id, line.english ?? line.words) },
+    /** Somebody here wants to sign something themselves. What comes back ends it. */
+    teaches() {
+      const mine = learns ?? beginsLesson()
+      mine.by += 1
+      return () => { mine.by -= 1; queueMicrotask(() => { if (!mine.by && learns === mine) endsLesson() }) }
+    },
+    /** It's signed to them, and it's no line of the talk. */
+    shows(words: string) {
+      if (!learns || learns.shown?.words === words) return
+      const its = signs(words), { signer } = now
+      if (!its || !signer) return
+      signer.skipTo(its.from)
+      learns.shown = { words, signer, from: its.from }
+    },
+    /** From its first sign. Played from what's here, so it isn't asked for once more, also when it hasn't come to its end yet. */
+    showsAgain(slower = false) {
+      const its = learns?.shown
+      if (!its) return
+      if (slower) its.signer.slower(true)
+      if (its.signer.now.phase === 'words') { failedAt = -Infinity; its.signer.tryAgain() } else its.signer.from(its.from)
+    },
+    showsNothing() { if (!learns) return; learns.shown = undefined; now.signer?.slower(ways().slower); now.signer?.stop() },
+    /** While somebody tries a sign, what the camera reads is for this, and nobody hears it. What comes back stops that. */
+    tries(got: (words: string) => void) { const its = { from: performance.now(), to: Infinity, got }; tried.push(its); return () => { its.to = performance.now() } },
+    get isTrying() { return tried.some(({ to }) => to === Infinity) },
+    /** What the camera read, and when it was signed. Somebody's try that comes too late is for nobody: it was never meant for the others. */
+    signed(words: string, from = performance.now(), to = from) {
+      const its = tried.findLast((one) => one.from <= to && one.to >= from)
+      if (!its) return tellThem(words)
+      if (its.to === Infinity && words.trim()) its.got(words.trim())
+    },
     /** After the signer couldn't come. */
     tryAgain() { failedAt = -Infinity; now.signer?.tryAgain() },
     sayAgain(id: string) { const line = now.lines.find((one) => one.id === id); if (line?.by === 'you') { change<Yours>(id, { isUnheard: false }); say(line.words) } },

@@ -240,6 +240,8 @@ export function newSigner({ line, film, own, signer, parts: atFirst, slower = fa
       if (isOver || !some.length) return
       const next = parts.length
       parts.push(...some)
+      // Signed before in this talk, it's still here.
+      some.forEach((_, i) => { strips[next + i] = kept.get(nameOf(next + i)) })
       while (now.at - oldest > TALK.keepsSigned) { strips[oldest] = undefined; asked.delete(oldest); oldest += 1 }
       if (onlyFilms && line && performance.now() - filmsSince > TALK.liveAgainMs) { leave(); onlyFilms = false; tell({ isLate: false }) }
       tell({ of: parts.length })
@@ -253,6 +255,18 @@ export function newSigner({ line, film, own, signer, parts: atFirst, slower = fa
       leave(SIGNER.restsMs)
       go(part)
       goOn()
+    },
+    /** Nobody wants to see the rest of it. What comes next begins at once. */
+    stop() {
+      if (isOver || now.phase === 'done' || now.phase === 'words') return
+      clearTimeout(rests)
+      while (oldest < parts.length) { strips[oldest] = undefined; asked.delete(oldest); oldest += 1 }
+      leave(SIGNER.restsMs)
+      reel?.close()
+      reel = undefined
+      begun = false
+      runs = true
+      tell({ phase: 'done', at: parts.length - 1 })
     },
     /** After it couldn't come. */
     tryAgain,

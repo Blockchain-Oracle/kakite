@@ -61,7 +61,7 @@ type Sentence = { from: number; to?: number; words?: string; /** The film of thi
 /** From one time the camera went on until it went off. "I wasn't done" starts another. */
 type Part = { film: Film; sentences: Sentence[] }
 /** One thing somebody said in a talk: from their hands coming up until they came down. */
-export type Said = { /** Nothing, when the line didn't bring all of it. Then `rest` has it. */ words: Promise<string | undefined>; rest: () => Promise<(string | Clip)[]>; moves: readonly number[] }
+export type Said = { /** When their hands went up for it, and when they came down. */ from: number; to: number; /** Nothing, when the line didn't bring all of it. Then `rest` has it. */ words: Promise<string | undefined>; rest: () => Promise<(string | Clip)[]>; moves: readonly number[] }
 
 const OUT_OF_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
 const TRY_LINE_AGAIN_MS = 4_000, MOST_LINE_TRIES = 4
@@ -171,7 +171,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       if (!was.sentences.length) return
       set({ words: '', signing: false })
       const words = Promise.allSettled(was.sentences.map((one) => one.live?.words)).then(() => (was.sentences.some((one) => one.words === undefined) ? undefined : together(was.sentences.map((one) => one.words))))
-      each?.({ words, rest: () => restOf(was), moves: signed })
+      each?.({ from: was.sentences[0]!.from, to: was.sentences.at(-1)!.to ?? performance.now(), words, rest: () => restOf(was), moves: signed })
     }
     /** When they last did something. A talk can be quiet for a while, and the live place is for somebody else then. */
     let busyAt = performance.now()

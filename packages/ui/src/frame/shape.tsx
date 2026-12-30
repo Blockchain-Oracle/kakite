@@ -1,5 +1,6 @@
 // Kakite itself: the black shape. It asks, it answers, and it grows for what it has to say.
 import { inDanger } from '@kakite/core/danger'
+import { asksToShow, saidPhrase } from '@kakite/core/talk/phrases'
 import type { Talk } from '@kakite/core/talk/talk'
 import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
 import { Hand, ImagePlus } from 'lucide-react'
@@ -7,6 +8,7 @@ import { use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, u
 import { flushSync } from 'react-dom'
 import { useLeft } from '../data/me.ts'
 import { Reply } from '../parts/reply.tsx'
+import { lesson } from '../data/phrases.ts'
 import { isUsedUp, setCamera, useCamera, useLeft as useLeftToday } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { useUnfinished } from '../data/unfinished.ts'
@@ -26,6 +28,10 @@ import { startedByMistake, useWaves } from './waves.ts'
 
 const ONLY_A_NAME = 2
 const ONLY_ME = 'Only I see this. They don’t hear it.'
+/** Somebody learns a sign: what the camera is for then. */
+const THEY_TRY = { signing: 'Watching', waiting: 'Now you try. I’m watching.' }, THEY_LEARN = { signing: 'Watching', waiting: 'Sign what they should learn' }
+
+const lastSaid = (talk: Talk) => talk.now.lines.findLast((one) => one.by === 'you' && !one.isHello && !one.loud)?.words
 
 export function ShapeAround({ path, children }: { path: string; children: ReactNode }) {
   const [ask, setAsk] = useState<Ask>(USUAL)
@@ -35,7 +41,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   /** `isQuiet`: somebody signs to them, and the camera only waits for their hands. Everything stands as if it wasn't there. */
   const [camera, setSigning] = useState<Partial<SignFor> & { byWave?: boolean; byHands?: boolean; isQuiet?: boolean }>(), signing = camera?.isQuiet ? undefined : camera
   /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
-  const [talk, setTalk] = useState<Talk>()
+  const [talk, setTalk] = useState<Talk>(), teaches = lesson.useNow()
   const here = `${path} ${useLeft()}`, [at, setAt] = useState(here)
   // Somewhere else, or somebody else: what it said before belongs to where you were, and to who that was.
   if (at !== here) { setAt(here); setAnswer(null); setWords(''); setSigning(undefined) }
@@ -87,13 +93,15 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }, [signing])
   // At once, because a phone only opens its keys while your finger is still on the button.
   const type = () => { flushSync(() => setSigning(undefined)); inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus() }
-  /** In a place that looks for things, these are still no search: somebody in danger, "sign this page to me", and "again" to whoever is signing. */
-  const isForKakite = (said: string) => Boolean(inDanger(said, false)) || asksToSign(said) || Boolean(signs.shown && saidToSigner(said))
+  /** In a place that looks for things, these are still no search: somebody in danger, "sign this page to me", "keep this for when I'm out", "show them how to sign it", and "again" to whoever is signing. */
+  const isForKakite = (said: string) => Boolean(inDanger(said, false)) || asksToSign(said) || saidPhrase(said) !== undefined || Boolean(asksToShow(said)) || Boolean(signs.shown && saidToSigner(said))
   const got = (said: string, signed: Signed) => {
     setSigning(undefined)
     if (signing?.got) signing.got(said)
     // In a talk: "my turn", and "what did I miss?".
     else if (talk?.asked(said)) return
+    // "Keep that for when I'm out": what they've just said there.
+    else if (talk && saidPhrase(said) === '' && lastSaid(talk)) void keep(`Keep this as a phrase: ${lastSaid(talk)}`, { typed: true })
     // A place that looks for things: what you signed goes where you'd have typed it.
     else if (finds && !isForKakite(said)) setWords(said.replace(/[.!?]+$/, ''))
     else { void keep(said, { signed }); lately.current = undefined }
@@ -152,7 +160,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
-            {talk && !camera && <TalkCamera talk={talk} type={type} />}
+            {talk && !camera && <TalkCamera talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
             <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setWords('') }}>
               <button type="button" className="hand" aria-label={talk ? 'Sign to me, and not to them' : 'Sign'} title={talk ? 'Sign to me, and not to them' : camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
               <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />

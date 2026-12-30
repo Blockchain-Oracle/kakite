@@ -16,7 +16,7 @@ import { useShared } from '../data/links.ts'
 import { asChange, isKind, useSave, useThings, type Of } from '../data/things.ts'
 import { writeIt } from '../data/writing.ts'
 import { CardOpen, titleOf } from '../frame/card.tsx'
-import { useNote } from '../frame/note.tsx'
+import { notYet, useNote } from '../frame/note.tsx'
 import { AsksGap, saysOpen, WithGaps } from '../frame/gaps.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
@@ -111,7 +111,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
   const [changing, setChanging] = useState<{ words: string; saw: string[] }>()
   const { id, kind, words, body, madeAt, saw } = thing, { went } = body, draft = isDraft(thing)
   /** Kept here either way. A note only when it isn't on the server yet. */
-  const send = (change: Change) => save(change).catch((error) => note({ words: asFault(error).says }))
+  const send = (change: Change) => save(change).catch((error) => note(notYet(error)))
   const remove = () => {
     const gone = changeOf({ id, saw, kind, words: '', body, madeAt, gone: true })
     void send(gone)

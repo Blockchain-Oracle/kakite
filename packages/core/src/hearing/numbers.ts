@@ -114,3 +114,63 @@ export const LISTENS = {
 
 /** A raised voice, against how the same person usually talks: 90% of the shouted sentences, none of the plain ones. */
 export const EFFORT = { higherBy: 5, tonesUp: 3, /** Times how far a voice usually is from its own middle. */ spreads: 3, /** Looks at them before that. */ knowsAfter: 8, /** Two voices at once sound higher than one. */ mostTogetherMs: 300, leastTones: 4, /** And one look alone can be a cough. */ leastLooks: 1 } as const
+
+/** Sounds at home: a knock, a bell, a baby, and what they teach. Tried on 400 marked sounds, eight doorbells and two hours of talk: context/plan/27-out-with-your-phone.md. */
+export const HOME = {
+  everyMs: 500,
+  /** While they teach it, it looks closer. */
+  lessonEveryMs: 250,
+  /** Known without being taught. A baby has to be heard twice in a row. */
+  usual: { knock: 0.2, bell: 0.2, baby: 0.4 },
+  /** As alike as this, and it's theirs. A knock is more like other sounds than a bell is. While somebody talks it has to be more alike. */
+  alike: { knock: 0.85, bell: 0.8, baby: 0.85, own: 0.8 },
+  alikeInTalk: 0.85,
+  talks: 0.3,
+  /** A little like theirs, and a little like a knock. Together that's enough. */
+  bothAlike: 0.75,
+  bothUsual: 0.02,
+  /** "It wasn't": this alike to a wrong one, and more than to the right one. Without a right one there's nothing to compare with, so it takes more: then 7 of 100 come up once more, and 11 of 100 real doors are lost. */
+  wasnt: 0.5,
+  wasntAlone: 0.8,
+  /** So many are kept of what they taught, of what they said yes to later, and of what it wasn't. */
+  mostTaught: 9,
+  mostLater: 12,
+  mostNot: 24,
+  /** One sound has a beginning, a middle and an end. So many moments of it are kept, each this unlike the others. */
+  mostOfOne: 4,
+  another: 0.92,
+  /** Only what has a little of a knock in it teaches a knock. */
+  teaches: 0.05,
+} as const
+/** Somebody makes the sound three times. */
+export const LESSON = {
+  times: 3,
+  /** So much louder than the room, in decibels, and it's the sound. */
+  over: 9,
+  /** Quiet again for so many looks, and that was one. A kettle goes on and on, so after a while it's one anyway. */
+  endsAfter: 4,
+  longest: 12,
+  /** Two times of the same sound are this alike in 99 of 100, and two different sounds in 8. It's looked at the loudest moments of each, and fewer are kept. */
+  same: 0.6,
+  compares: 5,
+  keeps: 3,
+  /** The press itself makes a sound too. */
+  deafMs: 900,
+  nothingMs: 30_000,
+} as const
+/** When it says something, and when it doesn't. */
+export const HEARS = {
+  /** Again within this, and it's still the same one. */
+  goesOnMs: 4_000,
+  /** They know now, so it's left alone for this long. A baby and a washing machine go on. */
+  rests: { knock: 5_000, bell: 5_000, baby: 120_000, own: 60_000, name: 10_000 },
+  battery: 0.1,
+  /** No sound at all came for this long: the page sleeps, or the microphone does. */
+  silentMs: 4_000,
+  againAfterMs: 15_000,
+  /** What was said just before it knew that somebody talks: a name comes first. */
+  beforeMs: 3_000,
+  voice: 0.4,
+  /** Nobody has talked for this long, so the Mac needn't write down any more. */
+  hushMs: 12_000,
+} as const

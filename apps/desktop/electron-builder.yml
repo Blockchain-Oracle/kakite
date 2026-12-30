@@ -49,4 +49,4 @@ mac:
     LSUIElement: true
     NSCameraUsageDescription: Kakite sees you sign. The camera is on only while you sign.
     NSAudioCaptureUsageDescription: Kakite hears the people in your call, and signs what they say. It keeps no sound.
-    NSMicrophoneUsageDescription: Kakite hears whoever is in front of you, and signs what they say. It keeps no sound.
+    NSMicrophoneUsageDescription: Kakite hears whoever is in front of you, and signs what they say. If you ask it to, it listens for your door too. It keeps no sound.

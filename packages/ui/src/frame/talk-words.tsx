@@ -2,8 +2,9 @@
 import { signedOf, nameOf, saidBy } from '@kakite/core/talk/people'
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Lost, Talk as Talking, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
-import { Hand, Volume2 } from 'lucide-react'
+import { Hand, Maximize2, Volume2 } from 'lucide-react'
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { big } from '../data/phrases.ts'
 import { useTalks } from '../data/talk.ts'
 import { Loud } from './in-the-way.tsx'
 import { colourOf, isGoingOn, SaidBy, type AsksWho } from './talk-people.tsx'
@@ -65,6 +66,7 @@ const Your = memo(function Your({ line: { id, words, theirs, is, upTo, lost, why
       {theirs && <small>{words}</small>}
       {(why ?? lost) && <small>{why ? why.says : LOST[lost!]}</small>}
       {canPress && is === 'said' && <button type="button" aria-label="Say it again" title="Say it again" onClick={() => talk.sayAgain(id)}><Volume2 size={20} aria-hidden /></button>}
+      {isLast && is !== 'waits' && !isSaying && <button type="button" className="bigger" aria-label="Show it big" title="Show it big" onClick={() => big.set({ words: all, again: () => talk.sayAgain(id) })}><Maximize2 size={20} aria-hidden /></button>}
     </li>
   )
 })

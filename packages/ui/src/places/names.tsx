@@ -1,10 +1,9 @@
 // Names and words that have to be spelled this way. Fixing one in your words puts it here too.
-import { asFault } from '@kakite/core/faults'
 import { MOST_NAME, newThing, nextOf, type Change } from '@kakite/core/things'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { asChange, useKind, useSave, type Of } from '../data/things.ts'
-import { useNote } from '../frame/note.tsx'
+import { notYet, useNote } from '../frame/note.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { Own } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
@@ -19,7 +18,7 @@ export function Names() {
   const { things, loading, fault } = useKind('word')
   const save = useSave(), note = useNote(), { sign } = useShape()
   const [typed, setTyped] = useState('')
-  const keep = (change: Change) => save(change).catch((error) => note({ words: asFault(error).says }))
+  const keep = (change: Change) => save(change).catch((error) => note(notYet(error)))
   const add = (from: string) => {
     const all = apart(from)
     const fresh = all.filter((one, at) => isNew(one, [...things.map(({ words }) => words), ...all.slice(0, at)]))

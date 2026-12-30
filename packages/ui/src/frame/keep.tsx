@@ -6,18 +6,23 @@ import { asFault, Fault, FAULTS } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
 import { leavePlace } from '@kakite/core/signing/place'
-import { whereIs } from '@kakite/core/places'
+import { addressOf, whereIs } from '@kakite/core/places'
 import { PLACES_SAY } from '@kakite/core/signing/own'
 import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
+import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { thingsNow, useSave } from '../data/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { useEnter } from './enter.tsx'
+import { useWhere } from './where.tsx'
 import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
 import { giveOut, type Gave } from '../data/give-out.ts'
+import { isWithGuests } from '../data/link-talk.ts'
+import { nameNow } from '../data/me.ts'
 import { isPhone } from '../data/phone.ts'
+import { lesson } from '../data/phrases.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
 import { Names, namesOf, ToPick } from './answers.tsx'
 import { InDanger, openPhone } from './danger.tsx'
@@ -31,6 +36,7 @@ import type { InFront, Keep } from './shape-context.ts'
 import { ALL_IT_SAYS, Own, WHAT_IT_SAYS, type Meant, type Signs } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 import type { Showing } from './showing.tsx'
+import { isTalking } from '../data/talk.ts'
 import { sendsVoice } from './voiced.tsx'
 
 /** Long enough to see that it's done, before being asked who you are. */
@@ -47,7 +53,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
   const client = useQueryClient()
   const save = useSave()
   const enter = useEnter()
-  const tell = useNote()
+  const tell = useNote(), { go } = useWhere()
   /** Only the last one speaks, and only while they're still here. */
   const turn = useRef(0), here = useRef(path)
   /** Up to this one, they pressed Escape. Then what they told Kakite to do doesn't happen, and nothing is said about it. */
@@ -183,6 +189,14 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     showing.waitFor(() => signIt(words))
   }
 
+  /** "Show me how to sign library", and "show them how to sign thank you". */
+  const showThem = ({ who, words }: NonNullable<ReturnType<typeof asksToShow>>) => {
+    const its = withName(words, nameNow(client))
+    if (who === 'me') return void signs.signTo(its)
+    if (isWithGuests()) return tell({ words: 'That works when they sit in front of you.' })
+    if (isTalking()) lesson.set(its); else go(addressOf('talk', 'show', its))
+  }
+
   const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false } = {}) => {
     // Before anything else. It needs no internet, and it's kept nowhere.
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
@@ -196,6 +210,8 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
     if (!wants && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(showing.now.given ?? about.now) })) return
     if (!wants && asksToSign(words)) return signIt(words)
+    const learns = wants ? undefined : asksToShow(words)
+    if (learns) return showThem(learns)
     if (!wants && (toOffers(words) || (await asksAgain(words)))) return
     const { mine, isWanted, show } = speaks()
     // With a picture in front of them it's about that, until they put it away.

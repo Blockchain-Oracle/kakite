@@ -6,6 +6,8 @@ import { newTalk, type Line, type Talk, type TalkNow } from '@kakite/core/talk/t
 import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { sayIt } from './answering.ts'
+import { staysAwake } from './awake.ts'
+import { takesTheEar } from './home-sounds.ts'
 import { getReady, into } from './into.ts'
 import { lookedAt, newKeeper, type Keeper, type SoFar } from './kept-talks.ts'
 import { nameNow, waysNow, whenLeft } from './me.ts'
@@ -35,6 +37,8 @@ const hearing = new Set<() => void>(), tell = () => { for (const hear of hearing
 const hear = (then: () => void) => { hearing.add(then); return () => { hearing.delete(then) } }
 export const useTalks = () => useSyncExternalStore(hear, remembersNow, () => USUAL)
 const NOTHING: Here = {}
+/** Somebody is in front of them, and it isn't over. */
+export const isTalking = () => Boolean(here.talk && here.talk.now.phase !== 'over')
 export const useTalk = () => useSyncExternalStore(hear, () => here, () => NOTHING)
 
 /** Everything a talk needs that isn't about where it happens. */
@@ -47,7 +51,18 @@ export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTa
   isHere: device().app !== 'web',
   ...more,
 })
-export const chosenVoice = (client: QueryClient) => (words: string) => sayIt(client, words, waysNow(client).voice ?? 'woman')
+/** Said once, it's said again from here: at once, and for nothing. */
+const spoken = new Map<string, Promise<Blob>>(), MOST_SPOKEN = 24
+export const forgetSpoken = () => spoken.clear()
+export const chosenVoice = (client: QueryClient) => (words: string) => {
+  const voice = waysNow(client).voice ?? 'woman', name = `${voice} ${words}`, there = spoken.get(name)
+  if (there) return there
+  const its = sayIt(client, words, voice)
+  spoken.set(name, its)
+  its.catch(() => { if (spoken.get(name) === its) spoken.delete(name) })
+  if (spoken.size > MOST_SPOKEN) spoken.delete(spoken.keys().next().value!)
+  return its
+}
 
 /** They went to another page, and come back to the same talk. */
 let before: (Pick<TalkNow, 'lines' | 'language'> & { numbered: number; /** What of it is written down by now. */ soFar?: SoFar | undefined }) | undefined, keeper: Keeper | undefined, ends: (() => void) | undefined, /** The next new voice isn't "Person 1" once more. */ numbered = 0
@@ -62,8 +77,8 @@ export function startTalk(client: QueryClient) {
   before = undefined
   const wake = () => talk.wake(), pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)
-  const letsSleep = staysAwake()
-  const over = () => { for (const what of pressed) document.removeEventListener(what, wake, true); letsSleep(); ends = undefined }
+  const letsSleep = staysAwake(), givesBack = takesTheEar()
+  const over = () => { for (const what of pressed) document.removeEventListener(what, wake, true); letsSleep(); givesBack(); forgetSpoken(); ends = undefined }
   const stop = talk.listen(() => { if (talk.now.phase === 'over') { stop(); over(); mine.ends() } })
   ends = () => { stop(); over(); mine.leftAlone(); talk.end() }
   put({ talk })
@@ -84,6 +99,7 @@ export function forgetTalk() {
   ends?.()
   before = undefined
   remembers = undefined
+  forgetSpoken()
   try { localStorage.removeItem(NAME) } catch { /* nothing was kept */ }
   put({})
 }
@@ -96,13 +112,4 @@ export function speaks(language: string) {
   talk.speaks(language)
   const still = (part?: number) => { if (here.talk === talk) put({ talk, ...(part !== undefined && part < 1 && { getting: { language, part } }) }) }
   void getReady(language, still).then(() => still(), () => still())
-}
-
-/** A phone that stands between two people doesn't go dark in the middle of it. */
-export function staysAwake() {
-  let lock: WakeLockSentinel | undefined, isOver = false
-  const ask = () => { if (!document.hidden && !isOver) void navigator.wakeLock?.request('screen').then((got) => { if (isOver) void got.release(); else lock = got }).catch(() => {}) }
-  ask()
-  document.addEventListener('visibilitychange', ask)
-  return () => { isOver = true; document.removeEventListener('visibilitychange', ask); void lock?.release().catch(() => {}) }
 }

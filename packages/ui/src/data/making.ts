@@ -2,7 +2,8 @@
 // It can be wrong about what you meant, so nothing is only deleted: `gone` brings your own words back.
 import { asFault, type FaultCode } from '@kakite/core/faults'
 import { toSend, type Sees, type Unseen } from '@kakite/core/seeing'
-import { bareName, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
+import { isSamePhrase, newPhrase, phrasesOf, saidPhrase } from '@kakite/core/talk/phrases'
+import { bareName, MOST_PHRASE, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
 import { newTimer, saidTimer } from '@kakite/core/timers'
 import { MOST_HOW } from '@kakite/core/ways'
 import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
@@ -136,6 +137,8 @@ export async function make({ client, save, note, signed, how, first, look, begin
 
   // Kept on the device either way, and sent as soon as it can be. Not if they've gone meanwhile and took everything with them.
   const keep = async (...changes: Change[]) => { await first?.catch(() => {}); for (const change of changes) if (isHere()) await save(change).catch(() => {}) }
+  /** Something new by itself. It's on the device before they read that it's there, whatever else is still on its way. */
+  const adds = (one: Change) => { if (isHere()) void save(one).catch(() => {}) }
   /** Only what they told Kakite to do. Every save takes its time, and they can stop it until the very end: then it's put back as it was. */
   const change = async (next: Change, asItWas: Partial<Change>) => {
     await first?.catch(() => {})
@@ -156,7 +159,15 @@ export async function make({ client, save, note, signed, how, first, look, begin
 
   // Nobody has to think about these two either: something they taught it, by its name, and a timer that can't be anything else.
   const trick = how?.wants ? undefined : all.find(isNamed('trick', signed)), timer = how?.wants || selected || isAboutScreen ? undefined : saidTimer(signed)
-  if (timer) { const started = newTimer(timer.ms, timer.name); void keep(gone, started); return { note: started, gone } }
+  if (timer) { const started = newTimer(timer.ms, timer.name); adds(started); void keep(gone); return { note: started, gone } }
+  // What they want to have ready when they're out. "This" is what's selected, or what they wrote last.
+  const wanted = how?.wants || isAboutScreen ? undefined : saidPhrase(signed), phrase = wanted === '' ? selected?.words.trim() ?? recent?.words : wanted
+  if (phrase && phrase.length <= MOST_PHRASE) {
+    const had = phrasesOf(all.filter(isKind('phrase'))).find((one) => isSamePhrase(one.words, phrase)), kept = newPhrase(had?.words ?? phrase)
+    if (!had) adds(kept)
+    void keep(gone)
+    return { note: kept, gone, ...(had && { was: kept }) }
+  }
   /** What they told Kakite to do isn't a note. If it couldn't be begun, their words are still there. */
   const does = async (words: string, with_: Parameters<Making['begin']>[1] = {}): Promise<Made> => {
     try { const job = await begin(words, with_); void keep(gone); return { note, gone, job } } catch (error) { return { note, why: asFault(error).code, notBegun: true } }

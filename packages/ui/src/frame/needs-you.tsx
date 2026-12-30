@@ -2,9 +2,11 @@
 import { isOver } from '@kakite/core/cards'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useFilms } from '../data/films.ts'
+import { useHeard } from '../data/home-sounds.ts'
 import { useKnocks } from '../data/link-talk.ts'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
+import { maybe } from './hears.tsx'
 
 /** Whoever pressed or typed a moment ago is looking at it already. */
 const LOOKS_FOR_MS = 5_000
@@ -36,7 +38,8 @@ export function NeedsYou({ title }: { title: string }) {
   }
   const comes = useEffectEvent(come)
   useEffect(() => { if (ids === undefined) return; const soon = setTimeout(() => comes(ids ? ids.split(',') : []), 0); return () => clearTimeout(soon) }, [ids])
-  useEffect(() => { document.title = `${count ? `(${count}) ` : ''}${title} · Kakite` }, [title, count])
+  const [sound] = useHeard(), says = sound ? maybe(sound) : `${count ? `(${count}) ` : ''}${title}`
+  useEffect(() => { document.title = `${says} · Kakite` }, [says])
   // Nobody saw it on a page that was behind another one. So it's lit when they come back.
   useEffect(() => {
     if (!isLit) return

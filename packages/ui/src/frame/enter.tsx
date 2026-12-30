@@ -86,7 +86,7 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
   const ways = device().app === 'web' ? me?.ways : undefined, there = device().throughBrowser
   const [isThere, setIsThere] = useState(false)
   // All of it comes along, and a saved address may be somebody else's. So the newest of each kind is shown first.
-  const { things: all } = useThings(), nth = (i: number) => all.slice(0, i).filter(({ kind }) => kind === all[i]!.kind).length
+  const all = useThings().things.filter(({ words, kind }) => words || kind !== 'phrase'), nth = (i: number) => all.slice(0, i).filter(({ kind }) => kind === all[i]!.kind).length
   const things = all.map((thing, i) => ({ thing, nth: nth(i) })).toSorted((a, b) => a.nth - b.nth).map(({ thing }) => thing), more = things.length - SHOWN
   const { busy, wrong, run } = useWork()
   const [sure, setSure] = useState(false)

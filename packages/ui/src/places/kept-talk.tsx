@@ -11,7 +11,7 @@ import { useKnocks, useLinkTalk } from '../data/link-talk.ts'
 import { useMe } from '../data/me.ts'
 import { useTalk } from '../data/talk.ts'
 import { useKind, useSave, type Of } from '../data/things.ts'
-import { useNote } from '../frame/note.tsx'
+import { notYet, useNote } from '../frame/note.tsx'
 import { useHint, useInFront, type InFront } from '../frame/shape-context.ts'
 import { SignIt, SignsContext, SignsItself } from '../frame/signer.tsx'
 import { colourOf, Dot, HOW } from '../frame/talk-people.tsx'
@@ -33,7 +33,7 @@ type Put = (to: (now: KeptTalk) => KeptTalk, says?: string) => void
 
 export function KeptTalkOpen({ thing, from }: { thing: Of<'talk'>; from: From }) {
   const { go } = useWhere(), tell = useNote(), save = useSave(), { id, saw, kind, words, body, madeAt } = thing
-  const send = (change: Change) => void save(change).catch((error) => tell({ words: asFault(error).says }))
+  const send = (change: Change) => void save(change).catch((error) => tell(notYet(error)))
   const remove = () => {
     const gone = changeOf({ id, saw, kind, words: '', body, madeAt, gone: true })
     send(gone)
@@ -49,7 +49,7 @@ export function KeptTalkOpen({ thing, from }: { thing: Of<'talk'>; from: From })
 }
 function KeptPaper({ thing, acts }: { thing: Of<'talk'>; acts?: ReactNode }) {
   const client = useQueryClient(), tell = useNote(), { id, body } = thing
-  const change = (to: (now: KeptTalk) => KeptTalk) => putTalk(client, id, to).catch((error) => tell({ words: asFault(error).says }))
+  const change = (to: (now: KeptTalk) => KeptTalk) => putTalk(client, id, to).catch((error) => tell(notYet(error)))
   const put: Put = (to, says) => { void change(to); if (says) tell({ words: says, undo: () => void change(() => body) }) }
   return <Paper id={id} talk={body} put={put} acts={acts} wrong={whatIsWrong(thing)} is="kept" />
 }

@@ -56,7 +56,33 @@
 .talk-hello p:first-child { font-size: clamp(38px, 5.2vw, 62px); font-weight: 640; line-height: 1.04; letter-spacing: -0.042em; text-wrap: balance; }
 .talk-hello p + p { padding-top: 14px; font-size: 23px; line-height: 1.35; color: var(--soft); text-wrap: balance; }
 
-.talk-asks { padding: 10px 6px 0; }
+.talk-asks { display: flex; flex-wrap: wrap; gap: 8px; max-height: 118px; margin: 0 -6px; padding: 10px 12px 2px; overflow: hidden auto; scrollbar-width: none; }
+.talk-asks .btn { flex: none; min-height: 44px; }
+.talk-asks .btn > span { max-width: 270px; overflow: hidden; text-overflow: ellipsis; }
+.talk-words .yours > .bigger { bottom: 50px; }
+
+/* somebody is shown a sign: they stand big, and the words say what it means */
+/* On a small screen the words and the buttons scroll, and the signer keeps its room. */
+.talk > .talk-lesson { display: grid; flex: 0 1 auto; align-content: start; gap: 16px; min-height: 96px; padding: 8px 6px 4px; overflow: hidden auto; overscroll-behavior: contain; }
+.talk-lesson h2:focus { outline: none; }
+.talk-lesson h2 { font-size: clamp(34px, 4.6vw, 54px); font-weight: 640; line-height: 1.05; letter-spacing: -0.04em; text-wrap: balance; }
+.talk-lesson p { padding-top: 8px; font-size: 22px; line-height: 1.35; color: var(--mid); overflow-wrap: anywhere; text-wrap: pretty; }
+.talk-lesson .talk-type { margin: 0; }
+.talk:has(> .talk-lesson) > .talk-room { flex: 1 0 0; min-height: 0; }
+.talk:has(> .talk-lesson) > .talk-room:has(.talk-signer) { min-height: min(var(--room), 34dvh); }
+.talk:has(> .talk-lesson) .talk-signer { flex: 1 1 0; }
+.talk:has(> .talk-lesson[data-flat]) :is(.talk-lesson > [role='status'], .talk-signer) { rotate: 180deg; }
+
+/* your words, as big as the screen */
+.big-page { position: fixed; z-index: 60; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--page); color: var(--ink); animation: appear 0.15s; }
+.big-words { display: grid; align-content: safe center; min-height: 0; margin: max(72px, env(safe-area-inset-top)) clamp(20px, 5vw, 80px) 12px; overflow: hidden auto; }
+.big-words p { font-weight: 660; line-height: 1.04; letter-spacing: -0.042em; text-wrap: balance; }
+.big-words[data-round] { rotate: 180deg; }
+.big-foot { padding: 12px clamp(16px, 5vw, 80px) max(20px, env(safe-area-inset-bottom)); }
+.big-foot p { padding-bottom: 12px; color: var(--soft); }
+.big-page .shut { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 17px; background: var(--plain); }
+.phrases .wide > svg { flex: none; color: var(--soft); }
+.phrases .item b { font-size: 20px; }
 .talk-missed { position: relative; max-height: 40dvh; padding: 12px 52px 14px 18px; border-radius: 20px; overflow: hidden auto; background: var(--plain); animation: appear 0.2s; }
 .talk-missed small { font-size: 17px; font-weight: 540; color: var(--soft); }
 .talk-missed p { font-size: 21px; font-weight: 540; line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
@@ -252,7 +278,14 @@ body:has(.door-over li + li) .note { bottom: 300px; }
   .talk-missed p { font-size: 19px; }
   .talk-missed .gap { flex-wrap: nowrap; }
   .talk-missed .btn { padding-inline: 14px; white-space: nowrap; }
-  .talk-asks .btn { flex: 1; padding-inline: 12px; }
+  .talk-asks { flex-wrap: nowrap; overflow: auto hidden; }
+  .talk-asks .btn { padding-inline: 14px; }
+  .big-foot .btn { flex: 1 1 auto; }
+  .talk-ways a { padding: 0 10px; }
+  .talk-lesson { gap: 12px; }
+  .talk-lesson .btn { padding-inline: 12px; }
+  .talk[data-empty] > .talk-room:not(:has(.talk-signer)) { min-height: 0; }
+  .talk-lesson p { padding-top: 4px; font-size: 19px; }
   .talk-words li { font-size: 19px; }
   .talk-words li[data-last] > p:first-of-type { font-size: 29px; }
   .talk-words .english { font-size: 21px; }
@@ -261,4 +294,14 @@ body:has(.door-over li + li) .note { bottom: 300px; }
   .talk-turn { font-size: 18px; gap: 10px; }
   .talk-facing p { font-size: 25px; }
   .before-talk h2 { font-size: 26px; }
+}
+/* A short phone, or one whose browser takes the top and the bottom. "End" always has its place. */
+@media (max-width: 719px) and (max-height: 640px) {
+  .shape.talks .mirror > * { max-height: 104px; }
+  .shape.talks .you-here { min-height: 104px; }
+  .shape.talks .you-here[data-empty] { width: 138px; }
+  .shape.talks .watch { min-height: 36px; }
+  .talk { --least: 84px; }
+  .talk-words li[data-last] > p:first-of-type { font-size: 24px; }
+  .talk-lesson h2 { font-size: 27px; }
 }

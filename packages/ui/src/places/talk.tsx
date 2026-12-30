@@ -2,20 +2,24 @@
 // The screen is yours. What's for them is one line, whose turn it is, and your words.
 import { makerHere } from '@kakite/core/hearing/ear'
 import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
+import { addressOf } from '@kakite/core/places'
 import { SAY } from '@kakite/core/talk/steer'
 import type { Talk as Talking, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Clock, Ear, EarOff, Ellipsis, EraserIcon, Hand, Languages, ShieldAlert, Users, Volume2 } from 'lucide-react'
+import { ChevronRight, Clock, Ear, EarOff, Ellipsis, EraserIcon, Languages, ShieldAlert, Users, Volume2 } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { VOICES } from '../data/answering.ts'
-import { setWays, useMe, useWays } from '../data/me.ts'
+import { setWays, useLeft, useMe, useWays } from '../data/me.ts'
 import { useAfters } from '../data/kept-talks.ts'
+import { big, lesson } from '../data/phrases.ts'
 import { leaveTalk, setTalks, speaks, startTalk, useTalk, useTalks } from '../data/talk.ts'
 import { namesNow } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
 import { inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { useShape } from '../frame/shape-context.ts'
+import { Lesson } from '../frame/lesson.tsx'
+import { TalkAsks } from '../frame/talk-asks.tsx'
 import { Everybody, WhatYouMissed, WhoIs, type AsksWho } from '../frame/talk-people.tsx'
 import { Stands, Turn, turnSays, Words } from '../frame/talk-words.tsx'
 import { useWhere } from '../frame/where.tsx'
@@ -25,11 +29,16 @@ import { Task } from '../parts/task.tsx'
 import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { Pick } from './languages.tsx'
 import { LinkTalk, Ways } from './link-talk.tsx'
+import { Phrases } from './phrases.tsx'
 
 export function Talk() {
-  const { knows } = useTalks(), { inside } = useWhere()
+  const { knows } = useTalks(), left = useLeft(), { inside, go } = useWhere(), [what, shows = ''] = inside
+  // "Show them how to sign thank you", asked for in another place.
+  useEffect(() => { if (what !== 'show') return; lesson.set(shows); go(addressOf('talk')) }, [what, shows, go])
+  // They listen to nobody, so there's nothing to understand first.
+  if (what === 'phrases') return <Phrases key={left} />
   if (!knows) return <Before />
-  return inside[0] === 'link' ? <LinkTalk /> : <Now />
+  return what === 'link' ? <LinkTalk /> : <Now writes={what === 'write'} />
 }
 
 /* ---------- the first time ---------- */
@@ -56,41 +65,42 @@ function Before() {
 
 /* ---------- the talk ---------- */
 
-function Now() {
+function Now({ writes }: { /** They were asked to write it down. */ writes: boolean }) {
   const client = useQueryClient(), { talk } = useTalk()
   useEffect(() => { startTalk(client); return leaveTalk }, [client])
-  return talk ? <Live talk={talk} again={() => startTalk(client)} /> : null
+  return talk ? <Live talk={talk} writes={writes} again={() => { lesson.set(undefined); startTalk(client) }} /> : null
 }
 
 const useNow = (talk: Talking) => useSyncExternalStore(talk.listen, () => talk.now, () => talk.now)
 
-function Live({ talk, again }: { talk: Talking; again: () => void }) {
+function Live({ talk, writes, again }: { talk: Talking; writes: boolean; again: () => void }) {
   const client = useQueryClient(), [asked, setAsked] = useState<AsksWho>()
   const now = useNow(talk), { phase, lines, isForgetting, signer } = now, isOver = phase === 'over'
   const { talks } = useShape(), name = useMe().data?.person?.name.trim().split(' ')[0]
   useEffect(() => { if (isOver) return; talks(talk); return () => talks(undefined) }, [talks, talk, isOver])
-  const [isFlat, setIsFlat] = useState(false), [theyType, setTheyType] = useState(false), [isOpen, setIsOpen] = useState(false)
-  const after = useAfters().find((one) => one.talk === talk)
+  const [isFlat, setIsFlat] = useState(false), [theyType, setTheyType] = useState(writes), [isOpen, setIsOpen] = useState(false)
+  const after = useAfters().find((one) => one.talk === talk), shown = lesson.useNow(), isShowing = shown !== undefined && !isOver
   // Where nobody can be heard, they can still type.
   const canType = !isOver && (theyType || (now.deaf ? !now.deaf.again || now.deaf.code === 'no-internet' : false))
   return (
     <section className="talk" data-over={isOver ? '' : undefined} data-empty={lines.length ? undefined : ''}>
       <PageHead place="talk" name="Talk"><Ways now="here" /></PageHead>
-      {isFlat && !isOver && <Facing now={now} name={name} />}
+      {isFlat && !isOver && !isShowing && <Facing now={now} name={name} />}
       {!isOver && <Everybody now={now} ask={setAsked} />}
-      {after ? <AfterTalk after={after} begins={howItEnded(now.isAlone)} again={<Button look={after.is === 'asked' || after.unsafe ? 'plain' : 'main'} onClick={again}>New talk</Button>} /> : isOver ? <ItsOver /> : <Words talk={talk} now={now} isOver={false} canKeep={!isForgetting} ask={setAsked}>{!lines.length && <Hello isDeaf={Boolean(now.deaf)} canType={canType} />}</Words>}
+      {after ? <AfterTalk after={after} begins={howItEnded(now.isAlone)} again={<Button look={after.is === 'asked' || after.unsafe ? 'plain' : 'main'} onClick={again}>New talk</Button>} /> : isOver ? <ItsOver /> : isShowing ? <Lesson talk={talk} signer={signer} words={shown} isFlat={isFlat} /> : <Words talk={talk} now={now} isOver={false} canKeep={!isForgetting} ask={setAsked}>{!lines.length && <Hello isDeaf={Boolean(now.deaf)} canType={canType} />}</Words>}
       {isOver ? !after && <Over now={now} again={again} /> : (
         <>
           <div className="talk-room">
             {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <Notice talk={talk} now={now} open={() => setIsOpen(true)} />}
-            {signer && <Stands signer={signer} now={now} />}
-            {canType && <TheyType talk={talk} />}
+            {/* Nobody signs while they pick what to learn. */}
+            {signer && shown !== '' && <Stands signer={signer} now={now} />}
+            {canType && !isShowing && <TheyType talk={talk} />}
           </div>
-          {now.people.length > 1 && <div className="talk-asks gap"><Button look="plain" onClick={talk.myTurn}><Hand size={20} aria-hidden />Get my turn</Button><Button look="plain" onClick={talk.missed}>What did I miss?</Button></div>}
+          {!isShowing && <TalkAsks talk={talk} now={now} said={(starter) => { if (starter === 'write') setTheyType(true) }} />}
           <footer className="talk-foot">
             <Turn talk={talk} now={now} name={name} />
             <Button look="round" aria-label="More" onClick={() => setIsOpen(true)}><Ellipsis size={22} aria-hidden /></Button>
-            <Button look="plain" onClick={talk.end}>End</Button>
+            <Button look="plain" onClick={() => { lesson.set(undefined); talk.end() }}>End</Button>
           </footer>
           <About talk={talk} now={now} isOpen={isOpen} close={() => setIsOpen(false)} flat={[isFlat, setIsFlat]} types={[theyType, setTheyType]} />
           <WhoIs talk={talk} people={now.people} asked={asked} close={() => setAsked(undefined)} names={namesNow(client)} />
@@ -128,7 +138,7 @@ function Notice({ talk, now, open }: { talk: Talking; now: TalkNow; open: () => 
     if (deaf) return { Icon: EarOff, says: deaf.says, ...(deaf.again && deaf.code !== 'hears-nothing' && { acts: [['Try again', talk.open]] }) }
     if (getting) return { Icon: Languages, says: `Getting ${languageName(getting.language)} ready on this device. ${Math.round(getting.part * 100)}%` }
     if (last?.by === 'you' && last.isUnheard) return { Icon: Volume2, says: 'I couldn’t hear myself. Is the sound off?', acts: [['Say it again', () => talk.sayAgain(last.id)]] }
-    if (last?.by === 'you' && last.is === 'read') return { Icon: Volume2, says: last.why ? 'They can’t hear this one. Show it to them.' : `I have no voice for ${its}. Show it to them.` }
+    if (last?.by === 'you' && last.is === 'read') return { Icon: Volume2, says: last.why ? 'They can’t hear this one.' : `I have no voice for ${its}.`, acts: [['Show it big', () => big.set({ words: last.theirs ?? last.words })]] }
     const other = inTheWay(talk, now, signs, open)
     if (other) return other
     return isForgetting ? { Icon: EraserIcon, says: 'Nothing from this talk is kept.' } : undefined
@@ -155,6 +165,7 @@ function About({ talk, now: { language, isForgetting, cantName }, isOpen, close,
   return (
     <Task title="This talk" open={isOpen} close={shut}>
       <button type="button" className="item bare" onClick={() => setPicks(true)}><span><b>They speak {languageName(language)}</b></span><ChevronRight size={20} aria-hidden /></button>
+      <button type="button" className="item bare" onClick={() => { shut(); lesson.set('') }}><span><b>Show them a sign</b><small>The signer does it, and they try it.</small></span><ChevronRight size={20} aria-hidden /></button>
       {isEnglish && <Setting name="Your voice"><Choice name="Your voice" of={VOICES} now={voice ?? VOICES[0][0]} change={(to) => { talk.otherVoice(); void setWays(client, { voice: to }).catch(() => {}) }} /></Setting>}
       <SwitchSetting name="Say hello first" why={`“${keeps === 'always' ? SAY.helloKept : SAY.hello}”`} on={hello} change={(to) => setTalks({ hello: to })} />
       <SwitchSetting name="Say how they said it" why="Laughing, shouting, maybe joking. The “maybe” is a guess." on={how} change={(to) => setTalks({ how: to })} />

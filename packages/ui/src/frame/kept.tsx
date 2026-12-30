@@ -55,7 +55,7 @@ export function Kept(props: Props) {
   return (
     <>
       {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
-      {made && (made.job ? <JobIn id={made.job} done={done} /> : made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.notBegun ? <NotBegun why={made.why!} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
+      {made && (made.job ? <JobIn id={made.job} done={done} /> : made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.note.kind === 'phrase' ? <KeptPhrase made={made} signed={note.words} done={done} /> : made.notBegun ? <NotBegun why={made.why!} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
       {made && asks && <WhichHand done={() => setAsks(false)} />}
       {isGuest && made && !asks && (isAbout ? left <= 1 : left > 0) && (
         <div className="reply after">
@@ -208,6 +208,13 @@ export function Started({ timer, signed, gone, done }: { timer: Change; signed: 
   const save = useSave(), tell = useNote()
   const undo = () => { for (const change of [nextOf(timer, { gone: true }), ...(gone ? [bringBack(gone, signed)] : [])]) void save(change).catch((error) => tell({ words: asFault(error).says })); done() }
   return <Reply small={timer.words ? asWritten(timer.words) : 'Your timer'} done={done} more={<div className="gap"><button type="button" className="dark white" onClick={done}>Good</button><button type="button" className="dark" onClick={undo}>Not a timer</button></div>}><TimerIn id={timer.id} /></Reply>
+}
+
+/** Something to say when they're out. */
+export function KeptPhrase({ made: { note, was, gone }, signed, done }: { made: Pick<Made, 'note' | 'was' | 'gone'>; signed: string; done: () => void }) {
+  const save = useSave(), tell = useNote()
+  const undo = () => { for (const change of [nextOf(note, { gone: true }), ...(gone ? [bringBack(gone, signed)] : [])]) void save(change).catch((error) => tell({ words: asFault(error).says })); done() }
+  return <Reply small={was ? 'You have this one already' : 'Ready for when you’re out'} done={done} more={<div className="gap"><button type="button" className="dark white" onClick={done}>Good</button><Go className="dark" to={['talk', 'phrases']} onClick={done}>All your phrases</Go>{!was && <button type="button" className="dark" onClick={undo}>Undo</button>}</div>}><span className="fixes">{note.words}</span></Reply>
 }
 
 /** It couldn't be begun. Their words are kept, so nothing has to be signed twice. */

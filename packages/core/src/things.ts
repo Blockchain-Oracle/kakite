@@ -17,6 +17,8 @@ const plainText = z.string().max(MOST_WORDS).refine((words) => !words.includes(N
 /** A name you sign, or a word. */
 export const MOST_NAME = 80
 const shortText = z.string().trim().max(MOST_NAME).refine((words) => !words.includes(NOTHING))
+/** Said in one breath, and still readable from across a counter. */
+export const MOST_PHRASE = 300
 /** How many ways of misreading one name are remembered. */
 export const MOST_READ = 8
 
@@ -46,12 +48,14 @@ const BODIES = {
   trick: z.strictObject({ name: shortText.min(1) }),
   /** A talk or a call whose words they kept. Its words are what it's called, and all that was said is inside. */
   talk: KeptTalk,
+  /** What they say often when they're out. `starter`: one that was there from the start, and what became of it. With no words it's thrown out. */
+  phrase: z.strictObject({ starter: z.enum(['face', 'write']).optional() }),
 } as const
 
 /** "Talk with" two long names "and 4 more". */
 const MOST_IN_A_TITLE = 300
 /** Names and ways of writing go along with everything they sign, so those can't be long. */
-const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW, timer: MOST_NAME, trick: MOST_HOW, talk: MOST_IN_A_TITLE }
+const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW, timer: MOST_NAME, trick: MOST_HOW, talk: MOST_IN_A_TITLE, phrase: MOST_PHRASE }
 
 /** How a name is compared: "My address!" and "my address" are the same one. */
 export const bareName = (name: string) => name.toLowerCase().replaceAll(/[^\p{L}\p{N} ]/gu, '').replaceAll(/\s+/g, ' ').trim()

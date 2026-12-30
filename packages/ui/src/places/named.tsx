@@ -1,11 +1,10 @@
 // What stands behind a name you sign: a text that's written out whole, or a way of writing.
-import { asFault } from '@kakite/core/faults'
 import { bareName, MOST_NAME, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
 import { MOST_HOW } from '@kakite/core/ways'
 import { ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { asChange, useKind, useSave, type Of } from '../data/things.ts'
-import { useNote } from '../frame/note.tsx'
+import { notYet, useNote } from '../frame/note.tsx'
 import { Own } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
@@ -28,7 +27,7 @@ export function NamedThings({ kind }: { kind: Named }) {
   /** Which one is open, or a new one. It stays while its window closes. */
   const [open, setOpen] = useState(false), [one, setOne] = useState<Of<Named>>(), [times, setTimes] = useState(0)
   const show = (which?: Of<Named>) => { setOne(which); setTimes(times + 1); setOpen(true) }
-  const keep = (change: Change) => save(change).catch((error) => note({ words: asFault(error).says }))
+  const keep = (change: Change) => save(change).catch((error) => note(notYet(error)))
   const put = (name: string, words: string) => { void keep(one ? nextOf(asChange(one), { words, body: { name } }) : newThing(kind, words, { name })); setOpen(false) }
   const remove = (gone: Of<Named>) => {
     const change = nextOf(asChange(gone), { gone: true })

@@ -6,7 +6,7 @@ import { HERE_MARK } from '@kakite/core/link/says'
 import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Hand, Link2, MonitorSmartphone, Send, Users, Volume2, WifiOff } from 'lucide-react'
+import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Link2, MessageSquareText, MonitorSmartphone, Send, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { VOICES } from '../data/answering.ts'
 import { giveOut } from '../data/give-out.ts'
@@ -19,6 +19,7 @@ import { inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { shortly } from '../frame/kept.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { useShape } from '../frame/shape-context.ts'
+import { TalkAsks } from '../frame/talk-asks.tsx'
 import { colourOf, Dot, WhatYouMissed } from '../frame/talk-people.tsx'
 import { Stands, Turn, Words } from '../frame/talk-words.tsx'
 import { Go } from '../frame/where.tsx'
@@ -30,11 +31,12 @@ import { Task } from '../parts/task.tsx'
 import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { Pick } from './languages.tsx'
 
-/** The two ways to talk. */
-export const Ways = ({ now }: { now: 'here' | 'link' }) => (
+/** The ways to talk. */
+export const Ways = ({ now }: { now: 'here' | 'link' | 'phrases' }) => (
   <nav className="choice talk-ways" aria-label="How you talk">
     <Go to={['talk']} aria-current={now === 'here' ? 'page' : undefined}><Users size={19} aria-hidden />Here</Go>
     <Go to={['talk', 'link']} aria-current={now === 'link' ? 'page' : undefined}><Link2 size={19} aria-hidden />With a link</Go>
+    <Go to={['talk', 'phrases']} aria-current={now === 'phrases' ? 'page' : undefined}><MessageSquareText size={19} aria-hidden />Phrases</Go>
   </nav>
 )
 
@@ -109,7 +111,7 @@ function Live({ its: { link, talk, address }, now, room }: { its: Talking; now: 
         {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <Notice its={link} talk={talk} now={now} room={room} open={(n) => (n === undefined ? setIsOpen(true) : open(n))} />}
         {signer && isNeeded && <Stands signer={signer} now={now} />}
       </div>
-      {now.people.length > 1 && <div className="talk-asks gap"><Button look="plain" onClick={talk.myTurn}><Hand size={20} aria-hidden />Get my turn</Button><Button look="plain" onClick={talk.missed}>What did I miss?</Button></div>}
+      <TalkAsks talk={talk} now={now} />
       <footer className="talk-foot">
         <Turn talk={talk} now={now} name={name} />
         <Button look="round" aria-label="More" onClick={() => setIsOpen(true)}><Ellipsis size={22} aria-hidden /></Button>

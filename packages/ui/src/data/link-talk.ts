@@ -13,12 +13,14 @@ import type { Talk } from '@kakite/core/talk/talk'
 import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ask } from './ask.ts'
+import { staysAwake } from './awake.ts'
+import { takesTheEar } from './home-sounds.ts'
 import { into } from './into.ts'
 import { backFrom, earlierOf, lookedAt, newKeeper, type Earlier } from './kept-talks.ts'
 import { whenLeft } from './me.ts'
 import { shared } from './shared.ts'
 import { myself } from './signing.ts'
-import { chosenVoice, makeTalk, staysAwake, withNames } from './talk.ts'
+import { chosenVoice, forgetSpoken, makeTalk, withNames } from './talk.ts'
 import { namesNow } from './things.ts'
 import { device } from './this-device.ts'
 
@@ -63,6 +65,8 @@ function fromAnotherWindow(code: string) {
   return promise.finally(() => { clearTimeout(late); windows.removeEventListener('message', hears) })
 }
 
+/** As long as somebody is there. */
+const besideThem = () => { const letsSleep = staysAwake(), givesBack = takesTheEar(); return () => { letsSleep(); givesBack() } }
 function begin(client: QueryClient, { code, address }: TalkLink, { lines, refused = [], ...before }: Partial<Earlier> = {}) {
   const { ear } = device(), link = newLink({
     code,
@@ -80,15 +84,15 @@ function begin(client: QueryClient, { code, address }: TalkLink, { lines, refuse
   let isHandedOver = false
   const wake = () => talk.wake(), pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)
-  let letsSleep: (() => void) | undefined, isElsewhere = false
+  let withThem: (() => void) | undefined, isElsewhere = false
   const stops = [
     // Somebody can say that without a word being said after it.
     link.listen(keeper.looks),
-    // A screen that nobody is on the other side of may go dark.
-    link.listen(() => { const isAnybody = link.now.guests.some((one) => one.stands === 'in' && one.isThere); if (isAnybody) letsSleep ??= staysAwake(); else { letsSleep?.(); letsSleep = undefined } if (link.now.line === 'over') talk.end(); if (link.now.line === 'elsewhere') { isElsewhere = true; closes?.(); here.set({ its: { ...its, isElsewhere: true, isHandedOver } }) } }),
+    // A screen that nobody is on the other side of may go dark, and until then it listens for the door at home.
+    link.listen(() => { const isAnybody = link.now.guests.some((one) => one.stands === 'in' && one.isThere); if (isAnybody) withThem ??= besideThem(); else { withThem?.(); withThem = undefined } if (link.now.line === 'over') talk.end(); if (link.now.line === 'elsewhere') { isElsewhere = true; closes?.(); here.set({ its: { ...its, isElsewhere: true, isHandedOver } }) } }),
     talk.listen(() => { if (talk.now.phase !== 'over') return; const isOver = link.now.line === 'over'; over(); keeper.ends(); if (!isOver) void endsLink(client, its) }),
   ]
-  const over = () => { for (const stop of stops) stop(); for (const what of pressed) document.removeEventListener(what, wake, true); letsSleep?.(); link.close(); closes = gives = undefined }
+  const over = () => { for (const stop of stops) stop(); for (const what of pressed) document.removeEventListener(what, wake, true); withThem?.(); forgetSpoken(); link.close(); closes = gives = undefined }
   // On another device of theirs nobody knows what was said here, so what becomes of it is asked here.
   closes = () => { over(); if (isElsewhere && !isHandedOver) keeper.ends({ isElsewhere }); else keeper.leftAlone(); talk.end() }
   gives = ({ wants, from: to }) => { if (wants !== code || talk.now.phase === 'over') return; isHandedOver = true; windows?.postMessage({ to, earlier: { lines: saidSoFar(withNames(talk.now)), refused: saidNo(), ...keeper.hands() } } satisfies Gives) }
@@ -123,4 +127,6 @@ export function useKnocks(): readonly { id: string; name: string }[] {
   const { its } = here.useNow(), now = useLinkNow(its?.link), told = atDoor.useNow(), guests = now?.guests ?? NOBODY
   return its && now?.line === 'on' ? guests.filter(({ stands, isThere }) => stands === 'door' && isThere) : told?.guests ?? NOBODY
 }
+/** Somebody who came through the link is there right now. */
+export const isWithGuests = () => { const { its } = here.now(); return Boolean(its && insideOf(its.link.now.guests).length) }
 export const insideOf = (guests: readonly GuestNow[]) => guests.filter(({ stands }) => stands === 'in')

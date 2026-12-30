@@ -24,6 +24,8 @@ export function soundOf(letters: string) {
 }
 
 const WHY: Partial<Record<EarIs, FaultCode>> = { tooOld: 'mac-too-old', notThat: 'cant-hear-that', notAllowed: 'may-not-hear', noInternet: 'no-internet', lost: 'hears-nothing' }
+/** Why it can't, when it says so. */
+export const whyNot = (is: EarIs) => { const code = WHY[is]; return code && new Fault(code) }
 const ENDS = /[.?!…。？！]["”’)\]]*\s*$/
 
 /** `names`: what's likely to come up, as they gave it. */
