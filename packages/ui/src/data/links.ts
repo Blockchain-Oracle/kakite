@@ -3,11 +3,18 @@ import { Fault } from '@kakite/core/faults'
 import type { Shared, ToShare } from '@kakite/core/shared'
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ask } from './ask.ts'
-import { useMe } from './me.ts'
+import { personNow, useMe, whileHere } from './me.ts'
 import { myself } from './signing.ts'
 
 const ADDRESS = '/api/shared'
-const sharedOf = (person: string | undefined) => queryOptions({ queryKey: ['shared', person], queryFn: async () => (await ask<{ shared: Shared[] }>(ADDRESS)).shared })
+const sharedOf = (person: string | undefined) => queryOptions({
+  queryKey: ['shared', person],
+  queryFn: async ({ signal }) => {
+    const found = await ask<{ person: string; shared: Shared[] }>(ADDRESS, { gone: signal })
+    if (found.person !== person) throw new Fault('somebody-else')
+    return found.shared
+  },
+})
 
 /** A guest has none: a link says who it's from. */
 export function useShared() {
@@ -16,8 +23,20 @@ export function useShared() {
 }
 
 async function toShared(client: QueryClient, asked: ToShare) {
-  const as = await myself(client), { shared } = await ask<{ shared: Shared[] }>(ADDRESS, { method: 'POST', as, body: asked })
-  client.setQueryData(sharedOf(as).queryKey, shared)
+  const here = whileHere(), as = await myself(client), { queryKey } = sharedOf(as)
+  const { shared } = await ask<{ shared: Shared[] }>(ADDRESS, { method: 'POST', as, body: asked })
+  // A list requested before revocation must not restore the old link.
+  await client.cancelQueries({ queryKey })
+  if (!here() || personNow(client)?.id !== as) throw new Fault('somebody-else')
+  // Two changes in different readers can arrive out of order. Update
+  // only the link this press concerned, then refresh the full list.
+  client.setQueryData<Shared[]>(queryKey, previous => {
+    if (!previous) return shared
+    const others = previous.filter(item => item.id !== asked.id)
+    const added = asked.do === 'give' && shared.find(item => item.id === asked.id)
+    return added ? [added, ...others] : others
+  })
+  void client.invalidateQueries({ queryKey })
   return shared
 }
 /** Asked twice under the same name, it's one link. */

@@ -3,6 +3,7 @@ import { asFault } from '@kakite/core/faults'
 import type { Shared } from '@kakite/core/shared'
 import { Link2 } from 'lucide-react'
 import { useState } from 'react'
+import { whileHere } from '../data/me.ts'
 import { useTakeBack } from '../data/links.ts'
 import { useNote } from '../frame/note.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
@@ -10,7 +11,6 @@ import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { inOneLine } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
-import { Back } from './back.tsx'
 
 export const SharedLine = ({ shared: { id, words, madeAt } }: { shared: Shared }) => (
   <Go className="item" to={['library', id]}>
@@ -22,26 +22,39 @@ export const SharedLine = ({ shared: { id, words, madeAt } }: { shared: Shared }
 
 export function SharedOpen({ shared: { id, address, words, hasOf, madeAt } }: { shared: Shared }) {
   const take = useTakeBack(), note = useNote(), { go } = useWhere(), [isTaking, setIsTaking] = useState(false)
-  const back = async () => {
+  const back = async (button: HTMLButtonElement) => {
+    const here = whileHere(), reader = button.closest('.library-aside')
     setIsTaking(true)
-    try { await take(id); go('/library'); note({ words: 'Taken back. The link opens nothing now.' }) } catch (error) { setIsTaking(false); note({ words: asFault(error).says }) }
+    try {
+      await take(id)
+      if (!here()) return
+      if (reader?.isConnected) go('/library', true)
+      note({ words: 'Taken back. The link opens nothing now.' })
+    } catch (error) {
+      if (!here()) return
+      setIsTaking(false)
+      note({ words: asFault(error).says })
+    }
   }
-  return (
-    <>
-      <Back to="library" />
-      <article className="one">
-        <div className="who">
-          <span className="mark"><Link2 size={21} aria-hidden /></span>
-          <span><b>Signed, for anybody with the link</b><small>{dayOf(madeAt)} at {timeOf(madeAt)}{hasOf ? '. With the whole text' : ''}</small></span>
-        </div>
-        <h1 className="words" data-long={words.length > 120 ? '' : undefined}>{words}</h1>
-        <p className="address">{address}</p>
-        <div className="gap">
-          <Copy className="btn" words={address} />
-          <a className="btn plain" href={address} target="_blank" rel="noreferrer">See it</a>
-          <Button look="bad" busy={isTaking} onClick={() => void back()}>Take it back</Button>
-        </div>
-      </article>
-    </>
-  )
+  return <article className="reading-paper saved-message">
+    <header className="reading-title">
+      <span className="mark"><Link2 size={21} aria-hidden /></span>
+      <div>
+        <b>Signed, for anybody with the link</b>
+        <time dateTime={madeAt}>{dayOf(madeAt)} at {timeOf(madeAt)}</time>
+      </div>
+      <Go to={['library']} replace className="reading-close">Close</Go>
+    </header>
+    <div className="reading-body">
+      <h3>What they can read</h3>
+      <p className="letter-text" dir="auto">{words}</p>
+      {hasOf && <p className="delivery">They can open the whole text too.</p>}
+      <p className="delivery">Taking it back closes the link for everyone. The message stays in the chat. You can’t undo this.</p>
+    </div>
+    <footer className="reading-actions">
+      <Copy className="btn" what="Copy link" words={address} />
+      <a className="btn plain" href={address} target="_blank" rel="noreferrer">See it</a>
+      <Button look="plain" busy={isTaking} onClick={event => void back(event.currentTarget)}>Take it back</Button>
+    </footer>
+  </article>
 }

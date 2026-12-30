@@ -121,7 +121,7 @@ function Visit() {
       {id && <>
         {over && <button type="button" className="library-shade" tabIndex={-1} aria-label="Return to Library" onClick={() => go('/library', true)} />}
         <aside key={id} className="library-aside" tabIndex={-1} data-wide={talk ? '' : undefined} aria-label="Saved item">
-          {job || letter ? detail : <>
+          {job || letter || link ? detail : <>
             <div className="library-other">{detail}</div>
             <footer className="reading-actions"><button type="button" className="btn" onClick={type}><Hand size={20} aria-hidden />Sign or type</button></footer>
           </>}

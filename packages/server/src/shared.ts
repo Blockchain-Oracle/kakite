@@ -97,17 +97,32 @@ async function makeReady(row: Row) {
 /* ---------- for whoever has the link ---------- */
 
 const isCode = (code: string) => /^[\w-]{22}$/.test(code)
+/** A chat gets the sender only, never the signed words or the original text. */
+export async function sharedSender(code: string) {
+  if (!isCode(code)) return
+  const [row] = await db().select({ name: people.name }).from(shared)
+    .innerJoin(people, eq(people.id, shared.owner)).where(and(eq(shared.code, code), isNull(shared.goneAt)))
+  return row?.name.trim()
+}
+
+export async function linkAvailable(code: string) {
+  if (!isCode(code)) return false
+  const [row] = await db().select({ id: shared.id }).from(shared).where(and(eq(shared.code, code), isNull(shared.goneAt)))
+  return Boolean(row)
+}
+
 async function rowOf(code: string) {
   if (!isCode(code)) return
   const [found] = await db().select({ row: shared, from: people.name }).from(shared).innerJoin(people, eq(people.id, shared.owner)).where(eq(shared.code, code))
   return found
 }
 /** `gone`: it was taken back. Nothing at all: there never was one, or everything was deleted. */
-export async function behind(code: string): Promise<(Behind & { gone?: false }) | { gone: true; from?: string } | undefined> {
+export async function behind(code: string): Promise<(Behind & { gone?: false }) | { gone: true } | undefined> {
   const found = await rowOf(code)
   if (!found) return
+  if (found.row.goneAt) return { gone: true }
   const { row, from: name } = found, from = name.trim() ? { from: name.trim() } : {}
-  return row.goneAt ? { gone: true, ...from } : { ...from, signer: row.signer, parts: row.parts, ...(row.of && { of: row.of }) }
+  return { ...from, signer: row.signer, parts: row.parts, ...(row.of && { of: row.of }) }
 }
 export async function filmBehind(code: string, part: number) {
   const row = (await rowOf(code))?.row

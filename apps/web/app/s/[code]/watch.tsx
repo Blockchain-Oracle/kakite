@@ -1,51 +1,120 @@
 'use client'
 import { filmAt, type Behind } from '@kakite/core/shared'
 import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
-import { take } from '@kakite/ui/ask'
+import { ask, take } from '@kakite/ui/ask'
+import { Face } from '@kakite/ui/parts/face'
 import { Marked } from '@kakite/ui/parts/marked'
-import Link from 'next/link'
+import { Pause, RotateCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Out } from '../../out.tsx'
-import './watch.css'
+import { GuestFoot, GuestHeadline } from './guest-foot.tsx'
 
-/** So few that they can stand there big. */
-const FEW_LETTERS = 120
+const fewLetters = 160
+const recheckMs = 30_000
 const nothing = () => () => {}
 
-/** Somebody signs it to whoever has the link. The words stand beside it, and a press on a sentence signs that one. */
+/** Only the transcript scrolls during playback. The signer stays in view. */
 export function Watch({ code, from, signer: who, parts, of }: Behind & { code: string }) {
-  const [signer, setSigner] = useState<OpenSigner>(), said = useRef<HTMLOListElement>(null), [showsAll, setShowsAll] = useState(false)
-  /** They come as soon as there's a place to stand. */
+  const [requested, play] = useState<number>(), [still, rest] = useState(false), [unsupported, failed] = useState(false)
+  const [signer, setSigner] = useState<OpenSigner>()
+  const said = useRef<HTMLOListElement>(null), [showsAll, setShowsAll] = useState(false)
   const stands = useCallback((room: HTMLDivElement) => {
-    const it = newSigner({ film: (part, gone) => take(filmAt(code, part), { gone }), signer: who, parts })
+    if (requested === undefined && (document.documentElement.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      rest(true)
+      return
+    }
+    // Never reuse a private film from another page or an older link.
+    const it = newSigner({ film: (part, gone) => take(filmAt(code, part), { gone }), signer: who, parts, kept: new Map() })
+    if (!it.canvas.getContext('webgl')) {
+      it.close()
+      failed(true)
+      return
+    }
+    if (requested) it.from(requested)
     room.replaceChildren(it.canvas)
     setSigner(it)
     return () => it.close()
-  }, [code, who, parts])
-  const now = useSyncExternalStore(signer?.listen ?? nothing, () => signer?.now, () => undefined), { phase = 'coming', at = 0, isThere = false, slower = false, fault } = now ?? {}
-  // A long one goes along with the signing.
-  useEffect(() => { if (isThere) said.current?.children[at]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [at, isThere])
+  }, [code, who, parts, requested])
+  const now = useSyncExternalStore(signer?.listen ?? nothing, () => signer?.now, () => undefined)
+  const { phase = 'coming', at = 0, isThere = false, slower = false, fault } = now ?? {}
+  const ready = still && requested === undefined
+  const isOut = unsupported || phase === 'words'
+  const cannot = unsupported ? 'This browser can’t show the signer. The words are all here.' : fault?.code === 'cant-show-signer' ? fault.says : undefined
+  useEffect(() => {
+    const abort = new AbortController()
+    let checking = false
+    const check = async () => {
+      if (document.hidden || checking) return
+      checking = true
+      try {
+        const result = await ask<{ open: boolean }>('/api/shared/' + code, { gone: abort.signal })
+        if (!abort.signal.aborted && result.open === false) window.location.reload()
+      } catch {
+        // A lost connection says nothing about withdrawal. Check on return.
+      } finally { checking = false }
+    }
+    if (fault?.code === 'not-yours') void check()
+    const timer = setInterval(check, recheckMs)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('pageshow', check)
+    window.addEventListener('online', check)
+    return () => {
+      abort.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('pageshow', check)
+      window.removeEventListener('online', check)
+    }
+  }, [code, fault])
+  const few = parts.reduce((sum, { says }) => sum + says.length, 0) < fewLetters
+  const active = isThere && !isOut && phase !== 'done'
+  useEffect(() => {
+    const list = said.current, line = list?.children[at]
+    if (!active || !list || !line) return
+    const align = () => {
+      const box = list.getBoundingClientRect(), row = line.getBoundingClientRect()
+      if (row.top < box.top || row.bottom > box.bottom) list.scrollTop += row.top - box.top
+    }
+    const resize = new ResizeObserver(align)
+    resize.observe(list)
+    resize.observe(line)
+    align()
+    return () => resize.disconnect()
+  }, [active, at])
 
-  const isOut = phase === 'words', cannot = isOut && fault?.code === 'cant-show-signer' ? fault : undefined, few = parts.reduce((sum, { says }) => sum + says.length, 0) < FEW_LETTERS
-  return (
-    <Out turned end={<Link className="btn plain" href="/get">Get Kakite</Link>} beside={
-      <div className="watch" data-there={isThere ? '' : undefined}>
-        <img src={`/signer/${who}.webp`} alt="" aria-hidden />
+  return <main className="kakite-desk guest-page">
+    <section className="guest-letter">
+      <div className="watch" data-there={isThere && !isOut ? '' : undefined}>
+        <img src={'/signer/' + who + '.webp'} alt="" aria-hidden />
         <div ref={stands} aria-hidden />
-        {!isThere && !isOut && <p role="status"><span className="spinner" aria-hidden /> The signer is coming</p>}
+        {!isThere && !ready && !isOut && <p role="status"><span className="spinner" aria-hidden />The signer is coming</p>}
       </div>
-    }>
-      <ol ref={said} className="said" data-few={few ? '' : undefined}>
-        {parts.map(({ says }, part) => <li key={part}><button type="button" aria-current={part === at || undefined} data-is={isOut || phase === 'done' ? 'over' : part === at ? 'now' : undefined} disabled={!isThere} onClick={() => signer?.from(part)}><Marked words={says} /></button></li>)}
-      </ol>
-      {isOut && <p className="fine" role="status">{cannot?.says ?? 'The signer can’t come right now. The words are all here.'}</p>}
-      <p className="gap">
-        {isOut ? !cannot && <button type="button" className="btn big" onClick={() => signer?.tryAgain()}>Try again</button>
-          : isThere && <><button type="button" className="btn big" onClick={() => (phase === 'waiting' ? signer?.goOn() : phase === 'done' ? signer?.again() : signer?.wait())}>{phase === 'waiting' ? 'Go on' : phase === 'done' ? 'Again' : 'Wait'}</button><button type="button" className="btn plain big" onClick={() => signer?.slower(!slower)}>{slower ? 'Usual speed' : 'Slower'}</button></>}
-        {of && <button type="button" className="btn plain big" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)}>{showsAll ? 'Hide the whole text' : 'Show the whole text'}</button>}
-      </p>
-      {showsAll && of && <p className="whole" dir="auto">{of}</p>}
-      <p className="fine">{from ?? 'Somebody'} had this signed for you. A computer signs it, so a name, a day or a number can come out wrong. The words are right.</p>
-    </Out>
-  )
+      <div className="guest-words">
+        <GuestHeadline>{from && <Face name={from} />}<span><bdi>{from ?? 'Somebody'}</bdi> sent you this, signed</span></GuestHeadline>
+        <ol ref={said} className="said" data-few={few || undefined} aria-label="Letter">
+          {parts.map(({ says }, part) => <li key={part}>
+            <button type="button" dir="auto" aria-current={active && part === at || undefined}
+              data-is={!active ? 'over' : part === at ? 'now' : undefined}
+              disabled={!ready && (!isThere || isOut)} onClick={() => ready ? play(part) : signer?.from(part)}>
+              <Marked words={says} />
+            </button>
+          </li>)}
+        </ol>
+        {isOut && <p className="guest-info" role="status">{cannot ?? 'The signer can’t come right now. The words are all here.'}</p>}
+        <div className="guest-buttons">
+          {ready ? <button type="button" onClick={() => play(0)}>Show it</button> : isOut ? !cannot && <button type="button" onClick={() => signer?.tryAgain()}>Try again</button> : <>
+            <button type="button" disabled={!isThere} onClick={() => signer?.from(0)}><RotateCw size={20} aria-hidden />Once more</button>
+            <button type="button" disabled={!isThere} aria-pressed={slower} onClick={() => signer?.slower(!slower)}>{slower ? 'Usual speed' : 'Slower'}</button>
+            {active && <button type="button" className="guest-pause" aria-label={phase === 'waiting' ? 'Go on' : 'Wait'}
+              onClick={() => phase === 'waiting' ? signer?.goOn() : signer?.wait()}>
+              {phase === 'waiting' ? 'Go on' : <Pause size={20} aria-hidden />}
+            </button>}
+          </>}
+          {of && <button type="button" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)}>{showsAll ? 'Hide the whole text' : 'Show the whole text'}</button>}
+        </div>
+        {showsAll && of && <textarea className="guest-whole" readOnly dir="auto" aria-label="Whole text" value={of} />}
+        <p className="guest-info">A computer signs this. Check the words for names, days and numbers.</p>
+      </div>
+    </section>
+    <GuestFoot from={from} />
+  </main>
 }

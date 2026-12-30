@@ -2,8 +2,13 @@
 // list is sorted, filtered and opened, without fetching third-party photos.
 const multiplier = 53
 const colours = ['#6b5a1e', '#8a3d62', '#a4532f', '#5b4b9a', '#0b7a75', '#2f5f8a', '#7a4a1f', '#3f5d3a', '#6a3f7d']
-export function Face({ name }: { name: string }) {
+export function faceOf(name: string) {
   const label = name.trim()
   const n = [...label.toLowerCase()].reduce((sum, ch) => (sum * multiplier + ch.charCodeAt(0)) % colours.length, 0)
-  return <span className="face" aria-hidden style={{ backgroundColor: colours[n] }}>{[...label][0]?.toUpperCase()}</span>
+  return { initial: [...label][0]?.toUpperCase(), colour: colours[n]! }
+}
+
+export function Face({ name }: { name: string }) {
+  const { initial, colour } = faceOf(name)
+  return <span className="face" aria-hidden style={{ backgroundColor: colour }}>{initial}</span>
 }

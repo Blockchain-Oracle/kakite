@@ -4,8 +4,8 @@ import { MOST_SHARED_SECONDS } from '@kakite/core/shared'
 import { and, eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { db } from '../src/db/index.ts'
-import { shared, sharedFilms } from '../src/db/schema.ts'
-import { behind, filmBehind, forgetShared, share, sharedBy } from '../src/shared.ts'
+import { people, shared, sharedFilms } from '../src/db/schema.ts'
+import { behind, filmBehind, forgetShared, linkAvailable, share, sharedBy, sharedSender } from '../src/shared.ts'
 import { person } from './setup.ts'
 
 const WORDS = 'The rent goes up in April.\nPlease call them.'
@@ -14,6 +14,7 @@ const put = async (id: string, part: number) => db().insert(sharedFilms).values(
 
 test('whoever has the link sees the words and the films, and nobody else can take it back', async () => {
   const mine = { id: (await person()).id, guest: false }, theirs = { id: (await person()).id, guest: false }, id = newId()
+  await db().update(people).set({ name: 'Kemi' }).where(eq(people.id, mine.id))
   const [link] = await share(mine, { do: 'give', id, words: WORDS, of: 'Dear Kemi, your rent will go up in April…' })
   // The answer got lost, and this time they don't want the whole letter behind it.
   const [again] = await share(mine, { do: 'give', id, words: WORDS })
@@ -27,6 +28,9 @@ test('whoever has the link sees the words and the films, and nobody else can tak
   await put(id, 1)
   const seen = await behind(code)
   assert.ok(seen && !seen.gone)
+  assert.equal(seen.from, 'Kemi')
+  assert.equal(await linkAvailable(code), true)
+  assert.equal(await sharedSender(code), 'Kemi')
   assert.deepEqual(seen.parts.map(({ says }) => says), ['The rent goes up in April.', 'Please call them.'])
   assert.equal((await filmBehind(code, 1)).toString(), 'film 1')
   await assert.rejects(filmBehind(code, 2), { code: 'not-yours' })
@@ -38,7 +42,10 @@ test('whoever has the link sees the words and the films, and nobody else can tak
 
   assert.equal((await share(mine, { do: 'take back', id })).length, 0)
   await assert.rejects(filmBehind(code, 1), { code: 'not-yours' })
-  assert.equal((await behind(code))?.gone, true)
+  await db().update(people).set({ name: 'Changed later' }).where(eq(people.id, mine.id))
+  assert.deepEqual(await behind(code), { gone: true })
+  assert.equal(await linkAvailable(code), false)
+  assert.equal(await sharedSender(code), undefined)
   const [row] = await db().select().from(shared).where(eq(shared.id, id))
   assert.deepEqual([row!.parts, row!.of], [[], null])
   assert.equal((await db().select().from(sharedFilms).where(and(eq(sharedFilms.shared, id)))).length, 0)
