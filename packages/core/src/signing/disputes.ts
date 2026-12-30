@@ -89,4 +89,3 @@ export function replayRange(segments: Phrase[] | undefined, other: string, secon
   const { start, end } = hits[0]!
   return { start, end: Math.min(end, seconds) }
 }
-
