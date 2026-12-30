@@ -105,12 +105,12 @@ private func windowsNow() -> [Int: String] {
 }
 
 /// At the session and not at the hardware: macOS 27.3 drops hardware keys when only some apps are allowed.
-func press(_ key: CGKeyCode, with flags: CGEventFlags) -> Bool {
+func press(_ key: CGKeyCode, with flags: CGEventFlags, into app: pid_t? = nil) -> Bool {
   let source = CGEventSource(stateID: .combinedSessionState)
   for isDown in [true, false] {
     guard let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: isDown) else { return false }
     event.flags = flags
-    event.post(tap: .cgSessionEventTap)
+    if let app { event.postToPid(app) } else { event.post(tap: .cgSessionEventTap) }
   }
   return true
 }

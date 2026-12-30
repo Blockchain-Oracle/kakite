@@ -18,7 +18,7 @@ struct Copied {
   var forms: [(NSPasteboard.PasteboardType, String)] { [(.rtf, rtf), (.html, html), (.string, words)].compactMap { type, text in text.map { (type, $0) } } }
 }
 /// `plain`: it only asked for the words, though there was more.
-enum Taken { case no, plain, whole }
+enum Taken { case no, plain, whole, moved }
 
 /// Hands the words over only when an app asks for them. Being asked after the keys went out is the receipt.
 private final class Promise: NSObject, NSPasteboardItemDataProvider, @unchecked Sendable {
@@ -67,7 +67,7 @@ private typealias Saved = [[NSPasteboard.PasteboardType: Data]]
 @MainActor func copy(_ words: String) { copy(Copied(words: words)) }
 
 /// Command and V, once. Says if the app in front asked for it. If it didn't, it stays on the clipboard.
-func paste(_ it: Copied) -> Taken {
+func paste(_ it: Copied, into app: pid_t? = nil, stillThere: () -> Bool = { true }) -> Taken {
   guard let keyV = onMain({ keyCode(for: "v") }) else {
     onMain { copy(it) }
     return .no
@@ -81,8 +81,13 @@ func paste(_ it: Copied) -> Taken {
     board.writeObjects([item])
     return (saved, board.changeCount)
   }
+  // Saving a clipboard can take time. The user may already be elsewhere.
+  guard stillThere(), onMain({ NSPasteboard.general.changeCount == ours }) else {
+    onMain { if NSPasteboard.general.changeCount == ours { giveBack(saved, to: .general) } }
+    return .moved
+  }
   promise.startPasting()
-  let isTaken = press(keyV, with: .maskCommand) && promise.asked.wait(timeout: .now() + askedWithin) == .success
+  let isTaken = press(keyV, with: .maskCommand, into: app) && promise.asked.wait(timeout: .now() + askedWithin) == .success
   if isTaken { Thread.sleep(forTimeInterval: giveBackAfter) }
   onMain {
     // They copied something themselves meanwhile: that's theirs.

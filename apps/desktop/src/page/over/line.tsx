@@ -22,8 +22,8 @@ export function usePasses(ms: number, then: () => void) {
 const IN_A_ROW = 52
 const MARKS = { done: Check, lock: LockKeyhole }
 
-export function OneLine({ says, small, mark, acts = [], next, stays, isStill }: Line & { isStill?: boolean }) {
-  const hold = usePasses(stays === 'waits' ? WAITS_MS : Math.max(stays ? PRESS_IT_MS : READ_IT_MS, says.length * A_LETTER_MS), isStill ? () => {} : next), Mark = mark && MARKS[mark], isTall = Boolean(small) || [says, ...acts.map((act) => act.says)].join('').length > IN_A_ROW
+export function OneLine({ says, small, mark, acts = [], next, stays, duration, isStill }: Line & { isStill?: boolean }) {
+  const hold = usePasses(duration ?? (stays === 'waits' ? WAITS_MS : Math.max(stays ? PRESS_IT_MS : READ_IT_MS, says.length * A_LETTER_MS)), isStill ? () => {} : next), Mark = mark && MARKS[mark], isTall = Boolean(small) || [says, ...acts.map((act) => act.says)].join('').length > IN_A_ROW
   return (
     <p className={isTall ? 'strip tall' : 'strip'} role="status" {...hold}>
       {Mark && <Mark className={mark} size={20} aria-hidden />}

@@ -1,13 +1,14 @@
 // The black shape at the top of the screen. Resting, it's the camera housing. It grows out of it for what's in it, and back into it.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { cameraNow } from '@kakite/ui/signing'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 
 /** Without a housing it comes from nowhere, and this much stays free at the top. */
 const FREE = 12
-const NARROWEST = 184
+const NARROWEST = 196, BASE_HEIGHT = 34, LOOK_MS = 250, LEAVE_MS = 400, DRAG_PX = 5
 
-export function Lid({ top, setTop, isAway, children }: { top: Top; setTop: (top: Top) => void; isAway: boolean; children: ReactNode }) {
+export function Lid({ top, setTop, isAway, camera, stay, close, children }: { stay: () => void; camera: { peek: boolean } | undefined; close: () => void; top: Top; setTop: (top: Top) => void; isAway: boolean; children: ReactNode }) {
   const inside = useRef<HTMLDivElement>(null), [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
     if (!inside.current) return
@@ -16,24 +17,52 @@ export function Lid({ top, setTop, isAway, children }: { top: Top; setTop: (top:
     return () => look.disconnect()
   }, [])
   useTouch()
+  const lid = useRef<HTMLElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const cancel = () => clearTimeout(timer.current)
+  const finish = useEffectEvent(() => { if (camera?.peek) close() })
+  const leave = () => { cancel(); if (camera?.peek) timer.current = setTimeout(() => finish(), LEAVE_MS) }
+  useEffect(() => {
+    if (!isAway && camera?.peek && !lid.current?.matches(':hover')) timer.current = setTimeout(() => finish(), LEAVE_MS)
+    return () => clearTimeout(timer.current)
+  }, [camera, isAway])
+  const enter = () => {
+    cancel()
+    if (isAway && cameraNow().yes) timer.current = setTimeout(() => void mac.ask('fromLine', true), LOOK_MS)
+  }
   // For what goes on beside it, too.
   useLayoutEffect(() => document.documentElement.style.setProperty('--aside', `${top.aside ?? 0}px`), [top.aside])
   const rest = top.width || NARROWEST
   return (
-    <aside className="lid" aria-label="Kakite" data-away={isAway ? '' : undefined} onPointerDown={(down) => push(down, setTop)} style={{ '--top': `${Math.max(top.height, FREE)}px`, '--housing': `${top.width}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? top.height : size.height } as CSSProperties}>
+    <aside ref={lid} className="lid" aria-label="Kakite" onPointerEnter={enter} onPointerLeave={leave}
+      onClickCapture={event => {
+        if (!camera?.peek) return
+        stay()
+        if ((event.target as Element).closest('.fold-camera')) event.stopPropagation()
+      }} data-away={isAway ? '' : undefined} onPointerDown={(down) => push(down, setTop)} style={{ '--top': `${Math.max(top.height, FREE)}px`, '--housing': `${top.width}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? Math.max(top.height, BASE_HEIGHT) : size.height } as CSSProperties}>
+      {isAway && <button type="button" className="resting-line" aria-label="Open camera" onClick={() => { cancel(); void mac.ask('fromLine', false) }} />}
       <div className="lid-clip"><div className="lid-in" ref={inside}>{children}</div></div>
     </aside>
   )
 }
 
+const prevent = (event: MouseEvent) => event.stopPropagation()
+
 /** Taken anywhere that isn't a button, it goes along the edge with the mouse. */
 function push({ target, currentTarget: lid, pointerId, screenX: from, button }: PointerEvent<HTMLElement>, setTop: (top: Top) => void) {
-  if (button || (target as Element).closest('button, input, textarea, a')) return
-  lid.setPointerCapture(pointerId)
+  if (button || (target as Element).closest('button:not(.fold-camera,.resting-line), input, textarea, a')) return
+  const handle = target as Element
+  handle.setPointerCapture(pointerId)
   let by = 0
   const go = async (letGo: boolean) => setTop(await mac.ask('aside', by, letGo))
-  const moved = ({ screenX }: globalThis.PointerEvent) => { if (screenX - from === by) return; by = screenX - from; void go(false) }
-  const over = () => { lid.removeEventListener('pointermove', moved); if (by) void go(true) }
+  const moved = ({ screenX }: globalThis.PointerEvent) => { if (screenX - from === by || (!by && Math.abs(screenX - from) < DRAG_PX)) return; by = screenX - from; void go(false) }
+  const over = () => {
+    lid.removeEventListener('pointermove', moved)
+    if (!by) return
+    lid.addEventListener('click', prevent, true)
+    setTimeout(() => lid.removeEventListener('click', prevent, true))
+    void go(true)
+  }
   lid.addEventListener('pointermove', moved)
   lid.addEventListener('lostpointercapture', over, { once: true })
 }

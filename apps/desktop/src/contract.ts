@@ -7,7 +7,7 @@ import type { Presses } from '@kakite/core/pressing'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
-export type Landed = 'in' | 'unseen' | 'nowhere' | 'elsewhere' | 'password' | 'notAllowed' | 'notTaken'
+export type Landed = 'cancelled' | 'behind' | 'in' | 'unseen' | 'nowhere' | 'elsewhere' | 'password' | 'notAllowed' | 'notTaken'
 /** `nowhere`: they're in an app, and not in a box. `unknown`: that app doesn't say. */
 export type Cursor = 'box' | 'nowhere' | 'password' | 'unknown'
 /**
@@ -29,7 +29,7 @@ export type Selected = {
   frame?: { x: number; y: number; width: number; height: number }
 }
 /** Where they are, and what they're pointing at. */
-export type Where = { cursor: Cursor; app: string; selected?: Selected }
+export type Where = { target?: string; cursor: Cursor; app: string; selected?: Selected }
 
 /** How this Mac wants to be asked for its permission. It's another list, and another way, in each version. */
 export type Asks = { list: string; how: 'drag' | 'plus' }
@@ -65,14 +65,17 @@ export type Voiced = { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot';
 /** From the main program to the shape over the screen. */
 export type Tells = {
   /** The key went down, or it was pressed in the menu. */
-  start: Where & { top: Top }
+  start: Where & { top: Top; peek?: boolean }
+  secure: null
+  fold: null
+  power: boolean
   /** Pressed again, or held and let go. */
   done: null
   /** Escape. */
   stop: null
   again: Where & { top: Top }
   /** They clicked in another app while words wait for a box. */
-  click: { cursor: Cursor }
+  click: { cursor: Cursor; target?: string }
   /** They switched it on in Kakite's window, and the Mac wants to be asked. */
   letMe: { top: Top }
   /** The Mac said yes. */
@@ -104,7 +107,7 @@ export type Tells = {
 /** What a page can ask. Each answers later. */
 export type Asked = {
   /** `old` is what they take the place of. If that isn't what's there, nothing is touched. */
-  put: (words: string, goes: Goes, old?: string) => Landed
+  put: (words: string, goes: Goes, old?: string, target?: string) => Landed
   /** From Kakite's own window: it steps aside, and the words go into the box they were in before. */
   putInBox: (words: string) => 'in' | 'unseen' | 'out'
   /** Opens the Mac's own list of where words can go, at the mouse. It never says what they picked. */
@@ -113,9 +116,9 @@ export type Asked = {
   forget: () => void
   copy: (words: string) => void
   /** Words are waiting: hear the next clicks. */
-  waitForClick: (on: boolean) => void
+  waitForClick: (on: boolean, needsBox?: boolean) => void
   /** `signing` when the next press of the key means "I'm done". */
-  now: (is: 'away' | 'there' | 'signing') => void
+  now: (is: 'away' | 'there' | 'signing', escape?: boolean) => void
   /** Something goes on beside the resting shape, so it can still be seen. */
   beside: (is: boolean) => void
   /** A timer has ended: the shape takes the whole screen, until they've seen it. */
@@ -156,11 +159,14 @@ export type Asked = {
   /** Where the Mac lets apps hear each other. */
   openHearingSwitch: () => void
   /** The words that come are for wherever they are at this moment. */
-  here: () => Where
+  here: (pin?: boolean) => Where
+  fromLine: (peek: boolean) => void
+  restAt: () => Top
+  windowCamera: (active: boolean) => void
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */
   touch: (on: boolean) => void
   /** Looks at the window they signed about. By itself only with `itself`. */
-  look: (how: LooksHow) => Sees | Unseen
+  look: (how: LooksHow, target?: string) => Sees | Unseen
   /** On what was seen last. No marks take away what's there. The shape steps aside for them, as far as what it says next needs. Says if anything could be drawn. */
   draw: (marks: Mark[], next: 'line' | 'card', stays: boolean) => { isDrawn: boolean; top?: Top }
   wipe: () => void

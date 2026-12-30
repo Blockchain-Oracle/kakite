@@ -20,7 +20,7 @@ import { SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/s
 import { Signing } from '@kakite/ui/frame/signing'
 import { Copy } from '@kakite/ui/parts/copy'
 import { hasFirst } from '@kakite/ui/making'
-import { Eye, Hand, LockKeyhole, Pencil, X } from 'lucide-react'
+import { Copy as Copied, Eye, Hand, LockKeyhole, Pencil, X } from 'lucide-react'
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Asks, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
@@ -43,7 +43,7 @@ export function Over() {
 }
 
 function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | undefined> }) {
-  const { place: toOpen, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open, signs, means, sendMine, stay, setEditingLink, reviewLink } = useOver()
+  const { place: toOpen, now, top, setTop, desk, camera, stayOpen, closeCamera, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, type, hang, inFront, toFront, theJob, begun, line, open, signs, means, sendMine, stay, setEditingLink, reviewLink } = useOver()
   const { jobOf, cards } = useThings(), job = jobOf(theJob), [hint, setHint] = useState<string>(), isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => { tellsRef.current = ({ words, act, undo }) => { const more = act ?? (undo && { says: 'Undo', does: undo }); line(words, more ? { acts: [{ says: more.says, does: () => { more.does(); next() } }], stays: 'long' } : {}) } })
@@ -62,7 +62,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   useDoesHere()
   // In a call other people may be looking at this screen too, so nothing comes up on it by itself.
   const isSigned = Boolean(signs.shown), call = useCall({ setTop, isSigned }), [callStands, setCallStands] = useState(false), isInCall = Boolean(call.now && !call.now.isOver)
-  const isAfter = Boolean(useAfterCall()) && !call.isShown, play = usePlays({ isFree: isAway && !call.isShown && !isAfter && !isSigned, isInCall, isSigned, isSigning: now.is === 'signing' })
+  const isAfter = Boolean(useAfterCall()) && !call.isShown, play = usePlays({ isFree: isAway && !call.isShown && !isAfter && !isSigned, isInCall, isSigned, isSigning: Boolean(camera) })
   const stands = isSigned ? 'mine' : callStands ? 'call' : undefined, stood = useRef<typeof stands>(undefined), stand = useEffectEvent((is: typeof stands) => { if (is === stood.current) return; stood.current = is; void mac.ask('stand', Boolean(is), is === 'call').then(setTop) })
   useEffect(() => stand(stands), [stands])
   const isPlay = play.isShown && !call.isShown && !isAfter, calls = isAway && (call.isShown || isAfter || isPlay), [isInKakite, setIsInKakite] = useState(false)
@@ -72,29 +72,37 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const [rings, setRings] = useState(false), [isHeard, setIsHeard] = useState(false), isLit = rings || isHeard
   useEffect(() => void mac.ask('ring', isLit), [isLit])
   const sharing = Boolean(signs.shown?.link?.address)
+  const suspendDesk = useEffectEvent(closeCamera)
+  useEffect(() => { if (camera && (sharing || call.now?.talk)) suspendDesk() }, [camera, sharing, call.now?.talk])
+  const pauseCall = useEffectEvent(() => { if (call.now?.talk) call.stop('stopped') })
+  useEffect(() => mac.hear('power', paused => { if (paused) pauseCall() }), [])
+  const under = now.is === 'signing' ? now.under : undefined
   const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
   return (
     <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, close: signs.close, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
-    <Lid top={top} setTop={setTop} isAway={isAway && !calls && !sharing}>
+    <Lid top={top} setTop={setTop} isAway={isAway && !calls && !sharing} camera={camera} stay={stayOpen} close={closeCamera}>
       {sharing ? signer : <>
       {calls && (isAfter ? <AfterCall open={open} /> : isPlay ? <InPlay play={play} open={open} /> : <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />)}
-      {now.is === 'signing' && (
-        <>
-          {now.under && <Under {...now.under} wipe={drawn} />}
-          <div className="signs">
-            <Phone />
-            <Signing key={turn} stays={now.stays} says={usual ?? hint ?? (now.under?.is === 'says' && now.under.asks ? now.under.asks : now.under?.is === 'says' && job?.stands === 'asking' ? 'Your answer?' : now.under?.is === 'answer' ? 'Ask me more' : now.stays ? 'What’s next?' : undefined)} began={() => void here()} got={(words, signed) => void take(words, { signed })} close={() => { const { under } = now; if (under) show(under); else away() }} type={() => type(now.under)} />
-            {!onGlass && <button type="button" className="over round" aria-label="Draw round something" onClick={drawRound}><Pencil size={20} aria-hidden /></button>}
-          </div>
-          {what}
-        </>
+      {desk && !call.now?.talk && (
+        <div className="signs mac-camera">
+          <Phone />
+          <Signing resizable desk={desk} says={usual ?? hint ?? (under?.is === 'says' ? under.asks : undefined)} got={(words, signed) => void take(words, { signed })} close={closeCamera} type={() => type(under)} />
+          {!onGlass && <button type="button" className="over round" aria-label="Draw round something" onClick={drawRound}><Pencil size={20} aria-hidden /></button>}
+        </div>
       )}
+      {under && <Under {...under} wipe={drawn} />}
+      {now.is === 'signing' && what}
       {now.is === 'answer' && <><Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} /><div className="to-type"><button type="button" onClick={() => type(now)}>Ask me more</button></div></>}
       {now.is === 'says' && <Hung what={<>{now.what}{now.more}</>} job={job} away={away}><div className="to-type"><button type="button" onClick={() => type(now)}>{job?.stands === 'asking' ? 'Type an answer' : 'Type something about it'}</button></div></Hung>}
       {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} answer={now.about && (() => answerInstead(now.made, now.asked, now.about!))} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
       {now.is === 'writing' && <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line lit">{now.words}</span>{now.looksAt && <span className="looks"><Eye size={18} aria-hidden />Looking at {now.looksAt}</span>}</p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
-      {now.is === 'waits' && <Waits words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : putWaiting} toOpen={toOpen} away={() => away()} />}
+      {now.is === 'waits' && (desk && now.copied && now.why === 'nowhere' ?
+        <div className="mac-copied" role="status">
+          <p dir="auto">{now.words}</p>
+          <span><Copied size={17} aria-hidden />Copied</span>
+        </div>
+        : <Waits copied={now.copied} words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : () => putWaiting()} toOpen={toOpen} away={() => away()} />)}
       {now.is === 'letMe' && <LetMe {...now.asks} isToSee={Boolean(now.goOn)} away={() => away()} />}
       {now.is === 'typing' && (
         <>
@@ -135,11 +143,11 @@ const Under = (it: (Answer | Line | Says) & { wipe: (() => void) | undefined }) 
 type Why = Extract<Now, { is: 'waits' }>['why']
 const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.', elsewhere: 'You’re somewhere else now.', changed: 'Select the old words, and I put these there.', readOnly: 'Those can only be read. Here’s mine.', tooLong: 'That’s too much for one go. This is the first part.', link: 'The link in it would go.', orders: 'Something there gave me orders. Is this what you meant?' }
 
-function Waits({ words, why, put, toOpen, away }: { words: string; why: Why; put: (() => void) | undefined; /** There's no box for it yet. */ toOpen: { isReply: boolean; open: () => void } | undefined; away: () => void }) {
+function Waits({ copied, words, why, put, toOpen, away }: { copied: boolean | undefined; words: string; why: Why; put: (() => void) | undefined; /** There's no box for it yet. */ toOpen: { isReply: boolean; open: () => void } | undefined; away: () => void }) {
   const hold = usePasses(WAITS_MS, away)
   return (
     <div className="card" role="status" {...hold}>
-      <p className="fine">{WHERE_TO[why]}</p>
+      <p className="fine">{copied && 'Copied. '}{WHERE_TO[why]}</p>
       <p className="mine" dir="auto">{words}</p>
       <div className="gap">
         {put && <button type="button" className="dark white" onClick={put}>{why === 'link' ? 'Change it anyway' : 'Put it here'}</button>}

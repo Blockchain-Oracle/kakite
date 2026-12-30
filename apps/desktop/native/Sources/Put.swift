@@ -4,6 +4,7 @@ import AppKit
 @preconcurrency import ApplicationServices
 
 struct Words: Decodable {
+  var target: String? = nil
   let words: String
   /// They said "here" themselves, or clicked a box. Otherwise it has to be where they were when they started.
   let here: Bool
@@ -25,6 +26,7 @@ enum Over: String, Decodable {
 enum Landed: String, Encodable {
   /// The box has them. We looked.
   case isIn = "in"
+  case behind
   /// The app asked for them. It doesn't say what's in its box, or something else is in there now.
   case unseen
   /// Nothing to write in here. Nothing was sent.
@@ -132,18 +134,54 @@ private func needsSpace(before box: AXUIElement?) -> Bool {
   return CharacterSet.alphanumerics.contains(last) || ".,!?;:)…”’".unicodeScalars.contains(last)
 }
 
+/// A paste or a keystroke would go to the new app. Only use the original
+/// element's own insertion method, once, if the app still proves its identity.
+/// If the result is uncertain, never retry in the foreground.
+private func putBehind(_ text: String, into target: Destination) -> Landed {
+  let was = target.place
+  guard was.window != nil, let box = was.focused, let range = target.range, range.length == 0 else { return .elsewhere }
+  let result: (String, Inside)? = line.sync {
+    guard mayType(into: was.app, asking: false), isExactly(was), canSet(box, kAXSelectedTextAttribute) else { return nil }
+    let before = inside(box)
+    let words = (needsSpace(before: box) ? " " : "") + text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard before.says, isExactly(was), let at = selectedRange(of: box), at.length == 0, at.location == range.location, destination(target.id) != nil, !isTypingHidden() else { return nil }
+    let wrote = AXUIElementSetAttributeValue(box, kAXSelectedTextAttribute as CFString, words as CFString)
+    // Some apps time out after applying the change.
+    return (words, wrote == .success ? before : Inside(count: nil, text: nil))
+  }
+  guard let (words, before) = result else { return .elsewhere }
+  guard before.says, lands(words, for: range, in: box, from: before) == .ours else { return .unseen }
+  remember(words.trimmingCharacters(in: .whitespacesAndNewlines), in: was.app)
+  return .behind
+}
+
 /// Off the main thread: that's where the app's request for the words is answered.
 /// `only`: into this box and no other.
 func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
   clipboardLine.sync {
-    guard let app = onMain({ inFront()?.processIdentifier }) else { return .nowhere }
-    let (was, isAllowed) = line.sync { (held, mayType(into: app, asking: false)) }
+    guard let app = onMain({ inFront()?.processIdentifier }) else { return wanted.target == nil ? .nowhere : .elsewhere }
+    let (pin, fallback, isAllowed) = line.sync { (wanted.target.flatMap(destination), held, mayType(into: app, asking: false)) }
+    if isTypingHidden() { return .password }
+    if wanted.target != nil && pin == nil { return .elsewhere }
+    let was = pin?.place ?? fallback
     guard isAllowed else {
       onMain { copy(wanted.words) }
       return .notAllowed
     }
     let now = line.sync { place(in: app) }
     if now.cursor == .password { return .password }
+    if let pin {
+      guard pin.place.cursor != .nowhere else { return .nowhere }
+      guard pin.place.cursor == .box, pin.place.focused != nil else { return .elsewhere }
+      if pin.place.app != app {
+        guard wanted.over == nil && !wanted.here else { return .elsewhere }
+        return putBehind(wanted.words, into: pin)
+      }
+      guard now.cursor == .box, isStill(pin.place, now), isSame(pin.place.focused, now.focused) else { return .elsewhere }
+      if wanted.over == nil, let was = pin.range {
+        guard let at = line.sync(execute: { now.focused.flatMap(selectedRange) }), at.location == was.location, at.length == was.length else { return .elsewhere }
+      }
+    }
     if let only, !isSame(now.focused, only) { return .elsewhere }
     guard isKeyboardTheirs() else { return .elsewhere }
     var old: Selected?
@@ -162,7 +200,7 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
         guard let was, isStill(was, now) else { return .elsewhere }
         if now.cursor == .nowhere { return .nowhere }
       }
-      guard line.sync(execute: { isBehindSelection(in: now) }) else { return .nowhere }
+      guard line.sync(execute: { isBehindSelection(in: now) }) else { return pin == nil ? .nowhere : .elsewhere }
     }
 
     // A line break at the end could send a message, or run a command.
@@ -183,7 +221,22 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
 
     // Reading a long box takes a moment, and they can have clicked into another one.
     guard line.sync(execute: { isSame(part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app)), now.focused) }), onMain({ inFront()?.processIdentifier }) == app else { return .elsewhere }
-    guard paste(Copied(words: words)) != .no else { return .notTaken }
+    func unchanged() -> Bool {
+      let same = line.sync {
+        guard !isTypingHidden() else { return false }
+        guard let pin else { return isExactly(now) }
+        guard destination(pin.id) != nil, isExactly(pin.place) else { return false }
+        if let at {
+          guard let range = now.focused.flatMap(selectedRange) else { return false }
+          return range.location == at.location && range.length == at.length
+        }
+        return true
+      }
+      return same && onMain { inFront()?.processIdentifier } == app
+    }
+    let taken = paste(Copied(words: words), into: pin == nil ? nil : app, stillThere: unchanged)
+    if taken == .moved { return .elsewhere }
+    guard taken != .no else { return .notTaken }
     guard before.says else { return .unseen }
     if let landed = landed() { return landed }
     // It asked for the words and then did nothing with them. Browsers do that now and then. Typing them could make two, if it was only slow:
@@ -192,8 +245,9 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
     if before.text != nil, !words.contains(where: \.isNewline) {
       if let landed = landed() { return landed }
       let isAsBefore = line.sync { isExactly(now) && inside(now.focused) == before && (old.map { isSelectedAgain($0, in: now) } ?? isBehindSelection(in: now)) }
-      if isAsBefore, onMain({ inFront()?.processIdentifier }) == app, type(words, into: app), let landed = landed() { return landed }
+      if isAsBefore, unchanged(), type(words, into: app), let landed = landed() { return landed }
     }
+    guard unchanged() else { return .unseen }
     onMain { copy(trimmed) }
     return .notTaken
   }

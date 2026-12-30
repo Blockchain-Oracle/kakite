@@ -1,11 +1,13 @@
 import { Ability, Cannot, type DoesHere } from '@kakite/core/abilities'
 import { type Device } from '@kakite/core/device'
 import type { Presses } from '@kakite/core/pressing'
+import { suspendCameras } from '@kakite/core/signing/camera'
 import type { Kakite } from '../contract.ts'
 
 declare global { interface Window { mac: Kakite } }
 
 export const mac = window.mac
+mac.hear('power', suspendCameras)
 
 /** All of them happen in the main program. Why one couldn't comes back in words. */
 const does = Object.fromEntries(Ability.options.filter((name) => name !== 'use').map((name) => [name, async (what: Record<string, unknown>, job: string) => {

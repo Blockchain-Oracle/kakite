@@ -10,6 +10,12 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   func asked<Request: Decodable>(_ type: Request.Type) throws -> Request { try JSONDecoder().decode(type, from: input) }
 
   switch name {
+  case "focus": return try encoder.encode(focus(allowed: asked(Bool.self)))
+  case "releaseTargets":
+    line.sync { clearDestinations() }
+    return try encoder.encode(true)
+  case "clicked": return try encoder.encode(whereTheyAre(never: asked(Never?.self), pin: true, click: true))
+  case "pin": return try encoder.encode(whereTheyAre(never: asked(Never?.self), pin: true))
   case "where": return try encoder.encode(whereTheyAre(never: asked(Never?.self)))
   case "forgetSelected":
     forgetSelected()

@@ -20,6 +20,7 @@ struct Housing: Encodable {
 @MainActor func keepInBackground(windowOf view: UInt) -> Bool {
   guard let place = UnsafeRawPointer(bitPattern: view), let window = Unmanaged<NSView>.fromOpaque(place).takeUnretainedValue().window else { return false }
   window.styleMask.insert(.nonactivatingPanel)
+  window.canHide = false
   let setting = NSSelectorFromString("_setPreventsActivation:")
   guard window.responds(to: setting), let method = window.method(for: setting) else { return false }
   typealias Set = @convention(c) (NSObject, Selector, ObjCBool) -> Void

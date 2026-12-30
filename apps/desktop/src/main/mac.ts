@@ -29,7 +29,10 @@ export const hearMac = (heard: (news: News) => void) => load().listen((news) => 
 
 export type Never = { apps: string[]; sites: string[]; siteWords: string[]; windowWords: string[]; money: boolean; allowed: string[] }
 /** Remembers it too: words only go back to where this was. `never` once they've let Kakite write for them, with the places it doesn't look at. */
-export const whereTheyAre = (never: Never | null) => call<{ app?: number; name?: string; cursor: Cursor; selected?: Selected }>('where', never)
+export const whereTheyAre = (never: Never | null, pin = false) => call<{ target?: string; app?: number; name?: string; cursor: Cursor; selected?: Selected }>(pin ? 'pin' : 'where', never)
+export const releaseTargets = () => call('releaseTargets')
+export const clickedBox = (never: Never | null) => call<{ cursor: Cursor; target?: string }>('clicked', never)
+export const focusNow = (allowed: boolean) => call<{ app?: number; cursor: Cursor }>('focus', allowed)
 /** The words of the window they were in, with their places. `leftOut` when it's one of those, and then nothing was read. */
 export type Seen = { /** Which look it was. A piece's number only means something in its own list. */ list: number; leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] } }
 export const lookAt = (asked: { never: Never; mouse: [number, number] | null; ring: Box | null; /** With what's in the menu at the top. */ menus?: boolean }) => call<Seen>('look', asked)
@@ -43,7 +46,7 @@ export const hearScrolls = (on: boolean) => call('scrolls', on)
 export const appAt = (path: string) => call<string>('appAt', path)
 export const forgetSelected = () => call('forgetSelected')
 export const forgetAll = () => call('forgetAll')
-export const putWords = (words: string, goes: Goes, old?: string) => call<Landed>('put', { words, here: goes === 'here', ...(goes !== 'here' && goes !== 'there' && { over: goes, old }) })
+export const putWords = (words: string, goes: Goes, old?: string, target?: string) => call<Landed>('put', { words, target, here: goes === 'here', ...(goes !== 'here' && goes !== 'there' && { over: goes, old }) })
 /** Where they were when they asked for this, for later. `now`: where the cursor is at this moment. */
 export const keepPlace = (job: string, now: boolean) => call('keepPlace', { job, now })
 /** A whole page, in every form an app may want. `isPlain`: it only took the words. */

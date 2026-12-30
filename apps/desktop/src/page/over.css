@@ -148,3 +148,65 @@ body { user-select: none; }
 .under .call-says p { font-size: 18px; line-height: 1.35; }
 .call-says strong { font-weight: 660; color: var(--who); }
 .call-says p + p { color: var(--quiet); }
+
+/* The Mac housing sets the center gap. Small has a live preview on its
+   left and the same movement trace on its right, clear of the hardware. */
+.lid {
+  --says: "SN Pro", system-ui, sans-serif;
+  --yours: "Hedvig Letters Serif", Georgia, serif;
+  font: 520 17px/1.24 var(--says);
+}
+.lid button { font-family: var(--says); }
+.lid:has(.mac-camera), .lid[data-away] {
+  --black: #000;
+  --marker: #d5f53b;
+  background: var(--black);
+  box-shadow: none;
+  transition: width .46s var(--spring), height .46s var(--spring), border-radius .46s var(--spring);
+}
+.lid[data-away] { border-radius: 0 0 13px 13px; }
+.lid[data-away]::before, .lid[data-away]::after { opacity: 1; }
+.lid[data-away] .lid-clip { pointer-events: none; }
+.resting-line { position: absolute; inset: 0; border-radius: inherit; }
+.resting-line::after {
+  content: ''; position: absolute; left: 50%; translate: -50% 0; bottom: 6px;
+  width: 30px; height: 3px; background: var(--marker); border-radius: 9px;
+}
+.lid:has(.mac-camera [data-size=big]) { border-radius: 0 0 30px 30px; }
+.lid:has(.mac-camera:only-child [data-size=small]) { border-radius: 0 0 13px 13px; }
+.lid-in:has(.mac-camera [data-size=small]) { padding-top: 0; }
+.mac-camera { margin-inline: auto; }
+.mac-camera:has([data-size]) { width: max-content; }
+.mac-camera:has([data-size]) :is(.over.round, .over.type) { display: none; }
+.mac-camera .watch-panel[data-size] .you-here {
+  position: relative; left: auto; translate: none; background: transparent;
+  overflow: visible; transition: none;
+}
+.mac-camera .watch-panel[data-size=big] { width: 252px; padding: 8px 8px 42px; }
+.mac-camera .watch-panel[data-size=big] .you-here { width: 100%; height: 150px; margin: 0; border-radius: 22px; }
+.mac-camera .watch-panel[data-size=big] .mirror { background: #111; }
+.mac-camera .watch-panel[data-size=big] .mirror > * { height: 100%; width: 100%; }
+.mac-camera .watch-panel[data-size=big] .hand-movement { left: 10px; width: calc(100% - 20px); top: calc(100% + 7px); }
+.mac-camera .watch-panel[data-size=big] .over.stop {
+  display: grid; place-items: center; width: 28px; height: 28px; right: 8px; top: 8px;
+  padding: 0; border-radius: 50%; opacity: 1; background: #000a; z-index: 4;
+}
+.mac-camera .watch-panel[data-size=big] .over.stop svg { width: 15px; }
+.mac-camera .watch-panel[data-size=big] .over.stop:hover { background: #000; }
+.mac-camera .watch-panel[data-size=big]:not([data-warning]) .watch:not(:has(.got)) { display: none; }
+.mac-camera .watch-panel[data-size=big] .watch { padding: 36px 8px 0; }
+.mac-camera .watch-panel[data-size=big] .say.got { font: 400 22px/1.22 var(--yours), serif; }
+.mac-camera .watch-panel[data-size=small] { width: calc(max(196px, var(--housing)) + 96px); }
+.mac-camera .watch-panel[data-size=small] .you-here { width: 100%; height: max(34px, var(--top)); margin: 0; }
+.mac-camera .watch-panel[data-size=small] .mirror { left: 9px; top: 5px; width: 38px; height: 25px; }
+.mac-camera .watch-panel[data-size=small] .mirror > * { height: 100%; object-fit: cover; }
+.mac-camera .watch-panel[data-size=small] .hand-movement { left: auto; right: 11px; top: 5px; width: 34px; height: 24px; }
+.lid-in:has(.mac-camera) > .card .answer { max-height: 170px; }
+.mac-copied { max-width: 436px; padding: 8px 18px 17px; color: white; }
+.mac-copied p {
+  max-height: 5.8em; overflow-y: auto; font: 400 25px/1.16 var(--yours), serif;
+  white-space: pre-line; overflow-wrap: anywhere; letter-spacing: -.012em;
+}
+.mac-copied span { display: flex; align-items: center; gap: 7px; margin-top: 10px; color: #c5cdcc; font: 480 17px/1.22 var(--says); }
+.lid-in:has([data-size=big]) .mac-copied { max-width: 300px; }
+.lid-in:has([data-size=big]) .mac-copied p { font-size: 22px; }

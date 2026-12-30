@@ -1,6 +1,6 @@
 // The Mac app. It waits for your key, and does nothing until then.
 import type { MacHeard } from '@kakite/core/hearing/mac'
-import { app, ipcMain, shell, ShareMenu } from 'electron'
+import { app, ipcMain, powerMonitor, shell, ShareMenu } from 'electron'
 import type { Asked, Where } from '../contract.ts'
 import { besidePlay, forgetPlays, heardPlays, isPlayHeard, lookAtPlays, playingNow, playWays, setPlayWays, stopPlay, watchPlays, writePlay } from './plays.ts'
 import { besideCall, callNow, forgetCalls, heardSounds, hearCall, isHoldingMicrophone, letGoOfCalls, openHearingSwitch, ourMicrophone, putMicrophoneIn, setCallWays, stopHearingCall, takeMicrophoneOut, useMicrophone, watchCalls } from './calls.ts'
@@ -11,7 +11,7 @@ import { keep, kept } from './kept.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawing, showDrawing, signedAt, stopLooking, typesNow, wipe } from './look.ts'
 import { addNever, never, setSees } from './never.ts'
-import { canSay, copyWords, feed, forgetAll, forgetSelected, hear, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, say, stopHearing, stopSaying, whereTheyAre, type WhichEar } from './mac.ts'
+import { canSay, clickedBox, copyWords, feed, focusNow, forgetAll, forgetSelected, hear, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, releaseTargets, say, stopHearing, stopSaying, whereTheyAre, type WhichEar } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
 import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, stand, tellOver } from './over.ts'
@@ -22,8 +22,8 @@ import { tell } from './tell.ts'
 import { hearBrowser, openBrowser, openPage, stopBrowser, takeApp, takePass } from './through-browser.ts'
 import { kakiteWindow, openWindow, quiet, stepAside } from './window.ts'
 
-/** Held for longer than this, letting go means "I'm done". */
-const HELD_MS = 400
+// Tab and keyboard app switches don't generate a mouse event.
+const FOCUS_INTERVAL_MS = 250
 /** After a click the other app needs a moment to move its cursor. */
 const CLICK_SETTLES_MS = 180
 
@@ -32,48 +32,102 @@ const OPENS_MS = 900
 
 nameScheme()
 
-let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false, isBeside = false, isStanding = false, isCalling = false, holdsForSigner = false
+let now: 'away' | 'there' | 'signing' = 'away', needsEscape = false, isOnKakite = false, isWindowBusy = false, isBeside = false, isStanding = false, isCalling = false, holdsForSigner = false
 const isSeen = () => now !== 'away' || isBeside || isStanding || isCalling
 /** Every press is another question, maybe in another app. What was asked before it may not look there. */
-let asks = 0
+let asks = 0, lookup = 0
+let lastTarget: string | undefined
 
 /** The app in front is looked at first: once Kakite is there, it's too late. */
-async function start(what: 'start' | 'again') {
-  asks += 1
+async function start(what: 'start' | 'again', fromLine?: boolean) {
+  if (locked() || (fromLine !== undefined && (isCalling || isStanding))) return
+  if (what === 'start' && now === 'signing') {
+    if (!fromLine) tellOver('done', null)
+    return
+  }
+  const mine = ++asks
   isHere()
   stopLooking()
   // In our own window, its own shape does it.
-  if (kakiteWindow()?.isFocused()) return tell(kakiteWindow(), 'sign', null)
+  if (fromLine === undefined && kakiteWindow()?.isFocused()) return tell(kakiteWindow(), 'sign', null)
+  if (windowCamera && kakiteWindow()) {
+    if (!fromLine) tell(kakiteWindow(), 'sign', null)
+    return
+  }
   const where = await here(), top = await comeDown(where.selected?.frame)
-  tellOver(what, { ...where, top })
+  if (mine !== asks || locked() || (windowCamera && kakiteWindow())) return
+  if (fromLine) tellOver('start', { ...where, top, peek: true })
+  else tellOver(what, { ...where, top })
 }
 
-async function here(): Promise<Where> {
-  const { cursor, name = '', selected } = await whereTheyAre(mayRead())
+async function here(pin = false): Promise<Where> {
+  const request = ++lookup
+  lastTarget = undefined
+  const { cursor, name = '', selected, target, app: pid } = await whereTheyAre(mayRead(), pin)
+  if (lookup === request) lastTarget = target
+  lastApp = pid
   signedAt(name, isOnKakite)
-  return { cursor, app: name, ...(selected && { selected }) }
+  return { cursor, app: name, ...(target && { target }), ...(selected && { selected }) }
 }
 
 function pressed(name: KeyName, isDown: boolean) {
-  if (name === 'sign' && !isDown) { if (now === 'signing' && performance.now() - downAt > HELD_MS) tellOver('done', null); return }
   if (!isDown) return
   if (name === 'stop') { takeOver(); void wipe(); return tellOver('stop', null) }
   if (name === 'again') return void start('again')
-  if (now === 'signing') return tellOver('done', null)
-  downAt = performance.now()
   void start('start')
 }
 
+let lastApp: number | undefined, screenLocked = false, asleep = false, watching = 0
+let windowCamera = false, needsBox = false, clickId = 0
+const locked = () => screenLocked || asleep
+let probe: ReturnType<typeof setTimeout> | undefined
+const power = () => {
+  const paused = locked()
+  if (paused) secure()
+  tell(kakiteWindow(), 'power', paused)
+  tellOver('power', paused)
+}
+function secure() {
+  ++asks
+  ++lookup
+  lastTarget = undefined
+  watch(false)
+  void releaseTargets()
+  tellOver('secure', null)
+}
+function watch(on: boolean) {
+  clearTimeout(probe)
+  const mine = ++watching
+  if (!on) return
+  const poll = async () => {
+    const focus = await focusNow(kept().types).catch(() => undefined)
+    if (mine !== watching) return
+    if (!focus || focus.cursor === 'password') return secure()
+    if (focus.app !== lastApp) {
+      lastApp = focus.app
+      tellOver('fold', null)
+    }
+    probe = setTimeout(() => void poll(), FOCUS_INTERVAL_MS)
+  }
+  void poll()
+}
+
 async function clicked() {
+  if (isOnKakite) return
+  const mine = watching, id = ++clickId
   await new Promise((settled) => { setTimeout(settled, CLICK_SETTLES_MS) })
-  tellOver('click', { cursor: (await whereTheyAre(mayRead())).cursor })
+  if (id !== clickId || mine !== watching || locked()) return
+  const focus = await (needsBox ? clickedBox(mayRead()) : focusNow(kept().types)).catch(() => undefined)
+  if (id !== clickId || mine !== watching || locked()) return
+  if (!focus || focus.cursor === 'password') return secure()
+  tellOver('click', focus)
 }
 
 /** Before they've let it write for them, nothing of theirs is read. */
 const mayRead = () => (kept().types ? never() : null)
 /** A drawing can stay when Kakite has gone up again, and somebody can still be signing. As long as they're there, Escape takes them away, and what's under a drawing is remembered. */
 function settle() {
-  holdEscape(now !== 'away' || isDrawn() || holdsForSigner)
+  holdEscape(needsEscape || isDrawn() || holdsForSigner)
   if (now === 'away' && !isDrawn()) void forgetSelected()
 }
 const gone = () => { tellOver('wiped', null); settle() }
@@ -82,14 +136,18 @@ const gone = () => { tellOver('wiped', null); settle() }
 const canType = async () => kept().types && mayType(process.pid)
 
 const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => ReturnType<Asked[Name]> | Promise<ReturnType<Asked[Name]>> } = {
-  async put(words, goes, old) {
+  async put(words, goes, old, target) {
+    if (locked() || (target && now !== 'signing' && !needsBox)) return 'cancelled'
     // They never asked for this yet, so the Mac isn't asked either.
     if (!kept().types) { await copyWords(words); return 'notAllowed' }
-    return putWords(words, goes, old)
+    return putWords(words, goes, old, target)
   },
   async putInBox(words) {
     if (!(await canType())) return 'out'
+    if (locked()) return 'out'
+    const mine = watching
     await stepAside()
+    if (locked() || mine !== watching) return 'out'
     const landed = await putWords(words, 'here')
     if (landed === 'in' || landed === 'unseen') return landed
     openWindow()
@@ -97,9 +155,27 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   },
   share: (words) => new Promise((closed) => { const window = kakiteWindow(); new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() }) }),
   async forget() { forgetCalls(); forgetPlays(); await forgetAll() },
-  async copy(words) { await copyWords(words) },
-  async waitForClick(on) { await hearClicks(on) },
-  now(is) { now = is; if (is === 'signing') isHere(); setShown(isSeen()); if (is === 'away') stopLooking(); settle() },
+  async copy(words) { if (!locked()) await copyWords(words) },
+  async waitForClick(on, box = false) { ++clickId; needsBox = on && box; await hearClicks(on) },
+  now(is, escape = is !== 'away') {
+    const changed = now !== is
+    if (changed && now === 'signing') void releaseTargets()
+    now = is
+    needsEscape = escape
+    if (changed) {
+      if (is === 'signing') isHere()
+      watch(is === 'signing')
+      setShown(isSeen())
+      if (is === 'away') stopLooking()
+    }
+    settle()
+  },
+  fromLine: (peek) => start('start', peek),
+  restAt: () => comeDown(),
+  windowCamera(active) {
+    windowCamera = active
+    if (active && now === 'signing') tellOver('done', null)
+  },
   beside(is) { isBeside = is; setShown(isSeen()) },
   stand(is, inCall) { isStanding = is; holdsForSigner = is && !inCall; const top = stand(is); setShown(isSeen()); settle(); return top },
   async calling(is) { const top = is && !isSeen() ? await comeDown() : null; isCalling = is; setShown(isSeen()); return top },
@@ -129,7 +205,10 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   openHearingSwitch,
   ring,
   here,
-  look: (how) => { const its = asks; return look(how, () => now !== 'away' && asks === its) },
+  look: (how, target) => {
+    const its = asks, request = lookup
+    return look(how, () => !locked() && now !== 'away' && asks === its && lookup === request && (!target || target === lastTarget))
+  },
   async draw(marks, next, stays) {
     const placed = await draw(marks, stays, gone), top = await keepClear(placed.flatMap(({ box }) => (box ? [{ x: box[0], y: box[1], width: box[2], height: box[3] }] : [])), next)
     settle()
@@ -246,6 +325,9 @@ else {
     openPages()
     listen()
     await makeOver()
+    powerMonitor.on('lock-screen', () => { screenLocked = true; power() }).on('unlock-screen', () => { screenLocked = false; power() })
+    powerMonitor.on('suspend', () => { asleep = true; power() }).on('resume', () => { asleep = false; power() })
+    setShown(false)
     drawMenu()
     if (!quiet) await startKeys()
     // Kakite may be open in the middle of something else. Then the shape stays where it is.

@@ -111,22 +111,59 @@ func isStill(_ was: Place, _ now: Place) -> Bool {
 /// Only touched on `line`.
 nonisolated(unsafe) var held: Place?
 
-struct Where: Encodable { var app: pid_t?; var name: String?; var cursor = Cursor.unknown; var selected: Selection? }
+// Only a short-lived token crosses into the page. Probing focus must never
+// replace a sentence's element, window or selection with another app's.
+struct Destination {
+  let id: String
+  let place: Place
+  let range: CFRange?
+}
+private let rememberedDestinations = 20
+nonisolated(unsafe) private var destinations: [Destination] = []
+
+func destination(_ id: String) -> Destination? { destinations.first { $0.id == id } }
+func clearDestinations() { destinations.removeAll() }
+
+struct Focus: Encodable { let app: pid_t?; let cursor: Cursor }
+func focus(allowed: Bool) -> Focus {
+  let app = onMain { inFront()?.processIdentifier }
+  if isTypingHidden() { return Focus(app: app, cursor: .password) }
+  guard allowed, let app else { return Focus(app: app, cursor: .unknown) }
+  return line.sync {
+    guard mayType(into: app, asking: false) else { return Focus(app: app, cursor: .unknown) }
+    let owner = AXUIElementCreateApplication(app)
+    AXUIElementSetMessagingTimeout(owner, patience)
+    return Focus(app: app, cursor: cursor(in: part(kAXFocusedUIElementAttribute, of: owner)))
+  }
+}
+
+struct Where: Encodable { var target: String?; var app: pid_t?; var name: String?; var cursor = Cursor.unknown; var selected: Selection? }
 
 /// `never` once they've let us write for them, with the places Kakite doesn't look at. Before that only the app's name is known, and whether it's a password.
-func whereTheyAre(never: Never?) -> Where {
+func whereTheyAre(never: Never?, pin: Bool = false, click: Bool = false) -> Where {
   let front = onMain { inFront().map { ($0.processIdentifier, $0.localizedName) } }
   guard let (app, name) = front else { return Where() }
   return line.sync {
     var now = never != nil && mayType(into: app, asking: false) ? place(in: app) : nil
     // What they selected isn't read in there either.
-    if let never, let found = now, found.cursor != .password, leftOut(found, by: never) == nil { now?.selected = selected(in: found.focused, isBox: found.cursor == .box) }
-    held = now ?? Place(app: app, window: nil, title: "", focused: nil, label: "", cursor: isTypingHidden() ? .password : .unknown)
-    return Where(app: app, name: name, cursor: held?.cursor ?? .unknown, selected: held?.selected?.said)
+    if !click, let never, let found = now, found.cursor != .password, leftOut(found, by: never) == nil { now?.selected = selected(in: found.focused, isBox: found.cursor == .box) }
+    let captured = now ?? Place(app: app, window: nil, title: "", focused: nil, label: "", cursor: isTypingHidden() ? .password : .unknown)
+    if !click { held = captured }
+    var found = Where(app: app, name: name, cursor: captured.cursor, selected: captured.selected?.said)
+    if pin && captured.cursor != .password && (!click || captured.cursor == .box) {
+      let held = captured
+      let id = UUID().uuidString
+      let range = held.cursor == .box ? held.focused.flatMap(selectedRange) : nil
+      if click && range?.length != 0 { return found }
+      if destinations.count >= rememberedDestinations { destinations.removeFirst() }
+      destinations.append(Destination(id: id, place: held, range: range))
+      found.target = id
+    }
+    return found
   }
 }
 
 /// Kakite went away. What they had selected isn't ours to keep, and neither is what was in their window.
-func forgetSelected() { line.sync { held?.selected = nil; forgetSeen() } }
+func forgetSelected() { line.sync { clearDestinations(); held?.selected = nil; forgetSeen() } }
 /// Somebody signed out. Nothing they wrote is the next person's to change.
-func forgetAll() { line.sync { held?.selected = nil; lastPut = nil; forgetPlaces(); forgetSeen() } }
+func forgetAll() { line.sync { clearDestinations(); held?.selected = nil; lastPut = nil; forgetPlaces(); forgetSeen() } }

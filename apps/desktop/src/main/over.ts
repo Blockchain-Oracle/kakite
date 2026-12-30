@@ -53,7 +53,11 @@ const middleOf = ({ x, width }: { x: number; width: number }) => x + width / 2
 /** Down from the top of the screen they're working on, and then it's told. It keeps clear of what they're pointing at. */
 export async function comeDown(clear?: Selected['frame']) {
   await ready
-  its = undefined
+  // The built-in camera stays above its own display when the user
+  // clicks into a text box on a second monitor.
+  const screens = screen.getAllDisplays()
+  const builtIn = screens.find(display => display.internal)
+  its = builtIn && screens.length > 1 ? builtIn : undefined
   aside = put(clear ? besideThem([clear], kept().aside) : kept().aside)
   return topOf(itsDisplay(), aside)
 }
@@ -116,14 +120,10 @@ export async function pushAside(by: number, letGo: boolean): Promise<Top> {
 }
 export const tellOver = <Name extends keyof Tells>(name: Name, what: Told[Name]) => tell(over, name, what)
 
-/** It goes back up first, and then the window goes. */
-const GOES_UP_MS = 420
-let going: ReturnType<typeof setTimeout> | undefined
+/** Even at rest the small line is a target. The panel never takes focus. */
 export function setShown(on: boolean) {
-  clearTimeout(going)
-  if (on || rings) { if (!quiet) over?.showInactive(); return }
-  setTouch(false)
-  going = setTimeout(() => over?.hide(), GOES_UP_MS)
+  if (!quiet && over && !over.isVisible()) over.showInactive()
+  if (!on && !rings) setTouch(false)
 }
 export const setTouch = (on: boolean) => over?.setIgnoreMouseEvents(!on, { forward: true })
 
