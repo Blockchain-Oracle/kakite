@@ -36,6 +36,7 @@ export type Signed = {
 type Destination = (words: string, signed: Signed) => boolean
 type Desk = {
   pin: () => Destination | { ready: Promise<boolean>; deliver: Destination }
+  hands?: () => ((words?: string) => void) | undefined
   busy?: (active: boolean) => void
   signing?: (active: boolean) => void
   discard?: () => boolean
@@ -121,12 +122,14 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
   const tell = useNote()
   const [pending, setPending] = useState(0)
   const [finished, setFinished] = useState(0)
-  const [{ turn, connect, isApproved }] = useState(() => {
+  const [{ turn, connect, isApproved, stopSign }] = useState(() => {
     let mounted: Desk | undefined, destination: Destination | undefined, approved: Promise<boolean> | undefined
+    let finish: ((words?: string) => void) | undefined
     let cleared = true
     const attach = (target: Desk | undefined) => { mounted = target }
     const { id, hand } = cameraNow()
-    const receive = async (said: Said, deliver?: Destination, allowed?: Promise<boolean>) => {
+    const receive = async (said: Said, deliver?: Destination, allowed?: Promise<boolean>, settle?: (words?: string) => void) => {
+      let accepted: string | undefined
       try {
         if (allowed && !await allowed) return
         const words = await said.words
@@ -135,7 +138,7 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
           if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })
           return
         }
-        if (words && mounted && deliver?.(words, signedOf(client, { films: async () => [await said.film()] }))) return
+        if (words && mounted && deliver?.(words, signedOf(client, { films: async () => [await said.film()] }))) { accepted = words; return }
         // A replaced draft, navigation or closing cannot redirect delayed
         // words to another field. Preserve them for the original owner.
         await keepSigned(client, words ? [words] : await said.rest(), person)
@@ -143,25 +146,29 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
       } catch (error) {
         if (mounted) tell(notYet(error))
       } finally {
+        settle?.(accepted)
         void lookAtLeft(client)
       }
     }
     const each = (said: Said, cancelled: boolean) => {
-      const deliver = destination, allowed = approved
-      destination = approved = undefined
-      if (!mounted) return
+      const deliver = destination, allowed = approved, settle = finish
+      destination = approved = finish = undefined
+      if (!mounted) { settle?.(); return }
       if (cancelled) {
+        settle?.()
         tell({ words: 'Stopped', undo: () => void receive(said, undefined, allowed) })
         return
       }
       setFinished(n => n + 1)
       setPending(n => n + 1)
-      void receive(said, deliver, allowed).finally(() => { if (mounted) setPending(n => n - 1) })
+      void receive(said, deliver, allowed, settle).finally(() => { if (mounted) setPending(n => n - 1) })
     }
     const session = newTurn({
       server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits: true, atDesk: !stays, isWatching,
       staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0),
       ...(desk && { starting: () => {
+        finish?.()
+        finish = mounted?.hands?.()
         const pinned = mounted?.pin()
         cleared = typeof pinned === 'function'
         if (typeof pinned === 'function') { destination = pinned; approved = undefined; return }
@@ -172,12 +179,13 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
         return approved
       }, each }),
     })
-    return { turn: session, connect: attach, isApproved: () => cleared }
+    return { turn: session, connect: attach, isApproved: () => cleared, stopSign: () => { finish?.(); finish = undefined } }
   })
   useLayoutEffect(() => {
     connect(desk)
     return () => connect(undefined)
   }, [desk, connect])
+  useLayoutEffect(() => stopSign, [stopSign])
   const given = useRef(false)
   const leave = useEffectEvent(() => {
     if (desk?.discard?.() || !isApproved()) turn.discard()

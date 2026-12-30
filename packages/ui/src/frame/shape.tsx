@@ -83,7 +83,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   // With a picture there, something selected or a question that can be seen, your words are about that and look for nothing.
   const answers = Boolean(asks) && viewed === theJob && !given && !selected, finds = ask.finds && !given && !selected && !answers, says = talk ? 'Or type, and they hear it' : answers ? 'Your answer?' : hint?.isFirst ? hint.says : given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint?.says ?? ask.says)
   // Their hands came up while something counts down. Reading "stop" would take longer than that.
-  const begins = useEffectEvent(() => { holdOn(); signs.holdOn() })
+  const begins = useEffectEvent(() => { holdOn(continuous); signs.holdOn() })
   useEffect(() => { if (occupied) begins() }, [occupied])
   // Nobody signs to them while they tell me something, and the other person sees that it takes a moment.
   useEffect(() => { if (!talk || !signing) return; talk.hands('up'); return () => talk.hands('down') }, [talk, signing])
@@ -256,7 +256,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       <aside ref={shape} data-desk-camera={continuous || undefined} data-with-answer={continuous && !occupied && ((answer && !onPaper) || given || selected) ? '' : undefined} hidden={desk || (onPaper && !camera && !signs.shown)} data-on-paper={onPaper && !camera || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
-            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing key={continuous ? 'desk' : 'once'} desk={continuous ? { pin, busy: setCapturing } : undefined} preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !answer && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ ...literal, byHands: true }) } })} /></div>}
+            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing key={continuous ? 'desk' : 'once'} desk={continuous ? { pin, hands: () => front.current?.hands?.(), busy: setCapturing } : undefined} preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !answer && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ ...literal, byHands: true }) } })} /></div>}
             {talk && <TalkCamera suspended={Boolean(camera)} talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
             <form className="ask" hidden={Boolean(signing)}
               onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>

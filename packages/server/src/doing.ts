@@ -3,7 +3,7 @@
 import { ABILITIES, abilityOf, type Ability } from '@kakite/core/abilities'
 import { MOST_USE, type Allows } from '@kakite/core/apps'
 import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/answering'
-import { gapsIn, LEAVES_AFTER_MS, MOST_ON_CARD, UNDROP_WITHIN_MS, type AnAnswer, type Detail } from '@kakite/core/cards'
+import { gapsIn, MOST_ON_CARD, UNDROP_WITHIN_MS, type AnAnswer, type Detail } from '@kakite/core/cards'
 import { asFault, Fault, whoseIs } from '@kakite/core/faults'
 import { fileNameOf, MOST_FILES_AT_ONCE, MOST_GIVEN, runsWhenOpened } from '@kakite/core/files'
 import { HELP, HELP_PARTS, helpFor, type HelpId } from '@kakite/core/help'
@@ -493,16 +493,17 @@ class Working {
   private async card(call: Call, raw: Record<string, unknown>, { kind: { is, inputs }, at }: Plan, shown: Pick<Step, 'says'>, isAlways: boolean, read: unknown[], ours: Record<string, unknown> = {}) {
     const args = this.filled(raw), said = saidIn(this.heard), isText = (name: string) => typeof args[name] === 'string' && String(args[name]).trim() !== ''
     const [wordsIn] = inputs.words.filter(isText), [aboutIn] = inputs.about.filter(isText), isSending = is === 'others' && wordsIn !== undefined, id = newId()
-    // They've said it may always go. After it has read what others wrote it still waits, and so it does until something signed was read a second time.
+    // Even an Always permission needs an undo window on the originating
+    // device. It starts there, after any signed input has been read twice.
     const words = wordsIn ? String(args[wordsIn]) : shown.says, gaps = wordsIn ? gapsIn({ words }) : []
     const answers = isSending ? this.answersIn(words, ours) : []
-    const goes = isAlways && !gaps.length && !this.hasRead && !isMadeUp(raw, this.around()), counts = goes && !this.row.from.signed
+    const goes = isAlways && !gaps.length && !this.hasRead && !isMadeUp(raw, this.around())
     const card = newCard(this.row.owner, 0, {
       id, group: this.row.id, way: 'app', does: isSending ? 'Send' : 'Do it', app: at.name, ...(at.hasTwin && { account: at.label }), to: readersOf(args, inputs.to.length ? inputs.to : inputs.people, said, appsIn(this.heard), this.codes), ...(aboutIn && { about: String(realIn(args[aboutIn], this.codes)) }),
       more: [...whosInIt(inputs, raw, this.around()), ...detailsOf(args, [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])], this.row.from.zone, read, this.codes)],
       words, ...(answers.length > 1 && !goes && { answers }), place: { action: call.name, kind: is === 'mine' ? 'others' : is, args: this.real(raw), ...(isSending && { destinations: inputs.to }), at: at.id, as: at.as, ...(!at.isOwn && { logo: at.app }), ...(goes && { always: true, ...(this.row.from.signed && { signed: this.row.from.signed }) }), ...(wordsIn ? { words: wordsIn } : { fixed: true }) },
     })
-    await this.step(call.call_id, { ...shown, stands: 'waits', card: id }, this.hear(answer(call, goes ? { goes_by_itself: true, note: 'It has NOT happened yet. They always allow this, so it goes in a few seconds, unless they stop it.' } : { waiting_for_their_yes: true, note: 'It has NOT happened. They see it on a card.', ...(gaps.length && { still_open: gaps, and: 'They fill that in on the card, or leave it out. It can’t go before.' }) })), { also: ({ tx, me, next }) => tx.insert(cards).values({ ...card, owner: me.id, n: next(), ...(counts && { stands: 'counting' as const, leavesAt: new Date(Date.now() + LEAVES_AFTER_MS), tries: 1 }) }) })
+    await this.step(call.call_id, { ...shown, stands: 'waits', card: id }, this.hear(answer(call, goes ? { goes_by_itself: true, note: 'It has NOT happened yet. They always allow this, so it goes in a few seconds, unless they stop it.' } : { waiting_for_their_yes: true, note: 'It has NOT happened. They see it on a card.', ...(gaps.length && { still_open: gaps, and: 'They fill that in on the card, or leave it out. It can’t go before.' }) })), { also: ({ tx, me, next }) => tx.insert(cards).values({ ...card, owner: me.id, n: next() }) })
   }
 
   /** Something that isn't an app's and still needs their word. It's asked once, and only a plain yes is one. Anything else they say goes to the brain. */

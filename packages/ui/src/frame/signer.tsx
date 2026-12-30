@@ -327,9 +327,10 @@ type Asks = { signTo: Signs['signTo']; /** What's signed right now is gone, or n
 export const SignsContext = createContext<Asks>({ signTo: async () => {}, close: () => {}, own: () => false, means: () => () => {}, isSigning: () => false })
 
 /** As long as it's there, "sign this to me" is about these words. `isExact`: there's something to decide, so nothing of it is left out. */
-export function SignIt({ words, isOnPage = false, isExact = isOnPage, isOld = false, mine }: { words: string; /** Not in the black shape. */ isOnPage?: boolean; isExact?: boolean; /** There's something newer that "this" means. */ isOld?: boolean; mine?: Mine }) {
+export function SignIt({ words, isOnPage = false, isExact = isOnPage, isOld = false, mine, byRequest = false }: { words: string; /** Still the target of “sign it to me” without a second button on the card. */ byRequest?: boolean; /** Not in the black shape. */ isOnPage?: boolean; isExact?: boolean; /** There's something newer that "this" means. */ isOld?: boolean; mine?: Mine }) {
   const { signTo, means } = use(SignsContext), isMine = Boolean(mine), { id, to, sends, isFixed } = mine ?? {}
   useEffect(() => (isOld ? undefined : means({ words, ...(isMine ? { how: { mine: { id, to, sends, isFixed } } } : isExact && !isOnPage && { how: { whole: true } }) })), [means, words, isMine, id, to, sends, isFixed, isExact, isOnPage, isOld])
+  if (byRequest) return null
   const sign = () => void signTo(words, { isPressed: true, mine, whole: isExact || isMine })
   return isOnPage ? <Button look="plain" onClick={sign}>Sign it to me</Button> : <button type="button" className="dark" onClick={sign}>Sign it to me</button>
 }

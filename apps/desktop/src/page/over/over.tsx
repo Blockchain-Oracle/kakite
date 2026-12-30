@@ -28,7 +28,7 @@ import { mac } from '../bridge.ts'
 import { AfterCall, CallSigner, InCall, useAfterCall } from './call.tsx'
 import { Lid } from './lid.tsx'
 import { OneLine, PRESS_IT_MS, Type, usePasses, WAITS_MS } from './line.tsx'
-import type { Answer, Line, Now, Says } from './now.ts'
+import type { Answer, Line, Now } from './now.ts'
 import { InPlay } from './play.tsx'
 import { useCall } from './use-call.ts'
 import { useOver } from './use-over.ts'
@@ -79,6 +79,9 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const pauseCall = useEffectEvent(() => { if (call.now?.talk) call.stop('stopped') })
   useEffect(() => mac.hear('power', paused => { if (paused) pauseCall() }), [])
   const under = now.is === 'signing' ? now.under : undefined
+  // Keep the same card mounted through hands-up, typing and folding the camera.
+  // Moving it to another branch would discard the review and its undo clock.
+  const hanging = now.is === 'says' ? now : last?.is === 'says' ? last : undefined
   const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
   return (
     <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, close: signs.close, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
@@ -92,10 +95,12 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
           {!onGlass && <button type="button" className="over round" aria-label="Draw round something" onClick={drawRound}><Pencil size={20} aria-hidden /></button>}
         </div>
       )}
-      {under && <Under {...under} wipe={drawn} />}
+      {under && under.is !== 'says' && <Under {...under} wipe={drawn} />}
+      {hanging && <Hung what={<>{hanging.what}{hanging.more}</>} job={job} away={away} active={now.is !== 'says'}>
+        {now.is === 'says' && <div className="to-type"><button type="button" onClick={() => type(now)}>{job?.stands === 'asking' ? 'Type an answer' : 'Type something about it'}</button></div>}
+      </Hung>}
       {now.is === 'signing' && what}
       {now.is === 'answer' && <><Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} /><div className="to-type"><button type="button" onClick={() => type(now)}>Ask me more</button></div></>}
-      {now.is === 'says' && <Hung what={<>{now.what}{now.more}</>} job={job} away={away}><div className="to-type"><button type="button" onClick={() => type(now)}>{job?.stands === 'asking' ? 'Type an answer' : 'Type something about it'}</button></div></Hung>}
       {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} answer={now.about && (() => answerInstead(now.made, now.asked, now.about!))} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
       {now.is === 'writing' && <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line lit">{quiet ? 'Writing' : now.words}</span>{now.looksAt && <span className="looks"><Eye size={18} aria-hidden />Looking at {now.looksAt}</span>}</p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
@@ -108,7 +113,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       {now.is === 'letMe' && <LetMe {...now.asks} isToSee={Boolean(now.goOn)} away={() => away()} />}
       {now.is === 'typing' && (
         <>
-          {now.under && <Under {...now.under} wipe={drawn} />}
+          {now.under && now.under.is !== 'says' && <Under {...now.under} wipe={drawn} />}
           <Type says={now.under?.is === 'answer' ? 'Ask me more' : undefined} begins={toFront.holdOn} take={(words) => void take(words, { typed: true })} />
           {what}
         </>
@@ -131,8 +136,8 @@ function PlaySigner({ play, ...how }: { play: ReturnType<typeof usePlays>; isHid
 }
 
 /** A job, or a card. How long it hangs there depends on what it needs of them. */
-function Hung({ what, job, away, children }: { children: ReactNode; what: ReactNode; job: Job | undefined; away: () => void }) {
-  const needsThem = !job || job.stands === 'asking' || job.stands === 'waits' || waitsForYes(job), hold = usePasses(needsThem ? WAITS_MS : isOpen(job) ? GOES_ON_MS : PRESS_IT_MS, away)
+function Hung({ what, job, away, children, active }: { active: boolean; children: ReactNode; what: ReactNode; job: Job | undefined; away: () => void }) {
+  const needsThem = !job || job.stands === 'asking' || job.stands === 'waits' || waitsForYes(job), hold = usePasses(active ? undefined : needsThem ? WAITS_MS : isOpen(job) ? GOES_ON_MS : PRESS_IT_MS, away)
   return <div role="status" {...hold}>{what}{children}</div>
 }
 
@@ -140,7 +145,7 @@ function Hung({ what, job, away, children }: { children: ReactNode; what: ReactN
 function Phone() { useKeepPhone(); return null }
 
 /** The last thing, over the camera or the line to type in. It doesn't go by itself then: that would take what's under it along. */
-const Under = (it: (Answer | Line | Says) & { wipe: (() => void) | undefined }) => (it.is === 'says' ? <>{it.what}{it.more}</> : it.is === 'answer' ? <Answered {...it} /> : <OneLine {...it} isStill />)
+const Under = (it: (Answer | Line) & { wipe: (() => void) | undefined }) => (it.is === 'answer' ? <Answered {...it} /> : <OneLine {...it} isStill />)
 
 type Why = Extract<Now, { is: 'waits' }>['why']
 const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.', elsewhere: 'You’re somewhere else now.', changed: 'Select the old words, and I put these there.', readOnly: 'Those can only be read. Here’s mine.', tooLong: 'That’s too much for one go. This is the first part.', link: 'The link in it would go.', orders: 'Something there gave me orders. Is this what you meant?' }

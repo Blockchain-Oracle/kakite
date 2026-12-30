@@ -5,6 +5,9 @@ import { bareName } from './things.ts'
 
 /** Between the yes and the sending. So long it can be taken back, because nothing has left. */
 export const LEAVES_AFTER_MS = 5_000
+/** Hands up stops the line. After this long, ask for a new yes. */
+export const HOLD_UP_TO_MS = 30_000
+export const REREAD_WITHIN_MS = 40_000
 /** Throwing one away can be taken back for a moment. The job it's from only goes on after that, or it would say that it was thrown away while it lies there again. */
 export const UNDROP_WITHIN_MS = 8_000
 /** With no answer from the app after this long, it says that it's checking. */
@@ -33,6 +36,8 @@ export type Card = {
   id: string
   /** This change's place in its owner's own count, the same one that their notes have. */
   n: number
+  /** Changes with an edit or approval, independent of provider draft bookkeeping. */
+  attempt: number
   group?: string
   /** Same confirmed recipient, app and original sign-in. Only for folding saved messages on this owner's devices. */
   correspondence?: string
@@ -77,15 +82,20 @@ export type Card = {
 }
 
 const id = z.uuid(), print = z.string().min(1).max(100)
+const revision = z.int().nonnegative()
+const attempt = z.array(z.strictObject({ id, print, attempt: revision })).min(1).max(MOST_TOGETHER)
 export const ForgetReceipt = z.strictObject({ id, print, n: z.int().nonnegative() })
 export type ForgetReceipt = z.infer<typeof ForgetReceipt>
 const words = z.string().trim().min(1).max(MOST_ON_CARD).refine((said) => !said.includes('\0'))
 export const ToCards = z.discriminatedUnion('do', [
   /** `old`: they've seen that it's from another day, and still want it. */
-  z.strictObject({ do: z.literal('yes'), cards: z.array(z.strictObject({ id, print })).min(1).max(MOST_TOGETHER), old: z.boolean().optional() }),
+  z.strictObject({ do: z.literal('yes'), cards: z.array(z.strictObject({ id, print, attempt: revision.optional() })).min(1).max(MOST_TOGETHER), old: z.boolean().optional() }),
+  /** Only after watching the countdown on this device. A late reply must never release or undo another yes. */
+  z.strictObject({ do: z.literal('release'), cards: attempt }),
+  z.strictObject({ do: z.literal('stop'), cards: attempt }),
   z.strictObject({ do: z.literal('back'), ids: z.array(id).min(1).max(MOST_TOGETHER) }),
   z.strictObject({ do: z.literal('change'), id, print, words }),
-  z.strictObject({ do: z.literal('drop'), id }),
+  z.strictObject({ do: z.literal('drop'), id, attempt: revision.optional() }),
   z.strictObject({ do: z.literal('undrop'), id }),
   /** They looked themselves, or don't mind. */
   z.strictObject({ do: z.literal('looked'), id, found: z.enum(['there', 'not there', 'whatever']) }),
@@ -162,6 +172,6 @@ export function couldBeSend(said: string) { const what = saidToCard(said, true);
 export function saidToCard(said: string, inFront = false): 'send' | 'back' | 'drop' | undefined {
   const bare = bareName(said)
   if (SEND.test(bare) || (inFront && SIGNED_SEND.test(bare))) return 'send'
-  if (BACK.test(bare) || (inFront && (SIGNED_BACK.test(bare) || (isAboutSending(bare) && A_NO.test(bare))))) return 'back'
+  if (BACK.test(bare) || (inFront && (bare === 'dont' || bare === 'do not' || SIGNED_BACK.test(bare) || (isAboutSending(bare) && A_NO.test(bare))))) return 'back'
   return DROP.test(bare) && bare !== 'throw' ? 'drop' : undefined
 }

@@ -1,6 +1,6 @@
 // What's in front of them, and the few words that are about that: "send", "stop", "undo", or the answer to a question.
 // The same in the black shape and in the one over the Mac's screen, so a signed yes is read twice in both.
-import { couldBeSend, saidToCard } from '@kakite/core/cards'
+import { couldBeSend, REREAD_WITHIN_MS, saidToCard } from '@kakite/core/cards'
 import { asFault, type Fault } from '@kakite/core/faults'
 import { asksWhere, askedNow, canUndo, fromOf, isOpen, MOST_TOLD, saidBefore, saidToJob, saysYes, undoTargets, type Job, type ToJobs } from '@kakite/core/jobs'
 import { agrees } from '@kakite/core/signing/agree'
@@ -10,7 +10,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { begin, toJobs } from '../data/jobs.ts'
 import { asDeleted, isKnownHere, type Making } from '../data/making.ts'
-import { jobNow, openNow, partsOf, useSave, useThings, useToCards } from '../data/things.ts'
+import { jobNow, openNow, partsOf, useSave, useThings } from '../data/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { JobIn, jobLine, toSign } from './job.tsx'
 import { shortly } from './kept.tsx'
@@ -19,8 +19,6 @@ import type { InFront, Keep } from './shape-context.ts'
 import { Own } from './signer.tsx'
 import type { Signed } from './signing.tsx'
 
-/** A yes that's read again later than this is only asked about. Nobody expects anything to go out by itself any more. */
-const SURE_WITHIN_MS = 40_000
 type Show = (answer: ReactNode) => void
 const isAsking = (job: Job | undefined, what: string) => job?.stands === 'asking' && job.question?.says === what
 
@@ -57,21 +55,20 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
     ask(true)
     const start = Date.now(), again = of.again(await signed.makeSure().catch(() => ''))
     if (surely.current !== mine) return
-    if (again === 'yes' && Date.now() - start < SURE_WITHIN_MS && here.current === from && of.isStill()) return yes()
+    if (again === 'yes' && Date.now() - start < REREAD_WITHIN_MS && here.current === from && of.isStill()) return yes()
     if (again === 'no') return no()
     notYet()
     ask(false)
   }
   /** Says whether it was about the card. */
   const toCard = (words: string, signed: Signed | undefined, show: Show) => {
-    const { sends, over = false } = front.current ?? {}
-    if (signed && sends !== undefined && couldBeSend(words)) {
-      void makeSure(words, signed, {
-        is: 'send', press: 'Send it', isStill: () => front.current?.sends === sends,
-        yes: () => { const says = front.current?.said('send'); aside(says ? <Reply done={() => aside(null)}>{says}</Reply> : null) }, no: () => aside(orKeep('Nothing went out.', words, signed)),
-        again: (said) => { const what = saidToCard(said, true); return what === 'send' ? 'yes' : what === 'back' ? 'no' : undefined },
-      }, show)
-      return true
+    const { sends, confirm, over = false } = front.current ?? {}
+    if (signed && confirm) {
+      const intent = sends !== undefined && couldBeSend(words) ? 'send' : saidToCard(words, true) === 'drop' ? 'drop' : undefined
+      if (intent) {
+        confirm(intent, signed)
+        return true
+      }
     }
     const { what, exactly } = saidAbout(words, signed, over), says = what && front.current?.said(what)
     if (says === undefined) return false
@@ -122,16 +119,38 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
   }
   /** What they signed to begin a job, and to answer it. Something they've said may always go out only goes by itself when a second reading says the same, of every one of them. What they signed on another device can't be read again here, so then it waits for their yes. */
   const films = useRef(new Map<string, { words: string; signed: Signed; same?: Promise<boolean> }[]>()), filmed = (id: string, words: string, signed: Signed) => { films.current.set(id, [...(films.current.get(id) ?? []), { words, signed }]) }
-  const rereads = cards.filter(({ always, stands }) => always && stands === 'waiting'), toCards = useToCards()
-  const reread = useEffectEvent(async (id: string, print: string, group: string, signed: number) => {
-    const all = partsOf(client, group).flatMap((job) => films.current.get(job) ?? []), same = await Promise.all(all.map((film) => (film.same ??= film.signed.makeSure().then((said) => agrees(film.words, said), () => false))))
-    if (all.length === signed && same.every(Boolean)) await toCards({ do: 'yes', cards: [{ id, print }] }).catch(() => {}) // Then it waits, like any other.
-  }), looked = useRef(new Set<string>())
-  useEffect(() => { for (const { id, print, group, always = 0 } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group, always) } })
+  // Only a visible card may run its original sign through the same review
+  // and undo window. A film on a different device can never authorize it.
+  const started = useRef(new Set<string>()), looked = useRef(new Set<string>())
+  const firstSeen = useRef(new Map<string, number>())
+  useEffect(() => {
+    const forget = () => { started.current.clear() }
+    const hide = () => { if (document.hidden) forget() }
+    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('offline', forget)
+    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('offline', forget) }
+  }, [])
+  const reread = useEffectEvent(() => {
+    for (const { id, group, always, stands } of cards) {
+      if (!group || always === undefined || stands !== 'waiting' || looked.current.has(id) || !started.current.has(group)) continue
+      const first = firstSeen.current.get(id) ?? Date.now()
+      firstSeen.current.set(id, first)
+      if (Date.now() - first >= REREAD_WITHIN_MS || document.hidden || !navigator.onLine) { looked.current.add(id); continue }
+      const all = partsOf(client, group).flatMap(job => films.current.get(job) ?? [])
+      if (all.length !== always) continue
+      const check = async () => {
+        const same = await Promise.all(all.map(film => (film.same ??= film.signed.makeSure().then(said => agrees(film.words, said), () => false))))
+        return same.every(Boolean)
+      }
+      if (front.current?.automatic?.(id, always ? check : undefined)) looked.current.add(id)
+    }
+  })
+  useEffect(() => { reread() })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
   const forJob = (signed?: Signed, typed?: string, fresh = false) => {
     const job = fresh ? undefined : jobInFront(), saw = job && seen(toSign(job)), file = fresh ? undefined : front.current?.file, reads = fresh ? undefined : front.current?.reads, begins: Making['begin'] = async (asked, with_) => {
       const id = await begin(client, asked, { ...(typeof reads === 'object' && !with_.selected && { selected: endOf(reads.words()) }), ...with_, about: job?.id, file: file?.id, typed, seen: saw, ...(signed && { signed: true }) })
+      started.current.add(id)
       if (signed) filmed(id, asked, signed)
       return id
     }
@@ -156,7 +175,11 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
     return isCardFirst ? toCard(words, signed, show) || toJob(words, signed, show) : toJob(words, signed, show) || toCard(words, signed, show)
   }
   /** They begin to sign or type. What counts down waits for what they have to say, and "stop" is about that then. */
-  const holdOn = () => { if (front.current?.counts) tookBack.current = true; front.current?.said('hold'); notYet() }
+  const holdOn = (camera = false) => {
+    if (front.current?.counts) tookBack.current = true
+    if (!camera || !front.current?.hands) front.current?.said('hold')
+    notYet()
+  }
   /** "The police." can be the answer to what it asked them. */
   const hasAsked = () => jobInFront()?.stands === 'asking'
   return { toWhatWaits, holdOn, notYet, orKeep, theJob, putJob, showJob, forJob, hasAsked }

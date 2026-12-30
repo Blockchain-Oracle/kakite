@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { couldBeSend, saidToCard, type Card } from '@kakite/core/cards'
+import { couldBeSend, LEAVES_AFTER_MS, saidToCard, type Card } from '@kakite/core/cards'
 import { newNote } from '@kakite/core/things'
 import { eq, sql } from 'drizzle-orm'
 import { asCard, askAfterLost, cardsOf, forgetWhatStoodThere, keepDrafts, sendDue, type NewCard } from '../src/cards.ts'
@@ -27,6 +27,47 @@ const over = (id: string, since = 1) => db().update(cards).set({ leavesAt: new D
 const until = async (is: () => Promise<boolean>) => { for (let i = 0; i < 200; i++) { if (await is()) return; await new Promise((next) => { setTimeout(next, 10) }) } assert.fail('it never came') }
 const yes = ({ id, print }: Card) => ({ do: 'yes' as const, cards: [{ id, print }] })
 async function waiting(more: Partial<NewCard> = {}) { const { id } = await person(), mine = cardsOf(id), [card] = await mine.make([{ ...letter, ...more }]); return { person: id, mine, card: card! } }
+
+const exact = ({ id, attempt, print }: Card) => ({ id, attempt, print })
+const elapsed = (id: string, ms = LEAVES_AFTER_MS) => db().update(cards).set({ stoodAt: new Date(Date.now() - ms) }).where(eq(cards.id, id))
+
+test('a silent window cannot send, and an old approval cannot release or cancel the next one', async () => {
+  const { mine, card } = await waiting(), { got, ways } = app()
+  const [first] = await mine.do({ do: 'yes', cards: [exact(card)] })
+  const release = { do: 'release' as const, cards: [exact(first!)] }
+  await assert.rejects(mine.do(release), fault('card-changed'))
+  await elapsed(card.id)
+  await sendDue({ ways })
+  assert.equal((await now(card.id)).leavesAt, null)
+  await elapsed(card.id, 60_000)
+  await assert.rejects(mine.do(release), fault('card-changed'))
+  await sendDue({ ways })
+  await until(async () => (await now(card.id)).stands === 'waiting')
+  await assert.rejects(mine.do({ do: 'yes', cards: [exact(card)] }), fault('card-changed'))
+  const [second] = await mine.do({ do: 'yes', cards: [exact(asCard(await now(card.id)))] })
+  // A Gmail draft update changes the sync cursor, not the words or the approval.
+  await db().update(cards).set({ n: second!.n + 1, draft: { id: 'mail', of: card.print } }).where(eq(cards.id, card.id))
+  await elapsed(card.id)
+  await mine.do({ do: 'stop', cards: release.cards })
+  await assert.rejects(mine.do(release), fault('card-changed'))
+  assert.equal(got.length, 0)
+  const fresh = { do: 'release' as const, cards: [exact(second!)] }
+  await mine.do(fresh)
+  await assert.rejects(mine.do(fresh), fault('card-changed'))
+  await Promise.all([sendDue({ ways }), sendDue({ ways })])
+  await until(async () => (await now(card.id)).stands === 'sent')
+  assert.equal(got.length, 1)
+})
+
+test('undoing one approval on another device prevents releasing the group', async () => {
+  const { mine, card } = await waiting(), [other] = await mine.make([letter])
+  const batch = (await mine.do({ do: 'yes', cards: [card, other!].map(exact) })).map(exact)
+  await Promise.all(batch.map(({ id }) => elapsed(id)))
+  await mine.do({ do: 'back', ids: [other!.id] })
+  await assert.rejects(mine.do({ do: 'release', cards: batch }), fault('card-changed'))
+  assert.equal((await now(card.id)).leavesAt, null)
+  assert.deepEqual((await mine.do({ do: 'stop', cards: batch })).map(c => c.stands), ['waiting', 'waiting'])
+})
 
 test('saved messages can fold only within the same original sign-in and single known recipient', async () => {
   const address = 'maya@example.org', place = { logo: 'gmail', at: 'connection', as: { at: 'first-login' }, args: { recipient_email: address } }

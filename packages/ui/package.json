@@ -31,7 +31,8 @@
     "./*": "./src/*.tsx"
   },
   "scripts": {
-    "types": "tsc --noEmit"
+    "types": "tsc --noEmit",
+    "test": "node --test 'test/*.test.mjs'"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",

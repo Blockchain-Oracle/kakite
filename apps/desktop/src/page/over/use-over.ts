@@ -623,7 +623,7 @@ export function useOver() {
     handsIn.current = round.current
     stayOpen()
     if (looksItself.current) stopsLooking()
-    toFront.holdOn()
+    toFront.holdOn(true)
     if (readingSelection) { signs.close(); reading(false) } else signs.holdOn()
     let where: Where | undefined
     const ready = mac.ask('here', true).then(found => {
@@ -645,7 +645,7 @@ export function useOver() {
     }
     return { ready, deliver }
   }
-  const desk = camera && { pin, signing: setSigning, fold, small: camera.selected, expand: camera.selected && !readingSelection, discard: () => camera.discarded }
+  const desk = camera && { pin, hands: () => front.current?.hands?.(), signing: setSigning, fold, small: camera.selected, expand: camera.selected && !readingSelection, discard: () => camera.discarded }
 
   const heard = useEffectEvent(<Name extends keyof Tells>(name: Name, what: Tells[Name]) => {
     if (name === 'secure') return secure()

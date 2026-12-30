@@ -19,6 +19,10 @@ export type InFront = {
   seen?: string
   /** The part of it that "send" is a yes to, and nothing newer. Signed, it's read twice. A calendar or a bin isn't sent, so those aren't in here. */
   sends?: string
+  /** One callback per sentence, even when several live transcripts overlap. */
+  hands?: () => (words?: string) => void
+  confirm?: (what: 'send' | 'drop', signed: Pick<Signed, 'makeSure'>) => void
+  automatic?: (id: string, check?: () => Promise<boolean>) => boolean
   /** It's gone out. Only the exact words are about it then, and any other sentence is one of its own. */
   over?: boolean
   /** It's on its way out right now, and "stop" is for that before anything else. */

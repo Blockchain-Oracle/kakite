@@ -12,9 +12,9 @@ export const PRESS_IT_MS = 9_000
 export const WAITS_MS = 60_000
 
 /** Something passes by itself, but never from under your mouse. */
-export function usePasses(ms: number, then: () => void) {
+export function usePasses(ms: number | undefined, then: () => void) {
   const [held, setHeld] = useState(false), pass = useEffectEvent(then)
-  useEffect(() => { if (held) return; const timer = setTimeout(pass, ms); return () => clearTimeout(timer) }, [held, ms])
+  useEffect(() => { if (held || ms === undefined) return; const timer = setTimeout(pass, ms); return () => clearTimeout(timer) }, [held, ms])
   return { onPointerEnter: () => setHeld(true), onPointerLeave: () => setHeld(false) }
 }
 

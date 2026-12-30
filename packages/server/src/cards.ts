@@ -2,8 +2,8 @@
 // Every change here first holds the person's own row, like every change to their notes. So the yes, "Take it back" and the sending come one after the other, and only one of them can have it.
 import { createHash } from 'node:crypto'
 import { Fault } from '@kakite/core/faults'
-import { gapsIn, isOld, LEAVES_AFTER_MS, UNDROP_WITHIN_MS, type AnAnswer, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
-import { and, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
+import { gapsIn, HOLD_UP_TO_MS, isOld, LEAVES_AFTER_MS, UNDROP_WITHIN_MS, type AnAnswer, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
+import { and, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
@@ -29,6 +29,9 @@ const GIVES_UP_AFTER_MS = 60_000
 const LOST_AFTER_MS = 2 * GIVES_UP_AFTER_MS
 /** We were away when it should have gone. It never goes out late by itself. */
 const TOO_LATE_MS = 60_000
+/** A lost acknowledgement, closed window or sleeping device must never leave a runnable send. */
+const ACK_ALLOWANCE_MS = 5_000
+const EXPIRES_AFTER_MS = LEAVES_AFTER_MS + HOLD_UP_TO_MS + ACK_ALLOWANCE_MS
 const MOST_AT_ONCE = 20
 
 export const printOf = ({ way, does, app, account, to, about, more, words, place }: On) => createHash('sha256').update(JSON.stringify([way, does, app, account, to, about, more, words, place])).digest('base64url')
@@ -73,8 +76,8 @@ export function asCard(row: Row, now = Date.now()): Card {
   return {
     ...(correspondence && { correspondence }),
     ...(place.forgotten === true && { forgotten: true }),
-    id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
-    ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: Number(place.signed ?? 1) }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
+    id, n, attempt: row.tries, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
+    ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: Number(place.signed ?? 0) }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
     ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),
     ...(draft?.id && (draft.isTheirs || (WAITS.includes(stands) && draft.of === print)) && { draft: { ...(draft.link && { link: draft.link }), ...(draft.isTheirs && { isTheirs: true }) } }),
     ...(stands === 'counting' && leavesAt && { leavesIn: Math.max(0, leavesAt.getTime() - now) }), ...(stands === 'sending' && { sendingFor: now - stoodAt.getTime() }),
@@ -152,16 +155,33 @@ export const cardsOf = (person: string) => ({
   do: (asked: ToCards) => inTurn(person, async ({ of, write }): Promise<Card[]> => {
     if (asked.do === 'yes') {
       const now = Date.now(), all: Row[] = []
-      for (const { id, print } of asked.cards) {
+      for (const { id, print, attempt } of asked.cards) {
         const row = await of(id)
+        if (attempt !== undefined && (row.tries !== attempt || !WAITS.includes(row.stands))) throw new Fault('card-changed')
         // Said already, here or on another device. A second yes is the same yes.
         if (!WAITS.includes(row.stands)) { all.push(row); continue }
         if (row.print !== print) throw new Fault('card-changed')
         if (gapsIn({ words: row.words, fixed: row.place.fixed === true }).length) throw new Fault('card-gap')
         if (!asked.old && isOld(asCard(row), now)) throw new Fault('card-old')
-        all.push(await write(id, { stands: 'counting', leavesAt: new Date(now + LEAVES_AFTER_MS), tries: row.tries + 1, why: null }))
+        // No deadline the delivery worker can claim until this same attempt finishes on screen.
+        all.push(await write(id, { stands: 'counting', leavesAt: null, tries: row.tries + 1, why: null }))
       }
       return all.map((row) => asCard(row, now))
+    }
+    if (asked.do === 'release' || asked.do === 'stop') {
+      const now = Date.now(), all: Card[] = []
+      for (const { id, print, attempt } of asked.cards) {
+        const row = await of(id), elapsed = now - row.stoodAt.getTime()
+        const matches = row.stands === 'counting' && !row.leavesAt && row.tries === attempt && row.print === print
+        if (asked.do === 'stop') {
+          all.push(asCard(matches ? await write(id, { stands: 'waiting' }) : row))
+        } else {
+          // The transaction rolls back the whole selection if even one approval is stale.
+          if (!matches || elapsed < LEAVES_AFTER_MS || elapsed >= EXPIRES_AFTER_MS) throw new Fault('card-changed')
+          all.push(asCard(await write(id, { leavesAt: new Date(now) })))
+        }
+      }
+      return all
     }
     if (asked.do === 'back') {
       const all: Card[] = []
@@ -173,7 +193,10 @@ export const cardsOf = (person: string) => ({
       if (row.print !== asked.print || !WAITS.includes(row.stands) || row.place.fixed === true) throw new Fault('card-changed')
       return [asCard(await write(row.id, { words: asked.words, answers: withThis(row, asked.words), print: printOf({ ...row, words: asked.words }), stands: 'waiting', tries: row.tries + 1, why: null, changedAt: new Date() }))]
     }
-    if (asked.do === 'drop') return [asCard(WAITS.includes(row.stands) ? await write(row.id, { stands: 'gone' }) : row)]
+    if (asked.do === 'drop') {
+      if (asked.attempt !== undefined && row.tries !== asked.attempt) throw new Fault('card-changed')
+      return [asCard(WAITS.includes(row.stands) ? await write(row.id, { stands: 'gone' }) : row)]
+    }
     if (asked.do === 'begin' || asked.do === 'ended') {
       if (row.way !== HERE || row.place.device !== asked.device) throw new Fault('not-yours')
       const isAtIt = row.place.began === row.tries
@@ -182,7 +205,7 @@ export const cardsOf = (person: string) => ({
       return [asCard(counts ? await write(row.id, { stands: HOW_ENDED[is], why: why ?? null }) : row)]
     }
     // Back to where somebody has to say yes, whatever it was before.
-    if (asked.do === 'undrop') return [asCard(row.stands === 'gone' && row.words ? await write(row.id, { stands: 'waiting' }) : row)]
+    if (asked.do === 'undrop') return [asCard(row.stands === 'gone' && row.words ? await write(row.id, { stands: 'waiting', tries: row.tries + 1 }) : row)]
     return [asCard(row.stands === 'unsure' ? await write(row.id, { stands: FOUND[asked.found] }) : row)]
   }),
 })
@@ -203,7 +226,9 @@ async function itsTurn<T>(id: string, work: (turn: Turn) => Promise<T>, not?: st
 /** "Sending" is saved before anybody is asked, so whatever happens next, it's never let out a second time for the same yes. */
 const claim = (id: string) => itsTurn(id, async ({ of, write }) => {
   const row = await of(id), late = row.leavesAt ? Date.now() - row.leavesAt.getTime() : -1
-  if (row.stands !== 'counting' || late < 0) return undefined
+  if (row.stands !== 'counting') return undefined
+  if (!row.leavesAt && Date.now() - row.stoodAt.getTime() >= EXPIRES_AFTER_MS) return void (await write(id, { stands: 'waiting' }))
+  if (late < 0) return undefined
   if (late > TOO_LATE_MS) return void (await write(id, { stands: 'not-sent', leavesAt: null, why: 'I was away when it should have gone.' }))
   return write(id, { stands: 'sending', leavesAt: null })
 })
@@ -298,7 +323,8 @@ export async function keepDrafts(ways: Ways = WAYS_OUT) {
 
 /** Lets out everything whose five seconds are over. Each by itself: an app that takes a minute to answer holds nobody up. */
 export async function sendDue({ ways = WAYS_OUT, givesUpAfter = GIVES_UP_AFTER_MS } = {}) {
-  const due = await db().select({ id: cards.id }).from(cards).where(and(eq(cards.stands, 'counting'), lte(cards.leavesAt, new Date()))).orderBy(cards.leavesAt).limit(MOST_AT_ONCE)
+  const abandoned = and(isNull(cards.leavesAt), lte(cards.stoodAt, new Date(Date.now() - EXPIRES_AFTER_MS)))
+  const due = await db().select({ id: cards.id }).from(cards).where(and(eq(cards.stands, 'counting'), or(abandoned, lte(cards.leavesAt, new Date())))).orderBy(cards.leavesAt).limit(MOST_AT_ONCE)
   if (!isStopping) for (const { id } of due) {
     const out = letOut(id, ways, givesUpAfter).catch((error) => console.error('couldn’t say where a card stands', error?.code)).finally(() => going.delete(out))
     going.add(out)

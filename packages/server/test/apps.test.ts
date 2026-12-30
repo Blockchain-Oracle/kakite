@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { appsOf, connectedOf, giveKeysBack } from '../src/connected.ts'
 import { db } from '../src/db/index.ts'
-import { sendDue, cardsOf } from '../src/cards.ts'
+import { asCard, sendDue, cardsOf } from '../src/cards.ts'
 import { cards, connected, givenBack, jobs, people } from '../src/db/schema.ts'
 import { workDue } from '../src/doing.ts'
 import { jobsOf } from '../src/jobs.ts'
@@ -85,13 +85,13 @@ test('always, ask me and never are kept', async () => {
   await jobsOf(a.id).do({ do: 'say', id, words: 'No' })
   await over(id)
   assert.equal(did.length, 1)
-  // It always goes, but there are still the five seconds to take it back.
+  // An Always permission offers the countdown on this device. No device, no delivery.
   await may({ others: 'always' })
   thinks.push(() => [send()])
   await over(await ask(a.id))
   const [first] = await db().select().from(cards)
-  assert.deepEqual([first!.stands, did.length], ['counting', 1])
-  assert.ok(first!.leavesAt!.getTime() > Date.now() + 2_000)
+  assert.deepEqual([first!.stands, first!.leavesAt, asCard(first!).always, did.length], ['waiting', null, 0, 1])
+  await beginAutomatic(a.id)
   // Signed and read once, or after it has read what somebody else wrote, it waits for them.
   thinks.push(() => [send()])
   await over(await ask(a.id, 'Tell Maya hi', { signed: true }))
@@ -101,11 +101,18 @@ test('always, ask me and never are kept', async () => {
   assert.deepEqual((await db().select().from(cards).orderBy(cards.madeAt)).map(({ stands, place }) => [stands, place.always === true]), [['counting', true], ['waiting', true], ['waiting', false]])
 })
 
+async function beginAutomatic(owner: string) {
+  const [card] = await db().select().from(cards).where(eq(cards.owner, owner))
+  const [{ stands, leavesIn } = {}] = await cardsOf(owner).do({ do: 'yes', cards: [{ id: card!.id, print: card!.print, attempt: card!.tries }] })
+  assert.deepEqual([stands, leavesIn], ['counting', undefined])
+}
+
 test('“never” also holds for what was ready before, and what counts down already', async () => {
   const { thinks, did } = pretend(CHAT), a = await person(), may = (to: Partial<MayDo>) => db().update(connected).set({ may: to }).where(eq(connected.owner, a.id))
   await haveThem(a.id, { may: { others: 'always' } })
   thinks.push(() => [send()])
   await over(await ask(a.id))
+  await beginAutomatic(a.id)
   await may({ others: 'never' })
   await db().update(cards).set({ leavesAt: new Date(Date.now() - 1) })
   await sendDue()
@@ -133,6 +140,7 @@ test('switching to ask during an automatic countdown stops it until a new yes', 
   await haveThem(a.id, { may: { others: 'always' } })
   thinks.push(() => [send()])
   await over(await ask(a.id))
+  await beginAutomatic(a.id)
   const [app] = await connectedOf(a.id)
   await appsOf(a.id).do({ do: 'set', id: app!.id, may: { others: 'ask' } })
   await db().update(cards).set({ leavesAt: new Date(Date.now() - 1) })
