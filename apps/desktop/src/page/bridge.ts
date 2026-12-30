@@ -52,5 +52,6 @@ export const thisMac: Device = {
   ear: { open: (language) => void mac.ask('hearPage', language), close: () => void mac.ask('stopHearing'), hear: (news) => mac.hear('pageHeard', news), feed: (rate, sound) => void mac.ask('feed', rate, sound) },
   // It's the shape that listens at home: it's always there, and it's over everything.
   home: { isHere: false, name: { open: (language) => void mac.ask('hearHome', language), close: () => void mac.ask('stopHearingHome'), hear: (news) => mac.hear('homeHeard', news), feed: (rate, sound) => void mac.ask('feed', rate, sound) } },
+  plays: { ways: () => mac.ask('playWays'), setWays: (change) => mac.ask('setPlayWays', change) },
   calls: { ways: () => mac.ask('callWays'), setWays: (change) => mac.ask('setCallWays', change), microphone: () => mac.ask('microphone'), putIn: () => mac.ask('putMicrophoneIn'), takeOut: () => mac.ask('takeMicrophoneOut') },
 }

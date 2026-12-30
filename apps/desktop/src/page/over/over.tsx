@@ -28,8 +28,10 @@ import { AfterCall, CallSigner, InCall, useAfterCall } from './call.tsx'
 import { Lid } from './lid.tsx'
 import { OneLine, PRESS_IT_MS, Type, usePasses, WAITS_MS } from './line.tsx'
 import type { Answer, Line, Now, Says } from './now.ts'
+import { InPlay } from './play.tsx'
 import { useCall } from './use-call.ts'
 import { useOver } from './use-over.ts'
+import { usePlays } from './use-plays.ts'
 
 /** They've seen that it's at it. It goes on beside the resting shape, out of their way. */
 const GOES_ON_MS = 7_000
@@ -60,18 +62,19 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   useDoesHere()
   // In a call other people may be looking at this screen too, so nothing comes up on it by itself.
   const isSigned = Boolean(signs.shown), call = useCall({ setTop, isSigned }), [callStands, setCallStands] = useState(false), isInCall = Boolean(call.now && !call.now.isOver)
+  const isAfter = Boolean(useAfterCall()) && !call.isShown, play = usePlays({ isFree: isAway && !call.isShown && !isAfter && !isSigned, isInCall, isSigned, isSigning: now.is === 'signing' })
   const stands = isSigned ? 'mine' : callStands ? 'call' : undefined, stood = useRef<typeof stands>(undefined), stand = useEffectEvent((is: typeof stands) => { if (is === stood.current) return; stood.current = is; void mac.ask('stand', Boolean(is), is === 'call').then(setTop) })
   useEffect(() => stand(stands), [stands])
-  const isAfter = Boolean(useAfterCall()) && !call.isShown, calls = isAway && (call.isShown || isAfter), [isInKakite, setIsInKakite] = useState(false)
+  const isPlay = play.isShown && !call.isShown && !isAfter, calls = isAway && (call.isShown || isAfter || isPlay), [isInKakite, setIsInKakite] = useState(false)
   useEffect(() => mac.hear('inKakite', setIsInKakite), [])
-  useEffect(() => void mac.ask('calling', calls), [calls])
+  useEffect(() => void mac.ask('calling', calls).then((at) => { if (at) setTop(at) }), [calls, setTop])
   // A timer that ended, or a sound at home: either of them has the whole screen.
   const [rings, setRings] = useState(false), [isHeard, setIsHeard] = useState(false), isLit = rings || isHeard
   useEffect(() => void mac.ask('ring', isLit), [isLit])
   return (
     <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, close: signs.close, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
-    <Lid top={top} setTop={setTop} isAway={isAway && !call.isShown && !isAfter}>
-      {calls && (isAfter ? <AfterCall open={open} /> : <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />)}
+    <Lid top={top} setTop={setTop} isAway={isAway && !calls}>
+      {calls && (isAfter ? <AfterCall open={open} /> : isPlay ? <InPlay play={play} open={open} /> : <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />)}
       {now.is === 'signing' && (
         <>
           {now.under && <Under {...now.under} wipe={drawn} />}
@@ -101,10 +104,16 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     <Beside inFront={isAway ? undefined : job?.id} isListed={!isAway || isInCall} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
     <Rings shows={setRings} />
     <Hears shows={setIsHeard} />
-    {call.now?.talk && <CallSigner key={call.now.call.id} call={call} isHidden={isSigned} stands={setCallStands} />}
+    {call.now?.talk && <CallSigner key={call.now.call.id} talkNow={call.talkNow} beside={() => mac.ask('besideCall')} close={() => call.stop('stopped')} isHidden={isSigned} stands={setCallStands} />}
+    {play.now && !isInCall && <PlaySigner key={play.now.app.id} play={play} isHidden={isSigned} stands={setCallStands} />}
     <TheSigner signs={signs} send={sendMine} change={stay} give={(words) => void take(words, { typed: true })} />
     </EnterContext></SignsContext></ShapeContext></MovingContext>
   )
+}
+
+function PlaySigner({ play, ...how }: { play: ReturnType<typeof usePlays>; isHidden: boolean; stands: (is: boolean) => void }) {
+  const { now, talkNow, notThis } = play
+  return now && <CallSigner isPlayed talkNow={talkNow} isRead={now.isRead} beside={() => mac.ask('besidePlay', now.app.id)} close={notThis} {...how} />
 }
 
 /** A job, or a card. How long it hangs there depends on what it needs of them. */

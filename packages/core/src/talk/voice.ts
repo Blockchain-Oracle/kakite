@@ -144,6 +144,9 @@ export function newVoice({ sound }: { sound: Sound }): Voice {
 }
 
 /** Where a voice comes out that isn't this page's speaker: in a call, in Kakite's own microphone. */
+/** For what nobody can answer: a video, a voice message. */
+export const NO_VOICE: Voice = { can: async () => false, say: async () => 'cannot', wake() {}, anew() {}, stop() {}, close() {} }
+
 export type Plays = {
   say: (it: { id: string; words: string; language: string; /** The chosen voice. Without it, this computer says it itself. */ sound?: Uint8Array }) => void
   stop: () => void

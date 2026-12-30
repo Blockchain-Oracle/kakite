@@ -61,7 +61,7 @@ function cannotName(why: Fault | undefined) {
 /** Switched on. It says why, when this computer can't. */
 export async function turnName(to: Pick<Kept, 'called'>, language: string) {
   // There's one hearing on the Mac, and a talk that's going on needs it.
-  const isInUse = (await navigator.locks?.query())?.held?.some((one) => one.name === IN_USE), why = isInUse ? undefined : await canHearNames(language)
+  const why = (await isEarInUse()) ? undefined : await canHearNames(language)
   cannotName(why)
   if (why && NEVER.includes(why.code)) return why
   await setCalled({ ...to, isCalled: true })
@@ -104,6 +104,8 @@ export function answered(one: Heard, wasIt: boolean) {
 
 /** Whoever listens for the door has the first one. Everybody who talks or teaches has the second, and that can be several, in several windows. */
 const EAR = 'kakite-home-ear', IN_USE = 'kakite-ear-in-use'
+/** Somebody talks to them or learns a sign, in any window of this device. */
+export const isEarInUse = async () => Boolean((await navigator.locks?.query())?.held?.some((one) => one.name === IN_USE))
 /** A talk and a lesson take it. When the last of them is over, or its window is gone, it listens for the door again. */
 export function takesTheEar(): () => void {
   const over = Promise.withResolvers<void>()

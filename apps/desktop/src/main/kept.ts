@@ -1,7 +1,7 @@
 // The little this Mac remembers about itself. What belongs to a person is on our server, and in the pages' own store.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { CallWays, Key } from '@kakite/core/device'
+import type { CallWays, Key, PlayWays } from '@kakite/core/device'
 import { app } from 'electron'
 import { USUAL_SEES, type Sees } from './never.ts'
 
@@ -27,6 +27,8 @@ type Kept = {
   sees: Sees
   /** What it does in a call. Nothing of a call itself is ever here. */
   calls: CallWays
+  /** What it does when something plays. `offered`: the day it last asked if it may, and they didn't say. Nothing of what played is ever here. */
+  plays: PlayWays & { offered?: string | undefined }
   /** The microphone that apps used before a call. It's put back after it, also when Kakite broke in the middle. */
   usedBefore?: string | undefined
   /** The browser they named the last time, for when more than one is open. */
@@ -39,7 +41,7 @@ const file = () => join(app.getPath('userData'), 'this-mac.json')
 let now: Kept | undefined
 
 function saved(): Kept {
-  const usual: Kept = { key: FIRST_KEY, types: false, aside: 0, sees: USUAL_SEES, calls: { away: [] } }
+  const usual: Kept = { key: FIRST_KEY, types: false, aside: 0, sees: USUAL_SEES, calls: { away: [] }, plays: { away: [] } }
   try { return { ...usual, ...JSON.parse(readFileSync(file(), 'utf8')) } } catch { return usual }
 }
 export const kept = () => (now ??= saved())

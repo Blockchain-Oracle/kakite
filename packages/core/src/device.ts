@@ -55,6 +55,15 @@ export type CallWays = {
   /** Apps it stays away from. */
   away: { id: string; name: string }[]
 }
+/** What plays in other apps on this computer: a video, a lesson, a voice message. Kept on it only. */
+export type PlayWays = {
+  /** It comes by itself when somebody talks there. `undefined`: nobody has asked them yet. */
+  signs?: boolean | undefined
+  /** They'd rather only read it. */
+  readsOnly?: boolean | undefined
+  /** Apps it stays away from. */
+  away: { id: string; name: string }[]
+}
 /** Kakite's own microphone. `old`: a newer one came with this Kakite. `using`: what apps use that nobody told anything else. */
 export type OurMicrophone = { is: 'out' | 'in' | 'old'; using: 'ours' | (string & {}) }
 /** `cancelled`: they didn't give the password. `inCall`: a call hears through it right now. */
@@ -123,6 +132,8 @@ export type Device = {
   home?: { isHere: boolean; name?: MacHears }
   /** Signing and speaking in a call of another app. */
   calls?: { ways: () => Promise<CallWays>; setWays: (change: Partial<CallWays>) => Promise<CallWays>; microphone: () => Promise<OurMicrophone>; putIn: () => Promise<PutIn>; takeOut: () => Promise<PutIn> }
+  /** Signing what plays in other apps. */
+  plays?: { ways: () => Promise<PlayWays>; setWays: (change: Partial<PlayWays>) => Promise<PlayWays> }
   /** The key was pressed while they were in here. */
   hearSign?: (sign: () => void) => () => void
   /** Where the camera is switched on for Kakite, when that isn't beside an address. */

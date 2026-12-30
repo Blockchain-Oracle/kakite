@@ -97,6 +97,9 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "hear":
     Ears.shared.hear(try asked(ToHear.self))
     return try encoder.encode(true)
+  case "listenTo":
+    Plays.shared.listen(to: try asked([String].self))
+    return try encoder.encode(true)
   case "feed":
     Ears.shared.feed(try asked(Fed.self))
     return try encoder.encode(true)
@@ -152,6 +155,8 @@ enum News: Encodable {
   case loud(ear: Ear, decibels: Float)
   /// A moment of the sound itself: 16,000 whole numbers a second.
   case piece(ear: Ear, sound: Data)
+  /// What this app plays, while it isn't silent.
+  case plays(app: String, sound: Data)
   /// What Kakite says in a call.
   case voice(id: String, is: VoiceIs, seconds: Double)
 }

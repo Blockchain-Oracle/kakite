@@ -1,6 +1,6 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
 import type { Ability, Did } from '@kakite/core/abilities'
-import type { CallWays, InHand, ItsNow, Key, KeyNow, MaySee, NamedKey, OurMicrophone, Pressed, PutIn } from '@kakite/core/device'
+import type { CallWays, InHand, ItsNow, Key, KeyNow, MaySee, NamedKey, OurMicrophone, PlayWays, Pressed, PutIn } from '@kakite/core/device'
 import type { Pass } from '@kakite/core/hand-over'
 import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { Presses } from '@kakite/core/pressing'
@@ -56,6 +56,10 @@ export type Call = {
   /** Another app that hears through Kakite's microphone at the same time. */
   also?: string | undefined
 }
+/** Something plays there. Whether anybody talks in it, nobody knows yet. */
+export type PlayingApp = { id: string; name: string }
+/** The ones that are listened to, the newest first. `may`: the Mac asks them right now if Kakite may, or they've said no to it. */
+export type Playing = { apps: PlayingApp[]; ways: PlayWays; may?: 'asking' | 'notAllowed' | undefined }
 export type Voiced = { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 
 /** From the main program to the shape over the screen. */
@@ -81,6 +85,14 @@ export type Tells = {
   call: { call: Call | null; ways: CallWays; top?: Top }
   /** From the menu: they want this one signed after all. */
   signCall: null
+  plays: Playing
+  /** Something has begun to play, and they were never asked if Kakite may sign that. */
+  offerPlay: PlayingApp
+  /** From the menu: this one, now. */
+  signPlay: PlayingApp
+  /** A moment of what this app plays, written as letters. */
+  playing: { app: string; sound: string }
+  playHeard: MacHeard
   /** Kakite's own window is in front, or isn't any more. What they sign then is for Kakite, and not for a call. */
   inKakite: boolean
   heard: MacHeard
@@ -111,7 +123,7 @@ export type Asked = {
   /** Somebody signs to them, and stands anywhere on the screen. The shape stays where it was. `inCall`: Escape goes on belonging to the app they're in. */
   stand: (is: boolean, inCall: boolean) => Top
   /** Something about a call can be seen, also while the shape rests. */
-  calling: (is: boolean) => void
+  calling: (is: boolean) => Top | null
   /** Listens to the call, and nothing else. The Mac asks them about that the first time. */
   hearCall: (language: string) => void
   /** Or to the microphone of this page, in the pieces it feeds. */
@@ -123,6 +135,13 @@ export type Asked = {
   stopHearing: () => void
   /** How much of the screen is free on each side of the call's own window. */
   besideCall: () => { left: number; right: number } | null
+  playingNow: () => Playing
+  playWays: () => PlayWays
+  setPlayWays: (change: Partial<PlayWays>) => PlayWays
+  /** Writes down what this app says from now on, and so many seconds of what it has said already. */
+  writePlay: (language: string, app: string, back: number) => void
+  stopPlay: () => void
+  besidePlay: (app: string) => { left: number; right: number } | null
   /** Into the call, through Kakite's own microphone. Nothing of it comes out of the speaker. */
   say: (what: { id: string; words: string; language: string; sound?: Uint8Array }) => void
   stopSaying: () => void

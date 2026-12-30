@@ -4,13 +4,15 @@ import { app, Menu, nativeImage, Tray } from 'electron'
 import { openWindow } from './window.ts'
 
 let tray: Tray | undefined
-/** `startAgain`: a newer Kakite is waiting to go in. `call`: they're in one, so there's always a way back to having it signed. */
-export function showMenu({ sign, again, startAgain, call }: { sign: () => void; again: () => void; startAgain?: (() => void) | undefined; call?: { name: string; sign: () => void } | undefined }) {
+type Asked = { name: string; sign: () => void }
+/** `startAgain`: a newer Kakite is waiting to go in. `call`: they're in one, so there's always a way back to having it signed. `play`: the same for a video, or anything else that plays. */
+export function showMenu({ sign, again, startAgain, call, play }: { sign: () => void; again: () => void; startAgain?: (() => void) | undefined; call?: Asked | undefined; play?: Asked | undefined }) {
   tray ??= new Tray(nativeImage.createFromPath(join(app.getAppPath(), 'build/menuTemplate.png')))
   tray.setToolTip('Kakite')
   tray.setContextMenu(Menu.buildFromTemplate([
     ...(startAgain ? [{ label: 'Start the new Kakite', click: startAgain }, { type: 'separator' as const }] : []),
     ...(call ? [{ label: `Sign the call in ${call.name}`, click: call.sign }, { type: 'separator' as const }] : []),
+    ...(play ? [{ label: `Sign what ${play.name} plays`, click: play.sign }, { type: 'separator' as const }] : []),
     { label: 'Sign', click: sign },
     { label: 'Type my last one', click: again },
     { type: 'separator' },

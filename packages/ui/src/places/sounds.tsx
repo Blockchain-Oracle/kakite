@@ -1,5 +1,5 @@
 // What's left of a talk, everywhere. And calls in other apps: whether Kakite signs them by itself, whether it speaks for you there, and where it stays out. That's kept on this computer only.
-import type { CallWays, OurMicrophone, PutIn } from '@kakite/core/device'
+import type { CallWays, OurMicrophone, PlayWays, PutIn } from '@kakite/core/device'
 import { asFault } from '@kakite/core/faults'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -14,14 +14,34 @@ import { One } from './may-see.tsx'
 
 const SPEAKS = [['always', 'Always'], ['ask', 'Ask me'], ['never', 'Never']] as const
 export function SoundsPart() {
-  const { calls } = device()
-  return <><Words />{calls && <Calls calls={calls} />}<HomeSounds /></>
+  const { calls, plays } = device()
+  return <><Words />{calls && <Calls calls={calls} />}{plays && <PlaysPart plays={plays} />}<HomeSounds /></>
 }
 
 const KEEPS = [['ask', 'Ask me'], ['always', 'Always'], ['never', 'Never']] as const
 function Words() {
   const client = useQueryClient(), note = useNote(), { keeps } = useWays()
   return <Setting name="Keep the words of a talk" why={{ ask: 'I ask when it’s over', always: 'My hello tells them, or they read it before they join', never: 'They’re gone when it’s over. You can still keep one' }[keeps]}><Choice name="Keep the words of a talk" of={KEEPS} now={keeps} change={(to) => void setWays(client, { keeps: to }).catch((error) => note({ words: asFault(error).says }))} /></Setting>
+}
+
+/** A video, a lesson, a voice message. */
+function PlaysPart({ plays }: { plays: NonNullable<ReturnType<typeof device>['plays']> }) {
+  const note = useNote(), [now, setNow] = useState<PlayWays>()
+  useEffect(() => { const look = () => void plays.ways().then(setNow); look(); addEventListener('focus', look); return () => removeEventListener('focus', look) }, [plays])
+  if (!now) return <Loading />
+  const set = (change: Partial<PlayWays>) => void plays.setWays(change).then(setNow)
+  return (
+    <>
+      <SwitchSetting name="Sign what plays" why="A video, a lesson, a voice message, in any app, as soon as somebody talks in it. Never a song. I hear it on this Mac and keep nothing" on={now.signs === true} change={(signs) => set({ signs })} />
+      {now.signs && <SwitchSetting name="Only the words" why="I write them down, and nobody signs them" on={Boolean(now.readsOnly)} change={(is) => set({ readsOnly: is || undefined })} />}
+      {now.signs !== false && now.away.length > 0 && (
+        <>
+          <h2 className="part">I stay away from what plays in these</h2>
+          <ul className="list">{now.away.map(({ id, name }) => <One key={id} id={id} name={name} press={() => { set({ away: now.away.filter((one) => one.id !== id) }); note({ words: `I sign what plays in ${name} again`, undo: () => set({ away: now.away }) }) }} says={`Sign what plays in ${name} again`} />)}</ul>
+        </>
+      )}
+    </>
+  )
 }
 
 function Calls({ calls }: { calls: NonNullable<ReturnType<typeof device>['calls']> }) {
