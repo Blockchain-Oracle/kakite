@@ -8,6 +8,14 @@ export function faceOf(name: string) {
   return { initial: [...label][0]?.toUpperCase(), colour: colours[n]! }
 }
 
+// Only locally supported letters go to the link image renderer. It can
+// otherwise fetch a font or emoji from an outside server.
+export function previewFace(name: string) {
+  const { initial, colour } = faceOf(name)
+  const letter = initial?.normalize('NFD').replace(/\p{M}/gu, '')
+  return { letter: letter && /^[A-Z0-9]$/.test(letter) ? letter : undefined, colour }
+}
+
 export function Face({ name }: { name: string }) {
   const { initial, colour } = faceOf(name)
   return <span className="face" aria-hidden style={{ backgroundColor: colour }}>{initial}</span>

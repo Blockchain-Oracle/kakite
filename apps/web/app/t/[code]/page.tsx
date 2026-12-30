@@ -1,3 +1,4 @@
+import { linkPreview } from '@kakite/core/link/message'
 import { env } from '@kakite/server/env'
 import { findTalk } from '@kakite/server/talk-link'
 import { whereFrom } from '@kakite/server/where-from'
@@ -10,12 +11,13 @@ import { Visit } from './visit.tsx'
 
 type At = { params: Promise<{ code: string }> }
 const found = cache(async (code: string) => findTalk(code, whereFrom((await headers()).get('x-forwarded-for'))))
-const ABOUT = 'Open it, and just talk. You need no app and no account.'
+const privacy = { robots: { index: false, follow: false }, referrer: 'no-referrer' } as const
 
-/** What a chat shows of the link. */
 export async function generateMetadata({ params }: At): Promise<Metadata> {
-  const it = await found((await params).code), title = !it || it === 'wait' ? 'Kakite' : it.isOver ? 'This talk is over' : `${it.from ?? 'Somebody'} wants to talk with you`
-  return { metadataBase: new URL(env.address), title, description: ABOUT, robots: { index: false, follow: false }, referrer: 'no-referrer', openGraph: { title, description: ABOUT, images: ['/signer/link.jpg'] }, twitter: { card: 'summary_large_image' } }
+  const { code } = await params, it = await found(code)
+  if (!it || it === 'wait' || it.isOver) return { ...privacy, title: it && it !== 'wait' ? 'This talk is over' : 'Kakite', description: 'This link is unavailable.' }
+  const preview = linkPreview('talk', it.from)
+  return { ...privacy, metadataBase: new URL(env.address), ...preview, openGraph: { ...preview, images: ['/t/' + code + '/preview'] }, twitter: { card: 'summary_large_image' } }
 }
 
 const about = <p className="gap"><Link className="btn big" href="/">What is Kakite?</Link></p>

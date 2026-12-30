@@ -1,3 +1,4 @@
+import { linkName } from '@kakite/core/link/message'
 // Links to something signed. Whoever has the code can watch it, and only its owner can make one or take it back.
 import { randomBytes } from 'node:crypto'
 import { and, count, desc, eq, isNull, lt } from 'drizzle-orm'
@@ -102,7 +103,7 @@ export async function sharedSender(code: string) {
   if (!isCode(code)) return
   const [row] = await db().select({ name: people.name }).from(shared)
     .innerJoin(people, eq(people.id, shared.owner)).where(and(eq(shared.code, code), isNull(shared.goneAt)))
-  return row?.name.trim()
+  return row && (linkName('letter', row.name) ?? '')
 }
 
 export async function linkAvailable(code: string) {
@@ -121,8 +122,8 @@ export async function behind(code: string): Promise<(Behind & { gone?: false }) 
   const found = await rowOf(code)
   if (!found) return
   if (found.row.goneAt) return { gone: true }
-  const { row, from: name } = found, from = name.trim() ? { from: name.trim() } : {}
-  return { ...from, signer: row.signer, parts: row.parts, ...(row.of && { of: row.of }) }
+  const { row } = found, from = linkName('letter', found.from)
+  return { ...(from && { from }), signer: row.signer, parts: row.parts, ...(row.of && { of: row.of }) }
 }
 export async function filmBehind(code: string, part: number) {
   const row = (await rowOf(code))?.row

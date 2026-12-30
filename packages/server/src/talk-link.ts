@@ -1,3 +1,4 @@
+import { linkName } from '@kakite/core/link/message'
 // Links to a talk. Whoever has one can knock, and nobody comes in without its owner. What's kept is that there's a link, and nothing of the talk.
 import { randomInt } from 'node:crypto'
 import { and, eq, isNull, lt, sql } from 'drizzle-orm'
@@ -59,7 +60,7 @@ export async function behindTalk(code: string): Promise<{ owner: string; from?: 
   if (!isTalkCode(code)) return undefined
   const [found] = await db().select({ owner: talkLinks.owner, endedAt: talkLinks.endedAt, name: people.name, guest: people.isAnonymous }).from(talkLinks).innerJoin(people, eq(people.id, talkLinks.owner)).where(eq(talkLinks.code, code))
   // Only the first name: a link can go further than they meant it to.
-  const from = found && !found.guest ? found.name.trim().split(/\s+/)[0] : undefined
+  const from = found && !found.guest ? linkName('talk', found.name) : undefined
   return found && { owner: found.owner, isOver: found.endedAt !== null, ...(from && { from }) }
 }
 const guessedFrom = (address: string) => `talk-guess:${address}`
