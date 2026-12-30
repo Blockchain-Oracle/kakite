@@ -5,6 +5,7 @@
   "exports": {
     "./look.css": "./src/look/index.css",
     "./look": "./src/data/look-before.ts",
+    "./early": "./src/data/early.ts",
     "./ask": "./src/data/ask.ts",
     "./me": "./src/data/me.ts",
     "./device": "./src/data/this-device.ts",

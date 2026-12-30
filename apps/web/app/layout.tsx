@@ -1,5 +1,5 @@
 import '@kakite/ui/look.css'
-import { LOOK_BEFORE_DRAWING } from '@kakite/ui/look'
+import { HOLD_WHAT_COMES_EARLY, LOOK_BEFORE_DRAWING } from '@kakite/ui/look'
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import type { ReactNode } from 'react'
@@ -22,7 +22,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get(NONCE) ?? undefined
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TOO_OLD }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LOOK_BEFORE_DRAWING }} /></head>
+      <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TOO_OLD }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LOOK_BEFORE_DRAWING }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: HOLD_WHAT_COMES_EARLY }} /></head>
       <body>{children}</body>
     </html>
   )

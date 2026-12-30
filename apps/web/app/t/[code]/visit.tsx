@@ -7,6 +7,7 @@ import { newVisit, type Visit as Visiting, type VisitNow } from '@kakite/core/li
 import { HERE_MARK, MOST_NAME, type Shown } from '@kakite/core/link/says'
 import type { PhoneWay } from '@kakite/core/phone/says'
 import { ask } from '@kakite/ui/ask'
+import { useWhatCameEarly } from '@kakite/ui/early'
 import { Button } from '@kakite/ui/parts/button'
 import { SwitchSetting } from '@kakite/ui/parts/settings'
 import { Task } from '@kakite/ui/parts/task'
@@ -31,6 +32,7 @@ const keep = (code: string, it: Kept | undefined) => { try { if (it) sessionStor
 
 export function Visit({ code, from }: { code: string; from: string | undefined }) {
   const [visit, setVisit] = useState<Visiting>(), [isLeft, setIsLeft] = useState(false), /** They want to go, and what they asked for isn't there yet. */ [isLeaving, setIsLeaving] = useState(false), kemi = from ?? 'Somebody'
+  useWhatCameEarly()
   useEffect(() => () => visit?.close(), [visit])
   const join = (name: string, language: string, talks: boolean, forget: boolean) => {
     const secret = keptOf(code)?.secret ?? crypto.randomUUID()

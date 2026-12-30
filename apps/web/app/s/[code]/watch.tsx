@@ -2,6 +2,7 @@
 import { filmAt, type Behind } from '@kakite/core/shared'
 import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
 import { take } from '@kakite/ui/ask'
+import { useWhatCameEarly } from '@kakite/ui/early'
 import { Marked } from '@kakite/ui/parts/marked'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -15,6 +16,7 @@ const nothing = () => () => {}
 /** Somebody signs it to whoever has the link. The words stand beside it, and a press on a sentence signs that one. */
 export function Watch({ code, from, signer: who, parts, of }: Behind & { code: string }) {
   const [signer, setSigner] = useState<OpenSigner>(), said = useRef<HTMLOListElement>(null), [showsAll, setShowsAll] = useState(false)
+  useWhatCameEarly()
   /** They come as soon as there's a place to stand. */
   const stands = useCallback((room: HTMLDivElement) => {
     const it = newSigner({ film: (part, gone) => take(filmAt(code, part), { gone }), signer: who, parts })

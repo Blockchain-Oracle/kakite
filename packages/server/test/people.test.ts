@@ -13,7 +13,7 @@ import { everythingOf } from '../src/copy-of.ts'
 import { oneOf } from '../src/connected.ts'
 import { inTurn, jobsOf } from '../src/jobs.ts'
 import { giveBack, take } from '../src/limits.ts'
-import { deleteEverything, devicesOf, known, numbersBefore, openAuth, setWays, signOutElsewhere, wasDeleted, whoIs } from '../src/people.ts'
+import { ASKS, deleteEverything, devicesOf, known, numbersBefore, openAuth, setWays, signOutElsewhere, wasDeleted, whoIs } from '../src/people.ts'
 import { bringTogether, thingsOf } from '../src/things.ts'
 import { tidyUp } from '../src/tidy.ts'
 import { otherAccount } from '../src/together.ts'
@@ -125,12 +125,12 @@ test('a busy address isn’t shut out for longer than it says, and nobody else�
   await askedTooOften('an hour long', { window: 3_600, max: 60 })
   await db().update(asks).set({ count: 60, lastRequest: ago(30) }).where(eq(asks.key, 'an hour long'))
   await oneGuest()
-  await puts(59, 9)
+  await puts(ASKS.guests.max - 1, 9)
   const { lastRequest } = await row()
   assert.equal(await oneGuest(), 200)
   assert.equal((await row()).lastRequest, lastRequest, 'one more doesn’t make it longer')
   assert.equal(await oneGuest(), 429)
-  await puts(60, 11)
+  await puts(ASKS.guests.max, 11)
   assert.equal(await oneGuest(), 200)
   assert.equal(await askedTooOften('an hour long', { window: 3_600, max: 60 }), true)
 })
