@@ -144,7 +144,10 @@ p.from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .fold-camera:focus-visible { outline-offset: -4px }
 .shape.signing:has(.watch-panel[data-size]) { transition: height .35s var(--spring), width .35s var(--spring) }
 .shape.signing:has(.watch-panel[data-size=big]) { width: min(300px, 100vw) }
-.watch-panel[data-size=big] .you-here { min-height: 0 }
+.watch-panel[data-size=big] .you-here { min-height: 0; width: fit-content; max-width: calc(100% - 16px); margin-inline: auto }
+.watch-panel[data-size=big] .over { top: 8px }
+.watch-panel[data-size=big] .over.type { left: 8px }
+.watch-panel[data-size=big] .over.stop { right: 8px }
 .watch-panel[data-size=big] .mirror > * { max-height: min(35dvh, 178px); max-width: 100% }
 .watch-panel[data-size=big] .watch { padding: 18px 16px 8px; min-height: 54px }
 .watch-panel[data-size=big] .say { font-size: 17px; line-height: 1.2 }

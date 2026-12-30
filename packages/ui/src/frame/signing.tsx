@@ -178,7 +178,25 @@ function Watching({ appIdeas, resizable, says = 'Watching you sign', got, close,
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
   if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
   const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && (!now.help || now.help === 'no-hands')
-  const suggest = appIdeas && !hasBegun && !now.signing && phase === 'watching' && now.picture && !now.blind && (!now.help || now.help === 'no-hands')
+  const suggest = appIdeas && !hasBegun && !now.signing && canResize && !now.weak && !now.instead
+  const controls = <>
+    {!reading && <button type="button" className="over type" aria-label="Type instead" onClick={type}><Keyboard size={21} aria-hidden /></button>}
+    <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
+  </>
+  const status = (idea?: ReactNode) => {
+    // Five seconds with hands resting is expected while reading an example.
+    // Darkness, two people and other camera warnings always take precedence.
+    const waiting = isWaiting || Boolean(idea)
+    return <>
+      <div className={reading ? 'watch reading' : 'watch'}>
+        {reading && <Trace moves={turn.moves} />}
+        <div role="status"><Says now={waiting && now.help ? { ...now, help: undefined } : now} usual={idea ?? says} /></div>
+      </div>
+      {now.blind && !reading && <div className="gap under"><button type="button" className="dark white" onClick={turn.done}>I’m done</button></div>}
+      {now.help === 'two' && !reading && <p className="orelse"><button type="button" onClick={() => turn.pick('left')}>The left one</button> or <button type="button" onClick={() => turn.pick('right')}>the right one</button></p>}
+      {!now.blind && !waiting && (now.help === 'no-hands' || now.help === 'dark') && !reading && <p className="orelse">{now.help === 'dark' ? 'Turn on a light' : 'Move back a little'}, or <button type="button" onClick={type}>type</button></p>}
+    </>
+  }
   return (
     <div ref={size.panel} className="watch-panel" data-size={canResize ? size.small ? 'small' : 'big' : undefined}
       onPointerEnter={size.enter} onPointerLeave={size.leave}>
@@ -188,17 +206,11 @@ function Watching({ appIdeas, resizable, says = 'Watching you sign', got, close,
           <Movement turn={turn} />
           <button type="button" className="fold-camera" aria-expanded={!size.small}
             aria-label={size.small ? 'Expand camera' : 'Shrink camera'} onClick={size.toggle} />
+          {controls}
         </>}
       </div>
-      {!reading && <button type="button" className="over type" aria-label="Type instead" onClick={type}><Keyboard size={21} aria-hidden /></button>}
-      <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
-      <div className={reading ? 'watch reading' : 'watch'}>
-        {reading && <Trace moves={turn.moves} />}
-        <div role="status"><Says now={(isWaiting || suggest) && now.help ? { ...now, help: undefined } : now} usual={suggest ? <AppIdeas paused={size.small} fallback={says} /> : says} /></div>
-      </div>
-      {now.blind && !reading && <div className="gap under"><button type="button" className="dark white" onClick={turn.done}>I’m done</button></div>}
-      {now.help === 'two' && !reading && <p className="orelse"><button type="button" onClick={() => turn.pick('left')}>The left one</button> or <button type="button" onClick={() => turn.pick('right')}>the right one</button></p>}
-      {!now.blind && !isWaiting && (now.help === 'no-hands' || now.help === 'dark') && !reading && <p className="orelse">{now.help === 'dark' ? 'Turn on a light' : 'Move back a little'}, or <button type="button" onClick={type}>type</button></p>}
+      {!canResize && controls}
+      {suggest ? <AppIdeas paused={size.small}>{status}</AppIdeas> : status()}
     </div>
   )
 }

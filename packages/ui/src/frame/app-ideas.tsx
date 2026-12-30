@@ -9,10 +9,12 @@ import { suggestionsAllowed } from '../data/local.ts'
 const dwellMs = 4400
 // Freeze only the order at entry. Permissions, disconnections and failures
 // are live, even if the account changes while the camera is still opening.
-export function AppIdeas({ paused, fallback }: { paused: boolean; fallback: ReactNode }) {
+export function AppIdeas({ paused, children }: { paused: boolean; children: (idea?: ReactNode) => ReactNode }) {
   const { apps, stale, fault } = useThings()
   const defaults = useWays().apps
-  const [order] = useState(() => [...new Set(apps.map(app => app.app))])
+  const [frozen, freeze] = useState<string[]>()
+  const order = frozen ?? [...new Set(apps.map(app => app.app))]
+  if (!frozen && !stale && !fault && order.length) freeze(order)
   const [index, move] = useState(0)
   const available = stale || fault ? [] : apps.filter(app => exampleFor(app, defaults))
   const at = order.findIndex((slug, i) => i >= index && available.some(app => app.app === slug))
@@ -37,8 +39,8 @@ export function AppIdeas({ paused, fallback }: { paused: boolean; fallback: Reac
     document.addEventListener('visibilitychange', wait)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wait) }
   }, [at, more, paused, still])
-  if (!app || !suggestionsAllowed()) return fallback
-  return <span key={app.id} className="app-idea" aria-live="off">
+  if (!app || !suggestionsAllowed()) return children()
+  return children(<span key={app.id} className="app-idea" aria-live="off">
     <AppMark app={app.app} name={app.name} />{exampleFor(app, defaults)}
-  </span>
+  </span>)
 }
