@@ -3,8 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ask } from '../data/ask.ts'
-import { askAgain, deleteEverything, signOut, useMe } from '../data/me.ts'
-import { useWaiting } from '../data/things.ts'
+import { askAgain, deleteEverything, onlyHere, signOut, useMe } from '../data/me.ts'
 import { useEnter } from '../frame/enter.tsx'
 import { useNote } from '../frame/note.tsx'
 import { Own } from '../frame/signer.tsx'
@@ -79,7 +78,8 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
   const client = useQueryClient()
   const note = useNote()
   const { go } = useWhere()
-  const left = useWaiting().length
+  /** So many things would be gone for good. */
+  const [left, setLeft] = useState(0)
   const [task, setTask] = useState<'out' | 'delete'>()
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
@@ -89,13 +89,14 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
     try { await work(); close(); go('/home'); note({ words: says }) } catch (error) { note({ words: asFault(error).says }); void askAgain(client).catch(() => {}) } finally { setBusy(false) }
   }
   const out = () => run(() => signOut(client), 'You’re signed out')
+  const wantsOut = async () => { const many = await onlyHere(client); setLeft(many); if (many) setTask('out'); else await out() }
   const erase = () => run(() => deleteEverything(client, person), 'It’s all deleted')
 
   return (
     <>
       <p className="gap foot">
         <a className="btn plain" href={COPY} download="kakite.zip"><Download size={19} aria-hidden />Get a copy of everything</a>
-        {!guest && <Button look="plain" busy={busy && !task} onClick={() => (left ? setTask('out') : out())}>Sign out</Button>}
+        {!guest && <Button look="plain" busy={busy && !task} onClick={() => void wantsOut()}>Sign out</Button>}
       </p>
       <p className="gap" style={{ paddingTop: 8 }}><Button look="bad" onClick={() => setTask('delete')}>Delete everything</Button></p>
 

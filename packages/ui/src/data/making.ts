@@ -1,5 +1,6 @@
 // What becomes of what you signed: it's kept, written out, and then whatever you meant by it happens. The same in the window and over the screen.
 // It can be wrong about what you meant, so nothing is only deleted: `gone` brings your own words back.
+import { newJob } from '@kakite/core/jobs'
 import { asFault, type FaultCode } from '@kakite/core/faults'
 import { toSend, type Sees, type Unseen } from '@kakite/core/seeing'
 import { isSamePhrase, newPhrase, phrasesOf, saidPhrase } from '@kakite/core/talk/phrases'
@@ -35,8 +36,8 @@ export type Made = {
   unseen?: Unseen
   /** They asked for something to be done, and this is it. */
   job?: string
-  /** It couldn't even be begun, and `why` says what's wrong. */
-  notBegun?: boolean
+  /** It couldn't even be begun, and `why` says what's wrong. This is the name it was asked for under: it may have arrived after all, and only the answer was lost. */
+  notBegun?: string
   /** It was about the card in front of them, and this is what there is to say about it. */
   ofCard?: { says: string; /** Its words before this. */ was?: string }
 }
@@ -49,7 +50,9 @@ export type Making = {
   first?: Promise<unknown>
   look?: Look
   /** Something else than writing: it's asked for, and gets a name. */
-  begin: (words: string, with_: { sees?: Sees; selected?: string }) => Promise<string>
+  begin: (words: string, with_: { sees?: Sees; selected?: string; id: string; note: string }) => Promise<string>
+  /** What it's called if it becomes a job. Tried again with the same name, it's never there twice. */
+  as?: string | undefined
   /** They haven't stopped it meanwhile. */
   isWanted?: () => boolean
   /** Something went in here last that isn't a note. Then "my last one again" is about that. */
@@ -131,7 +134,7 @@ const NOT_KEPT: Written['is'][] = ['saved', 'answer', 'look', 'picture', 'draw',
 const IS_THEIRS: Written['is'][] = ['words', 'write']
 
 /** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
-export async function make({ client, save, note, signed, how, first, look, begin, isWanted = () => true, hasLast = false, card, isAboutScreen }: Making): Promise<Made> {
+export async function make({ client, save, note, signed, how, first, look, begin, as = newJob(), isWanted = () => true, hasLast = false, card, isAboutScreen }: Making): Promise<Made> {
   const began = Date.now(), isHere = whileHere(), selected = how?.selected
   const all = await thingsNow(client).catch((): Mine[] => []), recent = theRecent(notesIn(all, note.id)), lastOne = recent && asChange(recent)
 
@@ -169,8 +172,10 @@ export async function make({ client, save, note, signed, how, first, look, begin
     return { note: kept, gone, ...(had && { was: kept }) }
   }
   /** What they told Kakite to do isn't a note. If it couldn't be begun, their words are still there. */
-  const does = async (words: string, with_: Parameters<Making['begin']>[1] = {}): Promise<Made> => {
-    try { const job = await begin(words, with_); void keep(gone); return { note, gone, job } } catch (error) { return { note, why: asFault(error).code, notBegun: true } }
+  const does = async (words: string, with_: { sees?: Sees; selected?: string } = {}): Promise<Made> => {
+    // The note first: by that our server knows that both are one thing they asked for.
+    await first?.catch(() => {})
+    try { const job = await begin(words, { ...with_, id: as, note: note.id }); void keep(gone); return { note, gone, job } } catch (error) { return { note, why: asFault(error).code, notBegun: as } }
   }
   if (trick) return does(trick.words)
 

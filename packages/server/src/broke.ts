@@ -28,4 +28,9 @@ export async function itBroke(service: Part, code: string) {
   await db().insert(broke).values(row).onConflictDoUpdate({ target: [broke.service, broke.code, broke.release], set: { times: sql`${broke.times} + 1`, last: new Date() } })
 }
 
+/** What was written down where it happened, with better words than whoever hears of it last would have. */
+const written = new WeakSet<object>()
+export const isWritten = (error: unknown) => typeof error === 'object' && error !== null && written.has(error)
+export async function writeDown(service: Part, code: string, error: unknown) { if (typeof error === 'object' && error !== null) written.add(error); await itBroke(service, code) }
+
 export const whatBroke = (days = 7) => db().select().from(broke).where(gt(broke.last, sql`now() - ${`${days} days`}::interval`)).orderBy(desc(broke.last))

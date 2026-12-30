@@ -10,7 +10,7 @@ import { asApp, FORGOTTEN } from './connected.ts'
 import { accounts, cards, codes, connected, files, goneSince, jobs, joined, people, sessions, shared, talkLinks, things, used } from './db/schema.ts'
 import { asFile } from './files.ts'
 import { asJob } from './jobs.ts'
-import { hold, TALK_CHANNEL, tellDevices } from './turn.ts'
+import { hold, nowOf, TALK_CHANNEL, tellDevices } from './turn.ts'
 
 const MOST_AT_ONCE = 500
 /** A kept talk can be a whole evening, so what goes out at once is counted in letters too. One goes always. */
@@ -65,6 +65,14 @@ export function thingsOf(whose: string) {
         const made = new Set(changes.filter(({ id, gone, kind }) => kind === 'note' && !gone && !there.has(id) && !since.has(id)).map(({ id }) => id)).size
         if (made && me.guest && me.worked + made > FREE_BEFORE_SIGN_IN) throw new Fault('sign-in-first')
 
+        const ids = new Set(changes.map(({ id }) => id))
+        /** What counts: a note, and a whole talk as one. A note that went again before anything was made of it doesn't, unless it became a job: that was a timer, a saved text, "make it shorter", or something that was read wrong. */
+        const tries = async (rows: Row[]) => {
+          const all = rows.filter(({ id }) => ids.has(id)), went = all.filter(({ kind, gone, marks }) => kind === 'note' && gone && marks.length <= 2).map(({ id }) => id)
+          const asJobs = new Set(went.length ? (await tx.select({ note: sql<string>`${jobs.from} ->> 'note'` }).from(jobs).where(and(eq(jobs.owner, person), inArray(sql`${jobs.from} ->> 'note'`, went)))).map(({ note }) => note) : [])
+          return all.filter(({ id, kind }) => kind === 'talk' || (kind === 'note' && (!went.includes(id) || asJobs.has(id)))).length
+        }
+        const before = await tries([...there.values()])
         let { n } = me
         const now = new Map<string, Row>()
         const write = async (id: string, { mark, kind, words, body, madeAt, gone }: Change) => {
@@ -81,7 +89,7 @@ export function thingsOf(whose: string) {
           for (const one of [id, mark]) { const row = there.get(one); if (row) now.set(one, row) }
         }
         if (n > me.n) {
-          await tx.update(people).set({ n, worked: me.worked + made }).where(eq(people.id, person))
+          await tx.update(people).set({ n, worked: Math.max(0, me.worked + (await tries([...there.values()])) - before) }).where(eq(people.id, person))
           await tellDevices(tx, person)
         }
         return [...now.values()].map(asThing)
@@ -97,6 +105,9 @@ export function ofKinds(person: string, kinds: Kind[], most?: number) {
   const all = db().select({ kind: things.kind, words: things.words, body: things.body }).from(things).where(and(eq(things.owner, person), eq(things.gone, false), inArray(things.kind, kinds))).orderBy(desc(things.n)).$dynamic()
   return most === undefined ? all : all.limit(most)
 }
+
+/** Something worked that leaves nothing behind to count: an answer about what's in front of them. */
+export const oneMore = (person: string) => db().update(people).set({ worked: sql`${people.worked} + 1` }).where(eq(people.id, nowOf(person)))
 
 /** What the sign-in library calls a code to sign in. */
 export const codeNameOf = (email: string) => `sign-in-otp-${email.toLowerCase()}`
@@ -134,7 +145,7 @@ export async function bringTogether(from: string, person: string) {
     await oneOfEachApp(tx, from, person)
     const theirs = (await Promise.all([things, cards, jobs, connected, files].map(async (table) => (await tx.select({ id: table.id, n: table.n }).from(table).where(eq(table.owner, from))).map((row) => ({ ...row, table }))))).flat().toSorted((a, b) => a.n - b.n)
     for (const [i, { id, table }] of theirs.entries()) await tx.update(table).set({ owner: person, n: to.n + i + 1 }).where(eq(table.id, id))
-    await tx.update(used).set({ person }).where(eq(used.person, from))
+    await tx.update(used).set({ person, ofGuest: false }).where(eq(used.person, from))
     await moveTalkLinks(tx, from, person, other.isGuest)
     await tx.update(joined).set({ now: person }).where(eq(joined.now, from))
     // Remembered for a guest too: what's still being done for them finds them, and when they delete everything, no copy brings the guest back.

@@ -266,7 +266,7 @@ export function useOver() {
   }
 
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */
-  const take = async (words: string, { typed = false, signed, wants, about: this_ = about, sees, isSafe = false }: { typed?: boolean; signed?: Signed | undefined; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick'; /** They said it's no emergency. */ isSafe?: boolean } = {}) => {
+  const take = async (words: string, { typed = false, signed, wants, about: this_ = about, sees, isSafe = false, as }: { typed?: boolean; signed?: Signed | undefined; wants?: ToWrite['wants'] | undefined; about?: Selected | undefined; /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick'; /** They said it's no emergency. */ isSafe?: boolean; /** Tried again: what the job was called the first time. */ as?: string | undefined } = {}) => {
     toFront.notYet()
     // Before anything else. It needs no internet, and it's kept nowhere.
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
@@ -303,7 +303,7 @@ export function useOver() {
       return seen
     }
     const made = await make({
-      client, save, note, signed: words, first: saving, isWanted: () => mine === round.current, begin: job.begin, hasLast: Boolean(lastIn.current), ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
+      client, save, note, signed: words, first: saving, isWanted: () => mine === round.current, begin: job.begin, as, hasLast: Boolean(lastIn.current), ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
       how: {
         ...(typed && { tidy: 'nothing' as const }), ...(app.current && { app: app.current }), ...(selected && { selected }), ...(answered.current && { answered: answered.current }), ...(wants && { wants }),
         ...(!wants && job.doing), ...(cursor.current === 'nowhere' && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks) }),
@@ -324,7 +324,7 @@ export function useOver() {
     if (made.job) { doneWith(); setBegun((all) => [...all, made.job!]); toFront.putJob(made.job); return toFront.showJob(made.job) }
     if (made.note.kind === 'phrase') return hang(createElement(KeptPhrase, { made, signed: words, done: next }))
     if (made.note.kind === 'timer') return hang(createElement(Started, { timer: made.note, signed: words, gone: made.gone, done: next }))
-    if (made.why && (selected || hasTried || made.notBegun)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, about: this_, ...(sees && { sees }) }))
+    if (made.why && (selected || hasTried || made.notBegun)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, about: this_, as: made.notBegun, ...(sees && { sees }) }))
     if (made.unseen) return notSeen(made.unseen, words, typed)
     if (is === 'draw') {
       if (!isDrawn) return line('It moved while I was looking', { acts: [{ says: 'Try again', does: () => void take(words, { typed, sees: 'yes' }) }, writeInstead(words)], stays: 'long' })

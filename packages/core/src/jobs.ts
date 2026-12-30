@@ -110,6 +110,8 @@ const Seen = z.number().int().min(0).max(100).optional()
 export const ToJobs = z.discriminatedUnion('do', [
   z.strictObject({
     do: z.literal('ask'), id, words,
+    /** The note it began as. */
+    note: z.uuid().optional(),
     /** Which device this is, for as long as it's open, and what it can do. */
     device: z.string().min(1).max(80), can: z.array(Ability).max(50),
     zone: z.string().max(80),

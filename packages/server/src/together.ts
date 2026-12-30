@@ -1,11 +1,11 @@
 // Two accounts by mistake, like one with Google and one with a code by email. They show that the other one is theirs the way they'd sign in to it, see what's in it, and then it's one.
-import { and, count, eq } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { Fault, FROM_SIGN_IN } from '@kakite/core/faults'
 import type { InOther } from '@kakite/core/me'
 import type { Kind } from '@kakite/core/things'
 import { db } from './db/index.ts'
-import { connected, files, jobs, joined, people, things } from './db/schema.ts'
+import { connected, files, jobs, joined, people, shared, talkLinks, things } from './db/schema.ts'
 import type { Auth, Who } from './people.ts'
 import { bringTogether } from './things.ts'
 
@@ -31,10 +31,13 @@ async function provenOther(auth: Auth, who: Pick<Who, 'id' | 'guest' | 'email'>,
 }
 
 const NOTHING: InOther = { kinds: {}, files: 0, apps: 0, jobs: 0 }
-async function whatsIn(owner: string): Promise<InOther> {
+async function whatsIn(owner: string, person: string): Promise<InOther> {
   const many = (table: typeof files | typeof connected | typeof jobs) => db().select({ all: count() }).from(table).where(and(eq(table.owner, owner), eq(table.gone, false))).then(([row]) => row?.all ?? 0)
   const kinds = await db().select({ kind: things.kind, all: count() }).from(things).where(and(eq(things.owner, owner), eq(things.gone, false))).groupBy(things.kind)
-  return { kinds: Object.fromEntries(kinds.map(({ kind, all }) => [kind, all])) as Partial<Record<Kind, number>>, files: await many(files), apps: await many(connected), jobs: await many(jobs) }
+  // Only one link to a talk can be open, and the older one ends. Somebody may be in it, so they hear that first.
+  const open = new Set((await db().select({ owner: talkLinks.owner }).from(talkLinks).where(and(inArray(talkLinks.owner, [owner, person]), isNull(talkLinks.endedAt)))).map((one) => one.owner))
+  const [gave] = await db().select({ all: count() }).from(shared).where(and(eq(shared.owner, owner), isNull(shared.goneAt))), links = (gave?.all ?? 0) + (open.has(owner) ? 1 : 0)
+  return { ...(links && { links }), ...(open.size > 1 && { endsLink: true }), kinds: Object.fromEntries(kinds.map(({ kind, all }) => [kind, all])) as Partial<Record<Kind, number>>, files: await many(files), apps: await many(connected), jobs: await many(jobs) }
 }
 
 /** What's in it. With `join`, it's all in this one from now on, and both addresses open it. */
@@ -44,7 +47,7 @@ export async function otherAccount(auth: Auth, who: Pick<Who, 'id' | 'guest' | '
   const areOne = async () => Boolean(join) && !who.guest && (await db().select({ now: joined.now }).from(joined).where(eq(joined.email, email)))[0]?.now === who.id
   if (await areOne()) return NOTHING
   try {
-    const other = await provenOther(auth, who, email, code), has = await whatsIn(other)
+    const other = await provenOther(auth, who, email, code), has = await whatsIn(other, who.id)
     if (join) await bringTogether(other, who.id)
     return has
   } catch (error) { if (await areOne()) return NOTHING; throw error }

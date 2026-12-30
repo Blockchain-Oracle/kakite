@@ -5,10 +5,10 @@ import { askedNow, DEVICE_ANSWERS_WITHIN_MS, didOf, isOpen, MOST_DOING, MOST_TAL
 import { BY_THEM, fileNameOf } from '@kakite/core/files'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { isSending, type Holds } from '@kakite/core/pressing'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { db, type Tx } from './db/index.ts'
 import { HERE, newCard } from './cards.ts'
-import { cards, fileBytes, files, jobs, people } from './db/schema.ts'
+import { cards, fileBytes, files, jobs, people, things } from './db/schema.ts'
 import type { Item } from './openai.ts'
 import { hold, tellDevices } from './turn.ts'
 import { described } from './seeing.ts'
@@ -20,7 +20,7 @@ const AFRESH = { rounds: 0, micros: 0, tookMs: 0 }
 const MOST_SAID = 10
 /** A talk that has read more than this, in letters, goes on with only what was said in it. Otherwise a long one gets slow and dear, and one day there's no room for the next question. */
 const MOST_HEARD = 240_000
-/** What it read on the way, before only what was said stays. */
+/** What it read on the way, before only what was said stays. It counts from when it began to read. */
 export const KEPT_FOR_MS = 86_400_000
 /** Deleted: only its number stays, so that their other devices hear about it. */
 export const emptyJob = () => ({ gone: true, asked: '', talked: [], steps: [], shows: {}, heard: [], codes: {}, saidSince: [], undoes: {}, stoodAt: new Date() })
@@ -112,11 +112,13 @@ export const FREE = { heldBy: null, heldUntil: null } as const
 const without = <T extends object, K extends keyof T>(all: T, ...names: K[]) => Object.fromEntries(Object.entries(all).filter(([name]) => !names.includes(name as K))) as Omit<T, K>
 /** Something is being done this very moment, by us or by their computer. Whoever is at it still says how it went. */
 const isAtIt = ({ steps, shows }: Row) => steps.filter(({ id, stands, looks }) => stands === 'doing' && (!looks || id === shows.wants?.call))
+/** All it had read is gone, so what it reads from now on has its own day. */
+export const startsAnew = ({ from }: Pick<Row, 'from'>) => ({ ...from, heardSince: new Date().toISOString() })
 /** What it asked, said or needed before is over with the next thing they say. Whoever is at it already finds out by itself: two at once would do everything twice. */
 export function goOn(row: Row): Change {
   if (row.stands === 'going') return {}
   const isBusy = isAtIt(row).length > 0, { wants } = row.shows
-  return { stands: 'going', shows: isBusy && wants ? { wants } : {}, forgotten: false, ...(isOpen(row) ? {} : AFRESH), ...(!isBusy && FREE) }
+  return { stands: 'going', shows: isBusy && wants ? { wants } : {}, forgotten: false, ...(row.forgotten && { from: startsAnew(row) }), ...(isOpen(row) ? {} : AFRESH), ...(!isBusy && FREE) }
 }
 /** Where the newest answer is from: what they gave along, and what it looked at since they asked. */
 export const lookedAt = ({ steps, from }: Pick<Row, 'steps' | 'from'>): Looked[] => [...(from.began ? [] : (from.saw ?? []).map((says): Looked => ({ says }))), ...steps.slice(from.began?.steps ?? 0).flatMap(({ source, stands, app, logo }): Looked[] => (source && stands === 'done' ? [{ says: source, ...(app && { app }), ...(logo && { logo }) }] : []))]
@@ -151,8 +153,8 @@ function nextOne(row: Row, words: string, seen: number | undefined): Change {
  * `signed`: so many things they signed for it, each read once. `seen`: how much of the last answer they'd seen signed when they stopped it.
  */
 export function saidMore(before: Row, words: string, { signed = 0, seen }: { signed?: number | undefined; seen?: number | undefined } = {}): Change {
-  const next = nextOne(before, words, seen), row = { ...before, ...next }
-  return { ...next, ...goOn(before), ...(signed && { from: { ...row.from, signed: (row.from.signed ?? 0) + signed } }), saidSince: [...row.saidSince, words].slice(-MOST_SAID), ...(row.wakesAt && { wakesAt: null, steps: row.steps.filter(({ id }) => !id.startsWith(LATER)), heard: [...row.heard, { role: 'developer', content: 'They say something before the time you set. So nothing goes on by itself any more. If it still should, use come_back_later again.' }] }) }
+  const next = nextOne(before, words, seen), row = { ...before, ...next }, on = goOn(before), since = on.from?.heardSince
+  return { ...next, ...on, from: { ...row.from, ...(since && { heardSince: since }), ...(signed && { signed: (row.from.signed ?? 0) + signed }) }, saidSince: [...row.saidSince, words].slice(-MOST_SAID), ...(row.wakesAt && { wakesAt: null, steps: row.steps.filter(({ id }) => !id.startsWith(LATER)), heard: [...row.heard, { role: 'developer', content: 'They say something before the time you set. So nothing goes on by itself any more. If it still should, use come_back_later again.' }] }) }
 }
 /** What it does when it goes on by itself is a step of its own until then. */
 export const LATER = 'later:'
@@ -179,9 +181,11 @@ export const jobsOf = (whose: string) => ({
         const [before] = await tx.select().from(jobs).where(eq(jobs.id, asked.id))
         // The same one, sent twice because the answer got lost.
         if (before) { if (before.owner !== person) throw new Fault('not-yours'); return [asJob(before)] }
-        await mayGoOn(true)
+        // What they signed is a note first, and that one was counted, or refused. It isn't two things because it became a job. Only once for each note.
+        const { note } = asked, isCounted = Boolean(note && (await tx.$count(things, and(eq(things.id, note), eq(things.owner, person), eq(things.kind, 'note'), eq(things.gone, false)))) && !(await tx.$count(jobs, and(eq(jobs.owner, person), sql`${jobs.from} ->> 'note' = ${note}`))))
+        await mayGoOn(!isCounted)
         const { id, words, device, can, zone, about, signed, file, typed, picked, seen } = asked, its = typed ?? picked, saw = whatTheyGave(asked), [other] = about ? await tx.select().from(jobs).where(and(eq(jobs.id, about), eq(jobs.owner, person), eq(jobs.gone, false))) : []
-        return [asJob(await add({ id, asked: words, from: { device, can, zone, known: [], ...(signed && { signed: 1 }), ...(its && { typed: its }), ...(saw.length && { saw }), ...(other && { about: other.id, ...(seen !== undefined && { seen }) }) }, heard: [...(other ? whatWasBefore(other) : []), ...(file ? await theFile(tx, person, file) : []), ...whatTheySee(asked), ...whatItWrote(asked), { role: 'user', content: words }], readOthers: Boolean(its || asked.sees || asked.selected || file || (other && hasRead(other))) }))]
+        return [asJob(await add({ id, asked: words, from: { device, can, zone, known: [], ...(isCounted && { note }), ...(signed && { signed: 1 }), ...(its && { typed: its }), ...(saw.length && { saw }), ...(other && { about: other.id, ...(seen !== undefined && { seen }) }) }, heard: [...(other ? whatWasBefore(other) : []), ...(file ? await theFile(tx, person, file) : []), ...whatTheySee(asked), ...whatItWrote(asked), { role: 'user', content: words }], readOthers: Boolean(its || asked.sees || asked.selected || file || (other && hasRead(other))) }))]
       }
       const row = await of(asked.id)
       if (row.gone && asked.do !== 'drop') throw new Fault('job-over')

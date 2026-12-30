@@ -5,9 +5,10 @@ import { isOver } from '@kakite/core/cards'
 import { shownOf } from '@kakite/core/files'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
+import { useWishes } from '../data/wishes.ts'
 import { CardOpen, CardsOpen } from '../frame/card.tsx'
 import { PageHead } from '../frame/page-head.tsx'
-import { WaitingFilm } from '../frame/kept-films.tsx'
+import { WaitingFilm, WaitingWish } from '../frame/kept-films.tsx'
 import { KeepsNew } from '../frame/keeps-new.tsx'
 import { useWaits } from '../frame/needs-you.tsx'
 import { useShape } from '../frame/shape-context.ts'
@@ -42,8 +43,8 @@ export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
 function All() {
   const { keep } = useShape()
   const { things: all, cards, jobs: asked, files, loading } = useThings()
-  const films = useFilms()
-  const notes = all.filter(isKind('note')), drafts = notes.filter(isDraft), things = notes.filter((note) => !isDraft(note))
+  const films = useFilms(), wishes = useWishes()
+  const notes = all.filter(isKind('note')), drafts = notes.filter(isDraft), things = notes.filter((note) => !isDraft(note) && !wishes.some(({ id }) => id === note.id))
   /** These need them. The others go on by themselves, and what waits for a yes is there as its card. */
   const asking = [...asked.filter(({ stands }) => stands === 'asking'), ...asked.filter(({ stands }) => stands === 'stuck')], going = asked.filter((job) => job.stands === 'going' || goesOnLater(job))
   /** Things of one job are one line here. */
@@ -65,6 +66,7 @@ function All() {
       )}
       {going.length > 0 && <><h2 className={count ? 'part' : 'part first'}>Going on</h2><div className="list">{going.map((job) => <JobLine key={job.id} job={job} in="home" />)}</div></>}
       {films.map((film) => <WaitingFilm key={film.id} film={film} keep={keep} />)}
+      {wishes.map((one) => <WaitingWish key={one.id} {...one} keep={keep} />)}
       {loading && <Loading />}
       {!loading && !lately.length && !count && !asked.length && (
         <section className="tries">

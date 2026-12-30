@@ -1,5 +1,6 @@
 // You sign, and Kakite watches: the camera, what it says meanwhile, and everything that can get in the way.
 // It hands over your words, and knows nothing about what's done with them.
+import { ownerOf } from '../data/things.ts'
 import { cameraAllowed, camerasHere } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { MISSES_BEFORE_TYPING, SIGNER, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
@@ -96,7 +97,7 @@ export function UsedUp({ until, type, close }: { until: string | undefined; type
 /** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
 function useTurn(waits: boolean, isAnswered: boolean) {
   const client = useQueryClient()
-  const person = useMe().data?.person?.id
+  const person = ownerOf(useMe().data?.person)
   const { isSigning: isWatching } = use(SignsContext)
   const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits, isWatching, staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0) }) })
   const given = useRef(false)
@@ -275,7 +276,7 @@ const NOT_KEPT: KeptFilm = { id: 'none', at: '', why: 'film-unreadable', stuck: 
 /** The line didn't bring all of it. It's on this device by now, and it's read from there. You can wait, or go on with something else. */
 function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; busy: boolean; given: () => void; got: (words: string) => void; close: () => void; type: () => void; again: () => void }) {
   const client = useQueryClient()
-  const person = useMe().data?.person?.id
+  const person = ownerOf(useMe().data?.person)
   const [id, setId] = useState<string>()
   const films = useFilms(), film = id === NOT_KEPT.id ? NOT_KEPT : films.find((one) => one.id === id)
   const keeping = useRef(false)

@@ -12,12 +12,12 @@ const Change = z.union([
 ])
 
 /** Anybody else hears that there's nothing here. */
-function onlyRunners(who: Who) { if (!runsKakite(who)) throw new Fault('not-yours') }
+async function onlyRunners(who: Who) { if (!(await runsKakite(who))) throw new Fault('not-yours') }
 
-export const GET = forSomebody(async ({ who }) => { onlyRunners(who); return runningNow() })
+export const GET = forSomebody(async ({ who }) => { await onlyRunners(who); return runningNow() })
 
 export const POST = forSomebody(async ({ request, who }) => {
-  onlyRunners(who)
+  await onlyRunners(who)
   const change = Change.parse(await request.json())
   await ('limit' in change ? setLimit(change.limit, change.value) : setStopped(change.service, change.stopped))
   return runningNow()

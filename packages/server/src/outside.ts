@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AwsClient } from 'aws4fetch'
 import { eq, sql } from 'drizzle-orm'
-import { itBroke } from './broke.ts'
+import { itBroke, writeDown } from './broke.ts'
 import { db, type Tx } from './db/index.ts'
 import { noted } from './db/schema.ts'
 import { env } from './env.ts'
@@ -82,10 +82,13 @@ export async function makeCopy(at = new Date()) {
 }
 
 export async function copyAtNight(now = new Date()) {
-  if (!env.outside) return
+  // On somebody's own computer there's nothing to lose.
+  if (!env.outside) { if (env.address.startsWith('https:')) await itBroke('kakite', 'copy of the database: no room or no key for it'); return }
   const last = await notedAs(COPY), old = last ? now.getTime() - last.at.getTime() : Infinity, hour = now.getUTCHours()
   if (old < OLD_AFTER_MS || (old < TOO_OLD_MS && !(hour >= NIGHT_FROM_H && hour < NIGHT_TO_H))) return
-  try { await makeCopy(now) } catch (error) { await itBroke('kakite', `copy of the database: ${(error as { code?: string }).code ?? 'unknown'}`); throw error }
+  // Also when the next one works: a night without one is trouble by itself.
+  if (last && old >= TOO_OLD_MS) await itBroke('kakite', 'copy of the database: none for more than a day')
+  try { await makeCopy(now) } catch (error) { await writeDown('kakite', `copy of the database: ${(error as { code?: string }).code ?? 'unknown'}`, error); throw error }
 }
 
 /* ---------- what's deleted ---------- */

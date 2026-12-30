@@ -1,11 +1,14 @@
 // Coming in. It shows what you made first, because that's what you're signing in for.
 import { Dialog } from '@base-ui/react/dialog'
 import { useQueryClient } from '@tanstack/react-query'
+import { shownOf } from '@kakite/core/files'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
+import { inWords } from '@kakite/core/me'
 import { Globe } from 'lucide-react'
 import { createContext, use, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { asFault, Fault } from '@kakite/core/faults'
-import { askAgain, forgetHere, ME, sendCode, signInWith, signInWithCode, signInWithPass, signOut, useMe } from '../data/me.ts'
+import { askAgain, deleteEverything, forgetHere, ME, sendCode, signInWith, signInWithCode, signInWithPass, useMe } from '../data/me.ts'
+import { useFilms } from '../data/films.ts'
 import { lookAgain, useThings } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
 import { Button } from '../parts/button.tsx'
@@ -87,19 +90,21 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
   const ways = device().app === 'web' ? me?.ways : undefined, there = device().throughBrowser
   const [isThere, setIsThere] = useState(false)
   // All of it comes along, and a saved address may be somebody else's. So the newest of each kind is shown first.
-  const all = useThings().things.filter(({ words, kind }) => words || kind !== 'phrase'), nth = (i: number) => all.slice(0, i).filter(({ kind }) => kind === all[i]!.kind).length
-  const things = all.map((thing, i) => ({ thing, nth: nth(i) })).toSorted((a, b) => a.nth - b.nth).map(({ thing }) => thing), more = things.length - SHOWN
+  const { things: theirs, apps, files, jobs, cards } = useThings(), films = useFilms(), all = theirs.filter(({ words, kind }) => words || kind !== 'phrase'), nth = (i: number) => all.slice(0, i).filter(({ kind }) => kind === all[i]!.kind).length
+  const things = all.map((thing, i) => ({ thing, nth: nth(i) })).toSorted((a, b) => a.nth - b.nth).map(({ thing }) => thing)
+  // An app they connected, or a film that can't be read yet, comes along as well, also when there's nothing else.
+  const more = inWords({ kinds: Object.fromEntries([...Map.groupBy(things.slice(SHOWN), ({ kind }) => kind)].map(([kind, some]) => [kind, some.length])), files: shownOf(files).length, apps: apps.length, jobs: jobs.length + films.length + cards.filter(({ group, stands }) => !group && stands !== 'sent').length })
   const { busy, wrong, run } = useWork()
   const [sure, setSure] = useState(false)
-  const made = things.length > 0
+  const made = things.length > 0 || more !== ''
   const send = async (event: FormEvent) => { event.preventDefault(); if (await run('code', () => sendCode(email))) sent() }
-  const notMine = () => run('not-mine', async () => { await (me?.person ? signOut(client) : forgetHere(client)); close() })
+  const notMine = () => run('not-mine', async () => { await (me?.person ? deleteEverything(client, me.person.id) : forgetHere(client)); close() })
 
   return (
     <div className={made ? 'two' : 'two alone'}>
       <section>
         <Dialog.Title render={(props) => <h1 {...props}>{props.children}</h1>}>{made ? 'These are yours. Take them with you.' : 'Sign in'}</Dialog.Title>
-        {made && <div className="list">{things.slice(0, SHOWN).map((thing) => <AnyLine key={thing.id} thing={thing} />)}{more > 0 && <p className="soft">And {more} more.</p>}</div>}
+        {made && <div className="list">{things.slice(0, SHOWN).map((thing) => <AnyLine key={thing.id} thing={thing} />)}{more && <p className="soft">{things.length ? `And ${more}.` : more}</p>}</div>}
         {made && !sure && <p className="soft">Or they stay here for {GUEST_STAYS_DAYS} days. <button type="button" className="link" onClick={() => setSure(true)}>These aren’t mine</button></p>}
         {made && sure && (
           <>

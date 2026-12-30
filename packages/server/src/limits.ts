@@ -1,11 +1,11 @@
 // Who may use how much, and the Stop switches. Room is taken before something starts, and what wasn't used goes back.
-import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { LIMITS, SERVICE_OF, type Limit, type Service, type Use } from '@kakite/core/limits'
 import { LAST_WORDS_S, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
 import { db, type Tx } from './db/index.ts'
-import { limits, people, switches, used } from './db/schema.ts'
+import { limits, switches, used } from './db/schema.ts'
 import { hold, nowOf } from './turn.ts'
 
 /** Somebody who vanished holds their place this long, and no longer. */
@@ -42,9 +42,9 @@ const total = sql<number>`coalesce(sum(${used.amount}), 0)::float8`
 const usedByPerson = async (tx: Reader, person: string, use: Use) =>
   (await tx.select({ total }).from(used).where(and(eq(used.person, person), eq(used.use, use), gt(used.at, since(A_DAY)))))[0]?.total ?? 0
 
-/** Somebody who deleted everything isn't anybody any more, but what they used was used. Otherwise a guest who deletes themselves could begin again all day. */
+/** Also of those who deleted themselves since. Otherwise a guest could do that and begin again all day. */
 const usedByGuests = async (tx: Reader, use: Use) =>
-  (await tx.select({ total }).from(used).leftJoin(people, eq(people.id, used.person)).where(and(or(eq(people.isAnonymous, true), isNull(used.person)), eq(used.test, false), eq(used.use, use), gt(used.at, since(A_DAY)))))[0]?.total ?? 0
+  (await tx.select({ total }).from(used).where(and(eq(used.ofGuest, true), eq(used.test, false), eq(used.use, use), gt(used.at, since(A_DAY)))))[0]?.total ?? 0
 
 export async function signingHours(tx: Reader = db()) {
   const rows = await tx.select({ test: used.test, total }).from(used).where(and(eq(used.use, 'signing'), gt(used.at, since(THE_MONTH)))).groupBy(used.test)
@@ -130,7 +130,7 @@ export async function take(from: Asker, use: Use, amount: number, { id = newId()
     const { left, stops } = await roomFor(tx, asker, use, now)
     if (left < least) throw new Fault(stops)
     if (live) await aPlace(tx, now)
-    await tx.insert(used).values({ id, person: asker.id, test: asker.test ?? false, service, use, amount: Math.min(amount, left), open: true, live })
+    await tx.insert(used).values({ id, person: asker.id, ofGuest: asker.guest, test: asker.test ?? false, service, use, amount: Math.min(amount, left), open: true, live })
     return id
   })
 }

@@ -164,7 +164,7 @@ export const jobs = pgTable('jobs', {
   /** The steps that are being taken back right now. */
   undoing: text('undoing').array().notNull().default(sql`'{}'::text[]`),
   /** Where it was asked: which device, what that can do, and the time there. */
-  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: number; /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string; /** The last thing they said to it, by its own name. */ said?: string; /** Since when it holds what it read, once older things went out of it. */ heardSince?: string; /** What they gave along when they asked, for where an answer is from. */ saw?: string[]; /** So many steps there were when they said the newest thing, and so much it had heard. */ began?: { steps: number; heard: number }; /** How much of the answer before it they'd seen signed. */ seen?: number }>().notNull(),
+  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: number; /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string; /** The last thing they said to it, by its own name. */ said?: string; /** The note it began as. That one was counted already. */ note?: string; /** Since when it holds what it read, once older things went out of it. */ heardSince?: string; /** What they gave along when they asked, for where an answer is from. */ saw?: string[]; /** So many steps there were when they said the newest thing, and so much it had heard. */ began?: { steps: number; heard: number }; /** How much of the answer before it they'd seen signed. */ seen?: number }>().notNull(),
   /** It has read something private, or something that others wrote. From then on whatever others will see needs a yes, always, and nothing is looked up or opened at an address that was made up. */
   readOthers: boolean('read_others').notNull().default(false),
   /** What it read is gone. It only knows what they see themselves. */
@@ -302,6 +302,8 @@ export const used = pgTable('used', {
   person: uuid('person').references(() => people.id, { onDelete: 'set null' }),
   /** Our own checks are counted apart, and stop first. */
   test: boolean('test').notNull().default(false),
+  /** They were a guest when they used it, and haven't signed in since. Written down, because later on nobody can say it any more: whoever deletes everything isn't anybody. */
+  ofGuest: boolean('of_guest').notNull().default(false),
   service: text('service').notNull(),
   use: text('use'),
   /** Seconds for signing and calls, millionths of a dollar for thinking. */

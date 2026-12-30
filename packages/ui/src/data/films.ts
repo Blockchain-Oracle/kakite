@@ -5,7 +5,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { change, forget, read, tellTabs } from './device.ts'
 import { useMe } from './me.ts'
 import { askLeft, readFilm } from './signing.ts'
-import { givenOn, whoNow } from './waiting.ts'
+import { givenOn, isFor, whoNow, type Held } from './waiting.ts'
 
 /** `words` is there once it's read. `why` is what stopped it the last time, and `stuck` means it never can be read. */
 export type KeptFilm = { id: string; at: string; owner?: string; words?: string; why?: FaultCode; stuck?: boolean }
@@ -15,9 +15,7 @@ const NEVER: FaultCode[] = ['film-gone', 'film-unreadable', 'not-understood', 'n
 const LIST = 'films'
 const FILMS = ['films']
 const nameOf = (id: string) => `film:${id}`
-const list = async () => (await read<KeptFilm[]>(LIST)) ?? []
-/** What a guest signed belongs to whoever is at this device. */
-const isFor = (person: string | undefined) => ({ owner }: KeptFilm) => !owner || owner === person
+export const filmsHere = async () => (await read<KeptFilm[]>(LIST)) ?? []
 
 async function edit(client: QueryClient, to: (all: KeptFilm[]) => KeptFilm[]) {
   await change<KeptFilm[]>(LIST, (all) => to(all ?? []))
@@ -30,7 +28,7 @@ const changeOne = (client: QueryClient, id: string, to: To) => edit(client, (all
 export const lookAtFilms = (client: QueryClient) => client.invalidateQueries({ queryKey: FILMS })
 export function useFilms() {
   const person = useMe().data?.person?.id
-  return (useQuery({ queryKey: FILMS, queryFn: list, networkMode: 'always', staleTime: Infinity }).data ?? []).filter(isFor(person))
+  return (useQuery({ queryKey: FILMS, queryFn: filmsHere, networkMode: 'always', staleTime: Infinity }).data ?? []).filter(isFor(person))
 }
 
 /** Words and films, in the order they were signed. With no film among them there's nothing left to read. */
@@ -49,7 +47,7 @@ export async function dropFilm(client: QueryClient, id: string) {
 
 /** `asked` when somebody pressed for it: they see it start again. By itself it's tried quietly, or what went wrong would come and go on the screen. */
 async function readOne(client: QueryClient, id: string, asked: boolean) {
-  const known = (await list()).find((one) => one.id === id)
+  const known = (await filmsHere()).find((one) => one.id === id)
   if (!known || known.words !== undefined) return
   if (known.why && asked) await changeOne(client, id, { why: undefined })
   try {
@@ -77,12 +75,11 @@ export const readKept = (client: QueryClient, id: string, asked = true) => inTur
 
 /** Everything of this person's that still waits. */
 export async function readAllKept(client: QueryClient, person: string | undefined) {
-  for (const one of (await list()).filter(isFor(person))) if (one.words === undefined && !one.stuck) await readKept(client, one.id, false)
+  for (const one of (await filmsHere()).filter(isFor(person))) if (one.words === undefined && !one.stuck) await readKept(client, one.id, false)
 }
 
-export const passFilmsOn = (client: QueryClient, from: string, to: string) => edit(client, (all) => givenOn(all, from, to))
-
-/** Only this person's. Somebody else's still waits for them. */
-export async function forgetFilms(client: QueryClient, person: string | undefined) {
-  for (const one of (await list()).filter(isFor(person))) await dropFilm(client, one.id)
-}
+export const heldFilms = (client: QueryClient): Held => ({
+  owners: async () => (await filmsHere()).map(({ owner }) => owner),
+  passOn: (from, to) => edit(client, (all) => givenOn(all, from, to)),
+  forget: async (whose) => { for (const one of (await filmsHere()).filter(whose)) await dropFilm(client, one.id) },
+})

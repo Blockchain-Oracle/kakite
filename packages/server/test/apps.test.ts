@@ -7,6 +7,7 @@ import { v7 as newId } from 'uuid'
 import { appsOf, connectedOf, giveKeysBack } from '../src/connected.ts'
 import { db } from '../src/db/index.ts'
 import { sendDue, cardsOf } from '../src/cards.ts'
+import { setStopped } from '../src/limits.ts'
 import { cards, connected, givenBack, jobs, people } from '../src/db/schema.ts'
 import { workDue } from '../src/doing.ts'
 import { jobsOf } from '../src/jobs.ts'
@@ -182,6 +183,27 @@ test('a key that nothing uses goes back, and one that something uses never does'
   await db().delete(people).where(eq(people.id, a.id))
   await giveKeysBack()
   assert.deepEqual([back.at(-1), (await db().select().from(givenBack)).length], ['ca_last', 0])
+})
+
+const theCard = async () => (await db().select().from(cards))[0]!
+test('Stop for apps holds for what they said yes to as well: nothing goes, the letter stays, and it goes once it may again', async () => {
+  const { thinks, did } = pretend(CHAT), a = await person()
+  await haveThem(a.id, { may: { others: 'always' } })
+  thinks.push(() => [send()])
+  await over(await ask(a.id))
+  await setStopped('composio', true)
+  await db().update(cards).set({ leavesAt: new Date(Date.now() - 1) })
+  await sendDue()
+  for (let i = 0; i < 200 && (await theCard()).stands !== 'not-sent'; i++) await wait(10)
+  const card = await theCard()
+  assert.deepEqual([card.stands, card.words, did.length], ['not-sent', 'Hi', 0])
+  assert.match(card.why ?? '', /right now, so nothing went out/)
+  await setStopped('composio', false)
+  await cardsOf(a.id).do({ do: 'yes', cards: [{ id: card.id, print: card.print }], old: false })
+  await db().update(cards).set({ leavesAt: new Date(Date.now() - 1) })
+  await sendDue()
+  for (let i = 0; i < 200 && (await theCard()).stands !== 'sent'; i++) await wait(10)
+  assert.deepEqual([(await theCard()).stands, did.length], ['sent', 1])
 })
 
 test('a card goes out from the account it was made for, or not at all', async () => {

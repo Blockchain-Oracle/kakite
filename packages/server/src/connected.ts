@@ -335,6 +335,8 @@ export async function giveKeysBack() {
       if (address && keys) await giveBackThere({ keys: keysOf({ keys, id: of }) }).catch((error) => { if (tries < TRIES_AT_A_STRANGERS) throw error })
       await db().delete(givenBack).where(eq(givenBack.id, id))
     } catch (error) {
+      // Whoever runs Kakite stopped it. That's no failed try, and it goes as soon as it may.
+      if (error instanceof Fault && error.code === 'stopped') return
       await db().update(givenBack).set({ tries: tries + 1, nextAt: new Date(Date.now() + Math.min(TRY_AGAIN_MS * 2 ** tries, LONGEST_WAIT_MS)) }).where(eq(givenBack.id, id))
       if (account && tries + 1 === TELL_AFTER) await itBroke('composio', 'key not given back').catch(() => {})
       console.error('couldn’t give a key back', (error as { cause?: { code?: string } }).cause?.code)

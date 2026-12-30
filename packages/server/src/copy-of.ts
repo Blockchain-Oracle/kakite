@@ -10,7 +10,7 @@ import { env } from './env.ts'
 import { filesOf } from './files.ts'
 import { zipOf, type InZip } from './zip.ts'
 
-const WORDS = 'everything.json'
+const WORDS = 'everything.json', LEFT_OUT = 'Not in here.txt'
 /** The format itself ends at 4 GB. Films are the only thing that could ever come near it. One that doesn't fit any more is still at its address. */
 const MOST_FILM_BYTES = 3_500_000_000
 
@@ -45,7 +45,8 @@ export async function everythingOf(person: string) {
     const thrown = await tx.select({ name: files.name, goneAt: files.goneAt }).from(files).where(and(eq(files.owner, person), eq(files.gone, true), ne(files.name, ''))).orderBy(asc(files.goneAt))
     const links = await tx.select().from(shared).where(and(eq(shared.owner, person), isNull(shared.goneAt))).orderBy(asc(shared.madeAt))
     let room = MOST_FILM_BYTES
-    const films = (await tx.select({ link: shared.id, code: shared.code, part: sharedFilms.part, size: sql<number>`length(${sharedFilms.film})` }).from(sharedFilms).innerJoin(shared, eq(shared.id, sharedFilms.shared)).where(and(eq(shared.owner, person), isNull(shared.goneAt))).orderBy(asc(shared.madeAt), asc(sharedFilms.part))).filter(({ size }) => { const fits = size <= room; if (fits) room -= size; return fits })
+    const allFilms = await tx.select({ link: shared.id, code: shared.code, part: sharedFilms.part, size: sql<number>`length(${sharedFilms.film})` }).from(sharedFilms).innerJoin(shared, eq(shared.id, sharedFilms.shared)).where(and(eq(shared.owner, person), isNull(shared.goneAt))).orderBy(asc(shared.madeAt), asc(sharedFilms.part))
+    const films = allFilms.filter(({ size }) => { const fits = size <= room; if (fits) room -= size; return fits }), leftOut = [...new Set(allFilms.filter((one) => !films.includes(one)).map(({ code }) => `${env.address}/s/${code}`))]
     const talks = await tx.select().from(talkLinks).where(eq(talkLinks.owner, person)).orderBy(asc(talkLinks.madeAt))
     const here = await tx.select().from(sessions).where(eq(sessions.userId, person)).orderBy(asc(sessions.createdAt))
     const others = await tx.select({ email: joined.email }).from(joined).where(eq(joined.now, person)), ways = await tx.select().from(accounts).where(eq(accounts.userId, person))
@@ -68,13 +69,14 @@ export async function everythingOf(person: string) {
       // Seconds of signing, speaking and calls. For thinking, what it cost in dollars.
       used: spent.map(({ service, use, amount, micros, at }) => ({ service, use, ...(use === 'thinking' ? { dollars: micros / MICROS_IN_A_DOLLAR } : { seconds: amount }), at })),
     }
-    return { words, talks: kept.map(({ id, as }) => ({ id, as })), read: asked.flatMap(({ id, as }) => (as ? [{ id, as }] : [])), made: made.map(({ id, as }) => ({ id, as })), films: films.map(({ link, code, part }) => ({ link, part, as: `signed/${code}-${part + 1}.mp4` })) }
+    return { words, leftOut, talks: kept.map(({ id, as }) => ({ id, as })), read: asked.flatMap(({ id, as }) => (as ? [{ id, as }] : [])), made: made.map(({ id, as }) => ({ id, as })), films: films.map(({ link, code, part }) => ({ link, part, as: `signed/${code}-${part + 1}.mp4` })) }
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 }
 
 const asWords = (what: unknown) => Buffer.from(JSON.stringify(what, null, 2))
 /** One file at a time, so never all of them in memory. One that was deleted since isn't in it any more. When one can't be read, the whole of it breaks off: a copy with a hole in it would look fine. */
-async function* inIt(person: string, { words, talks, read, made, films }: Awaited<ReturnType<typeof everythingOf>>): AsyncGenerator<InZip> {
+async function* inIt(person: string, { words, leftOut, talks, read, made, films }: Awaited<ReturnType<typeof everythingOf>>): AsyncGenerator<InZip> {
+  if (leftOut.length) yield { name: LEFT_OUT, bytes: Buffer.from(`This copy is as big as a .zip can be, so these signed films aren’t in it, or not whole. You can still open each at its address:\n\n${leftOut.join('\n')}\n`) }
   yield { name: WORDS, bytes: asWords(words) }
   for (const { id, as } of talks) { const [its] = await db().select({ words: things.words, body: things.body }).from(things).where(and(eq(things.id, id), eq(things.gone, false))); if (its) yield { name: as, bytes: asWords({ words: its.words, ...its.body }) } }
   for (const { id, as } of read) { const [its] = await db().select({ heard: jobs.heard }).from(jobs).where(and(eq(jobs.id, id), eq(jobs.gone, false))); if (its) yield { name: as, bytes: asWords(readable(its.heard)) } }

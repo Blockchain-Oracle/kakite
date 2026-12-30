@@ -1,13 +1,17 @@
-// What you signed and couldn't be read yet, and what came back while you were somewhere else.
+// What you signed and couldn't be read yet, what came back while you were somewhere else, and what you asked for without internet.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
 import { KEPT_SAYS } from '@kakite/core/signing/own'
 import { useQueryClient } from '@tanstack/react-query'
 import { Hand } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { dropFilm, readKept, type KeptFilm } from '../data/films.ts'
+import { asDeleted } from '../data/making.ts'
+import { asChange, useSave, type Of } from '../data/things.ts'
+import { wishOver, type Wish } from '../data/wishes.ts'
 import { Button } from '../parts/button.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { timeOf } from '../parts/when.ts'
+import type { Keep } from './shape-context.ts'
 import { Own, OwnSays } from './signer.tsx'
 
 const NO_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
@@ -48,6 +52,13 @@ export function WaitingFilm({ film, keep }: { film: KeptFilm; keep: (words: stri
       <Button look="plain" onClick={() => void drop()}>Throw it away</Button>
     </Card>
   )
+}
+
+/** Asked for without internet, and the page was closed before it was back. Their words are kept, and nothing has been done with them. */
+export function WaitingWish({ id, words, at, typed, note, keep }: Wish & { note: Of<'note'>; keep: Keep }) {
+  const client = useQueryClient(), save = useSave(), [busy, setBusy] = useState(false)
+  const goOn = async () => { setBusy(true); await wishOver(client, id); void save(asDeleted(asChange(note))).catch(() => {}); await keep(words, { typed: Boolean(typed) }) }
+  return <Card title={words} small={`You asked at ${timeOf(at)}, without internet. Your words are kept.`}><Button busy={busy} onClick={() => void goOn()}>Go on</Button><Button look="plain" onClick={() => void wishOver(client, id)}>Leave it</Button></Card>
 }
 
 const Card = ({ title, small, children }: { title: string; small: string; children: ReactNode }) => (

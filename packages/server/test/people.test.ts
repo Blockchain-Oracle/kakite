@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getAuthTables } from 'better-auth/db'
+import { inWords } from '@kakite/core/me'
 import { v7 as newId } from 'uuid'
 import { eq, getTableColumns, like } from 'drizzle-orm'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
@@ -13,7 +14,7 @@ import { everythingOf } from '../src/copy-of.ts'
 import { oneOf } from '../src/connected.ts'
 import { inTurn, jobsOf } from '../src/jobs.ts'
 import { giveBack, take } from '../src/limits.ts'
-import { ASKS, deleteEverything, devicesOf, known, numbersBefore, openAuth, setWays, signOutElsewhere, wasDeleted, whoIs } from '../src/people.ts'
+import { ASKS, deletedOf, deleteEverything, devicesOf, known, numbersBefore, openAuth, runsKakite, setWays, signOutElsewhere, wasDeleted, whoIs } from '../src/people.ts'
 import { bringTogether, thingsOf } from '../src/things.ts'
 import { tidyUp } from '../src/tidy.ts'
 import { otherAccount } from '../src/together.ts'
@@ -231,6 +232,10 @@ test('two accounts by mistake become one, both addresses open it, and no device 
   // The device at work is still signed in, in the one account, and finds out that the old number was theirs.
   assert.equal((await work.who())?.id, kemi.id)
   assert.deepEqual([await numbersBefore(kemi.id), await wasDeleted(other.id)], [[other.id], false])
+  // Whoever runs Kakite may have had the address of the account that ended.
+  process.env.RUNNERS = SECOND
+  assert.deepEqual([await runsKakite((await home.who())!), await runsKakite((await work.who())!), await runsKakite({ ...(await home.who())!, guest: true }), await runsKakite(undefined)], [true, true, false, false])
+  delete process.env.RUNNERS
   // Signing in with the second address, also as a guest who made something, opens the one account. Nobody new is left behind.
   const phone = browser()
   await phone.ask('/sign-in/anonymous')
@@ -239,12 +244,16 @@ test('two accounts by mistake become one, both addresses open it, and no device 
   assert.equal(await phone.signIn(SECOND), 200)
   assert.deepEqual([(await phone.who())?.id, (await phone.who())?.email], [kemi.id, FIRST])
   assert.equal((await thingsOf(kemi.id).since(0)).things.length, 4)
+  // A film of the guest's may still wait on that phone.
+  assert.deepEqual((await numbersBefore(kemi.id)).toSorted(), [other.id, guest].toSorted())
   assert.equal((await db().select().from(people)).length, 1)
   await code()
   await assert.rejects(otherAccount(auth, kemi, { email: SECOND, code: sent.get(SECOND)! }), { code: 'same-account' })
   // Deleting everything takes both addresses along. Whoever signs in with the second one now is somebody new.
   await deleteEverything(kemi.id)
   assert.deepEqual([await wasDeleted(other.id), await wasDeleted(kemi.id), await wasDeleted(guest)], [true, true, true])
+  // A device that still holds something for some of them asks about all at once, whatever it asks with.
+  assert.deepEqual((await deletedOf([kemi.id, newId(), 'not a number', guest])).toSorted(), [kemi.id, guest].toSorted())
   assert.equal((await db().select().from(codes)).length, 0)
   await phone.signIn(SECOND)
   assert.deepEqual([(await phone.who())?.id === kemi.id, (await phone.who())?.email], [false, SECOND])
@@ -298,4 +307,17 @@ test('it’s put together and deleted at the same moment, and nothing of either 
     else assert.ok(stays.every(Boolean) || left.includes(kemi.id), JSON.stringify({ left, stays }))
     await db().delete(people)
   }
+})
+
+test('two accounts that both have a link to a talk open: they hear that the older one ends, before it does', async () => {
+  const home = browser(), work = browser(), SECOND = 'kemi.work@example.com'
+  await home.signIn('kemi@example.com')
+  await work.signIn(SECOND)
+  const [kemi, other] = [(await home.who())!, (await work.who())!]
+  await home.ask('/email-otp/send-verification-otp', { email: SECOND, type: 'sign-in' })
+  const look = () => otherAccount(auth, kemi, { email: SECOND, code: sent.get(SECOND)! })
+  await makeTalkLink(other.id)
+  assert.deepEqual([(await look()).endsLink, (await look()).links, inWords(await look())], [undefined, 1, '1 link'])
+  await makeTalkLink(kemi.id)
+  assert.equal((await look()).endsLink, true)
 })

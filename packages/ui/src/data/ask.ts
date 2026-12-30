@@ -1,7 +1,7 @@
 // The one way the app asks our server for anything. It gives back what it asked for, or a Fault with words a person can read.
 import { FROM, fromApp } from '@kakite/core/device'
 import { Fault, FROM_SIGN_IN, isFaultCode, type FaultCode } from '@kakite/core/faults'
-import { FOR } from '@kakite/core/me'
+import { FOR, WAITS_FOR } from '@kakite/core/me'
 import { device } from './this-device.ts'
 
 const TOO_LONG_MS = 20_000
@@ -16,6 +16,8 @@ type Asking = {
   /** A piece of a film, sent as it is, or a file with its picture. */
   file?: Blob | FormData
   as?: string
+  /** Whose things still wait on this device. It's asked if those people are still there. */
+  waits?: string[]
   /** Goes out even if the page is closing. */
   last?: boolean
   within?: number
@@ -30,8 +32,8 @@ export async function ask<T>(path: string, asked: Asking = {}): Promise<T> {
 /** A file, whole. It can be big, and a phone can be slow. */
 export const take = async (path: string, asked: Asking = {}): Promise<Blob> => (await got(path, { within: 120_000, ...asked })).blob()
 
-async function got(path: string, { method = 'GET', body, file, as, last = false, within = TOO_LONG_MS, gone }: Asking) {
-  const answer = await reach(path, { method, headers: { [FROM]: fromApp(device().app), ...(as && { [FOR]: as }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.any([AbortSignal.timeout(within), ...(gone ? [gone] : [])]) })
+async function got(path: string, { method = 'GET', body, file, as, waits = [], last = false, within = TOO_LONG_MS, gone }: Asking) {
+  const answer = await reach(path, { method, headers: { [FROM]: fromApp(device().app), ...(as && { [FOR]: as }), ...(waits.length > 0 && { [WAITS_FOR]: waits.join() }), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(file && { body: file }), keepalive: last, signal: AbortSignal.any([AbortSignal.timeout(within), ...(gone ? [gone] : [])]) })
   if (!answer.ok) throw new Fault(await whatWentWrong(answer))
   return answer
 }
