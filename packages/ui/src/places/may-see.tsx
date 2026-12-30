@@ -3,6 +3,7 @@ import type { MaySee, NeverLooked } from '@kakite/core/device'
 import { EyeOff, Globe, Landmark, Lock, Plus, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { device } from '../data/this-device.ts'
+import { allowTypingOffers, offersTyping } from '../data/typing-offer.ts'
 import { useNote } from '../frame/note.tsx'
 import { Go } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
@@ -60,7 +61,14 @@ export function MaySeePart() {
 }
 
 /** Each app has its own page for it, so here's only the way there. */
-const InYourApps = () => <Setting name="What’s in the apps you connected" why="Only when you ask me for something there"><Go className="btn plain" to={['apps']}>Open Apps</Go></Setting>
+function InYourApps() {
+  const [offers, setOffers] = useState(offersTyping)
+  return <>
+    <Setting name="What’s in the apps you connected" why="Only when you ask me for something there"><Go className="btn plain" to={['apps']}>Open Apps</Go></Setting>
+    {device().app === 'web' && <SwitchSetting name="Offer to go on by signing" why="Only while you type on Home in this browser. The suggestion never turns on your camera." on={offers}
+      change={on => { allowTypingOffers(on); setOffers(on) }} />}
+  </>
+}
 
 export const One = ({ id = '', name, icon, Icon = id === name ? Globe : undefined, press, says }: { id?: string; name: string; icon?: string; Icon?: LucideIcon | undefined; press: () => void; says: string }) => (
   <li className="item">

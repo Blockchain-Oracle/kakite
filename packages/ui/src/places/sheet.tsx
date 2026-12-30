@@ -6,10 +6,11 @@ import { canGiveWindow, PictureFile } from '../frame/seen.tsx'
 import { useInFront, useShape } from '../frame/shape-context.ts'
 import { usePicture } from '../frame/showing.tsx'
 import { SignsContext } from '../frame/signer.tsx'
+import { SignLabel, useContinueSigning } from './continue-signing.tsx'
 
 export function Sheet() {
-  const { value, change, take } = useDeskDraft()
-  const { start, hold, clear, paper, onPaper } = useDesk()
+  const { value, take } = useDeskDraft()
+  const { clear, paper, onPaper, continuingDraft } = useDesk()
   // The visible answer already registered its id in the shared composer.
   // Continue it until they close the sheet, including after a long pause.
   useInFront(onPaper ? { talks: true, said: () => undefined } : undefined)
@@ -20,6 +21,7 @@ export function Sheet() {
   const picker = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [online, setOnline] = useState(() => navigator.onLine)
+  const writing = useContinueSigning(online && !show && !isLooking)
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
     window.addEventListener('online', update)
@@ -47,7 +49,8 @@ export function Sheet() {
   }, [show])
   const submit = () => {
     const words = value.trim()
-    if (!words) return
+    if (!words || continuingDraft) return
+    writing.stop()
     if (!onPaper) clear()
     const recover = take()
     void keep(words, { typed: true, recover }).catch(recover)
@@ -55,27 +58,33 @@ export function Sheet() {
   const canShare = canGiveWindow()
   const attach = canShare ? 'Add a file or a tab' : 'Add a picture'
   const prompt = onPaper ? 'Sign or type more' : 'Sign or type anything'
-  const sign = online && <button type="button" className="primary" onClick={start}><Hand size={20} aria-hidden />Sign</button>
+  const sign = online && <button ref={writing.button} type="button" className="primary" disabled={continuingDraft}
+    onPointerDown={e => { if (writing.hint) e.preventDefault() }} onClick={writing.begin} onBlur={writing.stop}>
+    <Hand size={20} aria-hidden /><SignLabel hint={writing.hint} />
+  </button>
   return <section className="writing-sheet" aria-label="Ask Kakite">
     <div ref={paper} className="paper-answer" role="status" />
     <form className="sheet-compose" onSubmit={e => { e.preventDefault(); submit() }}>
       {onPaper && sign}
       <textarea className="sheet-input" aria-label={prompt} rows={onPaper ? 1 : 2}
         placeholder={online ? prompt : 'No internet. Type it, and I’ll keep it.'}
-        value={value} onChange={e => { hold(); change(e.target.value) }}
-        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
+        ref={writing.input} value={value} readOnly={continuingDraft} onChange={writing.write} onCompositionStart={writing.stop}
+        onBlur={e => { if (e.relatedTarget !== writing.button.current) writing.stop() }}
+        onKeyDown={e => { if (!continuingDraft && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
       <div className="sheet-actions">
         {!onPaper && sign}
         <div ref={picker} className="pick-source">
-          <button ref={trigger} type="button" aria-expanded={show} aria-label={attach} title={attach} disabled={isLooking}
-            onClick={() => canShare ? open(!show) : file.current?.click()}>{onPaper ? <ImagePlus size={21} aria-hidden /> : attach}</button>
+          <button ref={trigger} type="button" aria-expanded={show} aria-label={attach} title={attach} disabled={isLooking || continuingDraft}
+            onClick={() => canShare ? open(!show) : file.current?.click()}>{onPaper ? <ImagePlus size={21} aria-hidden /> : <>
+              <ImagePlus className="compact-attach" size={21} aria-hidden /><span>{attach}</span>
+            </>}</button>
           {show && <div className="source-list">
             <button type="button" onClick={() => { open(false); file.current?.click() }}><FileImage size={19} aria-hidden />A picture</button>
             <button type="button" onClick={() => { open(false); void giveWindow() }}><PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window</button>
           </div>}
           <PictureFile file={file} giveFile={giveFile} />
         </div>
-        {value.trim() && <button className="primary sheet-send" aria-label="Ask Kakite"><ArrowUp size={20} aria-hidden /></button>}
+        {value.trim() && <button className="primary sheet-send" aria-label="Ask Kakite" disabled={continuingDraft}><ArrowUp size={20} aria-hidden /></button>}
       </div>
     </form>
   </section>

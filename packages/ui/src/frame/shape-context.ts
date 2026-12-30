@@ -9,7 +9,7 @@ import type { Signed } from './signing.tsx'
 /** What the box says here. Where it `finds`, your words look for something. Everywhere else they're kept and written out. */
 export type Ask = { says: string; finds?: boolean; /** Even a wave or a hands-free continuation belongs to this field. */ literal?: boolean; search?: SignFor }
 /** Signing that's for something else, like one word that was read wrong. */
-export type SignFor = { finds?: boolean; command?: (words: string) => boolean; says?: ReactNode; typeInstead?: () => void; got: (words: string) => void }
+export type SignFor = { continuesDraft?: boolean; finds?: boolean; command?: (words: string) => boolean; says?: ReactNode; typeInstead?: () => void; got: (words: string) => void }
 export type Keep = (words: string, how?: { signed?: Signed | undefined; typed?: boolean; /** An example starts its own request. */ example?: true | AppExample; /** It was taken for something else. */ wants?: ToWrite['wants']; /** They said it's no emergency. */ isSafe?: boolean; /** The writing sheet can take this back if saving fails. */ recover?: () => void }) => Promise<void>
 /** What's open in front of them and waits for a yes. "Send", signed or typed, is for this one, and so is "shorter". */
 export type InFront = {

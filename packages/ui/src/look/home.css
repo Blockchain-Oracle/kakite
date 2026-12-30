@@ -57,6 +57,25 @@
 .sheet-actions .primary:hover { background: color-mix(in oklab, var(--btn), var(--wall) 15%) }
 .sheet-actions button:active { transform: scale(.96) }
 .sheet-actions .sheet-send { margin-left: auto; padding: 0 15px }
+.pick-source .compact-attach { display: none }
+@container (max-width: 545px) {
+  .sheet-actions:has(.sheet-send) .compact-attach { display: block }
+  .sheet-actions:has(.sheet-send) .pick-source > button > span { display: none }
+  .sheet-actions:has(.sheet-send) :is(.pick-source > button, .sheet-send) { width: 44px; padding-inline: 0 }
+  .sheet-actions:has(.sheet-send) .pick-source { margin-left: auto }
+  .sheet-actions .sheet-send { margin-left: 0 }
+  .sheet-actions:has(.sheet-send) .pick-source .source-list { left: auto; right: -51px; max-width: calc(100cqw - 32px) }
+}
+@container (max-width: 338px) {
+  .sheet-compose .sheet-actions > .primary:has(.sheet-sign-label) { font-size: 14px; padding-inline: 7px; gap: 4px }
+}
+.sheet-sign-label { display: inline-grid; white-space: nowrap; overflow: hidden }
+.sheet-sign-label > span { grid-area: 1 / 1; width: max-content; justify-self: start }
+.sheet-sign-label > [aria-hidden=true] { visibility: hidden; opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-sign-label { transition: width .46s var(--spring) }
+  .sheet-sign-label > span { transition: opacity .2s, visibility .2s }
+}
 .pick-source { position: relative }
 .source-list { position: absolute; top: calc(100% + 6px); left: 0; width: min(286px, 75cqw); background: var(--card); border-radius: 18px; padding: 7px; box-shadow: 0 1px 2px var(--line), 0 8px 30px var(--shade); z-index: 5 }
 .source-list button { width: 100%; font-size: 16px; justify-content: start; text-align: left; background: none; padding: 8px 12px }
