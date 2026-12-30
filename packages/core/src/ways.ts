@@ -42,6 +42,8 @@ export const Ways = z.strictObject({
   apps: MayDo,
   /** An answer sounds like what they sent before. */
   learns: z.boolean(),
+  /** New people and new lines about them are remembered. Off, what's known stays. */
+  remembers: z.boolean(),
   /** Asked the first time they want one. */
   voice: Voice.nullable(),
   signer: Signer,
@@ -54,7 +56,7 @@ export const Ways = z.strictObject({
   keeps: Keeps,
 })
 export type Ways = z.infer<typeof Ways>
-export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY, learns: true, voice: null, signer: 'two', answers: 'both', slower: false, beside: true, keeps: 'ask' }
+export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY, learns: true, remembers: true, voice: null, signer: 'two', answers: 'both', slower: false, beside: true, keeps: 'ask' }
 /** What somebody changed. A piece that adds a way adds it above. */
 export const SomeWays = Ways.partial()
 export type SomeWays = z.infer<typeof SomeWays>

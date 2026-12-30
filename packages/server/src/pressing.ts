@@ -2,12 +2,9 @@
 import { isBox, isSecret, riskier, riskOf, RISKS, SEARCHES, type Next, type Text, type ToPress } from '@kakite/core/pressing'
 import type { Sees } from '@kakite/core/seeing'
 import { bareName } from '@kakite/core/things'
-import { and, desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
-import { HERE } from './cards.ts'
-import { db } from './db/index.ts'
-import { cards } from './db/schema.ts'
 import { giveBack, take, type Asker } from './limits.ts'
+import { meantIn } from './memory.ts'
 import { ask, atMost } from './openai.ts'
 import { described, quoted } from './seeing.ts'
 import { textsOf } from './writing.ts'
@@ -98,16 +95,8 @@ function areTwo(name: string, sees: Sees) {
   return those.some((left, i) => those.some((other, k) => k > i && (left === undefined || other === undefined || Math.abs(left - other) < SAME_COLUMN)))
 }
 
-const LOOKS_BACK = 40
-/** Which one was meant by "Dad" the last time it really went to somebody there. It's on the cards already, so it goes when they go. */
-export async function meantBefore(owner: string, app: string, find: string[] = []) {
-  if (!find.length) return []
-  const before = await db().select({ to: cards.to, place: cards.place }).from(cards).where(and(eq(cards.owner, owner), eq(cards.way, HERE), eq(cards.app, app), eq(cards.stands, 'sent'))).orderBy(desc(cards.stoodAt)).limit(LOOKS_BACK)
-  return find.flatMap((name) => { const last = before.find(({ place }) => Array.isArray(place.asked) && place.asked.length === 1 && bareName(String(place.asked[0])) === bareName(name))?.to[0]?.name; return last && bareName(last) !== bareName(name) ? [{ name, was: last }] : [] })
-}
-
 export async function nextPress(who: Asker, asked: ToPress): Promise<Next> {
-  const [{ hide, hideIn }, meant] = await Promise.all([textsOf(who.id), meantBefore(who.id, asked.app, asked.task.find)]), { task, app, before, isIn } = asked, sees = hideIn(asked.sees)
+  const [{ hide, hideIn }, meant] = await Promise.all([textsOf(who.id), meantIn(who.id, asked.app, asked.task.find ?? [])]), { task, app, before, isIn } = asked, sees = hideIn(asked.sees)
   const texts = textsIn(task), isThere = (text: Text) => !isFind(text) && isIn.includes(text.writes)
   const words = [
     `The goal: ${hide(task.goal)}\n`,

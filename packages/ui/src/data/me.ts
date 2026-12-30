@@ -9,6 +9,7 @@ import { ask, needsInternet } from './ask.ts'
 import { COPY, forget, tellTabs } from './device.ts'
 import { filmsHere, heldFilms } from './films.ts'
 import { theLast } from './last.ts'
+import { forgetOften } from './often.ts'
 import { forgetComputer } from './phone.ts'
 import { forgetCamera } from './signing.ts'
 import { drafts } from './talk-drafts.ts'
@@ -160,6 +161,7 @@ export async function forgetHere(client: QueryClient) {
 function takesLeave() {
   gone()
   theLast.forget()
+  forgetOften()
   forgetCamera()
   forgetComputer()
 }

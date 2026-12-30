@@ -106,6 +106,9 @@ export const things = pgTable('things', {
   marks: uuid('marks').array().notNull().default(sql`'{}'::uuid[]`),
 }, (t) => [uniqueIndex('things_owner_n').on(t.owner, t.n)])
 
+/** What they made Kakite forget about their people, so it isn't learned from the same place again. Made with our key: nobody can read out of it who or what that was. `memory.ts` */
+export const unlearned = pgTable('unlearned', { owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }), mark: text('mark').notNull(), at: now('at') }, (t) => [primaryKey({ columns: [t.owner, t.mark] })])
+
 /** What waits for a yes, and what became of it. This row is also what sends it: there's no other list, so nothing can be sent from two places. */
 export const cards = pgTable('cards', {
   id: uuid('id').primaryKey(),
@@ -150,7 +153,7 @@ export const jobs = pgTable('jobs', {
   stands: text('stands').$type<JobStands>().notNull().default('going'),
   steps: jsonb('steps').$type<Step[]>().notNull().default([]),
   /** What a device shows beside the steps: its question, its answer, links, the app it needs. */
-  shows: jsonb('shows').$type<Pick<Job, 'question' | 'says' | 'links' | 'looked' | 'isUnchecked' | 'opensFrom' | 'part' | 'rows' | 'others' | 'next' | 'needs' | 'wants' | 'again' | 'movedTo'>>().notNull().default({}),
+  shows: jsonb('shows').$type<Pick<Job, 'question' | 'says' | 'links' | 'looked' | 'remembered' | 'isUnchecked' | 'opensFrom' | 'part' | 'rows' | 'others' | 'next' | 'needs' | 'wants' | 'again' | 'movedTo'>>().notNull().default({}),
   /** Everything they said to it and what it answered, once that's more than one thing. The last one is what it's at now, and its answer is in `shows`. Stays until they delete it. */
   talked: jsonb('talked').$type<Exchange[]>().notNull().default([]),
   /** The whole conversation with the brain, and what it read on the way. Private, and gone after a day. */
@@ -164,7 +167,7 @@ export const jobs = pgTable('jobs', {
   /** The steps that are being taken back right now. */
   undoing: text('undoing').array().notNull().default(sql`'{}'::text[]`),
   /** Where it was asked: which device, what that can do, and the time there. */
-  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: number; /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string; /** The last thing they said to it, by its own name. */ said?: string; /** The note it began as. That one was counted already. */ note?: string; /** Since when it holds what it read, once older things went out of it. */ heardSince?: string; /** What they gave along when they asked, for where an answer is from. */ saw?: string[]; /** So many steps there were when they said the newest thing, and so much it had heard. */ began?: { steps: number; heard: number }; /** How much of the answer before it they'd seen signed. */ seen?: number }>().notNull(),
+  from: jsonb('from').$type<{ device: string; can: string[]; zone: string; known: string[]; /** How things work on the computer they asked from. */ here?: string[]; /** What was in front of them when they asked. */ about?: string; /** Signed, and read only once. */ signed?: number; /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string; /** The last thing they said to it, by its own name. */ said?: string; /** The note it began as. That one was counted already. */ note?: string; /** They don't want this one kept. Nothing is learned from it, and it goes once it's over. */ unkept?: true; /** Since when it holds what it read, once older things went out of it. */ heardSince?: string; /** What they gave along when they asked, for where an answer is from. */ saw?: string[]; /** So many steps there were when they said the newest thing, and so much it had heard. */ began?: { steps: number; heard: number }; /** How much of the answer before it they'd seen signed. */ seen?: number }>().notNull(),
   /** It has read something private, or something that others wrote. From then on whatever others will see needs a yes, always, and nothing is looked up or opened at an address that was made up. */
   readOthers: boolean('read_others').notNull().default(false),
   /** What it read is gone. It only knows what they see themselves. */

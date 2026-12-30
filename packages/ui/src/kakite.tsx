@@ -16,6 +16,7 @@ import { EnterAround } from './frame/enter.tsx'
 import { Hears } from './frame/hears.tsx'
 import { NeedsYou } from './frame/needs-you.tsx'
 import { NoteAround } from './frame/note.tsx'
+import { useSaysWhoThatWas, useTellsLine } from './frame/remembered.tsx'
 import { Places } from './frame/places.tsx'
 import { ShapeAround } from './frame/shape.tsx'
 import { SmallWindow } from './frame/small-window.tsx'
@@ -57,6 +58,7 @@ function Here() {
   const { Page, title } = PLACES[place]
   useKeepUpToDate()
   useDoesHere()
+  useSaysWhoThatWas(useTellsLine())
   useKeepPhone()
   useConnectedBack()
   useFindsLost()

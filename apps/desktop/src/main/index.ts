@@ -8,6 +8,7 @@ import { doHere, ITS_NAME } from './does.ts'
 import { fileBecame, fileIsTheirs, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
 import { keep, kept } from './kept.ts'
+import { allHere, forgetHere, toldHere } from './known-here.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawing, showDrawing, signedAt, stopLooking, typesNow, wipe } from './look.ts'
 import { addNever, never, setSees } from './never.ts'
@@ -96,7 +97,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
     return 'out'
   },
   share: (words) => new Promise((closed) => { const window = kakiteWindow(); new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() }) }),
-  async forget() { forgetCalls(); forgetPlays(); await forgetAll() },
+  async forget() { forgetCalls(); forgetPlays(); forgetHere(); await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
   now(is) { now = is; if (is === 'signing') isHere(); setShown(isSeen()); if (is === 'away') stopLooking(); settle() },
@@ -143,6 +144,9 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   showDrawing: () => { showDrawing() },
   lookAnyway: (how) => { lookAnyway(how) },
   sees: () => kept().sees,
+  knownHere: allHere,
+  toldHere,
+  forgetHere(name) { forgetHere(name); return allHere() },
   setSees(change) { setSees(change); return kept().sees },
   async addNever() { const window = kakiteWindow(); if (window) await addNever(window); return kept().sees },
   touch: (on) => { isOnKakite = on; setTouch(on) },

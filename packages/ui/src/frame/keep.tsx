@@ -235,7 +235,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const saving = save(note), begins = (first: Promise<unknown>) => make({
       client, save, note, signed: note.words, how: { ...(typed && { tidy: 'nothing' as const }), ...(wants && { wants }), ...(!wants && !there && job.doing), ...there?.how,
         ...(selected && { selected: { words: selected.words, canChange: false }, ...(before?.of === selected.words && before.at === about.here && { answered: { asked: before.asked, said: before.said } }) }),
-      }, first, isWanted, card, begin: job.begin, as,
+      }, first, isWanted, card, front: job.front, typed: Boolean(typed), begin: job.begin, as,
       ...(wants !== 'words' && { look: async () => there?.sees ?? { unseen: 'picture' as const } }), isAboutScreen: Boolean(there),
     })
     const changeCard = async (to: string) => {
@@ -280,7 +280,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
         kept(personNow(client), again)
       }) }, leave = () => { void wishOver(client, note.id); close() }
       // A text they saved is on this device. That works without internet too.
-      if (fault.code !== 'sign-in-first' && (await making).written?.is === 'saved') return kept()
+      if (fault.code !== 'sign-in-first' && await making.then(({ told, written }) => told || written?.is === 'saved')) return kept()
       // What was selected or shown to it is only here for as long as this page is.
       if (fault.code !== 'sign-in-first' && !there && !selected && !wants) void wish(client, { id: note.id, words: note.words, at: note.madeAt, ...(typed && { typed }), owner: ownerOf(personNow(client)) })
       show(there && fault.code !== 'sign-in-first' ? <Seen made={{ note, why: fault.code }} asked={words} keep={keep} done={() => say(null)} /> : fault.code === 'sign-in-first' ? <Reply small={words}><Own>{fault.says}</Own></Reply> : <UntilSent note={note} why={fault.code} goOn={goOn} late={() => show(<SentLate note={note} goOn={goOn} done={leave} />)} done={leave} />)

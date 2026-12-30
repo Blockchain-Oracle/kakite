@@ -5,6 +5,7 @@ import { db } from './db/index.ts'
 import { forgetThrownAway, forgetWhatStoodThere } from './cards.ts'
 import { forgetWhatWasRead } from './doing.ts'
 import { forgetFiles } from './files.ts'
+import { dropUnkept } from './jobs.ts'
 import { forgetShared } from './shared.ts'
 import { forgetTalkLinks } from './talk-link.ts'
 import { asks, broke, codes, deleted, goneSince, joined, limits, people, sessions, used } from './db/schema.ts'
@@ -20,6 +21,7 @@ export async function tidyUp(now = new Date()) {
   await db().delete(sessions).where(lt(sessions.expiresAt, now))
   await db().delete(codes).where(lt(codes.expiresAt, now))
   await db().delete(asks).where(lt(asks.lastRequest, now.getTime() - HOUR_MS))
+  await dropUnkept()
   await forgetWhatWasRead()
   await forgetWhatStoodThere()
   await forgetThrownAway()

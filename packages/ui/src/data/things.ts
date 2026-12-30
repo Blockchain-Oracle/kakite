@@ -71,7 +71,8 @@ export function useThings() {
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
 
-  return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), jobOf: jobOf(kept.data), apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
+  const all = laidOver(kept.data, waits), remembered = all.filter(isOfMemory)
+  return { things: all.filter((one) => !isOfMemory(one)), /** Their people, and lines about them. They never stand between the notes. `memory.ts` */ remembered, cards: cardsIn(kept.data), jobs: jobsIn(kept.data), jobOf: jobOf(kept.data), apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending), fault: kept.error && !kept.data ? asFault(kept.error) : undefined }
 }
 
 const cardsIn = (kept: Kept | undefined) => Object.values(kept?.cards ?? {}).filter(({ stands }) => stands !== 'gone').toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
@@ -117,6 +118,7 @@ export async function toCardsOf(client: QueryClient, person: string, asked: ToCa
   }
 }
 
+const isOfMemory = ({ kind }: Mine) => kind === 'person' || kind === 'fact'
 /** Newest first. */
 function laidOver(kept: Kept | undefined, waits: Waiting[]) {
   const all = new Map<string, Mine>()
@@ -134,8 +136,8 @@ export const isKind = <K extends Kind>(kind: K) => (thing: Mine): thing is Of<K>
 export const asChange = ({ id, saw, kind, words, body, madeAt }: Mine): Change => ({ id, saw: saw.slice(0, -1), mark: saw.at(-1)!, kind, words, body, madeAt, gone: false })
 /** Only one kind of them: the notes, the names, the saved texts. */
 export function useKind<K extends Kind>(kind: K) {
-  const { things, ...rest } = useThings()
-  return { things: things.filter(isKind(kind)), ...rest }
+  const { things, remembered, ...rest } = useThings()
+  return { things: [...things, ...remembered].filter(isKind(kind)), ...rest }
 }
 /** The same, asked once and not from the screen. */
 export async function thingsNow(client: QueryClient) {

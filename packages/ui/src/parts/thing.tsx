@@ -1,4 +1,4 @@
-import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, MessageSquareText, Send, Signature, StickyNote, Timer, Undo2, Users, Zap } from 'lucide-react'
+import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, Lightbulb, MessageSquareText, Send, Signature, StickyNote, Timer, Undo2, UserRound, Users, Zap } from 'lucide-react'
 import { didOf, failedIn, type Job } from '@kakite/core/jobs'
 import { FAULTS } from '@kakite/core/faults'
 import { beganWith, longIn } from '@kakite/core/talk/kept'
@@ -81,7 +81,7 @@ export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }
   )
 }
 
-const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather, timer: Timer, trick: Zap, talk: Users, phrase: MessageSquareText }
+const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather, timer: Timer, trick: Zap, talk: Users, phrase: MessageSquareText, person: UserRound, fact: Lightbulb }
 /** Anything of theirs, only to look at: a note, a text or a way of writing by its name, or a name they gave me. */
 export function AnyLine({ thing: { kind, words, body, madeAt } }: { thing: Mine }) {
   const Mark = MARKS[kind], { name } = body as Partial<Body<'text'>>

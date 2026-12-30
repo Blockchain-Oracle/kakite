@@ -31,7 +31,7 @@ export type Never = { apps: string[]; sites: string[]; siteWords: string[]; wind
 /** Remembers it too: words only go back to where this was. `never` once they've let Kakite write for them, with the places it doesn't look at. */
 export const whereTheyAre = (never: Never | null) => call<{ app?: number; name?: string; cursor: Cursor; selected?: Selected }>('where', never)
 /** The words of the window they were in, with their places. `leftOut` when it's one of those, and then nothing was read. */
-export type Seen = { /** Which look it was. A piece's number only means something in its own list. */ list: number; leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] } }
+export type Seen = { /** Which look it was. A piece's number only means something in its own list. */ list: number; leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] }; /** In a browser: where the page is from. */ site?: string }
 export const lookAt = (asked: { never: Never; mouse: [number, number] | null; ring: Box | null; /** With what's in the menu at the top. */ menus?: boolean }) => call<Seen>('look', asked)
 /** Where these are now, on the screen. */
 export const placesOf = (spots: { piece: number; words?: string; /** Nothing when they've looked again since. */ list?: number }[]) => call<(Box | null)[]>('places', spots)

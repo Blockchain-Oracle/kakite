@@ -11,7 +11,7 @@ import { db } from '../src/db/index.ts'
 import { cards, jobs, people } from '../src/db/schema.ts'
 import { askAfterStopped, forgetWhatWasRead, workDue } from '../src/doing.ts'
 import { jobsOf } from '../src/jobs.ts'
-import { meantBefore } from '../src/pressing.ts'
+import { meantIn } from '../src/memory.ts'
 import { thingsOf } from '../src/things.ts'
 import { call, haveThem, pretend, says } from './pretend.ts'
 import { person } from './setup.ts'
@@ -161,9 +161,10 @@ test('one press is left in an app of theirs: a card for exactly that, and after 
   assert.deepEqual([card!.way, card!.stands, card!.app, card!.to, card!.words, card!.more, card!.place], ['here', 'waiting', 'Chats', [{ name: 'Papa (home)' }], 'I’m late', [{ name: 'Button', is: 'Send' }], { device: 'here', holds: holds.id, asked: find }])
   assert.match(JSON.stringify(heard.at(-1)!.input), /has NOT happened/)
   // Once it went there, "Dad" is that one. Not for somebody else, and not in another app.
-  assert.deepEqual(await meantBefore(owner, 'Chats', find), [])
-  await db().update(cards).set({ stands: 'sent' }).where(eq(cards.id, card!.id))
-  assert.deepEqual([await meantBefore(owner, 'Chats', ['dad']), await meantBefore(owner, 'Mail', find), await meantBefore((await person()).id, 'Chats', find)], [[{ name: 'dad', was: 'Papa (home)' }], [], []])
+  assert.deepEqual(await meantIn(owner, 'Chats', find), [])
+  await db().update(cards).set({ stands: 'sending', tries: 1, place: { ...card!.place, began: 1 } }).where(eq(cards.id, card!.id))
+  await cardsOf(owner).do({ do: 'ended', id: card!.id, device: 'here', how: { is: 'there' } })
+  assert.deepEqual([await meantIn(owner, 'Chats', ['dad']), await meantIn(owner, 'Mail', find), await meantIn((await person()).id, 'Chats', find)], [[{ name: 'dad', was: 'Papa (home)' }], [], []])
   // The card only says "Send" when that's what the button is called.
   const [calls] = await db().select().from(cards).where(eq(cards.id, card!.id))
   assert.equal(calls!.does, 'Send')

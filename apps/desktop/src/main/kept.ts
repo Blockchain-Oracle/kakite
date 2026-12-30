@@ -2,6 +2,7 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CallWays, Key, PlayWays } from '@kakite/core/device'
+import type { KnownHere } from '@kakite/core/known-here'
 import { app } from 'electron'
 import { USUAL_SEES, type Sees } from './never.ts'
 
@@ -33,6 +34,8 @@ type Kept = {
   usedBefore?: string | undefined
   /** The browser they named the last time, for when more than one is open. */
   browser?: string | undefined
+  /** How things work here: where somebody is signed in, and in which browser. */
+  knownHere?: KnownHere[] | undefined
   /** Where the files lie that they opened from Kakite, and what was in them. The second time it's the same one, with what they changed in it. `ino` and `born` are how the Mac itself tells one file from another of the same name. */
   files?: Record<string, { path: string; was: string; ino?: number; born?: number }> | undefined
 }

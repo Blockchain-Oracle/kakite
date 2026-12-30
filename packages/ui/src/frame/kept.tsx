@@ -28,6 +28,7 @@ import { AsksGap } from './gaps.tsx'
 import { JobIn } from './job.tsx'
 import { useNote } from './note.tsx'
 import { isAboutPicture, Seen } from './seen.tsx'
+import { Told, useTellsLine } from './remembered.tsx'
 import { TimerIn } from './timers.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from './send-out.tsx'
 import { useSaysHow, type Keep } from './shape-context.ts'
@@ -45,7 +46,7 @@ type Props = { note: Change; /** They said "as a voice message". */ asVoice?: bo
 export function Kept(props: Props) {
   const { note, typed, making, signed, person, hadPicture, enter, keep, done } = props
   const [made, setMade] = useState<Made>()
-  const settled = useEffectEvent((what: Made) => setMade(what))
+  const tellsLine = useTellsLine(), settled = useEffectEvent((what: Made) => { setMade(what); if (what.learned) tellsLine(what.learned) })
   useEffect(() => { void making.then(settled) }, [making])
 
   // Signed in meanwhile, and there's nothing to say about it any more.
@@ -55,7 +56,7 @@ export function Kept(props: Props) {
   return (
     <>
       {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
-      {made && (made.job ? <JobIn id={made.job} done={done} /> : made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.note.kind === 'phrase' ? <KeptPhrase made={made} signed={note.words} done={done} /> : made.notBegun ? <NotBegun why={made.why!} as={made.notBegun} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
+      {made && (made.told ? <Told told={made.told} words={note.words} gone={made.gone} done={done} /> : made.job ? <JobIn id={made.job} done={done} /> : made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.note.kind === 'phrase' ? <KeptPhrase made={made} signed={note.words} done={done} /> : made.notBegun ? <NotBegun why={made.why!} as={made.notBegun} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
       {made && asks && <WhichHand done={() => setAsks(false)} />}
       {isGuest && made && !asks && (isAbout ? left <= 1 : left > 0) && (
         <div className="reply after">

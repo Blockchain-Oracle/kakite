@@ -4,7 +4,7 @@ import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Language } from './languages.ts'
 import { KeptTalk } from './talk/kept.ts'
-import { MOST_HOW } from './ways.ts'
+import { MOST_HOW, Tone } from './ways.ts'
 import type { App } from './apps.ts'
 import type { Card } from './cards.ts'
 import type { MadeFile } from './files.ts'
@@ -21,6 +21,35 @@ const shortText = z.string().trim().max(MOST_NAME).refine((words) => !words.incl
 export const MOST_PHRASE = 300
 /** How many ways of misreading one name are remembered. */
 export const MOST_READ = 8
+/** One sentence that Kakite remembers, and the words of theirs that it's from. */
+export const MOST_FACT = 300
+/** Dad has an email address and is on WhatsApp too. */
+export const MOST_PLACES = 6
+const MOST_ADDRESS = 320
+
+/** Where they write to somebody. `times`: how often it really went there. */
+const Place = z.strictObject({
+  app: shortText.min(1),
+  /** The app's own short name, for its picture. */
+  key: shortText.min(1).optional(),
+  account: shortText.min(1).optional(),
+  address: z.string().trim().min(1).max(MOST_ADDRESS).optional(),
+  /** What the chat is called there, when there's no address to see. */
+  called: shortText.min(1).optional(),
+  times: z.int().nonnegative(),
+  last: z.iso.datetime(),
+})
+export type Place = z.infer<typeof Place>
+/** Every line can say how it's known. `sent`: something really went to them. `often`: they asked for the same three times. */
+const From = z.strictObject({
+  at: z.iso.datetime(),
+  by: z.enum(['signed', 'typed', 'sent', 'often']),
+  said: plainText.max(MOST_FACT).optional(),
+  /** The letter or the request it came with, so it's said right there and nowhere else. */
+  card: z.uuid().optional(),
+  job: z.uuid().optional(),
+})
+export type From = z.infer<typeof From>
 
 const BODIES = {
   /** Something they signed or typed to keep. `signed` is what they first said, when it was tidied or written out. */
@@ -50,12 +79,39 @@ const BODIES = {
   talk: KeptTalk,
   /** What they say often when they're out. `starter`: one that was there from the start, and what became of it. With no words it's thrown out. */
   phrase: z.strictObject({ starter: z.enum(['face', 'write']).optional() }),
+  /** Somebody of theirs. The words are what they call them: "Dad", "Your landlord", "Kemi Bello". `memory.ts` */
+  person: z.strictObject({
+    /** What everybody else calls them, when that's something else. */
+    name: shortText.min(1).optional(),
+    /** The one they use now comes first. */
+    at: z.array(Place).max(MOST_PLACES).optional(),
+    how: Tone.optional(),
+    /** Never brought up, unless they name them. */
+    quiet: z.literal(true).optional(),
+    /** How this one was before it was learned anew, for as long as that can be taken back. */
+    was: z.strictObject({ words: shortText.min(1), name: shortText.min(1).optional(), at: z.array(Place).max(MOST_PLACES).optional() }).optional(),
+    from: From,
+  }),
+  /** A plain sentence that stays true: "You can't eat nuts." */
+  fact: z.strictObject({
+    /** Somebody else, by what they call them. Without it, it's about themselves. */
+    about: shortText.min(1).optional(),
+    /** How they like it: "You like short messages." */
+    isHow: z.literal(true).optional(),
+    /** A newer one about the same takes its place. */
+    topic: shortText.min(1).optional(),
+    until: z.iso.datetime().optional(),
+    quiet: z.literal(true).optional(),
+    /** Their health, for example. It never stands where somebody beside them would see it by chance. */
+    close: z.literal(true).optional(),
+    from: From,
+  }),
 } as const
 
 /** "Talk with" two long names "and 4 more". */
 const MOST_IN_A_TITLE = 300
 /** Names and ways of writing go along with everything they sign, so those can't be long. */
-const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW, timer: MOST_NAME, trick: MOST_HOW, talk: MOST_IN_A_TITLE, phrase: MOST_PHRASE }
+const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW, timer: MOST_NAME, trick: MOST_HOW, talk: MOST_IN_A_TITLE, phrase: MOST_PHRASE, person: MOST_NAME, fact: MOST_FACT }
 
 /** How a name is compared: "My address!" and "my address" are the same one. */
 export const bareName = (name: string) => name.toLowerCase().replaceAll(/[^\p{L}\p{N} ]/gu, '').replaceAll(/\s+/g, ' ').trim()

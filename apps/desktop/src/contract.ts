@@ -3,6 +3,7 @@ import type { Ability, Did } from '@kakite/core/abilities'
 import type { CallWays, InHand, ItsNow, Key, KeyNow, MaySee, NamedKey, OurMicrophone, PlayWays, Pressed, PutIn } from '@kakite/core/device'
 import type { Pass } from '@kakite/core/hand-over'
 import type { MacHeard } from '@kakite/core/hearing/mac'
+import type { KnownHere } from '@kakite/core/known-here'
 import type { Presses } from '@kakite/core/pressing'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
@@ -175,6 +176,10 @@ export type Asked = {
   /** What it just didn't look at isn't a bank after all, or they want it anyway. */
   lookAnyway: (how: 'once' | 'always') => void
   sees: () => MaySee
+  /** How things work on this Mac, and what of it goes along with something they ask. */
+  knownHere: () => KnownHere[]
+  toldHere: () => string[]
+  forgetHere: (name?: string) => KnownHere[]
   setSees: (change: Partial<MaySee>) => MaySee
   addNever: () => MaySee
   /** Pushed along the top edge, this far from where it was when they took it. `let go`: it stays there from now on. */

@@ -58,19 +58,19 @@ export async function look(how: LooksHow, isWanted: () => boolean): Promise<Sees
 }
 
 /** The window in front, to do something in it. They asked for that, so it isn't asked again whether it may look. */
-export async function lookToPress({ menus, never: where }: { menus: boolean; never: ReturnType<typeof never> }, isWanted: () => boolean): Promise<{ list: number; sees: Extract<Sees, { pieces: unknown }> } | Unseen> {
+export async function lookToPress({ menus, never: where }: { menus: boolean; never: ReturnType<typeof never> }, isWanted: () => boolean): Promise<{ list: number; sees: Extract<Sees, { pieces: unknown }>; site?: string } | Unseen> {
   if (kept().sees.when === 'never') return { unseen: 'never' }
   if (!kept().types || !(await mayType(process.pid))) return { unseen: 'notAllowed' }
-  let list = 0
-  const seen = await read({ mouse: null, ring: null, menus, never: where }, isWanted, (its) => { list = its })
-  return 'unseen' in seen ? seen : seen.pieces.length ? { list, sees: seen } : { unseen: 'nothing' }
+  let list = 0, site: string | undefined
+  const seen = await read({ mouse: null, ring: null, menus, never: where }, isWanted, (its, from) => { list = its; site = from })
+  return 'unseen' in seen ? seen : seen.pieces.length ? { list, sees: seen, ...(site && { site }) } : { unseen: 'nothing' }
 }
 
-async function read(asked: { mouse: [number, number] | null; ring: Box | null; menus?: boolean; never: ReturnType<typeof never> }, isWanted: () => boolean, whichList?: (list: number) => void): Promise<Extract<Sees, { pieces: unknown }> | Unseen> {
-  const { list, leftOut, frame, title, pieces, isCut, points } = await lookAt(asked)
+async function read(asked: { mouse: [number, number] | null; ring: Box | null; menus?: boolean; never: ReturnType<typeof never> }, isWanted: () => boolean, whichList?: (list: number, site?: string) => void): Promise<Extract<Sees, { pieces: unknown }> | Unseen> {
+  const { list, leftOut, frame, title, pieces, isCut, points, site } = await lookAt(asked)
   // They closed Kakite, or asked something else, while it was still looking.
   if (!isWanted()) return CLOSED
-  whichList?.(list)
+  whichList?.(list, site)
   if (leftOut) return notThere(leftOut)
   if (!frame) return { unseen: 'picture' }
   looking(frame)

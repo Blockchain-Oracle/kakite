@@ -8,6 +8,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { v7 as newId } from 'uuid'
 import { db, type Tx } from './db/index.ts'
 import { cards, people } from './db/schema.ts'
+import { learnFrom } from './memory.ts'
 import { hold, tellDevices } from './turn.ts'
 import { SaidNo, WAYS_OUT, type Leaving, type Ways } from './ways-out.ts'
 
@@ -51,6 +52,10 @@ type Turn = { of: (id: string) => Promise<Row>; write: (id: string, to: Partial<
 
 const one = ([row]: Row[]) => { if (!row) throw new Fault('not-yours'); return row }
 
+/** Who that was is remembered in the same step. Whatever goes wrong there, that it went is still true, and is still saved. */
+async function learns(tx: Tx, person: string, row: Row, next: () => number) {
+  await tx.transaction((inside) => learnFrom(inside, person, row, next)).catch((error) => console.error('couldn’t remember who that was', error?.code))
+}
 /** Holds this person's row until all of it is saved, or none of it. */
 async function inTurn<T>(whose: string, work: (turn: Turn) => Promise<T>): Promise<T> {
   return db().transaction(async (tx: Tx) => {
@@ -59,7 +64,7 @@ async function inTurn<T>(whose: string, work: (turn: Turn) => Promise<T>): Promi
     const done = await work({
       next: () => (n += 1),
       of: async (id) => one(await tx.select().from(cards).where(and(eq(cards.id, id), eq(cards.owner, person)))),
-      write: async (id, to) => one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }), ...(to.stands === 'sent' && { answers: [] }), ...((to.stands === 'sent' || to.stands === 'left') && { more: onlyTheirs }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()),
+      write: async (id, to) => { const row = one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }), ...(to.stands === 'sent' && { answers: [] }), ...((to.stands === 'sent' || to.stands === 'left') && { more: onlyTheirs }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()); if (to.stands === 'sent') await learns(tx, person, row, () => (n += 1)); return row },
       add: async (row) => one(await tx.insert(cards).values({ ...row, owner: person }).returning()),
     })
     if (n > before) {

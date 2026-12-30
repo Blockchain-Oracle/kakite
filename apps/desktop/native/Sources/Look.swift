@@ -115,6 +115,8 @@ struct Look: Encodable {
   var pieces: [Piece] = []
   var isCut = false
   var points: Points?
+  /// In a browser: where the page they're on is from. Never its whole address.
+  var site: String?
 }
 
 private let questions = [kAXRoleAttribute, kAXSubroleAttribute, kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute, kAXSelectedAttribute]
@@ -190,6 +192,8 @@ private final class Looker {
   /// A page that didn't say where it's from.
   private(set) var isUnsure = false
   private(set) var hasPage = false
+  /// Of the first big page: that's the one they know they're on.
+  private(set) var site: String?
   private let never: Never, until: Date, window: CGRect
   private var asked = 0, letters = 0, pieces = 0, blocks = 0
 
@@ -240,6 +244,7 @@ private final class Looker {
       let isBig = it.frame.map { $0.width * $0.height > window.width * window.height * bigHole } ?? true, its = address(of: element)
       if let why = leftOut(site: its?.host(), by: never) { if isBig { leftOutSite = why }; return }
       if its == nil, isBig { isUnsure = true }
+      if isBig, site == nil { site = its?.host() }
     }
     if it.role == page { if it.inside.isEmpty { hasHole = true } else { hasPage = true } }
     let hasSize = it.frame.map { $0.width > 0 && $0.height > 0 } ?? false
@@ -383,7 +388,9 @@ func look(_ asked: LookAt) -> Look {
       // Nobody can say if it's a page that's left out. So nothing of it goes anywhere, unless they show it themselves.
       if isUnsure { return Look(list: seenList) }
       seen = found + (asked.menus == true ? menus(of: held.app, onlyShort: isBrowser) : [])
-      return said(seen, in: its, called: textOf(window, kAXTitleAttribute) ?? held.title, isCut: looker.isCut, asked)
+      var look = said(seen, in: its, called: textOf(window, kAXTitleAttribute) ?? held.title, isCut: looker.isCut, asked)
+      if isBrowser { look.site = looker.site }
+      return look
     }
   }
 }
