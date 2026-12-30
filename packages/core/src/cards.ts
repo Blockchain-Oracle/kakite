@@ -34,6 +34,8 @@ export type Card = {
   /** This change's place in its owner's own count, the same one that their notes have. */
   n: number
   group?: string
+  /** Same confirmed recipient, app and original sign-in. Only for folding saved messages on this owner's devices. */
+  correspondence?: string
   /** What the yes does, as the button says it: "Send". */
   does: string
   app?: string

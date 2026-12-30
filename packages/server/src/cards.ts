@@ -6,6 +6,7 @@ import { gapsIn, isOld, LEAVES_AFTER_MS, UNDROP_WITHIN_MS, type AnAnswer, type C
 import { and, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { v7 as newId } from 'uuid'
+import { z } from 'zod'
 import { db, type Tx } from './db/index.ts'
 import { cards, people } from './db/schema.ts'
 import { hold, tellDevices } from './turn.ts'
@@ -36,9 +37,25 @@ const WAITS: Stands[] = ['waiting', 'not-sent']
 /** What they changed in one of the answers stays in it, so it's still there after looking at another one. */
 const withThis = ({ answers, words: was }: Row, words: string) => (answers.some((one) => one.words === words) ? answers : answers.map((one) => (one.words === was ? { ...one, words } : one)))
 
+// An app connection can be reused after a different account signs in.
+// Scope by the sign-in on the original receipt. Keep its private fields here.
+const mailbox = z.email()
+function correspondenceOf({ owner, way, stands, does, to, place, app }: Row) {
+  if (way !== 'app' || stands !== 'sent' || does !== 'Send' || to.length !== 1) return
+  const [reader] = to
+  if (!reader || reader.found) return
+  const address = mailbox.safeParse(reader.address ?? reader.name)
+  const { at, as, logo = app } = place
+  if (!address.success || typeof at !== 'string' || !at || typeof logo !== 'string' || !logo) return
+  if (!as || typeof as !== 'object' || !('at' in as) || typeof as.at !== 'string' || !as.at) return
+  return createHash('sha256').update(JSON.stringify([owner, logo, at, as.at, address.data])).digest('base64url')
+}
+
 export function asCard(row: Row, now = Date.now()): Card {
   const { id, n, group, does, app, account, to, about, more, words, place, print, draft, stands, leavesAt, why, link, madeAt, changedAt, stoodAt } = row
+  const correspondence = correspondenceOf(row)
   return {
+    ...(correspondence && { correspondence }),
     id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
     ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: Number(place.signed ?? 1) }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
     ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),

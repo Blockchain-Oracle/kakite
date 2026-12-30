@@ -14,7 +14,7 @@ import { device } from './this-device.ts'
 import { isFor, waiting, type Waiting } from './waiting.ts'
 
 /** What the server has, up to change number `n`. */
-type Kept = { n: number; things: Record<string, Thing>; /** A copy from before there were any has none. */ cards?: Record<string, MyCard>; jobs?: Record<string, Job>; apps?: Record<string, App>; files?: Record<string, MadeFile> }
+type Kept = { n: number; withCorrespondence?: boolean; things: Record<string, Thing>; /** A copy from before there were any has none. */ cards?: Record<string, MyCard>; jobs?: Record<string, Job>; apps?: Record<string, App>; files?: Record<string, MadeFile> }
 /** `until`: when it leaves. `since`: when it was let out. Both by this device's own clock, because no two agree. */
 export type MyCard = Card & { until?: number; since?: number }
 /** `saw` is every change to it that's on the screen: a change made from here says so. */
@@ -37,19 +37,23 @@ function together(kept: Kept | undefined, { things = [], cards = [], jobs = [], 
   for (const job of jobs) if (job.n >= (asked[job.id]?.n ?? 0)) asked[job.id] = job
   for (const app of apps) if (app.n >= (theirApps[app.id]?.n ?? 0)) theirApps[app.id] = app
   for (const file of files) if (file.n >= (made[file.id]?.n ?? 0)) made[file.id] = file
-  return { n, things: all, cards: theirs, jobs: asked, apps: theirApps, files: made }
+  return { n, withCorrespondence: kept?.withCorrespondence, things: all, cards: theirs, jobs: asked, apps: theirApps, files: made }
 }
 /** An answer of our server that already says how something stands now. */
 export const putNews = (client: QueryClient, person: string, news: Partial<Pick<News, 'cards' | 'jobs' | 'apps' | 'files'>>) => client.setQueryData<Kept>(keyOf(person), (kept) => together(kept, news))
 
 async function catchUp(client: QueryClient, person: string): Promise<Kept> {
-  const news = await ask<News>(`/api/things?after=${client.getQueryData<Kept>(keyOf(person))?.n ?? 0}`).catch((error) => {
+  // Re-read legacy receipts once, retaining the offline copy during pagination.
+  const cache = client.getQueryData<Kept>(keyOf(person))
+  const after = cache?.withCorrespondence ? cache.n : 0
+  const news = await ask<News>(`/api/things?after=${after}`).catch((error) => {
     // Signed out in another tab, or from another device. Finding that out takes their things off this page too.
     if (asFault(error).code === 'who-is-this') void askAgain(client)
     throw error
   })
   if (news.person !== person) { void askAgain(client); throw new Fault('who-is-this') }
   const now = together(client.getQueryData<Kept>(keyOf(person)), news, news.n)
+  now.withCorrespondence = true
   if (!news.more) return now
   client.setQueryData(keyOf(person), now)
   return catchUp(client, person)

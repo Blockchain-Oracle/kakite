@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { couldBeSend, saidToCard, type Card } from '@kakite/core/cards'
 import { newNote } from '@kakite/core/things'
 import { eq, sql } from 'drizzle-orm'
-import { askAfterLost, cardsOf, forgetWhatStoodThere, keepDrafts, sendDue, type NewCard } from '../src/cards.ts'
+import { asCard, askAfterLost, cardsOf, forgetWhatStoodThere, keepDrafts, sendDue, type NewCard } from '../src/cards.ts'
 import { db } from '../src/db/index.ts'
 import { cards } from '../src/db/schema.ts'
 import { asDraft, type Draft } from '../src/drafts.ts'
@@ -24,6 +24,27 @@ const over = (id: string, since = 1) => db().update(cards).set({ leavesAt: new D
 const until = async (is: () => Promise<boolean>) => { for (let i = 0; i < 200; i++) { if (await is()) return; await new Promise((next) => { setTimeout(next, 10) }) } assert.fail('it never came') }
 const yes = ({ id, print }: Card) => ({ do: 'yes' as const, cards: [{ id, print }] })
 async function waiting(more: Partial<NewCard> = {}) { const { id } = await person(), mine = cardsOf(id), [card] = await mine.make([{ ...letter, ...more }]); return { person: id, mine, card: card! } }
+
+test('saved messages can fold only within the same original sign-in and single known recipient', async () => {
+  const address = 'maya@example.org', place = { logo: 'gmail', at: 'connection', as: { at: 'first-login' } }
+  const { card } = await waiting({ way: 'app', to: [{ name: 'Maya', address }], place })
+  const sent = { ...await now(card.id), stands: 'sent' as const }
+  const key = (change: Partial<typeof sent>) => asCard({ ...sent, ...change }).correspondence
+  const group = key({})
+  assert.ok(group)
+  assert.equal(key({ account: 'Renamed', to: [{ name: address }] }), group)
+  assert.ok(!JSON.stringify(asCard(sent)).includes('first-login'))
+  for (const change of [{ owner: 'another' }, { place: { ...place, as: { at: 'other-login' } } }, { place: { ...place, at: 'other' } }, { place: { ...place, logo: 'other' } }, { to: [{ name: 'Maya', address: 'other@example.org' }] }]) {
+    assert.ok(key(change))
+    assert.notEqual(key(change), group)
+  }
+  assert.equal(card.correspondence, undefined)
+  assert.equal(key({ stands: 'unsure' }), undefined)
+  assert.equal(key({ does: 'Do it' }), undefined)
+  assert.equal(key({ place: { at: place.at } }), undefined)
+  assert.equal(key({ way: 'here' }), undefined)
+  for (const to of [[{ name: 'Maya' }], [{ name: address, found: true }], [{ name: address }, { name: 'Daniel' }]]) assert.equal(key({ to }), undefined)
+})
 
 test('it waits five seconds, and one yes sends it once, from however many devices and programs', async () => {
   const { mine, card } = await waiting(), { got, ways } = app()
