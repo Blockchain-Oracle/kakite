@@ -7,6 +7,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { sayIt } from './answering.ts'
 import { getReady, into } from './into.ts'
+import { lookedAt, newKeeper, type Keeper, type SoFar } from './kept-talks.ts'
 import { nameNow, waysNow, whenLeft } from './me.ts'
 import { lineServer } from './signing.ts'
 import { shorten } from './signs.ts'
@@ -39,7 +40,7 @@ export const useTalk = () => useSyncExternalStore(hear, () => here, () => NOTHIN
 /** Everything a talk needs that isn't about where it happens. */
 export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'numbered' | 'ear' | 'call' | 'link'>) => newTalk({
   server: lineServer(client),
-  ways: () => { const { signer, slower } = waysNow(client); return { signer, slower, hello: remembersNow().hello, name: nameNow(client) } },
+  ways: () => { const { signer, slower, keeps } = waysNow(client); return { signer, slower, hello: remembersNow().hello, keeps: keeps === 'always', name: nameNow(client) } },
   sound: chosenVoice(client),
   into: (words, from, to) => into(client, words, from, to),
   short: async (words) => (await shorten(client, { words, whole: false })).words,
@@ -49,7 +50,7 @@ export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTa
 export const chosenVoice = (client: QueryClient) => (words: string) => sayIt(client, words, waysNow(client).voice ?? 'woman')
 
 /** They went to another page, and come back to the same talk. */
-let before: (Pick<TalkNow, 'lines' | 'language'> & { numbered: number }) | undefined, ends: (() => void) | undefined, /** The next new voice isn't "Person 1" once more. */ numbered = 0
+let before: (Pick<TalkNow, 'lines' | 'language'> & { numbered: number; /** What of it is written down by now. */ soFar?: SoFar | undefined }) | undefined, keeper: Keeper | undefined, ends: (() => void) | undefined, /** The next new voice isn't "Person 1" once more. */ numbered = 0
 
 export function startTalk(client: QueryClient) {
   ends?.()
@@ -57,13 +58,14 @@ export function startTalk(client: QueryClient) {
   const language = before?.language ?? waysNow(client).languages[0] ?? ENGLISH
   const { ear } = device(), talk = makeTalk(client, { language, ...(before && { lines: before.lines, numbered: before.numbered }), ...(ear && { ear: macEar(ear, () => namesNow(client)) }) })
   numbered = before?.numbered ?? 0
+  const mine = keeper = newKeeper(client, talk, { where: 'here', before: before?.soFar })
   before = undefined
   const wake = () => talk.wake(), pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)
   const letsSleep = staysAwake()
   const over = () => { for (const what of pressed) document.removeEventListener(what, wake, true); letsSleep(); ends = undefined }
-  const stop = talk.listen(() => { if (talk.now.phase === 'over') { stop(); over() } })
-  ends = () => { stop(); over(); talk.end() }
+  const stop = talk.listen(() => { if (talk.now.phase === 'over') { stop(); over(); mine.ends() } })
+  ends = () => { stop(); over(); mine.leftAlone(); talk.end() }
   put({ talk })
   talk.open()
 }
@@ -71,10 +73,11 @@ export function startTalk(client: QueryClient) {
 export const withNames = (now: TalkNow) => now.lines.map((one): Line => { if (one.by !== 'them') return one; const its = saidBy(now, one); return { ...one, voice: undefined, ...(its && { name: its.name }) } })
 /** Nobody listens to a page they aren't on. */
 export function leaveTalk() {
-  const { talk } = here, isOver = !talk || talk.now.phase === 'over'
+  const { talk } = here, isOver = !talk || talk.now.phase === 'over', soFar = isOver ? undefined : keeper?.leaves()
   ends?.()
+  if (talk) lookedAt(talk)
   // Ended is ended, and what they asked not to be kept isn't kept.
-  if (!isOver && !talk.now.isForgetting && talk.now.lines.length) before = { lines: withNames(talk.now), language: talk.now.language, numbered: Math.max(numbered, ...talk.now.people.map(({ n }) => n)) }
+  if (!isOver && !talk.now.isForgetting && talk.now.lines.length) before = { lines: withNames(talk.now).filter((one) => !one.isUnkept), language: talk.now.language, numbered: Math.max(numbered, ...talk.now.people.map(({ n }) => n)), soFar }
   put({})
 }
 export function forgetTalk() {

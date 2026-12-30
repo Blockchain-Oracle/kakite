@@ -3,13 +3,13 @@
 import { makerHere } from '@kakite/core/hearing/ear'
 import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
 import { SAY } from '@kakite/core/talk/steer'
-import { saidBy } from '@kakite/core/talk/people'
 import type { Talk as Talking, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Clock, Ear, EarOff, Ellipsis, EraserIcon, Hand, Languages, ShieldAlert, Users, Volume2 } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { VOICES } from '../data/answering.ts'
 import { setWays, useMe, useWays } from '../data/me.ts'
+import { useAfters } from '../data/kept-talks.ts'
 import { leaveTalk, setTalks, speaks, startTalk, useTalk, useTalks } from '../data/talk.ts'
 import { namesNow } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
@@ -20,9 +20,9 @@ import { Everybody, WhatYouMissed, WhoIs, type AsksWho } from '../frame/talk-peo
 import { Stands, Turn, turnSays, Words } from '../frame/talk-words.tsx'
 import { useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
-import { Copy } from '../parts/copy.tsx'
 import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
 import { Task } from '../parts/task.tsx'
+import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { Pick } from './languages.tsx'
 import { LinkTalk, Ways } from './link-talk.tsx'
 
@@ -70,6 +70,7 @@ function Live({ talk, again }: { talk: Talking; again: () => void }) {
   const { talks } = useShape(), name = useMe().data?.person?.name.trim().split(' ')[0]
   useEffect(() => { if (isOver) return; talks(talk); return () => talks(undefined) }, [talks, talk, isOver])
   const [isFlat, setIsFlat] = useState(false), [theyType, setTheyType] = useState(false), [isOpen, setIsOpen] = useState(false)
+  const after = useAfters().find((one) => one.talk === talk)
   // Where nobody can be heard, they can still type.
   const canType = !isOver && (theyType || (now.deaf ? !now.deaf.again || now.deaf.code === 'no-internet' : false))
   return (
@@ -77,8 +78,8 @@ function Live({ talk, again }: { talk: Talking; again: () => void }) {
       <PageHead place="talk" name="Talk"><Ways now="here" /></PageHead>
       {isFlat && !isOver && <Facing now={now} name={name} />}
       {!isOver && <Everybody now={now} ask={setAsked} />}
-      <Words talk={talk} now={now} isOver={isOver} canKeep={!isForgetting} ask={isOver ? undefined : setAsked}>{!lines.length && <Hello isDeaf={Boolean(now.deaf)} canType={canType} />}</Words>
-      {isOver ? <Over now={now} name={name} again={again} /> : (
+      {after ? <AfterTalk after={after} begins={howItEnded(now.isAlone)} again={<Button look={after.is === 'asked' || after.unsafe ? 'plain' : 'main'} onClick={again}>New talk</Button>} /> : isOver ? <ItsOver /> : <Words talk={talk} now={now} isOver={false} canKeep={!isForgetting} ask={setAsked}>{!lines.length && <Hello isDeaf={Boolean(now.deaf)} canType={canType} />}</Words>}
+      {isOver ? !after && <Over now={now} again={again} /> : (
         <>
           <div className="talk-room">
             {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <Notice talk={talk} now={now} open={() => setIsOpen(true)} />}
@@ -148,14 +149,14 @@ function TheyType({ talk }: { talk: Talking }) {
 
 type Has = [boolean, (is: boolean) => void]
 function About({ talk, now: { language, isForgetting, cantName }, isOpen, close, flat, types }: { talk: Talking; now: TalkNow; isOpen: boolean; close: () => void; flat: Has; types: Has }) {
-  const client = useQueryClient(), { voice } = useWays(), { hello, how } = useTalks(), { keep } = useShape(), [picks, setPicks] = useState(false), isEnglish = baseOf(language) === ENGLISH
+  const client = useQueryClient(), { voice, keeps } = useWays(), { hello, how } = useTalks(), { keep } = useShape(), [picks, setPicks] = useState(false), isEnglish = baseOf(language) === ENGLISH
   const shut = () => { setPicks(false); close() }
   if (picks) return <Task title="What do they speak?" open={isOpen} close={shut}><Pick has={[language]} pick={(one) => { speaks(one); shut() }} /></Task>
   return (
     <Task title="This talk" open={isOpen} close={shut}>
       <button type="button" className="item bare" onClick={() => setPicks(true)}><span><b>They speak {languageName(language)}</b></span><ChevronRight size={20} aria-hidden /></button>
       {isEnglish && <Setting name="Your voice"><Choice name="Your voice" of={VOICES} now={voice ?? VOICES[0][0]} change={(to) => { talk.otherVoice(); void setWays(client, { voice: to }).catch(() => {}) }} /></Setting>}
-      <SwitchSetting name="Say hello first" why={`“${SAY.hello}”`} on={hello} change={(to) => setTalks({ hello: to })} />
+      <SwitchSetting name="Say hello first" why={`“${keeps === 'always' ? SAY.helloKept : SAY.hello}”`} on={hello} change={(to) => setTalks({ hello: to })} />
       <SwitchSetting name="Say how they said it" why="Laughing, shouting, maybe joking. The “maybe” is a guess." on={how} change={(to) => setTalks({ how: to })} />
       <SwitchSetting name="Lay it between us" why="Your words turn round to them." on={flat[0]} change={flat[1]} />
       <SwitchSetting name="They type" why="When it’s too loud, or they’d rather not talk." on={types[0]} change={types[1]} />
@@ -168,12 +169,12 @@ function About({ talk, now: { language, isForgetting, cantName }, isOpen, close,
 
 /* ---------- it's over ---------- */
 
-function Over({ now, name = 'Me', again }: { now: TalkNow; name: string | undefined; again: () => void }) {
-  const { lines, isAlone } = now, all = lines.map((one) => (one.by === 'you' ? `${name}: ${one.theirs ? `${one.theirs} (${one.words})` : one.words}` : `${saidBy(now, one)?.name ?? 'They'}: ${one.words}${one.english ? ` (${one.english})` : ''}`)).join('\n')
+function Over({ now: { isAlone, isForgetting }, again }: { now: TalkNow; again: () => void }) {
   return (
     <div className="talk-over">
-      <p>{isAlone ? 'I stopped listening, because nobody was talking.' : 'I stopped listening.'}{lines.length > 0 && ' These words are gone when you leave this page.'}</p>
-      <div className="gap"><Button onClick={again}>New talk</Button>{lines.length > 0 && <Copy className="btn plain" words={all} />}</div>
+      <p>{howItEnded(isAlone)}{isForgetting && ' Nothing from it is kept.'}</p>
+      <div className="gap"><Button onClick={again}>New talk</Button></div>
     </div>
   )
 }
+const howItEnded = (isAlone: boolean | undefined) => (isAlone ? 'I stopped listening, because nobody was talking.' : 'I stopped listening.')

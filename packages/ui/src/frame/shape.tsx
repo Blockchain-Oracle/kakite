@@ -143,7 +143,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
   return (
-    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
+    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
       <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}

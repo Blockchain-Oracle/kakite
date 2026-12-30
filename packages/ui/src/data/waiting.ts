@@ -9,7 +9,7 @@ const NAME = 'waiting'
 export type Waiting = { change: Change; owner?: string; stuck?: FaultCode }
 
 /** What a guest made belongs to whoever is at this device. */
-export const isFor = (person: string | undefined) => ({ owner }: Waiting) => !owner || owner === person
+export const isFor = (person: string | undefined) => ({ owner }: Pick<Waiting, 'owner'>) => !owner || owner === person
 
 const all = async () => (await read<Waiting[]>(NAME)) ?? []
 

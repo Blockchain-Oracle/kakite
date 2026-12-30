@@ -9,6 +9,8 @@ const AGAIN = /^(?:(?:please|sorry|oh|excuse me) )?(?:what|again|once more|one m
 const SLOWER = /^(?:(?:please|sorry|too) )?(?:(?:talk|speak|go|say it) )?(?:slower|slow|slowly|slow down|more slowly|too fast|not so fast|fast)(?: please)?$/
 export const SAY = {
   hello: 'Hi, I’m Deaf. This voice speaks for me. Just talk, and I’ll see your words.',
+  /** Who keeps every talk says so. */
+  helloKept: 'Hi, I’m Deaf. This voice speaks for me, and I keep the words. Just talk, and I’ll see them.',
   again: 'Sorry, could you say that again?',
   slower: 'Could you talk a little slower, please?',
   closer: 'Sorry, it’s loud here. Could you come a little closer?',

@@ -395,6 +395,8 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
     /** `no`: not now, or not any more. It can be said before the line is there. */
     lets(id: string, to: 'in' | 'no') { asked.delete(id); decided.set(id, to); decides() },
     isHere: (who: string, its: boolean) => line.ask({ isHere: its, who }),
+    /** Who asked for their words not to stay, also when they've left. */
+    refused: () => [...those.values()].filter(({ n }) => unkept.get(n)).map(({ name }) => name),
     /** They speak this, and their browser didn't know. */
     speaks: (id: string, language: string) => say(id, { speaks: language }),
     /** What your camera sees, for everybody who's somewhere else. `isMirrored`: it stands the wrong way round in it. */

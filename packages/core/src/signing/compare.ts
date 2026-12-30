@@ -241,8 +241,22 @@ function saidAsWords(text: string) {
   }
   return all
 }
-/** The numbers in an answer that stand nowhere in what it answers. 3 PM and 15:00 are the same. */
+/** $15, 15 dollars, 15%. Never a time. */
+const MONEY = /[$€£₦¥₹]\s*(\d+)|(\d+)\s*(?:%|[$€£₦¥₹]|(?:percent|dollars?|bucks|cents?|euros?|pounds?|naira|quid)\b)/gi, IS_MONEY = /^\s*(?:%|percent|dollars?|bucks|cents?|euros?|pounds?|naira|quid)\b/i
+const moneyIn = (text: string) => new Set([...inOurDigits(text).replaceAll(IN_THREES, '').matchAll(MONEY)].map(([, before, after]) => Number(before ?? after)))
+/** The same, or twelve hours later or earlier when it can be a time: 3 PM and 15:00. */
+function isKnownIn(there: string) {
+  const known = new Set([...digitsIn(there), ...saidAsWords(there), ...wordsOf(there).flatMap(({ plain }) => (/^\d+$/.test(plain) ? [Number(plain)] : []))]), money = moneyIn(there)
+  return (number: number, isMoney: boolean) => known.has(number) || (!isMoney && [HALF_A_DAY, -HALF_A_DAY].some((later) => known.has(number + later) && !money.has(number + later)))
+}
+/** The numbers in an answer that stand nowhere in what it answers. */
 export function numbersMadeUp(there: string, answer: string) {
-  const known = new Set([...digitsIn(there), ...saidAsWords(there)]), said = new Set(wordsOf(there).flatMap(({ plain }) => (/^\d+$/.test(plain) ? [Number(plain)] : [])))
-  return [...digitsIn(answer)].filter((number) => ![0, HALF_A_DAY, -HALF_A_DAY].some((later) => known.has(number + later) || said.has(number + later))).map(String)
+  const isKnown = isKnownIn(there), money = moneyIn(answer)
+  return [...digitsIn(answer)].filter((number) => !isKnown(number, money.has(number))).map(String)
+}
+/** The same for numbers that are written out. "One" by itself is mostly no number. */
+const WRITTEN_OUT = new RegExp(String.raw`\b(?:(?:${[...NUMBERS, ...TEENS, ...TENS, 'hundred', ...Object.keys(MANY)].join('|')})\b(?:[\s-]+(?:and\s+)?)?)+`, 'gi')
+export function numberWordsMadeUp(there: string, answer: string) {
+  const isKnown = isKnownIn(there)
+  return [...answer.matchAll(WRITTEN_OUT)].flatMap(({ 0: found, index }) => { const words = found.trim().replace(/\s+and$/i, ''), most = Math.max(...saidAsWords(words)); return /^one$/i.test(words) || isKnown(most, IS_MONEY.test(answer.slice(index + found.length))) ? [] : [words] })
 }

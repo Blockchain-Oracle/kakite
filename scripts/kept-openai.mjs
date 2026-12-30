@@ -18,6 +18,8 @@ const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')
 const write = (folder, name, what) => { mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, `${name}.json`), JSON.stringify(what)) }
 const mark = (what) => createHash('sha256').update(JSON.stringify(what)).digest('hex').slice(0, 24)
 /** These are different every time, and say nothing about the question. */
+/** What people said to each other. It's only kept when a trial with made-up talks asks for it: KEPT_TALKS=true. */
+const isPrivate = (body) => body?.text?.format?.name === 'agreed' && process.env.KEPT_TALKS !== 'true'
 const same = (words) => words.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '#').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d[\d:.]*Z?/g, '@')
 
 /** The question as it is, and the question without our own rules in it. */
@@ -89,8 +91,7 @@ function shut() {
       if (!got.ok) { spent -= dear; return got }
       const type = got.headers.get('content-type') ?? '', isText = /json|text/.test(type), bytes = Buffer.from(await got.arrayBuffer())
       const answer = { status: got.status, type, ...(isText ? { body: bytes.toString('utf8') } : { base64: bytes.toString('base64') }) }
-      write(ANSWERS, exact, answer)
-      if (older) write(OLDER, older, { exact })
+      if (!isPrivate(body)) { write(ANSWERS, exact, answer); if (older) write(OLDER, older, { exact }) }
       if (dear) appendFileSync(PAID_FOR, `${JSON.stringify({ at: new Date().toISOString(), most: dear, usage: isText ? JSON.parse(answer.body).usage : undefined, model: body?.model })}\n`)
       return asAnswer(answer, 'just paid for')
     }
@@ -98,7 +99,7 @@ function shut() {
     if (again) return asAnswer(again, 'older rules')
     const written = byHand(body)
     if (written) return asAnswer(written, 'by hand')
-    if (body?.model) write(MISSING, older ?? exact, { at: new Date().toISOString(), body })
+    if (body?.model && !isPrivate(body)) write(MISSING, older ?? exact, { at: new Date().toISOString(), body })
     return refused('not-kept')
   }
   globalThis.fetch.isKept = true

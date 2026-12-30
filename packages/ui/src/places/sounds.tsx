@@ -1,6 +1,9 @@
-// Calls in other apps: whether Kakite signs them by itself, whether it speaks for you there, and where it stays out. Kept on this computer only.
+// What's left of a talk, everywhere. And calls in other apps: whether Kakite signs them by itself, whether it speaks for you there, and where it stays out. That's kept on this computer only.
 import type { CallWays, OurMicrophone, PutIn } from '@kakite/core/device'
+import { asFault } from '@kakite/core/faults'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { setWays, useWays } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
@@ -12,7 +15,13 @@ import { NotYet } from './not-yet.tsx'
 const SPEAKS = [['always', 'Always'], ['ask', 'Ask me'], ['never', 'Never']] as const
 export function SoundsPart() {
   const { calls } = device()
-  return calls ? <Calls calls={calls} /> : <NotYet />
+  return <><Words />{calls ? <Calls calls={calls} /> : <NotYet />}</>
+}
+
+const KEEPS = [['ask', 'Ask me'], ['always', 'Always'], ['never', 'Never']] as const
+function Words() {
+  const client = useQueryClient(), note = useNote(), { keeps } = useWays()
+  return <Setting name="Keep the words of a talk" why={{ ask: 'I ask when it’s over', always: 'My hello tells them, or they read it before they join', never: 'They’re gone when it’s over. You can still keep one' }[keeps]}><Choice name="Keep the words of a talk" of={KEEPS} now={keeps} change={(to) => void setWays(client, { keeps: to }).catch((error) => note({ words: asFault(error).says }))} /></Setting>
 }
 
 function Calls({ calls }: { calls: NonNullable<ReturnType<typeof device>['calls']> }) {
@@ -30,7 +39,7 @@ function Calls({ calls }: { calls: NonNullable<ReturnType<typeof device>['calls'
   const isIn = microphone && microphone.is !== 'out'
   return (
     <>
-      <SwitchSetting name="Sign my calls" why="In any app, as soon as somebody talks there. I hear it on this Mac, only the words go to Sign-Speak to be signed, and I keep nothing of it" on={now.signs !== false} change={(signs) => set({ signs })} />
+      <SwitchSetting name="Sign my calls" why="In any app, as soon as somebody talks there. I hear it on this Mac, and only the words go to Sign-Speak to be signed" on={now.signs !== false} change={(signs) => set({ signs })} />
       {now.signs !== false && (
         <>
           <Setting name="Speak for me in calls" why="You sign, and they hear a voice"><Choice name="Speak for me in calls" of={SPEAKS} now={now.speaks ?? 'ask'} change={(to) => set({ speaks: to === 'ask' ? undefined : to })} /></Setting>

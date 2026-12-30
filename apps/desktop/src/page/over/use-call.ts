@@ -1,13 +1,14 @@
 // A call in another app, with Kakite beside it. What they say there is signed, and what you sign is said there.
-// It begins and ends with the call. Nothing of it is kept, and nothing of Kakite's own talk with you gets in.
+// It begins and ends with the call. Its words are only kept when they say so, and nothing of Kakite's own talk with you gets in.
 import type { CallWays } from '@kakite/core/device'
 import { macEar, soundOf, type MacHears } from '@kakite/core/hearing/mac'
 import { levelOf, type Mic } from '@kakite/core/hearing/mic'
 import { ENGLISH } from '@kakite/core/languages'
-import type { Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
+import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { newVoiceInto, type Plays } from '@kakite/core/talk/voice'
+import { newKeeper, type Keeper } from '@kakite/ui/kept-talks'
 import { useWays, waysNow, whenLeft } from '@kakite/ui/me'
-import { chosenVoice, makeTalk } from '@kakite/ui/talks'
+import { chosenVoice, makeTalk, withNames } from '@kakite/ui/talks'
 import { namesNow } from '@kakite/ui/things'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
@@ -100,12 +101,15 @@ export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** 
   /* ---------- from its beginning to its end ---------- */
 
   /** They know who's talking. It isn't said again after a pause, only in the next call. */
-  const isGreeted = useRef(false), gone = useRef<{ at: number; plays: boolean }>(undefined)
+  const isGreeted = useRef(false), /** What was said in this call so far, also while nobody signs it. */ said = useRef<{ keeper: Keeper; lines: readonly Line[]; numbered: number }>(undefined), gone = useRef<{ at: number; plays: boolean }>(undefined)
   const begin = () => {
     const it = latest.current
     if (!it || it.talk) return
     const plays: Plays = { say: (what) => void mac.ask('say', what), stop: () => void mac.ask('stopSaying'), can: (language) => mac.ask('canSay', language), hear: (news) => mac.hear('voiced', news), isHeard: () => canTalk(latest.current) }
-    const talk = makeTalk(client, { language: waysNow(client).languages[0] ?? ENGLISH, ear: macEar(EARS, () => [...told.current, ...namesNow(client)]), call: { opens, voice: newVoiceInto({ sound: chosenVoice(client), plays }), isGreeted: isGreeted.current } })
+    const { lines, numbered } = said.current ?? {}
+    const talk = makeTalk(client, { ...(lines && { lines, numbered }), language: waysNow(client).languages[0] ?? ENGLISH, ear: macEar(EARS, () => [...told.current, ...namesNow(client)]), call: { opens, voice: newVoiceInto({ sound: chosenVoice(client), plays }), isGreeted: isGreeted.current } })
+    const before = said.current?.keeper.leaves()
+    said.current = { keeper: newKeeper(client, talk, { where: 'call', app: it.call.name, before }), lines: [], numbered: numbered ?? 0 }
     change({ talk, asks: undefined })
     talk.open()
     if (it.ways.speaks === 'always') void speak()
@@ -114,12 +118,15 @@ export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** 
     const talk = latest.current?.talk
     isGreeted.current ||= Boolean(talk?.now.lines.some((one) => one.by === 'you' && one.isHello && one.is === 'said'))
     talk?.end()
+    if (talk && said.current) said.current = { ...said.current, lines: withNames(talk.now), numbered: Math.max(said.current.numbered, ...talk.now.people.map(({ n }) => n)) }
     asked.current = undefined
     void mac.ask('useMicrophone', false)
     change({ talk: undefined, speaks: false, picksAnother: false, isAsked: false, asks })
   }
-  const forget = () => { told.current = []; isGreeted.current = false; gone.current = undefined }
-  const over = () => { const it = latest.current; stop(); forget(); if (it?.putsInLater || it?.isPuttingIn) change({ isOver: true, asks: 'password' }); else put(undefined) }
+  const forget = () => { said.current = undefined; told.current = []; isGreeted.current = false; gone.current = undefined }
+  /** The call is over, or they're done with it. What was said is kept, thrown away or asked about, the way they want it. */
+  const ends = () => { stop(); said.current?.keeper.ends(); forget() }
+  const over = () => { const it = latest.current; ends(); if (it?.putsInLater || it?.isPuttingIn) change({ isOver: true, asks: 'password' }); else put(undefined) }
 
   const starts = (call: Call, ways: CallWays) => {
     put({ call, ways, speaks: false, ...(ways.signs === undefined && { asks: 'signs' }) })
@@ -148,7 +155,7 @@ export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** 
     return () => { for (const its of stops) its() }
   }, [])
   // Whoever sits here next isn't in this call.
-  const leaves = useEffectEvent(() => { stop(); forget(); put(undefined) })
+  const leaves = useEffectEvent(() => { stop(); said.current?.keeper.leftAlone(); forget(); put(undefined) })
   useEffect(() => whenLeft(() => leaves()), [])
 
   const set = async (to: Partial<CallWays>) => { const ways = await mac.ask('setCallWays', to); change({ ways }) }
@@ -172,13 +179,13 @@ export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** 
     late: (id: string, isWanted: boolean) => latest.current?.talk?.late(id, isWanted),
     /** It was the same call all along, or it's another one, and that one begins from nothing. */
     same: () => change({ asks: undefined, isMuting: true }),
-    another: () => { const it = latest.current; if (!it) return; stop(); forget(); starts(it.call, it.ways) },
+    another: () => { const it = latest.current; if (!it) return; ends(); starts(it.call, it.ways) },
     /** The other app may hear it too. */
     alsoIsFine: () => { const also = latest.current?.call.also; if (also) change({ alsoIsFine: also }) },
     /** "Yes, and from now on." */
     signs: () => { void set({ signs: true }); begin() },
     /** Never again in this app. */
-    away: () => { const it = latest.current; if (!it) return; stop(); put(undefined); void set({ away: [...it.ways.away.filter(({ id }) => id !== it.call.id), { id: it.call.id, name: it.call.name }] }) },
+    away: () => { const it = latest.current; if (!it) return; ends(); put(undefined); void set({ away: [...it.ways.away.filter(({ id }) => id !== it.call.id), { id: it.call.id, name: it.call.name }] }) },
     /** "Maya and Dr Okafor, about the Lagos site." With only one name in it, that's who is talking. */
     tellNames(words: string) { told.current = [...told.current, words]; latest.current?.talk?.isWith(whoIn(words)) },
   }

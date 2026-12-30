@@ -3,6 +3,7 @@
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Language } from './languages.ts'
+import { KeptTalk } from './talk/kept.ts'
 import { MOST_HOW } from './ways.ts'
 import type { App } from './apps.ts'
 import type { Card } from './cards.ts'
@@ -43,10 +44,14 @@ const BODIES = {
   timer: z.strictObject({ ends: z.iso.datetime(), long: z.int().positive(), left: z.int().positive().optional() }),
   /** Something they taught it: signing this name does what the words say. */
   trick: z.strictObject({ name: shortText.min(1) }),
+  /** A talk or a call whose words they kept. Its words are what it's called, and all that was said is inside. */
+  talk: KeptTalk,
 } as const
 
+/** "Talk with" two long names "and 4 more". */
+const MOST_IN_A_TITLE = 300
 /** Names and ways of writing go along with everything they sign, so those can't be long. */
-const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW, timer: MOST_NAME, trick: MOST_HOW }
+const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW, timer: MOST_NAME, trick: MOST_HOW, talk: MOST_IN_A_TITLE }
 
 /** How a name is compared: "My address!" and "my address" are the same one. */
 export const bareName = (name: string) => name.toLowerCase().replaceAll(/[^\p{L}\p{N} ]/gu, '').replaceAll(/\s+/g, ' ').trim()

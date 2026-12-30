@@ -27,6 +27,10 @@ export type Signer = z.infer<typeof Signer>
 export const AnswersIn = z.enum(['signs', 'words', 'both'])
 export type AnswersIn = z.infer<typeof AnswersIn>
 
+/** The words of a talk, when it's over. Every talk is only kept by itself when the others were told. */
+export const Keeps = z.enum(['ask', 'always', 'never'])
+export type Keeps = z.infer<typeof Keeps>
+
 export const Ways = z.strictObject({
   tidy: Tidy,
   official: Tone,
@@ -46,9 +50,11 @@ export const Ways = z.strictObject({
   slower: z.boolean(),
   /** The English stands under the signer. */
   beside: z.boolean(),
+  /** The words of a talk stay when it's over. */
+  keeps: Keeps,
 })
 export type Ways = z.infer<typeof Ways>
-export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY, learns: true, voice: null, signer: 'two', answers: 'both', slower: false, beside: true }
+export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY, learns: true, voice: null, signer: 'two', answers: 'both', slower: false, beside: true, keeps: 'ask' }
 /** What somebody changed. A piece that adds a way adds it above. */
 export const SomeWays = Ways.partial()
 export type SomeWays = z.infer<typeof SomeWays>

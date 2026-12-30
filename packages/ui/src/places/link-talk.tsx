@@ -3,13 +3,14 @@ import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import type { GuestNow, LinkNow } from '@kakite/core/link/host'
 import { HERE_MARK } from '@kakite/core/link/says'
-import { saidBy, type Person } from '@kakite/core/talk/people'
+import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Hand, Link2, MonitorSmartphone, Send, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { VOICES } from '../data/answering.ts'
 import { giveOut } from '../data/give-out.ts'
+import { useAfters } from '../data/kept-talks.ts'
 import { anotherLink, endsLink, insideOf, openLinkTalk, useKnocks, useLinkNow, useLinkTalk, type LinkTalk as Talking } from '../data/link-talk.ts'
 import { setWays, useMe, useWays } from '../data/me.ts'
 import { useInFront } from '../data/shared.ts'
@@ -26,6 +27,7 @@ import { Copy } from '../parts/copy.tsx'
 import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
 import { SquareCode } from '../parts/square-code.tsx'
 import { Task } from '../parts/task.tsx'
+import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { Pick } from './languages.tsx'
 
 /** The two ways to talk. */
@@ -204,24 +206,27 @@ function About({ talk, now: { isForgetting }, address, isOpen, close }: { talk: 
 
 /* ---------- it's over ---------- */
 
-function Over({ its, now, again }: { its: Talking; now: TalkNow; again: () => void }) {
-  const client = useQueryClient(), me = useMe().data?.person?.name.trim().split(' ')[0] ?? 'Me', { lines, isAlone, people, who } = now
-  const all = lines.map((one) => (one.by === 'you' ? `${me}: ${one.words}` : `${saidBy({ people, who }, one)?.name ?? who ?? 'They'}: ${one.words}${one.english ? ` (${one.english})` : ''}`)).join('\n')
+function Over({ its, now: { lines, isAlone, isForgetting }, now, again }: { its: Talking; now: TalkNow; again: () => void }) {
+  const client = useQueryClient(), after = useAfters().find((one) => one.talk === its.talk)
   if (its.isElsewhere) {
+    const back = <Button look={after?.is === 'asked' ? 'plain' : 'main'} onClick={() => void openLinkTalk(client)}>Bring it here</Button>
+    // It's on another device, and nobody there knows what was said here.
+    if (after) return <AfterTalk after={after} begins="This talk goes on somewhere else. What was said here is only here." again={back} />
     return (
       <>
         <Words talk={its.talk} now={now} isOver canKeep={false} ask={undefined}>{null}</Words>
-        <div className="talk-over"><p>This talk is open somewhere else. Here I stopped listening.</p><div className="gap"><Button onClick={() => void openLinkTalk(client)}>Bring it here</Button></div></div>
+        <div className="talk-over"><p>This talk is open somewhere else. Here I stopped listening.</p><div className="gap">{back}</div></div>
       </>
     )
   }
+  const begins = its.notEnded ? `The link still opens. ${its.notEnded.says}` : `${isAlone ? 'I ended it, because nobody was talking.' : 'It’s over.'} The link opens nothing now.`
+  // Ending the link comes before the words: as long as it opens, somebody can still come in.
+  const next = its.notEnded ? <Button onClick={() => void endsLink(client, its)}>End it</Button> : <Button look={after?.is === 'asked' || after?.unsafe ? 'plain' : 'main'} onClick={again}>New link</Button>
+  if (after) return <AfterTalk after={after} begins={begins} again={next} />
   return (
     <>
-      <Words talk={its.talk} now={now} isOver canKeep={false} ask={undefined}>{!lines.length && <div className="talk-hello"><p>It’s over.</p></div>}</Words>
-      <div className="talk-over">
-        <p>{its.notEnded ? `The link still opens. ${its.notEnded.says}` : `${isAlone ? 'I ended it, because nobody was talking.' : 'It’s over.'} The link opens nothing now.`}{lines.length > 0 && ' These words are gone when you close Kakite.'}</p>
-        <div className="gap">{its.notEnded ? <Button onClick={() => void endsLink(client, its)}>End it</Button> : <Button onClick={again}>New link</Button>}{lines.length > 0 && <Copy className="btn plain" words={all} what="Copy the words" />}</div>
-      </div>
+      <ItsOver />
+      <div className="talk-over"><p>{begins}{isForgetting && lines.length > 0 && ' Nothing from it is kept.'}</p><div className="gap">{next}</div></div>
     </>
   )
 }

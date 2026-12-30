@@ -30,16 +30,18 @@ import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { JobOpen } from '../frame/job.tsx'
 import { MadeLine } from '../parts/made.tsx'
-import { CardLine, JobLine, ThingLine, whatIsWrong } from '../parts/thing.tsx'
+import { CardLine, JobLine, TalkLine, ThingLine, whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { Back, type From } from './back.tsx'
 import { MadeOpen } from './made.tsx'
+import { KeptTalkOpen } from './kept-talk.tsx'
 import { SharedLine, SharedOpen } from './shared.tsx'
 
 export function Library() {
   const { inside: [id, shows] } = useWhere()
-  const { cards, jobOf, files } = useThings(), file = files.find((one) => one.id === id), card = cards.find((one) => one.id === id), job = jobOf(id)
+  const { cards, jobOf, files, things } = useThings(), talk = things.filter(isKind('talk')).find((one) => one.id === id), file = files.find((one) => one.id === id), card = cards.find((one) => one.id === id), job = jobOf(id)
   const link = useShared().find((one) => one.id === id)
+  if (talk) return <KeptTalkOpen key={talk.id} thing={talk} from="library" />
   if (link) return <SharedOpen key={link.id} shared={link} />
   if (file) return <MadeOpen key={file.id} file={file} shows={shows} from="library" />
   if (job) return <JobOpen key={job.id} job={job} from="library" />
@@ -61,15 +63,16 @@ function All() {
   const { things: all, cards, jobs, files, loading, fault } = useThings(), links = useShared()
   useFinds('What are you looking for?')
   // What you wrote, and what went out for you. Each on its own day, the newest first.
-  const things = all.filter(isKind('note')), sent = cards.filter(isOver), asked = jobs.filter((job) => !isOpen(job) && !onlyMade(job)), made = shownOf(files), going = typed.trim() ? [] : jobs.filter((job) => isOpen(job)), isIt = finds(typed)
+  const things = all.filter(isKind('note')), talks = all.filter(isKind('talk')), sent = cards.filter(isOver), asked = jobs.filter((job) => !isOpen(job) && !onlyMade(job)), made = shownOf(files), going = typed.trim() ? [] : jobs.filter((job) => isOpen(job)), isIt = finds(typed)
   const found = [
     ...things.filter(({ words, body: { to } }) => isIt(words, to)).map((thing) => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })),
+    ...talks.filter(({ words, body: { lines, agreed, app } }) => isIt(words, app, agreed?.short, ...lines.flatMap((one) => [one.words, one.english]))).map((thing) => ({ at: thing.madeAt, line: <TalkLine key={thing.id} thing={thing} /> })),
     ...sent.filter((card) => isIt(card.words, titleOf(card), card.about, card.app)).map((card) => ({ at: card.stoodAt, line: <CardLine key={card.id} card={card} in="library" /> })),
     ...made.filter((file) => isIt(file.name, file.asked, whatIs(file.kind), 'Kakite')).map((file) => ({ at: file.madeAt, line: <MadeLine key={file.id} file={file} all={files} /> })),
     ...asked.filter((job) => isIt(job.asked, job.says, ...(job.talked ?? []).flatMap(({ asked: also, says }) => [also, says]), ...didOf(job).flatMap(({ says, app }) => [says, app]))).map((job) => ({ at: job.stoodAt, line: <JobLine key={job.id} job={job} in="library" /> })),
     ...links.filter(({ words }) => isIt(words, 'Signed link')).map((link) => ({ at: link.madeAt, line: <SharedLine key={link.id} shared={link} /> })),
   ].toSorted((a, b) => b.at.localeCompare(a.at))
-  const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !sent.length && !asked.length && !made.length && !links.length && !jobs.some(isOpen)
+  const days = Map.groupBy(found, ({ at }) => dayOf(at)), isEmpty = !things.length && !talks.length && !sent.length && !asked.length && !made.length && !links.length && !jobs.some(isOpen)
   return (
     <>
       <PageHead place="library" name="Library" />

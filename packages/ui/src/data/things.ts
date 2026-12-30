@@ -4,11 +4,11 @@ import type { App } from '@kakite/core/apps'
 import type { MadeFile } from '@kakite/core/files'
 import { isGoing, type Card, type ToCards } from '@kakite/core/cards'
 import { isOpen, isWorking, type Job, type Step } from '@kakite/core/jobs'
-import type { Me } from '@kakite/core/me'
+import type { Me, Person } from '@kakite/core/me'
 import { MOST_CHANGES_AT_ONCE, type Body, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
 import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ask } from './ask.ts'
-import { askAgain, ME, somebody, THINGS, useMe } from './me.ts'
+import { askAgain, ME, personNow, somebody, THINGS, useMe } from './me.ts'
 import { device } from './this-device.ts'
 import { isFor, waiting, type Waiting } from './waiting.ts'
 
@@ -180,25 +180,26 @@ async function sendSome(client: QueryClient, person: string, some: Waiting[]) {
 /** Two open tabs take turns, so nothing goes twice. */
 export const send = (client: QueryClient): Promise<void> => (navigator.locks ? navigator.locks.request('kakite-send', () => sendAll(client)) : sendAll(client))
 
-/** Keeps a change on the device first, then sends it, and says who it's kept for. It throws when it isn't on the server yet, and it's still safe here. */
-export function useSave() {
-  const client = useQueryClient()
-  const { data: me } = useMe()
-  const owner = me?.person && !me.person.guest ? me.person.id : undefined
-  return async (change: Change) => {
-    const kept = await waiting.add(change, owner)
-    await lookAtWaiting(client)
-    try {
-      await send(client)
-      const left = (await waiting.all()).find((one) => one.change.mark === change.mark)
-      if (left) throw new Fault(left.stuck ?? 'somebody-else')
-      return client.getQueryData<Me>(ME)?.person ?? undefined
-    } catch (error) {
-      const fault = asFault(error)
-      if (fault.code === 'who-is-this') await askAgain(client)
-      throw kept ? fault : new Fault('only-on-this-page', error)
-    }
+/** Whose a change is. Nobody's in particular: a guest's, and that belongs to whoever is at this device. */
+export const ownerOf = (me: Person | null | undefined) => (me && !me.guest ? me.id : undefined)
+/** Keeps a change on the device first, then sends it, and says who it's kept for. It throws when it isn't on the server yet, and it's still safe here. `owner`: whose it was when it was begun, because somebody else may sit here by now. */
+export async function saveOf(client: QueryClient, change: Change, owner = ownerOf(personNow(client))) {
+  const kept = await waiting.add(change, owner)
+  await lookAtWaiting(client)
+  try {
+    await send(client)
+    const left = (await waiting.all()).find((one) => one.change.mark === change.mark)
+    if (left) throw new Fault(left.stuck ?? 'somebody-else')
+    return personNow(client)
+  } catch (error) {
+    const fault = asFault(error)
+    if (fault.code === 'who-is-this') await askAgain(client)
+    throw kept ? fault : new Fault('only-on-this-page', error)
   }
+}
+export function useSave() {
+  const client = useQueryClient(), owner = ownerOf(useMe().data?.person)
+  return (change: Change) => saveOf(client, change, owner)
 }
 
 export const stopsForSignIn = (error: unknown) => asksForSignIn(asFault(error))

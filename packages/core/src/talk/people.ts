@@ -6,13 +6,14 @@ import { withMarks } from '../hearing/sentences.ts'
 import { newVoices } from '../hearing/voices.ts'
 import type { SoundName } from '../hearing/sounds.ts'
 import { partsOf } from '../signing/to-sign.ts'
-import { PEOPLE } from './numbers.ts'
+import { PEOPLE, SOMEONE } from './numbers.ts'
 import type { Line, TalkNow, Theirs } from './talk.ts'
 
 export type Person = { id: number; /** The how manieth voice that was heard. It's also their colour. */ n: number; name?: string; /** It's the one who signs, talking. */ isMe?: boolean }
 /** `joking`: only a guess. Somebody else laughed right after it. */
 export type How = 'shouting' | 'crying' | 'laughing' | 'joking'
-export const SOMEONE = 'Someone', ME = 'Me'
+export { SOMEONE }
+export const ME = 'Me'
 export const nameOf = ({ n, name, isMe }: Person) => (isMe ? ME : name ?? `Person ${n}`)
 /** Nothing, as long as there's only one of them and nobody said who. */
 export function saidBy({ people, who }: Pick<TalkNow, 'people' | 'who'>, line: Pick<Theirs, 'voice' | 'name'>): { name: string; person?: Person } | undefined {

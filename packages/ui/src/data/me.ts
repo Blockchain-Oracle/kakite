@@ -1,5 +1,5 @@
 // Who's here, and coming in and going out.
-import { Fault } from '@kakite/core/faults'
+import { asFault, Fault } from '@kakite/core/faults'
 import type { Pass } from '@kakite/core/hand-over'
 import type { Me, MeNow, Person } from '@kakite/core/me'
 import { USUAL_WAYS, type SomeWays } from '@kakite/core/ways'
@@ -11,6 +11,7 @@ import { forgetFilms } from './films.ts'
 import { theLast } from './last.ts'
 import { forgetComputer } from './phone.ts'
 import { forgetCamera } from './signing.ts'
+import { forgetDrafts } from './talk-drafts.ts'
 import { waiting } from './waiting.ts'
 
 /** Goes up each time somebody leaves this device and takes their things along. */
@@ -66,18 +67,39 @@ async function newGuest(client: QueryClient) {
   return (await askAgain(client)).person
 }
 
+/** Whoever is here right now, asked once and not from the screen. */
+export const personNow = (client: QueryClient) => client.getQueryData<Me>(ME)?.person ?? undefined
 /** For what doesn't change on the screen when they do. */
 export const waysNow = (client: QueryClient) => client.getQueryData<Me>(ME)?.person?.ways ?? USUAL_WAYS
 /** What they're called when somebody talks about them: only the first name. */
 export const nameNow = (client: QueryClient) => client.getQueryData<Me>(ME)?.person?.name.trim().split(' ')[0] || undefined
 export const useWays = () => useMe().data?.person?.ways ?? USUAL_WAYS
 
+/** Changed with no internet. It stays on this page and goes when it's back, all of it at once. */
+let later: { person: string; change: SomeWays } | undefined
 /** It changes on the screen at once. If it can't be kept, it goes back and says so. */
 export async function setWays(client: QueryClient, change: SomeWays) {
   const person = await somebody(client)
   if (!person) throw new Fault('who-is-this')
-  client.setQueryData<Me>(ME, (me) => me && (me.person?.id === person.id ? { ...me, person: { ...me.person, ways: { ...me.person.ways, ...change } } } : me))
-  await ask('/api/me/ways', { method: 'PUT', as: person.id, body: change }).catch(async (error) => { await askAgain(client).catch(() => {}); throw error })
+  const put = (to: SomeWays) => client.setQueryData<Me>(ME, (me) => me && (me.person?.id === person.id ? { ...me, person: { ...me.person, ways: { ...me.person.ways, ...to } } } : me))
+  put(change)
+  try { await ask('/api/me/ways', { method: 'PUT', as: person.id, body: change }) } catch (error) {
+    if (asFault(error).code === 'no-internet') {
+      if (!later) addEventListener('online', () => void sendLater(client), { once: true })
+      later = { person: person.id, change: { ...(later?.person === person.id && later.change), ...change } }
+    } else {
+      put(Object.fromEntries(Object.entries(person.ways).filter(([its]) => its in change)))
+      // It may have got there, and only the answer was lost.
+      void askAgain(client).catch(() => {})
+    }
+    throw error
+  }
+}
+async function sendLater(client: QueryClient) {
+  const its = later
+  later = undefined
+  if (!its || personNow(client)?.id !== its.person) return
+  await setWays(client, its.change).then(() => askAgain(client)).catch(() => {})
 }
 
 export const sendCode = (email: string) => ask('/api/auth/email-otp/send-verification-otp', { method: 'POST', body: { email, type: 'sign-in' } })
@@ -122,5 +144,6 @@ async function forgetOf(client: QueryClient, person: string | undefined) {
   // Straight away: the copy is written a moment late, and the page may be closed before that.
   await forget(COPY)
   await waiting.forget(person)
+  await forgetDrafts(person)
   await forgetFilms(client, person)
 }

@@ -3,6 +3,7 @@
 import type { Place } from '@kakite/core/places'
 import type { ComponentType } from 'react'
 import { useDoesHere } from './data/jobs.ts'
+import { useFindsLost } from './data/kept-talks.ts'
 import { useKeepUpToDate } from './data/live.ts'
 import { useKeepPhone } from './data/phone.ts'
 import { Data } from './data/provider.tsx'
@@ -17,6 +18,7 @@ import { Rings } from './frame/timers.tsx'
 import { MovingContext, useWhere } from './frame/where.tsx'
 import { Apps } from './places/apps.tsx'
 import { Home } from './places/home.tsx'
+import { WordsWait } from './places/kept-talk.tsx'
 import { Library } from './places/library.tsx'
 import { Talk } from './places/talk.tsx'
 import { You } from './places/you.tsx'
@@ -52,12 +54,14 @@ function Here() {
   useDoesHere()
   useKeepPhone()
   useConnectedBack()
+  useFindsLost()
   return (
     <div className="kakite">
       <Places />
       <main key={place} tabIndex={-1}><Page /></main>
       <Rings />
       <AtTheDoor />
+      <WordsWait />
       <NeedsYou title={title} />
     </div>
   )

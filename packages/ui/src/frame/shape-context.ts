@@ -28,6 +28,10 @@ export type InFront = {
   talks?: boolean
   /** Something Kakite made for them, on its own page. "Make it blue" is about that. */
   file?: { id: string; asked: string; name: string }
+  /** Something of theirs to read, on its own page, like a kept talk. What they ask here goes along with it. */
+  reads?: { name: string; words: () => string } | /** They haven't said yet if it's kept. So its words stay here, and only that is known. */ 'not-kept'
+  /** A question of this page, and the words that answer it. Signed, they're read twice before anything happens: without its "don't" a no is a yes. */
+  asks?: { isStill: () => boolean; answers: readonly { is: string; press: string; hears: (words: string) => boolean; does: () => void }[] }
   /** What only this page understands, such as "the second one". What it gives back is said, and `undefined` means it isn't for this one. */
   heard?: (words: string) => string | undefined
   /** The names of what they can pick from here, so they're there to see while they sign which one. */

@@ -1,0 +1,18 @@
+// A talk that's kept every time is written down while it goes on. Only on this device, and only for whoever it belongs to.
+import type { Change } from '@kakite/core/things'
+import { change, read } from './device.ts'
+import { isFor } from './waiting.ts'
+
+/** `owner`: as with everything that waits here, a guest's belongs to whoever is at this device. `code`: it came by this link, and may go on in another window. `isSaved`: it's in the Library by now, and this only remembers which one it is. */
+export type Draft = { owner?: string | undefined; thing: Change; code?: string | undefined; isSaved?: true }
+/** By its name in the Library. */
+type Drafts = Record<string, Draft>
+const NAME = 'kakite-talk-drafts'
+
+export const drafts = {
+  all: async () => (await read<Drafts>(NAME)) ?? {},
+  put: (draft: Draft) => change<Drafts>(NAME, (all = {}) => ({ ...all, [draft.thing.id]: draft })),
+  drop: (...ids: string[]) => change<Drafts>(NAME, (all = {}) => Object.fromEntries(Object.entries(all).filter(([id]) => !ids.includes(id)))),
+}
+/** Everything of theirs is deleted, and this is too. */
+export const forgetDrafts = (person: string | undefined) => change<Drafts>(NAME, (all = {}) => Object.fromEntries(Object.entries(all).filter(([, one]) => !isFor(person)(one))))

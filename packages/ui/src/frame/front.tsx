@@ -2,7 +2,7 @@
 // The same in the black shape and in the one over the Mac's screen, so a signed yes is read twice in both.
 import { couldBeSend, saidToCard } from '@kakite/core/cards'
 import { asFault, type Fault } from '@kakite/core/faults'
-import { asksWhere, askedNow, canUndo, fromOf, isOpen, saidBefore, saidToJob, saysYes, type Job } from '@kakite/core/jobs'
+import { asksWhere, askedNow, canUndo, fromOf, isOpen, MOST_TOLD, saidBefore, saidToJob, saysYes, type Job } from '@kakite/core/jobs'
 import { agrees } from '@kakite/core/signing/agree'
 import { newNote } from '@kakite/core/things'
 import { STILL_THE_LAST_MS } from '@kakite/core/writing'
@@ -24,6 +24,9 @@ const SURE_WITHIN_MS = 40_000
 type Show = (answer: ReactNode) => void
 const isAsking = (job: Job | undefined, what: string) => job?.stands === 'asking' && job.question?.says === what
 
+/** What was said last counts most, when all of it is too much. */
+const endOf = (words: string) => (words.length > MOST_TOLD ? words.slice(words.indexOf('\n', words.length - MOST_TOLD) + 1) : words)
+
 /** What they mean by it, if it's about something that waits. Read from signing it may be a little different from the exact words. */
 export const saidAbout = (words: string, signed: Signed | undefined, isOver: boolean) => { const exactly = saidToCard(words); return { what: exactly ?? (signed && !isOver ? saidToCard(words, true) : undefined), exactly: Boolean(exactly) } }
 
@@ -40,7 +43,7 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
   const orKeep = (says: string, words: string, signed: Signed | undefined) => <Reply done={() => aside(null)} more={signed && <div className="gap"><button type="button" className="dark" onClick={() => void keep(words, { signed, wants: 'words' })}>Keep “{shortly(words)}”</button></div>}>{says}</Reply>
 
   /** What a signed yes is for. `again`: what the second reading says about it. */
-  type Yes = { is: string; press: string; yes: () => void; no: () => void; again: (said: string) => 'yes' | 'no' | undefined; isStill: () => boolean }
+  type Yes = { is: string; press: string; yes: () => void; no: () => void; again: (said: string) => 'yes' | 'no' | undefined; isStill: () => boolean; /** It answers a question, so keeping the words of the answer makes no sense. */ isAnswer?: boolean }
   /** With something in front of them that waits, these few words are about that and nothing else. */
   const makeSure = async (words: string, signed: Signed, of: Yes, show: Show) => {
     const mine = (surely.current = {}), from = here.current, close = () => { notYet(); aside(null) }
@@ -49,7 +52,7 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
     const no = () => { drop(); of.no() }, kept = () => { drop(); void keep(words, { signed, wants: 'words' }) }
     const yes = () => { drop(); if (of.isStill()) of.yes(); else aside(<Reply done={() => aside(null)}><Own>It changed meanwhile. Look at it once more.</Own></Reply>) }
     const ask = (isLooking: boolean) => show(
-      <Reply small={words} done={close} more={<>{isLooking && <p className="fine">I’m making sure. About 15 seconds.</p>}<div className="gap"><button type="button" className="dark white" onClick={yes}>{of.press}</button><button type="button" className="dark" onClick={no}>No</button><button type="button" className="dark" onClick={kept}>Keep these words</button></div></>}>Did you sign “{of.is}”?</Reply>,
+      <Reply small={words} done={close} more={<>{isLooking && <p className="fine">I’m making sure. About 15 seconds.</p>}<div className="gap"><button type="button" className="dark white" onClick={yes}>{of.press}</button><button type="button" className="dark" onClick={no}>No</button>{!of.isAnswer && <button type="button" className="dark" onClick={kept}>Keep these words</button>}</div></>}>Did you sign “{of.is}”?</Reply>,
     )
     ask(true)
     const start = Date.now(), again = of.again(await signed.makeSure().catch(() => ''))
@@ -121,12 +124,12 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
   useEffect(() => { for (const { id, print, group, always = 0 } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group, always) } })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
   const forJob = (signed?: Signed, typed?: string) => {
-    const job = jobInFront(), saw = job && seen(toSign(job)), file = front.current?.file, begins: Making['begin'] = async (asked, with_) => {
-      const id = await begin(client, asked, { ...with_, about: job?.id, file: file?.id, typed, seen: saw, ...(signed && { signed: true }) })
+    const job = jobInFront(), saw = job && seen(toSign(job)), file = front.current?.file, reads = front.current?.reads, begins: Making['begin'] = async (asked, with_) => {
+      const id = await begin(client, asked, { ...(typeof reads === 'object' && !with_.selected && { selected: endOf(reads.words()) }), ...with_, about: job?.id, file: file?.id, typed, seen: saw, ...(signed && { signed: true }) })
       if (signed) filmed(id, asked, signed)
       return id
     }
-    const doing = file ? { asked: file.asked, said: `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.` } : job && { asked: askedNow(job), said: jobLine(job) }
+    const doing = file ? { asked: file.asked, said: `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.` } : reads === 'not-kept' ? { asked: 'What did they say?', said: 'A talk of theirs has just ended. They haven’t said yet if its words are kept, so you can’t read them. If they ask about it, tell them: press “Keep them” first, then ask me.' } : reads ? { asked: 'What did they say?', said: `They’re reading a talk they kept: “${reads.name}”. It’s in front of them now, and they can ask about it.` } : job && { asked: askedNow(job), said: jobLine(job) }
     return { doing: doing && { doing }, begin: begins }
   }
   /**
@@ -136,6 +139,12 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
   const toWhatWaits = (words: string, signed: Signed | undefined, show: Show) => {
     const { seen: isSeen, counts = false } = front.current ?? {}, job = jobInFront(), isCardFirst = counts || tookBack.current || (isSeen !== undefined && !(saidToJob(words) && job && isOpen(job)))
     tookBack.current = false
+    const { asks } = front.current ?? {}, answer = asks?.answers.find(({ hears }) => hears(words))
+    if (asks && answer) {
+      const { is, press, does, hears } = answer
+      if (signed) void makeSure(words, signed, { is, press, isAnswer: true, isStill: asks.isStill, yes: () => { does(); aside(null) }, no: () => aside(null), again: (said) => (hears(said) ? 'yes' : undefined) }, show); else { does(); show(null) }
+      return true
+    }
     const heard = front.current?.heard?.(words)
     if (heard !== undefined) { show(heard && <Reply done={() => aside(null)}>{heard}</Reply>); return true }
     return isCardFirst ? toCard(words, signed, show) || toJob(words, signed, show) : toJob(words, signed, show) || toCard(words, signed, show)

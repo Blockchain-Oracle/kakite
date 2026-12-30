@@ -8,11 +8,13 @@ import { newLink, type GuestNow, type Link } from '@kakite/core/link/host'
 import { LINK } from '@kakite/core/link/numbers'
 import type { AtDoor, TalkLink } from '@kakite/core/link/says'
 import type { ComputerWay } from '@kakite/core/phone/says'
-import type { Line, Talk } from '@kakite/core/talk/talk'
+import { saidSoFar } from '@kakite/core/talk/keeping'
+import type { Talk } from '@kakite/core/talk/talk'
 import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ask } from './ask.ts'
 import { into } from './into.ts'
+import { backFrom, earlierOf, lookedAt, newKeeper, type Earlier } from './kept-talks.ts'
 import { whenLeft } from './me.ts'
 import { shared } from './shared.ts'
 import { myself } from './signing.ts'
@@ -22,7 +24,7 @@ import { device } from './this-device.ts'
 
 const ADDRESS = '/api/talk'
 
-export type LinkTalk = { code: string; address: string; link: Link; talk: Talk; /** It's over here, and its link still opens. */ notEnded?: Fault | undefined; /** Another window of theirs has it. Here nothing listens or watches any more. */ isElsewhere?: boolean }
+export type LinkTalk = { code: string; address: string; link: Link; talk: Talk; /** It's over here, and its link still opens. */ notEnded?: Fault | undefined; /** Another window of theirs has it. Here nothing listens or watches any more. */ isElsewhere?: boolean; /** That one is a window of this browser, and knows all that was said. */ isHandedOver?: boolean }
 type Here = { its?: LinkTalk; why?: Fault }
 const here = shared<Here>({})
 export const useLinkTalk = here.useNow
@@ -38,12 +40,30 @@ async function open(client: QueryClient) {
   await ending
   const as = await myself(client), { link } = await ask<{ link: TalkLink }>(ADDRESS, { method: 'POST', as }), was = here.now().its
   if (was?.code === link.code && was.talk.now.phase !== 'over') return
+  // It goes on from another window, from before the page was loaded again, or from here, when it was on another device meanwhile. What has ended doesn't come back.
+  const earlier = (await fromAnotherWindow(link.code)) ?? (await earlierOf(client, link.code)) ?? (was?.code === link.code && was.isElsewhere ? was.isHandedOver ? { lines: saidSoFar(withNames(was.talk.now)), refused: was.link.refused() } : await backFrom(client, was.talk) : undefined)
   closes?.()
-  // It comes back from another window, and what stood here before still stands here.
-  begin(client, link, was?.code === link.code && !was.talk.now.isForgetting ? withNames(was.talk.now) : undefined)
+  begin(client, link, earlier)
 }
 
-function begin(client: QueryClient, { code, address }: TalkLink, lines?: Line[]) {
+/** The other windows of this browser. Only they hear it: it doesn't leave this device. */
+const CHANNEL = 'kakite-link-talk', ANSWERS_WITHIN_MS = 300
+type Asks = { wants: string; from: string }
+type Gives = { to: string; earlier: Earlier }
+/** A window that has this talk open gives it away. Then that one is where it goes on. */
+let gives: ((asks: Asks) => void) | undefined
+const windows = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(CHANNEL)
+windows?.addEventListener('message', ({ data }: MessageEvent<Asks | Gives>) => { if ('wants' in data) gives?.(data) })
+function fromAnotherWindow(code: string) {
+  if (!windows) return Promise.resolve(undefined)
+  const from = crypto.randomUUID(), { promise, resolve } = Promise.withResolvers<Earlier | undefined>(), late = setTimeout(() => resolve(undefined), ANSWERS_WITHIN_MS)
+  const hears = ({ data }: MessageEvent<Asks | Gives>) => { if ('to' in data && data.to === from) resolve(data.earlier) }
+  windows.addEventListener('message', hears)
+  windows.postMessage({ wants: code, from } satisfies Asks)
+  return promise.finally(() => { clearTimeout(late); windows.removeEventListener('message', hears) })
+}
+
+function begin(client: QueryClient, { code, address }: TalkLink, { lines, refused = [], ...before }: Partial<Earlier> = {}) {
   const { ear } = device(), link = newLink({
     code,
     way: () => ask('/api/live'),
@@ -55,16 +75,23 @@ function begin(client: QueryClient, { code, address }: TalkLink, lines?: Line[])
   })
   const { call, ear: hears, link: from } = link.talks, talk = makeTalk(client, { language: ENGLISH, ear: hears, call, link: from, ...(lines && { lines }) }), its: LinkTalk = { code, address, link, talk }
   link.with(talk)
+  /** Who said no stays so, wherever the talk was open then. */
+  const saidNo = () => [...new Set([...refused, ...link.refused()])], keeper = newKeeper(client, talk, { where: 'link', code, refused: saidNo, before })
+  let isHandedOver = false
   const wake = () => talk.wake(), pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)
-  let letsSleep: (() => void) | undefined
+  let letsSleep: (() => void) | undefined, isElsewhere = false
   const stops = [
+    // Somebody can say that without a word being said after it.
+    link.listen(keeper.looks),
     // A screen that nobody is on the other side of may go dark.
-    link.listen(() => { const isAnybody = link.now.guests.some((one) => one.stands === 'in' && one.isThere); if (isAnybody) letsSleep ??= staysAwake(); else { letsSleep?.(); letsSleep = undefined } if (link.now.line === 'over') talk.end(); if (link.now.line === 'elsewhere') { closes?.(); here.set({ its: { ...its, isElsewhere: true } }) } }),
-    talk.listen(() => { if (talk.now.phase !== 'over') return; const isOver = link.now.line === 'over'; over(); if (!isOver) void endsLink(client, its) }),
+    link.listen(() => { const isAnybody = link.now.guests.some((one) => one.stands === 'in' && one.isThere); if (isAnybody) letsSleep ??= staysAwake(); else { letsSleep?.(); letsSleep = undefined } if (link.now.line === 'over') talk.end(); if (link.now.line === 'elsewhere') { isElsewhere = true; closes?.(); here.set({ its: { ...its, isElsewhere: true, isHandedOver } }) } }),
+    talk.listen(() => { if (talk.now.phase !== 'over') return; const isOver = link.now.line === 'over'; over(); keeper.ends(); if (!isOver) void endsLink(client, its) }),
   ]
-  const over = () => { for (const stop of stops) stop(); for (const what of pressed) document.removeEventListener(what, wake, true); letsSleep?.(); link.close(); closes = undefined }
-  closes = () => { over(); talk.end() }
+  const over = () => { for (const stop of stops) stop(); for (const what of pressed) document.removeEventListener(what, wake, true); letsSleep?.(); link.close(); closes = gives = undefined }
+  // On another device of theirs nobody knows what was said here, so what becomes of it is asked here.
+  closes = () => { over(); if (isElsewhere && !isHandedOver) keeper.ends({ isElsewhere }); else keeper.leftAlone(); talk.end() }
+  gives = ({ wants, from: to }) => { if (wants !== code || talk.now.phase === 'over') return; isHandedOver = true; windows?.postMessage({ to, earlier: { lines: saidSoFar(withNames(talk.now)), refused: saidNo(), ...keeper.hands() } } satisfies Gives) }
   here.set({ its })
   atDoor.set(undefined)
   talk.open()
@@ -78,7 +105,7 @@ export function endsLink(client: QueryClient, its: LinkTalk) {
   return mine
 }
 /** Another link, for another talk. */
-export function anotherLink(client: QueryClient) { closes?.(); here.set({}); return openLinkTalk(client) }
+export function anotherLink(client: QueryClient) { const { its } = here.now(); closes?.(); if (its) lookedAt(its.talk); here.set({}); return openLinkTalk(client) }
 export function forgetLinkTalk() { closes?.(); here.set({}); atDoor.set(undefined) }
 whenLeft(forgetLinkTalk)
 

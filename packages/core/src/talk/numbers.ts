@@ -1,5 +1,8 @@
 // Every number a talk works by.
 
+/** Said by somebody, and nobody could tell by whom. */
+export const SOMEONE = 'Someone'
+
 export const TALK = {
   /** Nobody talked or signed for this long, and it asks. Then it stops by itself, because listening isn't free and somebody walked away. */
   asksAfterMs: 5 * 60_000,

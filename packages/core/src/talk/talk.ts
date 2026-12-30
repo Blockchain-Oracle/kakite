@@ -45,6 +45,8 @@ export type Theirs = {
   signed?: { from: number; to: number }
   /** Whoever said it asked for it not to stay. */
   goes?: boolean
+  /** It was said while nothing was to be written down. That stays so, also when they switch it off again. */
+  isUnkept?: boolean
 }
 export type Yours = {
   by: 'you'; id: string; at: number
@@ -61,6 +63,12 @@ export type Yours = {
   isUnheard?: boolean
   /** Said for you, before your first words. */
   isHello?: boolean
+  /** It told them that the words are kept. */
+  tellsKept?: boolean
+  /** It was stopped in the middle. */
+  isCut?: boolean
+  /** The same as in theirs. */
+  isUnkept?: boolean
   /** To get in while others talk: the how manieth time it's asked for. */
   loud?: number
 }
@@ -102,7 +110,7 @@ export type TalkNow = {
 export type Turned = { words: string; lost?: Lost | undefined }
 type Opens = {
   server: SignServer
-  ways: () => { signer: Signer; slower: boolean; hello: boolean; /** Yours, as they should hear it. */ name?: string | undefined }
+  ways: () => { signer: Signer; slower: boolean; hello: boolean; /** They keep every talk, so the hello says it. */ keeps?: boolean; /** Yours, as they should hear it. */ name?: string | undefined }
   /** The chosen voice, as a sound. */
   sound: (words: string) => Promise<Blob>
   /** From one language into another. */
@@ -157,8 +165,8 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
   const change = <T extends Line>(id: string, to: Partial<T>) => tell({ lines: now.lines.map((one) => (one.id === id ? { ...one, ...to } : one)) })
   /** What isn't written down goes as soon as the next thing is said. */
   const add = (line: Line) => {
-    const isGone = (one: Line) => (now.isForgetting ? one.by === line.by : one.by === 'them' && line.by === 'them' && one.voice === line.voice && Boolean(link?.forgets(one.id)))
-    tell({ lines: [...now.lines.filter((one) => !isGone(one)), line] })
+    const isGone = (one: Line) => (one.isUnkept ? one.by === line.by : one.by === 'them' && line.by === 'them' && one.voice === line.voice && Boolean(link?.forgets(one.id)))
+    tell({ lines: [...now.lines.filter((one) => !isGone(one)), now.isForgetting ? { ...line, isUnkept: true } : line] })
   }
   const drop = (id: string) => tell({ lines: now.lines.filter((one) => one.id !== id) })
   /** Something happened, so nobody has walked away. */
@@ -349,7 +357,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
   }
   /** Theirs and yours, from the last minutes, as long as it fits. One line each, so nobody can write a line for somebody else. */
   function lately() {
-    const from = Date.now() - TALK.missedMs, all = now.isForgetting ? [] : now.lines.filter((one) => one.at >= from && !(one.by === 'them' ? one.isDraft : one.isHello || one.loud || /* Nobody has heard or read these. */ one.is === 'waits' || one.is === 'late' || one.is === 'press')), its: string[] = []
+    const from = Date.now() - TALK.missedMs, all = now.lines.filter((one) => one.at >= from && !one.isUnkept && !(one.by === 'them' ? /* Whoever asked not to be kept isn't summed up either: that goes out to be read. */ one.isDraft || one.goes || link?.forgets(one.id) : one.isHello || one.loud || /* Nobody has heard or read these. */ one.is === 'waits' || one.is === 'late' || one.is === 'press')), its: string[] = []
     let long = 0, since = 0
     for (const one of all.toReversed()) { const line = `${one.by === 'you' ? ways().name ?? ME : saidBy(now, one)?.name ?? 'They'}: ${(one.by === 'them' ? one.english ?? one.words : one.words).replaceAll(/\s+/g, ' ')}`; long += line.length + 1; if (long > MOST_TO_WRITE) break; its.unshift(line); since = one.at }
     return { since: since || Date.now(), words: all.some(({ by }) => by === 'them') ? its.join('\n') : '' }
@@ -412,6 +420,8 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     // Without a microphone you can still sign and type, and they can type back.
     if (mine === round && !isOver()) tell({ phase: 'going' })
   }
+  /** What was really said or heard, and nobody asked to forget. */
+  const stays = (one: Line) => !one.isUnkept && (one.by === 'them' ? !one.goes && !link?.forgets(one.id) : one.is === 'said' || one.is === 'read')
   function end(isAlone = false) {
     if (isOver()) return
     round += 1
@@ -428,7 +438,6 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     goOn()
     const { signer } = now
     // Whatever was never said is gone, and it says so by not being there. So is what somebody asked not to be kept.
-    const stays = (one: Line) => !now.isForgetting && (one.by === 'them' ? !one.goes && !link?.forgets(one.id) : one.is === 'said' || one.is === 'read')
     tell({ phase: 'over', isAlone, behind: 0, deaf: undefined, hard: undefined, sound: undefined, wants: undefined, missed: undefined, ...(now.isForgetting && { people: [] }), lines: now.lines.filter(stays).map((one) => (one.by === 'them' ? { ...one, isDraft: false } : one)) })
     signer?.close(0)
     // One that only rested for the next sentence is free for somebody else now.
@@ -454,7 +463,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
       if (now.lines.some((one) => one.by === 'you' && one.isHello && one.is !== 'saying' && one.is !== 'said')) hasTalked = false
       tell({ lines: now.lines.flatMap((one): Line[] => {
         if (one.by === 'them' || !dropped.has(one.id)) return [one]
-        if (one.is === 'saying') return [{ ...one, is: 'said' }]
+        if (one.is === 'saying') return [{ ...one, is: 'said', isCut: true }]
         return isLeft && !one.isHello ? [{ ...one, is: 'read' }] : []
       }) })
       voice.stop()
@@ -480,7 +489,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
       if (!its || isOver()) return
       if (isMyTurn(its)) return myTurn()
       // In a call they've been talking already, and hear a new voice.
-      if (!hasTalked && (call || !now.lines.length) && ways().hello) say(SAY.hello, { isHello: true })
+      if (!hasTalked && (call || !now.lines.length) && ways().hello) { const tellsKept = Boolean(ways().keeps) && !now.isForgetting; say(tellsKept ? SAY.helloKept : SAY.hello, { isHello: true, tellsKept }) }
       const isRightAfter = last?.by === 'you' && !last.isHello && Date.now() - last.at < TALK.meantWithinMs
       say(steerOf(its) ?? (isRightAfter ? meantBy(last.words, its) : undefined) ?? its)
     },
@@ -509,6 +518,8 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     lastWords() { asksFor += 1; tell({ missed: undefined }); signsNow(now.lines.filter((one): one is Theirs => one.by === 'them' && !one.isDraft).slice(-TALK.lastWords).map((one) => one.english ?? one.words).join(' ')) },
     knowsIt() { asksFor += 1; tell({ missed: undefined }) },
     name: people.name,
+    /** Whoever said this asked for it not to be kept. */
+    isUnkept: (one: Line) => Boolean(one.isUnkept || (one.by === 'them' && (one.goes || link?.forgets(one.id)))),
     same: people.same,
     was: people.was,
     canFix: people.canFix,
@@ -517,8 +528,8 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     /** There's only one other person, and this is who. */
     isWith(who: string | undefined) { tell({ who }) },
     skip() { const { signer } = now; if (signer) signer.skipTo(signer.parts.length - 1) },
-    /** They asked for it: nothing of this talk is left, and nothing more is kept. */
-    forget(is: boolean) { if (is) asksFor += 1; tell({ isForgetting: is, ...(is && { lines: now.lines.slice(-1), missed: undefined }) }) },
+    /** They asked for it: nothing of this talk is left, and nothing more is kept. Switched off again, only what's said from then on is. */
+    forget(is: boolean) { if (is) asksFor += 1; tell({ isForgetting: is, ...(is && { lines: now.lines.slice(-1).map((one) => ({ ...one, isUnkept: true })), missed: undefined }) }) },
     otherVoice: voice.anew,
   }
 }

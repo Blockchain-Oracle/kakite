@@ -1,9 +1,9 @@
-import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, Send, Signature, StickyNote, Timer, Undo2, Zap } from 'lucide-react'
+import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, Send, Signature, StickyNote, Timer, Undo2, Users, Zap } from 'lucide-react'
 import { didOf, failedIn, type Job } from '@kakite/core/jobs'
 import { FAULTS } from '@kakite/core/faults'
+import { beganWith, longIn } from '@kakite/core/talk/kept'
 import type { Body, Kind } from '@kakite/core/things'
-import type { Mine } from '../data/things.ts'
-import type { MyCard } from '../data/things.ts'
+import type { Mine, MyCard, Of } from '../data/things.ts'
 import { CardMark, standsLine, titleOf } from '../frame/card.tsx'
 import { goesOnLater, jobLine, waitsForYes } from '../frame/job.tsx'
 import { howItWent, toWhom } from '../frame/send-out.tsx'
@@ -32,6 +32,18 @@ export function ThingLine({ thing }: { thing: Mine }) {
       {to === undefined ? <span className="mark"><StickyNote size={21} aria-hidden /></span> : <ToMark to={to} />}
       <span><b>{inOneLine(thing.words)}</b>{(wrong ?? says) && <small>{wrong ?? says}</small>}</span>
       <time dateTime={thing.madeAt}>{timeOf(thing.madeAt)}</time>
+    </Go>
+  )
+}
+
+/** A talk they kept: what came out of it, or what it began with. */
+export function TalkLine({ thing }: { thing: Of<'talk'> }) {
+  const { id, words, body, madeAt } = thing, long = longIn(body), began = beganWith(body)
+  return (
+    <Go className="item" to={['library', id]}>
+      <span className="mark"><Users size={21} aria-hidden /></span>
+      <span><b>{words}</b><small className="one-line">{whatIsWrong(thing) ?? (body.agreed?.short || `${long ? `${long}. ` : ''}${began ? `“${began}”` : ''}`)}</small></span>
+      <time dateTime={madeAt}>{timeOf(madeAt)}</time>
     </Go>
   )
 }
@@ -69,7 +81,7 @@ export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }
   )
 }
 
-const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather, timer: Timer, trick: Zap }
+const MARKS: Record<Kind, typeof StickyNote> = { note: StickyNote, text: Signature, word: AtSign, voice: Feather, timer: Timer, trick: Zap, talk: Users }
 /** Anything of theirs, only to look at: a note, a text or a way of writing by its name, or a name they gave me. */
 export function AnyLine({ thing: { kind, words, body, madeAt } }: { thing: Mine }) {
   const Mark = MARKS[kind], { name } = body as Partial<Body<'text'>>

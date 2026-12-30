@@ -13,6 +13,8 @@ import { asJob } from './jobs.ts'
 import { hold, tellDevices } from './turn.ts'
 
 const MOST_AT_ONCE = 500
+/** A kept talk can be a whole evening, so what goes out at once is counted in letters too. One goes always. */
+const MOST_LETTERS_AT_ONCE = 4_000_000
 
 type Row = typeof things.$inferSelect
 
@@ -43,8 +45,10 @@ export function thingsOf(person: string) {
         await tx.select().from(connected).where(and(eq(connected.owner, person), gt(connected.n, after))).orderBy(asc(connected.n)).limit(MOST_AT_ONCE),
         await tx.select().from(files).where(and(eq(files.owner, person), gt(files.n, after))).orderBy(asc(files.n)).limit(MOST_AT_ONCE),
       ] as const, { isolationLevel: 'repeatable read', accessMode: 'read only' })
-      const all = [...rows, ...waiting, ...doing, ...theirs, ...made].map(({ n }) => n).toSorted((a, b) => a - b).slice(0, MOST_AT_ONCE), n = all.at(-1) ?? after
-      return { person, n, more: all.length === MOST_AT_ONCE, things: rows.filter((row) => row.n <= n).map(asThing), cards: waiting.filter((row) => row.n <= n).map((row) => asCard(row)), jobs: doing.filter((row) => row.n <= n).map(asJob), apps: theirs.filter((row) => row.n <= n).map(asApp), files: made.filter((row) => row.n <= n).map(asFile) }
+      const all = [...rows, ...waiting, ...doing, ...theirs, ...made].map(({ n }) => n).toSorted((a, b) => a - b).slice(0, MOST_AT_ONCE), fits = all.at(-1) ?? after
+      let letters = 0
+      const tooMuch = rows.find((row, i) => { letters += row.words.length + (row.kind === 'talk' ? JSON.stringify(row.body).length : 0); return i > 0 && letters > MOST_LETTERS_AT_ONCE }), n = tooMuch ? Math.min(fits, tooMuch.n - 1) : fits
+      return { person, n, more: all.length === MOST_AT_ONCE || n < fits, things: rows.filter((row) => row.n <= n).map(asThing), cards: waiting.filter((row) => row.n <= n).map((row) => asCard(row)), jobs: doing.filter((row) => row.n <= n).map(asJob), apps: theirs.filter((row) => row.n <= n).map(asApp), files: made.filter((row) => row.n <= n).map(asFile) }
     },
 
     /** Saves all of these or none, and says how each of them stands now. */

@@ -3,19 +3,25 @@
 import { baseOf, languageName } from '@kakite/core/languages'
 import { nameOf, saidBy, SOMEONE } from '@kakite/core/talk/people'
 import type { Talk, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
+import { asFault } from '@kakite/core/faults'
+import { agreedToSign, toDoIn } from '@kakite/core/talk/kept'
+import { keepAgain, keepIt, lookedAt, putAfter, throwAway, useAfters, whatWeAgreed } from '@kakite/ui/kept-talks'
 import { shortly } from '@kakite/ui/frame/kept'
+import { notEvery, NOTHING_AGREED } from '@kakite/ui/places/kept-talk'
+import { useNote } from '@kakite/ui/frame/note'
 import { inTheWay, Loud, useSigner } from '@kakite/ui/frame/in-the-way'
-import { Stand } from '@kakite/ui/frame/signer'
+import { SignsContext, Stand } from '@kakite/ui/frame/signer'
 import { TalkCamera } from '@kakite/ui/frame/talk-camera'
 import { colourOf, Dot, HOW, howLong, whoAsks, WhoIsIt, whyMissed, type AsksWho } from '@kakite/ui/frame/talk-people'
 import { useStands, type Size } from '@kakite/ui/signs'
 import { useTalks } from '@kakite/ui/talks'
 import { namesNow } from '@kakite/ui/things'
 import { SwitchSetting } from '@kakite/ui/parts/settings'
+import { timeOf } from '@kakite/ui/when'
 import { Pick } from '@kakite/ui/places/languages'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Ellipsis, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { OneLine, Type } from './line.tsx'
@@ -113,6 +119,26 @@ function Asks({ call }: { call: Calls }) {
 }
 
 const line = (says: ReactNode, acts: [string, () => void][] = []) => <p className="strip tall" role="status"><span className="line">{says}</span>{acts.map(([name, does], i) => <button key={name} type="button" className={i ? 'dark' : 'dark white'} onClick={does}>{name}</button>)}</p>
+/** The call is over. It stays until they answer, because without a yes the words are gone. Nothing of them stands here until they ask for it: others may still see this screen. */
+export const useAfterCall = () => useAfters().find(({ is }) => is === 'asked' || is === 'kept')
+export function AfterCall({ open }: { open: (path: string) => void }) {
+  const client = useQueryClient(), tell = useNote(), one = useAfterCall(), /** Two calls in a row, and it has to say which one it means. */ isOneOfSome = useAfters().filter(({ is }) => is === 'asked').length > 1, { signTo, close: stopSigning } = use(SignsContext), [reading, setReading] = useState<Talk>(), [wrong, setWrong] = useState<{ of: Talk; says: string }>()
+  if (!one) return null
+  const { talk, is, id, its, isUntold, unsafe } = one, { app, agreed } = its, at = isOneOfSome ? `${timeOf(one.its.ended)}. ` : ''
+  /** What came out of it, also when they won't keep a word. It's signed, because that's what they asked for. */
+  const agree = async () => {
+    const signs = (it: typeof its) => void signTo(agreedToSign(it) || NOTHING_AGREED, { isPressed: true, whole: true })
+    if (agreed) return signs(its)
+    setReading(talk)
+    setWrong(undefined)
+    try { const found = await whatWeAgreed(client, its); void putAfter(client, talk, (now) => ({ ...now, agreed: found })); signs({ ...its, agreed: found }) } catch (error) { setWrong({ of: talk, says: asFault(error).says }) }
+    setReading(undefined)
+  }
+  if (is === 'kept' && unsafe) return <OneLine key={`${id} not`} is="line" says={unsafe.says} acts={[{ says: 'Try again', does: () => void keepAgain(client, one) }]} stays="waits" next={() => lookedAt(talk)} />
+  if (is === 'kept') return <OneLine key={id} is="line" says="It’s in your Library" mark="done" acts={[{ says: 'Open it', does: () => { lookedAt(talk); open(`/library/${id}`) } }]} stays="long" next={() => lookedAt(talk)} />
+  const toDo = toDoIn(its), found = agreed && [agreed.short || (toDo.length ? '' : NOTHING_AGREED), ...toDo].filter(Boolean).join(' ')
+  return line(<>Keep the words of {app ? `your call in ${app}` : 'this call'}?<small>{at}{reading === talk ? 'Reading what was said' : wrong?.of === talk ? wrong.says : found ?? (isUntold ? 'You want every one kept. Nobody told them this time, so I ask.' : 'If you don’t, they’re gone.')}</small></>, [['Keep them', () => void keepIt(client, one)], [agreed ? 'Sign it' : 'What did we agree?', () => { if (reading !== talk) void agree() }], ...(isUntold || agreed ? [] : [['Every time', () => void keepIt(client, one, (why) => tell(notEvery(why, open)))] as [string, () => void]]), ['Throw them away', () => { stopSigning(); throwAway(client, one) }]])
+}
 /** What gets in the way. That nobody can hear them comes first: they can't notice it themselves. */
 function Hinders({ call, talk, now, pick }: { call: Calls; talk: Talk; now: TalkNow; pick: () => void }) {
   const { now: it } = call, signs = useSigner(now.signer), { deaf, getting, language, lines } = now, last = lines.at(-1), its = languageName(baseOf(language))

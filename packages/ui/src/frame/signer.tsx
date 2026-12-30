@@ -331,8 +331,8 @@ export function Stand({ says, room, isComing, isThere = false, isAlone = false, 
 
 /* ---------- asking for it ---------- */
 
-type Asks = { signTo: Signs['signTo']; own: Signs['own']; isSigning: Signs['isSigning']; /** What "sign this to me" means right now. What it gives back takes it away again. */ means: (what: Meant) => () => void }
-export const SignsContext = createContext<Asks>({ signTo: async () => {}, own: () => false, means: () => () => {}, isSigning: () => false })
+type Asks = { signTo: Signs['signTo']; /** What's signed right now is gone, or not wanted any more. */ close: () => void; own: Signs['own']; isSigning: Signs['isSigning']; /** What "sign this to me" means right now. What it gives back takes it away again. */ means: (what: Meant) => () => void }
+export const SignsContext = createContext<Asks>({ signTo: async () => {}, close: () => {}, own: () => false, means: () => () => {}, isSigning: () => false })
 
 /** As long as it's there, "sign this to me" is about these words. `isExact`: there's something to decide, so nothing of it is left out. */
 export function SignIt({ words, isOnPage = false, isExact = isOnPage, isOld = false, mine }: { words: string; /** Not in the black shape. */ isOnPage?: boolean; isExact?: boolean; /** There's something newer that "this" means. */ isOld?: boolean; mine?: Mine }) {

@@ -20,6 +20,7 @@
     "./signing": "./src/data/signing.ts",
     "./signs": "./src/data/signs.ts",
     "./talks": "./src/data/talk.ts",
+    "./kept-talks": "./src/data/kept-talks.ts",
     "./told": "./src/data/told.ts",
     "./which": "./src/data/which.ts",
     "./focus": "./src/parts/focus.ts",

@@ -3,7 +3,7 @@ import { signedOf, nameOf, saidBy } from '@kakite/core/talk/people'
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Lost, Talk as Talking, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
 import { Hand, Volume2 } from 'lucide-react'
-import { Fragment, memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useTalks } from '../data/talk.ts'
 import { Loud } from './in-the-way.tsx'
 import { colourOf, isGoingOn, SaidBy, type AsksWho } from './talk-people.tsx'
@@ -19,34 +19,40 @@ export const Turn = ({ talk, now, name }: { talk: Talking; now: TalkNow; name: s
 
 const NEAR_THE_END = 60
 type AskWho = ((who: AsksWho) => void) | undefined
-export function Words({ talk, now: { lines, language, people, who }, isOver, canKeep, ask, children }: { talk: Talking; now: TalkNow; isOver: boolean; canKeep: boolean; /** Who said this, when that can be put right. */ ask: AskWho; children: ReactNode }) {
-  const { how } = useTalks(), box = useRef<HTMLDivElement>(null), isAtEnd = useRef(true)
+export function Words({ talk, now: { lines, language, people, who, isForgetting }, isOver, canKeep, ask, children }: { talk: Talking; now: TalkNow; isOver: boolean; canKeep: boolean; /** Who said this, when that can be put right. */ ask: AskWho; children: ReactNode }) {
+  const { how } = useTalks(), box = useRef<HTMLDivElement>(null), isAtEnd = useRef(true), isUnkept = isForgetting || lines.some(talk.isUnkept)
+  useNotTaken(box, isUnkept)
   // Whoever has gone back to read something isn't pulled away from it.
   useLayoutEffect(() => { if (box.current && isAtEnd.current) box.current.scrollTop = box.current.scrollHeight })
   return (
-    <div className="talk-words" ref={box} role="log" aria-label="What was said" onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => { isAtEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_THE_END }}>
+    <div className="talk-words" ref={box} data-unkept={isForgetting ? '' : undefined} role="log" aria-label="What was said" onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => { isAtEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_THE_END }}>
       {children}
-      <ol>{lines.map((line, i) => (line.by === 'them' ? <Their key={line.id} line={line} talk={talk} isLast={!isOver && i === lines.length - 1} canPress={!isOver && canKeep} language={language} people={people} who={who} ask={ask} showsHow={how} goesOn={(people.length > 1 || Boolean(line.name)) && isGoingOn(line, lines[i - 1])} /> : <Your key={line.id} line={line} talk={talk} isLast={!isOver && i === lines.length - 1} canPress={!isOver && canKeep} />))}</ol>
+      <ol>{lines.map((line, i) => (line.by === 'them' ? <Their key={line.id} isUnkept={talk.isUnkept(line)} line={line} talk={talk} isLast={!isOver && i === lines.length - 1} canPress={!isOver && canKeep} language={language} people={people} who={who} ask={ask} showsHow={how} goesOn={(people.length > 1 || Boolean(line.name)) && isGoingOn(line, lines[i - 1])} /> : <Your key={line.id} line={line} talk={talk} isLast={!isOver && i === lines.length - 1} canPress={!isOver && canKeep} />))}</ol>
     </div>
   )
 }
 
-const LOST: Record<Lost, string> = { not: 'There’s a “not” in it, and maybe not in this. Ask them.', number: 'A number may be wrong in this.' }
+/** Somebody asked for some of it not to be kept, and what was selected until then may be theirs. */
+export function useNotTaken(box: RefObject<HTMLElement | null>, isUnkept: boolean) {
+  useEffect(() => { const now = getSelection(); if (isUnkept && box.current && now?.containsNode(box.current, true)) now.removeAllRanges() }, [box, isUnkept])
+}
+
+export const LOST: Record<Lost, string> = { not: 'There’s a “not” in it, and maybe not in this.', number: 'A number may be wrong in this.' }
 /** The words that weren't clear, with a line under them. */
-function Unsure({ words, unsure }: Pick<Theirs, 'words' | 'unsure'>) {
+export function Unsure({ words, unsure }: { words: string; unsure: readonly { word: string }[] }) {
   if (!unsure.length) return words
   // "15," is still 15.
   return words.split(/(\s+)/).map((piece, i) => { const its = piece.replace(/[.,!?;:]+$/, ''); return unsure.some(({ word }) => word.toLowerCase() === its.toLowerCase()) ? <Fragment key={i}><u>{its}</u>{piece.slice(its.length)}</Fragment> : piece })
 }
 type Shows<T> = { line: T; talk: Talking; isLast: boolean; canPress: boolean }
-const Their = memo(function Their({ line, talk, isLast, canPress, language, people, who, ask, showsHow, goesOn }: Shows<Theirs> & Pick<TalkNow, 'language' | 'people' | 'who'> & { ask: AskWho; showsHow: boolean; goesOn: boolean }) {
+const Their = memo(function Their({ line, isUnkept, talk, isLast, canPress, language, people, who, ask, showsHow, goesOn }: Shows<Theirs> & Pick<TalkNow, 'language' | 'people' | 'who'> & { ask: AskWho; /** Then it can't be taken along from here either. */ isUnkept: boolean; showsHow: boolean; goesOn: boolean }) {
   const { id, words, isDraft, unsure, english, why, lost } = line
   return (
-    <li className="theirs" data-last={isLast ? '' : undefined} data-draft={isDraft ? '' : undefined} data-on={goesOn ? '' : undefined}>
+    <li className="theirs" data-last={isLast ? '' : undefined} data-draft={isDraft ? '' : undefined} data-on={goesOn ? '' : undefined} data-unkept={isUnkept ? '' : undefined}>
       {!goesOn && <SaidBy talk={talk} now={{ people, who }} line={line} ask={talk.canFix(id) ? ask : undefined} showsHow={showsHow} />}
       <p dir="auto" lang={language}><span className="sr">They: </span><Unsure words={words} unsure={unsure} /></p>
       {english && <p className="english">{english}</p>}
-      {(why ?? lost) && <small>{why ? `${why.says} So this one isn’t signed.` : LOST[lost!]}</small>}
+      {(why ?? lost) && <small>{why ? `${why.says} So this one isn’t signed.` : `${LOST[lost!]} Ask them.`}</small>}
       {canPress && !isDraft && !why && <button type="button" aria-label="Sign it to me again" title="Sign it to me again" onClick={() => talk.signAgain(id)}><Hand size={20} aria-hidden /></button>}
     </li>
   )

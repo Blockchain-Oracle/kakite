@@ -23,7 +23,7 @@ import { Eye, Hand, LockKeyhole, Pencil, X } from 'lucide-react'
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Asks, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { CallSigner, InCall } from './call.tsx'
+import { AfterCall, CallSigner, InCall, useAfterCall } from './call.tsx'
 import { Lid } from './lid.tsx'
 import { OneLine, PRESS_IT_MS, Type, usePasses, WAITS_MS } from './line.tsx'
 import type { Answer, Line, Now, Says } from './now.ts'
@@ -61,13 +61,13 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const isSigned = Boolean(signs.shown), call = useCall({ setTop, isSigned }), [callStands, setCallStands] = useState(false), isInCall = Boolean(call.now && !call.now.isOver)
   const stands = isSigned ? 'mine' : callStands ? 'call' : undefined, stood = useRef<typeof stands>(undefined), stand = useEffectEvent((is: typeof stands) => { if (is === stood.current) return; stood.current = is; void mac.ask('stand', Boolean(is), is === 'call').then(setTop) })
   useEffect(() => stand(stands), [stands])
-  const calls = isAway && call.isShown, [isInKakite, setIsInKakite] = useState(false)
+  const isAfter = Boolean(useAfterCall()) && !call.isShown, calls = isAway && (call.isShown || isAfter), [isInKakite, setIsInKakite] = useState(false)
   useEffect(() => mac.hear('inKakite', setIsInKakite), [])
   useEffect(() => void mac.ask('calling', calls), [calls])
   return (
-    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
-    <Lid top={top} setTop={setTop} isAway={isAway && !call.isShown}>
-      {calls && <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />}
+    <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, close: signs.close, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
+    <Lid top={top} setTop={setTop} isAway={isAway && !call.isShown && !isAfter}>
+      {calls && (isAfter ? <AfterCall open={open} /> : <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />)}
       {now.is === 'signing' && (
         <>
           {now.under && <Under {...now.under} wipe={drawn} />}
