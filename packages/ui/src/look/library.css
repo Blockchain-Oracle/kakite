@@ -69,6 +69,11 @@
 .reading-actions { display: flex; gap: 8px; padding: 12px 16px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--line) }
 .reading-actions .btn { padding: 0 14px; min-height: 44px; height: auto; border-radius: 13px; font: 600 var(--text,16.5px)/1.2 var(--says); color: var(--on-btn); background: var(--btn) }
 .reading-actions .btn.plain { background: var(--fill); color: var(--ink) }
+.reading-follow { display: flex; gap: 6px; align-items: center; width: 100% }
+.reading-follow button, .reading-follow .btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 12px }
+.reading-follow input { flex: 1; min-width: 0; height: 44px; border: 0; border-radius: 10px; padding: 0 7px; background: var(--fill); color: var(--ink); font: 500 var(--text,16px) var(--says) }
+.reading-follow input::placeholder { color: var(--soft); opacity: 1 }
+.reading-follow input:focus-visible { outline: 2px solid var(--soft); outline-offset: 0 }
 @media (min-width: 720px) {
   body:has(.library-space:not([data-over]) .library-aside) .shape { right: 456px }
 }

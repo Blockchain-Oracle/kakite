@@ -106,8 +106,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       focus()
       return
     }
-    flushSync(() => { setSigning(undefined); if (inApps || inLibrary) setTyping(true) })
-    const sheet = document.querySelector<HTMLTextAreaElement>('.sheet-input')
+    const sheet = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('.sheet-input, .reading-follow input')
+    flushSync(() => { setSigning(undefined); if ((inApps || inLibrary) && !sheet) setTyping(true) })
     if (sheet?.checkVisibility()) sheet.focus()
     else inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus()
   }
@@ -144,8 +144,15 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     if (signing?.byWave && startedByMistake()) setAnswer(<WavesTooEasily leave={() => setAnswer(null)} />)
   }
 
+  const [paper, setPaper] = useState<HTMLDivElement | null>(null)
+  const outlet = !talk && !given && !selected ? paper : null
+  const onPaper = Boolean(outlet && viewed && answer)
+
   // The key that works everywhere. The first press starts, and the next one says "I'm done", like Enter.
-  const sign = () => { makeRoom(); setSigning(ask.search && !answer && !given && !selected && !talk ? ask.search : { says: talk ? ONLY_ME : asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }) }
+  const sign = () => {
+    if (!onPaper) makeRoom()
+    setSigning(ask.search && !answer && !given && !selected && !talk ? ask.search : { says: talk ? ONLY_ME : asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) })
+  }
   const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else sign() })
   useEffect(() => device().hearSign?.(() => byKey()), [])
 
@@ -169,9 +176,6 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isOnlyThat = Boolean(given ?? selected) && !answer && !signing
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
-  const [paper, setPaper] = useState<HTMLDivElement | null>(null)
-  const outlet = !camera && !talk && !given && !selected ? paper : null
-  const onPaper = Boolean(outlet && viewed && answer)
   const inApps = path === '/apps' || path.startsWith('/apps/')
   const inLibrary = path === '/library' || path.startsWith('/library/')
   const appReply = inApps && answered && Boolean(viewed)
@@ -190,14 +194,14 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }, [appReply])
   const desk = (((inApps || inLibrary) && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
   return (
-    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, isForKakite, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
-      <DeskTools value={{ onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
+    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
+      <DeskTools value={{ isForKakite, onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
         <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       </DeskTools>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
       <Beside inFront={viewed} isListed={path === '/home' || path === '/'} look={(job) => { setSigning(undefined); showJob(job) }} />
-      <aside ref={shape} hidden={desk || (onPaper && !signs.shown)} data-on-paper={onPaper || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
+      <aside ref={shape} hidden={desk || (onPaper && !camera && !signs.shown)} data-on-paper={onPaper && !camera || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}

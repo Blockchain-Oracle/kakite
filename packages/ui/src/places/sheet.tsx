@@ -1,15 +1,18 @@
-import { Hand, ArrowUp, FileImage, PictureInPicture2 } from 'lucide-react'
+import { Hand, ArrowUp, FileImage, ImagePlus, PictureInPicture2 } from 'lucide-react'
 import { use, useEffect, useRef, useState } from 'react'
 import { device } from '../data/this-device.ts'
 import { useDesk, useDeskDraft } from '../frame/desk.tsx'
 import { canGiveWindow, PictureFile } from '../frame/seen.tsx'
-import { useShape } from '../frame/shape-context.ts'
+import { useInFront, useShape } from '../frame/shape-context.ts'
 import { usePicture } from '../frame/showing.tsx'
 import { SignsContext } from '../frame/signer.tsx'
 
 export function Sheet() {
   const { value, change, take } = useDeskDraft()
-  const { start, hold, clear, paper } = useDesk()
+  const { start, hold, clear, paper, onPaper } = useDesk()
+  // The visible answer already registered its id in the shared composer.
+  // Continue it until they close the sheet, including after a long pause.
+  useInFront(onPaper ? { talks: true, said: () => undefined } : undefined)
   const { keep } = useShape()
   const { giveWindow, giveFile, isLooking } = usePicture()
   const file = useRef<HTMLInputElement>(null)
@@ -27,40 +30,45 @@ export function Sheet() {
     if (!show) return
     const out = (event: Event) => { if (event.target instanceof Node && !picker.current?.contains(event.target)) open(false) }
     const close = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
       event.preventDefault()
       open(false)
       trigger.current?.focus()
     }
     document.addEventListener('pointerdown', out)
     document.addEventListener('focusin', out)
-    document.addEventListener('keydown', close)
+    // Dismiss the attachment choices before Escape reaches the answer.
+    document.addEventListener('keydown', close, true)
     return () => {
       document.removeEventListener('pointerdown', out)
       document.removeEventListener('focusin', out)
-      document.removeEventListener('keydown', close)
+      document.removeEventListener('keydown', close, true)
     }
   }, [show])
   const submit = () => {
     const words = value.trim()
     if (!words) return
-    clear()
+    if (!onPaper) clear()
     const recover = take()
     void keep(words, { typed: true, recover }).catch(recover)
   }
   const canShare = canGiveWindow()
+  const attach = canShare ? 'Add a file or a tab' : 'Add a picture'
+  const prompt = onPaper ? 'Sign or type more' : 'Sign or type anything'
+  const sign = online && <button type="button" className="primary" onClick={start}><Hand size={20} aria-hidden />Sign</button>
   return <section className="writing-sheet" aria-label="Ask Kakite">
     <div ref={paper} className="paper-answer" role="status" />
     <form className="sheet-compose" onSubmit={e => { e.preventDefault(); submit() }}>
-      <textarea className="sheet-input" aria-label="Sign or type anything" rows={2}
-        placeholder={online ? 'Sign or type anything' : 'No internet. Type it, and I’ll keep it.'}
+      {onPaper && sign}
+      <textarea className="sheet-input" aria-label={prompt} rows={onPaper ? 1 : 2}
+        placeholder={online ? prompt : 'No internet. Type it, and I’ll keep it.'}
         value={value} onChange={e => { hold(); change(e.target.value) }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
       <div className="sheet-actions">
-        {online && <button type="button" className="primary" onClick={start}><Hand size={20} aria-hidden />Sign</button>}
+        {!onPaper && sign}
         <div ref={picker} className="pick-source">
-          <button ref={trigger} type="button" aria-expanded={show} disabled={isLooking}
-            onClick={() => canShare ? open(!show) : file.current?.click()}>{canShare ? 'Add a file or a tab' : 'Add a picture'}</button>
+          <button ref={trigger} type="button" aria-expanded={show} aria-label={attach} title={attach} disabled={isLooking}
+            onClick={() => canShare ? open(!show) : file.current?.click()}>{onPaper ? <ImagePlus size={21} aria-hidden /> : attach}</button>
           {show && <div className="source-list">
             <button type="button" onClick={() => { open(false); file.current?.click() }}><FileImage size={19} aria-hidden />A picture</button>
             <button type="button" onClick={() => { open(false); void giveWindow() }}><PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window</button>

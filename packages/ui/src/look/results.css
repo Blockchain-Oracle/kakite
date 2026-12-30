@@ -54,9 +54,26 @@
 :is(.paper-answer,.reading-paper,.library-other) .dark.white { background: var(--btn); color: var(--on-btn) }
 .paper-answer .rows .face { width: 48px; height: 48px }
 .paper-answer .rows .card-recipient .app-small { width: 23px; height: 23px }
-.paper-answer:not(:empty) + form { gap: 14px; border-top: 1px solid var(--line); padding-top: 16px }
-.paper-answer:not(:empty) + form .sheet-input { min-height: 40px; font-size: 22px }
-.paper-answer:not(:empty) + form .sheet-input::placeholder { font-size: 22px; font-weight: 560 }
+.paper-before { margin-bottom: 20px; border-bottom: 1px solid var(--line); padding: 0 36px 18px 0 }
+.paper-before > div + div { margin-top: 14px }
+.paper-answer .paper-before p { color: var(--soft); font: 400 17px/1.3 var(--yours); letter-spacing: -.01em }
+.paper-answer .paper-before p + p { margin-top: 4px; font: 520 19px/1.3 var(--says) }
+.writing-sheet:has(.paper-answer:not(:empty)) { padding-block: 30px 24px }
+.paper-answer:not(:empty) + form { flex: none; flex-direction: row; align-items: center; gap: 14px; border-top: 1px solid var(--line); padding-top: 16px }
+.sheet-compose > .primary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding-inline: 20px; min-height: 50px; border-radius: 16px; background: var(--btn); color: var(--on-btn); font: 620 17px var(--says) }
+.paper-answer:not(:empty) + form .sheet-input { min-width: 0; min-height: 46px; padding: 11px 4px; font: 400 19px/1.26 var(--yours); outline-offset: 1px }
+.paper-answer:not(:empty) + form .sheet-input::placeholder { font: 540 18px/1.3 var(--says); letter-spacing: -.01em; color: var(--soft); opacity: 1 }
+.paper-answer:not(:empty) + form .pick-source > button { width: 44px; min-height: 44px; padding: 0; background: none; color: var(--soft) }
+.paper-answer:not(:empty) + form .pick-source > button:hover { background: var(--fill) }
+.paper-answer:not(:empty) + form .source-list { inset: auto 0 calc(100% + 6px) auto }
+@container (max-width: 470px) {
+  .paper-answer:not(:empty) + form { gap: 6px; flex-wrap: wrap }
+  .sheet-compose > .primary { padding-inline: 11px; font-size: 15px; gap: 6px; min-height: 44px }
+  .paper-answer:not(:empty) + form .sheet-input { min-width: 100%; order: -1 }
+  .paper-answer:not(:empty) + form .sheet-actions { margin-left: auto }
+  .paper-answer:not(:empty) + form .source-list { right: 0; width: min(258px, 70cqw) }
+  .paper-answer:not(:empty) + form .sheet-actions:has(.sheet-send) .source-list { right: -56px }
+}
 .job .gap .dark { min-height: 44px; height: auto; white-space: normal; max-width: 100%; overflow-wrap: anywhere }
 .job .steps button[aria-label] { min-width: 44px; height: 44px }
 .job .from li small { overflow-wrap: anywhere }

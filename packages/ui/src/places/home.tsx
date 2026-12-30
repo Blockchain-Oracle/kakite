@@ -46,7 +46,13 @@ function All() {
   /** Things of one job are one line here. */
   const groups = [...Map.groupBy(cards.filter((card) => !isOver(card)), ({ id, group }) => group ?? id).values()]
   /** What they wrote and what was made for them, the newest first. */
-  const lately = [...things.map((thing) => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })), ...shownOf(files).map((file) => ({ at: file.madeAt, line: <MadeLine key={file.id} file={file} all={files} /> }))].toSorted((a, b) => b.at.localeCompare(a.at)).slice(0, LATELY)
+  const shown = shownOf(files), made = new Set(shown.map(file => file.job))
+  const recentlyAnswered = asked.filter(job => job.stands === 'done' && job.id !== onPaper && !made.has(job.id))
+  const lately = [
+    ...things.map(thing => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })),
+    ...shown.map(file => ({ at: file.madeAt, line: <MadeLine key={file.id} file={file} all={files} /> })),
+    ...recentlyAnswered.map(job => ({ at: job.stoodAt, line: <JobLine key={job.id} job={job} in="library" /> })),
+  ].toSorted((a, b) => b.at.localeCompare(a.at)).slice(0, LATELY)
   const { count } = useWaits()
   const [more, expand] = useState(false)
   const waiting = [

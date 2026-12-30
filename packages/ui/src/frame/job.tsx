@@ -1,7 +1,7 @@
 // Something they asked for, from "Thinking" to done: what it's doing now, what's done, its question, and Stop. The same in the black shape and as a page of its own.
 import { asFault } from '@kakite/core/faults'
 import { asksWhere, askedNow, didOf, failedIn, fromOf, isOpen, MOST_TALKED, newestOf, originOf, saidBefore, saysFrom, undoTargets, type Exchange, type Job, type Step, type ToJobs } from '@kakite/core/jobs'
-import { Check, CircleHelp, Hand, Trash2, Clock, ExternalLink, ShieldCheck, Undo2, X } from 'lucide-react'
+import { ArrowUp, Check, CircleHelp, Clock, ExternalLink, Hand, ShieldCheck, Trash2, Undo2, X } from 'lucide-react'
 import { Fragment, lazy, Suspense, use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnswerOnPaper, useDesk } from './desk.tsx'
@@ -11,6 +11,7 @@ import { useThings } from '../data/things.ts'
 import { AppMark, AppName } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
+import { typeHere } from '../parts/focus.ts'
 import { detailOf, More } from '../parts/more.tsx'
 import { Look, madeIn, Thumbs } from '../parts/made.tsx'
 import { EarlierRows, Rows } from '../parts/rows.tsx'
@@ -175,6 +176,9 @@ function JobAnswer({ id, asksFrom = false, done, onPaper }: { onPaper: boolean; 
       <div className="reply job" data-place={place}>
         {itsWords && <SignsItself id={turnOf(job)} words={itsWords} asks={needsThem(job) ? 'now' : true} isExact={needsThem(job)} />}
         <button type="button" className="away" aria-label="Close" onClick={done}><X size={19} aria-hidden /></button>
+        {onPaper && before > 0 && <div className="paper-before">{saidBefore(job).slice(-MOST_BEFORE).map(one =>
+          <div key={one.at}><p dir="auto">{one.asked}</p><p dir="auto">{one.says ?? 'I didn’t answer that.'}</p></div>
+        )}</div>}
         {onPaper ? <header className="asked" dir="auto">{askedNow(job)}</header> : <AnswerHeading job={job} from={from} />}
         {says && <p dir="auto">{job.stands === 'going' && <span className="spinner" aria-hidden />} {says}</p>}
         <Steps job={job} undo={does.busy ? undefined : (step) => void does.undo(step)} />
@@ -230,7 +234,13 @@ function readingDate(at: string, now = new Date()) {
 
 /** Opened from Home or the Library. Everything they say here is for this one. */
 export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
-  const { type } = useDesk(), signWords = toSign(job)
+  const { start, hold, active } = useDesk(), { keep } = useShape(), signWords = toSign(job)
+  const [follow, setFollow] = useState<string>()
+  const ask = useRef<HTMLButtonElement>(null)
+  const closeFollow = () => {
+    setFollow(undefined)
+    requestAnimationFrame(() => ask.current?.focus({ preventScroll: true }))
+  }
   const { go } = useWhere(), does = useDoes(job), says = headOf(job), { asked, madeAt, stands } = job, { files } = useThings(), made = job.rows?.some(({ file }) => file) ? [] : madeIn(job, files), making = stands === 'going' ? (job.steps.findLast((step) => step.stands === 'doing')?.makes ?? 0) : 0
   const turn = turnOf(job), its = fromHere(job), [asksFrom, setAsksFrom] = useState<string>(), isAsked = asksFrom === turn || Boolean(job.opensFrom)
   // An old one isn't signed again only because they look at it. What comes while they're here is.
@@ -271,9 +281,24 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
           )}
         </div>
         <footer className="reading-actions">
-          <button type="button" className="btn" onClick={type}>Ask on</button>
-          {signWords && <SignIt isOnPage words={signWords} isExact={needsThem(job)} />}
-          {!isOpen(job) && <button type="button" className="remove-saved" aria-label="Delete" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`, true) }}><Trash2 size={20} aria-hidden /></button>}
+          {follow === undefined ? <button type="button" className="btn" ref={ask} onClick={() => setFollow('')}>Ask on</button> :
+            <form className="reading-follow" onSubmit={event => {
+              event.preventDefault()
+              const words = follow.trim()
+              if (!words || active) return
+              closeFollow()
+              void keep(words, { typed: true })
+            }}>
+              <button type="button" className="btn" aria-label="Sign a follow-up" onClick={start} disabled={active}><Hand size={20} aria-hidden /></button>
+              <input ref={typeHere} placeholder="Sign or type more" aria-label="Sign or type more" autoComplete="off" value={follow}
+                onChange={e => { hold(); setFollow(e.target.value) }} onKeyDown={e => {
+                  if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); closeFollow() }
+                }} />
+              {follow.trim() && <button type="submit" className="btn" aria-label="Ask Kakite" disabled={active}><ArrowUp size={20} aria-hidden /></button>}
+              <button type="button" aria-label="Close follow-up" onClick={closeFollow}><X size={18} aria-hidden /></button>
+            </form>}
+          {signWords && follow === undefined && <SignIt isOnPage words={signWords} isExact={needsThem(job)} />}
+          {!isOpen(job) && follow === undefined && <button type="button" className="remove-saved" aria-label="Delete" disabled={does.busy} onClick={() => { void does.drop(); go(`/${from}`, true) }}><Trash2 size={20} aria-hidden /></button>}
         </footer>
       </section>
     </>

@@ -129,7 +129,7 @@ const onlyMade = (job: Job) => { const did = didOf(job); return did.length > 0 &
 function All() {
   const { inside: [selected] } = useWhere()
   const { things, cards, jobs, files, loading, fault, stale, retry } = useThings(), links = useShared()
-  const { sign, ask, keep, isForKakite } = useShape(), { active } = useDesk()
+  const { sign, ask, keep } = useShape(), { active, isForKakite } = useDesk()
   const [up, upcoming] = useState(false), [text, search] = useState('')
   const [kind, filter] = useState(''), [month, when] = useState(''), [person, who] = useState('')
   const field = useRef<HTMLInputElement>(null)

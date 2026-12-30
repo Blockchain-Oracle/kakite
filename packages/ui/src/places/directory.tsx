@@ -200,11 +200,14 @@ function roomForReply(tabs: HTMLDivElement | null) {
   const style = document.documentElement.style
   const align = () => {
     const left = all.getBoundingClientRect().right, right = search.getBoundingClientRect().left
-    const gap = right - left - replyGap * 2
-    const box = tabs.getBoundingClientRect(), below = gap < minReplyWidth
-    style.setProperty('--answer-x', (below ? box.left + box.width / 2 : (left + right) / 2) + 'px')
-    style.setProperty('--answer-room', (below ? box.width : gap) + 'px')
-    style.setProperty('--answer-y', (below ? Math.max(0, box.bottom + replyGap) : 0) + 'px')
+    const box = tabs.getBoundingClientRect()
+    // The larger-type preference zooms the whole body, including the reply.
+    const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1
+    const gap = (right - left) / zoom - replyGap * 2
+    const below = gap < minReplyWidth
+    style.setProperty('--answer-x', (below ? box.left + box.width / 2 : (left + right) / 2) / zoom + 'px')
+    style.setProperty('--answer-room', (below ? box.width / zoom : gap) + 'px')
+    style.setProperty('--answer-y', (below ? Math.max(0, box.bottom / zoom + replyGap) : 0) + 'px')
     style.setProperty('--answer-corner', below ? '24px' : '0px')
     style.setProperty('--answer-wing', below ? 'none' : 'block')
   }
