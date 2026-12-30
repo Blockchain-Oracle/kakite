@@ -6,7 +6,7 @@
   max-width: none; height: 100%; display: flex; position: relative; font-size: 16px
 }
 [data-app=mac] .library-space { --text: 16px; --small: 14.5px; --mine: 19.5px; --heading: 22px }
-.library-pane { container-type: inline-size; flex: 1; min-width: 0; display: flex; flex-direction: column }
+.library-pane { position: relative; container-type: inline-size; flex: 1; min-width: 0; display: flex; flex-direction: column }
 .library-pane > * { --edge: max(34px, (100cqw - 972px) / 2); --rail: 178px; padding-inline: var(--edge) }
 [data-app=mac] .library-pane > * { --edge: max(30px, (100cqw - 852px) / 2); --rail: 152px }
 .library-top { display: flex; align-items: center; justify-content: space-between; padding-block: 48px 14px; gap: 18px }
@@ -20,7 +20,7 @@
 .library-search button:first-child { width: 46px; background: var(--ink); color: var(--card) }
 .library-search input { min-width: 0; flex: 1; background: none; color: var(--ink); font: 540 var(--text) var(--says); border: none; outline: none }
 .library-search input::placeholder { color: var(--soft); opacity: 1 }
-.library-days { flex: 1; overflow: auto; overscroll-behavior: contain; padding-bottom: 60px; scroll-padding-block: 24px }
+.library-days { flex: 1; overflow: auto; overscroll-behavior: contain; padding-bottom: 60px; scroll-padding-block: 0 24px }
 .first-library { padding-top: 34px; max-width: 560px; --dash: color-mix(in oklab, var(--soft), transparent 45%) }
 .first-library h2 { font: 640 clamp(26px,5cqw,32px)/1.2 var(--says); letter-spacing: -.026em }
 [data-app=mac] .first-library h2 { font-size: 28px }
@@ -30,17 +30,72 @@
 .first-library li::before { content: ""; width: 44px; height: 44px; border: 1.5px dashed var(--dash); border-radius: 50%; flex: none }
 .first-library li:nth-child(2)::before { border-radius: 13px }
 .first-library li:nth-child(3)::before { width: 38px; margin: 0 3px; height: 48px; border-radius: 5px }
-.library-day, .library-filters { display: grid; grid-template-columns: var(--rail) minmax(0,1fr); align-items: start; margin-bottom: 26px }
-.library-filters { min-height: 78px; padding-block: 14px; align-items: center; margin-bottom: 14px }
-.library-filters > div { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; align-items: center }
-.library-filters button, .library-filter { width: fit-content; max-width: 100%; min-height: 40px; padding-inline: .8em; font: 600 var(--text)/1.15 var(--says); border-radius: 12px; display: inline-flex; gap: .4em; align-items: center; position: relative }
-.library-filter { background: var(--fill) }
+.library-day { display: grid; grid-template-columns: var(--rail) minmax(0,1fr); align-items: start; margin-bottom: 26px; scroll-margin-top: var(--jump,0px) }
+.library-days:has(.library-month) { --jump: 64px }
+.library-filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; min-height: 92px; margin-left: var(--rail); padding-bottom: 14px }
+.library-filters > button, .library-filter { width: fit-content; max-width: 100%; min-height: 40px; padding-inline: .8em; font: 600 var(--text)/1.15 var(--says); border-radius: 12px; display: inline-flex; gap: .4em; align-items: center; position: relative }
+.library-filter { background: var(--fill); max-width: min(100%, 192px) }
+.library-filters .library-filter { margin-left: auto }
 .library-filter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .library-filter svg { flex: none }
 .library-filter:focus-within { outline: 2px solid var(--ink) }
 .library-filter select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font: inherit }
-.library-day h2 { padding: 8px 14px 0 0; font-size: var(--heading); letter-spacing: -.022em; font-weight: 640; line-height: 1.24; overflow-wrap: anywhere; position: sticky; top: 8px }
-.library-day ul { padding: 6px; min-width: 0; background: var(--card); border-radius: 20px; box-shadow: 0 0 0 .5px var(--line), 0 1px 2px #1224100b, 0 14px 34px -14px var(--shade) }
+.library-start { margin: 0 0 26px var(--rail); color: var(--soft); font: 540 var(--text)/1.3 var(--says) }
+.library-day h2 { padding: 15px 14px 0 0; font-size: var(--heading); letter-spacing: -.022em; font-weight: 640; line-height: 1.2; overflow-wrap: anywhere; position: sticky; top: var(--jump,0px) }
+.library-day h2 small { display: block; color: var(--soft); font: 540 var(--text)/1.3 var(--says); letter-spacing: normal }
+.library-month { position: sticky; top: 0; width: var(--rail); z-index: 2; height: var(--jump); margin-bottom: calc(-1 * var(--jump)); display: flex; align-items: center; background: none }
+.library-month .library-filter { max-width: calc(100% - 12px) }
+@container (width > 620px) {
+  .library-month[data-scrolled]::before { content: ""; position: absolute; inset: 0 8px -6px -4px; background: linear-gradient(color-mix(in oklab,var(--wall),var(--near) 28%) 90%, transparent); pointer-events: none }
+}
+.library-month .library-filter span:nth-child(2) { display: none }
+.library-floating { z-index: 12; isolation: isolate }
+.library-menu { background: var(--card); color: var(--ink); border-radius: 16px; box-shadow: 0 0 0 .5px var(--line), 0 12px 45px -10px var(--shade); max-width: min(calc(100vw - 24px), var(--available-width)); max-height: var(--available-height); overflow: auto; overscroll-behavior: contain; padding: 12px }
+.calendar-jump { width: 332px }
+.month-title { display: flex; margin-bottom: 4px; align-items: center }
+.month-title b { font: 640 var(--heading)/1.2 var(--says); letter-spacing: -.022em; margin-right: auto; padding-left: 6px }
+.month-title button { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center }
+.month-title button:disabled { opacity: .28 }
+.library-menu button:enabled:hover { background: var(--fill) }
+.month-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)) }
+.month-days > span { color: var(--soft); font: 560 var(--small)/28px var(--says); text-align: center }
+.month-days > span.no-day { color: color-mix(in oklab,var(--soft),var(--card) 38%); font: 560 var(--text)/44px var(--says); font-variant-numeric: tabular-nums }
+.month-days button { height: 44px; display: grid; place-items: center; border-radius: 13px; position: relative }
+.month-days button > span { width: min(100%,37px); height: auto; aspect-ratio: 1; border-radius: 50%; font-size: 0 }
+.month-days .no-person { background: var(--ink) }
+.month-days button b { position: absolute; font: 700 var(--text)/1 var(--says); color: white; text-shadow: 0 0 2px #000,0 1px 5px #000c }
+.month-days .no-person + b { color: var(--card); text-shadow: none }
+.month-days button:focus-visible { outline-offset: -2px }
+.library-faces { display: flex; align-items: start; gap: 2px; flex: 1; min-width: 138px; margin-left: -8px; --slot: 68px }
+.library-space:not([data-over]):has(.library-aside) .library-faces { --slot: 52px; min-width: 106px }
+.library-faces button { display: grid; justify-items: center; flex: none; width: var(--slot); padding: 6px 2px 5px; gap: 6px; border-radius: 14px; font: 560 var(--small)/1.2 var(--says); color: var(--soft); transition: opacity .2s }
+.library-faces button > span:last-child { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.library-faces .face { transition: scale .46s var(--spring), box-shadow .15s }
+.library-faces button:hover .face { scale: 1.06 }
+.library-faces button[aria-pressed=true] { color: var(--ink); font-weight: 660 }
+.library-faces:has([aria-pressed=true]) [aria-pressed=false]:not(:hover) { opacity: .5 }
+.library-faces button[aria-pressed=true] .face { box-shadow: 0 0 0 3px var(--wall), 0 0 0 6px var(--ink); scale: .92 }
+.library-faces button:not([aria-pressed]) .face { color: var(--ink); background: var(--fill); font: 660 var(--text)/1 var(--says) }
+.more-people { width: 240px; padding: 6px; max-height: min(360px,var(--available-height)) }
+.more-people button { display: flex; width: 100%; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 12px; font: 560 var(--text)/1.3 var(--says); overflow-wrap: anywhere }
+.more-people .face { width: 36px; height: 36px }
+.library-day .saved-letter > span > small { color: var(--ink); margin-top: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font: 400 var(--mine)/1.24 var(--yours); letter-spacing: -.01em; text-wrap: pretty; padding-bottom: .04em }
+.pile-head { display: flex; align-items: center }
+.pile-head .item { min-width: 0; flex: 1 }
+.pile { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: 0 12px 4px 0; padding-inline: 14px 12px; border-radius: 12px; background: var(--card); font: 600 var(--text)/1 var(--says); white-space: nowrap; box-shadow: 0 0 0 1px var(--line),0 4px 0 -1px var(--card),0 4px 0 0 var(--line),0 8px 0 -3px var(--card),0 8px 0 -2px var(--line) }
+.pile:hover { background: color-mix(in oklab,var(--card),var(--ink) 7%) }
+.pile svg { stroke-width: 3; opacity: .65; transition: transform .2s }
+.pile[aria-expanded=true] { box-shadow: 0 0 0 1px var(--line) }
+.pile[aria-expanded=true] svg { transform: rotate(180deg) }
+.pile-rest { padding: 0 6px 8px 68px }
+.library-day .pile-rest .item { display: block; min-height: 44px; padding: 8px 12px 9px 6px; border-radius: 11px; font: 400 calc(var(--mine) * .93)/1.25 var(--yours) }
+.pile-rest .one-line { display: block }
+@container sheet (max-width: 430px) {
+  .pile-head { flex-wrap: wrap }
+  .pile-head .item { flex-basis: 100% }
+  .pile { margin: 0 0 16px 68px }
+}
+.library-day ul { container: sheet / inline-size; padding: 6px; min-width: 0; background: var(--card); border-radius: 20px; box-shadow: 0 0 0 .5px var(--line), 0 1px 2px #1224100b, 0 14px 34px -14px var(--shade) }
 .library-day li { position: relative }
 .library-day li + li::before { content: ""; position: absolute; inset: 0 12px auto 74px; height: 1px; background: var(--line) }
 .library-day .item { grid-template-columns: 46px minmax(0,1fr); gap: 15px; padding: 11px 12px; min-height: 74px; border-radius: 15px }
@@ -88,6 +143,8 @@
 }
 @container (max-width: 800px) {
   .library-pane > :is(.library-top,.library-days) { --edge: 22px; --rail: 132px }
+  .library-month .library-filter span:first-child { display: none }
+  .library-month .library-filter span:nth-child(2) { display: inline }
   .library-tabs { gap: 18px }
   .library-tabs button, .library-day h2 { font-size: 20px }
 }
@@ -95,8 +152,17 @@
   .library-pane > :is(.library-top,.library-days) { --edge: 16px }
   .library-top { flex-direction: column; align-items: stretch; gap: 14px; padding-block: 22px 10px }
   .library-search { flex: none }
-  .library-day, .library-filters { display: flex; flex-direction: column; align-items: start; gap: 10px }
-  .library-filters { flex-direction: row; flex-wrap: wrap; min-height: 0 }
+  .library-day { display: flex; flex-direction: column; align-items: start; gap: 10px }
+  .library-days:has(.library-month) { --jump: 0px }
+  .library-month { position: absolute; right: var(--edge); top: 22px; width: min(40%,142px); height: 44px; justify-content: end }
+  [data-app=mac] .library-month { top: 16px }
+  .library-month .library-filter { max-width: min(100%, 100cqw - 212px); padding-inline: 10px }
+  .library-start, .library-filters { margin-left: 0 }
+  .library-filters { min-height: var(--jump,0px); gap: 8px; align-items: start }
+  .library-filters .library-filter { order: -2; margin: 4px 0; max-width: 72% }
+  .library-filters > button { order: -1; padding: 4px; margin-top: 4px }
+  .library-faces { flex-basis: 100%; margin-left: 0 }
+  .library-day h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px }
   .library-day h2 { padding: 0; position: static }
   .library-day ul { width: 100% }
 }
@@ -137,11 +203,6 @@
 .after h1 > button { flex: none }
 .reading-title > span { min-width: 0; overflow-wrap: anywhere }
 .reading-title bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
-.library-faces { display: flex; align-items: start; gap: 5px; min-width: 0; max-width: 100%; overflow: auto; padding: 4px; margin: -4px; scrollbar-width: thin }
-.library-faces button { flex: 0 0 62px; width: 62px; padding: 4px 2px; flex-direction: column; gap: 5px; font-size: 13px }
-.library-faces button > span:last-child { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.library-faces button:hover { background: var(--fill) }
-.library-faces button[aria-pressed=true] .face { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px light-dark(#a6c400,var(--marker)) }
 .after .said-all li { grid-template-columns: 32px minmax(0,1fr) auto; gap: 10px; padding-inline: 0 }
 .after .said-all .said-by, .after .said-all time { font-size: var(--small,15px) }
 .after .said-all p { font: 400 var(--mine,20px)/1.32 var(--yours) }

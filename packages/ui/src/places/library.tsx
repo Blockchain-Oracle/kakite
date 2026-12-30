@@ -2,7 +2,7 @@ import { gapsIn, saidToGap } from '@kakite/core/cards'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
 import { ChevronDown, Hand, Pencil, Send, Trash2, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useWays } from '../data/me.ts'
@@ -28,7 +28,9 @@ import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { JobOpen } from '../frame/job.tsx'
-import { Face } from '../parts/face.tsx'
+import { dateOf, frequent, LibraryDay, localDay, useToday } from '../parts/library-day.tsx'
+import { LibraryMonth } from '../parts/library-month.tsx'
+import { LibraryPeople } from '../parts/library-people.tsx'
 import { kinds, savedEntries, type Records } from '../parts/saved.tsx'
 import { NoteMark } from '../parts/saved-mark.tsx'
 import { whatIsWrong } from '../parts/thing.tsx'
@@ -91,7 +93,7 @@ export function Library() {
   // A second selection changes the same pane. Back goes to the list.
   return <MovingContext value={{ path, go: (next, replace) => go(next, replace ?? Boolean(id && (next === '/library' || next.startsWith('/library/')))) }}>
     <div ref={space} className="library-space" data-over={over || undefined}>
-      <div className="library-pane" inert={Boolean(id && over)}><All data={data} links={links} /></div>
+      <div className="library-pane" inert={Boolean(id && over)}><All data={data} links={links} root={space} /></div>
       {id && <>
         {over && <button type="button" className="library-shade" tabIndex={-1} aria-label="Return to Library" onClick={() => go('/library', true)} />}
         <aside key={id} className="library-aside" tabIndex={-1} data-wide={talk ? '' : undefined} aria-label="Saved item">
@@ -108,9 +110,6 @@ export function Library() {
 const besideInEm = 50
 const searchHint = 'What are you looking for?'
 const cleanQuery = (words: string) => words.trim().replace(/[.!?]+$/, '')
-const timerDate = (item: Of<'timer'>) => item.body.ends ?? item.madeAt
-const monthYear = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
-const monthOf = (at: string) => monthYear.format(new Date(at))
 function Filter({ label, value, choices, choose }: { label: string; value: string; choices: string[]; choose: (next: string) => void }) {
   return <label className="library-filter"><span>{value || label}</span><ChevronDown size={14} aria-hidden />
     <select aria-label={label} value={value} onChange={e => choose(e.target.value)}>
@@ -120,31 +119,17 @@ function Filter({ label, value, choices, choose }: { label: string; value: strin
   </label>
 }
 
-function libraryIndex(records: Records, up: boolean) {
+const recentWeeks = 4
+const daysPerWeek = 7
+function libraryIndex(records: Records, up: boolean, today: Date) {
   const entries = savedEntries(records)
   const all = entries.filter(entry => Boolean(entry.later) === up).map(entry => ({ ...entry, ...entry.search() }))
   if (up) all.reverse()
   const clocks = records.data.things.filter(isKind('timer')), timers = up ? clocks : []
-  const months = [...new Set([...all.map(item => monthOf(item.at)), ...timers.map(item => monthOf(timerDate(item)))])]
-  // These are search terms, never identities for sending or merging people.
-  const byName = Map.groupBy(all.flatMap(item => [...new Set(item.people)]), name => name)
-  const people = [...byName].toSorted((a, b) => b[1].length - a[1].length).map(([name]) => name)
-  return { all, months, timers, people, empty: !entries.length && !clocks.length }
-}
-
-const faceLimit = 7
-function People({ names, selected, choose }: { names: string[]; selected: string; choose: (name: string) => void }) {
-  const visible = names.slice(0, faceLimit)
-  if (selected && !visible.includes(selected)) visible.splice(faceLimit - 1, 1, selected)
-  return <>
-    <div className="library-faces" role="group" aria-label="People">
-      {visible.map(name => <button type="button" key={name} aria-label={name} title={name} aria-pressed={selected === name}
-        onClick={() => choose(selected === name ? '' : name)}>
-        <Face name={name} /><span dir="auto">{name}</span>
-      </button>)}
-    </div>
-    {names.length > faceLimit && <Filter label="Everyone" value={selected} choices={names} choose={choose} />}
-  </>
+  // People are search terms. Only the server can associate two receipts.
+  const since = localDay(today, -recentWeeks * daysPerWeek)
+  const people = [...new Set([...frequent(all.filter(entry => Date.parse(entry.at) >= since)), ...frequent(all)])]
+  return { all, timers, people, empty: !entries.length && !clocks.length }
 }
 
 function FirstLibrary({ upcoming }: { upcoming: boolean }) {
@@ -157,15 +142,17 @@ function FirstLibrary({ upcoming }: { upcoming: boolean }) {
   </section>
 }
 
-function All({ data, links }: Records) {
+function All({ data, links, root }: Records & { root: RefObject<HTMLDivElement | null> }) {
   const { inside: [selected] } = useWhere()
   const { loading, fault, stale, retry } = data
   const { sign, ask, keep } = useShape(), { active, isForKakite } = useDesk()
   const [up, upcoming] = useState(false), [text, search] = useState('')
-  const [kind, filter] = useState(''), [month, when] = useState(''), [person, who] = useState('')
+  const [kind, filter] = useState(''), [person, who] = useState('')
+  const list = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   // Keep the index across keystrokes. Only this view owns the query.
-  const { all, months, timers, people, empty } = useMemo(() => libraryIndex({ data, links }, up), [data, links, up])
+  const today = useToday()
+  const { all, timers, people, empty } = useMemo(() => libraryIndex({ data, links }, up, today), [data, links, up, today])
   const first = !loading && !fault && !stale && empty
   useEffect(() => {
     if (selected || first) return
@@ -174,16 +161,28 @@ function All({ data, links }: Records) {
   }, [selected, first, ask])
   const words = text.toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const found = all.filter(item => {
-    if ((kind && item.kind !== kind) || (month && monthOf(item.at) !== month) || (person && !item.people.includes(person))) return false
+    if ((kind && item.kind !== kind) || (person && !item.people.includes(person))) return false
     if (!words.length) return true
     const inHere = [item.kind, ...item.people, ...item.words].join(' ').toLocaleLowerCase()
     return words.every(word => inHere.includes(word))
   })
-  const days = Map.groupBy(found, ({ at }) => dayOf(at))
-  const clear = () => { search(''); who(''); when(''); filter('') }
+  const days = Map.groupBy(found, ({ at }) => localDay(new Date(at)))
+  const dates = new Map<number, string | undefined>()
+  if (!up) for (const [day, entries] of days) {
+    const saved = entries.filter(entry => !entry.inProgress)
+    if (saved.length) dates.set(day, frequent(saved)[0])
+  }
+  const criteria = JSON.stringify([text, person, kind])
+  const previous = useRef(criteria)
+  useLayoutEffect(() => {
+    if (criteria !== previous.current) list.current?.scrollTo({ top: 0 })
+    previous.current = criteria
+  }, [criteria])
+  const oldest = [...dates.keys()].at(-1)
+  const clear = () => { search(''); who(''); filter('') }
   const change = (next: boolean) => { if (next !== up) { clear(); upcoming(next) } }
-  const filtered = Boolean(text || kind || month || person)
-  const running = timers.filter(item => !person && (!month || monthOf(timerDate(item)) === month) && words.every(word => ('timer ' + item.words).toLocaleLowerCase().includes(word)))
+  const filtered = Boolean(text || kind || person)
+  const running = timers.filter(item => !person && words.every(word => ('timer ' + item.words).toLocaleLowerCase().includes(word)))
   return <>
     <h1 className="sr">Library</h1>
     <div className="library-top">
@@ -202,14 +201,12 @@ function All({ data, links }: Records) {
         {text && <button type="button" aria-label="Clear search" onClick={() => { search(''); field.current?.focus() }}><X size={18} aria-hidden /></button>}
       </div>
     </div>
-    <div className="library-days" key={up ? 'later' : 'past'}>
-      {(all.length > 0 || timers.length > 0 || filtered) && <div className="library-filters">
-        <Filter label="Any month" value={month} choices={months} choose={when} />
-        <div>
-          {(people.length > 0 || person) && <People names={people} selected={person} choose={who} />}
-          {!up && <Filter label="Everything" value={kind} choices={kinds.filter(k => all.some(one => one.kind === k))} choose={filter} />}
-          {filtered && <button type="button" onClick={clear}>Clear</button>}
-        </div>
+    <div ref={list} className="library-days" key={up ? 'later' : 'past'}>
+      {dates.size > 0 && <LibraryMonth today={today} days={dates} list={list} root={root} />}
+      {!up && (all.length > 0 || filtered) && <div className="library-filters">
+        {(people.length > 0 || person) && <LibraryPeople names={people} selected={person} choose={who} root={root} />}
+        <Filter label="Everything" value={kind} choices={kinds.filter(k => k === kind || all.some(one => one.kind === k))} choose={filter} />
+        {filtered && <button type="button" onClick={clear}>Clear</button>}
       </div>}
       {loading && !fault && <Loading />}
       {(fault || stale) && <div className="refresh-desk" role="status">
@@ -219,12 +216,8 @@ function All({ data, links }: Records) {
       {running.length > 0 && <TimerList things={running} />}
       {first && <FirstLibrary upcoming={up} />}
       {!first && !loading && !fault && !found.length && !running.length && <Empty title={filtered ? 'I didn’t find that.' : up ? 'Nothing coming up.' : 'What you sign shows up here.'} />}
-      {[...days].map(([day, theirs]) => (
-        <section className="library-day" key={day}>
-          <h2>{day}</h2>
-          <ul>{theirs.map(({ id, line }) => <li key={id} data-selected={id === selected || undefined}>{line()}</li>)}</ul>
-        </section>
-      ))}
+      {[...days].map(([day, entries]) => <LibraryDay key={day} day={day} today={today} entries={entries} selected={selected} fold={!up && !words.length} />)}
+      {!filtered && dates.size > 1 && oldest !== undefined && <p className="library-start">You started here, on {dateOf(oldest, today)}.</p>}
     </div>
   </>
 }

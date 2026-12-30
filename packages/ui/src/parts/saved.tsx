@@ -5,20 +5,22 @@ import type { ReactNode } from 'react'
 import type { useShared } from '../data/links.ts'
 import { isDraft } from '../data/making.ts'
 import { savedAction } from '../data/result.ts'
-import { isKind, type useThings } from '../data/things.ts'
+import { isKind, type MyCard, type useThings } from '../data/things.ts'
 import { isSend, titleOf } from '../frame/card.tsx'
 import { goesOnLater } from '../frame/job.tsx'
 import { SharedLine } from '../places/shared.tsx'
 import { MadeLine } from './made.tsx'
 import { CardLine, JobLine, TalkLine, ThingLine } from './thing.tsx'
 
-export const kinds = ['Notes', 'Conversations', 'Messages', 'Files', 'Questions', 'Things I did', 'Signed links'] as const
+export const kinds = ['Letters and messages', 'Signed links', 'Talks and calls', 'Things I made', 'Things I did', 'Notes', 'Answers'] as const
 type Entry = {
   id: string
   at: string
   kind: typeof kinds[number]
   recent: boolean
   later?: boolean
+  message?: MyCard
+  inProgress?: boolean
   line: () => ReactNode
   search: () => { people: string[]; words: (string | undefined)[] }
 }
@@ -55,12 +57,12 @@ function represented(job: Job, files: Set<string>, sent: Map<string, string | un
 export function savedEntries({ data: { things, files, jobs, cards }, links }: Records) {
   const entries: Entry[] = []
   for (const thing of things.filter(isKind('note'))) entries.push({
-    id: thing.id, recent: !isDraft(thing), at: thing.madeAt, kind: thing.body.to === undefined ? 'Notes' : 'Messages',
+    id: thing.id, recent: !isDraft(thing), at: thing.madeAt, kind: thing.body.to === undefined ? 'Notes' : 'Letters and messages',
     search: () => ({ words: [thing.words], people: namesOf([thing.body.to]) }),
     line: () => <ThingLine thing={thing} />,
   })
   for (const thing of things.filter(isKind('talk'))) entries.push({
-    id: thing.id, recent: true, at: thing.madeAt, kind: 'Conversations',
+    id: thing.id, recent: true, at: thing.madeAt, kind: 'Talks and calls',
     search: () => ({
       people: namesOf(thing.body.people.map(one => one.name)),
       words: [thing.words, thing.body.app, thing.body.agreed?.short, ...thing.body.lines.flatMap(one => [one.words, one.english, one.theirs])],
@@ -69,13 +71,13 @@ export function savedEntries({ data: { things, files, jobs, cards }, links }: Re
   })
   const receipts = cards.filter(isOver)
   for (const card of receipts) entries.push({
-    id: card.id, recent: true, at: card.stoodAt, kind: isSend(card) ? 'Messages' : 'Things I did',
-    search: () => ({ people: namesOf(card.to.map(reader => reader.name)), words: [card.words, titleOf(card), card.about, card.app, card.account] }),
+    id: card.id, recent: true, message: card.correspondence ? card : undefined, at: card.stoodAt, kind: isSend(card) ? 'Letters and messages' : 'Things I did',
+    search: () => ({ people: namesOf(card.to.map(reader => reader.name)), words: [card.words, titleOf(card), card.about, card.app, card.account, ...card.to.map(reader => reader.address)] }),
     line: () => <CardLine card={card} in="library" />,
   })
   const shown = shownOf(files)
   for (const file of shown) entries.push({
-    id: file.id, recent: true, at: file.madeAt, kind: 'Files',
+    id: file.id, recent: true, at: file.madeAt, kind: 'Things I made',
     search: () => ({ people: [], words: [file.name, file.asked, whatIs(file.kind), 'Kakite'] }),
     line: () => <MadeLine file={file} all={files} />,
   })
@@ -85,8 +87,8 @@ export function savedEntries({ data: { things, files, jobs, cards }, links }: Re
     if (represented(job, visible, sent)) continue
     const later = goesOnLater(job)
     entries.push({
-      id: job.id, later, recent: job.stands === 'done', at: later && job.wakesAt ? job.wakesAt : job.stoodAt,
-      kind: savedAction(job) ? 'Things I did' : 'Questions',
+      id: job.id, later, inProgress: job.stands === 'going', recent: job.stands === 'done', at: later && job.wakesAt ? job.wakesAt : job.stoodAt,
+      kind: savedAction(job) ? 'Things I did' : 'Answers',
       search: () => conversation(job),
       line: () => <JobLine job={job} in="library" />,
     })

@@ -5,7 +5,7 @@ import { FAULTS } from '@kakite/core/faults'
 import { beganWith, longIn } from '@kakite/core/talk/kept'
 import type { Body, Kind } from '@kakite/core/things'
 import type { Mine, MyCard, Of } from '../data/things.ts'
-import { CardMark, standsLine, titleOf } from '../frame/card.tsx'
+import { CardMark, isSend, standsLine, titleOf } from '../frame/card.tsx'
 import { jobLine } from '../frame/job.tsx'
 import { howItWent, toWhom } from '../frame/send-out.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
@@ -59,6 +59,15 @@ export function DraftLine({ thing: { id, words, body } }: { thing: Mine }) {
 
 /** Something that was sent, or still waits. `of` is how many go out with it. */
 export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home' | 'library'; of?: number }) {
+  if (place === 'library' && card.stands === 'sent' && isSend(card) && card.to.length) return (
+    <Go className="item saved-letter" to={[place, card.id]}>
+      <CardMark card={card} />
+      <span><b className="one-line" dir="auto">{card.to.map(reader => reader.name).join(', ')}</b>
+        <small className="one-line" dir="auto">{inOneLine(card.words)}</small>
+      </span>
+      <time dateTime={card.stoodAt}>{timeOf(card.stoodAt)}</time>
+    </Go>
+  )
   const isPlain = card.stands === 'waiting' || card.stands === 'sent'
   return (
     <Go className="item" to={[place, card.id]}>
