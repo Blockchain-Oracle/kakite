@@ -192,6 +192,15 @@ test('two accounts of one app: it says which, or it isn’t done', async () => {
   assert.equal(now.steps[0]!.at, (await mine(a.id))[1]!.id)
 })
 
+test('matching read descriptions on two accounts retain both labels', async () => {
+  const { thinks } = pretend(CHAT), a = await person()
+  await haveThem(a.id, { called: 'Work' })
+  await haveThem(a.id, { called: 'Home', account: 'ca_home' })
+  thinks.push(() => [call('chat_read', { kakite_account: 'Work' }, 'first'), call('chat_read', { kakite_account: 'Home' }, 'second')], () => [says('Done.')])
+  const now = await over(await ask(a.id))
+  assert.deepEqual(now.shows.looked?.map(item => item.account).toSorted(), ['Home', 'Work'])
+})
+
 test('an app example stays with the selected account, even if a different label is suggested', async () => {
   const { thinks, did } = pretend(CHAT), a = await person()
   await haveThem(a.id, { called: 'Work' })
@@ -202,6 +211,8 @@ test('an app example stays with the selected account, even if a different label 
   const now = await over(await ask(a.id, 'What’s new?', { example }))
   assert.equal(did.length, 1)
   assert.equal(now.steps[0]!.at, example.id)
+  assert.equal(now.steps[0]!.account, 'Home')
+  assert.equal(now.shows.looked?.[0]?.account, 'Home')
   await appsOf(a.id).do({ do: 'set', id: example.id, called: 'Personal' })
   const stale = await over(await ask(a.id, 'What’s new?', { example }))
   assert.equal(stale.stands, 'stuck')

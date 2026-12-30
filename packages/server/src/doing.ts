@@ -680,7 +680,7 @@ class Working {
         const source = matches.length === 1 ? matches[0]!.at : undefined
         return {
           what: this.texts.fill(what), ...(who && { who }), ...(when && { when }),
-          ...(source && { app: app.toLowerCase() === source.name.toLowerCase() ? app : source.name, ...(!source.isOwn && { logo: source.app }) }),
+          ...(source && { app: app.toLowerCase() === source.name.toLowerCase() ? app : source.name, ...(source.hasTwin && { account: source.label }), ...(!source.isOwn && { logo: source.app }) }),
           ...(link.startsWith('https://') && isGiven(link, known) && { link, ...(!isOwnLink(link, read) && URL.canParse(link) && { site: new URL(link).hostname }) }),
           ...(there.has(file) && { file }),
         }
@@ -830,7 +830,7 @@ const AFew = z.object({ says: z.string().trim().min(1), rows: z.array(z.object({
 /** On a button, and of what somebody else wrote. */
 const MOST_WISH = 60, MOST_WARNED = 1_000
 const filesOn = (kept: ToKeep[]) => (kept.length ? { files: kept.map(({ id }) => id) } : {})
-const shownApp = ({ id, app, name, isOwn: isTheirs }: Connected) => ({ app: name, at: id, ...(!isTheirs && { logo: app }) })
+const shownApp = ({ id, app, name, label, hasTwin, isOwn: isTheirs }: Connected) => ({ app: name, at: id, ...(hasTwin && { account: label }), ...(!isTheirs && { logo: app }) })
 const NOBODY_GAVE_IT = { not_done: 'It would open an address that nobody gave you. Use one that they or their apps gave you, or do without.' }
 const signedOut = ({ app, name }: Connected) => ({ signed_out: `They were signed out of ${name}, so it has NOT happened. Use connect_app with "${app}", and then do it again.` })
 /** One of their apps, for the clever part. */

@@ -117,8 +117,8 @@ export function goOn(row: Row): Change {
   return { stands: 'going', shows: isBusy && wants ? { wants } : {}, forgotten: false, ...(isOpen(row) ? {} : AFRESH), ...(!isBusy && FREE) }
 }
 /** Where the newest answer is from: what they gave along, and what it looked at since they asked. */
-export const lookedAt = ({ steps, from }: Pick<Row, 'steps' | 'from'>): Looked[] => [...(from.began ? [] : (from.saw ?? []).map((says): Looked => ({ says }))), ...steps.slice(from.began?.steps ?? 0).flatMap(({ source, stands, app, logo }): Looked[] => (source && stands === 'done' ? [{ says: source, ...(app && { app }), ...(logo && { logo }) }] : []))]
-  .filter((it, i, all) => all.findIndex(({ says, app }) => says === it.says && app === it.app) === i)
+export const lookedAt = ({ steps, from }: Pick<Row, 'steps' | 'from'>): Looked[] => [...(from.began ? [] : (from.saw ?? []).map((says): Looked => ({ says }))), ...steps.slice(from.began?.steps ?? 0).flatMap(({ source, stands, app, logo, account }): Looked[] => (source && stands === 'done' ? [{ says: source, ...(app && { app }), ...(account && { account }), ...(logo && { logo }) }] : []))]
+  .filter((it, i, all) => all.findIndex(({ says, app, logo, account }) => says === it.says && app === it.app && logo === it.logo && account === it.account) === i)
 /** All of them, the newest with its answer. */
 const exchangesOf = ({ asked, madeAt, talked, shows: { says, links, looked, isUnchecked, rows } }: Row): Exchange[] => {
   const all = talked.length ? talked : [{ asked, at: madeAt.toISOString() }]

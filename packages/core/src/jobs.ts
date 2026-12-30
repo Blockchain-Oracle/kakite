@@ -34,6 +34,8 @@ export type Step = {
   logo?: string
   /** Which of their connected apps it was done in. */
   at?: string
+  /** Their label at the time, only when two connections would look alike. */
+  account?: string
   /** The thing itself, to open. */
   link?: string
   canUndo?: boolean
@@ -51,11 +53,11 @@ export type Step = {
   source?: string
 }
 /** One of a few they can pick from: who wants something, a paper, a time that's free. */
-export type Choice = { what: string; who?: string; when?: string; app?: string; /** What that app is called where its logo is. */ logo?: string; link?: string; /** Where that link goes, when the app itself didn't give it. */ site?: string; /** One of their files. */ file?: string }
+export type Choice = { what: string; who?: string; when?: string; app?: string; account?: string; /** What that app is called where its logo is. */ logo?: string; link?: string; /** Where that link goes, when the app itself didn't give it. */ site?: string; /** One of their files. */ file?: string }
 export const MOST_ROWS = 5, MOST_NEXT = 3
 export type Link = { says: string; to: string; /** What the page calls itself. */ name?: string }
 /** Something it looked at that isn't a page. */
-export type Looked = { says: string; app?: string; logo?: string }
+export type Looked = { says: string; app?: string; account?: string; logo?: string }
 /** One thing they said to it, and what it answered. The newest one's answer stands in the job itself. */
 export type Exchange = { asked: string; at: string; says?: string; links?: Link[]; looked?: Looked[]; /** It answered without looking anywhere. */ isUnchecked?: boolean; rows?: Choice[] }
 /** More than that of one talk isn't kept. The oldest go first. */
@@ -176,6 +178,9 @@ export const askedNow = ({ asked, talked }: Pick<Job, 'asked' | 'talked'>) => ta
 /** What was done for the newest question, without everything before it. */
 export const newestOf = ({ steps, since = 0 }: Pick<Job, 'steps' | 'since'>) => steps.slice(since)
 export const saidBefore = ({ talked }: Pick<Job, 'talked'>): Exchange[] => talked?.slice(0, -1) ?? []
+/** A bare “Undo” refers only to the latest question. If it has several
+ * targets, the user chooses the step, even when the steps share a name. */
+export const undoTargets = (job: Pick<Job, 'steps' | 'since'>) => newestOf(job).filter(step => step.canUndo && step.stands === 'done')
 export const canUndo = (job: Pick<Job, 'steps'>) => job.steps.some(({ canUndo: can, stands }) => can && stands === 'done')
 
 const A_YES = ['yes', 'yes please', 'ok', 'okay', 'sure', 'do it', 'go ahead']

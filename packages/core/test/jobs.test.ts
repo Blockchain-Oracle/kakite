@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { becameOf, failedIn, placesIn, sourcesIn, type Step } from '../src/jobs.ts'
+import { becameOf, failedIn, placesIn, sourcesIn, undoTargets, type Step } from '../src/jobs.ts'
 
 const step = (says: string, stands: Step['stands'], more: Partial<Step> = {}): Step => ({ id: `${says} ${stands}`, says, stands, ...more })
 
@@ -39,4 +39,12 @@ test('tried again and there, thrown away, or only looked at: nothing went wrong'
   assert.equal(failedIn({ steps: [step('Your calendar', 'no', { looks: true })] }).length, 0)
   assert.equal(becameOf({ steps: [step('Email to Maya', 'no', { card: 'a', dropped: true })] }), 'You threw it away')
   assert.equal(becameOf({ steps: [step('Your calendar', 'done', { looks: true })] }), undefined)
+})
+
+test('an unqualified Undo can only refer to changes in the newest question', () => {
+  const one = step('Move meeting', 'done', { canUndo: true, at: 'home' })
+  const two = { ...one, id: 'another', at: 'work' }
+  assert.deepEqual(undoTargets({ steps: [one, step('Calendar', 'done', { looks: true })], since: 1 }), [])
+  assert.deepEqual(undoTargets({ steps: [one, two], since: 1 }), [two])
+  assert.deepEqual(undoTargets({ steps: [one, two] }), [one, two])
 })
