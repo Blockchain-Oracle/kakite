@@ -1,10 +1,14 @@
 // What you signed and couldn't be read yet, and what came back while you were somewhere else.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
+import { newNote } from '@kakite/core/things'
 import { KEPT_SAYS } from '@kakite/core/signing/own'
 import { useQueryClient } from '@tanstack/react-query'
 import { Hand } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { dropFilm, readKept, type KeptFilm } from '../data/films.ts'
+import { whileHere } from '../data/me.ts'
+import { thingsNow, useSave } from '../data/things.ts'
+import { notYet, useNote } from './note.tsx'
 import { Button } from '../parts/button.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { timeOf } from '../parts/when.ts'
@@ -35,17 +39,36 @@ const sayWhy = ({ why, stuck }: KeptFilm) => {
 }
 
 /** On Home, for as long as it waits for you. Nothing is done with the words until you say so. */
-export function WaitingFilm({ film, keep }: { film: KeptFilm; keep: (words: string) => Promise<unknown> }) {
-  const client = useQueryClient()
+export function WaitingFilm({ film }: { film: KeptFilm }) {
+  const client = useQueryClient(), save = useSave(), tell = useNote()
   const [busy, setBusy] = useState(false)
   const at = `Signed at ${timeOf(film.at)}.`
   const drop = () => dropFilm(client, film.id)
-  const take = async (words: string) => { setBusy(true); await keep(words); await drop() }
+  // A recovered sentence has lost its destination. “Keep it” is consent
+  // to save the text, never to run it against what happens to be open now.
+  const take = async (words: string) => {
+    const here = whileHere()
+    setBusy(true)
+    try {
+      const saved = await thingsNow(client)
+      if (!here()) return
+      // The same note may already be queued after a failed network write.
+      if (!saved.some(one => one.id === film.id)) {
+        await save({ ...newNote(words), id: film.id, madeAt: film.at })
+      }
+      await drop()
+      if (here()) tell({ words: 'Kept in Library.' })
+    } catch (error) {
+      if (here()) tell(notYet(error))
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <Card title={film.words ?? (film.words === '' ? 'I didn’t see any signing' : 'Something you signed')} small={film.words ? at : `${at} ${film.words === undefined ? sayWhy(film) : ''}`}>
       {film.words && <Button busy={busy} onClick={() => void take(film.words!)}>Keep it</Button>}
       {film.why && !film.stuck && <Button onClick={() => void readKept(client, film.id).catch(() => {})}>Try now</Button>}
-      <Button look="plain" onClick={() => void drop()}>Throw it away</Button>
+      <Button look="plain" disabled={busy} onClick={() => void drop()}>Throw it away</Button>
     </Card>
   )
 }

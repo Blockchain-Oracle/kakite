@@ -11,7 +11,6 @@ import { CardOpen, CardsOpen } from '../frame/card.tsx'
 import { WaitingFilm } from '../frame/kept-films.tsx'
 import { KeepsNew } from '../frame/keeps-new.tsx'
 import { useWaits } from '../frame/needs-you.tsx'
-import { useShape } from '../frame/shape-context.ts'
 import { useWhere } from '../frame/where.tsx'
 import { CardLine, DraftLine, JobLine } from '../parts/thing.tsx'
 import { goesOnLater, JobOpen } from '../frame/job.tsx'
@@ -37,7 +36,6 @@ export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
 }
 
 function All() {
-  const { keep } = useShape()
   const { active, onPaper } = useDesk()
   const { letter } = useDeskDraft()
   const data = useThings(), links = useShared()
@@ -55,7 +53,7 @@ function All() {
     ...groups.map(its => <CardLine key={its[0]!.id} card={its[0]!} in="home" of={its.length} />),
     ...drafts.map(thing => <DraftLine key={thing.id} thing={thing} />),
     ...asking.map(job => <JobLine key={job.id} job={job} in="home" />),
-    ...films.map(film => <WaitingFilm key={film.id} film={film} keep={keep} />),
+    ...films.map(film => <WaitingFilm key={film.id} film={film} />),
   ]
   const work = [...going.filter(job => job.id !== onPaper).map(job => <JobLine key={job.id} job={job} in="home" />), ...lately.map(item => <Fragment key={item.id}>{item.line()}</Fragment>)]
   const room = LATELY - Number(Boolean(count))
