@@ -34,16 +34,6 @@ const CHECKS: Record<Service, Check> = {
     needs: ['OPENAI_API_KEY'],
     ask: async (key) => { await call('https://api.openai.com/v1/models', { headers: { authorization: `Bearer ${key('OPENAI_API_KEY')}` } }); return fine() },
   },
-  elevenlabs: {
-    needs: ['ELEVENLABS_API_KEY'],
-    async ask(key) {
-      type Plan = { status: string; character_count: number; character_limit: number }
-      const plan = await call<Plan>('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': key('ELEVENLABS_API_KEY') } })
-      // It still answers when a bill isn't paid, and then refuses to speak.
-      if (!['active', 'trialing'].includes(plan.status)) return wrong('A bill isn’t paid, so it won’t speak')
-      return fine(`${(plan.character_limit - plan.character_count).toLocaleString('en')} letters left to say`)
-    },
-  },
   composio: {
     needs: ['COMPOSIO_API_KEY'],
     ask: async (key) => { await call('https://backend.composio.dev/api/v3/toolkits?limit=1', { headers: { 'x-api-key': key('COMPOSIO_API_KEY') } }); return fine() },
