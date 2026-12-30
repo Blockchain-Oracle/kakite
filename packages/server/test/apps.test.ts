@@ -28,7 +28,7 @@ const CHAT = {
   chat_send: { is: 'others', to: ['to'], words: ['body'], does: () => ({ id: 'sent-1' }) },
   chat_read: { is: 'reads', does: () => ({ said: 'hello' }) },
 }
-const ask = async (owner: string, words = 'Do it', more: { signed?: boolean } = {}) => { const id = newId(); await jobsOf(owner).do({ do: 'ask', id, words, device: 'here', can: [], zone: 'Africa/Lagos', ...more }); return id }
+const ask = async (owner: string, words = 'Do it', more: { signed?: boolean; example?: { id: string; n: number } } = {}) => { const id = newId(); await jobsOf(owner).do({ do: 'ask', id, words, device: 'here', can: [], zone: 'Africa/Lagos', ...more }); return id }
 const send = () => call('chat_send', { to: 'maya@example.com', body: 'Hi' }, newId())
 const mine = (owner: string) => db().select().from(connected).where(eq(connected.owner, owner)).orderBy(connected.madeAt)
 /** What the app's page sends them back with. */
@@ -190,6 +190,22 @@ test('two accounts of one app: it says which, or it isn’t done', async () => {
   assert.equal(did.length, 1)
   assert.match(JSON.stringify(now.heard), /which_account/)
   assert.equal(now.steps[0]!.at, (await mine(a.id))[1]!.id)
+})
+
+test('an app example stays with the selected account, even if a different label is suggested', async () => {
+  const { thinks, did } = pretend(CHAT), a = await person()
+  await haveThem(a.id, { called: 'Work' })
+  await haveThem(a.id, { called: 'Home', account: 'ca_home' })
+  const [, home] = await mine(a.id)
+  const example = { id: home!.id, n: home!.n }
+  thinks.push(() => [call('chat_read', { kakite_account: 'Work' })], () => [says('Done.')])
+  const now = await over(await ask(a.id, 'What’s new?', { example }))
+  assert.equal(did.length, 1)
+  assert.equal(now.steps[0]!.at, example.id)
+  await appsOf(a.id).do({ do: 'set', id: example.id, called: 'Personal' })
+  const stale = await over(await ask(a.id, 'What’s new?', { example }))
+  assert.equal(stale.stands, 'stuck')
+  assert.equal(did.length, 1)
 })
 
 test('a key that nothing uses goes back, and one that something uses never does', async () => {

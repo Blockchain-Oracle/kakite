@@ -1,5 +1,6 @@
 // What's in front of them, and the few words that are about that: "send", "stop", "undo", or the answer to a question.
 // The same in the black shape and in the one over the Mac's screen, so a signed yes is read twice in both.
+import type { AppExample } from '@kakite/core/jobs'
 import { couldBeSend, saidToCard } from '@kakite/core/cards'
 import { asFault, type Fault } from '@kakite/core/faults'
 import { asksWhere, askedNow, canUndo, fromOf, isOpen, MOST_TOLD, saidBefore, saidToJob, saysYes, type Job } from '@kakite/core/jobs'
@@ -123,9 +124,9 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
   }), looked = useRef(new Set<string>())
   useEffect(() => { for (const { id, print, group, always = 0 } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group, always) } })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
-  const forJob = (signed?: Signed, typed?: string, fresh = false) => {
+  const forJob = (signed?: Signed, typed?: string, fresh: boolean | AppExample = false) => {
     const job = fresh ? undefined : jobInFront(), saw = job && seen(toSign(job)), file = fresh ? undefined : front.current?.file, reads = fresh ? undefined : front.current?.reads, begins: Making['begin'] = async (asked, with_) => {
-      const id = await begin(client, asked, { ...(typeof reads === 'object' && !with_.selected && { selected: endOf(reads.words()) }), ...with_, about: job?.id, file: file?.id, typed, seen: saw, ...(signed && { signed: true }) })
+      const id = await begin(client, asked, { ...(typeof reads === 'object' && !with_.selected && { selected: endOf(reads.words()) }), ...with_, ...(typeof fresh === 'object' && { example: fresh }), about: job?.id, file: file?.id, typed, seen: saw, ...(signed && { signed: true }) })
       if (signed) filmed(id, asked, signed)
       return id
     }

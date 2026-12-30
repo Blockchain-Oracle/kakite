@@ -107,9 +107,13 @@ export type Job = {
 const id = z.uuid(), words = z.string().trim().min(1).max(MOST_ASKED).refine((said) => !said.includes('\0'))
 /** They stopped the signer before the end. How much of the last answer they'd seen by then, in percent. */
 const Seen = z.number().int().min(0).max(100).optional()
+// A connected-app example refers to the exact revision that was visible
+// when it was pressed. Display names never select an account.
+const AppExample = z.strictObject({ id, n: z.number().int().nonnegative() })
+export type AppExample = z.infer<typeof AppExample>
 export const ToJobs = z.discriminatedUnion('do', [
   z.strictObject({
-    do: z.literal('ask'), id, words,
+    do: z.literal('ask'), id, words, example: AppExample.optional(),
     /** Which device this is, for as long as it's open, and what it can do. */
     device: z.string().min(1).max(80), can: z.array(Ability).max(50),
     zone: z.string().max(80),

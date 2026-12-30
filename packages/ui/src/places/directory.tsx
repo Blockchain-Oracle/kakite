@@ -87,8 +87,7 @@ function Paper({ item, actionable }: { item: Item; actionable: boolean }) {
   const run = () => {
     if (!example || !actionable || !connected || !usable(connected) || active) return
     clear()
-    const account = connected.called ?? connected.who
-    void keep(account ? example + ' Use my ' + connected.name + ' account (' + account + ').' : example, { typed: true, example: true })
+    void keep(example, { typed: true, example: { id: connected.id, n: connected.n } })
   }
   return <article className="app-paper">
     <div key={idOf(item)} className="app-topic">

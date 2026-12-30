@@ -22,7 +22,7 @@ import { sentBefore } from './before.ts'
 import { A_BOX_MICROS } from './box.ts'
 import { itBroke, kindOf } from './broke.ts'
 import { newCard } from './cards.ts'
-import { connectedOf, findIn, isTrusted, runIn, useItFor, whereIs, type Connected } from './connected.ts'
+import { connectedOf, findIn, isTrusted, oneOf, runIn, useItFor, whereIs, type Connected } from './connected.ts'
 import { db } from './db/index.ts'
 import { cards, jobs, people, things } from './db/schema.ts'
 import { dropFiles, filesOf, keepFiles, newFile, type ToKeep } from './files.ts'
@@ -226,13 +226,16 @@ class Working {
   private async planOf(call: Call): Promise<Plan | { which: string[] } | undefined> {
     const found = await whereIs(this.apps, call.name), { kakite_account: which } = argsOf(call)
     if (!found) return undefined
-    const { action, at: all } = found, at = all.length > 1 ? all.find(({ label }) => label === which) : all[0]
+    const { action, at: all } = found, example = this.row.from.example
+    const at = example ? await oneOf(this.row.owner, example.id) : all.length > 1 ? all.find(({ label }) => label === which) : all[0]
+    if (example && (!at?.works || at.n !== example.n || at.may.reads === 'never' || !all.some(one => one.id === example.id))) return undefined
     if (!at) return { which: all.map(({ label }) => label) }
     const kind = await sorted(action, at.isOwn, this.row.owner, this.pay), isKnown = at.isOwn && kind.is === 'mine' && isTrusted(at, action)
     return { action, at, kind: isKnown ? { ...kind, is: 'reads' } : kind, isStrange: at.isOwn && !isKnown }
   }
   /** What they've said about things like this. An event with guests is for others, whatever kind of action makes it. */
   private allows({ at, kind: { is }, isStrange }: Plan, way: 'go' | 'card'): Allows {
+    if (this.row.from.example && is !== 'reads') return 'never'
     const says = is === 'money' || is === 'lock' ? 'ask' : at.may[is === 'mine' && way === 'card' ? 'others' : is]
     return isStrange && says === 'always' ? 'ask' : says
   }
@@ -263,11 +266,15 @@ class Working {
 
   private async tools(): Promise<Tool[]> {
     const { from } = this.row, known = (await Promise.all(from.known.map((name) => whereIs(this.apps.filter(({ works }) => works), name).catch(() => undefined)))).flatMap((one) => (one ? [one.action] : []))
-    return [
-      ...(await this.withOurs(known)).map((action) => asTool(action, this.apps)), ...OWN.filter(({ name }) => name !== 'go_on_in' || !this.isTalk), READ_THERE, ...(from.about && !this.isTalk ? [OTHER_ONE] : []), ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
+    const local = (await this.withOurs(known)).map((action) => asTool(action, this.apps))
+    const tools: Tool[] = [
+      ...local, ...OWN.filter(({ name }) => name !== 'go_on_in' || !this.isTalk), READ_THERE, ...(from.about && !this.isTalk ? [OTHER_ONE] : []), ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
       ...(this.apps.length ? [{ type: 'tool_search', execution: 'client', description: `Find actions in their connected apps: ${[...new Set(this.apps.map(({ name }) => name))].join(', ')}.`, parameters: { type: 'object', properties: { goals: { ...strings, description: 'Each thing you want to do, in plain words, with the name of the app. Nothing private.' } }, required: ['goals'], additionalProperties: false } }] : []),
       this.row.readOthers ? LOOK_THERE : this.web(),
     ]
+    // These are lookup examples. They have no reason to use the desktop,
+    // unrelated apps, files or the web.
+    return from.example ? [...local, ...tools.filter(tool => tool.type === 'tool_search')] : tools
   }
   /** Only asked when one of them takes a file at all. */
   private async withOurs(actions: Action[]) { return actions.some((one) => Object.keys(filesIn(one)).length) ? carriesFiles('').then((carries) => actions.map((one) => withOurFiles(one, carries)), () => actions.map((one) => withOurFiles(one, false))) : actions }
@@ -802,7 +809,13 @@ async function workOn(id: string) {
     const [[who], texts, apps] = await Promise.all([db().select().from(people).where(eq(people.id, first.owner)), textsOf(first.owner), connectedOf(first.owner).catch(() => [])])
     if (!who) return
     const row = first.rounds || first.from.known.length ? first : { ...first, from: { ...first.from, known: await knownTo(first.owner) } }
-    const working = new Working(row, holder, { id: who.id, guest: Boolean(who.isAnonymous), name: who.isAnonymous ? '' : who.name }, texts, apps)
+    const target = row.from.example
+    const available = target ? apps.filter(one => one.id === target.id && one.n === target.n && one.works && one.may.reads !== 'never') : apps
+    const working = new Working(row, holder, { id: who.id, guest: Boolean(who.isAnonymous), name: who.isAnonymous ? '' : who.name }, texts, available)
+    if (target && !available.length) {
+      await working.save(() => ({ stands: 'stuck', shows: { says: 'This account or its permissions changed. Choose it again under Apps.' }, ...FREE }))
+      return
+    }
     if (row !== first) await working.save(() => ({ from: row.from }))
     await working.cardsNow()
     while (!landing.now && (await working.next())) { /* one step after the other */ }

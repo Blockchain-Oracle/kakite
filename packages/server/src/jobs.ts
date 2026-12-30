@@ -179,7 +179,7 @@ export const jobsOf = (person: string) => ({
         if (before) { if (before.owner !== person) throw new Fault('not-yours'); return [asJob(before)] }
         await mayGoOn(true)
         const { id, words, device, can, zone, about, signed, file, typed, picked, seen } = asked, its = typed ?? picked, saw = whatTheyGave(asked), [other] = about ? await tx.select().from(jobs).where(and(eq(jobs.id, about), eq(jobs.owner, person), eq(jobs.gone, false))) : []
-        return [asJob(await add({ id, asked: words, from: { device, can, zone, known: [], ...(signed && { signed: 1 }), ...(its && { typed: its }), ...(saw.length && { saw }), ...(other && { about: other.id, ...(seen !== undefined && { seen }) }) }, heard: [...(other ? whatWasBefore(other) : []), ...(file ? await theFile(tx, person, file) : []), ...whatTheySee(asked), ...whatItWrote(asked), { role: 'user', content: words }], readOthers: Boolean(its || asked.sees || asked.selected || file || (other && hasRead(other))) }))]
+        return [asJob(await add({ id, asked: words, from: { device, can, zone, known: [], ...(asked.example && { example: asked.example }), ...(signed && { signed: 1 }), ...(its && { typed: its }), ...(saw.length && { saw }), ...(other && { about: other.id, ...(seen !== undefined && { seen }) }) }, heard: [...(other ? whatWasBefore(other) : []), ...(file ? await theFile(tx, person, file) : []), ...whatTheySee(asked), ...whatItWrote(asked), { role: 'user', content: words }], readOthers: Boolean(its || asked.sees || asked.selected || file || (other && hasRead(other))) }))]
       }
       const row = await of(asked.id)
       if (row.gone && asked.do !== 'drop') throw new Fault('job-over')
