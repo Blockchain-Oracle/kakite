@@ -10,7 +10,7 @@ type Held = { at: number; picture: Promise<Blob | null> }
 type Stretch = { from: number; to?: number }
 export type Sent = ReturnType<typeof openSent>
 
-export function openSent(picture: Picture) {
+export function openSent(picture: Picture, handsOnly = false) {
   const canvas = Object.assign(document.createElement('canvas'), picture.size), pen = canvas.getContext('2d', { alpha: false })
   const [track] = canvas.captureStream(0).getVideoTracks() as [CanvasCaptureMediaStreamTrack?]
   if (!pen || !track) throw new Fault('cant-film')
@@ -40,10 +40,18 @@ export function openSent(picture: Picture) {
       if (isWatched && !stretches.length) held = held.filter((one) => one.at > at - HELD_AROUND_MS - CAME_UP_WITHIN_MS)
       held.push({ at, picture: new Promise((done) => { picture.canvas.toBlob(done, 'image/jpeg', HELD_QUALITY) }) })
     }
-    if (how !== 'late') send(picture.canvas, at)
+    if (how === 'late') return
+    if (!handsOnly || isSigning(at)) send(picture.canvas, at)
+    else if (how === 'early' && stretches.length) {
+      // A short sign may already be over when the connection needs its
+      // first frames. Warm it up without showing the room while they read.
+      pen.clearRect(0, 0, canvas.width, canvas.height)
+      track.requestFrame()
+    }
   })
 
-  async function playLate() {
+  let generation = 0
+  async function playLate(round: number) {
     let before: number | undefined, drawn = performance.now()
     for (let next = held.shift(); next && !isOver(); next = held.shift()) {
       if (!isSigning(next.at)) { before = undefined; continue }
@@ -51,7 +59,8 @@ export function openSent(picture: Picture) {
       const wait = before === undefined ? 0 : next.at - before - (performance.now() - drawn)
       if (wait > 0) await new Promise((done) => { setTimeout(done, wait) })
       drawn = performance.now()
-      if (seen && !over) { send(seen, next.at); seen.close() }
+      if (over || generation !== round) { seen?.close(); return }
+      if (seen) { send(seen, next.at); seen.close() }
       before = next.at
     }
     how = 'live'
@@ -62,10 +71,10 @@ export function openSent(picture: Picture) {
     track: track as MediaStreamTrack,
     /** The line is up. */
     ready() {
-      if (stretches.length) { how = 'late'; void playLate() } else { how = 'live'; held = [] }
+      if (stretches.length) { how = 'late'; void playLate(generation) } else { how = 'live'; held = [] }
     },
     /** Another line is on its way, and it has seen none of this. So pictures are held for it, like for the first. */
-    again() { how = 'early'; held = []; sent.length = 0; stretches.length = 0 },
+    again() { generation++; how = 'early'; held = []; sent.length = 0; stretches.length = 0 },
     /** Hands are looked for, and there were none yet. Until then any picture could be signing. */
     watched() { isWatched = true },
     signing(from: number) { stretches.push({ from }) },

@@ -16,7 +16,8 @@ import { useUnfinished } from '../data/unfinished.ts'
 import { useThings } from '../data/things.ts'
 import { AboutWords, useAbout } from './about.tsx'
 import { CONNECT } from './connect.tsx'
-import { AnswerOnPaper, DeskTools } from './desk.tsx'
+import { deskPage, useDeskCamera } from './desk-camera.ts'
+import { AnswerOnPaper, DeskTools, useDeskDraft } from './desk.tsx'
 import { Beside } from './beside.tsx'
 import { Names } from './answers.tsx'
 import { useKeep, WHAT_TO_SAY } from './keep.tsx'
@@ -51,9 +52,19 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [camera, setSigning] = useState<Partial<SignFor> & { byWave?: boolean; byHands?: boolean; isQuiet?: boolean }>(), signing = camera?.isQuiet ? undefined : camera
   /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
   const [talk, setTalk] = useState<Talk>(), teaches = lesson.useNow()
-  const here = `${path} ${useLeft()}`, [at, setAt] = useState(here)
-  // Somewhere else, or somebody else: what it said before belongs to where you were, and to who that was.
-  if (at !== here) { setAt(here); setTyping(false); setAnswer(null); setWords(''); setSigning(undefined) }
+  const [editor, editing] = useState<SignFor>()
+  const [capturing, setCapturing] = useState(false)
+  const onDesk = deskPage(path)
+  const atDesk = onDesk && !talk && !editor
+  const continuous = atDesk && Boolean(signing && !signing.byHands)
+  const occupied = Boolean(signing && (!continuous || capturing))
+  const here = `${path} ${useLeft()}`, [at, setAt] = useState({ here, path })
+  // DeskDraft remounts us on an account change. Between pages only the
+  // camera can travel, never the previous question or destination.
+  if (at.here !== here) {
+    setAt({ here, path }); setTyping(false); setAnswer(null); setWords('')
+    setSigning(continuous && deskPage(at.path) ? {} : undefined)
+  }
 
   const showing = useShowing(here, () => setAnswer(null)), { given } = showing.now
   const file = useRef<HTMLInputElement>(null)
@@ -71,14 +82,14 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const answers = Boolean(asks) && viewed === theJob && !given && !selected, finds = ask.finds && !given && !selected && !answers, says = talk ? 'Or type, and they hear it' : answers ? 'Your answer?' : hint?.isFirst ? hint.says : given || selected ? 'Ask me about this' : ask.finds ? ask.says : (hint?.says ?? ask.says)
   // Their hands came up while something counts down. Reading "stop" would take longer than that.
   const begins = useEffectEvent(() => { holdOn(); signs.holdOn() })
-  useEffect(() => { if (signing) begins() }, [signing])
+  useEffect(() => { if (occupied) begins() }, [occupied])
   // Nobody signs to them while they tell me something, and the other person sees that it takes a moment.
   useEffect(() => { if (!talk || !signing) return; talk.hands('up'); return () => talk.hands('down') }, [talk, signing])
   // The same for a video that's signed to them, and there also while Kakite itself signs: one signer at a time.
-  const played = usePlayed().its?.talk, signsBack = useSigner(signs.shown?.signer)?.phase, isWithMe = Boolean(signing) || signsBack === 'coming' || signsBack === 'signing'
+  const played = usePlayed().its?.talk, signsBack = useSigner(signs.shown?.signer)?.phase, isWithMe = occupied || signsBack === 'coming' || signsBack === 'signing'
   useEffect(() => { if (!played || !isWithMe) return; holdPlayed(true); return () => holdPlayed(false) }, [played, isWithMe])
   /** There's something in front of them that could be a message. One or two words aren't. */
-  const canAnswer = !signing && !answer && Boolean(given ?? (selected && selected.words.split(/\s+/).length > ONLY_A_NAME))
+  const canAnswer = !occupied && !answer && Boolean(given ?? (selected && selected.words.split(/\s+/).length > ONLY_A_NAME))
   // Nothing takes Kakite away in the middle of this, and a newer one waits.
   const isBusy = [useUnfinished(), signing, isWriting, talk].some(Boolean)
   useEffect(() => device().busy?.(isBusy), [isBusy])
@@ -118,9 +129,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }
   /** In a place that looks for things, these are still no search: somebody in danger, "sign this page to me", "keep this for when I'm out", "show them how to sign it", and "again" to whoever is signing. */
   const isForKakite = (said: string) => Boolean(inDanger(said, false)) || asksToSign(said) || saidPhrase(said) !== undefined || Boolean(asksToShow(said)) || Boolean(signs.shown && saidToSigner(said))
-  const got = (said: string, signed: Signed) => {
-    setSigning(undefined)
-    if (signing?.got && !(signing.finds && (isForKakite(said) || signing.command?.(said)))) signing.got(said)
+  const got = (said: string, signed: Signed, target = signing) => {
+    setSigning(continuous ? {} : undefined)
+    if (target?.got && !(target.finds && (isForKakite(said) || target.command?.(said)))) target.got(said)
     // In a talk: "my turn", and "what did I miss?".
     else if (talk?.asked(said)) return
     // "Keep that for when I'm out": what they've just said there.
@@ -134,22 +145,21 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const send = (its: string, id: string | undefined) => { const it = meant(); if (it?.words === its && it.how?.mine?.id === id) void keep('Send', { typed: true }); else tell({ words: CHANGED }) }
 
   // What went wrong is signed instead of only written. Not while they're signing themselves.
-  const takesRef = use(TakesContext), takesIt = useEffectEvent((its: string) => !signing && !talk && signs.own(its, () => tell({ words: its })))
+  const takesRef = use(TakesContext), takesIt = useEffectEvent((its: string) => !occupied && !talk && signs.own(its, () => tell({ words: its })))
   useEffect(() => { takesRef.current = (its) => takesIt(its); return () => { takesRef.current = undefined } }, [takesRef])
 
-  const [editor, editing] = useState<SignFor>()
   useEffect(() => {
     if (editor) return () => setSigning(now => now?.got === editor.got ? undefined : now)
   }, [editor])
   const literal = editor ?? (ask.literal && !talk ? ask.search : undefined)
   const waves = useWaves(!camera && !talk, () => { makeRoom(); setSigning({ ...literal, byWave: true }) })
   // They signed, and somebody signs back: they go on with their hands. Whoever typed or pressed doesn't get a camera they didn't ask for.
-  const { mayBe, isAt } = useWaitsForHands(signs), { yes } = useCamera(), isUsed = isUsedUp(useLeftToday()), mayWait = mayBe && Boolean(yes) && !isUsed && !talk, [noCamera, setNoCamera] = useState<number>()
+  const { mayBe, isAt } = useWaitsForHands(signs), { yes } = useCamera(), isUsed = isUsedUp(useLeftToday()), mayWait = !onDesk && mayBe && Boolean(yes) && !isUsed && !talk, [noCamera, setNoCamera] = useState<number>()
   if (mayWait && isAt && !camera && noCamera !== signs.shown?.id) setSigning({ isQuiet: true, byHands: true })
   else if (!mayWait && camera?.isQuiet) setSigning(undefined)
   const close = () => {
     setSigning(undefined)
-    if (camera?.isQuiet) setNoCamera(signs.shown?.id)
+    if (signs.shown) setNoCamera(signs.shown.id)
     if (signing?.byHands) signs.goOn()
     if (signing?.byWave && startedByMistake()) setAnswer(<WavesTooEasily leave={() => setAnswer(null)} />)
   }
@@ -158,15 +168,43 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const outlet = !talk && !given && !selected ? paper : null
   const onPaper = Boolean(outlet && viewed && answer)
 
-  // The key that works everywhere. The first press starts, and the next one says "I'm done", like Enter.
+  const draft = useDeskDraft()
+  const revision = useRef<object>(undefined)
+  useLayoutEffect(() => {
+    revision.current = { here, viewed, given, selected, theJob, editor, letter: draft.letter }
+  }, [here, viewed, given, selected, theJob, editor, draft.letter])
+  // Decide at hands-up. Moving on while the server is reading must never
+  // make a delayed "send" apply to a different card or a newer revision.
+  const pin = () => {
+    const version = revision.current, { job, sends, seen } = front.current ?? {}
+    const target = ask.literal ? ask.search : signing?.got ? signing : !answer && !given && !selected ? ask.search : undefined
+    const field = target?.field?.current, before = field?.value
+    const writing = document.activeElement
+    const append = !draft.letter && !target && !given && !selected && writing instanceof HTMLTextAreaElement &&
+      writing.classList.contains('sheet-input') && draft.value.trim()
+    const unchanged = draft.guardEdit()
+    return (said: string, signed: Signed) => {
+      if ((draft.letter && !ask.literal) || version !== revision.current || job !== front.current?.job ||
+          sends !== front.current?.sends || seen !== front.current?.seen ||
+          (field && (!field.isConnected || field.value !== before)) ||
+          ((append || target?.continuesDraft) && !unchanged())) return false
+      if (append) draft.change(draft.value + (/\s$/u.test(draft.value) ? '' : ' ') + said.trim())
+      else got(said, signed, target ?? signing)
+      return true
+    }
+  }
+
+  // Native shortcuts are delivered by the shell. Web shortcuts belong to
+  // the desk, so changing pages cannot install a second listener.
   const sign = () => {
     if (!onPaper) makeRoom()
     setSigning(literal ?? (ask.search && !answer && !given && !selected && !talk ? ask.search : { says: talk ? ONLY_ME : asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich()) }))
   }
+  useDeskCamera(atDesk, continuous, sign, close)
   const byKey = useEffectEvent(() => { if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); else sign() })
   useEffect(() => device().hearSign?.(() => byKey()), [])
 
-  const answered = Boolean(answer) && !signing
+  const answered = Boolean(answer) && !occupied
   const byEscape = useEffectEvent(() => { stop(); showing.stopWaiting(); setAnswer(null) })
   useEffect(() => {
     if (!answered) return
@@ -183,7 +221,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
 
   // The answer goes first, then what's drawn, and then the picture or what they selected.
   const shut = useEffectEvent((press: KeyboardEvent) => { if (press.key === 'Escape' && !press.defaultPrevented) { if (selected) about.drop(); else if (showing.now.marks.length) showing.wipe(); else showing.close() } })
-  const isOnlyThat = Boolean(given ?? selected) && !answer && !signing
+  const isOnlyThat = Boolean(given ?? selected) && !answer && !occupied
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
   const inApps = path === '/apps' || path.startsWith('/apps/')
@@ -207,16 +245,16 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const desk = (((inApps || inLibrary) && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && (!signs.shown || inLibrary)
   return (
     <ShapeContext value={{ editing, signingEditor: Boolean(editor && signing?.got === editor.got), inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
-      <DeskTools value={{ continuingDraft: Boolean(signing?.continuesDraft), isForKakite, onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
+      <DeskTools value={{ continuingDraft: Boolean(signing?.continuesDraft), isForKakite, onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: !isWriting && (continuous ? !occupied : preview && signing && !signing.got) ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(occupied || signs.shown || given || isWriting) }}>
         <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       </DeskTools>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
-      <Beside inFront={viewed} isListed={path === '/home' || path === '/'} look={(job) => { setSigning(undefined); showJob(job) }} />
-      <aside ref={shape} hidden={desk || (onPaper && !camera && !signs.shown)} data-on-paper={onPaper && !camera || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
+      <Beside inFront={viewed} isListed={path === '/home' || path === '/'} look={(job) => { if (!continuous) setSigning(undefined); showJob(job) }} />
+      <aside ref={shape} data-with-answer={continuous && !occupied && ((answer && !onPaper) || given || selected) ? '' : undefined} hidden={desk || (onPaper && !camera && !signs.shown)} data-on-paper={onPaper && !camera || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
-            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ ...literal, byHands: true }) } })} /></div>}
+            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing key={continuous ? 'desk' : 'once'} desk={continuous ? { pin, busy: setCapturing } : undefined} preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !answer && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ ...literal, byHands: true }) } })} /></div>}
             {talk && <TalkCamera suspended={Boolean(camera)} talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
             <form className="ask" hidden={Boolean(signing)}
               onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>
@@ -229,7 +267,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
             </form>
             {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
             {canAnswer && <div className="asks"><button type="button" className="dark" onClick={() => void offer()}>{WHAT_TO_SAY}</button></div>}
-            <div role="status" hidden={Boolean(signing)}><AnswerOnPaper value={outlet}>{answer}</AnswerOnPaper></div>
+            <div role="status" hidden={occupied}><AnswerOnPaper value={outlet}>{answer}</AnswerOnPaper></div>
           </div>
         </div>
       </aside>

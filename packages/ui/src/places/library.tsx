@@ -180,7 +180,7 @@ function All({ data, links, root, hasLetter }: Records & { hasLetter: boolean; r
   const first = !loading && !fault && !stale && empty
   useEffect(() => {
     if (selected || first) return
-    ask({ says: searchHint, search: { finds: true, says: searchHint, typeInstead: () => field.current?.focus(), got: query => search(cleanQuery(query)) } })
+    ask({ says: searchHint, search: { field, finds: true, says: searchHint, typeInstead: () => field.current?.focus(), got: query => search(cleanQuery(query)) } })
     return () => ask(USUAL)
   }, [selected, first, ask])
   const words = text.toLocaleLowerCase().split(/\s+/).filter(Boolean)
@@ -216,7 +216,7 @@ function All({ data, links, root, hasLetter }: Records & { hasLetter: boolean; r
         <button type="button" aria-pressed={up} onClick={() => change(true)}>Coming up</button>
       </div>
       <div className="library-search" role="search" hidden={first}>
-        <button type="button" aria-label="Sign what you’re looking for" disabled={active} onClick={() => sign({ finds: true, ...(hasLetter && { command: letterCommand }), typeInstead: () => field.current?.focus(), says: searchHint, got: query => search(cleanQuery(query)) })}><Hand size={21} aria-hidden /></button>
+        <button type="button" aria-label="Sign what you’re looking for" disabled={active} onClick={() => sign({ field, finds: true, ...(hasLetter && { command: letterCommand }), typeInstead: () => field.current?.focus(), says: searchHint, got: query => search(cleanQuery(query)) })}><Hand size={21} aria-hidden /></button>
         <input type="search" ref={field} value={text} aria-label={searchHint} placeholder={searchHint} autoComplete="off" enterKeyHint="search" onChange={e => search(e.target.value)}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing) return

@@ -4,14 +4,15 @@ import { cameraAllowed, camerasHere, inLocalPractice } from '@kakite/core/signin
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { MISSES_BEFORE_TYPING, SIGNER, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
 import { CAMERA_SAYS, USED_UP_SAYS } from '@kakite/core/signing/own'
-import { newTurn, type Turn, type TurnNow } from '@kakite/core/signing/turn'
+import { newTurn, type Said, type Turn, type TurnNow } from '@kakite/core/signing/turn'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Keyboard, X } from 'lucide-react'
-import { use, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
 import { useMe, waysNow } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
+import { notYet, useNote } from './note.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { Movement } from '../parts/movement.tsx'
 import { useCameraSize } from './camera-size.ts'
@@ -31,7 +32,10 @@ export type Signed = {
   /** The film once more too, by the quick one. For a signed yes, which is only a second long. */
   makeSure: () => Promise<string>
 }
+type Destination = (words: string, signed: Signed) => boolean
+type Desk = { pin: () => Destination; busy: (active: boolean) => void }
 type Props = {
+  desk?: Desk | undefined
   /** What to say while watching, when it isn't "Watching you sign". */
   says?: ReactNode
   appIdeas?: boolean
@@ -101,11 +105,58 @@ export function UsedUp({ until, type, close }: { until: string | undefined; type
 }
 
 /** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
-function useTurn(stays: boolean, isAnswered: boolean) {
+function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
   const client = useQueryClient()
   const person = useMe().data?.person?.id
   const { isSigning: isWatching } = use(SignsContext)
-  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits: true, atDesk: !stays, isWatching, staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0) }) })
+  const tell = useNote()
+  const [pending, setPending] = useState(0)
+  const [finished, setFinished] = useState(0)
+  const [{ turn, connect }] = useState(() => {
+    let mounted: Desk | undefined, destination: Destination | undefined
+    const attach = (target: Desk | undefined) => { mounted = target }
+    const { id, hand } = cameraNow()
+    const receive = async (said: Said, deliver?: Destination) => {
+      try {
+        const words = await said.words
+        if (words === '') {
+          if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })
+          return
+        }
+        if (words && mounted && deliver?.(words, signedOf(client, { films: async () => [await said.film()] }))) return
+        // A replaced draft, navigation or closing cannot redirect delayed
+        // words to another field. Preserve them for the original owner.
+        await keepSigned(client, words ? [words] : await said.rest(), person)
+        if (mounted) tell({ words: 'Your signing is on Home.' })
+      } catch (error) {
+        if (mounted) tell(notYet(error))
+      } finally {
+        void lookAtLeft(client)
+      }
+    }
+    const each = (said: Said, cancelled: boolean) => {
+      const deliver = destination
+      destination = undefined
+      if (!mounted) return
+      if (cancelled) {
+        tell({ words: 'Stopped', undo: () => void receive(said) })
+        return
+      }
+      setFinished(n => n + 1)
+      setPending(n => n + 1)
+      void receive(said, deliver).finally(() => { if (mounted) setPending(n => n - 1) })
+    }
+    const session = newTurn({
+      server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits: true, atDesk: !stays, isWatching,
+      staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0),
+      ...(desk && { starting: () => { destination = mounted?.pin() }, each }),
+    })
+    return { turn: session, connect: attach }
+  })
+  useLayoutEffect(() => {
+    connect(desk)
+    return () => connect(undefined)
+  }, [desk, connect])
   const given = useRef(false)
   const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
   useEffect(() => {
@@ -114,7 +165,7 @@ function useTurn(stays: boolean, isAnswered: boolean) {
     queueMicrotask(() => { if (current) turn.begin() })
     return () => { current = false; leave(); void lookAtLeft(client) }
   }, [client, turn])
-  return { turn, given: () => { given.current = true } }
+  return { turn, pending, finished, given: () => { given.current = true } }
 }
 
 /** They went somewhere else before their words came. The words then wait on Home, and are never put into something else. */
@@ -127,7 +178,7 @@ async function finishAway(client: QueryClient, turn: Turn, owner: string | undef
   turn.close()
 }
 
-const signedOf = (client: QueryClient, turn: Turn): Signed => {
+const signedOf = (client: QueryClient, turn: Pick<Turn, 'films'>): Signed => {
   const read = async (careful: boolean) => {
     const readings = await Promise.all((await turn.films()).map((clip) => readFilm(client, clip, { careful })))
     void lookAtLeft(client)
@@ -136,15 +187,19 @@ const signedOf = (client: QueryClient, turn: Turn): Signed => {
   return { lookAgain: () => read(true), makeSure: () => read(false) }
 }
 
-function Watching({ appIdeas, preview, resizable, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
+function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()
-  const { turn, given } = useTurn(stays, isAnswered)
+  const { turn, given, pending, finished } = useTurn(stays, isAnswered, desk)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const { phase } = now
 
   const give = (words: string) => { signedWith(turn.leads); got(words, signedOf(client, turn)) }
   const read = useEffectEvent((words: string) => { given(); give(words) })
-  useEffect(() => { if (phase === 'read') read(turn.now.words) }, [phase, turn])
+  // An unplug or exhausted allowance can finish a session mid-sign.
+  // Only the hands-up callback has a valid destination. On shutdown the
+  // ordinary unmount path recovers these words or the film on Home.
+  const recover = Boolean(desk && (phase === 'read' || phase === 'film'))
+  useEffect(() => { if (!recover && phase === 'read') read(turn.now.words) }, [phase, recover, turn])
   // Where it stopped, it can go on. After that it's over.
   useEffect(() => {
     if (phase !== 'stopped') return
@@ -156,23 +211,33 @@ function Watching({ appIdeas, preview, resizable, says = 'Watching you sign', go
   if (now.signing && !hasBegun) setHasBegun(true)
   useEffect(() => { if (hasBegun) begins() }, [hasBegun])
 
-  const isIdle = (stays && phase === 'nothing') || (isQuiet && phase === 'failed')
+  const busy = desk?.busy
+  const capturing = phase !== 'watching' || turn.signed || pending > 0
+  useLayoutEffect(() => { busy?.(capturing) }, [busy, capturing])
+  useLayoutEffect(() => () => busy?.(false), [busy])
+  const isIdle = recover || ((stays || desk) && phase === 'nothing') || (isQuiet && phase === 'failed')
   const leave = useEffectEvent(close)
   useEffect(() => { if (isIdle) leave() }, [isIdle])
 
   const stop = useEffectEvent(() => { if (turn.signed && phase !== 'stopped') turn.stop(); else close() })
   useEffect(() => {
     const keys = (press: KeyboardEvent) => {
-      if (press.defaultPrevented) return
+      if (press.defaultPrevented || press.isComposing) return
+      if (busy && turn.now.phase === 'watching') {
+        if (press.key === 'Escape' && turn.signed) { press.preventDefault(); turn.cancelSentence() }
+        return
+      }
       if (press.key === 'Escape') { press.preventDefault(); stop() }
       if (press.key === 'Enter' && !(press.target instanceof HTMLButtonElement)) turn.done()
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
-  }, [turn])
+  }, [busy, turn])
 
   const canResize = Boolean(resizable && !isQuiet && phase === 'watching' && now.picture && !now.blind && !now.lastMinute && (!now.help || now.help === 'no-hands'))
   const size = useCameraSize(canResize)
+  const { shrink } = size
+  useLayoutEffect(() => { if (finished) { signedWith(turn.leads); shrink() } }, [finished, shrink, turn])
   const idleInApps = Boolean(appIdeas && !hasBegun && !now.signing && canResize)
   useEffect(() => {
     if (!idleInApps || !preview) return
@@ -188,16 +253,16 @@ function Watching({ appIdeas, preview, resizable, says = 'Watching you sign', go
   const suggest = idleInApps && !now.weak && !now.instead
   const controls = <>
     {!reading && <button type="button" className="over type" aria-label="Type instead" onClick={type}><Keyboard size={21} aria-hidden /></button>}
-    <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
+    <button type="button" className="over stop" aria-label="Stop" onClick={desk ? close : stop}><X size={21} aria-hidden /></button>
   </>
   const status = (idea?: ReactNode) => {
     // Five seconds with hands resting is expected while reading an example.
     // Darkness, two people and other camera warnings always take precedence.
-    const waiting = isWaiting || Boolean(idea)
+    const waiting = isWaiting || Boolean(idea) || Boolean(desk && !turn.signed && now.help === 'no-hands')
     return <>
       <div className={reading ? 'watch reading' : 'watch'}>
         {reading && <Trace moves={turn.moves} />}
-        <div role="status"><Says now={waiting && now.help ? { ...now, help: undefined } : now} usual={idea ?? says} /></div>
+        <div role="status"><Says now={waiting && now.help ? { ...now, help: undefined } : now} usual={pending && !turn.signed ? 'Reading your signs' : idea ?? says} /></div>
       </div>
       {now.blind && !reading && <div className="gap under"><button type="button" className="dark white" onClick={turn.done}>I’m done</button></div>}
       {now.help === 'two' && !reading && <p className="orelse"><button type="button" onClick={() => turn.pick('left')}>The left one</button> or <button type="button" onClick={() => turn.pick('right')}>the right one</button></p>}

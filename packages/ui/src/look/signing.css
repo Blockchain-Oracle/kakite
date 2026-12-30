@@ -91,7 +91,8 @@
 }
 @media (max-width: 719px) {
   .shape.signing .shape-in { padding-bottom: 26px; }
-  body:has(.shape.signing) .places { display: none; }
+  body:has(.shape.signing:not(:has(.watch-panel[data-size]))) .places { display: none; }
+  .shape.signing:has(.watch-panel[data-size]) { bottom: var(--phone-navigation) }
 }
 
 /* what goes out in another language, and under it the English it was made from */
@@ -147,7 +148,7 @@ p.from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .shape.signing:has(.watch-panel[data-size]) { background: #000; color: white; box-shadow: none; transition: height .46s var(--spring), width .46s var(--spring), border-radius .46s var(--spring) }
 .shape.signing:has(.watch-panel[data-size]) :is(.shape-in,.watch-panel) { padding: 0 }
 .shape.signing:has(.watch-panel[data-size])::before, .shape.signing:has(.watch-panel[data-size])::after { width: 13px; height: 13px; background: radial-gradient(circle at 0 100%, transparent 12.5px, #000 13px) }
-.shape.signing:has(.watch-panel[data-size=big]) { width: min(252px,100vw) }
+.shape.signing:not([data-with-answer]):has(.watch-panel[data-size=big]) { width: min(252px,100vw) }
 .shape.signing:has(.watch-panel[data-size=big] .app-idea) { width: min(300px,100vw) }
 .watch-panel[data-size=big] { padding-bottom: 12px }
 .watch-panel[data-size=big] .you-here { min-height: 0; border-radius: 22px; margin: 8px 8px 0 }
@@ -169,13 +170,14 @@ p.from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .app-idea { animation: appear .22s ease }
 .app-idea .app-name { white-space: nowrap }
 .app-idea .app-name .app-small { width: 1.08em; height: 1.08em; padding: 0; margin: 0 .22em 0 0; object-fit: contain; vertical-align: -.17em; background: transparent }
-.shape.signing:has(.watch-panel[data-size=small]) { width: 172px; border-radius: 0 0 18px 18px }
+.shape.signing[data-with-answer] .watch-panel[data-size] { margin-inline: auto; width: min(252px,100%) }
+.shape.signing[data-with-answer] .watch-panel[data-size=small] { width: 172px }
+.shape.signing:not([data-with-answer]):has(.watch-panel[data-size=small]) { width: 172px; border-radius: 0 0 18px 18px }
 .watch-panel[data-size=small] .you-here { margin: 0; height: 45px; min-height: 0 }
 .watch-panel[data-size=small] .mirror { position: absolute; left: 8px; top: 7px; width: 44px; height: 31px; overflow: hidden; border-radius: 9px }
 .watch-panel[data-size=small] .mirror > * { width: 100%; height: 31px; object-fit: cover; border-radius: 0 }
-.watch-panel[data-size=small] .hand-movement { left: 58px; width: 65px; top: 10px }
-.watch-panel[data-size=small] .over.stop { right: 2px; top: 0; color: var(--on-black) }
-.watch-panel[data-size=small] :is(.type, .watch, .orelse, .watch-me) { display: none }
+.watch-panel[data-size=small] .hand-movement { left: 60px; width: 98px; top: 10px }
+.watch-panel[data-size=small] :is(.over, .watch, .orelse, .watch-me) { display: none }
 @media (max-width: 719px) {
   .shape.signing:has(.watch-panel[data-size]) { margin-inline: auto }
   .shape.signing:has(.watch-panel[data-size=small]) { border-radius: 18px 18px 0 0 }

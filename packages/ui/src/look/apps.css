@@ -70,18 +70,18 @@
   body:has(.app-space > .app-aside) .shape { left: min(50%, calc(100% - 412px - var(--shape-width, 392px) / 2)) }
   body:has(.shape:not([hidden])) .kakite.kakite-desk main:has(.app-room) { margin-right: 0 }
   .kakite main .app-room { transition: padding-top .7s var(--slow) }
-  body:has(.shape.signing:not([hidden]) .watch-panel[data-size=big]) .kakite main .app-room { padding-top: calc(var(--top) + max(0px, var(--shape-height, 0px) - 46px)) }
+  body:has(.shape.signing:not([hidden],[data-with-answer]) .watch-panel[data-size=big]) .kakite main .app-room { padding-top: calc(var(--top) + max(0px, var(--shape-height, 0px) - 46px)) }
   /* Replies float between the controls, or below them on a narrow desk.
      The height of a result never changes the layout of the page. */
-  body:has(.app-shelf) .shape:not(.signing):has(.reply) {
+  body:has(.app-shelf) .shape:is(:not(.signing),[data-with-answer]):has(.reply) {
     left: var(--answer-x, 50%); top: var(--answer-y, 0px);
     width: min(var(--shape-width), var(--answer-room, 100vw));
     border-start-start-radius: var(--answer-corner, 0px);
     border-start-end-radius: var(--answer-corner, 0px)
   }
-  body:has(.app-shelf) .shape:not(.signing):has(.reply) .shape-in { max-height: calc(100dvh - var(--answer-y, 0px) - 14px) }
-  body:has(.app-shelf) .shape:not(.signing):has(.reply)::before,
-  body:has(.app-shelf) .shape:not(.signing):has(.reply)::after { display: var(--answer-wing, block) }
+  body:has(.app-shelf) .shape:is(:not(.signing),[data-with-answer]):has(.reply) .shape-in { max-height: calc(100dvh - var(--answer-y, 0px) - 14px) }
+  body:has(.app-shelf) .shape:is(:not(.signing),[data-with-answer]):has(.reply)::before,
+  body:has(.app-shelf) .shape:is(:not(.signing),[data-with-answer]):has(.reply)::after { display: var(--answer-wing, block) }
   body:has(.shape:not([hidden],.signing) .reply) .app-shelf > :is(.app-paper, .app-row):not(:focus-within) { opacity: .48; filter: blur(2px) }
 }
 @container (width < 654px) {

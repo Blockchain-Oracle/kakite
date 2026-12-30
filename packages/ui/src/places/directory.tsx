@@ -11,7 +11,7 @@ import { useWays } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { BY_ADDRESS, CONNECT } from '../frame/connect.tsx'
 import { useDesk } from '../frame/desk.tsx'
-import { useShape } from '../frame/shape-context.ts'
+import { USUAL, useShape } from '../frame/shape-context.ts'
 import { Accounts, groupOf } from './app-panel.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Loading } from '../parts/empty.tsx'
@@ -75,7 +75,6 @@ function Shortcut({ canTry }: { canTry: boolean }) {
   const web = device().app === 'web'
   const mac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
   const windows = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
-  const shortcut = windows ? 'KeyK' : 'Space'
   useEffect(() => {
     const { key } = device()
     if (!key) return
@@ -84,18 +83,6 @@ function Shortcut({ canTry }: { canTry: boolean }) {
     const stop = key.hear(value => { fresh = false; update(value) })
     return () => { fresh = false; stop() }
   }, [])
-  useEffect(() => {
-    if (!web || blocked) return
-    const pressed = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.shiftKey || !event.altKey || event.code !== shortcut) return
-      if (document.querySelector('[role="dialog"]') || (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return
-      event.preventDefault()
-      if (endPreview) endPreview()
-      else start()
-    }
-    window.addEventListener('keydown', pressed)
-    return () => window.removeEventListener('keydown', pressed)
-  }, [blocked, endPreview, shortcut, start, web])
   const keys = web ? [mac ? '⌥' : 'Alt', windows ? 'K' : 'Space'] : current?.also ? undefined : current?.says
   return <>
     <button className="app-key" aria-label={endPreview ? 'Close camera' : 'Sign'} aria-keyshortcuts={web ? windows ? 'Alt+K' : 'Alt+Space' : undefined} disabled={blocked} onClick={endPreview ?? start}>
@@ -124,7 +111,7 @@ export function AppExamples({ children }: { children: ReactNode }) {
       tell({ words: 'Check the connection and try again.' })
       return
     }
-    endPreview?.()
+    if (device().app !== 'web') endPreview?.()
     clear()
     void keep(words, { typed: true, example: { id, n } })
   }
@@ -268,7 +255,9 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
   }
   const more = inOrder.filter(candidate => !items.some(one => candidate.app === one.app)).slice(0, moreCount)
   const field = useRef<HTMLInputElement>(null)
-  const { sign } = useShape()
+  const { sign, ask } = useShape()
+  const findApp = { field, finds: true, typeInstead: () => field.current?.focus(), says: 'Which app?', got: (name: string) => change(name.trim().replace(/[.!?]+$/, '')) }
+  useEffect(() => () => ask(USUAL), [ask])
   const { active } = useDesk()
   const switchTo = (everything: boolean) => { browse(everything); change('') }
   return <section className="app-shelf" aria-label="Apps">
@@ -278,11 +267,12 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
       <div className="app-search">
         <Search size={20} aria-hidden />
         <input ref={field} type="text" value={search} placeholder="Search apps" aria-label="Search apps" autoComplete="off"
+          onFocus={() => ask({ says: findApp.says, search: findApp })} onBlur={() => ask(USUAL)}
           onChange={e => change(e.target.value)} onKeyDown={event => {
             if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); if (search) change(''); else browse(false) }
           }} />
         {search && <button aria-label="Clear search" onClick={() => { change(''); field.current?.focus() }}><X size={18} aria-hidden /></button>}
-        <button aria-label="Sign an app name" disabled={active} onClick={() => sign({ finds: true, typeInstead: () => field.current?.focus(), says: 'Which app?', got: name => change(name.trim().replace(/[.!?]+$/, '')) })}><Hand size={19} aria-hidden /></button>
+        <button aria-label="Sign an app name" disabled={active} onClick={() => sign(findApp)}><Hand size={19} aria-hidden /></button>
       </div>
     </div>
     {showAll ? <Directory search={query} apps={apps} /> : loading ? <Loading /> : <>

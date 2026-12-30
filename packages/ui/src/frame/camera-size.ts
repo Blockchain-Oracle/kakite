@@ -10,17 +10,16 @@ export function useCameraSize(enabled: boolean) {
   const panel = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const cancel = useCallback(() => clearTimeout(timer.current), [])
+  const shrink = useCallback(() => { cancel(); preview(false); fold(true) }, [cancel])
   useEffect(() => {
     if (!enabled) return
     function outside(event: globalThis.PointerEvent) {
       if (!(event.target instanceof Node) || panel.current?.contains(event.target)) return
-      cancel()
-      preview(false)
-      fold(true)
+      shrink()
     }
     document.addEventListener('pointerdown', outside, true)
     return () => { document.removeEventListener('pointerdown', outside, true); cancel() }
-  }, [cancel, enabled])
+  }, [cancel, enabled, shrink])
 
   const over = (event: PointerEvent, entering: boolean) => {
     cancel()
@@ -29,7 +28,7 @@ export function useCameraSize(enabled: boolean) {
   }
   const small = enabled && folded && !peek
   return {
-    panel, small,
+    panel, small, shrink,
     enter: (event: PointerEvent) => over(event, true),
     leave: (event: PointerEvent) => over(event, false),
     toggle: () => { cancel(); preview(false); fold(!folded) },

@@ -27,13 +27,13 @@ export function LetterSheet({ letter }: { letter: Letter }) {
   useEffect(() => { name.current?.focus() }, [])
   const [writing, chooseBody] = useState(false)
   const recipient = useMemo<SignFor>(() => ({
-    says: who, typeInstead: () => name.current?.focus(),
+    field: name, says: who, typeInstead: () => name.current?.focus(),
     got: said => {
       if (name.current && !letter.saving) editLetter({ words, to: said.trim().replace(/[.!?]+$/, '') })
     },
   }), [words, letter.saving, editLetter])
   const content = useMemo<SignFor>(() => ({
-    says: 'Sign more words', typeInstead: () => body.current?.focus(),
+    field: body, says: 'Sign more words', typeInstead: () => body.current?.focus(),
     got: said => {
       const field = body.current
       if (!field || letter.saving) return
@@ -74,7 +74,7 @@ export function LetterSheet({ letter }: { letter: Letter }) {
       <input ref={name} onFocus={() => chooseBody(false)} value={to} aria-label={who} placeholder={who} autoComplete="off" dir="auto" maxLength={MOST_NAME} readOnly={busy}
         onChange={e => editLetter({ words, to: e.target.value })}
         onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) body.current?.focus() }} />
-      <button type="button" aria-label="Sign a name" disabled={busy} onClick={() => sign(recipient)}><Hand size={20} aria-hidden /></button>
+      <button type="button" aria-label="Sign a name" disabled={busy} onClick={() => { chooseBody(false); sign(recipient) }}><Hand size={20} aria-hidden /></button>
     </div>
     <textarea className="sheet-input" ref={body} onFocus={() => chooseBody(true)} value={words} dir="auto" aria-label="Letter" maxLength={MOST_WORDS} readOnly={busy}
       onChange={event => editLetter({ to, words: event.target.value })} />
@@ -82,7 +82,7 @@ export function LetterSheet({ letter }: { letter: Letter }) {
     {words.length > MOST_WORDS && <p role="alert">This letter is too long to keep. Shorten it first.</p>}
     <div className="sheet-actions">
       <button type="button" className="primary" disabled={!valid || busy} onClick={() => void keep()}>Keep draft</button>
-      <button type="button" disabled={busy} onClick={() => sign(content)}><Hand size={20} aria-hidden />Sign</button>
+      <button type="button" disabled={busy} onClick={() => { chooseBody(true); sign(content) }}><Hand size={20} aria-hidden />Sign</button>
       <button type="button" disabled={busy} onClick={() => editLetter()}>Cancel</button>
     </div>
   </section>
