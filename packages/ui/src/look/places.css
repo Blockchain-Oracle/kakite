@@ -428,6 +428,16 @@ textarea.exact { field-sizing: content; min-height: 2.6em; outline: 3px solid va
 .approval:has(.disagreement[data-whole]) > .approval-copy .exact { display: none; }
 .approval:has(.disagreement[data-whole]) > .approval-copy:not(:has(.approval-undo)) { display: none; }
 .approval .corrected u { animation: focus-answer 340ms ease-out; }
+.approval .word-change { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  .approval .word-change [data-was]::before {
+    content: attr(data-was); position: absolute; inset-inline-start: 0; pointer-events: none;
+    user-select: none; animation: old-reading 260ms both;
+  }
+  .approval .word-change .replacement { animation: new-reading 340ms 140ms backwards; }
+}
+@keyframes old-reading { to { opacity: 0; filter: blur(9px); } }
+@keyframes new-reading { from { opacity: 0; filter: blur(8px); } }
 @keyframes unfold-choice { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes focus-answer { from { opacity: 0; filter: blur(5px); } }
 @media (min-width: 700px) {

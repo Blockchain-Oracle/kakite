@@ -23,7 +23,7 @@ import { useNote } from './note.tsx'
 import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
 import { useInFront, useSaysHow, useShape } from './shape-context.ts'
 import { CHANGED, SignIt } from './signer.tsx'
-import { Disagreement, DisputedWords } from './dispute.tsx'
+import { Disagreement, DisputedWords, useWordChange } from './dispute.tsx'
 import { Go, useWhere } from './where.tsx'
 
 /** It changed under their finger. For so long nothing is sent, so they press what they've read. */
@@ -87,6 +87,7 @@ function useNow(isMoving: boolean) {
 /** Everything that can be done with one or more cards. What goes wrong is said at the bottom, and the card shows how it is now. */
 function useDoes(cards: MyCard[], key: string, selected = cards) {
   const client = useQueryClient(), { go } = useWhere()
+  const wordChange = useWordChange()
   const [nudge, hop] = useState(0), [deferred, defer] = useState(0)
   const choosing = useRef(false), mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
@@ -131,7 +132,10 @@ function useDoes(cards: MyCard[], key: string, selected = cards) {
     const save = async () => {
       if (!mounted.current || !stillHere()) return
       const words = replaceChoice(card.words, question)
-      if (!sent) mine?.(words)
+      if (!sent) {
+        mine?.(words)
+        wordChange.begin(card.id, words, question)
+      }
       const [fresh] = (await act(sent ? { do: 'correct', ...revision(card), words } : { do: 'clarify', ...revision(card), words, counting })) ?? []
       changed = fresh
       return fresh
@@ -186,7 +190,7 @@ function useDoes(cards: MyCard[], key: string, selected = cards) {
     approval.stop()
     if (await act({ do: 'drop', id: card.id, attempt: card.attempt })) tell({ words: card.here && !card.fixed ? `Not sent. The words are still in the box in ${card.app}` : 'Thrown away', undo: () => void act({ do: 'undrop', id: card.id }) })
   }
-  return { busy, isFromBefore, act, yes, pressed, back, hold, hands, drop, approval, view: approval.view, ask, decide, question: !deferred ? question : undefined, nudge: () => hop(n => n + 1) }
+  return { busy, isFromBefore, act, yes, pressed, back, hold, hands, drop, approval, view: approval.view, ask, decide, swap: wordChange.show, question: !deferred ? question : undefined, nudge: () => hop(n => n + 1) }
 }
 
 /** Escape takes it back, for as long as it counts. */
@@ -301,8 +305,8 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         {changing === undefined
           ? <div className="approval-copy">
               {isAsked && !fixed
-                ? <button type="button" className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined} title="Change it" disabled={busy} onClick={() => { approval.stop(); setChanging(words) }}><span className="sr">Change it. </span>{dispute || card.correctionOf ? <DisputedWords words={words} choice={dispute} changed={card.corrected} /> : <WithGaps words={words} gaps={gaps} />}</button>
-                : <p className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined}>{dispute ? <DisputedWords words={words} choice={dispute} /> : <Marked card={card} gaps={gaps} now={now} left={view.left} />}</p>}
+                ? <button type="button" className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined} title="Change it" disabled={busy} onClick={() => { approval.stop(); setChanging(words) }}><span className="sr">Change it. </span>{dispute || card.correctionOf ? <DisputedWords words={words} choice={dispute} changed={card.corrected} /> : does.swap(card) ?? <WithGaps words={words} gaps={gaps} />}</button>
+                : <p className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined}>{dispute ? <DisputedWords words={words} choice={dispute} /> : <Marked card={card} gaps={gaps} now={now} left={view.left} swap={does.swap} />}</p>}
               {counting && <Undo back={() => void does.back()} />}
             </div>
           : <textarea className="exact" aria-label="Change it" value={changing} ref={typeHere} onChange={(typed) => setChanging(typed.target.value)} onKeyDown={(press) => { if (press.key === 'Escape') { press.preventDefault(); setChanging(undefined) } if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) void keep() }} />}
@@ -366,10 +370,11 @@ export const CardMark = ({ card }: { card: MyCard }) => card.to[0]
 
 // A sliced inline background follows the text through wrapping and font
 // changes. Its right edge stays put as the line recedes from the first word.
-function Marked({ card, gaps, now, left }: { card: MyCard; gaps: string[]; now: number; left: number | undefined }) {
+function Marked({ card, gaps, now, left, swap }: { card: MyCard; gaps: string[]; now: number; left: number | undefined; swap: ReturnType<typeof useWordChange>['show'] }) {
+  const changed = swap(card)
   const remaining = left ?? (card.until !== undefined ? Math.min(LEAVES_AFTER_MS, card.until - now) : 0)
-  if (card.stands !== 'counting' || remaining <= 0) return <WithGaps words={card.words} gaps={gaps} />
-  return <span className="approval-line" style={{ '--remaining': `${remaining / LEAVES_AFTER_MS * 100}%` } as CSSProperties}>{card.words}</span>
+  if (card.stands !== 'counting' || remaining <= 0) return changed ?? <WithGaps words={card.words} gaps={gaps} />
+  return <span className="approval-line" style={{ '--remaining': `${remaining / LEAVES_AFTER_MS * 100}%` } as CSSProperties}>{changed ?? card.words}</span>
 }
 
 function Undo({ back }: { back: () => void }) {
@@ -427,7 +432,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
               <li key={id}>
                 <label>
                   <CardMark card={card} />
-                  <span><ForWhom card={card} />{card.about && card.to.length > 0 && <b className="about">{card.about}</b>}<span className="exact" dir="auto">{does.question && does.question === card.doubt ? <DisputedWords words={card.words} choice={card.doubt} /> : <Marked card={card} gaps={gaps} now={now} left={view.left} />}</span>{card.more && <More more={card.more} />}{(!waiting || card.stands === 'not-sent') && card.stands !== 'counting' && <small>{standsLine(card, now)}</small>}{waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}</span>
+                  <span><ForWhom card={card} />{card.about && card.to.length > 0 && <b className="about">{card.about}</b>}<span className="exact" dir="auto">{does.question && does.question === card.doubt ? <DisputedWords words={card.words} choice={card.doubt} /> : <Marked card={card} gaps={gaps} now={now} left={view.left} swap={does.swap} />}</span>{card.more && <More more={card.more} />}{(!waiting || card.stands === 'not-sent') && card.stands !== 'counting' && <small>{standsLine(card, now)}</small>}{waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}</span>
                   {waiting && <input type="checkbox" checked={isPicked} disabled={gaps.length > 0} onChange={() => { approval.stop(); setOff(isPicked ? [...off, id] : off.filter((one) => one !== id)) }} />}
                 </label>
                 {does.ask(card)}

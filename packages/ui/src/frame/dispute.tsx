@@ -1,5 +1,5 @@
 import { question, type Dispute } from '@kakite/core/signing/disputes'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAudience } from '../data/audience.ts'
 import type { Choice } from '../data/letter-reviews.ts'
 
@@ -43,6 +43,28 @@ function Replay({ choice }: { choice: Choice }) {
     }
   }, [choice])
   return <video ref={player} muted playsInline preload="auto" disablePictureInPicture aria-label="Your own sign for it" />
+}
+
+// Keep only the text for this transition. Neither the film nor the old
+// reading belongs in the new letter's selectable or accessible text.
+type Swap = { id: string; words: string; from: number; was: string; now: string }
+
+export function useWordChange() {
+  const [swap, setSwap] = useState<Swap>()
+  const begin = (id: string, words: string, { first, other, from, whole }: Dispute) => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSwap({ id, words, from, was: whole ? '' : first, now: other })
+    }
+  }
+  const show = (card: { id: string; words: string }) => {
+    if (!swap || swap.id !== card.id || swap.words !== card.words) return null
+    const { words, from, was, now } = swap
+    return <>{words.slice(0, from)}<span className="word-change">
+      {was && <span aria-hidden="true" data-was={was} />}
+      <span className="replacement" onAnimationEnd={() => setSwap(current => current === swap ? undefined : current)}>{now}</span>
+    </span>{words.slice(from + now.length)}</>
+  }
+  return { begin, show }
 }
 
 export function DisputedWords({ words, choice, changed }: { words: string; choice?: Dispute | undefined; changed?: string | undefined }) {
