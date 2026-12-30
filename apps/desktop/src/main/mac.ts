@@ -11,14 +11,14 @@ import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
 
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
 type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object
-  sounds?: { apps: SoundApp[] }
+  sounds?: { apps: SoundApp[] }; plays?: { app: string; sound: string }
   heard?: { ear: WhichEar; words: string; isFinal: boolean; pieces: Heard[]; others: string[] }; ear?: { ear: WhichEar; is: EarIs; part?: number }; loud?: { ear: WhichEar; decibels: number }; piece?: { ear: WhichEar; sound: string }
   voice?: { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 }
 /** What an app plays, or the microphone of one of our pages. */
 export type WhichEar = 'app' | 'page'
 type OneDevice = { id: string; name: string }
-export type SoundApp = OneDevice & { hears: boolean; plays: boolean; microphones: OneDevice[] }
+export type SoundApp = OneDevice & { hears: boolean; plays: boolean; microphones: OneDevice[]; isMusicOrGame?: boolean }
 
 let addon: Addon | undefined
 const load = () => (addon ??= createRequire(import.meta.url)(join(app.getAppPath(), 'native/out/mac.node')) as Addon)
@@ -69,7 +69,9 @@ export const hearClicks = (on: boolean) => call('clicks', on)
 export const watchSounds = (on: boolean) => call('sounds', on)
 /** Whether the Mac lets us hear what another app plays. It has no open way to ask that, so it can be `unknown`. */
 export const mayHear = () => call<'yes' | 'no' | 'unasked' | 'unknown'>('mayHear')
-export const hear = (what: { ear: WhichEar; language: string; app?: string }) => call('hear', what)
+export const hear = (what: { ear: WhichEar; language: string; app?: string; /** So many seconds of what was there before, when it's listened to already. */ back?: number }) => call('hear', what)
+/** What these play comes as sound, each by itself. Nothing is written down. */
+export const listenTo = (apps: string[]) => call('listenTo', apps)
 export const stopHearing = (ear: WhichEar) => call('stopHearing', ear)
 export const feed = (rate: number, sound: Float32Array) => call('feed', { rate, sound: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength).toString('base64') })
 /** Into Kakite's own microphone, and never out of the speaker. */

@@ -174,3 +174,34 @@ export const HEARS = {
   /** Nobody has talked for this long, so the Mac needn't write down any more. */
   hushMs: 12_000,
 } as const
+
+/** What a computer plays by itself: a video, a lesson, a voice message. Tried on 35 recordings of a minute: context/plan/11-sound-signed-by-itself.md. */
+export const PLAYS = {
+  everyMs: 500,
+  /** The last two looks together, and somebody talks. A song with instruments never got over 0.1. */
+  talks: 0.6,
+  looks: 2,
+  /** Once somebody talks, it goes on with less than that, and through a pause this long. */
+  goesOn: 0.3,
+  restsMs: 6_000,
+  /** Any other sound, when there's neither talk nor a song in it. */
+  named: 0.3,
+  without: 0.3,
+  /** They've read it, so the same one isn't said again so soon. */
+  namedAgainMs: 60_000,
+  /** Another app talks for this long as well, so it isn't only a word. */
+  bothMs: 3_000,
+  /** A pause or another video. After this it's a new one. */
+  overMs: 45_000,
+  /** So much signing in one go, and it asks. A day has one hour of it, and a film can run with nobody there. */
+  asksAfterMs: 20 * 60_000,
+  /** This short, and it can be signed once more when it's over: a voice message. */
+  againUnderMs: 90_000,
+  /** Before their first yes: something that goes on this long isn't only a "ding". */
+  offersAfterMs: 6_000,
+  /** So many apps are listened to at once, the newest first. Nobody follows more than that. */
+  mostApps: 4,
+  /** What was there before it was sure that somebody talks, and a little of the breath before that. */
+  backS: 1.5,
+  mostBackS: 6,
+} as const

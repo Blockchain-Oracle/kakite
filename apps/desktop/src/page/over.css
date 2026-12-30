@@ -131,7 +131,9 @@ body { user-select: none; }
 .call-waits { display: flex; align-items: center; gap: 11px; }
 .over[data-news]::after { content: ''; position: absolute; width: 9px; height: 9px; margin: -18px 0 0 18px; border-radius: 50%; background: var(--lit); }
 .strip small { display: block; padding-top: 3px; font-size: 16px; font-weight: 440; color: var(--quiet); }
-.strip.tall + .call-rest { margin-top: 0; padding-bottom: 6px; }
+.strip + .call-rest { margin-top: 0; padding-bottom: 6px; }
+.call-rest > .call-waits { padding-right: 12px; }
+.call-rest .dark { min-height: 28px; height: 28px; padding: 0 11px; border-radius: 9px; font-size: 15px; white-space: nowrap; }
 /* what can be changed about this call */
 .call-more { position: relative; width: 430px; padding-top: 4px; }
 .call-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 10px 0 20px; font-size: 18px; }

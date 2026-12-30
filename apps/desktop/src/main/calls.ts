@@ -92,11 +92,13 @@ export async function watchCalls(tellsOf: typeof changed) {
   await inTurn(letGo)
   await watch()
 }
-const watch = () => watchSounds(kept().calls.signs !== false)
+/** Calls, and what plays, are both noticed by the same look. */
+export const watch = () => watchSounds(kept().calls.signs !== false || kept().plays.signs !== false)
 
+export const besideCall = async (on: Electron.Rectangle) => (call ? besideApp(call.id, on) : null)
 /** Between its window and the sides of the screen it's on. */
-export async function besideCall(on: Electron.Rectangle) {
-  const [its] = call ? await windowsOf(call.id) : []
+export async function besideApp(id: string, on: Electron.Rectangle) {
+  const [its] = await windowsOf(id)
   if (!its) return null
   const [x, y, width, height] = its, { workArea } = screen.getDisplayMatching({ x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) })
   // On another screen it isn't in the way.
@@ -115,20 +117,22 @@ export function setCallWays(ways: Partial<CallWays>) {
 
 let round = 0
 /** The Mac asks them by itself, the first time. Until they've said something there's only silence, and it doesn't say why. */
-export async function hearCall(language: string, says: (news: MacHeard) => void) {
-  const mine = ++round, its = call
-  if (!its) return
-  const start = () => hear({ ear: 'app', language, app: its.id }), isMine = () => mine === round
+export async function whenAllowed({ start, says, isMine }: { start: () => Promise<unknown>; says: (is?: 'asking' | 'notAllowed') => void; isMine: () => boolean }) {
   let may = await mayHear()
   if (!isMine()) return
   if (may !== 'no') await start()
   while (isMine() && (may === 'unasked' || may === 'no')) {
     const was = may
-    says({ ear: { is: was === 'no' ? 'notAllowed' : 'asking' } })
+    says(was === 'no' ? 'notAllowed' : 'asking')
     do { await sleep(LOOKS_EVERY_MS); may = await mayHear() } while (isMine() && may === was)
     // What was begun before they said yes stays silent.
-    if (isMine() && may === 'yes') await start()
+    if (isMine() && may === 'yes') { await start(); says() }
   }
+}
+export async function hearCall(language: string, says: (news: MacHeard) => void) {
+  const mine = ++round, its = call
+  if (!its) return
+  await whenAllowed({ start: () => hear({ ear: 'app', language, app: its.id }), says: (is) => { if (is) says({ ear: { is } }) }, isMine: () => mine === round })
 }
 export async function stopHearingCall() { round += 1; await stopHearing('app') }
 export const openHearingSwitch = () => void shell.openExternal(HEARING_LIST)

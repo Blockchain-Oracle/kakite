@@ -1,8 +1,7 @@
 // A call in another app, with Kakite beside it. What they say there is signed, and what you sign is said there.
 // It begins and ends with the call. Its words are only kept when they say so, and nothing of Kakite's own talk with you gets in.
 import type { CallWays } from '@kakite/core/device'
-import { macEar, soundOf, type MacHears } from '@kakite/core/hearing/mac'
-import { levelOf, type Mic } from '@kakite/core/hearing/mic'
+import { macEar, micOf, type MacHears } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
 import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { newVoiceInto, type Plays } from '@kakite/core/talk/voice'
@@ -23,12 +22,6 @@ const SAME_WITHIN_MS = 4_000
 const MOST_IN_A_NAME = 4
 
 const EARS: MacHears = { open: (language) => void mac.ask('hearCall', language), close: () => void mac.ask('stopHearing'), hear: (news) => mac.hear('heard', news) }
-/** Whose sound it is, seen from the talk. */
-async function opens(): Promise<Mic> {
-  let loud: number | undefined
-  const close = mac.hear('heard', (news) => { if ('loud' in news) loud = levelOf(news.loud.decibels) })
-  return { level: () => loud, rawLevel: () => undefined, sound: (take) => mac.hear('heard', (news) => { if ('piece' in news) take(soundOf(news.piece.sound)) }), openRaw: async () => {}, gone: () => () => {}, close }
-}
 
 export type CallNow = {
   call: Call
@@ -107,7 +100,7 @@ export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** 
     if (!it || it.talk) return
     const plays: Plays = { say: (what) => void mac.ask('say', what), stop: () => void mac.ask('stopSaying'), can: (language) => mac.ask('canSay', language), hear: (news) => mac.hear('voiced', news), isHeard: () => canTalk(latest.current) }
     const { lines, numbered } = said.current ?? {}
-    const talk = makeTalk(client, { ...(lines && { lines, numbered }), language: waysNow(client).languages[0] ?? ENGLISH, ear: macEar(EARS, () => [...told.current, ...namesNow(client)]), call: { opens, voice: newVoiceInto({ sound: chosenVoice(client), plays }), isGreeted: isGreeted.current } })
+    const talk = makeTalk(client, { ...(lines && { lines, numbered }), language: waysNow(client).languages[0] ?? ENGLISH, ear: macEar(EARS, () => [...told.current, ...namesNow(client)]), call: { opens: micOf(EARS.hear), voice: newVoiceInto({ sound: chosenVoice(client), plays }), isGreeted: isGreeted.current } })
     const before = said.current?.keeper.leaves()
     said.current = { keeper: newKeeper(client, talk, { where: 'call', app: it.call.name, before }), lines: [], numbered: numbered ?? 0 }
     change({ talk, asks: undefined })

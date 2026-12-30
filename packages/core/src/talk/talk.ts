@@ -239,13 +239,14 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
   let failedAt = -Infinity
   /** What they said, signed. It's gone with the talk. */
   const signed: Signed = new Map()
+  let isOnlyRead = false
   function sign(id: string, words: string) {
     if (learns) { learns.waits = [...learns.waits.filter((one) => one.id !== id), { id, words }]; return }
     const its = signs(words); if (its) change<Theirs>(id, { signed: its })
   }
   /** Which of the signer's sentences it became. */
   function signs(words: string): { from: number; to: number } | undefined {
-    const parts = partsOf(words)
+    const parts = isOnlyRead ? [] : partsOf(words)
     if (!parts.length || isOver()) return undefined
     let { signer } = now
     const from = signer?.parts.length ?? 0
@@ -528,6 +529,8 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     typed(words: string, by?: { id: string; language: string }) { const its = words.trim(); if (!its || isOver()) return; lively(); sentence({ id: by?.id ?? crypto.randomUUID(), words: its, unsure: [] }, by?.language) },
     /** One of theirs, signed once more. */
     signAgain(id: string) { const line = now.lines.find((one) => one.id === id); if (line?.by === 'them') sign(id, line.english ?? line.words) },
+    /** All they said, from the beginning. It was signed before, so it's still here. */
+    allAgain() { for (const one of now.lines) if (one.by === 'them' && !one.isDraft) sign(one.id, one.english ?? one.words) },
     /** Somebody here wants to sign something themselves. What comes back ends it. */
     teaches() {
       const mine = learns ?? beginsLesson()
@@ -585,6 +588,17 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     canFix: people.canFix,
     speaks(language: string) { if (language === now.language) return; endDraft(); tell({ language, hard: undefined, deaf: undefined }); openEar() },
     goOn: lively,
+    /** They'd rather read it for now, so nobody signs and no place is taken for it. */
+    reads(is: boolean) {
+      if (is === isOnlyRead || isOver()) return
+      isOnlyRead = is
+      const { signer } = now
+      if (!is || !signer) return
+      signer.close(0)
+      signed.clear()
+      leavePlace()
+      tell({ signer: undefined, behind: 0, lines: now.lines.map((one) => (one.by === 'them' ? { ...one, signed: undefined } : one)) })
+    },
     /** There's only one other person, and this is who. */
     isWith(who: string | undefined) { tell({ who }) },
     skip() { const { signer } = now; if (signer) signer.skipTo(signer.parts.length - 1) },

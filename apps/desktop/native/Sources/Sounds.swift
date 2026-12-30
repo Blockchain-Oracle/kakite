@@ -8,6 +8,8 @@ struct SoundApp: Encodable, Equatable {
   let hears: Bool, plays: Bool
   /// The microphones it uses at this moment.
   let microphones: [Device]
+  /// It says of itself that it's for music, or a game.
+  let isMusicOrGame: Bool
 }
 struct Device: Encodable, Equatable { let id: String, name: String }
 
@@ -46,18 +48,26 @@ private let worksFor: (@convention(c) (pid_t) -> pid_t)? = dlsym(UnsafeMutableRa
 /// FaceTime, and a call from your iPhone, are made by a part of the Mac that isn't an app.
 private let callsOfTheMac = "com.apple.avconferenced", faceTime = "com.apple.FaceTime"
 
-private func appOf(_ pid: pid_t, _ bundle: String?) -> (id: String, name: String)? {
-  if bundle == callsOfTheMac { return (faceTime, "FaceTime") }
+private let musicAndGames = ["public.app-category.music", "games"]
+/// Some programs play something and never say that they're an app.
+private func placeOf(_ pid: pid_t) -> String? {
+  var its = [UInt8](repeating: 0, count: 4_096)
+  let long = Int(proc_pidpath(pid, &its, UInt32(its.count)))
+  return long > 0 ? String(decoding: its.prefix(long), as: UTF8.self) : nil
+}
+private typealias App = (id: String, name: String, isMusicOrGame: Bool)
+private func appOf(_ pid: pid_t, _ bundle: String?) -> App? {
+  if bundle == callsOfTheMac { return (faceTime, "FaceTime", false) }
   let whose = worksFor.map { $0(pid) }.flatMap { $0 > 0 ? $0 : nil } ?? pid
   if whose == getpid() || pid == getpid() { return nil }
-  guard let path = NSRunningApplication(processIdentifier: whose)?.bundleURL?.path ?? NSRunningApplication(processIdentifier: pid)?.bundleURL?.path, let end = path.range(of: ".app") else { return nil }
+  guard let path = NSRunningApplication(processIdentifier: whose)?.bundleURL?.path ?? NSRunningApplication(processIdentifier: pid)?.bundleURL?.path ?? placeOf(whose), let end = path.range(of: ".app") else { return nil }
   let its = URL(fileURLWithPath: String(path[..<end.upperBound]))
-  guard let id = Bundle(url: its)?.bundleIdentifier else { return nil }
-  let name = FileManager.default.displayName(atPath: its.path)
-  return (id, name.hasSuffix(".app") ? String(name.dropLast(4)) : name)
+  guard let bundle = Bundle(url: its), let id = bundle.bundleIdentifier else { return nil }
+  let name = FileManager.default.displayName(atPath: its.path), kind = bundle.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String ?? ""
+  return (id, name.hasSuffix(".app") ? String(name.dropLast(4)) : name, musicAndGames.contains { kind.hasSuffix($0) })
 }
 
-private struct Program { let object: AudioObjectID; let app: (id: String, name: String); let hears: Bool, plays: Bool }
+private struct Program { let object: AudioObjectID; let app: App; let hears: Bool, plays: Bool }
 private func programs() -> [Program] {
   objects(theMac, kAudioHardwarePropertyProcessObjectList).compactMap { one in
     let hears = number(one, kAudioProcessPropertyIsRunningInput) == 1, plays = number(one, kAudioProcessPropertyIsRunningOutput) == 1
@@ -72,7 +82,7 @@ func playsIn(app: String) -> [AudioObjectID] { programs().filter { $0.plays && $
 private func soundsNow() -> [SoundApp] {
   Dictionary(grouping: programs(), by: \.app.id).values.map { its in
     let microphones = Set(its.filter(\.hears).flatMap { objects($0.object, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput) }).sorted().compactMap(deviceOf)
-    return SoundApp(id: its[0].app.id, name: its[0].app.name, hears: its.contains(where: \.hears), plays: its.contains(where: \.plays), microphones: microphones)
+    return SoundApp(id: its[0].app.id, name: its[0].app.name, hears: its.contains(where: \.hears), plays: its.contains(where: \.plays), microphones: microphones, isMusicOrGame: its[0].app.isMusicOrGame)
   }.sorted { $0.id < $1.id }
 }
 
@@ -80,16 +90,28 @@ private func soundsNow() -> [SoundApp] {
 
 final class Sounds: @unchecked Sendable {
   static let shared = Sounds()
-  private static let every = DispatchTimeInterval.seconds(2), slack = DispatchTimeInterval.milliseconds(500)
+  private static let every = DispatchTimeInterval.seconds(2), slack = DispatchTimeInterval.milliseconds(500), settles = DispatchTimeInterval.milliseconds(30)
   private let queue = DispatchQueue(label: "kakite.sounds", qos: .utility)
-  private var timer: DispatchSourceTimer?, last: [SoundApp]?
+  private var timer: DispatchSourceTimer?, last: [SoundApp]?, isComing = false
+  /// The Mac tells it by itself, a tenth of a second after something began. A short voice message would be half over before the next look.
+  private var watched = Set<AudioObjectID>()
+  private lazy var news: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.soon() }
+  private static let changes = [kAudioProcessPropertyIsRunningOutput, kAudioProcessPropertyIsRunningInput]
+  /// Without this its news waits for our main thread.
+  private static let hasOwnThread: Void = { var none = 0, its = at(kAudioHardwarePropertyRunLoop); AudioObjectSetPropertyData(theMac, &its, 0, nil, UInt32(MemoryLayout<Int>.size), &none) }()
 
   func watch(_ isOn: Bool) {
     queue.sync {
       timer?.cancel()
       timer = nil
       last = nil
+      var list = at(kAudioHardwarePropertyProcessObjectList)
+      AudioObjectRemovePropertyListenerBlock(theMac, &list, queue, news)
+      for one in watched { listen(to: one, false) }
+      watched = []
       guard isOn else { return }
+      _ = Self.hasOwnThread
+      AudioObjectAddPropertyListenerBlock(theMac, &list, queue, news)
       let beat = DispatchSource.makeTimerSource(queue: queue)
       beat.schedule(deadline: .now(), repeating: Self.every, leeway: Self.slack)
       beat.setEventHandler { [weak self] in self?.look() }
@@ -97,7 +119,20 @@ final class Sounds: @unchecked Sendable {
       beat.resume()
     }
   }
+  private func listen(to one: AudioObjectID, _ isOn: Bool) {
+    for what in Self.changes { var its = at(what); if isOn { AudioObjectAddPropertyListenerBlock(one, &its, queue, news) } else { AudioObjectRemovePropertyListenerBlock(one, &its, queue, news) } }
+  }
+  /// One change comes as several pieces of news.
+  private func soon() {
+    if isComing || timer == nil { return }
+    isComing = true
+    queue.asyncAfter(deadline: .now() + Self.settles) { [weak self] in self?.isComing = false; self?.look() }
+  }
   private func look() {
+    guard timer != nil else { return }
+    let all = Set(objects(theMac, kAudioHardwarePropertyProcessObjectList))
+    for one in all.subtracting(watched) { listen(to: one, true) }
+    watched = all
     let now = soundsNow()
     if now == last { return }
     last = now

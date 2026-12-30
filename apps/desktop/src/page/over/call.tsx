@@ -21,7 +21,7 @@ import { timeOf } from '@kakite/ui/when'
 import { Pick } from '@kakite/ui/places/languages'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Ellipsis, X } from 'lucide-react'
-import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { OneLine, Type } from './line.tsx'
@@ -33,13 +33,15 @@ const SIGNS = 'Signing your call', NOT_YET = 'Not hearing it yet'
 
 /* ---------- at the top of the screen ---------- */
 
+/** Only then does it take the keyboard from the app they're in. */
+export const useKeyboard = (is: boolean) => useEffect(() => { if (!is) return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [is])
+
 type Opened = 'more' | 'type' | 'names' | 'language' | 'who' | AsksWho
 /** So many of the last things they said can be put right here. */
 const LAST_SAID = 3
 export function InCall({ call, waits, isInKakite, open }: { call: Calls; /** How much waits for their yes. */ waits: number; /** Kakite's own window is in front, so their hands are for Kakite. */ isInKakite: boolean; open: (path: string) => void }) {
-  const { now, talkNow } = call, isDeaf = Boolean(now?.isAsked || talkNow?.deaf || talkNow?.phase === 'opening'), [opened, setOpened] = useState<Opened>(), shut = () => setOpened(undefined), [waited] = useState(waits), types = opened === 'type' || opened === 'names' || typeof opened === 'object', client = useQueryClient()
-  // Only then does it take the keyboard from the call.
-  useEffect(() => { if (!types) return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [types])
+  const { now, talkNow } = call, isDeaf = Boolean(now?.isAsked || talkNow?.deaf || talkNow?.phase === 'opening'), [opened, setOpened] = useState<Opened>(), shut = () => setOpened(undefined), [waited] = useState(waits), types = opened === 'type' || opened === 'names' || typeof opened === 'object'
+  useKeyboard(types)
   if (!now) return null
   const { talk, call: { name } } = now
   if (now.isPuttingIn) return <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line">One moment. The sound comes right back.</span></p>
@@ -51,14 +53,8 @@ export function InCall({ call, waits, isInKakite, open }: { call: Calls; /** How
         <p className="call-head"><b>{typeof opened === 'object' ? whoAsks(opened) : { more: `Your call in ${name}`, type: 'Type to them', names: 'Who’s there, and what’s it about?', language: 'What do they speak?', who: 'Who’s talking?' }[opened]}</b><button type="button" className="shuts" aria-label="Close" onClick={shut}><X size={19} aria-hidden /></button></p>
         {opened === 'type' && <Type says="Type to them, and they hear it" take={(words) => { if (!now.speaks) void call.speak(); talk.tell(words); shut() }} />}
         {opened === 'names' && <Type says="Dr Okafor, about the Lagos site" take={(words) => { call.tellNames(words); shut() }} />}
-        {opened === 'language' && <div className="part-here"><Pick has={[talkNow.language]} pick={(language) => { talk.speaks(language); shut() }} /></div>}
-        {typeof opened === 'object' && <div className="part-here"><WhoIsIt talk={talk} people={talkNow.people} asked={opened} close={shut} names={namesNow(client)} /></div>}
-        {opened === 'who' && (
-          <div className="part-here">
-            <div className="who-list">{talkNow.people.map((person) => <button key={person.id} type="button" className="item bare" onClick={() => setOpened({ person })}><Dot person={person} /><span><b>{nameOf(person)}</b></span><ChevronRight size={20} aria-hidden /></button>)}</div>
-            {talkNow.lines.filter((one): one is Theirs => one.by === 'them' && !one.isDraft && talk.canFix(one.id)).slice(-LAST_SAID).map((one) => <button key={one.id} type="button" className="item bare" onClick={() => setOpened({ lines: [one] })}><span><b className="one-line" dir="auto">{one.words}</b><small style={colourOf(saidBy(talkNow, one)?.person)}>{saidBy(talkNow, one)?.name ?? SOMEONE}</small></span><ChevronRight size={20} aria-hidden /></button>)}
-          </div>
-        )}
+        {opened === 'language' && <WhatLanguage has={talkNow.language} pick={(language) => { talk.speaks(language); shut() }} />}
+        {(opened === 'who' || typeof opened === 'object') && <WhoTalks talk={talk} now={talkNow} opened={opened} open={setOpened} close={shut} />}
         {opened === 'more' && (
           <div className="part-here">
             {waits > 0 && <Row says={waits === 1 ? '1 thing waits for your yes' : `${waits} things wait for your yes`} does={() => { shut(); open('/home') }} />}
@@ -87,8 +83,20 @@ export function InCall({ call, waits, isInKakite, open }: { call: Calls; /** How
     </>
   )
 }
+/** Which language they speak, and whose voice is whose. The same in a call and in a video. */
+export const WhatLanguage = ({ has, pick }: { has: string; pick: (language: string) => void }) => <div className="part-here"><Pick has={[has]} pick={pick} /></div>
+export function WhoTalks({ talk, now, opened, open, close }: { talk: Talk; now: TalkNow; opened: 'who' | AsksWho; open: (whose: AsksWho) => void; close: () => void }) {
+  const client = useQueryClient()
+  if (typeof opened === 'object') return <div className="part-here"><WhoIsIt talk={talk} people={now.people} asked={opened} close={close} names={namesNow(client)} /></div>
+  return (
+    <div className="part-here">
+      <div className="who-list">{now.people.map((person) => <button key={person.id} type="button" className="item bare" onClick={() => open({ person })}><Dot person={person} /><span><b>{nameOf(person)}</b></span><ChevronRight size={20} aria-hidden /></button>)}</div>
+      {now.lines.filter((one): one is Theirs => one.by === 'them' && !one.isDraft && talk.canFix(one.id)).slice(-LAST_SAID).map((one) => <button key={one.id} type="button" className="item bare" onClick={() => open({ lines: [one] })}><span><b className="one-line" dir="auto">{one.words}</b><small style={colourOf(saidBy(now, one)?.person)}>{saidBy(now, one)?.name ?? SOMEONE}</small></span><ChevronRight size={20} aria-hidden /></button>)}
+    </div>
+  )
+}
 /** `isNow`: it happens at once, and nothing opens. */
-const Row = ({ says, does, isNow }: { says: string; does: () => void; isNow?: boolean }) => <button type="button" className="item bare" onClick={does}><span><b>{says}</b></span>{!isNow && <ChevronRight size={20} aria-hidden />}</button>
+export const Row = ({ says, does, isNow }: { says: string; does: () => void; isNow?: boolean }) => <button type="button" className="item bare" onClick={does}><span><b>{says}</b></span>{!isNow && <ChevronRight size={20} aria-hidden />}</button>
 
 /** Beside your picture, while your hands rest. */
 function Waiting({ talk, now: { lines, turn }, call: { hearsUs, name }, isDeaf }: { talk: Talk; now: TalkNow; call: Call; isDeaf: boolean }) {
@@ -118,7 +126,7 @@ function Asks({ call }: { call: Calls }) {
   return <OneLine key={`${asks} ${now.hasFailed}`} is="line" {...lines[asks]} stays={asks === 'stopped' ? 'long' : 'waits'} next={asks === 'password' && !isOver ? () => call.quiet(true) : asks === 'stopped' ? close : asks === 'signs' ? () => stop() : asks === 'same' ? () => call.quiet(true) : close} />
 }
 
-const line = (says: ReactNode, acts: [string, () => void][] = []) => <p className="strip tall" role="status"><span className="line">{says}</span>{acts.map(([name, does], i) => <button key={name} type="button" className={i ? 'dark' : 'dark white'} onClick={does}>{name}</button>)}</p>
+export const line = (says: ReactNode, acts: [string, () => void][] = []) => <p className="strip tall" role="status"><span className="line">{says}</span>{acts.map(([name, does], i) => <button key={name} type="button" className={i ? 'dark' : 'dark white'} onClick={does}>{name}</button>)}</p>
 /** The call is over. It stays until they answer, because without a yes the words are gone. Nothing of them stands here until they ask for it: others may still see this screen. */
 export const useAfterCall = () => useAfters().find(({ is }) => is === 'asked' || is === 'kept')
 export function AfterCall({ open }: { open: (path: string) => void }) {
@@ -139,12 +147,12 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
   const toDo = toDoIn(its), found = agreed && [agreed.short || (toDo.length ? '' : NOTHING_AGREED), ...toDo].filter(Boolean).join(' ')
   return line(<>Keep the words of {app ? `your call in ${app}` : 'this call'}?<small>{at}{reading === talk ? 'Reading what was said' : wrong?.of === talk ? wrong.says : found ?? (isUntold ? 'You want every one kept. Nobody told them this time, so I ask.' : 'If you don’t, they’re gone.')}</small></>, [['Keep them', () => void keepIt(client, one)], [agreed ? 'Sign it' : 'What did we agree?', () => { if (reading !== talk) void agree() }], ...(isUntold || agreed ? [] : [['Every time', () => void keepIt(client, one, (why) => tell(notEvery(why, open)))] as [string, () => void]]), ['Throw them away', () => { stopSigning(); throwAway(client, one) }]])
 }
-/** What gets in the way. That nobody can hear them comes first: they can't notice it themselves. */
-function Hinders({ call, talk, now, pick }: { call: Calls; talk: Talk; now: TalkNow; pick: () => void }) {
-  const { now: it } = call, signs = useSigner(now.signer), { deaf, getting, language, lines } = now, last = lines.at(-1), its = languageName(baseOf(language))
+/** What gets in the way. That nobody can hear them comes first: they can't notice it themselves. Without a `call` it's a video, and nobody there hears them anyway. */
+export function Hinders({ call, talk, now, pick }: { call?: Calls; talk: Talk; now: TalkNow; pick: () => void }) {
+  const it = call?.now, signs = useSigner(now.signer), { deaf, getting, language, lines } = now, last = lines.at(-1), its = languageName(baseOf(language))
   if (now.missed) { const { missed } = now, why = missed.is === 'not' ? missed.why : undefined; return line(<>{missed.is === 'here' ? missed.words : missed.is === 'reading' ? 'One moment' : whyMissed({ why, isForgetting: now.isForgetting })}<small>{howLong(missed.since)}</small></>, [...(why ? [['Try again', talk.missed], ['Sign the last words', talk.lastWords]] satisfies [string, () => void][] : []), ['Close', talk.knowsIt]]) }
   if (it?.isAsked) return line('The Mac asks if I may hear the call. Press Allow.')
-  if (it?.speaks && it.call.also && it.call.also !== it.alsoIsFine) return line(<>{it.call.also} hears through my microphone too, so I’m silent.<small>Pick another microphone in one of them.</small></>, [['Both may hear it', call.alsoIsFine]])
+  if (call && it?.speaks && it.call.also && it.call.also !== it.alsoIsFine) return line(<>{it.call.also} hears through my microphone too, so I’m silent.<small>Pick another microphone in one of them.</small></>, [['Both may hear it', call.alsoIsFine]])
   if (it?.speaks && it.call.gone && last?.by === 'you' && last.is === 'press') return line(<>{it.call.name} doesn’t hear anybody right now, so this waits.<small>Are you muted there?</small></>)
   if (it?.speaks && it.picksAnother) return line(<>They can’t hear you yet. In {it.call.name}, pick “Kakite” as the microphone.{it.call.microphone && <small>It uses {it.call.microphone} now, so they hear your room.</small>}</>, last?.by === 'you' ? [['Copy it for the chat', () => void mac.ask('copy', last.words)]] : [])
   if (last?.by === 'you' && last.is === 'read') return line(last.why ? 'They can’t hear this one.' : `I have no voice for ${its}.`, [['Copy it for the chat', () => void mac.ask('copy', last.words)]])
@@ -152,7 +160,7 @@ function Hinders({ call, talk, now, pick }: { call: Calls; talk: Talk; now: Talk
   if (deaf?.code === 'cant-hear-that') return line(`I can’t hear ${its} here.`, [['Another language', pick]])
   if (deaf) return line(deaf.says, deaf.again ? [['Try again', talk.open]] : [])
   if (getting !== undefined) return line(`Getting ${its} ready on this Mac. ${Math.round(getting * 100)}%`)
-  const other = inTheWay(talk, now, signs, pick)
+  const other = inTheWay(talk, now, signs, pick, !call)
   return other ? line(other.says, other.acts) : null
 }
 
@@ -170,26 +178,28 @@ function roomFor(wide: number, { left, right }: { left: number; right: number })
 
 /** Nobody has said anything for so long, and it's all been signed. They stand there only while they're needed. */
 const LEAVES_AFTER_MS = 10_000
-export function CallSigner({ call, isHidden, stands }: { call: Calls; /** Kakite signs something of its own. There's room for one. */ isHidden: boolean; stands: (is: boolean) => void }) {
-  const { talkNow: now } = call, { how } = useTalks(), signer = now?.signer, its = useSigner(signer), room = useRef<HTMLDivElement>(null)
+/** `beside`: how much is free next to the app's own window. `isRead`: nobody signs it, so there are only the words. */
+export function CallSigner({ talkNow: now, beside: freeOf, close, isPlayed = false, isRead = false, isHidden, stands }: { talkNow: TalkNow | undefined; beside: () => Promise<{ left: number; right: number } | null>; close: () => void; /** A video, so one voice alone needs no name. */ isPlayed?: boolean; isRead?: boolean; /** Kakite signs something of its own. There's room for one. */ isHidden: boolean; stands: (is: boolean) => void }) {
+  const { how } = useTalks(), signer = now?.signer, its = useSigner(signer), room = useRef<HTMLDivElement>(null)
   const theirs = (now?.lines ?? []).filter((one): one is Theirs => one.by === 'them'), newest = theirs.at(-1), isThere = Boolean(its?.isThere && its.phase !== 'done' && its.phase !== 'words')
+  const isNamed = !isPlayed || (now?.people.length ?? 0) > 1
   // What's written last isn't always what's being signed. Then both are there.
   const signed = isThere && its ? theirs.filter((one) => one.signed && one.signed.from <= its.at && its.at < one.signed.to) : [], shown = newest ? [...signed.filter((one) => one !== newest), newest] : []
   const [leftAt, setLeftAt] = useState<string>(), last = newest && `${newest.id} ${newest.words}`, isResting = !isThere && its?.phase !== 'coming' && !newest?.isDraft
   useEffect(() => { if (!isResting || !last) return; const timer = setTimeout(() => setLeftAt(last), LEAVES_AFTER_MS); return () => clearTimeout(timer) }, [isResting, last])
   const isHere = !isHidden && shown.length > 0 && (leftAt !== last || !isResting)
   useEffect(() => { stands(isHere); return () => stands(false) }, [stands, isHere])
-  // Off the call's own window, if there's room for them.
-  const { size } = useStands(), [beside, setBeside] = useState<{ right: number; bottom: number } | 'nowhere'>()
+  // Off the app's own window, if there's room for them.
+  const look = useEffectEvent(() => freeOf()), { size } = useStands(), [beside, setBeside] = useState<{ right: number; bottom: number } | 'nowhere'>()
   useEffect(() => {
     if (!isHere) return
     let isStill = true
-    void mac.ask('besideCall').catch(() => null).then((free) => { if (isStill) setBeside(free ? roomFor(WIDE[size], free) : 'nowhere') })
+    void look().catch(() => null).then((free) => { if (isStill) setBeside(free ? roomFor(WIDE[size], free) : 'nowhere') })
     return () => { isStill = false; setBeside(undefined) }
   }, [isHere, size])
   useLayoutEffect(() => { if (beside && isHere && signer) room.current?.replaceChildren(signer.canvas) }, [beside, isHere, signer])
   if (!isHere || !beside) return null
   return (
-    <Stand isInCall beside={beside === 'nowhere' ? undefined : beside} room={room} isComing={!its || its.phase !== 'words'} isThere={isThere} close={() => call.stop('stopped')} says={<div className="call-says" role="log" aria-label="What they say">{shown.map((one) => { const by = now && saidBy(now, one); return <p key={one.id} data-draft={one.isDraft ? '' : undefined} dir="auto"><strong style={colourOf(by?.person)}>{by?.name ?? SOMEONE}{how && one.how ? `, ${HOW[one.how]}` : ''}:</strong> {one.english ?? one.words}</p> })}</div>} />
+    <Stand isInCall beside={beside === 'nowhere' ? undefined : beside} room={room} isComing={!isRead && its?.phase !== 'words'} isThere={isThere} close={close} says={<div className="call-says" role="log" aria-label="What they say">{shown.map((one) => { const by = now && saidBy(now, one), who = [isNamed && (by?.name ?? SOMEONE), how && one.how && HOW[one.how]].filter(Boolean).join(', '); return <p key={one.id} data-draft={one.isDraft ? '' : undefined} dir="auto">{who && <><strong style={colourOf(by?.person)}>{who[0]!.toUpperCase()}{who.slice(1)}:</strong> </>}{one.english ?? one.words}</p> })}</div>} />
   )
 }

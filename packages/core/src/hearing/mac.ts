@@ -2,6 +2,7 @@
 // It gives a sentence in pieces, all at the same moment, and puts the marks in. So a sentence is over where its mark is.
 import { Fault, type FaultCode } from '../faults.ts'
 import type { Ear, EarOptions } from './ear.ts'
+import { levelOf, type Mic } from './mic.ts'
 import { withNames, wordsOfNames, type Piece } from './names.ts'
 import { MAC } from './numbers.ts'
 import { settle, type Unsure } from './sure.ts'
@@ -21,6 +22,39 @@ export type MacHears = { open: (language: string) => void; close: () => void; he
 export function soundOf(letters: string) {
   const bytes = Uint8Array.from(atob(letters), (one) => one.charCodeAt(0))
   return Float32Array.from(new Int16Array(bytes.buffer, 0, bytes.length >> 1), (one) => one / 32_768)
+}
+
+/** What an app plays, for a talk that thinks it's a microphone. */
+export const micOf = (hears: MacHears['hear']) => async (): Promise<Mic> => {
+  let loud: number | undefined
+  const close = hears((news) => { if ('loud' in news) loud = levelOf(news.loud.decibels) })
+  return { level: () => loud, rawLevel: () => undefined, sound: (take) => hears((news) => { if ('piece' in news) take(soundOf(news.piece.sound)) }), openRaw: async () => {}, gone: () => () => {}, close }
+}
+
+/** Only while somebody talks in it. `back`: how far back the first words of it lie, in seconds. */
+export function restingEar({ hears, write, stop }: { hears: MacHears['hear']; write: (language: string, back: number) => void; stop: () => void }) {
+  const takers = new Set<(it: MacHeard) => void>()
+  let language: string | undefined, isOn = false, half = '', /** The talk opens its ear a moment after somebody began. */ waiting = 0
+  const stops = hears((it) => { if (!isOn) return; if ('heard' in it) half = it.heard.isFinal ? '' : it.heard.words; for (const take of takers) take(it) })
+  const mac: MacHears = {
+    open(its) { language = its; if (isOn) write(its, waiting); waiting = 0 },
+    // Another language closes the one before, and opens again at once.
+    close() { language = undefined; queueMicrotask(() => { if (language === undefined) stop() }) },
+    hear(news) { takers.add(news); return () => { takers.delete(news) } },
+  }
+  return {
+    mac,
+    talks(is: boolean, back = 0) {
+      if (is === isOn) return
+      isOn = is
+      if (is) { if (language === undefined) waiting = back; else write(language, back); return }
+      stop()
+      // What was heard of the last sentence was still said.
+      if (half) for (const take of takers) take({ heard: { words: half, isFinal: true, pieces: [{ words: half, sure: 1 }], others: [] } })
+      half = ''
+    },
+    close() { isOn = false; stops(); takers.clear(); stop() },
+  }
 }
 
 const WHY: Partial<Record<EarIs, FaultCode>> = { tooOld: 'mac-too-old', notThat: 'cant-hear-that', notAllowed: 'may-not-hear', noInternet: 'no-internet', lost: 'hears-nothing' }

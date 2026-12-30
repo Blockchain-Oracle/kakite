@@ -2,6 +2,7 @@
 import type { MacHeard } from '@kakite/core/hearing/mac'
 import { app, ipcMain, shell, ShareMenu } from 'electron'
 import type { Asked, Where } from '../contract.ts'
+import { besidePlay, forgetPlays, heardPlays, isPlayHeard, lookAtPlays, playingNow, playWays, setPlayWays, stopPlay, watchPlays, writePlay } from './plays.ts'
 import { besideCall, callNow, forgetCalls, heardSounds, hearCall, isHoldingMicrophone, letGoOfCalls, openHearingSwitch, ourMicrophone, putMicrophoneIn, setCallWays, stopHearingCall, takeMicrophoneOut, useMicrophone, watchCalls } from './calls.ts'
 import { doHere, ITS_NAME } from './does.ts'
 import { fileBecame, fileIsTheirs, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
@@ -95,13 +96,13 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
     return 'out'
   },
   share: (words) => new Promise((closed) => { const window = kakiteWindow(); new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() }) }),
-  async forget() { forgetCalls(); await forgetAll() },
+  async forget() { forgetCalls(); forgetPlays(); await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
   now(is) { now = is; if (is === 'signing') isHere(); setShown(isSeen()); if (is === 'away') stopLooking(); settle() },
   beside(is) { isBeside = is; setShown(isSeen()) },
   stand(is, inCall) { isStanding = is; holdsForSigner = is && !inCall; const top = stand(is); setShown(isSeen()); settle(); return top },
-  calling(is) { isCalling = is; setShown(isSeen()) },
+  async calling(is) { const top = is && !isSeen() ? await comeDown() : null; isCalling = is; setShown(isSeen()); return top },
   hearCall: (language) => { void hearCall(language, (news) => tellOver('heard', news)) },
   async hearPage(language) { pageIs = 'window'; await hear({ ear: 'page', language }) },
   async hearHome(language) { pageIs = 'home'; await hear({ ear: 'page', language }) },
@@ -113,6 +114,12 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   async say(what) { await say(what) },
   async stopSaying() { await stopSaying() },
   canSay,
+  playingNow,
+  playWays,
+  setPlayWays,
+  writePlay,
+  stopPlay,
+  besidePlay: (its) => besidePlay(its, itsDisplay().workArea),
   callWays: () => kept().calls,
   setCallWays,
   microphone: ourMicrophone,
@@ -183,7 +190,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
 /** The call is told to the shape, and what our own page hears to the window. Except when it's the shape itself that listens for their name. */
 let pageIs: 'window' | 'home' = 'window'
 const toItsPage = (from: WhichEar, news: MacHeard) => {
-  if (from === 'app') return tellOver('heard', news)
+  if (from === 'app') return tellOver(isPlayHeard() ? 'playHeard' : 'heard', news)
   if (pageIs !== 'home') return tell(kakiteWindow(), 'pageHeard', news)
   tellOver('homeHeard', news)
   // Whether it can hear their name at all is asked where they switch it on, and that's the window.
@@ -197,14 +204,16 @@ function listen() {
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => { if (isOurs(senderFrame?.url ?? '')) dragOurselves(sender) })
-  hearMac(({ key, learned, also, click, scroll, hands, sounds, heard, ear, loud, piece, voice }) => {
+  hearMac(({ key, learned, also, click, scroll, hands, sounds, plays, heard, ear, loud, piece, voice }) => {
     if (key) pressed(key.name as KeyName, key.isDown)
     if (learned) tell(kakiteWindow(), 'pressed', learned.key)
     if (also) alsoOpened(also.app)
     if (click) void clicked()
     // Kakite's own shape is theirs to touch: "Stop" is on it.
     if (hands && !isOnKakite) takeOver()
-    if (sounds) heardSounds(sounds.apps)
+    // A call first: while there's one, nothing else is heard.
+    if (sounds) { heardSounds(sounds.apps); heardPlays(sounds.apps) }
+    if (plays) tellOver('playing', plays)
     if (voice) tellOver('voiced', voice)
     if (heard) toItsPage(heard.ear, { heard })
     if (ear) toItsPage(ear.ear, { ear })
@@ -240,7 +249,8 @@ else {
     drawMenu()
     if (!quiet) await startKeys()
     // Kakite may be open in the middle of something else. Then the shape stays where it is.
-    await watchCalls(async (call) => { menu.call = call ? { name: call.name, sign: () => tellOver('signCall', null) } : undefined; drawMenu(); tellOver('call', { call, ways: kept().calls, ...(call && !isSeen() && { top: await comeDown() }) }) }).catch((error) => { console.error('can’t notice calls:', error) })
+    await watchCalls(async (call) => { menu.call = call ? { name: call.name, sign: () => tellOver('signCall', null) } : undefined; drawMenu(); lookAtPlays(); tellOver('call', { call, ways: kept().calls, ...(call && !isSeen() && { top: await comeDown() }) }) }).catch((error) => { console.error('can’t notice calls:', error) })
+    watchPlays({ plays: (now_) => tellOver('plays', now_), offers: (app_) => tellOver('offerPlay', app_), newest: (app_) => { menu.play = app_ && { name: app_.name, sign: () => tellOver('signPlay', app_) }; drawMenu() } })
     if (!opensQuietly) openWindow()
   })
 }

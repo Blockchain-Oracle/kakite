@@ -1,16 +1,17 @@
 // Is this their door? The model gives 1,024 numbers for each moment, and two sounds that are alike have numbers that point the same way.
 // So whatever they teach it is known by comparing, whatever it is. A knock, a bell and a baby are known a little without that.
 import { HOME, LESSON } from './numbers.ts'
+import { musicIn, namedIn, type Named } from './sounds.ts'
 
 export type Usual = 'knock' | 'bell' | 'baby'
 /** Which numbers of the model they are: knock, doorbell and ding-dong, a baby. */
 const NUMBERS: Record<Usual, readonly number[]> = { knock: [353], bell: [349, 350], baby: [20] }
 const TALK = 0
 /** What one moment sounded like. `print` is as long as one, so comparing is only multiplying. */
-export type SoundLook = { at: number; decibels: number; usual: Record<Usual, number>; talk: number; print: Float32Array }
+export type SoundLook = { at: number; decibels: number; usual: Record<Usual, number>; talk: number; music: number; /** Any other sound it's likely to be. */ named?: Named | undefined; print: Float32Array }
 export const lookOf = (at: number, decibels: number, scores: ArrayLike<number>, inside: ArrayLike<number>): SoundLook => {
   const print = Float32Array.from(inside), long = Math.hypot(...print) || 1, sure = (usual: Usual) => Math.max(...NUMBERS[usual].map((one) => scores[one] ?? 0))
-  return { at, decibels, usual: { knock: sure('knock'), bell: sure('bell'), baby: sure('baby') }, talk: scores[TALK] ?? 0, print: print.map((one) => one / long) }
+  return { at, decibels, usual: { knock: sure('knock'), bell: sure('bell'), baby: sure('baby') }, talk: scores[TALK] ?? 0, music: musicIn(scores), named: namedIn(scores), print: print.map((one) => one / long) }
 }
 
 /** `prints`: what they taught. `later`: what they said yes to when it was heard. `not`: what it was taken for and wasn't. */
