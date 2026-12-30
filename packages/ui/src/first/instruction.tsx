@@ -1,46 +1,12 @@
+import { Film } from '../parts/local-film.tsx'
 import { Hand } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
 import { useLook } from '../data/look.ts'
 import { instruction, people, type Representative } from './prompts.ts'
 
-const timing = { arrive: 200, rest: 900, between: 1400, load: 8000, plays: 3, faceDelay: 250, fallback: 1500 }
+const timing = { arrive: 200, rest: 900, between: 1400, plays: 3, faceDelay: 250, fallback: 1500 }
 export const reduced = () => document.documentElement.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches
-const source = (clip: string) => '/first/' + clip + (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent) ? '.mov' : '.webm')
 
-type Clip = { face: number; clip: string }
-type Play = Clip & { play: boolean; ended: () => void; failed: () => void; duration?: (seconds: number) => void }
-
-/** Keep the still visible until the first decoded frame. Never show an idle
- * stand-in when the film itself is unavailable. */
-export function Film({ face, clip, play, ended, failed, duration }: Play) {
-  const video = useRef<HTMLVideoElement>(null)
-  const [moving, setMoving] = useState(false)
-  const trouble = useEffectEvent(failed)
-  useEffect(() => {
-    const el = video.current
-    if (!el || !play) return
-    let active = true
-    const timer = setTimeout(() => { if (active) trouble() }, timing.load)
-    const start = () => {
-      el.currentTime = 0
-      void el.play().then(() => {
-        if (!active) return
-        clearTimeout(timer)
-        const show = () => { if (active) setMoving(true) }
-        if (el.requestVideoFrameCallback) el.requestVideoFrameCallback(show)
-        else show()
-      }).catch(() => { if (active) trouble() })
-    }
-    start()
-    return () => { active = false; clearTimeout(timer); el.pause() }
-  }, [play])
-  return <>
-    <img className={!moving || !play ? 'on' : ''} src={'/first/rest' + face + '.webp'} alt="" />
-    <video ref={video} muted playsInline preload="metadata" src={source(clip)} aria-hidden="true"
-      className={moving && play ? 'on' : ''} onLoadedMetadata={e => duration?.(e.currentTarget.duration)}
-      onEnded={() => { setMoving(false); ended() }} onError={() => { if (play) failed() }} />
-  </>
-}
 
 export function Instruction({ words, represents, finished, duration, between, once }: {
   words: string; represents?: Representative | undefined; finished?: (() => void) | undefined

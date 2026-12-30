@@ -1,6 +1,6 @@
 'use client'
 // What somebody sees who opened a link. They talk or type, and whoever signs reads it. They hear a voice, and read it too. Nothing of it stays on their device.
-import { makerHere } from '@kakite/core/hearing/ear'
+import { isPhone, makerHere } from '@kakite/core/hearing/ear'
 import { browserHears } from '@kakite/core/hearing/browser'
 import { baseOf, languageName, LANGUAGES } from '@kakite/core/languages'
 import { newVisit, type Visit as Visiting, type VisitNow } from '@kakite/core/link/guest'
@@ -10,15 +10,15 @@ import { ask } from '@kakite/ui/ask'
 import { Button } from '@kakite/ui/parts/button'
 import { SwitchSetting } from '@kakite/ui/parts/settings'
 import { Task } from '@kakite/ui/parts/task'
-import { Ellipsis, Hand, Keyboard, Mic, MicOff } from 'lucide-react'
-import Link from 'next/link'
+import { Ellipsis, Hand, Mic, MicOff, RotateCcw } from 'lucide-react'
+import { Face } from '@kakite/ui/parts/face'
+import { Film as LocalFilm } from '@kakite/ui/parts/local-film'
+import { GuestFoot, GuestHeadline, GuestNotice } from '../../guest.tsx'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { Head, Out, Signer } from '../../out.tsx'
+import { LINK } from '@kakite/core/link/numbers'
 import './visit.css'
 
-const HAS_FINE_POINTER = '(hover: hover) and (pointer: fine)'
 const never = () => () => {}
-const useIsPhone = () => useSyncExternalStore(never, () => !matchMedia(HAS_FINE_POINTER).matches, () => true)
 const useCanHear = () => useSyncExternalStore(never, browserHears, () => true)
 const useLanguage = () => useSyncExternalStore(never, () => navigator.language, () => 'en')
 
@@ -30,12 +30,24 @@ function keptOf(code: string): Kept | undefined { try { return JSON.parse(sessio
 const keep = (code: string, it: Kept | undefined) => { try { if (it) sessionStorage.setItem(keptAs(code), JSON.stringify(it)); else sessionStorage.removeItem(keptAs(code)) } catch { /* a private window: they knock again after a reload */ } }
 
 export function Visit({ code, from }: { code: string; from: string | undefined }) {
-  const [visit, setVisit] = useState<Visiting>(), [isLeft, setIsLeft] = useState(false), kemi = from ?? 'Somebody'
+  const [visit, setVisit] = useState<Visiting>(), [exit, setExit] = useState<'left' | 'over'>(), kemi = from ?? 'Somebody'
   useEffect(() => () => visit?.close(), [visit])
+  // Drop the live transcript, media, heartbeat and re-entry details together.
+  // Opening an expired invitation later has its own page on the server.
+  const finish = (why: 'left' | 'over') => {
+    keep(code, undefined)
+    setExit(why)
+    setVisit(undefined)
+  }
   const join = (name: string, language: string, talks: boolean, forget: boolean) => {
     const secret = keptOf(code)?.secret ?? crypto.randomUUID()
     keep(code, { secret, name, forget })
     const it = newVisit({ code, secret, name, language, isHere: location.hash === HERE_MARK, address: async () => (await ask<PhoneWay>('/api/phone')).address })
+    const off = it.listen(() => {
+      if (it.now.line !== 'over') return
+      off()
+      finish('over')
+    })
     // All of it in the press: that's the only moment a browser lets a page speak, or asks for the microphone.
     it.wake()
     if (forget) it.forget(true)
@@ -43,32 +55,48 @@ export function Visit({ code, from }: { code: string; from: string | undefined }
     setVisit(it)
   }
   const forgets = (forget: boolean) => { visit?.forget(forget); const now = keptOf(code); if (now) keep(code, { ...now, forget }) }
-  const leave = () => { visit?.close(true); keep(code, undefined); setIsLeft(true) }
-  if (isLeft) return <Left again={() => { setVisit(undefined); setIsLeft(false) }} />
-  return visit ? <There visit={visit} code={code} kemi={kemi} leave={leave} forgets={forgets} /> : <Join code={code} kemi={kemi} join={join} />
+  const leave = () => { visit?.close(true); finish('left') }
+  if (exit) return <Left again={exit === 'left' ? () => setExit(undefined) : undefined} />
+  return visit ? <There visit={visit} kemi={kemi} leave={leave} forgets={forgets} /> : <Join code={code} kemi={kemi} from={from} join={join} />
 }
 
 /* ---------- before ---------- */
 
-function Join({ code, kemi, join }: { code: string; kemi: string; join: (name: string, language: string, talks: boolean, forget: boolean) => void }) {
+function Join({ code, kemi, from, join }: { code: string; from: string | undefined; kemi: string; join: (name: string, language: string, talks: boolean, forget: boolean) => void }) {
   const [name, setName] = useState<string>(), [asksName, setAsksName] = useState(false), [saysForget, setForget] = useState<boolean>(), saidForget = useSyncExternalStore(never, () => Boolean(keptOf(code)?.forget), () => false), forget = saysForget ?? saidForget, field = useRef<HTMLInputElement>(null), its = useLanguage(), [picked, setPicked] = useState<string>()
   const before = useSyncExternalStore(never, () => keptOf(code)?.name ?? '', () => ''), now = name ?? before, language = picked ?? its, canHear = useCanHear()
   const go = (talks: boolean) => { if (!now.trim()) { setAsksName(true); return field.current?.focus() } join(now.trim(), language, talks, forget) }
   return (
-    <Out beside={<Signer />}>
-      <h1>{kemi} signs. <br />You just talk.</h1>
-      <form className="join" onSubmit={(sent) => { sent.preventDefault(); go(true) }}>
-        <label className="field">Your name<input ref={field} value={now} maxLength={MOST_NAME} autoComplete="name" autoCapitalize="words" enterKeyHint="go" aria-invalid={asksName && !now.trim()} onChange={(typed) => setName(typed.target.value)} /></label>
-        {asksName && !now.trim() && <p className="says" role="alert">What’s your name? {kemi} sees it, and lets you in.</p>}
-        <div className="gap">
-          <Button type="submit" big><Mic size={21} aria-hidden />Join with my microphone</Button>
-          <Button look="plain" big onClick={() => go(false)}>I’ll type</Button>
+    <main className="kakite-desk guest-page talk-door">
+      <section className="guest-intro">
+        <div className="inviter" aria-hidden>{from ? <Face name={from} /> : <img alt="" src="/icon.svg" />}</div>
+        <div className="welcome">
+          <GuestHeadline><bdi>{kemi}</bdi> signs. <span>Just&nbsp;talk.</span></GuestHeadline>
+          <p><bdi>{kemi}</bdi> sees somebody sign your words, and you hear <bdi>{kemi}</bdi>’s voice. No app and no account.</p>
+          <form className="join" onSubmit={sent => { sent.preventDefault(); go(true) }}>
+            <input ref={field} value={now} maxLength={MOST_NAME} autoComplete="name" autoCapitalize="words" enterKeyHint="go"
+              aria-label="Your name" placeholder="Your name" aria-invalid={asksName && !now.trim()} onChange={typed => setName(typed.target.value)} />
+            {asksName && !now.trim() && <p className="says" role="alert">What’s your name? {kemi} sees it, and lets you in.</p>}
+            <div className="invite-actions">
+              <button type="submit" className="primary"><Mic size={20} aria-hidden />Join with my microphone</button>
+              <button type="button" onClick={() => go(false)}>I’ll type</button>
+            </div>
+          </form>
+          <div className="guest-language">I speak <Speaks now={language} change={setPicked} />{canHear && <> · {makerHere()} hears you when you use the microphone.</>}</div>
         </div>
-      </form>
-      <p className="fine">I speak <Speaks now={language} change={setPicked} /></p>
-      <p className="fine">{kemi} reads your words, and sees them signed.{canHear ? ` ${makerHere()} made this browser, and hears you to write them down.` : ''} {forget ? 'They won’t be kept.' : `${kemi} can keep the words.`} <button type="button" className="link" onClick={() => setForget(!forget)}>{forget ? 'Keep them after all' : 'Don’t keep mine'}</button></p>
-    </Out>
+      </section>
+      <Keeping kemi={kemi} forget={forget} change={setForget} />
+    </main>
   )
+}
+
+const unconfirmed = 'I can’t confirm your choice until you reconnect. Earlier words may still be kept.'
+function Keeping({ kemi, forget, change, offline }: { offline?: boolean; kemi: string; forget: boolean; change: (forget: boolean) => void }) {
+  return <GuestFoot>
+    <span>{offline ? unconfirmed : forget ? 'Your words won’t be kept.' : <><bdi>{kemi}</bdi> can keep the words.</>}{' '}
+      <button type="button" onClick={() => change(!forget)}>{forget ? 'Keep them after all' : 'Don’t keep mine'}</button>
+    </span>
+  </GuestFoot>
 }
 const BY_NAME = LANGUAGES.toSorted((a, b) => a.name.localeCompare(b.name))
 /** The phone's own list: everybody knows how to use that one. */
@@ -78,81 +106,130 @@ const Speaks = ({ now, change }: { now: string; change: (to: string) => void }) 
 
 /* ---------- after ---------- */
 
-function Left({ again }: { again?: () => void }) {
-  const isPhone = useIsPhone()
-  return <Out beside={<Signer />}><h1>That’s it. Nothing stays on your {isPhone ? 'phone' : 'computer'}.</h1><p className="gap"><Link className="btn big" href="/">What is Kakite?</Link>{again && <button type="button" className="btn plain big" onClick={again}>Go back in</button>}</p></Out>
+function Left({ again }: { again: (() => void) | undefined }) {
+  return <GuestNotice title="That’s it." why={`Nothing stays on your ${isPhone() ? 'phone' : 'computer'}.`}>
+    {again && <button type="button" onClick={again}>Go back in</button>}
+  </GuestNotice>
 }
-
 /* ---------- while it lasts ---------- */
 
 type Has = { visit: Visiting; now: VisitNow; kemi: string; leave: () => void; /** Their own words aren't kept, or are again. */ forgets: (is: boolean) => void }
-function There({ visit, code, kemi, leave, forgets }: Omit<Has, 'now'> & { code: string }) {
-  const now = useSyncExternalStore(visit.listen, () => visit.now, () => visit.now), { line, you } = now, isOver = line === 'over'
-  useEffect(() => { if (isOver) keep(code, undefined) }, [code, isOver])
-  if (isOver) return <Left />
-  if (line === 'elsewhere') return <Says title="You opened it somewhere else."><Button big onClick={visit.again}>Go on here</Button></Says>
-  if (line === 'full') return <Says title="It’s full right now." why={`${kemi} is talking with others. Try again in a moment.`}><Button big onClick={visit.again}>Try again</Button></Says>
+function There({ visit, kemi, leave, forgets }: Omit<Has, 'now'>) {
+  const now = useSyncExternalStore(visit.listen, () => visit.now, () => visit.now), { line, you } = now
+  if (line === 'elsewhere') return <GuestNotice title="You opened it somewhere else."><button type="button" onClick={visit.again}>Go on here</button></GuestNotice>
+  if (line === 'full') return <GuestNotice title="It’s full right now." why={`${kemi} is talking with others. Try again in a moment.`}><button type="button" onClick={visit.again}>Try again</button></GuestNotice>
   if (you?.stands === 'in') return <Live visit={visit} now={now} kemi={kemi} leave={leave} forgets={forgets} />
-  if (you?.stands === 'no') return <Says title={`${kemi} can’t talk right now.`}>{you.mayAskAgain && <Button big onClick={visit.asksAgain}>Ask again</Button>}<Button look="plain" big onClick={leave}>Leave</Button></Says>
-  const isThere = you?.host !== null, title = !you ? 'One moment.' : isThere ? `${kemi} will let you in.` : `${kemi} isn’t here yet.`
-  return (
-    <Says title={title} why={line === 'lost' ? (navigator.onLine ? 'The line dropped. Trying again.' : 'No internet. Trying again.') : you && !isThere ? (you.isTold ? `I’ve told ${kemi}. Keep this open.` : 'Keep this open. You’re in as soon as they let you in.') : now.why && now.is.mic === 'types' ? `${now.why.says} You can type.` : undefined} isWaiting>
-      <Button look="plain" big onClick={leave}>Stop waiting</Button>
-    </Says>
-  )
+  if (you?.stands === 'no') return <GuestNotice title={`${kemi} can’t talk right now.`}>{you.mayAskAgain && <button type="button" onClick={visit.asksAgain}>Ask again</button>}<button type="button" onClick={leave}>Leave</button></GuestNotice>
+  return <Waiting visit={visit} now={now} kemi={kemi} leave={leave} forgets={forgets} />
 }
-const Says = ({ title, why, isWaiting = false, children }: { title: string; why?: string | undefined; isWaiting?: boolean; children: ReactNode }) => <Out beside={<Signer />}><div role="status">{isWaiting && <span className="spinner" aria-hidden />}<h1>{title}</h1>{why && <p className="fine why">{why}</p>}</div><p className="gap">{children}</p></Out>
+
+// Only “hello” from the bundled first-minute film. The remainder says
+// “nice to meet you”, which would be odd between people who know each other.
+const hello = { face: 2, clip: 'h7', segment: { rate: .35, until: .44 } }
+const greeting = { repeats: 3, arrivesMs: 600, betweenMs: 1100 }
+
+function Waiting({ visit, now, kemi, leave, forgets }: Has) {
+  const { line, you, is, mine, noCamera } = now
+  const [plays, repeat] = useState(0), [moving, play] = useState(false), [failed, fail] = useState(false)
+  const isThere = you && you.host !== null, waiting = isThere && line === 'on'
+  const camera = is.camera, asking = now.cameraPending
+  useEffect(() => {
+    if (!waiting || document.documentElement.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const begin = setTimeout(() => repeat(greeting.repeats), greeting.arrivesMs)
+    return () => clearTimeout(begin)
+  }, [waiting])
+  useEffect(() => {
+    if (!waiting || !plays || failed) return
+    const begin = setTimeout(() => play(true), plays === greeting.repeats ? 0 : greeting.betweenMs)
+    return () => clearTimeout(begin)
+  }, [waiting, plays, failed])
+  const replay = () => { fail(false); play(true); repeat(greeting.repeats) }
+  const title = !you ? 'One moment.' : isThere ? kemi + '’s coming.' : kemi + ' isn’t here yet.'
+  const why = line === 'lost' ? (navigator.onLine ? 'The line dropped. Trying again.' : 'No internet. Trying again.')
+    : !you ? '' : isThere ? 'I’ve told ' + kemi + ' you’re here.'
+    : you.isTold ? 'I’ve told ' + kemi + '. Keep this open.' : 'Keep this open. You’re in as soon as they let you in.'
+  return <main className="kakite-desk guest-page talk-door">
+    <section className="guest-intro">
+      <div className="teach-hello">
+        {waiting && !failed ? <LocalFilm {...hello} play={moving}
+          ended={() => { play(false); repeat(n => Math.max(0, n - 1)) }}
+          failed={() => { play(false); repeat(0); fail(true) }} />
+          : <span className="waiting-name"><Face name={kemi} /></span>}
+        {mine && camera && <div className="before-me" aria-label="Your camera"><Film stream={mine} isOn isMirror /></div>}
+      </div>
+      <div className="welcome">
+        <div role="status">
+          <GuestHeadline>{title}</GuestHeadline>
+          {why && <p>{why}</p>}
+        </div>
+        {now.why && is.mic === 'types' && <p>{now.why.says} You can type.</p>}
+        {waiting && (failed ? <p role="status">The sign for hello didn’t play.</p> : <b>This is how you say hello.</b>)}
+        <div className="invite-actions">
+          {waiting && <button type="button" disabled={moving} onClick={replay}><RotateCcw size={19} aria-hidden />{failed ? 'Play hello' : 'Once more'}</button>}
+          {(waiting || camera || asking) && <button type="button" className={camera ? '' : 'primary'} onClick={() => visit.camera(!camera && !asking)}>{asking ? 'Cancel camera' : camera ? 'Turn my camera off' : 'Turn my camera on'}</button>}
+        </div>
+        {noCamera ? <p role="status">{noCamera.says}</p> : (waiting || camera || asking) && <p className="guest-language" role="status">{asking ? 'Waiting for camera permission.' : camera ? 'Everyone in the talk will see you when you join.' : 'Your camera is off. If you turn it on, everyone in the talk can see you once you join.'}</p>}
+        <button type="button" className="stop-waiting" onClick={leave}>Stop waiting</button>
+      </div>
+    </section>
+    <Keeping kemi={kemi} forget={is.forget} change={forgets} />
+  </main>
+}
 
 function Live({ visit, now, kemi, leave, forgets }: Has) {
-  const { is, you, lines, unsent, turn, streams, mine } = now, [types, setTypes] = useState(false), [isOpen, setIsOpen] = useState(false), log = useRef<HTMLDivElement>(null)
-  const isTyping = types || is.mic === 'types' || now.hears === 'none', others = you!.others, host = streams.get('host')
+  const { is, you, lines, unsent, turn, streams, mine } = now, [isOpen, setIsOpen] = useState(false), log = useRef<HTMLDivElement>(null)
+  const isTyping = is.mic !== 'on' || now.hears === 'none', others = you!.others, host = streams.get('host')
   useLayoutEffect(() => { const it = log.current; if (it) it.scrollTop = it.scrollHeight })
+  const offline = now.line !== 'on' || you?.host === null
+  const status = whatNow(now, kemi)
   const says = lines.findLast(({ by }) => by === 'host')?.id
   return (
-    <div className="out">
-      <Head />
+    <div className="kakite-desk guest-page guest-talk">
       <main className="visit">
       <div className="stage" data-seen={host && turn.camera ? '' : undefined}>
         {host && <Film stream={host} isOn={turn.camera} isTurned={turn.isTurned} />}
-        {!(host && turn.camera) && <p>{you!.host === null ? `${kemi}’s line dropped. Wait a moment.` : turn.isAway ? `${kemi} is looking at something else.` : `${kemi} can read you.`}</p>}
+        {!(host && turn.camera) && <div className="camera-away"><Face name={kemi} /><p>{now.line !== 'on' ? kemi : you!.host === null ? `${kemi}’s line dropped. Wait a moment.` : turn.isAway ? `${kemi} is looking at something else.` : `${kemi} can read you.`}</p></div>}
         {(mine || others.length > 0) && (
           <ul className="small-ones">
             {others.map(({ id, name, isThere }) => <Other key={id} name={name} isThere={isThere} stream={streams.get(id)} hears={!now.isHere} />)}
-            {mine && <li><Film stream={mine} isOn isMirror /><small>You</small></li>}
+            {mine && <li><Film stream={mine} isOn isMirror /><button type="button" className="camera-off" onClick={() => visit.camera(false)}>Camera off</button></li>}
           </ul>
         )}
       </div>
       <section>
         <div className="visit-words" ref={log} role="log" aria-label="What was said">
-          {!lines.length && !unsent.length && <h1>{is.mic === 'on' ? 'Just talk.' : `Type to ${kemi}.`}</h1>}
+          {!lines.length && !unsent.length && <h1>{offline ? `Waiting for ${kemi}.` : isTyping ? (is.mic === 'types' && !now.why ? 'Type it. ' + kemi + ' sees it signed.' : 'I can’t hear you. Type it here.') : 'Just talk.'}</h1>}
           <ol>{lines.map((one, i) => <Line key={one.id} line={one} kemi={kemi} isMine={one.by === you!.id} goesOn={lines[i - 1]?.by === one.by && !one.waits} isLast={i === lines.length - 1 && !unsent.length} isNewest={one.id === says} />)}{unsent.map(({ id, words }) => <li key={id} className="unsent"><small>Waiting for {kemi}</small><p dir="auto">{words}</p></li>)}</ol>
         </div>
         <Trouble visit={visit} now={now} kemi={kemi} />
-        {isTyping && <Types visit={visit} kemi={kemi} />}
+        {now.noCamera && <p className="camera-feedback" role="status">{now.noCamera.says}</p>}
+        {now.cameraPending && <p className="camera-feedback" role="status">Waiting for camera permission. <button type="button" onClick={() => visit.camera(false)}>Cancel camera</button></p>}
+        <Types visit={visit} kemi={kemi} visible={isTyping} />
         <footer>
-          <p className="hears" role="status">{is.mic === 'on' && <Bars visit={visit} />}<span>{whatNow(now, kemi)}</span></p>
+          {status && <p className="hears" role="status">{is.mic === 'on' && <Bars visit={visit} />}<span>{status}</span></p>}
           {is.mic !== 'types' && <button type="button" className="btn plain round" aria-pressed={is.mic === 'off'} aria-label={is.mic === 'off' ? 'Switch the microphone on' : 'Switch the microphone off'} onClick={() => visit.mutes(is.mic === 'on')}>{is.mic === 'off' ? <MicOff size={21} aria-hidden /> : <Mic size={21} aria-hidden />}</button>}
-          {!isTyping && <button type="button" className="btn plain round" aria-label="Type" onClick={() => setTypes(true)}><Keyboard size={21} aria-hidden /></button>}
+          {is.mic === 'types' ? <Button look="plain" onClick={visit.talks}><Mic size={19} aria-hidden />Use my microphone</Button>
+            : !isTyping && <Button look="plain" onClick={visit.types}>Type instead</Button>}
           <button type="button" className="btn plain round" aria-label="More" onClick={() => setIsOpen(true)}><Ellipsis size={21} aria-hidden /></button>
           <Button look="plain" onClick={leave}>Leave</Button>
         </footer>
       </section>
       </main>
+      <Keeping kemi={kemi} forget={is.forget} change={forgets} offline={offline} />
       <Task title="This talk" open={isOpen} close={() => setIsOpen(false)}>
-        <SwitchSetting name="Show me" why={now.noCamera ? now.noCamera.says : `${kemi} sees your face.`} on={is.camera} change={visit.camera} />
-        <SwitchSetting name="I sign too" why={`Your camera goes on, and ${kemi} sees your hands.`} on={is.signs} change={visit.signs} />
+        <SwitchSetting name="Show me" why={now.noCamera ? now.noCamera.says : 'Everyone here can see you.'} on={is.camera} change={visit.camera} />
+        <SwitchSetting name="I sign too" why={'Your camera goes on, and everyone here can see your hands.'} on={is.signs} change={visit.signs} />
         <SwitchSetting name={`I’m in the same room as ${kemi}`} why="Then the voice comes out there, and not from your phone." on={Boolean(you && now.isHere)} change={visit.isHere} />
-        <SwitchSetting name="Don’t keep mine" why="Each of your sentences goes when the next one comes." on={is.forget} change={forgets} />
+        <SwitchSetting name="Don’t keep mine" why={offline ? unconfirmed : "Each of your sentences goes when the next one comes."} on={is.forget} change={forgets} />
         <p className="tip">I speak <Speaks now={is.language} change={visit.speaks} /></p>
-        {is.mic === 'types' ? <div className="end"><Button onClick={() => { visit.talks(); setTypes(false); setIsOpen(false) }}>Use my microphone</Button></div> : <div className="end"><Button look="plain" onClick={() => { visit.types(); setIsOpen(false) }}>I’d rather type</Button></div>}
+        {is.mic === 'types' ? <div className="end"><Button onClick={() => { visit.talks(); setIsOpen(false) }}>Use my microphone</Button></div> : <div className="end"><Button look="plain" onClick={() => { visit.types(); setIsOpen(false) }}>I’d rather type</Button></div>}
       </Task>
     </div>
   )
 }
 
 const whatNow = ({ is, turn, you, line, hears }: VisitNow, kemi: string) => {
-  if (line === 'lost') return 'The line dropped'
-  if (you?.host === null) return `Waiting for ${kemi}`
+  if (line !== 'on' || you?.host === null) return ''
   if (turn.turn === 'you') return `${kemi} is signing`
   if (turn.turn === 'saying') return `${kemi} says this`
   if (turn.turn === 'signing') return `${kemi} sees it signed`
@@ -192,11 +269,11 @@ function Bars({ visit }: { visit: Visiting }) {
   return <span className="talk-loud" ref={bars} aria-hidden>{BARS.map((is, i) => <i key={i} style={{ '--is': is } as CSSProperties} />)}</span>
 }
 
-function Types({ visit, kemi }: { visit: Visiting; kemi: string }) {
+function Types({ visit, kemi, visible }: { visit: Visiting; kemi: string; visible: boolean }) {
   const [words, setWords] = useState('')
   return (
-    <form className="field types" onSubmit={(sent) => { sent.preventDefault(); if (!words.trim()) return; visit.type(words); setWords('') }}>
-      <input aria-label={`Type to ${kemi}`} placeholder={`Type to ${kemi}`} value={words} autoComplete="off" enterKeyHint="send" onChange={(typed) => setWords(typed.target.value)} />
+    <form hidden={!visible} className="field types" onSubmit={(sent) => { sent.preventDefault(); if (!words.trim()) return; visit.type(words); setWords('') }}>
+      <input maxLength={LINK.mostTyped} aria-label={`Type to ${kemi}`} placeholder={`Type to ${kemi}`} value={words} autoComplete="off" enterKeyHint="send" onChange={(typed) => setWords(typed.target.value)} />
       <Button type="submit" disabled={!words.trim()}>Send</Button>
     </form>
   )

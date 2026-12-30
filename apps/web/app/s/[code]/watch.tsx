@@ -6,7 +6,7 @@ import { Face } from '@kakite/ui/parts/face'
 import { Marked } from '@kakite/ui/parts/marked'
 import { Pause, RotateCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { GuestFoot, GuestHeadline } from './guest-foot.tsx'
+import { GuestFoot, GuestHeadline } from '../../guest.tsx'
 
 const fewLetters = 160
 const recheckMs = 30_000

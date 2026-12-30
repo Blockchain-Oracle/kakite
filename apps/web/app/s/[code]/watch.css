@@ -1,12 +1,3 @@
-.guest-page {
-  --gutter: 6vw;
-  height: 100dvh;
-  display: grid;
-  grid-template-rows: minmax(min-content, 1fr) auto;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
 .guest-letter {
   display: grid;
   grid-template-columns: minmax(0,1.02fr) minmax(0,1fr);
@@ -59,19 +50,11 @@
 .guest-buttons button:enabled:hover { background: var(--line) }
 .guest-buttons button:active { transform: scale(.97) }
 .guest-buttons button[aria-pressed=true] { background: var(--btn); color: var(--on-btn) }
-.guest-info, .guest-foot { font: 520 15px/1.38 var(--says); color: var(--soft) }
 .guest-whole { padding: 10px; border: none; border-radius: 14px; resize: none; background: var(--fill); color: var(--ink); field-sizing: content; max-height: 24dvh; min-height: 3em; overflow: auto; white-space: pre-wrap; line-height: 1.5 }
-.guest-foot { display: flex; align-items: center; gap: 12px; padding: 12px var(--gutter); flex-wrap: wrap }
-.guest-foot a { margin-left: auto; display: flex; align-items: center; gap: 9px; min-height: 44px }
-.guest-foot a:hover { color: var(--ink) }
-.guest-unavailable { text-align: center; align-self: center; justify-self: center; padding: 24px }
-.guest-unavailable h1 { font: 680 clamp(36px,5.6vw,84px)/1.02 var(--says); letter-spacing: -.045em; text-wrap: balance }
-.guest-unavailable p { font-size: 18px; color: var(--soft); margin-top: 20px }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-still]) .guest-words .said { scroll-behavior: smooth }
 }
 @media (max-width: 760px) and (orientation: portrait) {
-  .guest-page { --gutter: 20px; grid-template-rows: 1fr auto }
   .guest-letter { grid-template-columns: minmax(0,1fr); align-items: stretch; grid-template-rows: auto 1fr; gap: 18px; padding-top: 10px }
   .guest-page .watch { margin: 0; height: clamp(144px,30dvh,258px); border-radius: 28px }
   .guest-words { max-height: none; gap: 12px; min-height: min-content }
@@ -81,12 +64,9 @@
   .guest-buttons { margin-top: auto; gap: 6px }
   .guest-buttons button { padding-inline: 12px; flex: auto; min-height: 48px; gap: 6px; font-size: 16px }
   .guest-buttons .guest-pause { width: 46px; flex: none }
-  .guest-foot { align-items: flex-start; gap: 0; padding-block: 8px; font-size: 14px }
-  .guest-foot a { margin: 0 }
   .guest-info { font-size: 14px }
 }
 @media (max-height: 680px) and (orientation: portrait) {
-  .guest-page { --gutter: 14px }
   .guest-letter, .guest-words { gap: 8px }
   .guest-page .watch { height: 26dvh }
   .guest-words .said, .guest-words .said[data-few] { max-height: 23dvh }
@@ -94,7 +74,6 @@
   .guest-buttons button { min-height: 44px; padding-inline: 8px }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .guest-page { --gutter: 3vw }
   .guest-letter { padding-top: 10px; gap: 3vw; align-items: start }
   .guest-page .watch { margin: 0; position: sticky; top: 10px; height: min(86dvh,40vw) }
   .guest-words { max-height: none; gap: 8px }

@@ -31,6 +31,8 @@ export type VisitNow = {
   /** Their own picture. And why there's none. */
   mine?: MediaStream | undefined
   noCamera?: Fault | undefined
+  /** A request started at the door may still be open when they are let in. */
+  cameraPending?: boolean
   streams: ReadonlyMap<From, MediaStream>
   /** The browser wants a press before anything can be heard here. */
   wantsPress: boolean
@@ -271,7 +273,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     camera?.close()
     camera = undefined
     voice.close()
-    set({ mine: undefined, wantsPress: false, is: { ...now.is, mic: 'types', camera: false, signs: false } })
+    set({ mine: undefined, cameraPending: false, wantsPress: false, is: { ...now.is, mic: 'types', camera: false, signs: false } })
   }
   function stop() { letsGo(); for (const id of ways.keys()) part(id) }
   function comesBack() { voice.wake(); if (hadMic) void openTheMic(); hadMic = false }
@@ -279,14 +281,14 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     const mine = ++cameraRound
     camera?.close()
     camera = undefined
+    set({ cameraPending: is, noCamera: undefined, mine: undefined })
     if (is) try {
       const its = await openHere()
       if (mine !== cameraRound) return its.close()
       camera = its
       camera.gone(() => void shows(false))
-      set({ noCamera: undefined })
     } catch (error) { if (mine !== cameraRound) return; set({ noCamera: asFault(error) }) }
-    set({ mine: camera && new MediaStream([camera.track]) })
+    set({ cameraPending: false, mine: camera && new MediaStream([camera.track]) })
     share()
     changes({ camera: Boolean(camera), signs: signs && Boolean(camera) })
     listen()

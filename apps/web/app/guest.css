@@ -1,0 +1,33 @@
+.guest-page {
+  --gutter: 6vw;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.guest-info, .guest-foot { font: 520 15px/1.38 var(--says); color: var(--soft) }
+.guest-foot { display: flex; align-items: center; gap: 12px; padding: 12px var(--gutter); flex-wrap: wrap }
+.guest-foot a { margin-left: auto; display: flex; align-items: center; gap: 9px; min-height: 44px }
+.guest-foot a:hover { color: var(--ink) }
+.guest-unavailable { text-align: center; align-self: center; justify-self: center; padding: 24px }
+.guest-unavailable h1 { font: 680 clamp(36px,5.6vw,84px)/1.02 var(--says); letter-spacing: -.045em; text-wrap: balance }
+.guest-unavailable p { font-size: 18px; color: var(--soft); margin-top: 20px }
+@media (max-width: 760px) and (orientation: portrait) {
+  .guest-page { --gutter: 20px; grid-template-rows: 1fr auto }
+  .guest-foot { align-items: flex-start; gap: 0; padding-block: 8px; font-size: 14px }
+  .guest-foot a { margin: 0 }
+}
+
+@media (max-height: 680px) and (orientation: portrait) {
+  .guest-page { --gutter: 14px }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .guest-page { --gutter: 3vw }
+}
+.guest-unavailable h1:focus { outline: none }
+.guest-choices { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 24px }
+.guest-choices button { font-weight: 620; background: var(--btn); color: var(--on-btn); padding: 12px 22px; border-radius: 14px }
+.guest-choices button + button { background: var(--fill); color: var(--ink) }

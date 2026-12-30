@@ -1,9 +1,56 @@
-.join { display: grid; gap: 16px; max-width: 440px; }
-.join .field { font-size: 17px; }
-.join input { min-height: 56px; font-size: 20px; }
-.join .says { margin-top: -6px; color: var(--trouble); }
-.out .spinner { display: block; margin-bottom: 18px; width: 26px; height: 26px; }
-.out .why { padding: 0 0 22px; margin-top: -8px; font-size: 19px; }
+.guest-intro { display: grid; grid-template-columns: minmax(0,1.02fr) minmax(0,1fr); gap: 5vw; align-items: center; padding: 5dvh var(--gutter) 0 }
+.inviter, .teach-hello { height: min(70dvh, 42vw); position: relative; border-radius: 34px; overflow: hidden; display: grid; place-items: center }
+.inviter, .teach-hello { container-type: size }
+@media (min-width: 761px), (orientation: landscape) {
+  .teach-hello > :is(img,video).on { width: 152%; height: 112%; left: -26%; bottom: -8% }
+}
+.inviter { background: radial-gradient(ellipse at 70% 20%, #dfe9e6, #c4d7d1) }
+.inviter .face, .waiting-name .face { width: 65cqmin; height: 65cqmin; display: grid; place-items: center; border-radius: 50%; color: white; font: 400 40cqmin/1 system-ui, sans-serif }
+.inviter > img { width: 44cqmin }
+.welcome { display: grid; min-width: 0; justify-items: start; gap: 14px }
+.welcome h1 { font: 680 min(5.8vw, 11.5dvh, 92px)/1 var(--says); letter-spacing: -.045em; text-wrap: balance; outline: none }
+.welcome p, .welcome b { font: 520 18.5px/1.42 var(--says); color: var(--soft); max-width: 27em; text-wrap: pretty }
+.welcome b { color: var(--ink); font-weight: 640 }
+.welcome h1 + p { margin-top: 14px }
+.welcome form { margin-top: 8px; width: 100%; max-width: 480px; display: grid; gap: 10px }
+.welcome input { background: var(--card); color: var(--ink); font: 540 19px/1.35 var(--says); height: 54px; border: none; border-radius: 16px; width: 100%; min-width: 0; padding: 0 18px; box-shadow: 0 0 0 1px var(--line) }
+.welcome input::placeholder { color: var(--soft) }
+.invite-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100% }
+.invite-actions:empty { display: none }
+.invite-actions button { min-height: 54px; padding: 10px 22px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 620 18px/1.2 var(--says); background: var(--fill); border-radius: 16px }
+.invite-actions button.primary { color: var(--on-btn); background: var(--btn) }
+.invite-actions button:hover { opacity: .85 }
+.join .primary { flex: 1 }
+.welcome .guest-language { font: 500 15px/1.38 var(--says); color: var(--soft) }
+.welcome .guest-language b { font-size: inherit }
+.talk-door .guest-foot button, .stop-waiting { color: var(--ink); font-weight: 620; min-height: 44px; text-decoration: underline; text-underline-offset: 3px }
+.teach-hello { background: light-dark(transparent, radial-gradient(ellipse at 50% 34%, #d3e0dc, #a9bab5)) }
+.teach-hello > :is(img,video) { position: absolute; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; opacity: 0 }
+.teach-hello > .on { opacity: 1 }
+.before-me { position: absolute; right: 10px; bottom: 10px; width: min(30%, 140px); aspect-ratio: 3/4; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px var(--line) }
+.before-me video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1) }
+@media (max-width: 760px) and (orientation: portrait) {
+  .guest-intro { grid-template-columns: minmax(0,1fr); gap: 20px; align-content: start; padding-top: 12px }
+  .inviter, .teach-hello { height: clamp(146px, 26dvh, 260px); border-radius: 28px }
+  .welcome { gap: 10px }
+  .welcome h1 { font-size: clamp(35px,11vw,48px) }
+  .welcome h1 span { display: block }
+  .welcome > b { order: -1 }
+  .welcome p, .welcome b { font-size: 17px }
+  .invite-actions button { min-height: 48px; padding: 9px 13px; font-size: 16px; border-radius: 14px }
+  .welcome form { margin-top: 4px; max-width: none }
+}
+@media (max-width: 360px) {
+  .invite-actions button { width: 100% }
+  .welcome input { height: 46px }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .guest-intro { padding-top: 12px; gap: 3vw }
+  .welcome { gap: 8px }
+  .welcome h1 { font-size: clamp(30px,7dvh,42px) }
+  .welcome p, .invite-actions button { font-size: 16px }
+  .welcome input, .invite-actions button { min-height: 44px; height: auto; padding: 8px 12px }
+}
 /* The phone's own list lies over the word, so a press on it opens that. */
 .speaks { position: relative; display: inline-block; color: var(--ink); }
 .speaks b { font-weight: 560; }
@@ -11,12 +58,17 @@
 .speaks:focus-within { outline: 2.5px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
 
 /* Whoever signs is large, and what's said stands beside them. */
-.out > main.visit { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 32px; min-height: 0; max-width: 1240px; padding-bottom: 28px; }
-.out:has(> .visit) { overflow: hidden; }
-.stage { position: relative; display: grid; place-items: center; min-height: 0; border-radius: 34px; overflow: hidden; background: var(--plain); }
-.stage > video { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
-.stage > p { padding: 24px; font-size: 24px; font-weight: 580; line-height: 1.25; letter-spacing: -0.02em; text-align: center; text-wrap: balance; color: var(--soft); }
-.visit video[data-turned] { transform: scaleX(-1); }
+.guest-talk { --plain: var(--fill); grid-template-rows: minmax(0,1fr) auto }
+.visit {
+  display: grid; grid-template-columns: minmax(0,1.02fr) minmax(0,1fr); grid-template-rows: minmax(0,1fr);
+  gap: 5vw; padding: 5dvh var(--gutter) 0; align-items: center; min-height: 0;
+}
+.stage { position: relative; display: grid; place-items: center; min-height: 0; height: min(70dvh,42vw); border-radius: 34px; overflow: hidden; background: var(--fill); container-type: size }
+.stage[data-seen] { background: #08090b }
+.stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.camera-away { display: grid; justify-items: center; gap: 16px; text-align: center; font-weight: 520; color: var(--soft); padding: 14px }
+.camera-away .face { width: 48cqmin; height: 48cqmin; color: white; font: 400 28cqmin/1 system-ui, sans-serif }
+.stage video[data-turned] { transform: scaleX(-1) }
 .small-ones { position: absolute; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; }
 .small-ones li { position: relative; display: grid; place-items: center; width: 132px; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; background: var(--black); color: var(--on-black); }
 .small-ones video { width: 100%; height: 100%; object-fit: cover; }
@@ -24,9 +76,13 @@
 .small-ones small { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 1px 9px 2px; border-radius: 9px; background: rgb(8 9 11 / 0.72); overflow: hidden; font-size: 15px; font-weight: 560; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
 .small-ones [data-gone] { opacity: 0.45; }
 
-.visit > section { display: flex; flex-direction: column; min-height: 0; }
-.visit-words { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; padding: 2px; overflow: hidden auto; overscroll-behavior: contain; }
-.visit-words h1 { margin: auto 0 0; }
+.visit > section { display: flex; flex-direction: column; max-height: 100%; min-height: 0 }
+.visit .btn { font: 620 17px/1.2 var(--says); padding: 10px 16px; border-radius: 15px }
+.visit .btn.round { padding: 8px }
+.visit .types input { background: var(--card); border: none; font: 540 18px/1.3 var(--says); padding: 8px 16px; border-radius: 14px }
+.visit .types .btn { background: var(--btn); color: var(--on-btn) }
+.visit-words { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 2px; overflow: hidden auto; overscroll-behavior: contain; }
+.visit-words h1 { margin: auto 0 0; font: 680 min(5.4vw,10dvh,88px)/1.02 var(--says); letter-spacing: -.045em; text-wrap: balance }
 .visit-words ol { display: grid; gap: 16px; margin-top: auto; }
 .visit-words li { font-size: 20px; font-weight: 520; line-height: 1.34; overflow-wrap: anywhere; color: var(--soft); transition: color 0.2s; }
 .visit-words li small { display: block; font-size: 16px; font-weight: 520; color: var(--soft); }
@@ -44,22 +100,38 @@
 .types { display: flex; gap: 10px; padding-top: 14px; }
 .types input { flex: 1; min-width: 0; }
 .types .btn { min-height: 52px; }
-.visit footer { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.visit footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .hears { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; font-size: 18px; font-weight: 580; line-height: 1.2; }
 
-@media (max-width: 799px) {
-  .out:has(> .visit) > header { height: 52px; }
-  .out > main.visit { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 42fr) minmax(0, 58fr); gap: 14px; padding-bottom: 14px; }
-  .out > main.visit > :nth-child(2) { order: 0; }
-  .stage { border-radius: 28px; }
-  .small-ones li { width: 92px; border-radius: 14px; }
-  .visit-words li { font-size: 18px; }
-  .visit-words li[data-last] p { font-size: 25px; }
-  .visit footer { flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 10px; padding-top: 10px; }
-  .visit .hears { flex: 1 1 100%; min-height: 30px; }
-  .visit footer .btn:last-child { flex: 1; }
-  .visit footer .round { width: 62px; }
-  .small-ones i { font-size: 24px; translate: 0 -9px; }
-  .out:has(.join) .shows { width: min(250px, 100%); }
-  .join { max-width: none; }
+@media (max-width: 799px) and (orientation: portrait) {
+  .guest-talk { grid-template-rows: minmax(min-content,1fr) auto }
+  .visit { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); align-items: stretch; gap: 18px; padding-top: 12px }
+  .stage { height: clamp(132px,29dvh,270px); border-radius: 28px }
+  .small-ones li { width: 92px; border-radius: 14px }
+  .visit-words { flex-basis: 0; min-height: 94px }
+  .visit-words h1 { margin-top: 0; font-size: clamp(30px,9.3vw,43px) }
+  .visit-words li { font-size: 18px }
+  .visit-words li[data-last] p { font-size: 25px }
+  .visit footer { margin-top: 10px; gap: 6px }
+  .visit .hears { flex: 1 1 100%; min-height: 30px }
+  .visit footer .btn { padding: 8px 12px; font-size: 16px }
+  .visit footer .btn:last-child { flex: 1 }
+  .small-ones i { font-size: 24px; translate: 0 -9px }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .visit { padding-top: 10px; gap: 3vw }
+  .visit-words { min-height: 70px }
+  .visit-words h1 { font-size: 28px }
+  .visit footer { margin-top: 6px }
+  .visit .btn { font-size: 15px; padding-inline: 9px }
+  .types { padding-top: 8px }
+}
+
+.camera-feedback { font-size: 15px; color: var(--soft); margin-block: 8px }
+.camera-feedback button { font-weight: 620; text-decoration: underline }
+.small-ones .camera-off { position: absolute; inset: auto 3px 3px; background: #08090bde; color: white; min-height: 36px; border-radius: 14px; font-size: 14px; font-weight: 620 }
+.guest-talk .visit > section { overflow-y: auto; overscroll-behavior: contain; padding: 4px }
+@media (max-height: 540px) and (orientation: landscape) {
+  .guest-talk { grid-template-rows: minmax(min-content,1fr) auto }
+  .guest-talk .visit { grid-template-rows: minmax(min-content,1fr) }
 }

@@ -3,7 +3,7 @@ import { behind } from '@kakite/server/shared'
 import { env } from '@kakite/server/env'
 import type { Metadata } from 'next'
 import { cache } from 'react'
-import { GuestFoot, GuestHeadline } from './guest-foot.tsx'
+import { GuestNotice } from '../../guest.tsx'
 import { Watch } from './watch.tsx'
 import './watch.css'
 
@@ -22,12 +22,7 @@ export async function generateMetadata({ params }: At): Promise<Metadata> {
 
 export default async function Page({ params }: At) {
   const { code } = await params, it = await found(code)
-  if (!it || it.gone) return <main className="kakite-desk guest-page">
-    <section className="guest-unavailable">
-      <GuestHeadline>{it ? 'This isn’t here any more.' : 'This link doesn’t open anything.'}</GuestHeadline>
-      <p>{it ? 'Whoever sent it to you has deleted it.' : 'Check the link in the chat or ask for a new one.'}</p>
-    </section>
-    <GuestFoot />
-  </main>
+  if (!it || it.gone) return <GuestNotice title={it ? 'This isn’t here any more.' : 'This link doesn’t open anything.'}
+    why={it ? 'Whoever sent it to you has deleted it.' : 'Check the link in the chat or ask for a new one.'} />
   return <Watch key={code} code={code} {...it} />
 }

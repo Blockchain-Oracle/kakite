@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { isUsedUp, lineServer, useLeft } from '../data/signing.ts'
 import { people, type Representative } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
-import { Film } from './instruction.tsx'
+import { Film } from '../parts/local-film.tsx'
 
 type Choice = { who: Representative; back: () => void; next: () => void }
 
