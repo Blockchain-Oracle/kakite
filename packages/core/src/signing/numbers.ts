@@ -17,6 +17,8 @@ export const SMALL_PAUSE = { forMs: 480, still: 0.35, afterMs: 1_800 } as const
 export const SHORTEST_SIGNING_MS = 350
 /** Nobody signs this long without showing a hand. */
 export const NOBODY_THERE_MS = 20_000
+/** A person considering what to sign gets longer than an empty chair. */
+export const DESK_IDLE = { thinkingMs: 40_000, awayMs: 10_000 } as const
 /** Long enough to sit there and think of what to say. */
 export const HELP_AFTER_MS = 5_000
 /** The hand finder is 9 MB the first time. When it isn't there this long after the camera, they say themselves when they're done. */

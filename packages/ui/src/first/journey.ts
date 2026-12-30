@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { readLocal, writeLocal } from '../data/local.ts'
+import { readLocal, suggestions, writeLocal } from '../data/local.ts'
 import { device } from '../data/this-device.ts'
 import type { Representative } from './prompts.ts'
 
@@ -7,7 +7,6 @@ export type Step = 'hello' | 'camera' | 'capture' | 'type' | 'pick' | 'preview' 
 export const firstVisit = 'kakite-first-minute'
 export const resumeAt = 'kakite-first-place'
 const speaksForMe = 'kakite-speaks-for-me'
-const suggestions = 'kakite-suggestions'
 const safeStops: Step[] = ['hello', 'camera', 'type', 'pick', 'mail', 'help', 'offer', 'keys', 'may', 'here', 'apps']
 const after: Partial<Record<Step, Step>> = { preview: 'pick', represent: 'type', capture: 'camera', words: 'type', wrong: 'type', answer: 'mail', thanks: 'here' }
 
@@ -21,7 +20,6 @@ export async function allowSuggestions(yes: boolean) {
   if (device().sees) await device().sees?.set({ offers: yes })
   writeLocal(suggestions, yes ? 'yes' : 'no')
 }
-export const wantsSuggestions = () => readLocal(suggestions) === 'yes'
 
 export const hasFinished = () => readLocal(firstVisit) === 'done'
 export const usedBefore = () => hasFinished() || (!readLocal(resumeAt) && readLocal('kakite-camera') !== null)

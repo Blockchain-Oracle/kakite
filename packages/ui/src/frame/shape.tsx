@@ -14,6 +14,7 @@ import { device } from '../data/this-device.ts'
 import { useUnfinished } from '../data/unfinished.ts'
 import { useThings } from '../data/things.ts'
 import { AboutWords, useAbout } from './about.tsx'
+import { CONNECT } from './connect.tsx'
 import { DeskTools } from './desk.tsx'
 import { Beside } from './beside.tsx'
 import { Names } from './answers.tsx'
@@ -39,13 +40,14 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [hint, setHints] = useState<{ says: string; isFirst: boolean }>(), setHint = useCallback((says: string | undefined, isFirst = false) => setHints(says === undefined ? undefined : { says, isFirst }), [setHints])
   const [answer, setAnswer] = useState<ReactNode>(null)
   const [words, setWords] = useState('')
+  const [typing, setTyping] = useState(false)
   /** `isQuiet`: somebody signs to them, and the camera only waits for their hands. Everything stands as if it wasn't there. */
   const [camera, setSigning] = useState<Partial<SignFor> & { byWave?: boolean; byHands?: boolean; isQuiet?: boolean }>(), signing = camera?.isQuiet ? undefined : camera
   /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
   const [talk, setTalk] = useState<Talk>(), teaches = lesson.useNow()
   const here = `${path} ${useLeft()}`, [at, setAt] = useState(here)
   // Somewhere else, or somebody else: what it said before belongs to where you were, and to who that was.
-  if (at !== here) { setAt(here); setAnswer(null); setWords(''); setSigning(undefined) }
+  if (at !== here) { setAt(here); setTyping(false); setAnswer(null); setWords(''); setSigning(undefined) }
 
   const showing = useShowing(here, () => setAnswer(null)), { given } = showing.now
   const file = useRef<HTMLInputElement>(null)
@@ -94,7 +96,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }, [signing])
   // At once, because a phone only opens its keys while your finger is still on the button.
   const type = () => {
-    flushSync(() => setSigning(undefined))
+    if (signing?.typeInstead) {
+      const focus = signing.typeInstead
+      flushSync(() => setSigning(undefined))
+      focus()
+      return
+    }
+    flushSync(() => { setSigning(undefined); if (path === '/apps') setTyping(true) })
     const sheet = document.querySelector<HTMLTextAreaElement>('.sheet-input')
     if (sheet?.checkVisibility()) sheet.focus()
     else inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus()
@@ -156,10 +164,11 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isOnlyThat = Boolean(given ?? selected) && !answer && !signing
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
-  const desk = (path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
+  const inApps = path === '/apps'
+  const desk = ((inApps && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
   return (
     <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
-      <DeskTools value={{ start: sign, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given) }}>
+      <DeskTools value={{ start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
         <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       </DeskTools>
       {given && <Shown key={given.picture} />}
@@ -168,11 +177,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       <aside ref={shape} hidden={desk} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
-            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
+            {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
             {talk && !camera && <TalkCamera talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
-            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setWords('') }}>
+            <form className="ask" hidden={Boolean(signing)} onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>
               <button type="button" className="hand" aria-label={talk ? 'Sign to me, and not to them' : 'Sign'} title={talk ? 'Sign to me, and not to them' : camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
-              <input aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
+              <input onKeyDown={e => {
+                if (e.key === 'Escape' && inApps && !e.nativeEvent.isComposing && !answer) { e.preventDefault(); setTyping(false); setWords('') }
+              }} onBlur={() => { if (!words) setTyping(false) }} aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
               {!given && !ask.finds && !talk && <button type="button" className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}><Own>What shall I look at?</Own></Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
               <PictureFile file={file} giveFile={showing.giveFile} />
             </form>

@@ -1,9 +1,9 @@
 // The apps they connected, and connecting another one. The page to sign in on is the app's own: we never see a password.
-import type { Answered, App, Could, Offered, ToApps } from '@kakite/core/apps'
+import type { Answered, App, AppPage, Could, Offered, ToApps } from '@kakite/core/apps'
 import { asFault, Fault } from '@kakite/core/faults'
-import { keepPreviousData, skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { skipToken, useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ask } from './ask.ts'
-import { somebody, useMe } from './me.ts'
+import { somebody } from './me.ts'
 import { device } from './this-device.ts'
 import { lookAgain, putNews } from './things.ts'
 
@@ -31,13 +31,19 @@ export function goThere(to: string, app: string): boolean { const { connects } =
 /** Which one they went to, for when nothing came of it. */
 export const wentTo = () => sessionStorage.getItem(WENT_TO)
 
-/** Somebody is needed to look for more than the usual ones, but nobody is made for that. */
-const useSomebody = () => Boolean(useMe().data?.person)
-
-/** Apps by that name. Without one, those that most people have. */
-export function useOffered(name: string) {
-  const isKnown = useSomebody(), look = name.trim().toLowerCase()
-  return useQuery({ queryKey: ['offered', look], queryFn: isKnown && look ? () => ask<{ apps: Offered[] }>(`/api/apps?look=${encodeURIComponent(look)}`).then(({ apps }) => apps) : skipToken, staleTime: STILL_TRUE_MS, placeholderData: keepPreviousData })
+// Only opening All apps or searching requests the directory. Never display
+// results for an earlier name while a different search is still in flight.
+export function useAppPages(look: string, enabled: boolean) {
+  const client = useQueryClient()
+  return useInfiniteQuery({
+    queryKey: ['directory', look], enabled, staleTime: STILL_TRUE_MS, initialPageParam: '',
+    queryFn: async ({ pageParam }) => {
+      await somebody(client)
+      const params = new URLSearchParams({ browse: '1', look, cursor: pageParam })
+      return ask<AppPage>('/api/apps?' + params.toString())
+    },
+    getNextPageParam: ({ next }, _pages, _last, used) => next && !used.includes(next) ? next : undefined,
+  })
 }
 /** One app, and what I could do there. */
 export function useCould(app: string | undefined) {

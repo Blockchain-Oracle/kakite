@@ -35,6 +35,6 @@ function Session({ children }: { children: ReactNode }) {
   return <DraftContext value={{ value, change, take }}>{children}</DraftContext>
 }
 
-type Composer = { start: () => void; active: boolean; hold: () => void; clear: () => void }
+type Composer = { type: () => void; start: () => void; active: boolean; hold: () => void; clear: () => void }
 export const DeskTools = createContext<Composer | null>(null)
 export const useDesk = () => use(DeskTools)!

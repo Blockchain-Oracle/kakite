@@ -5,7 +5,7 @@ import { readLocal, writeLocal } from '../data/local.ts'
 import { useWaits } from './needs-you.tsx'
 import { needsThem } from '@kakite/core/apps'
 import type { Place } from '@kakite/core/places'
-import { Ear, House, Library, Link, PanelLeft, UserRound, Users, X, type LucideIcon } from 'lucide-react'
+import { Blocks, BookText, Ear, House, PanelLeft, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useHomeNow } from '../data/home-sounds.ts'
 import { useMe } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
@@ -15,8 +15,8 @@ import { Go, useWhere } from './where.tsx'
 const MENU: { place: Place; name: string; Icon: LucideIcon }[] = [
   { place: 'home', name: 'Home', Icon: House },
   { place: 'talk', name: 'Talk', Icon: Users },
-  { place: 'library', name: 'Library', Icon: Library },
-  { place: 'apps', name: 'Apps', Icon: Link },
+  { place: 'library', name: 'Library', Icon: BookText },
+  { place: 'apps', name: 'Apps', Icon: Blocks },
   { place: 'you', name: 'You', Icon: UserRound },
 ]
 

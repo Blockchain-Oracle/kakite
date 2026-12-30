@@ -9,7 +9,7 @@ import { couldBeYou, frameFor, hideFor, sameAs, type Face } from './cut.ts'
 import { startFilm, type Clip, type Film } from './film.ts'
 import { lookAt } from './hands.ts'
 import { openLine, type Line } from './line.ts'
-import { FINDER_LATE_MS, IN_A_TALK, LEFT_MS, LONGEST_FILM_S, NOBODY_THERE_MS, RAISED, SECONDS_AHEAD, TWO_PEOPLE_FOR_MS } from './numbers.ts'
+import { DESK_IDLE, FINDER_LATE_MS, IN_A_TALK, LEFT_MS, LONGEST_FILM_S, NOBODY_THERE_MS, RAISED, SECONDS_AHEAD, TWO_PEOPLE_FOR_MS } from './numbers.ts'
 import { openPicture, type Picture } from './picture.ts'
 import type { LineServer } from './place.ts'
 import { watchForRaised } from './raised.ts'
@@ -76,8 +76,8 @@ const together = (words: (string | undefined)[]) => words.filter(Boolean).join('
  * `raised`: one hand held up over their head. Nothing, when that means nothing right now.
  * `each`: a talk. The camera stays on when the hands come down, what they said is handed over, and the next thing can begin right away.
  */
-type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; staysFor?: () => number; isWatching?: () => boolean; each?: ((said: Said) => void) | undefined; raised?: () => (() => void) | undefined }
-export function newTurn({ server, signer, camera: wanted, hand = 'right', waits = false, staysFor = () => 0, isWatching = () => false, each, raised }: Options) {
+type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; atDesk?: boolean; staysFor?: () => number; isWatching?: () => boolean; each?: ((said: Said) => void) | undefined; raised?: () => (() => void) | undefined }
+export function newTurn({ server, signer, camera: wanted, hand = 'right', waits = false, atDesk = false, staysFor = () => 0, isWatching = () => false, each, raised }: Options) {
   const parts: Part[] = []
   let now: TurnNow = { phase: 'opening', words: '', ...USUAL }
   const listeners = new Set<() => void>()
@@ -204,6 +204,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       return true
     }
     /** Two people are there and it isn't clear yet who signs: since when, and since when hands have been up. */
+    const thinkingMs = atDesk ? DESK_IDLE.thinkingMs : NOBODY_THERE_MS
     let twoSince: number | undefined, upSince: number | undefined, watchedAt = startedAt
     const hands = (seen: Look) => {
       if (each || isWatching()) watchedAt = seen.at
@@ -241,7 +242,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       if (signing !== now.signing) set({ signing })
       // While it's blind these looks are from a while ago, and there are newer ones to come.
       if (happens === 'ends' && each) handOver()
-      else if (happens === 'ends' || (happens === 'nobody' && !now.blind && seen.at - watchedAt >= NOBODY_THERE_MS)) void done()
+      else if (happens === 'ends' || (happens === 'nobody' && !now.blind && seen.at - watchedAt >= thinkingMs)) void done()
     }
     /** It has now looked at everything since the camera came on, and there were no hands. */
     const caughtUp = () => { if (now.blind) { drop(); set({ blind: false }) } }
@@ -278,6 +279,12 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     }
     const faces = (seen: Face[]) => {
       const at = performance.now(), people = couldBeYou(seen)
+      // Missing face detection at startup is not evidence that someone left.
+      // Never cut off a sign in progress or a conversation.
+      if (atDesk && !each && !isBusy() && !isWatching() && !people.length && youSeenAt && at - Math.max(youSeenAt, watchedAt) >= DESK_IDLE.awayMs) {
+        void done()
+        return
+      }
       if (people.length > 1) twoSeenAt = at
       if (!sure && at - twoSeenAt < (now.help === 'two' ? LEFT_MS : TWO_PEOPLE_FOR_MS)) {
         if (people.length < 2 || isBusy()) return

@@ -123,8 +123,8 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
   }), looked = useRef(new Set<string>())
   useEffect(() => { for (const { id, print, group, always = 0 } of rereads) if (group && !looked.current.has(id)) { looked.current.add(id); void reread(id, print, group, always) } })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
-  const forJob = (signed?: Signed, typed?: string) => {
-    const job = jobInFront(), saw = job && seen(toSign(job)), file = front.current?.file, reads = front.current?.reads, begins: Making['begin'] = async (asked, with_) => {
+  const forJob = (signed?: Signed, typed?: string, fresh = false) => {
+    const job = fresh ? undefined : jobInFront(), saw = job && seen(toSign(job)), file = fresh ? undefined : front.current?.file, reads = fresh ? undefined : front.current?.reads, begins: Making['begin'] = async (asked, with_) => {
       const id = await begin(client, asked, { ...(typeof reads === 'object' && !with_.selected && { selected: endOf(reads.words()) }), ...with_, about: job?.id, file: file?.id, typed, seen: saw, ...(signed && { signed: true }) })
       if (signed) filmed(id, asked, signed)
       return id

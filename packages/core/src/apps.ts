@@ -51,6 +51,7 @@ export const needsThem = (app: Pick<App, 'stands' | 'ends'>) => app.stands === '
 
 /** One that can be connected. `key`: it has no page to sign in on, and wants a key. `not yet`: it doesn't let Kakite in. */
 export type Offered = { app: string; name: string; does?: string; how: 'page' | 'key' | 'not yet'; /** Where its makers say how to get a key. */ help?: string }
+export type AppPage = { apps: Offered[]; next?: string }
 /** What it could do there, in the app's own words. */
 export type Could = { looks: string[]; changes: string[]; many: number }
 
@@ -83,4 +84,4 @@ export const CAME_BACK = '/apps/back'
 export const CAME_BACK_APP = 'kakite://apps'
 
 /** What most people have, for whoever has none yet. Any other is found by its name. */
-export const FIRST_APPS: Offered[] = [['gmail', 'Gmail'], ['googlecalendar', 'Google Calendar'], ['slack', 'Slack'], ['notion', 'Notion'], ['canva', 'Canva'], ['googledrive', 'Google Drive'], ['outlook', 'Outlook'], ['todoist', 'Todoist'], ['zoom', 'Zoom'], ['googledocs', 'Google Docs'], ['trello', 'Trello'], ['dropbox', 'Dropbox']].map(([app, name]) => ({ app: app!, name: name!, how: 'page' }))
+export const FIRST_APPS: Offered[] = [['gmail', 'Gmail'], ['googlecalendar', 'Google Calendar'], ['slack', 'Slack'], ['notion', 'Notion'], ['canva', 'Canva'], ['googledrive', 'Google Drive'], ['outlook', 'Outlook'], ['todoist', 'Todoist'], ['zoom', 'Zoom'], ['googledocs', 'Google Docs'], ['trello', 'Trello'], ['dropbox', 'Dropbox'], ['microsoft_teams', 'Microsoft Teams'], ['youtube', 'YouTube']].map(([app, name]) => ({ app: app!, name: name!, how: 'page' }))

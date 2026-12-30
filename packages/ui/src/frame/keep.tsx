@@ -203,7 +203,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     if (isTalking()) lesson.set(its); else go(addressOf('talk', 'show', its))
   }
 
-  const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false, recover } = {}) => {
+  const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false, recover, example = false } = {}) => {
     // Before anything else. It needs no internet, and it's kept nowhere.
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
     if (danger) {
@@ -214,22 +214,23 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     }
     signs.saidBy(Boolean(signed))
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
-    if (!wants && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(showing.now.given ?? about.now) })) return
+    if (!example && !wants && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(showing.now.given ?? about.now) })) return
     if (!wants && asksToSign(words)) return signIt(words)
     const learns = wants ? undefined : asksToShow(words)
     if (learns) return showThem(learns)
-    if (!wants && (toOffers(words) || (await asksAgain(words)))) return
+    if (!example && !wants && (toOffers(words) || (await asksAgain(words)))) return
     if (!active.current) return
     const { mine, isWanted, show } = speaks()
     // With a picture in front of them it's about that, until they put it away.
-    const there = wants === 'words' ? undefined : showing.forQuestion(), selected = there || wants === 'words' ? undefined : about.now, before = answered.current
+    const standalone = example || wants === 'words'
+    const there = standalone ? undefined : showing.forQuestion(), selected = there || standalone ? undefined : about.now, before = answered.current
     // A letter that lies there is meant before that, but only by the few words that are for it.
-    if (!wants && !selected && ((!there && toFront.toWhatWaits(words, signed, show)) || (await toDraft(words, signed, show, Boolean(there))))) return
+    if (!example && !wants && !selected && ((!there && toFront.toWhatWaits(words, signed, show)) || (await toDraft(words, signed, show, Boolean(there))))) return
     if (!active.current) return
     // Something waited for a yes, and this could have been one that was read wrong.
     const couldBeYes = Boolean(signed) && words.trim().split(/\s+/).length <= A_FEW_WORDS && (front.current ? !front.current.over : shown.current?.at === path)
-    const card = wants || there || selected ? undefined : front.current?.card
-    const job = toFront.forJob(signed)
+    const card = example || wants || there || selected ? undefined : front.current?.card
+    const job = toFront.forJob(signed, undefined, example)
     setIsWriting(true)
     if (there || selected) signs.soon()
     showing.stopWaiting()

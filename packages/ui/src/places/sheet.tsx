@@ -96,7 +96,7 @@ export function Starters() {
     if (kind === 'letter') {
       // The picture is an example. This never shares a private draft.
       void signTo(firstLetter, { whole: true, isPressed: true })
-    } else void keep(words, { typed: true })
+    } else void keep(words, { typed: true, example: true })
   }
   return <section className="starters" aria-label="Try one">
     {items.map(({ kind, words }) => <button key={kind} className={'starter ' + kind} onClick={() => tryIt(kind, words)}>

@@ -13,6 +13,7 @@ import { useMe, waysNow } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
 import { Reply } from '../parts/reply.tsx'
+import { AppIdeas } from './app-ideas.tsx'
 import { Trace } from '../parts/trace.tsx'
 import { whenAgain } from '../parts/when.ts'
 import { AllOfIt } from './all-of-it.tsx'
@@ -31,6 +32,7 @@ export type Signed = {
 type Props = {
   /** What to say while watching, when it isn't "Watching you sign". */
   says?: ReactNode
+  appIdeas?: boolean
   got: (words: string, signed: Signed) => void
   close: () => void
   type: () => void
@@ -95,11 +97,11 @@ export function UsedUp({ until, type, close }: { until: string | undefined; type
 }
 
 /** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
-function useTurn(waits: boolean, isAnswered: boolean) {
+function useTurn(stays: boolean, isAnswered: boolean) {
   const client = useQueryClient()
   const person = useMe().data?.person?.id
   const { isSigning: isWatching } = use(SignsContext)
-  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits, isWatching, staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0) }) })
+  const [turn] = useState(() => { const { id, hand } = cameraNow(); return newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits: true, atDesk: !stays, isWatching, staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0) }) })
   const given = useRef(false)
   const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
   useEffect(() => {
@@ -128,7 +130,7 @@ const signedOf = (client: QueryClient, turn: Turn): Signed => {
   return { lookAgain: () => read(true), makeSure: () => read(false) }
 }
 
-function Watching({ says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
+function Watching({ appIdeas, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()
   const { turn, given } = useTurn(stays, isAnswered)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
@@ -169,6 +171,7 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
   if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
   const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && (!now.help || now.help === 'no-hands')
+  const suggest = appIdeas && !hasBegun && !now.signing && phase === 'watching' && now.picture && !now.blind && (!now.help || now.help === 'no-hands')
   return (
     <>
       <div className="you-here" data-now={reading ? 'reading' : isWaiting ? 'waiting' : 'watching'} data-empty={now.picture ? undefined : ''}>
@@ -178,7 +181,7 @@ function Watching({ says = 'Watching you sign', got, close, type, again, stays =
       <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
       <div className={reading ? 'watch reading' : 'watch'}>
         {reading && <Trace moves={turn.moves} />}
-        <div role="status"><Says now={isWaiting && now.help ? { ...now, help: undefined } : now} usual={says} /></div>
+        <div role="status"><Says now={(isWaiting || suggest) && now.help ? { ...now, help: undefined } : now} usual={suggest ? <AppIdeas fallback={says} /> : says} /></div>
       </div>
       {now.blind && !reading && <div className="gap under"><button type="button" className="dark white" onClick={turn.done}>I’m done</button></div>}
       {now.help === 'two' && !reading && <p className="orelse"><button type="button" onClick={() => turn.pick('left')}>The left one</button> or <button type="button" onClick={() => turn.pick('right')}>the right one</button></p>}

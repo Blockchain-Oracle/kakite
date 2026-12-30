@@ -1,7 +1,7 @@
 // The service that carries people's apps. Everything we ask Composio goes through this one file: look for an app, sign in to it, find an action, do it, give the key back. Change it for another service, and nothing else changes.
 // Whose apps are whose is in connected.ts. Keys to people's apps stay there, and what comes back is never written down here.
 import { createHash } from 'node:crypto'
-import { FIRST_APPS, type Could, type Offered } from '@kakite/core/apps'
+import { AppName, FIRST_APPS, type AppPage, type Could, type Offered } from '@kakite/core/apps'
 import { Fault } from '@kakite/core/faults'
 import { z } from 'zod'
 import { env } from './env.ts'
@@ -76,16 +76,32 @@ const asOffered = (its: Its): Offered => {
 /** One app, by what it's called there. */
 export const appOf = remember(STILL_TRUE_MS, async (app): Promise<Offered> => asOffered(await ask(Toolkit, `toolkits/${encodeURIComponent(app)}`).catch((error) => { throw isNotThere(error) ? new Fault('not-an-app', error) : error })))
 
-const EASIEST: Offered['how'][] = ['page', 'key', 'not yet'], MOST_FOUND = 12
-/** By its name. The service may have three versions of one app: that's one here, and it's the one that's easiest to sign in to. */
-const lookFor = remember(STILL_TRUE_MS, async (name): Promise<Offered[]> => {
-  const { items } = await ask(z.object({ items: z.array(Toolkit) }), `toolkits?limit=40&search=${encodeURIComponent(name)}`)
-  const all = items.filter(({ no_auth: open, deprecated }) => !open && deprecated !== true).map((its) => ({ of: (its.app ?? its.name).toLowerCase(), ...asOffered(its) }))
-  const best = Map.groupBy(all, ({ of }) => of).values().map((some) => some.toSorted((a, b) => EASIEST.indexOf(a.how) - EASIEST.indexOf(b.how) || a.app.length - b.app.length)[0]!)
+const EASIEST: Offered['how'][] = ['page', 'key', 'not yet']
+const PAGE_SIZE = 48, MOST_FOUND = 12, LONGEST_SEARCH = 60, LONGEST_CURSOR = 512
+const directory = z.object({ items: z.array(Toolkit), next_cursor: z.string().nullish() })
+/** Keep the most direct connection when the service has several versions of an app. */
+const fromDirectory = remember(STILL_TRUE_MS, async (query): Promise<AppPage> => {
+  const { items, next_cursor: next } = await ask(directory, 'toolkits?' + query)
+  const name = new URLSearchParams(query).get('search') ?? ''
+  const all = items.filter(({ slug, no_auth: open, deprecated }) => !open && deprecated !== true && AppName.safeParse(slug).success)
+    .map(its => ({ of: (its.app ?? its.name).toLowerCase(), ...asOffered(its) }))
+  const best = Map.groupBy(all, ({ of }) => of).values().map(some => some.toSorted((a, b) => EASIEST.indexOf(a.how) - EASIEST.indexOf(b.how) || a.app.length - b.app.length)[0]!)
   const near = ({ name: its }: Offered) => { const at = its.toLowerCase(); return at === name ? 0 : at.startsWith(name) ? 1 : at.includes(name) ? 2 : 3 }
-  return [...best].map(({ of: _, ...one }) => one).toSorted((a, b) => near(a) - near(b)).slice(0, MOST_FOUND)
+  const apps = [...best].map(({ of: _, ...one }) => one)
+  if (name) apps.sort((a, b) => near(a) - near(b))
+  return { apps, ...(next && { next }) }
 })
-export const offered = async (name = ''): Promise<Offered[]> => { const looking = name.trim().toLowerCase().replaceAll(/\s+/g, ' ').slice(0, 60); return looking ? lookFor(looking) : FIRST_APPS }
+
+export function browseApps(name: string, cursor = '') {
+  const search = name.trim().toLowerCase().replaceAll(/\s+/g, ' ').slice(0, LONGEST_SEARCH)
+  const query = new URLSearchParams({ limit: String(PAGE_SIZE), type: 'native' })
+  if (search) query.set('search', search)
+  else query.set('sort_by', 'alphabetically')
+  if (cursor) query.set('cursor', z.string().max(LONGEST_CURSOR).parse(cursor))
+  return fromDirectory(query.toString())
+}
+
+export const offered = async (name = ''): Promise<Offered[]> => name.trim() ? (await browseApps(name)).apps.slice(0, MOST_FOUND) : FIRST_APPS
 
 const LOGOS = 'https://logos.composio.dev/api/', BIGGEST_LOGO = 300_000
 /** Its real logo. The page never asks them for it itself, so nobody there hears who looks at what. */
