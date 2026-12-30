@@ -12,6 +12,7 @@ import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data
 import { useMe, waysNow } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
+import { useAudience } from '../data/audience.ts'
 import { notYet, useNote } from './note.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { Movement } from '../parts/movement.tsx'
@@ -275,7 +276,8 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
   const { pin } = size
   useLayoutEffect(() => { if (now.signing) pin() }, [now.signing, pin])
   useLayoutEffect(() => { if (finished) { signedWith(turn.leads); shrink() } }, [finished, shrink, turn])
-  const idleInApps = Boolean(appIdeas && !hasBegun && !now.signing && canResize)
+  const { sharing, quiet } = useAudience()
+  const idleInApps = Boolean(!quiet && appIdeas && !hasBegun && !now.signing && canResize)
   useEffect(() => {
     if (!idleInApps || !preview) return
     preview(true)
@@ -306,6 +308,14 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
       {!now.blind && !waiting && (now.help === 'no-hands' || now.help === 'dark') && !reading && <p className="orelse">{now.help === 'dark' ? 'Turn on a light' : 'Move back a little'}, or <button type="button" onClick={type}>type</button></p>}
     </>
   }
+  if (sharing && now.picture) return (
+    <div className="preview-hidden">
+      <Movement turn={turn} />
+      {controls}
+      <span className="sr" role="status">{reading ? 'Reading your signs' : 'Camera on. Preview hidden while sharing.'}</span>
+      {(now.blind || now.lastMinute || now.help === 'two' || now.help === 'dark') && status()}
+    </div>
+  )
   return (
     <div ref={size.panel} className="watch-panel"
       data-portrait={now.picture instanceof HTMLCanvasElement && now.picture.height > now.picture.width ? '' : undefined}
@@ -330,7 +340,8 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
   )
 }
 
-export function Says({ now: { phase, words, help, blind, lastMinute, weak, instead }, usual }: { now: TurnNow; usual: ReactNode }) {
+export function Says({ now: { phase, words: draft, help, blind, lastMinute, weak, instead }, usual }: { now: TurnNow; usual: ReactNode }) {
+  const { sharing } = useAudience(), words = sharing ? '' : draft
   if (phase === 'opening') return <Opening />
   if (phase === 'reading' || phase === 'read') return <p className={words ? 'say got' : 'say'}>{words || 'Reading your signs'}</p>
   if (blind) return <p className="say">Sign, and tell me when you’re done</p>
@@ -356,8 +367,9 @@ export function Shown({ picture }: { picture: HTMLElement }) {
 }
 
 function Stopped({ now, goOn }: { now: TurnNow; goOn: () => void }) {
+  const { sharing } = useAudience()
   return (
-    <Reply small={now.words || undefined} more={
+    <Reply small={sharing ? undefined : now.words || undefined} more={
       <>
         {now.fault && <p className="fine">{now.fault.says}</p>}
         <div className="gap"><button type="button" className="dark white" onClick={goOn}>I wasn’t done</button></div>
@@ -421,6 +433,7 @@ function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; 
   const client = useQueryClient()
   const person = useMe().data?.person?.id
   const [id, setId] = useState<string>()
+  const { sharing } = useAudience()
   const films = useFilms(), film = id === NOT_KEPT.id ? NOT_KEPT : films.find((one) => one.id === id)
   const keeping = useRef(false)
   const keep = useEffectEvent(async () => {
@@ -442,7 +455,7 @@ function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; 
   if (film?.why) return <KeptUnread film={film} signAgain={again} type={type} />
   return (
     <>
-      <div className="watch reading"><Trace moves={turn.moves} /><div role="status"><p className="say">{turn.now.words || 'Reading your signs'}</p></div></div>
+      <div className="watch reading"><Trace moves={turn.moves} /><div role="status"><p className="say">{(!sharing && turn.now.words) || 'Reading your signs'}</p></div></div>
       <p className="orelse">{busy ? 'It’s busy. ' : ''}About half a minute. <button type="button" onClick={close}>Tell me later</button></p>
     </>
   )

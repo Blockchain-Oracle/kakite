@@ -124,6 +124,7 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "makeUsual": return try encoder.encode(makeUsual(asked(String.self)))
   case "windowsOf": return try encoder.encode(windowsOf(app: asked(String.self)))
   case "housings": return try encoder.encode(onMain { housings() })
+  case "watchMirroring": return try encoder.encode(onMain { Mirroring.shared.watch() })
   case "keepInBackground":
     let view = try asked(UInt.self)
     return try encoder.encode(onMain { keepInBackground(windowOf: view) })
@@ -155,6 +156,7 @@ enum News: Encodable {
   case hands
   /// Another app began to hear or to play something, or stopped.
   case sounds(apps: [SoundApp])
+  case mirroring(on: Bool)
   /// What was said, as far as it's known. `others`: what it could have been too.
   case heard(ear: Ear, words: String, isFinal: Bool, pieces: [Piece], others: [String])
   case ear(ear: Ear, is: EarIs, part: Double?)

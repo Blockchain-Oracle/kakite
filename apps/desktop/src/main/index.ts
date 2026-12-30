@@ -11,7 +11,7 @@ import { keep, kept } from './kept.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawing, showDrawing, signedAt, stopLooking, typesNow, wipe } from './look.ts'
 import { addNever, never, setSees } from './never.ts'
-import { canSay, clickedBox, copyWords, feed, focusNow, forgetAll, forgetSelected, hear, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, releaseTargets, say, stopHearing, stopSaying, whereTheyAre, type WhichEar } from './mac.ts'
+import { canSay, clickedBox, copyWords, feed, focusNow, forgetAll, forgetSelected, hear, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, releaseTargets, say, stopHearing, stopSaying, watchMirroring, whereTheyAre, type WhichEar } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
 import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, stand, tellOver } from './over.ts'
@@ -40,7 +40,7 @@ let lastTarget: string | undefined
 
 /** The app in front is looked at first: once Kakite is there, it's too late. */
 async function start(what: 'start' | 'again', fromLine?: boolean) {
-  if (locked() || (fromLine !== undefined && (isCalling || isStanding))) return
+  if ((fromLine && audience().quiet) || locked() || (fromLine !== undefined && (isCalling || isStanding))) return
   if (what === 'start' && now === 'signing') {
     if (!fromLine) tellOver('done', null)
     return
@@ -55,7 +55,7 @@ async function start(what: 'start' | 'again', fromLine?: boolean) {
     return
   }
   const where = await here(), top = await comeDown(where.selected?.frame)
-  if (mine !== asks || locked() || (windowCamera && kakiteWindow())) return
+  if ((fromLine && audience().quiet) || mine !== asks || locked() || (windowCamera && kakiteWindow())) return
   if (fromLine) tellOver('start', { ...where, top, peek: true })
   else tellOver(what, { ...where, top })
 }
@@ -81,6 +81,18 @@ let lastApp: number | undefined, screenLocked = false, asleep = false, watching 
 let windowCamera = false, needsBox = false, clickId = 0
 const locked = () => screenLocked || asleep
 let probe: ReturnType<typeof setTimeout> | undefined
+// A meeting can keep presenting after the microphone goes quiet. Only the person
+// presenting can lift their menu choice. Calls on their own silence private offers.
+let mirrored: boolean | undefined, sharingChosen = false, twoWayAudio = false
+function audience() {
+  const sharing = sharingChosen || mirrored !== false
+  return { sharing, quiet: sharing || twoWayAudio || callNow() !== null }
+}
+function tellAudience() {
+  const next = audience()
+  tell(kakiteWindow(), 'audience', next)
+  tellOver('audience', next)
+}
 const power = () => {
   const paused = locked()
   if (paused) secure()
@@ -207,7 +219,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   here,
   look: (how, target) => {
     const its = asks, request = lookup
-    return look(how, () => !locked() && now !== 'away' && asks === its && lookup === request && (!target || target === lastTarget))
+    return look(how, () => (how !== 'itself' || !audience().quiet) && !locked() && now !== 'away' && asks === its && lookup === request && (!target || target === lastTarget))
   },
   async draw(marks, next, stays) {
     const placed = await draw(marks, stays, gone), top = await keepClear(placed.flatMap(({ box }) => (box ? [{ x: box[0], y: box[1], width: box[2], height: box[3] }] : [])), next)
@@ -231,6 +243,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   async stopAsking() { stopAsking(); tell(kakiteWindow(), 'types', await canType()) },
   open: (path) => { openWindow(path) },
   openCameraSwitch: () => { void shell.openExternal(CAMERA_LIST) },
+  audience,
   types: canType,
   async setTypes(types) { keep({ types }); if (types && !(await canType())) tellOver('letMe', { top: await comeDown() }) },
   key: keyNow,
@@ -283,7 +296,8 @@ function listen() {
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => { if (isOurs(senderFrame?.url ?? '')) dragOurselves(sender) })
-  hearMac(({ key, learned, also, click, scroll, hands, sounds, plays, heard, ear, loud, piece, voice }) => {
+  hearMac(({ key, learned, also, click, scroll, hands, sounds, mirroring, plays, heard, ear, loud, piece, voice }) => {
+    if (mirroring) { mirrored = mirroring.on; tellAudience() }
     if (key) pressed(key.name as KeyName, key.isDown)
     if (learned) tell(kakiteWindow(), 'pressed', learned.key)
     if (also) alsoOpened(also.app)
@@ -291,7 +305,15 @@ function listen() {
     // Kakite's own shape is theirs to touch: "Stop" is on it.
     if (hands && !isOnKakite) takeOver()
     // A call first: while there's one, nothing else is heard.
-    if (sounds) { heardSounds(sounds.apps); heardPlays(sounds.apps) }
+    if (sounds) {
+      // An app can be excluded from call signing and still have an audience.
+      // Only use the activity already reported by the Mac. Never start listening here.
+      const was = twoWayAudio
+      twoWayAudio = sounds.apps.some(app_ => app_.hears && app_.plays)
+      if (was !== twoWayAudio) tellAudience()
+      heardSounds(sounds.apps)
+      heardPlays(sounds.apps)
+    }
     if (plays) tellOver('playing', plays)
     if (voice) tellOver('voiced', voice)
     if (heard) toItsPage(heard.ear, { heard })
@@ -318,12 +340,22 @@ else {
   app.on('before-quit', (quits) => { if (!isHoldingMicrophone()) return; quits.preventDefault(); void letGoOfCalls().finally(() => app.exit()) })
   void app.whenReady().then(async () => {
     if (await movesIn()) return
-    const { opensQuietly } = hasStarted(), menu: Parameters<typeof showMenu>[0] = { sign: () => void start('start'), again: () => void start('again') }, drawMenu = () => { if (!quiet) showMenu(menu) }
+    const { opensQuietly } = hasStarted()
+    sharingChosen = kept().sharing === true
+    const menu: Parameters<typeof showMenu>[0] = {
+      sign: () => void start('start'), again: () => void start('again'),
+      sharing: sharingChosen,
+      setSharing(on) { menu.sharing = sharingChosen = on; tellAudience(); keep({ sharing: on }); drawMenu() },
+    }
+    function drawMenu() { showMenu(menu) }
     // Before everything else: if something further down breaks, the next version can still put it right.
     keepNew({ isBusy: () => now !== 'away' || callNow() !== null || (isWindowBusy && Boolean(kakiteWindow())), isThere: () => isDrawn() || Boolean(kakiteWindow()) }, (version) => { tell(kakiteWindow(), 'newKakite', version); menu.startAgain = () => startAgain(); drawMenu() })
     makeAppMenu()
     openPages()
     listen()
+    const initial = await watchMirroring().catch(() => true)
+    // A display change can reach the listener before the first read returns.
+    mirrored ??= initial !== false
     await makeOver()
     powerMonitor.on('lock-screen', () => { screenLocked = true; power() }).on('unlock-screen', () => { screenLocked = false; power() })
     powerMonitor.on('suspend', () => { asleep = true; power() }).on('resume', () => { asleep = false; power() })
@@ -331,8 +363,18 @@ else {
     drawMenu()
     if (!quiet) await startKeys()
     // Kakite may be open in the middle of something else. Then the shape stays where it is.
-    await watchCalls(async (call) => { menu.call = call ? { name: call.name, sign: () => tellOver('signCall', null) } : undefined; drawMenu(); lookAtPlays(); tellOver('call', { call, ways: kept().calls, ...(call && !isSeen() && { top: await comeDown() }) }) }).catch((error) => { console.error('can’t notice calls:', error) })
-    watchPlays({ plays: (now_) => tellOver('plays', now_), offers: (app_) => tellOver('offerPlay', app_), newest: (app_) => { menu.play = app_ && { name: app_.name, sign: () => tellOver('signPlay', app_) }; drawMenu() } })
+    let callRevision = 0
+    await watchCalls(async (call) => {
+      const revision = ++callRevision
+      tellAudience()
+      menu.call = call ? { name: call.name, sign: () => tellOver('signCall', null) } : undefined
+      drawMenu()
+      lookAtPlays()
+      const top = call && !isSeen() ? await comeDown() : undefined
+      if (revision !== callRevision || (call && locked())) return
+      tellOver('call', { call, ways: kept().calls, ...(top && { top }) })
+    }).catch((error) => { console.error('can’t notice calls:', error) })
+    watchPlays({ plays: (now_) => tellOver('plays', now_), offers: (app_) => { if (audience().quiet) return false; tellOver('offerPlay', app_); return true }, newest: (app_) => { menu.play = app_ && { name: app_.name, sign: () => tellOver('signPlay', app_) }; drawMenu() } })
     if (!opensQuietly) openWindow()
   })
 }

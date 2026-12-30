@@ -7,6 +7,7 @@ import { useKnocks } from '../data/link-talk.ts'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
 import { maybe } from './hears.tsx'
+import { useAudience } from '../data/audience.ts'
 
 /** Whoever pressed or typed a moment ago is looking at it already. */
 const LOOKS_FOR_MS = 5_000
@@ -38,8 +39,9 @@ export function NeedsYou({ title }: { title: string }) {
   }
   const comes = useEffectEvent(come)
   useEffect(() => { if (ids === undefined) return; const soon = setTimeout(() => comes(ids ? ids.split(',') : []), 0); return () => clearTimeout(soon) }, [ids])
-  const [sound] = useHeard(), says = sound ? maybe(sound) : `${count ? `(${count}) ` : ''}${title}`
-  useEffect(() => { document.title = `${says} · Kakite` }, [says])
+  const { quiet } = useAudience()
+  const [sound] = useHeard(), says = quiet ? 'Kakite' : sound ? maybe(sound) : `${count ? `(${count}) ` : ''}${title}`
+  useEffect(() => { document.title = quiet ? 'Kakite' : `${says} · Kakite` }, [says, quiet])
   // Nobody saw it on a page that was behind another one. So it's lit when they come back.
   useEffect(() => {
     if (!isLit) return

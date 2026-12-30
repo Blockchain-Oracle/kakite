@@ -7,6 +7,7 @@ export type Act = { says: ReactNode; does: () => void; /** Only there for who wa
 /** One line, and what can be pressed on it. The first one is what most people want. */
 export type Line = {
   is: 'line'
+  automatic?: true
   says: string
   /** Smaller, under it. */
   small?: string | undefined
@@ -23,7 +24,7 @@ export type Line = {
 export type Answer = { is: 'answer'; asked: string; made: Made; /** The words it's about. */ of?: string | undefined; acts?: Act[] }
 
 /** Something with a life of its own: a job, a card that waits for a yes, a timer. */
-export type Says = { is: 'says'; what: ReactNode; /** What the camera asks for meanwhile. */ asks?: string | undefined; /** What there is to say about it, under it. */ more?: ReactNode }
+export type Says = { is: 'says'; what: ReactNode; automatic?: true; /** What the camera asks for meanwhile. */ asks?: string | undefined; /** What there is to say about it, under it. */ more?: ReactNode }
 
 export type Now =
   | { is: 'away' }

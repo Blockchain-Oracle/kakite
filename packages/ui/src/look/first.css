@@ -187,6 +187,7 @@
 .first-camera[data-small=true] .mirror { width: 43px; border-radius: 12px }
 .first-camera[data-small=true] span { display: none }
 .first-camera[data-small=true] svg { width: 58%; left: 34%; bottom: 11px }
+:root[data-sharing] .first-camera[data-small=true] svg { left: 21% }
 .first-camera.resting { width: 104px; height: 15px; padding: 0 }
 .first-camera.example { width: 366px; height: auto; padding: 14px 18px; display: flex; align-items: center; gap: 14px; font-weight: 620 }
 .first-camera.example img { width: 44px }

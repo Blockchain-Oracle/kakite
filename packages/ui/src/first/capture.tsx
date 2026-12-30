@@ -4,6 +4,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { waysNow, whenLeft } from '../data/me.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
+import { useAudience } from '../data/audience.ts'
 import { device } from '../data/this-device.ts'
 import { Shown } from '../frame/signing.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
@@ -46,6 +47,7 @@ async function finishFilm(turn: Turn, client: QueryClient, gone: AbortSignal) {
 }
 
 function Attempt({ back, type, retry, result, first, prompt, children }: CaptureProps & { retry: () => void }) {
+  const { sharing } = useAudience()
   const client = useQueryClient()
   useTakesCamera()
   const [introducing, introduce] = useState(Boolean(first))
@@ -117,8 +119,8 @@ function Attempt({ back, type, retry, result, first, prompt, children }: Capture
   const tip = help === 'dark' ? 'Turn on a light.' : help === 'no-hands' ? 'A little further back.' : help === 'two' ? 'Which one are you?' :
     now.busy ? 'Many people are signing. I’ll read your video when you finish.' : now.weak ? 'Slow internet.' : now.blind ? 'Press Done when you finish.' : ''
   return <Stage page={Boolean(children)} words={title} key={title} back={back} once ownsCamera={!seeing && !waiting && phase !== 'film'}
-    finish={seeing ? begin : undefined} top={picture && <div className="first-camera" data-small={!ready || seeing}>
-      <Shown picture={picture} /><span>You</span><Movement turn={turn} />
+    finish={seeing ? begin : undefined} top={picture && <div className="first-camera" data-small={sharing || !ready || seeing}>
+      {!sharing && <><Shown picture={picture} /><span>You</span></>}<Movement turn={turn} />
     </div>}>
     {children}
     {tip && <p role="status">{tip}</p>}

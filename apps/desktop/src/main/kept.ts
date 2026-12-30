@@ -18,6 +18,8 @@ type Kept = {
   keepsKey?: boolean | undefined
   /** How far from the middle they pushed the shape. */
   aside: number
+  /** Only the menu can clear this. A quiet call may still be sharing. */
+  sharing?: boolean
   /** The Kakite that ran here last, and the one whose news they haven't seen yet. */
   version?: string | undefined
   tells?: string | undefined

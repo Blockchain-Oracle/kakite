@@ -1,6 +1,7 @@
 // "Maybe a knock?" A sound they wanted to know about was heard, so the whole screen says so, on every page, until they press.
 import { FAULTS } from '@kakite/core/faults'
 import { ENGLISH } from '@kakite/core/languages'
+import { useAudience } from '../data/audience.ts'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { again, answered, listens, mayAsk, missedSeen, TALKING, THEIR_NAME, useHeard, useHomeNow, useHomeSounds, useMissed, type Heard } from '../data/home-sounds.ts'
@@ -37,7 +38,8 @@ export function Hears({ shows, isSeen = false, isLoud = false }: { shows?: (is: 
 }
 
 function Maybe({ one, more, isSeen }: { one: Heard; more: readonly Heard[]; isSeen: boolean }) {
-  const { go } = useWhere(), tell = useNote(), press = useRef<HTMLButtonElement>(null), [isLit, setIsLit] = useState(true), says = maybe(one), kind = one.sound === THEIR_NAME ? 'name' : one.sound === TALKING ? 'talking' : (one.usual ?? 'own'), isAtDoor = kind === 'knock' || kind === 'bell', isToTalk = isAtDoor || kind === 'talking', { usual } = useHomeSounds(), isTaught = !isAtDoor || Boolean(usual.find(({ id }) => id === kind)?.prints.length)
+  const { quiet } = useAudience()
+  const { go } = useWhere(), tell = useNote(), press = useRef<HTMLButtonElement>(null), [isLit, setIsLit] = useState(true), says = quiet ? 'Sound at home' : maybe(one), kind = one.sound === THEIR_NAME ? 'name' : one.sound === TALKING ? 'talking' : (one.usual ?? 'own'), isAtDoor = kind === 'knock' || kind === 'bell', isToTalk = isAtDoor || kind === 'talking', { usual } = useHomeSounds(), isTaught = !isAtDoor || Boolean(usual.find(({ id }) => id === kind)?.prints.length)
   useEffect(() => press.current?.focus(), [])
   useEffect(() => {
     const now = () => buzz([...BUZZES[kind]]), beat = setInterval(now, BUZZES_MS), calm = setTimeout(() => { clearInterval(beat); setIsLit(false) }, LIT_MS)
@@ -51,9 +53,9 @@ function Maybe({ one, more, isSeen }: { one: Heard; more: readonly Heard[]; isSe
   }, [says, one.at, one.words])
   const known = () => answered(one, true)
   return (
-    <div className="rings heard" role="alertdialog" aria-modal="true" aria-label={says} data-calm={isLit ? undefined : ''}>
+    <div className="rings heard" data-compact={quiet ? '' : undefined} role="alertdialog" aria-modal="true" aria-label={says} data-calm={isLit ? undefined : ''}>
       <h1>{says}</h1>
-      <p>{one.words && !isSeen && <q dir="auto">{one.words}</q>}<span>{one.times > 1 ? `${one.times} times, from ${timeAt(one.at)} to ${timeAt(one.last)}` : timeAt(one.at)}</span>{more.length > 0 && <span>And before that: {more.map(nameOf).join(', ')}</span>}</p>
+      {!quiet && <p>{one.words && !isSeen && <q dir="auto">{one.words}</q>}<span>{one.times > 1 ? `${one.times} times, from ${timeAt(one.at)} to ${timeAt(one.last)}` : timeAt(one.at)}</span>{more.length > 0 && <span>And before that: {more.map(nameOf).join(', ')}</span>}</p>}
       <div className="gap">
         {isToTalk && <button type="button" ref={press} className="btn" onClick={() => { known(); go('/talk') }}>Talk to them</button>}
         <button type="button" ref={isToTalk ? undefined : press} className={isToTalk ? 'btn plain' : 'btn'} onClick={known}>Thank you</button>

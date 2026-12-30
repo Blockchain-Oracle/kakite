@@ -8,6 +8,7 @@ import { Check, Smartphone, Video, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useCameraNow, useIsPhone, usePhone } from '../data/phone.ts'
 import { setCamera, useCamera } from '../data/signing.ts'
+import { useAudience } from '../data/audience.ts'
 import { Own } from '../frame/signer.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
 import { Go } from '../frame/where.tsx'
@@ -70,6 +71,7 @@ export function CameraPart() {
 function Mine({ camera, off, lost }: { camera: string | undefined; off: () => void; lost: (why: Fault) => void }) {
   const box = useRef<HTMLDivElement>(null), [says, setSays] = useState<Says>(), [isShown, setShown] = useState(false)
   const [gone] = useState(() => lost)
+  const { sharing } = useAudience()
   useTakesCamera()
   useEffect(() => {
     void getHandFinder()
@@ -79,6 +81,7 @@ function Mine({ camera, off, lost }: { camera: string | undefined; off: () => vo
     <>
       <div className="cam-on">
         <div className="mirror" ref={box} aria-hidden />
+        {sharing && <p className="hidden-preview-note" role="status">Preview hidden while sharing</p>}
         <button type="button" className="over stop" aria-label="Turn the camera off" onClick={off}><X size={21} aria-hidden /></button>
       </div>
       <p className="says" role="status">{says === 'hands' && <Check size={20} aria-hidden />}{says ? SAYS[says] : isShown ? 'Looking for your hands' : 'Opening your camera'}</p>

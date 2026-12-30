@@ -109,7 +109,7 @@ final class Sounds: @unchecked Sendable {
       AudioObjectRemovePropertyListenerBlock(theMac, &list, queue, news)
       for one in watched { listen(to: one, false) }
       watched = []
-      guard isOn else { return }
+      guard isOn else { tell(.sounds(apps: [])); return }
       _ = Self.hasOwnThread
       AudioObjectAddPropertyListenerBlock(theMac, &list, queue, news)
       let beat = DispatchSource.makeTimerSource(queue: queue)

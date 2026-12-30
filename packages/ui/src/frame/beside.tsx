@@ -7,11 +7,13 @@ import { useThings } from '../data/things.ts'
 import { Look, madeIn } from '../parts/made.tsx'
 import { jobLine, waitsForYes } from './job.tsx'
 import { Go, useWhere } from './where.tsx'
+import { useAudience } from '../data/audience.ts'
 
 const MOST = 3
 
 /** `inFront`: the one that the big shape shows. `look` puts another one there. */
 export function Beside({ inFront, isListed = false, of, passes, shows, look }: { inFront: string | undefined; /** The page itself shows them. */ isListed?: boolean; /** Only these are shown. */ of?: string[]; /** How it ended goes by itself after this long, where it's in the way of something else. */ passes?: number; shows?: (is: boolean) => void; look: (id: string) => void }) {
+  const { quiet } = useAudience()
   const { jobs: all, jobOf, files } = useThings(), theirs = of?.map((id) => jobOf(id)?.id), jobs = theirs ? all.filter(({ id }) => theirs.includes(id)) : all, toJobs = useToJobs(), { inside: [page] } = useWhere()
   /** Its own page is open, or that of something it made. So they're looking at it. */
   const isLookedAt = (job: Job) => page !== undefined && (job.id === page || job.steps.some(({ files: made }) => made?.includes(page)))
@@ -20,7 +22,7 @@ export function Beside({ inFront, isListed = false, of, passes, shows, look }: {
   const now = jobs.filter((job) => saw.includes(job.id) && job.id !== inFront && (isOpen(job) || !isLookedAt(job))).concat(jobs.filter(({ id, stands }) => (id === inFront ? stands === 'going' : stands === 'going' && !saw.includes(id)))).map(({ id }) => id)
   if (now.length !== saw.length || now.some((id) => !saw.includes(id))) setSaw(now)
   const its = jobs.filter((job) => job.id !== inFront && saw.includes(job.id) && !isLookedAt(job)), shown = its.slice(0, MOST)
-  const over = passes && !isListed ? shown.filter((job) => !isOpen(job) && !waitsForYes(job)).map(({ id }) => id).join() : '', isShown = shown.length > 0 && !isListed
+  const over = passes && !isListed && !quiet ? shown.filter((job) => !isOpen(job) && !waitsForYes(job)).map(({ id }) => id).join() : '', isShown = shown.length > 0 && !isListed && !quiet
   useEffect(() => { if (!over) return; const timer = setTimeout(() => setSaw((ids) => ids.filter((id) => !over.split(',').includes(id))), passes); return () => clearTimeout(timer) }, [over, passes])
   useEffect(() => shows?.(isShown), [shows, isShown])
   if (!isShown) return null

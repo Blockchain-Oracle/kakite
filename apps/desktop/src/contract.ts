@@ -69,6 +69,7 @@ export type Tells = {
   secure: null
   fold: null
   power: boolean
+  audience: { sharing: boolean; quiet: boolean }
   /** Pressed again, or held and let go. */
   done: null
   /** Escape. */
@@ -106,6 +107,7 @@ export type Tells = {
 
 /** What a page can ask. Each answers later. */
 export type Asked = {
+  audience: () => Tells['audience']
   /** `old` is what they take the place of. If that isn't what's there, nothing is touched. */
   put: (words: string, goes: Goes, old?: string, target?: string) => Landed
   /** From Kakite's own window: it steps aside, and the words go into the box they were in before. */

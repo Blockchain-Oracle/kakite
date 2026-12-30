@@ -12,6 +12,7 @@ import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
 type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object
   sounds?: { apps: SoundApp[] }; plays?: { app: string; sound: string }
+  mirroring?: { on: boolean }
   heard?: { ear: WhichEar; words: string; isFinal: boolean; pieces: Heard[]; others: string[] }; ear?: { ear: WhichEar; is: EarIs; part?: number }; loud?: { ear: WhichEar; decibels: number }; piece?: { ear: WhichEar; sound: string }
   voice?: { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 }
@@ -26,6 +27,7 @@ const call = async <T>(name: string, input: unknown = null) => JSON.parse(await 
 
 /** The Swift part takes one listener, once. */
 export const hearMac = (heard: (news: News) => void) => load().listen((news) => heard(JSON.parse(news) as News))
+export const watchMirroring = () => call<boolean>('watchMirroring')
 
 export type Never = { apps: string[]; sites: string[]; siteWords: string[]; windowWords: string[]; money: boolean; allowed: string[] }
 /** Remembers it too: words only go back to where this was. `never` once they've let Kakite write for them, with the places it doesn't look at. */

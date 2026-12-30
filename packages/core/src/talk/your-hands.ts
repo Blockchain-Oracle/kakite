@@ -62,7 +62,7 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
 
   return {
     get now() { return now },
-    get moves() { return waits ? moves : (turn?.moves ?? []) },
+    get moves() { return waits && !turn?.now.signing ? moves : (turn?.moves ?? []) },
     listen(hear: () => void) { hearing.add(hear); return () => { hearing.delete(hear) } },
     begin,
     /** Where it can't see for itself when they've finished. */

@@ -2,12 +2,19 @@ import { Ability, Cannot, type DoesHere } from '@kakite/core/abilities'
 import { type Device } from '@kakite/core/device'
 import type { Presses } from '@kakite/core/pressing'
 import { suspendCameras } from '@kakite/core/signing/camera'
+import { setAudience } from '@kakite/ui/audience'
 import type { Kakite } from '../contract.ts'
 
 declare global { interface Window { mac: Kakite } }
 
 export const mac = window.mac
 mac.hear('power', suspendCameras)
+// A newly opened window doesn't show a frame before it knows. A change
+// delivered during startup wins over a stale reply to the initial request.
+setAudience({ sharing: true, quiet: true })
+let heardAudience = false
+mac.hear('audience', next => { heardAudience = true; setAudience(next) })
+void mac.ask('audience').then(next => { if (!heardAudience) setAudience(next) }).catch(() => {})
 
 /** All of them happen in the main program. Why one couldn't comes back in words. */
 const does = Object.fromEntries(Ability.options.filter((name) => name !== 'use').map((name) => [name, async (what: Record<string, unknown>, job: string) => {

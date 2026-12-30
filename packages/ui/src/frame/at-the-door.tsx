@@ -2,6 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { letsIn, useKnocks } from '../data/link-talk.ts'
+import { useAudience } from '../data/audience.ts'
 import { Button } from '../parts/button.tsx'
 import { buzz } from './needs-you.tsx'
 import { useWhere } from './where.tsx'
@@ -29,7 +30,10 @@ export function Door({ knocks, comes }: { knocks: Knocks; /** Somebody was let i
 
 /** On every other page of Kakite. */
 export function AtTheDoor() {
+  const { quiet } = useAudience()
   const { place, inside, go } = useWhere(), knocks = useKnocks(), isThere = place === 'talk' && inside[0] === 'link', first = knocks[0]?.id
   useEffect(() => { if (first) buzz() }, [first])
-  return isThere || !knocks.length ? null : <div className="door-over"><Door knocks={knocks} comes={() => go('/talk/link')} /></div>
+  return isThere || !knocks.length ? null : <div className="door-over">{quiet
+    ? <Button onClick={() => go('/talk/link')}>See who’s waiting</Button>
+    : <Door knocks={knocks} comes={() => go('/talk/link')} />}</div>
 }

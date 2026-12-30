@@ -5,6 +5,13 @@
 .you-here { position: relative; min-height: 200px; margin: 8px 8px 0; border-radius: 24px; }
 .you-here[data-empty] { aspect-ratio: 4 / 3; background: var(--raised); }
 .mirror { display: grid; place-items: center; }
+/* Covers the initial IPC snapshot, switching devices and the camera test
+   even if a frame arrives while the view is changing. Remote signers stay. */
+:root[data-sharing] .mirror { visibility: hidden; }
+.hidden-preview-note { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding-inline: 36px; }
+.preview-hidden { position: relative; width: 100%; min-height: 54px; color: white; }
+.preview-hidden .hand-movement { display: block; width: 98px; height: 26px; margin: auto; padding-block: 14px; box-sizing: content-box; pointer-events: none; fill: none; stroke: var(--marker); stroke-width: 3px; stroke-linecap: round; }
+.preview-hidden > .over, .preview-hidden ~ .over { top: 5px; }
 /* All of it, never cut: what's outside your picture isn't read. */
 .mirror > * { display: block; max-width: 100%; max-height: min(46dvh, 380px); border-radius: 24px; transform: scaleX(-1); }
 /* A left-hander's picture is turned round before it's sent, so it's a mirror already. */

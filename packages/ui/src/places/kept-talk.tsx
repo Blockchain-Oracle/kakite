@@ -5,6 +5,7 @@ import { changeOf, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/cor
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Hand, Pencil, Trash2, User, X } from 'lucide-react'
 import { memo, use, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useAudience } from '../data/audience.ts'
 import { begin } from '../data/jobs.ts'
 import { isAsked, keepAgain, keepIt, putAfter, putTalk, throwAway, useAfters, whatWeAgreed, type After } from '../data/kept-talks.ts'
 import { useKnocks, useLinkTalk } from '../data/link-talk.ts'
@@ -100,10 +101,11 @@ export const ItsOver = () => <div className="talk-words"><div className="talk-he
 
 /** They went on without an answer. On every other page it's still asked, until they say so. */
 export function WordsWait() {
+  const { quiet } = useAudience()
   const client = useQueryClient(), { place, inside } = useWhere(), here = useTalk().talk, link = useLinkTalk().its?.talk, tell = useNote(), isAtDoor = useKnocks().length > 0, shown = place === 'talk' ? (inside[0] === 'link' ? link : here) : undefined
   const one = useAfters().find(({ is, talk }) => is === 'asked' && talk !== shown)
   // Somebody at the door goes first: they stand there and wait.
-  if (!one || isAtDoor) return null
+  if (quiet || !one || isAtDoor) return null
   return (
     <div className="door-over">
       <div className="at-door words-wait" role="status">

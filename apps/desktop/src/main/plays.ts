@@ -6,8 +6,8 @@ import { besideApp, callNow, watch, whenAllowed } from './calls.ts'
 import { keep, kept } from './kept.ts'
 import { hear, listenTo, stopHearing, type SoundApp } from './mac.ts'
 
-type Tells = { plays: (now: Playing) => void; /** It would like to sign this, and asks if it may. */ offers: (app: PlayingApp) => void; /** What the menu can offer. */ newest: (app: PlayingApp | undefined) => void }
-let apps: SoundApp[] = [], tells: Tells = { plays: () => {}, offers: () => {}, newest: () => {} }, told = '', inMenu: string | undefined, later: ReturnType<typeof setTimeout> | undefined, may: Playing['may']
+type Tells = { plays: (now: Playing) => void; /** It would like to sign this, and asks if it may. */ offers: (app: PlayingApp) => boolean; /** What the menu can offer. */ newest: (app: PlayingApp | undefined) => void }
+let apps: SoundApp[] = [], tells: Tells = { plays: () => {}, offers: () => false, newest: () => {} }, told = '', inMenu: string | undefined, later: ReturnType<typeof setTimeout> | undefined, may: Playing['may']
 /** When each of them began. 0: it was playing before Kakite looked, and an app can keep its sound open all day without making any. */
 const began = new Map<string, number>()
 let isFirst = true
@@ -44,9 +44,8 @@ export function lookAtPlays() {
   if (signs !== undefined || !asksFor || !from || offered === today()) return
   const left = from + PLAYS.offersAfterMs - at
   if (left > 0) { later = setTimeout(lookAtPlays, left); return }
-  // Once a day, whatever they do with it.
-  keep({ plays: { ...kept().plays, offered: today() } })
-  tells.offers(asApp(asksFor))
+  // A prompt withheld while presenting doesn't use today's chance.
+  if (tells.offers(asApp(asksFor))) keep({ plays: { ...kept().plays, offered: today() } })
 }
 let latest: SoundApp[] = []
 /** Also asked for, by a page that has just been opened. */

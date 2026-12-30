@@ -1,6 +1,31 @@
 // The camera housing at the top of a Mac's screen, our own window over everything, and the next click in another app.
 import AppKit
 
+/// Display mirroring includes the source display. A screen shared inside a meeting
+/// app does not have to be mirrored, so this can never clear the menu choice.
+@MainActor final class Mirroring {
+  static let shared = Mirroring()
+  private var watcher: NSObjectProtocol?
+
+  func watch() -> Bool {
+    if watcher == nil {
+      watcher = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+        MainActor.assumeIsolated { tell(.mirroring(on: Self.active())) }
+      }
+    }
+    return Self.active()
+  }
+
+  private static func active() -> Bool {
+    var count: UInt32 = 0
+    guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return true }
+    var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
+    let capacity = count
+    guard CGGetOnlineDisplayList(capacity, &displays, &count) == .success, count > 0 else { return true }
+    return displays.prefix(Int(count)).contains { CGDisplayIsInMirrorSet($0) != 0 }
+  }
+}
+
 struct Housing: Encodable {
   /// The same number Electron uses for this screen.
   let screen: UInt32

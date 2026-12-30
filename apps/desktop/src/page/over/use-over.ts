@@ -17,6 +17,7 @@ import type { ToWrite, Written } from '@kakite/core/writing'
 import { answersTo, asLetter, lookUp, othersOf } from '@kakite/ui/answering'
 import { begin } from '@kakite/ui/jobs'
 import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
+import { audienceNow, useAudience } from '@kakite/ui/audience'
 import { namesOf, ToPick } from '@kakite/ui/frame/answers'
 import { InDanger } from '@kakite/ui/frame/danger'
 import { saysOpen } from '@kakite/ui/frame/gaps'
@@ -69,12 +70,22 @@ const inEnglish = ({ language, english }: Pick<Written, 'language' | 'english'>)
 
 /** Beside the camera, which goes on. What hangs there already stays. */
 const withUnder = (under: Line | Says) => (was: Now): Now => (was.is === 'signing' && !was.under ? { ...was, under } : was)
+// Closing the camera promotes what's underneath it. Drop the unsolicited
+// suggestion in either position, leaving requested work in place.
+function withoutSuggestion(was: Now): Now {
+  if ('automatic' in was && was.automatic) return { is: 'away' }
+  if ('under' in was && was.under && 'automatic' in was.under && was.under.automatic) return { ...was, under: undefined }
+  return was
+}
 const toOf = ({ body }: Made['note']) => (body as Body<'note'>).to ?? ''
 const lookAt = (how: LooksHow, target?: string) => mac.ask('look', how, target).catch((): Unseen => ({ unseen: 'nothing' }))
 
 export function useOver() {
   const client = useQueryClient(), save = useSave(), { things } = useKind('note')
-  const [now, setNow] = useState<Now>({ is: 'away' })
+  const { quiet } = useAudience()
+  const [currentView, setNow] = useState<Now>({ is: 'away' })
+  const now = quiet ? withoutSuggestion(currentView) : currentView
+  if (now !== currentView) setNow(now)
   const [top, setTop] = useState(LAPTOP)
   /** Goes up with everything new on the shape. An answer that comes late looks here first. */
   const round = useRef(0)
@@ -532,26 +543,36 @@ export function useOver() {
     line(IN_SHORT[got.code] ?? 'That didn’t work', { acts: FAULTS[got.code].again || got.code === 'not-written' ? [{ says: 'Try again', does: () => void offer({ asked, words, target }) }] : [], stays: 'long' })
   }
 
+  const removeOffer = useEffectEvent(() => {
+    if (looksItself.current) stopsLooking()
+    mayAsk.current = before.current = undefined
+  })
+  useEffect(() => { if (quiet) removeOffer() }, [quiet])
   /** Nobody asked for it. So whatever goes wrong, and when nothing waits for them there, it says nothing. */
   const byItself = async () => {
-    const mine = round.current, isStill = () => mine === round.current && handsIn.current !== mine
+    const audience = audienceNow()
+    if (audience.quiet) return
+    const mine = round.current, isStill = () => audience === audienceNow() && mine === round.current && handsIn.current !== mine
     // Said now, and not when the page is drawn: it only looks for somebody who's here.
     const [{ when, offers }, isAllowed] = await Promise.all([mac.ask('sees'), mac.ask('types')])
     if (when !== 'always' || !isAllowed || offers === false || !isStill()) return
     if (offers === undefined) {
       if (!cameraNow().yes || !ASKED_TIMES.some((time) => toldOnce(`${OFFERS}${time}`))) return
       mayAsk.current = { is: 'line', says: 'Shall I offer answers when there’s a message in front of you?', acts: [{ says: 'Yes', does: () => mayOffer(true) }, { says: 'No', does: () => mayOffer(false) }], next, stays: 'long' }
+      mayAsk.current.automatic = true
       return setNow(withUnder(mayAsk.current))
     }
     looksItself.current = true
     const seen = await mac.ask('look', 'itself').catch(() => CLOSED)
-    if ('unseen' in seen || !('pieces' in seen) || mine !== round.current) { looksItself.current = false; return }
+    if ('unseen' in seen || !('pieces' in seen) || !isStill()) { looksItself.current = false; return }
     const saw = JSON.stringify([app.current, seen.title, seen.pieces.map(({ words, now: its }) => [words, its])]), isHere = whileHere(), got = before.current?.saw === saw ? before.current.got : await answersTo(client, { sees: seen, app: app.current, byItself: true }).catch(() => undefined)
     // Whoever is here by now may be somebody else.
-    if (!isHere()) return
+    if (!isHere() || audience !== audienceNow()) return
     if (got) before.current = { saw, got }
     if (mine === round.current && looksItself.current) stopsLooking()
-    if (got && got.is !== 'nothing' && isStill()) setNow(withUnder({ is: 'says', what: hangOffers(got, { sees: seen, app: app.current }, undefined, true), asks: WHICH }))
+    if (got && got.is !== 'nothing' && isStill()) {
+      setNow(withUnder({ is: 'says', automatic: true, what: hangOffers(got, { sees: seen, app: app.current }, undefined, true), asks: WHICH }))
+    }
   }
   const mayOffer = (offers: boolean) => {
     mayAsk.current = undefined

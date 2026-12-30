@@ -202,6 +202,22 @@ body { user-select: none; }
 .mac-camera .watch-panel[data-size=small] .mirror > * { height: 100%; object-fit: cover; }
 .mac-camera .watch-panel[data-size=small] .hand-movement { left: auto; right: 11px; top: 5px; width: 34px; height: 24px; }
 .lid-in:has(.mac-camera) > .card .answer { max-height: 170px; }
+
+/* Leave the physical camera housing free. The trace stays beneath it even
+   on Macs with a notch, with Stop and Type (or More) at either end. */
+.lid:has(.preview-hidden) { border-radius: 0 0 13px 13px; --black: #000; --marker: #d5f53b; background: var(--black); box-shadow: none; }
+.lid-in:has(.preview-hidden) { padding-top: max(0px, calc(var(--top) - 12px)); }
+.signs:has(.preview-hidden) { width: max(196px, var(--housing)); margin-inline: auto; }
+.signs:has(.preview-hidden :is(.watch, .under)), .signs:has(.preview-hidden ~ .watch) { width: 320px; }
+.signs .preview-hidden { min-height: 44px; }
+.signs .preview-hidden .hand-movement { padding-block: 9px; }
+.signs:has(.preview-hidden) .over { top: 0; width: 44px; height: 44px; color: var(--dim); background: none; }
+.signs:has(.preview-hidden) .over.stop { right: 0; }
+.signs:has(.preview-hidden) .over.type { left: 0; }
+.signs:has(.preview-hidden) .over.round { display: none; }
+@media (hover: hover) {
+  .signs:has(.preview-hidden):not(:hover,:focus-within) .over { opacity: 0; }
+}
 .mac-copied { max-width: 436px; padding: 8px 18px 17px; color: white; }
 .mac-copied p {
   max-height: 5.8em; overflow-y: auto; font: 400 25px/1.16 var(--yours), serif;

@@ -7,6 +7,7 @@ import { asFault } from '@kakite/core/faults'
 import { agreedToSign, toDoIn } from '@kakite/core/talk/kept'
 import { keepAgain, keepIt, lookedAt, putAfter, throwAway, useAfters, whatWeAgreed } from '@kakite/ui/kept-talks'
 import { shortly } from '@kakite/ui/frame/kept'
+import { useAudience } from '@kakite/ui/audience'
 import { notEvery, NOTHING_AGREED } from '@kakite/ui/places/kept-talk'
 import { useNote } from '@kakite/ui/frame/note'
 import { inTheWay, Loud, useSigner } from '@kakite/ui/frame/in-the-way'
@@ -43,6 +44,8 @@ const LAST_SAID = 3
 export function InCall({ call, waits, isInKakite, open }: { call: Calls; /** How much waits for their yes. */ waits: number; /** Kakite's own window is in front, so their hands are for Kakite. */ isInKakite: boolean; open: (path: string) => void }) {
   const { now, talkNow } = call, { keeps } = useWays(), isDeaf = Boolean(now?.isAsked || talkNow?.deaf || talkNow?.phase === 'opening'), [opened, setOpened] = useState<Opened>(), shut = () => setOpened(undefined), [waited] = useState(waits), types = opened === 'type' || opened === 'names' || typeof opened === 'object'
   useKeyboard(types)
+  const audience = useAudience()
+  const [review, setReview] = useState<{ id: Yours['id']; audience: typeof audience }>()
   if (!now) return null
   const { talk, call: { name } } = now
   if (now.isPuttingIn) return <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line">One moment. The sound comes right back.</span></p>
@@ -77,7 +80,10 @@ export function InCall({ call, waits, isInKakite, open }: { call: Calls; /** How
   const late = lateIn(talkNow), more = <button type="button" className="over type" aria-label="More" title="More" data-news={waits > waited ? '' : undefined} onClick={() => setOpened('more')}><Ellipsis size={21} aria-hidden /></button>
   return (
     <>
-      {now.asks ? asks : late ? <OneLine key={late.id} is="line" says={`They can hear you now. Shall I still say “${shortly(late.words)}”?`} acts={[{ says: 'Say it', does: () => call.late(late.id, true) }, { says: 'No', does: () => call.late(late.id, false) }]} stays="waits" next={() => call.late(late.id, false)} /> : <Hinders call={call} talk={talk} now={talkNow} pick={() => setOpened('language')} />}
+      {now.asks ? asks : late ? audience.sharing && (review?.id !== late.id || review.audience !== audience)
+        ? <OneLine key={late.id} is="line" says="They can hear you now. A message is waiting." acts={[{ says: 'Show message', does: () => setReview({ id: late.id, audience }) }, { says: 'No', does: () => call.late(late.id, false) }]} stays="waits" next={() => call.late(late.id, false)} />
+        : <OneLine key={late.id} is="line" says={`They can hear you now. Shall I still say “${shortly(late.words)}”?`} acts={[{ says: 'Say it', does: () => call.late(late.id, true) }, { says: 'No', does: () => call.late(late.id, false) }]} stays="waits" next={() => call.late(late.id, false)} />
+        : <Hinders call={call} talk={talk} now={talkNow} pick={() => setOpened('language')} />}
       {now.speaks && isInKakite && <p className="call-rest"><span>What you sign here is for me. Click your call to talk to them</span><i aria-hidden /><span>{more}</span></p>}
       {now.speaks && !isInKakite
         ? <div className="signs"><TalkCamera talk={talk} type={() => setOpened('type')} says={{ signing: talkNow.lines.at(-1)?.by === 'them' ? 'They’re waiting for you' : 'Watching you sign', waiting: <Waiting talk={talk} now={talkNow} call={now.call} isDeaf={isDeaf} /> }} />{more}</div>

@@ -1,4 +1,5 @@
 // Timers. They're the same on every device, and at the end the whole screen lights up, because a sound is no use here.
+import { useAudience } from '../data/audience.ts'
 import { asFault } from '@kakite/core/faults'
 import { nextOf } from '@kakite/core/things'
 import { isRinging, leftOf } from '@kakite/core/timers'
@@ -71,12 +72,13 @@ export function Rings({ shows }: { shows?: (is: boolean) => void }) {
   return first ? <Ring key={first.id} timer={first} /> : null
 }
 function Ring({ timer }: { timer: Of<'timer'> }) {
-  const { stop, more } = useTimer(timer), name = nameOf(timer), first = useRef<HTMLButtonElement>(null)
+  const { quiet } = useAudience()
+  const { stop, more } = useTimer(timer), name = quiet ? 'Timer' : nameOf(timer), first = useRef<HTMLButtonElement>(null)
   useEffect(() => first.current?.focus(), [])
   // The phone can lie face down. So it goes on buzzing until they stop it.
   useEffect(() => { buzz(); const again = setInterval(buzz, BUZZES_MS); return () => { clearInterval(again); buzz([0]) } }, [])
   return (
-    <div className="rings" role="alertdialog" aria-modal="true" aria-label={`${name}: time’s up`}>
+    <div className="rings" data-compact={quiet ? '' : undefined} role="alertdialog" aria-modal="true" aria-label={`${name}: time’s up`}>
       <h1>{name === 'Timer' ? 'Time’s up' : name}</h1>
       <div className="gap"><button type="button" ref={first} className="btn" onClick={stop}>Stop</button><button type="button" className="btn plain" onClick={more}>5 more minutes</button></div>
     </div>

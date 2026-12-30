@@ -3,6 +3,7 @@ import { whatChanged } from '@kakite/core/changed'
 import { baseOf, languageName } from '@kakite/core/languages'
 import { whereIs } from '@kakite/core/places'
 import { Beside } from '@kakite/ui/frame/beside'
+import { useAudience } from '@kakite/ui/audience'
 import { EnterContext } from '@kakite/ui/frame/enter'
 import { waitsForYes } from '@kakite/ui/frame/job'
 import { Hears } from '@kakite/ui/frame/hears'
@@ -53,24 +54,25 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     if (place === 'home' && cards.some((card) => card.id === id)) hang(<div className="reply hangs"><button type="button" className="away" aria-label="Close" onClick={() => away()}><X size={19} aria-hidden /></button><Opened key={path} id={id!} isAlone={only !== undefined} /></div>)
     else open(path)
   }
+  const { quiet } = useAudience()
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
   const drawn = onGlass === 'drawing' ? clearGlass : undefined
   // Under an answer about it, it's clear already.
   const last = now.is === 'signing' || now.is === 'typing' ? now.under : undefined, isClear = last?.is === 'answer' && last.of === about?.words
-  const what = onGlass === 'round' ? <About drop={clearGlass}>About what you drew round</About> : about && !isClear && <AboutWords {...about} drop={notAbout} />
+  const what = onGlass === 'round' ? <About drop={clearGlass}>About what you drew round</About> : about && !isClear && (quiet ? <About drop={notAbout}>About your selection</About> : <AboutWords {...about} drop={notAbout} />)
   useKeepUpToDate()
   useDoesHere()
   // In a call other people may be looking at this screen too, so nothing comes up on it by itself.
   const isSigned = Boolean(signs.shown), call = useCall({ setTop, isSigned }), [callStands, setCallStands] = useState(false), isInCall = Boolean(call.now && !call.now.isOver)
-  const isAfter = Boolean(useAfterCall()) && !call.isShown, play = usePlays({ isFree: isAway && !call.isShown && !isAfter && !isSigned, isInCall, isSigned, isSigning: Boolean(camera) })
+  const isAfter = Boolean(useAfterCall()) && !quiet && !call.isShown, play = usePlays({ isFree: isAway && !call.isShown && !isAfter && !isSigned, isInCall, isSigned, isSigning: Boolean(camera) })
   const stands = isSigned ? 'mine' : callStands ? 'call' : undefined, stood = useRef<typeof stands>(undefined), stand = useEffectEvent((is: typeof stands) => { if (is === stood.current) return; stood.current = is; void mac.ask('stand', Boolean(is), is === 'call').then(setTop) })
   useEffect(() => stand(stands), [stands])
-  const isPlay = play.isShown && !call.isShown && !isAfter, calls = isAway && (call.isShown || isAfter || isPlay), [isInKakite, setIsInKakite] = useState(false)
+  const isPlay = play.isShown && (!quiet || !play.now || play.now.requested) && !call.isShown && !isAfter, calls = isAway && (call.isShown || isAfter || isPlay), [isInKakite, setIsInKakite] = useState(false)
   useEffect(() => mac.hear('inKakite', setIsInKakite), [])
   useEffect(() => void mac.ask('calling', calls).then((at) => { if (at) setTop(at) }), [calls, setTop])
   // A timer that ended, or a sound at home: either of them has the whole screen.
   const [rings, setRings] = useState(false), [isHeard, setIsHeard] = useState(false), isLit = rings || isHeard
-  useEffect(() => void mac.ask('ring', isLit), [isLit])
+  useEffect(() => void mac.ask('ring', isLit && !quiet), [isLit, quiet])
   const sharing = Boolean(signs.shown?.link?.address)
   const suspendDesk = useEffectEvent(closeCamera)
   useEffect(() => { if (camera && (sharing || call.now?.talk)) suspendDesk() }, [camera, sharing, call.now?.talk])
@@ -95,14 +97,14 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       {now.is === 'answer' && <><Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} /><div className="to-type"><button type="button" onClick={() => type(now)}>Ask me more</button></div></>}
       {now.is === 'says' && <Hung what={<>{now.what}{now.more}</>} job={job} away={away}><div className="to-type"><button type="button" onClick={() => type(now)}>{job?.stands === 'asking' ? 'Type an answer' : 'Type something about it'}</button></div></Hung>}
       {now.is === 'changes' && <Changes old={now.made.old ?? ''} words={now.made.note.words} keep={next} undo={() => mineBack(now.made, now.asked)} answer={now.about && (() => answerInstead(now.made, now.asked, now.about!))} before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined} />}
-      {now.is === 'writing' && <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line lit">{now.words}</span>{now.looksAt && <span className="looks"><Eye size={18} aria-hidden />Looking at {now.looksAt}</span>}</p>}
+      {now.is === 'writing' && <p className="strip" role="status"><span className="spinner" aria-hidden /><span className="line lit">{quiet ? 'Writing' : now.words}</span>{now.looksAt && <span className="looks"><Eye size={18} aria-hidden />Looking at {now.looksAt}</span>}</p>}
       {now.is === 'line' && <OneLine key={now.says} {...now} />}
       {now.is === 'waits' && (desk && now.copied && now.why === 'nowhere' ?
         <div className="mac-copied" role="status">
-          <p dir="auto">{now.words}</p>
+          {!quiet && <p dir="auto">{now.words}</p>}
           <span><Copied size={17} aria-hidden />Copied</span>
         </div>
-        : <Waits copied={now.copied} words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : () => putWaiting()} toOpen={toOpen} away={() => away()} />)}
+        : <Waits key={quiet ? now.words : undefined} copied={now.copied} words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : () => putWaiting()} toOpen={toOpen} away={() => away()} />)}
       {now.is === 'letMe' && <LetMe {...now.asks} isToSee={Boolean(now.goOn)} away={() => away()} />}
       {now.is === 'typing' && (
         <>
@@ -117,7 +119,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     <Rings shows={setRings} />
     <Hears shows={setIsHeard} isSeen={isInCall} isLoud={isInCall || Boolean(play.now)} />
     {call.now?.talk && <CallSigner key={call.now.call.id} talkNow={call.talkNow} beside={() => mac.ask('besideCall')} close={() => call.stop('stopped')} isHidden={isSigned} stands={setCallStands} />}
-    {play.now && !isInCall && <PlaySigner key={play.now.app.id} play={play} isHidden={isSigned} stands={setCallStands} />}
+    {play.now && !isInCall && (!quiet || play.now.requested) && <PlaySigner key={play.now.app.id} play={play} isHidden={isSigned} stands={setCallStands} />}
     {!sharing && signer}
     </EnterContext></SignsContext></ShapeContext></MovingContext>
   )
@@ -145,6 +147,14 @@ const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.',
 
 function Waits({ copied, words, why, put, toOpen, away }: { copied: boolean | undefined; words: string; why: Why; put: (() => void) | undefined; /** There's no box for it yet. */ toOpen: { isReply: boolean; open: () => void } | undefined; away: () => void }) {
   const hold = usePasses(WAITS_MS, away)
+  const { quiet } = useAudience(), [show, setShow] = useState(false)
+  if (quiet && !show) return <div className="card" role="status" {...hold}>
+    <p className="fine">{copied && 'Copied. '}{WHERE_TO[why]}</p>
+    <div className="gap">
+      <button type="button" className="dark white" onClick={() => setShow(true)}>Show words</button>
+      <button type="button" className="shuts" aria-label="Close" onClick={away}><X size={19} aria-hidden /></button>
+    </div>
+  </div>
   return (
     <div className="card" role="status" {...hold}>
       <p className="fine">{copied && 'Copied. '}{WHERE_TO[why]}</p>
