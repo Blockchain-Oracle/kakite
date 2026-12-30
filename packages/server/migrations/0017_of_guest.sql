@@ -1,0 +1,1 @@
+ALTER TABLE "used" ADD COLUMN "of_guest" boolean DEFAULT false NOT NULL;

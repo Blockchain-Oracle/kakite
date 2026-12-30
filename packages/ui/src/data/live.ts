@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ask } from './ask.ts'
 import { hearTabs } from './device.ts'
+import { lookAtWishes } from './wishes.ts'
 import { lookAtFilms, readAllKept, useFilms } from './films.ts'
 import { atDoor } from './link-talk.ts'
 import { askAgain, useMe } from './me.ts'
@@ -40,7 +41,7 @@ export function useKeepUpToDate() {
   const some = useWaiting().some((one) => !one.stuck)
   const films = useFilms().some((one) => one.words === undefined && !one.stuck)
 
-  useEffect(() => hearTabs((news) => { if (news === 'person') void askAgain(client).catch(() => {}); void lookAtWaiting(client); void lookAtFilms(client); void lookAgain(client) }), [client])
+  useEffect(() => hearTabs((news) => { if (news === 'person') void askAgain(client).catch(() => {}); void lookAtWaiting(client); void lookAtFilms(client); void lookAtWishes(client); void lookAgain(client) }), [client])
 
   useEffect(() => {
     if (!some) return

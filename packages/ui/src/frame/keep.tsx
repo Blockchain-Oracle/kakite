@@ -1,4 +1,5 @@
 // What you signed or typed is kept at once, and then becomes the English you meant. The same in every place.
+import { newJob } from '@kakite/core/jobs'
 import { asksForAnswers, asksForVoice, whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
 import { inDanger } from '@kakite/core/danger'
@@ -13,14 +14,15 @@ import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { thingsNow, useSave } from '../data/things.ts'
+import { thingsNow, useSave, ownerOf } from '../data/things.ts'
+import { wish, wishOver } from '../data/wishes.ts'
 import { Reply } from '../parts/reply.tsx'
 import { useEnter } from './enter.tsx'
 import { useWhere } from './where.tsx'
 import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
 import { giveOut, type Gave } from '../data/give-out.ts'
 import { isWithGuests } from '../data/link-talk.ts'
-import { nameNow, personNow } from '../data/me.ts'
+import { nameNow, personNow, whileHere } from '../data/me.ts'
 import { isPhone } from '../data/phone.ts'
 import { lesson } from '../data/phrases.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
@@ -206,7 +208,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     if (isTalking()) lesson.set(its); else go(addressOf('talk', 'show', its))
   }
 
-  const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false, recover, example = false } = {}) => {
+  const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false, recover, example = false, as = newJob() } = {}) => {
     // A pressed, read-only example is already a complete request. Never run
     // the writer, a matching shortcut or a retry without the account stamp.
     if (typeof example === 'object') {
@@ -230,7 +232,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
     if (danger) {
       speaks()
-      say(<InDanger key={turn.current} danger={danger} isPhone={isPhone()} notIt={() => void keep(words, { signed, typed, isSafe: true })} done={() => say(null)} />)
+      say(<InDanger key={turn.current} danger={danger} isPhone={isPhone()} notIt={() => void keep(words, { signed, typed, isSafe: true, as })} done={() => say(null)} />)
       if (isPhone()) openPhone(danger)
       return
     }
@@ -260,10 +262,11 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     show(<Reply small={there ? 'Looking at it' : typed ? 'Keeping it' : 'Writing it'}>{words}</Reply>)
     const note = newNote(words)
     // Both at once, so nobody waits twice. What you typed is yours to the letter: it's only written out when you ask for that.
+    const stillHere = whileHere()
     const saving = save(note), begins = (first: Promise<unknown>) => make({
       client, save, note, signed: note.words, how: { ...(typed && { tidy: 'nothing' as const }), ...(wants && { wants }), ...(!wants && !there && job.doing), ...there?.how,
         ...(selected && { selected: { words: selected.words, canChange: false }, ...(before?.of === selected.words && before.at === about.here && { answered: { asked: before.asked, said: before.said } }) }),
-      }, first, isWanted, card, begin: job.begin,
+      }, first, isWanted, card, begin: job.begin, as,
       ...(wants !== 'words' && { look: async () => there?.sees ?? { unseen: 'picture' as const } }), isAboutScreen: Boolean(there),
     })
     const changeCard = async (to: string) => {
@@ -300,19 +303,22 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     } catch (error) {
       const fault = asFault(error), close = () => { stop(); say(null) }
       /** It's with us now. Only what couldn't be done before is done, and it's the same note, so nothing is there twice. */
-      const goOn = () => void making.then((first) => {
+      const goOn = () => { void wishOver(client, note.id); void making.then((first) => {
         if (!isWanted()) return
         if (!first.why) return kept(personNow(client))
         setIsWriting(true)
         const again = begins(Promise.resolve())
         void again.then(settled)
         kept(personNow(client), again)
-      })
+      }) }, leave = () => { void wishOver(client, note.id); close() }
       // A text they saved is on this device. That works without internet too.
       if (fault.code !== 'sign-in-first' && (await making).written?.is === 'saved') return kept()
+      if (!active.current || !stillHere()) return
       recover?.()
+      // What was selected or shown to it is only here for as long as this page is.
+      if (fault.code !== 'sign-in-first' && !there && !selected && !wants) void wish(client, { id: note.id, as, words: note.words, at: note.madeAt, ...(typed && { typed }), owner: ownerOf(personNow(client)) })
       if (turn.current !== mine || !isWanted()) return
-      show(there && fault.code !== 'sign-in-first' ? <Seen made={{ note, why: fault.code }} asked={words} keep={keep} done={() => say(null)} /> : fault.code === 'sign-in-first' ? <Reply small={words}><Own>{fault.says}</Own></Reply> : <UntilSent note={note} why={fault.code} goOn={goOn} late={() => show(<SentLate note={note} goOn={goOn} done={close} />)} done={close} />)
+      show(there && fault.code !== 'sign-in-first' ? <Seen made={{ note, why: fault.code }} asked={words} keep={keep} done={() => say(null)} /> : fault.code === 'sign-in-first' ? <Reply small={words}><Own>{fault.says}</Own></Reply> : <UntilSent note={note} why={fault.code} goOn={goOn} late={() => show(<SentLate note={note} goOn={goOn} done={leave} />)} done={leave} />)
       if (fault.code === 'sign-in-first') enter()
     }
   }

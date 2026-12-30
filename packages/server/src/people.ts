@@ -4,7 +4,7 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { anonymous, emailOTP } from 'better-auth/plugins'
-import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
@@ -120,7 +120,12 @@ export async function whoIs(auth: Auth, headers: Headers): Promise<Who | undefin
   return { id: user.id, guest: Boolean(user.isAnonymous), email: user.isAnonymous ? '' : user.email, name: user.isAnonymous ? '' : user.name, session: session.id }
 }
 
-export const runsKakite = (who: Who | undefined) => Boolean(who && !who.guest && env.runners.includes(who.email.toLowerCase()))
+const isRunner = (email: string | null) => Boolean(email && env.runners.includes(email.toLowerCase()))
+/** By any address that opens their account. When two of theirs became one, the one that ended may have been the one that runs Kakite. */
+export async function runsKakite(who: Who | undefined) {
+  if (!who || who.guest || !env.runners.length) return false
+  return isRunner(who.email) || (await db().select({ email: joined.email }).from(joined).where(eq(joined.now, who.id))).some(({ email }) => isRunner(email))
+}
 
 export type Device = { id: string; what: string; lastSeen: string; here: boolean }
 
@@ -172,11 +177,14 @@ export async function deleteEverything(person: string) {
   })
 }
 
-/** The numbers this account had before. A device may still have something waiting under one of them. */
-export const numbersBefore = async (person: string) => (await db().select({ person: joined.person }).from(joined).where(and(eq(joined.now, person), isNotNull(joined.email)))).map((one) => one.person)
+/** The numbers this account had before, also the ones they had as a guest. A device may still have something waiting under one of them, and by them it knows that they're the same person. */
+export const numbersBefore = async (person: string) => (await db().select({ person: joined.person }).from(joined).where(eq(joined.now, person))).map((one) => one.person)
 
 /** Signing out somewhere else isn't this: then what's waiting on a device still waits for them. */
-export async function wasDeleted(person: string) {
-  if (!z.uuid().safeParse(person).success) return false
-  return Boolean((await db().select().from(deleted).where(eq(deleted.person, person))).length)
+export const wasDeleted = async (person: string) => (await deletedOf([person])).length > 0
+/** More people than this never had something waiting on one device. */
+const MOST_ASKED = 50
+export async function deletedOf(all: string[]) {
+  const asked = all.filter((one) => z.uuid().safeParse(one).success).slice(0, MOST_ASKED)
+  return asked.length ? (await db().select({ person: deleted.person }).from(deleted).where(inArray(deleted.person, asked))).map(({ person }) => person) : []
 }

@@ -9,6 +9,6 @@ import './running.css'
 export const metadata: Metadata = { title: 'Running Kakite', robots: { index: false } }
 
 export default async function Page() {
-  if (!runsKakite(await whoIs(auth(), await headers()))) notFound()
+  if (!(await runsKakite(await whoIs(auth(), await headers())))) notFound()
   return <Running />
 }

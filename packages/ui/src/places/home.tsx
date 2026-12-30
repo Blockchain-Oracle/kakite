@@ -7,8 +7,10 @@ import { isOver } from '@kakite/core/cards'
 import { useShared } from '../data/links.ts'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
+import { useWishes } from '../data/wishes.ts'
 import { CardOpen, CardsOpen } from '../frame/card.tsx'
-import { WaitingFilm } from '../frame/kept-films.tsx'
+import { useShape } from '../frame/shape-context.ts'
+import { WaitingFilm, WaitingWish } from '../frame/kept-films.tsx'
 import { KeepsNew } from '../frame/keeps-new.tsx'
 import { useWaits } from '../frame/needs-you.tsx'
 import { useWhere } from '../frame/where.tsx'
@@ -40,13 +42,15 @@ function All() {
   const { letter } = useDeskDraft()
   const data = useThings(), links = useShared()
   const { things: all, cards, jobs: asked, files, loading, fault, stale, retry, returning } = data
-  const films = useFilms()
+  const { keep } = useShape()
+  const films = useFilms(), wishes = useWishes()
   const notes = all.filter(isKind('note')), drafts = notes.filter(isDraft)
   /** These need them. The others go on by themselves, and what waits for a yes is there as its card. */
   const asking = [...asked.filter(({ stands }) => stands === 'asking'), ...asked.filter(({ stands }) => stands === 'stuck')], going = asked.filter((job) => job.stands === 'going' || goesOnLater(job))
   /** Things of one job are one line here. */
   const groups = [...Map.groupBy(cards.filter((card) => !isOver(card)), ({ id, group }) => group ?? id).values()]
-  const lately = savedEntries({ data, links }).filter(entry => entry.recent && entry.id !== onPaper).slice(0, LATELY)
+  const awaiting = new Set(wishes.map(({ id }) => id))
+  const lately = savedEntries({ data, links }).filter(entry => entry.recent && entry.id !== onPaper && !awaiting.has(entry.id)).slice(0, LATELY)
   const { count } = useWaits()
   const [more, expand] = useState(false)
   const waiting = [
@@ -54,6 +58,7 @@ function All() {
     ...drafts.map(thing => <DraftLine key={thing.id} thing={thing} />),
     ...asking.map(job => <JobLine key={job.id} job={job} in="home" />),
     ...films.map(film => <WaitingFilm key={film.id} film={film} />),
+    ...wishes.map(one => <WaitingWish key={one.id} {...one} keep={keep} />),
   ]
   const work = [...going.filter(job => job.id !== onPaper).map(job => <JobLine key={job.id} job={job} in="home" />), ...lately.map(item => <Fragment key={item.id}>{item.line()}</Fragment>)]
   const room = LATELY - Number(Boolean(count))

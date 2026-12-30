@@ -28,7 +28,7 @@ import { db } from './db/index.ts'
 import { cards, jobs, people, things } from './db/schema.ts'
 import { dropFiles, filesOf, keepFiles, newFile, type ToKeep } from './files.ts'
 import { answerIn, citedIn, detailsOf, forBrain, HOW, linkIn, momentThere, nowThere, ownIn, plainName, readersOf, realIn, type Codes } from './job-words.ts'
-import { answer, ENDS, endsAs, FREE, inTurn, IS_BACK, isCall, LATER, lookedAt, NOT_AN_ORDER, notDone, onlySeen, openCalls, saidMore, stoppedSays, THEY_STOPPED, UNDO_CALL, withoutWords, type Call, type Change, type Row } from './jobs.ts'
+import { answer, ENDS, endsAs, FREE, inTurn, IS_BACK, isCall, LATER, KEPT_FOR_MS, lookedAt, NOT_AN_ORDER, notDone, onlySeen, openCalls, saidMore, startsAnew, stoppedSays, THEY_STOPPED, UNDO_CALL, withoutWords, type Call, type Change, type Row } from './jobs.ts'
 import { leadsOut } from './inside.ts'
 import { isAddress, isFilled, isGiven, isMadeUp, may, namesASite, pagesIn, sorted, whosInIt, type Around, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take, type Asker } from './limits.ts'
@@ -903,7 +903,7 @@ async function wake() {
   for (const { id, owner } of due) await inTurn(owner, async ({ of, write }) => {
     const now = await of(id), later = now.steps.find((step) => step.id.startsWith(LATER))?.says ?? now.asked, did = now.steps.filter(({ looks }) => !looks).map(({ says, stands, link }) => `"${says}" (${stands}${link ? `, ${link}` : ''})`)
     if (now.stands !== 'waits' || !now.wakesAt || now.wakesAt > new Date()) return
-    await write(id, { stands: 'going', wakesAt: null, steps: now.steps.filter((step) => !step.id.startsWith(LATER)), shows: {}, forgotten: false, rounds: 0, tookMs: 0, ...FREE, heard: [...now.heard, { role: 'developer', content: `It's ${nowThere(new Date(), now.from.zone)} there now, the time you set. You said you would: "${later}".${did.length ? ` Done so far: ${did.join('; ')}.` : ''} They haven't said anything since, and may not be looking. Go on with it now.` }] })
+    await write(id, { stands: 'going', wakesAt: null, steps: now.steps.filter((step) => !step.id.startsWith(LATER)), shows: {}, forgotten: false, ...(now.forgotten && { from: startsAnew(now) }), rounds: 0, tookMs: 0, ...FREE, heard: [...now.heard, { role: 'developer', content: `It's ${nowThere(new Date(), now.from.zone)} there now, the time you set. You said you would: "${later}".${did.length ? ` Done so far: ${did.join('; ')}.` : ''} They haven't said anything since, and may not be looking. Go on with it now.` }] })
   }).catch(() => {}) // Signed in meanwhile, or gone. The next look finds it.
 }
 
@@ -911,20 +911,20 @@ export async function workDue() {
   if (landing.now) return
   // What waited for a yes goes on once none of its cards waits any more.
   await wake()
-  await db().update(jobs).set({ stands: 'going', forgotten: false, ...FREE }).where(and(eq(jobs.stands, 'waits'), eq(jobs.gone, false), isNull(jobs.wakesAt), sql`not exists (select 1 from ${cards} where ${cards.group} = ${jobs.id} and (${cards.stands} in ('waiting', 'counting', 'sending', 'not-sent') or (${cards.stands} = 'gone' and ${cards.stoodAt} > now() - ${UNDROP_WITHIN_MS / 1_000} * interval '1 second')))`))
+  await db().update(jobs).set({ stands: 'going', forgotten: false, from: sql`case when ${jobs.forgotten} then ${jobs.from} || jsonb_build_object('heardSince', now()) else ${jobs.from} end`, ...FREE }).where(and(eq(jobs.stands, 'waits'), eq(jobs.gone, false), isNull(jobs.wakesAt), sql`not exists (select 1 from ${cards} where ${cards.group} = ${jobs.id} and (${cards.stands} in ('waiting', 'counting', 'sending', 'not-sent') or (${cards.stands} = 'gone' and ${cards.stoodAt} > now() - ${UNDROP_WITHIN_MS / 1_000} * interval '1 second')))`))
   const due = await db().select({ id: jobs.id }).from(jobs).where(and(eq(jobs.stands, 'going'), eq(jobs.gone, false), isFree())).orderBy(asc(jobs.stoodAt)).limit(MOST_AT_ONCE)
   for (const { id } of due) if (!going.has(id)) going.set(id, workOn(id).catch(writeDown).finally(() => going.delete(id)))
 }
 
-const PRIVATE_FOR = '1 day', MOST_FORGOTTEN = 200
+const MOST_FORGOTTEN = 200, longAgo = sql`now() - ${KEPT_FOR_MS} * interval '1 millisecond'`
 /** What it asked them on the way is only a step until then. */
 const stays = ({ id }: Step) => !id.startsWith(ASKED)
 /**
- * What it read for a job goes away after a day, also when it still waits for them. What was done stays, until they delete it.
+ * What it read for a job goes away a day after it began to read, also when it still waits for them, and also when they've said something to it since. What was done stays, until they delete it, and can be put back for a day after it was.
  * It keeps what they can see anyway: what they asked, and what it said or asked last. So it can still go on from there.
  */
 export async function forgetWhatWasRead() {
-  const isOld = and(ne(jobs.stands, 'going'), eq(jobs.gone, false), eq(jobs.forgotten, false), sql`${jobs.stoodAt} < now() - ${PRIVATE_FOR}::interval`)
+  const isOld = and(ne(jobs.stands, 'going'), eq(jobs.gone, false), eq(jobs.forgotten, false), or(sql`${jobs.stoodAt} < ${longAgo}`, sql`coalesce((${jobs.from} ->> 'heardSince')::timestamptz, ${jobs.madeAt}) < ${longAgo}`))
   for (;;) {
     const old = await db().select({ id: jobs.id, owner: jobs.owner }).from(jobs).where(isOld).limit(MOST_FORGOTTEN)
     let forgotten = 0
@@ -933,6 +933,7 @@ export async function forgetWhatWasRead() {
       const [row] = await tx.select().from(jobs).where(and(eq(jobs.id, id), isOld))
       if (!row) return
       const { question, ...shows } = row.shows, change = onlySeen(row), from = change.from ?? row.from
+      if (Date.now() - row.stoodAt.getTime() < KEPT_FOR_MS) return void (await write(id, change))
       await write(id, {
         ...change, forgotten: true, undoes: {}, shows: { ...shows, ...(question && { question: { ...question, more: undefined } }) },
         steps: row.steps.filter(stays).map(({ canUndo: _, warns: __, ...step }) => step), from: { ...from, ...(from.began && { began: { ...from.began, steps: row.steps.slice(0, from.began.steps).filter(stays).length } }) },

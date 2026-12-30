@@ -66,7 +66,7 @@ export function Kept(props: Props) {
   return (
     <>
       {!made && <Reply small={typed ? 'Kept' : 'Writing it'} done={done}><span className="fixes still">{note.words}</span></Reply>}
-      {made && (made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.note.kind === 'phrase' ? <KeptPhrase made={made} signed={note.words} done={done} /> : made.notBegun ? <NotBegun why={made.why!} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
+      {made && (made.note.kind === 'timer' ? <Started timer={made.note} signed={note.words} gone={made.gone} done={done} /> : made.note.kind === 'phrase' ? <KeptPhrase made={made} signed={note.words} done={done} /> : made.notBegun ? <NotBegun why={made.why!} as={made.notBegun} note={note} typed={typed} keep={keep} done={done} /> : made.ofCard ? <OfCard made={made} note={note} changeCard={props.changeCard} done={done} /> : isAbout ? <Seen made={made} asked={note.words} keep={keep} done={done} /> : is === 'saved' ? <Saved made={made} note={note} done={done} /> : is === 'save' || is === 'teach' ? <Learned made={made} signed={note.words} done={done} /> : <Words {...props} made={made} />)}
       {after}
     </>
   )
@@ -224,8 +224,8 @@ export function KeptPhrase({ made: { note, was, gone }, signed, done }: { made: 
 }
 
 /** It couldn't be begun. Their words are kept, so nothing has to be signed twice. */
-function NotBegun({ why, note, typed, keep, done }: Pick<Props, 'note' | 'typed' | 'keep' | 'done'> & { why: NonNullable<Made['why']> }) {
-  const save = useSave(), again = () => { void save(nextOf(note, { gone: true, words: '' })).catch(() => {}); void keep(note.words, { typed }) }
+function NotBegun({ why, as, note, typed, keep, done }: Pick<Props, 'note' | 'typed' | 'keep' | 'done'> & { why: NonNullable<Made['why']>; as: string }) {
+  const save = useSave(), again = () => { void save(nextOf(note, { gone: true, words: '' })).catch(() => {}); void keep(note.words, { typed, as }) }
   return <Reply small={note.words} done={done} more={<><p className="fine">I kept your words.</p>{FAULTS[why].again && <div className="gap"><button type="button" className="dark white" onClick={again}>Try again</button></div>}</>}><Own>{FAULTS[why].says}</Own></Reply>
 }
 

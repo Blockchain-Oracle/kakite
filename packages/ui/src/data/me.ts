@@ -7,12 +7,13 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { useSyncExternalStore } from 'react'
 import { ask, needsInternet } from './ask.ts'
 import { COPY, forget, tellTabs } from './device.ts'
-import { forgetFilms, passFilmsOn } from './films.ts'
+import { filmsHere, heldFilms } from './films.ts'
 import { theLast } from './last.ts'
 import { forgetComputer } from './phone.ts'
 import { forgetCamera } from './signing.ts'
-import { drafts, forgetDrafts } from './talk-drafts.ts'
-import { passedOn, waiting, whoNow } from './waiting.ts'
+import { drafts } from './talk-drafts.ts'
+import { isFor, isOnly, passedOn, waiting, type Held } from './waiting.ts'
+import { heldWishes } from './wishes.ts'
 
 /** Goes up each time somebody leaves this device and takes their things along. */
 let left = 0
@@ -28,30 +29,37 @@ export const useLeft = () => useSyncExternalStore(whenLeft, () => left, () => 0)
 export const ME = ['me']
 export const THINGS = ['things']
 
+/** Everything that lies on this device and nowhere else. A new kind of it belongs here, or it stays behind when they leave. */
+const held = (client: QueryClient): Held[] => [waiting, drafts, heldWishes(client), heldFilms(client)]
+const waitFor = async (client: QueryClient) => [...new Set((await Promise.all(held(client).map((its) => its.owners()))).flat().filter((one) => one !== undefined))]
+/** What would be gone for good if they signed out now. */
+export async function onlyHere(client: QueryClient) {
+  const its = isFor(personNow(client)?.id)
+  return (await waiting.all()).filter(its).length + (await filmsHere()).filter(its).length + Object.values(await drafts.all()).filter((one) => !one.isSaved && its(one)).length
+}
+
 /**
  * Asks who's here. If it's somebody else than before, what was theirs leaves this page, and the other open tabs hear of it.
- * What wasn't sent yet still waits on this device for them, unless they deleted everything.
+ * What wasn't sent yet still waits on this device for them, unless they deleted everything, from wherever.
  */
 async function askMe(client: QueryClient) {
   const before = client.getQueryData<Me>(ME), was = before?.person?.id
-  const { deleted, before: numbers = [], ...now } = await ask<MeNow>('/api/me', was ? { as: was } : {}), wasTheirs = numbers.filter((one) => whoNow(one) !== now.person?.id)
-  // Another account of theirs is in this one now. It's the same person, so what still waits here for the other one is this one's.
-  if (now.person) for (const one of wasTheirs) await passOn(client, one, now.person.id)
-  if (before && was !== now.person?.id) {
+  const { deleted, over = [], before: numbers = [], ...now } = await ask<MeNow>('/api/me', { ...(was && { as: was }), waits: await waitFor(client) }), here = now.person?.id
+  // They were a guest before, or another account of theirs is in this one now. It's the same person, so what still waits here under that number is this one's.
+  if (here && numbers.length) {
+    for (const one of numbers) passedOn(one, here)
+    for (const one of await waitFor(client)) if (numbers.includes(one)) for (const its of held(client)) await its.passOn(one, here)
+  }
+  // Signed out here long ago, and since then they've deleted everything.
+  for (const one of over) if (one !== was) for (const its of held(client)) await its.forget(isOnly(one))
+  if (before && was !== here) {
     if (was) client.removeQueries({ predicate: ({ queryKey }) => queryKey.includes(was) })
     if (deleted) await forgetOf(client, was)
     // Signed out somewhere else. A guest who signs in is still the same person, and takes everything along. So is somebody whose two accounts are one now.
-    else if (was && !before.person?.guest && !numbers.includes(was)) gone()
+    else if (was && !numbers.includes(was)) takesLeave()
     tellTabs('person')
   }
   return now
-}
-
-async function passOn(client: QueryClient, from: string, to: string) {
-  passedOn(from, to)
-  await waiting.passOn(from, to)
-  await drafts.passOn(from, to)
-  await passFilmsOn(client, from, to)
 }
 
 const who = (client: QueryClient) => ({ queryKey: ME, queryFn: () => askMe(client) })
@@ -128,8 +136,8 @@ export async function signInWith(provider: 'google' | 'apple') {
 }
 
 /** Out of this device, for good. */
-export async function deleteEverything(client: QueryClient, person: string) {
-  await ask('/api/me', { method: 'DELETE', as: person })
+export async function deleteEverything(client: QueryClient, person: string, guestOnly = false) {
+  await ask(guestOnly ? '/api/me?guest=1' : '/api/me', { method: 'DELETE', as: person })
   await forgetHere(client)
 }
 
@@ -149,14 +157,16 @@ export async function forgetHere(client: QueryClient) {
 }
 
 /** Whoever comes next says yes to the camera for themselves. */
-async function forgetOf(client: QueryClient, person: string | undefined) {
+function takesLeave() {
   gone()
   theLast.forget()
   forgetCamera()
   forgetComputer()
+}
+async function forgetOf(client: QueryClient, person: string | undefined) {
+  takesLeave()
   // Straight away: the copy is written a moment late, and the page may be closed before that.
   await forget(COPY)
-  await waiting.forget(person)
-  await forgetDrafts(person)
-  await forgetFilms(client, person)
+  // Somebody else's still waits for them.
+  for (const its of held(client)) await its.forget(isFor(person))
 }

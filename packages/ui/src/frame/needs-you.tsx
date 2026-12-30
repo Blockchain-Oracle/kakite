@@ -6,6 +6,7 @@ import { useHeard } from '../data/home-sounds.ts'
 import { useKnocks } from '../data/link-talk.ts'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
+import { useWishes } from '../data/wishes.ts'
 import { maybe } from './hears.tsx'
 import { useAudience } from '../data/audience.ts'
 
@@ -22,9 +23,9 @@ if (typeof document !== 'undefined') for (const what of ['pointerdown', 'keydown
 
 /** Everything that waits for them, the way Home counts it. Things of one job count as one. */
 export function useWaits() {
-  const { things, cards, jobs, loading } = useThings(), films = useFilms()
+  const { things, cards, jobs, loading } = useThings(), films = useFilms(), wishes = useWishes()
   const asks = [...jobs.filter(({ stands }) => stands === 'asking' || stands === 'stuck').map(({ id }) => id), ...new Set(cards.filter((card) => !isOver(card)).map(({ id, group }) => group ?? id))]
-  return { /** Kakite asks something, or won't go on without a yes. */ asks, count: asks.length + films.length + things.filter(isKind('note')).filter(isDraft).length, loading }
+  return { /** Kakite asks something, or won't go on without a yes. */ asks, count: asks.length + films.length + wishes.length + things.filter(isKind('note')).filter(isDraft).length, loading }
 }
 
 export function NeedsYou({ title }: { title: string }) {

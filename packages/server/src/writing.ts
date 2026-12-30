@@ -11,7 +11,7 @@ import { giveBack, take, type Asker } from './limits.ts'
 import { ask, atMost, sizeOf, tokensOf } from './openai.ts'
 import { known } from './people.ts'
 import { described, Marks, marksOn, quoted, ROOM_TO_DRAW, SEEING, wordsOf } from './seeing.ts'
-import { MOST_KNOWN, ofKinds } from './things.ts'
+import { MOST_KNOWN, ofKinds, oneMore } from './things.ts'
 
 const WRITER = 'gpt-6.2-sol'
 /** For its thinking, and for a greeting and an ending. The letter itself comes on top. */
@@ -20,6 +20,8 @@ const ROOM_TO_THINK = 2_000
 const TOKENS_A_LETTER = 3
 /** When it changed a fact, it's told which, and asked once more. */
 const TRIES = 2
+/** An answer leaves no note, so it's counted here as one of a guest's three. */
+const COUNTS: Written['is'][] = ['answer', 'draw']
 
 const RULES = `You write for a Deaf person who signs to Kakite instead of typing. A computer read their signing, and hands you rough English. Sign language has its own grammar, so this is translating, not correcting. A good interpreter keeps the meaning, the mood and the names, and drops the false starts.
 
@@ -360,7 +362,9 @@ export async function write(who: Asker & { name?: string }, { words, tidy, tone,
     throw new Fault('not-written')
   }
   try {
-    return await attempt(TRIES)
+    const written = await attempt(TRIES)
+    if (who.guest && COUNTS.includes(written.is)) await oneMore(who.id)
+    return written
   } finally {
     // Broken off halfway, nobody says what it cost. So what it could have cost stays counted.
     await giveBack(id, who.id, micros + (signal.aborted && !isAnswered ? oneTry : 0), micros)

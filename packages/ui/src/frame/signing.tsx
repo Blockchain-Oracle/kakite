@@ -9,7 +9,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Keyboard, X } from 'lucide-react'
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
-import { useMe, waysNow } from '../data/me.ts'
+import { personNow, waysNow, whileHere } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
 import { useAudience } from '../data/audience.ts'
@@ -117,7 +117,7 @@ export function UsedUp({ until, type, close }: { until: string | undefined; type
 /** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
 function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
   const client = useQueryClient()
-  const person = useMe().data?.person?.id
+  const [stillHere] = useState(whileHere)
   const { isSigning: isWatching } = use(SignsContext)
   const tell = useNote()
   const [pending, setPending] = useState(0)
@@ -133,7 +133,7 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
       try {
         if (allowed && !await allowed) return
         const words = await said.words
-        if (desk?.discard?.()) return
+        if (!stillHere() || desk?.discard?.()) return
         if (words === '') {
           if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })
           return
@@ -141,7 +141,9 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
         if (words && mounted && deliver?.(words, signedOf(client, { films: async () => [await said.film()] }))) { accepted = words; return }
         // A replaced draft, navigation or closing cannot redirect delayed
         // words to another field. Preserve them for the original owner.
-        await keepSigned(client, words ? [words] : await said.rest(), person)
+        const parts = words ? [words] : await said.rest()
+        if (!stillHere()) return
+        await keepSigned(client, parts, personNow(client)?.id)
         if (mounted) tell({ words: 'Your signing is on Home.' })
       } catch (error) {
         if (mounted) tell(notYet(error))
@@ -188,9 +190,9 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
   useLayoutEffect(() => stopSign, [stopSign])
   const given = useRef(false)
   const leave = useEffectEvent(() => {
-    if (desk?.discard?.() || !isApproved()) turn.discard()
+    if (!stillHere() || desk?.discard?.() || !isApproved()) turn.discard()
     else if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close()
-    else void finishAway(client, turn, person)
+    else void finishAway(client, turn, stillHere).catch(() => {})
   })
   useEffect(() => {
     // A mount immediately abandoned by React never asks for the camera.
@@ -202,13 +204,14 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
 }
 
 /** They went somewhere else before their words came. The words then wait on Home, and are never put into something else. */
-async function finishAway(client: QueryClient, turn: Turn, owner: string | undefined) {
+async function finishAway(client: QueryClient, turn: Turn, stillHere: () => boolean) {
   turn.done()
   if (turn.now.phase === 'reading') await new Promise<void>((settled) => { const stop = turn.listen(() => { if (turn.now.phase !== 'reading') { stop(); settled() } }) })
   const { phase, words } = turn.now
-  if (phase === 'read') await keepSigned(client, [words], owner)
-  if (phase === 'film') await keepSigned(client, await turn.rest(), owner)
-  turn.close()
+  try {
+    const parts = phase === 'read' ? [words] : phase === 'film' ? await turn.rest() : undefined
+    if (parts && stillHere()) await keepSigned(client, parts, personNow(client)?.id)
+  } finally { turn.close() }
 }
 
 const signedOf = (client: QueryClient, turn: Pick<Turn, 'films'>): Signed => {
@@ -439,22 +442,26 @@ const NOT_KEPT: KeptFilm = { id: 'none', at: '', why: 'film-unreadable', stuck: 
 /** The line didn't bring all of it. It's on this device by now, and it's read from there. You can wait, or go on with something else. */
 function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; busy: boolean; given: () => void; got: (words: string) => void; close: () => void; type: () => void; again: () => void }) {
   const client = useQueryClient()
-  const person = useMe().data?.person?.id
   const [id, setId] = useState<string>()
   const { sharing } = useAudience()
   const films = useFilms(), film = id === NOT_KEPT.id ? NOT_KEPT : films.find((one) => one.id === id)
   const keeping = useRef(false)
-  const keep = useEffectEvent(async () => {
+  const accept = useEffectEvent(given)
+  useEffect(() => {
     if (keeping.current) return
     keeping.current = true
-    given()
-    const mine = await turn.rest().then((parts) => keepSigned(client, parts, person)).catch(() => NOT_KEPT.id)
-    setId(mine)
-    // Asked for by name, so an older film that's still waiting for the internet doesn't hold this one up.
-    // What went wrong is written on the film itself, and shown from there.
-    await readKept(client, mine).catch(() => {})
-  })
-  useEffect(() => { void keep() }, [])
+    const stillHere = whileHere()
+    accept()
+    void turn.rest()
+      .then(parts => stillHere() ? keepSigned(client, parts, personNow(client)?.id) : NOT_KEPT.id)
+      .catch(() => NOT_KEPT.id)
+      .then(mine => {
+        if (!stillHere()) return
+        setId(mine)
+        // Read this film first, even if an older one is waiting for the internet.
+        if (mine !== NOT_KEPT.id) void readKept(client, mine).catch(() => {})
+      })
+  }, [client, turn])
 
   const words = film?.words
   const take = useEffectEvent(async (read: string) => { if (id) await dropFilm(client, id); if (read) got(read) })

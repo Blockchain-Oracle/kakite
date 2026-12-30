@@ -8,8 +8,9 @@ import { after, before, test } from 'node:test'
 import { promisify } from 'node:util'
 import { eq, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
+import { whatBroke } from '../src/broke.ts'
 import { db } from '../src/db/index.ts'
-import { cards, connected, deleted, fileBytes, files as made, jobs, people, sessions, shared, sharedFilms, talkLinks, things } from '../src/db/schema.ts'
+import { cards, connected, deleted, fileBytes, files as made, jobs, noted, people, sessions, shared, sharedFilms, talkLinks, things } from '../src/db/schema.ts'
 import { appsOf } from '../src/connected.ts'
 import { cardsOf } from '../src/cards.ts'
 import { filesOf } from '../src/files.ts'
@@ -218,6 +219,22 @@ test('while a new version starts, an older list never takes the place of a newer
   const list = [...files.values()][0]!.toString()
   assert.deepEqual([files.size, list.split('\n').filter((line) => line.startsWith('people ')).length, list.endsWith('all 3\n')], [1, 3, true])
   assert.equal((await db().select().from(deleted)).length >= 3, true)
+})
+test('a night that was missed is told, also when the next one works, and online also when there’s no room for it', { skip }, async () => {
+  files.clear()
+  await makeCopy()
+  await db().update(noted).set({ at: new Date(Date.now() - 40 * HOUR_MS) }).where(eq(noted.name, 'copy'))
+  await copyAtNight()
+  assert.deepEqual((await whatBroke()).map(({ code }) => code), ['copy of the database: none for more than a day'])
+  const { COPY_LOCK, KAKITE_ADDRESS } = process.env
+  delete process.env.COPY_LOCK
+  try {
+    await copyAtNight()
+    assert.equal((await whatBroke()).length, 1)
+    process.env.KAKITE_ADDRESS = 'https://kakite.example'
+    await copyAtNight()
+    assert.equal((await whatBroke()).length, 2)
+  } finally { Object.assign(process.env, { COPY_LOCK }); if (KAKITE_ADDRESS === undefined) delete process.env.KAKITE_ADDRESS; else process.env.KAKITE_ADDRESS = KAKITE_ADDRESS }
 })
 test('a night without a copy is trouble, and it’s tried again', { skip }, async () => {
   await person()

@@ -18,7 +18,7 @@
 .talk-words li[data-draft] > p { color: var(--soft); }
 .talk-words li small { display: block; padding-top: 4px; font-size: 17px; font-weight: 440; line-height: 1.35; color: var(--soft); }
 .talk-words .english { padding-top: 6px; font-size: 24px; font-weight: 540; line-height: 1.3; color: var(--ink); }
-:is(.talk-words, .after) u { text-decoration: underline 3px var(--trouble); text-underline-offset: 0.14em; }
+:is(.talk-words, article.after) u { text-decoration: underline 3px var(--trouble); text-underline-offset: 0.14em; }
 /* Who said it, over their words. */
 /* The same one goes on. */
 .talk-words li[data-on] { margin-top: -10px; }
@@ -135,13 +135,13 @@
 .talk-over .set { max-width: 380px; }
 /* A talk and its words, before it's kept and after. */
 .talk > .after-talk { flex: 1 1 0; min-height: 0; padding: 0 6px 16px; overflow: hidden auto; overscroll-behavior: contain; }
-.after { max-width: 760px; padding: 8px 6px 0; }
-.after h1 { padding-bottom: 6px; font-size: 34px; overflow-wrap: anywhere; text-wrap: balance; }
-.after h1 button { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -10px 0 -10px 4px; border-radius: 14px; vertical-align: middle; color: var(--soft); }
-.after h1 button:hover { background: var(--hover); color: var(--ink); }
-.after > .gap { padding-top: 18px; }
-.after h2.part { padding-inline: 0; }
-.after .talk-missed { margin-top: 18px; }
+article.after { max-width: 760px; padding: 8px 6px 0; }
+article.after h1 { padding-bottom: 6px; font-size: 34px; overflow-wrap: anywhere; text-wrap: balance; }
+article.after h1 button { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -10px 0 -10px 4px; border-radius: 14px; vertical-align: middle; color: var(--soft); }
+article.after h1 button:hover { background: var(--hover); color: var(--ink); }
+article.after > .gap { padding-top: 18px; }
+article.after h2.part { padding-inline: 0; }
+article.after .talk-missed { margin-top: 18px; }
 .naming { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
 .naming input { flex: 1; min-width: 0; font-size: 24px; font-weight: 600; }
 .agreed > p:not(.soft) { font-size: 24px; font-weight: 540; line-height: 1.34; overflow-wrap: anywhere; text-wrap: pretty; }
@@ -173,7 +173,7 @@
 .said-all li[data-lit] :is(.said-by, .said-by i, time, .soft) { color: inherit; }
 .who-face.me { background: var(--black); color: var(--on-black); }
 @media (max-width: 719px) {
-  .after h1 { font-size: 30px; }
+  article.after h1 { font-size: 30px; }
   .agreed > p:not(.soft) { font-size: 22px; }
   .said-all li { gap: 11px; padding-inline: 8px 6px; }
 }

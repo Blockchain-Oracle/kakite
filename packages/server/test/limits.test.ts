@@ -8,6 +8,7 @@ import { itBroke, whatBroke } from '../src/broke.ts'
 import { makePass, readPass } from '../src/live-pass.ts'
 import { hangUpLost } from '../src/signing.ts'
 import { deleteEverything } from '../src/people.ts'
+import { bringTogether } from '../src/things.ts'
 import { person } from './setup.ts'
 
 const HOUR = 3_600
@@ -152,4 +153,14 @@ test('what a guest used stays used when they delete everything', async () => {
   await take(guest, 'thinking', 90)
   await deleteEverything(guest.id)
   await assert.rejects(take(await person({ guest: true }), 'thinking', 20), { code: 'sign-in-first' })
+})
+
+test('what somebody with an account used isn’t a guest’s, also when they delete everything, and what a guest used goes along when they sign in', async () => {
+  await setLimit('thinking-a-day-guests', 100)
+  const kemi = await person(), guest = await person({ guest: true })
+  await take(kemi, 'thinking', 90)
+  await take(guest, 'thinking', 90)
+  await deleteEverything(kemi.id)
+  await bringTogether(guest.id, (await person()).id)
+  await take(await person({ guest: true }), 'thinking', 90)
 })

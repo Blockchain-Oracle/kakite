@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Change, newNote, nextOf } from '@kakite/core/things'
+import { eq } from 'drizzle-orm'
+import { db } from '../src/db/index.ts'
+import { people } from '../src/db/schema.ts'
 import { setLimit, take } from '../src/limits.ts'
 import { bringTogether, thingsOf } from '../src/things.ts'
 import { person } from './setup.ts'
@@ -70,7 +73,9 @@ test('three are free, also when five are sent at once. Then changing and deletin
   const kept = notes.filter((_, i) => answers[i]!.status === 'fulfilled')
   assert.equal(kept.length, 3)
   for (const answer of answers) if (answer.status === 'rejected') assert.equal(answer.reason.code, 'sign-in-first')
-  await mine.save([nextOf(kept[0]!, { words: 'changed' }), nextOf(kept[1]!, { gone: true })])
+  const changed = nextOf(kept[0]!, { words: 'changed' })
+  await mine.save([changed])
+  await mine.save([nextOf(changed, { gone: true })])
   await assert.rejects(mine.save([newNote('a fourth')]), fault('sign-in-first'))
 })
 
@@ -137,4 +142,13 @@ test('what you signed stays beside what was made of it, and goes when it’s del
   await mine.save([nextOf(tidied, { gone: true })])
   assert.deepEqual((await mine.since(0)).things.map(({ words, body }) => [words, body]), [['', {}]])
   assert.equal(Change.safeParse({ ...tidied, body: { signed: 'a\0b' } }).success, false)
+})
+
+test('something that was read wrong and went away again isn’t one of the three. Kept and changed, it is', async () => {
+  const guest = await person({ guest: true }), mine = thingsOf(guest.id), worked = async () => (await db().select({ worked: people.worked }).from(people).where(eq(people.id, guest.id)))[0]!.worked
+  for (let i = 0; i < 4; i++) { const wrong = newNote('read wrong'), gone = nextOf(wrong, { gone: true }); await mine.save([wrong]); assert.equal(await worked(), 1); await mine.save([gone]); await mine.save([gone]); assert.equal(await worked(), 0) }
+  const note = newNote('milk'), written = nextOf(note, { words: 'Milk.' })
+  await mine.save([note])
+  await mine.save([written, nextOf(written, { words: 'Oat milk.' })])
+  assert.equal(await worked(), 1)
 })

@@ -1,4 +1,4 @@
-// What you signed and couldn't be read yet, and what came back while you were somewhere else.
+// What you signed and couldn't be read yet, what came back while you were somewhere else, and what you asked for without internet.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
 import { newNote } from '@kakite/core/things'
 import { KEPT_SAYS } from '@kakite/core/signing/own'
@@ -7,11 +7,14 @@ import { Hand } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { dropFilm, readKept, type KeptFilm } from '../data/films.ts'
 import { whileHere } from '../data/me.ts'
-import { thingsNow, useSave } from '../data/things.ts'
+import { thingsNow, useSave, asChange, type Of } from '../data/things.ts'
 import { notYet, useNote } from './note.tsx'
+import { asDeleted } from '../data/making.ts'
+import { wishOver, type Wish } from '../data/wishes.ts'
 import { Button } from '../parts/button.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { timeOf } from '../parts/when.ts'
+import type { Keep } from './shape-context.ts'
 import { Own, OwnSays } from './signer.tsx'
 
 const NO_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
@@ -71,6 +74,22 @@ export function WaitingFilm({ film }: { film: KeptFilm }) {
       <Button look="plain" disabled={busy} onClick={() => void drop()}>Throw it away</Button>
     </Card>
   )
+}
+
+/** Asked for without internet, and the page was closed before it was back. Their words are kept, and nothing has been done with them. */
+export function WaitingWish({ id, as, words, at, typed, note, keep }: Wish & { note: Of<'note'>; keep: Keep }) {
+  const client = useQueryClient(), save = useSave(), [busy, setBusy] = useState(false)
+  const goOn = async () => {
+    const here = whileHere()
+    setBusy(true)
+    try {
+      await wishOver(client, id)
+      if (!here()) return
+      await keep(words, { typed: Boolean(typed), as })
+      if (here()) await save(asDeleted(asChange(note))).catch(() => {})
+    } finally { setBusy(false) }
+  }
+  return <Card title={words} small={`You asked at ${timeOf(at)}, without internet. Your words are kept.`}><Button busy={busy} onClick={() => void goOn()}>Go on</Button><Button look="plain" onClick={() => void wishOver(client, id)}>Leave it</Button></Card>
 }
 
 const Card = ({ title, small, children }: { title: string; small: string; children: ReactNode }) => (

@@ -3,6 +3,8 @@
 import { createServer, type IncomingMessage } from 'node:http'
 import { LONGEST_SAID as LONGEST_IN_TALK, TALK_PATH, type AtDoor } from '@kakite/core/link/says'
 import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
+import { Fault, whoseIs } from '@kakite/core/faults'
+import { isWritten, itBroke, kindOf } from '@kakite/server/broke'
 import { env } from '@kakite/server/env'
 import { guestOf, isOurRoom, readPass } from '@kakite/server/live-pass'
 import { askAfterLost, keepDrafts, landAll, sendDue } from '@kakite/server/cards'
@@ -134,10 +136,17 @@ async function look() {
 }
 const tidy = () => tidyUp().catch((error) => console.error('couldn’t tidy up', error))
 
+/** Whoever runs Kakite hears of it, unless they stopped that part themselves. */
+async function couldnt(what: string, error: unknown) {
+  const { code } = kindOf(error), fault = error instanceof Fault ? error.code : undefined
+  if (fault === 'stopped') return
+  console.error(`couldn’t ${what}`, code)
+  if (!isWritten(error)) await itBroke((fault && whoseIs(fault)) || 'kakite', `couldn't ${what}: ${code}`).catch(() => {}) // The database itself is away. It says so by not being well.
+}
 /** One after the other: when one takes long, the next waits. */
 function every(ms: number, what: string, work: () => Promise<unknown>) {
   let busy = false
-  return setInterval(async () => { if (busy) return; busy = true; await work().catch((error) => console.error(`couldn’t ${what}`, error?.code)); busy = false }, ms)
+  return setInterval(async () => { if (busy) return; busy = true; await work().catch((error) => couldnt(what, error)); busy = false }, ms)
 }
 const clocks = [
   every(STILL_THERE_MS, 'look who’s still there', look),

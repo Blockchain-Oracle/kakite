@@ -15,8 +15,13 @@ export const passedOn = (from: string, to: string) => { isNow.set(from, to) }
 /** Everything of `from` in a list, for `to`. */
 export const givenOn = <T extends { owner?: string | undefined }>(all: T[], from: string, to: string) => all.map((one) => (one.owner === from ? { ...one, owner: to } : one))
 
+export type Owned = { owner?: string | undefined }
 /** What a guest made belongs to whoever is at this device. */
-export const isFor = (person: string | undefined) => ({ owner }: Pick<Waiting, 'owner'>) => !owner || owner === person
+export const isFor = (person: string | undefined) => ({ owner }: Owned) => !owner || owner === person
+/** Only what's theirs by name. */
+export const isOnly = (person: string) => ({ owner }: Owned) => owner === person
+/** Something that lies on this device and nowhere else, by whose it is. */
+export type Held = { owners: () => Promise<(string | undefined)[]>; passOn: (from: string, to: string) => Promise<unknown>; forget: (whose: (one: Owned) => boolean) => Promise<unknown> }
 
 const all = async () => (await read<Waiting[]>(NAME)) ?? []
 
@@ -38,7 +43,7 @@ export const waiting = {
   }),
   sent: (marks: string[]) => edit((list) => list.filter((one) => !marks.includes(one.change.mark))),
   stick: (mark: string, stuck: FaultCode) => edit((list) => list.map((one) => (one.change.mark === mark ? { ...one, stuck } : one))),
+  owners: async () => (await all()).map(({ owner }) => owner),
   passOn: (from: string, to: string) => edit((list) => givenOn(list, from, to)),
-  /** Only this person's. Somebody else's still waits for them. */
-  forget: (person?: string) => edit((list) => list.filter((one) => !isFor(person)(one))),
+  forget: (whose: (one: Owned) => boolean) => edit((list) => list.filter((one) => !whose(one))),
 }

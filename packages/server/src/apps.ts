@@ -5,6 +5,7 @@ import { AppName, FIRST_APPS, type AppPage, type Could, type Offered } from '@ka
 import { Fault } from '@kakite/core/faults'
 import { z } from 'zod'
 import { env } from './env.ts'
+import { stoppedNow } from './limits.ts'
 
 const AT = 'https://backend.composio.dev/api/v3.1'
 const ANSWERS_WITHIN_MS = 60_000, SEARCHES_WITHIN_MS = 20_000
@@ -20,8 +21,12 @@ class TurnedDown extends Error { readonly code: string; readonly its: number | u
 const whyNot = (error: unknown) => (error instanceof Fault && error.cause instanceof TurnedDown ? error.cause : undefined)
 const isNotThere = (error: unknown) => whyNot(error)?.code === '404'
 
+/** Whoever runs Kakite pressed Stop. Then nothing goes there at all. */
+const isStopped = async () => (await stoppedNow()).has('composio')
+
 const Problem = z.object({ error: z.object({ code: z.number().nullish() }) })
 async function ask<T extends z.ZodType>(shape: T, path: string, { body, method = body === undefined ? 'GET' : 'POST', within = SEARCHES_WITHIN_MS, tries = TRIES }: { body?: unknown; method?: string; within?: number; tries?: number } = {}): Promise<z.infer<T>> {
+  if (await isStopped()) throw new Fault('stopped')
   const key = env.key('COMPOSIO_API_KEY')
   if (!key) throw new Fault('apps-down', said('no key'))
   const got = await fetch(`${AT}/${path}`, { method, headers: { 'x-api-key': key, 'content-type': 'application/json' }, ...(body !== undefined && { body: JSON.stringify(body) }), signal: AbortSignal.timeout(within) }).catch((cause: unknown) => { throw new Fault('apps-down', said(cause instanceof Error ? cause.name : 'no answer', cause)) })
@@ -261,6 +266,7 @@ const NOT_ACTIVE = 4302, SIGNED_OUT = '401'
 
 /** Asks once and never again: a second try could do it twice. */
 export async function run(one: Account, name: string, args: Record<string, unknown>): Promise<Ran> {
+  if (await isStopped()) return { worked: false, why: 'I can’t use your apps right now, so nothing went out. Try it again later.', certain: true }
   const place = await placeOf([one])
   const got = await ask(Run, `tool_router/session/${place}/execute`, { body: { tool_slug: name, arguments: args }, within: ANSWERS_WITHIN_MS, tries: 1 }).catch((error): Ran => {
     const why = whyNot(error)
