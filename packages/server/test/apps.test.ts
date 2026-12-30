@@ -1,7 +1,7 @@
 import './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { MayDo, ToApps } from '@kakite/core/apps'
+import { MayDo, permissions, ToApps } from '@kakite/core/apps'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { appsOf, connectedOf, giveKeysBack } from '../src/connected.ts'
@@ -113,6 +113,38 @@ test('“never” also holds for what was ready before, and what counts down alr
   const [card] = await db().select().from(cards)
   assert.deepEqual([card!.stands, did.length], ['not-sent', 0])
   assert.match(card!.why!, /never/)
+})
+
+test('permanent deletion requires a decision, and inheriting removes every override', async () => {
+  const a = await person()
+  await haveThem(a.id, { may: { others: 'always', gone: 'never' } })
+  const [app] = await connectedOf(a.id)
+  const id = app!.id
+  assert.deepEqual(permissions(JSON.parse('{"gone":"always","mine":"never"}')), { gone: 'ask', mine: 'never' })
+  assert.equal(MayDo.safeParse({ ...app!.may, gone: 'always' }).success, false)
+  assert.equal(ToApps.safeParse({ do: 'set', id, may: { gone: 'always' } }).success, false)
+  await appsOf(a.id).do({ do: 'inherit', id })
+  assert.deepEqual((await mine(a.id))[0]!.may, {})
+  assert.equal((await connectedOf(a.id))[0]!.may.gone, 'ask')
+})
+
+test('switching to ask during an automatic countdown stops it until a new yes', async () => {
+  const { thinks, did } = pretend(CHAT), a = await person()
+  await haveThem(a.id, { may: { others: 'always' } })
+  thinks.push(() => [send()])
+  await over(await ask(a.id))
+  const [app] = await connectedOf(a.id)
+  await appsOf(a.id).do({ do: 'set', id: app!.id, may: { others: 'ask' } })
+  await db().update(cards).set({ leavesAt: new Date(Date.now() - 1) })
+  await sendDue()
+  for (let i = 0; i < 100; i++) {
+    const [now] = await db().select().from(cards)
+    if (now!.stands === 'not-sent') break
+    await wait(10)
+  }
+  const [card] = await db().select().from(cards)
+  assert.deepEqual([card!.stands, did.length], ['not-sent', 0])
+  assert.match(card!.why!, /changed what I may do/)
 })
 
 test('an answer they signed was read once, so nothing goes by itself after it', async () => {

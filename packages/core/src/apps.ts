@@ -6,8 +6,14 @@ export const SORTS = ['reads', 'mine', 'others', 'gone'] as const
 export type Sort = (typeof SORTS)[number]
 export const Allows = z.enum(['always', 'ask', 'never'])
 export type Allows = z.infer<typeof Allows>
-export const MayDo = z.strictObject({ reads: Allows, mine: Allows, others: Allows, gone: Allows })
+export const MayDo = z.strictObject({ reads: Allows, mine: Allows, others: Allows, gone: Allows.exclude(['always']) })
 export type MayDo = z.infer<typeof MayDo>
+// Before the new permissions screen, saved settings could include automatic
+// permanent deletion. Never treat a saved value as consent for that.
+export function permissions<T extends Partial<MayDo>>(saved: T): T {
+  const stored: string | undefined = saved.gone
+  return stored === 'always' ? { ...saved, gone: 'ask' } : saved
+}
 /** Until they say otherwise. After reading something others wrote, what others will see asks anyway. */
 export const USUAL_MAY: MayDo = { reads: 'always', mine: 'always', others: 'ask', gone: 'ask' }
 
@@ -69,6 +75,7 @@ export const ToApps = z.discriminatedUnion('do', [
   /** They've seen what an app they added can do, and want it. */
   z.strictObject({ do: z.literal('keep'), id }),
   z.strictObject({ do: z.literal('set'), id, may: MayDo.partial().optional(), called: short(MOST_CALLED).optional() }),
+  z.strictObject({ do: z.literal('inherit'), id }),
   z.strictObject({ do: z.literal('unuse'), id, use: z.string().max(MOST_USE) }),
   /** For an app they added: these only look, so they needn't ask. By their prints, so it's about exactly what they've read. */
   z.strictObject({ do: z.literal('trust'), id, prints: z.array(z.string().max(100)).min(1).max(200), on: z.boolean() }),

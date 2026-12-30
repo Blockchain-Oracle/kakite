@@ -140,7 +140,7 @@ export const cardsOf = (person: string) => ({
 
 type Ends = { stands: 'sent' | 'not-sent' | 'unsure'; why?: string; link?: string }
 
-const leaving = ({ id, tries, owner, to, about, words, account, place, print, draft }: Row): Leaving => ({ id: `${id}-${tries}`, owner, to, about, words, account, place, print, draft })
+const leaving = ({ id, tries, owner, to, about, words, account, place, print, draft }: Row): Leaving => ({ automatic: place.always === true && tries === 1, id: `${id}-${tries}`, owner, to, about, words, account, place, print, draft })
 
 /** Whoever's it is by now: a guest may have signed in while it was on its way. Nothing happens when they deleted everything. `not` is who had it a moment ago, and doesn't any more. */
 async function itsTurn<T>(id: string, work: (turn: Turn) => Promise<T>, not?: string): Promise<T | undefined> {

@@ -58,7 +58,7 @@ function All({ apps }: { apps: App[] }) {
         <>
           <h2 className="part">What I may do in every app</h2>
           <div>
-            {SORTS.map((sort) => <Setting key={sort} name={WHAT[sort]}><Choice name={WHAT[sort]} of={ALLOWS} now={ways.apps[sort]} change={(to) => setMay(sort, to)} /></Setting>)}
+            {SORTS.map((sort) => <Setting key={sort} name={WHAT[sort]}><Choice name={WHAT[sort]} of={sort === 'gone' ? ALLOWS.slice(1) : ALLOWS} now={ways.apps[sort]} change={(to) => setMay(sort, to)} /></Setting>)}
             <Theirs />
           </div>
         </>
@@ -116,7 +116,7 @@ function One({ app, section }: { app: App; section: string | undefined }) {
         )}
         <h2 className="part">What I may do there</h2>
         <div>
-          {SORTS.map((sort) => <Setting key={sort} name={WHAT[sort]}><Choice name={WHAT[sort]} of={own && sort !== 'reads' ? ALLOWS.slice(1) : ALLOWS} now={own && now[sort] === 'always' && sort !== 'reads' ? 'ask' : now[sort]} change={(to) => act({ do: 'set', id, may: { [sort]: to } })} /></Setting>)}
+          {SORTS.map((sort) => <Setting key={sort} name={WHAT[sort]}><Choice name={WHAT[sort]} of={sort === 'gone' || (own && sort !== 'reads') ? ALLOWS.slice(1) : ALLOWS} now={own && now[sort] === 'always' && sort !== 'reads' ? 'ask' : now[sort]} change={(to) => act({ do: 'set', id, may: { [sort]: to } })} /></Setting>)}
           <Theirs />
         </div>
         {own && <p className="tip">Nobody has checked this app. So I ask you before each thing, except what you mark below.</p>}

@@ -7,6 +7,7 @@ import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
+import { permissions } from '@kakite/core/apps'
 import { USUAL_WAYS, type SomeWays, type Ways } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { askedTooOften } from './asks.ts'
@@ -114,7 +115,7 @@ export async function signOutElsewhere({ id, session }: Who, device?: string) {
 /** How many things have worked for them, and how they like it. */
 export async function known(person: string): Promise<{ worked: number; ways: Ways }> {
   const [row] = await db().select({ worked: people.worked, ways: people.ways }).from(people).where(eq(people.id, person))
-  return { worked: row?.worked ?? 0, ways: { ...USUAL_WAYS, ...row?.ways } }
+  return { worked: row?.worked ?? 0, ways: { ...USUAL_WAYS, ...row?.ways, apps: permissions(row?.ways.apps ?? USUAL_WAYS.apps) } }
 }
 
 /** Each way by itself, so two devices changing two things don't undo each other. */
@@ -133,7 +134,7 @@ export async function copyOf(person: string) {
   const made = await db().select().from(files).where(and(eq(files.owner, person), eq(files.gone, false))).orderBy(asc(files.madeAt))
   const links = await db().select().from(shared).where(and(eq(shared.owner, person), isNull(shared.goneAt))).orderBy(asc(shared.madeAt))
   return {
-    you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, since: who.createdAt, ways: { ...USUAL_WAYS, ...who.ways } },
+    you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, since: who.createdAt, ways: { ...USUAL_WAYS, ...who.ways, apps: permissions(who.ways.apps ?? USUAL_WAYS.apps) } },
     things: theirs.map(({ kind, words, body, madeAt, changedAt }) => ({ kind, words, ...body, madeAt, changedAt })),
     apps: apps.map(({ name, who: its, called, stands, may, uses, address, madeAt }) => ({ name, as: its, called, stands, may, uses, address, madeAt })),
     asked: asked.map(({ asked: words, talked, steps, shows, madeAt }) => ({ asked: words, ...(talked.length > 0 && { talked: talked.map(({ asked: then, says, rows, links: from, at }) => ({ asked: then, said: says, rows, from, at })) }), done: steps.map(({ says, app, stands, link }) => ({ says, app, stands, link })), said: shows.says, madeAt })),

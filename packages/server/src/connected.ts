@@ -2,7 +2,7 @@
 // We keep this list ourselves. The service that carries them forgets one that broke, and then nobody could say so.
 import { createHash, randomBytes } from 'node:crypto'
 import { setTimeout as after } from 'node:timers/promises'
-import { CAME_BACK, MOST_USES, type Answered, type App, type MayDo, type ToApps } from '@kakite/core/apps'
+import { CAME_BACK, MOST_USES, permissions, type Answered, type App, type MayDo, type ToApps } from '@kakite/core/apps'
 import { asFault, Fault } from '@kakite/core/faults'
 import { fileNameOf, typeOf } from '@kakite/core/files'
 import { USUAL_WAYS } from '@kakite/core/ways'
@@ -33,7 +33,7 @@ const hostOf = (address: string) => new URL(address).host
 const nameOf = ({ name, address }: Pick<Row, 'name' | 'address'>) => (address ? `${name.slice(0, LONGEST_OWN_NAME)} (${hostOf(address)})` : name), LONGEST_OWN_NAME = 40
 export function asApp({ id, n, app, name, who, called, stands, may, uses, address, does, trusts, endsAt, stoodAt, gone }: Row): App {
   return {
-    id, n, app, name, stands, may, uses, stoodAt: stoodAt.toISOString(), ...(who && { who }), ...(called && { called }), ...(endsAt && { ends: endsAt.toISOString() }), ...(gone && { gone }),
+    id, n, app, name, stands, may: permissions(may), uses, stoodAt: stoodAt.toISOString(), ...(who && { who }), ...(called && { called }), ...(endsAt && { ends: endsAt.toISOString() }), ...(gone && { gone }),
     ...(address && { host: hostOf(address), does: does.map(({ name: its, says, print, changes, looks }) => ({ name: its, says, print, ...(trusts[its] && (trusts[its] === print ? { trusted: true } : { changed: true })), ...(changes && { changes }), ...(looks && { looks }) })) }),
   }
 }
@@ -49,7 +49,7 @@ export async function connectedOf(person: string): Promise<Connected[]> {
   const labels: string[] = []
   /** The clever part chooses between two by these, so no two are the same. */
   const labelOf = (row: Row) => { const says = row.called ?? row.who ?? nameOf(row), label = labels.includes(says) ? `${says} (${labels.length + 1})` : says; labels.push(label); return label }
-  return rows.map((row) => ({ row, label: labelOf(row) })).map(({ row, row: { id, app, stands, may, uses, there, account, address, trusts, who: as, stoodAt }, label }) => ({ id, app, name: nameOf(row), label, hasTwin: rows.some((one) => one.app === app && one.id !== id), works: stands === 'works', may: { ...every, ...may }, uses, isOwn: address !== null, there, account, address, trusts, as: { who: as, at: account ?? stoodAt.toISOString() } }))
+  return rows.map((row) => ({ row, label: labelOf(row) })).map(({ row, row: { id, app, stands, may, uses, there, account, address, trusts, who: as, stoodAt }, label }) => ({ id, app, name: nameOf(row), label, hasTwin: rows.some((one) => one.app === app && one.id !== id), works: stands === 'works', may: permissions({ ...every, ...may }), uses, isOwn: address !== null, there, account, address, trusts, as: { who: as, at: account ?? stoodAt.toISOString() } }))
 }
 /** The very account it was when the card was made, also when they had to sign in once more since. */
 export const isStillAs = ({ as: now }: Connected, then: As) => now.at === then.at || (now.who !== null && now.who === then.who)
@@ -212,6 +212,7 @@ export const appsOf = (person: string) => ({
     })])
 
     if (asked.do === 'set') return change(asked.id, (row) => ({ ...(asked.may && { may: { ...row.may, ...asked.may } }), ...(asked.called !== undefined && { called: asked.called || null }) }))
+    if (asked.do === 'inherit') return change(asked.id, () => ({ may: {} }))
     if (asked.do === 'unuse') return change(asked.id, (row) => ({ uses: row.uses.filter((one) => one !== asked.use) }))
     if (asked.do === 'trust') return change(asked.id, ({ does, trusts }) => {
       const its = does.filter(({ print }) => asked.prints.includes(print)), rest = Object.fromEntries(Object.entries(trusts).filter(([name]) => !its.some((one) => one.name === name)))
