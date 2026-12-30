@@ -6,7 +6,8 @@ import { Fragment, lazy, Suspense, use, useEffect, useEffectEvent, useRef, useSt
 import { createPortal } from 'react-dom'
 import { AnswerOnPaper, useDesk } from './desk.tsx'
 import { useToJobs } from '../data/jobs.ts'
-import { answerApp, outcome, pendingIn, readFailed } from '../data/result.ts'
+import { JobMark } from '../parts/saved-mark.tsx'
+import { answerApp, outcome, pendingIn, readFailed, savedAction } from '../data/result.ts'
 import { useThings } from '../data/things.ts'
 import { AppMark, AppName } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
@@ -243,6 +244,9 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
   }
   const { go } = useWhere(), does = useDoes(job), says = headOf(job), { asked, madeAt, stands } = job, { files } = useThings(), made = job.rows?.some(({ file }) => file) ? [] : madeIn(job, files), making = stands === 'going' ? (job.steps.findLast((step) => step.stands === 'doing')?.makes ?? 0) : 0
   const turn = turnOf(job), its = fromHere(job), [asksFrom, setAsksFrom] = useState<string>(), isAsked = asksFrom === turn || Boolean(job.opensFrom)
+  const latest = job.talked?.at(-1)
+  const at = latest?.at ?? madeAt
+  const label = savedAction(job)?.says ?? (goesOnLater(job) ? 'Coming up' : latest ? askedNow(job) : 'You asked')
   // An old one isn't signed again only because they look at it. What comes while they're here is.
   const [was] = useState(isOpen(job) ? undefined : turn), itsWords = asksFrom === turn && its ? saysFrom(its) : turn === was ? undefined : toSign(job)
   useHint(stands === 'asking' ? undefined : 'Ask me more')
@@ -252,8 +256,8 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
       {itsWords && <SignsItself id={turn} words={itsWords} isExact={needsThem(job)} />}
       <section className="reading-paper" data-from={from}>
         <header className="reading-title">
-          <span className="mark asked-mark"><Hand size={22} aria-hidden /></span>
-          <span>You asked<time dateTime={madeAt}>{readingDate(madeAt)}</time></span>
+          <JobMark job={job} />
+          <span><bdi>{label}</bdi><time dateTime={at}>{readingDate(at)}</time></span>
           <Go to={[from]} replace className="reading-close">{from === 'home' ? 'Home' : 'Close'}</Go>
         </header>
         <div className="reading-body">

@@ -114,3 +114,34 @@
   .reading-actions { padding-inline: 9px; gap: 5px }
   .reading-actions .btn { padding-inline: 9px; font-size: 15px }
 }
+
+/* One 46px slot follows a record from Home to the list and its reader. */
+.record-mark { position: relative; display: inline-grid; flex: none; width: 46px; height: 46px; place-items: center; vertical-align: middle }
+.record-mark .mark.app { width: 44px; height: 44px; border-radius: 11px; box-shadow: 0 1px 4px #1016151c, 0 0 0 .5px #10161520 }
+.record-mark .mark.app img { width: 27px; height: 27px }
+.record-mark .asked-mark { width: 42px; height: 42px; background: #080a0b; color: white }
+.record-mark[data-count="3"] > .face { --face-size: 26px; --face-type: 13px }
+.record-mark:is([data-count="2"],[data-count="3"]) > :is(.face,.mark.app) { position: absolute; width: var(--face-size,30px); height: var(--face-size,30px); font-size: var(--face-type,14px); box-shadow: 0 0 0 2px var(--card) }
+.record-mark:is([data-count="2"],[data-count="3"]) .mark.app { border-radius: 9px }
+.record-mark:is([data-count="2"],[data-count="3"]) .mark.app img { width: 20px; height: 20px }
+.record-mark[data-count="2"] > :first-child { left: 0; top: 2px }
+.record-mark[data-count="2"] > :last-child { right: 0; bottom: 1px }
+.record-mark[data-count="3"] > :first-child { left: 0; top: 0 }
+.record-mark[data-count="3"] > :nth-child(2) { right: 0; top: 4px }
+.record-mark[data-count="3"] > :last-child { left: 10px; bottom: -1px }
+.record-mark.scheduled time { font: 640 16px/1 var(--says); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap }
+.note-paper { background: #fff7cf; width: 37px; height: 45px; transform: rotate(-3deg); border-radius: 4px; box-shadow: 0 1px 5px #0002; padding: 12px 6px }
+.note-paper i { display: block; height: 2px; margin-bottom: 5px; background: #cfc59a }
+.note-paper i:last-child { width: 60% }
+.after h1:has(> .record-mark) { display: flex; gap: 10px; align-items: center; font-size: var(--heading,22px) }
+.after h1 > button { flex: none }
+.reading-title > span { min-width: 0; overflow-wrap: anywhere }
+.reading-title bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.library-faces { display: flex; align-items: start; gap: 5px; min-width: 0; max-width: 100%; overflow: auto; padding: 4px; margin: -4px; scrollbar-width: thin }
+.library-faces button { flex: 0 0 62px; width: 62px; padding: 4px 2px; flex-direction: column; gap: 5px; font-size: 13px }
+.library-faces button > span:last-child { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.library-faces button:hover { background: var(--fill) }
+.library-faces button[aria-pressed=true] .face { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px light-dark(#a6c400,var(--marker)) }
+.after .said-all li { grid-template-columns: 32px minmax(0,1fr) auto; gap: 10px; padding-inline: 0 }
+.after .said-all .said-by, .after .said-all time { font-size: var(--small,15px) }
+.after .said-all p { font: 400 var(--mine,20px)/1.32 var(--yours) }

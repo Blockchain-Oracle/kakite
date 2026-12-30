@@ -1,10 +1,8 @@
-import { gapsIn, isOver, saidToGap } from '@kakite/core/cards'
-import { didOf, isOpen, type Job } from '@kakite/core/jobs'
+import { gapsIn, saidToGap } from '@kakite/core/cards'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
-import { shownOf, whatIs } from '@kakite/core/files'
-import { ChevronDown, Hand, Pencil, Send, StickyNote, Trash2, X } from 'lucide-react'
+import { ChevronDown, Hand, Pencil, Send, Trash2, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useWays } from '../data/me.ts'
@@ -15,7 +13,7 @@ import { asDraft, isDraft } from '../data/making.ts'
 import { useShared } from '../data/links.ts'
 import { asChange, isKind, useSave, useThings, type Of } from '../data/things.ts'
 import { writeIt } from '../data/writing.ts'
-import { CardOpen, titleOf } from '../frame/card.tsx'
+import { CardOpen } from '../frame/card.tsx'
 import { notYet, useNote } from '../frame/note.tsx'
 import { AsksGap, saysOpen, WithGaps } from '../frame/gaps.tsx'
 import { useDesk } from '../frame/desk.tsx'
@@ -29,14 +27,16 @@ import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { goesOnLater, JobOpen } from '../frame/job.tsx'
-import { MadeLine } from '../parts/made.tsx'
-import { CardLine, JobLine, TalkLine, ThingLine, whatIsWrong } from '../parts/thing.tsx'
+import { JobOpen } from '../frame/job.tsx'
+import { Face } from '../parts/face.tsx'
+import { kinds, savedEntries, type Records } from '../parts/saved.tsx'
+import { NoteMark } from '../parts/saved-mark.tsx'
+import { whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { Back, type From } from './back.tsx'
 import { MadeOpen } from './made.tsx'
 import { KeptTalkOpen } from './kept-talk.tsx'
-import { SharedLine, SharedOpen } from './shared.tsx'
+import { SharedOpen } from './shared.tsx'
 
 export function Library() {
   const { path } = use(MovingContext)
@@ -111,10 +111,6 @@ const cleanQuery = (words: string) => words.trim().replace(/[.!?]+$/, '')
 const timerDate = (item: Of<'timer'>) => item.body.ends ?? item.madeAt
 const monthYear = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
 const monthOf = (at: string) => monthYear.format(new Date(at))
-const namesOf = (names: (string | undefined)[]) => names.filter((name): name is string => Boolean(name?.trim()))
-const kinds = ['Notes', 'Conversations', 'Messages', 'Files', 'Questions', 'Signed links'] as const
-type Entry = { later?: boolean; id: string; at: string; kind: typeof kinds[number]; line: ReactNode; people: string[]; words: (string | undefined)[] }
-
 function Filter({ label, value, choices, choose }: { label: string; value: string; choices: string[]; choose: (next: string) => void }) {
   return <label className="library-filter"><span>{value || label}</span><ChevronDown size={14} aria-hidden />
     <select aria-label={label} value={value} onChange={e => choose(e.target.value)}>
@@ -124,47 +120,31 @@ function Filter({ label, value, choices, choose }: { label: string; value: strin
   </label>
 }
 
-/** What it made stands in the list by itself. */
-const onlyMade = (job: Job) => { const did = didOf(job); return did.length > 0 && did.every(({ files }) => files?.length) }
-
-type Records = { data: ReturnType<typeof useThings>; links: ReturnType<typeof useShared> }
-
-function libraryIndex({ data: { things, files, jobs, cards }, links }: Records, up: boolean) {
-  const entries: Entry[] = []
-  for (const thing of things.filter(isKind('note'))) entries.push({
-    id: thing.id, at: thing.madeAt, kind: 'Notes', words: [thing.words], people: namesOf([thing.body.to]), line: <ThingLine thing={thing} />,
-  })
-  for (const thing of things.filter(isKind('talk'))) entries.push({
-    id: thing.id, at: thing.madeAt, kind: 'Conversations', people: namesOf(thing.body.people.map(one => one.name)),
-    words: [thing.words, thing.body.app, thing.body.agreed?.short, ...thing.body.lines.flatMap(one => [one.words, one.english, one.theirs])],
-    line: <TalkLine thing={thing} />,
-  })
-  for (const card of cards.filter(isOver)) entries.push({
-    id: card.id, at: card.stoodAt, kind: 'Messages', people: card.to.map(reader => reader.name), words: [card.words, titleOf(card), card.about, card.app], line: <CardLine card={card} in="library" />,
-  })
-  for (const file of shownOf(files)) entries.push({
-    id: file.id, at: file.madeAt, kind: 'Files', people: [], words: [file.name, file.asked, whatIs(file.kind), 'Kakite'], line: <MadeLine file={file} all={files} />,
-  })
-  for (const job of jobs) {
-    if (!isOpen(job) && onlyMade(job)) continue
-    const later = goesOnLater(job)
-    const turns = [job, ...(job.talked ?? [])]
-    const rows = turns.flatMap(turn => turn.rows ?? [])
-    entries.push({
-      id: job.id, later, at: later && job.wakesAt ? job.wakesAt : job.stoodAt, kind: 'Questions',
-      people: namesOf(rows.map(row => row.who)),
-      words: [...turns.flatMap(turn => [turn.asked, turn.says]), ...rows.flatMap(row => [row.what, row.app, row.when]), ...didOf(job).flatMap(step => [step.says, step.app])],
-      line: <JobLine job={job} in="library" />,
-    })
-  }
-  for (const link of links) entries.push({
-    id: link.id, at: link.madeAt, kind: 'Signed links', people: [], words: [link.words, 'Signed link'], line: <SharedLine shared={link} />,
-  })
-  const all = entries.filter(entry => Boolean(entry.later) === up).toSorted((a, b) => up ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at))
-  const clocks = things.filter(isKind('timer')), timers = up ? clocks : []
+function libraryIndex(records: Records, up: boolean) {
+  const entries = savedEntries(records)
+  const all = entries.filter(entry => Boolean(entry.later) === up).map(entry => ({ ...entry, ...entry.search() }))
+  if (up) all.reverse()
+  const clocks = records.data.things.filter(isKind('timer')), timers = up ? clocks : []
   const months = [...new Set([...all.map(item => monthOf(item.at)), ...timers.map(item => monthOf(timerDate(item)))])]
-  const people = [...new Set(all.flatMap(item => item.people))].toSorted((a, b) => a.localeCompare(b))
+  // These are search terms, never identities for sending or merging people.
+  const byName = Map.groupBy(all.flatMap(item => [...new Set(item.people)]), name => name)
+  const people = [...byName].toSorted((a, b) => b[1].length - a[1].length).map(([name]) => name)
   return { all, months, timers, people, empty: !entries.length && !clocks.length }
+}
+
+const faceLimit = 7
+function People({ names, selected, choose }: { names: string[]; selected: string; choose: (name: string) => void }) {
+  const visible = names.slice(0, faceLimit)
+  if (selected && !visible.includes(selected)) visible.splice(faceLimit - 1, 1, selected)
+  return <>
+    <div className="library-faces" role="group" aria-label="People">
+      {visible.map(name => <button type="button" key={name} aria-label={name} title={name} aria-pressed={selected === name}
+        onClick={() => choose(selected === name ? '' : name)}>
+        <Face name={name} /><span dir="auto">{name}</span>
+      </button>)}
+    </div>
+    {names.length > faceLimit && <Filter label="Everyone" value={selected} choices={names} choose={choose} />}
+  </>
 }
 
 function FirstLibrary({ upcoming }: { upcoming: boolean }) {
@@ -213,7 +193,7 @@ function All({ data, links }: Records) {
       </div>
       <div className="library-search" role="search" hidden={first}>
         <button type="button" aria-label="Sign what you’re looking for" disabled={active} onClick={() => sign({ finds: true, typeInstead: () => field.current?.focus(), says: searchHint, got: query => search(cleanQuery(query)) })}><Hand size={21} aria-hidden /></button>
-        <input ref={field} value={text} aria-label={searchHint} placeholder={searchHint} autoComplete="off" enterKeyHint="search" onChange={e => search(e.target.value)}
+        <input type="search" ref={field} value={text} aria-label={searchHint} placeholder={searchHint} autoComplete="off" enterKeyHint="search" onChange={e => search(e.target.value)}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Escape') { e.preventDefault(); if (text) search(''); else field.current?.blur() }
@@ -226,8 +206,8 @@ function All({ data, links }: Records) {
       {(all.length > 0 || timers.length > 0 || filtered) && <div className="library-filters">
         <Filter label="Any month" value={month} choices={months} choose={when} />
         <div>
+          {(people.length > 0 || person) && <People names={people} selected={person} choose={who} />}
           {!up && <Filter label="Everything" value={kind} choices={kinds.filter(k => all.some(one => one.kind === k))} choose={filter} />}
-          {(people.length > 0 || person) && <Filter label="Everyone" value={person} choices={people} choose={who} />}
           {filtered && <button type="button" onClick={clear}>Clear</button>}
         </div>
       </div>}
@@ -242,7 +222,7 @@ function All({ data, links }: Records) {
       {[...days].map(([day, theirs]) => (
         <section className="library-day" key={day}>
           <h2>{day}</h2>
-          <ul>{theirs.map(({ id, line }) => <li key={id} data-selected={id === selected || undefined}>{line}</li>)}</ul>
+          <ul>{theirs.map(({ id, line }) => <li key={id} data-selected={id === selected || undefined}>{line()}</li>)}</ul>
         </section>
       ))}
     </div>
@@ -318,7 +298,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
       <Back to={from} />
       <article className={draft ? 'one letter' : 'one'} data-lit={draft && isStill ? '' : undefined}>
         <div className="who">
-          <span className="mark">{body.to === undefined ? <StickyNote size={21} aria-hidden /> : <Send size={20} aria-hidden />}</span>
+          <NoteMark to={body.to} />
           <span><b>{toWhom(body) ?? 'A note to yourself'}</b><small>{whatIsWrong(thing) ?? (went ? howItWent(went) : draft ? `Not sent yet. Written ${dayOf(madeAt).toLowerCase()} at ${timeOf(madeAt)}` : `${dayOf(madeAt)} at ${timeOf(madeAt)}`)}</small></span>
         </div>
         {changing === undefined

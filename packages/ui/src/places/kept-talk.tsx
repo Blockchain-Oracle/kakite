@@ -8,13 +8,15 @@ import { memo, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { begin } from '../data/jobs.ts'
 import { isAsked, keepAgain, keepIt, putAfter, putTalk, throwAway, useAfters, whatWeAgreed, type After } from '../data/kept-talks.ts'
 import { useKnocks, useLinkTalk } from '../data/link-talk.ts'
+import { TalkMark } from '../parts/saved-mark.tsx'
 import { useMe } from '../data/me.ts'
 import { useTalk } from '../data/talk.ts'
 import { useKind, useSave, type Of } from '../data/things.ts'
 import { notYet, useNote } from '../frame/note.tsx'
 import { useHint, useInFront, type InFront } from '../frame/shape-context.ts'
 import { SignIt, SignsContext, SignsItself } from '../frame/signer.tsx'
-import { colourOf, Dot, HOW } from '../frame/talk-people.tsx'
+import { Face } from '../parts/face.tsx'
+import { HOW } from '../frame/talk-people.tsx'
 import { LOST, Unsure, useNotTaken } from '../frame/talk-words.tsx'
 import { useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
@@ -172,7 +174,7 @@ function Paper({ id, talk, put, acts, wrong, asks, is }: { id: string; talk: Kep
     <article className="after" ref={page} data-unkept={isOnlyRead ? '' : undefined}>
       {isNaming
         ? <form className="field naming" onSubmit={(sent) => { sent.preventDefault(); const name = String(new FormData(sent.currentTarget).get('name')).trim(); setIsNaming(false); if (name && name !== title) put((now) => ({ ...now, name: name.slice(0, KEPT.mostName) }), 'Renamed') }}><input name="name" aria-label="What it’s called" defaultValue={title} maxLength={KEPT.mostName} autoComplete="off" ref={typeHere} onKeyDown={({ key }) => { if (key === 'Escape') setIsNaming(false) }} /><Button type="submit">Save</Button></form>
-        : <h1><span dir="auto">{title}</span>{!isOnlyRead && <button type="button" aria-label="Change its name" title="Change its name" onClick={() => setIsNaming(true)}><Pencil size={20} aria-hidden /></button>}</h1>}
+        : <h1><TalkMark talk={talk} /><span dir="auto">{title}</span>{!isOnlyRead && <button type="button" aria-label="Change its name" title="Change its name" onClick={() => setIsNaming(true)}><Pencil size={20} aria-hidden /></button>}</h1>}
       <p className="soft">{dayOf(ended)} at {timeOf(ended)}{long && `, ${long}`}{wrong && `. ${wrong}`}{isCut && '. It was so long that the beginning isn’t here.'}</p>
 
       {agreed && <section className="agreed">
@@ -226,15 +228,15 @@ function Found({ one: { words, from, unsure }, who, talk, show }: { one: NonNull
 const Whom = ({ talk: { people }, who }: { talk: KeptTalk; who: number | undefined }) => {
   const one = people.find(({ id }) => id === who)
   if (who === YOU) return <i className="who-face me" aria-hidden><Hand size={19} /></i>
-  return one && (one.name || people.length > 1) ? <Dot person={{ id: one.id, n: one.id, ...(one.name && { name: one.name }) }} /> : <i className="who-face none" aria-hidden><User size={19} /></i>
+  return one && (one.name || people.length > 1) ? <Face name={one.name || String(one.id)} /> : <i className="who-face none" aria-hidden><User size={19} /></i>
 }
 const Said = memo(function Said({ line, talk, goesOn, isLit, ask }: { line: KeptLine; talk: KeptTalk; goesOn: boolean; isLit: boolean; ask: ((line: KeptLine) => void) | undefined }) {
-  const { id, who, words, english, theirs, how, unsure, lost, at } = line, name = nameIn(talk, who), one = talk.people.find((person) => person.id === who)
+  const { id, who, words, english, theirs, how, unsure, lost, at } = line, name = nameIn(talk, who)
   return (
     <li id={idOf(id)} data-on={goesOn ? '' : undefined} data-lit={isLit ? '' : undefined}>
-      {!goesOn ? <Whom talk={talk} who={who} /> : ask ? <button type="button" className="goes-on" aria-label={`${name} said this one too. Put it right`} title="Put it right" style={one && colourOf({ id: one.id, n: one.id })} onClick={() => ask(line)} /> : <i aria-hidden />}
+      {!goesOn ? <Whom talk={talk} who={who} /> : ask ? <button type="button" className="goes-on" aria-label={`${name} said this one too. Put it right`} title="Put it right" onClick={() => ask(line)} /> : <i aria-hidden />}
       <div>
-        {goesOn ? <span className="sr">{name}: </span> : <span className="said-by" style={one && colourOf({ id: one.id, n: one.id })}>{!ask || (who === YOU && !talk.people.length) ? <b>{name}</b> : <button type="button" title="Put it right" onClick={() => ask(line)}>{name}</button>}{how && <i>{HOW[how]}</i>}</span>}
+        {goesOn ? <span className="sr">{name}: </span> : <span className="said-by">{!ask || (who === YOU && !talk.people.length) ? <b>{name}</b> : <button type="button" title="Put it right" onClick={() => ask(line)}>{name}</button>}{how && <i>{HOW[how]}</i>}</span>}
         <p dir="auto"><Unsure words={words} unsure={(unsure ?? []).map((word) => ({ word }))} /></p>
         {(english ?? theirs) && <p className="soft" dir="auto">{english ?? theirs}</p>}
         {lost && <p className="soft">{LOST[lost]}</p>}

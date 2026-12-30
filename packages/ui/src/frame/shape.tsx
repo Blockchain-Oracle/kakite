@@ -192,7 +192,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       back?.focus({ preventScroll: true })
     }
   }, [appReply])
-  const desk = (((inApps || inLibrary) && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
+  // Library already has its own search field and a follow-up in the reader.
+  // Playing a translation alone must not put a second input over either.
+  const desk = (((inApps || inLibrary) && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && (!signs.shown || inLibrary)
   return (
     <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
       <DeskTools value={{ isForKakite, onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>

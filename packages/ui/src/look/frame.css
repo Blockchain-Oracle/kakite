@@ -95,7 +95,7 @@
   .head { height: auto; min-height: 60px; padding: 8px 6px 4px; }
   .head h1 { font-size: 30px; line-height: 1.12; }
 
-  .places { inset: auto 0 0; z-index: 8; width: auto; height: 78px; padding: 0 8px 16px; flex-direction: row; gap: 0; background: var(--black); }
+  .places { inset: auto 0 0; z-index: 8; width: auto; height: var(--phone-navigation); padding: 0 8px 16px; flex-direction: row; gap: 0; background: var(--black); }
   .places a { flex: 1; height: 58px; font-size: 13.5px; color: var(--dim); }
   .places a:last-child { margin: 0; }
   .places a:hover { background: none; color: var(--dim); }

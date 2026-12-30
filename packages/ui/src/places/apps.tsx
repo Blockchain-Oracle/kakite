@@ -10,6 +10,7 @@ import { exampleFor, usable } from '../data/app-examples.ts'
 import { useWays } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { AddOne, BY_ADDRESS, Connect, CONNECT, plain } from '../frame/connect.tsx'
+import { CardMark } from '../frame/card.tsx'
 import { useNote } from '../frame/note.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
@@ -96,20 +97,25 @@ const pages = new Map([
 ])
 
 function Activity({ app }: { app: App }) {
-  const { jobs, stale } = useThings(), example = exampleFor(app, useWays().apps)
+  const { jobs, cards, stale } = useThings(), example = exampleFor(app, useWays().apps)
+  const messages = new Map(cards.filter(card => card.logo === app.app && card.to.length).map(card => [card.id, card]))
   const activity = jobs.flatMap(job => didOf(job)
     .filter(step => step.at === app.id && (step.stands === 'done' || step.stands === 'undone'))
-    .toReversed().map(step => ({ step, job: job.id, when: job.stoodAt })))
+    .toReversed().map(step => {
+      const paired = step.card ? messages.get(step.card) : undefined
+      const card = paired?.group === job.id ? paired : undefined
+      return { step, job: job.id, card, when: card?.stoodAt ?? job.stoodAt }
+    }))
     .toSorted((a, b) => Date.parse(b.when) - Date.parse(a.when))
   if (!activity.length) return <div className="app-first"><p>Nothing yet.</p>
     {example && <><p>You could sign</p><blockquote>{example}</blockquote><TryExample app={app} disabled={stale} /></>}
   </div>
   return <>
-    <ol className="app-log">{activity.slice(0, MOST_DID).map(({ step, job, when }) => <li key={job + step.id}>
-      <header><AppMark app={markOf(app)} name={app.name} /><b>{step.stands === 'undone' ? 'Undone' : dayOf(when)}</b>
+    <ol className="app-log">{activity.slice(0, MOST_DID).map(({ step, job, card, when }) => <li key={job + step.id}>
+      <header>{card ? <CardMark card={card} /> : <AppMark app={markOf(app)} name={app.name} />}<b>{step.stands === 'undone' ? 'Undone' : card?.to[0]?.name ?? dayOf(when)}</b>
         <time dateTime={when}>{dayOf(when) === 'Today' ? '' : dayOf(when) + ', '}{timeOf(when)}</time></header>
-      <p dir="auto">{step.says}</p>
-      <Go to={['library', job]}>Open in Library</Go>
+      <p dir="auto">{card?.words || step.says}</p>
+      <Go to={['library', card?.id ?? job]}>Open in Library</Go>
       {step.link?.startsWith('https://') && <a href={step.link} target="_blank" rel="noreferrer">Open in {app.name}</a>}
     </li>)}</ol>
     {activity.length > MOST_DID && <Go className="link" to={['library']}>Everything older is in your Library.</Go>}

@@ -1,9 +1,9 @@
 import { Sheet, Starters } from './sheet.tsx'
 import { useDesk } from '../frame/desk.tsx'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useFilms } from '../data/films.ts'
 import { isOver } from '@kakite/core/cards'
-import { shownOf } from '@kakite/core/files'
+import { useShared } from '../data/links.ts'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
 import { CardOpen, CardsOpen } from '../frame/card.tsx'
@@ -12,9 +12,9 @@ import { KeepsNew } from '../frame/keeps-new.tsx'
 import { useWaits } from '../frame/needs-you.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { useWhere } from '../frame/where.tsx'
-import { CardLine, DraftLine, JobLine, ThingLine } from '../parts/thing.tsx'
+import { CardLine, DraftLine, JobLine } from '../parts/thing.tsx'
 import { goesOnLater, JobOpen } from '../frame/job.tsx'
-import { MadeLine } from '../parts/made.tsx'
+import { savedEntries } from '../parts/saved.tsx'
 import { Timers } from '../frame/timers.tsx'
 import { One } from './library.tsx'
 
@@ -38,21 +38,15 @@ export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
 function All() {
   const { keep } = useShape()
   const { active, onPaper } = useDesk()
-  const { things: all, cards, jobs: asked, files, loading, fault, stale, retry, returning } = useThings()
+  const data = useThings(), links = useShared()
+  const { things: all, cards, jobs: asked, files, loading, fault, stale, retry, returning } = data
   const films = useFilms()
-  const notes = all.filter(isKind('note')), drafts = notes.filter(isDraft), things = notes.filter((note) => !isDraft(note))
+  const notes = all.filter(isKind('note')), drafts = notes.filter(isDraft)
   /** These need them. The others go on by themselves, and what waits for a yes is there as its card. */
   const asking = [...asked.filter(({ stands }) => stands === 'asking'), ...asked.filter(({ stands }) => stands === 'stuck')], going = asked.filter((job) => job.stands === 'going' || goesOnLater(job))
   /** Things of one job are one line here. */
   const groups = [...Map.groupBy(cards.filter((card) => !isOver(card)), ({ id, group }) => group ?? id).values()]
-  /** What they wrote and what was made for them, the newest first. */
-  const shown = shownOf(files), made = new Set(shown.map(file => file.job))
-  const recentlyAnswered = asked.filter(job => job.stands === 'done' && job.id !== onPaper && !made.has(job.id))
-  const lately = [
-    ...things.map(thing => ({ at: thing.madeAt, line: <ThingLine key={thing.id} thing={thing} /> })),
-    ...shown.map(file => ({ at: file.madeAt, line: <MadeLine key={file.id} file={file} all={files} /> })),
-    ...recentlyAnswered.map(job => ({ at: job.stoodAt, line: <JobLine key={job.id} job={job} in="library" /> })),
-  ].toSorted((a, b) => b.at.localeCompare(a.at)).slice(0, LATELY)
+  const lately = savedEntries({ data, links }).filter(entry => entry.recent && entry.id !== onPaper).slice(0, LATELY)
   const { count } = useWaits()
   const [more, expand] = useState(false)
   const waiting = [
@@ -61,7 +55,7 @@ function All() {
     ...asking.map(job => <JobLine key={job.id} job={job} in="home" />),
     ...films.map(film => <WaitingFilm key={film.id} film={film} keep={keep} />),
   ]
-  const work = [...going.filter(job => job.id !== onPaper).map(job => <JobLine key={job.id} job={job} in="home" />), ...lately.map(item => item.line)]
+  const work = [...going.filter(job => job.id !== onPaper).map(job => <JobLine key={job.id} job={job} in="home" />), ...lately.map(item => <Fragment key={item.id}>{item.line()}</Fragment>)]
   const room = LATELY - Number(Boolean(count))
   const firstDay = !returning && !count && !work.length && !asked.length && !all.length && !files.length
   const need = count === groups.length ? 'your yes' : 'you'

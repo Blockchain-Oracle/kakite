@@ -55,7 +55,7 @@ function standsThere({ stands, to, app = 'that app', does, stoodAt, why }: MyCar
 /** Before a yes, all of it: who it's for, what it's about, every word, and everything that goes along. */
 const asCard = ({ to, about, words, more = [] }: MyCard) => [to.length ? `To ${names({ to })}` : '', to.some(({ found }) => found) ? 'This address came from something I read, not from you' : '', about, words, ...more.map(detailOf)].filter(Boolean).map((one) => (/[.!?]$/.test(one!) ? one : `${one}.`)).join('\n')
 /** A letter is sent. An event is made, and a task is given away. */
-const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
+export const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
 /** "Send" is a yes to a letter, and to nothing else. Whatever this one does is only done by its own button. */
 const isOnlyPressed = ({ does }: Pick<MyCard, 'does'>) => `“Send” is only for messages. For this one, press “${does}”.`
 

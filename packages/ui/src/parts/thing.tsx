@@ -1,15 +1,15 @@
-import { AtSign, Check, ChevronRight, CircleAlert, Clock, Feather, Hand, MessageSquareText, Send, Signature, StickyNote, Timer, Undo2, Users, Zap } from 'lucide-react'
-import { outcome } from '../data/result.ts'
-import type { Job } from '@kakite/core/jobs'
+import { AtSign, ChevronRight, Feather, MessageSquareText, Signature, StickyNote, Timer, Users, Zap } from 'lucide-react'
+import { savedAction } from '../data/result.ts'
+import { askedNow, type Job } from '@kakite/core/jobs'
 import { FAULTS } from '@kakite/core/faults'
 import { beganWith, longIn } from '@kakite/core/talk/kept'
 import type { Body, Kind } from '@kakite/core/things'
 import type { Mine, MyCard, Of } from '../data/things.ts'
 import { CardMark, standsLine, titleOf } from '../frame/card.tsx'
-import { goesOnLater, jobLine, waitsForYes } from '../frame/job.tsx'
+import { jobLine } from '../frame/job.tsx'
 import { howItWent, toWhom } from '../frame/send-out.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
-import { Face } from './face.tsx'
+import { JobMark, NoteMark, TalkMark } from './saved-mark.tsx'
 import { timeOf } from './when.ts'
 
 /** Only when it isn't where it should be. */
@@ -30,7 +30,7 @@ export function ThingLine({ thing }: { thing: Mine }) {
   const wrong = whatIsWrong(thing), { to, went } = thing.body as Body<'note'>, says = [toWhom({ to }), went ? howItWent(went) : to !== undefined && 'Not sent yet'].filter(Boolean).join('. ')
   return (
     <Go className="item" to={['library', thing.id]}>
-      {to === undefined ? <span className="mark"><StickyNote size={21} aria-hidden /></span> : <ToMark to={to} />}
+      <NoteMark to={to} />
       <span><b>{inOneLine(thing.words)}</b>{(wrong ?? says) && <small>{wrong ?? says}</small>}</span>
       <time dateTime={thing.madeAt}>{timeOf(thing.madeAt)}</time>
     </Go>
@@ -40,22 +40,21 @@ export function ThingLine({ thing }: { thing: Mine }) {
 /** A talk they kept: what came out of it, or what it began with. */
 export function TalkLine({ thing }: { thing: Of<'talk'> }) {
   const { id, words, body, madeAt } = thing, long = longIn(body), began = beganWith(body)
+  const people = body.people.map(person => person.name).filter(Boolean).join(', ')
+  const detail = [long, people && !words.includes(people) ? people : body.agreed?.short || (began && '“' + began + '”')].filter(Boolean).join(' · ')
   return (
     <Go className="item" to={['library', id]}>
-      <span className="mark"><Users size={21} aria-hidden /></span>
-      <span><b>{words}</b><small className="one-line">{whatIsWrong(thing) ?? (body.agreed?.short || `${long ? `${long}. ` : ''}${began ? `“${began}”` : ''}`)}</small></span>
+      <TalkMark talk={body} />
+      <span><b>{words}</b><small className="one-line">{whatIsWrong(thing) ?? detail}</small></span>
       <time dateTime={madeAt}>{timeOf(madeAt)}</time>
     </Go>
   )
 }
 
-/** A name gets its letter. "Your landlord" isn't one. */
-const ToMark = ({ to }: { to: string }) => (/^\p{Lu}/u.test(to) ? <Face name={to} /> : <span className="mark"><Send size={20} aria-hidden /></span>)
-
 /** On Home: somebody's waiting for it, so that comes first. */
 export function DraftLine({ thing: { id, words, body } }: { thing: Mine }) {
   const { to = '' } = body as Body<'note'>
-  return <Go className="item" to={['home', id]}><ToMark to={to} /><span><b>{toWhom({ to })}</b><small className="one-line">{inOneLine(words)}</small></span><ChevronRight size={20} aria-hidden /></Go>
+  return <Go className="item" to={['home', id]}><NoteMark to={to} /><span><b>{toWhom({ to })}</b><small className="one-line">{inOneLine(words)}</small></span><ChevronRight size={20} aria-hidden /></Go>
 }
 
 /** Something that was sent, or still waits. `of` is how many go out with it. */
@@ -73,17 +72,14 @@ export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home'
 /** Something they asked for: how it goes, or what came of it. */
 export function JobLine({ job, in: place }: { job: Job; in: 'home' | 'library' }) {
   const { inside: [selected] } = useWhere()
-  const { failed, waiting, undone } = outcome(job)
-  if (place === 'library') return <Go className="item question-line" aria-current={selected === job.id ? 'true' : undefined} to={[place, job.id]}>
-    <span className="mark asked-mark"><Hand size={22} aria-hidden /></span>
-    <span><b dir="auto">{inOneLine(job.asked)}</b><small className="one-line" dir="auto">{jobLine(job)}</small></span>
-  </Go>
-  const Mark = failed ? CircleAlert : waiting || waitsForYes(job) || goesOnLater(job) ? Clock : job.stands !== 'done' ? Zap : undone ? Undo2 : Check
+  const action = savedAction(job)
+  const title = action?.says || askedNow(job)
+  const detail = action ? [action.app, action.account, job.says !== title && job.says].filter(Boolean).join(' · ') : jobLine(job)
   return (
-    <Go className="item" to={[place, job.id]}>
-      <span className="mark">{job.stands === 'going' ? <span className="spinner" aria-hidden /> : <Mark size={21} aria-hidden />}</span>
-      <span><b>{inOneLine(job.asked)}</b><small className="one-line">{jobLine(job)}</small></span>
-      <ChevronRight size={20} aria-hidden />
+    <Go className={place === 'library' && !action ? 'item question-line' : 'item'} aria-current={selected === job.id ? 'true' : undefined} to={[place, job.id]}>
+      <JobMark job={job} />
+      <span><b dir="auto">{inOneLine(title)}</b><small className="one-line" dir="auto">{detail}</small></span>
+      {place === 'home' && <ChevronRight size={20} aria-hidden />}
     </Go>
   )
 }

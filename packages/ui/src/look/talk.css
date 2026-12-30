@@ -146,7 +146,7 @@
 .agreed h2 + ol { margin-top: 4px; }
 .agreed > p + ol { margin-top: 16px; }
 .agreed li button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 11px 6px 11px 0; border-top: 1px solid var(--line); font-size: 21px; font-weight: 560; line-height: 1.32; text-align: start; }
-.agreed li button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.agreed li button > span:not(.face) { flex: 1; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
 .agreed li button > svg { flex: none; color: var(--soft); transition: translate 0.2s; }
 .agreed li button:hover > svg { translate: 3px; color: var(--ink); }
 .agreed li small { display: block; padding-top: 4px; font-size: 17px; font-weight: 440; line-height: 1.35; color: var(--trouble); }
@@ -165,7 +165,7 @@
 .said-all p { font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
 .said-all p.soft { padding-top: 2px; font-size: 18px; }
 .said-all time { padding-top: 1px; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--soft); }
-.said-all .who-face { width: 38px; height: 38px; font-size: 18px; }
+.after :is(.said-all,.agreed) :is(.who-face,.face) { width: 32px; height: 32px; font-size: 15px; flex: none; }
 .said-all li[data-lit] { background: var(--lit); color: var(--on-lit); }
 .said-all li[data-lit] :is(.said-by, .said-by i, time, .soft) { color: inherit; }
 .who-face.me { background: var(--black); color: var(--on-black); }

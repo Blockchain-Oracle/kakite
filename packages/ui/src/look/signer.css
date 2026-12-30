@@ -31,6 +31,8 @@
 @media (max-width: 719px) {
   /* A phone has no room beside them, so they stand on a wall of their own, light where the hands are, right above Kakite. */
   .signer, .signer[data-size] { z-index: 6; right: 0; left: 0; bottom: var(--shape-height, 150px); width: auto; cursor: default; }
+  /* Playback can continue after leaving Talk with the composer closed. */
+  body:has(.places):has(.shape[hidden]):not(:has(.library-aside)) .signer { bottom: var(--phone-navigation); }
   /* The bar grows up to them. Until it's there, what's open between them is black. */
   .signer::after { content: ''; position: absolute; inset: calc(100% - 1px) 0 auto; height: 100dvh; background: var(--black); pointer-events: none; }
   .signer .under { border-radius: 30px 30px 0 0; box-shadow: none; padding: 18px 20px 6px; }

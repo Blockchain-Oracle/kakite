@@ -1,7 +1,7 @@
 // A link they gave out to something signed: what's in it, the link itself, and taking it back.
 import { asFault } from '@kakite/core/faults'
 import type { Shared } from '@kakite/core/shared'
-import { Hand } from 'lucide-react'
+import { Link2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTakeBack } from '../data/links.ts'
 import { useNote } from '../frame/note.tsx'
@@ -14,7 +14,7 @@ import { Back } from './back.tsx'
 
 export const SharedLine = ({ shared: { id, words, madeAt } }: { shared: Shared }) => (
   <Go className="item" to={['library', id]}>
-    <span className="mark"><Hand size={21} aria-hidden /></span>
+    <span className="mark"><Link2 size={21} aria-hidden /></span>
     <span><b>{inOneLine(words)}</b><small>Signed, for anybody with the link</small></span>
     <time dateTime={madeAt}>{timeOf(madeAt)}</time>
   </Go>
@@ -31,7 +31,7 @@ export function SharedOpen({ shared: { id, address, words, hasOf, madeAt } }: { 
       <Back to="library" />
       <article className="one">
         <div className="who">
-          <span className="mark"><Hand size={21} aria-hidden /></span>
+          <span className="mark"><Link2 size={21} aria-hidden /></span>
           <span><b>Signed, for anybody with the link</b><small>{dayOf(madeAt)} at {timeOf(madeAt)}{hasOf ? '. With the whole text' : ''}</small></span>
         </div>
         <h1 className="words" data-long={words.length > 120 ? '' : undefined}>{words}</h1>
