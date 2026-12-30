@@ -16,6 +16,7 @@ import { useUnfinished } from '../data/unfinished.ts'
 import { useThings } from '../data/things.ts'
 import { AboutWords, useAbout } from './about.tsx'
 import { CONNECT } from './connect.tsx'
+import { useCameraEdge } from './camera-edge.ts'
 import { deskPage, useDeskCamera } from './desk-camera.ts'
 import { AnswerOnPaper, DeskTools, useDeskDraft } from './desk.tsx'
 import { Beside } from './beside.tsx'
@@ -69,6 +70,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const showing = useShowing(here, () => setAnswer(null)), { given } = showing.now
   const file = useRef<HTMLInputElement>(null)
   const shape = useRef<HTMLElement>(null), about = useAbout(here, shape), selected = given || talk ? undefined : about.now
+  useCameraEdge(shape, continuous)
   const front = useRef<InFront>(undefined)
   const inFront = (what: InFront) => { front.current = what; return () => { if (front.current === what) front.current = undefined } }
   const signs = useSigns(), { means, meant } = useMeant(), tell = useNote()
@@ -251,7 +253,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
       <Beside inFront={viewed} isListed={path === '/home' || path === '/'} look={(job) => { if (!continuous) setSigning(undefined); showJob(job) }} />
-      <aside ref={shape} data-with-answer={continuous && !occupied && ((answer && !onPaper) || given || selected) ? '' : undefined} hidden={desk || (onPaper && !camera && !signs.shown)} data-on-paper={onPaper && !camera || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
+      <aside ref={shape} data-desk-camera={continuous || undefined} data-with-answer={continuous && !occupied && ((answer && !onPaper) || given || selected) ? '' : undefined} hidden={desk || (onPaper && !camera && !signs.shown)} data-on-paper={onPaper && !camera || undefined} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing key={continuous ? 'desk' : 'once'} desk={continuous ? { pin, busy: setCapturing } : undefined} preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !answer && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ ...literal, byHands: true }) } })} /></div>}

@@ -279,7 +279,9 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
         {canResize && <>
           <span className="watch-me">You</span>
           <Movement turn={turn} />
+          {desk && <span className="sr" id="move-desk-camera">On a wide screen, drag along the top or use the arrow keys. Home centers the camera.</span>}
           <button type="button" className="fold-camera" aria-expanded={!size.small}
+            aria-describedby={desk ? 'move-desk-camera' : undefined}
             aria-label={size.small ? 'Expand camera' : 'Shrink camera'} onClick={size.toggle} />
           {controls}
         </>}

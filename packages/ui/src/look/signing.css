@@ -86,8 +86,19 @@
 @keyframes waves { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
 
 @media (min-width: 720px) {
-  body:has(.shape.signing, .shape .reply) .kakite main { margin-right: calc(var(--shape-width) + 38px); }
+  body:has(.shape.signing:not([data-desk-camera]), .shape .reply) .kakite main { margin-right: calc(var(--shape-width) + 38px); }
   body:has(.shape.signing, .shape .reply) .head { padding-right: 0; }
+  body .shape.signing[data-desk-camera]:not([data-with-answer]):has(.watch-panel[data-size]) {
+    --camera-movable: yes;
+    right: auto;
+    left: var(--camera-left, 50%);
+    transform: translateX(calc(0% - var(--camera-left, 50%)));
+  }
+  .shape[data-desk-camera]:not([data-with-answer]) .fold-camera { touch-action: none; cursor: grab }
+  .shape[data-desk-camera] .fold-camera:active { cursor: grabbing }
+  body:has(.shape[data-desk-camera]:not([data-with-answer]) .watch-panel[data-size=big]) .library-top {
+    padding-top: max(48px, var(--shape-height, 0px))
+  }
 }
 @media (max-width: 719px) {
   .shape.signing .shape-in { padding-bottom: 26px; }
