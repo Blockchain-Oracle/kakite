@@ -12,7 +12,7 @@ type Play = Clip & { play: boolean; ended: () => void; failed: () => void; durat
 
 /** Keep the still visible until the first decoded frame. Never show an idle
  * stand-in when the film itself is unavailable. */
-function Film({ face, clip, play, ended, failed, duration }: Play) {
+export function Film({ face, clip, play, ended, failed, duration }: Play) {
   const video = useRef<HTMLVideoElement>(null)
   const [moving, setMoving] = useState(false)
   const trouble = useEffectEvent(failed)

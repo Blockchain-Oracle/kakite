@@ -186,3 +186,37 @@
   .first-minute .fm-faces .fm-fig { width: 38px; height: 38px }
   .first-minute .once-more { right: 4cqw; bottom: 23cqh }
 }
+.first-minute .fm-keys kbd { display: grid; place-items: center; min-width: 88px; height: 88px; background: var(--ink); color: var(--wall); font: 620 24px var(--says); border-radius: 14px; padding: 0 28px; box-shadow: 0 4px 0 var(--soft) }
+.first-minute .ask-here { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; max-width: 100% }
+.first-minute .ask-here input { min-width: 0; background: transparent; border: 0; border-bottom: 2px solid var(--soft); font: 400 26px var(--yours); padding: 6px 0 }
+.first-camera { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 252px; max-width: 84cqw; height: min(28cqh, 200px); padding: 8px 8px 32px; color: white; background: #000; border-radius: 0 0 30px 30px; transition: width .46s var(--spring), height .46s var(--spring); z-index: 2; animation: camera-down .46s var(--spring) }
+@keyframes camera-down { from { translate: 0 -100% } }
+.first-camera .mirror { width: 100%; height: 100%; overflow: hidden; border-radius: 19px }
+.first-camera .mirror > * { display: block; width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 0 }
+.first-camera:not(.example) span { position: absolute; bottom: 39px; left: 16px; font-size: 14px; padding: 2px 9px; border-radius: 12px; background: #000a }
+.first-camera svg { position: absolute; bottom: 5px; left: 7%; width: 86%; height: 22px; fill: none; stroke: var(--marker); stroke-width: 3; stroke-linecap: round }
+.first-camera[data-small=true] { width: 172px; height: 44px; padding: 6px; border-radius: 0 0 18px 18px }
+.first-camera[data-small=true] .mirror { width: 43px; border-radius: 12px }
+.first-camera[data-small=true] span { display: none }
+.first-camera[data-small=true] svg { width: 58%; left: 34%; bottom: 11px }
+.first-camera.resting { width: 104px; height: 15px; padding: 0 }
+.first-camera.example { width: 366px; height: auto; padding: 14px 18px; display: flex; align-items: center; gap: 14px; font-weight: 620 }
+.first-camera.example img { width: 44px }
+.first-camera.example small { display: block; color: #b9c1c0; font-weight: 400 }
+.first-minute .minute-room:has(.first-camera[data-small=false]) .fm-talk { top: max(35cqh, 145px) }
+.first-minute .minute-room:has(.first-camera.example) .fm-talk { top: max(16cqh, 128px) }
+.first-camera.representative { width: 318px; height: min(32cqh, 260px); overflow: hidden; text-align: center }
+.first-camera.representative > .fm-fig, .first-camera.representative > div { position: absolute; inset: 8px 12px 35px; background: #232627; border-radius: 19px; overflow: hidden }
+.first-camera.representative canvas { width: 100%; height: 100%; object-fit: contain }
+.first-camera.representative b { position: absolute; inset: auto 12px 6px; font-size: 14px; color: white; background: black; border-radius: 8px }
+.first-minute .minute-room:has(.first-camera.representative) .fm-talk { top: 35cqh; justify-content: flex-start }
+.first-minute .minute-room:has(.first-camera[data-small=false]) .fm-lines { text-align: center }
+.first-minute .fm-talk:has(.fm-under:empty) { pointer-events: none }
+.first-minute .fm-mail .fm-box input { cursor: text }
+.first-minute .film-status { bottom: auto; top: 1.6cqh; right: 50%; transform: translateX(50%); background: transparent; text-align: center; pointer-events: none }
+.first-minute .minute-room:has(.first-camera) .film-status { display: none }
+@container (max-width: 640px) {
+  .first-minute .film-status { top: auto; bottom: .6cqh; width: 100%; font-size: 10px }
+  .first-minute [data-turn=page] .fm-signer { height: min(20cqh, 36cqw); bottom: 7cqh; right: 18cqw }
+  .first-minute .minute-room:has(.fm-way) .fm-signer { height: min(22cqh, 36cqw); bottom: 21cqh; right: 18cqw }
+}

@@ -8,6 +8,7 @@ import { useKeepUpToDate } from './data/live.ts'
 import { useKeepPhone } from './data/phone.ts'
 import { lesson } from './data/phrases.ts'
 import { Data } from './data/provider.tsx'
+import { FirstVisit } from './first/minute.tsx'
 import { AtTheDoor } from './frame/at-the-door.tsx'
 import { BigWords } from './frame/big.tsx'
 import { useConnectedBack } from './frame/connect.tsx'
@@ -40,9 +41,11 @@ export function Kakite({ path, go }: { path: string; go: (path: string) => void 
       <MovingContext value={{ path, go }}>
         <NoteAround>
           <EnterAround>
-            <ShapeAround path={path}>
-              <Here />
-            </ShapeAround>
+            <FirstVisit path={path}>
+              <ShapeAround path={path}>
+                <Here />
+              </ShapeAround>
+            </FirstVisit>
           </EnterAround>
         </NoteAround>
       </MovingContext>

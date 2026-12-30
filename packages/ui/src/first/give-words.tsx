@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Actions } from './stage.tsx'
 
-export function TypeWords({ initial, accept, camera }: { initial: string; accept: (text: string) => void; camera?: (() => void) | undefined }) {
+export function TypeWords({ initial, accept, camera, represent }: { represent?: boolean; initial: string; accept: (text: string) => void; camera?: (() => void) | undefined }) {
   const [value, setValue] = useState(initial)
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { input.current?.focus() }, [])
@@ -9,7 +9,8 @@ export function TypeWords({ initial, accept, camera }: { initial: string; accept
   return <>
     <textarea ref={input} className="fm-big" rows={1} aria-label="Type something" value={value} onChange={e => setValue(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
-    <Actions><button className="fm-go" onClick={submit} disabled={!value.trim()}>That’s it</button>
+    {represent && <p>Sign-Speak receives the words you type to sign them for you.</p>}
+    <Actions><button className="fm-go" onClick={submit} disabled={!value.trim()}>{represent ? 'Sign for me' : 'That’s it'}</button>
       {camera && <button className="fm-quiet" onClick={camera}>Use my camera</button>}</Actions>
   </>
 }
