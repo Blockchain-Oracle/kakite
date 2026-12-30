@@ -5,7 +5,7 @@ import { Fault } from '@kakite/core/faults'
 import { gapsIn, HOLD_UP_TO_MS, isOld, LEAVES_AFTER_MS, UNDROP_WITHIN_MS, type AnAnswer, type Card, type Detail, type Reader, type Stands, type ToCards } from '@kakite/core/cards'
 import { and, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
-import { v7 as newId } from 'uuid'
+import { v5 as linkedId, v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { db, type Tx } from './db/index.ts'
 import { cards, people } from './db/schema.ts'
@@ -75,6 +75,7 @@ export function asCard(row: Row, now = Date.now()): Card {
   const correspondence = correspondenceOf(row)
   return {
     ...(correspondence && { correspondence }),
+    ...(typeof place.correctionOf === 'string' && { correctionOf: place.correctionOf }),
     ...(place.forgotten === true && { forgotten: true }),
     id, n, attempt: row.tries, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
     ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: Number(place.signed ?? 0) }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
@@ -84,7 +85,7 @@ export function asCard(row: Row, now = Date.now()): Card {
   }
 }
 
-type Turn = { of: (id: string) => Promise<Row>; write: (id: string, to: Partial<Row>) => Promise<Row>; add: (row: typeof cards.$inferInsert) => Promise<Row>; next: () => number }
+type Turn = { find: (id: string) => Promise<Row | undefined>; of: (id: string) => Promise<Row>; write: (id: string, to: Partial<Row>) => Promise<Row>; add: (row: typeof cards.$inferInsert) => Promise<Row>; next: () => number }
 
 const one = ([row]: Row[]) => { if (!row) throw new Fault('not-yours'); return row }
 
@@ -95,6 +96,7 @@ async function inTurn<T>(whose: string, work: (turn: Turn) => Promise<T>): Promi
     let n = before
     const done = await work({
       next: () => (n += 1),
+      find: async (id) => (await tx.select().from(cards).where(and(eq(cards.id, id), eq(cards.owner, person))))[0],
       of: async (id) => one(await tx.select().from(cards).where(and(eq(cards.id, id), eq(cards.owner, person)))),
       write: async (id, to) => one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }), ...(to.stands === 'sent' && { answers: [] }), ...((to.stands === 'sent' || to.stands === 'left') && { more: onlyTheirs }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()),
       add: async (row) => one(await tx.insert(cards).values({ ...row, owner: person }).returning()),
@@ -152,7 +154,7 @@ export const cardsOf = (person: string) => ({
   }),
 
   /** What they did with a card, on any device. It says how each of them stands now, also when somebody else was first. */
-  do: (asked: ToCards) => inTurn(person, async ({ of, write }): Promise<Card[]> => {
+  do: (asked: ToCards) => inTurn(person, async ({ of, write, find, add, next }): Promise<Card[]> => {
     if (asked.do === 'yes') {
       const now = Date.now(), all: Row[] = []
       for (const { id, print, attempt } of asked.cards) {
@@ -189,6 +191,32 @@ export const cardsOf = (person: string) => ({
       return all
     }
     const row = await of(asked.id)
+    if (asked.do === 'correct') {
+      // A receipt is immutable. A correction can only reuse the original
+      // connected account and destination, never a Mac button or old draft.
+      if (row.stands !== 'sent' || row.way !== 'app' || row.does !== 'Send' || row.print !== asked.print ||
+          row.tries !== asked.attempt || row.place.forgotten || row.place.fixed || !row.place.at ||
+          !row.place.words || !row.place.action || !row.place.args || row.words === asked.words) throw new Fault('card-changed')
+      const id = linkedId('Kakite correction', row.id), previous = await find(id)
+      if (previous) {
+        if (previous.place.correctionOf !== row.id || previous.words !== asked.words || !WAITS.includes(previous.stands)) throw new Fault('card-changed')
+        return [asCard(previous)]
+      }
+      const place: Row['place'] = { ...row.place, correctionOf: row.id }
+      delete place.always
+      delete place.signed
+      return [asCard(await add(newCard(person, next(), {
+        id, way: row.way, does: row.does, to: row.to, more: row.more, words: asked.words, place,
+        ...(row.account && { account: row.account }), ...(row.app && { app: row.app }), ...(row.about && { about: row.about }),
+      })))]
+    }
+    if (asked.do === 'clarify') {
+      // Replace only this window's unreleased attempt. Even the earlier
+      // client's pending release can no longer send either version.
+      if (row.print !== asked.print || row.tries !== asked.attempt || row.does !== 'Send' || row.place.fixed ||
+          (asked.counting ? row.stands !== 'counting' || row.leavesAt || Date.now() - row.stoodAt.getTime() >= EXPIRES_AFTER_MS : !WAITS.includes(row.stands))) throw new Fault('card-changed')
+      return [asCard(await write(row.id, { words: asked.words, answers: withThis(row, asked.words), print: printOf({ ...row, words: asked.words }), stands: asked.counting ? 'counting' : 'waiting', leavesAt: null, tries: row.tries + 1, why: null, changedAt: new Date() }))]
+    }
     if (asked.do === 'change') {
       if (row.print !== asked.print || !WAITS.includes(row.stands) || row.place.fixed === true) throw new Fault('card-changed')
       return [asCard(await write(row.id, { words: asked.words, answers: withThis(row, asked.words), print: printOf({ ...row, words: asked.words }), stands: 'waiting', tries: row.tries + 1, why: null, changedAt: new Date() }))]

@@ -41,6 +41,8 @@ export type Card = {
   group?: string
   /** Same confirmed recipient, app and original sign-in. Only for folding saved messages on this owner's devices. */
   correspondence?: string
+  /** A separate, manually approved message after the first one went out. */
+  correctionOf?: string
   /** A deleted receipt still records a terminal send, never a discarded approval. */
   forgotten?: true
   /** What the yes does, as the button says it: "Send". */
@@ -95,6 +97,8 @@ export const ToCards = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('stop'), cards: attempt }),
   z.strictObject({ do: z.literal('back'), ids: z.array(id).min(1).max(MOST_TOGETHER) }),
   z.strictObject({ do: z.literal('change'), id, print, words }),
+  z.strictObject({ do: z.literal('clarify'), id, print, attempt: revision, words, counting: z.boolean() }),
+  z.strictObject({ do: z.literal('correct'), id, print, attempt: revision, words }),
   z.strictObject({ do: z.literal('drop'), id, attempt: revision.optional() }),
   z.strictObject({ do: z.literal('undrop'), id }),
   /** They looked themselves, or don't mind. */

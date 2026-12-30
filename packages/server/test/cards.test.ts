@@ -31,6 +31,44 @@ async function waiting(more: Partial<NewCard> = {}) { const { id } = await perso
 const exact = ({ id, attempt, print }: Card) => ({ id, attempt, print })
 const elapsed = (id: string, ms = LEAVES_AFTER_MS) => db().update(cards).set({ stoodAt: new Date(Date.now() - ms) }).where(eq(cards.id, id))
 
+test('answering a disputed word invalidates the running release and requires five new seconds', async () => {
+  const { mine, card } = await waiting()
+  const [first] = await mine.do({ do: 'yes', cards: [exact(card)] })
+  await elapsed(card.id)
+  const change = { do: 'clarify' as const, ...exact(first!), words: 'Monday', counting: true }
+  const [fresh] = await mine.do(change)
+  assert.equal(fresh!.stands, 'counting')
+  assert.equal((await now(card.id)).leavesAt, null)
+  await assert.rejects(mine.do(change), fault('card-changed'))
+  await assert.rejects(mine.do({ do: 'release', cards: [exact(first!)] }), fault('card-changed'))
+  await assert.rejects(mine.do({ do: 'release', cards: [exact(fresh!)] }), fault('card-changed'))
+  await elapsed(card.id)
+  await mine.do({ do: 'release', cards: [exact(fresh!)] })
+  await assert.rejects(mine.do({ ...change, ...exact(fresh!) }), fault('card-changed'))
+})
+test('a sent message gets one separately approved correction on the same account, with no automatic permission', async () => {
+  const who = await person(), mine = cardsOf(who.id)
+  const place = { action: 'send', at: 'work', as: { label: 'Kemi' }, args: { to: 'maya@example.com' }, always: true, signed: 1, words: 'body' }
+  const [card] = await mine.make([{ ...letter, way: 'app', place, words: 'Friday' }])
+  const action = { do: 'correct' as const, ...exact(card!), words: 'Monday' }
+  await assert.rejects(mine.do(action), fault('card-changed'))
+  await db().update(cards).set({ stands: 'sent', link: 'https://example.com/1' }).where(eq(cards.id, card!.id))
+  const [[a], [b]] = await Promise.all([mine.do(action), mine.do(action)])
+  assert.equal(a!.id, b!.id)
+  assert.notEqual(a!.id, card!.id)
+  assert.equal(a!.correctionOf, card!.id)
+  assert.equal(a!.stands, 'waiting')
+  assert.deepEqual([a!.always, a!.link, a!.draft, a!.group], [undefined, undefined, undefined, undefined])
+  const corrected = await now(a!.id)
+  assert.deepEqual(corrected.place.as, place.as)
+  assert.equal(corrected.place.at, 'work')
+  assert.equal(corrected.place.always, undefined)
+  assert.equal(corrected.leavesAt, null)
+  assert.equal((await now(card!.id)).words, 'Friday')
+  await assert.rejects(mine.do({ ...action, words: 'Saturday' }), fault('card-changed'))
+  await assert.rejects(cardsOf((await person()).id).do(action), fault('not-yours'))
+})
+
 test('a silent window cannot send, and an old approval cannot release or cancel the next one', async () => {
   const { mine, card } = await waiting(), { got, ways } = app()
   const [first] = await mine.do({ do: 'yes', cards: [exact(card)] })
