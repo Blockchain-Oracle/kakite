@@ -1,9 +1,12 @@
 // Keeps this device up to date: an open line that says "there's something new", and sending what's waiting as soon as it can go.
+import { AtDoor } from '@kakite/core/link/says'
+import { readAs } from '@kakite/core/phone/says'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ask } from './ask.ts'
 import { hearTabs } from './device.ts'
 import { lookAtFilms, readAllKept, useFilms } from './films.ts'
+import { atDoor } from './link-talk.ts'
 import { askAgain, useMe } from './me.ts'
 import { lookAgain, lookAtWaiting, send, stopsForSignIn, useWaiting } from './things.ts'
 
@@ -61,8 +64,13 @@ export function useKeepUpToDate() {
         await new Promise<void>((closed) => {
           line = new WebSocket(address)
           line.addEventListener('open', () => line?.send(pass))
-          line.addEventListener('message', () => { void lookAgain(client); void askAgain(client).catch(() => {}) })
-          line.addEventListener('close', () => closed())
+          line.addEventListener('message', ({ data }) => {
+            const knock = readAs(AtDoor, data)
+            if (knock) return atDoor.set(knock.door.guests.length ? knock.door : undefined)
+            void lookAgain(client)
+            void askAgain(client).catch(() => {})
+          })
+          line.addEventListener('close', () => { atDoor.set(undefined); closed() })
         })
       } catch { /* it looks by itself every minute until the line is back */ }
       return 'again'

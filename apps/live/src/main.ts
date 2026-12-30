@@ -1,19 +1,23 @@
 // One open line to each app. It only ever says "there's something new": the app then asks for it, so a lost message loses nothing.
-// Beside it, the place where a phone and a computer find each other.
+// Beside it, the place where a phone and a computer find each other, and where people meet who talk by link.
 import { createServer, type IncomingMessage } from 'node:http'
+import { LONGEST_SAID as LONGEST_IN_TALK, TALK_PATH, type AtDoor } from '@kakite/core/link/says'
 import { LONGEST_SAID, PHONE_PATH } from '@kakite/core/phone/says'
 import { env } from '@kakite/server/env'
-import { isOurRoom, readPass } from '@kakite/server/live-pass'
+import { guestOf, isOurRoom, readPass } from '@kakite/server/live-pass'
 import { askAfterLost, keepDrafts, landAll, sendDue } from '@kakite/server/cards'
 import { forgetHalfway, giveKeysBack, lookForBroken } from '@kakite/server/connected'
 import { askAfterStopped, landJobs, workDue } from '@kakite/server/doing'
-import { NEWS_CHANNEL } from '@kakite/server/turn'
+import { behindTalk, findTalk, guessedWrong } from '@kakite/server/talk-link'
+import { NEWS_CHANNEL, TALK_CHANNEL } from '@kakite/server/turn'
 import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
+import { whereFrom } from '@kakite/server/where-from'
 import { Client } from 'pg'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { gives } from './give.ts'
 import { welcomeToRoom } from './rooms.ts'
+import { makeTalks } from './talks.ts'
 
 const PORT = Number(process.env.PORT ?? 3401)
 /** Shorter than the minute after which some networks cut a silent line. */
@@ -31,6 +35,8 @@ const FORGET_FILMS_EVERY_MS = 300_000
 const SEND_EVERY_MS = 500, WORK_EVERY_MS = 500
 const ASK_AFTER_LOST_EVERY_MS = 30_000, KEEP_DRAFTS_EVERY_MS = 2_000
 const GIVE_KEYS_BACK_EVERY_MS = 5_000, LOOK_FOR_BROKEN_EVERY_MS = 900_000, FORGET_HALFWAY_EVERY_MS = 300_000
+/** People at a door that went away. And a talk whose link is over, when nobody could tell us. */
+const LOOK_AT_DOORS_EVERY_MS = 2_000, LOOK_FOR_OVER_EVERY_MS = 60_000
 /** Our server gives a program ten seconds to stop. */
 const LANDS_WITHIN_MS = 8_000
 /** Open lines from one address. A whole school, or everybody on one phone network, can share it. Guess. */
@@ -42,6 +48,10 @@ const alive = new WeakSet<WebSocket>()
 let listening = false
 
 const tell = (person: string) => lines.get(person)?.forEach((line) => line.send(NEWS))
+/** An app that's older than this doesn't know what it means, and only looks for news. */
+const tellDoor = (person: string, words: AtDoor) => { const theirs = lines.get(person); theirs?.forEach((line) => line.send(JSON.stringify(words))); return theirs?.size ?? 0 }
+const talks = makeTalks({ person: readPass, behind: behindTalk, find: findTalk, guessedWrong, idOf: guestOf, tell: tellDoor })
+const lookForOver = async () => { for (const code of talks.codes()) if ((await behindTalk(code))?.isOver ?? true) talks.over(code) }
 
 function keep(line: WebSocket) {
   alive.add(line)
@@ -60,6 +70,7 @@ function welcome(line: WebSocket) {
     const enough = setTimeout(() => line.close(4000, 'come again'), LINE_LASTS_MS)
     line.on('close', () => { clearTimeout(enough); theirs.delete(line); if (!theirs.size && lines.get(person) === theirs) lines.delete(person) })
     line.send(NEWS)
+    talks.cameHome(person)
   })
 }
 
@@ -67,14 +78,16 @@ async function listen() {
   const database = new Client({ connectionString: env.database })
   const again = () => { if (listening) console.error('lost the database, trying again'); listening = false; database.removeAllListeners('end'); void database.end().catch(() => {}); setTimeout(listen, LISTEN_AGAIN_MS) }
   database.on('error', () => {})
-  database.on('notification', ({ payload }) => { if (payload) tell(payload) })
+  database.on('notification', ({ channel, payload }) => { if (payload) (channel === TALK_CHANNEL ? talks.over : tell)(payload) })
   try {
     await database.connect()
     await database.query(`listen ${NEWS_CHANNEL}`)
+    await database.query(`listen ${TALK_CHANNEL}`)
     database.on('end', again)
     listening = true
     // Something may have changed while nobody was listening.
     for (const person of lines.keys()) tell(person)
+    void lookForOver().catch(() => {})
   } catch { again() }
 }
 
@@ -83,20 +96,19 @@ const web = createServer((request, answer) => {
   const well = request.url === '/health' && listening
   answer.writeHead(well ? 200 : request.url === '/health' ? 503 : 404, { 'content-type': 'application/json' }).end(JSON.stringify({ well, version: env.release }))
 })
-const news = new WebSocketServer({ noServer: true, maxPayload: LONGEST_PASS }), rooms = new WebSocketServer({ noServer: true, maxPayload: LONGEST_SAID })
-const everyLine = () => [...news.clients, ...rooms.clients]
+const news = new WebSocketServer({ noServer: true, maxPayload: LONGEST_PASS }), rooms = new WebSocketServer({ noServer: true, maxPayload: LONGEST_SAID }), talking = new WebSocketServer({ noServer: true, maxPayload: LONGEST_IN_TALK })
+const everyLine = () => [...news.clients, ...rooms.clients, ...talking.clients]
 const from = new Map<string, number>()
-/** Our server's front door writes this itself. */
-const addressOf = ({ headers, socket }: IncomingMessage) => String(headers['x-forwarded-for'] ?? socket.remoteAddress)
+const addressOf = ({ headers, socket }: IncomingMessage) => whereFrom(headers['x-forwarded-for'], socket.remoteAddress)
 web.on('upgrade', (request, socket, head) => {
-  const isRoom = request.url?.endsWith(PHONE_PATH) ?? false, address = addressOf(request), now = (from.get(address) ?? 0) + 1
+  const goesTo = [[PHONE_PATH, rooms], [TALK_PATH, talking]] as const, its = goesTo.find(([path]) => request.url?.endsWith(path))?.[1] ?? news, address = addressOf(request), now = (from.get(address) ?? 0) + 1
   if (now > MOST_FROM_ONE_ADDRESS) return socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n')
   from.set(address, now)
   socket.once('close', () => { const left = (from.get(address) ?? 1) - 1; if (left) from.set(address, left); else from.delete(address) })
-  ;(isRoom ? rooms : news).handleUpgrade(request, socket, head, (line) => {
+  its.handleUpgrade(request, socket, head, (line) => {
     keep(line)
-    if (!isRoom) return welcome(line)
-    welcomeToRoom(line, { pass: (pass) => Boolean(readPass(pass)), room: isOurRoom })
+    if (its === news) return welcome(line)
+    if (its === rooms) welcomeToRoom(line, { pass: (pass) => Boolean(readPass(pass)), room: isOurRoom }); else talks.welcome(line, address)
     const enough = setTimeout(() => line.close(4000, 'come again'), LINE_LASTS_MS)
     line.on('close', () => clearTimeout(enough))
   })
@@ -128,6 +140,8 @@ const clocks = [
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was stopped halfway', askAfterStopped),
   every(GIVE_KEYS_BACK_EVERY_MS, 'give keys back', giveKeysBack),
   every(LOOK_FOR_BROKEN_EVERY_MS, 'look which apps signed somebody out', lookForBroken),
+  every(LOOK_AT_DOORS_EVERY_MS, 'look who’s at a door', async () => talks.look()),
+  every(LOOK_FOR_OVER_EVERY_MS, 'look which talks are over', lookForOver),
   every(FORGET_HALFWAY_EVERY_MS, 'forget sign-ins that were never finished', forgetHalfway),
 ]
 

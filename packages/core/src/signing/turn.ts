@@ -38,6 +38,8 @@ export type TurnNow = {
   words: string
   /** What's sent, as it's sent. When the camera is off it keeps the last picture. With two people it's all the camera sees. */
   picture?: HTMLCanvasElement | HTMLVideoElement
+  /** The same, for somebody who sees them from somewhere else. It's cut, so nobody beside them is in it. */
+  track?: MediaStreamTrack | undefined
   help?: Help | 'two'
   /** Hands are up right now. */
   signing: boolean
@@ -94,7 +96,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
 
   async function begin() {
     const mine = ++round, isOver = () => mine !== round
-    set({ phase: 'opening', help: undefined, fault: undefined, picture: undefined, ...USUAL, weak: isSlow() })
+    set({ phase: 'opening', help: undefined, fault: undefined, picture: undefined, track: undefined, ...USUAL, weak: isSlow() })
     let camera: Camera | undefined, picture: Picture | undefined
     try {
       camera = await openCamera(wanted)
@@ -318,7 +320,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       // The last sentence is still on its way. Then the place goes to somebody else.
       void Promise.allSettled(mine.sentences.map((one) => one.live?.words)).then(() => { line?.close(staysFor()); sent.close() })
     }
-    set({ phase: 'watching', picture: picture.canvas, instead: camera.instead ?? false })
+    set({ phase: 'watching', picture: picture.canvas, track: picture.track, instead: camera.instead ?? false })
   }
 
   /** The hands came down, or somebody said so. */

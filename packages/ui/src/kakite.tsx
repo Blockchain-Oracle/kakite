@@ -6,6 +6,7 @@ import { useDoesHere } from './data/jobs.ts'
 import { useKeepUpToDate } from './data/live.ts'
 import { useKeepPhone } from './data/phone.ts'
 import { Data } from './data/provider.tsx'
+import { AtTheDoor } from './frame/at-the-door.tsx'
 import { useConnectedBack } from './frame/connect.tsx'
 import { EnterAround } from './frame/enter.tsx'
 import { NeedsYou } from './frame/needs-you.tsx'
@@ -56,6 +57,7 @@ function Here() {
       <Places />
       <main key={place} tabIndex={-1}><Page /></main>
       <Rings />
+      <AtTheDoor />
       <NeedsYou title={title} />
     </div>
   )

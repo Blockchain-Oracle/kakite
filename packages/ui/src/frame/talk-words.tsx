@@ -1,0 +1,82 @@
+// What's said in a talk, who signs it, and whose turn it is: the same with somebody in front of you and with people who opened a link.
+import { signedOf, nameOf, saidBy } from '@kakite/core/talk/people'
+import type { OpenSigner } from '@kakite/core/signing/signer'
+import type { Lost, Talk as Talking, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
+import { Hand, Volume2 } from 'lucide-react'
+import { Fragment, memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { useTalks } from '../data/talk.ts'
+import { Loud } from './in-the-way.tsx'
+import { colourOf, isGoingOn, SaidBy, type AsksWho } from './talk-people.tsx'
+
+/* ---------- whose turn it is ---------- */
+
+const TURNS: Record<TalkNow['turn'], string> = { listening: 'Listening', talking: 'They’re talking', signing: 'Still being signed', you: 'Signing', reading: 'Reading the signs', saying: 'Saying it' }
+export const turnSays = (now: TalkNow, name = '') => { const { phase, turn, deaf, sound, people } = now, last = now.lines.findLast((one): one is Theirs => one.by === 'them'), who = turn === 'talking' && last?.isDraft && people.length > 1 ? saidBy(now, last)?.person : undefined; return sound && turn !== 'you' && turn !== 'saying' ? `${people.length > 1 ? 'Somebody’s' : 'They’re'} ${sound}` : who ? `${nameOf(who)} is talking` : turnOf({ phase, turn, deaf }, name) }
+const turnOf = ({ phase, turn, deaf }: Pick<TalkNow, 'phase' | 'turn' | 'deaf'>, name: string) => (phase === 'opening' ? 'One moment' : turn === 'listening' && deaf ? 'Not listening' : turn === 'you' && name ? `${name} is signing` : TURNS[turn])
+export const Turn = ({ talk, now, name }: { talk: Talking; now: TalkNow; name: string | undefined }) => <p className="talk-turn" data-turn={now.turn}><Loud talk={talk} isOn={!now.deaf} /><span role="status">{turnSays(now, name)}</span></p>
+
+/* ---------- the words ---------- */
+
+const NEAR_THE_END = 60
+type AskWho = ((who: AsksWho) => void) | undefined
+export function Words({ talk, now: { lines, language, people, who }, isOver, canKeep, ask, children }: { talk: Talking; now: TalkNow; isOver: boolean; canKeep: boolean; /** Who said this, when that can be put right. */ ask: AskWho; children: ReactNode }) {
+  const { how } = useTalks(), box = useRef<HTMLDivElement>(null), isAtEnd = useRef(true)
+  // Whoever has gone back to read something isn't pulled away from it.
+  useLayoutEffect(() => { if (box.current && isAtEnd.current) box.current.scrollTop = box.current.scrollHeight })
+  return (
+    <div className="talk-words" ref={box} role="log" aria-label="What was said" onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => { isAtEnd.current = scrollHeight - scrollTop - clientHeight < NEAR_THE_END }}>
+      {children}
+      <ol>{lines.map((line, i) => (line.by === 'them' ? <Their key={line.id} line={line} talk={talk} isLast={!isOver && i === lines.length - 1} canPress={!isOver && canKeep} language={language} people={people} who={who} ask={ask} showsHow={how} goesOn={(people.length > 1 || Boolean(line.name)) && isGoingOn(line, lines[i - 1])} /> : <Your key={line.id} line={line} talk={talk} isLast={!isOver && i === lines.length - 1} canPress={!isOver && canKeep} />))}</ol>
+    </div>
+  )
+}
+
+const LOST: Record<Lost, string> = { not: 'There’s a “not” in it, and maybe not in this. Ask them.', number: 'A number may be wrong in this.' }
+/** The words that weren't clear, with a line under them. */
+function Unsure({ words, unsure }: Pick<Theirs, 'words' | 'unsure'>) {
+  if (!unsure.length) return words
+  // "15," is still 15.
+  return words.split(/(\s+)/).map((piece, i) => { const its = piece.replace(/[.,!?;:]+$/, ''); return unsure.some(({ word }) => word.toLowerCase() === its.toLowerCase()) ? <Fragment key={i}><u>{its}</u>{piece.slice(its.length)}</Fragment> : piece })
+}
+type Shows<T> = { line: T; talk: Talking; isLast: boolean; canPress: boolean }
+const Their = memo(function Their({ line, talk, isLast, canPress, language, people, who, ask, showsHow, goesOn }: Shows<Theirs> & Pick<TalkNow, 'language' | 'people' | 'who'> & { ask: AskWho; showsHow: boolean; goesOn: boolean }) {
+  const { id, words, isDraft, unsure, english, why, lost } = line
+  return (
+    <li className="theirs" data-last={isLast ? '' : undefined} data-draft={isDraft ? '' : undefined} data-on={goesOn ? '' : undefined}>
+      {!goesOn && <SaidBy talk={talk} now={{ people, who }} line={line} ask={talk.canFix(id) ? ask : undefined} showsHow={showsHow} />}
+      <p dir="auto" lang={language}><span className="sr">They: </span><Unsure words={words} unsure={unsure} /></p>
+      {english && <p className="english">{english}</p>}
+      {(why ?? lost) && <small>{why ? `${why.says} So this one isn’t signed.` : LOST[lost!]}</small>}
+      {canPress && !isDraft && !why && <button type="button" aria-label="Sign it to me again" title="Sign it to me again" onClick={() => talk.signAgain(id)}><Hand size={20} aria-hidden /></button>}
+    </li>
+  )
+})
+const Your = memo(function Your({ line: { id, words, theirs, is, upTo, lost, why }, talk, isLast, canPress }: Shows<Yours>) {
+  const all = theirs ?? words, isSaying = is === 'saying', to = isSaying ? upTo + (/^[^\s]*/.exec(all.slice(upTo))?.[0].length ?? 0) : 0
+  return (
+    <li className="yours" data-last={isLast ? '' : undefined} data-is={is}>
+      <p dir="auto"><span className="sr">You: </span>{isSaying ? <><mark>{all.slice(0, to)}</mark>{all.slice(to)}</> : all}</p>
+      {theirs && <small>{words}</small>}
+      {(why ?? lost) && <small>{why ? why.says : LOST[lost!]}</small>}
+      {canPress && is === 'said' && <button type="button" aria-label="Say it again" title="Say it again" onClick={() => talk.sayAgain(id)}><Volume2 size={20} aria-hidden /></button>}
+    </li>
+  )
+})
+
+/* ---------- somebody signs it ---------- */
+
+export function Stands({ signer, now }: { signer: OpenSigner; now: TalkNow }) {
+  const { lines, people } = now
+  const { phase, at, isThere } = useSyncExternalStore(signer.listen, () => signer.now, () => signer.now), room = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { room.current?.replaceChildren(signer.canvas) }, [signer])
+  const isHere = isThere && phase !== 'done' && phase !== 'words', newest = (lines.findLast((one) => one.by === 'them' && one.signed) as Theirs | undefined)?.signed
+  // What's written last isn't what's signed right now, so they say which one it is.
+  const isBehind = isHere && newest && at < newest.from, by = isHere && people.length > 1 ? signedOf(now, at)?.by : undefined
+  return (
+    <div className="talk-signer" data-there={isHere ? '' : undefined} data-none={phase === 'words' ? '' : undefined}>
+      <div ref={room} aria-hidden />
+      {(isBehind || by) && <p>{by && <b style={colourOf(by.person)}>{by.name}</b>}{isBehind && signer.parts[at]?.says}</p>}
+      {phase === 'coming' && !isThere && <p>The signer is coming</p>}
+    </div>
+  )
+}

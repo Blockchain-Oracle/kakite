@@ -5,9 +5,10 @@ import Link from 'next/link'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import './out.css'
 
+export const Head = ({ end }: { /** At the end of the line. */ end?: ReactNode }) => <header><Link href="/"><Hand size={23} strokeWidth={2.4} aria-hidden />Kakite</Link>{end}</header>
 export const Out = ({ children, beside, end, turned = false }: { children: ReactNode; beside?: ReactNode; /** At the end of the top line. */ end?: ReactNode; /** What's beside it comes first. */ turned?: boolean }) => (
   <div className="out" data-turned={turned ? '' : undefined}>
-    <header><Link href="/"><Hand size={23} strokeWidth={2.4} aria-hidden />Kakite</Link>{end}</header>
+    <Head end={end} />
     <main><section>{children}</section>{beside}</main>
   </div>
 )

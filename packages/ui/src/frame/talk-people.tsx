@@ -1,6 +1,6 @@
 // Who's in a talk, by name and colour: the same with somebody in front of you, and in a call.
 import type { Fault } from '@kakite/core/faults'
-import { nameOf, saidBy, type How, type Person } from '@kakite/core/talk/people'
+import { nameOf, saidBy, SOMEONE, type How, type Person } from '@kakite/core/talk/people'
 import type { Line, Talk, TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { Check, Hand, X } from 'lucide-react'
 import { useId, useState, type CSSProperties } from 'react'
@@ -17,7 +17,7 @@ export const Dot = ({ person }: { person: Person }) => <i className="who-face" s
 /** Who is meant, and what's asked about them: who this is, or who said this. */
 export type AsksWho = { person: Person } | { lines: readonly Theirs[] }
 /** Said by the same one as what stands above it, so the name isn't said again. */
-export const isGoingOn = (line: Theirs, above: Line | undefined) => above?.by === 'them' && line.voice !== undefined && line.voice !== 'someone' && above.voice === line.voice && !line.how
+export const isGoingOn = (line: Theirs, above: Line | undefined) => above?.by === 'them' && !line.how && (line.name ? above.name === line.name && line.name !== SOMEONE : line.voice !== undefined && line.voice !== 'someone' && above.voice === line.voice)
 const together = (lines: readonly Line[], from: string) => { const at = lines.findIndex(({ id }) => id === from), end = lines.findIndex((one, i) => i > at && !(one.by === 'them' && isGoingOn(one, lines[i - 1]))); return lines.slice(at, end < 0 ? undefined : end).filter((one): one is Theirs => one.by === 'them') }
 
 /** Everybody whose voice is known. Whoever talks right now is lit. */

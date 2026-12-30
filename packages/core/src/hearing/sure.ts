@@ -44,5 +44,22 @@ export function settle(final: string, drafts: string[], needs: number = WAVERS.d
   return { words: words.join(' '), unsure }
 }
 
+const isNumber = (word: string) => /\d/.test(word), withoutEnd = (word: string) => word.replaceAll(/[.,!?;:]+$/g, '')
+/** The places of the words that the others don't have. */
+const without = (some: string[], others: string[]) => { const left = [...others]; return some.flatMap((word, i) => { const at = left.indexOf(word); if (at < 0) return [i]; left.splice(at, 1); return [] }) }
+/** Two that heard the same sentence to its end, so nothing in it is still growing: "15" and "150" can't both be right, and neither can "I will go" and "I will not go". */
+export function disagree(ours: string, theirs: string): Unsure[] {
+  const [mine, other] = [tokens(ours), tokens(theirs)], bares = mine.map(bare), others = other.map(bare)
+  const [onlyMine, onlyTheirs] = [without(bares, others), without(others, bares)], numbers = onlyTheirs.filter((i) => isNumber(others[i]!))
+  // Whoever is further away often misses one altogether. That says nothing.
+  const wrong = onlyMine.filter((i) => isNumber(bares[i]!)).flatMap((i, k): Unsure[] => { const its = numbers[k]; return its === undefined || digits(bares[i]!) === digits(others[its]!) ? [] : [{ word: withoutEnd(mine[i]!), or: withoutEnd(other[its]!) }] })
+  const [notMine, notTheirs] = [bares.findIndex(isNot), others.findIndex(isNot)]
+  if (notMine < 0 === notTheirs < 0) return wrong
+  if (notMine >= 0) { const word = bares[notMine]!; return [...wrong, { word: withoutEnd(mine[notMine]!), ...(word !== 'not' && others.includes(withoutNot(word)) && { or: withoutNot(word) }) }] }
+  // The word in ours that they heard a "not" at: "will", and there it was "will not".
+  const word = others[notTheirs]!, beside = word === 'not' ? others[notTheirs - 1] : withoutNot(word), at = bares.indexOf(beside ?? '')
+  return [...wrong, at >= 0 ? { word: withoutEnd(mine[at]!), or: word === 'not' ? `${withoutEnd(other[notTheirs - 1]!)} not` : withoutEnd(other[notTheirs]!) } : { word: withoutEnd(mine.at(-1) ?? ''), or: withoutEnd(other[notTheirs]!) }]
+}
+
 /** What's asked when it matters: "Sorry, was that 15 or 50?" */
-export const askWhich = ({ word, or }: Unsure) => (or === undefined ? `Sorry, did you say “${bare(word)}”?` : isNot(bare(word)) || isNot(bare(or)) ? `Sorry, did you say “${bare(word)}” or “${bare(or)}”?` : `Sorry, was that ${word} or ${or}?`)
+export const askWhich = ({ word, or }: Unsure) => (or === undefined ? `Sorry, did you say “${bare(word)}”?` : [word, or].some((one) => tokens(one).some((its) => isNot(bare(its)))) ? `Sorry, did you say “${bare(word)}” or “${bare(or)}”?` : `Sorry, was that ${word} or ${or}?`)

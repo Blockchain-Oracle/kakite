@@ -28,3 +28,6 @@ export function isOurRoom(room: string) {
   const [secret, mark] = room.split('.')
   return Boolean(secret && mark && isSame(markOf(secret), mark))
 }
+
+/** Who somebody is in a talk by link. Their page keeps the secret, and everybody else only ever sees this. */
+export const guestOf = (code: string, secret: string) => sign(`guest.${code}.${secret}`).slice(0, 22)

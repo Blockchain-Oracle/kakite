@@ -16,7 +16,8 @@ const clean = (words: string) => words.replaceAll(/<\/?\w*>/g, ' ').replaceAll(/
 
 export function browserEar({ track, language, hears, sound, lost, back }: EarOptions): Ear {
   const Its = itsClass(), isAndroid = /Android/.test(navigator.userAgent)
-  if (!Its || !track) throw new Fault('cant-hear')
+  // On an older Android it takes the microphone itself, and nothing else may hold it.
+  if (!Its || (!track && !isAndroid)) throw new Fault('cant-hear')
   let isOver = false, turn = 0, tries = 0, isLost = false, now: Recognition | undefined, later: ReturnType<typeof setTimeout> | undefined, hearsAgain: ReturnType<typeof setTimeout> | undefined
 
   const isBack = () => { if (!isLost) return; isLost = false; back() }
@@ -68,7 +69,7 @@ export function browserEar({ track, language, hears, sound, lost, back }: EarOpt
       later = setTimeout(start, HEAR.againAfterMs[Math.min(tries, HEAR.againAfterMs.length - 1)])
     })
     if (isLost && navigator.onLine) hearsAgain = setTimeout(() => { if (isMine() && !isNetwork) isBack() }, HEAR.backAfterMs)
-    try { mine.start(track) } catch { tries += 1; later = setTimeout(start, HEAR.againAfterMs.at(-1)) }
+    try { if (track) mine.start(track); else mine.start() } catch { tries += 1; later = setTimeout(start, HEAR.againAfterMs.at(-1)) }
   }
   function drop() { const was = now; now = undefined; try { was?.abort() } catch { /* it never began */ } }
   start()

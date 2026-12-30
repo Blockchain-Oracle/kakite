@@ -1,9 +1,10 @@
 // The voice that says what you sign. The one you chose first. When it doesn't come in time, or can't speak their language, or there's no internet, the device's own.
 import { baseOf, ENGLISH } from '../languages.ts'
 import { VOICE } from './numbers.ts'
+import type { Lost } from './talk.ts'
 
 export type Spoken = 'said' | /** The browser wants a press on the page first. */ 'press' | /** Nothing here speaks this language. */ 'cannot' | 'stopped'
-export type SayNews = { /** The first of it can be heard. */ begins: () => void; /** How many letters of it have been said. */ upTo: (letters: number) => void }
+export type SayNews = { /** The sentence's own name. Said once more, it still has the same one. */ line?: string; /** The first of it can be heard. */ begins: () => void; /** How many letters of it have been said. */ upTo: (letters: number) => void; /** It was put into their language on the way. */ turned?: (into: { words: string; lost?: Lost | undefined }) => void }
 export type Voice = {
   /** Something here speaks this language. */
   can: (language: string) => Promise<boolean>
@@ -45,8 +46,8 @@ const silence = () => URL.createObjectURL(new Blob([Uint8Array.from(atob(SILENCE
 const asPress = (error: unknown): Spoken => (error instanceof DOMException && error.name === 'NotAllowedError' ? 'press' : 'cannot')
 
 /** The chosen voice, when it comes in time. It only speaks English. When it doesn't come, it isn't waited for again and again. */
-type Sound = (words: string) => Promise<Blob>
-function theChosen(sound: Sound) {
+export type Sound = (words: string) => Promise<Blob>
+export function theChosen(sound: Sound) {
   let ownUntil = 0
   return {
     async get(words: string, language: string) {
@@ -91,7 +92,12 @@ export function newVoice({ sound }: { sound: Sound }): Voice {
     try {
       await audio.play()
       if (!isOver()) { news.begins(); step() }
-    } catch (error) { done.resolve(isOver() ? 'stopped' : asPress(error)) }
+    } catch (error) {
+      const is = isOver() ? 'stopped' : asPress(error)
+      // Empty again, so the press that comes can wake it.
+      if (is === 'press') audio.removeAttribute('src')
+      done.resolve(is)
+    }
     try { return await done.promise } finally {
       cancelAnimationFrame(frame)
       audio.removeEventListener('ended', ended)

@@ -9,14 +9,14 @@ import { sentencesFrom, withMarks, type Sentence } from '../hearing/sentences.ts
 import type { SoundName } from '../hearing/sounds.ts'
 import { askWhich, type Unsure } from '../hearing/sure.ts'
 import { baseOf, ENGLISH } from '../languages.ts'
-import { getPlace } from '../signing/place.ts'
+import { getPlace, leavePlace } from '../signing/place.ts'
 import { looksEnglish } from '../signing/shorter.ts'
 import { newSigner, type Signed, type OpenSigner, type SignServer } from '../signing/signer.ts'
 import { partsOf, secondsFor } from '../signing/to-sign.ts'
 import type { Signer } from '../ways.ts'
 import { MOST_TO_WRITE } from '../writing.ts'
 import { TALK, VOICE } from './numbers.ts'
-import { ME, newPeople, saidBy, type How, type Person } from './people.ts'
+import { ME, newPeople, saidBy, type How, type People, type PeopleOptions, type Person } from './people.ts'
 import { isMissed, isMyTurn, meantBy, SAY, steerOf, wantsToSay, withoutOurs } from './steer.ts'
 import { newVoice, type Voice } from './voice.ts'
 
@@ -28,6 +28,8 @@ export type Theirs = {
   /** They're still saying it. */
   isDraft: boolean
   unsure: Unsure[]
+  /** What this one speaks, when each of them can speak another one. */
+  language?: string | undefined
   /** They spoke another language. This is what's signed. */
   english?: string
   /** It couldn't be put into English. */
@@ -41,6 +43,8 @@ export type Theirs = {
   how?: How | undefined
   /** Which of the signer's sentences it is. */
   signed?: { from: number; to: number }
+  /** Whoever said it asked for it not to stay. */
+  goes?: boolean
 }
 export type Yours = {
   by: 'you'; id: string; at: number
@@ -114,12 +118,14 @@ type Opens = {
   numbered?: number
   /** A call in another app: they're heard there, and your voice goes in there. Nobody is in this room, so a quiet one means nothing. */
   call?: { opens: () => Promise<Mic>; voice: Voice; /** They've been told who's talking already, before a pause. */ isGreeted?: boolean }
+  /** They're on their own devices, and came through a link. Who's who is known from there, and nobody's voice has to be told apart. Beside `call`. */
+  link?: { people: (options: PeopleOptions) => People; /** This one asked for their words not to stay. */ forgets: (line: string) => boolean; isAnybody: () => boolean }
 }
 export type Talk = ReturnType<typeof newTalk>
 
 const pause = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms) })
 
-export function newTalk({ server, ways, sound, into, short, isHere = false, language: first = ENGLISH, ear: opensEar = browserEar, lines: before = [], numbered = 0, call }: Opens) {
+export function newTalk({ server, ways, sound, into, short, isHere = false, language: first = ENGLISH, ear: opensEar = browserEar, lines: before = [], numbered = 0, call, link }: Opens) {
   let now: TalkNow = { phase: 'opening', turn: 'listening', lines: before, language: first, behind: 0, isForgetting: false, people: [] }
   const hearing = new Set<() => void>(), voice = call?.voice ?? newVoice({ sound })
   let mic: Mic | undefined, ear: Ear | undefined, stopsWaiting: (() => void) | undefined, beat: ReturnType<typeof setInterval> | undefined, round = 0
@@ -131,7 +137,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     for (const hear of hearing) hear()
   }
 
-  const people = newPeople({ now: () => now, tell, late: () => ear?.lateMs ?? 0, isHere, mayCut: () => isEnglish(), before: numbered })
+  const people = (link?.people ?? newPeople)({ now: () => now, tell, late: () => ear?.lateMs ?? 0, isHere, mayCut: () => isEnglish(), before: numbered })
 
   /* ---------- whose turn it is ---------- */
 
@@ -141,8 +147,8 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
   const turnOf = ({ lines }: TalkNow): TalkNow['turn'] => {
     if (saying) return 'saying'
     if (hands !== 'down') return hands === 'up' ? 'you' : 'reading'
-    const last = lines.findLast(({ by }) => by === 'them') as Theirs | undefined
-    if (last?.isDraft || isTheirVoice) return 'talking'
+    // Several of them can be at it at once.
+    if (isTheirVoice || lines.some((one) => one.by === 'them' && one.isDraft)) return 'talking'
     return isSigned() ? 'signing' : 'listening'
   }
 
@@ -150,7 +156,10 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
 
   const change = <T extends Line>(id: string, to: Partial<T>) => tell({ lines: now.lines.map((one) => (one.id === id ? { ...one, ...to } : one)) })
   /** What isn't written down goes as soon as the next thing is said. */
-  const add = (line: Line) => tell({ lines: now.isForgetting ? [...now.lines.filter((one) => one.by !== line.by), line] : [...now.lines, line] })
+  const add = (line: Line) => {
+    const isGone = (one: Line) => (now.isForgetting ? one.by === line.by : one.by === 'them' && line.by === 'them' && one.voice === line.voice && Boolean(link?.forgets(one.id)))
+    tell({ lines: [...now.lines.filter((one) => !isGone(one)), line] })
+  }
   const drop = (id: string) => tell({ lines: now.lines.filter((one) => one.id !== id) })
   /** Something happened, so nobody has walked away. */
   let livelyAt = performance.now()
@@ -161,24 +170,29 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
   /** What began while the voice said something can be the voice itself. */
   const mixed = new Map<string, string>()
   let echo: { words: string; until: number } | undefined, wordsAt = performance.now(), loud: { at: number; is: boolean }[] = []
-  const isEnglish = () => baseOf(now.language) === ENGLISH
+  const isEnglish = (language: string = now.language) => baseOf(language) === ENGLISH
 
   function openEar() {
     if (!mic || isOver()) return
     ear?.close()
-    const { language } = now, hears = sentencesFrom({ language, draft, sentence })
+    // Every ear counts from one. Without a name of its own, the first thing it hears would take the place of the first thing the one before heard.
+    const { language } = now, name = link ? '' : `${crypto.randomUUID().slice(0, 6)}:`, each = new Map<string | undefined, ReturnType<typeof sentencesFrom>>()
+    /** A question begins with other words in another language. */
+    const hearsIn = (its: string | undefined) => { const there = each.get(its) ?? sentencesFrom({ language: its ?? language, draft: (id, words) => draft(id, words, its), sentence: (one) => sentence(one, its) }); each.set(its, there); return there }
     try {
       ear = opensEar({
         track: mic.track, language,
         sound: (is) => { if (is) { void getPlace(server, ways().signer); if (!saying) lively() } isTheirVoice = is && (!saying || Boolean(call)); tell({}) },
-        hears: (it) => {
+        hears: (heard) => {
+          const it = { ...heard, id: name + heard.id }
           lively()
           wordsAt = performance.now()
           if (now.deaf || now.hard === 'noise') tell({ deaf: undefined, hard: undefined })
           if (!mixed.has(it.id) && echo && performance.now() < echo.until) mixed.set(it.id, echo.words)
           const ours = mixed.get(it.id), words = ours ? withoutOurs(it.words, ours) : it.words
           if (it.isFinal) mixed.delete(it.id)
-          if (words.trim()) hears({ ...it, words })
+          // Nothing at all: what was there of it was somebody else's.
+          if (words.trim() || !it.words) hearsIn(it.language)({ ...it, words })
         },
         lost: (why) => { isTheirVoice = false; endDraft(); tell({ deaf: why, getting: undefined }) },
         back: () => tell({ deaf: undefined }),
@@ -187,26 +201,27 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     } catch (error) { tell({ deaf: asFault(error) }) }
   }
   /** Nobody hears the end of it any more. What was heard of it was still said. */
-  const endDraft = () => { const last = now.lines.findLast(({ by }) => by === 'them') as Theirs | undefined; if (last?.isDraft) sentence({ id: last.id, words: isEnglish() ? withMarks(last.words) : last.words, unsure: [] }) }
-  function draft(id: string, words: string) {
+  const endDraft = () => { for (const one of now.lines) if (one.by === 'them' && one.isDraft) sentence({ id: one.id, words: isEnglish(one.language) ? withMarks(one.words) : one.words, unsure: [] }, one.language) }
+  function draft(id: string, words: string, language?: string) {
     const its = now.lines.find((one) => one.id === id)
     if (!words) { if (its) drop(id); return }
     if (its) return change<Theirs>(id, { words })
     people.begins(id)
-    add({ by: 'them', id, at: Date.now(), words, isDraft: true, unsure: [] })
+    add({ by: 'them', id, at: Date.now(), words, isDraft: true, unsure: [], ...(language && { language }), ...(link?.forgets(id) && { goes: true }), ...people.of?.(id) })
   }
-  function sentence({ id, words, unsure, at }: Sentence) {
-    isTheirVoice = false
+  function sentence({ id, words, unsure, at }: Sentence, language?: string) {
+    const isIn = isEnglish(language)
+    if (!link) isTheirVoice = false
     people.said(id, at)
-    if (now.lines.some((one) => one.id === id)) change<Theirs>(id, { words, unsure, isDraft: false }); else add({ by: 'them', id, at: Date.now(), words, isDraft: false, unsure })
-    if (isEnglish()) {
+    if (now.lines.some((one) => one.id === id)) change<Theirs>(id, { words, unsure, isDraft: false }); else add({ by: 'them', id, at: Date.now(), words, isDraft: false, unsure, ...(language && { language }), ...(link?.forgets(id) && { goes: true }), ...people.of?.(id) })
+    if (isIn && !link) {
       const recent = now.lines.flatMap((one) => (one.by === 'them' && !one.isDraft ? [one.words] : [])).slice(-TALK.foreignIn).join(' ')
       if (now.hard !== 'together') tell({ hard: recent.split(' ').length >= TALK.foreignWords && !looksEnglish(recent) ? 'foreign' : undefined })
     }
     // Nobody signs you your own voice.
     const isMine = people.isMine(id), goOn = () => {
-      if (isEnglish()) return sign(id, words)
-      void into(words, now.language, ENGLISH).then(({ words: english, lost }) => { change<Theirs>(id, { english, ...(lost && { lost }) }); sign(id, english) }, (error) => change<Theirs>(id, { why: asFault(error) }))
+      if (isIn) return sign(id, words)
+      void into(words, language ?? now.language, ENGLISH).then(({ words: english, lost }) => { change<Theirs>(id, { english, ...(lost && { lost }) }); sign(id, english) }, (error) => change<Theirs>(id, { why: asFault(error) }))
     }
     if (typeof isMine !== 'boolean') void isMine.then((is) => { if (!is && !isOver()) goOn() }); else if (!isMine) goOn()
   }
@@ -294,12 +309,16 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     const quiet = rawLately(), room = quiet.length ? quiet.reduce((sum, one) => sum + one, 0) / quiet.length : undefined
     let began = 0
     const is = await voice.say(theirs, language, {
-      begins: () => { began = performance.now(); if (!call) echo = { words: theirs, until: Infinity }; change<Yours>(id, { is: 'saying' }) },
+      line: id,
+      begins: () => { began = performance.now(); if (!call || link) echo = { words: theirs, until: Infinity }; change<Yours>(id, { is: 'saying' }) },
       upTo: (upTo) => change<Yours>(id, { upTo }),
+      turned: (its) => change<Yours>(id, { theirs: its.words, ...(its.lost && { lost: its.lost }) }),
     }, latest().loud)
     const long = performance.now() - began, during = rawLately(long).toSorted((a, b) => a - b)
     saying = undefined
-    if (!call) { echo = { words: theirs, until: performance.now() + VOICE.echoMs }; setTimeout(() => { if (!saying) people.hush(false) }, VOICE.leavesMs) }
+    // Their own microphones hear it too, wherever it came out.
+    if (!call || link) echo = { words: `${theirs} ${latest().theirs ?? ''}`, until: performance.now() + VOICE.echoMs }
+    if (!call) { setTimeout(() => { if (!saying) people.hush(false) }, VOICE.leavesMs) }
     lively()
     // Its loudest moments, held against the room before it.
     const loudest = during[Math.floor(during.length * 0.85)], isUnheard = is === 'said' && long > VOICE.leastMs && room !== undefined && room < VOICE.tooLoudToTell && loudest !== undefined && loudest < room + VOICE.louderBy
@@ -328,11 +347,11 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     tell({ wants: { words: its, times } })
     rests = setTimeout(() => tell({ wants: undefined }), TALK.wantsMs)
   }
-  /** Theirs and yours, from the last minutes, as long as it fits. */
+  /** Theirs and yours, from the last minutes, as long as it fits. One line each, so nobody can write a line for somebody else. */
   function lately() {
     const from = Date.now() - TALK.missedMs, all = now.isForgetting ? [] : now.lines.filter((one) => one.at >= from && !(one.by === 'them' ? one.isDraft : one.isHello || one.loud || /* Nobody has heard or read these. */ one.is === 'waits' || one.is === 'late' || one.is === 'press')), its: string[] = []
     let long = 0, since = 0
-    for (const one of all.toReversed()) { const line = `${one.by === 'you' ? ways().name ?? ME : saidBy(now, one)?.name ?? 'They'}: ${one.by === 'them' ? one.english ?? one.words : one.words}`; long += line.length + 1; if (long > MOST_TO_WRITE) break; its.unshift(line); since = one.at }
+    for (const one of all.toReversed()) { const line = `${one.by === 'you' ? ways().name ?? ME : saidBy(now, one)?.name ?? 'They'}: ${(one.by === 'them' ? one.english ?? one.words : one.words).replaceAll(/\s+/g, ' ')}`; long += line.length + 1; if (long > MOST_TO_WRITE) break; its.unshift(line); since = one.at }
     return { since: since || Date.now(), words: all.some(({ by }) => by === 'them') ? its.join('\n') : '' }
   }
   /** They look at this now, so what's still to be signed of the talk is left out. Its words are all there. */
@@ -356,6 +375,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
   const raw: { at: number; level: number }[] = [], RAW_KEPT = 600
   const rawLately = (ms: number = VOICE.roomMs) => raw.filter(({ at }) => at >= performance.now() - ms).map(({ level }) => level)
   function look() {
+    if (link) { if (!link.isAnybody()) livelyAt = performance.now(); return rest(performance.now()) }
     const at = performance.now(), its = mic?.rawLevel()
     if (its !== undefined) { raw.push({ at, level: its }); if (raw.length > RAW_KEPT) raw.shift() }
     // A cup that falls isn't a loud room. Most of the last moments have to be loud, and nothing was understood in them.
@@ -364,6 +384,9 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     loud = loud.filter((one) => at - one.at < TALK.hardAfterMs)
     const isFull = loud.length * LEVEL.lookEveryMs > TALK.hardAfterMs * TALK.mostly
     if (isFull && !now.hard && at - wordsAt > TALK.hardAfterMs && loud.filter((one) => one.is).length > loud.length * TALK.mostly) { loud = []; tell({ hard: 'noise' }) }
+    rest(at)
+  }
+  function rest(at: number) {
     if (now.phase === 'going' && at - livelyAt > TALK.asksAfterMs) tell({ phase: 'asks' })
     if (now.phase === 'asks' && at - livelyAt > TALK.asksAfterMs + TALK.stopsAfterMs) end(true)
   }
@@ -375,7 +398,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     tell({ phase: 'opening', deaf: undefined })
     livelyAt = performance.now()
     // How loud a call is says nothing, and it has its own end.
-    if (!call) beat ??= setInterval(look, LEVEL.lookEveryMs)
+    if (!call || link) beat ??= setInterval(look, LEVEL.lookEveryMs)
     try {
       const its = await (call?.opens ?? openMic)()
       if (mine !== round || isOver()) return its.close()
@@ -404,9 +427,12 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     isTheirVoice = false
     goOn()
     const { signer } = now
-    // Whatever was never said is gone, and it says so by not being there.
-    tell({ phase: 'over', isAlone, behind: 0, deaf: undefined, hard: undefined, sound: undefined, wants: undefined, missed: undefined, ...(now.isForgetting && { people: [] }), lines: now.lines.filter((one) => one.by === 'them' || one.is === 'said' || one.is === 'read').map((one) => (one.by === 'them' ? { ...one, isDraft: false } : one)) })
+    // Whatever was never said is gone, and it says so by not being there. So is what somebody asked not to be kept.
+    const stays = (one: Line) => !now.isForgetting && (one.by === 'them' ? !one.goes && !link?.forgets(one.id) : one.is === 'said' || one.is === 'read')
+    tell({ phase: 'over', isAlone, behind: 0, deaf: undefined, hard: undefined, sound: undefined, wants: undefined, missed: undefined, ...(now.isForgetting && { people: [] }), lines: now.lines.filter(stays).map((one) => (one.by === 'them' ? { ...one, isDraft: false } : one)) })
     signer?.close(0)
+    // One that only rested for the next sentence is free for somebody else now.
+    leavePlace()
     signed.clear()
     mic?.close()
   }
@@ -461,7 +487,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     /** Exactly this, for a button that says so. */
     say: (words: string) => say(words),
     /** They typed it here themselves. It's theirs, and it's signed like anything they say. */
-    typed(words: string) { const its = words.trim(); if (!its || isOver()) return; lively(); sentence({ id: crypto.randomUUID(), words: its, unsure: [] }) },
+    typed(words: string, by?: { id: string; language: string }) { const its = words.trim(); if (!its || isOver()) return; lively(); sentence({ id: by?.id ?? crypto.randomUUID(), words: its, unsure: [] }, by?.language) },
     /** One of theirs, signed once more. */
     signAgain(id: string) { const line = now.lines.find((one) => one.id === id); if (line?.by === 'them') sign(id, line.english ?? line.words) },
     /** After the signer couldn't come. */

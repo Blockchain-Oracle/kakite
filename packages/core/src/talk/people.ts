@@ -31,9 +31,17 @@ export function signedOf(now: Pick<TalkNow, 'lines' | 'people' | 'who'>, at: num
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const ENDS = /[.?!…。？！]["”’)]*$/
 type Times = { /** When each word was written down, on the page's own clock. */ at: number[]; isCut?: boolean; /** It doesn't change any more by itself. */ isDone?: boolean; /** Somebody said whose this is. */ told?: number }
-type Options = { now: () => TalkNow; tell: (change: Partial<TalkNow>) => void; /** A word is written down this long after it was said. */ late: () => number; /** Its files came with the app. */ isHere: boolean; /** Their words can be cut, because they're signed the way they are. */ mayCut: () => boolean; /** This many had a number before, in the same talk. */ before: number }
+export type PeopleOptions = { now: () => TalkNow; tell: (change: Partial<TalkNow>) => void; /** A word is written down this long after it was said. */ late: () => number; /** Its files came with the app. */ isHere: boolean; /** Their words can be cut, because they're signed the way they are. */ mayCut: () => boolean; /** This many had a number before, in the same talk. */ before: number }
 
-export function newPeople({ now, tell, late, isHere, mayCut, before }: Options) {
+/** `of`: whose line it is, when that's known from the start. */
+export type People = {
+  hear: (mic: Mic) => void; hush: (is: boolean) => void; begins: (id: string) => void; said: (id: string, at: number[] | undefined) => void
+  isMine: (line: string) => boolean | Promise<boolean>; of?: (line: string) => Pick<Theirs, 'voice'>
+  name: (id: number, is: Pick<Person, 'name' | 'isMe'>) => void; same: (keeps: number, goes: number) => void; was: (lines: readonly string[], id: number | undefined) => void; canFix: (line: string) => boolean
+  fine: () => void; close: () => void
+}
+
+export function newPeople({ now, tell, late, isHere, mayCut, before }: PeopleOptions): People {
   const voices = newVoices({ changed: () => look(), isHere }), times = new Map<string, Times>(), numbers = new Map<number, number>(), names = new Map<number, Pick<Person, 'name' | 'isMe'>>()
   let isOver = false, stops: (() => void) | undefined, calms: ReturnType<typeof setTimeout> | undefined, togetherAgainAt = 0
 

@@ -5,6 +5,7 @@ import { newHands } from '@kakite/core/talk/your-hands'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { showsThem } from '../data/link-talk.ts'
 import { waysNow } from '../data/me.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
 import { Trace } from '../parts/trace.tsx'
@@ -26,7 +27,8 @@ function Watches({ talk, type, off, says = USUAL }: { talk: Talk; type: () => vo
   const client = useQueryClient()
   const [hands] = useState(() => { const { id, hand } = cameraNow(); return newHands({ talk, server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, readFilm: (clip) => readFilm(client, clip, { careful: false }) }) })
   useEffect(() => { hands.begin(); return () => { hands.close(); void lookAtLeft(client) } }, [client, hands])
-  const { turn, isReading, missed } = useSyncExternalStore(hands.listen, () => hands.now), { phase, picture, help, blind, signing } = turn
+  const { turn, isReading, missed } = useSyncExternalStore(hands.listen, () => hands.now), { phase, picture, track, help, blind, signing } = turn
+  useEffect(() => { showsThem(talk, track, picture instanceof HTMLCanvasElement && picture.dataset.turned !== undefined); return () => showsThem(talk, undefined, false) }, [talk, track, picture])
   if (phase === 'failed') return <NoCamera now={turn} again={hands.begin} type={type} close={off} />
   let usual = signing ? says.signing : says.waiting
   if (missed && !signing) usual = missed === 'nothing' ? <>I couldn’t read that<small>Sign it once more, or type it</small></> : <>{missed.says}<small>Sign it once more, or type it</small></>

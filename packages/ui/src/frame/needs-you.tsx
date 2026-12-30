@@ -2,6 +2,7 @@
 import { isOver } from '@kakite/core/cards'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useFilms } from '../data/films.ts'
+import { useKnocks } from '../data/link-talk.ts'
 import { isDraft } from '../data/making.ts'
 import { isKind, useThings } from '../data/things.ts'
 
@@ -24,7 +25,7 @@ export function useWaits() {
 }
 
 export function NeedsYou({ title }: { title: string }) {
-  const { asks, count, loading } = useWaits(), known = useRef<string[]>(undefined), [isLit, setIsLit] = useState(false), ids = loading ? undefined : asks.join()
+  const { asks, count: waits, loading } = useWaits(), knocks = useKnocks(), count = waits + knocks.length, known = useRef<string[]>(undefined), [isLit, setIsLit] = useState(false), ids = loading ? undefined : [...asks, ...knocks.map(({ id }) => id)].join()
   const come = (now: string[]) => {
     // What waited already when the page opened is on Home, and it's no news.
     const isNew = known.current !== undefined && now.some((id) => !known.current!.includes(id))

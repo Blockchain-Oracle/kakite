@@ -6,6 +6,8 @@ import { people } from './db/schema.ts'
 
 /** What Postgres tells the live line when a person has something new. */
 export const NEWS_CHANNEL = 'kakite_news'
+/** And when a talk by link has ended. */
+export const TALK_CHANNEL = 'kakite_talk_over'
 
 /** Holds this person's row until it's all saved. So numbers are given out one after the other, and none can show up late. */
 export async function hold(tx: Tx, person: string) {

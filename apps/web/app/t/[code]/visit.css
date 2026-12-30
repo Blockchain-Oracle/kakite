@@ -1,0 +1,65 @@
+.join { display: grid; gap: 16px; max-width: 440px; }
+.join .field { font-size: 17px; }
+.join input { min-height: 56px; font-size: 20px; }
+.join .says { margin-top: -6px; color: var(--trouble); }
+.out .spinner { display: block; margin-bottom: 18px; width: 26px; height: 26px; }
+.out .why { padding: 0 0 22px; margin-top: -8px; font-size: 19px; }
+/* The phone's own list lies over the word, so a press on it opens that. */
+.speaks { position: relative; display: inline-block; color: var(--ink); }
+.speaks b { font-weight: 560; }
+.speaks select { position: absolute; inset: -11px -6px; width: calc(100% + 12px); height: calc(100% + 22px); opacity: 0; font-size: 16px; cursor: pointer; }
+.speaks:focus-within { outline: 2.5px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+
+/* Whoever signs is large, and what's said stands beside them. */
+.out > main.visit { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 32px; min-height: 0; max-width: 1240px; padding-bottom: 28px; }
+.out:has(> .visit) { overflow: hidden; }
+.stage { position: relative; display: grid; place-items: center; min-height: 0; border-radius: 34px; overflow: hidden; background: var(--plain); }
+.stage > video { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.stage > p { padding: 24px; font-size: 24px; font-weight: 580; line-height: 1.25; letter-spacing: -0.02em; text-align: center; text-wrap: balance; color: var(--soft); }
+.visit video[data-turned] { transform: scaleX(-1); }
+.small-ones { position: absolute; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; }
+.small-ones li { position: relative; display: grid; place-items: center; width: 132px; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; background: var(--black); color: var(--on-black); }
+.small-ones video { width: 100%; height: 100%; object-fit: cover; }
+.small-ones i { font-size: 30px; font-style: normal; font-weight: 640; }
+.small-ones small { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 1px 9px 2px; border-radius: 9px; background: rgb(8 9 11 / 0.72); overflow: hidden; font-size: 15px; font-weight: 560; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+.small-ones [data-gone] { opacity: 0.45; }
+
+.visit > section { display: flex; flex-direction: column; min-height: 0; }
+.visit-words { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; padding: 2px; overflow: hidden auto; overscroll-behavior: contain; }
+.visit-words h1 { margin: auto 0 0; }
+.visit-words ol { display: grid; gap: 16px; margin-top: auto; }
+.visit-words li { font-size: 20px; font-weight: 520; line-height: 1.34; overflow-wrap: anywhere; color: var(--soft); transition: color 0.2s; }
+.visit-words li small { display: block; font-size: 16px; font-weight: 520; color: var(--soft); }
+.visit-words li p { text-wrap: pretty; }
+.visit-words li[data-last] p { font-size: 30px; font-weight: 600; line-height: 1.18; letter-spacing: -0.026em; color: var(--ink); }
+.visit-words li[data-draft] p { color: var(--soft); }
+/* What whoever signs says stands in black, like on their own screen. */
+.visit-words .kemi { justify-self: start; }
+.visit-words .kemi p { padding: 10px 18px 12px; border-radius: 22px; background: var(--black); box-shadow: 0 0 0 1px var(--black-edge); color: var(--on-black); }
+.visit-words .kemi[data-last] p { color: var(--on-black); }
+.trouble { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 14px; padding: 12px 14px 12px 18px; border-radius: 20px; background: var(--plain); font-weight: 540; line-height: 1.35; }
+.trouble span { flex: 1 1 200px; }
+.trouble svg { vertical-align: -3px; }
+.trouble .btn.plain { background: var(--card); }
+.types { display: flex; gap: 10px; padding-top: 14px; }
+.types input { flex: 1; min-width: 0; }
+.types .btn { min-height: 52px; }
+.visit footer { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.hears { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; font-size: 18px; font-weight: 580; line-height: 1.2; }
+
+@media (max-width: 799px) {
+  .out:has(> .visit) > header { height: 52px; }
+  .out > main.visit { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 42fr) minmax(0, 58fr); gap: 14px; padding-bottom: 14px; }
+  .out > main.visit > :nth-child(2) { order: 0; }
+  .stage { border-radius: 28px; }
+  .small-ones li { width: 92px; border-radius: 14px; }
+  .visit-words li { font-size: 18px; }
+  .visit-words li[data-last] p { font-size: 25px; }
+  .visit footer { flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 10px; padding-top: 10px; }
+  .visit .hears { flex: 1 1 100%; min-height: 30px; }
+  .visit footer .btn:last-child { flex: 1; }
+  .visit footer .round { width: 62px; }
+  .small-ones i { font-size: 24px; translate: 0 -9px; }
+  .out:has(.join) .shows { width: min(250px, 100%); }
+  .join { max-width: none; }
+}

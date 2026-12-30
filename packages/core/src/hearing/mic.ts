@@ -1,6 +1,7 @@
 // The microphone, and how loud the room is. Nothing is recorded: the sound goes to whoever hears it, and is gone.
 import { Fault } from '../faults.ts'
-import { isPhone } from './ear.ts'
+import { browserHears } from './browser.ts'
+import { isPhone, sharesMic } from './ear.ts'
 import { LEVEL } from './numbers.ts'
 import { listenTo, type GivesSound } from './voices.ts'
 
@@ -44,12 +45,18 @@ function meter(sound: MediaStream) {
 
 const open = async (audio: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio }).catch((error: unknown) => { throw new Fault(FAULT_OF[error instanceof DOMException ? error.name : ''] ?? 'mic-taken', error) })
 
-export async function openMic(): Promise<Mic> {
+/** `isSent`: somebody else writes it down, so this browser's own hearing doesn't need the microphone. */
+export async function openMic(isSent = false): Promise<Mic> {
   // Without an address that starts with https there's nothing to ask.
   if (!navigator.mediaDevices?.getUserMedia) throw new Fault('mic-none')
   // What the voice says for you must not come back as something they said.
   const sound = await open({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }), track = sound.getAudioTracks()[0]
   if (!track) throw new Fault('mic-none')
+  if (!isSent && browserHears() && !(await sharesMic())) {
+    // They said yes, and that's all it was for: the browser listens by itself now, and we let go.
+    track.stop()
+    return { level: () => undefined, sound: (_, cannot) => { cannot(); return () => {} }, openRaw: async () => {}, rawLevel: () => undefined, gone: () => () => {}, close() {} }
+  }
   const level = meter(sound)
   /** The same microphone with nothing taken out, so it can be heard whether the voice really came out of the speaker. */
   let raw: { sound: MediaStream; level: ReturnType<typeof meter> } | undefined, isOver = false, stops: (() => void) | undefined

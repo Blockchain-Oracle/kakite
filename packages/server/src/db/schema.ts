@@ -223,6 +223,14 @@ export const shared = pgTable('shared', {
 /** One sentence of it, made the first time somebody needs it. */
 export const sharedFilms = pgTable('shared_films', { shared: uuid('shared').notNull().references(() => shared.id, { onDelete: 'cascade' }), part: integer('part').notNull(), film: bytes('film').notNull() }, (t) => [primaryKey({ columns: [t.shared, t.part] })])
 
+/** A link to a talk. Only that it's there: who came and what was said is nowhere. */
+export const talkLinks = pgTable('talk_links', {
+  code: text('code').primaryKey(),
+  owner: uuid('owner').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  madeAt: now('made_at'),
+  endedAt: when('ended_at'),
+}, (t) => [uniqueIndex('talk_links_open').on(t.owner).where(sql`${t.endedAt} is null`)])
+
 /** An app they connected. The key to it is at Composio, or locked in here for one they added by its address. */
 export const connected = pgTable('connected', {
   id: uuid('id').primaryKey(),

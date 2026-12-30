@@ -37,7 +37,7 @@ const NOTHING: Here = {}
 export const useTalk = () => useSyncExternalStore(hear, () => here, () => NOTHING)
 
 /** Everything a talk needs that isn't about where it happens. */
-export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'numbered' | 'ear' | 'call'>) => newTalk({
+export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'numbered' | 'ear' | 'call' | 'link'>) => newTalk({
   server: lineServer(client),
   ways: () => { const { signer, slower } = waysNow(client); return { signer, slower, hello: remembersNow().hello, name: nameNow(client) } },
   sound: chosenVoice(client),
@@ -67,8 +67,8 @@ export function startTalk(client: QueryClient) {
   put({ talk })
   talk.open()
 }
-/** Voices are forgotten when they leave, so only the names stay on what was said. */
-const withNames = (now: TalkNow) => now.lines.map((one): Line => { const its = one.by === 'them' && now.people.length > 1 ? saidBy(now, one) : undefined; return one.by === 'them' && its ? { ...one, voice: undefined, name: its.name } : one })
+/** Voices are forgotten when they leave, so only the names stay on what was said. Also when there was only one of them: the next one is somebody else. */
+export const withNames = (now: TalkNow) => now.lines.map((one): Line => { if (one.by !== 'them') return one; const its = saidBy(now, one); return { ...one, voice: undefined, ...(its && { name: its.name }) } })
 /** Nobody listens to a page they aren't on. */
 export function leaveTalk() {
   const { talk } = here, isOver = !talk || talk.now.phase === 'over'
@@ -96,7 +96,7 @@ export function speaks(language: string) {
 }
 
 /** A phone that stands between two people doesn't go dark in the middle of it. */
-function staysAwake() {
+export function staysAwake() {
   let lock: WakeLockSentinel | undefined, isOver = false
   const ask = () => { if (!document.hidden && !isOver) void navigator.wakeLock?.request('screen').then((got) => { if (isOver) void got.release(); else lock = got }).catch(() => {}) }
   ask()

@@ -1,5 +1,6 @@
 /* Two people and one screen: their words large, whoever signs them under that, and one line that says whose turn it is. */
 .kakite main:has(> .talk) { overflow: hidden; padding-bottom: 14px; }
+.kakite main:has(> .talk[data-empty]) { overflow: auto; }
 .talk { --room: clamp(150px, 42dvh, 400px); display: flex; flex-direction: column; height: 100%; }
 .talk > * { flex: none; }
 .talk > .talk-words { flex: 1 1 0; }
@@ -111,6 +112,51 @@
 .shape .orelse.off { padding: 18px 20px 4px; }
 .shape.talks .watch { min-height: 56px; padding-block: 8px 2px; }
 
+/* ---------- with a link ---------- */
+.talk-ways { font-size: 17px; }
+.talk-ways a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 17px; font-weight: 560; letter-spacing: -0.01em; white-space: nowrap; color: var(--soft); }
+.talk-ways a:hover { color: var(--ink); }
+.talk-ways [aria-current] { background: light-dark(#fff, #47474d); color: var(--ink); box-shadow: 0 1px 3px rgb(20 24 50 / 0.22); }
+.link-none { display: grid; justify-items: start; gap: 16px; padding: 28px 6px; font-size: 20px; }
+.link-invite { display: flex; align-items: center; gap: 34px; padding: 22px 6px; }
+.link-invite .square-code { width: 248px; }
+.link-invite h2 { font-size: 32px; line-height: 1.12; letter-spacing: -0.03em; text-wrap: balance; }
+.link-invite .address { padding: 8px 0 18px; font-size: 20px; font-weight: 560; overflow-wrap: anywhere; user-select: text; }
+.link-invite .fine { display: flex; align-items: center; gap: 10px; padding-top: 12px; color: var(--soft); }
+.link-invite .fine svg { flex: none; }
+.link-invite .talk-notice { margin-top: 18px; }
+.task .link-invite { flex-direction: column; align-items: start; gap: 18px; padding: 10px 0 0; }
+.task .link-invite .square-code { width: 200px; align-self: center; }
+.task .link-invite h2 { display: none; }
+
+.at-door { display: grid; gap: 8px; max-width: 580px; padding: 6px; }
+.at-door li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 12px 12px 16px; border-radius: 24px; background: var(--card); box-shadow: var(--lift); animation: pop 0.5s var(--spring); }
+.at-door .who-face { width: 46px; height: 46px; font-size: 21px; background: var(--plain); }
+.at-door span { flex: 1 1 140px; min-width: 0; }
+.at-door b { display: block; font-size: 20px; font-weight: 620; line-height: 1.25; overflow-wrap: anywhere; }
+.at-door small { font-size: 16px; color: var(--soft); }
+.at-door .more-at-door { padding: 10px 18px; font-weight: 540; }
+.door-over { position: fixed; z-index: 25; left: 50%; bottom: 20px; width: min(560px, calc(100vw - 20px)); translate: -50% 0; }
+
+.link-faces { display: flex; align-items: end; gap: 10px; margin: 0 -6px; padding: 2px 6px 12px; overflow: auto hidden; scrollbar-width: none; }
+.link-faces li { flex: none; max-width: 100%; }
+.link-faces button { position: relative; display: flex; align-items: center; gap: 11px; min-height: 48px; max-width: 280px; padding: 7px 18px 7px 8px; border-radius: 24px; background: var(--plain); text-align: start; color: var(--ink); }
+.link-faces button:hover { background: var(--line); }
+.link-faces button > span { min-width: 0; }
+.link-faces b { display: block; overflow: hidden; font-size: 18px; font-weight: 580; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.link-faces small { display: block; font-size: 15px; line-height: 1.2; color: var(--soft); }
+.link-faces [data-seen] button { height: clamp(130px, 23dvh, 230px); padding: 0; border-radius: 24px; overflow: hidden; background: var(--black); }
+.link-faces [data-signs] button { height: clamp(200px, 44dvh, 480px); max-width: none; }
+.link-faces [data-seen] video { display: block; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.link-faces [data-signs] video { aspect-ratio: auto; }
+.link-faces [data-seen] span { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 11px 4px; border-radius: 12px; background: rgb(8 9 11 / 0.74); color: #fff; }
+.link-faces [data-seen] small { color: var(--quiet); }
+.link-faces [data-on] button { box-shadow: inset 0 0 0 3px var(--who); }
+.link-faces [data-seen][data-on] button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 4px var(--lit); }
+.link-faces [data-gone] { opacity: 0.55; }
+.talk-room[data-few] { min-height: 0; }
+.talk:has(.link-faces [data-seen]) { --room: clamp(140px, 32dvh, 340px); }
+
 @media (min-width: 720px) {
   body:has(.shape.talks) .kakite main { margin-right: calc(var(--shape-width) + 38px); }
   body:has(.shape.talks) .head { padding-right: 0; }
@@ -126,7 +172,22 @@
   .shape.talks .watch { min-height: 44px; }
   .kakite main:has(> .talk) { padding-bottom: calc(var(--shape-height, 0px) + 6px); }
   .talk { --room: clamp(120px, 27dvh, 260px); --least: 150px; }
-  .talk:not([data-over]) > .head { display: none; }
+  .talk:not([data-over], [data-empty]) > .head { display: none; }
+  .talk[data-empty] > .head { min-height: 56px; }
+  .head h1:has(.talk-ways) { flex: 1; }
+  .talk-ways { width: 100%; }
+  .talk-ways a { flex: 1; justify-content: center; }
+  .link-invite { flex-direction: column; gap: 18px; padding: 8px 0; text-align: center; }
+  .link-invite .square-code { width: 196px; }
+  .link-invite .gap { justify-content: center; }
+  .link-invite h2 { font-size: 27px; }
+  .link-invite .address { padding: 5px 0 14px; font-size: 18px; }
+  .link-invite .fine { justify-content: center; text-align: start; }
+  .door-over { bottom: calc(var(--shape-height, 0px) + 10px); }
+  .at-door .gap { flex: 1 1 100%; }
+  .at-door .btn { flex: 1; }
+  .link-faces [data-seen] button { height: clamp(84px, 14dvh, 130px); }
+  .link-faces [data-signs] button { height: 34dvh; }
   .talk:not([data-over]) { padding-top: 12px; }
   .talk:not([data-over]):has(.talk-facing) { --room: clamp(90px, 18dvh, 170px); }
   .talk:not([data-over]):has(.talk-people) { --room: clamp(90px, 20dvh, 190px); }
