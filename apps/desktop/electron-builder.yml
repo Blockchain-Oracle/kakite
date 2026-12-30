@@ -10,8 +10,8 @@ files:
   - native/out/mac.node
   - build/*.png
   - package.json
-  # Only the web's own pages have these.
-  - '!out/renderer/{signer,get}'
+  # The download page is web-only. The signer picker also runs on the Mac.
+  - '!out/renderer/get'
   - '!out/renderer/**/*.br'
   # Everything the app needs is in "out" already.
   - '!node_modules'
