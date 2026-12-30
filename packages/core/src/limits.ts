@@ -2,7 +2,6 @@
 export const SERVICES = {
   'sign-speak': 'Sign-Speak',
   openai: 'OpenAI',
-  elevenlabs: 'ElevenLabs',
   composio: 'Composio',
   cloudflare: 'Cloudflare',
   twilio: 'Twilio',
