@@ -10,7 +10,7 @@ export type Camera = {
   instead?: boolean
 }
 
-/** Your phone, when it's this computer's camera. It isn't in the browser's own list. */
+/** Local practice prevents any camera request, including from another open window. */
 export const LOCAL_PRACTICE = 'kakite-local-practice'
 let localOnly = false
 export function setLocalPractice(on: boolean) {
@@ -24,6 +24,7 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
   if (event.key === LOCAL_PRACTICE || event.key === null) localOnly = event.newValue === 'yes'
 })
 
+/** A paired phone is outside the browser’s own list. */
 export const PHONE_CAMERA = 'phone'
 let phone: (() => Promise<Camera>) | undefined
 export const bringCamera = (see: (() => Promise<Camera>) | undefined) => { phone = see }
@@ -47,7 +48,9 @@ export async function openCamera(id?: string, size?: Size): Promise<Camera> {
   if (id !== PHONE_CAMERA) return openHere(id, size)
   try {
     if (!phone) throw new Fault('phone-away')
-    return await phone()
+    const camera = await phone()
+    if (inLocalPractice()) { camera.close(); throw new Fault('camera-off') }
+    return camera
   } catch (away) {
     const here = await openHere(undefined, size).catch((error: unknown) => { throw error instanceof Fault && error.code === 'camera-none' ? away : error })
     return { ...here, instead: true }

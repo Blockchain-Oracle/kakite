@@ -241,7 +241,7 @@ function ForWhom({ card }: { card: MyCard }) {
     </>
   )
 }
-export const CardMark = ({ card }: { card: MyCard }) => (card.to[0] ? <Face name={card.to[0].name} /> : card.logo ? <AppMark app={card.logo} name={card.app ?? ''} /> : <span className="mark">{isSend(card) ? <Send size={20} aria-hidden /> : <Zap size={20} aria-hidden />}</span>)
+export const CardMark = ({ card }: { card: MyCard }) => (card.to[0] ? <span className="card-recipient"><Face name={card.to[0].name} />{card.logo && <AppMark key={card.logo} small app={card.logo} name={card.app ?? ''} />}</span> : card.logo ? <AppMark app={card.logo} name={card.app ?? ''} /> : <span className="mark">{isSend(card) ? <Send size={20} aria-hidden /> : <Zap size={20} aria-hidden />}</span>)
 
 function Counting({ cards, now, back }: { cards: MyCard[]; now: number; back: () => void }) {
   const [first] = cards, left = secondsLeft(first!, now), [gone] = useState(() => LEAVES_AFTER_MS - Math.max(0, (first!.until ?? now) - now))

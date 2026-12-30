@@ -4,7 +4,6 @@
 .first-minute .fm-signer > * { transform: translateY(var(--rise, 0)); transition: transform .55s var(--slow); filter: drop-shadow(-12px 10px 18px var(--shade)) }
 .first-minute .fm-signer > .on, .first-minute .cam > .on, .first-minute .fm-fig > .on { opacity: 1 !important }
 .first-minute .fm-signer.away > * { --rise: 106% }
-.first-minute .fm-signer::after { content: ""; position: absolute; inset: 6% 26% 0; opacity: 1; pointer-events: auto; cursor: pointer; transform: none }
 .first-minute .fm-signer.away::after { display: none }
 .first-minute .once-more { position: absolute; right: 5.2cqw; bottom: 5cqh; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: var(--soft); padding: 0 4px; animation: first-rise .4s .55s both }
 .first-minute .once-more svg { width: 21px }
@@ -93,11 +92,6 @@
 
 /* the bottom row of your keyboard */
 .first-minute .fm-keys { display: flex; gap: 9px; margin-bottom: 3.4cqh }
-.first-minute .fm-keys button { height: clamp(58px, 15cqh, 116px); flex: 1; border-radius: 12px; background: var(--card); box-shadow: 0 4px 0 var(--line), 0 0 0 1px var(--line); font: 600 clamp(20px, 2.2cqw, 28px)/1 system-ui; color: transparent; transition: transform .12s, box-shadow .12s, background .12s }
-.first-minute .fm-keys .use { color: var(--ink); background: var(--ink); color: var(--wall); box-shadow: 0 4px 0 var(--soft) }
-.first-minute .fm-keys .space { flex: 5 }
-.first-minute .fm-keys .use:hover { filter: brightness(1.25) }
-.first-minute .fm-keys .down { transform: translateY(4px); box-shadow: none; background: var(--marker); color: var(--under-marker) }
 
 
 /* three people, standing. No boxes */
@@ -156,7 +150,6 @@
 .first-minute .fm-acts .fm-quiet { white-space: normal }
 .first-minute .fm-line.fm-yours { overflow: auto; max-height: 60cqh; padding: .08em; font-size: clamp(36px, min(10.4cqw, 21cqh), 144px) }
 .first-minute .fm-under .fm-acts { padding-bottom: 4px }
-.first-minute .fm-signer::after { pointer-events: none }
 .first-minute .fm-signer { animation: appear .15s both }
 .first-minute .fm-line:only-child { text-wrap: balance }
 [data-app=mac] .first-minute .backto { left: 88px; top: 9px; height: 34px }

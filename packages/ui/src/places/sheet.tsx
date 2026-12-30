@@ -1,0 +1,106 @@
+import { Hand, ArrowUp, FileImage, PictureInPicture2 } from 'lucide-react'
+import { use, useEffect, useRef, useState } from 'react'
+import { device } from '../data/this-device.ts'
+import { useDesk, useDeskDraft } from '../frame/desk.tsx'
+import { canGiveWindow, PictureFile } from '../frame/seen.tsx'
+import { useShape } from '../frame/shape-context.ts'
+import { usePicture } from '../frame/showing.tsx'
+import { SignsContext } from '../frame/signer.tsx'
+
+export function Sheet() {
+  const { value, change, take } = useDeskDraft()
+  const { start, hold, clear } = useDesk()
+  const { keep } = useShape()
+  const { giveWindow, giveFile, isLooking } = usePicture()
+  const file = useRef<HTMLInputElement>(null)
+  const [show, open] = useState(false)
+  const picker = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update) }
+  }, [])
+  useEffect(() => {
+    if (!show) return
+    const out = (event: Event) => { if (event.target instanceof Node && !picker.current?.contains(event.target)) open(false) }
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      open(false)
+      trigger.current?.focus()
+    }
+    document.addEventListener('pointerdown', out)
+    document.addEventListener('focusin', out)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', out)
+      document.removeEventListener('focusin', out)
+      document.removeEventListener('keydown', close)
+    }
+  }, [show])
+  const submit = () => {
+    const words = value.trim()
+    if (!words) return
+    clear()
+    const recover = take()
+    void keep(words, { typed: true, recover }).catch(recover)
+  }
+  const canShare = canGiveWindow()
+  return <form className="writing-sheet" onSubmit={e => { e.preventDefault(); submit() }}>
+    <textarea className="sheet-input" aria-label="Sign or type anything" rows={2}
+      placeholder={online ? 'Sign or type anything' : 'No internet. Type it, and I’ll keep it.'}
+      value={value} onChange={e => { hold(); change(e.target.value) }}
+      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
+    <div className="sheet-actions">
+      {online && <button type="button" className="primary" onClick={start}><Hand size={20} aria-hidden />Sign</button>}
+      <div ref={picker} className="pick-source">
+        <button ref={trigger} type="button" aria-expanded={show} disabled={isLooking}
+          onClick={() => canShare ? open(!show) : file.current?.click()}>{canShare ? 'Add a file or a tab' : 'Add a picture'}</button>
+        {show && <div className="source-list">
+          <button type="button" onClick={() => { open(false); file.current?.click() }}><FileImage size={19} aria-hidden />A picture</button>
+          <button type="button" onClick={() => { open(false); void giveWindow() }}><PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window</button>
+        </div>}
+        <PictureFile file={file} giveFile={giveFile} />
+      </div>
+      {value.trim() && <button className="primary sheet-send" aria-label="Ask Kakite"><ArrowUp size={20} aria-hidden /></button>}
+    </div>
+  </form>
+}
+
+const firstLetter = 'From 1 April, your rent will be 1,250 a month. Until then it stays 1,180.'
+export function Starters() {
+  const { keep } = useShape()
+  const { signTo } = use(SignsContext)
+  const { clear } = useDesk()
+  const mac = device().app === 'mac'
+  const [dark, setDark] = useState(false)
+  useEffect(() => {
+    const media = matchMedia('(prefers-color-scheme:dark)')
+    const update = () => setDark(document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : media.matches)
+    const observer = new MutationObserver(update)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    media.addEventListener('change', update)
+    update()
+    return () => { observer.disconnect(); media.removeEventListener('change', update) }
+  }, [])
+  const items = [
+    { kind: 'egg', words: 'What can I cook with eggs and rice?' },
+    mac ? { kind: dark ? 'sun' : 'moon', words: dark ? 'Make my Mac light.' : 'Make my Mac dark.' } : { kind: 'bubble', words: 'How do I say no to a friend?' },
+    { kind: 'letter', words: 'Sign this letter to me.' },
+  ]
+  const tryIt = (kind: string, words: string) => {
+    clear()
+    if (kind === 'letter') {
+      // The picture is an example. This never shares a private draft.
+      void signTo(firstLetter, { whole: true, isPressed: true })
+    } else void keep(words, { typed: true })
+  }
+  return <section className="starters" aria-label="Try one">
+    {items.map(({ kind, words }) => <button key={kind} className={'starter ' + kind} onClick={() => tryIt(kind, words)}>
+      <span>{words}</span><img src={'/desk/' + kind + '.svg'} alt="" />
+    </button>)}
+  </section>
+}

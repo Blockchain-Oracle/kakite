@@ -1,21 +1,15 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { readLocal, writeLocal } from '../data/local.ts'
 import { device } from '../data/this-device.ts'
 import type { Representative } from './prompts.ts'
 
-export type Step = 'hello' | 'camera' | 'capture' | 'type' | 'pick' | 'preview' | 'represent' | 'words' | 'wrong' | 'answer' | 'mail' | 'help' | 'size' | 'offer' | 'keys' | 'may' | 'thanks' | 'here' | 'apps'
+export type Step = 'hello' | 'camera' | 'capture' | 'type' | 'pick' | 'preview' | 'represent' | 'words' | 'wrong' | 'answer' | 'mail' | 'help' | 'offer' | 'keys' | 'may' | 'thanks' | 'here' | 'apps'
 export const firstVisit = 'kakite-first-minute'
 export const resumeAt = 'kakite-first-place'
 const speaksForMe = 'kakite-speaks-for-me'
 const suggestions = 'kakite-suggestions'
 const safeStops: Step[] = ['hello', 'camera', 'type', 'pick', 'mail', 'help', 'offer', 'keys', 'may', 'here', 'apps']
-const after: Partial<Record<Step, Step>> = { preview: 'pick', represent: 'type', capture: 'camera', words: 'type', wrong: 'type', answer: 'mail', size: 'help', thanks: 'here' }
-
-export function readLocal(key: string) {
-  try { return localStorage.getItem(key) } catch { return null }
-}
-export function writeLocal(key: string, value: string) {
-  try { localStorage.setItem(key, value) } catch { /* Private windows can forget this visit. */ }
-}
+const after: Partial<Record<Step, Step>> = { preview: 'pick', represent: 'type', capture: 'camera', words: 'type', wrong: 'type', answer: 'mail', thanks: 'here' }
 
 export const voiceForMe = () => {
   const name = readLocal(speaksForMe)

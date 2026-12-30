@@ -1,0 +1,78 @@
+/* The paper and the tray share the space beside the sidebar. */
+.kakite-desk.kakite { --font: var(--says); --page: var(--wall); --places-width: 236px; --plain: var(--fill); --hover: var(--fill); --mid: var(--soft); --dim: var(--soft) }
+.kakite-desk.kakite main { transition: margin-left .3s ease }
+.kakite-desk.kakite main:has(.home-desk) { padding: 0; overflow: auto; position: relative }
+.kakite-desk .home-desk { position: relative; display: flex; flex-direction: column; gap: 18px; min-height: 100%; max-width: none; align-items: center; padding: 0 24px; container-type: inline-size }
+.fold-side, .desk-download { display: none }
+@media (min-width: 720px) {
+  [data-app=mac] .kakite-desk.kakite { --places-width: 208px }
+  .kakite-desk.kakite:has(.places[data-folded=true]) { --places-width: 76px }
+  .kakite-desk .places { padding: 14px; gap: 4px; transition: width .3s ease; overflow: auto }
+  .kakite-desk .places a { flex: none; display: flex; align-items: center; justify-content: flex-start; text-align: start; gap: 13px; height: 44px; padding-inline: 13px; font-size: 17px; border-radius: 13px; color: var(--ink); font-weight: 480; transition: background .18s }
+  .kakite-desk .places a[aria-current] { background: var(--card); box-shadow: 0 0 0 .5px var(--line), 0 3px 10px -3px var(--shade); font-weight: 650 }
+  .kakite-desk .places a:hover svg { animation: greet .44s var(--spring) }
+  .kakite-desk .places a:last-child { margin: 0 }
+  .kakite-desk .places .dot, .kakite-desk .places .ears { position: static; margin-left: auto; box-shadow: none }
+  .need-count { margin-left: auto; font-weight: 640; font-variant-numeric: tabular-nums }
+  .kakite-desk .places[data-folded=true] { padding-inline: 7px }
+  .kakite-desk .places[data-folded=true] a { height: 62px; font-size: 13px; flex-direction: column; justify-content: center; gap: 3px; padding: 0 }
+  .kakite-desk .places[data-folded=true] :is(.dot,.ears) { position: absolute; left: auto; top: 6px; right: 6px }
+  .fold-side { display: grid; flex: none; color: var(--soft); place-items: center; width: 44px; height: 44px; margin: 0 0 12px 1px; border-radius: 13px }
+  .fold-side:hover { background: var(--fill) }
+  .places[data-folded=true] .fold-side { margin-inline: auto }
+  .desk-download { display: flex; flex-wrap: wrap; align-items: center; margin-top: auto; font-size: 15px; line-height: 1.35; padding: 24px 15px 12px; color: var(--soft) }
+  .desk-download p { max-width: 166px }
+  .desk-download button { min-height: 38px; padding: 6px }
+  .desk-download .get-desktop { padding-left: 0; text-decoration: underline; text-underline-offset: 4px; margin-right: auto; font-weight: 650; color: var(--ink) }
+  body:has(.home-desk) .shape { left: 50%; right: auto; transform: translateX(-50%) }
+  body:has(.shape:not([hidden])) .kakite.kakite-desk main:has(.home-desk) { margin-right: 0 }
+  .kakite-desk .home-desk { padding-top: max(clamp(76px, 14dvh, 170px), var(--shape-height, 0px) + 24px) }
+}
+@keyframes greet { 45% { transform: rotate(-10deg) scale(1.12) } }
+
+.writing-sheet { width: min(100%, 717px); min-height: clamp(230px, 37.5dvh, 300px); padding: clamp(22px, 4cqw, 38px); border-radius: 14px; background: var(--card); box-shadow: 0 0 0 .5px var(--line), 0 5px 12px -8px var(--shade), 0 24px 40px -14px var(--shade); display: flex; flex-direction: column; gap: 24px; z-index: 2 }
+.sheet-input { border: 0; width: 100%; resize: none; flex: 1; min-height: 108px; max-height: 40dvh; field-sizing: content; color: var(--ink); font: 400 clamp(28px, 4.2cqw, 40px)/1.18 var(--yours); background: transparent; letter-spacing: -.018em }
+.sheet-input::placeholder { color: var(--ink); opacity: .57; font: 660 clamp(26px, 4.65cqw, 44px)/1.1 var(--says); letter-spacing: -.032em }
+.sheet-input:focus-visible { outline-color: var(--line); outline-width: 2px; outline-offset: 8px }
+.sheet-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.sheet-actions button, .refresh-desk button, .all-work { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: 620; border-radius: 16px; background: var(--fill); min-height: 50px; padding: 0 21px; transition: background .15s, transform .35s var(--spring) }
+.sheet-actions .primary { background: var(--btn); color: var(--on-btn); }
+.sheet-actions button:hover { background: var(--line) }
+.sheet-actions .primary:hover { background: color-mix(in oklab, var(--btn), var(--wall) 15%) }
+.sheet-actions button:active { transform: scale(.96) }
+.sheet-actions .sheet-send { margin-left: auto; padding: 0 15px }
+.pick-source { position: relative }
+.source-list { position: absolute; top: calc(100% + 6px); left: 0; width: min(286px, 75cqw); background: var(--card); border-radius: 18px; padding: 7px; box-shadow: 0 1px 2px var(--line), 0 8px 30px var(--shade); z-index: 5 }
+.source-list button { width: 100%; font-size: 16px; justify-content: start; text-align: left; background: none; padding: 8px 12px }
+.starters, .desk-loading, .paper-tray { margin-top: auto; width: min(100%, 765px); display: flex; align-items: flex-end; justify-content: center; gap: clamp(10px, 3.4cqw, 56px); padding-top: 36px; transition: opacity .25s, transform .45s var(--slow) }
+.home-desk[data-busy=true] :is(.starters,.paper-tray) { visibility: hidden; transform: translateY(18px); opacity: 0 }
+.starters .starter, .desk-loading i { width: 29%; display: flex; flex-direction: column; height: clamp(126px, 19cqw, 182px); box-shadow: 0 0 0 .6px var(--line), 0 6px 20px -6px var(--shade); border-radius: 6px 6px 0 0; text-align: left; padding-top: .65em; font: 400 clamp(15px, 1.96cqw, 19px)/1.14 var(--yours); letter-spacing: -.012em; transition: translate .4s var(--spring) }
+.starter span { padding: 0 .8em; min-height: 2.5em }
+.starter img { width: 100%; min-height: 0; flex: 1; object-fit: contain }
+.starter:is(:hover,:focus-visible) { translate: 0 -15px; border-radius: 6px }
+.starter.egg { color: #1f2b14; background: #c6d8a9 }
+.starter.moon { background: #232627; color: #f0f5f2 }
+.starter.bubble { color: white; background: #2f6b4f }
+.starter.letter, .starter.sun { color: #12191a; background: #fcfdfb }
+.desk-loading i { background: var(--card); animation: appear .25s .3s both }
+.paper-tray { display: grid; gap: 12px; justify-items: center; padding-bottom: 26px }
+.paper-tray .list { width: 100%; border-radius: 14px; padding: 8px; background: var(--card); max-height: 40dvh; overflow: auto }
+.recent-work { display: flex; flex-wrap: wrap; width: 100%; gap: 16px }
+.recent-work .item { flex: 1 1 180px; border-radius: 12px; padding: 22px; min-height: 90px; background: var(--card); box-shadow: 0 5px 20px -8px var(--shade) }
+.recent-work .item:hover { background: var(--near) }
+.stack-summary { font-weight: 620; padding: 20px 30px; background: var(--card); border-radius: 16px; box-shadow: 0 5px 15px var(--shade), 0 -6px 0 -1px var(--near), 0 -12px 0 -3px var(--card) }
+.refresh-desk { display: flex; align-items: center; gap: 12px; color: var(--soft) }
+.card-recipient { display: inline-grid; position: relative; flex-shrink: 0 }
+.card-recipient .app-small { position: absolute; bottom: -4px; right: -5px; border: 2px solid var(--card); background: white; border-radius: 6px; box-sizing: content-box }
+@media (max-width: 719px) {
+  .kakite.kakite-desk .places a:not([aria-current]) { color: var(--quiet) }
+  .kakite-desk .home-desk { padding: 40px 14px max(95px, var(--shape-height, 0px) + 20px) }
+  .kakite-desk .writing-sheet { padding: 22px 16px }
+  .kakite-desk .sheet-actions { gap: 7px }
+  .sheet-actions button { padding: 0 12px; min-height: 46px; font-size: 15px }
+  .starter span { padding: 0 .45em }
+  .starters .starter { width: 31%; font-size: 14px }
+  .starters { gap: 8px }
+  .source-list { left: auto; right: 0 }
+  .need-count { display: none }
+}

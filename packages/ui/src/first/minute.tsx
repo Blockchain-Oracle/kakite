@@ -2,15 +2,17 @@ import { LOCAL_PRACTICE, inLocalPractice, setLocalPractice } from '@kakite/core/
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { Video } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { readLocal, writeLocal } from '../data/local.ts'
 import { useMe } from '../data/me.ts'
 import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { lookCloser, whichFrom } from '../data/which.ts'
+import { useDeskDraft } from '../frame/desk.tsx'
 import { useEnter } from '../frame/enter.tsx'
 import { Capture } from './capture.tsx'
 import { Disclosure, FixWords, TypeWords } from './give-words.tsx'
 import { Faces } from './instruction.tsx'
-import { firstVisit, readLocal, resumeAt, rememberFinish, rememberVoice, usedBefore, useAdvance, useJourney, voiceForMe, writeLocal } from './journey.ts'
+import { firstVisit, resumeAt, rememberFinish, rememberVoice, usedBefore, useAdvance, useJourney, voiceForMe } from './journey.ts'
 import { PracticeReply, Suggestions, TryAction } from './practice.tsx'
 import { prompts } from './prompts.ts'
 import { PreviewChoice, Represent } from './represent.tsx'
@@ -26,6 +28,7 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
   const [ready, check] = useState(false)
   const [done, finish] = useState(false)
   const [child, protect] = useState(false)
+  const draft = useDeskDraft()
   const account = data?.person && !data.person.guest
   const home = ['/', '/home', '/window.html'].includes(path)
   useEffect(() => {
@@ -36,6 +39,7 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
     return () => window.removeEventListener('storage', change)
   }, [])
   const exit = () => { rememberFinish(); finish(true) }
+  useEffect(() => { if (child && draft.value) draft.change('') }, [child, draft])
   if (!ready) return <div className="kakite-desk first-minute" />
   if (child) return <main className="kakite-desk first-minute"><LocalPractice changeUser={() => { setLocalPractice(false); writeLocal(resumeAt, 'hello'); protect(false) }} /></main>
   if (!home || done || account || (data?.person && !readLocal(resumeAt))) return children
@@ -66,6 +70,7 @@ function Minute({ exit, protect }: { exit: () => void; protect: () => void }) {
   const [pending, keep] = useState('')
   const [getMac, offerMac] = useState(false)
   const enter = useEnter()
+  const draft = useDeskDraft()
   const mac = device().app === 'mac'
   useEffect(() => {
     if (!mac) void lookCloser(whichFrom(navigator.userAgent)).then(which => offerMac(which === 'mac'))
@@ -122,7 +127,7 @@ function Minute({ exit, protect }: { exit: () => void; protect: () => void }) {
     case 'apps': return <Stage words={pending ? 'Keep this request?' : prompts.apps} back={back} represents={represents}>
       {pending && <p className="fm-yours">{pending}</p>}
       <Actions>
-        {pending && <button className="fm-go" onClick={() => { navigator.clipboard.writeText(pending).then(exit, () => keep(pending)) }}>Copy and open Home</button>}
+        {pending && <button className="fm-go" onClick={() => { draft.change(pending); exit() }}>Open as a draft</button>}
         {!pending && getMac && <button className="fm-go" onClick={() => { rememberFinish(); location.assign('/get') }}>Get the Mac app</button>}
         <button className="fm-or" onClick={exit}>{pending ? 'Discard' : 'Not now'}</button></Actions>
     </Stage>

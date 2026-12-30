@@ -73,6 +73,7 @@ export function useThings() {
 
   return { things: laidOver(kept.data, waits), cards: cardsIn(kept.data), jobs: jobsIn(kept.data), jobOf: jobOf(kept.data), apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
     fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
+    returning: (kept.data?.n ?? 0) > 0,
     stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
     retry: async () => {
       const fresh = await me.refetch()

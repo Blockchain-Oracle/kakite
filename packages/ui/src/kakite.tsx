@@ -12,6 +12,7 @@ import { FirstVisit } from './first/minute.tsx'
 import { AtTheDoor } from './frame/at-the-door.tsx'
 import { BigWords } from './frame/big.tsx'
 import { useConnectedBack } from './frame/connect.tsx'
+import { DeskDraft } from './frame/desk.tsx'
 import { EnterAround } from './frame/enter.tsx'
 import { Hears } from './frame/hears.tsx'
 import { NeedsYou } from './frame/needs-you.tsx'
@@ -41,11 +42,13 @@ export function Kakite({ path, go }: { path: string; go: (path: string) => void 
       <MovingContext value={{ path, go }}>
         <NoteAround>
           <EnterAround>
-            <FirstVisit path={path}>
-              <ShapeAround path={path}>
-                <Here />
-              </ShapeAround>
-            </FirstVisit>
+            <DeskDraft>
+              <FirstVisit path={path}>
+                <ShapeAround path={path}>
+                  <Here />
+                </ShapeAround>
+              </FirstVisit>
+            </DeskDraft>
           </EnterAround>
         </NoteAround>
       </MovingContext>
@@ -64,7 +67,7 @@ function Here() {
   // Somebody was being shown a sign. In another place nobody is in front of you any more, and over a link their hands would speak.
   useEffect(() => { if (!isInFront) lesson.set(undefined) }, [isInFront])
   return (
-    <div className="kakite">
+    <div className="kakite kakite-desk">
       <Places />
       <main key={place} tabIndex={-1}><Page /></main>
       <Rings />

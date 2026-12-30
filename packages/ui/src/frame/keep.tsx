@@ -12,7 +12,7 @@ import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { thingsNow, useSave } from '../data/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { useEnter } from './enter.tsx'
@@ -66,6 +66,12 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
   /** A few answers they're picking from. They stay while they sign "the second one". */
   const offers = useRef<{ got: Answers; at: string; asked: ToAnswer | undefined; /** The letter that has one of them now. */ was?: Change }>(undefined)
   useEffect(() => { here.current = path }, [path])
+  // No work that settles after sign-out may speak to the next person.
+  const active = useRef(true)
+  useLayoutEffect(() => {
+    active.current = true
+    return () => { active.current = false; stopped.current = ++turn.current }
+  }, [])
   const toFront = useFront({ front, at: path, say, keep: (...with_) => keep(...with_), seen: signs.seen })
   /** This one speaks now. What it wants to say is only said while they still want it, here. */
   const speaks = () => { toFront.notYet(); const mine = (turn.current += 1), isWanted = () => stopped.current < mine; return { mine, isWanted, show: (answer: ReactNode) => { if (turn.current === mine && isWanted() && here.current === path) say(answer) } } }
@@ -197,7 +203,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     if (isTalking()) lesson.set(its); else go(addressOf('talk', 'show', its))
   }
 
-  const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false } = {}) => {
+  const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false, recover } = {}) => {
     // Before anything else. It needs no internet, and it's kept nowhere.
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
     if (danger) {
@@ -213,11 +219,13 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     const learns = wants ? undefined : asksToShow(words)
     if (learns) return showThem(learns)
     if (!wants && (toOffers(words) || (await asksAgain(words)))) return
+    if (!active.current) return
     const { mine, isWanted, show } = speaks()
     // With a picture in front of them it's about that, until they put it away.
     const there = wants === 'words' ? undefined : showing.forQuestion(), selected = there || wants === 'words' ? undefined : about.now, before = answered.current
     // A letter that lies there is meant before that, but only by the few words that are for it.
     if (!wants && !selected && ((!there && toFront.toWhatWaits(words, signed, show)) || (await toDraft(words, signed, show, Boolean(there))))) return
+    if (!active.current) return
     // Something waited for a yes, and this could have been one that was read wrong.
     const couldBeYes = Boolean(signed) && words.trim().split(/\s+/).length <= A_FEW_WORDS && (front.current ? !front.current.over : shown.current?.at === path)
     const card = wants || there || selected ? undefined : front.current?.card
@@ -242,6 +250,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     }
     const meantSend = () => { void save(asDeleted(note)).catch(() => {}); void keep('Send', { typed: true }) }
     void making.then(({ note: got, written, unseen, job: began, why }) => {
+      if (!active.current) return
       if (began) toFront.putJob(began)
       // There's nothing to sign back. Somebody else can have the line.
       if (written?.is !== 'answer' && !began) leavePlace()
@@ -262,11 +271,13 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       const person = await saving
       kept(person)
       // An answer is there to be read. It says itself that they sign in next, and the next question brings them there.
-      if (person?.guest && person.worked === FREE_BEFORE_SIGN_IN) void making.then((made) => { if (turn.current === mine && !isAboutPicture(made, Boolean(there))) setTimeout(enter, SEE_IT_FIRST_MS) })
+      if (person?.guest && person.worked === FREE_BEFORE_SIGN_IN) void making.then((made) => { if (turn.current === mine && !isAboutPicture(made, Boolean(there))) setTimeout(() => { if (turn.current === mine && isWanted() && here.current === path) enter() }, SEE_IT_FIRST_MS) })
     } catch (error) {
       const fault = asFault(error)
       // A text they saved is on this device. That works without internet too.
       if (fault.code !== 'sign-in-first' && (await making).written?.is === 'saved') return kept()
+      recover?.()
+      if (turn.current !== mine || !isWanted()) return
       show(there && fault.code !== 'sign-in-first' ? <Seen made={{ note, why: fault.code }} asked={words} keep={keep} done={() => say(null)} /> : <Reply small={words}><Own>{fault.says}</Own></Reply>)
       if (fault.code === 'sign-in-first') enter()
     }

@@ -14,6 +14,7 @@ import { device } from '../data/this-device.ts'
 import { useUnfinished } from '../data/unfinished.ts'
 import { useThings } from '../data/things.ts'
 import { AboutWords, useAbout } from './about.tsx'
+import { DeskTools } from './desk.tsx'
 import { Beside } from './beside.tsx'
 import { Names } from './answers.tsx'
 import { useKeep, WHAT_TO_SAY } from './keep.tsx'
@@ -92,7 +93,12 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     was.current = Boolean(signing)
   }, [signing])
   // At once, because a phone only opens its keys while your finger is still on the button.
-  const type = () => { flushSync(() => setSigning(undefined)); inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus() }
+  const type = () => {
+    flushSync(() => setSigning(undefined))
+    const sheet = document.querySelector<HTMLTextAreaElement>('.sheet-input')
+    if (sheet?.checkVisibility()) sheet.focus()
+    else inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus()
+  }
   /** In a place that looks for things, these are still no search: somebody in danger, "sign this page to me", "keep this for when I'm out", "show them how to sign it", and "again" to whoever is signing. */
   const isForKakite = (said: string) => Boolean(inDanger(said, false)) || asksToSign(said) || saidPhrase(said) !== undefined || Boolean(asksToShow(said)) || Boolean(signs.shown && saidToSigner(said))
   const got = (said: string, signed: Signed) => {
@@ -150,13 +156,16 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isOnlyThat = Boolean(given ?? selected) && !answer && !signing
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
+  const desk = (path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
   return (
     <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
-      <WordsContext value={answers ? '' : words}>{children}</WordsContext>
+      <DeskTools value={{ start: sign, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given) }}>
+        <WordsContext value={answers ? '' : words}>{children}</WordsContext>
+      </DeskTools>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}
       <Beside inFront={viewed} isListed={path === '/home' || path === '/'} look={(job) => { setSigning(undefined); showJob(job) }} />
-      <aside ref={shape} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
+      <aside ref={shape} hidden={desk} className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'} aria-label="Kakite" style={height ? { height } : undefined}>
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ byHands: true }) } })} /></div>}
