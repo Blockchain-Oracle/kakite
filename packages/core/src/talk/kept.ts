@@ -19,12 +19,16 @@ export const KeptLine = z.strictObject({
   english: Said.optional(),
   /** What they heard, when that wasn't your English. */
   theirs: Said.optional(),
-  how: z.enum(['shouting', 'crying', 'laughing', 'joking']).optional(),
+  how: z.enum(['shouting', 'crying', 'laughing', 'joking', 'angry']).optional(),
   /** Words that were hard to hear. */
   unsure: z.array(z.string().max(KEPT.mostName)).max(KEPT.mostUnsure).optional(),
   /** What may have got lost on its way from one language to the other. */
   lost: z.enum(['not', 'number']).optional(),
+  /** It was stopped in the middle, and this is what they heard of it. */
+  cut: z.literal(true).optional(),
 })
+/** The words that count: in English, and of one that was stopped only what they heard, in whatever language that was. */
+export const saidOf = ({ words, english, theirs, cut }: Pick<z.infer<typeof KeptLine>, 'words' | 'english' | 'theirs' | 'cut'>) => (cut && theirs ? theirs : english ?? words)
 export const lettersIn = ({ words, english, theirs }: Pick<z.infer<typeof KeptLine>, 'words' | 'english' | 'theirs'>) => words.length + (english?.length ?? 0) + (theirs?.length ?? 0)
 /** `from`: the sentences it stands on. `unsure`: something in it doesn't stand there, so they look at it once more. */
 const One = { words: z.string().min(1).max(KEPT.mostInOne), /** The same for somebody else to read, with your name in it where this says "you". */ told: z.string().max(KEPT.mostInOne).optional(), from: z.array(LineId).min(1).max(KEPT.mostFrom), unsure: z.literal(true).optional() }
@@ -61,7 +65,7 @@ export function nameIn({ people }: Pick<KeptTalk, 'people'>, who: number | undef
   return one ? one.name ?? (people.length > 1 ? `Person ${one.id}` : 'They') : SOMEONE
 }
 /** All of it as a text: to be found, copied or sent. */
-export const wordsIn = (talk: KeptTalk, me: string, lines: readonly KeptLine[] = talk.lines) => lines.map(({ who, words, english, theirs }) => `${nameIn(talk, who, me)}: ${words}${english ? ` (${english})` : theirs ? ` (${theirs})` : ''}`).join('\n')
+export const wordsIn = (talk: KeptTalk, me: string, lines: readonly KeptLine[] = talk.lines) => lines.map(({ who, words, english, theirs, cut }) => `${nameIn(talk, who, me)}: ${cut && theirs ? theirs : words}${cut && theirs ? '' : english ? ` (${english})` : theirs ? ` (${theirs})` : ''}`).join('\n')
 
 const MOST_IN_TITLE = 2
 const inWords = (names: string[]) => (names.length > MOST_IN_TITLE + 1 ? `${names.slice(0, MOST_IN_TITLE).join(', ')} and ${names.length - MOST_IN_TITLE} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])
@@ -81,7 +85,7 @@ export function longIn({ lines, ended }: KeptTalk) {
 }
 
 /** What it's known by before anybody asked what was agreed: the first thing the others said, or you. */
-export const beganWith = ({ lines }: KeptTalk) => (lines.find(({ who }) => who !== YOU) ?? lines[0])?.words
+export const beganWith = ({ lines }: KeptTalk) => { const one = lines.find(({ who }) => who !== YOU) ?? lines[0]; return one?.cut ? saidOf(one) : one?.words }
 
 const asWord = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${name.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}(?![\\p{L}\\p{N}])`, 'gu')
 const inEach = (its: Agreed | undefined, to: (one: Agreed['agreed'][number]) => Agreed['agreed'][number]) => its && { ...its, agreed: its.agreed.map(to), promised: its.promised.map((one) => ({ ...one, ...to(one) })) }
@@ -124,14 +128,14 @@ export function without(talk: KeptTalk, id: number): KeptTalk {
 export function agreedForOthers(talk: KeptTalk, me: string) {
   const { agreed } = talk
   if (!agreed) return ''
-  const all = [...agreed.agreed, ...agreed.promised].map((one) => { const its = talk.lines.filter(({ id }) => one.from.includes(id)); return one.told && !one.unsure ? `- ${one.told}` : its.map((line) => `- ${nameIn(talk, line.who, me)}: “${line.english ?? line.words}”`).join('\n') })
+  const all = [...agreed.agreed, ...agreed.promised].map((one) => { const its = talk.lines.filter(({ id }) => one.from.includes(id)); return one.told && !one.unsure ? `- ${one.told}` : its.map((line) => `- ${nameIn(talk, line.who, me)}: “${saidOf(line)}”`).join('\n') })
   return all.filter((words, i) => words && all.indexOf(words) === i).join('\n')
 }
 /** What's signed to you: the short of it, and then each thing by itself. What it isn't sure of is never signed as if it were: it says so, and then the way it was said. */
 export function agreedToSign(talk: KeptTalk) {
   const { agreed } = talk
   if (!agreed) return ''
-  const one = ({ words, unsure, from }: Agreed['agreed'][number]) => { const line = unsure && talk.lines.find(({ id }) => from.includes(id)); return !unsure ? words : line ? `I’m not sure about this one. ${nameIn(talk, line.who)} said: ${line.english ?? line.words}` : '' }
+  const one = ({ words, unsure, from }: Agreed['agreed'][number]) => { const line = unsure && talk.lines.find(({ id }) => from.includes(id)); return !unsure ? words : !line ? '' : `I’m not sure about this one. ${nameIn(talk, line.who)} ${/* Nobody can sign the half of it that they heard in another language. */ line.cut && line.theirs ? 'said only a part of it.' : `said: ${saidOf(line)}`}` }
   return [agreed.short, ...agreed.agreed.map(one), ...agreed.promised.map(one)].filter(Boolean).join('\n')
 }
 const sure = (all: Agreed['agreed'] = []) => all.filter(({ unsure }) => !unsure).map(({ words }) => words)

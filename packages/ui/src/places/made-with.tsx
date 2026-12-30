@@ -11,6 +11,8 @@ const HERE: Its[] = [
   { name: 'WeSpeaker', does: 'Tells voices apart', by: 'The WeSpeaker team. Stored in half the size by us', link: 'https://github.com/wenet-e2e/wespeaker', licence: 'CC BY 4.0' },
   { name: 'pyannote', does: 'Hears where one voice ends and the next begins', by: 'Hervé Bredin', link: 'https://huggingface.co/pyannote/segmentation-3.0', licence: 'MIT' },
   { name: 'YAMNet', does: 'Knows a knock, a baby, a song', by: 'Google', link: 'https://huggingface.co/audiojs/yamnet', licence: 'Apache 2.0' },
+  { name: 'CREMA-D', does: 'Taught it what a maybe angry voice sounds like', by: '91 actors, and Cao, Cooper, Keutmann, Gur, Nenkova and Verma', link: 'https://github.com/CheyneyComputerScience/CREMA-D', licence: 'ODbL' },
+  { name: 'AMI meetings', does: 'Taught it what a calm meeting sounds like', by: 'The AMI Consortium', link: 'https://groups.inf.ed.ac.uk/ami/corpus/', licence: 'CC BY 4.0' },
   { name: 'MediaPipe', does: 'Sees where your hands and your face are', by: 'Google', link: 'https://ai.google.dev/edge/mediapipe', licence: 'Apache 2.0' },
   { name: 'ONNX Runtime', does: 'Runs the first three', by: 'Microsoft', link: 'https://onnxruntime.ai', licence: 'MIT' },
 ]

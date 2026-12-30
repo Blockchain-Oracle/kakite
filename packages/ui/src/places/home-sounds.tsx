@@ -8,7 +8,7 @@ import { ENGLISH } from '@kakite/core/languages'
 import { MOST_NAME } from '@kakite/core/things'
 import { Check, Plus } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { dropSound, mayAsk, newSound, setCalled, setSound, takesTheEar, turnName, useHomeNow, useHomeSounds, useNameless, type HomeSound } from '../data/home-sounds.ts'
+import { dropSound, mayAsk, newSound, setCalled, setSound, setTalk, takesTheEar, turnName, useHomeNow, useHomeSounds, useNameless, type HomeSound } from '../data/home-sounds.ts'
 import { useMe, useWays, whenLeft } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { WhyNot } from '../frame/hears.tsx'
@@ -34,7 +34,7 @@ const whyOf = ({ usual, prints, later }: HomeSound) => {
 const mayTell = () => { if (device().app === 'web' && typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission().catch(() => {}) }
 
 export function HomeSounds() {
-  const { isLoading, usual, own, called, isCalled, isAny } = useHomeSounds(), { is } = useHomeNow(), tell = useNote(), hasName = Boolean(device().home?.name), { data: me } = useMe(), nameless = useNameless(), { languages } = useWays()
+  const { isLoading, usual, own, called, isCalled, isTalk, isAny } = useHomeSounds(), { is } = useHomeNow(), tell = useNote(), hasName = Boolean(device().home?.name), { data: me } = useMe(), nameless = useNameless(), { languages } = useWays()
   /** Which one is taught, or `new`. It stays while its window closes. */
   const [open, setOpen] = useState(false), [which, setWhich] = useState<HomeSound | 'new'>('new'), [times, setTimes] = useState(0)
   if (isLoading) return null
@@ -57,6 +57,7 @@ export function HomeSounds() {
           </div>
         )
       })}
+      <SwitchSetting name="Somebody talks to me" why="At your desk, or anywhere you sit alone. A radio or a film counts too" on={isTalk} change={(on) => turn(on, () => setTalk(on))} />
       {hasName && (
         <>
           <SwitchSetting name="Your name" why="When somebody says it, I show you what they said. This Mac writes it down itself" on={isCalled} change={turnTheirName} />
@@ -119,7 +120,7 @@ function Lesson({ which, name, close, again }: { which: HomeSound | 'new'; name:
   const save = useEffectEvent((prints: Float32Array[]) => { mayTell(); void (id ? setSound(id, { prints, later: [], isOn: true }) : newSound(name, prints)) })
   useEffect(() => {
     let ear: HomeEar | undefined, isOver = false, beganAt = 0, calm: ReturnType<typeof setTimeout> | undefined
-    const gives = takesTheEar(), lesson = newLesson(usual), nothing = setInterval(() => { if (beganAt && lesson.now.count === 0 && lesson.now.is === 'waits' && performance.now() - beganAt > LESSON.nothingMs) setIsNothing(true) }, 1_000)
+    const gives = takesTheEar(false), lesson = newLesson(usual), nothing = setInterval(() => { if (beganAt && lesson.now.count === 0 && lesson.now.is === 'waits' && performance.now() - beganAt > LESSON.nothingMs) setIsNothing(true) }, 1_000)
     const looks = (look: SoundLook) => {
       if (isOver) return
       bar.current?.style.setProperty('--loud', String(Math.min(1, Math.max(0, (look.decibels - LEVEL.from) / (LEVEL.to - LEVEL.from)))))

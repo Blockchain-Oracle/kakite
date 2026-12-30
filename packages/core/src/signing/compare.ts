@@ -198,14 +198,92 @@ export function namesChanged(from: string, to: string): Changed {
   return { lost: namesOnlyIn(was, now), added: namesOnlyIn(now, was) }
 }
 
-const notsIn = (text: string) => wordsOf(text).filter(({ plain }) => plain === 'not').length
-/** What somebody was heard saying, and what they're heard saying now. Is a "not", a number, a day or a name another one? Then whoever saw it signed has to be told. "Fourteen" and "14" are the same. */
+/** Which time of the day, when there's one. "Good morning" is a greeting, and "I am" is no hour. */
+const PART_OF_DAY = listOf('morning afternoon evening tonight noon midnight night')
+const partsOfDay = (text: string) => wordsOf(text).flatMap(({ plain }, i, all) => {
+  if (PART_OF_DAY.has(plain)) return /^good$/.test(all[i - 1]?.plain ?? '') ? [] : [plain]
+  const its = /^(?:[\d:.]+)?(am|pm)$/.exec(plain)
+  return its && (/^\d/.test(plain) || /\d$/.test(all[i - 1]?.plain ?? '')) ? [its[1]!] : []
+})
+type Placed = { /** What it's about, without its "not"s. */ says: string[]; /** So many of those words stand before each "not". */ nots: number[] }
+function placedIn(text: string): Placed {
+  const says: string[] = [], nots: number[] = []
+  for (const { plain } of wordsOf(text)) if (plain === 'not') nots.push(says.length); else if (!FILLER.has(plain)) says.push(stem(plain))
+  return { says, nots }
+}
+/** French says it in two halves, "ne … pas", and Spanish says "no … nada". Together they're one. */
+const HALF_A_NOT = 2
+function placedElsewhere(text: string): Placed {
+  const says: string[] = [], nots: number[] = []
+  for (const { segment, isWordLike } of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text.toLowerCase())) {
+    if (!isWordLike) continue
+    if (!NOT_ELSEWHERE.test(segment)) says.push(segment)
+    else if (nots.length && says.length - nots.at(-1)! <= HALF_A_NOT) nots[nots.length - 1] = says.length
+    else nots.push(says.length)
+  }
+  return { says, nots }
+}
+/** The words both of them have, in the same order: where each one stands in the first, and where in the second. */
+function inBoth(a: readonly string[], b: readonly string[]): [number, number][] {
+  const long = Array.from({ length: a.length + 1 }, () => Array.from<number>({ length: b.length + 1 }).fill(0))
+  for (let i = a.length - 1; i >= 0; i -= 1) for (let k = b.length - 1; k >= 0; k -= 1) long[i]![k] = a[i] === b[k] ? long[i + 1]![k + 1]! + 1 : Math.max(long[i + 1]![k]!, long[i]![k + 1]!)
+  const pairs: [number, number][] = []
+  for (let i = 0, k = 0; i < a.length && k < b.length;) if (a[i] === b[k]) pairs.push([i++, k++]); else if (long[i + 1]![k]! >= long[i]![k + 1]!) i += 1; else k += 1
+  return pairs
+}
+const inWords = (text: string) => text.split(/\s+/).filter(Boolean), unmarked = (word: string) => word.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '')
+/** Two people's words were taken for one sentence, and it was cut. Heard again as a whole, each of them gets what's theirs of it. */
+export function sharedOut(pieces: readonly string[], now: string): string[] {
+  const all = inWords(now), was = pieces.map(inWords), pairs = inBoth(was.flat().map(unmarked), all.map(unmarked))
+  let upTo = 0
+  const ends = was.map((piece, i) => {
+    upTo += piece.length
+    if (i === was.length - 1) return all.length
+    // Between the last word of it that's still there and the first one of the next piece, as many as there were.
+    const last = pairs.findLast(([at]) => at < upTo), next = pairs.find(([at]) => at >= upTo)
+    return Math.min(next?.[1] ?? all.length, (last ? last[1] + 1 : 0) + upTo - (last ? last[0] + 1 : 0))
+  })
+  return ends.map((end, i) => all.slice(i ? ends[i - 1] : 0, end).join(' '))
+}
+const isSameRow = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((one, i) => one === b[i])
+const isSameSet = (a: readonly unknown[], b: readonly unknown[]) => new Set(a).symmetricDifference(new Set(b)).size === 0
+/** The same things in both, and another one comes first now: "15, not 50" and "50, not 15". */
+const isTurnedRound = (a: readonly unknown[], b: readonly unknown[]) => isSameSet(a, b) && !isSameRow(a, b)
+/** "I can come Monday but I can't come Tuesday": the "not" belongs to Tuesday. It isn't enough that there's one. */
+function isNotElsewhere(was: Placed, now: Placed) {
+  if (was.nots.length !== now.nots.length) return true
+  const both = inBoth(was.says, now.says), before = (nots: number[], side: 0 | 1) => nots.map((at) => both.filter((pair) => pair[side] < at).length)
+  return !isSameRow(before(was.nots, 0), before(now.nots, 1))
+}
+/** Every number in a sentence, in its order, however it's written. */
+const numbersInOrder = (text: string) => [...inOurDigits(text).replaceAll(IN_THREES, '').matchAll(/\d+|[a-z]+/gi)].flatMap(({ 0: its }) => { const known = /^\d/.test(its) ? Number(its) : [...saidAsWords(its)][0]; return known === undefined || /^(?:one|half|quarter|a)$/i.test(its) ? [] : [known] })
+const daysInOrder = (text: string) => wordsOf(text).flatMap(({ plain }) => (DAYS.has(plain) ? [plain] : []))
+/** What somebody was heard saying, and what they're heard saying now. Is a "not", a number, a day or a name another one, or does it belong to something else now? Then whoever saw it signed has to be told. "Fourteen" and "14" are the same. */
 export function saysOther(was: string, now: string, isEnglish: boolean) {
-  const [before, after] = [was, now].map((text) => new Set(digitsIn(text)))
-  if (!isEnglish) return hasNot(was, false) !== hasNot(now, false) || before!.symmetricDifference(after!).size > 0
-  const [old, its] = [hardFacts(was), hardFacts(now)]
-  return notsIn(was) !== notsIn(now) || old.days.symmetricDifference(its.days).size > 0 || namesChanged(was, now).added.length > 0
+  if (isTurnedRound(numbersInOrder(was), numbersInOrder(now))) return true
+  if (!isEnglish) return isNotElsewhere(placedElsewhere(was), placedElsewhere(now)) || !isSameSet([...digitsIn(was)], [...digitsIn(now)])
+  const old = placedIn(was), its = placedIn(now), [then, later] = [partsOfDay(was), partsOfDay(now)]
+  return isNotElsewhere(old, its) || !isSameRow(daysInOrder(was), daysInOrder(now)) || (then.length === later.length && !isSameRow(then, later)) || namesChanged(was, now).added.length > 0
+    // "Tell Maria that Tunde is here" has the same words as "Tell Tunde that Maria is here".
+    || (isSameRow(old.says.toSorted(), its.says.toSorted()) && !isSameRow(old.says, its.says))
     || [[was, now], [now, was]].some(([one, other]) => numbersMadeUp(one!, other!).length > 0 || numberWordsMadeUp(one!, other!).length > 0)
+}
+
+/** Where one thought ends and another begins, in the languages where a "not" can be found. */
+const THEN = /[.!?;]+|(?<!\p{L})(?:but|because|pero|sino|porque|mais|car|aber|sondern|weil|denn|ma|però|perché|mas|porém|maar|omdat|men|eftersom|fordi|ama|fakat|çünkü|lakini|kwa sababu|però|sinó|perquè)(?!\p{L})/iu
+/** "I can't come Monday and I can come Tuesday" are two thoughts, too. In "bread and milk" it's only one, so that's looked at more closely. */
+const AND: Record<string, string> = { en: 'and', es: 'y|e', fr: 'et', de: 'und', pt: 'e', it: 'e|ed', nl: 'en', sv: 'och', nb: 'og', no: 'og', da: 'og', tr: 've', sw: 'na', ca: 'i' }
+const LEAST_IN_A_THOUGHT = 3
+const howMany = (all: Thought[]) => all.filter(({ isNot }) => isNot).length
+type Thought = { isNot: boolean; words: number }
+const thoughtsIn = (text: string, isEnglish: boolean, ands?: string): Thought[] => text.split(ands ? new RegExp(String.raw`${THEN.source}|(?<!\p{L})(?:${ands})(?!\p{L})`, 'iu') : THEN).filter((one) => /\p{L}/u.test(one)).map((one) => ({ isNot: hasNot(one, isEnglish), words: one.trim().split(/\s+/).length }))
+/** A "not" that the translation hasn't got. Thought by thought where both have as many of them, so one "not" doesn't stand in for another. `other`: the one of the two languages that isn't English. */
+export function isNotLost(from: string, to: string, isFromEnglish: boolean, other = '') {
+  const its = AND[other], [closely, now] = its ? [thoughtsIn(from, isFromEnglish, isFromEnglish ? AND.en : its), thoughtsIn(to, !isFromEnglish, isFromEnglish ? its : AND.en)] : [[], []]
+  // It belongs to something else now, or the thought that lost it stands there as one of its own.
+  if (closely.length === now.length && closely.some(({ isNot }, i) => isNot && !now[i]!.isNot && (now[i]!.words >= LEAST_IN_A_THOUGHT || now.some((one, k) => one.isNot && !closely[k]!.isNot)))) return true
+  const [had, has] = [thoughtsIn(from, isFromEnglish), thoughtsIn(to, !isFromEnglish)]
+  return had.length === has.length ? had.some(({ isNot }, i) => isNot && !has[i]!.isNot) : howMany(had) > howMany(has)
 }
 
 const isDigit = (code: number) => /\p{Nd}/u.test(String.fromCodePoint(code))
@@ -254,19 +332,23 @@ function saidAsWords(text: string) {
 /** $15, 15 dollars, 15%. Never a time. */
 const MONEY = /[$€£₦¥₹]\s*(\d+)|(\d+)\s*(?:%|[$€£₦¥₹]|(?:percent|dollars?|bucks|cents?|euros?|pounds?|naira|quid)\b)/gi, IS_MONEY = /^\s*(?:%|percent|dollars?|bucks|cents?|euros?|pounds?|naira|quid)\b/i
 const moneyIn = (text: string) => new Set([...inOurDigits(text).replaceAll(IN_THREES, '').matchAll(MONEY)].map(([, before, after]) => Number(before ?? after)))
-/** The same, or twelve hours later or earlier when it can be a time: 3 PM and 15:00. */
-function isKnownIn(there: string) {
+/** The hour in 3:30, 15h30, 15 Uhr, 3 o'clock and 3 PM. */
+const HOURS = /(?<![\d:.,])\d{1,2}(?=\s*(?:[:h]\d\d(?!\d)|h(?![a-z])|(?:\.\d\d)?\s*uhr\b|o['’]?clock\b|[ap]\.?m\b))/gi, LATER = /\b(?:afternoon|evening|tonight)\b/i
+const hoursIn = (text: string) => new Set((inOurDigits(text).match(HOURS) ?? []).map(Number))
+/** The same, or twelve hours later or earlier when it's a time: 3 PM and 15:00. Two eggs aren't fourteen. */
+function isKnownIn(there: string, answer: string) {
+  const [then, now] = [hoursIn(there), hoursIn(answer)], isLater = LATER.test(there) || LATER.test(answer), isTime = (number: number, other: number) => isLater || then.has(other) || now.has(number)
   const known = new Set([...digitsIn(there), ...saidAsWords(there), ...wordsOf(there).flatMap(({ plain }) => (/^\d+$/.test(plain) ? [Number(plain)] : []))]), money = moneyIn(there)
-  return (number: number, isMoney: boolean) => known.has(number) || (!isMoney && [HALF_A_DAY, -HALF_A_DAY].some((later) => known.has(number + later) && !money.has(number + later)))
+  return (number: number, isMoney: boolean) => known.has(number) || (!isMoney && [HALF_A_DAY, -HALF_A_DAY].some((later) => known.has(number + later) && !money.has(number + later) && isTime(number, number + later)))
 }
 /** The numbers in an answer that stand nowhere in what it answers. */
 export function numbersMadeUp(there: string, answer: string) {
-  const isKnown = isKnownIn(there), money = moneyIn(answer)
+  const isKnown = isKnownIn(there, answer), money = moneyIn(answer)
   return [...digitsIn(answer)].filter((number) => !isKnown(number, money.has(number))).map(String)
 }
 /** The same for numbers that are written out. "One" by itself is mostly no number. */
 const WRITTEN_OUT = new RegExp(String.raw`\b(?:(?:${[...NUMBERS, ...TEENS, ...TENS, 'hundred', ...Object.keys(MANY)].join('|')})\b(?:[\s-]+(?:and\s+)?)?)+`, 'gi')
 export function numberWordsMadeUp(there: string, answer: string) {
-  const isKnown = isKnownIn(there)
+  const isKnown = isKnownIn(there, answer)
   return [...answer.matchAll(WRITTEN_OUT)].flatMap(({ 0: found, index }) => { const words = found.trim().replace(/\s+and$/i, ''), most = Math.max(...saidAsWords(words)); return /^one$/i.test(words) || isKnown(most, IS_MONEY.test(answer.slice(index + found.length))) ? [] : [words] })
 }

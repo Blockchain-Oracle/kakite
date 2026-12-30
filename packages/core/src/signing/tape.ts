@@ -114,7 +114,8 @@ export type Reel = ReturnType<typeof openReel>
 export function openReel(strip: Strip, from: number, broke: () => void) {
   let next = Math.max(0, strip.pictures.findLastIndex(({ at, chunk }) => chunk.type === 'key' && at <= from)), isOver = false, isFlushed = false
   const ready: VideoFrame[] = [], times: number[] = []
-  const decoder = new VideoDecoder({ output: (picture) => { if (isOver) picture.close(); else ready.push(picture) }, error: () => { if (!isOver) broke() } })
+  const lets = () => { isOver = true; for (const picture of ready.splice(0)) picture.close() }
+  const decoder = new VideoDecoder({ output: (picture) => { if (isOver) picture.close(); else ready.push(picture) }, error: () => { if (isOver) return; lets(); broke() } })
   decoder.configure({ ...strip.config!, optimizeForLatency: true })
   return {
     /** The one for this moment. Nothing, while the last one still holds. */
@@ -132,8 +133,7 @@ export function openReel(strip: Strip, from: number, broke: () => void) {
     },
     close() {
       if (isOver) return
-      isOver = true
-      for (const picture of ready.splice(0)) picture.close()
+      lets()
       if (decoder.state !== 'closed') decoder.close()
     },
   }

@@ -32,8 +32,10 @@ export type After = {
   id?: string | undefined
   /** Who said no. */
   refused: readonly string[]
-  /** They want every one of them kept, and nobody had said so to the others. */
+  /** Nobody told the others that words are kept. */
   isUntold?: boolean
+  /** They want every one of them kept, and this one is still asked about. */
+  isEvery?: boolean
   /** It goes on, on another device of theirs. */
   isElsewhere?: boolean
   /** It's only on this page, and this is why. */
@@ -171,10 +173,11 @@ export function newKeeper(client: QueryClient, talk: Talk, { where, app, code, r
     ends({ isElsewhere = false } = {}) {
       done()
       const its = from(), no = refused(), { keeps } = waysNow(client), isTold = wereTold(talk.now, where)
-      if (talk.now.isForgetting || !its.lines.length) { takesBack(); return void settle(Promise.resolve(undefined)) }
+      // Nothing is left of it when only somebody who asked not to be kept has talked. They still hear why.
+      if (talk.now.isForgetting || (!its.lines.length && !no.length)) { takesBack(); return void settle(Promise.resolve(undefined)) }
       // By the time that's answered, somebody may have asked not to be kept. There's no knowing that here, so it's never kept by itself.
       const is = no.length ? 'no' : isElsewhere || (keeps === 'always' && !isTold) ? 'asked' : ({ ask: 'asked', always: 'kept', never: 'never' } as const)[keeps]
-      const after: After = { talk, its, is, refused: no, ...(keeps === 'always' && is === 'asked' && !isElsewhere && { isUntold: true }), ...(isElsewhere && { isElsewhere }) }
+      const after: After = { talk, its, is, refused: no, ...(!isTold && { isUntold: true }), ...(keeps === 'always' && is === 'asked' && { isEvery: true }), ...(isElsewhere && { isElsewhere }) }
       if (is === 'kept') thing = asNext(its); else takesBack()
       afters.set([...afters.now().filter((one) => one.is === 'asked'), { ...after, ...(is === 'kept' && { id: thing?.id }) }])
       // They threw away what was there of it already, while it went on. So the rest isn't put there unasked.

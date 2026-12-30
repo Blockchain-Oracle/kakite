@@ -50,3 +50,8 @@ test('a talk that goes on later keeps a name put right meanwhile, and says nothi
   assert.deepEqual(on.lines.map(({ id }) => id), [...first.lines.map(({ id }) => id), 'f'])
   assert.deepEqual([wordsIn(withMore(fixed, on), 'Kemi').split('\n').at(-1), titleIn(withMore(fixed, on))], ['Ade: See you Friday', 'Talk with Ade and Zoe'])
 })
+test('of a sentence that was stopped in another language, only what they heard counts', () => {
+  const words = 'I’ll review it and pay $500 on Friday.', stopped = keptFrom({ lines: [them('a', '¿Puedes?', 1), { by: 'you', id: 'b', at: 2_000, words, theirs: 'Lo revisaré y pagaré $500 el viernes.', is: 'said', isCut: true, upTo: 12 }], people: [] }, its)
+  assert.ok(!wordsIn(stopped, 'Kemi').includes('500') && !JSON.stringify(toAgree(stopped, 'Kemi').asked).includes('500'))
+  assert.match(wordsIn(stopped, 'Kemi'), /Lo revisaré/)
+})

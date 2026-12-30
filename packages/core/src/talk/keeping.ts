@@ -1,7 +1,8 @@
 // The talk on the page, turned into the one that's kept. By itself, because our server and the Library only need what comes out of it.
 import { KEPT, lettersIn, YOU, type KeptLine, type KeptPerson, type KeptTalk } from './kept.ts'
 import { ME, nameOf, saidBy, SOMEONE } from './people.ts'
-import type { Line, TalkNow } from './talk.ts'
+import { saidUpTo } from './steer.ts'
+import type { Line, TalkNow, Yours } from './talk.ts'
 
 /** Somebody has a name, and is in no number that was heard. */
 const NAMED_FROM = 1_000
@@ -13,6 +14,12 @@ function inPieces({ words, english, theirs, ...line }: KeptLine): KeptLine[] {
   return Array.from({ length: many }, (_, i) => { const [en, th] = [piece(english, i), piece(theirs, i)]; return { ...line, ...(i && { id: `${line.id} ${i + 1}` }), words: piece(words, i)!, ...(en && { english: en }), ...(th && { theirs: th }) } })
 }
 
+/** What they heard of it. Stopped in the middle, the rest of it was never said, and nobody agreed to it. In another language nobody knows where that is in the English. */
+function heardOf({ words, theirs, isCut, upTo }: Yours): Pick<KeptLine, 'words' | 'theirs' | 'cut'> | undefined {
+  if (!isCut) return { words, ...(theirs && { theirs }) }
+  const its = saidUpTo(theirs ?? words, upTo)
+  return its ? { ...(theirs ? { words, theirs: `${its}…` } : { words: `${its}…` }), cut: true } : undefined
+}
 /** A talk, as it stands on the page, the way it's kept. What nobody has heard or read isn't part of it. */
 export function keptFrom(now: Pick<TalkNow, 'lines' | 'people' | 'who'>, its: Pick<KeptTalk, 'where' | 'app' | 'ended'>): KeptTalk {
   const people: KeptPerson[] = []
@@ -37,7 +44,7 @@ export function keptFrom(now: Pick<TalkNow, 'lines' | 'people' | 'who'>, its: Pi
     // The hello and "Excuse me" are Kakite's own words, and nothing that was talked about.
     if (!words.trim() || one.isUnkept || (one.by === 'you' && (one.isHello || one.loud))) return []
     const lost = one.lost && { lost: one.lost }
-    if (one.by === 'you') return one.is === 'said' || one.is === 'read' ? inPieces({ id, at, who: YOU, words, ...(one.theirs && { theirs: one.theirs }), ...lost }) : []
+    if (one.by === 'you') { const said = one.is === 'said' || one.is === 'read' ? heardOf(one) : undefined; return said ? inPieces({ id, at, who: YOU, ...said, ...lost }) : [] }
     const who = whose(one), unsure = one.unsure.map(({ word }) => word.slice(0, KEPT.mostName)).slice(0, KEPT.mostUnsure)
     return inPieces({ id, at, ...(who !== undefined && { who }), words, ...(one.english && { english: one.english }), ...lost, ...(one.how && { how: one.how }), ...(unsure.length > 0 && { unsure }) })
   }), lines = all.slice(-KEPT.mostLines)
@@ -48,14 +55,18 @@ export function keptFrom(now: Pick<TalkNow, 'lines' | 'people' | 'who'>, its: Pi
 }
 /** In front of its name, so it's never taken for one that somebody says there now. */
 const BEFORE = 'before ', asBefore = (id: string) => (id.startsWith(BEFORE) ? id : `${BEFORE}${id}`)
+/** It was said before this window had the talk. */
+export const isBefore = (id: string) => id.startsWith(BEFORE)
 /** What was said so far, for another window that goes on with it. What's only half said is said again there. */
-export const saidSoFar = (lines: readonly Line[]) => lines.flatMap((one): Line[] => (one.isUnkept ? [] : one.by === 'them' ? (one.isDraft ? [] : [{ ...one, id: asBefore(one.id), why: undefined, signed: undefined }] as Line[]) : one.is === 'said' || one.is === 'read' ? [{ ...one, id: asBefore(one.id), why: undefined } as Line] : []))
+export const saidSoFar = (lines: readonly Line[]) => lines.flatMap((one): Line[] => (one.isUnkept ? [] : one.by === 'them' ? (one.isDraft ? [] : [{ ...one, id: asBefore(one.id), why: undefined, signed: undefined, ...(one.lost && { isLooked: true }) }] as Line[]) : one.is === 'said' || one.is === 'read' ? [{ ...one, id: asBefore(one.id), why: undefined } as Line] : []))
 /** The other way round: the talk goes on in another window, or after the page was loaded again. */
-export const goesOnWith = (talk: KeptTalk): Line[] => talk.lines.map(({ id: name, at, who, words, english, theirs, how, unsure = [], lost }): Line => {
+export const goesOnWith = (talk: KeptTalk): Line[] => talk.lines.map(({ id: name, at, who, words, english, theirs, how, unsure = [], lost, cut }): Line => {
   const id = asBefore(name)
+  // Only what was said of it is left, so all of that was said.
+  if (who === YOU && cut) { const its = (theirs ?? words).replace(/…$/, ''); return { by: 'you', id, at, words: theirs ? words : its, is: 'said', isCut: true, upTo: its.length, ...(theirs && { theirs: its }), ...(lost && { lost, isLooked: true }) } }
   return who === YOU
-    ? { by: 'you', id, at, words, is: 'said', upTo: 0, ...(theirs && { theirs }), ...(lost && { lost }) }
-    : { by: 'them', id, at, words, isDraft: false, unsure: unsure.map((word) => ({ word })), name: who === undefined ? SOMEONE : talk.people.find((one) => one.id === who)?.name ?? `Person ${who}`, ...(english && { english }), ...(how && { how }), ...(lost && { lost }) }
+    ? { by: 'you', id, at, words, is: 'said', upTo: 0, ...(theirs && { theirs }), ...(lost && { lost, isLooked: true }) }
+    : { by: 'them', id, at, words, isDraft: false, unsure: unsure.map((word) => ({ word })), name: who === undefined ? SOMEONE : talk.people.find((one) => one.id === who)?.name ?? `Person ${who}`, ...(english && { english }), ...(how && { how }), ...(lost && { lost, isLooked: true }) }
 })
 
 /** The others know that it's kept: the voice said just that, to its end and loud enough, or it stands on the page they came in by. */

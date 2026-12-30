@@ -115,6 +115,8 @@ const large = (words: string) => words.replace(/^\P{L}*\p{L}/u, (first) => first
 
 const asks = (one: string) => (ASKS.test(one) && !ASKS_NOT.test(one)) || ASKS_ONE.test(one)
 
+/** The same for a piece of a sentence that was cut where somebody else began. */
+export const asSentence = (piece: string) => withMarks(/[.?!…。？！]["”’)]*$/.test(piece) ? piece : piece.replace(/[,;:]$/, ''))
 /** Only for words that came with no marks at all. */
 export function withMarks(words: string) {
   if (/[.?!…]/.test(words.replaceAll(/\d[.:]\d/g, ''))) return large(words)

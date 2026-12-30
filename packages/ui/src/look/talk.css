@@ -49,7 +49,8 @@
 .talk-words li.yours { color: var(--on-black); }
 .talk-words .yours > button { right: -50px; bottom: 4px; }
 .talk-words .yours small { color: var(--quiet); }
-.talk-words .yours[data-is='waits'] > p { color: var(--dim); }
+.talk-words .yours:is([data-is='waits'], [data-is='doubt']) > p { color: var(--dim); }
+.talk-words .yours s { color: var(--dim); }
 .talk-words mark { margin: 0 -0.12em; padding: 0.02em 0.12em 0.06em; border-radius: 0.2em; background: var(--lit); color: var(--on-lit); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
 .talk-hello { margin: auto 0; padding-bottom: 4vh; }
@@ -114,6 +115,8 @@
 .talk-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 10px 10px 16px; border-radius: 20px; background: var(--plain); animation: appear 0.2s; }
 .talk-notice > p { flex: 1 1 220px; font-weight: 540; line-height: 1.35; text-wrap: pretty; }
 .talk-notice .btn.plain { background: var(--card); }
+.talk-notice > button { display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -4px -6px 0; border-radius: 14px; color: var(--soft); }
+.talk-notice > button:hover { background: var(--hover); color: var(--ink); }
 .talk-type { display: flex; align-items: center; gap: 10px; margin-top: auto; }
 .talk-type input { flex: 1; min-width: 0; }
 

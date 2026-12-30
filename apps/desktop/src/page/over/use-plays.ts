@@ -16,7 +16,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Playing, PlayingApp } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { useTalkNow } from './use-call.ts'
+import { useTalkNow, useWaits } from './use-call.ts'
 
 /** The model that tells talk from a song couldn't be opened. */
 const AGAIN_AFTER_MS = 30_000
@@ -171,8 +171,8 @@ export function usePlays({ isFree, isInCall, isSigned, isSigning }: {
   const leaves = useEffectEvent(() => { end(); setAsks(undefined); setNamed(undefined); notThis.current.clear(); speak.current.clear(); wants.current = undefined })
   useEffect(() => whenLeft(() => leaves()), [])
 
-  const talkNow = useTalkNow(now?.talk), signer = talkNow?.signer, waits = isSigned || isSigning
-  useEffect(() => { if (!waits || !signer) return; signer.wait(); return () => { if (signer.now.phase === 'waiting') signer.goOn() } }, [waits, signer])
+  const talkNow = useTalkNow(now?.talk)
+  useWaits(talkNow?.signer, isSigned || isSigning)
 
   const away = (app: PlayingApp) => { if (latest.current?.app.id === app.id) end(); setAsks(undefined); set({ away: [...(plays.current?.ways.away ?? []).filter(({ id }) => id !== app.id), app] }) }
   const isAsked = playing?.may === 'asking' && playing.apps.length > 0, isShown = Boolean(now || asks || named || isAsked), first = talkNow?.lines[0], last = talkNow?.lines.at(-1)

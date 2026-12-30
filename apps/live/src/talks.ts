@@ -10,7 +10,7 @@ const TOO_MUCH = 1008, SOMETHING_BROKE = 1011
 const ALIVE = JSON.stringify({ alive: true } satisfies ToRoom)
 
 type Sits = Guest & { address: string; line?: WebSocket | undefined; asked: number; goneAt?: number | undefined }
-type Room = { code: string; owner: string; host?: WebSocket | undefined; /** Its page. */ visit?: string; guests: Map<string, Sits>; /** Let in, and with which name. It's also what the page of whoever signs still knows after this line was started again. */ has: Map<string, string>; /** New people, by address. */ knocks: Map<string, { many: number; since: number }>; emptySince?: number | undefined }
+type Room = { code: string; owner: string; host?: WebSocket | undefined; /** Its page. */ visit?: string; guests: Map<string, Sits>; /** Let in, and with which name. It's also what the page of whoever signs still knows after this line was started again. */ has: Map<string, string>; /** Who doesn't want their words kept, or does again, and if whoever signs has heard it. */ wishes: Map<string, { forget: boolean; isKnown: boolean }>; /** New people, by address. */ knocks: Map<string, { many: number; since: number }>; emptySince?: number | undefined }
 type Needs = {
   /** Whose pass it is. */
   person: (pass: string) => string | undefined
@@ -67,11 +67,11 @@ export function makeTalks({ person, behind, find, guessedWrong, idOf, tell }: Ne
   const tellAll = (room: Room) => {
     // On every page of theirs, but only while the talk itself is open nowhere: there it's seen anyway.
     const told = tell(room.owner, room.host ? { door: { code: room.code, guests: [] } } : waiting(room))
-    send(room.host, { guests: [...room.guests.values()].map(shown) })
+    send(room.host, { guests: [...room.guests.values()].map(shown), wishes: [...room.wishes].map(([id, { forget }]) => ({ id, forget })) })
     const inside = those(room, 'in')
     for (const one of room.guests.values()) {
-      const others = one.stands === 'in' ? inside.filter(({ id }) => id !== one.id).map(shown) : []
-      send(one.line, { you: { id: one.id, stands: one.stands, isHere: one.isHere, host: room.host ? room.visit ?? null : null, isTold: Boolean(room.host) || told > 0, mayAskAgain: one.asked < ROOM.asksAgain, others } })
+      const others = one.stands === 'in' ? inside.filter(({ id }) => id !== one.id).map(shown) : [], wish = room.wishes.get(one.id)
+      send(one.line, { you: { id: one.id, stands: one.stands, isHere: one.isHere, host: room.host ? room.visit ?? null : null, isTold: Boolean(room.host) || told > 0, mayAskAgain: one.asked < ROOM.asksAgain, ...(wish?.isKnown && { forget: wish.forget }), others } })
     }
   }
   const isFull = (room: Room) => those(room, 'in').filter((one) => one.isThere).length >= ROOM.most
@@ -80,6 +80,8 @@ export function makeTalks({ person, behind, find, guessedWrong, idOf, tell }: Ne
     // The newest one is the one they're looking at.
     room.host?.close(HUNG_UP.anotherCame, 'another one came')
     room.host = line
+    // Another page of theirs hasn't heard it.
+    if (room.visit !== visit) for (const wish of room.wishes.values()) wish.isKnown = false
     room.visit = visit
     for (const { id, name } of has) { const one = room.guests.get(id); if (one?.stands === 'no') continue; room.has.set(id, name); if (one?.name === name) one.stands = 'in' }
     hears(line, 'host', (raw) => {
@@ -92,6 +94,8 @@ export function makeTalks({ person, behind, find, guessedWrong, idOf, tell }: Ne
       }
       const asks = readAs(ToRoom, raw)
       if (!asks) return line.close(TOO_MUCH, 'what was that')
+      // They may have changed their mind again meanwhile.
+      if ('knows' in asks) { const wish = room.wishes.get(asks.knows); if (wish?.forget === asks.forget && !wish.isKnown) { wish.isKnown = true; tellAll(room) } return }
       const one = 'let' in asks ? room.guests.get(asks.let) : 'who' in asks && asks.who ? room.guests.get(asks.who) : undefined
       if (!one) return
       if ('isHere' in asks) one.isHere = asks.isHere
@@ -125,10 +129,14 @@ export function makeTalks({ person, behind, find, guessedWrong, idOf, tell }: Ne
         return
       }
       const asks = readAs(ToRoom, raw)
-      if (!asks || 'let' in asks || 'alive' in asks) return line.close(TOO_MUCH, 'what was that')
+      if (!asks || 'let' in asks || 'alive' in asks || 'knows' in asks) return line.close(TOO_MUCH, 'what was that')
       // A "not now" isn't gone because they went out and came in again.
       if ('leaves' in asks) { if (one.stands !== 'no') room.guests.delete(id); room.has.delete(id); line.close(1000, 'bye'); rest(room); return tellAll(room) }
-      if ('isHere' in asks) one.isHere = asks.isHere
+      if ('forget' in asks) {
+        // Said again after a break, it's still the same.
+        if (room.wishes.get(id)?.forget !== asks.forget) room.wishes.set(id, { forget: asks.forget, isKnown: false })
+        if (room.wishes.size > ROOM.mostWishes) room.wishes.delete(room.wishes.keys().next().value!)
+      } else if ('isHere' in asks) one.isHere = asks.isHere
       else if (one.stands !== 'no' || one.asked >= ROOM.asksAgain) return
       else { one.stands = 'door'; one.asked += 1 }
       tellAll(room)
@@ -183,7 +191,7 @@ export function makeTalks({ person, behind, find, guessedWrong, idOf, tell }: Ne
           if (!link || link.isOver) return line.close(HUNG_UP.over, 'over')
           // It hung up while we were looking.
           if (line.readyState !== line.OPEN) return
-          const room: Room = rooms.get(comes.code) ?? { code: comes.code, owner: link.owner, guests: new Map(), has: new Map(), knocks: new Map() }
+          const room: Room = rooms.get(comes.code) ?? { code: comes.code, owner: link.owner, guests: new Map(), has: new Map(), wishes: new Map(), knocks: new Map() }
           rooms.set(room.code, room)
           room.emptySince = undefined
           if (comes.as === 'host') hostComes(line, room, comes); else guestComes(line, room, comes, address)

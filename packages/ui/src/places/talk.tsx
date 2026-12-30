@@ -13,10 +13,10 @@ import { setWays, useLeft, useMe, useWays } from '../data/me.ts'
 import { useAfters } from '../data/kept-talks.ts'
 import { big, lesson } from '../data/phrases.ts'
 import { stopPlayed } from '../data/played.ts'
-import { leaveTalk, setTalks, speaks, startTalk, useTalk, useTalks } from '../data/talk.ts'
+import { isAskedFirst, leaveTalk, setTalks, speaks, startTalk, useTalk, useTalks } from '../data/talk.ts'
 import { namesNow } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
-import { inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
+import { inTheWay, Says, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { Lesson } from '../frame/lesson.tsx'
@@ -95,7 +95,7 @@ function Live({ talk, writes, again }: { talk: Talking; writes: boolean; again: 
       {isOver ? !after && <Over now={now} again={again} /> : (
         <>
           <div className="talk-room">
-            {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <Notice talk={talk} now={now} open={() => setIsOpen(true)} />}
+            {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <Notice talk={talk} now={now} isShowing={isShowing} open={() => setIsOpen(true)} />}
             {/* Nobody signs while they pick what to learn. */}
             {signer && shown !== '' && <Stands signer={signer} now={now} />}
             {canType && !isShowing && <TheyType talk={talk} />}
@@ -119,18 +119,18 @@ const Hello = ({ isDeaf, canType }: { isDeaf: boolean; canType: boolean }) => <d
 
 /** The other half of a phone that lies between two people. */
 function Facing({ now, name }: { now: TalkNow; name: string | undefined }) {
-  const last = now.lines.findLast((one) => one.by === 'you')
-  return <div className="talk-facing" aria-hidden>{last ? <p dir="auto">{(last as Yours).theirs ?? last.words}</p> : <p>I’m Deaf. Just talk.</p>}<small>{turnSays(now, name)}</small></div>
+  // One that may say something else in their language isn't theirs to read before you say so.
+  const last = now.lines.findLast((one): one is Yours => one.by === 'you' && one.is !== 'doubt')
+  return <div className="talk-facing" aria-hidden>{last ? <p dir="auto">{last.theirs ?? last.words}</p> : <p>I’m Deaf. Just talk.</p>}<small>{turnSays(now, name)}</small></div>
 }
 
 /* ---------- what gets in the way, one thing at a time ---------- */
 
-function Notice({ talk, now, open }: { talk: Talking; now: TalkNow; open: () => void }) {
+function Notice({ talk, now, isShowing, open }: { talk: Talking; now: TalkNow; /** The signer shows somebody a sign, so nothing else is signed. */ isShowing: boolean; open: () => void }) {
   const { getting: fetches } = useTalk(), signs = useSigner(now.signer), [seesSwitch, setSeesSwitch] = useState(false)
   const it = noticeOf()
   if (!it) return null
-  const { Icon, says, acts = [] } = it
-  return <div className="talk-notice" role="status"><Icon size={22} aria-hidden /><p>{says}</p>{acts.length > 0 && <div className="gap">{acts.map(([name, does], i) => <Button key={name} look={i ? 'plain' : 'main'} onClick={does}>{name}</Button>)}</div>}</div>
+  return <Says it={it} talk={talk} now={now} signs={signs} isRead={isShowing} />
 
   function noticeOf(): InTheWay | undefined {
     const { deaf, phase, lines, language, isForgetting } = now, last = lines.at(-1), its = languageName(language), getting = fetches ?? (now.getting === undefined ? undefined : { language, part: now.getting })
@@ -141,7 +141,7 @@ function Notice({ talk, now, open }: { talk: Talking; now: TalkNow; open: () => 
     if (deaf?.code === 'no-internet') return { Icon: EarOff, says: 'No internet, so I can’t hear them. They can type here, and they still hear you.' }
     if (deaf) return { Icon: EarOff, says: deaf.says, ...(deaf.again && deaf.code !== 'hears-nothing' && { acts: [['Try again', talk.open]] }) }
     if (getting) return { Icon: Languages, says: `Getting ${languageName(getting.language)} ready on this device. ${Math.round(getting.part * 100)}%` }
-    if (last?.by === 'you' && last.isUnheard) return { Icon: Volume2, says: 'I couldn’t hear myself. Is the sound off?', acts: [['Say it again', () => talk.sayAgain(last.id)]] }
+    if (last?.by === 'you' && last.isUnheard && !last.isCut) return { Icon: Volume2, says: 'I couldn’t hear myself. Is the sound off?', acts: [['Say it again', () => talk.sayAgain(last.id)]] }
     if (last?.by === 'you' && last.is === 'read') return { Icon: Volume2, says: last.why ? 'They can’t hear this one.' : `I have no voice for ${its}.`, acts: [['Show it big', () => big.set({ words: last.theirs ?? last.words })]] }
     const other = inTheWay(talk, now, signs, open)
     if (other) return other
@@ -162,8 +162,8 @@ function TheyType({ talk }: { talk: Talking }) {
 /* ---------- this talk, the way they want it ---------- */
 
 type Has = [boolean, (is: boolean) => void]
-function About({ talk, now: { language, isForgetting, cantName }, isOpen, close, flat, types }: { talk: Talking; now: TalkNow; isOpen: boolean; close: () => void; flat: Has; types: Has }) {
-  const client = useQueryClient(), { voice, keeps } = useWays(), { hello, how } = useTalks(), { keep } = useShape(), [picks, setPicks] = useState(false), isEnglish = baseOf(language) === ENGLISH
+function About({ talk, now: { lines, language, isForgetting, cantName }, isOpen, close, flat, types }: { talk: Talking; now: TalkNow; isOpen: boolean; close: () => void; flat: Has; types: Has }) {
+  const client = useQueryClient(), { voice, keeps } = useWays(), { hello, how, angry } = useTalks(), { keep } = useShape(), [picks, setPicks] = useState(false), isEnglish = baseOf(language) === ENGLISH, knowsKept = lines.some((one) => one.by === 'you' && one.tellsKept)
   const shut = () => { setPicks(false); close() }
   if (picks) return <Task title="What do they speak?" open={isOpen} close={shut}><Pick has={[language]} pick={(one) => { speaks(one); shut() }} /></Task>
   return (
@@ -172,7 +172,9 @@ function About({ talk, now: { language, isForgetting, cantName }, isOpen, close,
       <button type="button" className="item bare" onClick={() => { shut(); lesson.set('') }}><span><b>Show them a sign</b><small>The signer does it, and they try it.</small></span><ChevronRight size={20} aria-hidden /></button>
       {isEnglish && <Setting name="Your voice"><Choice name="Your voice" of={VOICES} now={voice ?? VOICES[0][0]} change={(to) => { talk.otherVoice(); void setWays(client, { voice: to }).catch(() => {}) }} /></Setting>}
       <SwitchSetting name="Say hello first" why={`“${keeps === 'always' ? SAY.helloKept : SAY.hello}”`} on={hello} change={(to) => setTalks({ hello: to })} />
-      <SwitchSetting name="Say how they said it" why="Laughing, shouting, maybe joking. The “maybe” is a guess." on={how} change={(to) => setTalks({ how: to })} />
+      {keeps !== 'never' && !isForgetting && !knowsKept && <button type="button" className="item bare" aria-label="Tell them I keep the words" onClick={() => { shut(); talk.sayKept() }}><span><b>Tell them I keep the words</b><small>{SAY.kept}</small></span></button>}
+      <SwitchSetting name="Say how they said it" why="Laughing, shouting, maybe joking, maybe angry. A “maybe” is a guess." on={how} change={(to) => setTalks({ how: to })} />
+      {how && isAskedFirst() && <SwitchSetting name="Guess when they’re angry" why="Not at work or at school: in many countries a computer may not guess that there." on={angry} change={(to) => setTalks({ angry: to })} />}
       <SwitchSetting name="Lay it between us" why="Your words turn round to them." on={flat[0]} change={flat[1]} />
       <SwitchSetting name="They type" why="When it’s too loud, or they’d rather not talk." on={types[0]} change={types[1]} />
       <SwitchSetting name="Write nothing down" why="Every sentence goes when the next one comes." on={isForgetting} change={talk.forget} />

@@ -39,6 +39,12 @@ export const TALK = {
   lastWords: 6,
   /** Said before a sentence that was signed wrong, because it was heard wrong at first. Every interpreter does that. */
   correction: 'Correction.',
+  /** Signed in the place of a sentence that may have lost its "not" on the way to English. Better nothing than the opposite. */
+  notSure: 'I’m not sure what they said. Look at the words.',
+  /** "Slower" is about something they've just said. After this long it's a word like any other. */
+  answersWithinMs: 20_000,
+  /** So long it can be said that this one was meant in the place of the one before. */
+  insteadMs: 12_000,
   /** What waited longer than this for somebody to hear it may not fit any more. So it isn't just said. */
   stillFitsMs: 20_000,
 } as const

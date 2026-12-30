@@ -153,6 +153,8 @@ export function newWho() {
       const id = mostIn(from, to)
       return id === undefined ? undefined : isShown(id) ? { id } : {}
     },
+    /** The voice that talked most in it, also when nobody knows yet whose it is. */
+    voice(from: number, to: number) { const id = mostIn(from, to); return id === NOBODY ? undefined : id },
     stretches,
     /** For how long more than one of them talked at once. */
     together(from: number, to: number) { let count = 0; for (let tick = tickOf(from); tick <= tickOf(to); tick += 1) if ((ticks.get(tick)?.length ?? 0) > 1) count += 1; return count * WHO.tickMs },

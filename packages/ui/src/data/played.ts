@@ -154,7 +154,7 @@ function begin(client: QueryClient, { sound, hears, closes, ...its }: Begins) {
   })
   const letsSleep = staysAwake(), beganAt = performance.now(), { film } = its, waitsFor = new Set<'them' | 'sight'>(), isNow = () => here.now().its?.talk === talk
   // The Mac writes down one sound of ours at a time. Whoever listens for the door lets go of it meanwhile.
-  const givesBack = ear && mic && takesTheEar()
+  const givesBack = ear && mic && takesTheEar(false)
   let signedMs = 0, goesOn = false, lookedAt = beganAt
   const waits = (why: 'them' | 'sight', is: boolean) => {
     if (is) { if (!waitsFor.size) { goesOn = film ? !film.paused : false; film?.pause() } waitsFor.add(why) } else if (waitsFor.delete(why) && !waitsFor.size && goesOn) void film?.play().catch(() => {})

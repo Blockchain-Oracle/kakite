@@ -12,7 +12,7 @@ import { SwitchSetting } from '@kakite/ui/parts/settings'
 import { Task } from '@kakite/ui/parts/task'
 import { Ellipsis, Hand, Keyboard, Mic, MicOff } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { Head, Out, Signer } from '../../out.tsx'
 import './visit.css'
 
@@ -30,7 +30,7 @@ function keptOf(code: string): Kept | undefined { try { return JSON.parse(sessio
 const keep = (code: string, it: Kept | undefined) => { try { if (it) sessionStorage.setItem(keptAs(code), JSON.stringify(it)); else sessionStorage.removeItem(keptAs(code)) } catch { /* a private window: they knock again after a reload */ } }
 
 export function Visit({ code, from }: { code: string; from: string | undefined }) {
-  const [visit, setVisit] = useState<Visiting>(), [isLeft, setIsLeft] = useState(false), kemi = from ?? 'Somebody'
+  const [visit, setVisit] = useState<Visiting>(), [isLeft, setIsLeft] = useState(false), /** They want to go, and what they asked for isn't there yet. */ [isLeaving, setIsLeaving] = useState(false), kemi = from ?? 'Somebody'
   useEffect(() => () => visit?.close(), [visit])
   const join = (name: string, language: string, talks: boolean, forget: boolean) => {
     const secret = keptOf(code)?.secret ?? crypto.randomUUID()
@@ -43,9 +43,23 @@ export function Visit({ code, from }: { code: string; from: string | undefined }
     setVisit(it)
   }
   const forgets = (forget: boolean) => { visit?.forget(forget); const now = keptOf(code); if (now) keep(code, { ...now, forget }) }
-  const leave = () => { visit?.close(true); keep(code, undefined); setIsLeft(true) }
+  const goes = () => { visit?.close(true); keep(code, undefined); setIsLeaving(false); setIsLeft(true) }
+  // Whoever was never in has said nothing.
+  const leave = () => { if (visit?.now.isWishing && (visit.now.you?.stands === 'in' || visit.now.lines.length)) { visit.goes(); setIsLeaving(true) } else goes() }
   if (isLeft) return <Left again={() => { setVisit(undefined); setIsLeft(false) }} />
+  if (visit && isLeaving) return <Tells visit={visit} kemi={kemi} goes={goes} stays={() => { visit.staysAfterAll(); setIsLeaving(false) }} />
   return visit ? <There visit={visit} code={code} kemi={kemi} leave={leave} forgets={forgets} /> : <Join code={code} kemi={kemi} join={join} />
+}
+
+/** They're going, and whoever signs hasn't heard yet if their words may stay. It goes by itself once they have. */
+function Tells({ visit, kemi, goes, stays }: { visit: Visiting; kemi: string; goes: () => void; stays: () => void }) {
+  const { is, isWishing, line } = useSyncExternalStore(visit.listen, () => visit.now, () => visit.now), isOver = line === 'over', done = useEffectEvent(goes)
+  useEffect(() => { if (!isWishing || isOver) done() }, [isWishing, isOver])
+  return (
+    <Says title={is.forget ? `${kemi} doesn’t know yet that you don’t want your words kept.` : `${kemi} doesn’t know yet that your words may be kept.`} why={`${line === 'lost' ? (navigator.onLine ? 'The line dropped.' : 'No internet.') : `${kemi} isn’t here right now.`} I tell them as soon as I can. Keep this open. Nobody hears or sees you any more.`} isWaiting>
+      <Button big onClick={stays}>Go back in</Button><Button look="plain" big onClick={goes}>Leave anyway</Button>
+    </Says>
+  )
 }
 
 /* ---------- before ---------- */
@@ -66,7 +80,7 @@ function Join({ code, kemi, join }: { code: string; kemi: string; join: (name: s
         </div>
       </form>
       <p className="fine">I speak <Speaks now={language} change={setPicked} /></p>
-      <p className="fine">{kemi} reads your words, and sees them signed.{canHear ? ` ${makerHere()} made this browser, and hears you to write them down.` : ''} {forget ? 'They won’t be kept.' : `${kemi} can keep the words.`} <button type="button" className="link" onClick={() => setForget(!forget)}>{forget ? 'Keep them after all' : 'Don’t keep mine'}</button></p>
+      <p className="fine">{kemi} reads your words, and sees them signed. Whoever else is in the talk hears you too.{canHear ? ` ${makerHere()} made this browser, and hears you to write them down.` : ''} {forget ? 'They won’t be kept.' : `${kemi} can keep the words.`} <button type="button" className="link" onClick={() => setForget(!forget)}>{forget ? 'Keep them after all' : 'Don’t keep mine'}</button></p>
     </Out>
   )
 }
@@ -104,17 +118,17 @@ function There({ visit, code, kemi, leave, forgets }: Omit<Has, 'now'> & { code:
 const Says = ({ title, why, isWaiting = false, children }: { title: string; why?: string | undefined; isWaiting?: boolean; children: ReactNode }) => <Out beside={<Signer />}><div role="status">{isWaiting && <span className="spinner" aria-hidden />}<h1>{title}</h1>{why && <p className="fine why">{why}</p>}</div><p className="gap">{children}</p></Out>
 
 function Live({ visit, now, kemi, leave, forgets }: Has) {
-  const { is, you, lines, unsent, turn, streams, mine } = now, [types, setTypes] = useState(false), [isOpen, setIsOpen] = useState(false), log = useRef<HTMLDivElement>(null)
-  const isTyping = types || is.mic === 'types' || now.hears === 'none', others = you!.others, host = streams.get('host')
+  const { is, you, unsent, turn, streams, mine } = now, /** What waits stands there once, and not its beginning as well. */ lines = now.lines.filter((one) => !(one.isDraft && unsent.some(({ id }) => one.id.endsWith(id)))), [types, setTypes] = useState(false), [isOpen, setIsOpen] = useState(false), log = useRef<HTMLDivElement>(null)
+  const isTyping = types || is.mic === 'types' || now.hears === 'none', others = you!.others, host = streams.get('host'), /** What's left of a picture isn't somebody who's there. */ isSeen = Boolean(host && turn.camera && you!.host !== null)
   useLayoutEffect(() => { const it = log.current; if (it) it.scrollTop = it.scrollHeight })
   const says = lines.findLast(({ by }) => by === 'host')?.id
   return (
     <div className="out">
       <Head />
       <main className="visit">
-      <div className="stage" data-seen={host && turn.camera ? '' : undefined}>
-        {host && <Film stream={host} isOn={turn.camera} isTurned={turn.isTurned} />}
-        {!(host && turn.camera) && <p>{you!.host === null ? `${kemi}’s line dropped. Wait a moment.` : turn.isAway ? `${kemi} is looking at something else.` : `${kemi} can read you.`}</p>}
+      <div className="stage" data-seen={isSeen ? '' : undefined}>
+        {host && <Film stream={host} isOn={isSeen} isTurned={turn.isTurned} />}
+        {!isSeen && <p>{you!.host === null ? `${kemi}’s line dropped. Wait a moment.` : turn.isAway ? `${kemi} is looking at something else.` : `${kemi} can read you.`}</p>}
         {(mine || others.length > 0) && (
           <ul className="small-ones">
             {others.map(({ id, name, isThere }) => <Other key={id} name={name} isThere={isThere} stream={streams.get(id)} hears={!now.isHere} />)}
@@ -130,7 +144,7 @@ function Live({ visit, now, kemi, leave, forgets }: Has) {
         <Trouble visit={visit} now={now} kemi={kemi} />
         {isTyping && <Types visit={visit} kemi={kemi} />}
         <footer>
-          <p className="hears" role="status">{is.mic === 'on' && <Bars visit={visit} />}<span>{whatNow(now, kemi)}</span></p>
+          <p className="hears" role="status">{is.mic === 'on' && (!now.rests || now.heardBy.length > 0) && <Bars visit={visit} />}<span>{whatNow(now, kemi)}</span></p>
           {is.mic !== 'types' && <button type="button" className="btn plain round" aria-pressed={is.mic === 'off'} aria-label={is.mic === 'off' ? 'Switch the microphone on' : 'Switch the microphone off'} onClick={() => visit.mutes(is.mic === 'on')}>{is.mic === 'off' ? <MicOff size={21} aria-hidden /> : <Mic size={21} aria-hidden />}</button>}
           {!isTyping && <button type="button" className="btn plain round" aria-label="Type" onClick={() => setTypes(true)}><Keyboard size={21} aria-hidden /></button>}
           <button type="button" className="btn plain round" aria-label="More" onClick={() => setIsOpen(true)}><Ellipsis size={21} aria-hidden /></button>
@@ -139,8 +153,8 @@ function Live({ visit, now, kemi, leave, forgets }: Has) {
       </section>
       </main>
       <Task title="This talk" open={isOpen} close={() => setIsOpen(false)}>
-        <SwitchSetting name="Show me" why={now.noCamera ? now.noCamera.says : `${kemi} sees your face.`} on={is.camera} change={visit.camera} />
-        <SwitchSetting name="I sign too" why={`Your camera goes on, and ${kemi} sees your hands.`} on={is.signs} change={visit.signs} />
+        <SwitchSetting name="Show me" why={now.noCamera ? now.noCamera.says : 'Everybody in this talk sees your face, also who comes in later.'} on={is.camera} change={visit.camera} />
+        <SwitchSetting name="I sign too" why="Your camera goes on, and everybody in this talk sees your hands." on={is.signs} change={visit.signs} />
         <SwitchSetting name={`I’m in the same room as ${kemi}`} why="Then the voice comes out there, and not from your phone." on={Boolean(you && now.isHere)} change={visit.isHere} />
         <SwitchSetting name="Don’t keep mine" why="Each of your sentences goes when the next one comes." on={is.forget} change={forgets} />
         <p className="tip">I speak <Speaks now={is.language} change={visit.speaks} /></p>
@@ -150,7 +164,10 @@ function Live({ visit, now, kemi, leave, forgets }: Has) {
   )
 }
 
-const whatNow = ({ is, turn, you, line, hears }: VisitNow, kemi: string) => {
+/** Whoever else is in it, and hears them straight. */
+const whoHears = ([one, ...others]: readonly string[]) => (one === undefined ? undefined : others.length ? 'The others still hear you' : `${one} still hears you`)
+const whatNow = ({ is, turn, you, line, hears, rests, heardBy }: VisitNow, kemi: string) => {
+  if (rests) return whoHears(heardBy) ?? 'Not listening'
   if (line === 'lost') return 'The line dropped'
   if (you?.host === null) return `Waiting for ${kemi}`
   if (turn.turn === 'you') return `${kemi} is signing`
@@ -159,9 +176,11 @@ const whatNow = ({ is, turn, you, line, hears }: VisitNow, kemi: string) => {
   return is.mic === 'on' && hears !== 'none' ? 'We hear you' : is.mic === 'off' ? 'Microphone off' : ''
 }
 
-const Line = ({ line: { words, theirs, name, isDraft, waits }, kemi, isMine, goesOn, isLast, isNewest }: { line: Shown; kemi: string; isMine: boolean; /** The one above it is by the same person. */ goesOn: boolean; isLast: boolean; isNewest: boolean }) => (
+/** What may have got lost on its way into their language. Then both stand there. */
+const MISSING = { not: 'A “not” may be missing in this one.', number: 'A number may be wrong in this one.' } as const
+const Line = ({ line: { words, theirs, name, isDraft, waits, lost }, kemi, isMine, goesOn, isLast, isNewest }: { line: Shown; kemi: string; isMine: boolean; /** The one above it is by the same person. */ goesOn: boolean; isLast: boolean; isNewest: boolean }) => (
   <li data-last={isLast || isNewest ? '' : undefined} data-draft={isDraft ? '' : undefined} className={name ? undefined : 'kemi'}>
-    <small className={goesOn ? 'sr' : undefined}>{isMine ? 'You' : name ?? kemi}{waits ? ', in a moment' : ''}</small><p dir="auto">{theirs ?? words}</p>
+    <small className={goesOn ? 'sr' : undefined}>{isMine ? 'You' : name ?? kemi}{waits ? ', in a moment' : ''}</small><p dir="auto">{theirs ?? words}</p>{lost && <small>{MISSING[lost]}{theirs && ` ${kemi} said: “${words}”`}</small>}
   </li>
 )
 
@@ -203,13 +222,18 @@ function Types({ visit, kemi }: { visit: Visiting; kemi: string }) {
 }
 
 /** One thing at a time, and what to do about it. */
-function Trouble({ visit, now: { line, why, wantsPress, is, hears, isUnheard }, kemi }: Pick<Has, 'visit' | 'now' | 'kemi'>) {
+function Trouble({ visit, now: { line, you, why, wantsPress, is, hears, isUnheard, isWishing, rests, heardBy }, kemi }: Pick<Has, 'visit' | 'now' | 'kemi'>) {
   const [showsWhy, setShowsWhy] = useState(false), it = what()
   if (!it) return null
   return <p className="trouble" role="status"><span>{it.says}</span>{it.act}</p>
 
   function what(): { says: ReactNode; act?: ReactNode } | undefined {
-    if (line === 'lost') return { says: navigator.onLine ? 'The line dropped. I’m trying again.' : 'No internet. I’m trying again.' }
+    if (line === 'lost' || you?.host === null) {
+      const first = line !== 'lost' ? '' : navigator.onLine ? 'The line dropped. I’m trying again.' : 'No internet. I’m trying again.'
+      // What they've just said is still written down, and then it stops. They have to know which of the two it is.
+      const then = isWishing ? `${kemi} doesn’t know yet ${is.forget ? 'that you don’t want your words kept' : 'that your words may be kept'}.` : is.mic !== 'on' || hears === 'none' ? '' : rests ? (heardBy.length ? `I write it down again when ${kemi} can read you.` : `I listen again when ${kemi} can read you.`) : `What you’re saying now, ${kemi} still gets.`
+      return first || then ? { says: `${first} ${then}`.trim() } : undefined
+    }
     if (wantsPress) return { says: `${kemi} said something.`, act: <Button onClick={visit.wake}>Let me hear it</Button> }
     if (why?.code === 'mic-off') return { says: showsWhy ? 'Press the sign beside the address, at the top, and switch the microphone on.' : 'Your browser won’t let me hear you.', act: showsWhy ? <Button onClick={visit.talks}>Try again</Button> : <button type="button" className="link" onClick={() => setShowsWhy(true)}>Show me why</button> }
     if (why && why.code !== 'cant-hear') return { says: why.says, ...(why.again && why.code !== 'hears-nothing' && { act: <Button look="plain" onClick={visit.talks}>Try again</Button> }) }

@@ -205,3 +205,27 @@ test('whoever was refused makes room for somebody new', async () => {
   talks.over(code)
   await quiet()
 })
+
+test('“Don’t keep mine” reaches Kemi also from somebody who was just taken out, or has left', async () => {
+  const code = 'one-two-three', kemi = await host(code), priya = await guest(code, 'Priya'), sam = await guest(code, 'Sam'), [p, s] = [priya.you()!.id, sam.you()!.id], wishes = (of: typeof kemi) => (of.heard.findLast((one) => one.guests) as { wishes?: { id: string; forget: boolean }[] }).wishes
+  for (const id of [p, s]) await kemi.say({ let: id, to: 'in' })
+  await kemi.say({ let: p, to: 'no' })
+  await priya.say({ forget: true })
+  assert.deepEqual(wishes(kemi), [{ id: p, forget: true }])
+  // She only knows that Kemi has heard it when Kemi's own page says so.
+  assert.equal(priya.you()!.forget, undefined)
+  await kemi.say({ knows: p, forget: true })
+  assert.equal(priya.you()!.forget, true)
+  // Nobody else is told.
+  assert.ok(!JSON.stringify(sam.heard).includes('forget'))
+
+  kemi.line.close()
+  await sam.say({ forget: true })
+  await sam.say({ leaves: true })
+  const back = await host(code, { has: [{ id: p, name: 'Priya' }, { id: s, name: 'Sam' }] })
+  assert.deepEqual(wishes(back)?.map(({ id }) => id), [p, s])
+  // Another page of Kemi's hasn't heard it yet.
+  assert.equal(priya.you()!.forget, undefined)
+  talks.over(code)
+  await quiet()
+})

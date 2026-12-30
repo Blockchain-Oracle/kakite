@@ -5,14 +5,14 @@ import { baseOf, languageName } from '@kakite/core/languages'
 import { addressOf } from '@kakite/core/places'
 import type { TalkNow } from '@kakite/core/talk/talk'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { AppWindow, ChevronRight, Clock, EarOff, Ellipsis, FileVideo, Languages, Music, Pause, PictureInPicture2, Play, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { AppWindow, ChevronRight, Clock, EarOff, Ellipsis, FileVideo, Languages, Music, Pause, PictureInPicture2, Play, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { insideOf, useLinkNow, useLinkTalk } from '../data/link-talk.ts'
 import { canShareTab, canStandInFront, hearsFiles, moveTo, playAgain, playedSpeaks, playFile, playOrPause, readsPlayed, shareTab, standInFront, stopPlayed, usePlayed, writeAnyway, type Its, type Trouble } from '../data/played.ts'
 import { useInBrowser } from '../data/shared.ts'
 import { namesNow } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
-import { inTheWay, Loud, useSigner } from '../frame/in-the-way.tsx'
+import { inTheWay, Loud, Says, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { Everybody, WhatYouMissed, WhoIs, type AsksWho } from '../frame/talk-people.tsx'
 import { Stands, Words } from '../frame/talk-words.tsx'
@@ -62,17 +62,18 @@ function Choose({ client }: { client: QueryClient }) {
 }
 const WHO_HEARS = () => (device().ear ? 'I hear it on this Mac, and keep nothing.' : hearsFiles() ? `${makerHere()} made this browser, and hears it to write down the words. I keep nothing.` : 'I send Sign-Speak the sound, never the picture. It only hears English, writes down the words, and may keep the sound. That takes from today’s signing.')
 
+type PressOne = [string, () => void]
 function NotThat({ trouble, client, pick }: { trouble: Trouble; client: QueryClient; pick: () => void }) {
-  const another: Act = ['Another one', pick], tab: Act = ['Pick again', () => void shareTab(client)]
-  const [says, more, acts] = ((): [string, string | undefined, Act[]] => {
+  const another: PressOne = ['Another one', pick], tab: PressOne = ['Pick again', () => void shareTab(client)]
+  const [says, more, acts] = ((): [string, string | undefined, PressOne[]] => {
     switch (trouble.is) {
       case 'no-sound': return ['It came without its sound.', 'Pick a tab, and switch on “Also share tab audio”. A window never has sound.', [tab]]
       case 'press': return ['Press once more, and pick your tab.', undefined, [tab]]
       case 'cant-open': return [`I can’t open ${trouble.name}.`, undefined, [another]]
       case 'no-sound-in-it': return [`There’s no sound in ${trouble.name}.`, undefined, [another]]
       case 'too-long': return [`${trouble.name} is longer than ${PLAYS.longestSentS / 60} minutes.`, 'On a phone I take one that long at the most. On a computer, in Chrome or Edge, it can be as long as it likes.', [another]]
-      case 'nobody': return [`Nobody seems to talk in ${trouble.name}.`, undefined, [...(trouble.anyway ? [['Write it down anyway', trouble.anyway] as Act] : []), another]]
-      case 'fault': return [trouble.fault.says, undefined, [...(trouble.again ? [['Try again', trouble.again] as Act] : []), another]]
+      case 'nobody': return [`Nobody seems to talk in ${trouble.name}.`, undefined, [...(trouble.anyway ? [['Write it down anyway', trouble.anyway] as PressOne] : []), another]]
+      case 'fault': return [trouble.fault.says, undefined, [...(trouble.again ? [['Try again', trouble.again] as PressOne] : []), another]]
     }
   })()
   return <div className="plays-asks" role="status"><h2>{says}</h2>{more && <p>{more}</p>}<div className="gap">{acts.map(([name, does], i) => <Button key={name} look={i ? 'plain' : 'main'} onClick={does}>{name}</Button>)}<Button look="plain" onClick={stopPlayed}>Back</Button></div></div>
@@ -95,7 +96,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
         {small ? <p className="plays-away">{isRead ? 'The words are' : 'The signer is'} in the small window, in front of your tab.</p> : now.signer && !isRead && <Stands signer={now.signer} now={now} />}
       </div>
       <Words talk={talk} now={now} isOver={false} canKeep={!isRead} ask={setAsked}>{!now.lines.length && <div className="talk-hello"><p>{film ? 'Listening to it' : 'Press play in your tab'}</p><p>{film ? 'Only I hear it. Nothing comes out of the speaker.' : 'As soon as somebody talks, I sign it.'}</p></div>}</Words>
-      {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <Says its={its} now={now} pick={() => { setPicks(true); setIsOpen(true) }} />}
+      {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <SaysNow its={its} now={now} pick={() => { setPicks(true); setIsOpen(true) }} />}
       {film && <Moves film={film} />}
       <footer className="talk-foot">
         <p className="talk-turn"><Loud talk={talk} isOn={!isOver} /><span role="status">{doing(its, now.lines.length > 0, signs === 'signing' || signs === 'coming')}</span></p>
@@ -122,9 +123,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
 const doing = ({ from, name, isOver, isShut, isRead }: Its, hasWords: boolean, isSigned: boolean) => (isShut ? 'You closed the signer, so I stopped listening' : isOver && isSigned ? 'Signing it' : isOver ? (from === 'tab' ? 'You stopped sharing it' : 'That’s all of it') : from === 'file' ? name : hasWords ? (isRead ? 'Writing down your tab' : 'Signing your tab') : 'Listening to your tab')
 
 /** One thing at a time, the same here and in the small window. */
-type Act = [string, () => void]
-type SaysNow = { Icon: LucideIcon; says: ReactNode; acts?: Act[] }
-export function useSaysNow({ talk, from, name, isOver, isWhole, nothing, asks, quiet, getting, isRead }: Its, now: TalkNow, pick: () => void): SaysNow | undefined {
+export function useSaysNow({ talk, from, name, isOver, isWhole, nothing, asks, quiet, getting, isRead }: Its, now: TalkNow, pick: () => void): InTheWay | undefined {
   const signs = useSigner(now.signer), { deaf, language } = now, what = from === 'tab' ? 'your tab' : name
   if (asks) return { Icon: Clock, says: 'I’ve signed for 20 minutes. Shall I go on? There’s one hour of signing a day. The words go on either way.', acts: [['Go on', () => readsPlayed(false)], ['Only the words', () => readsPlayed(true)]] }
   if (deaf && !isOver) return deaf.code === 'no-internet' ? { Icon: EarOff, says: 'No internet, so I can’t hear it.' } : deaf.code === 'cant-hear-that' ? { Icon: Languages, says: `I can’t hear ${languageName(language)} here.`, acts: [['Another language', pick]] } : { Icon: EarOff, says: 'I can’t hear it right now. I keep trying.' }
@@ -135,11 +134,10 @@ export function useSaysNow({ talk, from, name, isOver, isWhole, nothing, asks, q
   // When all its words were there at once, nobody is behind anything.
   return inTheWay(talk, isWhole ? { ...now, behind: 0 } : now, isRead ? undefined : signs, pick, true)
 }
-function Says({ its, now, pick }: { its: Its; now: TalkNow; pick: () => void }) {
-  const it = useSaysNow(its, now, pick)
+function SaysNow({ its, now, pick }: { its: Its; now: TalkNow; pick: () => void }) {
+  const it = useSaysNow(its, now, pick), signs = useSigner(now.signer)
   if (!it) return null
-  const { Icon, says, acts = [] } = it
-  return <div className="talk-notice" role="status"><Icon size={22} aria-hidden /><p>{says}</p>{acts.length > 0 && <div className="gap">{acts.map(([name, does], i) => <Button key={name} look={i ? 'plain' : 'main'} onClick={does}>{name}</Button>)}</div>}</div>
+  return <Says it={it} talk={its.talk} now={now} signs={signs} isRead={its.isRead} />
 }
 
 /* ---------- the file ---------- */

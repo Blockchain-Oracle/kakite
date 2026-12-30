@@ -1,6 +1,6 @@
 // A talk and its words: who said what, what came out of it, and where that was said. It looks the same before it's kept and after.
 import { asFault, type Fault } from '@kakite/core/faults'
-import { agreedForOthers, agreedToSign, isSameTalk, KEPT, longIn, namedIn, nameIn, saidIn, titleIn, toDoIn, without, wordsIn, YOU, type KeptLine, type KeptTalk } from '@kakite/core/talk/kept'
+import { agreedForOthers, agreedToSign, isSameTalk, KEPT, longIn, namedIn, nameIn, saidIn, saidOf, titleIn, toDoIn, without, wordsIn, YOU, type KeptLine, type KeptTalk } from '@kakite/core/talk/kept'
 import { changeOf, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Hand, Pencil, Trash2, User, X } from 'lucide-react'
@@ -65,7 +65,7 @@ export const notEvery = (why: unknown, go: (path: string) => void) => (asFault(w
 
 /** `begins`: how it ended, before the question. `again`: what begins the next one. */
 export function AfterTalk({ after, begins, again }: { after: After; begins?: string | undefined; again: ReactNode }) {
-  const client = useQueryClient(), { close: stopSigning } = use(SignsContext), { go } = useWhere(), tell = useNote(), { talk, its, is, id, refused, isUntold, isElsewhere, unsafe } = after, [isEveryTime, setIsEveryTime] = useState(false), thing = useKind('talk').things.find((one) => one.id === id)
+  const client = useQueryClient(), { close: stopSigning } = use(SignsContext), { go } = useWhere(), tell = useNote(), { talk, its, is, id, refused, isUntold, isEvery, isElsewhere, unsafe } = after, [isEveryTime, setIsEveryTime] = useState(false), thing = useKind('talk').things.find((one) => one.id === id)
   const every = isEveryTime ? (why: unknown) => tell(notEvery(why, go)) : undefined, keep = () => { void keepIt(client, after, every) }, drop = () => { stopSigning(); throwAway(client, after, every); tell({ words: 'It’s gone' }) }
   const put: Put = (to, says) => { void putAfter(client, talk, to); if (says) tell({ words: says, undo: () => void putAfter(client, talk, () => its) }) }
   const asks: InFront['asks'] = is !== 'asked' ? undefined : { isStill: () => isAsked(talk), answers: [{ is: 'keep them', press: 'Keep them', hears: (words) => KEEPS.test(words.trim()), does: keep }, { is: 'throw them away', press: 'Throw them away', hears: (words) => THROWS.test(words.trim()), does: drop }] }
@@ -73,13 +73,13 @@ export function AfterTalk({ after, begins, again }: { after: After; begins?: str
   const isUnsafe = Boolean(unsafe && thing?.waiting)
   return (
     <>
-      <div className="after-talk">{thing ? <KeptPaper thing={thing} /> : <Paper id={its.ended} talk={its} put={put} asks={asks} is={is === 'no' ? 'refused' : 'not-kept'} />}</div>
+      {(thing || its.lines.length > 0) && <div className="after-talk">{thing ? <KeptPaper thing={thing} /> : <Paper id={its.ended} talk={its} put={put} asks={asks} is={is === 'no' ? 'refused' : 'not-kept'} />}</div>}
       <div className="talk-over">
         {is === 'asked' ? (
           <>
-            <p role="status">{begins && `${begins} `}<b>Keep the words?</b> If you don’t, they’re gone, and I can’t bring them back.{isUntold && ' You want every talk kept. Nobody told them this time, so I ask.'}</p>
+            <p role="status">{begins && `${begins} `}<b>Keep the words?</b> If you don’t, they’re gone, and I can’t bring them back.{isEvery && !isElsewhere && ' You want every talk kept, but'}{isUntold && (isEvery ? ' nobody told them this time, so I ask.' : ' Nobody told them yet that you may keep them.')}</p>
             <div className="gap"><Button onClick={keep}>Keep them</Button><Button look="plain" onClick={drop}>Throw them away</Button>{again}</div>
-            {!isUntold && !isElsewhere && <SwitchSetting name="Do this every time" on={isEveryTime} change={setIsEveryTime} />}
+            {!isEvery && !isElsewhere && <SwitchSetting name="Do this every time" on={isEveryTime} change={setIsEveryTime} />}
           </>
         ) : (
           <>
@@ -217,7 +217,7 @@ function Found({ one: { words, from, unsure }, who, talk, show }: { one: NonNull
     <li>
       <button type="button" title="Where it was said" onClick={() => show(from)}>
         {who !== undefined && <Whom talk={talk} who={who} />}
-        <span dir="auto">{words}{original && <small>Look at this one again. {nameIn(talk, original.who)} said: “{original.english ?? original.words}”</small>}</span>
+        <span dir="auto">{words}{original && <small>Look at this one again. {nameIn(talk, original.who)} said: “{saidOf(original)}”</small>}</span>
         <ArrowRight size={19} aria-hidden />
       </button>
     </li>
@@ -229,15 +229,16 @@ const Whom = ({ talk: { people }, who }: { talk: KeptTalk; who: number | undefin
   return one && (one.name || people.length > 1) ? <Dot person={{ id: one.id, n: one.id, ...(one.name && { name: one.name }) }} /> : <i className="who-face none" aria-hidden><User size={19} /></i>
 }
 const Said = memo(function Said({ line, talk, goesOn, isLit, ask }: { line: KeptLine; talk: KeptTalk; goesOn: boolean; isLit: boolean; ask: ((line: KeptLine) => void) | undefined }) {
-  const { id, who, words, english, theirs, how, unsure, lost, at } = line, name = nameIn(talk, who), one = talk.people.find((person) => person.id === who)
+  const { id, who, words, english, theirs, how, unsure, lost, cut, at } = line, name = nameIn(talk, who), one = talk.people.find((person) => person.id === who), /** Stopped in another language, so the English says more than they heard. */ isHalf = Boolean(cut && theirs)
   return (
     <li id={idOf(id)} data-on={goesOn ? '' : undefined} data-lit={isLit ? '' : undefined}>
       {!goesOn ? <Whom talk={talk} who={who} /> : ask ? <button type="button" className="goes-on" aria-label={`${name} said this one too. Put it right`} title="Put it right" style={one && colourOf({ id: one.id, n: one.id })} onClick={() => ask(line)} /> : <i aria-hidden />}
       <div>
         {goesOn ? <span className="sr">{name}: </span> : <span className="said-by" style={one && colourOf({ id: one.id, n: one.id })}>{!ask || (who === YOU && !talk.people.length) ? <b>{name}</b> : <button type="button" title="Put it right" onClick={() => ask(line)}>{name}</button>}{how && <i>{HOW[how]}</i>}</span>}
-        <p dir="auto"><Unsure words={words} unsure={(unsure ?? []).map((word) => ({ word }))} /></p>
-        {(english ?? theirs) && <p className="soft" dir="auto">{english ?? theirs}</p>}
+        <p dir="auto"><Unsure words={isHalf ? theirs! : words} unsure={(unsure ?? []).map((word) => ({ word }))} /></p>
+        {!isHalf && (english ?? theirs) && <p className="soft" dir="auto">{english ?? theirs}</p>}
         {lost && <p className="soft">{LOST[lost]}</p>}
+        {cut && <p className="soft">It was stopped here, so nobody heard the rest.{isHalf && ` You wrote: “${words}”`}</p>}
       </div>
       <time dateTime={new Date(at).toISOString()}>{timeOf(new Date(at).toISOString())}</time>
     </li>

@@ -9,7 +9,7 @@ import { Button } from '../parts/button.tsx'
 import { Task } from '../parts/task.tsx'
 
 const COLOURS = 8
-export const HOW: Record<How, string> = { shouting: 'shouting', crying: 'crying', laughing: 'laughing', joking: 'maybe joking' }
+export const HOW: Record<How, string> = { shouting: 'shouting', crying: 'crying', laughing: 'laughing', joking: 'maybe joking', angry: 'maybe angry' }
 /** Their colour. It comes again after eight people, and the name doesn't. */
 export const colourOf = (person: Person | undefined) => (person ? { '--who': `var(--who-${((person.n - 1) % COLOURS) + 1})` } as CSSProperties : undefined)
 export const Dot = ({ person }: { person: Person }) => <i className="who-face" style={colourOf(person)} aria-hidden>{person.name && !person.isMe ? [...person.name][0]?.toUpperCase() : person.n}</i>
@@ -81,6 +81,7 @@ export function WhoIsIt({ talk, people, asked, close: shut, names }: Whose) {
 const MINUTE = 60_000
 /** "The last 4 minutes". */
 export const howLong = (since: number) => { const minutes = Math.max(1, Math.round((Date.now() - since) / MINUTE)); return minutes === 1 ? 'The last minute' : `The last ${minutes} minutes` }
+export const LOST_NOT = 'It says “not” somewhere, and this doesn’t.'
 export const whyMissed = ({ why, isForgetting }: { why?: Fault | undefined; isForgetting: boolean }) => (why ? (why.code === 'no-internet' ? 'No internet, so I can’t make it short.' : why.code === 'sign-in-first' || why.code === 'your-day-used' ? why.says : 'I can’t make it short right now.') : isForgetting ? 'Nothing from this talk is kept, so I can’t go back.' : 'Nobody has said anything yet.')
 
 /** The talk goes on under it, in words. */
@@ -90,6 +91,7 @@ export function WhatYouMissed({ talk, now: { missed, isForgetting } }: { talk: T
     <div className="talk-missed" role="status">
       <small>{howLong(missed.since)}</small>
       <p>{missed.is === 'here' ? missed.words : missed.is === 'reading' ? 'One moment' : whyMissed({ why: missed.why, isForgetting })}</p>
+      {missed.is === 'here' && missed.lostNot && <small>{LOST_NOT}</small>}
       {missed.is === 'not' && missed.why && <div className="gap"><Button onClick={talk.missed}>Try again</Button><Button look="plain" onClick={talk.lastWords}>Sign the last words</Button></div>}
       <button type="button" className="shuts" aria-label="Close" onClick={talk.knowsIt}><X size={20} aria-hidden /></button>
     </div>

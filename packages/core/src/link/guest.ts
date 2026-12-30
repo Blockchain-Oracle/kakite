@@ -26,6 +26,12 @@ export type VisitNow = {
   hears?: 'own' | 'sent' | 'none' | undefined
   /** Whoever signs reads them. Their sound goes to nobody. */
   isUnheard?: boolean | undefined
+  /** Nobody is there to read them, so nobody listens until there is. */
+  rests?: boolean
+  /** Their microphone goes straight to these, whether whoever signs is there or not. */
+  heardBy: readonly string[]
+  /** They changed if their words may be kept, and whoever signs doesn't know it yet. */
+  isWishing?: boolean
   /** Why they can't be heard. */
   why?: Fault | undefined
   /** Their own picture. And why there's none. */
@@ -45,15 +51,21 @@ const LOUD = { keptMs: 10_000, /** So much of what was heard lately is the room 
 
 export function newVisit({ code, secret, name, isHere, language, address }: Opens) {
   const visit = crypto.randomUUID(), hearing = new Set<() => void>()
-  let now: VisitNow = { line: 'opening', lines: [], unsent: [], turn: { turn: 'listening', isAway: false, camera: false, isTurned: false }, is: { language, can: { hear: browserHears(), both: !isPhone() }, mic: 'types', camera: false, signs: false, forget: false }, isHere, streams: new Map(), wantsPress: false }
+  let now: VisitNow = { line: 'opening', lines: [], unsent: [], turn: { turn: 'listening', isAway: false, camera: false, isTurned: false }, is: { language, can: { hear: browserHears(), both: !isPhone() }, mic: 'types', camera: false, signs: false, forget: false }, isHere, streams: new Map(), heardBy: [], wantsPress: false }
   let place = isHere, isOver = false, greeted: string | undefined, met: string | undefined, talk: string | undefined, /** From before they loaded their page again. They know nothing of it, and it was still said. */ older: readonly Shown[] = [], waits: Waits[] = [], count = 0
   let mic: Mic | undefined, ear: Ear | undefined, earIs: string | undefined, camera: Camera | undefined, sends = { sends: false, toHost: false }, hostWays: IceServers = [], meets: readonly string[] = []
-  const set = (change: Partial<VisitNow>) => { now = { ...now, ...change }; for (const hear of hearing) hear() }
+  const set = (change: Partial<VisitNow>) => {
+    now = { ...now, ...change }
+    now.heardBy = now.is.mic === 'on' && mic?.track && sends.sends ? (now.you?.others ?? []).flatMap(({ id, name: its }) => (ways.has(id) ? [its] : [])) : []
+    // The browser's own sign says that it's on, so it's off when it goes to nobody.
+    if (mic?.track) mic.track.enabled = now.is.mic === 'on' && (!now.rests || now.heardBy.length > 0)
+    for (const hear of hearing) hear()
+  }
   const isIn = () => now.line === 'on' && now.you?.stands === 'in' && now.you.host !== null
 
   const line = openTalkLine({
     open: async () => ({ address: await address(), comes: { as: 'guest', code, secret, visit, name, isHere: place } }),
-    is(state) { if (state !== 'on') greeted = undefined; set({ line: state }); if (ENDED.has(state)) stop() },
+    is(state) { if (state !== 'on') greeted = undefined; set({ line: state }); if (state === 'on' && (now.isWishing || now.is.forget)) line.ask({ forget: now.is.forget }); if (ENDED.has(state)) stop(); else rests() },
     heard(said) {
       if ('you' in said) return you(said.you)
       if (!('from' in said)) return
@@ -63,12 +75,22 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     },
   })
   const say = (what: FromGuest) => isIn() && line.say('host', what)
+  const sayIs = (isBack: boolean) => say({ is: now.is, isBack })
+  let restsSoon: ReturnType<typeof setTimeout> | undefined
+  /** What they're saying still gets to whoever signs. After that, nothing listens to somebody who's talking to nobody. */
+  function rests() {
+    if (!isIn() && now.you?.stands === 'in') { if (!now.rests) restsSoon ??= setTimeout(() => { restsSoon = undefined; set({ rests: true }); listen() }, LINK.listensOnMs); return }
+    clearTimeout(restsSoon)
+    restsSoon = undefined
+    if (now.rests) { set({ rests: false }); listen() }
+  }
 
   /** Whoever signs has just come, or we have. They hear who we are, and what they haven't got yet. */
   function you(its: You) {
     const was = now.you?.stands
     place = its.isHere
-    set({ you: its, isHere: place })
+    set({ you: its, isHere: place, ...(its.forget === now.is.forget && { isWishing: false }) })
+    rests()
     for (const id of ways.keys()) if (id !== 'host' && !its.others.some((one) => one.id === id && one.isThere && one.visit === visits.get(id))) part(id)
     if (its.stands !== 'in') { greeted = undefined; part('host'); if (its.stands === 'no' && was !== 'no') letsGo(); listen() }
     if (!isIn()) { greeted = undefined; return meet() }
@@ -77,11 +99,11 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     // Another page of theirs. The way to the one before leads nowhere.
     if (met !== greeted) part('host')
     met = greeted
-    say({ is: now.is, isBack: true })
+    sayIs(true)
     for (const one of waits) say(one.says)
     meet()
   }
-  const changes = (is: Partial<Is>) => { set({ is: { ...now.is, ...is } }); say({ is: now.is, isBack: false }) }
+  const changes = (is: Partial<Is>) => { set({ is: { ...now.is, ...is } }); sayIs(false) }
 
   function hears(it: FromHost) {
     if ('hello' in it) { greeted = undefined; if (now.you) you(now.you); return }
@@ -137,8 +159,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
   const began = new Map<string, number>()
   /** Nobody listens to somebody who isn't in yet, or who switched it off. */
   function listen() {
-    const { is, hears: who, you: its } = now, wants = its?.stands === 'in' && is.mic === 'on' && who === 'own' && mic ? `${is.language} ${mic.track?.id ?? ''}` : undefined
-    if (mic?.track) mic.track.enabled = is.mic === 'on'
+    const { is, hears: who, you: its } = now, wants = its?.stands === 'in' && !now.rests && is.mic === 'on' && who === 'own' && mic ? `${is.language} ${mic.track?.id ?? ''}` : undefined
     if (wants === earIs) return
     ear?.close()
     ear = undefined
@@ -165,7 +186,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
 
   /** Asked for once more, or not wanted any more by the time the browser says yes: then it's let go at once. */
   let micRound = 0, cameraRound = 0, isSentOnly = false
-  async function openTheMic(isSent = false) {
+  async function openTheMic(isSent = false, as: Is['mic'] = 'on') {
     const mine = ++micRound
     mic?.close()
     mic = undefined
@@ -176,7 +197,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
       isSentOnly = isSent
       mic.gone(() => { mic = undefined; set({ why: new Fault('mic-gone') }); changes({ mic: 'types' }); listen(); share() })
       set({ why: undefined })
-      changes({ mic: 'on', signs: false, ...(!mic.track && { can: { ...now.is.can, both: false } }) })
+      changes({ mic: as, signs: false, ...(!mic.track && { can: { ...now.is.can, both: false } }) })
     } catch (error) { if (mine !== micRound) return; set({ why: asFault(error) }); changes({ mic: 'types' }) }
     listen()
     share()
@@ -216,7 +237,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     if (going === id) going = undefined
     if (is === 'said') said.add(id)
     if (is === 'press') { blocked = it; set({ wantsPress: true }) }
-    tellVoice(id, is)
+    tellVoice(id, is === 'doubt' ? 'cannot' : is)
     // An iPhone goes deaf after it has said something, and wakes up when it's started again.
     if (isPhone()) ear?.again()
   }
@@ -253,13 +274,14 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
       for (const one of early.get(id) ?? []) way.take(one)
       early.delete(id)
     }
+    set({})
   }
 
   /** They talked, before everything here was let go. So the press that brings them back brings that back, too. */
-  let hadMic = false
+  let hadMic: Is['mic'] = 'types'
   /** Taken out, over, or open somewhere else: nothing listens or watches here any more, also nothing the browser only says yes to later. And nothing is said here any more. */
   function letsGo() {
-    hadMic ||= now.is.mic !== 'types'
+    if (now.is.mic !== 'types') hadMic = now.is.mic
     micRound += 1
     cameraRound += 1
     coming = blocked = undefined
@@ -274,7 +296,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     set({ mine: undefined, wantsPress: false, is: { ...now.is, mic: 'types', camera: false, signs: false } })
   }
   function stop() { letsGo(); for (const id of ways.keys()) part(id) }
-  function comesBack() { voice.wake(); if (hadMic) void openTheMic(); hadMic = false }
+  function comesBack() { voice.wake(); if (hadMic !== 'types') void openTheMic(false, hadMic); hadMic = 'types' }
   async function shows(is: boolean, signs = false) {
     const mine = ++cameraRound
     camera?.close()
@@ -305,12 +327,16 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     /** They sign too: they're looked at, and nobody has to listen. */
     signs: (is: boolean) => void shows(is, is),
     speaks(its: string) { changes({ language: its, can: { ...now.is.can, hear: browserHears() } }); set({ why: undefined }); listen() },
-    forget: (is: boolean) => changes({ forget: is }),
+    /** It's said again until whoever signs knows it. */
+    forget(is: boolean) { if (is === now.is.forget) return; set({ isWishing: true }); line.ask({ forget: is }); changes({ forget: is }) },
     isHere(is: boolean) { place = is; line.ask({ isHere: is }); set({ isHere: is }) },
+    /** They want to go, and only what they asked for keeps this open. Nobody hears or sees them any more. */
+    goes() { letsGo(); share(); sayIs(false) },
+    staysAfterAll: comesBack,
     asksAgain() { comesBack(); line.ask({ knocks: true }) },
     again() { comesBack(); line.again() },
     level: () => mic?.level(),
     /** `isLeft`: they pressed Leave. Closing the page only means they're away. */
-    close(isLeft = false) { if (isOver) return; isOver = true; if (isLeft) line.ask({ leaves: true }); clearInterval(beat); stop(); line.close(); hearing.clear() },
+    close(isLeft = false) { if (isOver) return; isOver = true; if (isLeft) line.ask({ leaves: true }); clearInterval(beat); clearTimeout(restsSoon); stop(); line.close(); hearing.clear() },
   }
 }

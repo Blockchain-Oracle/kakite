@@ -16,7 +16,7 @@ import { setWays, useMe, useWays } from '../data/me.ts'
 import { stopPlayed } from '../data/played.ts'
 import { useInFront } from '../data/shared.ts'
 import { Door } from '../frame/at-the-door.tsx'
-import { inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
+import { inTheWay, Says, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { shortly } from '../frame/kept.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { useShape } from '../frame/shape-context.ts'
@@ -105,7 +105,7 @@ function Live({ its: { link, talk, address }, now, room }: { its: Talking; now: 
   const [isOpen, setIsOpen] = useState(false), [asked, setAsked] = useState<string>(), inside = insideOf(room.guests), name = useMe().data?.person?.name.trim().split(' ')[0], { signer, lines } = now
   const about = inside.find(({ id }) => id === asked), open = (n: number) => setAsked(inside.find((one) => one.n === n)?.id), isTable = inside.some((one) => one.isHere && one.isThere)
   // Whoever signs needs nobody to sign it. So they're big, and the signer comes only for the others.
-  const signs = inside.filter((one) => one.is?.signs && one.isThere), someSign = signs.length > 0, isNeeded = inside.some((one) => !one.is?.signs)
+  const signs = inside.filter((one) => one.is?.signs && one.isThere), someSign = signs.length > 0, phase = useSigner(signer)?.phase, /** Or somebody who signs has typed, or Kakite signs a line of its own to them. */ isNeeded = inside.some((one) => !one.is?.signs) || (phase !== undefined && phase !== 'done')
   return (
     <>
       <Faces guests={inside} now={now} isTable={isTable} open={setAsked} />
@@ -162,8 +162,7 @@ function Sees({ stream, isOn, hears }: { stream: MediaStream; isOn: boolean; hea
 function Notice({ its, talk, now, room, open }: { its: Talking['link']; talk: Talking['talk']; now: TalkNow; room: LinkNow; /** The settings of the talk, or one of them. */ open: (n?: number) => void }) {
   const signs = useSigner(now.signer), it = noticeOf()
   if (!it) return null
-  const { Icon, says, acts = [] } = it
-  return <div className="talk-notice" role="status"><Icon size={22} aria-hidden /><p>{says}</p>{acts.length > 0 && <div className="gap">{acts.map(([name, does], i) => <Button key={name} look={i ? 'plain' : 'main'} onClick={does}>{name}</Button>)}</div>}</div>
+  return <Says it={it} talk={talk} now={now} signs={signs} />
 
   function noticeOf(): InTheWay | undefined {
     const broke = brokeOf(room, its.again), inside = insideOf(room.guests), there = inside.filter(({ isThere }) => isThere), last = now.lines.at(-1), theirs = now.lines.findLast((one): one is Theirs => one.by === 'them'), late = now.lines.find((one) => one.by === 'you' && one.is === 'late')

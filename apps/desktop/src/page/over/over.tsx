@@ -103,7 +103,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     </Lid>
     <Beside inFront={isAway ? undefined : job?.id} isListed={!isAway || isInCall} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
     <Rings shows={setRings} />
-    <Hears shows={setIsHeard} />
+    <Hears shows={setIsHeard} isSeen={isInCall} isLoud={isInCall || Boolean(play.now)} />
     {call.now?.talk && <CallSigner key={call.now.call.id} talkNow={call.talkNow} beside={() => mac.ask('besideCall')} close={() => call.stop('stopped')} isHidden={isSigned} stands={setCallStands} />}
     {play.now && !isInCall && <PlaySigner key={play.now.app.id} play={play} isHidden={isSigned} stands={setCallStands} />}
     <TheSigner signs={signs} send={sendMine} change={stay} give={(words) => void take(words, { typed: true })} />
