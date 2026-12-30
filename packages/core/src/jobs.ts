@@ -22,6 +22,8 @@ export type StepStands = 'doing' | 'done' | 'no' | 'unsure' | 'waits' | 'undone'
 
 export type Step = {
   id: string
+  /** Earlier attempts with the same account, operation and target, confirmed by the server. */
+  retries?: string[]
   /** In a few plain words: "Dinner, Saturday at 7". */
   says: string
   stands: StepStands
@@ -154,12 +156,17 @@ export const isWorking = ({ stands }: Pick<Job, 'stands'>) => stands === 'going'
 /** What was really changed, and can be shown afterwards. */
 export const didOf = ({ steps }: Pick<Job, 'steps'>) => steps.filter(({ looks, stands }) => !looks && stands !== 'no')
 /** What didn't work, unless the very same went well when it was tried again. */
-export const failedIn = ({ steps }: Pick<Job, 'steps'>) => steps.filter((step, i) => !step.looks && !step.dropped && step.stands === 'no' && !steps.slice(i + 1).some((later) => later.stands !== 'no' && later.app === step.app && bareName(later.says) === bareName(step.says)))
+export const failedIn = ({ steps }: Pick<Job, 'steps'>) => steps.filter((step, i) =>
+  !step.looks && !step.dropped && step.stands === 'no' && !steps.slice(i + 1).some((later) =>
+    later.stands === 'done' && !later.looks && !later.dropped && later.at === step.at &&
+    later.app === step.app && later.logo === step.logo &&
+    (step.at || step.app ? later.retries?.includes(step.id) : bareName(later.says) === bareName(step.says))))
 /** What became of all of it, with no word about it from whoever did it. Nothing when it changed nothing. */
 export function becameOf(job: Pick<Job, 'steps'>): string | undefined {
   const did = didOf(job), bad = failedIn(job).length, all = did.length + bad, unsure = did.filter(({ stands }) => stands === 'unsure').length
   if (!all) return job.steps.some(({ dropped }) => dropped) ? 'You threw it away' : undefined
   if (did.some(({ stands }) => stands === 'doing')) return 'Doing it now'
+  if (did.some(({ stands }) => stands === 'waits')) return 'Still waiting'
   if (!bad && !unsure) return did.every(({ stands }) => stands === 'undone') ? 'Taken back' : all > 1 ? (all === 2 ? 'Both are done' : `All ${all} are done`) : 'It’s done'
   if (all === 1) return bad ? 'It didn’t work' : 'I’m not sure it worked'
   return [bad && (bad === all ? 'None of it worked' : `${bad} of ${all} didn’t work`), unsure && `I’m not sure about ${unsure === all ? 'any of it' : `${unsure} of ${all}`}`].filter(Boolean).join('. ')
@@ -206,8 +213,21 @@ export function fromOf(it: Pick<Exchange, 'says' | 'links' | 'looked' | 'isUnche
 export const soundsLikeAFact = (says: string) => /\d/.test(says) || /(?<=[\p{L}\p{N},;:] )["“(]?(?!I\b)\p{Lu}/u.test(says)
 /** "Can dogs eat grapes?" has no number in it, and "yes" is a dangerous answer. Only how somebody is isn't looked up anywhere. */
 export const isQuestion = (asked: string) => { const one = bare(asked); return (/\?\s*$/.test(asked) || /^(?:(?:and|but|so|ok|okay|please|hey|hi) )*(?:what|whats|who|whos|whose|which|when|where|wheres|why|how|is|are|was|were|am|do|does|did|can|could|should|will|would|has|have|tell me)\b/.test(one)) && !/^(?:(?:hey|hi|hello) )*(?:how are you|how is it going|hows it going|whats up|who are you|can you help(?: me)?)\b/.test(one) }
-/** By name, and each one once: "bbc.com", "your Gmail". */
-export const placesIn = ({ links, looked }: From) => [...new Set([...links.map(({ says }) => says), ...looked.map(({ says, app }) => (app ? `your ${app}` : says.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase())))])]
+/** One source list for the spoken, signed and visual answers. A page or
+ * a sentence containing an app name never becomes an app reference. */
+type SourceName = { words: string; app?: string; logo?: string }
+export function sourcesIn({ links, looked }: From): SourceName[] {
+  const sources = new Map<string, SourceName>()
+  for (const { says } of links) sources.set(says, { words: says })
+  for (const { says, app, logo } of looked) {
+    const label = app ? `your ${app}` : says.replace(/^\p{Lu}(?!\p{Lu})/u, first => first.toLowerCase())
+    const prior = sources.get(label)
+    if (prior && prior.logo !== logo) sources.set(label, { words: label })
+    else if (!prior) sources.set(label, { words: label, ...(app && { app }), ...(app && logo && { logo }) })
+  }
+  return [...sources.values()]
+}
+export const placesIn = (from: From) => sourcesIn(from).map(source => source.words)
 const together = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : (all[0] ?? ''))
 /** To be signed, and read. */
 export function saysFrom(from: From): string {

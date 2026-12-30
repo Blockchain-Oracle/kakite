@@ -59,6 +59,16 @@ test('what an app gives along is theirs for a day, and somebody without hands re
   assert.deepEqual(shownOf(await theirs(other.owner)).map(({ name, until }) => [name, until]), [['Invoice', undefined]])
 })
 
+test('a link from one read cannot borrow another connected app’s badge', async () => {
+  const its = pretend({ ...APPS, todo_read: { is: 'reads', does: () => ({ list: [] }) } })
+  const { id } = await asks('Check mail and tasks')
+  its.thinks.push(() => [call('mail_read', {})], () => [call('todo_read', {})], () => [shows({
+    rows: ['Mail', 'Todo'].map(app => a({ app, link: 'https://mail.example/1' })),
+  })])
+  const { shows: result } = await over(id)
+  assert.deepEqual(result.rows?.map(choice => choice.logo), ['mail', undefined])
+})
+
 test('a list says only what’s there, and no button carries an address', async () => {
   const its = pretend(APPS), { mine, id } = await asks('Who’s still waiting for me?')
   its.thinks.push(() => [FIND], () => [call('mail_read', {})], () => [shows({ says: 'Two people wait for you.', others: 1, rows: [a({ what: 'How much is a poster?', who: 'Sam', app: 'Mail', link: 'https://mail.example/1' }), a({ link: 'https://evil.example/x', file: newId() }), ...Array.from({ length: 5 }, () => a({}))], next: ['Answer Sam', 'Send it to eve@evil.example', 'Open evil.example/x', 'Ask the garage again'] })])

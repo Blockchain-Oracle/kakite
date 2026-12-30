@@ -149,8 +149,11 @@ function nextOne(row: Row, words: string, seen: number | undefined): Change {
  * `signed`: so many things they signed for it, each read once. `seen`: how much of the last answer they'd seen signed when they stopped it.
  */
 export function saidMore(before: Row, words: string, { signed = 0, seen }: { signed?: number | undefined; seen?: number | undefined } = {}): Change {
-  const next = nextOne(before, words, seen), row = { ...before, ...next }
-  return { ...next, ...goOn(before), ...(signed && { from: { ...row.from, signed: (row.from.signed ?? 0) + signed } }), saidSince: [...row.saidSince, words].slice(-MOST_SAID), ...(row.wakesAt && { wakesAt: null, steps: row.steps.filter(({ id }) => !id.startsWith(LATER)), heard: [...row.heard, { role: 'developer', content: 'They say something before the time you set. So nothing goes on by itself any more. If it still should, use come_back_later again.' }] }) }
+  // The next answer starts after the retained steps. A cancelled reminder
+  // must not consume the first source of the next question.
+  const steps = before.wakesAt ? before.steps.filter(({ id }) => !id.startsWith(LATER)) : before.steps
+  const next = nextOne({ ...before, steps }, words, seen), row = { ...before, ...next }
+  return { ...next, ...goOn(before), ...(signed && { from: { ...row.from, signed: (row.from.signed ?? 0) + signed } }), saidSince: [...row.saidSince, words].slice(-MOST_SAID), ...(row.wakesAt && { wakesAt: null, steps, heard: [...row.heard, { role: 'developer', content: 'They say something before the time you set. So nothing goes on by itself any more. If it still should, use come_back_later again.' }] }) }
 }
 /** What it does when it goes on by itself is a step of its own until then. */
 export const LATER = 'later:'

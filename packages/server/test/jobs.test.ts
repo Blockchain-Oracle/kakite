@@ -321,6 +321,35 @@ test('what it read is gone after a day, also while it waits, and it can still go
   assert.equal((await row(other.id)).readOthers, true)
 })
 
+const few = (number: string) => call('answer_with_a_few', {
+  says: 'Here are the messages.', others: 0, next: [],
+  rows: ['mail', 'todo'].map(app => ({ what: 'Message', who: '', when: '', link: '', file: '', app })),
+}, number)
+
+test('an answer can only badge a source it read for this question', async () => {
+  const { thinks } = pretend(TASKS), { mine, id } = await asks('Which messages?')
+  thinks.push(() => [call('mail_read', {}, 'read')], () => [few('first')])
+  const first = await over(id)
+  assert.deepEqual(first.shows.rows, [{ what: 'Message', app: 'mail', logo: 'mail' }, { what: 'Message' }])
+  thinks.push(() => [few('second')])
+  await mine.do({ do: 'say', id, words: 'And tomorrow?' })
+  const second = await over(id)
+  assert.deepEqual(second.shows.rows, [{ what: 'Message' }, { what: 'Message' }])
+  assert.equal(second.shows.isUnchecked, true)
+})
+
+test('a new request before a scheduled check keeps its first read in the new answer', async () => {
+  const { thinks } = pretend(TASKS), { mine, id } = await asks('Check mail in an hour')
+  thinks.push(() => [later('Check mail', 'later')])
+  assert.equal((await over(id)).stands, 'waits')
+  thinks.push(() => [call('mail_read', {}, 'read')], () => [few('now')])
+  await mine.do({ do: 'say', id, words: 'Check now instead' })
+  const now = await over(id)
+  assert.equal(now.wakesAt, null)
+  assert.equal(now.shows.looked?.[0]?.logo, 'mail')
+  assert.equal(now.shows.rows?.[0]?.logo, 'mail')
+})
+
 test('a talk keeps every question with its answer, and goes on after all it read is gone', async () => {
   const { thinks, heard } = pretend(TASKS), { mine, id } = await asks('Any mail?')
   thinks.push(() => [call('mail_read', {}, 'first')], () => [says('Daniel wrote.')])

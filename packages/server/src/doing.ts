@@ -16,6 +16,7 @@ import { MOST_HOW } from '@kakite/core/ways'
 import { leftOf, LONGEST_TIMER_MS, newTimer } from '@kakite/core/timers'
 import { and, asc, desc, eq, ilike, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { appOf, appsFor, carriesFiles, filesIn, type Action, type Ran } from './apps.ts'
 import { sentBefore } from './before.ts'
@@ -163,6 +164,8 @@ const isToldToPutBack = (heard: Item[], undoing: string[]) => heard.slice(heard.
 const AN_OWN_LINK = /^(?:htmlLink|permalink|webViewLink|web_url|html_url|display_url|share_url)$/i
 /** The app's own address for a thing of theirs, exactly as it gave it. */
 const isOwnLink = (page: string, read: unknown): boolean => typeof read === 'object' && read !== null && Object.entries(read).some(([key, is]) => (is === page && AN_OWN_LINK.test(key)) || isOwnLink(page, is))
+const containsValue = (value: unknown, wanted: string): boolean => value === wanted ||
+  (typeof value === 'object' && value !== null && Object.values(value).some(item => containsValue(item, wanted)))
 
 /** Somebody else has it now, or it was stopped. Then nothing more is done. */
 class NotOurs extends Error {}
@@ -319,8 +322,9 @@ class Working {
   private from(now: Row, output: Item[] = [], links: Link[] = []): Pick<Job, 'links' | 'looked' | 'isUnchecked' | 'part'> {
     const heard = [...now.heard, ...output] as Item[], pages = links.length ? links : this.pages.slice(0, MOST_PAGES), looked = lookedAt({ ...now, steps: output.some(({ type }) => type === 'web_search_call') ? [...now.steps, { id: '', says: THE_WEB, stands: 'done', source: THE_WEB }] : now.steps })
     // What came before this question was for another answer.
-    const since = heard.slice(now.from.began?.heard ?? 0), about = since.filter(isCall).findLast(({ name }) => name === 'how_kakite_works'), part = about && String(argsOf(about).about)
-    return { ...(pages.length && { links: pages }), ...(looked.length && { looked }), ...(!pages.length && !looked.length && !since.some(isCall) && { isUnchecked: true }), ...(part && part in HELP && { part: part as HelpId }) }
+    const calls = heard.slice(now.from.began?.heard ?? 0).filter(isCall)
+    const about = calls.findLast(({ name }) => name === 'how_kakite_works'), part = about && String(argsOf(about).about)
+    return { ...(pages.length && { links: pages }), ...(looked.length && { looked }), ...(!pages.length && !looked.length && !calls.length && { isUnchecked: true }), ...(part && part in HELP && { part: part as HelpId }) }
   }
 
   /** Looking is done all at once. What changes something goes one after the other, in its order, and a question comes last. */
@@ -363,9 +367,9 @@ class Working {
     // A read that now needs permission must go back through the question.
     if (plan.kind.is !== 'reads' || this.allows(plan, 'go') !== 'always') return { item: answer(call, { did_not_work: 'Permission changed. Ask again before reading.' }) }
     const { at, kind } = plan, name = String(says || plainName(call.name, at.app))
-    await this.step(call.call_id, { says: name, stands: 'doing', looks: true, ...shownApp(at) })
     // Even looking can carry something out, in an address that was made up.
     if (may(kind, args, this.around()) !== 'go') return { item: answer(call, NOBODY_GAVE_IT) }
+    await this.step(call.call_id, { says: name, stands: 'doing', looks: true, ...shownApp(at) })
     const ran = await this.runCurrent(plan, call.name, realIn(args, this.codes), false), { data, kept } = ran.worked ? await this.cameWith(call, ran.data, at) : { kept: [] }
     await this.step(call.call_id, { says: name, stands: ran.worked ? 'done' : 'no', source: name, ...filesOn(kept) }, undefined, { also: (turn) => keepFiles(turn, this.row.owner, kept) })
     return { item: answer(call, ran.worked ? forBrain(data, this.codes) : ran.broken ? signedOut(at) : { did_not_work: ran.why }), isPrivate: true }
@@ -428,7 +432,15 @@ class Working {
     const plan = await this.planOf(call), back = async (output: unknown) => { await this.save(this.hear(answer(call, output))); return true }
     if (!plan) return back({ did_not_work: 'There is no such action, or that app isn’t connected.' })
     if ('which' in plan) return back({ which_account: plan.which, note: 'It has NOT happened. Say which one with kakite_account. If nothing tells you, ask them once, and then use remember_which.' })
-    const { at, kind } = plan, shown = { says, ...shownApp(at) }, taken = this.takesBack(plan, args), way = taken.length ? 'go' : may(kind, args, this.around())
+    const { at, kind } = plan, taken = this.takesBack(plan, args), way = taken.length ? 'go' : may(kind, args, this.around())
+    // Two different events can both say “Move meeting”. Compare the actual
+    // operation and arguments while still available. Only keep the step IDs.
+    const failures = this.row.steps.slice(this.row.from.began?.steps ?? 0).filter(step => step.at === at.id && step.stands === 'no' && !step.looks && !step.dropped)
+    const retries = kind.is === 'reads' || !failures.length ? [] : this.heard.filter(isCall)
+      .filter(prior => prior.name === call.name && failures.some(step => step.id === prior.call_id) &&
+        isDeepStrictEqual(withoutOurs(argsOf(prior)), args))
+      .map(prior => prior.call_id)
+    const shown = { says, ...shownApp(at), ...(retries.length && { retries }) }
     if (way === 'theirs') { await this.save(this.hear(answer(call, { only_they_may: 'It has NOT happened. Get everything ready for them, and say what to do and where.' }))); return true }
     if (kind.is === 'reads' && way === 'card') return back(NOBODY_GAVE_IT)
     const allows = taken.length ? 'always' : this.allows(plan, way)
@@ -649,11 +661,35 @@ class Working {
     const its = AFew.safeParse(args), { known, read } = this.around()
     if (!its.success || !(its.data.rows.length || its.data.next.length)) { await this.save(this.hear(answer(call, { not_shown: its.success ? 'With nothing to show, just say your answer.' : z.prettifyError(its.error) }))); return true }
     const { says, rows, others, next } = its.data, ids = rows.map(({ file }) => file).filter((one) => z.uuid().safeParse(one).success), there = new Set(ids.length ? (await filesOf(this.row.owner).some({ ids, most: ids.length })).map(({ id }) => id) : [])
-    const shown: Choice[] = rows.slice(0, MOST_ROWS).map(({ what, who, when, app, link, file }) => {
-      const at = this.apps.find(({ name, label }) => [name, label].some((one) => bareName(one) === bareName(app)))
-      return { what: this.texts.fill(what), ...(who && { who }), ...(when && { when }), ...(app && { app }), ...(at && !at.isOwn && { logo: at.app }), ...(link.startsWith('https://') && isGiven(link, known) && { link, ...(!isOwnLink(link, read) && URL.canParse(link) && { site: new URL(link).hostname }) }), ...(there.has(file) && { file }) }
-    }), wishes = next.map((one) => one.trim()).filter((one) => one && one.length <= MOST_WISH && !pagesIn(one).length && !namesASite(one).length && !one.includes('@')).slice(0, MOST_NEXT), more = Math.max(0, others) + Math.max(0, rows.length - MOST_ROWS)
-    return this.endsWith(call, (now) => ({ says: this.texts.fill(says), rows: shown, ...(more && { others: more }), ...(wishes.length && { next: wishes }), ...this.from(now) }))
+    const wishes = next.map((one) => one.trim()).filter((one) => one && one.length <= MOST_WISH && !pagesIn(one).length && !namesASite(one).length && !one.includes('@')).slice(0, MOST_NEXT), more = Math.max(0, others) + Math.max(0, rows.length - MOST_ROWS)
+    return this.endsWith(call, (now) => {
+      // The model can name a source. Only a successful read in this exchange
+      // can supply a badge. Never guess which of two accounts it meant.
+      const current = now.steps.slice(now.from.began?.steps ?? 0)
+      const reads = current.filter(step => step.looks && step.source && step.at && step.stands === 'done')
+      const outputs = new Map(now.heard.slice(now.from.began?.heard ?? 0)
+        .filter(item => item.type === 'function_call_output' && reads.some(step => step.id === item.call_id))
+        .map(item => [item.call_id, readIn([item])]))
+      const sources = this.apps.map(at => ({ at, steps: reads.filter(step => step.at === at.id && step.app === at.name && (at.isOwn || step.logo === at.app)) }))
+        .filter(({ steps }) => steps.length)
+      const shown: Choice[] = rows.slice(0, MOST_ROWS).map(({ what, who, when, app, link, file }) => {
+        const key = bareName(app)
+        const matches = key ? sources.filter(({ at, steps }) => (bareName(at.name) === key || bareName(at.label) === key) &&
+          steps.some(step => (!file || step.files?.includes(file)) && (!link || step.link === link ||
+            containsValue(outputs.get(step.id), link)))) : []
+        const source = matches.length === 1 ? matches[0]!.at : undefined
+        return {
+          what: this.texts.fill(what), ...(who && { who }), ...(when && { when }),
+          ...(source && { app: app.toLowerCase() === source.name.toLowerCase() ? app : source.name, ...(!source.isOwn && { logo: source.app }) }),
+          ...(link.startsWith('https://') && isGiven(link, known) && { link, ...(!isOwnLink(link, read) && URL.canParse(link) && { site: new URL(link).hostname }) }),
+          ...(there.has(file) && { file }),
+        }
+      })
+      // Asking to display choices doesn't mean that an app was consulted.
+      const origin = this.from(now)
+      return { says: this.texts.fill(says), rows: shown, ...(more && { others: more }), ...(wishes.length && { next: wishes }), ...origin,
+        ...(!origin.links && !origin.looked && !origin.part && !current.some(step => !step.looks) && { isUnchecked: true }) }
+    })
   }
   /** That's its whole answer, unless something came in between. */
   private async endsWith(call: Call, shows: (now: Row) => Row['shows']): Promise<boolean> {
