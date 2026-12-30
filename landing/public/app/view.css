@@ -1,0 +1,28 @@
+/* The prototype's own steps, shown inside the landing page. Nothing in their files is redrawn here */
+:root { --strip: 0px !important } .try, .wider { display: none !important } html, body { background: none !important; overflow: hidden }
+/* On the desk the page around it is the desk: it brings the wall, the header and the dock. Your app lies on the right, the others behind it */
+[data-view=desk] :is(.desk, .menubar, .dock) { display: none }
+[data-view=desk] .win { --x: 52 !important; --y: 10 !important; --w: 45 !important; --h: 60 !important; opacity: 0; scale: .95; transition: opacity .3s, scale .5s cubic-bezier(.22, 1.1, .36, 1), box-shadow .2s }
+[data-view=desk] .win.front { --x: 42 !important; --y: 13 !important; --w: 54 !important; --h: 68 !important; opacity: 1; scale: 1 }
+[data-view=desk] .slack:not(.front) { opacity: 1; scale: 1 }
+/* a short window, so whoever signs it has room under it, and the dock never lies on the words */
+[data-view=desk] .whatsapp.front:has([data-media=mom]) { --y: 9 !important; --h: 43 !important }
+@media (prefers-reduced-motion: reduce) { [data-view=desk] .win { transition: none } }
+/* the laptop's later moments are drawn larger, so there's less room beside the notch for the menu's names */
+@media (max-width: 1100px) { [data-view=laptop] .menubar span:nth-of-type(n + 4) { display: none } }
+/* Firefox and Zen can't mix a mark behind the letters with one inside them: they paint a block over the word. There the mark goes behind, and the letters stay as they are */
+@supports (-moz-appearance: none) { html .fresh:not(.hid) { background: linear-gradient(var(--marker), var(--marker)) 0 0 / 0% 100% no-repeat; -webkit-text-fill-color: currentColor } }
+
+/* On a phone: the app in front fills the place, without its lists at the side, and the notch hangs over it */
+[data-view=phone] :is(.menubar, .dock, .lights, .win > nav, .win > aside, .gmail .find) { display: none }
+[data-view=phone] .win { left: 10px; top: 44px; width: calc(100% - 20px); height: calc(100% - 54px); border-radius: 26px; font-size: 16px; opacity: 0; scale: .97; transition: opacity .3s, scale .5s cubic-bezier(.22, 1.1, .36, 1) } [data-view=phone] .win.front { opacity: 1; scale: 1; box-shadow: 0 0 0 .5px #0005, 0 16px 40px #0006 }
+[data-view=phone] :is(.whatsapp, .slack) { grid-template-columns: 1fr } [data-view=phone] .gmail { grid-template: auto 1fr / 1fr } [data-view=phone] .gmail .top { padding: 11px 18px } [data-view=phone] .mail { grid-column: 1; margin: 0; padding: 16px 18px; border-radius: 0 }
+[data-view=phone] .rows { border-radius: 0 } [data-view=phone] .rows p { grid-template-columns: 1fr auto; gap: 1px 10px; padding: 10px 18px } [data-view=phone] .rows p > :nth-child(2) { grid-row: 2; grid-column: 1 / -1 } [data-view=phone] .rows p > :nth-child(3) { grid-row: 1; grid-column: 2 }
+[data-view=phone] .library .top { padding: 9px 14px } [data-view=phone] .library .find { flex: 1 } [data-view=phone] .sheetlike { padding: 18px 27px } [data-view=phone] .sheetlike h3 { font-size: 1.5em; margin-bottom: .7em } [data-view=phone] .sheetlike .two { gap: 1.15em 30px } [data-view=phone] .sheetlike input:not([type=checkbox]) { padding: 0 10px; font-size: 15px }
+/* the app fills the place. When somebody signs it to you it lifts to make room, and when they have finished it comes down again */
+[data-view=phone] .win { transition: opacity .3s, scale .5s cubic-bezier(.22, 1.1, .36, 1), height .6s cubic-bezier(.3, 0, .1, 1) } [data-view=phone]:has(#stand:is([data-up], [data-words])) .win { height: min(40%, 226px) }
+[data-view=phone] .whatsapp { grid-template-rows: minmax(0, 1fr) } [data-view=phone] .whatsapp section { min-height: 0 } [data-view=phone] .whatsapp .field { max-height: 70px; overflow: hidden; transition: max-height .6s cubic-bezier(.3, 0, .1, 1), padding .6s cubic-bezier(.3, 0, .1, 1), opacity .2s } [data-view=phone] .whatsapp :is(.day, .day + .in) { transition: opacity .2s }
+[data-view=phone]:has(#stand:is([data-up], [data-words])) .whatsapp .field { max-height: 0; padding-block: 0; opacity: 0 } [data-view=phone]:has(#stand:is([data-up], [data-words])) .whatsapp :is(.day, .day + .in) { opacity: 0 }
+[data-view=phone] .base { left: 50%; right: auto; translate: -50%; width: min(100cqw - 60px, 292px) } /* their words have the same width on every phone */
+@media (prefers-reduced-motion: reduce) { [data-view=phone] :is(.win, .field) { transition: none } }
+[data-view=phone] #press { bottom: 22px }

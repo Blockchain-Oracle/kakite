@@ -1,0 +1,5 @@
+# The landing page stands on its own, so nothing the app installs can break it, and the other way round.
+packages: []
+
+allowBuilds:
+  esbuild: true
