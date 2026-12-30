@@ -154,6 +154,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       if (press.key !== 'Escape' || press.defaultPrevented) return
       // It had the keyboard, and what had it is going.
       if (inside.current?.contains(document.activeElement)) inside.current.querySelector('input')?.focus()
+      press.preventDefault()
       byEscape()
     }
     document.addEventListener('keydown', shut)
@@ -169,6 +170,20 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const outlet = !camera && !talk && !given && !selected ? paper : null
   const onPaper = Boolean(outlet && viewed && answer)
   const inApps = path === '/apps' || path.startsWith('/apps/')
+  const appReply = inApps && answered
+  useEffect(() => {
+    if (!appReply) return
+    const pane = inside.current, previous = document.activeElement
+    if (!pane || pane.contains(previous)) return
+    const close = pane.querySelector<HTMLElement>('.away')
+    close?.focus({ preventScroll: true })
+    return () => {
+      if (document.activeElement !== document.body && !pane.contains(document.activeElement)) return
+      const back = previous instanceof HTMLElement && previous.isConnected && previous !== document.body
+        ? previous : document.querySelector<HTMLElement>('.app-row [aria-pressed=true]')
+      back?.focus({ preventScroll: true })
+    }
+  }, [appReply])
   const desk = ((inApps && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && !signs.shown
   return (
     <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>

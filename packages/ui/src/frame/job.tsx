@@ -168,7 +168,7 @@ function JobAnswer({ id, asksFrom = false, done, onPaper }: { onPaper: boolean; 
   // It's ready for their yes. That's something to look at, so it opens by itself, once.
   const made = job ? besideRows(job, files) : [], ready = job && job.stands !== 'going' ? cards.find(({ group, stands }) => group === is && stands === 'waiting')?.id : undefined, open = useEffectEvent((card: string) => { if (opened.has(card)) return; opened.add(card); go(`/home/${card}`) })
   useEffect(() => { if (ready) open(ready) }, [ready])
-  if (!job) return <div className="reply job"><p><span className="spinner" aria-hidden /> Thinking</p></div>
+  if (!job) return <div className="reply job" data-place={place}><p><span className="spinner" aria-hidden /> Thinking</p></div>
   const says = headOf(job), from = fromHere(job), isAsked = asksFrom || Boolean(job.opensFrom), itsWords = asksFrom && from ? saysFrom(from) : toSign(job), before = saidBefore(job).length
   return (
     <>
