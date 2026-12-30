@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { useState, type ReactNode } from 'react'
 import { change, COPY, forget, read } from './device.ts'
+import { useWhatCameEarly } from './early.ts'
 import { ME, THINGS } from './me.ts'
 
 /** Goes up when what's in the copy changes shape. An old copy is then thrown away and fetched again. */
@@ -21,6 +22,7 @@ const makePersister = () => createAsyncStoragePersister({ key: COPY, storage: { 
 export function Data({ children }: { children: ReactNode }) {
   const [client] = useState(makeClient)
   const [persister] = useState(makePersister)
+  useWhatCameEarly()
   return (
     // The copy can be older than the last sign-in. It's shown, and then always asked again.
     <PersistQueryClientProvider client={client} onSuccess={() => void client.invalidateQueries()} persistOptions={{ persister, maxAge: Infinity, buster: SHAPE, dehydrateOptions: { shouldDehydrateQuery: ({ queryKey, state }) => state.status === 'success' && KEPT_ON_DEVICE.includes(String(queryKey[0])) } }}>

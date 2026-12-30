@@ -7,6 +7,7 @@ import { newVisit, type Visit as Visiting, type VisitNow } from '@kakite/core/li
 import { HERE_MARK, MOST_NAME, type Shown } from '@kakite/core/link/says'
 import type { PhoneWay } from '@kakite/core/phone/says'
 import { ask } from '@kakite/ui/ask'
+import { useWhatCameEarly } from '@kakite/ui/early'
 import { Button } from '@kakite/ui/parts/button'
 import { SwitchSetting } from '@kakite/ui/parts/settings'
 import { Task } from '@kakite/ui/parts/task'
@@ -32,6 +33,7 @@ const keep = (code: string, it: Kept | undefined) => { try { if (it) sessionStor
 export function Visit({ code, from }: { code: string; from: string | undefined }) {
   const [visit, setVisit] = useState<Visiting>(), [exit, setExit] = useState<'left' | 'over'>(), kemi = from ?? 'Somebody'
   const [isLeaving, setIsLeaving] = useState(false)
+  useWhatCameEarly()
   useEffect(() => () => visit?.close(), [visit])
   // Drop the live transcript, media, heartbeat and re-entry details together.
   // Opening an expired invitation later has its own page on the server.

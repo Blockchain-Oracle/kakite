@@ -20,7 +20,7 @@ import { useWhere } from './where.tsx'
 import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
 import { giveOut, type Gave } from '../data/give-out.ts'
 import { isWithGuests } from '../data/link-talk.ts'
-import { nameNow } from '../data/me.ts'
+import { nameNow, personNow } from '../data/me.ts'
 import { isPhone } from '../data/phone.ts'
 import { lesson } from '../data/phrases.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
@@ -30,6 +30,7 @@ import { begin } from '../data/jobs.ts'
 import { saidAbout, useFront } from './front.tsx'
 import { saysOpen } from './gaps.tsx'
 import { Kept } from './kept.tsx'
+import { SentLate, UntilSent } from './until-sent.tsx'
 import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
 import type { Selecting } from './about.tsx'
 import { useNote } from './note.tsx'
@@ -259,10 +260,10 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
     show(<Reply small={there ? 'Looking at it' : typed ? 'Keeping it' : 'Writing it'}>{words}</Reply>)
     const note = newNote(words)
     // Both at once, so nobody waits twice. What you typed is yours to the letter: it's only written out when you ask for that.
-    const saving = save(note), making = make({
+    const saving = save(note), begins = (first: Promise<unknown>) => make({
       client, save, note, signed: note.words, how: { ...(typed && { tidy: 'nothing' as const }), ...(wants && { wants }), ...(!wants && !there && job.doing), ...there?.how,
         ...(selected && { selected: { words: selected.words, canChange: false }, ...(before?.of === selected.words && before.at === about.here && { answered: { asked: before.asked, said: before.said } }) }),
-      }, first: saving, isWanted, card, begin: job.begin,
+      }, first, isWanted, card, begin: job.begin,
       ...(wants !== 'words' && { look: async () => there?.sees ?? { unseen: 'picture' as const } }), isAboutScreen: Boolean(there),
     })
     const changeCard = async (to: string) => {
@@ -271,7 +272,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       say(null)
     }
     const meantSend = () => { void save(asDeleted(note)).catch(() => {}); void keep('Send', { typed: true }) }
-    void making.then(({ note: got, written, unseen, job: began, why }) => {
+    const settled = ({ note: got, written, unseen, job: began, why }: Made) => {
       if (!active.current) return
       if (began) toFront.putJob(began)
       // There's nothing to sign back. Somebody else can have the line.
@@ -287,20 +288,31 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       else if (selected && written) about.drop()
       if (there && written) showing.land(words, there.sees, written)
       if (unseen) showing.waitFor(() => void keep(words, { signed, typed }))
-    })
-    const kept = (person?: Person) => show(<Kept key={note.id} note={note} typed={typed} making={making} signed={signed} person={person} hadPicture={Boolean(there)} enter={enter} keep={keep} changeCard={changeCard} others={(was, got) => showOffers(got, undefined, say, was)} meantSend={couldBeYes ? meantSend : undefined} done={() => { stop(); say(null) }} />)
+    }
+    const making = begins(saving)
+    void making.then(settled)
+    const kept = (person?: Person, now = making) => show(<Kept key={note.id} note={note} typed={typed} making={now} signed={signed} person={person} hadPicture={Boolean(there)} enter={enter} keep={keep} changeCard={changeCard} others={(was, got) => showOffers(got, undefined, say, was)} meantSend={couldBeYes ? meantSend : undefined} done={() => { stop(); say(null) }} />)
     try {
       const person = await saving
       kept(person)
       // An answer is there to be read. It says itself that they sign in next, and the next question brings them there.
       if (person?.guest && person.worked === FREE_BEFORE_SIGN_IN) void making.then((made) => { if (turn.current === mine && !isAboutPicture(made, Boolean(there))) setTimeout(() => { if (turn.current === mine && isWanted() && here.current === path) enter() }, SEE_IT_FIRST_MS) })
     } catch (error) {
-      const fault = asFault(error)
+      const fault = asFault(error), close = () => { stop(); say(null) }
+      /** It's with us now. Only what couldn't be done before is done, and it's the same note, so nothing is there twice. */
+      const goOn = () => void making.then((first) => {
+        if (!isWanted()) return
+        if (!first.why) return kept(personNow(client))
+        setIsWriting(true)
+        const again = begins(Promise.resolve())
+        void again.then(settled)
+        kept(personNow(client), again)
+      })
       // A text they saved is on this device. That works without internet too.
       if (fault.code !== 'sign-in-first' && (await making).written?.is === 'saved') return kept()
       recover?.()
       if (turn.current !== mine || !isWanted()) return
-      show(there && fault.code !== 'sign-in-first' ? <Seen made={{ note, why: fault.code }} asked={words} keep={keep} done={() => say(null)} /> : <Reply small={words}><Own>{fault.says}</Own></Reply>)
+      show(there && fault.code !== 'sign-in-first' ? <Seen made={{ note, why: fault.code }} asked={words} keep={keep} done={() => say(null)} /> : fault.code === 'sign-in-first' ? <Reply small={words}><Own>{fault.says}</Own></Reply> : <UntilSent note={note} why={fault.code} goOn={goOn} late={() => show(<SentLate note={note} goOn={goOn} done={close} />)} done={close} />)
       if (fault.code === 'sign-in-first') enter()
     }
   }

@@ -3,6 +3,7 @@ import { filmAt, type Behind } from '@kakite/core/shared'
 import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
 import { ask, take } from '@kakite/ui/ask'
 import { Face } from '@kakite/ui/parts/face'
+import { useWhatCameEarly } from '@kakite/ui/early'
 import { Marked } from '@kakite/ui/parts/marked'
 import { Pause, RotateCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -17,6 +18,7 @@ export function Watch({ code, from, signer: who, parts, of }: Behind & { code: s
   const [requested, play] = useState<number>(), [still, rest] = useState(false), [unsupported, failed] = useState(false)
   const [signer, setSigner] = useState<OpenSigner>()
   const said = useRef<HTMLOListElement>(null), [showsAll, setShowsAll] = useState(false)
+  useWhatCameEarly()
   const stands = useCallback((room: HTMLDivElement) => {
     if (requested === undefined && (document.documentElement.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       rest(true)
