@@ -18,7 +18,7 @@ function Window() {
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
-  const go = (to: string) => { if (to !== location.pathname) history.pushState(null, '', to); setPath(to) }
+  const go = (to: string, replace = false) => { if (to !== location.pathname) history[replace ? 'replaceState' : 'pushState'](null, '', to); setPath(to) }
   const sentTo = useEffectEvent(go)
   useEffect(() => mac.hear('go', (to) => sentTo(to)), [])
   return <Kakite path={path} go={go} />

@@ -1,4 +1,5 @@
 import { FIRST_APPS, isOwn, type App, type Offered } from '@kakite/core/apps'
+import { addressOf } from '@kakite/core/places'
 import type { KeyNow } from '@kakite/core/device'
 import { Hand, Plus, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -9,7 +10,8 @@ import { device } from '../data/this-device.ts'
 import { BY_ADDRESS, CONNECT } from '../frame/connect.tsx'
 import { useDesk } from '../frame/desk.tsx'
 import { useShape } from '../frame/shape-context.ts'
-import { Go } from '../frame/where.tsx'
+import { Accounts, groupOf } from './app-panel.tsx'
+import { Go, useWhere } from '../frame/where.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
 
@@ -19,13 +21,13 @@ const frequent = ['zoom', 'googledrive', 'outlook', 'microsoft_teams', 'googledo
 const inOrder = [...new Set([...frequent, ...FIRST_APPS.map(item => item.app)])].flatMap(slug => FIRST_APPS.filter(candidate => candidate.app === slug))
 const shortName = new Map([['googlecalendar', 'Calendar'], ['googledrive', 'Drive'], ['googledocs', 'Docs'], ['microsoft_teams', 'Teams']])
 const moreCount = 8, settleMs = 330
-type Item = { app: string; name: string; connected?: App }
+type Item = { app: string; name: string; connected?: App; accounts?: App[] }
 const first = featured.map(({ app, name }): Item => ({ app, name }))
 const linked = (app: App): Item => ({ app: app.app, name: nameOf(app), connected: app })
 const idOf = (item: Item) => item.connected?.id ?? item.app
 function Tile({ item }: { item: Item }) {
   const { app, name, connected } = item
-  return <><AppMark app={connected && isOwn(connected) ? undefined : app} name={name} /><span>{connected?.called ? name : shortName.get(app) ?? name}</span></>
+  return <><AppMark app={connected && isOwn(connected) ? undefined : app} name={name} /><span>{item.accounts && item.accounts.length > 1 ? item.accounts.length + ' accounts' : connected?.called ? name : shortName.get(app) ?? name}</span></>
 }
 
 function Tiles({ choices }: { choices: Offered[] }) {
@@ -78,17 +80,25 @@ function Shortcut() {
   return <span>{current.says.map(label => <kbd key={label}>{label}</kbd>)} and sign it, or</span>
 }
 
-function Paper({ item, actionable }: { item: Item; actionable: boolean }) {
+export function TryExample({ app, disabled, before }: { app: App; disabled: boolean; before?: () => void }) {
+  const { clear, active } = useDesk()
+  const { keep } = useShape()
+  const example = exampleFor(app, useWays().apps)
+  if (!example) return null
+  const run = () => {
+    if (disabled || !usable(app) || active) return
+    before?.()
+    clear()
+    void keep(example, { typed: true, example: { id: app.id, n: app.n } })
+  }
+  return <button className="do" onClick={run} disabled={disabled || active}>Try it</button>
+}
+
+function Paper({ item, actionable, beside }: { item: Item; actionable: boolean; beside: boolean }) {
   const { connected, app, name } = item
   const defaults = useWays().apps
-  const { start, type, clear, active } = useDesk()
-  const { keep } = useShape()
+  const { start, type, active } = useDesk()
   const example = connected ? exampleFor(connected, defaults) : app === 'gmail' ? 'What’s new?' : questionFor(app)
-  const run = () => {
-    if (!example || !actionable || !connected || !usable(connected) || active) return
-    clear()
-    void keep(example, { typed: true, example: { id: connected.id, n: connected.n } })
-  }
   return <article className="app-paper">
     <div key={idOf(item)} className="app-topic">
       <p>{example ?? name}</p>
@@ -96,13 +106,13 @@ function Paper({ item, actionable }: { item: Item; actionable: boolean }) {
         <button disabled={active} onClick={start}><Hand size={18} aria-hidden />Sign</button>
         <button disabled={active} onClick={type}>Type a request</button>
         {example && <Shortcut />}
-        {example && <button className="do" onClick={run} disabled={!actionable || active}>Try it</button>}
+        <TryExample app={connected} disabled={!actionable} />
       </div> : <div className="app-try">
         <Go className="do" to={['apps', CONNECT, app]}>Connect {name}</Go>
       </div>}
     </div>
-    {connected && <div className="app-links">
-      <span>✓ {connected.who ?? connected.host ?? name}</span>
+    {connected && !beside && <div className="app-links">
+      <span>✓ <Accounts app={connected} accounts={item.accounts ?? [connected]} /></span>
       <Go to={['apps', connected.id, 'history']}>What I did</Go>
       <Go to={['apps', connected.id]}>What I may do</Go>
       <Go to={['apps', connected.id, 'disconnect']}>Disconnect</Go>
@@ -117,9 +127,29 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
   const [id, choose] = useState<string>()
   const query = search.trim().toLowerCase()
   const showAll = all || Boolean(query)
-  const list = apps.filter(usable).map(linked)
-  const items = list.length ? list : first
-  const item = items.find(one => idOf(one) === id) ?? items[0]!
+  const { inside: [open, section], go } = useWhere()
+  const beside = apps.some(app => app.id === open)
+  const groups = new Map<string, App[]>()
+  for (const app of apps.filter(usable)) {
+    const key = groupOf(app)
+    const group = groups.get(key) ?? []
+    group.push(app)
+    groups.set(key, group)
+  }
+  // Closing the panel keeps the exact selection on the paper, including
+  // switches made in the account dropdown or via browser navigation.
+  if (beside && id !== open) choose(open)
+  const chosen = beside ? open : id
+  const list = [...groups.values()].map(accounts => {
+    const current = accounts.find(app => app.id === chosen) ?? accounts[0]!
+    return { ...linked(current), accounts }
+  })
+  const items: Item[] = list.length ? list : first
+  const item = items.find(one => idOf(one) === chosen) ?? items[0]!
+  const pick = (one: Item) => {
+    choose(idOf(one))
+    if (one.connected) go(addressOf('apps', one.connected.id, beside && section === 'permissions' ? 'permissions' : 'history'), beside)
+  }
   const more = inOrder.filter(candidate => !items.some(one => candidate.app === one.app)).slice(0, moreCount)
   const field = useRef<HTMLInputElement>(null)
   const { sign } = useShape()
@@ -142,9 +172,9 @@ export function AppShelf({ apps, loading, stale, children }: { apps: App[]; load
     {showAll ? <Directory search={query} apps={apps} /> : loading ? <Loading /> : <>
       {children}
       <div className="app-row" role="group" aria-label={list.length ? 'Your connections' : 'Apps to connect'}>
-        {items.map(one => <button key={idOf(one)} aria-pressed={one === item} onClick={() => choose(idOf(one))}><Tile item={one} /></button>)}
+        {items.map(one => <button key={idOf(one)} aria-pressed={one === item} onClick={() => pick(one)} aria-label={one.accounts && one.accounts.length > 1 ? one.name + ', ' + one.accounts.length + ' accounts' : undefined}><Tile item={one} /></button>)}
       </div>
-      <Paper item={item} actionable={!stale} />
+      <Paper item={item} actionable={!stale} beside={beside} />
       <div className="more-apps"><h2>{list.length ? 'Connect more' : 'Or one of these'}</h2><button onClick={() => switchTo(true)}>All apps</button></div>
       <Tiles choices={more} />
       {device().app === 'web' && <p className="app-description">For WhatsApp and Messages, I write it and you paste it there.</p>}

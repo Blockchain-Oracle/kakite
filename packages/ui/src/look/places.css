@@ -200,11 +200,6 @@ textarea.exact { field-sizing: content; min-height: 2.6em; outline: 3px solid va
 .broke { margin-bottom: 6px; padding: 12px 14px 12px 12px; background: var(--card); box-shadow: var(--lift); }
 .broke small { color: var(--trouble); }
 .item .btn { min-height: 44px; }
-.app-page { max-width: 700px; }
-.app-page h2.part { padding-left: 0; }
-.app-page .item.bare { padding-left: 0; }
-.app-page .says-so { margin-top: 20px; }
-.app-page .tip, .app-page .set { padding-inline: 0; }
 .set .theirs { margin-right: 14px; color: var(--soft); }
 .set .small { white-space: nowrap; }
 .set small[dir] { overflow-wrap: anywhere; }

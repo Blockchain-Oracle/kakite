@@ -36,7 +36,7 @@ const PLACES: Record<Place, { Page: ComponentType; title: string }> = {
   you: { Page: You, title: 'You' },
 }
 
-export function Kakite({ path, go }: { path: string; go: (path: string) => void }) {
+export function Kakite({ path, go }: { path: string; go: (path: string, replace?: boolean) => void }) {
   return (
     <Data>
       <MovingContext value={{ path, go }}>
