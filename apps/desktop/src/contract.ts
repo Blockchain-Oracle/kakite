@@ -1,7 +1,8 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
 import type { Ability, Did } from '@kakite/core/abilities'
-import type { InHand, ItsNow, Key, KeyNow, MaySee, NamedKey, Pressed } from '@kakite/core/device'
+import type { CallWays, InHand, ItsNow, Key, KeyNow, MaySee, NamedKey, OurMicrophone, Pressed, PutIn } from '@kakite/core/device'
 import type { Pass } from '@kakite/core/hand-over'
+import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { Presses } from '@kakite/core/pressing'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
@@ -43,6 +44,20 @@ export type Glass = { /** Of the screen it's over. The page itself only knows af
 /** A picture of the window, and what's drawn on it in the picture's own points. `one` of the screen's is this many of those. */
 export type Kept = { picture: string; width: number; height: number; one: number; marks: Placed[] } | { why: 'closed' | 'another' }
 
+/** A call in another app: it hears and plays at the same time, and that's all anybody needs to know. */
+export type Call = {
+  id: string; name: string
+  /** Kakite's own microphone is the one that it uses, right now. */
+  hearsUs: boolean
+  /** The one it uses instead. */
+  microphone?: string | undefined
+  /** It has let go of every microphone. They hung up, muted themselves or changed their headphones, and nobody knows which. `plays`: its sound is still there. */
+  gone?: { plays: boolean } | undefined
+  /** Another app that hears through Kakite's microphone at the same time. */
+  also?: string | undefined
+}
+export type Voiced = { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
+
 /** From the main program to the shape over the screen. */
 export type Tells = {
   /** The key went down, or it was pressed in the menu. */
@@ -62,6 +77,14 @@ export type Tells = {
   wiped: null
   /** They drew round something. */
   round: null
+  /** A call began, or something about it changed. Nothing: it's over. */
+  call: { call: Call | null; ways: CallWays; top?: Top }
+  /** From the menu: they want this one signed after all. */
+  signCall: null
+  /** Kakite's own window is in front, or isn't any more. What they sign then is for Kakite, and not for a call. */
+  inKakite: boolean
+  heard: MacHeard
+  voiced: Voiced
 }
 
 /** What a page can ask. Each answers later. */
@@ -83,8 +106,31 @@ export type Asked = {
   beside: (is: boolean) => void
   /** A timer has ended: the shape takes the whole screen, until they've seen it. */
   ring: (is: boolean) => void
-  /** Somebody signs to them, and stands anywhere on the screen. The shape stays where it was. */
-  stand: (is: boolean) => Top
+  /** Somebody signs to them, and stands anywhere on the screen. The shape stays where it was. `inCall`: Escape goes on belonging to the app they're in. */
+  stand: (is: boolean, inCall: boolean) => Top
+  /** Something about a call can be seen, also while the shape rests. */
+  calling: (is: boolean) => void
+  /** Listens to the call, and nothing else. The Mac asks them about that the first time. */
+  hearCall: (language: string) => void
+  /** Or to the microphone of this page, in the pieces it feeds. */
+  hearPage: (language: string) => void
+  feed: (rate: number, sound: Float32Array) => void
+  stopHearing: () => void
+  /** How much of the screen is free on each side of the call's own window. */
+  besideCall: () => { left: number; right: number } | null
+  /** Into the call, through Kakite's own microphone. Nothing of it comes out of the speaker. */
+  say: (what: { id: string; words: string; language: string; sound?: Uint8Array }) => void
+  stopSaying: () => void
+  canSay: (language: string) => boolean
+  callWays: () => CallWays
+  setCallWays: (change: Partial<CallWays>) => CallWays
+  microphone: () => OurMicrophone
+  putMicrophoneIn: () => PutIn
+  takeMicrophoneOut: () => PutIn
+  /** Apps that nobody told anything else use Kakite's microphone from now on, until the call is over. */
+  useMicrophone: (is: boolean) => boolean
+  /** Where the Mac lets apps hear each other. */
+  openHearingSwitch: () => void
   /** The words that come are for wherever they are at this moment. */
   here: () => Where
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */
@@ -162,7 +208,7 @@ export type Asked = {
 }
 
 /** From the main program to Kakite's own window. */
-export type WindowTells = { go: string; key: KeyNow; pressed: Pressed; /** The key, while they're in here. */ sign: null; types: boolean; newKakite: string; /** From the browser. */ cameBack: null; /** And from an app's page. */ appBack: null }
+export type WindowTells = { go: string; key: KeyNow; pressed: Pressed; /** The key, while they're in here. */ sign: null; /** What the microphone of this window hears. */ pageHeard: MacHeard; types: boolean; newKakite: string; /** From the browser. */ cameBack: null; /** And from an app's page. */ appBack: null }
 
 /** And to the glass. */
 export type GlassTells = { glass: Glass }

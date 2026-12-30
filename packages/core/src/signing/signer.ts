@@ -12,7 +12,7 @@ import { secondsFor, type Part } from './to-sign.ts'
 
 export type SignServer = LineServer & { /** One sentence, signed. */ film: (signs: string, signer: Signer, gone: AbortSignal) => Promise<Blob> }
 /** `film`: the sentence with this number. Without a line, films are all there is: that's how somebody else sees it, who opened a link. */
-type Opens = { line?: LineServer; film: (part: number, gone: AbortSignal) => Promise<Blob>; /** A film of this sentence that came with the app. */ own?: (part: number) => (() => Promise<Blob>) | undefined; signer: Signer; parts: Part[]; slower?: boolean; /** A talk: more comes, and the place stays this long after the last sentence. */ staysMs?: number }
+type Opens = { line?: LineServer; film: (part: number, gone: AbortSignal) => Promise<Blob>; /** A film of this sentence that came with the app. */ own?: (part: number) => (() => Promise<Blob>) | undefined; signer: Signer; parts: Part[]; slower?: boolean; /** A talk: more comes, and the place stays this long after the last sentence. */ staysMs?: number; /** What somebody else said is only kept as long as the talk itself. */ kept?: Signed }
 export type SignerNow = {
   /** `coming`: the words are there, and the signer isn't yet. `words`: the signer can't come, and `fault` says why. */
   phase: 'coming' | 'signing' | 'waiting' | 'done' | 'words'
@@ -30,16 +30,17 @@ export type SignerNow = {
 type Source = { /** How much signing comes in a second. */ pace?: number; sign: (part: number) => void; /** What isn't finished is dropped, and nothing more comes. */ close: (forMs?: number) => void; ahead: number }
 /** Nobody has a place for us, or it broke. A film needs none. */
 const FILMS_HELP: FaultCode[] = ['places-taken', 'sign-speak-down']
-/** Signed once, it's played from here the next time: at once, and for nothing. The oldest go first. */
-const kept = new Map<string, Strip>()
+/** What was signed once is played from here the next time: at once, and for nothing. The oldest go first. */
+export type Signed = Map<string, Strip>
+const signedHere: Signed = new Map()
 const MOST_KEPT = 60
 /** Somebody else may sit here next. */
-export const forgetSigned = () => kept.clear()
+export const forgetSigned = () => signedHere.clear()
 /** A page that was asleep doesn't jump ahead. */
 const LONGEST_STEP_MS = 100
 
 export type OpenSigner = ReturnType<typeof newSigner>
-export function newSigner({ line, film, own, signer, parts: atFirst, slower = false, staysMs = SIGNER.afterMs }: Opens) {
+export function newSigner({ line, film, own, signer, parts: atFirst, slower = false, staysMs = SIGNER.afterMs, kept = signedHere }: Opens) {
   const parts = [...atFirst]
   let now: SignerNow = { phase: 'coming', at: 0, slower, isThere: false, of: parts.length, isLate: false }, isOver = false
   const hearing = new Set<() => void>(), painter = newPainter()

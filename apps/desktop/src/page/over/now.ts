@@ -8,12 +8,14 @@ export type Act = { says: ReactNode; does: () => void; /** Only there for who wa
 export type Line = {
   is: 'line'
   says: string
+  /** Smaller, under it. */
+  small?: string | undefined
   mark?: 'done' | 'lock'
   acts?: Act[]
   /** What comes after it, when nobody presses anything. */
   next: () => void
-  /** It has something to press, so it stays longer. */
-  stays?: 'long'
+  /** It has something to press, so it stays longer. `waits`: they're busy with something else, so it waits for them. */
+  stays?: 'long' | 'waits'
 }
 
 /** What they asked about something they selected, or about their screen, and what I said. `acts` are for when it was meant another way, or for picking one of two. */

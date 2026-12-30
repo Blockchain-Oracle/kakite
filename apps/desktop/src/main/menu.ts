@@ -4,12 +4,13 @@ import { app, Menu, nativeImage, Tray } from 'electron'
 import { openWindow } from './window.ts'
 
 let tray: Tray | undefined
-/** `startAgain`: a newer Kakite is waiting to go in. */
-export function showMenu({ sign, again }: { sign: () => void; again: () => void }, startAgain?: () => void) {
+/** `startAgain`: a newer Kakite is waiting to go in. `call`: they're in one, so there's always a way back to having it signed. */
+export function showMenu({ sign, again, startAgain, call }: { sign: () => void; again: () => void; startAgain?: (() => void) | undefined; call?: { name: string; sign: () => void } | undefined }) {
   tray ??= new Tray(nativeImage.createFromPath(join(app.getAppPath(), 'build/menuTemplate.png')))
   tray.setToolTip('Kakite')
   tray.setContextMenu(Menu.buildFromTemplate([
     ...(startAgain ? [{ label: 'Start the new Kakite', click: startAgain }, { type: 'separator' as const }] : []),
+    ...(call ? [{ label: `Sign the call in ${call.name}`, click: call.sign }, { type: 'separator' as const }] : []),
     { label: 'Sign', click: sign },
     { label: 'Type my last one', click: again },
     { type: 'separator' },

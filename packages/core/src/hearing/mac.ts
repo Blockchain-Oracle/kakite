@@ -1,0 +1,99 @@
+// Hearing that the Mac does by itself. Nothing of it goes over the internet, and it says how sure it is of each word.
+// It gives a sentence in pieces, all at the same moment, and puts the marks in. So a sentence is over where its mark is.
+import { Fault, type FaultCode } from '../faults.ts'
+import type { Ear, EarOptions } from './ear.ts'
+import { withNames, wordsOfNames, type Piece } from './names.ts'
+import { MAC } from './numbers.ts'
+import { settle, type Unsure } from './sure.ts'
+
+/** `asking`: the Mac asks them right now if we may. */
+export type EarIs = 'on' | 'asking' | 'getting' | 'tooOld' | 'notThat' | 'notAllowed' | 'noInternet' | 'lost'
+export type MacHeard =
+  | { heard: { words: string; isFinal: boolean; pieces: Piece[]; /** What it could have been too, the likeliest first. */ others: string[] } }
+  | { ear: { is: EarIs; /** Of a language that's being fetched, from 0 to 1. */ part?: number | null } }
+  | { loud: { decibels: number } }
+/** `feed`: only for a sound that comes from our own page. */
+export type MacHears = { open: (language: string) => void; close: () => void; hear: (news: (it: MacHeard) => void) => () => void; feed?: (rate: number, sound: Float32Array) => void }
+
+const WHY: Partial<Record<EarIs, FaultCode>> = { tooOld: 'mac-too-old', notThat: 'cant-hear-that', notAllowed: 'may-not-hear', noInternet: 'no-internet', lost: 'hears-nothing' }
+const ENDS = /[.?!…。？！]["”’)\]]*\s*$/
+
+/** `names`: what's likely to come up, as they gave it. */
+export const macEar = (mac: MacHears, names: () => readonly string[] = () => []) => ({ track, language, hears, sound, lost, back, getting }: EarOptions): Ear => {
+  let id = 1, done = '', unsure: Unsure[] = [], isOver = false, isLost = false, isLoud = false, loudAt = 0, ends: ReturnType<typeof setTimeout> | undefined, again: ReturnType<typeof setTimeout> | undefined, stopsFeeding: (() => void) | undefined
+  const finish = () => {
+    clearTimeout(ends)
+    const words = done.trim()
+    if (words) hears({ id: `m${id}`, words, isFinal: true, unsure })
+    id += 1
+    done = ''
+    unsure = []
+  }
+  const stops = mac.hear((news) => {
+    if (isOver) return
+    if ('loud' in news) {
+      const now = performance.now()
+      if (news.loud.decibels > MAC.voiceFrom) loudAt = now
+      const is = loudAt > 0 && now - loudAt < MAC.quietAfterMs
+      if (is !== isLoud) { isLoud = is; sound(is) }
+      return
+    }
+    if ('ear' in news) {
+      const { is, part } = news.ear
+      if (is === 'getting') return getting?.(part ?? 0)
+      getting?.(undefined)
+      if (is === 'asking') return
+      if (is === 'on') { if (isLost) { isLost = false; back() } return }
+      isLost = true
+      finish()
+      lost(new Fault(WHY[is] ?? 'hears-nothing'))
+      // The other ones stay as they are until somebody changes something.
+      if (is === 'lost') again = setTimeout(open, MAC.againAfterMs)
+      return
+    }
+    const { words, isFinal, pieces, others } = news.heard
+    clearTimeout(ends)
+    if (!isFinal) { if (words.trim()) hears({ id: `m${id}`, words: (done + words).trim(), isFinal: false }); return }
+    const isSure = pieces.every(({ sure }) => sure >= MAC.sureOfNumber), its = withNames(pieces, wordsOfNames(names()))
+    // "$14.50" for "1450", and "15" that could have been "50".
+    // It says every other reading once, so one is enough. But only of a word it wasn't sure of itself.
+    const settled = isSure ? { words: its, unsure: [] } : settle(its, others.toReversed(), 1), space = /^\s/.test(words) ? ' ' : ''
+    done += isSure ? its : `${space}${settled.words}${/\s$/.test(words) ? ' ' : ''}`
+    unsure = [...unsure, ...settled.unsure.filter(({ word }) => pieces.some((one) => one.sure < MAC.sureOfNumber && one.words.includes(word)))]
+    // Somebody who stops in the middle of a sentence has still said it.
+    if (ENDS.test(done)) finish(); else ends = setTimeout(finish, MAC.endsAfterMs)
+  })
+  function open() { if (isOver) return; mac.open(language); if (track && mac.feed) { stopsFeeding?.(); stopsFeeding = feeds(track, mac.feed) } }
+  open()
+  return {
+    // What the Mac says itself doesn't make it deaf.
+    again() {},
+    close() { isOver = true; clearTimeout(ends); clearTimeout(again); stops(); stopsFeeding?.(); mac.close() },
+  }
+}
+
+/** The microphone of this page, on its way to the Mac's own hearing. */
+function feeds(track: MediaStreamTrack, feed: NonNullable<MacHears['feed']>) {
+  // A track of its own, so stopping this one doesn't take the microphone away.
+  const mine = track.clone(), reader = new (globalThis as unknown as { MediaStreamTrackProcessor: new (of: { track: MediaStreamTrack }) => { readable: ReadableStream<AudioData> } }).MediaStreamTrackProcessor({ track: mine }).readable.getReader()
+  void (async () => {
+    let kept: Float32Array[] = [], count = 0
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) return
+      const its = new Float32Array(value.numberOfFrames), rate = value.sampleRate
+      value.copyTo(its, { planeIndex: 0, format: 'f32-planar' })
+      value.close()
+      kept.push(its)
+      count += its.length
+      if (count < (rate * MAC.feedMs) / 1_000) continue
+      const all = new Float32Array(count)
+      let at = 0
+      for (const one of kept) { all.set(one, at); at += one.length }
+      kept = []
+      count = 0
+      feed(rate, all)
+    }
+  })().catch(() => {})
+  return () => { mine.stop(); void reader.cancel().catch(() => {}) }
+}

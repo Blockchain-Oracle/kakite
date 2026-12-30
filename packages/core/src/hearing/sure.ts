@@ -30,8 +30,8 @@ function differ(now: string, was: string) {
   return isNot(one) !== isNot(two) && withoutNot(one) === withoutNot(two)
 }
 
-/** `drafts` in the order they came. */
-export function settle(final: string, drafts: string[]): { words: string; unsure: Unsure[] } {
+/** `drafts` in the order they came. `needs`: in how many of them something else has to stand, before it's in doubt. */
+export function settle(final: string, drafts: string[], needs: number = WAVERS.drafts): { words: string; unsure: Unsure[] } {
   const words = tokens(final), before = [...words], all = drafts.map(tokens), unsure: Unsure[] = []
   words.forEach((word, at) => {
     const seen = all.flatMap((draft) => { const its = atItsPlace(draft, before, at); return its === undefined ? [] : [its] })
@@ -39,7 +39,7 @@ export function settle(final: string, drafts: string[]): { words: string; unsure
     const marked = digits(word) && !/\d[.:]\d/.test(word) ? seen.findLast((one) => digits(one) === digits(word) && /\d[.:]\d/.test(one)) : undefined
     if (marked) { words[at] = marked; return }
     const others = seen.filter((one) => differ(word, one)), other = others.at(-1)
-    if (other !== undefined && others.length >= WAVERS.drafts) unsure.push({ word: word.replaceAll(/[.,!?;:]+$/g, ''), or: other.replaceAll(/[.,!?;:]+$/g, '') })
+    if (other !== undefined && others.length >= needs) unsure.push({ word: word.replaceAll(/[.,!?;:]+$/g, ''), or: other.replaceAll(/[.,!?;:]+$/g, '') })
   })
   return { words: words.join(' '), unsure }
 }

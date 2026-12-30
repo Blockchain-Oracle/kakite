@@ -1,7 +1,7 @@
 // The languages I write in. The first is the usual one, and the others are one press away on what you signed.
 import { Combobox } from '@base-ui/react/combobox'
 import { asFault } from '@kakite/core/faults'
-import { baseOf, isChecked, itsOwnName, languageName, LANGUAGES, MOST_LANGUAGES, type Named } from '@kakite/core/languages'
+import { baseOf, isChecked, itsOwnName, languageName, LANGUAGES, MOST_LANGUAGES, type Named, SPOKEN_MOST } from '@kakite/core/languages'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Plus, X } from 'lucide-react'
 import { useState } from 'react'
@@ -51,16 +51,19 @@ const plain = (words: string) => words.normalize('NFD').replaceAll(/\p{M}/gu, ''
 const LOOKED: (Named & { by: string[] })[] = LANGUAGES.map((one) => ({ ...one, by: [plain(one.name), plain(one.own)] }))
 const byName = LOOKED.toSorted((a, b) => a.name.localeCompare(b.name))
 
-/** Before you type, the ones most people look for: those have two letters. The ones this computer or phone is set to come first. What starts with your letters comes before what only has them inside. */
-function find(typed: string, has: string[]) {
-  const theirs = navigator.languages.map(baseOf), all = byName.filter(({ language }) => !has.some((one) => baseOf(one) === language)), looked = plain(typed)
-  if (!looked) return [...all.filter(({ language }) => theirs.includes(language)), ...all.filter(({ language }) => language.length === 2 && !theirs.includes(language))]
+/** Before you type, what it nearly always is: yours, what this computer or phone is set to, and those most people speak. Then the ones with two letters, which most people look for. What starts with your letters comes before what only has them inside. */
+function find(typed: string, has: string[], theirs: string[]) {
+  const all = byName.filter(({ language }) => !has.some((one) => baseOf(one) === language)), looked = plain(typed)
+  if (!looked) {
+    const near = [...new Set([...theirs, ...navigator.languages, ...SPOKEN_MOST].map(baseOf))]
+    return [...near.flatMap((one) => all.find(({ language }) => language === one) ?? []), ...all.filter(({ language }) => language.length === 2 && !near.includes(language))]
+  }
   const starts = all.filter(({ by }) => by.some((one) => one.startsWith(looked)))
   return [...starts, ...all.filter((one) => !starts.includes(one) && one.by.some((name) => name.includes(looked)))].slice(0, FOUND_AT_ONCE)
 }
 
 export function Pick({ has, pick }: { has: string[]; pick: (language: string) => void }) {
-  const [typed, setTyped] = useState(''), found = find(typed, has)
+  const { languages } = useWays(), [typed, setTyped] = useState(''), found = find(typed, has, languages)
   return (
     <Combobox.Root inline open items={found} filteredItems={found} filter={null} autoHighlight inputValue={typed} onInputValueChange={(now, { reason }) => { if (reason !== 'item-press') setTyped(now) }} itemToStringLabel={({ name }: Named) => name} onValueChange={(one: Named | null) => { if (one) pick(one.language) }}>
       <div className="field"><Combobox.Input aria-label="Find a language" placeholder="Find a language" autoCorrect="off" spellCheck={false} /></div>

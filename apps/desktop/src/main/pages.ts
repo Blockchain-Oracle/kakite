@@ -44,14 +44,14 @@ export function openPages() {
     const { pathname, search } = new URL(asked.url)
     return pathname.startsWith('/api/') ? passOn(asked, pathname + search) : file(pathname)
   })
-  // Our own pages, and the camera. Nothing else, for nobody else.
+  // Our own pages, the camera, and the microphone for a talk. Nothing else, for nobody else.
   ours.setPermissionCheckHandler((_page, wants, from) => isOurs(from) && (wants === 'media' || wants === 'clipboard-sanitized-write'))
   ours.setPermissionRequestHandler((page, wants, answer, details) => {
-    const wantsCamera = wants === 'media' && 'mediaTypes' in details && details.mediaTypes?.every((type) => type === 'video')
+    const wanted = wants === 'media' && 'mediaTypes' in details ? (details.mediaTypes ?? []) : []
     if (!isOurs(page.getURL())) return answer(false)
-    // A pretend camera, for our own checks, isn't the Mac's to give.
-    if (wantsCamera && app.commandLine.hasSwitch('use-fake-device-for-media-stream')) return answer(true)
-    if (wantsCamera) return void systemPreferences.askForMediaAccess('camera').then(answer, () => answer(false))
+    // A pretend camera or microphone, for our own checks, isn't the Mac's to give.
+    if (wanted.length && app.commandLine.hasSwitch('use-fake-device-for-media-stream')) return answer(true)
+    if (wanted.length) return void Promise.all(wanted.map((type) => systemPreferences.askForMediaAccess(type === 'video' ? 'camera' : 'microphone'))).then((all) => answer(all.every(Boolean)), () => answer(false))
     answer(wants === 'clipboard-sanitized-write')
   })
 }

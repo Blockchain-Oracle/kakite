@@ -8,7 +8,7 @@
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
-    "native": "native/build.sh",
+    "native": "native/build.sh && native/microphone/build.sh && native/helper/build.sh",
     "pages": "node ../../scripts/hands.mjs && electron-vite build",
     "types": "tsc --noEmit",
     "app": "pnpm native && pnpm pages && electron-builder --mac --dir --publish never",

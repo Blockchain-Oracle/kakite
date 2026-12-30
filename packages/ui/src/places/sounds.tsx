@@ -1,0 +1,53 @@
+// Calls in other apps: whether Kakite signs them by itself, whether it speaks for you there, and where it stays out. Kept on this computer only.
+import type { CallWays, OurMicrophone, PutIn } from '@kakite/core/device'
+import { useEffect, useState } from 'react'
+import { device } from '../data/this-device.ts'
+import { useNote } from '../frame/note.tsx'
+import { Button } from '../parts/button.tsx'
+import { Loading } from '../parts/empty.tsx'
+import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
+import { One } from './may-see.tsx'
+import { NotYet } from './not-yet.tsx'
+
+const SPEAKS = [['always', 'Always'], ['ask', 'Ask me'], ['never', 'Never']] as const
+export function SoundsPart() {
+  const { calls } = device()
+  return calls ? <Calls calls={calls} /> : <NotYet />
+}
+
+function Calls({ calls }: { calls: NonNullable<ReturnType<typeof device>['calls']> }) {
+  const note = useNote(), [now, setNow] = useState<CallWays>(), [microphone, setMicrophone] = useState<OurMicrophone>(), [isBusy, setIsBusy] = useState(false)
+  useEffect(() => { const look = () => { void calls.ways().then(setNow); void calls.microphone().then(setMicrophone) }; look(); addEventListener('focus', look); return () => removeEventListener('focus', look) }, [calls])
+  if (!now) return <Loading />
+  const set = (change: Partial<CallWays>) => void calls.setWays(change).then(setNow)
+  const does = async (what: () => Promise<PutIn>, done: string) => {
+    setIsBusy(true)
+    const is = await what().catch((): PutIn => 'wrong')
+    setIsBusy(false)
+    setMicrophone(await calls.microphone())
+    if (is !== 'cancelled') note({ words: is === 'done' ? done : is === 'inCall' ? 'You’re in a call. Take it out after that' : 'That didn’t work' })
+  }
+  const isIn = microphone && microphone.is !== 'out'
+  return (
+    <>
+      <SwitchSetting name="Sign my calls" why="In any app, as soon as somebody talks there. I hear it on this Mac, only the words go to Sign-Speak to be signed, and I keep nothing of it" on={now.signs !== false} change={(signs) => set({ signs })} />
+      {now.signs !== false && (
+        <>
+          <Setting name="Speak for me in calls" why="You sign, and they hear a voice"><Choice name="Speak for me in calls" of={SPEAKS} now={now.speaks ?? 'ask'} change={(to) => set({ speaks: to === 'ask' ? undefined : to })} /></Setting>
+          {microphone && (
+            <Setting name="My microphone" why={microphone.is === 'old' ? 'There’s a newer one. The Mac asks for your password' : isIn ? 'It’s in this Mac, so a call can hear me. It says nothing outside of calls' : 'A call hears me through it. The Mac asks for your password once, and its sound stops for a moment'}>
+              {microphone.is === 'old' && <Button disabled={isBusy} onClick={() => void does(calls.putIn, 'The new one is in')}>Put it in</Button>}
+              {isIn ? <Button look="plain" disabled={isBusy} onClick={() => void does(calls.takeOut, 'It’s out of this Mac')}>Take it out</Button> : <Button disabled={isBusy} onClick={() => void does(calls.putIn, 'It’s in')}>Put it in</Button>}
+            </Setting>
+          )}
+          {now.away.length > 0 && (
+            <>
+              <h2 className="part">I stay out of calls in these</h2>
+              <ul className="list">{now.away.map(({ id, name }) => <One key={id} id={id} name={name} press={() => { set({ away: now.away.filter((one) => one.id !== id) }); note({ words: `I sign calls in ${name} again`, undo: () => set({ away: now.away }) }) }} says={`Sign calls in ${name} again`} />)}</ul>
+            </>
+          )}
+        </>
+      )}
+    </>
+  )
+}

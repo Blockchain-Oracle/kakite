@@ -143,6 +143,9 @@ export async function thingsNow(client: QueryClient) {
   return laidOver(person ? client.getQueryData<Kept>(keyOf(person)) : undefined, (await waiting.all()).filter(isFor(person)))
 }
 
+/** Names and words they told Kakite to get right, as far as this page knows them. */
+export const namesNow = (client: QueryClient) => { const person = client.getQueryData<Me>(ME)?.person?.id, kept = person ? client.getQueryData<Kept>(keyOf(person)) : undefined; return Object.values(kept?.things ?? {}).filter(({ kind, gone }) => kind === 'word' && !gone).map(({ words }) => words) }
+
 const asksForSignIn = ({ code }: Fault) => code === 'sign-in-first' || code === 'who-is-this'
 
 async function sendAll(client: QueryClient): Promise<void> {

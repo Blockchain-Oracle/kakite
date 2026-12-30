@@ -3,7 +3,19 @@ import { Fault } from '../faults.ts'
 import { isPhone } from './ear.ts'
 import { LEVEL } from './numbers.ts'
 
-export type Mic = Awaited<ReturnType<typeof openMic>>
+/** Where the sound of a talk comes from. In a call it's another app, and then there's no track of ours. */
+export type Mic = {
+  track?: MediaStreamTrack | undefined
+  /** 0 to 1. Nothing, as long as nobody can know. */
+  level: () => number | undefined
+  openRaw: () => Promise<void>
+  rawLevel: () => number | undefined
+  /** What it gives back stops listening for that. */
+  gone: (then: () => void) => () => void
+  close: () => void
+}
+/** A sound of so many decibels under full, from a silent room to somebody shouting. */
+export const levelOf = (decibels: number) => Math.min(1, Math.max(0, (decibels - LEVEL.from) / (LEVEL.to - LEVEL.from)))
 
 const FAULT_OF: Record<string, 'mic-off' | 'mic-none' | 'mic-taken'> = { NotAllowedError: 'mic-off', SecurityError: 'mic-off', NotFoundError: 'mic-none', OverconstrainedError: 'mic-none', NotReadableError: 'mic-taken', AbortError: 'mic-taken' }
 
@@ -21,7 +33,7 @@ function meter(sound: MediaStream) {
       if (context.state !== 'running') return undefined
       look.getFloatTimeDomainData(seen)
       const loud = 20 * Math.log10(Math.sqrt(seen.reduce((sum, one) => sum + one * one, 0) / seen.length) || 1e-9)
-      return Math.min(1, Math.max(0, (loud - LEVEL.from) / (LEVEL.to - LEVEL.from)))
+      return levelOf(loud)
     },
     close() { for (const what of ['pointerdown', 'keydown']) document.removeEventListener(what, wake); void context.close().catch(() => {}) },
   }
@@ -29,7 +41,7 @@ function meter(sound: MediaStream) {
 
 const open = async (audio: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio }).catch((error: unknown) => { throw new Fault(FAULT_OF[error instanceof DOMException ? error.name : ''] ?? 'mic-taken', error) })
 
-export async function openMic() {
+export async function openMic(): Promise<Mic> {
   // Without an address that starts with https there's nothing to ask.
   if (!navigator.mediaDevices?.getUserMedia) throw new Fault('mic-none')
   // What the voice says for you must not come back as something they said.

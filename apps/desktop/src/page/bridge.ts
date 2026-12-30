@@ -49,4 +49,6 @@ export const thisMac: Device = {
   savePicture: (picture) => mac.ask('saveDrawing', picture),
   openCameraSwitch: () => void mac.ask('openCameraSwitch'),
   hearSign: (sign) => mac.hear('sign', sign),
+  ear: { open: (language) => void mac.ask('hearPage', language), close: () => void mac.ask('stopHearing'), hear: (news) => mac.hear('pageHeard', news), feed: (rate, sound) => void mac.ask('feed', rate, sound) },
+  calls: { ways: () => mac.ask('callWays'), setWays: (change) => mac.ask('setCallWays', change), microphone: () => mac.ask('microphone'), putIn: () => mac.ask('putMicrophoneIn'), takeOut: () => mac.ask('takeMicrophoneOut') },
 }

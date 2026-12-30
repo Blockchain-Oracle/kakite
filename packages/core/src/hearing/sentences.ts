@@ -17,8 +17,8 @@ const same = (a: string[], b: string[]) => { let count = 0; while (count < a.len
 
 export function sentencesFrom({ language, draft, sentence }: Options) {
   const all = new Map<string, Going>(), isEnglish = baseOf(language) === ENGLISH
-  const give = (id: string, going: Going, words: string[], drafts: string[]) => {
-    const { words: its, unsure } = settle(words.join(' '), drafts)
+  const give = (id: string, going: Going, words: string[], drafts: string[], told: Unsure[] = []) => {
+    const { words: its, unsure: wavered } = settle(words.join(' '), drafts), unsure = [...wavered, ...told.filter(({ word }) => its.includes(word) && !wavered.some((one) => one.word === word))]
     going.times += 1
     if (/[\p{L}\p{N}]/u.test(its)) sentence({ id: `${id}/${going.times}`, words: isEnglish ? withMarks(its) : its, unsure })
   }
@@ -28,11 +28,11 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
     for (const off of [0, 1, -1, 2, -2, 3, -3]) { const at = taken + off; if (at > 0 && last.every((word, i) => bare(words[at - last.length + i] ?? '') === bare(word))) return at }
     return Math.min(taken, words.length)
   }
-  return ({ id, words, isFinal }: Hearing, at = performance.now()) => {
+  return ({ id, words, isFinal, unsure }: Hearing, at = performance.now()) => {
     const its = tokens(words), going = all.get(id) ?? { drafts: [], taken: 0, times: 0, last: [] }, from = restOf(its, going)
     all.set(id, going)
     const draftsNow = () => going.drafts.map((one) => one.words.slice(restOf(one.words, going)).join(' '))
-    if (isFinal) { all.delete(id); give(id, going, its.slice(from), draftsNow()); return }
+    if (isFinal) { all.delete(id); give(id, going, its.slice(from), draftsNow(), unsure); return }
     going.drafts.push({ words: its, at })
     if (going.drafts.length > DRAFTS_KEPT) going.drafts.shift()
     // What every draft of the last moment says, and one from before it.

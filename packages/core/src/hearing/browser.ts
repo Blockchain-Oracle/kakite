@@ -16,7 +16,7 @@ const clean = (words: string) => words.replaceAll(/<\/?\w*>/g, ' ').replaceAll(/
 
 export function browserEar({ track, language, hears, sound, lost, back }: EarOptions): Ear {
   const Its = itsClass(), isAndroid = /Android/.test(navigator.userAgent)
-  if (!Its) throw new Fault('cant-hear')
+  if (!Its || !track) throw new Fault('cant-hear')
   let isOver = false, turn = 0, tries = 0, isLost = false, now: Recognition | undefined, later: ReturnType<typeof setTimeout> | undefined, hearsAgain: ReturnType<typeof setTimeout> | undefined
 
   const isBack = () => { if (!isLost) return; isLost = false; back() }

@@ -2,13 +2,23 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { Key, Pressed } from '@kakite/core/device'
+import type { EarIs } from '@kakite/core/hearing/mac'
+import type { Piece as Heard } from '@kakite/core/hearing/names'
 import type { PageForms } from '@kakite/core/page'
 import type { Box, Piece, Unseen } from '@kakite/core/seeing'
 import { app, type BrowserWindow } from 'electron'
 import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
 
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
-type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object }
+type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object
+  sounds?: { apps: SoundApp[] }
+  heard?: { ear: WhichEar; words: string; isFinal: boolean; pieces: Heard[]; others: string[] }; ear?: { ear: WhichEar; is: EarIs; part?: number }; loud?: { ear: WhichEar; decibels: number }
+  voice?: { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
+}
+/** What an app plays, or the microphone of one of our pages. */
+export type WhichEar = 'app' | 'page'
+type OneDevice = { id: string; name: string }
+export type SoundApp = OneDevice & { hears: boolean; plays: boolean; microphones: OneDevice[] }
 
 let addon: Addon | undefined
 const load = () => (addon ??= createRequire(import.meta.url)(join(app.getAppPath(), 'native/out/mac.node')) as Addon)
@@ -52,6 +62,25 @@ export const learnKey = (on: boolean) => call('learnKey', on)
 /** What's written on them, and whether they're in use already. */
 export const nameKeys = (keys: Key[]) => call<Pressed[]>('nameKeys', keys)
 export const hearClicks = (on: boolean) => call('clicks', on)
+
+/* ---------- calls ---------- */
+
+/** Tells which apps hear and play, whenever that changes. */
+export const watchSounds = (on: boolean) => call('sounds', on)
+/** Whether the Mac lets us hear what another app plays. It has no open way to ask that, so it can be `unknown`. */
+export const mayHear = () => call<'yes' | 'no' | 'unasked' | 'unknown'>('mayHear')
+export const hear = (what: { ear: WhichEar; language: string; app?: string }) => call('hear', what)
+export const stopHearing = (ear: WhichEar) => call('stopHearing', ear)
+export const feed = (rate: number, sound: Float32Array) => call('feed', { rate, sound: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength).toString('base64') })
+/** Into Kakite's own microphone, and never out of the speaker. */
+export const say = ({ sound: its, ...what }: { id: string; words: string; language: string; sound?: Uint8Array }) => call('say', { ...what, ...(its && { sound: Buffer.from(its).toString('base64') }) })
+export const stopSaying = () => call('stopSaying')
+export const canSay = (language: string) => call<boolean>('canSay', language)
+/** `isThere`: the Mac's sound service has it. `usual`: the one apps use when nobody picked another, if it isn't ours. */
+export const microphone = () => call<{ version?: number; isThere: boolean; isUsual: boolean; usual?: OneDevice; /** Every other one that's here now. */ others: OneDevice[] }>('microphone')
+/** From the top left of the screen: x, y, width, height. The biggest one first. */
+export const windowsOf = (id: string) => call<[number, number, number, number][]>('windowsOf', id)
+export const makeUsual = (id: string) => call<boolean>('makeUsual', id)
 
 /* ---------- another app's boxes and buttons ---------- */
 

@@ -6,12 +6,13 @@ import type { OpenSigner } from '@kakite/core/signing/signer'
 import { SAY } from '@kakite/core/talk/steer'
 import type { Line, Lost, Talk as Talking, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Clock, Ear, EarOff, Ellipsis, EraserIcon, Hand, Languages, ShieldAlert, Volume2, type LucideIcon } from 'lucide-react'
-import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { ChevronRight, Clock, Ear, EarOff, Ellipsis, EraserIcon, Hand, Languages, ShieldAlert, Volume2 } from 'lucide-react'
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { VOICES } from '../data/answering.ts'
 import { setWays, useMe, useWays } from '../data/me.ts'
 import { leaveTalk, setTalks, speaks, startTalk, useTalk, useTalks } from '../data/talk.ts'
 import { device } from '../data/this-device.ts'
+import { inTheWay, Loud, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { Button } from '../parts/button.tsx'
@@ -93,17 +94,7 @@ const Hello = ({ isDeaf, canType }: { isDeaf: boolean; canType: boolean }) => <d
 
 const TURNS: Record<TalkNow['turn'], string> = { listening: 'Listening', talking: 'They’re talking', signing: 'Still being signed', you: 'Signing', reading: 'Reading the signs', saying: 'Saying it' }
 const turnSays = ({ phase, turn, deaf }: TalkNow, name = '') => (phase === 'opening' ? 'One moment' : turn === 'listening' && deaf ? 'Not listening' : turn === 'you' && name ? `${name} is signing` : TURNS[turn])
-const BARS = [0.5, 0.8, 1, 0.8, 0.5], LOOKS_EVERY_MS = 80
-
-function Turn({ talk, now, name }: { talk: Talking; now: TalkNow; name: string | undefined }) {
-  const bars = useRef<HTMLSpanElement>(null), isOn = !now.deaf
-  useEffect(() => {
-    if (!isOn) return
-    const beat = setInterval(() => bars.current?.style.setProperty('--loud', (talk.level() ?? 0).toFixed(2)), LOOKS_EVERY_MS)
-    return () => clearInterval(beat)
-  }, [talk, isOn])
-  return <p className="talk-turn" data-turn={now.turn}><span className="talk-loud" ref={bars} aria-hidden data-off={isOn ? undefined : ''}>{BARS.map((is, i) => <i key={i} style={{ '--is': is } as CSSProperties} />)}</span><span role="status">{turnSays(now, name)}</span></p>
-}
+const Turn = ({ talk, now, name }: { talk: Talking; now: TalkNow; name: string | undefined }) => <p className="talk-turn" data-turn={now.turn}><Loud talk={talk} isOn={!now.deaf} /><span role="status">{turnSays(now, name)}</span></p>
 
 /** The other half of a phone that lies between two people. */
 function Facing({ now, name }: { now: TalkNow; name: string | undefined }) {
@@ -175,18 +166,15 @@ function Stands({ signer, lines }: { signer: OpenSigner; lines: readonly Line[] 
 
 /* ---------- what gets in the way, one thing at a time ---------- */
 
-type Says = { Icon: LucideIcon; says: ReactNode; acts?: [string, () => void][] }
-const about = (seconds: number) => Math.max(5, Math.round(seconds / 5) * 5)
-
 function Notice({ talk, now, open }: { talk: Talking; now: TalkNow; open: () => void }) {
-  const { getting } = useTalk(), signs = useSyncExternalStore(now.signer?.listen ?? never, () => now.signer?.now, () => undefined), [seesSwitch, setSeesSwitch] = useState(false)
+  const { getting: fetches } = useTalk(), signs = useSigner(now.signer), [seesSwitch, setSeesSwitch] = useState(false)
   const it = noticeOf()
   if (!it) return null
   const { Icon, says, acts = [] } = it
   return <div className="talk-notice" role="status"><Icon size={22} aria-hidden /><p>{says}</p>{acts.length > 0 && <div className="gap">{acts.map(([name, does], i) => <Button key={name} look={i ? 'plain' : 'main'} onClick={does}>{name}</Button>)}</div>}</div>
 
-  function noticeOf(): Says | undefined {
-    const { deaf, phase, lines, hard, behind, language, isForgetting } = now, last = lines.at(-1), its = languageName(language), theirs = lines.findLast((one) => one.by === 'them')
+  function noticeOf(): InTheWay | undefined {
+    const { deaf, phase, lines, language, isForgetting } = now, last = lines.at(-1), its = languageName(language), getting = fetches ?? (now.getting === undefined ? undefined : { language, part: now.getting })
     if (phase === 'asks') return { Icon: Clock, says: 'Nobody has talked for 5 minutes.', acts: [['Keep listening', talk.goOn]] }
     if (last?.by === 'you' && last.is === 'press') return { Icon: Volume2, says: 'Press once, and I can speak here.', acts: [['Say it', talk.wake]] }
     if (deaf?.code === 'mic-off') return { Icon: EarOff, says: seesSwitch ? 'Press the sign beside the address, at the top, and switch the microphone on.' : deaf.says, acts: seesSwitch ? [['Try again', talk.open]] : [['Show me the switch', () => setSeesSwitch(true)], ['Try again', talk.open]] }
@@ -196,17 +184,11 @@ function Notice({ talk, now, open }: { talk: Talking; now: TalkNow; open: () => 
     if (getting) return { Icon: Languages, says: `Getting ${languageName(getting.language)} ready on this device. ${Math.round(getting.part * 100)}%` }
     if (last?.by === 'you' && last.isUnheard) return { Icon: Volume2, says: 'I couldn’t hear myself. Is the sound off?', acts: [['Say it again', () => talk.sayAgain(last.id)]] }
     if (last?.by === 'you' && last.is === 'read') return { Icon: Volume2, says: last.why ? 'They can’t hear this one. Show it to them.' : `I have no voice for ${its}. Show it to them.` }
-    const which = theirs?.unsure[0]
-    if (theirs && which) return { Icon: Ear, says: `${which.word} or ${which.or}? I’m not sure I heard it right.`, acts: [['Ask them', () => talk.ask(theirs.id, which)], [`It’s ${which.word}`, () => talk.sure(theirs.id)]] }
-    if (hard === 'noise') return { Icon: Volume2, says: 'It’s loud here. They need to come closer.', acts: [['Tell them', talk.closer], ['It’s fine', talk.fine]] }
-    if (hard === 'foreign') return { Icon: Languages, says: 'Is this another language?', acts: [['Which one', open], ['No', talk.fine]] }
-    if (signs?.phase === 'words') return { Icon: Hand, says: `${signs.fault?.says ?? ''} Their words still come at once.`, ...(signs.fault?.again && { acts: [['Try again', talk.tryAgain]] }) }
-    if (behind) return { Icon: Clock, says: `Signing is about ${about(behind)} seconds behind.`, acts: [['Skip to now', talk.skip]] }
-    if (signs?.isLate && signs.phase !== 'done') return { Icon: Clock, says: 'Signing is a little behind right now. Their words still come at once.' }
+    const other = inTheWay(talk, now, signs, open)
+    if (other) return other
     return isForgetting ? { Icon: EraserIcon, says: 'Nothing from this talk is kept.' } : undefined
   }
 }
-const never = () => () => {}
 
 function TheyType({ talk }: { talk: Talking }) {
   const [words, setWords] = useState('')

@@ -20,7 +20,7 @@ export function Lid({ top, setTop, isAway, children }: { top: Top; setTop: (top:
   useLayoutEffect(() => document.documentElement.style.setProperty('--aside', `${top.aside ?? 0}px`), [top.aside])
   const rest = top.width || NARROWEST
   return (
-    <aside className="lid" aria-label="Kakite" data-away={isAway ? '' : undefined} onPointerDown={(down) => push(down, setTop)} style={{ '--top': `${Math.max(top.height, FREE)}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? top.height : size.height } as CSSProperties}>
+    <aside className="lid" aria-label="Kakite" data-away={isAway ? '' : undefined} onPointerDown={(down) => push(down, setTop)} style={{ '--top': `${Math.max(top.height, FREE)}px`, '--housing': `${top.width}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? top.height : size.height } as CSSProperties}>
       <div className="lid-clip"><div className="lid-in" ref={inside}>{children}</div></div>
     </aside>
   )

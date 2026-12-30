@@ -62,7 +62,7 @@ export function MaySeePart() {
 /** Each app has its own page for it, so here's only the way there. */
 const InYourApps = () => <Setting name="What’s in the apps you connected" why="Only when you ask me for something there"><Go className="btn plain" to={['apps']}>Open Apps</Go></Setting>
 
-const One = ({ id = '', name, icon, Icon = id === name ? Globe : undefined, press, says }: { id?: string; name: string; icon?: string; Icon?: LucideIcon | undefined; press: () => void; says: string }) => (
+export const One = ({ id = '', name, icon, Icon = id === name ? Globe : undefined, press, says }: { id?: string; name: string; icon?: string; Icon?: LucideIcon | undefined; press: () => void; says: string }) => (
   <li className="item">
     <span className="mark" aria-hidden>{icon ? <img src={icon} alt="" width={34} height={34} /> : Icon ? <Icon size={21} /> : name.slice(0, 1)}</span>
     <span><b>{name}</b></span>

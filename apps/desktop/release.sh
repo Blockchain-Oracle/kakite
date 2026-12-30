@@ -24,6 +24,8 @@ fi
 if $ASK_APPLE; then asc notarization list > /dev/null 2>&1 || { echo "Apple can’t look at it: the App Store tool on this Mac isn’t signed in. See: asc auth status"; exit 1; }; fi
 
 native/build.sh
+native/microphone/build.sh
+native/helper/build.sh
 node ../../scripts/hands.mjs
 KAKITE_ADDRESS=$address npx electron-vite build
 rm -rf dist/release

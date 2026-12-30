@@ -10,22 +10,25 @@ import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLe
 import { Trace } from '../parts/trace.tsx'
 import { FirstTime, NoCamera, Says, Shown, UsedUp } from './signing.tsx'
 
-export function TalkCamera({ talk, type }: { talk: Talk; type: () => void }) {
+/** What stands beside the picture: while they sign, and while they don't. */
+type SaysThere = { signing: ReactNode; waiting: ReactNode }
+export function TalkCamera({ talk, type, says }: { talk: Talk; type: () => void; says?: SaysThere }) {
   const { yes } = useCamera(), left = useLeft(), [isOff, setIsOff] = useState(false), off = () => setIsOff(true), types = () => { off(); type() }
   useEffect(() => { void getHandFinder() }, [])
   if (isOff) return <p className="orelse off"><button type="button" onClick={() => setIsOff(false)}>Turn the camera on</button> to sign to them</p>
   if (!yes) return <FirstTime type={types} close={off} />
   if (isUsedUp(left)) return <UsedUp until={left?.until} type={types} close={off} />
-  return <Watches talk={talk} type={types} off={off} />
+  return <Watches talk={talk} type={types} off={off} says={says} />
 }
 
-function Watches({ talk, type, off }: { talk: Talk; type: () => void; off: () => void }) {
+const USUAL: SaysThere = { signing: 'Watching you sign', waiting: 'Just sign' }
+function Watches({ talk, type, off, says = USUAL }: { talk: Talk; type: () => void; off: () => void; says?: SaysThere | undefined }) {
   const client = useQueryClient()
   const [hands] = useState(() => { const { id, hand } = cameraNow(); return newHands({ talk, server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, readFilm: (clip) => readFilm(client, clip, { careful: false }) }) })
   useEffect(() => { hands.begin(); return () => { hands.close(); void lookAtLeft(client) } }, [client, hands])
   const { turn, isReading, missed } = useSyncExternalStore(hands.listen, () => hands.now), { phase, picture, help, blind, signing } = turn
   if (phase === 'failed') return <NoCamera now={turn} again={hands.begin} type={type} close={off} />
-  let usual: ReactNode = signing ? 'Watching you sign' : 'Just sign'
+  let usual = signing ? says.signing : says.waiting
   if (missed && !signing) usual = missed === 'nothing' ? <>I couldn’t read that<small>Sign it once more, or type it</small></> : <>{missed.says}<small>Sign it once more, or type it</small></>
   const reads = isReading && !signing
   return (

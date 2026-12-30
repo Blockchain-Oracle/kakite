@@ -12,15 +12,16 @@ export const shorten = async (client: QueryClient, asked: ToShorten) => ask<Shor
 export type Size = 'small' | 'middle' | 'big'
 export type Side = 'left' | 'right'
 /** From the right and the bottom, in points, when they were dragged. Without it they stand on their side. */
-export type Stands = { size: Size; side?: Side; right?: number; bottom?: number }
+type At = { right: number; bottom: number }
+export type Stands = { size: Size; side?: Side; /** Somewhere else while they're in a call: faces and slides are there. */ inCall?: At } & Partial<At>
 const NAME = 'kakite-signer', USUAL: Stands = { size: 'middle' }
 let now: Stands | undefined
 const hearing = new Set<() => void>()
 function saved(): Stands { try { return { ...USUAL, ...JSON.parse(localStorage.getItem(NAME) ?? '{}') } } catch { return USUAL } }
 const standsNow = () => (now ??= saved())
 export function setStands(to: Partial<Stands> | Side) {
-  const { size } = standsNow()
-  now = typeof to === 'string' ? { size, side: to } : { ...standsNow(), ...to }
+  const { size, inCall } = standsNow()
+  now = typeof to === 'string' ? { size, side: to, ...(inCall && { inCall }) } : { ...standsNow(), ...to }
   try { localStorage.setItem(NAME, JSON.stringify(now)) } catch { /* a private window: it holds until the page closes */ }
   hearing.forEach((tell) => tell())
 }

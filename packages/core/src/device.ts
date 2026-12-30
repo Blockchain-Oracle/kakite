@@ -2,6 +2,7 @@
 import type { DoesHere } from './abilities.ts'
 import type { FaultCode } from './faults.ts'
 import type { Pass } from './hand-over.ts'
+import type { MacHears } from './hearing/mac.ts'
 import type { Presses } from './pressing.ts'
 
 export type App = 'web' | 'mac' | 'windows' | 'iphone' | 'android'
@@ -44,6 +45,20 @@ export type MaySee = {
   /** Each time they press the key it may look by itself, and offer answers to a message that's there. `undefined`: nobody has asked them yet. */
   offers?: boolean
 }
+
+/** Calls in other apps on this computer. Kept on it only. */
+export type CallWays = {
+  /** It comes by itself when a call begins. `undefined`: nobody has asked them yet. */
+  signs?: boolean | undefined
+  /** `undefined`: they're asked in every call. */
+  speaks?: 'always' | 'never' | undefined
+  /** Apps it stays away from. */
+  away: { id: string; name: string }[]
+}
+/** Kakite's own microphone. `old`: a newer one came with this Kakite. `using`: what apps use that nobody told anything else. */
+export type OurMicrophone = { is: 'out' | 'in' | 'old'; using: 'ours' | (string & {}) }
+/** `cancelled`: they didn't give the password. `inCall`: a call hears through it right now. */
+export type PutIn = 'done' | 'cancelled' | 'wrong' | 'inCall'
 
 /** A file Kakite made, with all that's in it. */
 export type InHand = { id: string; name: string; kind: string; bytes: ArrayBuffer }
@@ -102,6 +117,10 @@ export type Device = {
   }
   /** Puts a picture where this computer keeps them. Elsewhere it's a download. */
   savePicture?: (picture: ArrayBuffer) => Promise<void>
+  /** Writes down what the microphone of this page hears, by itself. */
+  ear?: MacHears
+  /** Signing and speaking in a call of another app. */
+  calls?: { ways: () => Promise<CallWays>; setWays: (change: Partial<CallWays>) => Promise<CallWays>; microphone: () => Promise<OurMicrophone>; putIn: () => Promise<PutIn>; takeOut: () => Promise<PutIn> }
   /** The key was pressed while they were in here. */
   hearSign?: (sign: () => void) => () => void
   /** Where the camera is switched on for Kakite, when that isn't beside an address. */

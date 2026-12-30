@@ -17,6 +17,11 @@ files:
 asarUnpack: ['**/*.node']
 # Their browser opens Kakite again with this, after signing in there.
 protocols: { name: Kakite, schemes: [kakite] }
+# Kakite's own microphone, for calls. It's signed already, and by itself: what the app may do isn't for the Mac's sound service.
+extraFiles:
+  - { from: 'native/out/Kakite Microphone.driver', to: 'Resources/Kakite Microphone.driver' }
+  # Puts it into the Mac.
+  - { from: native/out/helper/Kakite, to: Helpers/Kakite }
 # Our own Swift part is built by itself.
 npmRebuild: false
 # Nobody can run something else inside our app, with what our app was allowed.
@@ -34,9 +39,13 @@ mac:
   hardenedRuntime: true
   entitlements: build/entitlements.plist
   entitlementsInherit: build/entitlements.plist
+  # Both are signed by us before. What the app may do, the helper mayn't: it works with their password.
+  signIgnore: ['Kakite Microphone\.driver', 'Contents/Helpers/Kakite$']
   # Apple looks at it when it's given to people, and not for a try on this computer.
   notarize: false
   extendInfo:
     # In the Dock only while its window is open.
     LSUIElement: true
     NSCameraUsageDescription: Kakite sees you sign. The camera is on only while you sign.
+    NSAudioCaptureUsageDescription: Kakite hears the people in your call, and signs what they say. It keeps no sound.
+    NSMicrophoneUsageDescription: Kakite hears whoever is in front of you, and signs what they say. It keeps no sound.

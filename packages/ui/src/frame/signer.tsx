@@ -288,18 +288,19 @@ function Links({ link: { is, to, address, fault, isRereading }, hasMore, make, g
 }
 
 /** Where they stand, and the black part under them. They can be dragged to where nothing is behind them. */
-function Stand({ says, room, isComing, isThere = false, isAlone = false, close }: { says: ReactNode; room?: React.RefObject<HTMLDivElement | null>; /** Or there already. Without them nothing makes way: what's written is all there is. */ isComing: boolean; isThere?: boolean; /** They want signs and not both. What's written waits until this is over. */ isAlone?: boolean; close: () => void }) {
-  const place = useStands(), it = useRef<HTMLElement>(null), from = useRef<{ x: number; y: number; right: number; bottom: number; isMoving: boolean }>(undefined), [moved, setMoved] = useState<{ right: number; bottom: number }>()
+export function Stand({ says, room, isComing, isThere = false, isAlone = false, isInCall = false, beside, close }: { says: ReactNode; room?: React.RefObject<HTMLDivElement | null>; /** Or there already. Without them nothing makes way: what's written is all there is. */ isComing: boolean; isThere?: boolean; /** They want signs and not both. What's written waits until this is over. */ isAlone?: boolean; /** Escape is for the call, and nothing else makes way for them. */ isInCall?: boolean; /** The free room next to the call, until they've put them somewhere themselves. */ beside?: { right: number; bottom: number } | undefined; close: () => void }) {
+  const kept = useStands(), place = isInCall ? { ...kept, right: undefined, bottom: undefined, ...(kept.inCall ?? beside) } : kept, it = useRef<HTMLElement>(null), from = useRef<{ x: number; y: number; right: number; bottom: number; isMoving: boolean }>(undefined), [moved, setMoved] = useState<{ right: number; bottom: number }>()
   const shut = useEffectEvent((press: KeyboardEvent) => { if (press.key !== 'Escape' || press.defaultPrevented) return; press.preventDefault(); close() })
-  useEffect(() => { const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed, true); return () => document.removeEventListener('keydown', pressed, true) }, [])
+  useEffect(() => { if (isInCall) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed, true); return () => document.removeEventListener('keydown', pressed, true) }, [isInCall])
   // The shape makes room for them, unless they were put somewhere else.
   const isMoved = place.right !== undefined || place.side === 'left'
   useLayoutEffect(() => {
+    if (isInCall) return
     const page = document.documentElement, look = new ResizeObserver(([seen]) => page.style.setProperty('--signer-height', `${isMoved ? 0 : (seen?.borderBoxSize[0]?.blockSize ?? 0)}px`))
     page.dataset.signer = isComing ? (isAlone ? 'alone' : '') : 'none'
     if (it.current) look.observe(it.current)
     return () => { look.disconnect(); delete page.dataset.signer; page.style.removeProperty('--signer-height') }
-  }, [isMoved, isAlone, isComing])
+  }, [isMoved, isAlone, isComing, isInCall])
 
   const down = (press: Pressed) => {
     const now = it.current?.getBoundingClientRect()
@@ -315,10 +316,10 @@ function Stand({ says, room, isComing, isThere = false, isAlone = false, close }
     began.isMoving = true
     setMoved({ right: Math.min(Math.max(0, began.right - x), innerWidth - now.offsetWidth), bottom: Math.min(Math.max(0, began.bottom - y), innerHeight - now.offsetHeight) })
   }
-  const up = () => { if (from.current?.isMoving && moved) setStands(moved); from.current = undefined; setMoved(undefined) }
+  const up = () => { if (from.current?.isMoving && moved) setStands(isInCall ? { inCall: moved } : moved); from.current = undefined; setMoved(undefined) }
   const { right, bottom } = moved ?? place
   return (
-    <section ref={it} className="signer" aria-label="The signer" data-size={place.size} data-side={right === undefined ? place.side : undefined} data-there={isThere ? '' : undefined} data-moves={moved ? '' : undefined} style={right === undefined ? undefined : { '--right': `${right}px`, '--bottom': `${bottom}px` } as React.CSSProperties} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <section ref={it} className="signer" aria-label="The signer" data-call={isInCall ? '' : undefined} data-size={place.size} data-side={right === undefined ? place.side : undefined} data-there={isThere ? '' : undefined} data-moves={moved ? '' : undefined} style={right === undefined ? undefined : { '--right': `${right}px`, '--bottom': `${bottom}px` } as React.CSSProperties} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <div className="stands" ref={room} aria-hidden />
       <div className="under">
         <button type="button" className="away" aria-label="Stop signing" onClick={close}><X size={19} aria-hidden /></button>

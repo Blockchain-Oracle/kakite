@@ -1,4 +1,5 @@
 // The talk that's going on. There's one at a time on a page. Nothing of it leaves this page: whoever sits here next sees none of it.
+import { macEar } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
 import { newTalk, type Talk, type TalkNow } from '@kakite/core/talk/talk'
 import type { QueryClient } from '@tanstack/react-query'
@@ -7,6 +8,8 @@ import { sayIt } from './answering.ts'
 import { getReady, into } from './into.ts'
 import { waysNow, whenLeft } from './me.ts'
 import { lineServer } from './signing.ts'
+import { namesNow } from './things.ts'
+import { device } from './this-device.ts'
 
 /* ---------- what this device remembers ---------- */
 
@@ -31,6 +34,16 @@ export const useTalks = () => useSyncExternalStore(hear, remembersNow, () => USU
 const NOTHING: Here = {}
 export const useTalk = () => useSyncExternalStore(hear, () => here, () => NOTHING)
 
+/** Everything a talk needs that isn't about where it happens. */
+export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'ear' | 'call'>) => newTalk({
+  server: lineServer(client),
+  ways: () => { const { signer, slower } = waysNow(client); return { signer, slower, hello: remembersNow().hello } },
+  sound: chosenVoice(client),
+  into: (words, from, to) => into(client, words, from, to),
+  ...more,
+})
+export const chosenVoice = (client: QueryClient) => (words: string) => sayIt(client, words, waysNow(client).voice ?? 'woman')
+
 /** They went to another page, and come back to the same talk. */
 let before: Pick<TalkNow, 'lines' | 'language'> | undefined, ends: (() => void) | undefined
 
@@ -38,12 +51,7 @@ export function startTalk(client: QueryClient) {
   ends?.()
   // Who's around them most likely speaks what they write in.
   const language = before?.language ?? waysNow(client).languages[0] ?? ENGLISH
-  const talk = newTalk({
-    server: lineServer(client), language, ...(before && { lines: before.lines }),
-    ways: () => { const { signer, slower } = waysNow(client); return { signer, slower, hello: remembersNow().hello } },
-    sound: (words) => sayIt(client, words, waysNow(client).voice ?? 'woman'),
-    into: (words, from, to) => into(client, words, from, to),
-  })
+  const { ear } = device(), talk = makeTalk(client, { language, ...(before && { lines: before.lines }), ...(ear && { ear: macEar(ear, () => namesNow(client)) }) })
   before = undefined
   const wake = () => talk.wake(), pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)

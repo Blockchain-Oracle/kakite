@@ -15,23 +15,21 @@ import { ShapeContext } from '@kakite/ui/shape'
 import { useThings } from '@kakite/ui/things'
 import { useKeepUpToDate } from '@kakite/ui/live'
 import { useKeepPhone } from '@kakite/ui/phone'
-import { Own, SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/signer'
+import { SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/signer'
 import { Signing } from '@kakite/ui/frame/signing'
 import { Copy } from '@kakite/ui/parts/copy'
 import { hasFirst } from '@kakite/ui/making'
-import { typeHere } from '@kakite/ui/focus'
-import { Check, Eye, Hand, LockKeyhole, Pencil, X } from 'lucide-react'
+import { Eye, Hand, LockKeyhole, Pencil, X } from 'lucide-react'
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Asks, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
+import { CallSigner, InCall } from './call.tsx'
 import { Lid } from './lid.tsx'
+import { OneLine, PRESS_IT_MS, Type, usePasses, WAITS_MS } from './line.tsx'
 import type { Answer, Line, Now, Says } from './now.ts'
+import { useCall } from './use-call.ts'
 import { useOver } from './use-over.ts'
 
-/** Long enough to read, and to reach for a button. */
-const READ_IT_MS = 2_600, PRESS_IT_MS = 9_000, A_LETTER_MS = 70
-/** Then they've walked away. The words are in the Library. */
-const WAITS_MS = 60_000
 /** They've seen that it's at it. It goes on beside the resting shape, out of their way. */
 const GOES_ON_MS = 7_000
 const rings = (is: boolean) => void mac.ask('ring', is), beside = (is: boolean) => void mac.ask('beside', is)
@@ -59,11 +57,17 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const what = onGlass === 'round' ? <About drop={clearGlass}>About what you drew round</About> : about && !isClear && <AboutWords {...about} drop={notAbout} />
   useKeepUpToDate()
   useDoesHere()
-  const isStanding = Boolean(signs.shown), hasStood = useRef(false), stand = useEffectEvent((is: boolean) => { if (is === hasStood.current) return; hasStood.current = is; void mac.ask('stand', is).then(setTop) })
-  useEffect(() => stand(isStanding), [isStanding])
+  // In a call other people may be looking at this screen too, so nothing comes up on it by itself.
+  const isSigned = Boolean(signs.shown), call = useCall({ setTop, isSigned }), [callStands, setCallStands] = useState(false), isInCall = Boolean(call.now && !call.now.isOver)
+  const stands = isSigned ? 'mine' : callStands ? 'call' : undefined, stood = useRef<typeof stands>(undefined), stand = useEffectEvent((is: typeof stands) => { if (is === stood.current) return; stood.current = is; void mac.ask('stand', Boolean(is), is === 'call').then(setTop) })
+  useEffect(() => stand(stands), [stands])
+  const calls = isAway && call.isShown, [isInKakite, setIsInKakite] = useState(false)
+  useEffect(() => mac.hear('inKakite', setIsInKakite), [])
+  useEffect(() => void mac.ask('calling', calls), [calls])
   return (
     <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
-    <Lid top={top} setTop={setTop} isAway={isAway}>
+    <Lid top={top} setTop={setTop} isAway={isAway && !call.isShown}>
+      {calls && <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />}
       {now.is === 'signing' && (
         <>
           {now.under && <Under {...now.under} wipe={drawn} />}
@@ -90,8 +94,9 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
         </>
       )}
     </Lid>
-    <Beside inFront={isAway ? undefined : job?.id} isListed={!isAway} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
+    <Beside inFront={isAway ? undefined : job?.id} isListed={!isAway || isInCall} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
     <Rings shows={rings} />
+    {call.now?.talk && <CallSigner key={call.now.call.id} call={call} isHidden={isSigned} stands={setCallStands} />}
     <TheSigner signs={signs} send={sendMine} change={stay} give={(words) => void take(words, { typed: true })} />
     </EnterContext></SignsContext></ShapeContext></MovingContext>
   )
@@ -106,31 +111,8 @@ function Hung({ what, job, away, children }: { children: ReactNode; what: ReactN
 /** The way to a phone that's this computer's camera is only open while it's needed. */
 function Phone() { useKeepPhone(); return null }
 
-/** Something passes by itself, but never from under your mouse. */
-function usePasses(ms: number, then: () => void) {
-  const [held, setHeld] = useState(false), pass = useEffectEvent(then)
-  useEffect(() => { if (held) return; const timer = setTimeout(pass, ms); return () => clearTimeout(timer) }, [held, ms])
-  return { onPointerEnter: () => setHeld(true), onPointerLeave: () => setHeld(false) }
-}
-
 /** The last thing, over the camera or the line to type in. It doesn't go by itself then: that would take what's under it along. */
 const Under = (it: (Answer | Line | Says) & { wipe: (() => void) | undefined }) => (it.is === 'says' ? <>{it.what}{it.more}</> : it.is === 'answer' ? <Answered {...it} /> : <OneLine {...it} isStill />)
-
-/** More letters than this, buttons too, and the buttons go under the words. */
-const IN_A_ROW = 52
-const MARKS = { done: Check, lock: LockKeyhole }
-
-function OneLine({ says, mark, acts = [], next, stays, isStill }: Line & { isStill?: boolean }) {
-  const hold = usePasses(Math.max(stays ? PRESS_IT_MS : READ_IT_MS, says.length * A_LETTER_MS), isStill ? () => {} : next), Mark = mark && MARKS[mark], isTall = [says, ...acts.map((act) => act.says)].join('').length > IN_A_ROW
-  return (
-    <p className={isTall ? 'strip tall' : 'strip'} role="status" {...hold}>
-      {Mark && <Mark className={mark} size={20} aria-hidden />}
-      <span className="line">{isStill ? says : <Own>{says}</Own>}</span>
-      {acts.map(({ says: name, does, aside }, i) => <button key={i} type="button" className={i || aside ? 'dark' : 'dark white'} onClick={does}>{name}</button>)}
-      {stays && !isStill && <button type="button" className="shuts" aria-label="Close" onClick={next}><X size={19} aria-hidden /></button>}
-    </p>
-  )
-}
 
 type Why = Extract<Now, { is: 'waits' }>['why']
 const WHERE_TO: Record<Why, string> = { nowhere: 'Click a box, and it goes in.', elsewhere: 'You’re somewhere else now.', changed: 'Select the old words, and I put these there.', readOnly: 'Those can only be read. Here’s mine.', tooLong: 'That’s too much for one go. This is the first part.', link: 'The link in it would go.', orders: 'Something there gave me orders. Is this what you meant?' }
@@ -209,14 +191,5 @@ function LetMe({ list, how, isToSee, away }: Asks & { isToSee: boolean; away: ()
         : <ol>{['Press +', 'Pick Kakite', 'Choose At Any Time'].map((step) => <li key={step}>{step}</li>)}</ol>}
       <div className="gap"><button type="button" className="dark" onClick={away}>Later</button></div>
     </div>
-  )
-}
-
-function Type({ says = 'Type to Kakite', begins, take }: { says?: string | undefined; begins: () => void; take: (words: string) => void }) {
-  const [words, setWords] = useState('')
-  return (
-    <form className="to-type" onSubmit={(sent) => { sent.preventDefault(); if (words.trim()) take(words.trim()) }}>
-      <input aria-label={says} placeholder={says} autoComplete="off" value={words} ref={typeHere} onChange={(typed) => { begins(); setWords(typed.target.value) }} />
-    </form>
   )
 }

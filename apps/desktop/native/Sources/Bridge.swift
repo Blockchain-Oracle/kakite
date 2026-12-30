@@ -90,6 +90,30 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "quit": return try encoder.encode(quit(asked(String.self)))
   case "beside": return try encoder.encode(beside(asked(ToBeside.self)))
   case "asBefore": return try encoder.encode(asBefore(asked(ToBefore.self)))
+  case "sounds":
+    Sounds.shared.watch(try asked(Bool.self))
+    return try encoder.encode(true)
+  case "mayHear": return try encoder.encode(mayHear())
+  case "hear":
+    Ears.shared.hear(try asked(ToHear.self))
+    return try encoder.encode(true)
+  case "feed":
+    Ears.shared.feed(try asked(Fed.self))
+    return try encoder.encode(true)
+  case "stopHearing":
+    Ears.shared.stop(try asked(Ear.self))
+    return try encoder.encode(true)
+  case "say":
+    let wanted = try asked(ToSay.self)
+    onMain { Speaks.shared.say(wanted) }
+    return try encoder.encode(true)
+  case "stopSaying":
+    onMain { Speaks.shared.stop() }
+    return try encoder.encode(true)
+  case "canSay": return try encoder.encode(Speaks.voice(for: asked(String.self)) != nil)
+  case "microphone": return try encoder.encode(ourMicrophone())
+  case "makeUsual": return try encoder.encode(makeUsual(asked(String.self)))
+  case "windowsOf": return try encoder.encode(windowsOf(app: asked(String.self)))
   case "housings": return try encoder.encode(onMain { housings() })
   case "keepInBackground":
     let view = try asked(UInt.self)
@@ -120,6 +144,14 @@ enum News: Encodable {
   case scroll
   /// They took the mouse or the keyboard themselves.
   case hands
+  /// Another app began to hear or to play something, or stopped.
+  case sounds(apps: [SoundApp])
+  /// What was said, as far as it's known. `others`: what it could have been too.
+  case heard(ear: Ear, words: String, isFinal: Bool, pieces: [Piece], others: [String])
+  case ear(ear: Ear, is: EarIs, part: Double?)
+  case loud(ear: Ear, decibels: Float)
+  /// What Kakite says in a call.
+  case voice(id: String, is: VoiceIs, seconds: Double)
 }
 
 private nonisolated(unsafe) var teller: (@convention(c) (UnsafePointer<CChar>) -> Void)?

@@ -85,7 +85,9 @@ body { user-select: none; }
 .signs:has([data-now='reading'], [data-now='waiting']) { width: max-content; min-height: 66px; }
 .signs .you-here:is([data-now='reading'], [data-now='waiting']) { left: 10px; top: 2px; width: 72px; height: 54px; translate: 0 0; border-radius: 15px; }
 .signs :is([data-now='reading'], [data-now='waiting']) ~ .watch { justify-content: start; min-height: 66px; padding: 0 60px 8px 96px; white-space: nowrap; }
-.signs :is([data-now='reading'], [data-now='waiting']) ~ .watch .say { overflow: hidden; text-overflow: ellipsis; color: var(--on-black); }
+/* With the picture and the buttons, still inside the widest the shape gets. */
+.signs :is([data-now='reading'], [data-now='waiting']) ~ .watch .say { max-width: 370px; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--on-black); }
+.signs .say small { white-space: normal; text-wrap: pretty; }
 .signs [data-now='waiting'] ~ .watch { padding-right: 146px; }
 .signs :is([data-now='reading'], [data-now='waiting']) ~ .over { top: 9px; width: 40px; height: 40px; background: none; color: var(--dim); }
 .signs :is([data-now='reading'], [data-now='waiting']) ~ .over:hover { background: var(--key); color: var(--on-black); }
@@ -114,3 +116,33 @@ body { user-select: none; }
 @media (max-width: 760px) { .signer { visibility: hidden; } }
 /* They want signs and not both, so what's written waits until this is over. */
 [data-signer='alone'] .lid .card:has(> .answer):not(:has([data-asks])) { display: none; }
+
+/* A call: how loud they are, and that it's being signed, on both sides of the camera, so it takes nothing away from the call's own window. */
+.call-rest { display: grid; grid-template-columns: 1fr var(--housing) 1fr; align-items: center; height: max(34px, var(--top)); margin-top: calc(-1 * var(--top)); padding: 0 6px 0 16px; font-size: 16px; font-weight: 540; line-height: 1; white-space: nowrap; }
+.call-rest > :last-child { display: flex; align-items: center; justify-content: end; gap: 6px; }
+.call-rest .over { position: static; width: 32px; height: 30px; border-radius: 10px; background: none; color: var(--quiet); }
+.call-rest .over:hover, .signs .over:hover { background: var(--key); color: var(--on-black); }
+.lid .talk-loud { height: 20px; gap: 3px; color: var(--lit); }
+.lid .talk-loud i { width: 4px; }
+/* The camera is off: one line, with the dots behind it. */
+.signs:has(> .orelse.off) { display: flex; align-items: center; width: max-content; padding: 0 10px 6px 20px; }
+.signs > .orelse.off { padding: 0 10px 0 0; white-space: nowrap; }
+.signs > .orelse.off ~ .over { position: static; width: 40px; height: 40px; background: none; color: var(--dim); }
+.call-waits { display: flex; align-items: center; gap: 11px; }
+.over[data-news]::after { content: ''; position: absolute; width: 9px; height: 9px; margin: -18px 0 0 18px; border-radius: 50%; background: var(--lit); }
+.strip small { display: block; padding-top: 3px; font-size: 16px; font-weight: 440; color: var(--quiet); }
+.strip.tall + .call-rest { margin-top: 0; padding-bottom: 6px; }
+/* what can be changed about this call */
+.call-more { position: relative; width: 430px; padding-top: 4px; }
+.call-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 10px 0 20px; font-size: 18px; }
+.call-head b { font-weight: 600; }
+.call-more .to-type { padding-top: 0; }
+
+/* beside the call: small, because the faces and the slides are what they're there for */
+.signer[data-call] { --wide: 290px; }
+.signer[data-call][data-size='small'] { --wide: 230px; }
+.signer[data-call][data-size='big'] { --wide: 420px; }
+.call-says { display: grid; gap: 8px; }
+.under .call-says p { font-size: 18px; line-height: 1.35; }
+.call-says strong { font-weight: 660; }
+.call-says p + p { color: var(--quiet); }

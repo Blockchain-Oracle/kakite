@@ -5,6 +5,8 @@ import { NAMES } from './language-names.ts'
 /** What it reads your signing into first. Every other language is made from it, and it stays beside it. */
 export const ENGLISH = 'en'
 export const MOST_LANGUAGES = 6
+/** Only the order of a list: these stand at its top. All the others are under them, and found by typing. */
+export const SPOKEN_MOST = ['en', 'es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru', 'de', 'ja', 'sw', 'yo', 'ig', 'ha']
 /** Somebody who reads it has looked at what Kakite writes in it. All the others say that nobody has yet. */
 const CHECKED = [ENGLISH]
 export const isChecked = (language: string) => CHECKED.includes(baseOf(language))

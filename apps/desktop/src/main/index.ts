@@ -1,6 +1,8 @@
 // The Mac app. It waits for your key, and does nothing until then.
+import type { MacHeard } from '@kakite/core/hearing/mac'
 import { app, ipcMain, shell, ShareMenu } from 'electron'
 import type { Asked, Where } from '../contract.ts'
+import { besideCall, callNow, forgetCalls, heardSounds, hearCall, isHoldingMicrophone, letGoOfCalls, openHearingSwitch, ourMicrophone, putMicrophoneIn, setCallWays, stopHearingCall, takeMicrophoneOut, useMicrophone, watchCalls } from './calls.ts'
 import { doHere, ITS_NAME } from './does.ts'
 import { fileBecame, fileIsTheirs, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
@@ -8,7 +10,7 @@ import { keep, kept } from './kept.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawing, showDrawing, signedAt, stopLooking, typesNow, wipe } from './look.ts'
 import { addNever, never, setSees } from './never.ts'
-import { copyWords, forgetAll, forgetSelected, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, whereTheyAre } from './mac.ts'
+import { canSay, copyWords, feed, forgetAll, forgetSelected, hear, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, say, stopHearing, stopSaying, whereTheyAre, type WhichEar } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
 import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, stand, tellOver } from './over.ts'
@@ -29,8 +31,8 @@ const OPENS_MS = 900
 
 nameScheme()
 
-let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false, isBeside = false, isStanding = false
-const isSeen = () => now !== 'away' || isBeside || isStanding
+let now: 'away' | 'there' | 'signing' = 'away', downAt = 0, isOnKakite = false, isWindowBusy = false, isBeside = false, isStanding = false, isCalling = false, holdsForSigner = false
+const isSeen = () => now !== 'away' || isBeside || isStanding || isCalling
 /** Every press is another question, maybe in another app. What was asked before it may not look there. */
 let asks = 0
 
@@ -70,7 +72,7 @@ async function clicked() {
 const mayRead = () => (kept().types ? never() : null)
 /** A drawing can stay when Kakite has gone up again, and somebody can still be signing. As long as they're there, Escape takes them away, and what's under a drawing is remembered. */
 function settle() {
-  holdEscape(now !== 'away' || isDrawn() || isStanding)
+  holdEscape(now !== 'away' || isDrawn() || holdsForSigner)
   if (now === 'away' && !isDrawn()) void forgetSelected()
 }
 const gone = () => { tellOver('wiped', null); settle() }
@@ -93,12 +95,29 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
     return 'out'
   },
   share: (words) => new Promise((closed) => { const window = kakiteWindow(); new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() }) }),
-  async forget() { await forgetAll() },
+  async forget() { forgetCalls(); await forgetAll() },
   async copy(words) { await copyWords(words) },
   async waitForClick(on) { await hearClicks(on) },
   now(is) { now = is; if (is === 'signing') isHere(); setShown(isSeen()); if (is === 'away') stopLooking(); settle() },
   beside(is) { isBeside = is; setShown(isSeen()) },
-  stand(is) { isStanding = is; const top = stand(is); setShown(isSeen()); settle(); return top },
+  stand(is, inCall) { isStanding = is; holdsForSigner = is && !inCall; const top = stand(is); setShown(isSeen()); settle(); return top },
+  calling(is) { isCalling = is; setShown(isSeen()) },
+  hearCall: (language) => { void hearCall(language, (news) => tellOver('heard', news)) },
+  async hearPage(language) { await hear({ ear: 'page', language }) },
+  async feed(rate, sound) { await feed(rate, sound) },
+  besideCall: () => besideCall(itsDisplay().workArea),
+  // Only their own: the window doesn't stop what the shape listens to.
+  stopHearing: () => {},
+  async say(what) { await say(what) },
+  async stopSaying() { await stopSaying() },
+  canSay,
+  callWays: () => kept().calls,
+  setCallWays,
+  microphone: ourMicrophone,
+  putMicrophoneIn,
+  takeMicrophoneOut,
+  useMicrophone,
+  openHearingSwitch,
   ring,
   here,
   look: (how) => { const its = asks; return look(how, () => now !== 'away' && asks === its) },
@@ -159,19 +178,28 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   knowsWhatsNew,
 }
 
+/** The call is told to the shape, and what our own page hears to the window. */
+const toItsPage = (from: WhichEar, news: MacHeard) => (from === 'app' ? tellOver('heard', news) : tell(kakiteWindow(), 'pageHeard', news))
+
 function listen() {
   ipcMain.handle('ask', (from, name: keyof Asked, ...with_: unknown[]) => {
     if (!isOurs(from.senderFrame?.url ?? '') || !Object.hasOwn(answers, name)) throw new Error('not for you')
+    if (name === 'stopHearing') return from.sender === kakiteWindow()?.webContents ? stopHearing('page') : stopHearingCall()
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => { if (isOurs(senderFrame?.url ?? '')) dragOurselves(sender) })
-  hearMac(({ key, learned, also, click, scroll, hands }) => {
+  hearMac(({ key, learned, also, click, scroll, hands, sounds, heard, ear, loud, voice }) => {
     if (key) pressed(key.name as KeyName, key.isDown)
     if (learned) tell(kakiteWindow(), 'pressed', learned.key)
     if (also) alsoOpened(also.app)
     if (click) void clicked()
     // Kakite's own shape is theirs to touch: "Stop" is on it.
     if (hands && !isOnKakite) takeOver()
+    if (sounds) heardSounds(sounds.apps)
+    if (voice) tellOver('voiced', voice)
+    if (heard) toItsPage(heard.ear, { heard })
+    if (ear) toItsPage(ear.ear, { ear })
+    if (loud) toItsPage(loud.ear, { loud })
     // A long answer of ours can be scrolled too.
     if (scroll) void (isOnKakite ? hearScrolls(true) : wipe())
   })
@@ -185,16 +213,24 @@ else {
   app.on('activate', () => openWindow())
   // Closing the window isn't leaving. The key still works.
   app.on('window-all-closed', () => {})
+  // Before they sign anything in there. The camera of a call would read it too, and say it to everybody.
+  app.on('browser-window-focus', (_, window) => { if (window === kakiteWindow()) tellOver('inKakite', true) })
+  app.on('browser-window-blur', (_, window) => { if (window === kakiteWindow()) tellOver('inKakite', false) })
+  // Their own microphone comes back first. Asked to close a second time, it stays half open when a signal began it, so then it just ends.
+  app.on('before-quit', (quits) => { if (!isHoldingMicrophone()) return; quits.preventDefault(); void letGoOfCalls().finally(() => app.exit()) })
   void app.whenReady().then(async () => {
     if (await movesIn()) return
-    const { opensQuietly } = hasStarted(), menu = { sign: () => void start('start'), again: () => void start('again') }
+    const { opensQuietly } = hasStarted(), menu: Parameters<typeof showMenu>[0] = { sign: () => void start('start'), again: () => void start('again') }, drawMenu = () => { if (!quiet) showMenu(menu) }
     // Before everything else: if something further down breaks, the next version can still put it right.
-    keepNew({ isBusy: () => now !== 'away' || (isWindowBusy && Boolean(kakiteWindow())), isThere: () => isDrawn() || Boolean(kakiteWindow()) }, (version) => { tell(kakiteWindow(), 'newKakite', version); if (!quiet) showMenu(menu, () => startAgain()) })
+    keepNew({ isBusy: () => now !== 'away' || callNow() !== null || (isWindowBusy && Boolean(kakiteWindow())), isThere: () => isDrawn() || Boolean(kakiteWindow()) }, (version) => { tell(kakiteWindow(), 'newKakite', version); menu.startAgain = () => startAgain(); drawMenu() })
     makeAppMenu()
     openPages()
     listen()
     await makeOver()
-    if (!quiet) { showMenu(menu); await startKeys() }
+    drawMenu()
+    if (!quiet) await startKeys()
+    // Kakite may be open in the middle of something else. Then the shape stays where it is.
+    await watchCalls(async (call) => { menu.call = call ? { name: call.name, sign: () => tellOver('signCall', null) } : undefined; drawMenu(); tellOver('call', { call, ways: kept().calls, ...(call && !isSeen() && { top: await comeDown() }) }) }).catch((error) => { console.error('can’t notice calls:', error) })
     if (!opensQuietly) openWindow()
   })
 }

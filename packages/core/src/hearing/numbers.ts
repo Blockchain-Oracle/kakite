@@ -31,3 +31,22 @@ export const LONG = {
 export const DRAFTS_KEPT = 40
 /** Another number stood there in this many drafts, so it isn't sure. */
 export const WAVERS = { drafts: 2, near: 3 } as const
+
+/** The Mac's own hearing. Measured on 30 December 2026, macOS 27.2: context/plan/24-a-call-youre-in.md. */
+export const MAC = {
+  /** How sure it has to be of a word that sounds like a name they gave. "Lucky" was 0.99 when somebody said it, and 0.73 when it was Lekki. */
+  sureOfWord: 0.78,
+  /** How much of a name's sound can be another one: one letter in five. */
+  nameOff: 0.21,
+  /** When the hard sounds of it are the same, and there are only two of them: "lucky" and Lekki. */
+  shortNameOff: 0.34,
+  /** Under this it's asked what else it could have been. */
+  sureOfNumber: 0.85,
+  /** No mark came, and nobody goes on. */
+  endsAfterMs: 1_500,
+  /** From this loud on it's somebody's voice, in decibels under full. Between two words it stays one. */
+  voiceFrom: -50,
+  quietAfterMs: 800,
+  againAfterMs: 2_000,
+  feedMs: 100,
+} as const

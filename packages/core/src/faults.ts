@@ -52,6 +52,8 @@ export const FAULTS = {
   'cant-hear': { status: 0, says: 'I can’t hear them in here. In Chrome, Safari or Edge I can.', again: false },
   'cant-hear-that': { status: 0, says: 'I can’t hear this language here.', again: false },
   'hears-nothing': { status: 0, says: 'I can’t hear them right now. I keep trying.', again: true },
+  'mac-too-old': { status: 0, says: 'I can only hear on macOS 26 or newer.', again: false },
+  'may-not-hear': { status: 0, says: 'The Mac doesn’t let me hear its sound yet.', again: true },
   'cant-turn': { status: 502, says: 'I can’t put that into another language right now.', again: true, of: 'openai' },
   'phone-away': { status: 0, says: 'I can’t find your phone. Open Kakite on it, and press “Be the camera”.', again: true },
   'cant-film': { status: 0, says: 'This browser can’t film you for me. Another one can. Typing works here.', again: false },

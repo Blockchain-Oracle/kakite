@@ -14,6 +14,7 @@ import { Names } from './names.tsx'
 import { NotYet } from './not-yet.tsx'
 import { PhoneCamera } from './phone-camera.tsx'
 import { SignerPart } from './signer.tsx'
+import { SoundsPart } from './sounds.tsx'
 import { Writing } from './writing.tsx'
 import { YourKey } from './your-key.tsx'
 
@@ -33,7 +34,7 @@ const GROUPS: [string, Part[]][] = [
     { id: 'camera', name: 'Your camera', Icon: Video, page: <CameraPart /> },
     { id: 'key', name: 'Your key', Icon: Keyboard, page: <YourKey />, isHere: () => Boolean(device().key) },
     { id: 'writing', name: 'How I write', Icon: Pencil, page: <Writing /> },
-    later('sounds', 'Sounds and calls', Ear),
+    { id: 'sounds', name: 'Sounds and calls', Icon: Ear, page: <SoundsPart /> },
     { id: 'languages', name: 'Languages', Icon: Languages, page: <LanguagesPart /> },
     { id: 'look', name: 'How it looks', Icon: SunMoon, page: <Looks /> },
     later('alerts', 'Alerts', Bell),

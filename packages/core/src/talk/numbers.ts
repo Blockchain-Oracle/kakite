@@ -23,6 +23,8 @@ export const TALK = {
   waitsForThemMs: 2_000,
   /** A sentence signed nearly the same again so soon is one that was put right. */
   meantWithinMs: 20_000,
+  /** What waited longer than this for somebody to hear it may not fit any more. So it isn't just said. */
+  stillFitsMs: 20_000,
 } as const
 
 export const VOICE = {
