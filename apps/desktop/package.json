@@ -9,7 +9,7 @@
   "main": "out/main/index.js",
   "scripts": {
     "native": "native/build.sh && native/microphone/build.sh && native/helper/build.sh",
-    "pages": "node ../../scripts/big-files.mjs && electron-vite build",
+    "pages": "node ../../scripts/big-files.mjs && node ../../scripts/licences.mjs && electron-vite build",
     "types": "tsc --noEmit",
     "app": "pnpm native && pnpm pages && electron-builder --mac --dir --publish never",
     "release": "./release.sh"

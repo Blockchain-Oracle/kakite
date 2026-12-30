@@ -1,4 +1,4 @@
-import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUser, Copy, Download, Ear, Eye, Keyboard, Languages, Pencil, SunMoon, Type, User, Users, Video, Zap, type LucideIcon } from 'lucide-react'
+import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUser, Copy, Download, Ear, Eye, HeartHandshake, Keyboard, Languages, Pencil, SunMoon, Type, User, Users, Video, Zap, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { GET_IT } from '@kakite/core/mac-app'
 import { device } from '../data/this-device.ts'
@@ -8,6 +8,7 @@ import { Account } from './account.tsx'
 import { CameraPart } from './camera.tsx'
 import { LanguagesPart } from './languages.tsx'
 import { Looks } from './looks.tsx'
+import { MadeWith } from './made-with.tsx'
 import { MaySeePart } from './may-see.tsx'
 import { SavedTexts, Tricks } from './named.tsx'
 import { Names } from './names.tsx'
@@ -42,6 +43,9 @@ const GROUPS: [string, Part[]][] = [
   ['Private', [
     { id: 'sees', name: 'What I may see', Icon: Eye, page: <MaySeePart /> },
     { id: 'account', name: 'Account', Icon: CircleUser, page: <Account /> },
+  ]],
+  ['About Kakite', [
+    { id: 'made-with', name: 'Made with', Icon: HeartHandshake, page: <MadeWith /> },
   ]],
 ]
 const PARTS = GROUPS.flatMap(([, parts]) => parts)
