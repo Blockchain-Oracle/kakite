@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { becameOf, failedIn, placesIn, sourcesIn, undoTargets, type Step } from '../src/jobs.ts'
+import { becameOf, failedIn, originOf, placesIn, saysFrom, sourcesIn, undoTargets, type Step } from '../src/jobs.ts'
 
 const step = (says: string, stands: Step['stands'], more: Partial<Step> = {}): Step => ({ id: `${says} ${stands}`, says, stands, ...more })
 
@@ -47,4 +47,16 @@ test('an unqualified Undo can only refer to changes in the newest question', () 
   assert.deepEqual(undoTargets({ steps: [one, step('Calendar', 'done', { looks: true })], since: 1 }), [])
   assert.deepEqual(undoTargets({ steps: [one, two], since: 1 }), [two])
   assert.deepEqual(undoTargets({ steps: [one, two] }), [one, two])
+})
+
+test('signed sources and identical choices keep account labels distinct', () => {
+  const work = { says: 'Inbox', app: 'Gmail', account: 'Work', logo: 'gmail' }
+  const home = { ...work, account: 'Home' }, looked = [work, home]
+  const from = { links: [], looked }
+  assert.deepEqual(placesIn(from), ['your Gmail (Work)', 'your Gmail (Home)'])
+  assert.equal(saysFrom(from), 'I looked at your Gmail (Work) and your Gmail (Home).')
+  const row = { what: 'Dinner', ...home }
+  assert.equal(originOf(row, looked), home)
+  assert.equal(originOf(row, [work]), undefined)
+  assert.equal(originOf({ what: 'Dinner', app: 'Gmail' }, looked), undefined)
 })

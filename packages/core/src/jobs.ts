@@ -220,18 +220,22 @@ export const soundsLikeAFact = (says: string) => /\d/.test(says) || /(?<=[\p{L}\
 export const isQuestion = (asked: string) => { const one = bare(asked); return (/\?\s*$/.test(asked) || /^(?:(?:and|but|so|ok|okay|please|hey|hi) )*(?:what|whats|who|whos|whose|which|when|where|wheres|why|how|is|are|was|were|am|do|does|did|can|could|should|will|would|has|have|tell me)\b/.test(one)) && !/^(?:(?:hey|hi|hello) )*(?:how are you|how is it going|hows it going|whats up|who are you|can you help(?: me)?)\b/.test(one) }
 /** One source list for the spoken, signed and visual answers. A page or
  * a sentence containing an app name never becomes an app reference. */
-type SourceName = { words: string; app?: string; logo?: string }
+type SourceName = { words: string; app?: string; logo?: string; account?: string }
 export function sourcesIn({ links, looked }: From): SourceName[] {
   const sources = new Map<string, SourceName>()
   for (const { says } of links) sources.set(says, { words: says })
-  for (const { says, app, logo } of looked) {
-    const label = app ? `your ${app}` : says.replace(/^\p{Lu}(?!\p{Lu})/u, first => first.toLowerCase())
+  for (const { says, app, logo, account } of looked) {
+    const label = app ? `your ${app}${account ? ' (' + account + ')' : ''}` : says.replace(/^\p{Lu}(?!\p{Lu})/u, first => first.toLowerCase())
     const prior = sources.get(label)
-    if (prior && prior.logo !== logo) sources.set(label, { words: label })
-    else if (!prior) sources.set(label, { words: label, ...(app && { app }), ...(app && logo && { logo }) })
+    if (prior && (prior.logo !== logo || prior.app !== app || prior.account !== account)) sources.set(label, { words: label })
+    else if (!prior) sources.set(label, { words: label, ...(app && { app }), ...(app && logo && { logo }), ...(app && account && { account }) })
   }
   return [...sources.values()]
 }
+/** A saved row is only attributed to a source in its own answer. */
+export const originOf = (row: Choice, sources: Looked[] | undefined) =>
+  row.app ? sources?.find(item => item.logo === row.logo && item.account === row.account &&
+    item.app?.toLowerCase() === row.app?.toLowerCase()) : undefined
 export const placesIn = (from: From) => sourcesIn(from).map(source => source.words)
 const together = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : (all[0] ?? ''))
 /** To be signed, and read. */
