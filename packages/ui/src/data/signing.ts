@@ -59,7 +59,7 @@ async function sendUp(as: string, id: string, film: Blob, gone?: AbortSignal) {
   return all
 }
 /** Until its words are there. */
-async function wordsOf(as: string, what: 'readings' | 'hearings', wanted: ReadingWanted | HearingWanted, until: number, gone?: AbortSignal) {
+async function readingOf(as: string, what: 'readings' | 'hearings', wanted: ReadingWanted | HearingWanted, until: number, gone?: AbortSignal) {
   gone?.throwIfAborted()
   const cancel = gone ? { gone } : {}
   await ask(`${ADDRESS}/${what}`, { method: 'POST', as, ...cancel, body: wanted, within: START_READING_WITHIN_MS })
@@ -67,7 +67,7 @@ async function wordsOf(as: string, what: 'readings' | 'hearings', wanted: Readin
     await pause(LOOK_AT_READING_EVERY_MS)
     gone?.throwIfAborted()
     const reading = await several(PIECE_TRIES, () => ask<Reading>(`${ADDRESS}/${what}/${wanted.id}`, { as, ...cancel }), gone)
-    if (reading.now === 'read') return reading.words
+    if (reading.now === 'read') return reading
     if (reading.now === 'unreadable') throw new Fault('film-unreadable')
   }
   throw new Fault('sign-speak-down')
@@ -75,13 +75,19 @@ async function wordsOf(as: string, what: 'readings' | 'hearings', wanted: Readin
 
 /** Has a film read, and waits for its words. Asked again under the same name, it goes on with the same reading. */
 export async function readFilm(client: QueryClient, clip: Clip, { careful, gone }: { careful: boolean; gone?: AbortSignal }) {
+  return (await readClip(client, clip, { careful, gone })).words
+}
+
+/** Keep the exact cut alongside its phrase times for the signer to review locally. */
+export async function readClip(client: QueryClient, clip: Clip, { careful, gone }: { careful: boolean; gone?: AbortSignal | undefined }) {
   gone?.throwIfAborted()
   const as = await myself(client)
   gone?.throwIfAborted()
   const { id, film, seconds } = await cutOut(clip)
   gone?.throwIfAborted()
   const until = Date.now() + FILM_READ_WITHIN_MS
-  return wordsOf(as, 'readings', { id, film: id, pieces: await sendUp(as, id, film, gone), type: film.type === 'video/webm' ? 'video/webm' : 'video/mp4', seconds, careful }, until, gone)
+  const reading = await readingOf(as, 'readings', { id, film: id, pieces: await sendUp(as, id, film, gone), type: film.type === 'video/webm' ? 'video/webm' : 'video/mp4', seconds, careful }, until, gone)
+  return { ...reading, film, seconds }
 }
 /** What's said in a voice message or a video, on a device that can't hear it by itself. Nothing: they don't want it any more. `id` is its name: asked for again with the same one, it's paid for once. */
 export async function hearFile(client: QueryClient, id: string, { seconds, cut }: OnlySound, gone: AbortSignal) {
@@ -90,7 +96,7 @@ export async function hearFile(client: QueryClient, id: string, { seconds, cut }
   try {
     if (gone.aborted) return undefined
     const pieces = await sendUp(as, id, sound, gone)
-    return gone.aborted ? undefined : await wordsOf(as, 'hearings', { id, film: id, pieces, type, seconds }, until, gone)
+    return gone.aborted ? undefined : (await readingOf(as, 'hearings', { id, film: id, pieces, type, seconds }, until, gone)).words
   } catch (error) { if (gone.aborted) return undefined; throw error } finally {
     // What was sent up is thrown away, and what was begun is ended.
     if (gone.aborted) void ask(`${ADDRESS}/films/${id}`, { method: 'DELETE', as, last: true }).catch(() => {})

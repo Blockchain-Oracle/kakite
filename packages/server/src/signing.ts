@@ -191,7 +191,7 @@ export async function readingNow(who: Somebody, id: string): Promise<Reading> {
   if (!row || row.live) throw new Fault('not-yours')
   if (!row.theirs) return { now: 'reading' }
   const its = await settled(who.id, id, row.theirs)
-  return its.now === 'read' ? { now: 'read', words: its.words } : { now: its.now }
+  return its.now === 'read' ? { now: 'read', words: its.words, ...(its.segments && { segments: its.segments }) } : { now: its.now }
 }
 /** How far it is. When it's over, only what was really used stays counted. */
 async function settled(person: string, id: string, theirs: string) {

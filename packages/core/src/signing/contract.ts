@@ -46,9 +46,12 @@ export type SoundType = z.infer<typeof SoundType>
 /** What's said in a voice message or a video, for a device that can't hear it by itself. The picture stays there. */
 export const HearingWanted = z.strictObject({ id: z.uuid(), film: z.uuid(), pieces: z.number().int().min(1).max(MOST_PIECES), type: SoundType, seconds: Seconds.positive().max(PLAYS.longestSentS) })
 
+/** Times in seconds on the exact clip uploaded for recognition. A segment is a phrase, not a word. */
+export const Phrases = z.array(z.object({ start: z.number().nonnegative(), end: z.number().positive(), text: z.string() }).refine(({ start, end }) => end > start))
+export type Phrase = z.infer<typeof Phrases>[number]
 export const Reading = z.discriminatedUnion('now', [
   z.object({ now: z.literal('reading') }),
-  z.object({ now: z.literal('read'), words: z.string() }),
+  z.object({ now: z.literal('read'), words: z.string(), segments: Phrases.optional() }),
   z.object({ now: z.literal('unreadable') }),
 ])
 

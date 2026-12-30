@@ -1,6 +1,6 @@
 // Every call our server makes to Sign-Speak. What was signed, a hint or a secret is never written down anywhere.
 import { Fault, type FaultCode } from '@kakite/core/faults'
-import { LinePass, type SoundType } from '@kakite/core/signing/contract'
+import { LinePass, Phrases, type SoundType } from '@kakite/core/signing/contract'
 import { FILM_SLACK_S, PASS_LASTS_S, PICTURE } from '@kakite/core/signing/numbers'
 import type { Signer, Voice } from '@kakite/core/ways'
 import { z } from 'zod'
@@ -55,7 +55,7 @@ const json = (body: object): Call => ({ method: 'POST', headers: { 'content-type
 const Problem = z.object({ error: z.object({ code: z.string() }) })
 const Secret = z.object({ client_secret: z.object({ value: z.string() }), ice_servers: LinePass.shape.iceServers })
 const File = z.object({ id: z.string(), status: z.enum(['processing', 'ready', 'rejected']), duration_sec: z.number().nullish() })
-const Job = z.object({ id: z.string(), status: z.enum(['queued', 'in_progress', 'completed', 'failed', 'canceled']), text: z.string().nullish(), usage: z.object({ input_seconds: z.number() }).nullish() })
+const Job = z.object({ id: z.string(), status: z.enum(['queued', 'in_progress', 'completed', 'failed', 'canceled']), text: z.string().nullish(), segments: Phrases.optional().catch(undefined), usage: z.object({ input_seconds: z.number() }).nullish() })
 const Signed = z.object({ id: z.string(), status: Job.shape.status, output: z.object({ file_id: z.string(), url: z.url() }).nullish(), usage: Job.shape.usage })
 const Hours = z.object({ quota: z.object({ input_seconds: z.object({ limit_seconds: z.number().nullable(), used_seconds: z.number() }) }) })
 
@@ -111,8 +111,8 @@ export const hearSound = ({ key, file, hint }: Asked) => begins('/audio/transcri
 
 /** `seconds`: what it really used. */
 export const howIs = async (where: string) => {
-  const { status, text, usage } = await ask(Job, where), seconds = usage?.input_seconds ?? 0
-  if (status === 'completed') return { now: 'read' as const, words: text?.trim() ?? '', seconds }
+  const { status, text, usage, segments } = await ask(Job, where), seconds = usage?.input_seconds ?? 0
+  if (status === 'completed') return { now: 'read' as const, words: text?.trim() ?? '', seconds, ...(segments?.length && { segments }) }
   return { now: status === 'failed' || status === 'canceled' ? ('unreadable' as const) : ('reading' as const), seconds }
 }
 /** Nobody wants it any more. What it did until now stays used. */
