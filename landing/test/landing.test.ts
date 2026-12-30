@@ -79,6 +79,22 @@ test('the page, its films in pieces, and what isn’t there', async () => {
   assert.equal((await (await fetch(`${SITE}/health`)).json()).well, true)
 })
 
+test('/demo and the film it names, whole and in pieces', async () => {
+  for (const way of ['/demo', '/demo/', '/Demo']) assert.equal((await fetch(SITE + way)).status, 200, way)
+  const page = await (await fetch(`${SITE}/demo`)).text(), film = /data-film="([^"]+)"/.exec(page)![1]!
+  for (const url of [`${film}.mp4`, `${film}-small.mp4`]) {
+    const head = await fetch(SITE + url, { method: 'HEAD' }), size = Number(head.headers.get('content-length'))
+    assert.equal(head.status, 200, url); assert.equal(head.headers.get('content-type'), 'video/mp4'); assert.ok(size > 8_000_000, 'long enough to be sent from the disk')
+    const whole = Buffer.from(await (await fetch(SITE + url)).arrayBuffer()); assert.equal(whole.length, size)
+    const middle = await fetch(SITE + url, { headers: { range: `bytes=${size - 5000}-${size - 1001}` } }), end = await fetch(SITE + url, { headers: { range: 'bytes=-1000' } })
+    assert.equal(middle.status, 206); assert.equal(middle.headers.get('content-range'), `bytes ${size - 5000}-${size - 1001}/${size}`)
+    assert.ok(Buffer.concat([Buffer.from(await middle.arrayBuffer()), Buffer.from(await end.arrayBuffer())]).equals(whole.subarray(size - 5000)))
+    assert.equal((await fetch(SITE + url, { headers: { range: `bytes=${size}-` } })).status, 416)
+  }
+  const leaves = new AbortController(), half = await fetch(`${SITE}${film}.mp4`, { signal: leaves.signal }); assert.equal(half.status, 200); leaves.abort() // somebody closes the page halfway
+  assert.equal((await fetch(`${SITE}/health`)).status, 200)
+})
+
 test('one address can’t fill the list', async () => {
   const seen = new Set<number>()
   for (let i = 0; i < 45; i++) seen.add((await joining(`many${i}@example.com`)).status)

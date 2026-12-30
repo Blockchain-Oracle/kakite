@@ -18,3 +18,6 @@ CLAUDE.md
 
 # Copied from packages/core/hand-files and node_modules before every build.
 apps/*/public/hands/
+
+# The film on /demo is long. landing/ship.sh sends it along.
+landing/public/film/ada-*.mp4

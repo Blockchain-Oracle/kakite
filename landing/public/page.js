@@ -63,17 +63,14 @@ const APPS = (() => {
 $('#ask').addEventListener('click', (e) => { const b = e.target.closest('.q button'); if (!b) return; $$('.q').forEach((q) => { const on = q.contains(b); q.classList.toggle('on', on); q.querySelector('button').setAttribute('aria-expanded', on) }) })
 
 // ---------- joining ----------
-$('.thanks video').src = `/app/a/thanks1.${/Chrome|Firefox/.test(navigator.userAgent) ? 'webm' : 'mov'}` // Safari and every browser on an iPhone can only see through the second kind
+$('.thanks video').src = thanksFilm
 let promise = $('#why').textContent, joined = false
 function why(s) { join.classList.toggle('wrong', !!s); $('#why').textContent = s ?? promise; $('#mail').setAttribute('aria-invalid', !!s) }
 $('#mail').addEventListener('input', () => join.classList.contains('wrong') && why())
 join.onsubmit = async (e) => {
-  e.preventDefault(); if (joined || join.classList.contains('saves')) return; const m = $('#mail'), email = m.value.trim(), no = (s) => { join.classList.remove('saves', 'wrong'); join.offsetWidth; why(s); m.focus({ preventScroll: true }) }
-  if (!email) return no('Write your email first.'); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return no('That email isn’t finished yet.')
-  why(); join.classList.add('saves')
-  const [r] = await Promise.all([fetch('/waitlist', { method: 'POST', body: JSON.stringify({ email }), signal: AbortSignal.timeout(12000) }).catch(() => null), new Promise((ok) => setTimeout(ok, 900))])
-  if (r?.status === 400) return no('That email isn’t finished yet.'); if (r?.status === 429) return no('Too many from here at once. Try again in an hour.'); if (!r?.ok) return no('That didn’t get through. Press Join again.')
-  joined = true; if (r.status === 201 && (await r.json().catch(() => ({}))).mail) promise = 'Look in your email. The next one comes when it’s ready.'; why(); join.classList.add('thanked'); $('#end').textContent = r.status === 200 ? 'You’re already on the list.' : 'You’re on the list.'; camera(); const v = $('.thanks video'); v.currentTime = 0; if (!small.matches) return v.play().catch(() => {})
+  e.preventDefault(); if (joined || join.classList.contains('saves')) return; const m = $('#mail'); why(); if (m.value.trim()) join.classList.add('saves')
+  const r = await joinList(m.value); if (r.wrong) { join.classList.remove('saves', 'wrong'); join.offsetWidth; why(r.wrong); return m.focus({ preventScroll: true }) }
+  joined = true; promise = r.next ?? promise; why(); join.classList.add('thanked'); $('#end').textContent = r.said; camera(); const v = $('.thanks video'); v.currentTime = 0; if (!small.matches) return v.play().catch(() => {})
   m.blur(); const home = () => scrollTo(0, Math.ceil(LAST * step())); home(); setTimeout(home, 380); setTimeout(() => v.play().catch(() => {}), 620) // a phone's keyboard pushes the page up. First it goes back, then they sign
 }
 
@@ -97,3 +94,14 @@ $('footer a[href="/privacy"]').onclick = async (e) => {
   priv.showModal()
 }
 priv.onclick = (e) => { if (e.target === priv) priv.close() }
+
+// The film comes out of the laptop and fills the window. Close it and you're back where you were. Its page is /demo
+const cinema = Object.assign(document.createElement('dialog'), { id: 'film', ariaLabel: 'The film' }); body.append(cinema); let film, got
+const bring = () => got ??= fetch('/demo').then((r) => r.text()).then((t) => { cinema.append(new DOMParser().parseFromString(t, 'text/html').querySelector('.film')); film = window.film(cinema.firstChild, { leave: () => cinema.requestClose?.() ?? shut() }) }).catch(() => { got = undefined })
+const laptopScreen = () => { const r = (small.matches ? $('.mac') : $('#screen')).getBoundingClientRect(), W = innerWidth, H = innerHeight, k = Math.max(r.width / W, r.height / H), seen = r.top < H && r.width; if (!seen) return { transform: 'scale(.94)', clipPath: 'inset(0 round 24px)', opacity: 0 }
+  return { transform: `translate(${r.left + r.width / 2 - W / 2}px, ${r.top + r.height / 2 - H / 2}px) scale(${k})`, clipPath: `inset(${(H - r.height / k) / 2}px ${(W - r.width / k) / 2}px round 22px)`, opacity: 1 } }
+const grow = (back) => { const small = laptopScreen(), full = { transform: 'none', clipPath: 'inset(0 round 0px)', opacity: 1 }; return cinema.firstChild.animate(back ? [full, small] : [small, full], { duration: calm.matches ? 1 : back ? 420 : 640, easing: 'cubic-bezier(.3, .7, .1, 1)', fill: back ? 'forwards' : 'none' }) }
+async function shut() { if (!cinema.classList.contains('open')) return; cinema.classList.remove('open'); film.stop(); const a = grow(true); await a.finished; cinema.close(); a.cancel() }
+cinema.addEventListener('cancel', (e) => { if (e.target === cinema) { e.preventDefault(); shut() } })
+$$('[data-film]').forEach((b) => { b.addEventListener('pointerenter', bring); b.addEventListener('click', async (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); if (!film) await bring(); if (!film) return void (location.href = '/demo'); cinema.showModal(); cinema.classList.add('open'); film.play(); grow() }) })
+setTimeout(bring, 4000)

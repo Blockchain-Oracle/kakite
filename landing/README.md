@@ -5,6 +5,7 @@
 | | |
 |---|---|
 | `public/` | The page itself: plain HTML, CSS and JavaScript, and the films. `app/` holds the scenes on the laptop's screen. |
+| `public/demo.html`, `film.js` | [getkakite.xyz/demo](https://getkakite.xyz/demo), the film's own page. The big page opens the same one from "Watch the film". |
 | `src/main.ts` | The server: gives out the page, takes emails, lets people leave. |
 | `src/list.ts` | The list, one table in Postgres: an email, when, and if their welcome went out. |
 | `src/welcome.ts` | Sends the welcome through Resend. Somebody is saved first, so no trouble there can lose them. |
@@ -44,3 +45,5 @@ pnpm ship
 ```
 
 It checks, builds this commit on the server, switches over and waits until the new one answers. `ship.sh` says what it needs.
+
+The film itself isn't in git, because it's long. Put it in `public/film/` as `<name>.mp4` (1080p) and `<name>-small.mp4` (720p, for phones), and write the name in `demo.html` as `data-film`. A new film gets a new name, because browsers keep the old one for a day. `pnpm ship` sends both files along.

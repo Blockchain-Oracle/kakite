@@ -9,7 +9,7 @@ import { Often } from './often.ts'
 import { Welcome } from './welcome.ts'
 
 const EMAIL = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}$/, LONGEST_EMAIL = 254, LONGEST_BODY = 1000
-const LEAVE = /^\/off\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/
+const PAGE = /^\/(privacy|demo)\/?$/i, LEAVE = /^\/off\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/
 const SAFE = {
   'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()',
@@ -57,7 +57,8 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
   if (path === '/health') { await list.isWell(); return say(response, 200, JSON.stringify({ well: true, version: settings.release, mail: welcome.isOn }), 'application/json') }
   let name = path
   try { name = decodeURIComponent(path) } catch { /* then it isn't one of our files either */ }
-  const file = files.get(name === '/privacy' ? '/privacy.html' : name.endsWith('/') ? `${name}index.html` : name)
+  const page = PAGE.exec(name)?.[1]?.toLowerCase()
+  const file = files.get(page ? `/${page}.html` : name.endsWith('/') ? `${name}index.html` : name)
   return file ? sendFile(request, response, file) : say(response, 404, lost)
 }
 
