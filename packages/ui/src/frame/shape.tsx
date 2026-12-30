@@ -217,7 +217,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
         <div className="shape-clip">
           <div className="shape-in" ref={inside}>
             {camera && <div style={{ display: camera.isQuiet ? 'none' : 'contents' }}><Signing preview={setPreview} resizable={!talk && !camera.isQuiet} appIdeas={inApps && !camera.got && !asks && !given && !selected && !camera.isQuiet} says={camera.says} isQuiet={camera.isQuiet ?? false} stays={camera.byHands ?? false} isAnswered={!camera.got && !finds} got={got} close={close} type={type} {...(camera.isQuiet && { began: () => { makeRoom(); setSigning({ ...literal, byHands: true }) } })} /></div>}
-            {talk && !camera && <TalkCamera talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
+            {talk && <TalkCamera suspended={Boolean(camera)} talk={talk} type={type} says={teaches === undefined ? undefined : teaches ? THEY_TRY : THEY_LEARN} />}
             <form className="ask" hidden={Boolean(signing)}
               onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>
               <button type="button" onMouseDown={e => e.preventDefault()} onBlur={leaveAsk} className="hand" aria-label={talk ? 'Sign to me, and not to them' : 'Sign'} title={talk ? 'Sign to me, and not to them' : camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>

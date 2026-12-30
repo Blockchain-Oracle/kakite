@@ -124,8 +124,8 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
       sends = { sends: it.sends, toHost: it.toHost }
       set({ hears: it.ear, isUnheard: it.isUnheard })
       // Some phones give the microphone to the page or to the browser's own hearing, and never to both.
-      if (mic && it.ear === 'sent' && !mic.track) return void openTheMic(true)
-      if (mic && isSentOnly && it.ear === 'own') return void openTheMic()
+      if (mic && it.ear === 'sent' && !mic.track) return void openTheMic(true, now.is.mic)
+      if (mic && isSentOnly && it.ear === 'own') return void openTheMic(false, now.is.mic)
       listen()
       return share()
     }
@@ -199,7 +199,8 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
       isSentOnly = isSent
       mic.gone(() => { mic = undefined; set({ why: new Fault('mic-gone') }); changes({ mic: 'types' }); listen(); share() })
       set({ why: undefined })
-      changes({ mic: as, signs: false, ...(!mic.track && { can: { ...now.is.can, both: false } }) })
+      // A change of hearing route can outlive a press of Mute.
+      changes({ mic: now.is.mic === 'types' ? as : now.is.mic, signs: false, ...(!mic.track && { can: { ...now.is.can, both: false } }) })
     } catch (error) { if (mine !== micRound) return; set({ why: asFault(error) }); changes({ mic: 'types' }) }
     listen()
     share()
@@ -323,7 +324,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     talks: () => void openTheMic(),
     types() { micRound += 1; changes({ mic: 'types' }); listen(); mic?.close(); mic = undefined; share() },
     /** The microphone stays ours, and gives nothing. */
-    mutes(is: boolean) { if (!mic) return; changes({ mic: is ? 'off' : 'on' }); listen(); share() },
+    mutes(is: boolean) { if (now.is.mic === 'types') return; changes({ mic: is ? 'off' : 'on' }); listen(); share() },
     type(words: string) { const its = words.trim().slice(0, LINK.mostTyped); if (its) { const id = crypto.randomUUID(); keeps(id, its, (n) => ({ typed: { id, words: its }, n })) } },
     camera: (is: boolean) => void shows(is),
     /** They sign too: they're looked at, and nobody has to listen. */

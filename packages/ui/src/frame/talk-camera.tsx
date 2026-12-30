@@ -13,10 +13,12 @@ import { FirstTime, NoCamera, Says, Shown, UsedUp } from './signing.tsx'
 
 /** What stands beside the picture: while they sign, and while they don't. */
 type SaysThere = { signing: ReactNode; waiting: ReactNode }
-export function TalkCamera({ talk, type, says }: { talk: Talk; type: () => void; says?: SaysThere }) {
-  const { yes } = useCamera(), left = useLeft(), [isOff, setIsOff] = useState(false), off = () => setIsOff(true), types = () => { off(); type() }
+export function TalkCamera({ talk, type, says, suspended }: { talk: Talk; type: () => void; says?: SaysThere; suspended?: boolean }) {
+  const { yes } = useCamera(), left = useLeft(), [offFor, setOff] = useState<Talk>(), off = () => setOff(talk), types = () => { off(); type() }
   useEffect(() => { void getHandFinder() }, [])
-  if (isOff) return <p className="orelse off"><button type="button" onClick={() => setIsOff(false)}>Turn the camera on</button> to sign to them</p>
+  // A private question releases the shared track, never the user's choice.
+  if (suspended) return null
+  if (offFor === talk) return <p className="orelse off"><button type="button" onClick={() => setOff(undefined)}>Turn the camera on</button> to sign to them</p>
   if (!yes) return <FirstTime type={types} close={off} />
   if (isUsedUp(left)) return <UsedUp until={left?.until} type={types} close={off} />
   return <Watches talk={talk} type={types} off={off} says={says} />
