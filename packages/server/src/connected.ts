@@ -41,7 +41,7 @@ export function asApp({ id, n, app, name, who, called, stands, may, uses, addres
 /* ---------- for somebody who works on a job ---------- */
 
 /** One they can use right now, or could if they signed in again. */
-export type Connected = { id: string; n: number; app: string; name: string; /** What it's called when they have two: "Work". */ label: string; hasTwin: boolean; works: boolean; may: MayDo; uses: string[]; isOwn: boolean; there: string; account: string | null; address: string | null; trusts: Record<string, string>; /** As whom they're signed in, so a card can tell if that has changed. `at` is this one sign-in, for an app that doesn't say who. */ as: As }
+export type Connected = { id: string; n: number; app: string; name: string; /** What it's called when they have two: "Work". */ label: string; hasTwin: boolean; works: boolean; expires?: number; may: MayDo; uses: string[]; isOwn: boolean; there: string; account: string | null; address: string | null; trusts: Record<string, string>; /** As whom they're signed in, so a card can tell if that has changed. `at` is this one sign-in, for an app that doesn't say who. */ as: As }
 export type As = { who: string | null; at: string }
 export async function connectedOf(person: string): Promise<Connected[]> {
   const [[who], rows] = await Promise.all([db().select({ ways: people.ways }).from(people).where(eq(people.id, person)), db().select().from(connected).where(and(eq(connected.owner, person), eq(connected.gone, false), inArray(connected.stands, ['works', 'broken']))).orderBy(connected.madeAt)])
@@ -49,7 +49,7 @@ export async function connectedOf(person: string): Promise<Connected[]> {
   const labels: string[] = []
   /** The clever part chooses between two by these, so no two are the same. */
   const labelOf = (row: Row) => { const says = row.called ?? row.who ?? nameOf(row), label = labels.includes(says) ? `${says} (${labels.length + 1})` : says; labels.push(label); return label }
-  return rows.map((row) => ({ row, label: labelOf(row) })).map(({ row, row: { id, app, stands, may, uses, there, account, address, trusts, who: as, stoodAt }, label }) => ({ id, n: row.n, app, name: nameOf(row), label, hasTwin: rows.some((one) => one.app === app && one.id !== id), works: stands === 'works', may: permissions({ ...every, ...may }), uses, isOwn: address !== null, there, account, address, trusts, as: { who: as, at: account ?? stoodAt.toISOString() } }))
+  return rows.map((row) => ({ row, label: labelOf(row) })).map(({ row, row: { id, app, stands, may, uses, there, account, address, trusts, who: as, stoodAt }, label }) => ({ id, n: row.n, ...(row.endsAt && { expires: row.endsAt.getTime() }), app, name: nameOf(row), label, hasTwin: rows.some((one) => one.app === app && one.id !== id), works: stands === 'works', may: permissions({ ...every, ...may }), uses, isOwn: address !== null, there, account, address, trusts, as: { who: as, at: account ?? stoodAt.toISOString() } }))
 }
 /** The very account it was when the card was made, also when they had to sign in once more since. */
 export const isStillAs = ({ as: now }: Connected, then: As) => now.at === then.at || (now.who !== null && now.who === then.who)

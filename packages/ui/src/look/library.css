@@ -206,3 +206,19 @@
 .after .said-all li { grid-template-columns: 32px minmax(0,1fr) auto; gap: 10px; padding-inline: 0 }
 .after .said-all .said-by, .after .said-all time { font-size: var(--small,15px) }
 .after .said-all p { font: 400 var(--mine,20px)/1.32 var(--yours) }
+
+/* Calendar labels are read only for this visit. */
+.day-slip { display: flex; align-items: start; width: fit-content; gap: 8px; margin-top: 11px; padding: 7px 11px 8px 8px; border-radius: 11px; background: var(--card); color: var(--ink); font: 640 var(--text)/1.25 var(--says); letter-spacing: -.008em; box-shadow: 0 0 0 .5px var(--line),0 4px 12px -6px var(--shade) }
+.day-slip > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere }
+.calendar-jump:has(.month-events) { display: flex; gap: 14px; width: 584px; flex-wrap: wrap }
+.month-grid { width: min(100%,308px) }
+.month-events { flex: 1 0 min(100%, 238px); min-width: 0 }
+.month-events h3 { padding: 8px; font: 640 var(--text)/1.3 var(--says) }
+.month-events > button { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; align-items: center; width: 100%; min-height: 44px; padding: 5px 8px; border-radius: 11px; font: 580 var(--text)/1.2 var(--says) }
+.month-events p button { display: block; min-height: 44px; color: var(--ink); font-weight: 600 }
+.month-events bdi { overflow-wrap: anywhere; text-align: left }
+.month-events :is(small,p) { font: 520 var(--small)/1.25 var(--says); color: var(--soft) }
+.month-events p { padding-inline: 8px }
+@container (max-width: 620px) {
+  .day-slip { margin-top: 0; max-width: 100% }
+}

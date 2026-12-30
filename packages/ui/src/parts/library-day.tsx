@@ -1,5 +1,8 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
+import { CALENDAR } from '@kakite/core/calendar'
+import type { Slip } from '../data/calendar.ts'
+import { AppMark } from './app-mark.tsx'
 import type { MyCard } from '../data/things.ts'
 import { Go } from '../frame/where.tsx'
 import type { savedEntries } from './saved.tsx'
@@ -94,9 +97,13 @@ function Pile({ entry, rest, selected }: { entry: Entry; rest: MyCard[]; selecte
   </li>
 }
 
-export function LibraryDay({ day, today, entries, selected, fold }: { day: number; today: Date; entries: Entry[]; selected?: string; fold: boolean }) {
+export function LibraryDay({ day, today, entries, selected, fold, slip }: { day: number; slip?: Slip; today: Date; entries: Entry[]; selected?: string; fold: boolean }) {
   return <section className="library-day" data-day={day}>
-    <h2>{label(day, today)}<small>{dateOf(day, today)}</small></h2>
+    <h2>{label(day, today)}<small>{dateOf(day, today)}</small>
+      {slip && <span className="day-slip" title={slip.source}><AppMark small app={CALENDAR} name={slip.source} />
+        <span><span className="sr">{slip.source}, </span><bdi>{slip.label}</bdi></span>
+      </span>}
+    </h2>
     <ul>{rowsOf(entries, fold).map(({ entry, key, rest }) => rest.length
       ? <Pile key={key} entry={entry} rest={rest} selected={selected} />
       : <li key={entry.id} data-selected={entry.id === selected || undefined}>{entry.line()}</li>)}</ul>

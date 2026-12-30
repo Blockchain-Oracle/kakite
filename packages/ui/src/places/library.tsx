@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
+import { useCalendar } from '../data/calendar.ts'
 import { useWays } from '../data/me.ts'
 import { hasShare } from '../data/give-out.ts'
 import { cannotSay } from '../data/answering.ts'
@@ -172,6 +173,7 @@ function All({ data, links, root }: Records & { root: RefObject<HTMLDivElement |
     const saved = entries.filter(entry => !entry.inProgress)
     if (saved.length) dates.set(day, frequent(saved)[0])
   }
+  const calendar = useCalendar(data.apps, dates, !stale && !loading && !fault)
   const criteria = JSON.stringify([text, person, kind])
   const previous = useRef(criteria)
   useLayoutEffect(() => {
@@ -202,7 +204,7 @@ function All({ data, links, root }: Records & { root: RefObject<HTMLDivElement |
       </div>
     </div>
     <div ref={list} className="library-days" key={up ? 'later' : 'past'}>
-      {dates.size > 0 && <LibraryMonth today={today} days={dates} list={list} root={root} />}
+      {dates.size > 0 && <LibraryMonth calendar={calendar} today={today} days={dates} list={list} root={root} />}
       {!up && (all.length > 0 || filtered) && <div className="library-filters">
         {(people.length > 0 || person) && <LibraryPeople names={people} selected={person} choose={who} root={root} />}
         <Filter label="Everything" value={kind} choices={kinds.filter(k => k === kind || all.some(one => one.kind === k))} choose={filter} />
@@ -216,7 +218,7 @@ function All({ data, links, root }: Records & { root: RefObject<HTMLDivElement |
       {running.length > 0 && <TimerList things={running} />}
       {first && <FirstLibrary upcoming={up} />}
       {!first && !loading && !fault && !found.length && !running.length && <Empty title={filtered ? 'I didn’t find that.' : up ? 'Nothing coming up.' : 'What you sign shows up here.'} />}
-      {[...days].map(([day, entries]) => <LibraryDay key={day} day={day} today={today} entries={entries} selected={selected} fold={!up && !words.length} />)}
+      {[...days].map(([day, entries]) => <LibraryDay slip={calendar.slips.get(day)?.[0]} key={day} day={day} today={today} entries={entries} selected={selected} fold={!up && !words.length} />)}
       {!filtered && dates.size > 1 && oldest !== undefined && <p className="library-start">You started here, on {dateOf(oldest, today)}.</p>}
     </div>
   </>

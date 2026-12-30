@@ -1,6 +1,9 @@
 import { Popover } from '@base-ui/react/popover'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { CALENDAR } from '@kakite/core/calendar'
+import { monthOf, type useCalendar } from '../data/calendar.ts'
+import { AppMark } from './app-mark.tsx'
 import { Face } from './face.tsx'
 import { localDay } from './library-day.tsx'
 
@@ -11,10 +14,7 @@ const short = new Intl.DateTimeFormat('en-GB', { month: 'short' })
 const full = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
 const spoken = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full' })
 const week = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-function monthOf(at: number, offset = 0) {
-  const d = new Date(at)
-  return new Date(d.getFullYear(), d.getMonth() + offset, 1).getTime()
-}
+const shortDay = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' })
 
 function move(event: KeyboardEvent, days: number[], from: number) {
   const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -week.length, ArrowDown: week.length }[event.key]
@@ -67,10 +67,13 @@ function Grid({ days, first, change, jump, today }: { days: Days; today: Date; f
 
 // Keep the month in the margin while only the list scrolls. Look up the
 // first visible day by binary search, even with years of saved work.
-export function LibraryMonth({ days, root, list, today }: { days: Days; today: Date; root: Root; list: Root }) {
+export function LibraryMonth({ days, root, list, today, calendar }: { calendar: ReturnType<typeof useCalendar>; days: Days; today: Date; root: Root; list: Root }) {
   const newest = days.keys().next().value!
   const [label, show] = useState(() => monthOf(newest))
   const [first, change] = useState(label), [open, toggle] = useState(false)
+  const { slips, partial, showMonth } = calendar
+  const shown = open ? first : label
+  useEffect(() => { showMonth(shown) }, [shown, showMonth])
   const popup = useRef<HTMLDivElement>(null), destination = useRef<HTMLElement | null>(null)
   const margin = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -125,7 +128,19 @@ export function LibraryMonth({ days, root, list, today }: { days: Days; today: D
           <Popover.Popup ref={popup} className="library-menu calendar-jump" aria-label="Jump to a saved day"
             initialFocus={() => Array.from(popup.current?.querySelectorAll<HTMLElement>('[data-at]') ?? []).at(-1) ?? true}
             finalFocus={() => destination.current ?? true}>
-            <Grid today={today} days={days} first={first} change={change} jump={jump} />
+            <div className="month-grid"><Grid today={today} days={days} first={first} change={change} jump={jump} /></div>
+            {(slips.size > 0 || partial) && <div className="month-events">
+              <h3>What else was on</h3>
+              {[...slips].map(([day, events]) => monthOf(day) === first && events.map(({ label: title, source }, index) => (
+                <button type="button" key={day + '-' + index} onClick={() => jump(day)} title={source}>
+                  <AppMark small app={CALENDAR} name={source} /><span className="sr">{source}, </span>
+                  <bdi>{title}</bdi><small>{shortDay.format(day)}</small>
+                </button>
+              )))}
+              {partial && <p role="status">I couldn’t check everything in Calendar.
+                <button type="button" className="link" disabled={calendar.busy} onClick={calendar.retry}>Try again</button>
+              </p>}
+            </div>}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
