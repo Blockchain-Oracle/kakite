@@ -13,6 +13,8 @@ import { useMe, waysNow } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
 import { Reply } from '../parts/reply.tsx'
+import { Movement } from '../parts/movement.tsx'
+import { useCameraSize } from './camera-size.ts'
 import { AppIdeas } from './app-ideas.tsx'
 import { Trace } from '../parts/trace.tsx'
 import { whenAgain } from '../parts/when.ts'
@@ -33,6 +35,7 @@ type Props = {
   /** What to say while watching, when it isn't "Watching you sign". */
   says?: ReactNode
   appIdeas?: boolean
+  resizable?: boolean
   got: (words: string, signed: Signed) => void
   close: () => void
   type: () => void
@@ -105,8 +108,10 @@ function useTurn(stays: boolean, isAnswered: boolean) {
   const given = useRef(false)
   const leave = useEffectEvent(() => { if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close(); else void finishAway(client, turn, person) })
   useEffect(() => {
-    turn.begin()
-    return () => { leave(); void lookAtLeft(client) }
+    // A mount immediately abandoned by React never asks for the camera.
+    let current = true
+    queueMicrotask(() => { if (current) turn.begin() })
+    return () => { current = false; leave(); void lookAtLeft(client) }
   }, [client, turn])
   return { turn, given: () => { given.current = true } }
 }
@@ -130,7 +135,7 @@ const signedOf = (client: QueryClient, turn: Turn): Signed => {
   return { lookAgain: () => read(true), makeSure: () => read(false) }
 }
 
-function Watching({ appIdeas, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
+function Watching({ appIdeas, resizable, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()
   const { turn, given } = useTurn(stays, isAnswered)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
@@ -165,6 +170,8 @@ function Watching({ appIdeas, says = 'Watching you sign', got, close, type, agai
     return () => document.removeEventListener('keydown', keys)
   }, [turn])
 
+  const canResize = Boolean(resizable && !isQuiet && phase === 'watching' && now.picture && !now.blind && !now.lastMinute && (!now.help || now.help === 'no-hands'))
+  const size = useCameraSize(canResize)
   if (isIdle) return null
   if (phase === 'failed') return <NoCamera now={now} again={again} type={type} close={close} />
   if (phase === 'nothing') return <Nothing again={again} type={type} close={close} />
@@ -173,20 +180,26 @@ function Watching({ appIdeas, says = 'Watching you sign', got, close, type, agai
   const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && (!now.help || now.help === 'no-hands')
   const suggest = appIdeas && !hasBegun && !now.signing && phase === 'watching' && now.picture && !now.blind && (!now.help || now.help === 'no-hands')
   return (
-    <>
+    <div ref={size.panel} className="watch-panel" data-size={canResize ? size.small ? 'small' : 'big' : undefined}
+      onPointerEnter={size.enter} onPointerLeave={size.leave}>
       <div className="you-here" data-now={reading ? 'reading' : isWaiting ? 'waiting' : 'watching'} data-empty={now.picture ? undefined : ''}>
         {now.picture && <Shown key={now.picture.tagName} picture={now.picture} />}
+        {canResize && <>
+          <Movement turn={turn} />
+          <button type="button" className="fold-camera" aria-expanded={!size.small}
+            aria-label={size.small ? 'Expand camera' : 'Shrink camera'} onClick={size.toggle} />
+        </>}
       </div>
       {!reading && <button type="button" className="over type" aria-label="Type instead" onClick={type}><Keyboard size={21} aria-hidden /></button>}
       <button type="button" className="over stop" aria-label="Stop" onClick={stop}><X size={21} aria-hidden /></button>
       <div className={reading ? 'watch reading' : 'watch'}>
         {reading && <Trace moves={turn.moves} />}
-        <div role="status"><Says now={(isWaiting || suggest) && now.help ? { ...now, help: undefined } : now} usual={suggest ? <AppIdeas fallback={says} /> : says} /></div>
+        <div role="status"><Says now={(isWaiting || suggest) && now.help ? { ...now, help: undefined } : now} usual={suggest ? <AppIdeas paused={size.small} fallback={says} /> : says} /></div>
       </div>
       {now.blind && !reading && <div className="gap under"><button type="button" className="dark white" onClick={turn.done}>I’m done</button></div>}
       {now.help === 'two' && !reading && <p className="orelse"><button type="button" onClick={() => turn.pick('left')}>The left one</button> or <button type="button" onClick={() => turn.pick('right')}>the right one</button></p>}
       {!now.blind && !isWaiting && (now.help === 'no-hands' || now.help === 'dark') && !reading && <p className="orelse">{now.help === 'dark' ? 'Turn on a light' : 'Move back a little'}, or <button type="button" onClick={type}>type</button></p>}
-    </>
+    </div>
   )
 }
 

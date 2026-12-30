@@ -7,6 +7,7 @@ import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLe
 import { device } from '../data/this-device.ts'
 import { Shown } from '../frame/signing.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
+import { Movement } from '../parts/movement.tsx'
 import { whenAgain } from '../parts/when.ts'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
@@ -129,26 +130,4 @@ function Attempt({ back, type, retry, result, first, prompt, children }: Capture
       <button className="fm-or" onClick={type}>Type instead</button>
     </Actions>
   </Stage>
-}
-
-const samples = 26
-const fullSpeed = 3
-function Movement({ turn }: { turn: Turn }) {
-  const path = useRef<SVGPathElement>(null)
-  useEffect(() => {
-    let frame: number
-    function draw() {
-      const levels = turn.moves.slice(-samples)
-      let line = 'M0 13'
-      for (let i = 0; i < samples; i++) {
-        const level = Math.min(1, (levels[i - samples + levels.length] ?? 0) / fullSpeed)
-        line += ' L' + (i + 1) + ' ' + (13 + (i % 2 ? 1 : -1) * level * 11)
-      }
-      path.current?.setAttribute('d', line)
-      frame = requestAnimationFrame(draw)
-    }
-    draw()
-    return () => cancelAnimationFrame(frame)
-  }, [turn])
-  return <svg viewBox={'0 0 ' + samples + ' 26'} preserveAspectRatio="none" aria-hidden><path ref={path} vectorEffect="non-scaling-stroke" /></svg>
 }

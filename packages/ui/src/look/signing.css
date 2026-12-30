@@ -137,3 +137,30 @@ p.from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 /* Room for the question over it. */
 .talked > h2 + .says-so { scroll-margin-top: 70px; }
 .talked > h2 { padding: 26px 0 10px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* Resizing the preview leaves the live track and its status in place. */
+.watch-panel .hand-movement { position: absolute; left: 12%; bottom: -13px; width: 76%; height: 22px; pointer-events: none; fill: none; stroke: #d5f53b; stroke-width: 2.5px; stroke-linecap: round }
+.fold-camera { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; background: none }
+.fold-camera:focus-visible { outline-offset: -4px }
+.shape.signing:has(.watch-panel[data-size]) { transition: height .35s var(--spring), width .35s var(--spring) }
+.shape.signing:has(.watch-panel[data-size=big]) { width: min(300px, 100vw) }
+.watch-panel[data-size=big] .you-here { min-height: 0 }
+.watch-panel[data-size=big] .mirror > * { max-height: min(35dvh, 178px); max-width: 100% }
+.watch-panel[data-size=big] .watch { padding: 18px 16px 8px; min-height: 54px }
+.watch-panel[data-size=big] .say { font-size: 17px; line-height: 1.2 }
+.watch-panel[data-size=big] .orelse { font-size: 15px; padding-bottom: 3px }
+.shape.signing:has(.watch-panel[data-size=small]) { width: 172px; border-radius: 0 0 18px 18px }
+.shape.signing:has(.watch-panel[data-size=small]) .shape-in { padding: 0 }
+.watch-panel[data-size=small] .you-here { margin: 0; height: 48px; min-height: 0 }
+.watch-panel[data-size=small] .mirror { width: 51px; height: 48px; padding-left: 6px }
+.watch-panel[data-size=small] .mirror > * { max-height: 36px; border-radius: 9px }
+.watch-panel[data-size=small] .hand-movement { left: 58px; width: 62px; bottom: 13px }
+.watch-panel[data-size=small] .over.stop { right: 2px; top: 2px; color: var(--on-black) }
+.watch-panel[data-size=small] :is(.type, .watch, .orelse) { display: none }
+@media (max-width: 719px) {
+  .shape.signing:has(.watch-panel[data-size]) { margin-inline: auto }
+  .shape.signing:has(.watch-panel[data-size=small]) { border-radius: 18px 18px 0 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shape.signing:has(.watch-panel[data-size]) { transition: none }
+}
