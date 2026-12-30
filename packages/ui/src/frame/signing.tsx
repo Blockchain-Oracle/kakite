@@ -1,6 +1,6 @@
 // You sign, and Kakite watches: the camera, what it says meanwhile, and everything that can get in the way.
 // It hands over your words, and knows nothing about what's done with them.
-import { cameraAllowed, camerasHere } from '@kakite/core/signing/camera'
+import { cameraAllowed, camerasHere, inLocalPractice } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { MISSES_BEFORE_TYPING, SIGNER, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
 import { CAMERA_SAYS, USED_UP_SAYS } from '@kakite/core/signing/own'
@@ -50,6 +50,7 @@ export function Signing(props: Props) {
   const [turns, setTurns] = useState(0)
   // It's big the first time, so it starts on its way while they're still reading or saying yes.
   useEffect(() => { void getHandFinder() }, [])
+  if (inLocalPractice()) return <Reply done={props.close} more={<button type="button" className="dark white" onClick={props.type}>Type instead</button>}>The camera is off for local practice.</Reply>
   if (!yes) return <FirstTime {...props} />
   if (isUsedUp(left)) return <UsedUp until={left?.until} type={props.type} close={props.close} />
   return <Watching key={turns} {...props} again={() => setTurns(turns + 1)} />

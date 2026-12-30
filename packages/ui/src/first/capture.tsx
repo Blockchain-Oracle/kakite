@@ -1,7 +1,7 @@
 import { asFault } from '@kakite/core/faults'
 import { newTurn, type Turn } from '@kakite/core/signing/turn'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { waysNow, whenLeft } from '../data/me.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
@@ -17,6 +17,7 @@ type CaptureProps = {
   result: (text: string) => void
   first?: boolean
   prompt?: string
+  children?: ReactNode
 }
 
 export function Capture(props: CaptureProps) {
@@ -33,17 +34,17 @@ export function Capture(props: CaptureProps) {
 
 // No Library, job dispatcher or offline recording queue in a practice turn.
 // Closing it invalidates pending results, even if the provider finishes later.
-async function finishFilm(turn: Turn, client: QueryClient, active: () => boolean) {
+async function finishFilm(turn: Turn, client: QueryClient, gone: AbortSignal) {
   const parts = await turn.rest()
   const words: string[] = []
   for (const part of parts) {
-    if (!active() || !cameraNow().yes) return
-    words.push(typeof part === 'string' ? part : await readFilm(client, part, { careful: false }))
+    if (gone.aborted || !cameraNow().yes) return
+    words.push(typeof part === 'string' ? part : await readFilm(client, part, { careful: false, gone }))
   }
   return words.join(' ').trim()
 }
 
-function Attempt({ back, type, retry, result, first, prompt }: CaptureProps & { retry: () => void }) {
+function Attempt({ back, type, retry, result, first, prompt, children }: CaptureProps & { retry: () => void }) {
   const client = useQueryClient()
   useTakesCamera()
   const [introducing, introduce] = useState(Boolean(first))
@@ -56,6 +57,7 @@ function Attempt({ back, type, retry, result, first, prompt }: CaptureProps & { 
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const [problem, show] = useState('')
   const active = useRef(false)
+  const reading = useRef<AbortController | undefined>(undefined)
   const given = useEffectEvent((words: string) => {
     if (!active.current || !cameraNow().yes) return
     if (!words.trim()) return show('I didn’t catch that. Please try again.')
@@ -63,12 +65,18 @@ function Attempt({ back, type, retry, result, first, prompt }: CaptureProps & { 
     result(words.trim())
   })
   const cancel = useEffectEvent(type)
+  const escape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+    event.preventDefault()
+    back()
+  })
   useEffect(() => {
     active.current = true
-    const stop = () => { active.current = false; turn.close() }
+    const stop = () => { active.current = false; reading.current?.abort(); turn.close() }
     const off = whenLeft(() => { stop(); cancel() })
     const hide = () => { if (document.hidden) { stop(); cancel() } }
     document.addEventListener('visibilitychange', hide)
+    document.addEventListener('keydown', escape)
     // Strict Mode may discard the first mount before any device should open.
     let live = true
     queueMicrotask(() => { if (live && active.current && !document.hidden) turn.begin() })
@@ -76,6 +84,7 @@ function Attempt({ back, type, retry, result, first, prompt }: CaptureProps & { 
       live = false
       off()
       document.removeEventListener('visibilitychange', hide)
+      document.removeEventListener('keydown', escape)
       stop()
       void lookAtLeft(client)
     }
@@ -84,11 +93,13 @@ function Attempt({ back, type, retry, result, first, prompt }: CaptureProps & { 
   useEffect(() => {
     if (phase === 'read') { queueMicrotask(() => given(turn.now.words)); return }
     if (phase !== 'film' || fault) return
-    let current = true
-    void finishFilm(turn, client, () => current && active.current).then(text => {
-      if (current && text !== undefined) given(text)
-    }, error => { if (current) show(asFault(error).says) })
-    return () => { current = false }
+    if (!active.current) return
+    const transfer = new AbortController()
+    reading.current = transfer
+    void finishFilm(turn, client, transfer.signal).then(text => {
+      if (!transfer.signal.aborted && text !== undefined) given(text)
+    }, error => { if (!transfer.signal.aborted) show(asFault(error).says) })
+    return () => { transfer.abort(); reading.current = undefined }
   }, [phase, fault, turn, client])
 
   const failure = problem || fault?.says || (phase === 'nothing' || phase === 'failed' || phase === 'stopped' ? 'I didn’t catch that. Please try again.' : '')
@@ -104,10 +115,11 @@ function Attempt({ back, type, retry, result, first, prompt }: CaptureProps & { 
   const title = waiting ? prompts.allow : seeing ? prompts.see : phase === 'film' ? prompts.wait : ready ? (prompt ?? prompts.sign) : 'Reading your signs…'
   const tip = help === 'dark' ? 'Turn on a light.' : help === 'no-hands' ? 'A little further back.' : help === 'two' ? 'Which one are you?' :
     now.busy ? 'Many people are signing. I’ll read your video when you finish.' : now.weak ? 'Slow internet.' : now.blind ? 'Press Done when you finish.' : ''
-  return <Stage words={title} key={title} back={back} once ownsCamera={!seeing && !waiting && phase !== 'film'}
+  return <Stage page={Boolean(children)} words={title} key={title} back={back} once ownsCamera={!seeing && !waiting && phase !== 'film'}
     finish={seeing ? begin : undefined} top={picture && <div className="first-camera" data-small={!ready || seeing}>
       <Shown picture={picture} /><span>You</span><Movement turn={turn} />
     </div>}>
+    {children}
     {tip && <p role="status">{tip}</p>}
     <Actions>
       {help === 'two' && <><button className="fm-go" onClick={() => turn.pick('left')}>The left one</button>

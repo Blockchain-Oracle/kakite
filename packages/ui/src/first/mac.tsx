@@ -10,18 +10,19 @@ type Setup = {
   back: () => void
   finish: () => void
   next: (step: Step) => void
+  replace: (step: Step) => void
   words: string
   represents: Representative | undefined
 }
 
-export function MacSetup({ step, back, finish, next, words, represents }: Setup) {
+export function MacSetup({ step, back, finish, next, replace, words, represents }: Setup) {
   const { key, types, hearSign } = device()
   const [current, setCurrent] = useState<KeyNow>()
   const [choices, offer] = useState<NamedKey[]>([])
   const [message, tell] = useState('')
   const [pending, wait] = useState(false)
   const pressed = useEffectEvent(() => { if (step === 'keys') next('may') })
-  const granted = useEffectEvent((on: boolean) => { if (step === 'may' && on) next('thanks') })
+  const granted = useEffectEvent((on: boolean) => { if (step === 'may' && on) replace('thanks') })
   useEffect(() => {
     if (step !== 'keys' || !key) return
     void key.now().then(setCurrent)
@@ -51,8 +52,8 @@ export function MacSetup({ step, back, finish, next, words, represents }: Setup)
     wait(true)
     try {
       await types.set(yes)
-      if (!yes) next('here')
-      else if (await types.now()) next('thanks')
+      if (!yes) replace('here')
+      else if (await types.now()) replace('thanks')
       else tell('Switch on Kakite in System Settings.')
     } catch { tell('I couldn’t open the switch. You can still copy.') }
     finally { wait(false) }
@@ -77,8 +78,8 @@ export function MacSetup({ step, back, finish, next, words, represents }: Setup)
     <Actions><button className="fm-go" disabled={pending} onClick={() => void permit(true)}>Open the switch</button>
       <button className="fm-or" disabled={pending} onClick={() => void permit(false)}>No, I’ll copy</button></Actions>
   </Stage>
-  if (step === 'thanks') return <Stage once words={prompts.thanks} represents={represents} finish={() => next('here')}>
-    <Actions><button className="fm-quiet" onClick={() => next('here')}>Skip</button></Actions></Stage>
+  if (step === 'thanks') return <Stage once words={prompts.thanks} represents={represents} finish={() => replace('here')}>
+    <Actions><button className="fm-quiet" onClick={() => replace('here')}>Skip</button></Actions></Stage>
   return <Stage words={prompts.here} back={back} represents={represents}>
     <Actions><button className="fm-go" onClick={finish}>Open Home</button></Actions>
   </Stage>

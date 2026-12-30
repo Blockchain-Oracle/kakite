@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Undo2 } from 'lucide-react'
 import { setLook, useLook } from '../data/look.ts'
 import { Capture } from './capture.tsx'
@@ -10,6 +10,14 @@ type Practice = { back: () => void; next: () => void; signing: boolean; represen
 const readReplyMs = 2600
 const showUndoMs = 3600
 
+function Maya({ children }: { children: ReactNode }) {
+  return <div className="fm-mail">
+    <header><img src="/first/gmail.svg" alt="" /><b>Maya</b><span>Made up. It can’t be sent.</span></header>
+    <div className="fm-p">Lunch on Friday! Does one o’clock work for you?</div>
+    <div className="fm-box live">{children}</div>
+  </div>
+}
+
 /** Intentionally isolated. No recipient, form submission, account or persistence. */
 export function PracticeReply({ back, next, signing, represents }: Practice) {
   const [input, choose] = useState<'intro' | 'sign' | 'type' | 'landed'>(signing ? 'intro' : 'type')
@@ -17,17 +25,13 @@ export function PracticeReply({ back, next, signing, represents }: Practice) {
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => { if (input === 'type') field.current?.focus() }, [input])
   useAdvance(input === 'landed' ? readReplyMs : undefined, next)
-  if (input === 'sign') return <Capture prompt="Sign your reply to Maya." back={() => choose('type')} type={() => choose('type')}
-    result={words => { write(words); choose('landed') }} />
+  if (input === 'sign') return <Capture prompt={prompts.mail} back={() => choose('type')} type={() => choose('type')}
+    result={words => { write(words); choose('landed') }}><Maya><i className="caret" /></Maya></Capture>
   return <Stage words={prompts.mail} page back={back} represents={represents} once
     finish={input === 'intro' ? () => choose('sign') : undefined} ownsCamera={input === 'landed'}>
-    <div className="fm-mail">
-      <header><img src="/first/gmail.svg" alt="" /><b>Maya</b><span>Made up. It can’t be sent.</span></header>
-      <div className="fm-p">Lunch on Friday! Does one o’clock work for you?</div>
-      <div className="fm-box live">{input === 'landed' ? <span role="status">{reply}</span> :
+    <Maya>{input === 'landed' ? <span role="status">{reply}</span> :
         <input ref={field} value={reply} onFocus={() => choose('type')} autoComplete="off" aria-label="Your answer to Maya"
-          onChange={e => write(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && reply.trim()) next() }} />}</div>
-    </div>
+          onChange={e => write(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && reply.trim()) next() }} />}</Maya>
     <Actions>
       {input !== 'intro' && <button className="fm-go" onClick={next} disabled={!reply.trim()}>Done</button>}
       {signing && input !== 'intro' && <button className="fm-or" onClick={() => choose('sign')}>Sign again</button>}

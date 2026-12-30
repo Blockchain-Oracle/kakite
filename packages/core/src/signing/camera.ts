@@ -11,6 +11,19 @@ export type Camera = {
 }
 
 /** Your phone, when it's this computer's camera. It isn't in the browser's own list. */
+export const LOCAL_PRACTICE = 'kakite-local-practice'
+let localOnly = false
+export function setLocalPractice(on: boolean) {
+  localOnly = on
+  try { if (on) localStorage.setItem(LOCAL_PRACTICE, 'yes'); else localStorage.removeItem(LOCAL_PRACTICE) } catch { /* Keep it in this process. */ }
+}
+export function inLocalPractice() {
+  try { return localStorage.getItem(LOCAL_PRACTICE) === 'yes' || localOnly } catch { return localOnly }
+}
+if (typeof window !== 'undefined') window.addEventListener('storage', event => {
+  if (event.key === LOCAL_PRACTICE || event.key === null) localOnly = event.newValue === 'yes'
+})
+
 export const PHONE_CAMERA = 'phone'
 let phone: (() => Promise<Camera>) | undefined
 export const bringCamera = (see: (() => Promise<Camera>) | undefined) => { phone = see }
@@ -30,6 +43,7 @@ type Size = { width: number; height: number; fps: number }
 
 /** `id` is the camera they picked. If it's gone, any other will do. */
 export async function openCamera(id?: string, size?: Size): Promise<Camera> {
+  if (inLocalPractice()) throw new Fault('camera-off')
   if (id !== PHONE_CAMERA) return openHere(id, size)
   try {
     if (!phone) throw new Fault('phone-away')
@@ -42,9 +56,11 @@ export async function openCamera(id?: string, size?: Size): Promise<Camera> {
 
 /** A camera of this very device. */
 export async function openHere(id?: string, { width, height, fps }: Size = CAMERA): Promise<Camera> {
+  if (inLocalPractice()) throw new Fault('camera-off')
   if (!canFilm()) throw new Fault('cant-film')
   const size = { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps, max: fps } }
   const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...(id ? { deviceId: { ideal: id } } : { facingMode: 'user' }) } }).catch((error: unknown) => { throw whatWentWrong(error) })
+  if (inLocalPractice()) { stream.getTracks().forEach(track => track.stop()); throw new Fault('camera-off') }
   const [track] = stream.getVideoTracks()
   if (!track) throw new Fault('camera-none')
   return {

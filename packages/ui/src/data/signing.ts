@@ -21,11 +21,12 @@ const LEFT_IS_FRESH_MS = 60_000
 const pause = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms) })
 const passes = (error: unknown) => error instanceof Fault && error.soon
 
-async function several<T>(tries: number, work: () => Promise<T>): Promise<T> {
+async function several<T>(tries: number, work: () => Promise<T>, gone?: AbortSignal): Promise<T> {
+  gone?.throwIfAborted()
   try { return await work() } catch (error) {
-    if (tries <= 1 || !passes(error)) throw error
+    if (gone?.aborted || tries <= 1 || !passes(error)) throw error
     await pause(LOOK_AT_READING_EVERY_MS)
-    return several(tries - 1, work)
+    return several(tries - 1, work, gone)
   }
 }
 
@@ -36,8 +37,13 @@ export async function myself(client: QueryClient) {
 }
 
 /** Has a film read, and waits for its words. Asked again under the same name, it goes on with the same reading. */
-export async function readFilm(client: QueryClient, clip: Clip, { careful }: { careful: boolean }) {
-  const as = await myself(client), { id, film, seconds } = await cutOut(clip)
+export async function readFilm(client: QueryClient, clip: Clip, { careful, gone }: { careful: boolean; gone?: AbortSignal }) {
+  gone?.throwIfAborted()
+  const as = await myself(client)
+  gone?.throwIfAborted()
+  const { id, film, seconds } = await cutOut(clip)
+  gone?.throwIfAborted()
+  const cancel = gone ? { gone } : {}
   const until = Date.now() + FILM_READ_WITHIN_MS
   const pieces = Array.from({ length: Math.ceil(film.size / PIECE_BYTES) }, (_, i) => i)
   const send = async (): Promise<void> => {
@@ -46,20 +52,21 @@ export async function readFilm(client: QueryClient, clip: Clip, { careful }: { c
     const file = film.slice(piece * PIECE_BYTES, (piece + 1) * PIECE_BYTES)
     await several(PIECE_TRIES, async () => {
       const began = performance.now()
-      await ask(`${ADDRESS}/films/${id}/${piece}`, { method: 'PUT', as, file, within: PIECE_WITHIN_MS })
+      await ask(`${ADDRESS}/films/${id}/${piece}`, { method: 'PUT', as, file, ...cancel, within: PIECE_WITHIN_MS })
       // Only the first goes alone, so only that one says how fast the internet is.
       if (piece === 0) sentAt(file.size, performance.now() - began)
-    })
+    }, gone)
   }
   const wanted: ReadingWanted = { id, film: id, pieces: pieces.length, type: film.type === 'video/webm' ? 'video/webm' : 'video/mp4', seconds, careful }
   await send()
   const sendRest = async (): Promise<void> => { while (pieces.length) await send() }
   // On slow internet, several at once only make all of them late.
   await Promise.all(Array.from({ length: isSlow() ? 1 : AT_ONCE }, sendRest))
-  await ask(`${ADDRESS}/readings`, { method: 'POST', as, body: wanted, within: START_READING_WITHIN_MS })
+  gone?.throwIfAborted()
+  await ask(`${ADDRESS}/readings`, { method: 'POST', as, ...cancel, body: wanted, within: START_READING_WITHIN_MS })
   while (Date.now() < until) {
     await pause(LOOK_AT_READING_EVERY_MS)
-    const reading = await several(PIECE_TRIES, () => ask<Reading>(`${ADDRESS}/readings/${id}`))
+    const reading = await several(PIECE_TRIES, () => ask<Reading>(`${ADDRESS}/readings/${id}`, { as, ...cancel }), gone)
     if (reading.now === 'read') return reading.words
     if (reading.now === 'unreadable') throw new Fault('film-unreadable')
   }

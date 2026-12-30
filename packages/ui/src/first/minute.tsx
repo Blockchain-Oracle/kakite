@@ -1,3 +1,4 @@
+import { LOCAL_PRACTICE, inLocalPractice, setLocalPractice } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { Video } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -17,7 +18,6 @@ import { Actions, Stage } from './stage.tsx'
 import { MacSetup } from './mac.tsx'
 
 const readWordsMs = 3400
-const localOnly = 'kakite-local-practice'
 
 // Sign-in still belongs to the real account dialog. The normal camera, jobs,
 // live shortcuts and overlay mount only after practice has released its inputs.
@@ -29,26 +29,30 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
   const account = data?.person && !data.person.guest
   const home = ['/', '/home', '/window.html'].includes(path)
   useEffect(() => {
-    const sync = () => { finish(usedBefore()); protect(readLocal(localOnly) === 'yes'); check(true) }
+    const sync = () => { finish(usedBefore()); protect(inLocalPractice()); check(true) }
     sync()
-    const change = (e: StorageEvent) => { if (e.key === firstVisit || e.key === localOnly) sync() }
+    const change = (e: StorageEvent) => { if (e.key === firstVisit || e.key === LOCAL_PRACTICE) sync() }
     window.addEventListener('storage', change)
     return () => window.removeEventListener('storage', change)
   }, [])
   const exit = () => { rememberFinish(); finish(true) }
   if (!ready) return <div className="kakite-desk first-minute" />
-  if (child) return <main className="kakite-desk first-minute"><LocalPractice /></main>
+  if (child) return <main className="kakite-desk first-minute"><LocalPractice changeUser={() => { setLocalPractice(false); writeLocal(resumeAt, 'hello'); protect(false) }} /></main>
   if (!home || done || account || (data?.person && !readLocal(resumeAt))) return children
   return <main className="kakite-desk first-minute">
-    <Minute exit={exit} protect={() => { setCamera({ yes: false, waves: false }); writeLocal(localOnly, 'yes'); protect(true) }} />
+    <Minute exit={exit} protect={() => { setCamera({ yes: false, waves: false }); setLocalPractice(true); protect(true) }} />
   </main>
 }
 
-function LocalPractice() {
+function LocalPractice({ changeUser }: { changeUser: () => void }) {
+  const [handoff, ask] = useState(false)
   const [text, say] = useState('')
   const [typing, type] = useState(false)
+  if (handoff) return <Stage words="Who’s here now?" back={() => ask(false)}>
+    <Actions><button className="fm-go" onClick={() => ask(false)}>Keep typing</button><button className="fm-or" onClick={changeUser}>I’m another person, 13 or older</button></Actions>
+  </Stage>
   if (!typing) return <Stage words={prompts.young}><p>When you’re 13, I can. Until then you can type here. Your words stay on this device.</p>
-    <Actions><button className="fm-go" onClick={() => type(true)}>Type</button></Actions></Stage>
+    <Actions><button className="fm-go" onClick={() => type(true)}>Type</button><button className="fm-quiet" onClick={() => ask(true)}>Someone else is using this device</button></Actions></Stage>
   return text ? <Stage mine words={text} back={() => say('')}><Actions><button className="fm-or" onClick={() => say('')}>Type again</button></Actions></Stage> :
     <Stage page words={prompts.type} back={() => type(false)}><TypeWords initial="" accept={say} /></Stage>
 }
@@ -114,7 +118,7 @@ function Minute({ exit, protect }: { exit: () => void; protect: () => void }) {
     case 'help': return <TryAction {...practice} next={() => go('offer')} later={keep} />
     case 'offer': return <Suggestions {...practice} next={afterOffer} />
     case 'keys': case 'may': case 'thanks': case 'here':
-      return <MacSetup {...practice} step={step} words={words} next={go} finish={finish} />
+      return <MacSetup {...practice} step={step} words={words} next={go} replace={replace} finish={finish} />
     case 'apps': return <Stage words={pending ? 'Keep this request?' : prompts.apps} back={back} represents={represents}>
       {pending && <p className="fm-yours">{pending}</p>}
       <Actions>
