@@ -8,7 +8,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { ask } from './ask.ts'
 import { asTheyHaveIt } from './files.ts'
-import { somebody } from './me.ts'
+import { personNow, somebody, whileHere } from './me.ts'
 import { workInApp } from './pressing.ts'
 import { lookAgain, putNews, toCardsOf, useThings, type MyCard } from './things.ts'
 import { device } from './this-device.ts'
@@ -20,11 +20,13 @@ const thisDevice = async () => (await device().does?.id()) ?? (page ??= crypto.r
 const canDo = (): Ability[] => { const { does, presses } = device(); return [...(Object.keys(does?.with ?? {}) as Ability[]), ...(presses ? ['use' as const] : [])] }
 
 /** What they do with a job, and how it stands then. */
-export async function toJobs(client: QueryClient, asked: ToJobs): Promise<Job | undefined> {
-  const person = await somebody(client)
+export async function toJobs(client: QueryClient, asked: ToJobs, owner?: string): Promise<Job | undefined> {
+  const here = whileHere(), person = await somebody(client)
   if (!person) throw new Fault('who-is-this')
+  if (!here() || (owner && person.id !== owner)) throw new Fault('somebody-else')
   try {
     const { jobs } = await ask<{ jobs: Job[] }>('/api/jobs', { method: 'POST', as: person.id, body: asked })
+    if (!here() || personNow(client)?.id !== person.id) throw new Fault('somebody-else')
     putNews(client, person.id, { jobs })
     return jobs[0]
   } catch (error) {
@@ -35,11 +37,11 @@ export async function toJobs(client: QueryClient, asked: ToJobs): Promise<Job | 
 export function useToJobs() { const client = useQueryClient(); return (asked: ToJobs) => toJobs(client, asked) }
 
 /** Asks for something to be done, and gives back its name. When the answer got lost, it's asked once more: the same name is the same job. */
-export async function begin(client: QueryClient, words: string, { example, sees, selected, about, file, signed, typed, picked, to, seen }: { example?: AppExample; sees?: Sees | undefined; selected?: string | undefined; about?: string | undefined; /** The one in front of them. */ file?: string | undefined; signed?: boolean; /** What's in the box in front of them by now, because Kakite put it there. */ typed?: string | undefined; /** An answer they picked, that has to be written there first, and who it's to. */ picked?: string | undefined; to?: string | undefined; /** How much of the last answer they'd seen signed, when they stopped that. */ seen?: number | undefined } = {}): Promise<string> {
+export async function begin(client: QueryClient, words: string, { example, sees, selected, about, file, signed, typed, picked, to, seen }: { example?: AppExample; sees?: Sees | undefined; selected?: string | undefined; about?: string | undefined; /** The one in front of them. */ file?: string | undefined; signed?: boolean; /** What's in the box in front of them by now, because Kakite put it there. */ typed?: string | undefined; /** An answer they picked, that has to be written there first, and who it's to. */ picked?: string | undefined; to?: string | undefined; /** How much of the last answer they'd seen signed, when they stopped that. */ seen?: number | undefined } = {}, attempt?: { id: string; owner: string }): Promise<string> {
   const person = file && (await somebody(client)), its = person ? await asTheyHaveIt(client, file, person.id) : file
-  const id = newJob(), asked: ToJobs = { do: 'ask', id, words, ...(example && { example }), device: await thisDevice(), can: canDo(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(its && { file: its }), ...(signed && { signed }), ...(typed && { typed }), ...(picked && { picked }), ...(to && { to }), ...(seen !== undefined && { seen }) }
+  const id = attempt?.id ?? newJob(), asked: ToJobs = { do: 'ask', id, words, ...(example && { example }), device: await thisDevice(), can: canDo(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(sees && { sees }), ...(selected && { selected }), ...(about && { about }), ...(its && { file: its }), ...(signed && { signed }), ...(typed && { typed }), ...(picked && { picked }), ...(to && { to }), ...(seen !== undefined && { seen }) }
   await device().does?.keepPlace(id).catch(() => {})
-  await toJobs(client, asked).catch((error) => { if (asFault(error).code !== 'cant-reach-us') throw error; return toJobs(client, asked) })
+  await toJobs(client, asked, attempt?.owner).catch((error) => { if (asFault(error).code !== 'cant-reach-us') throw error; return toJobs(client, asked, attempt?.owner) })
   return id
 }
 

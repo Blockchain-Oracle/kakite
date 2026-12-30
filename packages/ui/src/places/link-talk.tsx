@@ -1,15 +1,15 @@
 // Talk with a link. They open it in any browser and just talk. They need no app and no account, and nobody comes in without you.
-import { asFault } from '@kakite/core/faults'
+import { introduction, linkMessage } from '@kakite/core/link/message'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import type { GuestNow, LinkNow } from '@kakite/core/link/host'
 import { HERE_MARK } from '@kakite/core/link/says'
 import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Link2, MessageSquareText, MonitorSmartphone, Send, Users, Volume2, WifiOff } from 'lucide-react'
+import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Link2, MessageSquareText, MonitorSmartphone, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { VOICES } from '../data/answering.ts'
-import { giveOut } from '../data/give-out.ts'
+import { LinkSheet } from '../parts/link-sheet.tsx'
 import { useAfters } from '../data/kept-talks.ts'
 import { anotherLink, endsLink, insideOf, openLinkTalk, useKnocks, useLinkNow, useLinkTalk, type LinkTalk as Talking } from '../data/link-talk.ts'
 import { setWays, useMe, useWays } from '../data/me.ts'
@@ -62,7 +62,7 @@ function Its({ its }: { its: Talking }) {
     <section className="talk" data-over={isOver ? '' : undefined} data-empty={isGoing ? undefined : ''}>
       <PageHead place="talk" name="Talk"><Ways now="link" /></PageHead>
       {!isOver && <Door knocks={knocks} />}
-      {isOver ? <Over its={its} now={now} again={() => void anotherLink(client)} /> : isGoing ? <Live its={its} now={now} room={room} /> : <Invite address={its.address} room={room} again={link.again} />}
+      {isOver ? <Over its={its} now={now} again={() => void anotherLink(client)} /> : isGoing ? <Live its={its} now={now} room={room} /> : <Invite address={its.address} room={room} again={link.again} end={talk.end} />}
     </section>
   )
 }
@@ -70,19 +70,25 @@ function Its({ its }: { its: Talking }) {
 /* ---------- nobody is here yet ---------- */
 
 const shownAs = (address: string) => address.replace(/^https?:\/\//, '')
-function Invite({ address, room, again }: { address: string; room?: LinkNow; again?: () => void }) {
-  const [says, setSays] = useState<string>(), trouble = room && brokeOf(room, again)
-  const send = async () => { const went = await giveOut(address).catch(asFault); setSays(went === 'press' ? 'Press it once more.' : went instanceof Error ? went.message : undefined) }
+function Invite({ address, room, again, end }: { address: string; room: LinkNow; again?: () => void; end?: () => void }) {
+  const [sharing, show] = useState(false), trouble = brokeOf(room, again)
+  if (room.line === 'no') return <p role="status">{trouble?.says}</p>
   return (
     <div className="link-invite">
-      <SquareCode of={`${address}${HERE_MARK}`} label="A square that a phone in the same room can read" />
+      <figure>
+        <SquareCode of={`${address}${HERE_MARK}`} label="A square that a phone in the same room can read" />
+        <figcaption>At one table? Everybody opens it on their own phone.</figcaption>
+      </figure>
       <div>
-        <h2>They open it, and just talk.</h2>
-        <p className="address">{shownAs(address)}</p>
-        <div className="gap"><Copy className="btn" words={address} what="Copy the link" /><Button look="plain" onClick={() => void send()}><Send size={19} aria-hidden />Send it to somebody</Button></div>
-        {says && <p className="fine" role="status">{says}</p>}
+        <h2>Send this to whoever you want to talk to.</h2>
+        <p className="invitation">{introduction.talk}</p>
+        <div className="invite-copy">
+          <span className="address">{shownAs(address)}</span>
+          <Copy className="btn plain" words={linkMessage('talk', introduction.talk, address)} />
+          <Button onClick={() => show(true)}>Share</Button>
+        </div>
         <p className="fine"><DoorOpen size={20} aria-hidden />Nobody comes in without you.</p>
-        <p className="fine"><Users size={20} aria-hidden />Sitting with you? They point their phone at the square.</p>
+        {sharing && <LinkSheet kind="talk" end={end} address={address} close={() => show(false)} />}
         {trouble && <div className="talk-notice" role="status"><trouble.Icon size={22} aria-hidden /><p>{trouble.says}</p>{trouble.acts?.map(([name, does]) => <Button key={name} onClick={does}>{name}</Button>)}</div>}
       </div>
     </div>
@@ -117,7 +123,7 @@ function Live({ its: { link, talk, address }, now, room }: { its: Talking; now: 
         <Button look="round" aria-label="More" onClick={() => setIsOpen(true)}><Ellipsis size={22} aria-hidden /></Button>
         <Button look="plain" onClick={talk.end}>End</Button>
       </footer>
-      <About talk={talk} now={now} address={address} isOpen={isOpen} close={() => setIsOpen(false)} />
+      <About talk={talk} room={room} now={now} address={address} isOpen={isOpen} close={() => setIsOpen(false)} />
       {about && <TheirOwn key={about.id} link={link} guest={about} close={() => setAsked(undefined)} />}
       {now.wants && <div className="talk-wants" key={now.wants.times} role="status"><p>{now.wants.words}</p></div>}
     </>
@@ -193,9 +199,9 @@ function TheirOwn({ link, guest, close }: { link: Talking['link']; guest: GuestN
 
 /* ---------- this talk, the way they want it ---------- */
 
-function About({ talk, now: { isForgetting }, address, isOpen, close }: { talk: Talking['talk']; now: TalkNow; address: string; isOpen: boolean; close: () => void }) {
+function About({ talk, room, now: { isForgetting }, address, isOpen, close }: { talk: Talking['talk']; room: LinkNow; now: TalkNow; address: string; isOpen: boolean; close: () => void }) {
   const client = useQueryClient(), { voice } = useWays(), { keep } = useShape(), [asks, setAsks] = useState(false), shut = () => { setAsks(false); close() }
-  if (asks) return <Task title="Somebody else" open={isOpen} close={shut}><Invite address={address} /></Task>
+  if (asks) return <Task title="Somebody else" open={isOpen} close={shut}><Invite address={address} room={room} /></Task>
   return (
     <Task title="This talk" open={isOpen} close={shut}>
       <button type="button" className="item bare" onClick={() => setAsks(true)}><span><b>Bring somebody else in</b></span><ChevronRight size={20} aria-hidden /></button>

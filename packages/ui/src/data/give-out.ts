@@ -14,16 +14,23 @@ function byEmail(words: string): Gave {
 }
 
 export async function giveOut(words: string): Promise<Gave> {
+  if (device().share) return shareText(words)
+  return shareText(words).catch(() => byEmail(words))
+}
+
+/** A preview already offers Copy. Never open a different app after a failed share. */
+export async function shareText(words: string): Promise<Gave> {
   const { share } = device()
   if (share) { await share(words); return 'perhaps' }
-  if (!hasShare()) return byEmail(words)
+  if (!hasShare()) throw new Error('Sharing isn’t available')
   try {
     await navigator.share({ text: words })
     return saysTooEarly() ? 'perhaps' : 'given'
   } catch (error) {
     const { name } = error as Error
     if (name === 'AbortError') return 'closed'
-    return name === 'NotAllowedError' && !navigator.userActivation?.isActive ? 'press' : byEmail(words)
+    if (name === 'NotAllowedError' && !navigator.userActivation?.isActive) return 'press'
+    throw error
   }
 }
 

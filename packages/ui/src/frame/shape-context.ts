@@ -40,7 +40,7 @@ export type InFront = {
   /** For a card. A note is found by itself, as the last one they had open. */
   card?: { id: string; words: string; change: (words: string) => Promise<unknown> }
 }
-type Shape = { /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void; /** Two people talk. As long as that goes on, what's signed and typed here is said to them. */ talks: (talk: Talk | undefined) => void }
+type Shape = { signingEditor?: boolean; /** A short-lived editor takes signed input without replacing the underlying page’s search or draft. */ editing?: (field: SignFor | undefined) => void; /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void; /** Two people talk. As long as that goes on, what's signed and typed here is said to them. */ talks: (talk: Talk | undefined) => void }
 
 export const USUAL: Ask = { says: 'Sign or type anything' }
 

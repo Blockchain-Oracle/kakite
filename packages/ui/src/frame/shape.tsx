@@ -132,7 +132,11 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const takesRef = use(TakesContext), takesIt = useEffectEvent((its: string) => !signing && !talk && signs.own(its, () => tell({ words: its })))
   useEffect(() => { takesRef.current = (its) => takesIt(its); return () => { takesRef.current = undefined } }, [takesRef])
 
-  const literal = ask.literal && !talk ? ask.search : undefined
+  const [editor, editing] = useState<SignFor>()
+  useEffect(() => {
+    if (editor) return () => setSigning(now => now?.got === editor.got ? undefined : now)
+  }, [editor])
+  const literal = editor ?? (ask.literal && !talk ? ask.search : undefined)
   const waves = useWaves(!camera && !talk, () => { makeRoom(); setSigning({ ...literal, byWave: true }) })
   // They signed, and somebody signs back: they go on with their hands. Whoever typed or pressed doesn't get a camera they didn't ask for.
   const { mayBe, isAt } = useWaitsForHands(signs), { yes } = useCamera(), isUsed = isUsedUp(useLeftToday()), mayWait = mayBe && Boolean(yes) && !isUsed && !talk, [noCamera, setNoCamera] = useState<number>()
@@ -197,7 +201,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   // Playing a translation alone must not put a second input over either.
   const desk = (((inApps || inLibrary) && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && (!signs.shown || inLibrary)
   return (
-    <ShapeContext value={{ inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
+    <ShapeContext value={{ editing, signingEditor: Boolean(editor && signing?.got === editor.got), inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
       <DeskTools value={{ isForKakite, onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: preview && signing && !signing.got && !isWriting ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(signing || signs.shown || given || isWriting) }}>
         <WordsContext value={answers ? '' : words}>{children}</WordsContext>
       </DeskTools>
@@ -224,7 +228,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
           </div>
         </div>
       </aside>
-      <TheSigner signs={signs} send={send} give={(asked) => void keep(asked, { typed: true })} change={() => { makeRoom(); setSigning({ says: 'What should change?' }) }} />
+      <TheSigner signs={signs} send={send} review={id => { putJob(id); showJob(id) }} change={() => { makeRoom(); setSigning({ says: 'What should change?' }) }} />
     </SignsContext></ShowingContext></ShapeContext>
   )
 }

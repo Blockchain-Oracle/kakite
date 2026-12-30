@@ -571,7 +571,9 @@ export function useOver() {
   const waitsForClick = now.is === 'waits' && (now.why === 'nowhere' || now.why === 'elsewhere')
   useEffect(() => { if (!waitsForClick) return; void mac.ask('waitForClick', true); return () => void mac.ask('waitForClick', false) }, [waitsForClick])
   useEffect(() => { if (is !== 'letMe') return; return () => void mac.ask('stopAsking') }, [is])
-  useEffect(() => { if (is !== 'typing') return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [is])
+  const [editingLink, setEditingLink] = useState(false), needsKeyboard = signs.shown?.link?.address ? editingLink : is === 'typing'
+  useEffect(() => { if (!needsKeyboard) return; void mac.ask('typing', true); return () => void mac.ask('typing', false) }, [needsKeyboard])
+  const reviewLink = (id: string) => { setBegun(all => [...all, id]); toFront.putJob(id); toFront.showJob(id) }
 
   /** Signed out, maybe in Kakite's own window. What was theirs isn't the next person's to see, or to change. */
   const hasLeft = useEffectEvent(() => { void mac.ask('forget'); void mac.ask('setSees', { offers: undefined }); untold((what) => what.startsWith(OFFERS)); mayAsk.current = undefined; lastIn.current = before.current = offered.current = undefined; signs.close(); clearGlass(); away() })
@@ -579,5 +581,5 @@ export function useOver() {
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }
   const noPlace = now.is === 'waits' && now.why === 'nowhere' ? now : undefined, { of } = noPlace ?? {}, isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
-  return { place: noPlace && { isReply, open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply) }, now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { handsIn.current = round.current; if (looksItself.current) stopsLooking(); toFront.holdOn(); signs.holdOn(); void here() }, type: (under?: Answer | Line | Says) => { signs.holdOn(); void type(under) }, signs, means, sendMine, stay, hang, inFront, toFront, theJob, begun, line, open }
+  return { place: noPlace && { isReply, open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply) }, now, top, setTop, turn, about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here: () => { handsIn.current = round.current; if (looksItself.current) stopsLooking(); toFront.holdOn(); signs.holdOn(); void here() }, type: (under?: Answer | Line | Says) => { signs.holdOn(); void type(under) }, signs, means, sendMine, stay, setEditingLink, reviewLink, hang, inFront, toFront, theJob, begun, line, open }
 }

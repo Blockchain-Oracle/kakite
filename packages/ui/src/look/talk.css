@@ -193,10 +193,17 @@
 .talk-ways a:hover { color: var(--ink); }
 .talk-ways [aria-current] { background: light-dark(#fff, #47474d); color: var(--ink); box-shadow: 0 1px 3px rgb(20 24 50 / 0.22); }
 .link-none { display: grid; justify-items: start; gap: 16px; padding: 28px 6px; font-size: 20px; }
-.link-invite { display: flex; align-items: center; gap: 34px; padding: 22px 6px; }
-.link-invite .square-code { width: 248px; }
-.link-invite h2 { font-size: 32px; line-height: 1.12; letter-spacing: -0.03em; text-wrap: balance; }
-.link-invite .address { padding: 8px 0 18px; font-size: 20px; font-weight: 560; overflow-wrap: anywhere; user-select: text; }
+.link-invite { display: flex; align-items: center; gap: clamp(24px, 5vw, 88px); margin: auto; padding: 32px 6px; max-width: 1120px; }
+.link-invite > div { min-width: 0; }
+.link-invite figure { order: 1; text-align: center; width: min(28vw, 36dvh, 350px); flex-shrink: 0; }
+.link-invite figcaption { padding-top: 16px; text-wrap: balance; color: var(--soft); font-size: 18px; }
+.link-invite .invitation { font: 400 23px/1.25 var(--yours); padding: 18px 0; text-wrap: pretty; }
+.link-invite .invite-copy { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: var(--card); box-shadow: 0 0 0 1px var(--line); border-radius: 20px; padding: 8px; }
+.link-invite .invite-copy > .address { flex: 1 1 12em; min-width: 0; padding: 6px 12px; user-select: text; overflow-wrap: anywhere; font-size: 20px; font-weight: 600; }
+.task .link-invite figure { width: min(200px, 100%); align-self: center; }
+.task .link-invite .invitation { padding-top: 0; font-size: 20px; }
+.link-invite .square-code { width: 100%; height: auto; }
+.link-invite h2 { font-size: clamp(32px, 3.8vw, 58px); line-height: 1.12; letter-spacing: -0.03em; text-wrap: balance; }
 .link-invite .fine { display: flex; align-items: center; gap: 10px; padding-top: 12px; color: var(--soft); }
 .link-invite .fine svg { flex: none; }
 .link-invite .talk-notice { margin-top: 18px; }
@@ -256,10 +263,13 @@ body:has(.door-over li + li) .note { bottom: 300px; }
   .talk-ways { width: 100%; }
   .talk-ways a { flex: 1; justify-content: center; }
   .link-invite { flex-direction: column; gap: 18px; padding: 8px 0; text-align: center; }
-  .link-invite .square-code { width: 196px; }
-  .link-invite .gap { justify-content: center; }
+  .talk[data-empty]:has(.link-invite) { height: auto; min-height: 100%; }
+  .link-invite figure { width: min(196px, 24dvh, 75%); }
+  .link-invite figcaption { padding-top: 10px; font-size: 16px; }
+  .link-invite .invitation { font-size: 20px; padding: 12px 0; }
+  .link-invite .invite-copy, .link-invite .fine { justify-content: center; }
   .link-invite h2 { font-size: 27px; }
-  .link-invite .address { padding: 5px 0 14px; font-size: 18px; }
+  .link-invite .invite-copy > .address { flex-basis: 100%; font-size: 18px; }
   .link-invite .fine { justify-content: center; text-align: start; }
   .door-over { left: 10px; right: 10px; width: auto; bottom: calc(var(--shape-height, 0px) + 10px); }
   body:has(.door-over) .note { bottom: calc(var(--shape-height, 0px) + 140px); }

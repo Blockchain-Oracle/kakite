@@ -43,7 +43,7 @@ export function Over() {
 }
 
 function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | undefined> }) {
-  const { place: toOpen, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open, signs, means, sendMine, stay } = useOver()
+  const { place: toOpen, now, top, setTop, turn, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, here, type, hang, inFront, toFront, theJob, begun, line, open, signs, means, sendMine, stay, setEditingLink, reviewLink } = useOver()
   const { jobOf, cards } = useThings(), job = jobOf(theJob), [hint, setHint] = useState<string>(), isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => { tellsRef.current = ({ words, act, undo }) => { const more = act ?? (undo && { says: 'Undo', does: undo }); line(words, more ? { acts: [{ says: more.says, does: () => { more.does(); next() } }], stays: 'long' } : {}) } })
@@ -71,9 +71,12 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   // A timer that ended, or a sound at home: either of them has the whole screen.
   const [rings, setRings] = useState(false), [isHeard, setIsHeard] = useState(false), isLit = rings || isHeard
   useEffect(() => void mac.ask('ring', isLit), [isLit])
+  const sharing = Boolean(signs.shown?.link?.address)
+  const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
   return (
     <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, close: signs.close, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
-    <Lid top={top} setTop={setTop} isAway={isAway && !calls}>
+    <Lid top={top} setTop={setTop} isAway={isAway && !calls && !sharing}>
+      {sharing ? signer : <>
       {calls && (isAfter ? <AfterCall open={open} /> : isPlay ? <InPlay play={play} open={open} /> : <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />)}
       {now.is === 'signing' && (
         <>
@@ -100,13 +103,14 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
           {what}
         </>
       )}
+      </>}
     </Lid>
     <Beside inFront={isAway ? undefined : job?.id} isListed={!isAway || isInCall} of={begun} passes={PRESS_IT_MS} shows={beside} look={toFront.showJob} />
     <Rings shows={setRings} />
     <Hears shows={setIsHeard} />
     {call.now?.talk && <CallSigner key={call.now.call.id} talkNow={call.talkNow} beside={() => mac.ask('besideCall')} close={() => call.stop('stopped')} isHidden={isSigned} stands={setCallStands} />}
     {play.now && !isInCall && <PlaySigner key={play.now.app.id} play={play} isHidden={isSigned} stands={setCallStands} />}
-    <TheSigner signs={signs} send={sendMine} change={stay} give={(words) => void take(words, { typed: true })} />
+    {!sharing && signer}
     </EnterContext></SignsContext></ShapeContext></MovingContext>
   )
 }

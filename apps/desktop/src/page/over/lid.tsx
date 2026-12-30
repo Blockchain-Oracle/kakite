@@ -28,7 +28,7 @@ export function Lid({ top, setTop, isAway, children }: { top: Top; setTop: (top:
 
 /** Taken anywhere that isn't a button, it goes along the edge with the mouse. */
 function push({ target, currentTarget: lid, pointerId, screenX: from, button }: PointerEvent<HTMLElement>, setTop: (top: Top) => void) {
-  if (button || (target as Element).closest('button, input, a')) return
+  if (button || (target as Element).closest('button, input, textarea, a')) return
   lid.setPointerCapture(pointerId)
   let by = 0
   const go = async (letGo: boolean) => setTop(await mac.ask('aside', by, letGo))

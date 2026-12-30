@@ -22,8 +22,16 @@ export function useShared() {
   return useQuery({ ...sharedOf(person?.id), enabled: isKnown }).data ?? []
 }
 
-async function toShared(client: QueryClient, asked: ToShare) {
+// A link may be taken back in a different window. Only a successful
+// owner list can confirm that. A missing or offline response can't.
+export function useWithdrawn(owner: string, id?: string) {
+  const { data } = useQuery({ ...sharedOf(owner), enabled: Boolean(id), refetchOnWindowFocus: 'always' })
+  return Boolean(id && data && !data.some(link => link.id === id))
+}
+
+async function toShared(client: QueryClient, asked: ToShare, owner?: string) {
   const here = whileHere(), as = await myself(client), { queryKey } = sharedOf(as)
+  if (!here() || (owner && as !== owner)) throw new Fault('somebody-else')
   const { shared } = await ask<{ shared: Shared[] }>(ADDRESS, { method: 'POST', as, body: asked })
   // A list requested before revocation must not restore the old link.
   await client.cancelQueries({ queryKey })
@@ -47,5 +55,5 @@ export async function giveLink(client: QueryClient, link: { id: string; words: s
 }
 export function useTakeBack() {
   const client = useQueryClient()
-  return (id: string) => toShared(client, { do: 'take back', id })
+  return (id: string, owner?: string) => toShared(client, { do: 'take back', id }, owner)
 }

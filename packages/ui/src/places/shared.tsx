@@ -8,7 +8,7 @@ import { useTakeBack } from '../data/links.ts'
 import { useNote } from '../frame/note.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
-import { Copy } from '../parts/copy.tsx'
+import { LinkSheet } from '../parts/link-sheet.tsx'
 import { inOneLine } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 
@@ -21,6 +21,7 @@ export const SharedLine = ({ shared: { id, words, madeAt } }: { shared: Shared }
 )
 
 export function SharedOpen({ shared: { id, address, words, hasOf, madeAt } }: { shared: Shared }) {
+  const [sharing, show] = useState(false)
   const take = useTakeBack(), note = useNote(), { go } = useWhere(), [isTaking, setIsTaking] = useState(false)
   const back = async (button: HTMLButtonElement) => {
     const here = whileHere(), reader = button.closest('.library-aside')
@@ -52,9 +53,10 @@ export function SharedOpen({ shared: { id, address, words, hasOf, madeAt } }: { 
       <p className="delivery">Taking it back closes the link for everyone. The message stays in the chat. You can’t undo this.</p>
     </div>
     <footer className="reading-actions">
-      <Copy className="btn" what="Copy link" words={address} />
+      <Button disabled={isTaking} onClick={() => show(true)}>Share</Button>
       <a className="btn plain" href={address} target="_blank" rel="noreferrer">See it</a>
       <Button look="plain" busy={isTaking} onClick={event => void back(event.currentTarget)}>Take it back</Button>
     </footer>
+    {sharing && <LinkSheet kind="letter" address={address} close={() => show(false)} />}
   </article>
 }
