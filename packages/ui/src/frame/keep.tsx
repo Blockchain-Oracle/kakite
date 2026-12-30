@@ -26,6 +26,7 @@ import { lesson } from '../data/phrases.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
 import { Names, namesOf, ToPick } from './answers.tsx'
 import { InDanger, openPhone } from './danger.tsx'
+import { begin } from '../data/jobs.ts'
 import { saidAbout, useFront } from './front.tsx'
 import { saysOpen } from './gaps.tsx'
 import { Kept } from './kept.tsx'
@@ -59,6 +60,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
   /** Up to this one, they pressed Escape. Then what they told Kakite to do doesn't happen, and nothing is said about it. */
   const stopped = useRef(0), stop = () => { stopped.current = turn.current; shown.current = undefined; offers.current = undefined; toFront.notYet() }
   const [isWriting, setIsWriting] = useState(false)
+  const [lookup, looking] = useState<number>()
   /** The letter Kakite made and still shows, or showed until they pressed the hand to say something about it. */
   const shown = useRef<{ id: string; at: string }>(undefined)
   /** The last question about what they selected, so they can go on: "Easier, please." */
@@ -204,6 +206,25 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
   }
 
   const keep: Keep = async (words, { signed, typed = false, wants, isSafe = false, recover, example = false } = {}) => {
+    // A pressed, read-only example is already a complete request. Never run
+    // the writer, a matching shortcut or a retry without the account stamp.
+    if (typeof example === 'object') {
+      if (!active.current) return
+      const { mine, isWanted, show } = speaks()
+      show(<Reply small="Looking it up">{words}</Reply>)
+      looking(mine)
+      try {
+        const id = await begin(client, words, { example })
+        if (!active.current || turn.current !== mine || !isWanted()) return
+        toFront.putJob(id)
+        toFront.showJob(id)
+      } catch (error) {
+        show(<Reply done={() => say(null)}>{asFault(error).says}</Reply>)
+      } finally {
+        if (active.current) looking(current => current === mine ? undefined : current)
+      }
+      return
+    }
     // Before anything else. It needs no internet, and it's kept nowhere.
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
     if (danger) {
@@ -283,5 +304,5 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       if (fault.code === 'sign-in-first') enter()
     }
   }
-  return { keep, stop, isWriting, toFront, offer, saysWhich }
+  return { keep, stop, isWriting: isWriting || lookup !== undefined, toFront, offer, saysWhich }
 }

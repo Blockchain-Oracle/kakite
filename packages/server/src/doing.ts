@@ -348,6 +348,9 @@ class Working {
     if (call.name === READ_THERE.name) return { item: answer(call, await this.oneByOne(() => this.inTheFile(call.call_id, args))), isPrivate: true }
     const plan = await this.planOf(call)
     if (!plan || !('at' in plan)) return { item: answer(call, { did_not_work: 'That app isn’t connected any more.' }) }
+    // A simultaneous permission change can invalidate the earlier check.
+    // A read that now needs permission must go back through the question.
+    if (plan.kind.is !== 'reads' || this.allows(plan, 'go') !== 'always') return { item: answer(call, { did_not_work: 'Permission changed. Ask again before reading.' }) }
     const { at, kind } = plan, name = String(says || plainName(call.name, at.app))
     await this.step(call.call_id, { says: name, stands: 'doing', looks: true, ...shownApp(at) })
     // Even looking can carry something out, in an address that was made up.
