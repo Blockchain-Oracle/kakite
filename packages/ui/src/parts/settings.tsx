@@ -4,7 +4,7 @@ import { Switch } from '@base-ui/react/switch'
 import type { ReactNode } from 'react'
 
 /** One line in the settings: what it is, why, and what you press. */
-export const Setting = ({ name, why, children }: { name: string; why?: string; children: ReactNode }) => (
+export const Setting = ({ name, why, children }: { name: string; why?: string; children?: ReactNode }) => (
   <div className="set">
     <span><b>{name}</b>{why && <small>{why}</small>}</span>
     {children}

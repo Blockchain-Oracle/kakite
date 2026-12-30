@@ -47,7 +47,7 @@ function Shown({ words, voice, again, writes }: NonNullable<ReturnType<typeof bi
   // Once, as soon as it's there.
   const begins = useEffectEvent(() => void speak())
   useEffect(() => { if (!voice) return; begins(); return () => voice.close() }, [voice])
-  const isInTalk = place === 'talk' && inside[0] !== 'phrases'
+  const isInTalk = place === 'talk' && inside[0] !== 'phrases' && inside[0] !== 'plays'
   return (
     <>
       <div className="big-words" ref={box} data-round={isRound ? '' : undefined}><p dir="auto">{words}</p></div>

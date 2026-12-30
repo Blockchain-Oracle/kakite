@@ -21,6 +21,7 @@ import { Marked } from '../parts/marked.tsx'
 import { useEnter } from './enter.tsx'
 import { useNote } from './note.tsx'
 import type { Signed } from './signing.tsx'
+import { LOST_NOT } from './talk-people.tsx'
 
 /** Nobody asked for it, so it doesn't stay for longer than they need to say "again". */
 const LEAVES_AFTER_MS = 8_000
@@ -90,7 +91,7 @@ export function useSigns() {
     put(waits)
     getPlace(server, signer)
     try {
-      const { words: made, language, tried, lostNot } = await shorten(client, { words, whole }), says = [language && `It was in ${languageName(language)}.`, lostNot && 'It says “not” somewhere, and this doesn’t.'].filter(Boolean).join(' ')
+      const { words: made, language, tried, lostNot } = await shorten(client, { words, whole }), says = [language && `It was in ${languageName(language)}.`, lostNot && LOST_NOT].filter(Boolean).join(' ')
       start(partsOf(made), { is: waits.is, ...(tried ? { says: 'Something in it gave me orders. I only listen to you.' } : says && { says }) })
     } catch (error) {
       if (turn.current !== mine) return

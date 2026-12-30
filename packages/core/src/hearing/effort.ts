@@ -5,6 +5,8 @@ import { EFFORT } from './numbers.ts'
 
 /** `high`: the high part against the low part, in decibels. `pitch`: in half tones. */
 export type Effort = { high: number; pitch: number }
+/** From when to when it was measured, on the page's own clock. */
+export type HeardEffort = Effort & { from: number; at: number }
 const LONG = 512, STEP = 320, LOUDEST = 0.4, BORDER_HZ = 1_000, TOP_HZ = 5_000, LOW_HZ = 70, HIGH_HZ = 500, IS_A_TONE = 0.6
 
 export function effortOf(sound: Float32Array): Effort | undefined {
@@ -36,6 +38,12 @@ export function effortOf(sound: Float32Array): Effort | undefined {
   if (tones.length < EFFORT.leastTones || !low) return undefined
   const middle = tones.toSorted((a, b) => a - b)[Math.floor(tones.length / 2)]!
   return { high: 10 * Math.log10(high / low), pitch: 12 * Math.log2(middle / 100) }
+}
+/** What they said since they last stopped for a moment. `frames` are the moments they were heard in, `gap` how many are missing in a pause. */
+export function sincePause(frames: readonly number[], gap: number): readonly number[] {
+  let i = frames.length - 1
+  while (i > 0 && frames[i]! - frames[i - 1]! <= gap) i -= 1
+  return frames.slice(Math.max(0, i))
 }
 const middleOf = (all: number[]) => all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)]!
 /** `usual`: the same person, before this. Nothing, as long as too little is known of them. */

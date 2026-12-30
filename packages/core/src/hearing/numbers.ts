@@ -113,7 +113,10 @@ export const LISTENS = {
 } as const
 
 /** A raised voice, against how the same person usually talks: 90% of the shouted sentences, none of the plain ones. */
-export const EFFORT = { higherBy: 5, tonesUp: 3, /** Times how far a voice usually is from its own middle. */ spreads: 3, /** Looks at them before that. */ knowsAfter: 8, /** Two voices at once sound higher than one. */ mostTogetherMs: 300, leastTones: 4, /** And one look alone can be a cough. */ leastLooks: 1 } as const
+export const EFFORT = { higherBy: 5, tonesUp: 3, /** Times how far a voice usually is from its own middle. */ spreads: 3, /** Looks at them before that. */ knowsAfter: 8, /** Two voices at once sound higher than one. */ mostTogetherMs: 300, leastTones: 4, /** And one look alone can be a cough. */ leastLooks: 1, /** After a pause this long somebody can sound quite different, so it's only measured from there on. */ pauseMs: 250 } as const
+
+/** "Maybe angry", against how they usually sound. Then 4 of 10 angry sentences are found, nearly every loud one, and 1 of 10 very happy ones is taken for it. In 15 minutes of calm meetings: never. */
+export const ANGER = { over: 2.8, /** Moments of them before that, half a second each. */ knowsAfter: 12, /** This much of it is talk. */ talks: 0.3 } as const
 
 /** Sounds at home: a knock, a bell, a baby, and what they teach. Tried on 400 marked sounds, eight doorbells and two hours of talk: context/plan/27-out-with-your-phone.md. */
 export const HOME = {
@@ -163,7 +166,9 @@ export const HEARS = {
   /** Again within this, and it's still the same one. */
   goesOnMs: 4_000,
   /** They know now, so it's left alone for this long. A baby and a washing machine go on. */
-  rests: { knock: 5_000, bell: 5_000, baby: 120_000, own: 60_000, name: 10_000 },
+  rests: { knock: 5_000, bell: 5_000, baby: 120_000, own: 60_000, name: 10_000, talk: 5 * 60_000 },
+  /** Somebody talks to them: so many of the last looks were talk, this surely, and hardly any music. One word from the next room isn't enough. */
+  talk: { looks: 5, of: 4, from: 0.6, music: 0.2 },
   battery: 0.1,
   /** No sound at all came for this long: the page sleeps, or the microphone does. */
   silentMs: 4_000,
@@ -181,6 +186,12 @@ export const PLAYS = {
   /** The last two looks together, and somebody talks. A song with instruments never got over 0.1. */
   talks: 0.6,
   looks: 2,
+  /** "Don’t." is over before there's a second look. This sure once, and quiet right behind it: no song did that. */
+  oneWord: 0.93,
+  quietAgain: 0.1,
+  /** A song without instruments sounds like talk. But now and then the ear for singing hears a little of it, and in nine minutes of real talk it never did, not once. After that it's a song for this long. */
+  sings: 0.02,
+  sungMs: 8_000,
   /** Once somebody talks, it goes on with less than that, and through a pause this long. */
   goesOn: 0.3,
   restsMs: 6_000,
@@ -200,8 +211,14 @@ export const PLAYS = {
   /** Before their first yes: something that goes on this long isn't only a "ding". */
   offersAfterMs: 6_000,
   /** So many apps are listened to at once, the newest first. Nobody follows more than that. */
-  mostApps: 4,
-  /** What was there before it was sure that somebody talks, and a little of the breath before that. */
-  backS: 1.5,
+  mostApps: 6,
+  /** It takes a second and a half until it's sure that somebody talks. So this much from before is written down too, and the first word is in it. */
+  backS: 2.5,
   mostBackS: 6,
+  /** Words that nobody seems to say, in a tab or a file: the words of a song. They wait this long for somebody to talk after all. Longer, and a song's last line comes with whoever talks after it. */
+  heldMs: 4_000,
+  /** They picked this one themselves, so they hear why nothing comes. */
+  saysSoAfterMs: 5_000,
+  /** A file the device can't hear by itself goes to Sign-Speak, and that takes from the hour of signing a day. */
+  longestSentS: 300,
 } as const

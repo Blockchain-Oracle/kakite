@@ -1,7 +1,7 @@
 // From their language into English, and back. The browser does it itself where it can: at once, for nothing, and what's said stays on this device. Everywhere else our server does it.
 import { Fault } from '@kakite/core/faults'
 import { baseOf, ENGLISH } from '@kakite/core/languages'
-import { hasNot, knowsNot, numbersChanged } from '@kakite/core/signing/compare'
+import { isNotLost, knowsNot, numbersChanged } from '@kakite/core/signing/compare'
 import type { Lost, Turned } from '@kakite/core/talk/talk'
 import type { QueryClient } from '@tanstack/react-query'
 import { shorten } from './signs.ts'
@@ -37,22 +37,26 @@ export async function getReady(language: string, part: (is: number) => void) {
   await its(ENGLISH, base, undefined, true)
 }
 
-/** Looked at, never sent back: they see both. */
+/** What the translation hasn't got any more. */
 function lostIn(english: string, other: string, language: string, isToEnglish: boolean): Lost | undefined {
-  const [had, has] = isToEnglish ? [hasNot(other, false), hasNot(english)] : [hasNot(english), hasNot(other, false)]
-  if (knowsNot(baseOf(language)) && had && !has) return 'not'
+  if (knowsNot(baseOf(language)) && (isToEnglish ? isNotLost(other, english, false, baseOf(language)) : isNotLost(english, other, true, baseOf(language)))) return 'not'
   return numbersChanged(english, other).lost.length || numbersChanged(english, other).added.length ? 'number' : undefined
 }
 
+/** `lost`: something may be missing in it, and nothing better was found. Then it's shown and never said or signed by itself. */
 export async function into(client: QueryClient, words: string, from: string, to: string): Promise<Turned> {
   const [a, b] = [baseOf(from), baseOf(to)]
   if (a === b) return { words }
-  const isToEnglish = b === ENGLISH, here = await Promise.race([its(a, b), new Promise<undefined>((late) => { setTimeout(late, WAITS_MS) })]), quick = await here?.translate(words).catch(() => undefined)
-  if (quick?.trim()) return { words: quick.trim(), lost: isToEnglish ? lostIn(quick, words, from, true) : lostIn(words, quick, to, false) }
+  const isToEnglish = b === ENGLISH, here = await Promise.race([its(a, b), new Promise<undefined>((late) => { setTimeout(late, WAITS_MS) })]), quick = (await here?.translate(words).catch(() => undefined))?.trim()
+  const asIs = (got: string, isLost = false): Turned => { const lost = isLost ? 'not' as const : isToEnglish ? lostIn(got, words, from, true) : lostIn(words, got, to, false); return { words: got, ...(lost && { lost }) } }
+  const first = quick ? asIs(quick) : undefined
+  if (first && !first.lost) return first
   try {
-    if (isToEnglish) { const got = await shorten(client, { words, whole: true }); return { words: got.words, ...(got.lostNot && { lost: 'not' }) } }
+    // The browser's own lost something, so somebody better is asked before anybody is troubled with it.
+    if (isToEnglish) { const got = await shorten(client, { words, whole: true }), better = asIs(got.words, got.lostNot); return first && better.lost ? first : better }
     const got = await writeIt(client, words, { wants: 'words', tidy: 'nothing', language: to })
     if (got.is !== 'words' || !got.language || baseOf(got.language) !== b) throw new Fault('cant-turn')
-    return { words: got.words, lost: lostIn(words, got.words, to, false) }
-  } catch (error) { throw error instanceof Fault && error.code === 'no-internet' ? error : new Fault('cant-turn', error) }
+    const better = asIs(got.words)
+    return first && better.lost ? first : better
+  } catch (error) { if (first) return first; throw error instanceof Fault && error.code === 'no-internet' ? error : new Fault('cant-turn', error) }
 }

@@ -1,19 +1,37 @@
 // From drafts to sentences. Somebody who doesn't stop talking is cut where a thought ends, and English that came without marks gets them:
 // a question that's signed like a statement isn't a question.
 import { baseOf, ENGLISH } from '../languages.ts'
+import { saysOther } from '../signing/compare.ts'
 import type { Hearing } from './ear.ts'
 import { A_WORD_MS, DRAFTS_KEPT, LONG } from './numbers.ts'
 import { settle, type Unsure } from './sure.ts'
 
-export type Sentence = { id: string; words: string; unsure: Unsure[]; /** When each word was first written down. */ at?: number[] }
+export type Sentence = {
+  id: string; words: string; unsure: Unsure[]
+  /** When each word was first written down. */
+  at?: number[]
+  /** It was handed over before, and whoever hears it has changed their mind since. `meaning`: a "not", a number or a name is another one now, so it has to be signed once more. */
+  again?: 'words' | 'meaning'
+}
 type Options = { language: string; /** What they're saying right now, without what was handed over already. */ draft: (id: string, words: string) => void; sentence: (it: Sentence) => void }
-type Going = { drafts: { words: string[]; at: number }[]; /** How many words of it were handed over, and how often. */ taken: number; times: number; /** The last of them, to find the place again. */ last: string[]; /** When there were this many words for the first time. */ seen: number[] }
+/** `taken`: where it ends. `last`: its last words, to find the place again. */
+type Place = { taken: number; last: string[] }
+type Given = Place & { id: string; words: string[]; /** It says something else since then. */ otherSince?: number | undefined }
+type Going = Place & { drafts: { words: string[]; at: number }[]; /** What was handed over already, and how often anything was. */ given: Given[]; times: number; /** When there were this many words for the first time. */ seen: number[] }
 
 const tokens = (words: string) => words.split(/\s+/).filter(Boolean)
-const bare = (word: string) => word.toLowerCase().replaceAll(/[^\p{L}\p{N}']/gu, '')
+const bare = (word: string) => word.toLowerCase().replaceAll(/[‘’ʼ]/g, "'").replaceAll(/[^\p{L}\p{N}']/gu, '')
 const BEGINS_NEW = new Set('and but so because then or if when while although though unless until where which'.split(' '))
-const isNotWord = (word: string) => /^(?:not|no|never|cannot|don't|\w+n't)$/.test(bare(word))
+const isNotWord = (word: string) => /^(?:not|no|never|cannot|\w+n't)$/.test(bare(word))
+const lastOf = (words: string[]) => words.slice(-2)
 const same = (a: string[], b: string[]) => { let count = 0; while (count < a.length && count < b.length && bare(a[count]!) === bare(b[count]!)) count += 1; return count }
+
+/** Where the rest begins. The end can have a word more or less than the drafts did. */
+const restOf = (words: string[], { taken, last }: Place) => {
+  if (!taken) return 0
+  for (const off of [0, 1, -1, 2, -2, 3, -3]) { const at = taken + off; if (at > 0 && last.every((word, i) => bare(words[at - last.length + i] ?? '') === bare(word))) return at }
+  return Math.min(taken, words.length)
+}
 
 export function sentencesFrom({ language, draft, sentence }: Options) {
   const all = new Map<string, Going>(), isEnglish = baseOf(language) === ENGLISH
@@ -22,15 +40,26 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
     going.times += 1
     if (/[\p{L}\p{N}]/u.test(its)) sentence({ id: `${id}/${going.times}`, words: isEnglish ? withMarks(its) : its, unsure, at: whenSaid(words.map((_, i) => going.seen[from + i] ?? now)) })
   }
-  /** Where the rest begins. The end can have a word more or less than the drafts did. */
-  const restOf = (words: string[], { taken, last }: Going) => {
-    if (!taken) return 0
-    for (const off of [0, 1, -1, 2, -2, 3, -3]) { const at = taken + off; if (at > 0 && last.every((word, i) => bare(words[at - last.length + i] ?? '') === bare(word))) return at }
-    return Math.min(taken, words.length)
+  /** What was handed over, held against what's there by now. A draft can still change back, so there it has to stay for a moment. */
+  const putRight = (words: string[], going: Going, isFinal: boolean, now: number) => {
+    let from = 0
+    for (const one of going.given) {
+      const to = Math.max(from, restOf(words, one)), its = words.slice(from, to)
+      from = to
+      if (!its.length || its.map(bare).join(' ') === one.words.map(bare).join(' ')) { one.otherSince = undefined; continue }
+      one.otherSince ??= now
+      if (!isFinal && now - one.otherSince < LONG.settledMs) continue
+      const again = saysOther(one.words.join(' '), its.join(' '), isEnglish) ? 'meaning' : 'words'
+      Object.assign(one, { words: its, taken: to, last: lastOf(its), otherSince: undefined })
+      if (one === going.given.at(-1)) { going.taken = one.taken; going.last = one.last }
+      sentence({ id: one.id, words: isEnglish ? withMarks(its.join(' ')) : its.join(' '), unsure: [], again })
+    }
   }
   return ({ id, words, isFinal, unsure, isUnclear }: Hearing, at = performance.now()) => {
-    const its = tokens(words), going = all.get(id) ?? { drafts: [], taken: 0, times: 0, last: [], seen: [] }, from = restOf(its, going)
+    const its = tokens(words), going = all.get(id) ?? { drafts: [], given: [], taken: 0, times: 0, last: [], seen: [] }, from = restOf(its, going)
     all.set(id, going)
+    // Nothing at all: it was somebody else's, and isn't a correction.
+    if (its.length) putRight(its, going, isFinal, at)
     const draftsNow = () => going.drafts.map((one) => one.words.slice(restOf(one.words, going)).join(' '))
     if (isFinal) { all.delete(id); give(id, going, its.slice(from), draftsNow(), from, at, isUnclear ? its.slice(from).map((word) => ({ word: word.replace(/[.,!?;:]+$/, '') })) : unsure); return }
     while (going.seen.length < its.length) going.seen.push(at)
@@ -43,7 +72,8 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
       const drafts = going.drafts.map((one) => one.words.slice(from, cut).join(' '))
       give(id, going, its.slice(from, cut), drafts, from, at)
       going.taken = cut
-      going.last = its.slice(Math.max(0, cut - 2), cut)
+      going.last = lastOf(its.slice(0, cut))
+      going.given.push({ id: `${id}/${going.times}`, words: its.slice(from, cut), taken: cut, last: going.last })
       draft(`${id}/${going.times + 1}`, its.slice(cut).join(' '))
     } else draft(`${id}/${going.times + 1}`, its.slice(from).join(' '))
   }
@@ -85,6 +115,8 @@ const large = (words: string) => words.replace(/^\P{L}*\p{L}/u, (first) => first
 
 const asks = (one: string) => (ASKS.test(one) && !ASKS_NOT.test(one)) || ASKS_ONE.test(one)
 
+/** The same for a piece of a sentence that was cut where somebody else began. */
+export const asSentence = (piece: string) => withMarks(/[.?!…。？！]["”’)]*$/.test(piece) ? piece : piece.replace(/[,;:]$/, ''))
 /** Only for words that came with no marks at all. */
 export function withMarks(words: string) {
   if (/[.?!…]/.test(words.replaceAll(/\d[.:]\d/g, ''))) return large(words)

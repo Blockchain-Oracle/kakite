@@ -1,14 +1,17 @@
 // The picture you gave Kakite, big enough to read, with what it draws on it. You draw on it too, to say what "this" is.
+import { addressOf } from '@kakite/core/places'
 import { inList, type Box, type Mark, type Placed, type Sees } from '@kakite/core/seeing'
 import type { ToWrite, Written } from '@kakite/core/writing'
 import { X } from 'lucide-react'
 import { createContext, use, useEffect, useEffectEvent, useRef, useState, type TouchEvent } from 'react'
-import { fromFile, fromWindow, pictureIn, type Given } from '../data/picture.ts'
+import { fromFile, fromWindow, hasSound, pictureIn, soundIn, type Given } from '../data/picture.ts'
+import { giveSound } from '../data/played.ts'
 import { device } from '../data/this-device.ts'
 import { toldOnce } from '../data/told.ts'
 import { asPicture, Drawn } from '../parts/drawn.tsx'
 import { Pad } from '../parts/pad.tsx'
 import { useNote } from './note.tsx'
+import { useWhere } from './where.tsx'
 
 /** Everything about the picture that's there now. A question that was asked before it changed still finds it as it is. */
 type There = {
@@ -34,7 +37,7 @@ export const usePicture = () => use(ShowingContext)!
 
 /** `here`: this place, and this person. Somewhere else the picture is gone. */
 export function useShowing(here: string, given: () => void) {
-  const note = useNote()
+  const note = useNote(), { go } = useWhere()
   const there = useRef(NOTHING), [last, setLast] = useState(NOTHING), now = last.at === here ? last : NOTHING
   const isAt = useRef(here)
   useEffect(() => { isAt.current = here }, [here])
@@ -50,7 +53,9 @@ export function useShowing(here: string, given: () => void) {
   const giveFrom = async (from: () => Promise<Given | undefined>) => {
     try { const picture = await from(); if (picture) give(picture) } catch { note({ words: 'I can’t open that. Give me a picture.' }) }
   }
-  const giveFile = (file: Blob) => giveFrom(() => fromFile(file))
+  /** Somebody talks in it, so it's signed, and that has a place of its own. */
+  const signIt = (file: File) => { giveSound(file); go(addressOf('talk', 'plays')) }
+  const giveFile = (file: File) => (hasSound(file) ? signIt(file) : void giveFrom(() => fromFile(file)))
   const giveWindow = () => giveFrom(fromWindow)
   const wipe = () => { if (itsNow().marks.length) set({ ...itsNow(), marks: [], isAsked: false }) }
   const close = () => { waiting.current = undefined; set(NOTHING) }
@@ -76,8 +81,8 @@ export function useShowing(here: string, given: () => void) {
   useEffect(() => {
     const hasFile = ({ dataTransfer }: DragEvent) => dataTransfer?.types.includes('Files')
     const take = (from: DataTransfer | null, event: Event) => {
-      const file = pictureIn(from)
-      if (file) { event.preventDefault(); void giveFile(file) } else if (from?.files.length) { event.preventDefault(); note({ words: 'I can’t open that. Give me a picture.' }) }
+      const file = pictureIn(from) ?? soundIn(from)
+      if (file) { event.preventDefault(); giveFile(file) } else if (from?.files.length) { event.preventDefault(); note({ words: 'I can’t open that. Give me a picture, a voice message or a video.' }) }
     }
     const paste = (event: ClipboardEvent) => take(event.clipboardData, event)
     const over = (event: DragEvent) => { if (hasFile(event)) { event.preventDefault(); setIsOver(true) } }

@@ -3,8 +3,8 @@ import { baseOf, ENGLISH } from '../languages.ts'
 import { VOICE } from './numbers.ts'
 import type { Lost } from './talk.ts'
 
-export type Spoken = 'said' | /** The browser wants a press on the page first. */ 'press' | /** Nothing here speaks this language. */ 'cannot' | 'stopped'
-export type SayNews = { /** The sentence's own name. Said once more, it still has the same one. */ line?: string; /** The first of it can be heard. */ begins: () => void; /** How many letters of it have been said. */ upTo: (letters: number) => void; /** It was put into their language on the way. */ turned?: (into: { words: string; lost?: Lost | undefined }) => void }
+export type Spoken = 'said' | /** The browser wants a press on the page first. */ 'press' | /** Nothing here speaks this language. */ 'cannot' | 'stopped' | /** It may say something else in their language, so nobody said it. */ 'doubt'
+export type SayNews = { /** The sentence's own name. Said once more, it still has the same one. */ line?: string; /** They've looked at it in the other language, and want it said. */ isSure?: boolean; /** The first of it can be heard. */ begins: () => void; /** How many letters of it have been said. */ upTo: (letters: number) => void; /** It was put into their language on the way. */ turned?: (into: { words: string; lost?: Lost | undefined }) => void }
 export type Voice = {
   /** Something here speaks this language. */
   can: (language: string) => Promise<boolean>

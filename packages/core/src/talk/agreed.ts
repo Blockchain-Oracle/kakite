@@ -1,7 +1,7 @@
 // "What did we agree?" The brain reads a talk and says which sentences each thing stands on. Whether it really stands there is looked up here, by our own code.
 import { z } from 'zod'
 import { hasNot, namesChanged, numbersMadeUp, numberWordsMadeUp, factsChanged, turnedInShort } from '../signing/compare.ts'
-import { KEPT, nameIn, YOU, type Agreed, type KeptTalk } from './kept.ts'
+import { KEPT, nameIn, saidOf, YOU, type Agreed, type KeptTalk } from './kept.ts'
 
 /** As much as somebody says in four hours. */
 export const MOST_READ = 200_000
@@ -23,12 +23,12 @@ export type WhatWasAgreed = { short: string; agreed: Found[]; promised: (Found &
 /** What of a talk goes to the brain. `skipped`: so many sentences from the beginning were too many. */
 export function toAgree(talk: KeptTalk, me: string): { asked: ToAgree; skipped: number } {
   let room = MOST_READ, from = talk.lines.length
-  while (from > 0 && room >= talk.lines[from - 1]!.words.length) { from -= 1; room -= (talk.lines[from]!.english ?? talk.lines[from]!.words).length }
+  while (from > 0 && room >= saidOf(talk.lines[from - 1]!).length) { from -= 1; room -= saidOf(talk.lines[from]!).length }
   return {
     skipped: from,
     asked: {
       people: [{ id: YOU, name: me }, ...talk.people.map(({ id }) => ({ id, name: nameIn(talk, id) }))],
-      lines: talk.lines.slice(from).map(({ who, words, english, unsure, lost }) => ({ ...(who !== undefined && { who }), words: english ?? words, ...((unsure?.length || lost) && { unsure: true as const }) })),
+      lines: talk.lines.slice(from).map((one) => ({ ...(one.who !== undefined && { who: one.who }), words: saidOf(one), ...((one.unsure?.length || one.lost || one.cut) && { unsure: true as const }) })),
     },
   }
 }

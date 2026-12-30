@@ -20,8 +20,10 @@ const NAMED: Record<Named, readonly number[]> = {
   ringing: [382, 383, 384, 385, 389, 393, 394],
   knock: [353], bell: [349, 350], siren: [316, 317, 318, 319, 390, 391], glass: [435, 437, 464], thunder: [280, 281], coughing: [42], scream: [11],
 }
-const MUSIC = 132
+const MUSIC = 132, SINGING = [24, 25]
 export const musicIn = (scores: ArrayLike<number>) => scores[MUSIC] ?? 0
+/** One voice or a choir. With no instruments it's taken for talk at the same time. */
+export const singingIn = (scores: ArrayLike<number>) => Math.max(...SINGING.map((one) => scores[one] ?? 0))
 /** The likeliest of them, when it's likely enough. */
 export function namedIn(scores: ArrayLike<number>): Named | undefined {
   let best: Named | undefined, most: number = PLAYS.named

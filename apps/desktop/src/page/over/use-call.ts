@@ -3,6 +3,7 @@
 import type { CallWays } from '@kakite/core/device'
 import { macEar, micOf, type MacHears } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
+import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { newVoiceInto, type Plays } from '@kakite/core/talk/voice'
 import { newKeeper, type Keeper } from '@kakite/ui/kept-talks'
@@ -53,6 +54,15 @@ const canTalk = (it: CallNow | undefined): boolean => Boolean(it?.talk && it.spe
 const isMissing = (it: CallNow | undefined): boolean => Boolean(it?.talk && it.speaks && !it.call.hearsUs && !it.call.gone)
 
 const never = () => () => {}, NOTHING = () => undefined
+/** The signer waits as long as this is so, also for what's added to it meanwhile. */
+export function useWaits(signer: OpenSigner | undefined, is: boolean) {
+  useEffect(() => {
+    if (!is || !signer) return
+    const waits = () => { const { phase } = signer.now; if (phase === 'coming' || phase === 'signing') signer.wait() }, stop = signer.listen(waits)
+    waits()
+    return () => { stop(); if (signer.now.phase === 'waiting') signer.goOn() }
+  }, [is, signer])
+}
 export const useTalkNow = (talk: Talk | undefined): TalkNow | undefined => useSyncExternalStore(talk?.listen ?? never, talk ? () => talk.now : NOTHING, NOTHING)
 
 export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** Kakite signs something of its own to them. The call's signer waits meanwhile. */ isSigned: boolean }) {
@@ -160,8 +170,7 @@ export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** 
   const chosen = useRef(voice), otherVoice = useEffectEvent((to: typeof voice) => { if (to === chosen.current) return; chosen.current = to; latest.current?.talk?.otherVoice() })
   useEffect(() => otherVoice(voice), [voice])
   // Only one of them signs at a time.
-  const signer = talkNow?.signer
-  useEffect(() => { if (!isSigned || !signer) return; signer.wait(); return () => { if (signer.now.phase === 'waiting') signer.goOn() } }, [isSigned, signer])
+  useWaits(talkNow?.signer, isSigned)
 
   const isShown = Boolean(now && (now.talk || now.asks || now.isPuttingIn))
   return {

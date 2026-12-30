@@ -6,10 +6,11 @@ import type { Mic } from '../hearing/mic.ts'
 import { baseOf, ENGLISH } from '../languages.ts'
 import type { IceServers } from '../signing/contract.ts'
 import type { People, Person } from '../talk/people.ts'
-import type { Lost, Talk, TalkNow, Turned } from '../talk/talk.ts'
+import type { Talk, TalkNow, Turned } from '../talk/talk.ts'
 import { newVoice, theChosen, type SayNews, type Sound, type Spoken, type Voice } from '../talk/voice.ts'
 import { joinWith, type Tracks, type Way } from './join.ts'
 import { openTalkLine, type LineIs } from './line.ts'
+import { PEOPLE } from '../talk/numbers.ts'
 import { LINK, ROOM } from './numbers.ts'
 import { FromGuest, type FarHearing, type FromHost, type Guest, type Is, type Shown, type VoiceNews } from './says.ts'
 import { onlyOnce } from './twins.ts'
@@ -35,13 +36,17 @@ type Opens = {
   sound: Sound
   /** Writes down the sound of somebody whose own browser can't. How many of them at once. */
   farEar?: { opens: (options: EarOptions) => Ear; most: number } | undefined
+  /** Who asked not to be kept, in another window. Only their names are left. */
+  refused?: readonly string[] | undefined
 }
 export type Link = ReturnType<typeof newLink>
 
 type Mine = {
-  n: number; id: string; name: string; since: number
+  n: number; id: string; name: string; /** From when to when they were in. */ inside: { from: number; to?: number }[]
   /** They know nothing of it any more, so they get all of it. */
   isNew: boolean
+  /** What they had when they went or were taken out. Nothing, for one that nobody had finished. */
+  had: Map<string, Shown | undefined>
   /** Sent out again after they were in. */
   isOut?: boolean
   sent: Map<string, string>; told: Map<string, string>; seen: Set<string>
@@ -56,7 +61,7 @@ const asLetters = (bytes: Uint8Array) => { let all = ''; for (let at = 0; at < b
 /** Whose line it is stands in its name: "3:…". */
 const numberIn = (line: string) => Number(line.split(':', 1)[0])
 
-export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
+export function newLink({ code, way, ways, into, sound, farEar, refused: refusedBefore = [] }: Opens) {
   const talkId = crypto.randomUUID(), visit = crypto.randomUUID(), hearing = new Set<() => void>(), those = new Map<string, Mine>()
   let now: LinkNow = { line: 'opening', guests: [] }, room: readonly Guest[] = [], about = new Map<string, Is>(), more = new Map<string, Pick<GuestNow, 'hears' | 'why' | 'stream'>>(), count = 0, isOver = false
   let talk: Talk | undefined, stopsTalk: (() => void) | undefined, picture: MediaStreamTrack | undefined, isTurned = false, isAway = false
@@ -73,14 +78,15 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
     is(state, why) {
       now = { ...now, line: state, why }
       // Nobody knows which of it still came through.
-      if (state === 'on') { asked.clear(); for (const one of those.values()) forgets(one); line.say('all', { hello: true }) }
+      if (state === 'on') { asked.clear(); answered.clear(); for (const one of those.values()) forgets(one); line.say('all', { hello: true }) }
       show()
     },
-    heard(said) { if ('guests' in said) guests(said.guests); else if ('from' in said) { const it = FromGuest.safeParse(said.says); if (it.success) takes(said.from, it.data) } },
+    heard(said) { if ('guests' in said) guests(said.guests, said.wishes); else if ('from' in said) { const it = FromGuest.safeParse(said.says); if (it.success) takes(said.from, it.data) } },
   })
   const say = (id: string, what: FromHost) => line.say(id, what)
   /** Everybody who ever asked for their words not to stay, by their number, and if they still want that. It's still so when they've left. */
-  const unkept = new Map<number, boolean>()
+  const unkept = new Map<number, boolean>(), /** That we know it. */ answered = new Map<string, boolean>()
+  const refused = () => [...new Set([...refusedBefore, ...[...those.values()].filter(({ n }) => unkept.get(n)).map(({ name }) => name)])]
   /** The same thing isn't said twice. */
   const once = (one: Mine, name: string, what: FromHost) => { const words = JSON.stringify(what); if (one.told.get(name) === words) return; if (say(one.id, what)) one.told.set(name, words) }
   const forgets = (one: Mine) => { one.isNew = true; one.sent.clear(); one.told.clear() }
@@ -101,23 +107,28 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
     people = [...those.values()].map(({ n, name }) => ({ id: n, n, name }))
     putPeople?.({ people: people.length > 1 ? people : [], who: people.length === 1 ? people[0]!.name : undefined })
   }
-  function guests(next: readonly Guest[]) {
-    const before = new Map(room.map((one) => [one.id, one]))
+  function guests(next: readonly Guest[], wishes: readonly { id: string; forget: boolean }[]) {
+    const was = new Map(room.map((one) => [one.id, one]))
     room = next
     let isAnybodyNew = false
     for (const guest of next) {
-      const { id, name, stands } = guest, was = before.get(id)
+      const { id, name, stands } = guest, earlier = was.get(id)
       let one = those.get(id)
-      if (stands === 'in' && !one) { one = { n: ++count, id, name, since: Date.now(), isNew: true, sent: new Map(), told: new Map(), seen: new Set(), ears: 0, loud: 0, talks: false }; those.set(id, one) }
+      if (stands === 'in' && !one) { one = { n: ++count, id, name, inside: [], isNew: true, sent: new Map(), told: new Map(), seen: new Set(), had: new Map(), ears: 0, loud: 0, talks: false }; those.set(id, one) }
       if (!one) continue
       // Their new name counts once they were let in with it. And whoever was sent out doesn't come back in by themselves.
-      if (stands === 'in') one.name = name
+      if (stands === 'in') { one.name = name; if (one.inside.at(-1)?.to !== undefined || !one.inside.length) one.inside.push({ from: Date.now() }) } else goesOut(one)
       if (stands !== 'door') one.isOut = stands === 'no'
-      const isNewPage = was?.visit !== undefined && was.visit !== guest.visit
+      const isNewPage = earlier?.visit !== undefined && earlier.visit !== guest.visit
       if (!isOn(guest) || isNewPage) leaves(one, isNewPage)
-      if (isOn(guest) && !(was && isOn(was))) isAnybodyNew = true
+      if (isOn(guest) && !(earlier && isOn(earlier))) isAnybodyNew = true
     }
-    for (const id of before.keys()) if (!next.some((one) => one.id === id)) { const one = those.get(id); if (one) leaves(one, true) }
+    for (const { id, forget } of wishes) {
+      const one = those.get(id)
+      if (one && (forget || unkept.has(one.n))) unkept.set(one.n, forget)
+      if (answered.get(id) !== forget && line.ask({ knows: id, forget })) answered.set(id, forget)
+    }
+    for (const id of was.keys()) if (!next.some((one) => one.id === id)) { const one = those.get(id); if (one) { goesOut(one); leaves(one, true) } }
     decides()
     names()
     plan()
@@ -125,6 +136,15 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
     // What waited for somebody to hear it can be said now.
     if (isAnybodyNew) talk?.wake()
   }
+  /** They left, or were taken out. What's said from now on isn't for them, also when they come back. A line that dropped isn't that. */
+  function goesOut(one: Mine) {
+    const last = one.inside.at(-1)
+    if (!last || last.to !== undefined) return
+    // Somebody else's sentence goes on after they've gone, and can still be put right. They keep what they had of it.
+    for (const { waits: _, ...its } of linesFor(one)) if (its.by !== one.id) one.had.set(its.id, its.isDraft ? undefined : its)
+    last.to = Date.now()
+  }
+  const wasIn = (one: Mine, at: number) => one.inside.some(({ from, to = Infinity }) => at >= from && at < to)
   /** They're gone, for now or for good. What was heard of them stays. */
   function leaves(one: Mine, isForGood: boolean) {
     twins.gone(one.id)
@@ -221,8 +241,21 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
     if (it.isFinal || !it.words) drafts.delete(words.id); else drafts.set(words.id, words)
     const open = [...drafts.keys()].filter((id) => numberIn(id) === one.n)
     for (const id of open.slice(0, -LINK.mostUnfinished)) { give?.({ ...drafts.get(id)!, isFinal: true }); drafts.delete(id) }
+    if (it.words) goesOn(one)
     give?.(words)
   })
+  /** Two of them at once, seen from their words: whoever's words go on is talking. Phones on one table hear the same voice, so they count as one. */
+  const talkedAt = new Map<string, number>()
+  let atOnce: number[] = [], isFineUntil = 0, counting: ReturnType<typeof setInterval> | undefined
+  function goesOn({ id }: Mine) { talkedAt.set(room.some((guest) => guest.id === id && guest.isHere) ? 'here' : id, performance.now()); counting ??= setInterval(counts, LINK.countsEveryMs) }
+  function counts() {
+    const at = performance.now(), many = [...talkedAt.values()].filter((when) => at - when < LINK.stillTalksMs).length, hard = talk?.now.hard
+    atOnce = atOnce.filter((when) => at - when < PEOPLE.togetherInMs)
+    if (many > 1) atOnce.push(at)
+    const together = atOnce.length * LINK.countsEveryMs, is = hard === 'together' ? together > PEOPLE.apartMs : !hard && at > isFineUntil && together > PEOPLE.togetherMs
+    if (is !== (hard === 'together')) putPeople?.({ hard: is ? 'together' : undefined })
+    if (!many && !atOnce.length) { clearInterval(counting); counting = undefined }
+  }
   /** Only phones in one room can have heard the same thing. */
   const heard = (one: Mine, it: FarHearing) => twins.take(one.id, it, !room.some(({ id, isHere }) => id === one.id && isHere))
   const sounds = () => sounding?.([...those.values()].some(({ talks }) => talks))
@@ -259,12 +292,12 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
   let kept: { words: string; sound: Blob | undefined } | undefined
   const inOther = new Map<string, Promise<Turned>>()
   /** What stands on their page, too. */
-  const done = new Map<string, string>()
+  const done = new Map<string, Turned>()
   function turnedInto(words: string, language: string): Promise<Turned> {
     if (isEnglish(language)) return Promise.resolve({ words })
     const name = nameOf(words, language), before = inOther.get(name) ?? into(words, ENGLISH, language)
     inOther.set(name, before)
-    void before.then((its) => { done.set(name, its.words); tellSoon() }, () => inOther.delete(name))
+    void before.then((its) => { done.set(name, its); tellSoon() }, () => inOther.delete(name))
     return before
   }
   /** Everybody who's saying something for us right now. */
@@ -297,13 +330,24 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
     }
   })()
   let turn = 0
+  /** Who only read a sentence, because it may say something else in their language. When it's said after all, it's for them alone: the others have heard it. */
+  const onlyRead = new Map<string, Set<string>>()
+  /** Written when nobody was there, and then said to whoever came. So it was for them. */
+  const waited = new Map<string, Set<string>>()
+  const isFor = (one: Mine, { id, at }: { id: string; at: number }) => wasIn(one, at) || Boolean(waited.get(id)?.has(one.id))
   const voice: Voice = {
     can: async () => true,
     async say(words, _, news: SayNews, loud = 0) {
-      const mine = ++turn, isGone = () => mine !== turn
+      const mine = ++turn, isGone = () => mine !== turn, written = talk?.now.lines.find(({ id }) => id === news.line)
+      /** Whoever was somewhere else when it was written doesn't hear it either. */
+      const whom = () => inside().filter((one) => !written || isFor(those.get(one.id)!, written))
       if (!inside().length) return 'press'
-      const languages = [...new Set(inside().map((one) => baseOf(isOf(one).language)))]
-      const others = await Promise.all(languages.filter((one) => !isEnglish(one)).map(async (language) => ({ language, ...(await turnedInto(words, language).catch((): { words: undefined; lost?: Lost } => ({ words: undefined }))) })))
+      if (written && !news.isSure && ![...those.values()].some((one) => wasIn(one, written.at))) waited.set(written.id, new Set([...waited.get(written.id) ?? [], ...inside().map(({ id }) => id)]))
+      // The others talk on, and it doesn't stand in their way until somebody comes back.
+      if (!whom().length) return 'stopped'
+      const id = news.line ?? crypto.randomUUID(), late = news.isSure ? onlyRead.get(id) : undefined
+      const languages = [...new Set(whom().map((one) => baseOf(isOf(one).language)))]
+      const others = await Promise.all(languages.filter((one) => !isEnglish(one)).map(async (language) => ({ language, ...(await turnedInto(words, language).catch((): Partial<Turned> => ({}))) })))
       // English is better than nothing, and it's there to be read.
       if (languages.some(isEnglish) || others.some((one) => !one.words)) { const its = await chosen.get(words, ENGLISH); if (!isGone()) kept = { words, sound: its } }
       if (isGone()) return 'stopped'
@@ -311,12 +355,15 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
       const read = others.flatMap((one) => one.words ?? []).join(' · '), shown = read || words, lost = others.find((one) => one.lost)?.lost
       if (read) news.turned?.({ words: read, ...(lost && { lost }) })
       // Those who listen may have gone while it was got ready.
-      const there = inside(), far = there.filter((one) => !one.isHere), near = [...new Set(there.filter((one) => one.isHere).map((one) => baseOf(isOf(one).language)))]
-      if (!there.length) return 'press'
+      const hears = (one: Guest) => (late ? late.has(one.id) : news.isSure || !others.find(({ language }) => language === baseOf(isOf(one).language))?.lost)
+      const present = whom(), there = present.filter(hears), far = there.filter((one) => !one.isHere), near = [...new Set(there.filter((one) => one.isHere).map((one) => baseOf(isOf(one).language)))]
+      if (!present.length) return inside().length ? 'stopped' : 'press'
+      if (!news.isSure) onlyRead.set(id, new Set(present.filter((one) => !hears(one)).map((one) => one.id)))
+      if (!there.length) return 'doubt'
       let hasBegun = false
       const begins = () => { if (hasBegun || isGone()) return; hasBegun = true; news.begins() }, parts = new Map<string, number>(), part = (who: string, at: number) => { parts.set(who, at); if (!isGone()) news.upTo(Math.round(Math.max(...parts.values()) * shown.length)) }
       const all = [
-        ...far.map((one) => { const said = saysTo(isOf(one).language); return voices.say(news.line ?? crypto.randomUUID(), one.id, said.words, said.language, loud, { begins, part: (at) => part(one.id, at) }) }),
+        ...far.map((one) => { const said = saysTo(isOf(one).language); return voices.say(late ? crypto.randomUUID() : id, one.id, said.words, said.language, loud, { begins, part: (at) => part(one.id, at) }) }),
         // On a table one device speaks: this one. Every phone at once would be an echo.
         ...(near.length ? [(async (): Promise<Spoken> => {
           let ends: Spoken = 'cannot'
@@ -342,19 +389,20 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
   const tellSoon = () => { soon ??= setTimeout(() => { soon = undefined; tellNow() }, LINK.tellsEveryMs) }
   const tellNow = () => { for (const { id } of inside()) { const one = those.get(id); if (one && !one.isNew) { tellTurn(one); tellLines(one) } } }
   const tellTurn = (one: Mine) => once(one, 'turn', { turn: talk?.now.turn ?? 'listening', isAway, camera: Boolean(tracks().video), isTurned })
-  /** From when they came in, and nothing from before that. */
+  /** What was said while they were in, and nothing from before that, or from when they had been taken out. */
   function linesFor(one: Mine): Shown[] {
     const language = about.get(one.id)?.language ?? ENGLISH
-    return (talk?.now.lines ?? []).filter(({ at }) => at >= one.since).slice(-LINK.tellsBack).flatMap((said): Shown[] => {
+    return (talk?.now.lines ?? []).filter((said) => isFor(one, said)).slice(-LINK.tellsBack).flatMap((said): Shown[] => {
+      if (one.had.has(said.id)) { const its = one.had.get(said.id); return its ? [its] : [] }
       if (said.by === 'you') {
-        if (said.isHello || said.is === 'late') return []
-        const theirs = isEnglish(language) ? undefined : done.get(nameOf(said.words, language))
-        return [{ id: said.id, by: 'host', words: said.words, ...(theirs && { theirs }), isDraft: false, ...((said.is === 'waits' || said.is === 'press') && { waits: true }) }]
+        if (said.isHello || said.is === 'late' || said.is === 'doubt') return []
+        const { words: theirs, lost } = (isEnglish(language) ? undefined : done.get(nameOf(said.words, language))) ?? {}
+        return [{ id: said.id, by: 'host', words: said.words, ...(theirs && { theirs }), ...(lost && { lost }), isDraft: false, ...((said.is === 'waits' || said.is === 'press') && { waits: true }) }]
       }
       const whose = [...those.values()].find(({ n }) => n === said.voice)
       if (!whose) return []
       const isSame = whose === one || baseOf(said.language ?? ENGLISH) === baseOf(language)
-      return [{ id: said.id, by: whose.id, name: whose.name, words: isSame ? said.words : said.english ?? said.words, isDraft: said.isDraft }]
+      return [{ id: said.id, by: whose.id, name: whose.name, words: isSame ? said.words : said.english ?? said.words, isDraft: said.isDraft, ...(!isSame && said.lost && { lost: said.lost }) }]
     })
   }
   function tellLines(one: Mine) {
@@ -382,9 +430,9 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
       link: {
         people: ({ tell }: { tell: (change: Partial<TalkNow>) => void }): People => {
           putPeople = tell
-          return { hear: names, hush() {}, begins() {}, said() {}, isMine: () => false, of: (id) => ({ voice: numberIn(id) }), name() {}, same() {}, was() {}, canFix: () => false, fine() {}, close() { putPeople = undefined } }
+          return { hear: names, hush() {}, begins() {}, said() {}, isMine: () => false, of: (id) => ({ voice: numberIn(id) }), name() {}, same() {}, was() {}, canFix: () => false, /** They said it's fine, so it isn't said again at once. */ fine() { isFineUntil = performance.now() + PEOPLE.fineForMs; atOnce = [] }, close() { putPeople = undefined } }
         },
-        forgets: (id: string) => unkept.get(numberIn(id)) === true,
+        forgets: (id: string, name?: string) => unkept.get(numberIn(id)) === true || (name !== undefined && refused().includes(name)),
         isAnybody: () => inside().length > 0,
       },
     },
@@ -396,7 +444,7 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
     lets(id: string, to: 'in' | 'no') { asked.delete(id); decided.set(id, to); decides() },
     isHere: (who: string, its: boolean) => line.ask({ isHere: its, who }),
     /** Who asked for their words not to stay, also when they've left. */
-    refused: () => [...those.values()].filter(({ n }) => unkept.get(n)).map(({ name }) => name),
+    refused,
     /** They speak this, and their browser didn't know. */
     speaks: (id: string, language: string) => say(id, { speaks: language }),
     /** What your camera sees, for everybody who's somewhere else. `isMirrored`: it stands the wrong way round in it. */
@@ -407,6 +455,7 @@ export function newLink({ code, way, ways, into, sound, farEar }: Opens) {
       if (isOver) return
       isOver = true
       clearTimeout(soon)
+      clearInterval(counting)
       stopsTalk?.()
       twins.close()
       voice.close()

@@ -51,6 +51,28 @@ export async function openRoom(): Promise<MediaStream> {
   return open({ echoCancellation: false, noiseSuppression: false, autoGainControl: false })
 }
 
+/** A sound of this page, heard like a microphone: a tab they share, or a file that plays. Nothing of the room is in it. */
+export function micOfSound(sound: MediaStream): Mic & { track: MediaStreamTrack } {
+  const [track] = sound.getAudioTracks()
+  if (!track) throw new Fault('mic-none')
+  const level = meter(sound), stops = new Set<() => void>()
+  let isOver = false
+  return {
+    track,
+    level: level.now,
+    sound(take, cannot) {
+      let isStopped = false, close: (() => void) | undefined
+      void listenTo(sound, (piece) => { if (!isStopped) take(piece) }).then((its) => { if (isStopped || isOver) its(); else { close = its; stops.add(its) } }, (error: unknown) => { console.error('Voices can’t be told apart here.', error); if (!isStopped) cannot() })
+      return () => { isStopped = true; if (close && stops.delete(close)) close() }
+    },
+    openRaw: async () => {},
+    rawLevel: () => undefined,
+    /** It was unplugged. What it gives back stops listening for that. */
+    gone(then: () => void) { track.addEventListener('ended', then, { once: true }); return () => track.removeEventListener('ended', then) },
+    close() { isOver = true; for (const one of sound.getTracks()) one.stop(); for (const stop of stops) stop(); stops.clear(); level.close() },
+  }
+}
+
 /** `isSent`: somebody else writes it down, so this browser's own hearing doesn't need the microphone. */
 export async function openMic(isSent = false): Promise<Mic> {
   // Without an address that starts with https there's nothing to ask.
@@ -63,33 +85,24 @@ export async function openMic(isSent = false): Promise<Mic> {
     track.stop()
     return { level: () => undefined, sound: (_, cannot) => { cannot(); return () => {} }, openRaw: async () => {}, rawLevel: () => undefined, gone: () => () => {}, close() {} }
   }
-  const level = meter(sound)
   /** The same microphone with nothing taken out, so it can be heard whether the voice really came out of the speaker. */
-  let raw: { sound: MediaStream; level: ReturnType<typeof meter> } | undefined, isOver = false, stops: (() => void) | undefined
+  let raw: { sound: MediaStream; level: ReturnType<typeof meter> } | undefined, isOver = false
+  const its = micOfSound(sound)
   return {
-    track,
-    level: level.now,
-    sound(take, cannot) {
-      let isStopped = false, close: (() => void) | undefined
-      void listenTo(sound, (piece) => { if (!isStopped) take(piece) }).then((its) => { if (isStopped || isOver) its(); else close = stops = its }, (error: unknown) => { console.error('Voices can’t be told apart here.', error); if (!isStopped) cannot() })
-      return () => { isStopped = true; close?.() }
-    },
+    ...its,
     /** Only where a second look at the same microphone doesn't silence the first: in Safari it does, and a phone has only one way in. */
     async openRaw() {
       if (raw || isOver || isPhone() || !('chrome' in globalThis)) return
-      const its = await open({ deviceId: track.getSettings().deviceId ?? '', echoCancellation: false, noiseSuppression: false, autoGainControl: false }).catch(() => undefined)
-      if (!its) return
-      if (isOver) { for (const one of its.getTracks()) one.stop(); return }
-      raw = { sound: its, level: meter(its) }
+      const more = await open({ deviceId: track.getSettings().deviceId ?? '', echoCancellation: false, noiseSuppression: false, autoGainControl: false }).catch(() => undefined)
+      if (!more) return
+      if (isOver) { for (const one of more.getTracks()) one.stop(); return }
+      raw = { sound: more, level: meter(more) }
     },
     rawLevel: () => raw?.level.now(),
-    /** It was unplugged. What it gives back stops listening for that. */
-    gone(then: () => void) { track.addEventListener('ended', then, { once: true }); return () => track.removeEventListener('ended', then) },
     close() {
       isOver = true
-      for (const one of [...sound.getTracks(), ...(raw?.sound.getTracks() ?? [])]) one.stop()
-      stops?.()
-      level.close()
+      its.close()
+      for (const one of raw?.sound.getTracks() ?? []) one.stop()
       raw?.level.close()
     },
   }

@@ -1,7 +1,8 @@
 // The page's side of telling voices apart. The talk never waits for it: without it, nobody has a name, and everything else is the same.
 // All of it happens on this device, and it's gone when the talk ends.
-import { isRaised, type Effort } from './effort.ts'
-import { RATE } from './heights.ts'
+import { isAngry } from './anger.ts'
+import { isRaised, type HeardEffort } from './effort.ts'
+import { RATE, SOUND_SAMPLES } from './heights.ts'
 import { EFFORT, LISTENS, WHO } from './numbers.ts'
 import type { HeardSound, SoundName } from './sounds.ts'
 import { VOICE_FILES } from './voice-files.ts'
@@ -30,11 +31,11 @@ export async function listenTo(sound: MediaStream, take: (sound: Float32Array) =
   return close
 }
 
-/** `isHere`: its files came with the app. `changed`: it may know better now who said what. */
-export function newVoices({ changed, isHere = false }: { changed: () => void; isHere?: boolean }) {
+/** `isHere`: its files came with the app. `changed`: it may know better now who said what. `feels`: they want the guess at who's angry. */
+export function newVoices({ changed, feels = () => false, isHere = false }: { changed: () => void; feels?: () => boolean; isHere?: boolean }) {
   let who = newWho()
-  const sounds: (HeardSound & { at: number })[] = [], efforts = new Map<number, (Effort & { at: number })[]>()
-  let worker: Worker | undefined, state: 'off' | 'coming' | 'on' | /** This device can't keep up. */ 'slow' | /** Something of it isn't here. It's tried again. */ 'broken' = 'off', clock = 0, isHushed = false, isOver = false, tries = 0, againAt = 0, waits: { sound: Float32Array; end: number }[] = []
+  const sounds: (HeardSound & { at: number })[] = [], efforts = new Map<number, HeardEffort[]>(), angers: { at: number; is: number }[] = []
+  let worker: Worker | undefined, state: 'off' | 'coming' | 'on' | /** This device can't keep up. */ 'slow' | /** Something of it isn't here. It's tried again. */ 'broken' = 'off', clock = 0, isHushed = false, isFelt = false, isOver = false, tries = 0, againAt = 0, waits: { sound: Float32Array; end: number }[] = []
 
   const off = (is: 'broken' | 'slow') => { worker?.terminate(); worker = undefined; state = is; waits = []; tries += 1; againAt = performance.now() + LISTENS.againAfterMs; isOver = is === 'slow' || tries >= LISTENS.mostTries; changed() }
   const broken = (why: unknown) => { if (isOver) return; console.error('Voices can’t be told apart here.', why); off('broken') }
@@ -47,21 +48,25 @@ export function newVoices({ changed, isHere = false }: { changed: () => void; is
       if (data.now === 'broken') return broken(data.why)
       if (data.now === 'slow') return off('slow')
       if (data.now === 'ready') { state = 'on'; for (const one of waits) give(one); waits = []; return changed() }
-      if (data.now === 'sounds') { for (const one of data.heard) sounds.push({ ...one, at: data.at }); while (sounds.length > MOST_SOUNDS) sounds.shift() } else {
+      if (data.now === 'sounds') { for (const one of data.heard) sounds.push({ ...one, at: data.at }); while (sounds.length > MOST_SOUNDS) sounds.shift(); if (data.anger !== undefined && isFelt) angers.push({ at: data.at, is: data.anger }); if (angers.length > MOST_ANGERS) angers.shift() } else {
         const are = who.look(data.look)
         // As long as there's one voice, nobody has to be known to be compared with themselves.
-        data.efforts.forEach((effort, voice) => { const id = are[voice]; if (!effort || id === undefined) return; const its = efforts.get(id) ?? []; its.push({ ...effort, at: data.look.end }); if (its.length > MOST_EFFORTS) its.shift(); efforts.set(id, its) })
+        data.efforts.forEach((effort, voice) => { const id = are[voice]; if (!effort || id === undefined) return; const its = efforts.get(id) ?? []; its.push(effort); if (its.length > MOST_EFFORTS) its.shift(); efforts.set(id, its) })
       }
       changed()
     })
     worker.postMessage({ files: location.origin, isHere } satisfies VoiceOrder)
+    worker.postMessage({ feels: isFelt } satisfies VoiceOrder)
   }
+  /** Switched off, what there was of it goes at once. */
+  const looksIfFelt = () => { const is = feels(); if (is === isFelt) return; isFelt = is; angers.length = 0; worker?.postMessage({ feels: is } satisfies VoiceOrder) }
   const give = (one: { sound: Float32Array; end: number }) => worker?.postMessage(one satisfies VoiceOrder, [one.sound.buffer])
 
   return {
     get state() { return state },
     take(sound: Float32Array) {
       if (isOver || (!worker && performance.now() < againAt)) return
+      looksIfFelt()
       const long = (sound.length / RATE) * 1_000, now = performance.now()
       // It comes in bursts when the page is busy. Said one after the other, it was still heard one after the other.
       clock = Math.abs(now - clock - long) < BURST_MS ? clock + long : now
@@ -88,13 +93,22 @@ export function newVoices({ changed, isHere = false }: { changed: () => void; is
     sounds: (name: SoundName, from: number, to: number) => sounds.filter((one) => one.name === name && one.at > from && one.at < to).map(({ at }) => at),
     /** They're louder than they usually are. */
     isRaised(from: number, to: number, id: number | undefined) {
-      if (who.together(from, to) > EFFORT.mostTogetherMs) return false
-      const its = [...efforts].filter(([one]) => id === undefined || who.now(one) === id).flatMap(([, all]) => all).toSorted((a, b) => a.at - b.at), isIn = ({ at }: { at: number }) => at > from && at < to + LISTENS.everyMs[0]
+      // A new voice isn't held against the one that was there before it, also when nobody has a number yet.
+      const whose = id ?? who.voice(from, to)
+      if (whose === undefined || who.together(from, to) > EFFORT.mostTogetherMs) return false
+      const its = [...efforts].filter(([one]) => who.now(one) === whose).flatMap(([, all]) => all).toSorted((a, b) => a.at - b.at), /** Most of what it was measured from is in this sentence. */ isIn = (one: HeardEffort) => Math.min(one.at, to) - Math.max(one.from, from) > (one.at - one.from) / 2
       const now = its.filter(isIn)
       return now.length >= EFFORT.leastLooks && isRaised(now, its.filter((one) => !isIn(one)))
     },
+    /** They sound angrier than they usually do. While two talk at once, nobody can say who. */
+    isAngry(from: number, to: number, id: number | undefined) {
+      const whose = id ?? who.voice(from, to)
+      if (whose === undefined || who.together(from, to) > EFFORT.mostTogetherMs) return false
+      const its = angers.filter(({ at }) => who.voice(at - A_MOMENT_MS, at) === whose), isIn = ({ at }: { at: number }) => at - A_MOMENT_MS / 2 > from && at - A_MOMENT_MS / 2 < to
+      return isAngry(its.filter(isIn).map(({ is }) => is), its.filter((one) => !isIn(one)).map(({ is }) => is))
+    },
     /** Nothing of anybody's voice is left. */
-    close() { isOver = true; worker?.terminate(); worker = undefined; waits = []; sounds.length = 0; efforts.clear(); who = newWho() },
+    close() { isOver = true; worker?.terminate(); worker = undefined; waits = []; sounds.length = 0; angers.length = 0; efforts.clear(); who = newWho() },
   }
 }
-const MOST_SOUNDS = 400, MOST_EFFORTS = 60, BURST_MS = 400
+const MOST_SOUNDS = 400, /** Five minutes of talk. */ MOST_ANGERS = 600, /** One look of the sound model. */ A_MOMENT_MS = (SOUND_SAMPLES / RATE) * 1_000, MOST_EFFORTS = 60, BURST_MS = 400

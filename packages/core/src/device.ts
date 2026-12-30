@@ -61,6 +61,8 @@ export type PlayWays = {
   signs?: boolean | undefined
   /** They'd rather only read it. */
   readsOnly?: boolean | undefined
+  /** This Mac can't write down what's said. */
+  isTooOld?: true
   /** Apps it stays away from. */
   away: { id: string; name: string }[]
 }

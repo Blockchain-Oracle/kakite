@@ -64,4 +64,7 @@ export async function fromWindow(): Promise<Given | undefined> {
 }
 
 /** The picture among what they pasted or dropped. */
+/** A voice message or a video, dropped or pasted. */
+export const hasSound = ({ type }: File) => /^(?:audio|video)\//.test(type)
+export const soundIn = (from: DataTransfer | null) => [...(from?.files ?? [])].find(hasSound)
 export const pictureIn = (from: DataTransfer | null) => [...(from?.files ?? [])].find(({ type }) => type.startsWith('image/'))

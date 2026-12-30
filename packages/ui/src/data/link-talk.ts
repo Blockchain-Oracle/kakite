@@ -67,7 +67,7 @@ function fromAnotherWindow(code: string) {
 
 /** As long as somebody is there. */
 const besideThem = () => { const letsSleep = staysAwake(), givesBack = takesTheEar(); return () => { letsSleep(); givesBack() } }
-function begin(client: QueryClient, { code, address }: TalkLink, { lines, refused = [], ...before }: Partial<Earlier> = {}) {
+function begin(client: QueryClient, { code, address }: TalkLink, { lines, refused, ...before }: Partial<Earlier> = {}) {
   const { ear } = device(), link = newLink({
     code,
     way: () => ask('/api/live'),
@@ -76,11 +76,12 @@ function begin(client: QueryClient, { code, address }: TalkLink, { lines, refuse
     sound: chosenVoice(client),
     // The Mac listens to one of them at a time.
     farEar: ear ? { opens: macEar(ear, () => namesNow(client)), most: 1 } : browserHears() && hearsAnySound() ? { opens: browserEar, most: LINK.mostFarEars } : undefined,
+    // Who said no stays so, wherever the talk was open then.
+    refused,
   })
   const { call, ear: hears, link: from } = link.talks, talk = makeTalk(client, { language: ENGLISH, ear: hears, call, link: from, ...(lines && { lines }) }), its: LinkTalk = { code, address, link, talk }
   link.with(talk)
-  /** Who said no stays so, wherever the talk was open then. */
-  const saidNo = () => [...new Set([...refused, ...link.refused()])], keeper = newKeeper(client, talk, { where: 'link', code, refused: saidNo, before })
+  const keeper = newKeeper(client, talk, { where: 'link', code, refused: link.refused, before })
   let isHandedOver = false
   const wake = () => talk.wake(), pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)
@@ -95,7 +96,7 @@ function begin(client: QueryClient, { code, address }: TalkLink, { lines, refuse
   const over = () => { for (const stop of stops) stop(); for (const what of pressed) document.removeEventListener(what, wake, true); withThem?.(); forgetSpoken(); link.close(); closes = gives = undefined }
   // On another device of theirs nobody knows what was said here, so what becomes of it is asked here.
   closes = () => { over(); if (isElsewhere && !isHandedOver) keeper.ends({ isElsewhere }); else keeper.leftAlone(); talk.end() }
-  gives = ({ wants, from: to }) => { if (wants !== code || talk.now.phase === 'over') return; isHandedOver = true; windows?.postMessage({ to, earlier: { lines: saidSoFar(withNames(talk.now)), refused: saidNo(), ...keeper.hands() } } satisfies Gives) }
+  gives = ({ wants, from: to }) => { if (wants !== code || talk.now.phase === 'over') return; isHandedOver = true; windows?.postMessage({ to, earlier: { lines: saidSoFar(withNames(talk.now)), refused: link.refused(), ...keeper.hands() } } satisfies Gives) }
   here.set({ its })
   atDoor.set(undefined)
   talk.open()

@@ -19,3 +19,4 @@ CLAUDE.md
 # Copied from packages/core and node_modules before every build.
 apps/*/public/hands/
 apps/*/public/voices/
+apps/*/public/licences.txt

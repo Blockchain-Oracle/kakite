@@ -2,7 +2,7 @@
 // Nobody is recorded and nobody is known from before. What's kept is how a voice sounded, until the talk ends.
 import type { Mic } from '../hearing/mic.ts'
 import { A_WORD_MS } from '../hearing/numbers.ts'
-import { withMarks } from '../hearing/sentences.ts'
+import { asSentence } from '../hearing/sentences.ts'
 import { newVoices } from '../hearing/voices.ts'
 import type { SoundName } from '../hearing/sounds.ts'
 import { partsOf } from '../signing/to-sign.ts'
@@ -10,8 +10,8 @@ import { PEOPLE, SOMEONE } from './numbers.ts'
 import type { Line, TalkNow, Theirs } from './talk.ts'
 
 export type Person = { id: number; /** The how manieth voice that was heard. It's also their colour. */ n: number; name?: string; /** It's the one who signs, talking. */ isMe?: boolean }
-/** `joking`: only a guess. Somebody else laughed right after it. */
-export type How = 'shouting' | 'crying' | 'laughing' | 'joking'
+/** The last two are only a guess. `joking`: somebody else laughed right after it. `angry`: they sound like it, against how they usually do. */
+export type How = 'shouting' | 'crying' | 'laughing' | 'joking' | 'angry'
 export { SOMEONE }
 export const ME = 'Me'
 export const nameOf = ({ n, name, isMe }: Person) => (isMe ? ME : name ?? `Person ${n}`)
@@ -29,10 +29,12 @@ export function signedOf(now: Pick<TalkNow, 'lines' | 'people' | 'who'>, at: num
   return line && { line, by: its.every(({ voice }) => voice === line.voice) ? saidBy(now, line) : undefined }
 }
 
+/** Between the name of a sentence that was cut and the number of the piece. */
+export const CUT = '~'
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const ENDS = /[.?!…。？！]["”’)]*$/
 type Times = { /** When each word was written down, on the page's own clock. */ at: number[]; isCut?: boolean; /** It doesn't change any more by itself. */ isDone?: boolean; /** Somebody said whose this is. */ told?: number }
-export type PeopleOptions = { now: () => TalkNow; tell: (change: Partial<TalkNow>) => void; /** A word is written down this long after it was said. */ late: () => number; /** Its files came with the app. */ isHere: boolean; /** Their words can be cut, because they're signed the way they are. */ mayCut: () => boolean; /** This many had a number before, in the same talk. */ before: number }
+export type PeopleOptions = { now: () => TalkNow; tell: (change: Partial<TalkNow>) => void; /** A word is written down this long after it was said. */ late: () => number; /** Its files came with the app. */ isHere: boolean; /** Their words can be cut, because they're signed the way they are. */ mayCut: () => boolean; /** This many had a number before, in the same talk. */ before: number; /** They want to see how it was said, and the guess at who's angry too. */ says: () => { how: boolean; angry: boolean } }
 
 /** `of`: whose line it is, when that's known from the start. */
 export type People = {
@@ -42,8 +44,8 @@ export type People = {
   fine: () => void; close: () => void
 }
 
-export function newPeople({ now, tell, late, isHere, mayCut, before }: PeopleOptions): People {
-  const voices = newVoices({ changed: () => look(), isHere }), times = new Map<string, Times>(), numbers = new Map<number, number>(), names = new Map<number, Pick<Person, 'name' | 'isMe'>>()
+export function newPeople({ now, tell, late, isHere, mayCut, before, says }: PeopleOptions): People {
+  const voices = newVoices({ changed: () => look(), feels: () => { const { how, angry } = says(); return how && angry }, isHere }), times = new Map<string, Times>(), numbers = new Map<number, number>(), names = new Map<number, Pick<Person, 'name' | 'isMe'>>()
   let isOver = false, stops: (() => void) | undefined, calms: ReturnType<typeof setTimeout> | undefined, togetherAgainAt = 0
 
   const isMe = (id: number | undefined) => id !== undefined && Boolean(names.get(id)?.isMe)
@@ -74,7 +76,7 @@ export function newPeople({ now, tell, late, isHere, mayCut, before }: PeopleOpt
     if (!cuts.length) return [line]
     let signed = line.signed?.from
     return [0, ...cuts].map((start, i): Theirs => {
-      const end = cuts[i] ?? words.length, some = words.slice(start, end).join(' '), id = i ? `${line.id}~${i}` : line.id, said = withMarks(ENDS.test(some) ? some : `${some.replace(/[,;:]$/, '')}`), count = partsOf(said).length
+      const end = cuts[i] ?? words.length, id = i ? `${line.id}${CUT}${i}` : line.id, said = asSentence(words.slice(start, end).join(' ')), count = partsOf(said).length
       const range = line.signed && signed !== undefined ? { from: Math.min(signed, line.signed.to - 1), to: i === cuts.length ? line.signed.to : Math.min(line.signed.to, signed + count) } : undefined
       if (range) signed = range.to
       times.set(id, { at: its.at.slice(start, end), isCut: true })
@@ -85,13 +87,14 @@ export function newPeople({ now, tell, late, isHere, mayCut, before }: PeopleOpt
   /** How it was said, from what could be heard with it and right after it. */
   function howOf(voice: Theirs['voice'], { from, to }: { from: number; to: number }, isAlone: boolean): How | undefined {
     const id = typeof voice === 'number' ? voice : undefined
-    if (!isAlone && id === undefined) return undefined
+    if (!says().how || (!isAlone && id === undefined)) return undefined
     const theirs = (at: number) => isAlone || voices.at(at - PEOPLE.soundMs, at)?.id === id, other = (at: number) => { const its = voices.at(at - PEOPLE.soundMs, at); return its?.id !== undefined && its.id !== id }
     if (voices.isRaised(from, to, id)) return 'shouting'
     if (voices.sounds('crying', from, to + PEOPLE.soundMs).some(theirs)) return 'crying'
     const laughs = voices.sounds('laughing', from, to + PEOPLE.laughsWithinMs)
     if (laughs.some((at) => at < to + PEOPLE.soundMs && theirs(at))) return 'laughing'
-    return !isAlone && laughs.some((at) => at > to && other(at)) ? 'joking' : undefined
+    if (!isAlone && laughs.some((at) => at > to && other(at))) return 'joking'
+    return says().angry && voices.isAngry(from, to, id) ? 'angry' : undefined
   }
 
   function look(isAll = false) {

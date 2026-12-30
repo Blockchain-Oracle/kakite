@@ -1,4 +1,6 @@
 // The talk that's going on. There's one at a time on a page. Nothing of it leaves this page: whoever sits here next sees none of it.
+import { countryOf } from '@kakite/core/danger'
+import { guessesAnger } from '@kakite/core/hearing/anger'
 import { macEar } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
 import { saidBy } from '@kakite/core/talk/people'
@@ -18,8 +20,10 @@ import { device } from './this-device.ts'
 
 /* ---------- what this device remembers ---------- */
 
-type Remembers = { /** They read what it isn't for, and who hears it. */ knows: boolean; /** Before the first words it says who's talking. */ hello: boolean; /** Laughing, shouting, maybe joking. */ how: boolean }
-const NAME = 'kakite-talk', USUAL: Remembers = { knows: false, hello: true, how: true }
+type Remembers = { /** They read what it isn't for, and who hears it. */ knows: boolean; /** Before the first words it says who's talking. */ hello: boolean; /** Laughing, shouting, maybe joking. */ how: boolean; /** Where the law wants them to ask for it, the guess at who's angry too. */ angry: boolean }
+const NAME = 'kakite-talk', USUAL: Remembers = { knows: false, hello: true, how: true, angry: false }
+/** Where a computer may not guess at work or at school who's angry, or where nobody knows which country it is. Kakite can't know if they're at work. */
+export const isAskedFirst = () => !guessesAnger(countryOf())
 let remembers: Remembers | undefined
 const saved = (): Remembers => { try { return { ...USUAL, ...JSON.parse(localStorage.getItem(NAME) ?? '{}') } } catch { return USUAL } }
 const remembersNow = () => (remembers ??= saved())
@@ -44,10 +48,10 @@ export const useTalk = () => useSyncExternalStore(hear, () => here, () => NOTHIN
 /** Everything a talk needs that isn't about where it happens. */
 export const makeTalk = (client: QueryClient, more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'numbered' | 'ear' | 'call' | 'link'>) => newTalk({
   server: lineServer(client),
-  ways: () => { const { signer, slower, keeps } = waysNow(client); return { signer, slower, hello: remembersNow().hello, keeps: keeps === 'always', name: nameNow(client) } },
+  ways: () => { const { signer, slower, keeps } = waysNow(client); return { signer, slower, hello: remembersNow().hello, keeps: keeps === 'always', name: nameNow(client), says: { how: remembersNow().how, angry: remembersNow().angry || !isAskedFirst() } } },
   sound: chosenVoice(client),
   into: (words, from, to) => into(client, words, from, to),
-  short: async (words) => (await shorten(client, { words, whole: false })).words,
+  short: (words) => shorten(client, { words, whole: false }),
   isHere: device().app !== 'web',
   ...more,
 })

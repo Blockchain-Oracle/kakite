@@ -6,16 +6,17 @@ import { HERE_MARK } from '@kakite/core/link/says'
 import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Link2, MessageSquareText, MonitorSmartphone, Users, Volume2, WifiOff } from 'lucide-react'
+import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Link2, MessageSquareText, MonitorSmartphone, SquarePlay, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { VOICES } from '../data/answering.ts'
 import { LinkSheet } from '../parts/link-sheet.tsx'
 import { useAfters } from '../data/kept-talks.ts'
 import { anotherLink, endsLink, insideOf, openLinkTalk, useKnocks, useLinkNow, useLinkTalk, type LinkTalk as Talking } from '../data/link-talk.ts'
 import { setWays, useMe, useWays } from '../data/me.ts'
+import { stopPlayed } from '../data/played.ts'
 import { useInFront } from '../data/shared.ts'
 import { Door } from '../frame/at-the-door.tsx'
-import { inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
+import { inTheWay, Says, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { shortly } from '../frame/kept.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { useShape } from '../frame/shape-context.ts'
@@ -32,11 +33,12 @@ import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { Pick } from './languages.tsx'
 
 /** The ways to talk. */
-export const Ways = ({ now }: { now: 'here' | 'link' | 'phrases' }) => (
+export const Ways = ({ now }: { now: 'here' | 'link' | 'phrases' | 'plays' }) => (
   <nav className="choice talk-ways" aria-label="How you talk">
     <Go to={['talk']} aria-current={now === 'here' ? 'page' : undefined}><Users size={19} aria-hidden />Here</Go>
     <Go to={['talk', 'link']} aria-current={now === 'link' ? 'page' : undefined}><Link2 size={19} aria-hidden />With a link</Go>
     <Go to={['talk', 'phrases']} aria-current={now === 'phrases' ? 'page' : undefined}><MessageSquareText size={19} aria-hidden />Phrases</Go>
+    <Go to={['talk', 'plays']} aria-current={now === 'plays' ? 'page' : undefined}><SquarePlay size={19} aria-hidden />Videos</Go>
   </nav>
 )
 
@@ -57,7 +59,8 @@ function Its({ its }: { its: Talking }) {
   // They see that you're looking at something else.
   useEffect(() => { link.away(!isInFront); return () => link.away(true) }, [link, isInFront])
   const inside = insideOf(room.guests), isOver = now.phase === 'over', isGoing = !isOver && (inside.length > 0 || now.lines.length > 0), { talks } = useShape()
-  useEffect(() => { if (!isGoing) return; talks(talk); return () => talks(undefined) }, [talks, talk, isGoing])
+  // Somebody they talk with goes before a video.
+  useEffect(() => { if (!isGoing) return; stopPlayed(); talks(talk); return () => talks(undefined) }, [talks, talk, isGoing])
   return (
     <section className="talk" data-over={isOver ? '' : undefined} data-empty={isGoing ? undefined : ''}>
       <PageHead place="talk" name="Talk"><Ways now="link" /></PageHead>
@@ -108,7 +111,7 @@ function Live({ its: { link, talk, address }, now, room }: { its: Talking; now: 
   const [isOpen, setIsOpen] = useState(false), [asked, setAsked] = useState<string>(), inside = insideOf(room.guests), name = useMe().data?.person?.name.trim().split(' ')[0], { signer, lines } = now
   const about = inside.find(({ id }) => id === asked), open = (n: number) => setAsked(inside.find((one) => one.n === n)?.id), isTable = inside.some((one) => one.isHere && one.isThere)
   // Whoever signs needs nobody to sign it. So they're big, and the signer comes only for the others.
-  const signs = inside.filter((one) => one.is?.signs && one.isThere), someSign = signs.length > 0, isNeeded = inside.some((one) => !one.is?.signs)
+  const signs = inside.filter((one) => one.is?.signs && one.isThere), someSign = signs.length > 0, phase = useSigner(signer)?.phase, /** Or somebody who signs has typed, or Kakite signs a line of its own to them. */ isNeeded = inside.some((one) => !one.is?.signs) || (phase !== undefined && phase !== 'done')
   return (
     <>
       <Faces guests={inside} now={now} isTable={isTable} open={setAsked} />
@@ -165,8 +168,7 @@ function Sees({ stream, isOn, hears }: { stream: MediaStream; isOn: boolean; hea
 function Notice({ its, talk, now, room, open }: { its: Talking['link']; talk: Talking['talk']; now: TalkNow; room: LinkNow; /** The settings of the talk, or one of them. */ open: (n?: number) => void }) {
   const signs = useSigner(now.signer), it = noticeOf()
   if (!it) return null
-  const { Icon, says, acts = [] } = it
-  return <div className="talk-notice" role="status"><Icon size={22} aria-hidden /><p>{says}</p>{acts.length > 0 && <div className="gap">{acts.map(([name, does], i) => <Button key={name} look={i ? 'plain' : 'main'} onClick={does}>{name}</Button>)}</div>}</div>
+  return <Says it={it} talk={talk} now={now} signs={signs} />
 
   function noticeOf(): InTheWay | undefined {
     const broke = brokeOf(room, its.again), inside = insideOf(room.guests), there = inside.filter(({ isThere }) => isThere), last = now.lines.at(-1), theirs = now.lines.findLast((one): one is Theirs => one.by === 'them'), late = now.lines.find((one) => one.by === 'you' && one.is === 'late')

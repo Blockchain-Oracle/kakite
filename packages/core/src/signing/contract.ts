@@ -1,5 +1,6 @@
 // What the apps and our server say to each other about signing.
 import { z } from 'zod'
+import { PLAYS } from '../hearing/numbers.ts'
 import { Signer } from '../ways.ts'
 import { MOST_HINT, MOST_PIECES, MOST_SIGNED_AT_ONCE } from './numbers.ts'
 
@@ -40,6 +41,11 @@ export const ReadingWanted = z.strictObject({
   hint: z.string().max(MOST_HINT).optional(),
 })
 
+const SoundType = z.enum(['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/wav'])
+export type SoundType = z.infer<typeof SoundType>
+/** What's said in a voice message or a video, for a device that can't hear it by itself. The picture stays there. */
+export const HearingWanted = z.strictObject({ id: z.uuid(), film: z.uuid(), pieces: z.number().int().min(1).max(MOST_PIECES), type: SoundType, seconds: Seconds.positive().max(PLAYS.longestSentS) })
+
 export const Reading = z.discriminatedUnion('now', [
   z.object({ now: z.literal('reading') }),
   z.object({ now: z.literal('read'), words: z.string() }),
@@ -52,4 +58,5 @@ export type LineNews = z.infer<typeof LineNews>
 export type LineWanted = z.infer<typeof LineWanted>
 export type ToSignBack = z.infer<typeof ToSignBack>
 export type ReadingWanted = z.infer<typeof ReadingWanted>
+export type HearingWanted = z.infer<typeof HearingWanted>
 export type Reading = z.infer<typeof Reading>

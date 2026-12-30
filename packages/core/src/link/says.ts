@@ -41,13 +41,13 @@ export type Guest = z.infer<typeof Guest>
 
 /* ---------- what the live line says itself ---------- */
 
-export const You = z.object({ id: Id, stands: Stands, /** At the same table. Whoever signs can say so too. */ isHere: z.boolean(), /** The page of whoever signs, while it's there. Another one knows nothing of what was said before. */ host: Visit.nullable(), /** Some page of theirs was told that somebody is at the door. */ isTold: z.boolean(), mayAskAgain: z.boolean(), /** Everybody else, once they're in. */ others: z.array(Guest) })
+export const You = z.object({ id: Id, stands: Stands, /** At the same table. Whoever signs can say so too. */ isHere: z.boolean(), /** The page of whoever signs, while it's there. Another one knows nothing of what was said before. */ host: Visit.nullable(), /** Some page of theirs was told that somebody is at the door. */ isTold: z.boolean(), /** Whoever signs knows that their words aren't kept, or are again. */ forget: z.boolean().optional(), mayAskAgain: z.boolean(), /** Everybody else, once they're in. */ others: z.array(Guest) })
 export type You = z.infer<typeof You>
 export const RoomSays = z.union([
   z.object({ you: You }),
   z.object({ alive: z.literal(true) }),
-  /** Only to whoever signs. */
-  z.object({ guests: z.array(Guest) }),
+  /** Only to whoever signs. `wishes`: who doesn't want their words kept, or does again, also when they've left. */
+  z.object({ guests: z.array(Guest), wishes: z.array(z.object({ id: Id, forget: z.boolean() })).default([]) }),
   z.object({ from: z.union([z.literal('host'), Id]), says: z.unknown() }),
 ])
 export type RoomSays = z.infer<typeof RoomSays>
@@ -61,6 +61,10 @@ export const ToRoom = z.union([
   /** In the same room as whoever signs, or somewhere else. Everybody says it of themselves, and whoever signs of anybody. */
   z.strictObject({ isHere: z.boolean(), who: Id.optional() }),
   z.strictObject({ leaves: z.literal(true) }),
+  /** Their words aren't kept, or are again. It goes through here, so it gets there also from somebody who was just taken out. */
+  z.strictObject({ forget: z.boolean() }),
+  /** Whoever signs has heard that. */
+  z.strictObject({ knows: Id, forget: z.boolean() }),
   /** It's answered with the same, so both sides notice a line that died without a word. */
   z.strictObject({ alive: z.literal(true) }),
 ])
@@ -118,7 +122,7 @@ export const FromGuest = z.union([
 export type FromGuest = z.infer<typeof FromGuest>
 
 /** One line of the talk, the way everybody sees it. `by`: whoever signs, or somebody's name in here. */
-export const Shown = z.strictObject({ id: z.string().max(120), by: z.union([z.literal('host'), Id]), name: z.string().max(MOST_NAME).optional(), words: Words, /** In their language, when it's another one. */ theirs: Words.optional(), isDraft: z.boolean(), /** Not said yet. */ waits: z.boolean().optional() })
+export const Shown = z.strictObject({ id: z.string().max(120), by: z.union([z.literal('host'), Id]), name: z.string().max(MOST_NAME).optional(), words: Words, /** In their language, when it's another one. */ theirs: Words.optional(), isDraft: z.boolean(), /** Not said yet. */ waits: z.boolean().optional(), /** This may be missing in what they read, so they see both. */ lost: z.enum(['not', 'number']).optional() })
 export type Shown = z.infer<typeof Shown>
 export const TURNS = ['listening', 'talking', 'signing', 'you', 'reading', 'saying'] as const
 

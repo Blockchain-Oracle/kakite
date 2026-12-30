@@ -49,7 +49,8 @@
 .talk-words li.yours { color: var(--on-black); }
 .talk-words .yours > button { right: -50px; bottom: 4px; }
 .talk-words .yours small { color: var(--quiet); }
-.talk-words .yours[data-is='waits'] > p { color: var(--dim); }
+.talk-words .yours:is([data-is='waits'], [data-is='doubt']) > p { color: var(--dim); }
+.talk-words .yours s { color: var(--dim); }
 .talk-words mark { margin: 0 -0.12em; padding: 0.02em 0.12em 0.06em; border-radius: 0.2em; background: var(--lit); color: var(--on-lit); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
 .talk-hello { margin: auto 0; padding-bottom: 4vh; }
@@ -114,6 +115,8 @@
 .talk-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 10px 10px 16px; border-radius: 20px; background: var(--plain); animation: appear 0.2s; }
 .talk-notice > p { flex: 1 1 220px; font-weight: 540; line-height: 1.35; text-wrap: pretty; }
 .talk-notice .btn.plain { background: var(--card); }
+.talk-notice > button { display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -4px -6px 0; border-radius: 14px; color: var(--soft); }
+.talk-notice > button:hover { background: var(--hover); color: var(--ink); }
 .talk-type { display: flex; align-items: center; gap: 10px; margin-top: auto; }
 .talk-type input { flex: 1; min-width: 0; }
 
@@ -291,7 +294,8 @@ body:has(.door-over li + li) .note { bottom: 300px; }
   .talk-asks { flex-wrap: nowrap; overflow: auto hidden; }
   .talk-asks .btn { padding-inline: 14px; }
   .big-foot .btn { flex: 1 1 auto; }
-  .talk-ways a { padding: 0 10px; }
+  .talk-ways a { padding: 0 6px; }
+  .talk-ways svg { display: none; }
   .talk-lesson { gap: 12px; }
   .talk-lesson .btn { padding-inline: 12px; }
   .talk[data-empty] > .talk-room:not(:has(.talk-signer)) { min-height: 0; }
@@ -314,4 +318,60 @@ body:has(.door-over li + li) .note { bottom: 300px; }
   .talk { --least: 84px; }
   .talk-words li[data-last] > p:first-of-type { font-size: 24px; }
   .talk-lesson h2 { font-size: 27px; }
+}
+
+/* ---------- a tab, a video or a voice message ---------- */
+.plays-ways .item { min-height: 84px; margin-inline: -8px; padding-inline: 14px; text-align: start; }
+.plays-ways .item b { font-size: 21px; }
+.plays-ways .item small { font-size: 17px; }
+.plays-ways .item > svg:first-child { justify-self: center; }
+.plays-asks { display: grid; gap: 14px; max-width: 620px; padding: 22px 6px; }
+.plays-asks h2 { font-size: 30px; line-height: 1.16; overflow-wrap: anywhere; text-wrap: balance; }
+.plays-asks p { display: flex; align-items: center; gap: 12px; font-size: 20px; line-height: 1.4; color: var(--mid); text-wrap: pretty; }
+.plays-asks .gap { padding-top: 8px; }
+/* The video and who signs it stand beside each other, about the same size, and the words are under both. */
+.plays { --room: clamp(170px, 46dvh, 460px); }
+.plays-stage { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; height: var(--room); padding: 4px 6px 8px; }
+.plays[data-film] .plays-stage:has(.talk-signer) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.plays-stage:empty { display: none; }
+.plays-film { display: grid; min-width: 0; min-height: 0; border-radius: 20px; overflow: hidden; background: #000; }
+.plays-film video { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.plays-away { font-size: 19px; line-height: 1.35; color: var(--soft); }
+.plays-stage:has(.plays-away) { height: auto; padding-block: 12px 4px; }
+.plays .talk-words li[data-last] > p:first-of-type { font-size: 30px; }
+.plays .talk-hello { margin-block: 0 auto; }
+.plays .talk-hello p:first-child { font-size: 32px; }
+.plays .talk-hello p + p { padding-top: 6px; font-size: 20px; }
+.plays > .talk-notice { margin: 8px 6px 0; }
+.plays-moves { display: flex; align-items: center; gap: 12px; padding: 10px 6px 0; }
+.plays-moves input { flex: 1; min-width: 0; height: 44px; accent-color: var(--ink); }
+.plays-moves time { font-size: 17px; font-variant-numeric: tabular-nums; color: var(--soft); }
+.plays .talk-turn > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* In front of everything else, in a window of its own. */
+.small-window { display: flex; flex-direction: column; height: 100dvh; padding: 8px 12px 10px; background: var(--page); color: var(--ink); }
+.small-window .talk-signer { flex: 1 1 0; }
+.small-window .talk-signer > p { font-size: 16px; }
+.small-words { flex: none; display: grid; gap: 4px; max-height: 32dvh; padding: 6px 4px; overflow: hidden auto; align-content: end; }
+.small-words[data-all] { flex: 1; max-height: none; }
+.small-words p { font-size: 17px; line-height: 1.32; color: var(--soft); overflow-wrap: anywhere; text-wrap: pretty; }
+.small-words p:last-child:not(.soft) { font-size: 19px; font-weight: 560; color: var(--ink); }
+.small-notice { flex: none; display: grid; gap: 8px; margin-bottom: 8px; padding: 10px 14px; border-radius: 18px; background: var(--plain); font-size: 17px; line-height: 1.35; }
+.small-notice .btn.plain { background: var(--card); }
+.small-window footer { display: flex; flex: none; align-items: center; gap: 8px; }
+.small-window footer .talk-loud { flex: 1; }
+.small-window .btn { min-height: 44px; padding-inline: 14px; font-size: 16px; }
+.small-says { display: grid; align-content: center; gap: 10px; height: 100%; padding: 0 10px; }
+.small-says p { font-size: 25px; font-weight: 620; line-height: 1.16; letter-spacing: -0.02em; text-wrap: balance; }
+.small-says small { font-size: 18px; line-height: 1.4; color: var(--mid); }
+
+@media (max-width: 719px) {
+  .plays { --room: clamp(170px, 48dvh, 420px); }
+  .plays[data-film] .plays-stage, .plays[data-film] .plays-stage:has(.talk-signer) { grid-auto-flow: row; grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr); gap: 6px; }
+  .plays .talk-words li[data-last] > p:first-of-type { font-size: 24px; }
+  .plays-asks h2 { font-size: 26px; }
+  .plays .talk-foot .btn:not(.round) { padding-inline: 14px; }
+  /* Over, and what can be pressed says enough. */
+  .plays .talk-foot:has(.btn + .btn + .btn + .btn) .talk-turn { flex: 0; overflow: hidden; }
+  .plays .talk-foot:has(.btn + .btn + .btn + .btn) .btn:not(.round) { flex: 1; }
 }

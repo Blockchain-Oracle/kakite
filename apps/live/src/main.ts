@@ -10,7 +10,7 @@ import { forgetHalfway, giveKeysBack, lookForBroken } from '@kakite/server/conne
 import { askAfterStopped, landJobs, workDue } from '@kakite/server/doing'
 import { behindTalk, findTalk, guessedWrong } from '@kakite/server/talk-link'
 import { NEWS_CHANNEL, TALK_CHANNEL } from '@kakite/server/turn'
-import { forgetOldFilmsThere, hangUpLost } from '@kakite/server/signing'
+import { forgetOldFilmsThere, hangUpLost, settleReadings } from '@kakite/server/signing'
 import { tidyUp } from '@kakite/server/tidy'
 import { whereFrom } from '@kakite/server/where-from'
 import { Client } from 'pg'
@@ -31,6 +31,7 @@ const TIDY_EVERY_MS = 3_600_000
 /** There are only two live places for signing, so one that was left behind is freed quickly. */
 const FREE_PLACES_EVERY_MS = 3_000
 const FORGET_FILMS_EVERY_MS = 300_000
+const SETTLE_READINGS_EVERY_MS = 60_000
 /** After "Sending in 1", nobody should wait for the next look. */
 const SEND_EVERY_MS = 500, WORK_EVERY_MS = 500
 const ASK_AFTER_LOST_EVERY_MS = 30_000, KEEP_DRAFTS_EVERY_MS = 2_000
@@ -133,6 +134,7 @@ const clocks = [
   every(TIDY_EVERY_MS, 'tidy up', tidyUp),
   every(FREE_PLACES_EVERY_MS, 'free a place', hangUpLost),
   every(FORGET_FILMS_EVERY_MS, 'forget old films', forgetOldFilmsThere),
+  every(SETTLE_READINGS_EVERY_MS, 'count what was read', settleReadings),
   every(SEND_EVERY_MS, 'send what’s due', () => sendDue()),
   every(WORK_EVERY_MS, 'work on a job', () => workDue()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was lost', () => askAfterLost()),

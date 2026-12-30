@@ -29,6 +29,7 @@ function PlaysPart({ plays }: { plays: NonNullable<ReturnType<typeof device>['pl
   const note = useNote(), [now, setNow] = useState<PlayWays>()
   useEffect(() => { const look = () => void plays.ways().then(setNow); look(); addEventListener('focus', look); return () => removeEventListener('focus', look) }, [plays])
   if (!now) return <Loading />
+  if (now.isTooOld) return <Setting name="Sign what plays" why="A video, a lesson, a voice message, in any app. This Mac can’t do it yet: it needs macOS 26 or newer" />
   const set = (change: Partial<PlayWays>) => void plays.setWays(change).then(setNow)
   return (
     <>

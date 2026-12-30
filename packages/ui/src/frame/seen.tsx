@@ -63,7 +63,7 @@ export function Give() {
 }
 export const canGiveWindow = () => device().app === 'web' && canShowWindow()
 export const PictureFile = ({ file, giveFile }: { file: RefObject<HTMLInputElement | null>; giveFile: Showing['giveFile'] }) => (
-  <input ref={file} type="file" accept="image/*" hidden onChange={({ target }) => { const [one] = target.files ?? []; target.value = ''; if (one) void giveFile(one) }} />
+  <input ref={file} type="file" accept="image/*" hidden onChange={({ target }) => { const [one] = target.files ?? []; target.value = ''; if (one) giveFile(one) }} />
 )
 
 const SAVED: Record<string, string> = { mac: 'It’s in your Pictures.', web: 'It’s in your downloads.' }

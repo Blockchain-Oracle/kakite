@@ -11,6 +11,8 @@ export const ROOM = {
   mostKnocks: 20,
   /** Everybody it still knows: those who are in, and those who were and went away. */
   knows: 40,
+  /** Who doesn't want their words kept. It's still known when they've left. */
+  mostWishes: 400,
   /** "Not now", and they may ask again this often. */
   asksAgain: 2,
   /** They were at the door, and their page is gone. A short break in their line doesn't count. */
@@ -49,6 +51,8 @@ export const LINK = {
   pieceLetters: 24_000,
   /** Then their own device says it. */
   piecesWithinMs: 3_000,
+  /** Whoever signs is gone, or the line is. A sentence that's being said is still written down, and then nobody listens. */
+  listensOnMs: 10_000,
   mostTyped: 1_000,
   /** Sentences of one guest that nobody has finished. A browser has one or two. */
   mostUnfinished: 12,
@@ -73,6 +77,9 @@ export const LINK = {
 
   /** Everybody is joined with everybody, so it's this many with a picture, you too. */
   mostFaces: 5,
+  /** Somebody's words went on this short a while ago, so they're still talking. Looked at this often. */
+  stillTalksMs: 900,
+  countsEveryMs: 250,
   /** So many voices of others one browser writes down at once. Two were tried. */
   mostFarEars: 3,
   /** For hands, and for a face. */

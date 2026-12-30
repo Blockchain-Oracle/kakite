@@ -12,13 +12,15 @@ let apps: SoundApp[] = [], tells: Tells = { plays: () => {}, offers: () => {}, n
 const began = new Map<string, number>()
 let isFirst = true
 
-const waysNow = (): PlayWays => { const { offered: _, ...ways } = kept().plays; return ways }
+/** Apple's own hearing came with this one. An older Mac is never asked, because it couldn't. */
+const HEARS_FROM = 26, isTooOld = () => Number.parseInt(process.getSystemVersion(), 10) < HEARS_FROM
+const waysNow = (): PlayWays => { const { offered: _, ...ways } = kept().plays; return { ...ways, ...(isTooOld() && { isTooOld: true }) } }
 const today = () => new Date().toDateString()
 const asApp = ({ id, name }: SoundApp): PlayingApp => ({ id, name })
 /** The newest first. An app that hears too is in a call, or about to be. */
 function playing() {
   const { signs, away } = kept().plays
-  if (signs === false || callNow()) return []
+  if (signs === false || isTooOld() || callNow()) return []
   return apps.filter(({ id, hears, plays }) => plays && !hears && !away.some((one) => one.id === id)).toSorted((a, b) => (began.get(b.id) ?? 0) - (began.get(a.id) ?? 0))
 }
 
@@ -30,7 +32,9 @@ export function lookAtPlays() {
   for (const { id, plays } of apps) if (!plays) began.delete(id); else if (!began.has(id)) began.set(id, isFirst ? 0 : at)
   for (const id of began.keys()) if (!apps.some((one) => one.id === id)) began.delete(id)
   isFirst = false
-  const now = playing().slice(0, PLAYS.mostApps)
+  const all = playing(), now = all.slice(0, PLAYS.mostApps), its = all.find(({ id }) => id === writes)
+  // The one that's being signed stays, however many others begin.
+  if (its && !now.includes(its)) now[now.length - 1] = its
   void listens(signs ? now.map(({ id }) => id) : [])
   says(signs ? now : [])
   const newest = now[0]
@@ -69,13 +73,13 @@ export function forgetPlays() { keep({ plays: { away: [] } }); lookAtPlays() }
 
 /* ---------- listening ---------- */
 
-let wanted: string[] = [], round = 0, isWriting = false
+let wanted: string[] = [], round = 0, /** Whose words are being written down. */ writes: string | undefined
 /** The Mac has one place for writing down what an app says. A call goes first, so what comes after it began isn't for this any more. */
-export const isPlayHeard = () => isWriting
+export const isPlayHeard = () => writes !== undefined
 async function listens(ids: string[]) {
   const was = wanted
   wanted = ids
-  if (isWriting && !ids.length) await stopPlay()
+  if (writes && !ids.length) await stopPlay()
   if (!ids.length) { if (was.length) { round += 1; may = undefined; await listenTo([]) } return }
   if (was.length) { if (ids.join() !== was.join()) await listenTo(ids); return }
   const mine = ++round
@@ -89,8 +93,8 @@ async function listens(ids: string[]) {
 /** `back`: so many seconds of what it has said already. */
 export async function writePlay(language: string, app: string, back: number) {
   if (!wanted.includes(app)) return
-  isWriting = true
+  writes = app
   await hear({ ear: 'app', language, app, back })
 }
-export async function stopPlay() { if (!isWriting) return; isWriting = false; await stopHearing('app') }
+export async function stopPlay() { if (!writes) return; writes = undefined; await stopHearing('app') }
 export const besidePlay = async (app: string, on: Electron.Rectangle) => (wanted.includes(app) ? besideApp(app, on) : null)

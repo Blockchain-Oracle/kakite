@@ -1,4 +1,5 @@
 // What's said in a talk, who signs it, and whose turn it is: the same with somebody in front of you and with people who opened a link.
+import { isBefore } from '@kakite/core/talk/keeping'
 import { signedOf, nameOf, saidBy } from '@kakite/core/talk/people'
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Lost, Talk as Talking, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
@@ -39,6 +40,7 @@ export function useNotTaken(box: RefObject<HTMLElement | null>, isUnkept: boolea
 }
 
 export const LOST: Record<Lost, string> = { not: 'There’s a “not” in it, and maybe not in this.', number: 'A number may be wrong in this.' }
+const NOT_SAID = 'They haven’t heard this one.', STOPPED = 'You stopped it here. They didn’t hear the rest.'
 /** The words that weren't clear, with a line under them. */
 export function Unsure({ words, unsure }: { words: string; unsure: readonly { word: string }[] }) {
   if (!unsure.length) return words
@@ -47,26 +49,28 @@ export function Unsure({ words, unsure }: { words: string; unsure: readonly { wo
 }
 type Shows<T> = { line: T; talk: Talking; isLast: boolean; canPress: boolean }
 const Their = memo(function Their({ line, isUnkept, talk, isLast, canPress, language, people, who, ask, showsHow, goesOn }: Shows<Theirs> & Pick<TalkNow, 'language' | 'people' | 'who'> & { ask: AskWho; /** Then it can't be taken along from here either. */ isUnkept: boolean; showsHow: boolean; goesOn: boolean }) {
-  const { id, words, isDraft, unsure, english, why, lost } = line
+  const { id, words, isDraft, unsure, english, why, lost, isSure, isPutRight } = line
   return (
     <li className="theirs" data-last={isLast ? '' : undefined} data-draft={isDraft ? '' : undefined} data-on={goesOn ? '' : undefined} data-unkept={isUnkept ? '' : undefined}>
       {!goesOn && <SaidBy talk={talk} now={{ people, who }} line={line} ask={talk.canFix(id) ? ask : undefined} showsHow={showsHow} />}
       <p dir="auto" lang={language}><span className="sr">They: </span><Unsure words={words} unsure={unsure} /></p>
       {english && <p className="english">{english}</p>}
-      {(why ?? lost) && <small>{why ? `${why.says} So this one isn’t signed.` : `${LOST[lost!]} Ask them.`}</small>}
+      {(why ?? lost) && <small>{why ? `${why.says} So this one isn’t signed.` : `${LOST[lost!]}${isSure || isBefore(id) ? '' : ' So this one isn’t signed.'}`}</small>}
+      {isPutRight && <small>I heard it wrong at first. This is right.</small>}
       {canPress && !isDraft && !why && <button type="button" aria-label="Sign it to me again" title="Sign it to me again" onClick={() => talk.signAgain(id)}><Hand size={20} aria-hidden /></button>}
     </li>
   )
 })
-const Your = memo(function Your({ line: { id, words, theirs, is, upTo, lost, why }, talk, isLast, canPress }: Shows<Yours>) {
-  const all = theirs ?? words, isSaying = is === 'saying', to = isSaying ? upTo + (/^[^\s]*/.exec(all.slice(upTo))?.[0].length ?? 0) : 0
+const Your = memo(function Your({ line: { id, words, theirs, is, isCut, upTo, lost, why }, talk, isLast, canPress }: Shows<Yours>) {
+  const all = theirs ?? words, isSaying = is === 'saying', to = isSaying || isCut ? upTo + (/^[^\s]*/.exec(all.slice(upTo))?.[0].length ?? 0) : 0
   return (
     <li className="yours" data-last={isLast ? '' : undefined} data-is={is}>
-      <p dir="auto"><span className="sr">You: </span>{isSaying ? <><mark>{all.slice(0, to)}</mark>{all.slice(to)}</> : all}</p>
+      <p dir="auto"><span className="sr">You: </span>{isSaying ? <><mark>{all.slice(0, to)}</mark>{all.slice(to)}</> : isCut ? <>{all.slice(0, to)}<s>{all.slice(to)}</s></> : all}</p>
       {theirs && <small>{words}</small>}
-      {(why ?? lost) && <small>{why ? why.says : LOST[lost!]}</small>}
+      {(why ?? lost) && <small>{why ? why.says : `${LOST[lost!]}${is === 'doubt' ? ` ${NOT_SAID}` : ''}`}</small>}
+      {isCut && to < all.length && <small>{STOPPED}</small>}
       {canPress && is === 'said' && <button type="button" aria-label="Say it again" title="Say it again" onClick={() => talk.sayAgain(id)}><Volume2 size={20} aria-hidden /></button>}
-      {isLast && is !== 'waits' && !isSaying && <button type="button" className="bigger" aria-label="Show it big" title="Show it big" onClick={() => big.set({ words: all, again: () => talk.sayAgain(id) })}><Maximize2 size={20} aria-hidden /></button>}
+      {isLast && is !== 'waits' && is !== 'doubt' && !isSaying && <button type="button" className="bigger" aria-label="Show it big" title="Show it big" onClick={() => big.set({ words: all, again: () => talk.sayAgain(id) })}><Maximize2 size={20} aria-hidden /></button>}
     </li>
   )
 })
