@@ -13,6 +13,7 @@ import { forgetComputer } from './phone.ts'
 import { forgetCamera } from './signing.ts'
 import { drafts } from './talk-drafts.ts'
 import { isFor, isOnly, passedOn, waiting, type Held } from './waiting.ts'
+import { heldReviews } from './letter-reviews.ts'
 import { heldWishes } from './wishes.ts'
 
 /** Goes up each time somebody leaves this device and takes their things along. */
@@ -30,12 +31,12 @@ export const ME = ['me']
 export const THINGS = ['things']
 
 /** Everything that lies on this device and nowhere else. A new kind of it belongs here, or it stays behind when they leave. */
-const held = (client: QueryClient): Held[] => [waiting, drafts, heldWishes(client), heldFilms(client)]
+const held = (client: QueryClient): Held[] => [waiting, drafts, heldWishes(client), heldFilms(client), heldReviews(client)]
 const waitFor = async (client: QueryClient) => [...new Set((await Promise.all(held(client).map((its) => its.owners()))).flat().filter((one) => one !== undefined))]
 /** What would be gone for good if they signed out now. */
 export async function onlyHere(client: QueryClient) {
   const its = isFor(personNow(client)?.id)
-  return (await waiting.all()).filter(its).length + (await filmsHere()).filter(its).length + Object.values(await drafts.all()).filter((one) => !one.isSaved && its(one)).length
+  return (await heldReviews(client).owners()).filter(owner => its({ owner })).length + (await waiting.all()).filter(its).length + (await filmsHere()).filter(its).length + Object.values(await drafts.all()).filter((one) => !one.isSaved && its(one)).length
 }
 
 /**

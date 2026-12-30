@@ -1,3 +1,4 @@
+import { question } from '@kakite/core/signing/disputes'
 import { AtSign, ChevronRight, Feather, MessageSquareText, Signature, StickyNote, Timer, Users, Zap } from 'lucide-react'
 import { savedAction } from '../data/result.ts'
 import { askedNow, type Job } from '@kakite/core/jobs'
@@ -72,7 +73,7 @@ export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home'
   return (
     <Go className="item" to={[place, card.id]}>
       <CardMark card={card} />
-      <span><b>{titleOf(card)}{of > 1 && ` and ${of - 1} more`}</b><small className="one-line">{isPlain ? inOneLine(card.words) : standsLine(card)}</small></span>
+      <span><b>{titleOf(card)}{of > 1 && ` and ${of - 1} more`}</b><small className="one-line">{card.doubt ? question(card.doubt) : isPlain ? inOneLine(card.words) : standsLine(card)}</small></span>
       {place === 'home' ? <ChevronRight size={20} aria-hidden /> : <time dateTime={card.stoodAt}>{timeOf(card.stoodAt)}</time>}
     </Go>
   )

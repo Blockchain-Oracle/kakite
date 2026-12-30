@@ -8,6 +8,8 @@ import { newNote } from '@kakite/core/things'
 import { STILL_THE_LAST_MS } from '@kakite/core/writing'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { queueReview, resumeReviews } from '../data/letter-reviews.ts'
+import { whenLeft, whileHere } from '../data/me.ts'
 import { begin, toJobs } from '../data/jobs.ts'
 import { asDeleted, isKnownHere, type Making } from '../data/making.ts'
 import { jobNow, openNow, partsOf, useSave, useThings } from '../data/things.ts'
@@ -30,7 +32,7 @@ export const saidAbout = (words: string, signed: Signed | undefined, isOver: boo
 
 /** `at`: where they are. A yes only counts there. `say`: puts something on the shape, or takes it away. `aside`: the same about what's in front of them, and that stays where it is. `seen`: how much of these words they'd seen signed when they stopped them. */
 export function useFront({ front, at, say, aside = say, keep, seen }: { front: RefObject<InFront | undefined>; at: string; say: Show; aside?: Show; keep: Keep; seen: (words: string | undefined) => number | undefined }) {
-  const client = useQueryClient(), save = useSave(), tell = useNote(), here = useRef(at), { things, cards } = useThings()
+  const client = useQueryClient(), save = useSave(), tell = useNote(), here = useRef(at), { things, cards, reviewRecords } = useThings()
   useEffect(() => { here.current = at }, [at])
 
   /* ---------- a card ---------- */
@@ -122,7 +124,14 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
   // Only a visible card may run its original sign through the same review
   // and undo window. A film on a different device can never authorize it.
   const started = useRef(new Set<string>()), looked = useRef(new Set<string>())
-  const firstSeen = useRef(new Map<string, number>())
+  const firstSeen = useRef(new Map<string, number>()), reviewed = useRef(new Set<string>())
+  useEffect(() => whenLeft(() => {
+    started.current.clear()
+    looked.current.clear()
+    firstSeen.current.clear()
+    films.current.clear()
+    reviewed.current.clear()
+  }), [])
   useEffect(() => {
     const forget = () => { started.current.clear() }
     const hide = () => { if (document.hidden) forget() }
@@ -131,12 +140,26 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('offline', forget) }
   }, [])
   const reread = useEffectEvent(() => {
-    for (const { id, group, always, stands } of cards) {
-      if (!group || always === undefined || stands !== 'waiting' || looked.current.has(id) || !started.current.has(group)) continue
+    void resumeReviews(client, reviewRecords ?? {})
+    const finished = new Set<string>()
+    for (const card of cards) {
+      const { id, group, always, stands } = card
+      if (!group) continue
+      const parts = partsOf(client, group)
+      const originals = parts.flatMap(part => films.current.get(part) ?? [])
+      if (originals.length && !reviewed.current.has(id) && card.does === 'Send' && !card.fixed && !card.here && !card.forgotten && card.attempt === 0) {
+        reviewed.current.add(id)
+        const clips = Promise.all(originals.map(async ({ signed }) => ({ words: signed.words, clips: await signed.clips() })))
+        void queueReview(client, card, clips).catch(() => {})
+      }
+      const job = jobNow(client, group)
+      if (originals.length && job && job.stands !== 'going' && job.stands !== 'asking' && job.steps.every(step => !step.card || reviewRecords?.[step.card]) &&
+          !cards.some(c => c.group === group && c.always !== undefined && c.stands === 'waiting' && !looked.current.has(c.id))) for (const part of parts) finished.add(part)
+      if (always === undefined || stands !== 'waiting' || looked.current.has(id) || !started.current.has(group)) continue
       const first = firstSeen.current.get(id) ?? Date.now()
       firstSeen.current.set(id, first)
-      if (Date.now() - first >= REREAD_WITHIN_MS || document.hidden || !navigator.onLine) { looked.current.add(id); continue }
-      const all = partsOf(client, group).flatMap(job => films.current.get(job) ?? [])
+      if (card.doubt || Date.now() - first >= REREAD_WITHIN_MS || document.hidden || !navigator.onLine) { looked.current.add(id); continue }
+      const all = originals
       if (all.length !== always) continue
       const check = async () => {
         const same = await Promise.all(all.map(film => (film.same ??= film.signed.makeSure().then(said => agrees(film.words, said), () => false))))
@@ -144,12 +167,19 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
       }
       if (front.current?.automatic?.(id, always ? check : undefined)) looked.current.add(id)
     }
+    for (const id of films.current.keys()) {
+      const job = jobNow(client, id)
+      if (job && !isOpen(job) && !job.steps.some(step => step.card)) finished.add(id)
+    }
+    for (const id of finished) films.current.delete(id)
   })
   useEffect(() => { reread() })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
   const forJob = (signed?: Signed, typed?: string, fresh = false) => {
     const job = fresh ? undefined : jobInFront(), saw = job && seen(toSign(job)), file = fresh ? undefined : front.current?.file, reads = fresh ? undefined : front.current?.reads, begins: Making['begin'] = async (asked, with_) => {
+      const hereStill = whileHere()
       const id = await begin(client, asked, { ...(typeof reads === 'object' && !with_.selected && { selected: endOf(reads.words()) }), ...with_, about: job?.id, file: file?.id, typed, seen: saw, ...(signed && { signed: true }) })
+      if (!hereStill()) return id
       started.current.add(id)
       if (signed) filmed(id, asked, signed)
       return id
@@ -162,6 +192,7 @@ export function useFront({ front, at, say, aside = say, keep, seen }: { front: R
    * With a card that only waits there's nothing to stop, so then it's for a job that still goes on.
    */
   const toWhatWaits = (words: string, signed: Signed | undefined, show: Show) => {
+    if (front.current?.choose?.(words)) return true
     const { seen: isSeen, counts = false } = front.current ?? {}, job = jobInFront(), isCardFirst = counts || tookBack.current || (isSeen !== undefined && !(saidToJob(words) && job && isOpen(job)))
     tookBack.current = false
     const { asks } = front.current ?? {}, answer = asks?.answers.find(({ hears }) => hears(words))

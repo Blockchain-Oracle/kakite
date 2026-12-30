@@ -89,3 +89,112 @@ test('the window can close or lose its connection while the server is acknowledg
     assert.deepEqual(requests, ['yes', 'stop'])
   }
 })
+
+test('a disagreement blocks release, the initial answer preserves the remaining seconds', async t => {
+  const { control, start, advance, requests, current } = windowFor(t)
+  await start()
+  advance(2_000)
+  control.gate('day')
+  advance(8_000)
+  assert.deepEqual(requests, ['yes'])
+  assert.equal(current().status, 'Waiting for your answer')
+  await control.answer('day', async () => true)
+  control.gate('')
+  advance(2_800)
+  assert.deepEqual(requests, ['yes'])
+  advance(500)
+  assert.deepEqual(requests, ['yes', 'release'])
+})
+test('a signed send waits for the answer and expires without losing the question', async t => {
+  const { control, advance, requests, review, current } = windowFor(t)
+  control.gate('day')
+  review(Promise.resolve('Send it.'))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(current().status, 'Waiting for your answer')
+  advance(HOLD_UP_TO_MS + 200)
+  await control.answer('day', async () => true)
+  control.gate('')
+  advance(6_000)
+  assert.deepEqual(requests, [])
+})
+test('a changed answer while counting starts a full window on the revised approval', async t => {
+  const { control, start, advance, requests, card } = windowFor(t)
+  await start()
+  advance(4_000)
+  control.gate('day')
+  const old = { ...card, attempt: 1, stands: 'counting' }
+  await control.revise(old, async () => ({ ...old, attempt: 2, print: 'Monday' }), () => {}, [old])
+  await control.answer('day', async () => true)
+  control.gate('')
+  advance(4_800)
+  assert.deepEqual(requests, ['yes'])
+  advance(500)
+  assert.deepEqual(requests, ['yes','release'])
+})
+
+test('a signed delete in progress can never be rebound to Send by a word choice', async t => {
+  const { control, card, start, requests, advance } = windowFor(t)
+  const film = Promise.withResolvers()
+  let deleted = false
+  control.gate('day')
+  control.check(selection([card]), 'drop', { makeSure: () => film.promise }, () => { deleted = true })
+  await control.answer('day', async () => {
+    await control.revise(card, async () => ({ ...card, print: 'Monday', attempt: 1 }), start, [card])
+    return true
+  })
+  control.gate('')
+  film.resolve('Delete it.')
+  await new Promise(resolve => setImmediate(resolve))
+  advance(8_000)
+  assert.deepEqual(requests, [])
+  assert.equal(deleted, false)
+})
+test('a stale answer never accepts the next question or releases while saving', async t => {
+  const { control, advance, requests, start } = windowFor(t)
+  await start()
+  advance(4_800)
+  control.gate('day')
+  const work = Promise.withResolvers()
+  const answer = control.answer('day', () => work.promise)
+  advance(1_000)
+  control.gate('name')
+  work.resolve(true)
+  await answer
+  advance(6_000)
+  assert.deepEqual(requests, ['yes'])
+  assert.equal(await control.answer('day', async () => true), false)
+  await control.answer('name', async () => false)
+  assert.deepEqual(requests, ['yes', 'stop'])
+})
+
+test('editing, changing recipients or leaving cancels Send while another tab holds the question', async t => {
+  const { control, start, advance, requests, card } = windowFor(t)
+  const key = selection([card])
+  control.gate('day')
+  for (const cancel of [
+    () => control.stop(),
+    () => control.sync(selection([]), [card]),
+    () => window.dispatchEvent(new Event('pagehide')),
+    () => advance(HOLD_UP_TO_MS + 200),
+  ]) {
+    const lock = Promise.withResolvers()
+    let pending
+    const press = control.answer('day', signal => { pending = signal; return lock.promise }, key)
+    assert.equal(control.busy(), true)
+    cancel()
+    assert.equal(pending.aborted, true)
+    lock.resolve(true)
+    if (await press) await start()
+    advance(6_000)
+    assert.deepEqual(requests, [])
+  }
+  assert.equal(await control.answer('day', async () => true, key), true)
+  control.gate('time')
+  await start()
+  advance(6_000)
+  assert.deepEqual(requests, ['yes'])
+  await control.answer('time', async () => true)
+  control.gate('')
+  advance(6_000)
+  assert.deepEqual(requests, ['yes', 'release'])
+})

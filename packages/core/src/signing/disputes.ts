@@ -27,12 +27,16 @@ const number = (s: string) => {
   if (decade >= 0) return String((decade + 2) * 10 + (rest ? small.indexOf(rest) : 0))
   return undefined
 }
+// A capital at the start of a request is usually a verb. Treat a leading
+// name as such only with a vocative comma or a description of that person.
+const startsWithName = /^\p{Lu}[\p{L}’'-]+(?:,|\s+(?:is|was|will|can|has|said|called|asked|wants|needs|sent|wrote)\b)/u
+const directed = /^(?:(?:can|could|would) you |please )?(?:tell|ask|message|text|email|write to|send (?:a message )?to|reply to)\s+[\p{L}’'-]+(?:[,:.]?\s+|$)/iu
 const facts = (text: string) => {
   const names = new Set(factsIn(text).map(normalize))
   return tokens(text).flatMap((t, i, all) => {
     const n = number(t.key)
     const kind = n !== undefined ? 'number' : days.has(t.key) && (t.key !== 'may' || names.has(t.key)) ? 'day'
-      : (names.has(t.key) || (!i && all.length > 1 && /^\p{Lu}/u.test(t.word) && !/^(?:can|will|we|you|i|it|yes|no|hi|hello|please|meet|thanks|let|that|what|tell|send|write|ask|my|the|see|thank|there|he|she|they|do|let's|is|are|how|when|good|have|sorry)$/.test(t.key))) ? 'name' : undefined
+      : (names.has(t.key) || (!i && all.length > 1 && startsWithName.test(text) && !/^(?:we|you|i|it|yes|no|hi|hello|please|thanks|that|what|see|thank|there|he|she|they|do|is|are|how|when|good|sorry)$/.test(t.key))) ? 'name' : undefined
     return kind ? [{ ...t, kind, value: n ?? t.key }] : []
   })
 }
@@ -41,6 +45,11 @@ const facts = (text: string) => {
  * An exact sentence match also disambiguates repeated dates in different positions. */
 export function disputes(first: string, second: string, outgoing: string): Dispute[] {
   if (!first.trim() || !second.trim() || !outgoing.trim() || alike(first) === alike(second)) return []
+  // Leave the real destination untouched, even if the writer added a greeting.
+  if (directed.test(first) && directed.test(second)) {
+    first = first.replace(directed, '')
+    second = second.replace(directed, '')
+  }
   const result: Dispute[] = []
   const before = sentences(first), after = sentences(second), sent = sentences(outgoing)
   if (before.length === after.length) for (const [i, a] of before.entries()) {

@@ -10,7 +10,8 @@ export const selection = (cards: Card[]) => JSON.stringify(cards.map(revision))
 type Act = (request: ToCards) => Promise<Card[] | undefined>
 type View = { status?: string; reading?: boolean; pressed?: boolean; left?: number; paused?: boolean; finishing?: boolean }
 type Intent = 'send' | 'drop'
-type Reading = { key: string; intent: Intent; until: number; done: () => void; confirmed?: boolean }
+const checking = (intent: Intent) => ({ status: 'Making sure you said ' + (intent === 'send' ? 'send' : 'delete'), reading: true })
+type Reading = { key: string; intent: Intent; until: number; done: () => void; confirmed?: boolean; pausedAt?: number }
 type Countdown = { cards?: Revision[]; remaining: number; last: number; act: Act }
 const TICK_MS = 80
 // A suspended tab or sleeping computer must never jump to the end of a countdown.
@@ -23,9 +24,20 @@ export function approval(show: (view: View) => void) {
   let reading: Reading | undefined, count: Countdown | undefined
   let timer: ReturnType<typeof setInterval> | undefined, heldAt: number | undefined
   let lastTick = 0, active = false
+  // An explicit Send can be waiting for the same card in another tab.
+  // It must be cancellable even before the server sees a yes.
+  let pressing: { key: string; controller: AbortController } | undefined
   const hands = new Set<object>()
+  let question = '', accepted = '', waitingSince: number | undefined, revising = false, deciding = false
+  const waits = () => question !== '' && question !== accepted && (reading?.intent === 'send' || !!count)
+  const pending = () => {
+    waitingSince ??= Date.now()
+    show({ status: 'Waiting for your answer', paused: true, ...(count && { left: count.remaining }) })
+  }
   const clear = () => {
-    reading = count = heldAt = undefined
+    pressing?.controller.abort()
+    pressing = undefined
+    reading = count = heldAt = waitingSince = undefined
     clearInterval(timer)
     timer = undefined
   }
@@ -35,7 +47,7 @@ export function approval(show: (view: View) => void) {
     if (active) show(status ? { status } : {})
     if (old?.cards) void old.act({ do: 'stop', cards: old.cards })
   }
-  const cancel = () => { if (reading || count) stop(STOPPED) }
+  const cancel = () => { if (pressing || reading || count) stop(STOPPED) }
   const tick = () => {
     const now = Date.now()
     if (!active || !awake() || now < lastTick || now - lastTick > MAX_GAP_MS) return cancel()
@@ -44,7 +56,17 @@ export function approval(show: (view: View) => void) {
       hands.clear()
       return cancel()
     }
+    if (waits() || revising || deciding) {
+      if (waitingSince !== undefined && now - waitingSince >= HOLD_UP_TO_MS) return stop(STOPPED)
+      if (count) count.last = now
+      if (reading) reading.until += Math.max(0, now - (reading.pausedAt ?? now))
+      if (reading) reading.pausedAt = now
+      pending()
+      return
+    }
+    waitingSince = undefined
     if (reading) {
+      delete reading.pausedAt
       if (now >= reading.until) return stop(unsure(reading.intent === 'send' ? 'send' : 'delete'))
       if (reading.confirmed && !hands.size) {
         const { done } = reading
@@ -102,7 +124,8 @@ export function approval(show: (view: View) => void) {
     const what = intent === 'send' ? 'send' : 'delete'
     const mine: Reading = { key, intent, until: Date.now() + REREAD_WITHIN_MS, done }
     reading = mine
-    show({ status: 'Making sure you said ' + what, reading: true })
+    if (waits()) pending()
+    else show(checking(intent))
     watch()
     const result = typeof signed === 'function'
       ? signed().then(ok => ok ? intent : undefined)
@@ -138,10 +161,77 @@ export function approval(show: (view: View) => void) {
       }
     }
   }
+  // A choice changes a disarmed attempt atomically on the server. A
+  // disappearing view can stop that attempt but can never release it.
+  const revise = async (card: Card, save: () => Promise<Card | undefined>, done: (fresh: Card) => void, selected: Card[]) => {
+    if (revising) return
+    if (reading?.intent === 'drop') cancel()
+    const attempt = count, review = reading
+    if (card.stands === 'counting' && !attempt?.cards?.some(c => c.id === card.id && c.attempt === card.attempt)) return
+    revising = true
+    try {
+      const fresh = await save()
+      if (!fresh) { cancel(); return }
+      if (fresh.stands === 'counting') {
+        if (!active || !awake() || !attempt?.cards || attempt !== count) {
+          if (attempt) void attempt.act({ do: 'stop', cards: [revision(fresh)] })
+          return
+        }
+        attempt.cards = attempt.cards.map(c => c.id === card.id ? revision(fresh) : c)
+        attempt.remaining = LEAVES_AFTER_MS
+        attempt.last = Date.now()
+      }
+      if (review?.intent === 'send' && review === reading) {
+        review.key = selection(selected.map(c => c.id === card.id ? fresh : c))
+        review.done = () => done(fresh)
+      }
+    } finally {
+      revising = false
+    }
+  }
   return {
-    start, stop, cancel, check, hold,
-    busy: () => Boolean(reading || count),
+    start, stop, cancel, check, hold, revise,
+    async answer(expected: string, work: (signal?: AbortSignal) => Promise<boolean>, pressKey?: string) {
+      if (!active || !awake() || !expected || question !== expected || deciding) return false
+      const press = pressKey ? { key: pressKey, controller: new AbortController() } : undefined
+      if (press) {
+        if (count || reading || pressing) return false
+        pressing = press
+        show({ pressed: true })
+        watch()
+      }
+      if (reading?.intent === 'drop') cancel()
+      deciding = true
+      try {
+        const ok = await work(press?.controller.signal)
+        if (press && pressing !== press) return false
+        if (!ok) { cancel(); return false }
+        // Never apply a late response to the next question.
+        if (question === expected) accepted = expected
+        return active && awake()
+      } catch {
+        if (!press || pressing === press) cancel()
+        return false
+      } finally {
+        if (press && pressing === press) { clear(); show({}) }
+        deciding = false
+        if (count) count.last = Date.now()
+      }
+    },
+    owns: (card: Card) => Boolean(count?.cards?.some(c => c.id === card.id && c.attempt === card.attempt)),
+    gate(key: string) {
+      if (key === question) return
+      if (question && !accepted && !revising && !deciding && waits()) cancel()
+      question = key
+      accepted = ''
+      if (!key && count) count.last = Date.now()
+      if (waits()) pending()
+      else if (reading && !revising) show(checking(reading.intent))
+    },
+    busy: () => Boolean(pressing || reading || count),
     sync(key: string, cards: Card[]) {
+      if (pressing && pressing.key !== key) cancel()
+      if (revising || deciding) return
       if (reading && reading.key !== key) stop()
       if (count?.cards?.some(({ id, attempt, print }) => !cards.some(c => c.id === id && c.print === print &&
         (c.attempt < attempt || (c.attempt === attempt && c.stands === 'counting'))))) cancel()
@@ -166,10 +256,13 @@ export function approval(show: (view: View) => void) {
   }
 }
 
-export function useApproval(cards: Card[], key: string) {
+export function useApproval(cards: Card[], key: string, question: string) {
   const [view, show] = useState<View>({})
   const [control] = useState(() => approval(show))
   useLayoutEffect(() => control.mount(), [control])
-  useLayoutEffect(() => control.sync(key, cards), [cards, control, key])
+  useLayoutEffect(() => {
+    control.gate(question)
+    control.sync(key, cards)
+  }, [cards, control, key, question])
   return { view, ...control }
 }

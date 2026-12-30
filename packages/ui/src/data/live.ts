@@ -4,6 +4,7 @@ import { readAs } from '@kakite/core/phone/says'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ask } from './ask.ts'
+import { refreshReviews } from './letter-reviews.ts'
 import { hearTabs } from './device.ts'
 import { lookAtWishes } from './wishes.ts'
 import { lookAtFilms, readAllKept, useFilms } from './films.ts'
@@ -41,7 +42,7 @@ export function useKeepUpToDate() {
   const some = useWaiting().some((one) => !one.stuck)
   const films = useFilms().some((one) => one.words === undefined && !one.stuck)
 
-  useEffect(() => hearTabs((news) => { if (news === 'person') void askAgain(client).catch(() => {}); void lookAtWaiting(client); void lookAtFilms(client); void lookAtWishes(client); void lookAgain(client) }), [client])
+  useEffect(() => hearTabs((news) => { if (news === 'reviews') { void refreshReviews(client); return } if (news === 'person') void askAgain(client).catch(() => {}); void lookAtWaiting(client); void lookAtFilms(client); void lookAtWishes(client); void lookAgain(client) }), [client])
 
   useEffect(() => {
     if (!some) return

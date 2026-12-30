@@ -1,9 +1,14 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
+import { useQueryClient } from '@tanstack/react-query'
+import { addressOf } from '@kakite/core/places'
+import { answerTo, replaceChoice } from '@kakite/core/signing/disputes'
 import { whichOffered } from '@kakite/core/answering'
 import { asFault, type FaultCode } from '@kakite/core/faults'
-import { CHECKING_AFTER_MS, gapsIn, isGoing, isOld, isOver, isWaiting, LEAVES_AFTER_MS, saidToGap, type ToCards } from '@kakite/core/cards'
+import { CHECKING_AFTER_MS, gapsIn, isGoing, isOld, isOver, isWaiting, LEAVES_AFTER_MS, saidToCard, saidToGap, type ToCards } from '@kakite/core/cards'
 import { Check, ChevronLeft, ExternalLink, Send, Trash2, Undo2, Zap } from 'lucide-react'
-import { useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
+import { answerReview } from '../data/letter-reviews.ts'
+import { whileHere } from '../data/me.ts'
 import { useIsElsewhere } from '../data/jobs.ts'
 import { useToCards, type MyCard } from '../data/things.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
@@ -18,7 +23,8 @@ import { useNote } from './note.tsx'
 import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
 import { useInFront, useSaysHow, useShape } from './shape-context.ts'
 import { CHANGED, SignIt } from './signer.tsx'
-import { Go } from './where.tsx'
+import { Disagreement, DisputedWords } from './dispute.tsx'
+import { Go, useWhere } from './where.tsx'
 
 /** It changed under their finger. For so long nothing is sent, so they press what they've read. */
 const RESTS_MS = 1_200
@@ -79,10 +85,17 @@ function useNow(isMoving: boolean) {
 }
 
 /** Everything that can be done with one or more cards. What goes wrong is said at the bottom, and the card shows how it is now. */
-function useDoes(cards: MyCard[], key: string) {
+function useDoes(cards: MyCard[], key: string, selected = cards) {
+  const client = useQueryClient(), { go } = useWhere()
+  const [nudge, hop] = useState(0), [deferred, defer] = useState(0)
+  const choosing = useRef(false), mounted = useRef(false)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  const disputed = cards.find(c => c.doubt && (c.stands === 'sent' || c.stands === 'counting' || selected.includes(c)))
+  const question = disputed?.doubt
+  const identity = question ? JSON.stringify([disputed.id, disputed.print, question.from, question.first, question.other]) : ''
   const toCards = useToCards(), tell = useNote(), { keep } = useShape()
   const [busy, setBusy] = useState(false), [isFromBefore, setIsFromBefore] = useState(false)
-  const approval = useApproval(cards, key)
+  const approval = useApproval(cards, key, identity)
   const act = async (asked: ToCards) => {
     setBusy(true)
     try { return await toCards(asked) } catch (error) {
@@ -95,6 +108,63 @@ function useDoes(cards: MyCard[], key: string) {
     } finally { setBusy(false) }
   }
   const yes = (which: MyCard[], old: boolean) => approval.start(which, old, act)
+  // Send accepts only the visible reading. Any further question still gates release.
+  const pressed = async (which: MyCard[], send: () => void) => {
+    if (choosing.current) return
+    if (question && disputed && which.includes(disputed)) {
+      if (deferred) return
+      choosing.current = true
+      approval.cancel()
+      const accepted = await approval.answer(identity, signal => answerReview(client, disputed, question, undefined, signal), key)
+      choosing.current = false
+      if (!accepted || !mounted.current) return
+    }
+    send()
+  }
+  const resolve = async (other: boolean, mine?: (to: string) => void) => {
+    if (!disputed || !question || choosing.current || busy || deferred) return
+    const card = disputed, stillHere = whileHere()
+    const sent = card.stands === 'sent', counting = card.stands === 'counting'
+    if (counting && !approval.owns(card)) { tell({ words: 'Stop the countdown first.' }); return }
+    choosing.current = true
+    let changed: MyCard | undefined
+    const save = async () => {
+      if (!mounted.current || !stillHere()) return
+      const words = replaceChoice(card.words, question)
+      if (!sent) mine?.(words)
+      const [fresh] = (await act(sent ? { do: 'correct', ...revision(card), words } : { do: 'clarify', ...revision(card), words, counting })) ?? []
+      changed = fresh
+      return fresh
+    }
+    try {
+      const accepted = await approval.answer(identity, () => answerReview(client, card, question, !other ? undefined : async () => {
+        if (sent) return save()
+        await approval.revise(card, save, fresh => void yes(selected.filter(isSend).map(c => c.id === card.id ? fresh : c), isFromBefore || selected.some(c => isOld(c))), selected)
+        return changed
+      }))
+      if (accepted && sent && stillHere() && mounted.current) {
+        if (changed) go(addressOf('home', changed.id))
+        else if (cards.length === 1) go(addressOf('home'))
+      }
+    } finally { choosing.current = false }
+  }
+  const decide = (mine?: (to: string) => void) => {
+    if (!question || !disputed || deferred) return {}
+    return {
+      seen: key + identity,
+      choose(words: string) {
+        const answer = answerTo(question, words)
+        if (answer) void resolve(answer === 'other', mine)
+        else if (saidToCard(words, true)) {
+          if ((approval.busy() || disputed?.stands === 'sent') && saidToCard(words, true) === 'send') { hop(i => i + 1); return true }
+          return false
+        } else hop(i => i + 1)
+        return true
+      },
+    }
+  }
+  const ask = (card: MyCard, mine?: (to: string) => void) => card.id === disputed?.id && question && !deferred
+    ? <Disagreement key={identity} choice={question} sent={card.stands === 'sent'} nudge={nudge} disabled={busy || (card.stands === 'counting' && !approval.owns(card))} press={other => void resolve(other, mine)} /> : null
   const back = async () => {
     if (approval.busy()) { approval.cancel(); return }
     const pending = cards.filter(card => card.stands === 'counting' && card.until === undefined)
@@ -108,13 +178,15 @@ function useDoes(cards: MyCard[], key: string) {
     // A different device owns the clock. We can withdraw its exact approval,
     // but cannot safely pause or resume its timer from here.
     if (!approval.busy() && cards.some(c => c.stands === 'counting')) void back()
-    return approval.hold()
+    const finish = approval.hold()
+    if (!question) defer(n => n + 1)
+    return (words?: string) => { if (!question) defer(n => n - 1); finish(words) }
   }
   const drop = async (card: MyCard) => {
     approval.stop()
     if (await act({ do: 'drop', id: card.id, attempt: card.attempt })) tell({ words: card.here && !card.fixed ? `Not sent. The words are still in the box in ${card.app}` : 'Thrown away', undo: () => void act({ do: 'undrop', id: card.id }) })
   }
-  return { busy, isFromBefore, act, yes, back, hold, hands, drop, approval, view: approval.view }
+  return { busy, isFromBefore, act, yes, pressed, back, hold, hands, drop, approval, view: approval.view, ask, decide, question: !deferred ? question : undefined, nudge: () => hop(n => n + 1) }
 }
 
 /** Escape takes it back, for as long as it counts. */
@@ -167,10 +239,12 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
   const whichOne = (said: string) => (answers.length < 2 || (gap && /^\P{L}*(?:\d+|one|two|three)\P{L}*$/iu.test(said)) ? undefined : whichOffered(said, answers))
   const counting = stands === 'counting' && !view.finishing && (card.until === undefined || card.until > now)
   const canSend = isAsked && !busy && !rests && !gap
+  const pressSend = () => { if (canSend) void does.pressed([card], yes) }
+  const dispute = changing === undefined ? does.question : undefined
   const status = stands === 'counting'
-    ? view.paused ? 'Waiting for you' : view.left ? (isSend(card) ? 'Sending' : 'Doing it') : standsLine(card)
+    ? view.paused ? view.status ?? 'Waiting for you' : view.left ? (isSend(card) ? 'Sending' : 'Doing it') : standsLine(card)
     : isAsked ? view.status : undefined
-  useCardKeys(counting || Boolean(view.reading || view.pressed), () => void does.back(), canSend ? yes : undefined)
+  useCardKeys(counting || Boolean(view.reading || view.paused || view.pressed), () => void does.back(), canSend ? pressSend : undefined)
   useSaysHow(isAsked && !gap && card.does === SENDS)
   useInFront({
     hands: does.hands,
@@ -178,10 +252,11 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       confirm(intent, signed) {
         if (busy || rests) { tell({ words: CHANGED }); return }
         if (intent === 'send' && gap) { tell({ words: saysOpen(gap) }); return }
+        if (dispute && intent === 'send') does.nudge()
         approval.check(key, intent, signed, intent === 'send' ? yes : () => void does.drop(card))
       },
       automatic(which, check) {
-        if (which !== id || !canSend || old || approval.busy()) return false
+        if (which !== id || !canSend || old || dispute || approval.busy()) return false
         if (check) approval.check(key, 'send', check, yes)
         else yes()
         return true
@@ -208,25 +283,30 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       },
     }),
     ...(isAsked && answers.length > 1 && { which: answers.map(({ says }) => says) }),
-    ...(isOver(card) && { over: true }), ...((counting || view.reading || view.pressed) && { counts: true }),
+    ...(isOver(card) && { over: true }), ...((counting || view.reading || view.paused || view.pressed) && { counts: true }),
     ...(isAsked && { seen: key, ...(isSend(card) && { sends: key }) }), ...(isAsked && !fixed && { card: { id, words, change: async (to) => { if (!(await change(to))) throw new Error('not changed') } } }),
+    ...(changing === undefined && does.decide(setMine)),
   })
 
   return (
     <>
       <header className="head"><Go className="back" to={[from]}><ChevronLeft size={20} aria-hidden />{from === 'home' ? 'Home' : 'Library'}</Go></header>
-      <article className="letter approval" data-pressed={view.pressed} data-undo={counting || undefined}>
+      {(isAsked || counting || dispute) && <h1 className="review-heading">{dispute && stands === 'sent' ? 'One thing needs your answer.' : 'One thing needs your yes.'}</h1>}
+      <article className="letter approval" data-single data-pressed={view.pressed} data-undo={counting || undefined}>
         <Head card={card} status={status} reading={view.reading} />
-        {about && card.to.length > 0 && <h2 className="about-line">{about}</h2>}
+        {dispute && stands === 'sent'
+          ? <h2 className="about-line">Got “{dispute.first.replace(/\.$/, '')}” at {timeOf(card.stoodAt)}</h2>
+          : about && card.to.length > 0 && <h2 className="about-line">{about}</h2>}
         {isAsked && answers.length > 1 && <Choice className="which" name="What to answer" of={answers.map(({ says }, i) => [String(i), <><b>{i + 1}</b> {says}</>] as const)} now={String(answers.findIndex((one) => one.words === words))} change={(to) => pick(Number(to))} />}
         {changing === undefined
           ? <div className="approval-copy">
               {isAsked && !fixed
-                ? <button type="button" className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined} title="Change it" disabled={busy} onClick={() => { approval.stop(); setChanging(words) }}><span className="sr">Change it. </span><WithGaps words={words} gaps={gaps} /></button>
-                : <p className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined}><Marked card={card} gaps={gaps} now={now} left={view.left} /></p>}
+                ? <button type="button" className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined} title="Change it" disabled={busy} onClick={() => { approval.stop(); setChanging(words) }}><span className="sr">Change it. </span>{dispute || card.correctionOf ? <DisputedWords words={words} choice={dispute} changed={card.corrected} /> : <WithGaps words={words} gaps={gaps} />}</button>
+                : <p className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined}>{dispute ? <DisputedWords words={words} choice={dispute} /> : <Marked card={card} gaps={gaps} now={now} left={view.left} />}</p>}
               {counting && <Undo back={() => void does.back()} />}
             </div>
           : <textarea className="exact" aria-label="Change it" value={changing} ref={typeHere} onChange={(typed) => setChanging(typed.target.value)} onKeyDown={(press) => { if (press.key === 'Escape') { press.preventDefault(); setChanging(undefined) } if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) void keep() }} />}
+        {changing === undefined && does.ask(card, setMine)}
         {more && <More more={more} />}
         {saw.isOther && waits && <p className="soft">{changing === undefined ? 'This changed a moment ago. It’s the new one.' : 'It changed somewhere else meanwhile. Your words are still here.'}</p>}
         {card.draft && (isAsked || stands === 'sent') && <p className="soft">{card.draft.isTheirs ? `You changed the draft in ${app}, so it’s still there.` : `It’s in your ${app} drafts too.`}{isWeb(card.draft.link) && <> <a className="link" href={card.draft.link} target="_blank" rel="noreferrer">Look at it</a></>}</p>}
@@ -237,7 +317,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         {gap && <AsksGap words={words} gaps={gaps} busy={busy} put={(to, says) => void put(to, says)} />}
         {isAsked && (
           <div className="gap approval-actions">
-            <Button busy={busy} disabled={rests || Boolean(gap)} onClick={yes}>{!isSend(card) && <Check size={19} aria-hidden />}{stands === 'not-sent' ? `${card.does} again` : card.does}</Button>
+            <Button busy={busy} disabled={rests || Boolean(gap)} onClick={pressSend}>{!isSend(card) && <Check size={19} aria-hidden />}{card.correctionOf ? 'Send it again' : stands === 'not-sent' ? `${card.does} again` : card.does}</Button>
             <SignIt words={asCard(card)} isOnPage byRequest mine={{ id: `${id} ${print}`, sends: isSend(card) && !gap, isFixed: fixed }} />
             <Button look="round" aria-label="Throw it away" title="Throw it away" disabled={busy} onClick={() => void does.drop(card)}><Trash2 size={20} aria-hidden /></Button>
           </div>
@@ -251,7 +331,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             <button type="button" className="dark" disabled={busy} onClick={() => void does.act({ do: 'looked', id, found: 'whatever' })}>Leave it</button>
           </>}><b>{standsLine(card)}.</b> {card.here ? `I pressed it once, and won’t do it twice. Look in ${app} if it’s still in the box.` : `${app ?? 'The app'} hasn’t answered. I won’t do it twice. Look there first${account ? `, as ${account}` : ''}.`}</SaysSo>
         )}
-        {isOver(card) && (
+        {isOver(card) && !dispute && (
           <SaysSo mark={stands === 'sent' && <Check size={21} aria-hidden />} more={stands === 'sent' && isWeb(link) && <a className="dark" href={link} target="_blank" rel="noreferrer"><ExternalLink size={17} aria-hidden />Open it</a>}><b>{standsLine(card)}</b></SaysSo>
         )}
       </article>
@@ -301,7 +381,7 @@ function Undo({ back }: { back: () => void }) {
 export function CardsOpen({ cards }: { cards: MyCard[] }) {
   const counting = cards.filter(({ stands }) => stands === 'counting'), now = useNow(cards.some(isGoing))
   const [off, setOff] = useState<string[]>([]), waits = cards.filter(isWaiting), picked = waits.filter((card) => !off.includes(card.id) && !gapsIn(card).length)
-  const key = selection(picked), does = useDoes(cards, key), { view, approval } = does
+  const key = selection(picked), does = useDoes(cards, key, picked), { view, approval } = does
   const prints = selection(waits), [saw, setSaw] = useState(prints), [rests, setRests] = useState(false)
   if (saw !== prints) { setSaw(prints); setRests(true) }
   useEffect(() => { if (!rests) return; const timer = setTimeout(() => setRests(false), RESTS_MS); return () => clearTimeout(timer) }, [rests])
@@ -310,7 +390,8 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
   const letters = picked.filter(isSend)
   const isGoingOut = cards.some(isGoing), isAsked = waits.length > 0 && !counting.length, [first = waits[0]] = picked, doesWhat = picked.every((card) => card.does === first?.does) ? (first?.does ?? SENDS) : 'Do all'
   const canUndo = counting.some(c => c.until === undefined || c.until > now) && !view.finishing
-  useCardKeys(canUndo || Boolean(view.reading || view.pressed), () => void does.back(), isAsked && picked.length ? () => yes() : undefined)
+  const press = () => { if (!rests && !does.busy) void does.pressed(picked, yes) }
+  useCardKeys(canUndo || Boolean(view.reading || view.paused || view.pressed), () => void does.back(), isAsked && picked.length ? press : undefined)
   useSaysHow(isAsked && doesWhat === SENDS)
   useInFront({
     hands: does.hands,
@@ -330,8 +411,9 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
       yes(letters)
       return letters.length ? '' : first && picked.length ? isOnlyPressed({ does: doesWhat }) : 'You’ve ticked none of them.'
     },
-    ...(cards.every(isOver) && { over: true }), ...((canUndo || view.reading || view.pressed) && { counts: true }),
+    ...(cards.every(isOver) && { over: true }), ...((canUndo || view.reading || view.paused || view.pressed) && { counts: true }),
     ...(isAsked && { seen: key }), ...(isAsked && letters.length > 0 && { sends: selection(letters) }),
+    ...does.decide(),
   })
   return (
     <>
@@ -345,16 +427,17 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
               <li key={id}>
                 <label>
                   <CardMark card={card} />
-                  <span><ForWhom card={card} />{card.about && card.to.length > 0 && <b className="about">{card.about}</b>}<span className="exact" dir="auto"><Marked card={card} gaps={gaps} now={now} left={view.left} /></span>{card.more && <More more={card.more} />}{(!waiting || card.stands === 'not-sent') && card.stands !== 'counting' && <small>{standsLine(card, now)}</small>}{waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}</span>
+                  <span><ForWhom card={card} />{card.about && card.to.length > 0 && <b className="about">{card.about}</b>}<span className="exact" dir="auto">{does.question && does.question === card.doubt ? <DisputedWords words={card.words} choice={card.doubt} /> : <Marked card={card} gaps={gaps} now={now} left={view.left} />}</span>{card.more && <More more={card.more} />}{(!waiting || card.stands === 'not-sent') && card.stands !== 'counting' && <small>{standsLine(card, now)}</small>}{waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}</span>
                   {waiting && <input type="checkbox" checked={isPicked} disabled={gaps.length > 0} onChange={() => { approval.stop(); setOff(isPicked ? [...off, id] : off.filter((one) => one !== id)) }} />}
                 </label>
+                {does.ask(card)}
                 {card.stands !== 'counting' && <Go className="link" to={['home', id, 'only']}>{gaps.length ? 'Fill it in first' : waiting ? 'Change it' : 'Open'}</Go>}
               </li>
             )
           })}
         </ul>
-        {canUndo && <div className="approval-copy"><State status={view.paused ? 'Waiting for you' : view.left ? 'Sending' : 'Waiting for confirmation'} /><Undo back={() => void does.back()} /></div>}
-        {isAsked && <div className="gap approval-actions"><Button busy={does.busy} disabled={rests || !picked.length} onClick={() => yes()}>{doesWhat !== SENDS && <Check size={19} aria-hidden />}{doesWhat}{picked.length > 0 && ` ${picked.length}`}</Button><State status={view.status} reading={view.reading} />{picked.length > 0 && <SignIt words={picked.map(asCard).join('\n')} isOnPage byRequest mine={{ id: picked.map(({ id, print }) => `${id} ${print}`).join(), isFixed: true }} />}</div>}
+        {canUndo && <div className="approval-copy"><State status={view.paused ? view.status ?? 'Waiting for you' : view.left ? 'Sending' : 'Waiting for confirmation'} /><Undo back={() => void does.back()} /></div>}
+        {isAsked && <div className="gap approval-actions"><Button busy={does.busy} disabled={rests || !picked.length} onClick={press}>{doesWhat !== SENDS && <Check size={19} aria-hidden />}{doesWhat}{picked.length > 0 && ` ${picked.length}`}</Button><State status={view.status} reading={view.reading} />{picked.length > 0 && <SignIt words={picked.map(asCard).join('\n')} isOnPage byRequest mine={{ id: picked.map(({ id, print }) => `${id} ${print}`).join(), isFixed: true }} />}</div>}
       </article>
     </>
   )

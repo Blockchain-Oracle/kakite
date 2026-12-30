@@ -205,6 +205,7 @@ export const cardsOf = (person: string) => ({
       const place: Row['place'] = { ...row.place, correctionOf: row.id }
       delete place.always
       delete place.signed
+      delete place.automaticAttempt
       return [asCard(await add(newCard(person, next(), {
         id, way: row.way, does: row.does, to: row.to, more: row.more, words: asked.words, place,
         ...(row.account && { account: row.account }), ...(row.app && { app: row.app }), ...(row.about && { about: row.about }),
@@ -215,7 +216,8 @@ export const cardsOf = (person: string) => ({
       // client's pending release can no longer send either version.
       if (row.print !== asked.print || row.tries !== asked.attempt || row.does !== 'Send' || row.place.fixed ||
           (asked.counting ? row.stands !== 'counting' || row.leavesAt || Date.now() - row.stoodAt.getTime() >= EXPIRES_AFTER_MS : !WAITS.includes(row.stands))) throw new Fault('card-changed')
-      return [asCard(await write(row.id, { words: asked.words, answers: withThis(row, asked.words), print: printOf({ ...row, words: asked.words }), stands: asked.counting ? 'counting' : 'waiting', leavesAt: null, tries: row.tries + 1, why: null, changedAt: new Date() }))]
+      const place = asked.counting && automatic(row.place, row.tries) ? { ...row.place, automaticAttempt: row.tries + 1 } : row.place
+      return [asCard(await write(row.id, { words: asked.words, answers: withThis(row, asked.words), place, print: printOf({ ...row, place, words: asked.words }), stands: asked.counting ? 'counting' : 'waiting', leavesAt: null, tries: row.tries + 1, why: null, changedAt: new Date() }))]
     }
     if (asked.do === 'change') {
       if (row.print !== asked.print || !WAITS.includes(row.stands) || row.place.fixed === true) throw new Fault('card-changed')
@@ -242,7 +244,8 @@ export const cardsOf = (person: string) => ({
 
 type Ends = { stands: 'sent' | 'not-sent' | 'unsure'; why?: string; link?: string }
 
-const leaving = ({ id, tries, owner, to, about, words, account, place, print, draft }: Row): Leaving => ({ automatic: place.always === true && tries === 1, id: `${id}-${tries}`, owner, to, about, words, account, place, print, draft })
+const automatic = (place: Row['place'], tries: number) => place.always === true && (tries === 1 || place.automaticAttempt === tries)
+const leaving = ({ id, tries, owner, to, about, words, account, place, print, draft }: Row): Leaving => ({ automatic: automatic(place, tries), id: `${id}-${tries}`, owner, to, about, words, account, place, print, draft })
 
 /** Whoever's it is by now: a guest may have signed in while it was on its way. Nothing happens when they deleted everything. `not` is who had it a moment ago, and doesn't any more. */
 async function itsTurn<T>(id: string, work: (turn: Turn) => Promise<T>, not?: string): Promise<T | undefined> {

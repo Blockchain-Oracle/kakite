@@ -24,7 +24,7 @@ if (typeof document !== 'undefined') for (const what of ['pointerdown', 'keydown
 /** Everything that waits for them, the way Home counts it. Things of one job count as one. */
 export function useWaits() {
   const { things, cards, jobs, loading } = useThings(), films = useFilms(), wishes = useWishes()
-  const asks = [...jobs.filter(({ stands }) => stands === 'asking' || stands === 'stuck').map(({ id }) => id), ...new Set(cards.filter((card) => !isOver(card)).map(({ id, group }) => group ?? id))]
+  const asks = [...jobs.filter(({ stands }) => stands === 'asking' || stands === 'stuck').map(({ id }) => id), ...new Set(cards.filter((card) => card.doubt || !isOver(card)).map(({ id, group }) => group ?? id))]
   return { /** Kakite asks something, or won't go on without a yes. */ asks, count: asks.length + films.length + wishes.length + things.filter(isKind('note')).filter(isDraft).length, loading }
 }
 

@@ -17,6 +17,8 @@ export type InFront = {
   said: (what: 'send' | 'back' | 'drop' | 'hold') => string | undefined
   /** For what really leaves by a yes: exactly what they're looking at. */
   seen?: string
+  /** Choices are bound to the exact outgoing message, including a sent receipt. */
+  choose?: (words: string) => boolean
   /** The part of it that "send" is a yes to, and nothing newer. Signed, it's read twice. A calendar or a bin isn't sent, so those aren't in here. */
   sends?: string
   /** One callback per sentence, even when several live transcripts overlap. */

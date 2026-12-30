@@ -1,6 +1,7 @@
 // You sign, and Kakite watches: the camera, what it says meanwhile, and everything that can get in the way.
 // It hands over your words, and knows nothing about what's done with them.
 import { cameraAllowed, camerasHere, inLocalPractice } from '@kakite/core/signing/camera'
+import { cutOut, type Clip } from '@kakite/core/signing/film'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { MISSES_BEFORE_TYPING, SIGNER, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
 import { CAMERA_SAYS, USED_UP_SAYS } from '@kakite/core/signing/own'
@@ -9,7 +10,8 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Keyboard, X } from 'lucide-react'
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../data/films.ts'
-import { personNow, waysNow, whileHere } from '../data/me.ts'
+import { carefulReading } from '../data/letter-reviews.ts'
+import { personNow, waysNow, whenLeft, whileHere } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, setCamera, signedWith, useCamera, useLeft } from '../data/signing.ts'
 import { useAudience } from '../data/audience.ts'
@@ -25,6 +27,9 @@ import { KeptUnread } from './kept-films.tsx'
 import { Own, OwnSays, SignsContext } from './signer.tsx'
 
 export type Signed = {
+  /** The original utterance, before the writer expands a shortcut. */
+  words: string
+  clips: () => Promise<Clip[]>
   /**
    * Has the film read once more, by the careful one. That sends the whole film again, takes about half a minute and costs the same time again.
    * So it only happens when they ask for it, or before something goes out to somebody. Never by itself.
@@ -138,7 +143,7 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
           if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })
           return
         }
-        if (words && mounted && deliver?.(words, signedOf(client, { films: async () => [await said.film()] }))) { accepted = words; return }
+        if (words && mounted && deliver?.(words, signedOf(client, words, { films: async () => [await said.film()] }))) { accepted = words; return }
         // A replaced draft, navigation or closing cannot redirect delayed
         // words to another field. Preserve them for the original owner.
         const parts = words ? [words] : await said.rest()
@@ -214,13 +219,27 @@ async function finishAway(client: QueryClient, turn: Turn, stillHere: () => bool
   } finally { turn.close() }
 }
 
-const signedOf = (client: QueryClient, turn: Pick<Turn, 'films'>): Signed => {
+const signedOf = (client: QueryClient, words: string, turn: Pick<Turn, 'films'>): Signed => {
+  const stillHere = whileHere()
+  let prepared: Promise<Clip[]> | undefined
+  // Each model has its own request id. Re-opening the same reading uses
+  // the same cut and id, even for a sentence inside a continuous session.
+  const clips = () => prepared ??= turn.films().then(parts => Promise.all(parts.map(cutOut)))
   const read = async (careful: boolean) => {
-    const readings = await Promise.all((await turn.films()).map((clip) => readFilm(client, clip, { careful })))
-    void lookAtLeft(client)
-    return readings.join(' ').trim()
+    const abort = new AbortController(), stop = whenLeft(() => abort.abort())
+    try {
+      const parts = await clips()
+      if (!stillHere()) return ''
+      const readings = await Promise.all(parts.map(async clip => careful
+        ? (await carefulReading(client, clip, abort.signal)).words
+        : readFilm(client, { ...clip, id: crypto.randomUUID() }, { careful, gone: abort.signal })))
+      return stillHere() ? readings.join(' ').trim() : ''
+    } finally {
+      stop()
+      if (stillHere()) void lookAtLeft(client)
+    }
   }
-  return { lookAgain: () => read(true), makeSure: () => read(false) }
+  return { words, clips, lookAgain: () => read(true), makeSure: () => read(false) }
 }
 
 function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
@@ -229,7 +248,7 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const { phase } = now
 
-  const give = (words: string) => { signedWith(turn.leads); got(words, signedOf(client, turn)) }
+  const give = (words: string) => { signedWith(turn.leads); got(words, signedOf(client, words, turn)) }
   const read = useEffectEvent((words: string) => { if (stillHere()) { given(); give(words) } })
   // An unplug or exhausted allowance can finish a session mid-sign.
   // Only the hands-up callback has a valid destination. On shutdown the

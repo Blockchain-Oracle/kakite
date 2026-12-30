@@ -33,3 +33,8 @@ test('range comes from a unique phrase on the original clip, else the whole sent
   assert.equal(replayRange(undefined, 'Monday', 3), undefined)
 })
 
+test('the recipient in the request and a capitalized verb are not editable message facts', () => {
+  assert.deepEqual(disputes('Bring the poster.', 'Cancel the poster.', 'Bring the poster.'), [])
+  assert.deepEqual(disputes('Tell Maya I’ll see Sam on Friday.', 'Tell Fred I’ll see Sam on Monday.', 'Hi Maya, I’ll see Sam on Friday.').map(question), ['Friday or Monday?'])
+  assert.deepEqual(disputes('Maria called.', 'Marta called.', 'Maria called.').map(question), ['Maria or Marta?'])
+})

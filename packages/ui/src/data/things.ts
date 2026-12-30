@@ -7,6 +7,7 @@ import { isOpen, isWorking, type Job, type Step } from '@kakite/core/jobs'
 import type { Me, Person } from '@kakite/core/me'
 import { MOST_CHANGES_AT_ONCE, type Body, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
 import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { forCard, useReviews, type Choice } from './letter-reviews.ts'
 import { usable } from './app-examples.ts'
 import { ask } from './ask.ts'
 import { askAgain, ME, personNow, somebody, THINGS, useMe } from './me.ts'
@@ -16,7 +17,7 @@ import { isFor, waiting, type Waiting } from './waiting.ts'
 /** What the server has, up to change number `n`. */
 type Kept = { n: number; withCorrespondence?: boolean; things: Record<string, Thing>; /** A copy from before there were any has none. */ cards?: Record<string, MyCard>; jobs?: Record<string, Job>; apps?: Record<string, App>; files?: Record<string, MadeFile> }
 /** `until`: when it leaves. `since`: when it was let out. Both by this device's own clock, because no two agree. */
-export type MyCard = Card & { until?: number; since?: number }
+export type MyCard = Card & { until?: number; since?: number; doubt?: Choice; corrected?: string }
 /** `saw` is every change to it that's on the screen: a change made from here says so. */
 export type Mine = Omit<Change, 'gone' | 'mark'> & { waiting: boolean; stuck?: FaultCode }
 
@@ -75,7 +76,18 @@ export function useThings() {
   const person = me.data?.person?.id
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
-  const cards = cardsIn(kept.data, !me.error && !kept.error)
+  const reviews = useReviews(person)
+  const cards = cardsIn(kept.data, !me.error && !kept.error).map((card): MyCard => {
+    const doubt = forCard(reviews, card)?.choices?.[0]
+    if (doubt) return { ...card, doubt }
+    const original = card.correctionOf && kept.data?.cards?.[card.correctionOf]
+    if (!original || !isWaiting(card)) return card
+    const before = original.words.split(/\s+/), after = card.words.split(/\s+/)
+    let start = 0, end = 0
+    while (start < after.length && before[start] === after[start]) start++
+    while (end < after.length - start && before.at(-end - 1) === after.at(-end - 1)) end++
+    return { ...card, corrected: after.slice(start, after.length - end).join(' ') }
+  })
   const removed = new Map(Object.values(kept.data?.cards ?? {}).filter(one => one.forgotten && one.group).map(one => [one.id, one.group]))
   const jobs = jobsIn(kept.data, cards)
   const jobOf = (id: string | undefined) => {
@@ -83,7 +95,7 @@ export function useThings() {
     return is ? jobs.find(job => job.id === is) : undefined
   }
 
-  return { things: laidOver(kept.data, waits), cards, removed, jobs, jobOf, apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
+  return { things: laidOver(kept.data, waits), cards, reviewRecords: kept.data?.cards, removed, jobs, jobOf, apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
     fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
     returning: (kept.data?.n ?? 0) > 0,
     stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
@@ -97,8 +109,9 @@ export function useThings() {
 // delivered receipts unchanged even when that connection is later removed.
 function cardMark(card: MyCard, kept: Kept | undefined, fresh: boolean): MyCard {
   if (!card.logo || (!isWaiting(card) && !isGoing(card))) return card
-  const job = card.group && kept?.jobs?.[card.group]
-  const id = job && !job.gone && job.steps.find(step => step.card === card.id)?.at
+  const source = card.correctionOf ? kept?.cards?.[card.correctionOf] : card
+  const job = source?.group && kept?.jobs?.[source.group]
+  const id = job && !job.gone && job.steps.find(step => step.card === source.id)?.at
   const app = id && kept?.apps?.[id]
   if (fresh && app && !app.gone && !isOwn(app) && app.app === card.logo && usable(app)) return card
   const { logo: _, ...rest } = card
