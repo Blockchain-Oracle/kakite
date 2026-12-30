@@ -76,13 +76,14 @@ export function useThings() {
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
   const cards = cardsIn(kept.data, !me.error && !kept.error)
+  const removed = new Map(Object.values(kept.data?.cards ?? {}).filter(one => one.forgotten && one.group).map(one => [one.id, one.group]))
   const jobs = jobsIn(kept.data, cards)
   const jobOf = (id: string | undefined) => {
     const is = id && (kept.data?.jobs?.[id]?.movedTo ?? id)
     return is ? jobs.find(job => job.id === is) : undefined
   }
 
-  return { things: laidOver(kept.data, waits), cards, jobs, jobOf, apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
+  return { things: laidOver(kept.data, waits), cards, removed, jobs, jobOf, apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
     fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
     returning: (kept.data?.n ?? 0) > 0,
     stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
@@ -103,13 +104,19 @@ function cardMark(card: MyCard, kept: Kept | undefined, fresh: boolean): MyCard 
   const { logo: _, ...rest } = card
   return rest
 }
-const cardsIn = (kept: Kept | undefined, fresh: boolean) => Object.values(kept?.cards ?? {}).filter(({ stands }) => stands !== 'gone').map(card => cardMark(card, kept, fresh)).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
+const cardsIn = (kept: Kept | undefined, fresh: boolean) => Object.values(kept?.cards ?? {}).filter(({ stands, forgotten }) => stands !== 'gone' && !forgotten).map(card => cardMark(card, kept, fresh)).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
 const OF_CARDS: Partial<Record<MyCard['stands'], Step['stands']>> = { counting: 'doing', sending: 'doing', sent: 'done', 'not-sent': 'no', unsure: 'unsure', left: 'unsure' }
 // Project the same card onto the step without shifting the boundary of
 // the next question when someone discards an earlier approval.
 function withCards(job: Job, cards: Map<string, MyCard>, kept: Kept): Job {
   return { ...job, steps: job.steps.map(step => {
-    if (!step.card || step.stands !== 'waits') return step
+    if (!step.card) return step
+    const record = kept.cards?.[step.card]
+    if (record?.forgotten && record.group === job.id) {
+      const { link: _, ...base } = step
+      return { ...base, stands: step.stands === 'waits' ? 'done' : step.stands }
+    }
+    if (step.stands !== 'waits') return step
     if (kept.cards?.[step.card]?.stands === 'gone') return { ...step, stands: 'no', dropped: true }
     const card = cards.get(step.card)
     const { logo: _, ...base } = step

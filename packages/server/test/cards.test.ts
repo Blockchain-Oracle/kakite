@@ -6,6 +6,8 @@ import { eq, sql } from 'drizzle-orm'
 import { asCard, askAfterLost, cardsOf, forgetWhatStoodThere, keepDrafts, sendDue, type NewCard } from '../src/cards.ts'
 import { db } from '../src/db/index.ts'
 import { cards } from '../src/db/schema.ts'
+import { inTurn } from '../src/jobs.ts'
+import { forgetReceipt } from '../src/receipts.ts'
 import { asDraft, type Draft } from '../src/drafts.ts'
 import { moveThings, thingsOf } from '../src/things.ts'
 import { SaidNo, type Leaving, type WayOut } from '../src/ways-out.ts'
@@ -48,6 +50,42 @@ test('saved messages can fold only within the same original sign-in and single k
   assert.equal(key({ place: { at: place.at } }), undefined)
   assert.equal(key({ way: 'here' }), undefined)
   for (const to of [[{ name: 'Maya' }], [{ name: address, found: true }], [{ name: address }, { name: 'Daniel' }]]) assert.equal(key({ to }), undefined)
+})
+
+test('removing a receipt clears its contents across devices without undoing or repeating the send', async () => {
+  const other = await person()
+  for (const sibling of [false, true]) {
+    const { id } = await person(), mine = cardsOf(id), { got, ways } = app()
+    const group = crypto.randomUUID(), key = crypto.randomUUID()
+    await inTurn(id, async ({ add }) => add({
+      id: group, asked: 'Write to Maya', stands: 'done', from: { device: 'test', can: [], zone: 'UTC', known: [], typed: letter.words },
+      steps: [{ id: 'message', card: key, says: 'Sent a letter', stands: 'waits' },
+        ...(sibling ? [{ id: 'other', says: 'Moved dinner', stands: 'done' as const, canUndo: true }] : [])],
+    }))
+    const [card] = await mine.make([{ ...letter, group, id: key, place: { args: { words: letter.words } } }])
+    await assert.rejects(forgetReceipt(id, card!), fault('card-changed'))
+    await mine.do(yes(card!))
+    await over(key)
+    await sendDue({ ways })
+    await until(async () => (await now(key)).stands === 'sent')
+    const seen = asCard(await now(key))
+    await assert.rejects(forgetReceipt(other.id, seen), fault('not-yours'))
+    await assert.rejects(forgetReceipt(id, card!), fault('card-changed'))
+    await assert.rejects(forgetReceipt(id, { ...seen, print: 'older' }), fault('card-changed'))
+    const result = await forgetReceipt(id, seen)
+    assert.equal(result.jobs.length, sibling ? 0 : 1)
+    assert.equal((await forgetReceipt(id, seen)).cards[0]!.n, result.cards[0]!.n)
+    const news = await thingsOf(id).since(seen.n), marker = news.cards[0]!
+    assert.ok(marker.forgotten && marker.n > seen.n)
+    assert.deepEqual([marker.words, marker.to, marker.link, marker.app, (await now(key)).place], ['', [], undefined, undefined, { forgotten: true }])
+    const parent = (await thingsOf(id).since(0)).jobs.find(job => job.id === group)!
+    if (sibling) assert.equal(parent.steps[1]?.canUndo, true)
+    else assert.deepEqual([parent.gone, parent.asked, parent.steps], [true, '', []])
+    await mine.do({ do: 'undrop', id: key })
+    await mine.do(yes(card!))
+    await sendDue({ ways })
+    assert.deepEqual([(await now(key)).stands, got.length], ['sent', 1])
+  }
 })
 
 test('it waits five seconds, and one yes sends it once, from however many devices and programs', async () => {

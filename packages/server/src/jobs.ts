@@ -25,6 +25,8 @@ export const KEPT_FOR_MS = 86_400_000
 /** When it's deleted, or goes on in another one, what was written for them goes too. */
 export const withoutWords = ({ from: { typed: _, ...from } }: Pick<Row, 'from'>) => from
 
+export const erasedJob = (row: Row): Change => ({ gone: true, asked: '', talked: [], from: withoutWords(row), steps: [], shows: {}, heard: [], codes: {}, saidSince: [], undoes: {} })
+
 /** Said while it was still at the first thing: that belongs to it, and what they asked first stays its name. */
 const isTalk = ({ asked, talked }: Pick<Row, 'asked' | 'talked'>) => talked.length > 1 || (talked[0] !== undefined && talked[0].asked !== asked)
 export const asJob = ({ id, n, asked, stands, steps, shows, talked, from, madeAt, stoodAt, wakesAt, gone }: Row): Job =>
@@ -193,7 +195,7 @@ export const jobsOf = (person: string) => ({
         return [asJob(await write(row.id, { ...more, ...(asked.as && { from: { ...(more.from ?? row.from), said: asked.as } }) }))]
       }
       if (asked.do === 'go on') { if (row.stands !== 'stuck' && row.stands !== 'asking') return [asJob(row)]; await mayGoOn(false); return [asJob(await write(row.id, goOn(row)))] }
-      if (asked.do === 'drop') return [asJob(isOpen(row) ? row : await write(row.id, { gone: true, asked: '', talked: [], from: withoutWords(row), steps: [], shows: {}, heard: [], codes: {}, saidSince: [], undoes: {} }))]
+      if (asked.do === 'drop') return [asJob(isOpen(row) ? row : await write(row.id, erasedJob(row)))]
       if (asked.do === 'stop') return [asJob(isOpen(row) ? await stop(turn, row, person) : row)]
       if (asked.do === 'undo') {
         const which = row.steps.filter(({ id, canUndo, stands }) => canUndo && stands === 'done' && (!asked.step || id === asked.step)).map(({ id }) => id)

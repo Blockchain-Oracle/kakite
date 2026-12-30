@@ -141,7 +141,7 @@ export async function copyOf(person: string) {
     // The files themselves are saved from the Library, one by one.
     made: made.map(({ name, kind, size, asked: words, open, madeAt }) => ({ name, kind, size, asked: words, open, madeAt })),
     links: links.map(({ parts, of, madeAt }) => ({ words: parts.map(({ says }) => says).join(' '), of, madeAt })),
-    sent: out.map(({ to, about, words, app, stands, link, madeAt, stoodAt }) => ({ to, about, words, app, stands, link, madeAt, stoodAt })),
+    sent: out.filter(row => row.place.forgotten !== true).map(({ to, about, words, app, stands, link, madeAt, stoodAt }) => ({ to, about, words, app, stands, link, madeAt, stoodAt })),
   }
 }
 

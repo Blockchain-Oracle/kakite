@@ -72,6 +72,7 @@ export function asCard(row: Row, now = Date.now()): Card {
   const correspondence = correspondenceOf(row)
   return {
     ...(correspondence && { correspondence }),
+    ...(place.forgotten === true && { forgotten: true }),
     id, n, does, to, words, print, stands, madeAt: madeAt.toISOString(), changedAt: changedAt.toISOString(), stoodAt: stoodAt.toISOString(),
     ...(group && { group }), ...(app && { app }), ...(typeof place.logo === 'string' && { logo: place.logo }), ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: Number(place.signed ?? 1) }), ...(account && { account }), ...(about && { about }), ...(more.length && { more }), ...(row.way === HERE && { here: { device: String(place.device), holds: String(place.holds), ...(place.began === row.tries && { begun: true }) } }), ...(place.fixed === true && { fixed: true }), ...(why && { why }), ...(link && { link }),
     ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),
@@ -267,7 +268,10 @@ async function keepOne(id: string, ways: Ways) {
   const now = await way.keep(leaving(row), WAITS.includes(row.stands), begins).catch(() => undefined)
   // Nobody knows what came of it. `tries` says how often it's tried, with a while between.
   // It took so long that another program is at it by now? Then only the one who knows what it's called there has something to say.
-  if (now !== undefined) await itsTurn(id, async ({ of, write }) => { if ((await of(id)).draft?.until === until || now?.id) await write(id, { draft: now }) })
+  if (now !== undefined) await itsTurn(id, async ({ of, write }) => {
+    const current = await of(id)
+    if (current.place.forgotten !== true && (current.draft?.until === until || now?.id)) await write(id, { draft: now })
+  })
 }
 /** Each by itself, beside everything else: an app that takes long holds nobody up. */
 export async function keepDrafts(ways: Ways = WAYS_OUT) {

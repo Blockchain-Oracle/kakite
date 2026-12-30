@@ -36,6 +36,8 @@ export type Card = {
   group?: string
   /** Same confirmed recipient, app and original sign-in. Only for folding saved messages on this owner's devices. */
   correspondence?: string
+  /** A deleted receipt still records a terminal send, never a discarded approval. */
+  forgotten?: true
   /** What the yes does, as the button says it: "Send". */
   does: string
   app?: string
@@ -75,6 +77,8 @@ export type Card = {
 }
 
 const id = z.uuid(), print = z.string().min(1).max(100)
+export const ForgetReceipt = z.strictObject({ id, print, n: z.int().nonnegative() })
+export type ForgetReceipt = z.infer<typeof ForgetReceipt>
 const words = z.string().trim().min(1).max(MOST_ON_CARD).refine((said) => !said.includes('\0'))
 export const ToCards = z.discriminatedUnion('do', [
   /** `old`: they've seen that it's from another day, and still want it. */

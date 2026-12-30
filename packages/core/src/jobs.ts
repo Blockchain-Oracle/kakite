@@ -177,6 +177,19 @@ export function becameOf(job: Pick<Job, 'steps'>): string | undefined {
 export const askedNow = ({ asked, talked }: Pick<Job, 'asked' | 'talked'>) => talked?.at(-1)?.asked ?? asked
 /** What was done for the newest question, without everything before it. */
 export const newestOf = ({ steps, since = 0 }: Pick<Job, 'steps' | 'since'>) => steps.slice(since)
+
+// A file or receipt can stand alone only when it covers the entire request.
+// Retain conversation history, additional answers, problems and Undo targets.
+export function represented(job: Job, files: Set<string>, sent: Map<string, string | undefined>) {
+  if (job.stands !== 'done' || job.talked?.length || job.since || job.next?.length || job.rows?.length || job.links?.length || job.looked?.length) return false
+  if (job.part || job.needs || job.wants || job.question || job.isUnchecked || job.opensFrom) return false
+  const steps = newestOf(job)
+  if (job.says && job.says !== becameOf(job) && !(steps.length === 1 && steps[0]?.says === job.says)) return false
+  return steps.length > 0 && steps.every(step =>
+    step.stands === 'done' && !step.canUndo && !step.warns && !step.looks &&
+    (step.card ? !step.files?.length && sent.get(step.card) === job.id : step.files?.length && step.files.every(file => files.has(file))))
+}
+
 export const saidBefore = ({ talked }: Pick<Job, 'talked'>): Exchange[] => talked?.slice(0, -1) ?? []
 /** A bare “Undo” refers only to the latest question. If it has several
  * targets, the user chooses the step, even when the steps share a name. */

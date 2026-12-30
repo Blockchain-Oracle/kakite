@@ -97,10 +97,10 @@ const pages = new Map([
 ])
 
 function Activity({ app }: { app: App }) {
-  const { jobs, cards, stale } = useThings(), example = exampleFor(app, useWays().apps)
+  const { jobs, cards, removed, stale } = useThings(), example = exampleFor(app, useWays().apps)
   const messages = new Map(cards.filter(card => card.logo === app.app && card.to.length).map(card => [card.id, card]))
   const activity = jobs.flatMap(job => didOf(job)
-    .filter(step => step.at === app.id && (step.stands === 'done' || step.stands === 'undone'))
+    .filter(step => step.at === app.id && !(step.card && removed.get(step.card) === job.id) && (step.stands === 'done' || step.stands === 'undone'))
     .toReversed().map(step => {
       const paired = step.card ? messages.get(step.card) : undefined
       const card = paired?.group === job.id ? paired : undefined

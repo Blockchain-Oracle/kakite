@@ -1,5 +1,5 @@
 import { isOver } from '@kakite/core/cards'
-import { becameOf, didOf, newestOf, type Job } from '@kakite/core/jobs'
+import { didOf, represented, type Job } from '@kakite/core/jobs'
 import { shownOf, whatIs } from '@kakite/core/files'
 import type { ReactNode } from 'react'
 import type { useShared } from '../data/links.ts'
@@ -40,21 +40,9 @@ function conversation(job: Job) {
   }
 }
 
-// A file or receipt can stand alone only when it covers the entire request.
-// Retain conversation history, additional answers, problems and Undo targets.
-function represented(job: Job, files: Set<string>, sent: Map<string, string | undefined>) {
-  if (job.stands !== 'done' || job.talked?.length || job.since || job.next?.length || job.rows?.length || job.links?.length || job.looked?.length) return false
-  if (job.part || job.needs || job.wants || job.question || job.isUnchecked || job.opensFrom) return false
-  const steps = newestOf(job)
-  if (job.says && job.says !== becameOf(job) && !(steps.length === 1 && steps[0]?.says === job.says)) return false
-  return steps.length > 0 && steps.every(step =>
-    step.stands === 'done' && !step.canUndo && !step.warns && !step.looks &&
-    (step.card ? sent.get(step.card) === job.id : step.files?.length && step.files.every(id => files.has(id))))
-}
-
 // Home uses just the first few recent entries. Only Library indexes full
 // transcripts, and only visible rows need React elements.
-export function savedEntries({ data: { things, files, jobs, cards }, links }: Records) {
+export function savedEntries({ data: { things, files, jobs, cards, removed }, links }: Records) {
   const entries: Entry[] = []
   for (const thing of things.filter(isKind('note'))) entries.push({
     id: thing.id, recent: !isDraft(thing), at: thing.madeAt, kind: thing.body.to === undefined ? 'Notes' : 'Letters and messages',
@@ -83,6 +71,7 @@ export function savedEntries({ data: { things, files, jobs, cards }, links }: Re
   })
   const visible = new Set(shown.map(file => file.id))
   const sent = new Map(receipts.filter(card => card.stands === 'sent').map(card => [card.id, card.group]))
+  for (const [id, group] of removed) sent.set(id, group)
   for (const job of jobs) {
     if (represented(job, visible, sent)) continue
     const later = goesOnLater(job)
