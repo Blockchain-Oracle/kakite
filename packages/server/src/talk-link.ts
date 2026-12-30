@@ -30,12 +30,12 @@ export async function talkLinkOf(owner: string): Promise<TalkLink | undefined> {
   return row && asLink(row)
 }
 /** One at a time. Asked twice, also by two of their devices at once, it's the same one. */
-export async function makeTalkLink(owner: string): Promise<TalkLink> {
-  const there = await talkLinkOf(owner)
+export async function makeTalkLink(whose: string): Promise<TalkLink> {
+  const there = await talkLinkOf(whose)
   if (there) return there
-  if (await askedTooOften(`talk-link:${owner}`, MADE)) throw new Fault('too-fast')
+  if (await askedTooOften(`talk-link:${whose}`, MADE)) throw new Fault('too-fast')
   return db().transaction(async (tx) => {
-    await hold(tx, owner)
+    const { id: owner } = await hold(tx, whose)
     const [now] = await tx.select().from(talkLinks).where(openOf(owner))
     if (now) return asLink(now)
     for (let i = 0; i < TRIES; i += 1) {

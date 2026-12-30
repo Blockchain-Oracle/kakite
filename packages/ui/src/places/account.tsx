@@ -15,6 +15,7 @@ import { Empty, Loading } from '../parts/empty.tsx'
 import { Face } from '../parts/face.tsx'
 import { Task } from '../parts/task.tsx'
 import { agoOf } from '../parts/when.ts'
+import { AnotherAccount } from './another-account.tsx'
 
 const DEVICES = ['devices']
 const COPY = '/api/me/copy'
@@ -36,6 +37,7 @@ export function Account() {
         <span><b>{guest ? 'You’re not signed in' : name || email}</b><small>{guest ? 'Only on this device' : name ? email : 'Signed in with a code'}</small></span>
       </div>
       {guest ? <p className="gap foot"><Button onClick={enter}>Sign in</Button></p> : <Devices person={me.person.id} />}
+      {!guest && <AnotherAccount person={me.person.id} email={email} />}
       <Yours person={me.person.id} guest={guest} />
     </>
   )
@@ -92,7 +94,7 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
   return (
     <>
       <p className="gap foot">
-        <a className="btn plain" href={COPY} download="kakite.json"><Download size={19} aria-hidden />Get a copy of everything</a>
+        <a className="btn plain" href={COPY} download="kakite.zip"><Download size={19} aria-hidden />Get a copy of everything</a>
         {!guest && <Button look="plain" busy={busy && !task} onClick={() => (left ? setTask('out') : out())}>Sign out</Button>}
       </p>
       <p className="gap" style={{ paddingTop: 8 }}><Button look="bad" onClick={() => setTask('delete')}>Delete everything</Button></p>

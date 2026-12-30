@@ -81,6 +81,14 @@ export const asks = pgTable('asks', {
 /** Somebody deleted everything. Only their number, which says nothing by itself, so their other devices throw their copies away too. */
 export const deleted = pgTable('deleted', { person: uuid('person').primaryKey(), at: now('at') })
 
+/** A number that somebody had before: an account that was put together with another one of theirs, or the guest they were before they signed in. The address of such an account still opens the one there is now, and a device that knew it by its old number finds out. A guest has no address, and theirs is only here until no copy of the database knows them any more. */
+export const joined = pgTable('joined', {
+  person: uuid('person').primaryKey(),
+  email: text('email').unique(),
+  now: uuid('now').notNull().references(() => people.id, { onDelete: 'cascade' }),
+  at: now('at'),
+}, (t) => [index('joined_now').on(t.now)])
+
 /* ---------- what people have ---------- */
 
 export const things = pgTable('things', {
@@ -324,3 +332,9 @@ export const broke = pgTable('broke', {
   last: now('last'),
   toldAt: when('told_at'),
 }, (t) => [primaryKey({ columns: [t.service, t.code, t.release] })])
+
+/** Small things that whoever runs Kakite should know, and when each was so: the last copy of the database, when somebody last looked from outside, what they were told already. */
+/** What was deleted and isn't in the copy of the database that was brought back, because it was made after that copy. Only its number, so that a device that still has it can't bring it in again. Gone when no copy is that old any more. */
+export const goneSince = pgTable('gone_since', { id: uuid('id').primaryKey(), what: text('what').notNull(), at: now('at') })
+
+export const noted = pgTable('noted', { name: text('name').primaryKey(), says: jsonb('says').$type<Record<string, unknown>>().notNull().default({}), at: now('at') })

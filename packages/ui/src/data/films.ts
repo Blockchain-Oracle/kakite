@@ -5,6 +5,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { change, forget, read, tellTabs } from './device.ts'
 import { useMe } from './me.ts'
 import { askLeft, readFilm } from './signing.ts'
+import { givenOn, whoNow } from './waiting.ts'
 
 /** `words` is there once it's read. `why` is what stopped it the last time, and `stuck` means it never can be read. */
 export type KeptFilm = { id: string; at: string; owner?: string; words?: string; why?: FaultCode; stuck?: boolean }
@@ -33,8 +34,8 @@ export function useFilms() {
 }
 
 /** Words and films, in the order they were signed. With no film among them there's nothing left to read. */
-export async function keepSigned(client: QueryClient, parts: (string | Clip)[], owner?: string) {
-  const one: KeptFilm = { id: crypto.randomUUID(), at: new Date().toISOString(), ...(owner && { owner }) }
+export async function keepSigned(client: QueryClient, parts: (string | Clip)[], by?: string) {
+  const owner = whoNow(by), one: KeptFilm = { id: crypto.randomUUID(), at: new Date().toISOString(), ...(owner && { owner }) }
   if (parts.every((part) => typeof part === 'string')) one.words = parts.join(' ')
   else await change(nameOf(one.id), () => parts)
   await edit(client, (all) => [...all, one])
@@ -78,6 +79,8 @@ export const readKept = (client: QueryClient, id: string, asked = true) => inTur
 export async function readAllKept(client: QueryClient, person: string | undefined) {
   for (const one of (await list()).filter(isFor(person))) if (one.words === undefined && !one.stuck) await readKept(client, one.id, false)
 }
+
+export const passFilmsOn = (client: QueryClient, from: string, to: string) => edit(client, (all) => givenOn(all, from, to))
 
 /** Only this person's. Somebody else's still waits for them. */
 export async function forgetFilms(client: QueryClient, person: string | undefined) {

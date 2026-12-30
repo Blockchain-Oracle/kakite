@@ -1,18 +1,18 @@
 // Who's here, and coming in and going out.
 import { asFault, Fault } from '@kakite/core/faults'
 import type { Pass } from '@kakite/core/hand-over'
-import type { Me, MeNow, Person } from '@kakite/core/me'
+import type { InOther, Me, MeNow, Person } from '@kakite/core/me'
 import { USUAL_WAYS, type SomeWays } from '@kakite/core/ways'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ask, needsInternet } from './ask.ts'
 import { COPY, forget, tellTabs } from './device.ts'
-import { forgetFilms } from './films.ts'
+import { forgetFilms, passFilmsOn } from './films.ts'
 import { theLast } from './last.ts'
 import { forgetComputer } from './phone.ts'
 import { forgetCamera } from './signing.ts'
-import { forgetDrafts } from './talk-drafts.ts'
-import { waiting } from './waiting.ts'
+import { drafts, forgetDrafts } from './talk-drafts.ts'
+import { passedOn, waiting, whoNow } from './waiting.ts'
 
 /** Goes up each time somebody leaves this device and takes their things along. */
 let left = 0
@@ -34,15 +34,24 @@ export const THINGS = ['things']
  */
 async function askMe(client: QueryClient) {
   const before = client.getQueryData<Me>(ME), was = before?.person?.id
-  const { deleted, ...now } = await ask<MeNow>('/api/me', was ? { as: was } : {})
+  const { deleted, before: numbers = [], ...now } = await ask<MeNow>('/api/me', was ? { as: was } : {}), wasTheirs = numbers.filter((one) => whoNow(one) !== now.person?.id)
+  // Another account of theirs is in this one now. It's the same person, so what still waits here for the other one is this one's.
+  if (now.person) for (const one of wasTheirs) await passOn(client, one, now.person.id)
   if (before && was !== now.person?.id) {
     if (was) client.removeQueries({ predicate: ({ queryKey }) => queryKey.includes(was) })
     if (deleted) await forgetOf(client, was)
-    // Signed out somewhere else. A guest who signs in is still the same person, and takes everything along.
-    else if (was && !before.person?.guest) gone()
+    // Signed out somewhere else. A guest who signs in is still the same person, and takes everything along. So is somebody whose two accounts are one now.
+    else if (was && !before.person?.guest && !numbers.includes(was)) gone()
     tellTabs('person')
   }
   return now
+}
+
+async function passOn(client: QueryClient, from: string, to: string) {
+  passedOn(from, to)
+  await waiting.passOn(from, to)
+  await drafts.passOn(from, to)
+  await passFilmsOn(client, from, to)
 }
 
 const who = (client: QueryClient) => ({ queryKey: ME, queryFn: () => askMe(client) })
@@ -104,6 +113,10 @@ async function sendLater(client: QueryClient) {
 
 export const sendCode = (email: string) => ask('/api/auth/email-otp/send-verification-otp', { method: 'POST', body: { email, type: 'sign-in' } })
 export const signInWithCode = (email: string, otp: string) => ask('/api/auth/sign-in/email-otp', { method: 'POST', body: { email, otp } })
+/** Another account of theirs: what's in it, and then, when they press it, all of that in this one. */
+export const inOther = (person: string, email: string, code: string) => ask<InOther>('/api/me/other', { method: 'POST', as: person, body: { email, code } })
+export const joinOther = (person: string, email: string, code: string) => ask<InOther>('/api/me/other', { method: 'POST', as: person, body: { email, code, join: true } })
+
 /** What they came back with from their browser. */
 export const signInWithPass = (pass: Pass) => ask('/api/auth/sign-in/app', { method: 'POST', body: pass })
 

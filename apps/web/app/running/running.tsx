@@ -58,12 +58,18 @@ function Page() {
             <SwitchSetting key={service} name={name} why={stopped ? 'Stopped. People see “not right now”' : works ? says : `Not working. ${says}`} on={!stopped} change={(on) => change({ service, stopped: !on }, on ? `${name} is on again` : `${name} is stopped`)} />
           ))}
 
+          {now.left.map(({ what, name, left, of, days }) => <Setting key={what} name={`Money at ${name}`} why={`${dollars(left)}${of === undefined ? '' : ` of ${dollars(of)}`} left`}><b>{days === null ? '' : daysOf(days)}</b></Setting>)}
+
           <h2 className="part">Today</h2>
           <Setting name={now.today.people === 1 ? '1 person' : `${now.today.people} people`} why={`${now.today.back} of them came back`}>{null}</Setting>
           <Setting name={`$${(now.today.micros / MICROS_IN_A_DOLLAR).toFixed(2)}`} why="Spent today">{null}</Setting>
           <Setting name={now.faults.length ? `${now.faults.length} ${now.faults.length === 1 ? 'kind' : 'kinds'} of trouble` : 'Nothing broke'} why={now.faults[0] ? `Last one: ${agoOf(now.faults[0].last)}` : 'In the last 7 days'}>
             {now.faults.length > 0 && <Button look="plain" onClick={() => setTask('faults')}>See them</Button>}
           </Setting>
+
+          <h2 className="part">If something goes wrong</h2>
+          <Setting name="A locked copy of everything" why={copySays(now.copy)}>{null}</Setting>
+          <Setting name="Somebody outside looks if Kakite answers" why={watchSays(now.watch)}>{null}</Setting>
 
           <h2 className="part">Limits</h2>
           {now.limits.map(({ name, says, counts, value }) => (
@@ -82,6 +88,19 @@ function Page() {
       )}
     </main>
   )
+}
+
+const MEGABYTE = 1_000_000
+const dollars = (micros: number) => `$${(micros / MICROS_IN_A_DOLLAR).toFixed(2)}`
+const daysOf = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`
+function copySays({ at, size, isOld, hasPlace }: Now['copy']) {
+  if (!hasPlace) return 'Not made: there’s no place for it yet'
+  if (!at) return 'None yet. The first one is made within ten minutes'
+  return isOld ? `The last one is old: ${agoOf(at)}. See what broke` : `${agoOf(at)}, ${Math.max(0.1, (size ?? 0) / MEGABYTE).toFixed(1)} MB. One every night, for 14 days`
+}
+function watchSays(watch: Now['watch']) {
+  if (!watch) return 'Not set up yet'
+  return watch.isAway ? `It stopped looking. The last time: ${agoOf(watch.at)}` : `Every minute. The last time: ${agoOf(watch.at)}`
 }
 
 function headline({ services, signing }: Now) {

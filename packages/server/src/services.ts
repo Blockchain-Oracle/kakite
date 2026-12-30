@@ -1,5 +1,5 @@
 // Does each service work right now? Asked from the service itself, with a call that costs nothing. Never guessed from our own numbers.
-import { SERVICES, type Service } from '@kakite/core/limits'
+import { MICROS_IN_A_DOLLAR, SERVICES, type Service } from '@kakite/core/limits'
 import { env } from './env.ts'
 import { secondsLeft } from './sign-speak.ts'
 
@@ -7,12 +7,12 @@ const ANSWERS_WITHIN_MS = 8_000
 /** Opening the page again doesn't ask everybody again. */
 const ASK_AGAIN_AFTER_MS = 60_000
 
-export type Health = { works: boolean; says: string }
+export type Health = { works: boolean; says: string; /** How much is left, when it says so: seconds of signing, or millionths of a dollar. */ left?: number }
 type Asking = { headers: Record<string, string>; body?: object }
 type Check = { needs: string[]; ask: (key: (name: string) => string) => Promise<Health> }
 
-const fine = (says = 'It answers'): Health => ({ works: true, says })
-const wrong = (says: string): Health => ({ works: false, says })
+const fine = (says = 'It answers', left?: number): Health => ({ works: true, says, ...(left !== undefined && { left }) })
+const wrong = (says: string, left?: number): Health => ({ works: false, says, ...(left !== undefined && { left }) })
 const basic = (user: string, password: string) => `Basic ${btoa(`${user}:${password}`)}`
 
 async function call<T>(url: string, { headers, body }: Asking) {
@@ -27,7 +27,7 @@ const CHECKS: Record<Service, Check> = {
     // Its own count, with everything else that uses the same account in it. Ours only knows about Kakite.
     async ask() {
       const left = await secondsLeft()
-      return left === undefined ? fine() : left > 0 ? fine(`${(left / 3_600).toFixed(1)} hours of signing left, it says`) : wrong('No hours of signing left')
+      return left === undefined ? fine() : left > 0 ? fine(`${(left / 3_600).toFixed(1)} hours of signing left, it says`, left) : wrong('No hours of signing left', 0)
     },
   },
   openai: {
@@ -57,7 +57,7 @@ const CHECKS: Record<Service, Check> = {
     async ask(key) {
       const account = key('TWILIO_ACCOUNT_SID')
       const { balance, currency } = await call<{ balance: string; currency: string }>(`https://api.twilio.com/2010-04-01/Accounts/${account}/Balance.json`, { headers: { authorization: basic(account, key('TWILIO_AUTH_TOKEN')) } })
-      return Number(balance) > 0 ? fine(`${Number(balance).toFixed(2)} ${currency} left`) : wrong('There’s no money left on it')
+      return Number(balance) > 0 ? fine(`${Number(balance).toFixed(2)} ${currency} left`, Number(balance) * MICROS_IN_A_DOLLAR) : wrong('There’s no money left on it', 0)
     },
   },
   recall: {
@@ -75,7 +75,7 @@ const CHECKS: Record<Service, Check> = {
 }
 
 const ORDER = Object.keys(SERVICES) as Service[]
-let last: { at: number; found: Promise<Record<Service, Health>> } | undefined
+const last = new Map<Service, { at: number; found: Promise<Health> }>()
 
 async function askOne(service: Service): Promise<Health> {
   const { needs, ask } = CHECKS[service]
@@ -87,9 +87,11 @@ async function askOne(service: Service): Promise<Health> {
   }
 }
 
-export function servicesNow() {
-  if (last && Date.now() - last.at < ASK_AGAIN_AFTER_MS) return last.found
-  const found = Promise.all(ORDER.map(async (service) => [service, await askOne(service)] as const)).then((all) => Object.fromEntries(all) as Record<Service, Health>)
-  last = { at: Date.now(), found }
+export function serviceNow(service: Service) {
+  const had = last.get(service)
+  if (had && Date.now() - had.at < ASK_AGAIN_AFTER_MS) return had.found
+  const found = askOne(service)
+  last.set(service, { at: Date.now(), found })
   return found
 }
+export const servicesNow = async () => Object.fromEntries(await Promise.all(ORDER.map(async (service) => [service, await serviceNow(service)] as const))) as Record<Service, Health>

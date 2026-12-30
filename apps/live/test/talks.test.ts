@@ -11,11 +11,11 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { makeTalks } from '../src/talks.ts'
 
 const LINKS: Record<string, { owner: string; isOver: boolean }> = { 'one-two-three': { owner: 'kemi', isOver: false }, 'four-five-six': { owner: 'somebody else', isOver: false }, 'old-old-old': { owner: 'kemi', isOver: true } }
-const doors: AtDoor[] = [], guesses: string[] = []
+const doors: AtDoor[] = [], told: string[] = [], guesses: string[] = []
 let isHome = 0, homes = 0
 const talks = makeTalks({
   person: (pass) => pass.split(' ')[2], behind: async (code) => LINKS[code], find: async (code, address) => (address === 'guesser' ? 'wait' : LINKS[code]), guessedWrong: async (address) => guesses.push(address), idOf: guestOf,
-  tell: (_, words) => { doors.push(words); return isHome },
+  tell: (owner, words) => { told.push(owner); doors.push(words); return isHome },
 })
 const server = new WebSocketServer({ port: 0, host: '127.0.0.1' })
 await once(server, 'listening')
@@ -226,6 +226,33 @@ test('“Don’t keep mine” reaches Kemi also from somebody who was just taken
   assert.deepEqual(wishes(back)?.map(({ id }) => id), [p, s])
   // Another page of Kemi's hasn't heard it yet.
   assert.equal(priya.you()!.forget, undefined)
+  talks.over(code)
+  await quiet()
+})
+
+test('who made the link signs in while somebody is there: the talk goes on, and the door is told to who they are now', async () => {
+  const code = 'seven-eight-nine'
+  LINKS[code] = { owner: 'a-guest', isOver: false }
+  const kemi = await host(code, { pass: 'pass of a-guest' }), priya = await guest(code, 'Priya')
+  await kemi.say({ let: priya.you()!.id, to: 'in' })
+  LINKS[code] = { owner: 'kemi', isOver: false }
+  talks.belongsTo(code, 'kemi')
+  await quiet()
+  assert.equal(kemi.hungUp(), undefined)
+  await priya.say({ to: 'host', says: 'still here' })
+  assert.deepEqual(kemi.said(), [{ from: priya.you()!.id, says: 'still here' }])
+  // They load their page again, as who they are now. The number they had as a guest opens it no more.
+  const again = await host(code, { has: [{ id: priya.you()!.id, name: 'Priya' }] })
+  assert.deepEqual([again.guests().map(({ name, stands }) => [name, stands]), again.hungUp()], [[['Priya', 'in']], undefined])
+  const old = await host(code, { pass: 'pass of a-guest' })
+  assert.notEqual(old.hungUp(), undefined)
+  assert.equal(again.hungUp(), undefined)
+  // Nobody of theirs is on the talk's page: whoever knocks is told on the others.
+  again.line.close()
+  await quiet()
+  told.length = 0
+  await guest(code, 'Sam')
+  assert.deepEqual([...new Set(told)], ['kemi'])
   talks.over(code)
   await quiet()
 })

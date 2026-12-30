@@ -36,6 +36,8 @@ export const LIMITS = {
   'signing-hours': { starts: 10 * HOUR, counts: 'seconds', says: 'Signing for everybody, in 30 days' },
   'signing-hours-tests': { starts: 3 * HOUR, counts: 'seconds', says: 'Signing for our own tests, in 30 days' },
   'signing-short-at': { starts: 3 * HOUR, counts: 'seconds', says: 'Hours are running out when this much is left' },
+  /** OpenAI doesn't say what's left. So whoever runs Kakite types here what was there, each time they put money in, and it counts down from then. Nothing typed, nothing told. */
+  'openai-put-in': { starts: 0, counts: 'dollars', says: 'What there is at OpenAI, typed each time you put money in' },
   'signing-places': { starts: 2, counts: 'places', says: 'Live signing at the same time' },
 } as const satisfies Record<string, { starts: number; counts: 'seconds' | 'dollars' | 'places'; says: string }>
 export type Limit = keyof typeof LIMITS

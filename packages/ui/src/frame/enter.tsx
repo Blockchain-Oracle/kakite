@@ -5,11 +5,12 @@ import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { Globe } from 'lucide-react'
 import { createContext, use, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { asFault, Fault } from '@kakite/core/faults'
-import { askAgain, forgetHere, sendCode, signInWith, signInWithCode, signInWithPass, signOut, useMe } from '../data/me.ts'
+import { askAgain, forgetHere, ME, sendCode, signInWith, signInWithCode, signInWithPass, signOut, useMe } from '../data/me.ts'
 import { lookAgain, useThings } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
 import { Button } from '../parts/button.tsx'
-import { typeHere, useComeBack } from '../parts/focus.ts'
+import { useComeBack } from '../parts/focus.ts'
+import { NUMBERS, Six } from '../parts/six.tsx'
 import { AnyLine } from '../parts/thing.tsx'
 import { Apple, Google } from '../parts/logos.tsx'
 import { useNote } from './note.tsx'
@@ -124,8 +125,6 @@ function Ways({ email, setEmail, sent, close }: { email: string; setEmail: (emai
   )
 }
 
-const NUMBERS = 6
-
 function Code({ email, back, done }: { email: string; back: () => void; done: () => void }) {
   const client = useQueryClient()
   const note = useNote()
@@ -133,11 +132,10 @@ function Code({ email, back, done }: { email: string; back: () => void; done: ()
   const [again, setAgain] = useState(false)
   const { busy, wrong, run } = useWork()
 
-  const type = async (typed: string) => {
-    const now = typed.replace(/\D/g, '').slice(0, NUMBERS)
+  const type = async (now: string) => {
     setCode(now)
     if (now.length < NUMBERS || busy) return
-    if (!(await run('in', async () => { await signInWithCode(email, now); await askAgain(client); await lookAgain(client) }))) return setCode('')
+    if (!(await run('in', async () => { await signInWithCode(email, now); await client.cancelQueries({ queryKey: ME }); if ((await askAgain(client)).person?.guest !== false) throw new Fault('not-signed-in'); await lookAgain(client) }))) return setCode('')
     note({ words: 'You’re signed in' })
     done()
   }
@@ -146,11 +144,7 @@ function Code({ email, back, done }: { email: string; back: () => void; done: ()
     <div className="code">
       <Dialog.Title render={(props) => <h1 {...props}>{props.children}</h1>}>Six numbers are on their way.</Dialog.Title>
       <p>To {email}</p>
-      <div className="boxes">
-        {Array.from({ length: NUMBERS }, (_, i) => <span key={i} aria-hidden className={i === Math.min(code.length, NUMBERS - 1) ? 'next' : undefined}>{code[i]}</span>)}
-        {/* One real field under six drawn boxes: pasting, the phone's own "code from Mail" and screen readers all just work. */}
-        <input aria-label="The six numbers" inputMode="numeric" autoComplete="one-time-code" maxLength={NUMBERS * 2} value={code} readOnly={busy === 'in'} ref={typeHere} onChange={(typed) => type(typed.target.value)} />
-      </div>
+      <Six code={code} set={(now) => void type(now)} waits={busy === 'in'} />
       <p className={wrong ? 'says bad' : 'soft'} role="alert">{wrong || (busy === 'in' ? 'Looking…' : again ? 'Sent again. Only the newest one works.' : 'You can paste them.')}</p>
       <div className="gap">
         <Button look="plain" busy={busy === 'again'} disabled={Boolean(busy)} onClick={async () => setAgain(await run('again', () => sendCode(email)))}>Send it again</Button>

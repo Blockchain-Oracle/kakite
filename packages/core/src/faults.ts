@@ -66,6 +66,9 @@ export const FAULTS = {
   'wrong-code': { status: 400, says: 'That isn’t the code. Look at the newest email.', again: true },
   'code-too-old': { status: 400, says: 'That code is too old now. I can send a new one.', again: true },
   'code-tries': { status: 400, says: 'Too many tries with that code. I can send a new one.', again: true },
+  'same-account': { status: 409, says: 'That address already opens this account.', again: false },
+  'no-account-there': { status: 404, says: 'There’s no account with that address.', again: false },
+  'not-signed-in': { status: 0, says: 'This browser didn’t keep your sign-in. Does it block cookies?', again: true },
   'pass-too-old': { status: 400, says: 'I’m not waiting for that any more. Press “Continue in your browser” again.', again: true },
   'card-changed': { status: 409, says: 'It changed a moment ago. Look at it once more.', again: false },
   'card-gap': { status: 409, says: 'Something in it is still open. Fill it in, or leave it out.', again: false },
@@ -90,6 +93,9 @@ export class Fault extends Error {
   get soon() { return this.again && this.code !== 'too-fast' }
   get status() { return FAULTS[this.code].status }
 }
+
+/** The sign-in library has its own names for these. */
+export const FROM_SIGN_IN: Record<string, FaultCode> = { INVALID_OTP: 'wrong-code', OTP_EXPIRED: 'code-too-old', TOO_MANY_ATTEMPTS: 'code-tries' }
 
 export const isFaultCode = (code: unknown): code is FaultCode => typeof code === 'string' && code in FAULTS
 

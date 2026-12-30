@@ -11,6 +11,9 @@ import { askAfterStopped, landJobs, workDue } from '@kakite/server/doing'
 import { behindTalk, findTalk, guessedWrong } from '@kakite/server/talk-link'
 import { NEWS_CHANNEL, TALK_CHANNEL } from '@kakite/server/turn'
 import { forgetOldFilmsThere, hangUpLost, settleReadings } from '@kakite/server/signing'
+import { copyAtNight, isHalfBack, listOutside } from '@kakite/server/outside'
+import { tellBeforeItRunsOut } from '@kakite/server/running-out'
+import { tellTroubles } from '@kakite/server/tell'
 import { tidyUp } from '@kakite/server/tidy'
 import { whereFrom } from '@kakite/server/where-from'
 import { Client } from 'pg'
@@ -29,6 +32,9 @@ const LISTEN_AGAIN_MS = 1_000
 const LINE_LASTS_MS = 1_800_000
 const TIDY_EVERY_MS = 3_600_000
 /** There are only two live places for signing, so one that was left behind is freed quickly. */
+const TELL_TROUBLES_EVERY_MS = 60_000, LOOK_WHATS_LEFT_EVERY_MS = 600_000, KEEP_OUTSIDE_EVERY_MS = 60_000
+/** One a night. Between them it only looks if it's time. */
+const COPY_EVERY_MS = 600_000
 const FREE_PLACES_EVERY_MS = 3_000
 const FORGET_FILMS_EVERY_MS = 300_000
 const SETTLE_READINGS_EVERY_MS = 60_000
@@ -52,7 +58,8 @@ const tell = (person: string) => lines.get(person)?.forEach((line) => line.send(
 /** An app that's older than this doesn't know what it means, and only looks for news. */
 const tellDoor = (person: string, words: AtDoor) => { const theirs = lines.get(person); theirs?.forEach((line) => line.send(JSON.stringify(words))); return theirs?.size ?? 0 }
 const talks = makeTalks({ person: readPass, behind: behindTalk, find: findTalk, guessedWrong, idOf: guestOf, tell: tellDoor })
-const lookForOver = async () => { for (const code of talks.codes()) if ((await behindTalk(code))?.isOver ?? true) talks.over(code) }
+const lookBehind = async (code: string) => { const link = await behindTalk(code); if (link && !link.isOver) talks.belongsTo(code, link.owner); else talks.over(code) }
+const lookForOver = async () => { for (const code of talks.codes()) await lookBehind(code) }
 
 function keep(line: WebSocket) {
   alive.add(line)
@@ -79,7 +86,7 @@ async function listen() {
   const database = new Client({ connectionString: env.database })
   const again = () => { if (listening) console.error('lost the database, trying again'); listening = false; database.removeAllListeners('end'); void database.end().catch(() => {}); setTimeout(listen, LISTEN_AGAIN_MS) }
   database.on('error', () => {})
-  database.on('notification', ({ channel, payload }) => { if (payload) (channel === TALK_CHANNEL ? talks.over : tell)(payload) })
+  database.on('notification', ({ channel, payload }) => { if (!payload) return; if (channel === TALK_CHANNEL) void lookBehind(payload).catch(() => {}); else tell(payload) })
   try {
     await database.connect()
     await database.query(`listen ${NEWS_CHANNEL}`)
@@ -91,6 +98,9 @@ async function listen() {
     void lookForOver().catch(() => {})
   } catch { again() }
 }
+
+// Nothing goes out and nothing is worked on before what was deleted since is out of it again.
+if (await isHalfBack()) throw new Error('This database was only half brought back. Run scripts/bring-back.sh on it once more.')
 
 const web = createServer((request, answer) => {
   if (gives(request, answer, env.downloads)) return
@@ -132,6 +142,10 @@ function every(ms: number, what: string, work: () => Promise<unknown>) {
 const clocks = [
   every(STILL_THERE_MS, 'look who’s still there', look),
   every(TIDY_EVERY_MS, 'tidy up', tidyUp),
+  every(TELL_TROUBLES_EVERY_MS, 'tell what broke', () => tellTroubles()),
+  every(LOOK_WHATS_LEFT_EVERY_MS, 'look what’s running out', () => tellBeforeItRunsOut()),
+  every(COPY_EVERY_MS, 'copy the database', () => copyAtNight()),
+  every(KEEP_OUTSIDE_EVERY_MS, 'keep outside what was deleted', () => listOutside()),
   every(FREE_PLACES_EVERY_MS, 'free a place', hangUpLost),
   every(FORGET_FILMS_EVERY_MS, 'forget old films', forgetOldFilmsThere),
   every(SETTLE_READINGS_EVERY_MS, 'count what was read', settleReadings),

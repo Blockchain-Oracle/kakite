@@ -1,0 +1,7 @@
+{
+  "name": "@kakite/watch",
+  "private": true,
+  "type": "module",
+  "scripts": { "types": "tsc --noEmit" },
+  "devDependencies": { "typescript": "catalog:" }
+}

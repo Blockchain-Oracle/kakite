@@ -31,7 +31,7 @@ const LOST_AFTER_MS = 2 * GIVES_UP_AFTER_MS
 const TOO_LATE_MS = 60_000
 const MOST_AT_ONCE = 20
 
-const printOf = ({ way, does, app, account, to, about, more, words, place }: On) => createHash('sha256').update(JSON.stringify([way, does, app, account, to, about, more, words, place])).digest('base64url')
+export const printOf = ({ way, does, app, account, to, about, more, words, place }: On) => createHash('sha256').update(JSON.stringify([way, does, app, account, to, about, more, words, place])).digest('base64url')
 
 const WAITS: Stands[] = ['waiting', 'not-sent']
 /** What they changed in one of the answers stays in it, so it's still there after looking at another one. */
@@ -86,15 +86,15 @@ type Turn = { of: (id: string) => Promise<Row>; write: (id: string, to: Partial<
 const one = ([row]: Row[]) => { if (!row) throw new Fault('not-yours'); return row }
 
 /** Holds this person's row until all of it is saved, or none of it. */
-async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Promise<T> {
+async function inTurn<T>(whose: string, work: (turn: Turn) => Promise<T>): Promise<T> {
   return db().transaction(async (tx: Tx) => {
-    const { n: before } = await hold(tx, person)
+    const { n: before, id: person } = await hold(tx, whose)
     let n = before
     const done = await work({
       next: () => (n += 1),
       of: async (id) => one(await tx.select().from(cards).where(and(eq(cards.id, id), eq(cards.owner, person)))),
       write: async (id, to) => one(await tx.update(cards).set({ ...to, n: (n += 1), ...(to.stands && { stoodAt: new Date() }), ...(to.stands === 'sent' && { answers: [] }), ...((to.stands === 'sent' || to.stands === 'left') && { more: onlyTheirs }) }).where(and(eq(cards.id, id), eq(cards.owner, person))).returning()),
-      add: async (row) => one(await tx.insert(cards).values(row).returning()),
+      add: async (row) => one(await tx.insert(cards).values({ ...row, owner: person }).returning()),
     })
     if (n > before) {
       await tx.update(people).set({ n }).where(eq(people.id, person))
@@ -114,6 +114,23 @@ export async function forgetWhatStoodThere() {
 }
 /** Each time it looks. */
 const MOST_OLD = 200
+/** Taking one out of an app's drafts, or putting one there. After that it's left alone. */
+const MOST_TRIES = 3
+/** It still lies in that app's own drafts, and it will be taken out there. */
+const stillThere = sql`(${cards.draft} ? 'id' and coalesce(${cards.draft} ->> 'none', '') <> 'true' and coalesce((${cards.draft} ->> 'tries')::int, 0) < ${MOST_TRIES})`
+/** Thrown away for good: only its number stays, so that their other devices hear about it. And as long as it has to be taken out of that app's drafts, in which account that is. Never a word of it. */
+export const emptyCard = () => ({
+  words: '', about: null, to: [], more: [], answers: [], link: null, why: null, app: null, account: null, print: '',
+  place: sql`case when ${stillThere} then jsonb_strip_nulls(jsonb_build_object('at', ${cards.place} -> 'at', 'as', ${cards.place} -> 'as')) else '{}'::jsonb end`,
+  draft: sql`case when ${stillThere} then ${cards.draft} end`,
+})
+const EMPTY = sql`(${cards.words} = '' and ${cards.place} - 'at' - 'as' = '{}'::jsonb and (${stillThere} or (${cards.place} = '{}'::jsonb and ${cards.draft} is null)))`
+const FOR_GOOD_AFTER = '1 day'
+/** Undo is there for a moment only. A day later nothing of what they threw away is left. */
+export async function forgetThrownAway() {
+  const old = await db().select({ id: cards.id }).from(cards).where(and(eq(cards.stands, 'gone'), sql`${cards.stoodAt} < now() - ${FOR_GOOD_AFTER}::interval`, sql`${EMPTY} is not true`)).limit(MOST_OLD)
+  for (const { id } of old) await itsTurn(id, async ({ of, write }) => { if ((await of(id)).stands === 'gone') await write(id, emptyCard() as unknown as Partial<Row>) })
+}
 
 /** What they saw when they looked themselves. */
 const FOUND = { 'there': 'sent', 'not there': 'waiting', 'whatever': 'left' } as const
@@ -165,7 +182,7 @@ export const cardsOf = (person: string) => ({
       return [asCard(counts ? await write(row.id, { stands: HOW_ENDED[is], why: why ?? null }) : row)]
     }
     // Back to where somebody has to say yes, whatever it was before.
-    if (asked.do === 'undrop') return [asCard(row.stands === 'gone' ? await write(row.id, { stands: 'waiting' }) : row)]
+    if (asked.do === 'undrop') return [asCard(row.stands === 'gone' && row.words ? await write(row.id, { stands: 'waiting' }) : row)]
     return [asCard(row.stands === 'unsure' ? await write(row.id, { stands: FOUND[asked.found] }) : row)]
   }),
 })
@@ -248,7 +265,7 @@ const RESTS_FOR_MS = 4_000
 /** Not longer than this holds up what they said yes to. After that it asks them. */
 const LOOKS_FOR_MS = 15_000
 /** One of them at a time, and so often before it's left at that. */
-const AT_IT_FOR_MS = 240_000, MOST_TRIES = 3, MOST_DRAFTS = 5
+const AT_IT_FOR_MS = 240_000, MOST_DRAFTS = 5
 const waitsLong = (ms: number, since: typeof cards.changedAt | typeof cards.stoodAt) => sql`${since} < now() - ${ms} * interval '1 millisecond'`
 /** It lies there and shouldn't, or the other way round. */
 const isDue = and(

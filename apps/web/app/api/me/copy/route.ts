@@ -1,5 +1,5 @@
-import { copyOf } from '@kakite/server/people'
+import { copyOf } from '@kakite/server/copy-of'
 import { forSomebody } from '@/server/answer.ts'
 
 export const GET = forSomebody(async ({ who }) =>
-  new Response(JSON.stringify(await copyOf(who.id), null, 2), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="kakite.json"', 'cache-control': 'no-store' } }))
+  new Response(await copyOf(who.id), { headers: { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="kakite.zip"', 'cache-control': 'no-store' } }))

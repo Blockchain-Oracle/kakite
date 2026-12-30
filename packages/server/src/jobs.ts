@@ -22,10 +22,12 @@ const MOST_SAID = 10
 const MOST_HEARD = 240_000
 /** What it read on the way, before only what was said stays. */
 export const KEPT_FOR_MS = 86_400_000
+/** Deleted: only its number stays, so that their other devices hear about it. */
+export const emptyJob = () => ({ gone: true, asked: '', talked: [], steps: [], shows: {}, heard: [], codes: {}, saidSince: [], undoes: {}, stoodAt: new Date() })
 /** When it's deleted, or goes on in another one, what was written for them goes too. */
 export const withoutWords = ({ from: { typed: _, ...from } }: Pick<Row, 'from'>) => from
 
-export const erasedJob = (row: Row): Change => ({ gone: true, asked: '', talked: [], from: withoutWords(row), steps: [], shows: {}, heard: [], codes: {}, saidSince: [], undoes: {} })
+export const erasedJob = (row: Row): Change => ({ ...emptyJob(), from: withoutWords(row) })
 
 /** Said while it was still at the first thing: that belongs to it, and what they asked first stays its name. */
 const isTalk = ({ asked, talked }: Pick<Row, 'asked' | 'talked'>) => talked.length > 1 || (talked[0] !== undefined && talked[0].asked !== asked)
@@ -85,13 +87,13 @@ export const ENDS = { asks: ['ask_the_person', 'connect_app', 'carry_on_after_ye
 export const notDone = (calls: Call[], why: string): Item[] => calls.map((call) => (call.type === 'tool_search_call' ? { type: 'tool_search_output', execution: 'client', call_id: call.call_id, status: 'completed', tools: [] } : answer(call, { not_done: why })))
 export const THEY_STOPPED = 'They stopped you before this. It has NOT happened.'
 
-export type Turn = { me: { worked: number; guest: boolean }; tx: Tx; /** The next place in their count, for something else that's saved in the same step. */ next: () => number; of: (id: string) => Promise<Row>; write: (id: string, to: Change) => Promise<Row>; add: (row: Omit<typeof jobs.$inferInsert, 'owner' | 'n'>) => Promise<Row> }
+export type Turn = { me: { id: string; worked: number; guest: boolean }; tx: Tx; /** The next place in their count, for something else that's saved in the same step. */ next: () => number; of: (id: string) => Promise<Row>; write: (id: string, to: Change) => Promise<Row>; add: (row: Omit<typeof jobs.$inferInsert, 'owner' | 'n'>) => Promise<Row> }
 const one = ([row]: Row[]) => { if (!row) throw new Fault('not-yours'); return row }
 
 /** Holds this person's row until all of it is saved, or none of it. The same as for a card. */
-export async function inTurn<T>(person: string, work: (turn: Turn) => Promise<T>): Promise<T> {
+export async function inTurn<T>(whose: string, work: (turn: Turn) => Promise<T>): Promise<T> {
   return db().transaction(async (tx) => {
-    const me = await hold(tx, person)
+    const me = await hold(tx, whose), person = me.id
     let { n } = me
     const done = await work({
       me, tx, next: () => (n += 1),
@@ -167,11 +169,11 @@ export function stoppedSays(steps: Row['steps']) {
 }
 export const IS_BACK = 'It’s as it was.'
 
-export const jobsOf = (person: string) => ({
+export const jobsOf = (whose: string) => ({
   /** What they do with a job, on any device. It says how it stands now. */
   async do(asked: ToJobs): Promise<Job[]> {
-    return inTurn(person, async (turn) => {
-      const { me, tx, of, write, add } = turn
+    return inTurn(whose, async (turn) => {
+      const { me, tx, of, write, add } = turn, person = me.id
       /** One more that's going on. A guest's three count here too, for something new. */
       const mayGoOn = async (isNew: boolean) => {
         if (isNew && me.guest && me.worked >= FREE_BEFORE_SIGN_IN) throw new Fault('sign-in-first')

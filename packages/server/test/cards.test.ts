@@ -9,7 +9,8 @@ import { cards } from '../src/db/schema.ts'
 import { inTurn } from '../src/jobs.ts'
 import { forgetReceipt } from '../src/receipts.ts'
 import { asDraft, type Draft } from '../src/drafts.ts'
-import { moveThings, thingsOf } from '../src/things.ts'
+import { bringTogether, thingsOf } from '../src/things.ts'
+import { tidyUp } from '../src/tidy.ts'
 import { SaidNo, type Leaving, type WayOut } from '../src/ways-out.ts'
 import { person } from './setup.ts'
 
@@ -120,7 +121,7 @@ test('a guest signs in while it is on its way: the answer still finds it, and it
   await over(card!.id)
   await sendDue({ ways })
   await until(async () => got.length === 1)
-  await moveThings(guest.id, account.id)
+  await bringTogether(guest.id, account.id)
   answer({ link: 'https://example.com/1' })
   await until(async () => (await now(card!.id)).stands === 'sent')
   await cardsOf(account.id).do(yes(card!))
@@ -220,7 +221,7 @@ test('cards and notes share one count, no change is missed, and a guest’s come
   const all = await thingsOf(account.id).since(0)
   assert.deepEqual([...all.things, ...all.cards].map(({ n }) => n).toSorted((a, b) => a - b), Array.from({ length: 12 }, (_, i) => i + 1))
   const [card] = await theirs.make([{ ...letter, words: 'From the guest' }])
-  await moveThings(guest.id, account.id)
+  await bringTogether(guest.id, account.id)
   const moved = await thingsOf(account.id).since(all.n)
   assert.deepEqual([moved.cards.map(({ words }) => words), moved.n], [['From the guest'], all.n + 1])
   assert.equal((await cardsOf(account.id).do(yes(card!)))[0]!.stands, 'counting')
@@ -362,4 +363,42 @@ test('nothing of a letter is lost on its way to the drafts, or it isn’t made',
   assert.equal(make({ to: 'maya@example.com', secret_copy: 'sam@example.com' }), undefined)
   assert.equal(make({ to: ['maya@example.com', 'sam@example.com'] }), undefined)
   assert.equal(make({ thread_id: 't1' }), undefined)
+})
+
+test('what they threw away can come back for a moment, and a day later nothing of it is left', async () => {
+  const { person: id, mine, card } = await waiting({ more: [{ name: 'Where', is: 'Office' }] })
+  await mine.do({ do: 'drop', id: card.id })
+  assert.equal((await mine.do({ do: 'undrop', id: card.id }))[0]!.stands, 'waiting')
+  await mine.do({ do: 'drop', id: card.id })
+  await tidyUp()
+  assert.equal((await now(card.id)).words, letter.words)
+  await db().update(cards).set({ stoodAt: new Date(Date.now() - 25 * 3_600_000) }).where(eq(cards.id, card.id))
+  const { n } = await now(card.id)
+  await tidyUp()
+  const left = await now(card.id)
+  assert.deepEqual([left.words, left.to, left.more, left.place, left.stands], ['', [], [], {}, 'gone'])
+  // Their other devices hear of it, once.
+  assert.equal((await thingsOf(id).since(n)).cards.length, 1)
+  await tidyUp()
+  assert.equal((await now(card.id)).n, left.n)
+  assert.equal((await mine.do({ do: 'undrop', id: card.id }))[0]!.stands, 'gone')
+})
+
+test('nothing of it is left either when it also lay in their drafts, however that ended', async () => {
+  const word = 'a-word-of-theirs', DAY_AGO = new Date(Date.now() - 25 * 3_600_000), place = { action: 'GMAIL_SEND_EMAIL', args: { body: word, to: word }, at: 'an-app', as: { who: 'x', at: 'y' } }
+  // They changed it there. They disconnected the app. It couldn't be taken out, three times. And one that's still to be taken out.
+  for (const [draft, waits] of [[{ id: 'one', link: word, none: true, isTheirs: true }, false], [{ none: true }, false], [{ id: 'one', link: word, tries: 3 }, false], [{ id: 'one', tries: 1 }, true]] as const) {
+    const { mine, card } = await waiting({ way: 'app', words: word, about: word, account: word })
+    await mine.do({ do: 'drop', id: card.id })
+    await db().update(cards).set({ place, draft: draft as never, why: word, stoodAt: DAY_AGO }).where(eq(cards.id, card.id))
+    await tidyUp()
+    const left = await now(card.id)
+    assert.ok(!JSON.stringify(left).includes(word), JSON.stringify(left))
+    assert.deepEqual([left.place, left.draft], waits ? [{ at: place.at, as: place.as }, draft] : [{}, null])
+    if (!waits) continue
+    // Once it's out of there, where it was goes too.
+    await db().update(cards).set({ draft: null, stoodAt: DAY_AGO }).where(eq(cards.id, card.id))
+    await tidyUp()
+    assert.deepEqual((await now(card.id)).place, {})
+  }
 })

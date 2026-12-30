@@ -1,9 +1,10 @@
 // Who's asking. A guest first, with no name and no questions. Then Google, Apple or a code by email, and what they made comes along.
+import { createHash } from 'node:crypto'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { anonymous, emailOTP } from 'better-auth/plugins'
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { v7 as newId } from 'uuid'
 import { Fault, type FaultCode } from '@kakite/core/faults'
@@ -11,11 +12,11 @@ import { permissions } from '@kakite/core/apps'
 import { USUAL_WAYS, type SomeWays, type Ways } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { askedTooOften } from './asks.ts'
-import { accounts, cards, codes, connected, deleted, files, jobs, people, sessions, shared, things } from './db/schema.ts'
+import { accounts, codes, deleted, joined, people, sessions, talkLinks } from './db/schema.ts'
 import { env } from './env.ts'
 import { handOver, MAKE_PASS, USE_PASS } from './hand-over.ts'
-import { moveThings } from './things.ts'
-import { tellDevices } from './turn.ts'
+import { bringTogether, codeNameOf } from './things.ts'
+import { TALK_CHANNEL, tellDevices } from './turn.ts'
 
 const MINUTE = 60, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 const SIGNED_IN_FOR = 90 * DAY
@@ -42,14 +43,37 @@ const sayIfNotSent = createAuthMiddleware(async ({ request }) => {
 const DOORS = ['/sign-in/anonymous', SEND_CODE, '/sign-in/email-otp', '/sign-in/social', '/sign-out', MAKE_PASS, USE_PASS]
 const BACK_FROM_GOOGLE = '/callback/'
 
+type Asked = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
+/** This browser still holds a sign-in that's over: they were signed out from another device, or were away for too long. The library would throw the new one out together with it, after the page has said "You're signed in". */
+async function withoutTheOld({ headers, context, getSignedCookie }: Asked) {
+  const { sessionToken, sessionData, dontRememberToken } = context.authCookies, ours = [sessionToken, sessionData, dontRememberToken].map(({ name }) => `${name}=`)
+  const cookies = headers?.get('cookie')?.split(/; */) ?? []
+  if (!cookies.some((one) => one.startsWith(ours[0]!))) return
+  const token = await getSignedCookie(sessionToken.name, context.secret), there = token ? await context.internalAdapter.findSession(token) : null
+  if (there && there.session.expiresAt > new Date()) return
+  return { context: { headers: new Headers({ cookie: cookies.filter((one) => !ours.some((name) => one.startsWith(name))).join('; ') }) } }
+}
+
 /** Asked before a new code is made, so the last one that was sent still works. */
-const atTheDoor = createAuthMiddleware(async ({ path, body, request }) => {
+const atTheDoor = createAuthMiddleware(async (asked) => {
+  const { path, body, request } = asked
   if (request && !DOORS.includes(path) && !path.startsWith(BACK_FROM_GOOGLE)) throw new APIError('NOT_FOUND')
+  if (path.startsWith('/sign-in') || path.startsWith(BACK_FROM_GOOGLE)) return withoutTheOld(asked)
   if (path !== SEND_CODE) return
   if (typeof body?.email !== 'string' || body.type !== 'sign-in') throw new APIError('BAD_REQUEST')
   const code: FaultCode = 'too-fast'
-  if (await askedTooOften(`code-to:${body.email.trim().toLowerCase()}`, CODES_TO_ONE)) throw new APIError('TOO_MANY_REQUESTS', { code, message: code })
+  // Only a print of the address, so no list of addresses stays behind.
+  if (await askedTooOften(`code-to:${createHash('sha256').update(body.email.trim().toLowerCase()).digest('hex')}`, CODES_TO_ONE)) throw new APIError('TOO_MANY_REQUESTS', { code, message: code })
 })
+
+type Adapter = { findUserById: (id: string) => Promise<{ email: string } | null>; deleteUser: (id: string) => Promise<unknown> }
+/** An address of an account that was put together with another one. The library knows nobody by it and has just made somebody new, so that one goes, and they're in their own. */
+async function whoItIsNow(id: string, library: Adapter | undefined) {
+  const made = await library?.findUserById(id), [its] = made ? await db().select({ now: joined.now }).from(joined).where(eq(joined.email, made.email.toLowerCase())) : []
+  if (!its) return id
+  await library?.deleteUser(id)
+  return its.now
+}
 
 const makeAuth = ({ sendCode }: Mail) => betterAuth({
   appName: 'Kakite',
@@ -60,7 +84,7 @@ const makeAuth = ({ sendCode }: Mail) => betterAuth({
   advanced: { cookiePrefix: 'kakite', ipAddress: { ipAddressHeaders: ['x-forwarded-for'] }, database: { generateId: () => newId() } },
   session: { expiresIn: SIGNED_IN_FOR, updateAge: DAY },
   // Where somebody was is nobody's business. Their browser's name stays, so they can see where they're signed in.
-  databaseHooks: { session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null } }) } } },
+  databaseHooks: { session: { create: { before: async (session, asked) => ({ data: { ...session, ipAddress: null, userId: await whoItIsNow(session.userId, asked?.context.internalAdapter) } }) } } },
   rateLimit: {
     // Counted by us. The library starts anew only when nobody came for the whole time, which shuts a busy school out, and it throws away what others count here for an hour.
     enabled: true, customStorage: { consume: async (key, rule) => ({ allowed: !(await askedTooOften(key, rule)), retryAfter: null }) }, ...ASKS.rest,
@@ -72,7 +96,7 @@ const makeAuth = ({ sendCode }: Mail) => betterAuth({
   hooks: { before: atTheDoor, after: sayIfNotSent },
   plugins: [
     handOver(),
-    anonymous({ generateName: () => 'Guest', onLinkAccount: async ({ anonymousUser, newUser }) => { await moveThings(anonymousUser.user.id, newUser.user.id) } }),
+    anonymous({ generateName: () => 'Guest', onLinkAccount: async ({ anonymousUser, newUser }) => { await bringTogether(anonymousUser.user.id, newUser.session.userId) } }),
     emailOTP({
       otpLength: CODE_LENGTH, expiresIn: CODE_LASTS, allowedAttempts: CODE_TRIES, storeOTP: 'hashed',
       sendVerificationOTP: async ({ email, otp }, asked) => {
@@ -124,35 +148,32 @@ export async function setWays(person: string, change: SomeWays) {
   await tellDevices(db(), person)
 }
 
-/** A copy of everything we have about somebody, in plain words. */
-export async function copyOf(person: string) {
-  const [who] = await db().select().from(people).where(eq(people.id, person))
-  if (!who) throw new Fault('who-is-this')
-  const theirs = await db().select().from(things).where(and(eq(things.owner, person), eq(things.gone, false))).orderBy(asc(things.madeAt))
-  const asked = await db().select().from(jobs).where(and(eq(jobs.owner, person), eq(jobs.gone, false))).orderBy(asc(jobs.madeAt)), out = await db().select().from(cards).where(eq(cards.owner, person)).orderBy(asc(cards.madeAt))
-  const apps = await db().select().from(connected).where(and(eq(connected.owner, person), eq(connected.gone, false))).orderBy(asc(connected.madeAt))
-  const made = await db().select().from(files).where(and(eq(files.owner, person), eq(files.gone, false))).orderBy(asc(files.madeAt))
-  const links = await db().select().from(shared).where(and(eq(shared.owner, person), isNull(shared.goneAt))).orderBy(asc(shared.madeAt))
-  return {
-    you: { name: who.isAnonymous ? null : who.name, email: who.isAnonymous ? null : who.email, since: who.createdAt, ways: { ...USUAL_WAYS, ...who.ways, apps: permissions(who.ways.apps ?? USUAL_WAYS.apps) } },
-    things: theirs.map(({ kind, words, body, madeAt, changedAt }) => ({ kind, words, ...body, madeAt, changedAt })),
-    apps: apps.map(({ name, who: its, called, stands, may, uses, address, madeAt }) => ({ name, as: its, called, stands, may, uses, address, madeAt })),
-    asked: asked.map(({ asked: words, talked, steps, shows, madeAt }) => ({ asked: words, ...(talked.length > 0 && { talked: talked.map(({ asked: then, says, rows, links: from, at }) => ({ asked: then, said: says, rows, from, at })) }), done: steps.map(({ says, app, stands, link }) => ({ says, app, stands, link })), said: shows.says, madeAt })),
-    // The files themselves are saved from the Library, one by one.
-    made: made.map(({ name, kind, size, asked: words, open, madeAt }) => ({ name, kind, size, asked: words, open, madeAt })),
-    links: links.map(({ parts, of, madeAt }) => ({ words: parts.map(({ says }) => says).join(' '), of, madeAt })),
-    sent: out.filter(row => row.place.forgotten !== true).map(({ to, about, words, app, stands, link, madeAt, stoodAt }) => ({ to, about, words, app, stands, link, madeAt, stoodAt })),
-  }
-}
-
 /** Everything, for good. What they used stays as numbers that belong to nobody. Their other devices hear of it now, or the next time they're opened. */
 export async function deleteEverything(person: string) {
   await db().transaction(async (tx) => {
-    await tx.insert(deleted).values({ person }).onConflictDoNothing()
+    // Held first, so it can't become one with another account halfway through.
+    const [who] = await tx.select({ email: people.email }).from(people).where(eq(people.id, person)).for('update')
+    if (!who) {
+      const [its] = await tx.select({ now: joined.now }).from(joined).where(eq(joined.person, person))
+      // It has just become one with another account of theirs, and there's more in that than they saw when they pressed.
+      if (its) throw new Fault('somebody-else')
+      return
+    }
+    // The numbers they had before, too: a device or a copy of the database may still know them by those.
+    const before = await tx.select({ person: joined.person, email: joined.email }).from(joined).where(eq(joined.now, person))
+    await tx.insert(deleted).values([person, ...before.map((one) => one.person)].map((one) => ({ person: one }))).onConflictDoNothing()
+    // Codes to sign in are kept by the address they went to, not by the person.
+    await tx.delete(codes).where(inArray(codes.identifier, [who, ...before].flatMap(({ email }) => (email ? [codeNameOf(email)] : []))))
+    const open = await tx.select({ code: talkLinks.code }).from(talkLinks).where(and(eq(talkLinks.owner, person), isNull(talkLinks.endedAt)))
     await tx.delete(people).where(eq(people.id, person))
+    // Whoever is in a talk of theirs right now is told that it's over.
+    for (const { code } of open) await tx.execute(sql`select pg_notify(${TALK_CHANNEL}, ${code})`)
     await tellDevices(tx, person)
   })
 }
+
+/** The numbers this account had before. A device may still have something waiting under one of them. */
+export const numbersBefore = async (person: string) => (await db().select({ person: joined.person }).from(joined).where(and(eq(joined.now, person), isNotNull(joined.email)))).map((one) => one.person)
 
 /** Signing out somewhere else isn't this: then what's waiting on a device still waits for them. */
 export async function wasDeleted(person: string) {

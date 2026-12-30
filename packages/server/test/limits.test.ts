@@ -66,8 +66,8 @@ test('Stop holds at once, for that part only', async () => {
   await take(who, 'signing', 1)
 })
 
-test('trouble is told once, and counted every time', async () => {
-  assert.deepEqual([await itBroke('openai', 'no credit'), await itBroke('openai', 'no credit'), await itBroke('resend', 'no credit')], [true, false, true])
+test('trouble is counted every time', async () => {
+  for (const service of ['openai', 'openai', 'resend'] as const) await itBroke(service, 'no credit')
   assert.equal((await whatBroke()).find((row) => row.service === 'openai')?.times, 2)
 })
 

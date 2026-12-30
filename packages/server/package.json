@@ -8,6 +8,7 @@
     "@better-auth/drizzle-adapter": "catalog:",
     "@kakite/core": "workspace:*",
     "@modelcontextprotocol/client": "catalog:",
+    "aws4fetch": "catalog:",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",
