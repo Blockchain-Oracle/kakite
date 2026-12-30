@@ -40,15 +40,31 @@ const withThis = ({ answers, words: was }: Row, words: string) => (answers.some(
 // An app connection can be reused after a different account signs in.
 // Scope by the sign-in on the original receipt. Keep its private fields here.
 const mailbox = z.email()
+// Older receipts predate the list of destination fields. Only consider
+// unambiguous addressing fields, never subjects, body text or channel names.
+const mailField = /^(?:to|recipient_email|extra_recipients|cc|bcc)$/i
+function singleDestination({ args, destinations }: Row['place']) {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return
+  const values = Object.entries(args)
+    .filter(([name]) => mailField.test(name) || (Array.isArray(destinations) && destinations.includes(name)))
+    .flatMap(([, value]) => Array.isArray(value) ? value : [value])
+    .filter(value => value != null && value !== '')
+  if (values.length !== 1 || typeof values[0] !== 'string') return
+  const raw = values[0].trim()
+  const address = /^[^<>@]+<([^<>]+)>$/.exec(raw)?.[1] ?? raw
+  return mailbox.safeParse(address).data
+}
+
 function correspondenceOf({ owner, way, stands, does, to, place, app }: Row) {
   if (way !== 'app' || stands !== 'sent' || does !== 'Send' || to.length !== 1) return
   const [reader] = to
   if (!reader || reader.found) return
-  const address = mailbox.safeParse(reader.address ?? reader.name)
+  const address = singleDestination(place)
   const { at, as, logo = app } = place
-  if (!address.success || typeof at !== 'string' || !at || typeof logo !== 'string' || !logo) return
+  if (!address || address.toLowerCase() !== (reader.address ?? reader.name).toLowerCase()) return
+  if (typeof at !== 'string' || !at || typeof logo !== 'string' || !logo) return
   if (!as || typeof as !== 'object' || !('at' in as) || typeof as.at !== 'string' || !as.at) return
-  return createHash('sha256').update(JSON.stringify([owner, logo, at, as.at, address.data])).digest('base64url')
+  return createHash('sha256').update(JSON.stringify([owner, logo, at, as.at, address])).digest('base64url')
 }
 
 export function asCard(row: Row, now = Date.now()): Card {

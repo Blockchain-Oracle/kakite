@@ -26,7 +26,7 @@ const yes = ({ id, print }: Card) => ({ do: 'yes' as const, cards: [{ id, print 
 async function waiting(more: Partial<NewCard> = {}) { const { id } = await person(), mine = cardsOf(id), [card] = await mine.make([{ ...letter, ...more }]); return { person: id, mine, card: card! } }
 
 test('saved messages can fold only within the same original sign-in and single known recipient', async () => {
-  const address = 'maya@example.org', place = { logo: 'gmail', at: 'connection', as: { at: 'first-login' } }
+  const address = 'maya@example.org', place = { logo: 'gmail', at: 'connection', as: { at: 'first-login' }, args: { recipient_email: address } }
   const { card } = await waiting({ way: 'app', to: [{ name: 'Maya', address }], place })
   const sent = { ...await now(card.id), stands: 'sent' as const }
   const key = (change: Partial<typeof sent>) => asCard({ ...sent, ...change }).correspondence
@@ -34,7 +34,11 @@ test('saved messages can fold only within the same original sign-in and single k
   assert.ok(group)
   assert.equal(key({ account: 'Renamed', to: [{ name: address }] }), group)
   assert.ok(!JSON.stringify(asCard(sent)).includes('first-login'))
-  for (const change of [{ owner: 'another' }, { place: { ...place, as: { at: 'other-login' } } }, { place: { ...place, at: 'other' } }, { place: { ...place, logo: 'other' } }, { to: [{ name: 'Maya', address: 'other@example.org' }] }]) {
+  assert.equal(key({ place: { ...place, destinations: ['mailTo'], args: { mailTo: ['Maya <maya@example.org>'] } } }), group)
+  for (const args of [{ channel: 'c1', subject: address }, { to: 'a%maya@example.org' }, { to: address, bcc: 'copy@example.org' }]) {
+    assert.equal(key({ place: { ...place, args } }), undefined)
+  }
+  for (const change of [{ owner: 'another' }, { place: { ...place, as: { at: 'other-login' } } }, { place: { ...place, at: 'other' } }, { place: { ...place, logo: 'other' } }, { to: [{ name: 'Maya', address: 'other@example.org' }], place: { ...place, args: { to: 'other@example.org' } } }]) {
     assert.ok(key(change))
     assert.notEqual(key(change), group)
   }
