@@ -4,6 +4,7 @@ import { asFault, Fault, type FaultCode } from '../faults.ts'
 import type { Signer } from '../ways.ts'
 import type { Said } from './call.ts'
 import { TALK } from '../talk/numbers.ts'
+import { isInSight, whenSightChanges } from './in-sight.ts'
 import { SIGNER } from './numbers.ts'
 import { takePlace, type LineServer } from './place.ts'
 import { newPainter } from './see-through.ts'
@@ -219,8 +220,8 @@ export function newSigner({ line, film, own, signer, parts: atFirst, slower = fa
   const tryAgain = () => { onlyFilms = !line; tell({ isLate: false }); goOn() }
   /** A page nobody can see gets no pictures. What was coming would be lost. */
   let wentAway = false
-  const seen = () => { if (document.hidden) { wentAway = runs && now.phase !== 'done'; if (wentAway) { wait(); leave(SIGNER.afterMs) } } else if (wentAway) { wentAway = false; goOn() } }
-  document.addEventListener('visibilitychange', seen)
+  const seen = () => { if (!isInSight()) { if (wentAway) return; wentAway = runs && now.phase !== 'done'; if (wentAway) { wait(); leave(SIGNER.afterMs) } } else if (wentAway) { wentAway = false; goOn() } }
+  const stopsLooking = whenSightChanges(seen)
 
   more()
   return {
@@ -275,7 +276,7 @@ export function newSigner({ line, film, own, signer, parts: atFirst, slower = fa
       if (isOver) return
       cancelAnimationFrame(frame)
       clearTimeout(rests)
-      document.removeEventListener('visibilitychange', seen)
+      stopsLooking()
       leave(forMs)
       reel?.close()
       isOver = true

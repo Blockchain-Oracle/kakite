@@ -198,6 +198,16 @@ export function namesChanged(from: string, to: string): Changed {
   return { lost: namesOnlyIn(was, now), added: namesOnlyIn(now, was) }
 }
 
+const notsIn = (text: string) => wordsOf(text).filter(({ plain }) => plain === 'not').length
+/** What somebody was heard saying, and what they're heard saying now. Is a "not", a number, a day or a name another one? Then whoever saw it signed has to be told. "Fourteen" and "14" are the same. */
+export function saysOther(was: string, now: string, isEnglish: boolean) {
+  const [before, after] = [was, now].map((text) => new Set(digitsIn(text)))
+  if (!isEnglish) return hasNot(was, false) !== hasNot(now, false) || before!.symmetricDifference(after!).size > 0
+  const [old, its] = [hardFacts(was), hardFacts(now)]
+  return notsIn(was) !== notsIn(now) || old.days.symmetricDifference(its.days).size > 0 || namesChanged(was, now).added.length > 0
+    || [[was, now], [now, was]].some(([one, other]) => numbersMadeUp(one!, other!).length > 0 || numberWordsMadeUp(one!, other!).length > 0)
+}
+
 const isDigit = (code: number) => /\p{Nd}/u.test(String.fromCodePoint(code))
 /** ٣ and ३ are 3: every writing has its ten digits in a row, so it's as many steps from the first. */
 function valueOf(digit: string) {

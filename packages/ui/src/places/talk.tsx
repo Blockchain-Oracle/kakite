@@ -12,6 +12,7 @@ import { VOICES } from '../data/answering.ts'
 import { setWays, useLeft, useMe, useWays } from '../data/me.ts'
 import { useAfters } from '../data/kept-talks.ts'
 import { big, lesson } from '../data/phrases.ts'
+import { stopPlayed } from '../data/played.ts'
 import { leaveTalk, setTalks, speaks, startTalk, useTalk, useTalks } from '../data/talk.ts'
 import { namesNow } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
@@ -30,6 +31,7 @@ import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { Pick } from './languages.tsx'
 import { LinkTalk, Ways } from './link-talk.tsx'
 import { Phrases } from './phrases.tsx'
+import { Plays } from './plays.tsx'
 
 export function Talk() {
   const { knows } = useTalks(), left = useLeft(), { inside, go } = useWhere(), [what, shows = ''] = inside
@@ -37,6 +39,7 @@ export function Talk() {
   useEffect(() => { if (what !== 'show') return; lesson.set(shows); go(addressOf('talk')) }, [what, shows, go])
   // They listen to nobody, so there's nothing to understand first.
   if (what === 'phrases') return <Phrases key={left} />
+  if (what === 'plays') return <Plays key={left} />
   if (!knows) return <Before />
   return what === 'link' ? <LinkTalk /> : <Now writes={what === 'write'} />
 }
@@ -67,7 +70,8 @@ function Before() {
 
 function Now({ writes }: { /** They were asked to write it down. */ writes: boolean }) {
   const client = useQueryClient(), { talk } = useTalk()
-  useEffect(() => { startTalk(client); return leaveTalk }, [client])
+  // Somebody in front of them goes before a video.
+  useEffect(() => { stopPlayed(); startTalk(client); return leaveTalk }, [client])
   return talk ? <Live talk={talk} writes={writes} again={() => { lesson.set(undefined); startTalk(client) }} /> : null
 }
 

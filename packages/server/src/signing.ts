@@ -3,16 +3,17 @@ import { openAsBlob } from 'node:fs'
 import { mkdir, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { and, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { v7 as newId } from 'uuid'
 import { Fault } from '@kakite/core/faults'
-import type { LineNews, LinePass, LineWanted, Reading, ReadingWanted } from '@kakite/core/signing/contract'
+import type { HearingWanted, LineNews, LinePass, LineWanted, Reading, ReadingWanted } from '@kakite/core/signing/contract'
 import { FILM_KEPT_BY_US_S, GONE_AFTER_S, LEAST_SECONDS, LONGEST_LINE_S, MOST_HINT, MOST_PIECES, PASS_LASTS_S, PIECE_BYTES, SECONDS_AHEAD } from '@kakite/core/signing/numbers'
 import type { Signer } from '@kakite/core/ways'
 import { db } from './db/index.ts'
 import { used } from './db/schema.ts'
 import { env } from './env.ts'
 import { amountOf, giveBack, goOn, signingLeft, take, uptoLastWord, type Asker } from './limits.ts'
-import { deleteFilm, giveFilm, hangUp, howIsReading, newSecret, readFilm } from './sign-speak.ts'
+import { askAboutFilm, deleteFilm, endJob, giveFilm, hangUp, hearSound, howIs, lookedAt, neverBegan, newSecret, readFilm } from './sign-speak.ts'
 import { known } from './people.ts'
 import { MOST_KNOWN, ofKinds } from './things.ts'
 
@@ -116,38 +117,53 @@ export async function dropOldFilms(now = Date.now()) {
 
 export const dropFilmsOf = (person: string) => rm(join(FILMS, person), { recursive: true, force: true })
 
-/* ---------- reading a film ---------- */
+/* ---------- reading a film, and hearing a sound ---------- */
 
 const mine = (id: string, person: string) => and(eq(used.id, id), eq(used.person, person))
+/** Whoever still wants it asks twice a second. */
+const NOBODY_ASKED_FOR = '40 seconds'
 /** Asked twice at the same moment, the second waits for the first. There's one web program, so this is enough. */
 const starting = new Map<string, Promise<void>>()
 
-export async function startReading(who: Somebody, wanted: ReadingWanted) {
+type Wanted = { id: string; film: string; pieces: number; type: string; seconds: number; /** Asks for it, and gives back its name there. */ asks: (file: string) => Promise<string> }
+async function started(who: Somebody, wanted: Wanted) {
   const now = starting.get(wanted.id) ?? start(who, wanted).finally(() => starting.delete(wanted.id))
   starting.set(wanted.id, now)
   await now
 }
+export const startReading = (who: Somebody, { careful, hint, ...wanted }: ReadingWanted) => started(who, { ...wanted, asks: async (file) => readFilm({ key: wanted.id, file, careful, hint: hint ?? (await namesOf(who.id)) }) })
+/** A voice message or a video of theirs. It takes from their signing, because Sign-Speak counts it like that. */
+export const startHearing = (who: Somebody, wanted: HearingWanted) => started(who, { ...wanted, asks: async (file) => hearSound({ key: wanted.id, file, hint: await namesOf(who.id) }) })
 
-async function start(who: Somebody, { id, film, pieces, type, seconds, careful, hint }: ReadingWanted) {
-  const [before] = await db().select({ theirs: used.theirs }).from(used).where(eq(used.id, id))
-  if (before?.theirs) return
-  // An earlier try broke off halfway.
-  if (before) await dropReading(who, id)
-  const whole = await wholeFilm(who.id, film, pieces, type)
-  await take(asker(who), 'signing', Math.ceil(seconds), { id })
+async function start(who: Somebody, { id, film, pieces, type, seconds, asks }: Wanted) {
   try {
-    const file = await giveFilm(whole, type, seconds, (named) => db().update(used).set({ film: named }).where(mine(id, who.id)))
-    const theirs = await readFilm({ key: id, file, careful, hint: hint ?? (await namesOf(who.id)) })
-    await db().update(used).set({ theirs }).where(mine(id, who.id))
-    // Sign-Speak has it now, so we don't need it any more.
-    await dropFilm(who.id, film)
-  } catch (error) {
-    await dropReading(who, id)
-    throw error
+    const [before] = await db().select({ person: used.person, theirs: used.theirs, film: used.film }).from(used).where(eq(used.id, id))
+    if (before && before.person !== who.id) throw new Fault('not-yours')
+    // It's going on already. Only our answer got lost on the way.
+    if (before?.theirs) return
+    let file = before?.film
+    if (!file) {
+      const whole = await wholeFilm(who.id, film, pieces, type)
+      // An earlier try broke off halfway.
+      if (before) await dropReading(who, id)
+      await take(asker(who), 'signing', Math.ceil(seconds), { id })
+      try { file = await giveFilm(whole, type, seconds, (named) => db().update(used).set({ film: named }).where(mine(id, who.id))) } catch (error) { await dropReading(who, id); throw error }
+    }
+    // From here on Sign-Speak may have begun, even when no answer comes. So it stays counted, and asked again with the same film under the same name it's the same one.
+    try {
+      if (before?.film) await lookedAt(await askAboutFilm(file), seconds)
+      await db().update(used).set({ theirs: await asks(file) }).where(mine(id, who.id))
+    } catch (error) {
+      if (neverBegan(error)) await dropReading(who, id)
+      throw error
+    }
+  } finally {
+    // It's sent again with every try.
+    await dropFilm(who.id, film).catch(() => {})
   }
 }
 
-/** The names they use, so the one who reads can look for them. */
+/** The names they use, so whoever reads or hears can look for them. */
 async function namesOf(person: string) {
   const names = (await ofKinds(person, ['word'], MOST_KNOWN)).map(({ words }) => words)
   let long = 0
@@ -157,18 +173,38 @@ async function namesOf(person: string) {
 /** Nothing was read, so nothing is counted, and it can be asked for again. */
 async function dropReading(who: Somebody, id: string) {
   await forgetFilmThere(id)
-  await db().delete(used).where(mine(id, who.id))
+  const gone = await db().delete(used).where(and(mine(id, who.id), isNull(used.film))).returning({ id: used.id })
+  // Sign-Speak still has the film. Its name is kept somewhere else, so that's asked for again, and this one can begin anew.
+  if (!gone.length) await db().update(used).set({ id: newId(), amount: 0, open: false }).where(mine(id, who.id))
+}
+
+/** They don't want it any more. It's ended there too, and what it did until then is counted by `settleReadings`. */
+export async function dropWanted(who: Somebody, id: string) {
+  await starting.get(id)?.catch(() => {})
+  await dropFilm(who.id, id)
+  const [row] = await db().select({ theirs: used.theirs }).from(used).where(and(mine(id, who.id), eq(used.open, true), eq(used.live, false)))
+  if (row?.theirs) await endJob(row.theirs)
 }
 
 export async function readingNow(who: Somebody, id: string): Promise<Reading> {
   const [row] = await db().select({ theirs: used.theirs, live: used.live }).from(used).where(mine(id, who.id))
   if (!row || row.live) throw new Fault('not-yours')
   if (!row.theirs) return { now: 'reading' }
-  const { seconds, ...reading } = { seconds: undefined, ...(await howIsReading(row.theirs)) }
-  if (reading.now === 'reading') return reading
-  await giveBack(id, who.id, reading.now === 'read' ? (seconds ?? 0) : 0)
+  const its = await settled(who.id, id, row.theirs)
+  return its.now === 'read' ? { now: 'read', words: its.words } : { now: its.now }
+}
+/** How far it is. When it's over, only what was really used stays counted. */
+async function settled(person: string, id: string, theirs: string) {
+  const its = await howIs(theirs)
+  if (its.now === 'reading') return its
+  await giveBack(id, person, its.seconds)
   await forgetFilmThere(id)
-  return reading.now === 'read' ? { now: 'read', words: reading.words } : { now: 'unreadable' }
+  return its
+}
+/** Films nobody came back for: they closed the page, or don't want it any more. */
+export async function settleReadings() {
+  const lost = await db().select({ id: used.id, person: used.person, theirs: used.theirs }).from(used).where(and(eq(used.service, 'sign-speak'), eq(used.open, true), eq(used.live, false), isNotNull(used.theirs), lt(used.seenAt, sql`now() - ${NOBODY_ASKED_FOR}::interval`)))
+  for (const { id, person, theirs } of lost) if (person && theirs) await settled(person, id, theirs).catch(() => {})
 }
 
 /** Asks Sign-Speak to delete its copy. When it doesn't answer, the name stays here, and it's asked again later. */

@@ -7,6 +7,7 @@ import { useFindsLost } from './data/kept-talks.ts'
 import { useKeepUpToDate } from './data/live.ts'
 import { useKeepPhone } from './data/phone.ts'
 import { lesson } from './data/phrases.ts'
+import { stopPlayed, usePlayed } from './data/played.ts'
 import { Data } from './data/provider.tsx'
 import { AtTheDoor } from './frame/at-the-door.tsx'
 import { BigWords } from './frame/big.tsx'
@@ -17,6 +18,7 @@ import { NeedsYou } from './frame/needs-you.tsx'
 import { NoteAround } from './frame/note.tsx'
 import { Places } from './frame/places.tsx'
 import { ShapeAround } from './frame/shape.tsx'
+import { SmallWindow } from './frame/small-window.tsx'
 import { Rings } from './frame/timers.tsx'
 import { MovingContext, useWhere } from './frame/where.tsx'
 import { Apps } from './places/apps.tsx'
@@ -51,7 +53,7 @@ export function Kakite({ path, go }: { path: string; go: (path: string) => void 
 }
 
 function Here() {
-  const { place, inside: [what] } = useWhere(), isInFront = place === 'talk' && what !== 'link' && what !== 'phrases'
+  const { place, inside: [what] } = useWhere(), isPlays = place === 'talk' && what === 'plays', isInFront = place === 'talk' && what !== 'link' && what !== 'phrases' && !isPlays
   const { Page, title } = PLACES[place]
   useKeepUpToDate()
   useDoesHere()
@@ -60,11 +62,15 @@ function Here() {
   useFindsLost()
   // Somebody was being shown a sign. In another place nobody is in front of you any more, and over a link their hands would speak.
   useEffect(() => { if (!isInFront) lesson.set(undefined) }, [isInFront])
+  // What nobody can see being signed is over. A tab has its small window, and goes on beside anything.
+  const { its, comes, small } = usePlayed(), isUnseen = !isPlays && Boolean(comes ?? its) && !(its?.from === 'tab' && small)
+  useEffect(() => { if (isUnseen) stopPlayed() }, [isUnseen])
   return (
     <div className="kakite">
       <Places />
       <main key={place} tabIndex={-1}><Page /></main>
       <Rings />
+      <SmallWindow />
       <AtTheDoor />
       <WordsWait />
       <Hears />

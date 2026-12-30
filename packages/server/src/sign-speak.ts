@@ -1,6 +1,6 @@
 // Every call our server makes to Sign-Speak. What was signed, a hint or a secret is never written down anywhere.
 import { Fault, type FaultCode } from '@kakite/core/faults'
-import { LinePass } from '@kakite/core/signing/contract'
+import { LinePass, type SoundType } from '@kakite/core/signing/contract'
 import { FILM_SLACK_S, PASS_LASTS_S, PICTURE } from '@kakite/core/signing/numbers'
 import type { Signer, Voice } from '@kakite/core/ways'
 import { z } from 'zod'
@@ -20,6 +20,8 @@ const SIGNS_FILMS = 'slg.3.md'
 
 /** The quick one reads live, and films too. The careful one reads again, so that "both say so" means something. */
 const QUICK = 'iris.5.glance', DRAFT = 'iris.5.glimpse', CAREFUL = 'iris.5.gaze'
+/** It writes down what's said aloud, English only. It takes from the same hours as reading signs, second for second: tried on 30 December 2026. */
+const HEARS = 'asr.1'
 
 const CODES: Record<string, FaultCode> = { insufficient_credits: 'hours-used', account_suspended: 'hours-used', quota_exceeded: 'hours-used', too_many_waiting: 'places-taken', unsupported_media: 'film-unreadable' }
 const UNREADABLE = [400, 413, 422]
@@ -37,8 +39,11 @@ async function call(path: string, { within = ANSWERS_WITHIN_MS, ...init }: Call 
   throw new Fault(CODES[code] ?? (UNREADABLE.includes(answer.status) ? 'film-unreadable' : 'sign-speak-down'), said(`${answer.status} ${code}`))
 }
 
+const codeOf = (error: unknown) => (error instanceof Fault ? String((error.cause as { code?: unknown } | undefined)?.code) : '')
 /** It answered, and wouldn't. So nothing was used. When nobody answered, nobody knows. */
-export const saidNo = (error: unknown) => error instanceof Fault && /^\d/.test(String((error.cause as { code?: unknown } | undefined)?.code))
+export const saidNo = (error: unknown) => /^\d/.test(codeOf(error))
+/** It looked at what was asked, and said no to it. When it was broken itself, it may have begun all the same. */
+export const neverBegan = (error: unknown) => codeOf(error).startsWith('4')
 
 async function ask<T extends z.ZodType>(shape: T, path: string, init?: Call): Promise<z.infer<T>> {
   const found = shape.safeParse(await (await call(path, init)).json().catch(() => undefined))
@@ -68,17 +73,26 @@ export const hangUp = (id: string) => call(`/realtime/calls/${encodeURIComponent
 
 const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
-/** Hands a film over, and waits until Sign-Speak has looked at it. It measures the length itself, so nobody can say a long film is a short one. */
+const NAMES: Record<SoundType, string> = { 'audio/ogg': 'voice.ogg', 'audio/mpeg': 'voice.mp3', 'audio/mp4': 'voice.m4a', 'audio/wav': 'voice.wav' }
+const nameOf = (type: string) => NAMES[type as SoundType] ?? (type === 'video/webm' ? 'film.webm' : 'film.mp4')
+
+/** Hands a film or a sound over, and waits until Sign-Speak has looked at it. It measures the length itself, so nobody can say a long film is a short one. */
 export async function giveFilm(film: Blob, type: string, seconds: number, named: (id: string) => Promise<unknown>) {
   const form = new FormData()
   // Sign-Speak wants the purpose first.
   form.append('purpose', 'input')
-  form.append('file', film, type === 'video/webm' ? 'film.webm' : 'film.mp4')
-  let file = await ask(File, '/files', { method: 'POST', body: form, within: FILM_SENT_WITHIN_MS })
+  form.append('file', film, nameOf(type))
+  const file = await ask(File, '/files', { method: 'POST', body: form, within: FILM_SENT_WITHIN_MS })
   await named(file.id)
+  return lookedAt(file, seconds)
+}
+export const askAboutFilm = (id: string) => ask(File, `/files/${encodeURIComponent(id)}`)
+/** Until it's ready to be used. */
+export async function lookedAt(its: z.infer<typeof File>, seconds: number) {
+  let file = its
   for (const until = Date.now() + CHECKED_WITHIN_MS; file.status === 'processing' && Date.now() < until;) {
     await pause(LOOK_AGAIN_MS)
-    file = await ask(File, `/files/${encodeURIComponent(file.id)}`)
+    file = await askAboutFilm(file.id)
   }
   if (file.status === 'processing') throw new Fault('sign-speak-down', said('still checking the film'))
   if (file.status === 'rejected') throw new Fault('film-unreadable', said('film rejected'))
@@ -86,19 +100,23 @@ export async function giveFilm(film: Blob, type: string, seconds: number, named:
   return file.id
 }
 
-export const deleteFilm = (id: string) => call(`/files/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(() => true, () => false)
+export const deleteFilm = (id: string) => call(`/files/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(() => true, (error: unknown) => codeOf(error).startsWith('404'))
 
-/** The same `key` is the same reading, however often it's asked for. */
-export const readFilm = async ({ key, file, careful, hint }: { key: string; file: string; careful: boolean; hint?: string | undefined }) => {
-  const asked = json({ model: careful ? CAREFUL : QUICK, input: { file_id: file }, ...(hint && { hint }) })
-  return (await ask(Job, '/sign/translations', { ...asked, headers: { ...asked.headers, 'idempotency-key': key } })).id
-}
+/** Asks for a job, and gives back where to look how far it is. The same `key` is the same job, however often it's asked for. */
+const begins = async (path: string, key: string, body: object) => { const asked = json(body); return `${path}/${encodeURIComponent((await ask(Job, path, { ...asked, headers: { ...asked.headers, 'idempotency-key': key } })).id)}` }
+type Asked = { key: string; file: string; hint?: string | undefined }
+export const readFilm = ({ key, file, careful, hint }: Asked & { careful: boolean }) => begins('/sign/translations', key, { model: careful ? CAREFUL : QUICK, input: { file_id: file }, ...(hint && { hint }) })
+/** What's said in it. */
+export const hearSound = ({ key, file, hint }: Asked) => begins('/audio/transcriptions', key, { model: HEARS, input: { file_id: file }, language: 'en', ...(hint && { hint }) })
 
-export async function howIsReading(id: string) {
-  const { status, text, usage } = await ask(Job, `/sign/translations/${encodeURIComponent(id)}`)
-  if (status === 'completed') return { now: 'read' as const, words: text?.trim() ?? '', seconds: usage?.input_seconds }
-  return { now: status === 'failed' || status === 'canceled' ? ('unreadable' as const) : ('reading' as const) }
+/** `seconds`: what it really used. */
+export const howIs = async (where: string) => {
+  const { status, text, usage } = await ask(Job, where), seconds = usage?.input_seconds ?? 0
+  if (status === 'completed') return { now: 'read' as const, words: text?.trim() ?? '', seconds }
+  return { now: status === 'failed' || status === 'canceled' ? ('unreadable' as const) : ('reading' as const), seconds }
 }
+/** Nobody wants it any more. What it did until now stays used. */
+export const endJob = (where: string) => call(`${where}/cancel`, { method: 'POST' }).then(() => {}, () => {})
 
 /** Signs this on a film, cut out. What comes back is its own big kind of film, 20 MB for 3 seconds. There it's deleted at once. */
 export async function signFilm(words: string, signer: Signer, within: number) {

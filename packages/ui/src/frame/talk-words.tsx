@@ -47,13 +47,14 @@ export function Unsure({ words, unsure }: { words: string; unsure: readonly { wo
 }
 type Shows<T> = { line: T; talk: Talking; isLast: boolean; canPress: boolean }
 const Their = memo(function Their({ line, isUnkept, talk, isLast, canPress, language, people, who, ask, showsHow, goesOn }: Shows<Theirs> & Pick<TalkNow, 'language' | 'people' | 'who'> & { ask: AskWho; /** Then it can't be taken along from here either. */ isUnkept: boolean; showsHow: boolean; goesOn: boolean }) {
-  const { id, words, isDraft, unsure, english, why, lost } = line
+  const { id, words, isDraft, unsure, english, why, lost, isPutRight } = line
   return (
     <li className="theirs" data-last={isLast ? '' : undefined} data-draft={isDraft ? '' : undefined} data-on={goesOn ? '' : undefined} data-unkept={isUnkept ? '' : undefined}>
       {!goesOn && <SaidBy talk={talk} now={{ people, who }} line={line} ask={talk.canFix(id) ? ask : undefined} showsHow={showsHow} />}
       <p dir="auto" lang={language}><span className="sr">They: </span><Unsure words={words} unsure={unsure} /></p>
       {english && <p className="english">{english}</p>}
       {(why ?? lost) && <small>{why ? `${why.says} So this one isn’t signed.` : `${LOST[lost!]} Ask them.`}</small>}
+      {isPutRight && <small>I heard it wrong at first. This is right.</small>}
       {canPress && !isDraft && !why && <button type="button" aria-label="Sign it to me again" title="Sign it to me again" onClick={() => talk.signAgain(id)}><Hand size={20} aria-hidden /></button>}
     </li>
   )

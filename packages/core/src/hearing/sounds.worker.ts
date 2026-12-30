@@ -16,6 +16,15 @@ const ears = new Map<string, One>(), newOne = (): One => ({ last: new Float32Arr
 let ort: typeof Ort | undefined, model: Ort.InferenceSession | undefined, everyMs = 0, isAll = false
 /** The model does one thing after the other. */
 let turn: Promise<unknown> = Promise.resolve()
+/** What came while the model was still on its way: a short message is over by then. */
+type Piece = { sound: Float32Array; end: number; of: string }
+let waits: Piece[] | undefined = []
+const WAITS_MS = 10_000
+async function catchUp() {
+  // One after the other, or a look would be left out while the one before it is still going on.
+  for (let one = waits?.shift(); one; one = waits?.shift()) { hear(one); await turn }
+  waits = undefined
+}
 
 async function start({ files, ...how }: Extract<SoundOrder, { files: string }>) {
   const address = `${files}${VOICE_FILES}`;
@@ -30,7 +39,7 @@ async function start({ files, ...how }: Extract<SoundOrder, { files: string }>) 
 
 /** How loud, in decibels under full. */
 const loudness = (sound: Float32Array) => { let power = 0; for (const one of sound) power += one * one; return 10 * Math.log10(power / Math.max(1, sound.length) + 1e-12) }
-function hear(sound: Float32Array, end: number, of: string) {
+function hear({ sound, end, of }: Piece) {
   const its = sound.length > SOUND_SAMPLES ? sound.subarray(-SOUND_SAMPLES) : sound, ear = ears.get(of) ?? newOne()
   ears.set(of, ear)
   ear.last.copyWithin(0, its.length)
@@ -52,7 +61,9 @@ async function lookAt(now: Float32Array, end: number, of: string) {
 }
 
 addEventListener('message', ({ data }: MessageEvent<SoundOrder>) => {
-  if ('files' in data) return void start(data).then(() => say({ now: 'ready' }), (error: unknown) => say({ now: 'broken', why: String(error) }))
+  if ('files' in data) return void start(data).then(async () => { say({ now: 'ready' }); await catchUp() }, (error: unknown) => say({ now: 'broken', why: String(error) }))
   if ('over' in data) return void ears.delete(data.over)
-  hear(data.sound, data.end, data.of ?? '')
+  const piece = { sound: data.sound, end: data.end, of: data.of ?? '' }
+  if (!waits) return hear(piece)
+  waits = [...waits.filter(({ end }) => piece.end - end < WAITS_MS), piece]
 })

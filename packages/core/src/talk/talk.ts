@@ -36,6 +36,8 @@ export type Theirs = {
   why?: Fault
   /** What may have got lost on the way to English. */
   lost?: Lost
+  /** It was written down wrong at first, and signed like that. This is what they said. */
+  isPutRight?: boolean
   /** Whoever said it. `someone`: that can't be told. Nothing: not yet, or there's only one of them. */
   voice?: number | 'someone' | undefined
   /** From before they went to another page and came back. Then nobody knows their voice any more. */
@@ -190,7 +192,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     try {
       ear = opensEar({
         track: mic.track, language,
-        sound: (is) => { if (is) { void getPlace(server, ways().signer); if (!saying) lively() } isTheirVoice = is && (!saying || Boolean(call)); tell({}) },
+        sound: (is) => { if (is) { /* Whoever only reads leaves it for somebody else. */ if (!isOnlyRead) void getPlace(server, ways().signer); if (!saying) lively() } isTheirVoice = is && (!saying || Boolean(call)); tell({}) },
         hears: (heard) => {
           const it = { ...heard, id: name + heard.id }
           lively()
@@ -217,7 +219,8 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     people.begins(id)
     add({ by: 'them', id, at: Date.now(), words, isDraft: true, unsure: [], ...(language && { language }), ...(link?.forgets(id) && { goes: true }), ...people.of?.(id) })
   }
-  function sentence({ id, words, unsure, at }: Sentence, language?: string) {
+  function sentence({ id, words, unsure, at, again }: Sentence, language?: string) {
+    if (again) return putRight(id, words, again === 'meaning', language)
     const isIn = isEnglish(language)
     if (!link) isTheirVoice = false
     people.said(id, at)
@@ -232,6 +235,18 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
       void into(words, language ?? now.language, ENGLISH).then(({ words: english, lost }) => { change<Theirs>(id, { english, ...(lost && { lost }) }); sign(id, english) }, (error) => change<Theirs>(id, { why: asFault(error) }))
     }
     if (typeof isMine !== 'boolean') void isMine.then((is) => { if (!is && !isOver()) goOn() }); else if (!isMine) goOn()
+  }
+
+  /** It turned out to be something else. A "not" or a number that was wrong is signed once more, the way an interpreter does it: first that it's a correction, and then all of it. */
+  function putRight(id: string, words: string, isMeant: boolean, language?: string) {
+    const its = now.lines.find((one): one is Theirs => one.by === 'them' && one.id === id), waits = learns?.waits.some((one) => one.id === id)
+    if (!its) return
+    change<Theirs>(id, { words, unsure: [], ...(isMeant && { isPutRight: true }) })
+    // Nobody saw it signed: it's your own voice, or they only read. Or nobody has seen it yet, and then it's only put right.
+    if (!waits && (!isMeant || !its.signed)) return
+    const goOn = (english: string) => sign(id, waits ? english : `${TALK.correction} ${english}`)
+    if (isEnglish(language)) return goOn(words)
+    void into(words, language ?? now.language, ENGLISH).then(({ words: english, lost }) => { change<Theirs>(id, { english, ...(lost && { lost }) }); goOn(english) }, (error) => change<Theirs>(id, { why: asFault(error) }))
   }
 
   /* ---------- it's signed ---------- */
@@ -530,7 +545,22 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
     /** One of theirs, signed once more. */
     signAgain(id: string) { const line = now.lines.find((one) => one.id === id); if (line?.by === 'them') sign(id, line.english ?? line.words) },
     /** All they said, from the beginning. It was signed before, so it's still here. */
-    allAgain() { for (const one of now.lines) if (one.by === 'them' && !one.isDraft) sign(one.id, one.english ?? one.words) },
+    allAgain() {
+      const from = now.signer?.parts.length
+      for (const one of now.lines) if (one.by === 'them' && !one.isDraft) sign(one.id, one.english ?? one.words)
+      // Whoever is still in the middle of it begins at the beginning.
+      if (from !== undefined) now.signer?.skipTo(from)
+    },
+    /** They went to another place in it. What was said after that place comes once more, and nobody wants to see the rest of what's being signed. */
+    rewinds(ids: readonly string[]) {
+      if (isOver()) return
+      const gone = new Set(ids)
+      endDraft()
+      now.signer?.stop()
+      tell({ behind: 0, missed: undefined, lines: now.lines.filter((one) => !gone.has(one.id)) })
+      // Half a sentence from before mustn't go on in the middle of another one.
+      if (mic) openEar()
+    },
     /** Somebody here wants to sign something themselves. What comes back ends it. */
     teaches() {
       const mine = learns ?? beginsLesson()
@@ -593,6 +623,7 @@ export function newTalk({ server, ways, sound, into, short, isHere = false, lang
       if (is === isOnlyRead || isOver()) return
       isOnlyRead = is
       const { signer } = now
+      if (is) leavePlace()
       if (!is || !signer) return
       signer.close(0)
       signed.clear()

@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom'
 import { useLeft } from '../data/me.ts'
 import { Reply } from '../parts/reply.tsx'
 import { lesson } from '../data/phrases.ts'
+import { holdPlayed, usePlayed } from '../data/played.ts'
 import { isUsedUp, setCamera, useCamera, useLeft as useLeftToday } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { useUnfinished } from '../data/unfinished.ts'
@@ -17,6 +18,7 @@ import { AboutWords, useAbout } from './about.tsx'
 import { Beside } from './beside.tsx'
 import { Names } from './answers.tsx'
 import { useKeep, WHAT_TO_SAY } from './keep.tsx'
+import { useSigner } from './in-the-way.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
 import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor } from './shape-context.ts'
@@ -65,6 +67,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => { if (signing) begins() }, [signing])
   // Nobody signs to them while they tell me something, and the other person sees that it takes a moment.
   useEffect(() => { if (!talk || !signing) return; talk.hands('up'); return () => talk.hands('down') }, [talk, signing])
+  // The same for a video that's signed to them, and there also while Kakite itself signs: one signer at a time.
+  const played = usePlayed().its?.talk, signsBack = useSigner(signs.shown?.signer)?.phase, isWithMe = Boolean(signing) || signsBack === 'coming' || signsBack === 'signing'
+  useEffect(() => { if (!played || !isWithMe) return; holdPlayed(true); return () => holdPlayed(false) }, [played, isWithMe])
   /** There's something in front of them that could be a message. One or two words aren't. */
   const canAnswer = !signing && !answer && Boolean(given ?? (selected && selected.words.split(/\s+/).length > ONLY_A_NAME))
   // Nothing takes Kakite away in the middle of this, and a newer one waits.

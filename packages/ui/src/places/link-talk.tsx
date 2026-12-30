@@ -6,13 +6,14 @@ import { HERE_MARK } from '@kakite/core/link/says'
 import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Link2, MessageSquareText, MonitorSmartphone, Send, Users, Volume2, WifiOff } from 'lucide-react'
+import { ChevronRight, Clock, DoorOpen, EarOff, Ellipsis, EraserIcon, Link2, MessageSquareText, MonitorSmartphone, Send, SquarePlay, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { VOICES } from '../data/answering.ts'
 import { giveOut } from '../data/give-out.ts'
 import { useAfters } from '../data/kept-talks.ts'
 import { anotherLink, endsLink, insideOf, openLinkTalk, useKnocks, useLinkNow, useLinkTalk, type LinkTalk as Talking } from '../data/link-talk.ts'
 import { setWays, useMe, useWays } from '../data/me.ts'
+import { stopPlayed } from '../data/played.ts'
 import { useInFront } from '../data/shared.ts'
 import { Door } from '../frame/at-the-door.tsx'
 import { inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
@@ -32,11 +33,12 @@ import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { Pick } from './languages.tsx'
 
 /** The ways to talk. */
-export const Ways = ({ now }: { now: 'here' | 'link' | 'phrases' }) => (
+export const Ways = ({ now }: { now: 'here' | 'link' | 'phrases' | 'plays' }) => (
   <nav className="choice talk-ways" aria-label="How you talk">
     <Go to={['talk']} aria-current={now === 'here' ? 'page' : undefined}><Users size={19} aria-hidden />Here</Go>
     <Go to={['talk', 'link']} aria-current={now === 'link' ? 'page' : undefined}><Link2 size={19} aria-hidden />With a link</Go>
     <Go to={['talk', 'phrases']} aria-current={now === 'phrases' ? 'page' : undefined}><MessageSquareText size={19} aria-hidden />Phrases</Go>
+    <Go to={['talk', 'plays']} aria-current={now === 'plays' ? 'page' : undefined}><SquarePlay size={19} aria-hidden />Videos</Go>
   </nav>
 )
 
@@ -57,7 +59,8 @@ function Its({ its }: { its: Talking }) {
   // They see that you're looking at something else.
   useEffect(() => { link.away(!isInFront); return () => link.away(true) }, [link, isInFront])
   const inside = insideOf(room.guests), isOver = now.phase === 'over', isGoing = !isOver && (inside.length > 0 || now.lines.length > 0), { talks } = useShape()
-  useEffect(() => { if (!isGoing) return; talks(talk); return () => talks(undefined) }, [talks, talk, isGoing])
+  // Somebody they talk with goes before a video.
+  useEffect(() => { if (!isGoing) return; stopPlayed(); talks(talk); return () => talks(undefined) }, [talks, talk, isGoing])
   return (
     <section className="talk" data-over={isOver ? '' : undefined} data-empty={isGoing ? undefined : ''}>
       <PageHead place="talk" name="Talk"><Ways now="link" /></PageHead>

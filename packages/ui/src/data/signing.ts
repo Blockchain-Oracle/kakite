@@ -1,7 +1,8 @@
 // What signing needs from our server, and what this device remembers about it.
 import { Fault } from '@kakite/core/faults'
-import type { Left, LineNews, LinePass, LineWanted, Reading, ReadingWanted, ToSignBack } from '@kakite/core/signing/contract'
+import type { HearingWanted, Left, LineNews, LinePass, LineWanted, Reading, ReadingWanted, ToSignBack } from '@kakite/core/signing/contract'
 import { cutOut, type Clip } from '@kakite/core/signing/film'
+import type { OnlySound } from '@kakite/core/hearing/sound-file'
 import { FILM_READ_WITHIN_MS, FILM_SIGNED_WITHIN_MS, LEADS_BEFORE_ASKING, LEAST_SECONDS, LOOK_AT_READING_EVERY_MS, PIECE_BYTES, PIECE_TRIES } from '@kakite/core/signing/numbers'
 import type { SignServer } from '@kakite/core/signing/signer'
 import { isSlow, sentAt } from '@kakite/core/signing/speed'
@@ -35,10 +36,8 @@ export async function myself(client: QueryClient) {
   return person.id
 }
 
-/** Has a film read, and waits for its words. Asked again under the same name, it goes on with the same reading. */
-export async function readFilm(client: QueryClient, clip: Clip, { careful }: { careful: boolean }) {
-  const as = await myself(client), { id, film, seconds } = await cutOut(clip)
-  const until = Date.now() + FILM_READ_WITHIN_MS
+/** A film or a sound, in pieces. What comes back: how many. */
+async function sendUp(as: string, id: string, film: Blob, gone?: AbortSignal) {
   const pieces = Array.from({ length: Math.ceil(film.size / PIECE_BYTES) }, (_, i) => i)
   const send = async (): Promise<void> => {
     const piece = pieces.shift()
@@ -46,24 +45,48 @@ export async function readFilm(client: QueryClient, clip: Clip, { careful }: { c
     const file = film.slice(piece * PIECE_BYTES, (piece + 1) * PIECE_BYTES)
     await several(PIECE_TRIES, async () => {
       const began = performance.now()
-      await ask(`${ADDRESS}/films/${id}/${piece}`, { method: 'PUT', as, file, within: PIECE_WITHIN_MS })
+      await ask(`${ADDRESS}/films/${id}/${piece}`, { method: 'PUT', as, file, within: PIECE_WITHIN_MS, ...(gone && { gone }) })
       // Only the first goes alone, so only that one says how fast the internet is.
       if (piece === 0) sentAt(file.size, performance.now() - began)
     })
   }
-  const wanted: ReadingWanted = { id, film: id, pieces: pieces.length, type: film.type === 'video/webm' ? 'video/webm' : 'video/mp4', seconds, careful }
+  const all = pieces.length
   await send()
   const sendRest = async (): Promise<void> => { while (pieces.length) await send() }
   // On slow internet, several at once only make all of them late.
   await Promise.all(Array.from({ length: isSlow() ? 1 : AT_ONCE }, sendRest))
-  await ask(`${ADDRESS}/readings`, { method: 'POST', as, body: wanted, within: START_READING_WITHIN_MS })
+  return all
+}
+/** Until its words are there. */
+async function wordsOf(as: string, what: 'readings' | 'hearings', wanted: ReadingWanted | HearingWanted, until: number, gone?: AbortSignal) {
+  await ask(`${ADDRESS}/${what}`, { method: 'POST', as, body: wanted, within: START_READING_WITHIN_MS })
   while (Date.now() < until) {
     await pause(LOOK_AT_READING_EVERY_MS)
-    const reading = await several(PIECE_TRIES, () => ask<Reading>(`${ADDRESS}/readings/${id}`))
+    gone?.throwIfAborted()
+    const reading = await several(PIECE_TRIES, () => ask<Reading>(`${ADDRESS}/${what}/${wanted.id}`))
     if (reading.now === 'read') return reading.words
     if (reading.now === 'unreadable') throw new Fault('film-unreadable')
   }
   throw new Fault('sign-speak-down')
+}
+
+/** Has a film read, and waits for its words. Asked again under the same name, it goes on with the same reading. */
+export async function readFilm(client: QueryClient, clip: Clip, { careful }: { careful: boolean }) {
+  const as = await myself(client), { id, film, seconds } = await cutOut(clip), until = Date.now() + FILM_READ_WITHIN_MS
+  return wordsOf(as, 'readings', { id, film: id, pieces: await sendUp(as, id, film), type: film.type === 'video/webm' ? 'video/webm' : 'video/mp4', seconds, careful }, until)
+}
+/** What's said in a voice message or a video, on a device that can't hear it by itself. Nothing: they don't want it any more. `id` is its name: asked for again with the same one, it's paid for once. */
+export async function hearFile(client: QueryClient, id: string, { seconds, cut }: OnlySound, gone: AbortSignal) {
+  needsInternet()
+  const as = await myself(client), { sound, type } = await cut(), until = Date.now() + FILM_READ_WITHIN_MS
+  try {
+    if (gone.aborted) return undefined
+    const pieces = await sendUp(as, id, sound, gone)
+    return gone.aborted ? undefined : await wordsOf(as, 'hearings', { id, film: id, pieces, type, seconds }, until, gone)
+  } catch (error) { if (gone.aborted) return undefined; throw error } finally {
+    // What was sent up is thrown away, and what was begun is ended.
+    if (gone.aborted) void ask(`${ADDRESS}/films/${id}`, { method: 'DELETE', as, last: true }).catch(() => {})
+  }
 }
 
 export const lineServer = (client: QueryClient): SignServer => ({

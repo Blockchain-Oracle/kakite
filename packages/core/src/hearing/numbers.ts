@@ -181,6 +181,12 @@ export const PLAYS = {
   /** The last two looks together, and somebody talks. A song with instruments never got over 0.1. */
   talks: 0.6,
   looks: 2,
+  /** "Don’t." is over before there's a second look. This sure once, and quiet right behind it: no song did that. */
+  oneWord: 0.93,
+  quietAgain: 0.1,
+  /** A song without instruments sounds like talk. But now and then the ear for singing hears a little of it, and in nine minutes of real talk it never did, not once. After that it's a song for this long. */
+  sings: 0.02,
+  sungMs: 8_000,
   /** Once somebody talks, it goes on with less than that, and through a pause this long. */
   goesOn: 0.3,
   restsMs: 6_000,
@@ -200,8 +206,14 @@ export const PLAYS = {
   /** Before their first yes: something that goes on this long isn't only a "ding". */
   offersAfterMs: 6_000,
   /** So many apps are listened to at once, the newest first. Nobody follows more than that. */
-  mostApps: 4,
-  /** What was there before it was sure that somebody talks, and a little of the breath before that. */
-  backS: 1.5,
+  mostApps: 6,
+  /** It takes a second and a half until it's sure that somebody talks. So this much from before is written down too, and the first word is in it. */
+  backS: 2.5,
   mostBackS: 6,
+  /** Words that nobody seems to say, in a tab or a file: the words of a song. They wait this long for somebody to talk after all. Longer, and a song's last line comes with whoever talks after it. */
+  heldMs: 4_000,
+  /** They picked this one themselves, so they hear why nothing comes. */
+  saysSoAfterMs: 5_000,
+  /** A file the device can't hear by itself goes to Sign-Speak, and that takes from the hour of signing a day. */
+  longestSentS: 300,
 } as const

@@ -37,6 +37,8 @@ export const TALK = {
   /** "What did I miss?" is about this long, and the last words are this many sentences. */
   missedMs: 10 * 60_000,
   lastWords: 6,
+  /** Said before a sentence that was signed wrong, because it was heard wrong at first. Every interpreter does that. */
+  correction: 'Correction.',
   /** What waited longer than this for somebody to hear it may not fit any more. So it isn't just said. */
   stillFitsMs: 20_000,
 } as const
