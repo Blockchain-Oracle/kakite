@@ -239,6 +239,17 @@ class Working {
     const says = is === 'money' || is === 'lock' ? 'ask' : at.may[is === 'mine' && way === 'card' ? 'others' : is]
     return isStrange && says === 'always' ? 'ask' : says
   }
+  // Classification can take a while. A different device might have changed
+  // this connection or the shared defaults before the app is called.
+  private async runCurrent(plan: Plan, name: string, args: Record<string, unknown>, approved: boolean): Promise<Ran> {
+    const current = await oneOf(this.row.owner, plan.at.id)
+    const changed: Ran = { worked: false, why: 'The connection or its permissions changed. Ask again under Apps.', certain: true }
+    if (!current?.works || current.n !== plan.at.n) return changed
+    const permission = this.allows({ ...plan, at: current }, 'go')
+    if (permission === 'never' || (permission === 'ask' && !approved)) return changed
+    return runIn(this.row.owner, current, name, args)
+  }
+
   /** It just looks, and nobody has to be asked. */
   private async onlyLooks(call: Call) {
     if (call.type === 'tool_search_call' || LOOKS.includes(call.name)) return true
@@ -355,7 +366,7 @@ class Working {
     await this.step(call.call_id, { says: name, stands: 'doing', looks: true, ...shownApp(at) })
     // Even looking can carry something out, in an address that was made up.
     if (may(kind, args, this.around()) !== 'go') return { item: answer(call, NOBODY_GAVE_IT) }
-    const ran = await runIn(this.row.owner, at, call.name, realIn(args, this.codes)), { data, kept } = ran.worked ? await this.cameWith(call, ran.data, at) : { kept: [] }
+    const ran = await this.runCurrent(plan, call.name, realIn(args, this.codes), false), { data, kept } = ran.worked ? await this.cameWith(call, ran.data, at) : { kept: [] }
     await this.step(call.call_id, { says: name, stands: ran.worked ? 'done' : 'no', source: name, ...filesOn(kept) }, undefined, { also: (turn) => keepFiles(turn, this.row.owner, kept) })
     return { item: answer(call, ran.worked ? forBrain(data, this.codes) : ran.broken ? signedOut(at) : { did_not_work: ran.why }), isPrivate: true }
   }
@@ -435,7 +446,7 @@ class Working {
       if (theySay === 'no') return true
     }
     await this.step(call.call_id, { ...shown, stands: 'doing', ...(kind.is === 'reads' && { looks: true, source: says }) })
-    const ran = await runIn(this.row.owner, at, call.name, this.real(args)).catch((error): Ran => ({ worked: false, why: asFault(error).says, certain: false }))
+    const ran = await this.runCurrent(plan, call.name, this.real(args), allows === 'ask' || taken.length > 0).catch((error): Ran => ({ worked: false, why: asFault(error).says, certain: false }))
     // Nothing was begun there, so there's nothing to show either.
     if (!ran.worked && ran.broken) { await this.save((now) => ({ steps: now.steps.filter(({ id }) => id !== call.call_id), ...this.hear(answer(call, signedOut(at)))(now) }), { anyway: true }); return true }
     const link = ran.worked ? linkIn(ran.data) : undefined, { data, kept } = ran.worked ? await this.cameWith(call, ran.data, at) : { kept: [] }
