@@ -200,7 +200,7 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
     queueMicrotask(() => { if (current) turn.begin() })
     return () => { current = false; leave(); void lookAtLeft(client) }
   }, [client, turn])
-  return { turn, pending, finished, given: () => { given.current = true } }
+  return { turn, pending, finished, stillHere, given: () => { given.current = true } }
 }
 
 /** They went somewhere else before their words came. The words then wait on Home, and are never put into something else. */
@@ -225,12 +225,12 @@ const signedOf = (client: QueryClient, turn: Pick<Turn, 'films'>): Signed => {
 
 function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sign', got, close, type, again, stays = false, isQuiet = false, isAnswered = false, began }: Props & { again: () => void }) {
   const client = useQueryClient()
-  const { turn, given, pending, finished } = useTurn(stays, isAnswered, desk)
+  const { turn, given, pending, finished, stillHere } = useTurn(stays, isAnswered, desk)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const { phase } = now
 
   const give = (words: string) => { signedWith(turn.leads); got(words, signedOf(client, turn)) }
-  const read = useEffectEvent((words: string) => { given(); give(words) })
+  const read = useEffectEvent((words: string) => { if (stillHere()) { given(); give(words) } })
   // An unplug or exhausted allowance can finish a session mid-sign.
   // Only the hands-up callback has a valid destination. On shutdown the
   // ordinary unmount path recovers these words or the film on Home.
@@ -298,7 +298,7 @@ function Watching({ desk, appIdeas, preview, resizable, says = 'Watching you sig
   if (phase === 'failed') return <NoCamera now={now} again={again} type={type} close={close} />
   if (phase === 'nothing') return <Nothing again={again} type={type} close={close} />
   if (phase === 'stopped') return <Stopped now={now} goOn={turn.begin} />
-  if (phase === 'film') return <FromFilm turn={turn} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
+  if (phase === 'film') return <FromFilm turn={turn} stillHere={stillHere} busy={now.busy} given={given} got={give} close={close} type={type} again={again} />
   const reading = phase === 'reading' || phase === 'read', isWaiting = stays && !hasBegun && (!now.help || now.help === 'no-hands')
   const suggest = idleInApps && !now.weak && !now.instead
   const controls = <>
@@ -440,7 +440,7 @@ export function NoCamera({ now: { fault }, again, type, close }: { now: TurnNow;
 const NOT_KEPT: KeptFilm = { id: 'none', at: '', why: 'film-unreadable', stuck: true }
 
 /** The line didn't bring all of it. It's on this device by now, and it's read from there. You can wait, or go on with something else. */
-function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; busy: boolean; given: () => void; got: (words: string) => void; close: () => void; type: () => void; again: () => void }) {
+function FromFilm({ turn, stillHere, busy, given, got, close, type, again }: { turn: Turn; stillHere: () => boolean; busy: boolean; given: () => void; got: (words: string) => void; close: () => void; type: () => void; again: () => void }) {
   const client = useQueryClient()
   const [id, setId] = useState<string>()
   const { sharing } = useAudience()
@@ -448,9 +448,8 @@ function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; 
   const keeping = useRef(false)
   const accept = useEffectEvent(given)
   useEffect(() => {
-    if (keeping.current) return
+    if (keeping.current || !stillHere()) return
     keeping.current = true
-    const stillHere = whileHere()
     accept()
     void turn.rest()
       .then(parts => stillHere() ? keepSigned(client, parts, personNow(client)?.id) : NOT_KEPT.id)
@@ -461,12 +460,24 @@ function FromFilm({ turn, busy, given, got, close, type, again }: { turn: Turn; 
         // Read this film first, even if an older one is waiting for the internet.
         if (mine !== NOT_KEPT.id) void readKept(client, mine).catch(() => {})
       })
-  }, [client, turn])
+  }, [client, turn, stillHere])
 
   const words = film?.words
-  const take = useEffectEvent(async (read: string) => { if (id) await dropFilm(client, id); if (read) got(read) })
-  useEffect(() => { if (words !== undefined) void take(words) }, [words])
-  if (words === '') return <Nothing again={again} type={type} close={close} />
+  const tell = useNote()
+  const taken = useRef(false)
+  // Once the empty film leaves the queue the retry still belongs on screen.
+  const [empty, setEmpty] = useState(false)
+  if (words === '' && !empty) setEmpty(true)
+  const take = useEffectEvent((read: string) => {
+    // Keep the camera turn's owner through recovery. Waiting for storage
+    // before handing over the words could outlive this screen or this account.
+    if (!id || taken.current || !stillHere()) return
+    taken.current = true
+    if (read) got(read)
+    void dropFilm(client, id).catch(error => { if (stillHere()) tell(notYet(error)) })
+  })
+  useEffect(() => { if (words !== undefined) take(words) }, [words])
+  if (empty) return <Nothing again={again} type={type} close={close} />
   if (film?.why) return <KeptUnread film={film} signAgain={again} type={type} />
   return (
     <>
