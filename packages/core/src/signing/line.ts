@@ -36,7 +36,7 @@ export function openLine({ server, signer, isAnswered, sent, ready, lost, left, 
     if (over) return
     const before = (await outgoing(call))?.framesEncoded ?? 0
     await call.show(sent.track)
-    await flowing(call, before, () => over)
+    await flowing(call, before, sent, () => over)
     if (over) return
     sent.ready()
     up.resolve(call)
@@ -72,11 +72,12 @@ export function openLine({ server, signer, isAnswered, sent, ready, lost, left, 
 }
 
 /** Until the picture is really on its way. */
-async function flowing(call: Call, before: number, isOver: () => boolean) {
+async function flowing(call: Call, before: number, sent: Sent, isOver: () => boolean) {
   const until = performance.now() + PICTURES_FLOW_WITHIN_MS
   while (!isOver() && ((await outgoing(call))?.framesEncoded ?? 0) - before <= PICTURES_FLOW) {
     // Then it's in the film, and somebody else can have the place.
     if (performance.now() > until) throw new Fault('sign-speak-down')
+    sent.prime()
     await new Promise((done) => { setTimeout(done, LOOK_AGAIN_MS) })
   }
 }

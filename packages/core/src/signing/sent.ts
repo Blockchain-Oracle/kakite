@@ -24,7 +24,6 @@ export function openSent(picture: Picture, handsOnly = false) {
   const send = (from: CanvasImageSource, at: number) => {
     pen.drawImage(from, 0, 0)
     track.requestFrame()
-    if (how === 'early') return
     sent.push(at)
     tell()
   }
@@ -34,23 +33,20 @@ export function openSent(picture: Picture, handsOnly = false) {
   }
   const isSigning = (at: number) => stretches.some(({ from, to = Infinity }) => at >= from - HELD_AROUND_MS && at <= to + HELD_AROUND_MS)
 
+  let keepFrom = -Infinity
   const stop = picture.painted((at) => {
-    if (how !== 'live') {
-      // Once somebody looks for hands, only the last moment before the signing is held: a hand is seen a little after it moved.
-      if (isWatched && !stretches.length) held = held.filter((one) => one.at > at - HELD_AROUND_MS - CAME_UP_WITHIN_MS)
-      held.push({ at, picture: new Promise((done) => { picture.canvas.toBlob(done, 'image/jpeg', HELD_QUALITY) }) })
+    if (how === 'live') {
+      if (!handsOnly || isSigning(at)) send(picture.canvas, at)
+      return
     }
-    if (how === 'late') return
-    if (!handsOnly || isSigning(at)) send(picture.canvas, at)
-    else if (how === 'early' && stretches.length) {
-      // A short sign may already be over when the connection needs its
-      // first frames. Warm it up without showing the room while they read.
-      pen.clearRect(0, 0, canvas.width, canvas.height)
-      track.requestFrame()
-    }
+    // While connecting, signed pictures are held locally for one playback.
+    // A session can take longer to start than the entire first sentence.
+    if (at < keepFrom) return
+    if (isWatched && !stretches.length) held = held.filter((one) => one.at > at - HELD_AROUND_MS - CAME_UP_WITHIN_MS)
+    held.push({ at, picture: new Promise((done) => { picture.canvas.toBlob(done, 'image/jpeg', HELD_QUALITY) }) })
   })
 
-  let generation = 0
+  let generation = 0, connected = false
   async function playLate(round: number) {
     let before: number | undefined, drawn = performance.now()
     for (let next = held.shift(); next && !isOver(); next = held.shift()) {
@@ -67,17 +63,34 @@ export function openSent(picture: Picture, handsOnly = false) {
     tell()
   }
 
+  // In a conversation the line can be ready before hand detection.
+  // Keep pre-roll until both the encoder and the first sign are ready.
+  const playWhenReady = () => {
+    if (over || !connected || how !== 'early' || !stretches.length) return
+    how = 'late'
+    void playLate(generation)
+  }
   return {
     track: track as MediaStreamTrack,
-    /** The line is up. */
-    ready() {
-      if (stretches.length) { how = 'late'; void playLate(generation) } else { how = 'live'; held = [] }
+    // Negotiating the encoder must not depend on a still-open camera.
+    // These blank frames do not enter the pre-roll count or the film.
+    prime() {
+      if (over || how !== 'early') return
+      pen.clearRect(0, 0, canvas.width, canvas.height)
+      track.requestFrame()
     },
+    // Forget any pre-roll from before a signer was identified.
+    from(at: number) {
+      keepFrom = at
+      held = held.filter(one => one.at >= at)
+    },
+    /** The line is up. */
+    ready() { connected = true; playWhenReady() },
     /** Another line is on its way, and it has seen none of this. So pictures are held for it, like for the first. */
-    again() { generation++; how = 'early'; held = []; sent.length = 0; stretches.length = 0 },
+    again() { generation++; connected = false; how = 'early'; held = []; sent.length = 0; stretches.length = 0 },
     /** Hands are looked for, and there were none yet. Until then any picture could be signing. */
     watched() { isWatched = true },
-    signing(from: number) { stretches.push({ from }) },
+    signing(from: number) { stretches.push({ from }); playWhenReady() },
     still(to: number) { const last = stretches.at(-1); if (last) last.to = to },
     /** How many pictures from this moment on the line already has, and how far it is. */
     since: (when: number) => sent.length - (sent.findLastIndex((at) => at < when) + 1),

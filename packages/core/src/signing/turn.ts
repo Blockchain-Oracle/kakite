@@ -88,6 +88,9 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
   const moves: number[] = []
   const which = watchWhich(hand === 'left')
   let closeAll: ((discard?: boolean) => void) | undefined, round = 0, pick: ((side: Side) => void) | undefined
+  // The camera may already be closed while the last buffered sign is
+  // still waiting for a line. Discard must also cancel that playback.
+  const finishing = new Set<() => void>()
   let cancelSentence: (() => void) | undefined
   /** Something is being signed, or could be. */
   const isBusy = () => now.signing || now.blind
@@ -124,6 +127,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     // Practice never needs idle video. Both framing and the pre-roll stay local.
     const handsOnly = desk || firstVisit
     const sent = openSent(picture, handsOnly)
+    if (firstVisit) sent.from(Infinity)
     let mine: Part = { film: startFilm(picture.track), sentences: [] }, filmedFrom = performance.now()
     parts.push(mine)
     let line: Line | undefined, tries = 0, again: ReturnType<typeof setTimeout> | undefined, over = false
@@ -282,7 +286,10 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       if (!firstVisit || over) return
       const framed = visible && lit && now.help !== 'two'
       if (framed !== now.framed) {
-        if (framed) framedFrom = performance.now()
+        if (!last()) {
+          if (framed) { framedFrom = performance.now(); nextFilm() }
+          sent.from(framed ? framedFrom : Infinity)
+        }
         set({ framed })
       }
     }
@@ -415,6 +422,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
 
     const stopWaiting = camera.gone(unplugged)
     document.addEventListener('visibilitychange', hidden)
+    const cancel = () => { sent.close(); line?.close(0) }
     closeAll = (discard = false) => {
       over = true
       cancelSentence = undefined
@@ -430,9 +438,14 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       picture.close()
       camera.close()
       pick = undefined
-      if (discard) { sent.close(); line?.close(0); return }
+      if (discard) return cancel()
       // The last sentence is still on its way. Then the place goes to somebody else.
-      void Promise.allSettled([pending, ...mine.sentences.map((one) => one.live?.words)]).then(() => { line?.close(staysFor()); sent.close() })
+      finishing.add(cancel)
+      void Promise.allSettled([pending, ...mine.sentences.map((one) => one.live?.words)]).then(() => {
+        if (!finishing.delete(cancel)) return
+        line?.close(staysFor())
+        sent.close()
+      })
     }
     set({ phase: 'watching', picture: picture.canvas, track: picture.track, instead: camera.instead ?? false })
   }
@@ -501,7 +514,14 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     /** Films of everything that was signed, to be read once more by the careful one. */
     films: () => Promise.all(parts.filter((one) => one.sentences.length).map(({ film, sentences }) => film.clip(sentences[0]!.from, sentences.at(-1)!.to ?? performance.now()))),
     /** Somebody left. Nothing stays on. */
-    discard() { round++; closeAll?.(true); parts.length = moves.length = 0; listeners.clear() },
+    discard() {
+      round++
+      closeAll?.(true)
+      for (const cancel of finishing) cancel()
+      finishing.clear()
+      parts.length = moves.length = 0
+      listeners.clear()
+    },
     close() { round++; closeAll?.(); listeners.clear() },
   }
 }
