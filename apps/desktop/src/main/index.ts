@@ -67,7 +67,7 @@ async function here(pin = false): Promise<Where> {
   const { cursor, name = '', selected, target, app: pid } = await whereTheyAre(mayRead(), pin)
   if (lookup === request) lastTarget = target
   lastApp = pid
-  signedAt(name, isOnKakite)
+  signedAt(isOnKakite)
   return { cursor, app: name, ...(target && { target }), ...(selected && { selected }) }
 }
 

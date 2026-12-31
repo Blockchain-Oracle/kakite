@@ -42,15 +42,14 @@ export function MaySeePart() {
       <InYourApps />
       <h2 className="part">I never look in these</h2>
       <ul className="list">
-        {USUAL.filter(({ id }) => now[id]).map(({ id, name, Icon }) => <One key={id} name={name} Icon={Icon} press={() => put({ [id]: false }, `I may look in ${name.toLowerCase()} now`)} says={`Allow ${name}`} />)}
+        {USUAL.map(({ id, name, Icon }) => <One key={id} name={name} Icon={Icon} />)}
         {apps.map((one) => <One key={one.id} {...one} press={() => put({ apps: without(apps, one.id) }, `I may look at ${one.name} now`)} says={`Allow ${one.name}`} />)}
       </ul>
       <p className="gap foot"><Button look="plain" onClick={() => void sees.add().then(setNow)}><Plus size={19} aria-hidden />Add an app</Button><Button look="plain" onClick={() => setAdds(true)}><Plus size={19} aria-hidden />Add a website</Button></p>
-      {(allowed.length > 0 || USUAL.some(({ id }) => !now[id])) && (
+      {allowed.length > 0 && (
         <>
           <h2 className="part">You said these are okay</h2>
           <ul className="list">
-            {USUAL.filter(({ id }) => !now[id]).map(({ id, name, Icon }) => <One key={id} name={name} Icon={Icon} press={() => put({ [id]: true }, `I never look in ${name.toLowerCase()}`)} says={`Never look in ${name}`} />)}
             {allowed.map((one) => <One key={one.id} {...one} press={() => put({ allowed: without(allowed, one.id) }, `${one.name} isn’t on this list any more`)} says={`Take ${one.name} off this list`} />)}
           </ul>
         </>
@@ -70,11 +69,11 @@ function InYourApps() {
   </>
 }
 
-export const One = ({ id = '', name, icon, Icon = id === name ? Globe : undefined, press, says }: { id?: string; name: string; icon?: string; Icon?: LucideIcon | undefined; press: () => void; says: string }) => (
+export const One = ({ id = '', name, icon, Icon = id === name ? Globe : undefined, press, says }: { id?: string; name: string; icon?: string; Icon?: LucideIcon | undefined; press?: () => void; says?: string }) => (
   <li className="item">
     <span className="mark" aria-hidden>{icon ? <img src={icon} alt="" width={34} height={34} /> : Icon ? <Icon size={21} /> : name.slice(0, 1)}</span>
     <span><b>{name}</b></span>
-    <button type="button" className="away" aria-label={says} onClick={press}><X size={20} aria-hidden /></button>
+    {press && <button type="button" className="away" aria-label={says} onClick={press}><X size={20} aria-hidden /></button>}
   </li>
 )
 

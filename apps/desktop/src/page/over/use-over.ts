@@ -291,15 +291,14 @@ export function useOver() {
   /** They meant something there, and I couldn't look. */
   function notSeen({ unseen, what = '' }: Unseen, words: string, typed: boolean, target?: string) {
     const go = (sees: 'yes' | 'pick') => () => void take(words, { typed, sees, target }), write = writeInstead(words, undefined, target)
-    // For this one question, or from now on. It's their bank, so that's two buttons, and the small one comes first.
     const anyway = (how: 'once' | 'always'): Act => ({ says: how === 'once' ? 'Just this once' : 'Always here', does: () => void mac.ask('lookAnyway', how).then(go('yes')), aside: how === 'always' })
     if (unseen === 'closed') return line('I didn’t look', { acts: [write], stays: 'long' })
     if (unseen === 'ask') return line(`Shall I look at ${app.current || 'this window'}?`, { acts: [{ says: 'Look', does: go('yes') }, write], stays: 'long' })
     if (unseen === 'notAllowed') return line('I can’t see your screen yet', { acts: [{ says: 'Let me', does: () => void letMe('', go('yes')) }, { says: 'Show me once', does: go('pick'), aside: true }, write], stays: 'long' })
     if (unseen === 'never') return line('You told me never to look', { acts: [{ says: 'Change that', does: () => open('/you/sees') }, write], stays: 'long' })
     if (unseen === 'leftOut') return line(`You told me never to look at ${what}`, { mark: 'lock', acts: [anyway('once'), anyway('always'), write], stays: 'long' })
-    if (unseen === 'private') return line('I never look at banks or passwords', { mark: 'lock', acts: [anyway('once'), anyway('always'), write], stays: 'long' })
-    if (unseen === 'privateWindow') return line('I never look in private windows', { mark: 'lock', acts: [anyway('once'), { says: 'Change that', does: () => open('/you/sees'), aside: true }, write], stays: 'long' })
+    if (unseen === 'private') return line('I never look at banks or passwords', { mark: 'lock', stays: 'long' })
+    if (unseen === 'privateWindow') return line('I never look in private windows', { mark: 'lock', stays: 'long' })
     line('I need a picture of it', { acts: [{ says: 'Show it to me', does: go('pick') }, write], stays: 'long' })
   }
 

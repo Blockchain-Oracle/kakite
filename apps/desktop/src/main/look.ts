@@ -9,16 +9,16 @@ import type { Kept, LooksHow } from '../contract.ts'
 import * as glass from './glass.ts'
 import { kept } from './kept.ts'
 import { hearScrolls, isDrawingRight, lookAt, mayType, pictureOf, placesOf, type Seen } from './mac.ts'
-import { allow, isTheirs, never } from './never.ts'
+import { allow, theirExclusion, never } from './never.ts'
 
 /** What's under a drawing is asked for this often: did it move? */
 const FITS_EVERY_MS = 400
 /** An answer never takes this long. Then the line round the window goes, whatever happened. */
 const LOOKS_AT_MOST_MS = 60_000
 
-/** Where the mouse was when they signed, if it wasn't on Kakite, and the name of the app they were in. */
-let mouse: [number, number] | undefined, appName = ''
-export function signedAt(app_: string, isOnKakite: boolean) { const { x, y } = screen.getCursorScreenPoint(); mouse = isOnKakite ? undefined : [x, y]; appName = app_; once = [] }
+/** Where the mouse was when they signed, if it wasn't on Kakite, at the start of the current question. */
+let mouse: [number, number] | undefined
+export function signedAt(isOnKakite: boolean) { const { x, y } = screen.getCursorScreenPoint(); mouse = isOnKakite ? undefined : [x, y]; once = []; refused = undefined }
 let ring: Box | undefined
 /** They drew round it on the glass. Their line stays, so they can see what "this" is. */
 export async function drewRound(path: string, box: Box, whenGone: () => void) {
@@ -28,17 +28,18 @@ export async function drewRound(path: string, box: Box, whenGone: () => void) {
   await hearScrolls(true)
 }
 
-/** What wasn't looked at just now, and what they let me look at for this question only: a bank in a private window is two. The next time their hands come up, it's another question. */
+/** Only a personal exclusion can be lifted for this question. */
 let refused: NeverLooked | undefined, once: string[] = []
-export const lookAnyway = (how: 'once' | 'always') => { if (!refused) return; if (how === 'once') once.push(refused.id); else allow(refused.id, refused.name) }
+export const lookAnyway = (how: 'once' | 'always') => { const excluded = refused; refused = undefined; if (!excluded) return; if (how === 'once') once.push(excluded.id); else allow(excluded.id, excluded.name) }
 
 /** What was seen last. A picture has points of its own, so many to one on the screen. */
 let last: { frame: Box; scale: number; words: Box[]; /** Where something stands on a picture. */ ink: Box[]; /** It was the window in front, so it's known when that goes. */ isFront: boolean } | undefined
 
 const CLOSED: Unseen = { unseen: 'closed' }
 function notThere(leftOut: NonNullable<Seen['leftOut']>): Unseen {
-  refused = { id: leftOut.id, name: leftOut.is === 'site' ? leftOut.id : appName }
-  return { unseen: isTheirs(leftOut.id) ? 'leftOut' : leftOut.is === 'window' ? 'privateWindow' : 'private', what: refused.name }
+  refused = theirExclusion(leftOut.id, leftOut.is)
+  if (refused) return { unseen: 'leftOut', what: refused.name }
+  return { unseen: leftOut.is === 'window' ? 'privateWindow' : 'private' }
 }
 
 /** `isWanted`: it's still the question that asked for it. */

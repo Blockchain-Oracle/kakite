@@ -36,10 +36,6 @@ export type NeverLooked = { id: string; name: string; /** Its own picture. */ ic
 /** What Kakite may look at when somebody signs about their screen. It's kept on this computer only. */
 export type MaySee = {
   when: 'always' | 'ask' | 'never'
-  /** Left out from the start: password apps, banks and everything about money, and private windows. */
-  passwords: boolean
-  banks: boolean
-  privates: boolean
   /** What they left out themselves, and what they let it look at after all. */
   apps: NeverLooked[]
   allowed: NeverLooked[]
