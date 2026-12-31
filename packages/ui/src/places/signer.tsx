@@ -1,16 +1,16 @@
 // The signer: who signs to you, how big, how fast and where, and whether I answer in signs at all.
 import { asFault } from '@kakite/core/faults'
 import type { AnswersIn, Signer, SomeWays } from '@kakite/core/ways'
-import { useQueryClient } from '@tanstack/react-query'
 import { Hand } from 'lucide-react'
 import { use, useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
-import { setWays, useWays } from '../data/me.ts'
 import { setStands, useStands, type Side, type Size } from '../data/signs.ts'
 import { useNote } from '../frame/note.tsx'
 import { SignsContext } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { Setting, SwitchSetting } from '../parts/switch.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 const NAMES = { two: 'Ada', three: 'Lena', one: 'Tobi' } as const satisfies Record<Signer, string>
 const SIZES: [Size, string][] = [
@@ -36,12 +36,12 @@ const SIDES: [Side, string][] = [
 const SHOWS = 'This is me. I stand here, and I sign this fast.'
 
 export function SignerPart() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     note = useNote(),
     ways = useWays(),
     stands = useStands(),
     { signTo } = use(SignsContext)
-  const change = (to: SomeWays) => void setWays(client, to).catch((error) => note({ words: asFault(error).says }))
+  const change = (to: SomeWays) => void engine.me.setWays(to).catch((error) => note({ words: asFault(error).says }))
   const cast = (Object.keys(NAMES) as Signer[]).map((who): [Signer, ReactNode] => [
       who,
       <Greets key={who} who={who} isChosen={ways.signer === who} />,

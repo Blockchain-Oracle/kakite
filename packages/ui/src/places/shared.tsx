@@ -3,7 +3,6 @@ import { asFault } from '@kakite/core/faults'
 import type { Shared } from '@kakite/core/shared'
 import { Link2 } from 'lucide-react'
 import { useState } from 'react'
-import { whileHere } from '../data/me.ts'
 import { useTakeBack } from '../data/links.ts'
 import { useNote } from '../frame/note.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
@@ -11,6 +10,7 @@ import { Button } from '../parts/button.tsx'
 import { LinkSheet } from '../parts/link-sheet.tsx'
 import { inOneLine } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
+import { useEngine } from '../use/provider.tsx'
 
 export const SharedLine = ({ shared: { id, words, madeAt } }: { shared: Shared }) => (
   <Go className="item" to={['library', id]}>
@@ -26,13 +26,14 @@ export const SharedLine = ({ shared: { id, words, madeAt } }: { shared: Shared }
 )
 
 export function SharedOpen({ shared: { id, address, words, hasOf, madeAt } }: { shared: Shared }) {
-  const [sharing, show] = useState(false)
+  const engine = useEngine(),
+    [sharing, show] = useState(false)
   const take = useTakeBack(),
     note = useNote(),
     { go } = useWhere(),
     [isTaking, setIsTaking] = useState(false)
   const back = async (button: HTMLButtonElement) => {
-    const here = whileHere(),
+    const here = engine.me.whileHere(),
       reader = button.closest('.library-aside')
     setIsTaking(true)
     try {

@@ -1,5 +1,4 @@
 // What you say often when you're out. One press: it stands there big, and says it. No internet and no microphone needed.
-import { useQueryClient } from '@tanstack/react-query'
 import { Hand, Pencil, Plus, Trash2, Volume2 } from 'lucide-react'
 import { useState } from 'react'
 import { sayBig, usePhrases, type Phrase } from '../data/phrases.ts'
@@ -10,10 +9,11 @@ import { PhraseFields } from '../frame/talk-asks.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { Window } from '../parts/window.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 type Open = { one?: Phrase | undefined; /** What they signed for a new one. */ words: string }
 export function Phrases() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { all, loading, fault, add, change, remove } = usePhrases(),
     { sign } = useShape()
   const [isOpen, setIsOpen] = useState(false),
@@ -34,7 +34,7 @@ export function Phrases() {
           <ul className="list phrases">
             {all.map((phrase) => (
               <li className="item bare" key={phrase.id}>
-                <button type="button" className="wide" onClick={() => sayBig(client, phrase)}>
+                <button type="button" className="wide" onClick={() => sayBig(engine, phrase)}>
                   <Volume2 size={22} aria-hidden />
                   <span>
                     <b>{phrase.words}</b>

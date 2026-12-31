@@ -1,9 +1,8 @@
 import { Download, Laptop, Smartphone, Trash2 } from 'lucide-react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ask } from '../data/ask.ts'
-import { askAgain, deleteEverything, onlyHere, signOut, useMe } from '../data/me.ts'
 import { useEnter } from '../frame/enter.tsx'
 import { useNote } from '../frame/note.tsx'
 import { Own } from '../frame/signer.tsx'
@@ -16,6 +15,8 @@ import { Face } from '../parts/face.tsx'
 import { Window } from '../parts/window.tsx'
 import { agoOf } from '../parts/when.ts'
 import { AnotherAccount } from './another-account.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 const DEVICES = ['devices']
 const COPY = '/api/me/copy'
@@ -66,7 +67,7 @@ export function Account() {
 }
 
 function Devices({ person }: { person: string }) {
-  const client = useQueryClient()
+  const engine = useEngine()
   const note = useNote()
   const { data: devices = [], error } = useQuery({
     queryKey: [...DEVICES, person],
@@ -75,7 +76,7 @@ function Devices({ person }: { person: string }) {
   const out = async (device?: string) => {
     try {
       await ask('/api/me/devices', { method: 'DELETE', as: person, body: { ...(device && { device }) } })
-      await client.invalidateQueries({ queryKey: DEVICES })
+      await engine.asks.invalidateQueries({ queryKey: DEVICES })
       note({ words: 'Signed out there' })
     } catch (wrong) {
       note({ words: asFault(wrong).says })
@@ -123,7 +124,7 @@ function Devices({ person }: { person: string }) {
 }
 
 function Yours({ person, guest }: { person: string; guest: boolean }) {
-  const client = useQueryClient()
+  const engine = useEngine()
   const note = useNote()
   const { go } = useWhere()
   /** So many things would be gone for good. */
@@ -144,19 +145,19 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
       note({ words: says })
     } catch (error) {
       note({ words: asFault(error).says })
-      void askAgain(client).catch(() => {})
+      void engine.me.askAgain().catch(() => {})
     } finally {
       setBusy(false)
     }
   }
-  const out = () => run(() => signOut(client), 'You’re signed out')
+  const out = () => run(() => engine.me.signOut(), 'You’re signed out')
   const wantsOut = async () => {
-    const many = await onlyHere(client)
+    const many = await engine.me.onlyHere()
     setLeft(many)
     if (many) setTask('out')
     else await out()
   }
-  const erase = () => run(() => deleteEverything(client, person), 'It’s all deleted')
+  const erase = () => run(() => engine.me.deleteEverything(person), 'It’s all deleted')
 
   return (
     <>

@@ -4,7 +4,6 @@ import { PLAYS } from '@kakite/core/hearing/numbers'
 import { baseOf, languageName } from '@kakite/core/languages'
 import { addressOf } from '@kakite/core/places'
 import type { TalkNow } from '@kakite/core/talk/talk'
-import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   AppWindow,
   ChevronRight,
@@ -51,32 +50,35 @@ import { Button } from '../parts/button.tsx'
 import { SwitchSetting } from '../parts/switch.tsx'
 import { Window } from '../parts/window.tsx'
 import { Pick } from './languages.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useNow } from '../data/talk.ts'
 
 const SOUNDS = 'audio/*,video/*'
 
 export function Plays() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { its, waits } = usePlayed(),
     { place, inside } = useWhere(),
     isInBrowser = useInBrowser()
   // Dropped or pasted, here or somewhere else. Where nobody but us hears it, there's nothing to say first.
   useEffect(() => {
-    if (waits && hearsFiles()) void playFile(client, waits)
-  }, [client, waits])
+    if (waits && hearsFiles()) void playFile(engine, waits)
+  }, [engine, waits])
   if (its)
     return <Playing its={its} opens={place === 'in-person' && inside[1] === 'language' ? 'language' : undefined} />
   return (
     <section className="talk" data-empty="">
       <PageHead place="in-person" name="Videos" />
-      {isInBrowser && <Choose client={client} />}
+      {isInBrowser && <Choose />}
     </section>
   )
 }
 
 /* ---------- what shall I sign? ---------- */
 
-function Choose({ client }: { client: QueryClient }) {
-  const talks = insideOf(useLinkNow(useLinkTalk().its?.link)?.guests ?? []).length > 0,
+function Choose() {
+  const engine = useEngine(),
+    talks = insideOf(useLinkNow(useLinkTalk().its?.link)?.guests ?? []).length > 0,
     { isPicking, comes, trouble, waits } = usePlayed(),
     file = useRef<HTMLInputElement>(null),
     pick = () => file.current?.click()
@@ -90,7 +92,7 @@ function Choose({ client }: { client: QueryClient }) {
       onChange={({ target }) => {
         const [one] = target.files ?? []
         target.value = ''
-        if (one) void playFile(client, one)
+        if (one) void playFile(engine, one)
       }}
     />
   )
@@ -135,7 +137,7 @@ function Choose({ client }: { client: QueryClient }) {
         <h2>{waits.name}</h2>
         <p>{WHO_HEARS()}</p>
         <div className="gap">
-          <Button onClick={() => void playFile(client, waits)}>Sign it</Button>
+          <Button onClick={() => void playFile(engine, waits)}>Sign it</Button>
           <Button look="plain" onClick={stopPlayed}>
             Cancel
           </Button>
@@ -146,14 +148,14 @@ function Choose({ client }: { client: QueryClient }) {
     return (
       <>
         {picker}
-        <NotThat trouble={trouble} client={client} pick={pick} />
+        <NotThat trouble={trouble} pick={pick} />
       </>
     )
   return (
     <div className="before-talk plays-ways">
       <h2>A video, a lesson or a voice message. I sign what they say.</h2>
       {canShareTab() && (
-        <button type="button" className="item" onClick={() => void shareTab(client)}>
+        <button type="button" className="item" onClick={() => void shareTab(engine)}>
           <AppWindow size={26} aria-hidden />
           <span>
             <b>A tab</b>
@@ -201,9 +203,10 @@ const WHO_HEARS = () =>
       : 'I send Sign-Speak the sound, never the picture. It only hears English, writes down the words, and may keep the sound. That takes from today’s signing.'
 
 type PressOne = [string, () => void]
-function NotThat({ trouble, client, pick }: { trouble: Trouble; client: QueryClient; pick: () => void }) {
-  const another: PressOne = ['Another one', pick],
-    tab: PressOne = ['Pick again', () => void shareTab(client)]
+function NotThat({ trouble, pick }: { trouble: Trouble; pick: () => void }) {
+  const engine = useEngine(),
+    another: PressOne = ['Another one', pick],
+    tab: PressOne = ['Pick again', () => void shareTab(engine)]
   const [says, more, acts] = ((): [string, string | undefined, PressOne[]] => {
     switch (trouble.is) {
       case 'no-sound':
@@ -258,17 +261,10 @@ function NotThat({ trouble, client, pick }: { trouble: Trouble; client: QueryCli
 
 /* ---------- it plays ---------- */
 
-const useNow = ({ talk }: Its) =>
-  useSyncExternalStore(
-    talk.listen,
-    () => talk.now,
-    () => talk.now,
-  )
-
 function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { small } = usePlayed(),
-    now = useNow(its),
+    now = useNow(its.talk),
     { talk, film, from, isOver, isRead, hasPicture } = its,
     { go } = useWhere()
   const [asked, setAsked] = useState<AsksWho>(),
@@ -340,7 +336,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
           <Button
             look="plain"
             onClick={() => {
-              if (from === 'tab') void shareTab(client)
+              if (from === 'tab') void shareTab(engine)
               else file.current?.click()
             }}
           >
@@ -368,7 +364,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
           onChange={({ target }) => {
             const [one] = target.files ?? []
             target.value = ''
-            if (one) void playFile(client, one)
+            if (one) void playFile(engine, one)
           }}
         />
       </footer>
@@ -413,7 +409,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
           </>
         )}
       </Window>
-      <WhoIs talk={talk} people={now.people} asked={asked} close={() => setAsked(undefined)} names={namesNow(client)} />
+      <WhoIs talk={talk} people={now.people} asked={asked} close={() => setAsked(undefined)} names={namesNow(engine)} />
     </section>
   )
 }

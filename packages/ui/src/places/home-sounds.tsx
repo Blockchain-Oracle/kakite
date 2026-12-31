@@ -22,7 +22,6 @@ import {
   useNameless,
   type HomeSound,
 } from '../data/home-sounds.ts'
-import { useMe, useWays, whenLeft } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { WhyNot } from '../frame/hears.tsx'
 import { useNote } from '../frame/note.tsx'
@@ -30,6 +29,8 @@ import { Button } from '../parts/button.tsx'
 import { Field } from '../parts/field.tsx'
 import { SwitchSetting } from '../parts/switch.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
+import { useMe, useWays } from '../use/me.ts'
+import { useEngine } from '../use/provider.tsx'
 
 const USUAL: Record<Usual, { name: string; yours: string; make: string }> = {
   knock: { name: 'A knock at the door', yours: 'your door', make: 'Knock on it, the way people do.' },
@@ -285,7 +286,8 @@ function Lesson({
   close: () => void
   again: () => void
 }) {
-  const usual = which === 'new' ? undefined : which.usual,
+  const engine = useEngine(),
+    usual = which === 'new' ? undefined : which.usual,
     id = which === 'new' ? undefined : which.id
   const [now, setNow] = useState<LessonNow>({ count: 0, is: 'waits', prints: [] }),
     [fault, setFault] = useState<Fault>(),
@@ -365,7 +367,7 @@ function Lesson({
       ear?.close()
       gives()
     }
-    const gone = whenLeft(() => {
+    const gone = engine.me.whenLeft(() => {
       shut()
       leaves()
     })
@@ -381,7 +383,7 @@ function Lesson({
       gone()
       document.removeEventListener('visibilitychange', behind)
     }
-  }, [usual])
+  }, [engine, usual])
   if (fault)
     return (
       <>

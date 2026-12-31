@@ -30,10 +30,12 @@ import {
 import { bareName, MOST_FACT, MOST_NAME, nextOf, type Body, type Change, type Place } from '@kakite/core/things'
 import type { Tone } from '@kakite/core/ways'
 import { sayHere, type KnownHere } from '@kakite/core/known-here'
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useWays, waysNow } from './me.ts'
+import { useQuery } from '@tanstack/react-query'
 import { asChange, useSave, useThings, type Mine } from './things.ts'
 import { device } from './this-device.ts'
+import type { Engine } from '../engine/engine.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 export type MyPerson = Mine & { kind: 'person'; body: Body<'person'> }
 export type MyFact = Mine & { kind: 'fact'; body: Body<'fact'> }
@@ -91,7 +93,7 @@ const asks = (says: string, yes: string, changes: Change[]): { told: ToldBack; c
 export type InFront = { job: Pick<Job, 'id' | 'remembered' | 'isUnkept'>; readers: Readers }
 /** Nothing, when it's for the writer to find out. */
 export function toldHere(
-  client: QueryClient,
+  engine: Engine,
   all: readonly Mine[],
   said: string,
   { isSigned, front: { job, readers } = {} }: { isSigned: boolean; front?: Partial<InFront> | undefined },
@@ -162,7 +164,7 @@ export function toldHere(
         }
       : { told: { says: 'It’s like that already.' }, changes: [] }
   }
-  if (!waysNow(client).remembers) return { told: { says: IS_OFF }, changes: [] }
+  if (!engine.me.ways().remembers) return { told: { says: IS_OFF }, changes: [] }
   if (job?.isUnkept) return { told: { says: NOT_THIS }, changes: [] }
   if (told.is === 'person')
     return keeps(tellPerson(everything, { called: told.called, name: told.name, app: told.app }, from))
@@ -245,7 +247,7 @@ export const forgetThisComputer = () =>
     .catch(() => []) ?? Promise.resolve([])
 /** "Gmail is signed in, in Zen." Nothing at all where a page can't know it: on the web and on a phone. */
 export function useKnownHere() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { knows } = device(),
     all =
       useQuery({
@@ -261,7 +263,7 @@ export function useKnownHere() {
     all,
     line: sayHere,
     forget: async (one?: KnownHere) => {
-      if (knows) client.setQueryData(HERE, await knows.forget(one?.name))
+      if (knows) engine.asks.setQueryData(HERE, await knows.forget(one?.name))
     },
   }
 }

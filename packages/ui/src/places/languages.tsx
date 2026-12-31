@@ -11,22 +11,22 @@ import {
   type Named,
   SPOKEN_MOST,
 } from '@kakite/core/languages'
-import { useQueryClient } from '@tanstack/react-query'
 import { Check, Plus, X } from 'lucide-react'
 import { useState } from 'react'
-import { setWays, useWays } from '../data/me.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { Setting } from '../parts/switch.tsx'
 import { Window } from '../parts/window.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 export function LanguagesPart() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     note = useNote()
   const { languages } = useWays()
   const [adding, setAdding] = useState(false)
   const change = (to: string[], says?: string) =>
-    void setWays(client, { languages: to }).then(
+    void engine.me.setWays({ languages: to }).then(
       () => says && note({ words: says, undo: () => change(languages) }),
       (error) => note({ words: asFault(error).says }),
     )

@@ -15,13 +15,11 @@ import { SignsContext, Stand } from '@kakite/ui/frame/signer'
 import { TalkCamera } from '@kakite/ui/frame/talk-camera'
 import { Dot, HOW, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
 import { useStands, type Size } from '@kakite/ui/signs'
-import { useWays } from '@kakite/ui/me'
 import { useTalks } from '@kakite/ui/talks'
 import { namesNow } from '@kakite/ui/things'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
 import { timeOf } from '@kakite/ui/when'
 import { Pick } from '@kakite/ui/places/languages'
-import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Ellipsis, X } from 'lucide-react'
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { Call } from '../../contract.ts'
@@ -32,6 +30,8 @@ import { line, OneLine, Type } from './line.tsx'
 import { MayISign } from './may-i-sign.tsx'
 import type { Act } from './now.ts'
 import { lateIn, type useCall } from './use-call.ts'
+import { useEngine } from '@kakite/ui/provider'
+import { useWays } from '@kakite/ui/me'
 
 type Calls = ReturnType<typeof useCall>
 const SIGNS = 'Signing your call',
@@ -313,11 +313,11 @@ export function WhoTalks({
   open: (whose: AsksWho) => void
   close: () => void
 }) {
-  const client = useQueryClient()
+  const engine = useEngine()
   if (typeof opened === 'object')
     return (
       <div className="part-here">
-        <WhoIsIt talk={talk} people={now.people} asked={opened} close={close} names={namesNow(client)} />
+        <WhoIsIt talk={talk} people={now.people} asked={opened} close={close} names={namesNow(engine)} />
       </div>
     )
   return (
@@ -478,7 +478,7 @@ function Asks({ call }: { call: Calls }) {
 /** The call is over. It stays until they answer, because without a yes the words are gone. Nothing of them stands here until they ask for it: others may still see this screen. */
 export const useAfterCall = () => useAfters().find(({ is }) => is === 'asked' || is === 'kept')
 export function AfterCall({ open }: { open: (path: string) => void }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     tell = useNote(),
     one = useAfterCall(),
     /** Two calls in a row, and it has to say which one it means. */ isOneOfSome =
@@ -497,8 +497,8 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
     setReading(talk)
     setWrong(undefined)
     try {
-      const found = await whatWeAgreed(client, its)
-      void putAfter(client, talk, (now) => ({ ...now, agreed: found }))
+      const found = await whatWeAgreed(engine, its)
+      void putAfter(engine, talk, (now) => ({ ...now, agreed: found }))
       signs({ ...its, agreed: found })
     } catch (error) {
       setWrong({ of: talk, says: asFault(error).says })
@@ -511,7 +511,7 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
         key={`${id} not`}
         is="line"
         says={unsafe.says}
-        acts={[{ says: 'Try again', does: () => void keepAgain(client, one) }]}
+        acts={[{ says: 'Try again', does: () => void keepAgain(engine, one) }]}
         stays="waits"
         next={() => lookedAt(talk)}
       />
@@ -554,7 +554,7 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
       </small>
     </>,
     [
-      ['Keep them', () => void keepIt(client, one)],
+      ['Keep them', () => void keepIt(engine, one)],
       [
         agreed ? 'Sign it' : 'What did we agree?',
         () => {
@@ -563,12 +563,12 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
       ],
       ...(isEvery || agreed
         ? []
-        : [['Every time', () => void keepIt(client, one, (why) => tell(notEvery(why, open)))] as [string, () => void]]),
+        : [['Every time', () => void keepIt(engine, one, (why) => tell(notEvery(why, open)))] as [string, () => void]]),
       [
         'Throw them away',
         () => {
           stopSigning()
-          throwAway(client, one)
+          throwAway(engine, one)
         },
       ],
     ],

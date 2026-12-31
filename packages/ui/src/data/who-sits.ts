@@ -2,8 +2,8 @@
 import { namesSaid, type Seat } from '@kakite/core/talk/round'
 import { SAY } from '@kakite/core/talk/steer'
 import type { Talk, TalkNow, Theirs } from '@kakite/core/talk/talk'
-import { whenLeft } from './me.ts'
 import { shared } from './shared.ts'
+import { whenLeft } from '../engine/leaving.ts'
 
 type Table = {
   talk: Talk

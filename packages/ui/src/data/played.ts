@@ -13,17 +13,17 @@ import { isInSight, whenSightChanges } from '@kakite/core/signing/in-sight'
 import { partsOf } from '@kakite/core/signing/to-sign'
 import type { Talk } from '@kakite/core/talk/talk'
 import { NO_VOICE } from '@kakite/core/talk/voice'
-import type { QueryClient } from '@tanstack/react-query'
 import { needsInternet } from './ask.ts'
 import { staysAwake } from './awake.ts'
 import { takesTheEar } from './home-sounds.ts'
 import { getReady } from './into.ts'
-import { waysNow, whenLeft } from './me.ts'
 import { shared } from './shared.ts'
 import { hearFile, lookAtLeft } from './signing.ts'
 import { makeTalk } from './talk.ts'
 import { namesNow } from './things.ts'
 import { device } from './this-device.ts'
+import type { Engine } from '../engine/engine.ts'
+import { whenLeft } from '../engine/leaving.ts'
 
 const LOOKS_EVERY_MS = 500
 const SMALL = { width: 340, height: 470 }
@@ -181,13 +181,13 @@ type Begins = Pick<Its, 'from' | 'name' | 'hasPicture'> & {
   /** Its sound goes to whoever writes it down, or not. */ hears?: (is: boolean) => void
   closes?: () => void
 }
-function begin(client: QueryClient, { sound, hears, closes, ...its }: Begins) {
+function begin(engine: Engine, { sound, hears, closes, ...its }: Begins) {
   const { ear } = device(),
     mic = sound && micOfSound(sound),
     sieve = mic && onlyTalk(location.origin, mic.sound)
-  const talk = makeTalk(client, {
-    language: (mic && waysNow(client).languages[0]) ?? ENGLISH,
-    ear: sieve?.through(ear ? macEar(ear, () => namesNow(client)) : browserEar) ?? (() => NOBODY_HEARS),
+  const talk = makeTalk(engine, {
+    language: (mic && engine.me.ways().languages[0]) ?? ENGLISH,
+    ear: sieve?.through(ear ? macEar(ear, () => namesNow(engine)) : browserEar) ?? (() => NOBODY_HEARS),
     call: { opens: async () => mic ?? NOTHING_HEARD, voice: NO_VOICE, isGreeted: true },
   })
   const letsSleep = staysAwake(),
@@ -322,7 +322,7 @@ const WANTS: DisplayMediaStreamOptions & Record<'systemAudio' | 'selfBrowserSurf
   selfBrowserSurface: 'exclude',
   surfaceSwitching: 'exclude',
 }
-export async function shareTab(client: QueryClient) {
+export async function shareTab(engine: Engine) {
   const { small: before } = here.now()
   // One small window for all of them. It's opened first: after their pick the press is used up.
   letGo()
@@ -353,7 +353,7 @@ export async function shareTab(client: QueryClient) {
     put({ trouble: { is: 'no-sound' } })
     return
   }
-  begin(client, { from: 'tab', name: '', hasPicture: false, sound: new MediaStream([sound]) })
+  begin(engine, { from: 'tab', name: '', hasPicture: false, sound: new MediaStream([sound]) })
 }
 
 /* ---------- a file ---------- */
@@ -362,11 +362,7 @@ type How = {
   /** Nobody seemed to talk in it, and they want its words all the same. */ isAnyway?: boolean
   /** Its name at Sign-Speak. Tried again with the same one, it's paid for once. */ id?: string
 }
-export async function playFile(
-  client: QueryClient,
-  file: File,
-  { isAnyway = false, id = crypto.randomUUID() }: How = {},
-) {
+export async function playFile(engine: Engine, file: File, { isAnyway = false, id = crypto.randomUUID() }: How = {}) {
   stopPlayed()
   const mine = round,
     { name } = file,
@@ -382,7 +378,7 @@ export async function playFile(
   film = await opened(file)
   if (!isMine()) return film?.close()
   if (hearsFiles()) {
-    if (film) await playsHere(client, name, film, isMine)
+    if (film) await playsHere(engine, name, film, isMine)
     else put({ trouble: { is: 'cant-open', name } })
     return
   }
@@ -401,11 +397,11 @@ export async function playFile(
       const heard = await heardAs(file),
         talks = heard && (await talksIn(location.origin, heard, gone.signal))
       if (!isMine()) return
-      if (talks === false) return fails({ ...nobody, anyway: () => void playFile(client, file, { isAnyway: true }) })
+      if (talks === false) return fails({ ...nobody, anyway: () => void playFile(engine, file, { isAnyway: true }) })
     }
     put({ comes: { name, is: 'heard' } })
-    const words = await hearFile(client, id, it, gone.signal)
-    void lookAtLeft(client)
+    const words = await hearFile(engine, id, it, gone.signal)
+    void lookAtLeft(engine)
     if (words === undefined || !isMine()) return
     const all = partsOf(words)
     if (!all.length) return fails(nobody)
@@ -414,7 +410,7 @@ export async function playFile(
     if (!hasPicture) close?.()
     // Its words are here already, and nobody around them needs to hear it.
     if (element) element.muted = true
-    const { talk } = begin(client, {
+    const { talk } = begin(engine, {
       from: 'file',
       name,
       hasPicture,
@@ -430,7 +426,7 @@ export async function playFile(
       trouble:
         fault.code === 'film-unreadable'
           ? { is: 'cant-open', name }
-          : { is: 'fault', fault, ...(fault.again && { again: () => void playFile(client, file, { isAnyway, id }) }) },
+          : { is: 'fault', fault, ...(fault.again && { again: () => void playFile(engine, file, { isAnyway, id }) }) },
     })
   }
 }
@@ -456,7 +452,7 @@ async function opened(file: File): Promise<Opened | undefined> {
 }
 
 /** It plays, and only we hear it: nothing comes out of the speaker. */
-async function playsHere(client: QueryClient, name: string, { element, close }: Opened, isMine: () => boolean) {
+async function playsHere(engine: Engine, name: string, { element, close }: Opened, isMine: () => boolean) {
   // Two people can be on one side each, and both of them are written down.
   const context = new AudioContext(),
     to = new MediaStreamAudioDestinationNode(context, { channelCount: 1, channelCountMode: 'explicit' }),
@@ -474,7 +470,7 @@ async function playsHere(client: QueryClient, name: string, { element, close }: 
   element.addEventListener('play', () => {
     void context.resume().catch(() => {})
   })
-  const { ready } = begin(client, {
+  const { ready } = begin(engine, {
     from: 'file',
     name,
     hasPicture: element.videoWidth > 0,

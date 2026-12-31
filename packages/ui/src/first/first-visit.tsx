@@ -2,7 +2,6 @@ import { LOCAL_PRACTICE, inLocalPractice, setLocalPractice } from '@kakite/core/
 import { useEffect, useState, type ReactNode } from 'react'
 import { readLocal, writeLocal } from '../data/local.ts'
 import { AT_NOTCH, takeFromNotch, yesAsked } from '../data/camera-yes.ts'
-import { useMe } from '../data/me.ts'
 import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
@@ -14,6 +13,7 @@ import { firstVisit, hasFinished, resumeAt, rememberFinish, usedBefore } from '.
 import { Minute } from './minute.tsx'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
+import { useMe } from '../use/me.ts'
 
 // Sign-in still belongs to the real account dialog. The normal camera, jobs,
 // live shortcuts and overlay mount only after practice has released its inputs.

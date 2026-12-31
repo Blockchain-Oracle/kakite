@@ -1,9 +1,7 @@
 // What's left of a talk, everywhere. And calls in other apps: whether Kakite signs them by itself, whether it speaks for you there, and where it stays out. That's kept on this computer only.
 import type { CallWays, OurMicrophone, PlayWays, PutIn } from '@kakite/core/device'
 import { asFault } from '@kakite/core/faults'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { setWays, useWays } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
@@ -12,6 +10,8 @@ import { Choice } from '../parts/pick.tsx'
 import { Setting, SwitchSetting } from '../parts/switch.tsx'
 import { HomeSounds } from './home-sounds.tsx'
 import { One } from './may-see.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 const SPEAKS = [
   ['always', 'Always'],
@@ -36,7 +36,7 @@ const KEEPS = [
   ['never', 'Never'],
 ] as const
 function Words() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     note = useNote(),
     { keeps } = useWays()
   return (
@@ -54,7 +54,7 @@ function Words() {
         name="Keep the words of a talk"
         of={KEEPS}
         now={keeps}
-        change={(to) => void setWays(client, { keeps: to }).catch((error) => note({ words: asFault(error).says }))}
+        change={(to) => void engine.me.setWays({ keeps: to }).catch((error) => note({ words: asFault(error).says }))}
       />
     </Setting>
   )

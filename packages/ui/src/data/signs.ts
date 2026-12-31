@@ -1,16 +1,16 @@
 // What signing back needs from our server, and what this device remembers about it: a phone and a computer aren't the same size.
 import { SHORT_WITHIN_MS, type Shortened, type ToShorten } from '@kakite/core/signing/shorter'
-import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ask } from './ask.ts'
 import { myself } from './signing.ts'
+import type { Engine } from '../engine/engine.ts'
 
 /** A little longer than the server gives itself, so its own answer comes first. */
 const ON_THE_WAY_MS = 5_000
-export const shorten = async (client: QueryClient, asked: ToShorten) =>
+export const shorten = async (engine: Engine, asked: ToShorten) =>
   ask<Shortened>('/api/signing/short', {
     method: 'POST',
-    as: await myself(client),
+    as: await myself(engine),
     body: asked,
     within: SHORT_WITHIN_MS + ON_THE_WAY_MS,
   })

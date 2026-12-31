@@ -1,12 +1,10 @@
 import { gapsIn, isOver, saidToGap } from '@kakite/core/cards'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
 import { Hand, Pencil, Send, X } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useCalendar } from '../data/calendar.ts'
-import { useMe, useWays } from '../data/me.ts'
 import { hasShare } from '../data/give-out.ts'
 import { cannotSay } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
@@ -44,6 +42,8 @@ import { Back, type From } from './back.tsx'
 import { MadeOpen } from './made.tsx'
 import { KeptTalkOpen } from './kept-talk.tsx'
 import { SharedOpen } from './shared.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useMe, useWays } from '../use/me.ts'
 
 export function Library() {
   const account = useMe().data?.person?.id
@@ -454,7 +454,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
   const { go } = useWhere()
   const note = useNote()
   const save = useSave()
-  const client = useQueryClient()
+  const engine = useEngine()
   const { tidy } = useWays()
   const [tidying, setTidying] = useState(false)
   const [changing, setChanging] = useState<{ words: string; saw: string[] }>()
@@ -487,7 +487,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
     if (!language) return swap(to, body, says)
     setIsFilling(true)
     try {
-      const written = await writeIt(client, to, { tidy: 'little', language })
+      const written = await writeIt(engine, to, { tidy: 'little', language })
       swap(written.words, { ...body, english: written.english ?? to }, says)
     } catch (error) {
       note({ words: asFault(error).says })
@@ -526,7 +526,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
   const tidyIt = async () => {
     setTidying(true)
     try {
-      const written = await writeIt(client, words, { tidy: tidy === 'nothing' ? 'little' : tidy, language: ENGLISH })
+      const written = await writeIt(engine, words, { tidy: tidy === 'nothing' ? 'little' : tidy, language: ENGLISH })
       if (written.words === words) note({ words: 'There’s nothing to tidy' })
       else swap(written.words, { signed: words }, 'Tidied')
     } catch (error) {

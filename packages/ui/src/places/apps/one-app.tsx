@@ -7,7 +7,6 @@ import { addressOf } from '@kakite/core/places'
 import { useState, type FormEvent } from 'react'
 import { exampleFor, usable } from '../../data/app-examples.ts'
 import { useToApps } from '../../data/apps.ts'
-import { useWays } from '../../data/me.ts'
 import { useThings } from '../../data/things.ts'
 import { CardMark } from '../../frame/card.tsx'
 import { CONNECT, plain } from '../../frame/connect.tsx'
@@ -25,6 +24,7 @@ import { CloseIt, Window } from '../../parts/window.tsx'
 import { AppRules } from '../app-rules.tsx'
 import { TryExample } from '../directory.tsx'
 import { Accounts, again, groupOf, markOf, under, useOwnAgain } from './about-app.tsx'
+import { useWays } from '../../use/me.ts'
 
 const MOST_DID = 12
 const pages = new Map([

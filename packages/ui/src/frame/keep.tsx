@@ -20,7 +20,6 @@ import { PLACES_SAY } from '@kakite/core/signing/own'
 import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
-import { useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { thingsNow, useSave, ownerOf } from '../data/things.ts'
 import { wish, wishOver } from '../data/wishes.ts'
@@ -30,7 +29,6 @@ import { useWhere } from '../parts/which-window.tsx'
 import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
 import { giveOut, type Gave } from '../data/give-out.ts'
 import { isWithGuests } from '../data/link-talk.ts'
-import { nameNow, personNow, whileHere } from '../data/me.ts'
 import { isPhone } from '../data/phone.ts'
 import { lesson } from '../data/phrases.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
@@ -50,6 +48,7 @@ import type { Signed } from './signing/signed.ts'
 import type { Showing } from './showing.tsx'
 import { isTalking } from '../data/talk.ts'
 import { sendsVoice } from './voiced.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 /** Long enough to see that it's done, before being asked who you are. */
 const SEE_IT_FIRST_MS = 1_600
@@ -77,7 +76,7 @@ export function useKeep(
   front: RefObject<InFront | undefined>,
   signs: Signs & { /** What "sign this to me" is about, when nothing is selected. */ meant: () => Meant | undefined },
 ) {
-  const client = useQueryClient()
+  const engine = useEngine()
   const save = useSave()
   const enter = useEnter()
   const tell = useNote(),
@@ -180,7 +179,7 @@ export function useKeep(
     const target = shown.current?.at === path ? shown.current : undefined
     const letter = target?.id
     if (isSeeing && !letter) return false
-    const draft = theDraft(await thingsNow(client).catch(() => []), letter),
+    const draft = theDraft(await thingsNow(engine).catch(() => []), letter),
       isShown = draft?.id === letter
     if (!active.current || here.current !== path || target !== shown.current) return true
     if (target && (!draft || draft.mark !== target.mark)) {
@@ -200,7 +199,7 @@ export function useKeep(
     if (to?.words) {
       // The sentence round it may be another one in that language, so it's written there anew.
       const making = language
-        ? makeAgain({ client, save, note: draft, from: to.words, signed: its, how: { tidy: 'little', language } })
+        ? makeAgain({ engine, save, note: draft, from: to.words, signed: its, how: { tidy: 'little', language } })
         : Promise.resolve<Made>({ note: withWords(draft, to.words, its), was: draft })
       if (!language) void making.then(({ note }) => putAway(note))
       show(letterIn(making, draft))
@@ -270,7 +269,7 @@ export function useKeep(
     const { mine, isWanted } = speaks()
     offers.current = undefined
     try {
-      const { id, found: comes } = await lookUp(client, asked)
+      const { id, found: comes } = await lookUp(engine, asked)
       toFront.putJob(id)
       if (turn.current !== mine || !isWanted()) return
       toFront.showJob(id)
@@ -326,7 +325,7 @@ export function useKeep(
         Reading it
       </Reply>,
     )
-    const got = await answersTo(client, asked).catch(asFault)
+    const got = await answersTo(engine, asked).catch(asFault)
     if (turn.current !== mine) return
     setIsWriting(false)
     showing.setIsLooking(false)
@@ -381,7 +380,7 @@ export function useKeep(
   const asksAgain = async (words: string) => {
     if (!asksForAnswers(words)) return false
     const target = shown.current
-    const letter = target?.at === path ? theDraft(await thingsNow(client).catch(() => []), target.id) : undefined
+    const letter = target?.at === path ? theDraft(await thingsNow(engine).catch(() => []), target.id) : undefined
     if (!active.current || here.current !== path || target !== shown.current) return true
     const got = letter && othersOf(letter)
     if (target && letter?.mark !== target.mark) tell({ words: 'That draft changed. Open it again to check it.' })
@@ -427,7 +426,7 @@ export function useKeep(
 
   /** "Show me how to sign library", and "show them how to sign thank you". */
   const showThem = ({ who, words }: NonNullable<ReturnType<typeof asksToShow>>) => {
-    const its = withName(words, nameNow(client))
+    const its = withName(words, engine.me.name())
     if (who === 'me') return void signs.signTo(its)
     if (isWithGuests()) return tell({ words: 'That works when they sit in front of you.' })
     if (isTalking()) lesson.set(its)
@@ -446,7 +445,7 @@ export function useKeep(
       show(<Reply small="Looking it up">{words}</Reply>)
       looking(mine)
       try {
-        const id = await begin(client, words, { example })
+        const id = await begin(engine, words, { example })
         if (!active.current || turn.current !== mine || !isWanted() || here.current !== path) return
         toFront.putJob(id)
         toFront.showJob(id)
@@ -520,11 +519,11 @@ export function useKeep(
     show(<Reply small={there ? 'Looking at it' : typed ? 'Keeping it' : 'Writing it'}>{words}</Reply>)
     const note = newNote(words)
     // Both at once, so nobody waits twice. What you typed is yours to the letter: it's only written out when you ask for that.
-    const stillHere = whileHere()
+    const stillHere = engine.me.whileHere()
     const saving = save(note),
       begins = (first: Promise<unknown>) =>
         make({
-          client,
+          engine,
           save,
           note,
           signed: note.words,
@@ -621,18 +620,18 @@ export function useKeep(
         }
       /** It's with us now. Only what couldn't be done before is done, and it's the same note, so nothing is there twice. */
       const goOn = () => {
-          void wishOver(client, note.id)
+          void wishOver(engine, note.id)
           void making.then((first) => {
             if (!isWanted()) return
-            if (!first.why) return kept(personNow(client))
+            if (!first.why) return kept(engine.me.person())
             setIsWriting(true)
             const again = begins(Promise.resolve())
             void again.then(settled)
-            kept(personNow(client), again)
+            kept(engine.me.person(), again)
           })
         },
         leave = () => {
-          void wishOver(client, note.id)
+          void wishOver(engine, note.id)
           close()
         }
       // A text they saved is on this device. That works without internet too.
@@ -642,13 +641,13 @@ export function useKeep(
       recover?.()
       // What was selected or shown to it is only here for as long as this page is.
       if (fault.code !== 'sign-in-first' && !there && !selected && !wants)
-        void wish(client, {
+        void wish(engine, {
           id: note.id,
           as,
           words: note.words,
           at: note.madeAt,
           ...(typed && { typed }),
-          owner: ownerOf(personNow(client)),
+          owner: ownerOf(engine.me.person()),
         })
       if (turn.current !== mine || !isWanted()) return
       show(

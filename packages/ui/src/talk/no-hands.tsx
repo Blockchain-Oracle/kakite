@@ -1,7 +1,6 @@
 // There's a talk, and nobody can see you sign: the camera is off, something else has it, or the signing is used up. It stands beside Type, because that's what works.
 import type { FaultCode } from '@kakite/core/faults'
 import type { Talk } from '@kakite/core/talk/talk'
-import { useQueryClient } from '@tanstack/react-query'
 import { VideoOff } from 'lucide-react'
 import { useState } from 'react'
 import { useAllowed } from '../data/camera-allowed.ts'
@@ -10,6 +9,7 @@ import { isUsedUp, useCamera, useLeft } from '../data/signing.ts'
 import { turnHands, useHands, useHandsNow } from '../data/talk-hands.ts'
 import { device } from '../data/this-device.ts'
 import { whenAgain } from '../parts/when.ts'
+import { useEngine } from '../use/provider.tsx'
 
 export type NoHandsNow = { says: string; act?: [string, () => void] }
 const WHY: Partial<Record<FaultCode, string>> = {
@@ -20,7 +20,7 @@ const WHY: Partial<Record<FaultCode, string>> = {
   'camera-lost': 'Your camera went away',
 }
 export function useNoHands(talk: Talk, type: () => void): NoHandsNow | undefined {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { yes } = useCamera(),
     left = useLeft(),
     its = useHands(),
@@ -29,7 +29,7 @@ export function useNoHands(talk: Talk, type: () => void): NoHandsNow | undefined
     [hasTried, setHasTried] = useState(false)
   const fault = turn?.phase === 'failed' ? turn.fault : undefined,
     begin = () => its?.hands?.begin(),
-    on = () => turnHands(client, true)
+    on = () => turnHands(engine, true)
   useAllowed(fault?.code === 'camera-off', begin)
   if (its?.talk !== talk) return undefined
   if (isUsedUp(left))

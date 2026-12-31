@@ -16,8 +16,9 @@ const ROOT = join(import.meta.dirname, '..'),
   AT_ONCE = Math.max(2, Math.ceil(availableParallelism() / 2)),
   /** Nothing of ours takes this long. What does, hangs. */
   TOO_LONG = 4 * 60_000,
-  /** What takes longest in the server's tests, each in a group of its own. The rest is shared out. */
-  SLOW = ['apps', 'cards', 'jobs', 'outside', 'people'],
+  /** What takes longest in the server's tests, each in a group of its own. The rest is shared out between so many. */
+  SLOW = ['outside', 'apps', 'cards', 'jobs', 'people'],
+  RESTS = 3,
   KINDS = ['lint', 'types', 'test', 'builds'],
   /** What each server test file is called: "people". */
   SERVERS = readdirSync(join(ROOT, 'packages/server/test')).flatMap((file) =>
@@ -73,11 +74,16 @@ if (wants('test', 'core')) add('test', 'core', PLACES.core, [node, '--test', 'te
 if (wants('test', 'ui')) add('test', 'ui', PLACES.ui, [node, '--test', 'test/*.test.mjs'])
 if (wants('test', 'server')) {
   const isSlow = (name) => SLOW.includes(name),
-    groups = [...SERVERS.filter(isSlow).map((name) => [name]), SERVERS.filter((name) => !isSlow(name))]
+    rest = SERVERS.filter((name) => !isSlow(name)),
+    // The longest begins first, so nothing waits for it at the end.
+    groups = [
+      ...SLOW.map((name) => [name]),
+      ...Array.from({ length: RESTS }, (_, at) => rest.filter((_name, i) => i % RESTS === at)),
+    ]
   for (const [at, group] of groups.entries())
     add(
       'test',
-      `server ${group.length > 1 ? 'the rest' : group[0]}`,
+      `server ${group.length > 1 ? `${group[0]} and ${group.length - 1} more` : group[0]}`,
       PLACES.server,
       [node, '--test', '--test-concurrency=1', ...group.map((name) => `test/${name}.test.ts`)],
       { DATABASE: `kakite_${at}_test` },
@@ -151,7 +157,7 @@ function whatFailed(said) {
 }
 
 const began = Date.now(),
-  waiting = [...jobs],
+  waiting = jobs.toSorted((a, b) => Boolean(b.env.DATABASE) - Boolean(a.env.DATABASE)),
   results = []
 await Promise.all(
   Array.from({ length: Math.min(AT_ONCE, jobs.length) }, async () => {

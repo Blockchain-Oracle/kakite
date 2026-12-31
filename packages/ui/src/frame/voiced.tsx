@@ -4,14 +4,14 @@ import { namesChanged } from '@kakite/core/signing/same-words'
 import type { Body, Change } from '@kakite/core/things'
 import type { Voice } from '@kakite/core/ways'
 import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
-import { useQueryClient } from '@tanstack/react-query'
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cannotSay, sayIt, VOICES } from '../data/answering.ts'
-import { setWays, useWays } from '../data/me.ts'
 import { useNote } from './note.tsx'
 import type { useSendOut } from './send-out.tsx'
 import { Own } from './signer.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 /** The last one that was made. Going back to it costs them nothing, and a browser only hands it on right after a press. */
 let lately: { of: string; sound: Promise<Blob> } | undefined
@@ -27,7 +27,7 @@ export function sendsVoice(id: string): boolean {
 
 type Props = { note: Change; out: ReturnType<typeof useSendOut>; /** Rather the words. */ words: () => void }
 export function Voiced({ note, out, words }: Props) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     tell = useNote(),
     { voice } = useWays(),
     why = cannotSay(note),
@@ -38,7 +38,7 @@ export function Voiced({ note, out, words }: Props) {
   useEffect(() => {
     if (!voice || why || now) return
     let isHere = true
-    if (lately?.of !== of) lately = { of, sound: sayIt(client, its, voice) }
+    if (lately?.of !== of) lately = { of, sound: sayIt(engine, its, voice) }
     lately.sound.then(
       (sound) => {
         if (isHere) setGot({ of, sound })
@@ -51,7 +51,7 @@ export function Voiced({ note, out, words }: Props) {
     return () => {
       isHere = false
     }
-  }, [client, its, now, of, voice, why])
+  }, [engine, its, now, of, voice, why])
   const { sound } = now ?? {},
     { id } = note,
     isHeard = out.is === 'heard'
@@ -71,7 +71,7 @@ export function Voiced({ note, out, words }: Props) {
     }
   }, [id, isThere])
   const choose = (one: Voice) =>
-    void setWays(client, { voice: one }).catch((error) => tell({ words: asFault(error).says }))
+    void engine.me.setWays({ voice: one }).catch((error) => tell({ words: asFault(error).says }))
   const rather = (
     <button type="button" className={sound ? 'dark' : 'dark white'} onClick={words}>
       Send the words

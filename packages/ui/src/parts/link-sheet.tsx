@@ -3,16 +3,16 @@ import { asFault } from '@kakite/core/faults'
 import { newJob } from '@kakite/core/jobs'
 import { introduction, linkMessage, linkName, linkPreview, type LinkKind } from '@kakite/core/link/message'
 import { MOST_WRITTEN } from '@kakite/core/pressing'
-import { useQueryClient } from '@tanstack/react-query'
 import { Hand, Link2, Share, X } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { hasShare, shareText } from '../data/give-out.ts'
 import { begin } from '../data/jobs.ts'
 import { useTakeBack, useWithdrawn } from '../data/links.ts'
-import { useMe, whileHere } from '../data/me.ts'
 import { useShape, type SignFor } from '../frame/shape-context.ts'
 import { Face, previewFace } from './face.tsx'
 import { typeHere, useComeBack } from './focus.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 type Link = {
   kind: LinkKind
@@ -35,7 +35,7 @@ const prepare =
   'Prepare the message exactly as written for the named recipient. Show it to me for approval before sending.'
 
 function Message({ address, kind, name, owner, made, keyboard, close, end }: Link & { name: string; owner: string }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     take = useTakeBack(),
     { editing, sign, signingEditor } = useShape()
   const field = useRef<HTMLTextAreaElement>(null),
@@ -102,7 +102,7 @@ function Message({ address, kind, name, owner, made, keyboard, close, end }: Lin
 
   const act = async (how: 'copy' | 'share' | 'review' | 'withdraw') => {
     if (busy) return
-    const here = whileHere(),
+    const here = engine.me.whileHere(),
       current = () => here() && Boolean(field.current?.isConnected)
     select(false)
     write(draft.trim() || introduction[kind])
@@ -125,7 +125,7 @@ function Message({ address, kind, name, owner, made, keyboard, close, end }: Lin
         // A lost response gets the same job back. Never mix this with a selection,
         // the last answer or another pending action on the desk.
         if (attempt.current?.words !== words) attempt.current = { id: newJob(), owner, words }
-        const id = await begin(client, prepare, { picked: words, to }, attempt.current)
+        const id = await begin(engine, prepare, { picked: words, to }, attempt.current)
         if (current()) made.review(id)
       }
     } catch (error) {

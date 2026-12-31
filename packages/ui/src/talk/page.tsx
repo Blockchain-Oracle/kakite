@@ -1,19 +1,19 @@
 // In person. Somebody is in front of you, and nobody presses anything: they talk, and you see it signed. You sign, and they hear it.
 import { addressOf } from '@kakite/core/places'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useAfters } from '../data/kept-talks.ts'
 import { lesson } from '../data/phrases.ts'
 import { stopPlayed } from '../data/played.ts'
 import { isBegun, leavesUnbegun, startTalk, useIsOver, useNow, useTalk, useTalks } from '../data/talk.ts'
 import type { Talk as Talking } from '@kakite/core/talk/talk'
-import { useLeft } from '../data/me.ts'
 import { useWhere } from '../parts/which-window.tsx'
 import { Phrases } from '../places/phrases.tsx'
 import { Plays } from '../places/plays.tsx'
 import { FirstTime } from './first-time.tsx'
 import { KeepWords } from './keep.tsx'
 import { Stage } from './stage.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useLeft } from '../use/me.ts'
 
 export function Talk() {
   const { knows } = useTalks(),
@@ -48,7 +48,7 @@ const BeforeIt = () => (
 )
 
 function Here({ theyWrite }: { theyWrite: boolean }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { talk } = useTalk(),
     isOver = useIsOver(talk),
     after = useAfters().find((one) => one.talk === talk),
@@ -58,8 +58,8 @@ function Here({ theyWrite }: { theyWrite: boolean }) {
     // Nobody was there any more, so nobody is listened to until they say so.
     if (isAsked || (isOver && talk?.now.isAlone)) return
     stopPlayed()
-    startTalk(client)
-  }, [client, isAsked, talk, isOver])
+    startTalk(engine)
+  }, [engine, isAsked, talk, isOver])
   useEffect(() => leavesUnbegun, [])
   if (!talk) return null
   return (

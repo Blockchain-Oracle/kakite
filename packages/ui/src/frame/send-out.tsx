@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { giveSound } from '../data/answering.ts'
 import { giveOut, type Gave } from '../data/give-out.ts'
 import { asWent } from '../data/making.ts'
-import { whileHere } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { dayOf, timeOf } from '../parts/when.ts'
+import { useEngine } from '../use/provider.tsx'
 
 type Went = NonNullable<Body<'note'>['went']>
 
@@ -20,6 +20,7 @@ export const howItWent = ({ at, how }: Went) =>
 
 /** `put` saves what became of it. `gave`: they said "send" already, and this came of it. */
 export function useSendOut(note: Change, put: (next: Change) => void, gave?: Gave) {
+  const engine = useEngine()
   const [now, setNow] = useState<
     { words: string; is: 'perhaps' | 'press' | 'activate' | 'not in' | 'unseen' | 'saved' | 'heard' } | undefined
   >(gave === 'perhaps' || gave === 'press' ? { words: note.words, is: gave } : undefined)
@@ -52,7 +53,7 @@ export function useSendOut(note: Change, put: (next: Change) => void, gave?: Gav
     }
   }, [note.mark])
   const putIn = async () => {
-    const current = whileHere()
+    const current = engine.me.whileHere()
     const landed = await device()
       .putInBox?.(note.words)
       .catch(() => 'unseen' as const)

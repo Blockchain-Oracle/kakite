@@ -1,7 +1,6 @@
 // The talk itself, the same with somebody in front of you and with a link. There's one place under the camera, and both of you use it in turn:
 // their words with somebody signing them, or the black, which is you. The paper below is the table, and what's been said lies on it.
 import type { Talk } from '@kakite/core/talk/talk'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { lesson } from '../data/phrases.ts'
 import { useHands } from '../data/talk-hands.ts'
@@ -25,6 +24,7 @@ import { Missed, Table } from './table.tsx'
 import { TheyType } from './they-type.tsx'
 import { useTrouble } from './trouble.ts'
 import { useYours, Yours } from './yours.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 export function Stage({
   talk,
@@ -42,7 +42,7 @@ export function Stage({
     { seats, isNaming } = useTable(talk),
     { hands } = useHands() ?? {},
     signs = useSigner(now.signer),
-    names = namesNow(useQueryClient()),
+    names = namesNow(useEngine()),
     shows = lesson.useNow()
   const [typing, setTyping] = useState<'words' | 'name'>(),
     [theyType, setTheyType] = useState(theyWrite),

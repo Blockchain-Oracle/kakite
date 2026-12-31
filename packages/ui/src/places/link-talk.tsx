@@ -2,7 +2,6 @@
 import type { GuestNow, LinkNow } from '@kakite/core/link/host'
 import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
-import { useQueryClient } from '@tanstack/react-query'
 import { Clock, EarOff, Ellipsis, EraserIcon, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useAfters } from '../data/kept-talks.ts'
@@ -16,7 +15,6 @@ import {
   useLinkTalk,
   type LinkTalk as Talking,
 } from '../data/link-talk.ts'
-import { useMe } from '../data/me.ts'
 import { stopPlayed } from '../data/played.ts'
 import { useInFront } from '../data/shared.ts'
 import { Door } from '../frame/at-the-door.tsx'
@@ -32,13 +30,15 @@ import { Sees } from './sees-them.tsx'
 import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { About, TheirOwn } from './link-about.tsx'
 import { brokeOf, Invite } from './link-invite.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 export function LinkTalk() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { its, why } = useLinkTalk()
   useEffect(() => {
-    void openLinkTalk(client)
-  }, [client])
+    void openLinkTalk(engine)
+  }, [engine])
   if (its) return <Its key={its.code} its={its} />
   return (
     <section className="talk" data-empty="">
@@ -46,7 +46,7 @@ export function LinkTalk() {
       {why ? (
         <div className="link-none">
           <p>{why.says}</p>
-          <Button onClick={() => void openLinkTalk(client)}>Try again</Button>
+          <Button onClick={() => void openLinkTalk(engine)}>Try again</Button>
         </div>
       ) : (
         <p className="link-none" role="status">
@@ -60,7 +60,7 @@ export function LinkTalk() {
 
 function Its({ its }: { its: Talking }) {
   const { link, talk } = its,
-    client = useQueryClient(),
+    engine = useEngine(),
     isInFront = useInFront(),
     room = useLinkNow(link)!,
     now = useSyncExternalStore(
@@ -90,7 +90,7 @@ function Its({ its }: { its: Talking }) {
       <PageHead place="meetings" name="Meetings" />
       {!isOver && <Door knocks={knocks} />}
       {isOver ? (
-        <Over its={its} now={now} again={() => void anotherLink(client)} />
+        <Over its={its} now={now} again={() => void anotherLink(engine)} />
       ) : isGoing ? (
         <Live its={its} now={now} room={room} />
       ) : (
@@ -314,11 +314,11 @@ function Over({
   now: TalkNow
   again: () => void
 }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     after = useAfters().find((one) => one.talk === its.talk)
   if (its.isElsewhere) {
     const back = (
-      <Button look={after?.is === 'asked' ? 'plain' : 'main'} onClick={() => void openLinkTalk(client)}>
+      <Button look={after?.is === 'asked' ? 'plain' : 'main'} onClick={() => void openLinkTalk(engine)}>
         Bring it here
       </Button>
     )
@@ -348,7 +348,7 @@ function Over({
     : `${isAlone ? 'I ended it, because nobody was talking.' : 'It’s over.'} The link opens nothing now.`
   // Ending the link comes before the words: as long as it opens, somebody can still come in.
   const next = its.notEnded ? (
-    <Button onClick={() => void endsLink(client, its)}>End it</Button>
+    <Button onClick={() => void endsLink(engine, its)}>End it</Button>
   ) : (
     <Button look={after?.is === 'asked' || after?.unsafe ? 'plain' : 'main'} onClick={again}>
       New link

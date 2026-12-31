@@ -3,12 +3,13 @@ import { asFault } from '@kakite/core/faults'
 import { findPhone, type PhoneNow } from '@kakite/core/phone/computer'
 import { isRoom, type ComputerWay, type PhoneWay } from '@kakite/core/phone/says'
 import { PHONE_CAMERA } from '@kakite/core/signing/camera'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { thisDevice } from '../parts/device-name.ts'
 import { ask } from './ask.ts'
 import { shared, useInFront } from './shared.ts'
 import { myself, useCamera } from './signing.ts'
+import { useEngine } from '../use/provider.tsx'
 
 const ADDRESS = '/api/phone'
 
@@ -28,9 +29,9 @@ export function useCameraNow() {
 const onTheSquare = shared<string | undefined>(undefined)
 /** A new secret each time the square is shown. It's only kept once a phone came, so looking at this page can't break the phone you have. */
 export function useNewSquare() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     [id] = useState(() => crypto.randomUUID())
-  const make = async () => ask<{ room: string }>(`${ADDRESS}/room`, { method: 'POST', as: await myself(client) })
+  const make = async () => ask<{ room: string }>(`${ADDRESS}/room`, { method: 'POST', as: await myself(engine) })
   const { data, error, isFetching, refetch } = useQuery({
       queryKey: ['square', id],
       queryFn: make,
@@ -47,7 +48,7 @@ export function useNewSquare() {
 
 /** Open while the phone is your camera, or the square is shown, and this page is in front of you. A phone looks at one window at a time, so another one gets it back when you go to it. */
 export function useKeepPhone() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { id, phone } = useCamera(),
     isInFront = useInFront(),
     shown = onTheSquare.useNow()
@@ -59,7 +60,7 @@ export function useKeepPhone() {
       return findPhone({
         room,
         computer: thisDevice(),
-        way: async () => ask<ComputerWay>(ADDRESS, { method: 'POST', as: await myself(client) }),
+        way: async () => ask<ComputerWay>(ADDRESS, { method: 'POST', as: await myself(engine) }),
         changed: found.set,
       })
     }
@@ -76,7 +77,7 @@ export function useKeepPhone() {
       way.close()
       found.set(undefined)
     }
-  }, [client, room])
+  }, [engine, room])
 }
 
 /* ---------- on the phone ---------- */

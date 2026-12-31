@@ -1,7 +1,6 @@
 // A small window that stays in front of every other one, with whoever signs in it. So they stand beside the video, and not on another page.
 import type { TalkNow } from '@kakite/core/talk/talk'
 import { addressOf } from '@kakite/core/places'
-import { useQueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { playAgain, readsPlayed, shareTab, stopPlayed, usePlayed, type Its } from '../data/played.ts'
@@ -10,6 +9,7 @@ import { Button } from '../parts/button.tsx'
 import { Loud } from './in-the-way.tsx'
 import { Stands } from './talk-words.tsx'
 import { useWhere } from '../parts/which-window.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 /** So many of their sentences. The others are on the page. */
 const LAST = 3
@@ -63,7 +63,7 @@ function Signs({ its }: { its: Its }) {
       () => talk.now,
     ),
     page = usePage(),
-    client = useQueryClient(),
+    engine = useEngine(),
     says = useSaysNow(its, now, () => page('language'))
   return (
     <>
@@ -92,7 +92,7 @@ function Signs({ its }: { its: Its }) {
               look="plain"
               onClick={() => {
                 page()
-                void shareTab(client)
+                void shareTab(engine)
               }}
             >
               Another

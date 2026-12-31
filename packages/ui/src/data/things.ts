@@ -6,14 +6,17 @@ import { isGoing, isWaiting, type Card, type ToCards } from '@kakite/core/cards'
 import { isOpen, isWorking, type Job, type Step } from '@kakite/core/jobs'
 import type { Me, Person } from '@kakite/core/me'
 import { MOST_CHANGES_AT_ONCE, type Body, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
-import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useReviews, type Choice } from './letter-reviews.ts'
 import { usable } from './app-examples.ts'
 import { ask } from './ask.ts'
-import { askAgain, ME, personNow, somebody, THINGS, useMe } from './me.ts'
+import { ME, THINGS } from '../engine/copy.ts'
 import { device } from './this-device.ts'
 import { isFor, waiting, type Waiting } from './waiting.ts'
+import type { Engine } from '../engine/engine.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 /** What the server has, up to change number `n`. */
 type Kept = {
@@ -80,33 +83,33 @@ function together(
 }
 /** An answer of our server that already says how something stands now. */
 export const putNews = (
-  client: QueryClient,
+  engine: Engine,
   person: string,
   news: Partial<Pick<News, 'cards' | 'jobs' | 'apps' | 'files'>>,
-) => client.setQueryData<Kept>(keyOf(person), (kept) => together(kept, news))
+) => engine.asks.setQueryData<Kept>(keyOf(person), (kept) => together(kept, news))
 
-async function catchUp(client: QueryClient, person: string): Promise<Kept> {
+async function catchUp(engine: Engine, person: string): Promise<Kept> {
   // Re-read legacy receipts once, retaining the offline copy during pagination.
-  const cache = client.getQueryData<Kept>(keyOf(person))
+  const cache = engine.asks.getQueryData<Kept>(keyOf(person))
   const after = cache?.withCorrespondence ? cache.n : 0
   const news = await ask<News>(`/api/things?after=${after}`).catch((error) => {
     // Signed out in another tab, or from another device. Finding that out takes their things off this page too.
-    if (asFault(error).code === 'who-is-this') void askAgain(client)
+    if (asFault(error).code === 'who-is-this') void engine.me.askAgain()
     throw error
   })
   if (news.person !== person) {
-    void askAgain(client)
+    void engine.me.askAgain()
     throw new Fault('who-is-this')
   }
-  const now = together(client.getQueryData<Kept>(keyOf(person)), news, news.n)
+  const now = together(engine.asks.getQueryData<Kept>(keyOf(person)), news, news.n)
   now.withCorrespondence = true
   if (!news.more) return now
-  client.setQueryData(keyOf(person), now)
-  return catchUp(client, person)
+  engine.asks.setQueryData(keyOf(person), now)
+  return catchUp(engine, person)
 }
 
-export const lookAgain = (client: QueryClient) => client.invalidateQueries({ queryKey: THINGS })
-export const lookAtWaiting = (client: QueryClient) => client.invalidateQueries({ queryKey: WAITING })
+export const lookAgain = (engine: Engine) => engine.asks.invalidateQueries({ queryKey: THINGS })
+export const lookAtWaiting = (engine: Engine) => engine.asks.invalidateQueries({ queryKey: WAITING })
 
 export function useWaiting() {
   const person = useMe().data?.person?.id
@@ -124,12 +127,12 @@ const asMine = ({ id, mark, kind, words, body, madeAt }: Change | Thing, before:
 })
 
 export function useThings() {
-  const client = useQueryClient()
+  const engine = useEngine()
   const me = useMe()
   const person = me.data?.person?.id
   const kept = useQuery({
     queryKey: keyOf(person ?? 'nobody'),
-    queryFn: person ? () => catchUp(client, person) : skipToken,
+    queryFn: person ? () => catchUp(engine, person) : skipToken,
     refetchInterval: ({ state }) =>
       Object.values(state.data?.cards ?? {}).some(isGoing)
         ? LOOK_NOW_MS
@@ -276,44 +279,44 @@ function jobsIn(kept: Kept | undefined, cards: MyCard[]) {
     .toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
 }
 /** One of them as it is now, also when it went somewhere else. */
-const jobsNow = (client: QueryClient) => {
-  const person = client.getQueryData<Me>(ME)?.person?.id
-  return person ? client.getQueryData<Kept>(keyOf(person))?.jobs : undefined
+const jobsNow = (engine: Engine) => {
+  const person = engine.asks.getQueryData<Me>(ME)?.person?.id
+  return person ? engine.asks.getQueryData<Kept>(keyOf(person))?.jobs : undefined
 }
-export const openNow = (client: QueryClient): Job[] =>
-  Object.values(jobsNow(client) ?? {}).filter((job) => !job.gone && isOpen(job))
+export const openNow = (engine: Engine): Job[] =>
+  Object.values(jobsNow(engine) ?? {}).filter((job) => !job.gone && isOpen(job))
 /** What was said for it, and for those whose words were passed on to it. */
-export const partsOf = (client: QueryClient, id: string): string[] => [
+export const partsOf = (engine: Engine, id: string): string[] => [
   id,
-  ...Object.values(jobsNow(client) ?? {})
+  ...Object.values(jobsNow(engine) ?? {})
     .filter(({ movedTo }) => movedTo === id)
     .map((job) => job.id),
 ]
-export const jobNow = (client: QueryClient, id: string | undefined): Job | undefined => {
-  const all = jobsNow(client),
+export const jobNow = (engine: Engine, id: string | undefined): Job | undefined => {
+  const all = jobsNow(engine),
     one = id ? all?.[id] : undefined
   return one?.movedTo ? all?.[one.movedTo] : one?.gone ? undefined : one
 }
 
 /** What they do with a card, and how it stands then. It needs our server: nothing is sent later without them knowing. */
 export function useToCards() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     person = useMe().data?.person?.id
   return async (asked: ToCards) => {
     if (!person) throw new Fault('who-is-this')
     // What's pressed on this computer is only pressed while somebody is at it.
     if (asked.do === 'yes') device().presses?.isHere()
-    return toCardsOf(client, person, asked)
+    return toCardsOf(engine, person, asked)
   }
 }
-export async function toCardsOf(client: QueryClient, person: string, asked: ToCards) {
+export async function toCardsOf(engine: Engine, person: string, asked: ToCards) {
   try {
     const { cards } = await ask<{ cards: Card[] }>('/api/cards', { method: 'POST', as: person, body: asked })
-    putNews(client, person, { cards })
+    putNews(engine, person, { cards })
     return cards
   } catch (error) {
     // It's different on the server. So it's looked at again, and shown the way it is.
-    if (['card-changed', 'not-yours'].includes(asFault(error).code)) await lookAgain(client)
+    if (['card-changed', 'not-yours'].includes(asFault(error).code)) await lookAgain(engine)
     throw asFault(error)
   }
 }
@@ -353,18 +356,18 @@ export function useKind<K extends Kind>(kind: K) {
   return { things: [...things, ...remembered].filter(isKind(kind)), ...rest }
 }
 /** The same, asked once and not from the screen. */
-export async function thingsNow(client: QueryClient) {
-  const person = client.getQueryData<Me>(ME)?.person?.id
+export async function thingsNow(engine: Engine) {
+  const person = engine.asks.getQueryData<Me>(ME)?.person?.id
   return laidOver(
-    person ? client.getQueryData<Kept>(keyOf(person)) : undefined,
+    person ? engine.asks.getQueryData<Kept>(keyOf(person)) : undefined,
     (await waiting.all()).filter(isFor(person)),
   )
 }
 
 /** Names and words they told Kakite to get right, as far as this page knows them. */
-export const namesNow = (client: QueryClient) => {
-  const person = client.getQueryData<Me>(ME)?.person?.id,
-    kept = person ? client.getQueryData<Kept>(keyOf(person)) : undefined
+export const namesNow = (engine: Engine) => {
+  const person = engine.asks.getQueryData<Me>(ME)?.person?.id,
+    kept = person ? engine.asks.getQueryData<Kept>(keyOf(person)) : undefined
   return Object.values(kept?.things ?? {})
     .filter(({ kind, gone }) => kind === 'word' && !gone)
     .map(({ words }) => words)
@@ -372,66 +375,66 @@ export const namesNow = (client: QueryClient) => {
 
 const asksForSignIn = ({ code }: Fault) => code === 'sign-in-first' || code === 'who-is-this'
 
-async function sendAll(client: QueryClient): Promise<void> {
-  const person = (await waiting.all()).some((one) => !one.stuck) ? await somebody(client) : undefined
+async function sendAll(engine: Engine): Promise<void> {
+  const person = (await waiting.all()).some((one) => !one.stuck) ? await engine.me.somebody() : undefined
   if (!person) return
   const next = (await waiting.all())
     .filter((one) => !one.stuck && isFor(person.id)(one))
     .slice(0, person.guest ? 1 : MOST_CHANGES_AT_ONCE)
   if (!next.length) return
-  await sendSome(client, person.id, next)
-  if (person.guest) await askAgain(client)
-  return sendAll(client)
+  await sendSome(engine, person.id, next)
+  if (person.guest) await engine.me.askAgain()
+  return sendAll(engine)
 }
 
-async function sendSome(client: QueryClient, person: string, some: Waiting[]) {
+async function sendSome(engine: Engine, person: string, some: Waiting[]) {
   try {
     const saved = await ask<{ person: string; things: Thing[] }>('/api/things', {
       method: 'POST',
       as: person,
       body: { changes: some.map((one) => one.change) },
     })
-    client.setQueryData<Kept>(keyOf(saved.person), (kept) => together(kept, saved))
+    engine.asks.setQueryData<Kept>(keyOf(saved.person), (kept) => together(kept, saved))
     await waiting.sent(some.map((one) => one.change.mark))
   } catch (error) {
     const fault = asFault(error)
     // This page was wrong about who's here. Now it knows, and what's theirs goes next.
-    if (fault.code === 'somebody-else') return void (await askAgain(client))
+    if (fault.code === 'somebody-else') return void (await engine.me.askAgain())
     if (fault.again || asksForSignIn(fault)) throw fault
     // The server won't take one of them. Each goes by itself, so the others aren't held up, and that one stays here and says why.
     const [only] = some
     if (some.length === 1 && only) return waiting.stick(only.change.mark, fault.code)
-    for (const one of some) await sendSome(client, person, [one])
+    for (const one of some) await sendSome(engine, person, [one])
   } finally {
-    await lookAtWaiting(client)
+    await lookAtWaiting(engine)
   }
 }
 
 /** Two open tabs take turns, so nothing goes twice. */
-export const send = (client: QueryClient): Promise<void> =>
-  navigator.locks ? navigator.locks.request('kakite-send', () => sendAll(client)) : sendAll(client)
+export const send = (engine: Engine): Promise<void> =>
+  navigator.locks ? navigator.locks.request('kakite-send', () => sendAll(engine)) : sendAll(engine)
 
 /** Whose a change is. Nobody's in particular: a guest's, and that belongs to whoever is at this device. */
 export const ownerOf = (me: Person | null | undefined) => (me && !me.guest ? me.id : undefined)
 /** Keeps a change on the device first, then sends it, and says who it's kept for. It throws when it isn't on the server yet, and it's still safe here. `owner`: whose it was when it was begun, because somebody else may sit here by now. */
-export async function saveOf(client: QueryClient, change: Change, owner = ownerOf(personNow(client))) {
+export async function saveOf(engine: Engine, change: Change, owner = ownerOf(engine.me.person())) {
   const kept = await waiting.add(change, owner)
-  await lookAtWaiting(client)
+  await lookAtWaiting(engine)
   try {
-    await send(client)
+    await send(engine)
     const left = (await waiting.all()).find((one) => one.change.mark === change.mark)
     if (left) throw new Fault(left.stuck ?? 'somebody-else')
-    return personNow(client)
+    return engine.me.person()
   } catch (error) {
     const fault = asFault(error)
-    if (fault.code === 'who-is-this') await askAgain(client)
+    if (fault.code === 'who-is-this') await engine.me.askAgain()
     throw kept ? fault : new Fault('only-on-this-page', error)
   }
 }
 export function useSave() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     owner = ownerOf(useMe().data?.person)
-  return (change: Change) => saveOf(client, change, owner)
+  return (change: Change) => saveOf(engine, change, owner)
 }
 
 export const stopsForSignIn = (error: unknown) => asksForSignIn(asFault(error))

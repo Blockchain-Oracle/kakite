@@ -1,9 +1,7 @@
 import { asFault } from '@kakite/core/faults'
 import { newTurn, type Turn } from '@kakite/core/signing/turn'
-import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { waysNow, whenLeft } from '../data/me.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
 import { useAudience } from '../data/audience.ts'
 import { device } from '../data/this-device.ts'
@@ -14,6 +12,8 @@ import { whenAgain } from '../parts/when.ts'
 import { Above } from './above.tsx'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
+import type { Engine } from '../engine/engine.ts'
+import { useEngine } from '../use/provider.tsx'
 
 type CaptureProps = {
   back: () => void
@@ -55,12 +55,12 @@ export function Capture(props: CaptureProps) {
 
 // No Library, job dispatcher or offline recording queue in a practice turn.
 // Closing it invalidates pending results, even if the provider finishes later.
-async function finishFilm(turn: Turn, client: QueryClient, gone: AbortSignal) {
+async function finishFilm(turn: Turn, engine: Engine, gone: AbortSignal) {
   const parts = await turn.rest()
   const words: string[] = []
   for (const part of parts) {
     if (gone.aborted || !cameraNow().yes) return
-    words.push(typeof part === 'string' ? part : await readFilm(client, part, { careful: false, gone }))
+    words.push(typeof part === 'string' ? part : await readFilm(engine, part, { careful: false, gone }))
   }
   return words.join(' ').trim()
 }
@@ -76,14 +76,14 @@ function Attempt({
   confirmYes,
 }: CaptureProps & { retry: () => void }) {
   const { sharing } = useAudience()
-  const client = useQueryClient()
+  const engine = useEngine()
   useTakesCamera()
   const [introducing, introduce] = useState(Boolean(first))
   const [turn] = useState(() => {
     const { id, hand } = cameraNow()
     return newTurn({
-      server: lineServer(client),
-      signer: waysNow(client).signer,
+      server: lineServer(engine),
+      signer: engine.me.ways().signer,
       camera: id,
       hand,
       waits: true,
@@ -114,7 +114,7 @@ function Attempt({
       reading.current?.abort()
       turn.discard()
     }
-    const off = whenLeft(() => {
+    const off = engine.me.whenLeft(() => {
       stop()
       cancel()
     })
@@ -137,9 +137,9 @@ function Attempt({
       document.removeEventListener('visibilitychange', hide)
       document.removeEventListener('keydown', escape)
       stop()
-      void lookAtLeft(client)
+      void lookAtLeft(engine)
     }
-  }, [client, turn])
+  }, [engine, turn])
   const { phase, fault, picture, help } = now
   useEffect(() => {
     if (first && fault?.code === 'camera-off' && active.current) cancel()
@@ -149,14 +149,14 @@ function Attempt({
     const transfer = new AbortController()
     reading.current = transfer
     const accept = async () => {
-      const text = phase === 'read' ? turn.now.words : await finishFilm(turn, client, transfer.signal)
+      const text = phase === 'read' ? turn.now.words : await finishFilm(turn, engine, transfer.signal)
       if (text === undefined || transfer.signal.aborted) return
       if (confirmYes && affirmative(text)) {
         // A missing “don't” must not enable automatic suggestions or
         // ask for system access. Check the same signing a second way.
         const clips = await turn.films()
         if (clips.length !== 1 || !clips[0] || !cameraNow().yes) return cancel()
-        const careful = await readFilm(client, clips[0], { careful: true, gone: transfer.signal })
+        const careful = await readFilm(engine, clips[0], { careful: true, gone: transfer.signal })
         if (transfer.signal.aborted) return
         if (!affirmative(careful)) return cancel()
       }
@@ -169,7 +169,7 @@ function Attempt({
       transfer.abort()
       reading.current = undefined
     }
-  }, [phase, fault, turn, client, confirmYes])
+  }, [phase, fault, turn, engine, confirmYes])
 
   const failure =
     problem ||

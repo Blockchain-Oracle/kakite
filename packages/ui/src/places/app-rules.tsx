@@ -1,14 +1,14 @@
 import { isOwn, permissions, type Allows, type App, type Sort } from '@kakite/core/apps'
 import { asFault } from '@kakite/core/faults'
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { nameOf, useToApps } from '../data/apps.ts'
-import { setWays, useWays } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
 import { dayOf } from '../parts/when.ts'
 import { Go } from '../parts/which-window.tsx'
 import { Word } from '../parts/word.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 const choices: [Allows, string][] = [
   ['always', 'right away'],
@@ -22,7 +22,7 @@ const specific = (app: App) => Object.keys(app.may).length > 0
 /** The server merges per-app changes. Inheriting clears all overrides, so
  * future changes to the shared choice reach this account too. */
 export function AppRules({ app }: { app?: App }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     toApps = useToApps(),
     tell = useNote()
   const { apps, stale, fault } = useThings(),
@@ -41,7 +41,7 @@ export function AppRules({ app }: { app?: App }) {
       if (one) {
         if (sort && to) await toApps({ do: 'set', id: one.id, may: { [sort]: to } })
         else await toApps({ do: 'inherit', id: one.id })
-      } else if (sort && to) await setWays(client, { apps: { ...defaults, [sort]: to } })
+      } else if (sort && to) await engine.me.setWays({ apps: { ...defaults, [sort]: to } })
     } catch (error) {
       tell({ words: asFault(error).says })
     } finally {

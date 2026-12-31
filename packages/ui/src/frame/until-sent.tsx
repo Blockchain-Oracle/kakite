@@ -1,20 +1,20 @@
 // It couldn't reach us, so it waits on this device and goes by itself. This says so, and goes on with what they wanted as soon as it's there.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
 import type { Change } from '@kakite/core/things'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useWaiting } from '../data/things.ts'
 import { showsWish } from '../data/wishes.ts'
 import { Reply } from '../parts/reply.tsx'
 import { Own } from './signer.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 /** Later than this it may mean something else by now, like "in ten minutes". Then it asks. */
 const STILL_MEANT_MS = 120_000
 
 /** Home shows it too, once nobody does here any more. */
 function useShownHere(id: string) {
-  const client = useQueryClient()
-  useEffect(() => showsWish(client, id), [client, id])
+  const engine = useEngine()
+  useEffect(() => showsWish(engine, id), [engine, id])
 }
 
 type Its = { note: Change; goOn: () => void; done: () => void }

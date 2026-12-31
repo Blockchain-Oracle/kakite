@@ -2,7 +2,6 @@
 import { FIRST_APPS, type App, type Offered } from '@kakite/core/apps'
 import { asFault } from '@kakite/core/faults'
 import { newJob, type Job } from '@kakite/core/jobs'
-import { useQueryClient } from '@tanstack/react-query'
 import { Check, Clock, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { goThere, toApps, useCould, useToApps } from '../data/apps.ts'
@@ -15,6 +14,7 @@ import { CloseIt, Window } from '../parts/window.tsx'
 import { useNote } from './note.tsx'
 import { Own } from './signer.tsx'
 import { useWhere } from '../parts/which-window.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 /** Where it opens: over the Apps page, so it's one address on the web, on a phone and from over the Mac's screen. */
 export const CONNECT = 'new',
@@ -374,7 +374,7 @@ export const nextAfter = (jobs: Job[], app: App) => {
 
 /** They signed in in their browser, and pressed "Open Kakite" there. */
 export function useConnectedBack() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     tell = useNote(),
     { go } = useWhere(),
     { jobs } = useThings()
@@ -384,7 +384,7 @@ export function useConnectedBack() {
     try {
       const {
         apps: [app],
-      } = await toApps(client, { do: 'came', brought })
+      } = await toApps(engine, { do: 'came', brought })
       if (app) {
         tell({ words: `${app.name} is connected` })
         go(nextAfter(jobs, app))

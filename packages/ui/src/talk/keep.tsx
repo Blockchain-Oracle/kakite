@@ -1,7 +1,6 @@
 // It's over. They see the words before they say what becomes of them, and while they do, nobody listens.
 import { asFault } from '@kakite/core/faults'
 import { namedIn, nameIn, YOU } from '@kakite/core/talk/kept'
-import { useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { keepIt, putAfter, takesOut, throwAway, type After } from '../data/kept-talks.ts'
 import { namesNow } from '../data/things.ts'
@@ -12,6 +11,7 @@ import { Field } from '../parts/field.tsx'
 import { Setting } from '../parts/switch.tsx'
 import { Window } from '../parts/window.tsx'
 import { Word, type OneOf } from '../parts/word.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 type Next = 'ask' | 'always' | 'never'
 const NEXT_TIME: readonly OneOf<Next>[] = [
@@ -23,7 +23,7 @@ const NOBODY = '',
   ANOTHER = '+'
 
 export function KeepWords({ after }: { after: After }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     note = useNote(),
     list = useRef<HTMLDivElement>(null),
     [next, setNext] = useState<Next>('ask'),
@@ -32,17 +32,17 @@ export function KeepWords({ after }: { after: After }) {
   // What was said last is what they remember, so that's what they see.
   useLayoutEffect(() => list.current?.scrollTo({ top: list.current.scrollHeight }), [])
   const keeps = () =>
-    void keepIt(client, after, next === 'always' ? wrong : undefined).then((unsafe) =>
+    void keepIt(engine, after, next === 'always' ? wrong : undefined).then((unsafe) =>
       note(
         unsafe
           ? { words: unsafe.says }
           : {
               words: 'It’s in your Library.',
-              undo: () => void takesOut(client, talk).then(() => note({ words: 'It’s out of your Library again.' })),
+              undo: () => void takesOut(engine, talk).then(() => note({ words: 'It’s out of your Library again.' })),
             },
       ),
     )
-  const drops = () => throwAway(client, after, next === 'never' ? wrong : undefined)
+  const drops = () => throwAway(engine, after, next === 'never' ? wrong : undefined)
   return (
     // Nothing else closes it. What becomes of the words is theirs to say, and Escape doesn't say it.
     <Window title="Keep the words?" open close={() => {}}>
@@ -70,7 +70,7 @@ export function KeepWords({ after }: { after: After }) {
 
 /** Only when it was one person, and nobody has said who. */
 function WhoWasIt({ after: { its, talk } }: { after: After }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     [isTyping, setIsTyping] = useState(false),
     [name, setName] = useState(''),
     [only, second] = its.people
@@ -78,7 +78,7 @@ function WhoWasIt({ after: { its, talk } }: { after: After }) {
   const [wasOpen] = useState(!only?.name)
   if (!only || second || !wasOpen) return null
   const is = (to: string) =>
-    void putAfter(client, talk, (now) =>
+    void putAfter(engine, talk, (now) =>
       to.trim() ? namedIn(now, only.id, to) : { ...now, people: now.people.map(({ id }) => ({ id })) },
     )
   if (isTyping)
@@ -103,7 +103,7 @@ function WhoWasIt({ after: { its, talk } }: { after: After }) {
         is={only.name ?? NOBODY}
         of={[
           { id: NOBODY, says: 'I don’t say' },
-          ...namesNow(client).map((one) => ({ id: one, says: one })),
+          ...namesNow(engine).map((one) => ({ id: one, says: one })),
           { id: ANOTHER, says: 'Another name' },
         ]}
         pick={(to) => (to === ANOTHER ? setIsTyping(true) : is(to))}

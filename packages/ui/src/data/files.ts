@@ -11,25 +11,27 @@ import {
 } from '@kakite/core/files'
 import { asFault, Fault } from '@kakite/core/faults'
 import { newJob } from '@kakite/core/jobs'
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { ask, take } from './ask.ts'
 import { canGiveToApps, giveToApps, type Gave } from './give-out.ts'
-import { useMe } from './me.ts'
 import { lookAgain, putNews } from './things.ts'
 import { device } from './this-device.ts'
+import type { Engine } from '../engine/engine.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 /** Picks one of several, throws one away, or brings it back. */
 export function useToFiles() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     person = useMe().data?.person?.id
   return async (asked: ToFiles) => {
     if (!person) throw new Fault('who-is-this')
     try {
       const { files } = await ask<{ files: MadeFile[] }>('/api/files', { method: 'POST', as: person, body: asked })
-      putNews(client, person, { files })
+      putNews(engine, person, { files })
       return files
     } catch (error) {
-      if (asFault(error).code === 'not-yours') await lookAgain(client)
+      if (asFault(error).code === 'not-yours') await lookAgain(engine)
       throw asFault(error)
     }
   }
@@ -102,15 +104,15 @@ export function useItsNow({ id }: MadeFile) {
 }
 /** They say if what lies there under its name is still this one. */
 export function useSayIfItsTheirs() {
-  const client = useQueryClient()
+  const engine = useEngine()
   return async (id: string, isIt: boolean) => {
     await device().files?.isTheirs(id, isIt)
-    await client.invalidateQueries({ queryKey: ['file-now', id] })
+    await engine.asks.invalidateQueries({ queryKey: ['file-now', id] })
   }
 }
 const TAKES_MS = 55_000
 /** Something about this file is asked for. When they changed it in its own app, that's the one they mean: it comes here first, as a new version, and nothing they did gets lost. */
-export async function asTheyHaveIt(client: QueryClient, id: string, person: string): Promise<string> {
+export async function asTheyHaveIt(engine: Engine, id: string, person: string): Promise<string> {
   const { files } = device(),
     theirs = await files?.theirs(id)
   if (!files || !theirs) return id
@@ -124,7 +126,7 @@ export async function asTheyHaveIt(client: QueryClient, id: string, person: stri
     file: all,
     within: TAKES_MS,
   })
-  putNews(client, person, { files: news })
+  putNews(engine, person, { files: news })
   // It can be there already, from the last time they asked.
   const now = news[0]?.id ?? its
   await files.became(id, now)

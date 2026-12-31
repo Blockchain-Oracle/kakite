@@ -10,15 +10,15 @@ import type { Talk } from '@kakite/core/talk/talk'
 import { NO_VOICE } from '@kakite/core/talk/voice'
 import { isEarInUse } from '@kakite/ui/home-sounds'
 import { audienceNow, whenAudienceChanges } from '@kakite/ui/audience'
-import { waysNow, whenLeft } from '@kakite/ui/me'
 import { makeTalk } from '@kakite/ui/talks'
 import { namesNow } from '@kakite/ui/things'
 import { present } from '@kakite/ui/offer-history'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Playing, PlayingApp } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { useTalkNow, useWaits } from './use-call.ts'
+import { useEngine } from '@kakite/ui/provider'
+import { useWhenLeft } from '@kakite/ui/me'
 
 /** The model that tells talk from a song couldn't be opened. */
 const AGAIN_AFTER_MS = 30_000
@@ -67,7 +67,7 @@ export function usePlays({
   /** Their hands are up, so nobody looks at the signer. */
   isSigning: boolean
 }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     [now, setNow] = useState<PlayNow>(),
     latest = useRef(now),
     [playing, setPlaying] = useState<Playing>(),
@@ -95,9 +95,9 @@ export function usePlays({
       write: (language, back) => void mac.ask('writePlay', language, app.id, back),
       stop: () => void mac.ask('stopPlay'),
     })
-    const talk = makeTalk(client, {
-      language: speak.current.get(app.id) ?? waysNow(client).languages[0] ?? ENGLISH,
-      ear: macEar(ear.mac, () => namesNow(client)),
+    const talk = makeTalk(engine, {
+      language: speak.current.get(app.id) ?? engine.me.ways().languages[0] ?? ENGLISH,
+      ear: macEar(ear.mac, () => namesNow(engine)),
       call: { opens: micOf(ear.mac.hear), voice: NO_VOICE, isGreeted: true },
     })
     const isRead = Boolean(plays.current?.ways.readsOnly)
@@ -342,7 +342,7 @@ export function usePlays({
       clearInterval(asksForEar)
     }
   }, [isAny])
-  const leaves = useEffectEvent(() => {
+  useWhenLeft(() => {
     end()
     setAsks(undefined)
     setNamed(undefined)
@@ -350,7 +350,6 @@ export function usePlays({
     speak.current.clear()
     wants.current = undefined
   })
-  useEffect(() => whenLeft(() => leaves()), [])
 
   const talkNow = useTalkNow(now?.talk)
   useWaits(talkNow?.signer, isSigned || isSigning)

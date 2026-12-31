@@ -1,16 +1,16 @@
 // How I write: how much I change of what you sign, how it sounds to whoever reads it, and the ways you gave a name.
 import { asFault } from '@kakite/core/faults'
 import type { For, SomeWays, Tidy, Tone } from '@kakite/core/ways'
-import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { VOICES } from '../data/answering.ts'
-import { setWays, useWays } from '../data/me.ts'
 import { useNote } from '../frame/note.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { Setting, SwitchSetting } from '../parts/switch.tsx'
 import { TONES } from '../parts/tones.ts'
 import { NamedThings } from './named.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 const HOW_MUCH = [
   ['nothing', 'Nothing'],
@@ -41,13 +41,13 @@ const WROTE: Record<Exclude<Tidy, 'nothing'>, Record<Tone, string>> = {
 }
 
 export function Writing() {
-  const client = useQueryClient()
+  const engine = useEngine()
   const note = useNote()
   const ways = useWays(),
     { tidy } = ways
   /** The example is to whoever they changed last. */
   const [reader, setReader] = useState<For>('else')
-  const change = (to: SomeWays) => void setWays(client, to).catch((error) => note({ words: asFault(error).says }))
+  const change = (to: SomeWays) => void engine.me.setWays(to).catch((error) => note({ words: asFault(error).says }))
   return (
     <>
       <div className="was-is">

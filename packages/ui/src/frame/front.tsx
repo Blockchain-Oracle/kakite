@@ -19,10 +19,8 @@ import {
 import { agrees } from '@kakite/core/signing/agree'
 import { newNote } from '@kakite/core/things'
 import { STILL_THE_LAST_MS } from '@kakite/core/writing'
-import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { queueReview, resumeReviews } from '../data/letter-reviews.ts'
-import { whenLeft, whileHere } from '../data/me.ts'
 import { begin, toJobs } from '../data/jobs.ts'
 import { asDeleted, isKnownHere, type Making } from '../data/making.ts'
 import { toldHere, type InFront as MemoryInFront } from '../data/memory.ts'
@@ -34,6 +32,8 @@ import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
 import { Own } from './signer.tsx'
 import type { Signed } from './signing/signed.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useWhenLeft } from '../use/me.ts'
 
 type Show = (answer: ReactNode) => void
 const isAsking = (job: Job | undefined, what: string) => job?.stands === 'asking' && job.question?.says === what
@@ -64,7 +64,7 @@ export function useFront({
   keep: Keep
   seen: (words: string | undefined) => number | undefined
 }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     save = useSave(),
     tell = useNote(),
     here = useRef(at),
@@ -209,7 +209,7 @@ export function useFront({
       [setTheJob],
     )
   const jobInFront = () => {
-    const job = jobNow(client, front.current?.job ?? lastJob.current)
+    const job = jobNow(engine, front.current?.job ?? lastJob.current)
     return job && (isOpen(job) || front.current?.talks || Date.now() - Date.parse(job.stoodAt) < STILL_THE_LAST_MS)
       ? job
       : undefined
@@ -270,14 +270,14 @@ export function useFront({
   /** "Stop" and "undo" are done at once, and while it asks something, whatever they say is the answer. On the page of a talk all of it is for that, but for what needs no thinking. The rest is for the writer to find out. */
   const toJob = (words: string, signed: Signed | undefined, show: Show) => {
     const said = saidToJob(words),
-      open = said === 'stop' ? openNow(client) : [],
+      open = said === 'stop' ? openNow(engine) : [],
       job = jobInFront() ?? (open.length === 1 ? open[0] : undefined),
       talks = Boolean(front.current?.talks) && !isKnownHere(things, words),
       what = said === 'undo' && talks && job && !canUndo(job) ? undefined : said
     // "Remember that…", "Forget that", "How did you know that?": what's remembered is on this device. While it asks them something, it's the answer.
     if (
       job?.stands !== 'asking' &&
-      toldHere(client, remembered, words, { isSigned: Boolean(signed), front: inFrontOf(job) })
+      toldHere(engine, remembered, words, { isSigned: Boolean(signed), front: inFrontOf(job) })
     )
       return false
     // It has ended already. Then they only want it out of the way.
@@ -313,7 +313,7 @@ export function useFront({
       const as = crypto.randomUUID(),
         go = () => {
           void toJobs(
-            client,
+            engine,
             command ?? {
               do: 'say',
               id: job.id,
@@ -344,7 +344,7 @@ export function useFront({
           press,
           yes: () => answer(press, true),
           no: () => answer('No', true),
-          isStill: () => isAsking(jobNow(client, job.id), question.says),
+          isStill: () => isAsking(jobNow(engine, job.id), question.says),
           again: (its) =>
             saysYes(its, press) ? 'yes' : saysYes(its) ? undefined : /^no\b/i.test(its.trim()) ? 'no' : undefined,
         },
@@ -364,17 +364,13 @@ export function useFront({
     looked = useRef(new Set<string>())
   const firstSeen = useRef(new Map<string, number>()),
     reviewed = useRef(new Set<string>())
-  useEffect(
-    () =>
-      whenLeft(() => {
-        started.current.clear()
-        looked.current.clear()
-        firstSeen.current.clear()
-        films.current.clear()
-        reviewed.current.clear()
-      }),
-    [],
-  )
+  useWhenLeft(() => {
+    started.current.clear()
+    looked.current.clear()
+    firstSeen.current.clear()
+    films.current.clear()
+    reviewed.current.clear()
+  })
   useEffect(() => {
     const forget = () => {
       started.current.clear()
@@ -390,12 +386,12 @@ export function useFront({
     }
   }, [])
   const reread = useEffectEvent(() => {
-    void resumeReviews(client, reviewRecords ?? {})
+    void resumeReviews(engine, reviewRecords ?? {})
     const finished = new Set<string>()
     for (const card of cards) {
       const { id, group, always, stands } = card
       if (!group) continue
-      const parts = partsOf(client, group)
+      const parts = partsOf(engine, group)
       const originals = parts.flatMap((part) => films.current.get(part) ?? [])
       if (
         originals.length &&
@@ -410,9 +406,9 @@ export function useFront({
         const clips = Promise.all(
           originals.map(async ({ signed }) => ({ words: signed.words, clips: await signed.clips() })),
         )
-        void queueReview(client, card, clips).catch(() => {})
+        void queueReview(engine, card, clips).catch(() => {})
       }
-      const job = jobNow(client, group)
+      const job = jobNow(engine, group)
       if (
         originals.length &&
         job &&
@@ -449,7 +445,7 @@ export function useFront({
       if (front.current?.automatic?.(id, always ? check : undefined)) looked.current.add(id)
     }
     for (const id of films.current.keys()) {
-      const job = jobNow(client, id)
+      const job = jobNow(engine, id)
       if (job && !isOpen(job) && !job.steps.some((step) => step.card)) finished.add(id)
     }
     for (const id of finished) films.current.delete(id)
@@ -464,8 +460,8 @@ export function useFront({
       file = fresh ? undefined : front.current?.file,
       reads = fresh ? undefined : front.current?.reads,
       begins: Making['begin'] = async (asked, with_) => {
-        const hereStill = whileHere()
-        const id = await begin(client, asked, {
+        const hereStill = engine.me.whileHere()
+        const id = await begin(engine, asked, {
           ...(typeof reads === 'object' && !with_.selected && { selected: endOf(reads.words()) }),
           ...with_,
           about: job?.id,

@@ -8,13 +8,12 @@ import { bareName, MOST_PHRASE, newThing, nextOf, type Body, type Change } from 
 import { newTimer, saidTimer } from '@kakite/core/timers'
 import { MOST_HOW } from '@kakite/core/ways'
 import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
-import type { QueryClient } from '@tanstack/react-query'
 import { theLast } from './last.ts'
-import { waysNow, whileHere } from './me.ts'
 import { notAgain, wishedAgain } from './often.ts'
 import { toldHere, undoOf, type InFront, type ToldBack } from './memory.ts'
 import { asChange, isKind, thingsNow, type Mine } from './things.ts'
 import { writeIt } from './writing.ts'
+import type { Engine } from '../engine/engine.ts'
 
 const isNamed =
   <K extends 'text' | 'trick'>(kind: K, words: string) =>
@@ -55,7 +54,7 @@ export type How = Omit<ToWrite, 'words' | 'before'>
 /** Looks at what's in front of them, once it's sure that they mean something there. `picture`: its words aren't enough. */
 export type Look = (how: 'words' | 'picture') => Promise<Sees | Unseen>
 export type Making = {
-  client: QueryClient
+  engine: Engine
   save: (change: Change) => Promise<unknown>
   note: Change
   signed: string
@@ -213,7 +212,7 @@ const IS_THEIRS: Written['is'][] = ['words', 'write']
 
 /** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
 export async function make({
-  client,
+  engine,
   save,
   note,
   signed,
@@ -231,9 +230,9 @@ export async function make({
   commandOnly = false,
 }: Making): Promise<Made> {
   const began = Date.now(),
-    isHere = whileHere(),
+    isHere = engine.me.whileHere(),
     selected = how?.selected
-  const all = await thingsNow(client).catch((): Mine[] => []),
+  const all = await thingsNow(engine).catch((): Mine[] => []),
     recent = theRecent(notesIn(all, note.id)),
     lastOne = recent && asChange(recent)
 
@@ -274,7 +273,7 @@ export async function make({
 
   // What they tell Kakite to remember or to forget is theirs alone: it's done here, and nobody else reads it.
   const told =
-    how?.wants || selected || isAboutScreen ? undefined : toldHere(client, all, signed, { isSigned: !typed, front })
+    how?.wants || selected || isAboutScreen ? undefined : toldHere(engine, all, signed, { isSigned: !typed, front })
   if (told) {
     for (const one of told.changes) adds(one)
     void keep(gone)
@@ -317,7 +316,7 @@ export async function make({
   /** The third time in two weeks. It's said beside what they asked for, and one press takes it back. */
   const again = () => {
     const kept = all.map(asChange),
-      line = waysNow(client).remembers && isHere() ? wishedAgain(kept, signed) : undefined
+      line = engine.me.ways().remembers && isHere() ? wishedAgain(kept, signed) : undefined
     if (!line) return {}
     adds(line)
     return {
@@ -342,7 +341,7 @@ export async function make({
       from = card?.words ?? english ?? old
     const { written, ...seen } = await writeSeeing(
       (more) =>
-        writeIt(client, signed, {
+        writeIt(engine, signed, {
           ...how,
           ...(from &&
             from.length <= MOST_TO_WRITE &&
@@ -442,17 +441,17 @@ export async function make({
 
 /** The same note once more: put right, in another language, or sounding another way. `from` is what it's made from, and `signed` what they began with. */
 export async function makeAgain({
-  client,
+  engine,
   save,
   note,
   from,
   signed,
   how,
 }: Omit<Making, 'first' | 'begin'> & { from: string }): Promise<Made> {
-  const isHere = whileHere()
+  const isHere = engine.me.whileHere()
   theLast.is(note.id)
   try {
-    const written = await writeIt(client, from, how),
+    const written = await writeIt(engine, from, how),
       next = withWords(note, written.words || from, signed, written)
     if (isHere()) await save(next).catch(() => {})
     return { note: next, written }

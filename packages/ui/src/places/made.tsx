@@ -1,7 +1,6 @@
 // Something Kakite made, on a page of its own. What they say here is about this one: "make it blue", "the second one".
 import { addressOf, choicesOf, fileNameOf, saidWhich, type MadeFile } from '@kakite/core/files'
 import { asFault } from '@kakite/core/faults'
-import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Bookmark, Download, FileText, Hand, Printer, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import {
@@ -24,6 +23,7 @@ import { Button } from '../parts/button.tsx'
 import { fromWhere, Look } from '../parts/made.tsx'
 import { comesOn } from '../parts/when.ts'
 import { Back } from './back.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
   inWords = (many: number) => COUNT[many] ?? String(many)
@@ -240,7 +240,7 @@ const KEEP = /^(?:please )?(?:keep|save) (?:it|this|that)(?: please)?[.!]?$/i
 const ASKS: Record<number, string> = { 2: 'One or two?', 3: 'One, two or three?' }
 
 function Which({ file, choices, from }: { file: MadeFile; choices: MadeFile[]; from: 'home' | 'library' }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { act, busy } = useActs(),
     toFiles = useToFiles(),
     { go } = useWhere(),
@@ -278,7 +278,7 @@ function Which({ file, choices, from }: { file: MadeFile; choices: MadeFile[]; f
           <Button
             look="plain"
             busy={busy === 'others'}
-            onClick={() => void act('others', () => begin(client, `Show me ${others.toLowerCase()}`, { file: id }))}
+            onClick={() => void act('others', () => begin(engine, `Show me ${others.toLowerCase()}`, { file: id }))}
           >
             <RotateCcw size={19} aria-hidden />
             {others}

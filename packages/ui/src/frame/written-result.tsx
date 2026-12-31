@@ -9,7 +9,6 @@ import { LetterEditor } from './letter-editor.tsx'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { type Gave } from '../data/give-out.ts'
 import { bringBack, type Made } from '../data/making.ts'
-import { useMe } from '../data/me.ts'
 import { asksHand, setCamera } from '../data/signing.ts'
 import { useSave } from '../data/things.ts'
 import { Copy } from '../parts/copy.tsx'
@@ -23,6 +22,7 @@ import { type Keep } from './shape-context.ts'
 import { Own } from './signer.tsx'
 import type { Signed } from './signing/signed.ts'
 import { Go } from '../parts/which-window.tsx'
+import { useMe } from '../use/me.ts'
 
 export type ResultProps = {
   visible: (note: Change) => void

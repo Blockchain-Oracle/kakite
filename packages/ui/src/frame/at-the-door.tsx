@@ -1,5 +1,4 @@
 // Somebody opened the link and stands at the door. Nobody comes in without a press here.
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { letsIn, useKnocks } from '../data/link-talk.ts'
 import { useAudience } from '../data/audience.ts'
@@ -7,13 +6,14 @@ import { Button } from '../parts/button.tsx'
 import { buzz } from './needs-you.tsx'
 import { addressOf } from '@kakite/core/places'
 import { useWhere } from '../parts/which-window.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 /** More than this many, and the others wait behind a number. */
 const SHOWN = 3
 type Knocks = readonly { id: string; name: string }[]
 
 export function Door({ knocks, comes }: { knocks: Knocks; /** Somebody was let in. */ comes?: () => void }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     shown = knocks.slice(0, SHOWN),
     more = knocks.length - shown.length
   if (!knocks.length) return null
@@ -31,13 +31,13 @@ export function Door({ knocks, comes }: { knocks: Knocks; /** Somebody was let i
           <div className="gap">
             <Button
               onClick={() => {
-                void letsIn(client, id, 'in')
+                void letsIn(engine, id, 'in')
                 comes?.()
               }}
             >
               Let in
             </Button>
-            <Button look="plain" onClick={() => void letsIn(client, id, 'no')}>
+            <Button look="plain" onClick={() => void letsIn(engine, id, 'no')}>
               Not now
             </Button>
           </div>

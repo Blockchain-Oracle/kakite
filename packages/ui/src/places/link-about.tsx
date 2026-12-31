@@ -2,12 +2,10 @@
 import type { GuestNow, LinkNow } from '@kakite/core/link/host'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import type { TalkNow } from '@kakite/core/talk/talk'
-import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { VOICES } from '../data/answering.ts'
 import type { LinkTalk as Talking } from '../data/link-talk.ts'
-import { setWays, useWays } from '../data/me.ts'
 import { useShape } from '../frame/shape-context.ts'
 import { Button } from '../parts/button.tsx'
 import { Choice } from '../parts/pick.tsx'
@@ -15,6 +13,8 @@ import { Setting, SwitchSetting } from '../parts/switch.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
 import { Pick } from './languages.tsx'
 import { Invite } from './link-invite.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 export function TheirOwn({ link, guest, close }: { link: Talking['link']; guest: GuestNow; close: () => void }) {
   const { id, name, is, isHere } = guest,
@@ -80,7 +80,7 @@ export function About({
   isOpen: boolean
   close: () => void
 }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { voice } = useWays(),
     { keep } = useShape(),
     [asks, setAsks] = useState(false),
@@ -111,7 +111,7 @@ export function About({
           of={VOICES}
           now={voice ?? VOICES[0][0]}
           change={(to) => {
-            void setWays(client, { voice: to }).catch(() => {})
+            void engine.me.setWays({ voice: to }).catch(() => {})
           }}
         />
       </Setting>

@@ -1,14 +1,13 @@
 // The words come from the film, when the line didn't bring them.
 import type { Turn } from '@kakite/core/signing/turn'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useAudience } from '../../data/audience.ts'
 import { dropFilm, keepSigned, readKept, useFilms, type KeptFilm } from '../../data/films.ts'
-import { personNow } from '../../data/me.ts'
 import { KeptUnread } from '../kept-films.tsx'
 import { notYet, useNote } from '../note.tsx'
 import { CameraFrame } from './frame.tsx'
 import { Nothing } from './trouble.tsx'
+import { useEngine } from '../../use/provider.tsx'
 
 /** This device couldn't film it, or has no room left for it. */
 const NOT_KEPT: KeptFilm = { id: 'none', at: '', why: 'film-unreadable', stuck: true }
@@ -33,7 +32,7 @@ export function FromFilm({
   type: () => void
   again: () => void
 }) {
-  const client = useQueryClient()
+  const engine = useEngine()
   const [id, setId] = useState<string>()
   const { sharing } = useAudience()
   const films = useFilms(),
@@ -46,15 +45,15 @@ export function FromFilm({
     accept()
     void turn
       .rest()
-      .then((parts) => (stillHere() ? keepSigned(client, parts, personNow(client)?.id) : NOT_KEPT.id))
+      .then((parts) => (stillHere() ? keepSigned(engine, parts, engine.me.person()?.id) : NOT_KEPT.id))
       .catch(() => NOT_KEPT.id)
       .then((mine) => {
         if (!stillHere()) return
         setId(mine)
         // Read this film first, even if an older one is waiting for the internet.
-        if (mine !== NOT_KEPT.id) void readKept(client, mine).catch(() => {})
+        if (mine !== NOT_KEPT.id) void readKept(engine, mine).catch(() => {})
       })
-  }, [client, turn, stillHere])
+  }, [engine, turn, stillHere])
 
   const words = film?.words
   const tell = useNote()
@@ -68,7 +67,7 @@ export function FromFilm({
     if (!id || taken.current || !stillHere()) return
     taken.current = true
     if (read) got(read)
-    void dropFilm(client, id).catch((error) => {
+    void dropFilm(engine, id).catch((error) => {
       if (stillHere()) tell(notYet(error))
     })
   })

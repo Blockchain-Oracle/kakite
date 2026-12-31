@@ -1,5 +1,4 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
-import { useQueryClient } from '@tanstack/react-query'
 import { addressOf } from '@kakite/core/places'
 import { answerTo, replaceChoice } from '@kakite/core/signing/disputes'
 import { whichOffered } from '@kakite/core/answering'
@@ -19,7 +18,6 @@ import {
 import { Check, ChevronLeft, ExternalLink, Send, Trash2, Undo2, Zap } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
 import { answerReview } from '../data/letter-reviews.ts'
-import { useLeft, useMe, whileHere } from '../data/me.ts'
 import { useIsElsewhere } from '../data/jobs.ts'
 import { useToCards, type MyCard } from '../data/things.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
@@ -36,6 +34,8 @@ import { useInFront, useSaysHow, useShape } from './shape-context.ts'
 import { CHANGED, SignIt } from './signer.tsx'
 import { Disagreement, DisputedWords, useWordChange } from './dispute.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useLeft, useMe } from '../use/me.ts'
 
 /** It changed under their finger. For so long nothing is sent, so they press what they've read. */
 const RESTS_MS = 1_200
@@ -122,7 +122,7 @@ function useNow(isMoving: boolean) {
 
 /** Everything that can be done with one or more cards. What goes wrong is said at the bottom, and the card shows how it is now. */
 function useDoes(cards: MyCard[], key: string, selected = cards) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { go } = useWhere()
   const wordChange = useWordChange()
   const [nudge, hop] = useState(0),
@@ -173,7 +173,7 @@ function useDoes(cards: MyCard[], key: string, selected = cards) {
       approval.cancel()
       const accepted = await approval.answer(
         identity,
-        (signal) => answerReview(client, disputed, question, undefined, signal),
+        (signal) => answerReview(engine, disputed, question, undefined, signal),
         key,
       )
       choosing.current = false
@@ -184,7 +184,7 @@ function useDoes(cards: MyCard[], key: string, selected = cards) {
   const resolve = async (other: boolean, mine?: (to: string) => void) => {
     if (!disputed || !question || choosing.current || busy || deferred) return
     const card = disputed,
-      stillHere = whileHere()
+      stillHere = engine.me.whileHere()
     const sent = card.stands === 'sent',
       counting = card.stands === 'counting'
     if (counting && !approval.owns(card)) {
@@ -210,7 +210,7 @@ function useDoes(cards: MyCard[], key: string, selected = cards) {
     try {
       const accepted = await approval.answer(identity, () =>
         answerReview(
-          client,
+          engine,
           card,
           question,
           !other
@@ -849,12 +849,12 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
     now = useNow(cards.some(isGoing))
   // Only exclusions survive opening one member and coming back. Neither
   // the yes nor its countdown can be reconstructed from this session key.
-  const client = useQueryClient(),
+  const engine = useEngine(),
     group = cards[0]!.group ?? cards[0]!.id
   const excluded = ['excluded', useLeft(), useMe().data?.person?.id, group] as const
-  const [off, changeOff] = useState(() => client.getQueryData<string[]>(excluded) ?? [])
+  const [off, changeOff] = useState(() => engine.asks.getQueryData<string[]>(excluded) ?? [])
   const setOff = (list: string[]) => {
-    client.setQueryData(excluded, list)
+    engine.asks.setQueryData(excluded, list)
     changeOff(list)
   }
   const waits = cards.filter(isWaiting),

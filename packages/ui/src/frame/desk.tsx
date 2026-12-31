@@ -1,7 +1,7 @@
 import { createContext, use, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { useLeft, useMe } from '../data/me.ts'
 import { ownerOf } from '../data/things.ts'
 import { freshTyping } from '../data/typing-offer.ts'
+import { useLeft, useMe } from '../use/me.ts'
 
 // This is an unsent draft. It can outlive its page, never the session that
 // started it. A practice request can only enter here by an explicit press.

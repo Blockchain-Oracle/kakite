@@ -2,11 +2,10 @@
 import { cutOut, type Clip } from '@kakite/core/signing/film'
 import type { Turn } from '@kakite/core/signing/turn'
 import type { Said } from '@kakite/core/signing/turn-now'
-import type { QueryClient } from '@tanstack/react-query'
 import { keepSigned } from '../../data/films.ts'
 import { carefulReading } from '../../data/letter-reviews.ts'
-import { personNow, whenLeft, whileHere } from '../../data/me.ts'
 import { lookAtLeft, readFilm } from '../../data/signing.ts'
+import type { Engine } from '../../engine/engine.ts'
 
 export type Signed = {
   interval?: Pick<Said, 'from' | 'to'>
@@ -34,15 +33,15 @@ export type Desk = {
   expand?: boolean
 }
 /** All of it in words. There are only a few live places, so what the live line didn't bring is read from the film. */
-export async function wordsOf(client: QueryClient, said: Said) {
+export async function wordsOf(engine: Engine, said: Said) {
   const live = await said.words
   if (live !== undefined) return live
   const parts = await said.rest(),
-    read = parts.map((part) => (typeof part === 'string' ? part : readFilm(client, part, { careful: false })))
+    read = parts.map((part) => (typeof part === 'string' ? part : readFilm(engine, part, { careful: false })))
   return (await Promise.all(read)).join(' ').trim()
 }
 /** They went somewhere else before their words came. The words then wait on Home, and are never put into something else. */
-export async function finishAway(client: QueryClient, turn: Turn, stillHere: () => boolean) {
+export async function finishAway(engine: Engine, turn: Turn, stillHere: () => boolean) {
   turn.done()
   if (turn.now.phase === 'reading')
     await new Promise<void>((settled) => {
@@ -56,35 +55,35 @@ export async function finishAway(client: QueryClient, turn: Turn, stillHere: () 
   const { phase, words } = turn.now
   try {
     const parts = phase === 'read' ? [words] : phase === 'film' ? await turn.rest() : undefined
-    if (parts && stillHere()) await keepSigned(client, parts, personNow(client)?.id)
+    if (parts && stillHere()) await keepSigned(engine, parts, engine.me.person()?.id)
   } finally {
     turn.close()
   }
 }
 
-export const signedOf = (client: QueryClient, words: string, turn: Pick<Turn, 'films'>): Signed => {
-  const stillHere = whileHere()
+export const signedOf = (engine: Engine, words: string, turn: Pick<Turn, 'films'>): Signed => {
+  const stillHere = engine.me.whileHere()
   let prepared: Promise<Clip[]> | undefined
   // Each model has its own request id. Re-opening the same reading uses
   // the same cut and id, even for a sentence inside a continuous session.
   const clips = () => (prepared ??= turn.films().then((parts) => Promise.all(parts.map(cutOut))))
   const read = async (careful: boolean) => {
     const abort = new AbortController(),
-      stop = whenLeft(() => abort.abort())
+      stop = engine.me.whenLeft(() => abort.abort())
     try {
       const parts = await clips()
       if (!stillHere()) return ''
       const readings = await Promise.all(
         parts.map(async (clip) =>
           careful
-            ? (await carefulReading(client, clip, abort.signal)).words
-            : readFilm(client, { ...clip, id: crypto.randomUUID() }, { careful, gone: abort.signal }),
+            ? (await carefulReading(engine, clip, abort.signal)).words
+            : readFilm(engine, { ...clip, id: crypto.randomUUID() }, { careful, gone: abort.signal }),
         ),
       )
       return stillHere() ? readings.join(' ').trim() : ''
     } finally {
       stop()
-      if (stillHere()) void lookAtLeft(client)
+      if (stillHere()) void lookAtLeft(engine)
     }
   }
   return { words, clips, lookAgain: () => read(true), makeSure: () => read(false) }

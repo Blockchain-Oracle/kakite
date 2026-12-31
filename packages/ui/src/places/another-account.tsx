@@ -1,15 +1,15 @@
 // Two accounts by mistake. They get a code at the other address, see what's in that account, and put the two together.
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { inWords, type InOther } from '@kakite/core/me'
-import { askAgain, inOther, joinOther, sendCode } from '../data/me.ts'
 import { lookAgain } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { Field } from '../parts/field.tsx'
 import { NUMBERS, Six } from '../parts/six.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { inOther, joinOther, sendCode } from '../engine/me.ts'
 
 export function AnotherAccount({ person, email: mine }: { person: string; email: string }) {
   const [open, setOpen] = useState(false)
@@ -28,7 +28,7 @@ export function AnotherAccount({ person, email: mine }: { person: string; email:
 }
 
 function Steps({ person, mine, close }: { person: string; mine: string; close: () => void }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     note = useNote()
   const [email, setEmail] = useState(''),
     [code, setCode] = useState(''),
@@ -70,8 +70,9 @@ function Steps({ person, mine, close }: { person: string; mine: string; close: (
       close()
       note({ words: 'They’re one account now' })
       // It's done. When this page can't show it yet, it does with the next look.
-      await askAgain(client)
-        .then(() => lookAgain(client))
+      await engine.me
+        .askAgain()
+        .then(() => lookAgain(engine))
         .catch(() => {})
     })
   const says = (

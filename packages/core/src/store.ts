@@ -2,6 +2,7 @@
 
 export type Store<T> = {
   now: () => T
+  /** How it was in the beginning. */ first: () => T
   set: (to: T) => void
   /** Called after every change, until what comes back is called. */
   hear: (tell: () => void) => () => void
@@ -11,6 +12,7 @@ export function newStore<T>(first: T) {
   const hearing = new Set<() => void>()
   return {
     now: () => now,
+    first: () => first,
     set(to: T) {
       if (Object.is(to, now)) return
       now = to

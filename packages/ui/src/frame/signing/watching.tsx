@@ -1,6 +1,5 @@
 // One time that you sign: the camera is on, and it's read while you do it.
 import { TAKE_BACK_MS } from '@kakite/core/signing/numbers'
-import { useQueryClient } from '@tanstack/react-query'
 import {
   useEffect,
   useEffectEvent,
@@ -19,6 +18,7 @@ import { FromFilm } from './from-film.tsx'
 import { signedOf, type Desk, type Signed } from './signed.ts'
 import { NoCamera, Nothing, Opening, seesNothing, Stopped, troubleIn } from './trouble.tsx'
 import { useTurn } from './use-turn.ts'
+import { useEngine } from '../../use/provider.tsx'
 
 export type SigningProps = {
   desk?: Desk | undefined
@@ -53,14 +53,14 @@ export function Watching({
   isAnswered = false,
   began,
 }: SigningProps & { again: () => void }) {
-  const client = useQueryClient()
+  const engine = useEngine()
   const { turn, given, pending, finished, stillHere } = useTurn(stays, isAnswered, desk)
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const { phase } = now
 
   const give = (words: string) => {
     signedWith(turn.leads)
-    got(words, signedOf(client, words, turn))
+    got(words, signedOf(engine, words, turn))
   }
   const read = useEffectEvent((words: string) => {
     if (stillHere()) {

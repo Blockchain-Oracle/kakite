@@ -3,12 +3,12 @@ import type { Answers, Offered } from '@kakite/core/answering'
 import { gapsIn } from '@kakite/core/cards'
 import { languageName } from '@kakite/core/languages'
 import { useState } from 'react'
-import { useWays } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { toldOnce } from '../data/told.ts'
 import { Reply } from '../parts/reply.tsx'
 import { WithGaps } from './gaps.tsx'
 import { Own, SignIt, SignsItself } from './signer.tsx'
+import { useWays } from '../use/me.ts'
 
 const EVERYBODY = 'Everybody there will read it.',
   ORDERS = 'Something there gave me orders. I only listen to you.'

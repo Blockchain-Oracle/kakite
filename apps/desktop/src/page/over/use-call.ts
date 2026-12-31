@@ -8,13 +8,13 @@ import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { newVoiceInto, type Plays } from '@kakite/core/talk/voice'
 import { newKeeper, type Keeper } from '@kakite/ui/kept-talks'
-import { waysNow, whenLeft } from '@kakite/ui/me'
 import { chosenVoice, makeTalk, withNames } from '@kakite/ui/talks'
 import { namesNow } from '@kakite/ui/things'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import type { Call, Tells, Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
+import { useEngine } from '@kakite/ui/provider'
+import { useWhenLeft } from '@kakite/ui/me'
 
 /** After they switched to Kakite's microphone, the call needs a moment to take it. */
 const TAKES_IT_MS = 4_000
@@ -90,7 +90,7 @@ export function useCall({
   setTop: (top: Top) => void
   /** Kakite signs something of its own to them. The call's signer waits meanwhile. */ isSigned: boolean
 }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     [now, setNow] = useState<CallNow>(),
     latest = useRef(now),
     told = useRef<string[]>([]),
@@ -166,19 +166,19 @@ export function useCall({
       isHeard: () => canTalk(latest.current),
     }
     const { lines, numbered } = said.current ?? {}
-    const talk = makeTalk(client, {
+    const talk = makeTalk(engine, {
       ...(lines && { lines, numbered }),
-      language: waysNow(client).languages[0] ?? ENGLISH,
-      ear: macEar(EARS, () => [...told.current, ...namesNow(client)]),
+      language: engine.me.ways().languages[0] ?? ENGLISH,
+      ear: macEar(EARS, () => [...told.current, ...namesNow(engine)]),
       call: {
         opens: micOf(EARS.hear),
-        voice: newVoiceInto({ sound: chosenVoice(client), plays }),
+        voice: newVoiceInto({ sound: chosenVoice(engine), plays }),
         isGreeted: isGreeted.current,
       },
     })
     const before = said.current?.keeper.leaves()
     said.current = {
-      keeper: newKeeper(client, talk, { where: 'call', app: it.call.name, before }),
+      keeper: newKeeper(engine, talk, { where: 'call', app: it.call.name, before }),
       lines: [],
       numbered: numbered ?? 0,
     }
@@ -260,13 +260,12 @@ export function useCall({
     }
   }, [])
   // Whoever sits here next isn't in this call.
-  const leaves = useEffectEvent(() => {
+  useWhenLeft(() => {
     stop()
     said.current?.keeper.leftAlone()
     forget()
     put(undefined)
   })
-  useEffect(() => whenLeft(() => leaves()), [])
 
   const set = async (to: Partial<CallWays>) => {
     const ways = await mac.ask('setCallWays', to)

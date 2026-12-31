@@ -7,10 +7,10 @@ import { needsThem } from '@kakite/core/apps'
 import type { Place } from '@kakite/core/places'
 import { Ear, PanelLeft, X } from 'lucide-react'
 import { useHomeNow } from '../data/home-sounds.ts'
-import { useMe } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { Face } from '../parts/face.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
+import { useMe } from '../use/me.ts'
 
 // The sidebar drawings use the individual moving strokes from the coded prototype.
 const MENU = [

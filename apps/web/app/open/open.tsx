@@ -3,21 +3,21 @@
 import { asFault } from '@kakite/core/faults'
 import { COMES_BACK, LOCK, PASS } from '@kakite/core/hand-over'
 import { ask } from '@kakite/ui/ask'
-import { Data } from '@kakite/ui/data/provider'
+import { EngineProvider } from '@kakite/ui/provider'
 import { EnterAround, useEnter } from '@kakite/ui/frame/enter'
 import { NoteAround, useNote } from '@kakite/ui/frame/note'
-import { askAgain, useMe } from '@kakite/ui/me'
 import { Button } from '@kakite/ui/parts/button'
 import { Loading } from '@kakite/ui/parts/empty'
 import { Face } from '@kakite/ui/parts/face'
-import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { Out, Signer } from '../out.tsx'
+import { useEngine } from '@kakite/ui/provider'
+import { useMe } from '@kakite/ui/me'
 
 /** `lock` is from the app that sent them. Without it nobody asked for this. */
 export const Open = ({ lock }: { lock: string | undefined }) => (
-  <Data>
+  <EngineProvider>
     <NoteAround>
       <EnterAround>
         <Out beside={<Signer />}>
@@ -25,14 +25,14 @@ export const Open = ({ lock }: { lock: string | undefined }) => (
         </Out>
       </EnterAround>
     </NoteAround>
-  </Data>
+  </EngineProvider>
 )
 
 function Page({ lock }: { lock: string | undefined }) {
   const { data: me, isPending } = useMe(),
     enter = useEnter(),
     note = useNote(),
-    client = useQueryClient()
+    engine = useEngine()
   const [is, setIs] = useState<'here' | 'busy' | 'gone'>('here')
   if (!lock)
     return (
@@ -62,7 +62,7 @@ function Page({ lock }: { lock: string | undefined }) {
     } catch (error) {
       setIs('here')
       note({ words: asFault(error).says })
-      await askAgain(client).catch(() => {})
+      await engine.me.askAgain().catch(() => {})
     }
   }
   return (

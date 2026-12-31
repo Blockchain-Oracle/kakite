@@ -7,7 +7,6 @@ import { forgetSigned } from '@kakite/core/signing/kept-signs'
 import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
 import { isShort, partsOf, saidToSigner, secondsFor, whoGetsIt } from '@kakite/core/signing/to-sign'
 import { languageName } from '@kakite/core/languages'
-import { useQueryClient } from '@tanstack/react-query'
 import { Captions, CaptionsOff, Send, X } from 'lucide-react'
 import {
   createContext,
@@ -22,7 +21,6 @@ import {
   type PointerEvent as Pressed,
   type ReactNode,
 } from 'react'
-import { setWays, useMe, useWays, waysNow, whenLeft } from '../data/me.ts'
 import { giveLink } from '../data/links.ts'
 import { bringOwnFilms, isOnFilm, ownFilm } from '../data/own-films.ts'
 import { lineServer } from '../data/signing.ts'
@@ -36,6 +34,8 @@ import { useEnter } from './enter.tsx'
 import { useNote } from './note.tsx'
 import type { Signed } from './signing/signed.ts'
 import { LOST_NOT } from './talk-people.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useMe, useWays, useWhenLeft } from '../use/me.ts'
 
 /** Nobody asked for it, so it doesn't stay for longer than they need to say "again". */
 const LEAVES_AFTER_MS = 8_000
@@ -91,7 +91,7 @@ type How = {
 export type Signs = ReturnType<typeof useSigns>
 
 export function useSigns() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     tell = useNote(),
     [shown, setShown] = useState<Shown>(),
     now = useRef<Shown>(undefined),
@@ -128,7 +128,7 @@ export function useSigns() {
     [],
   )
   // Whoever sits here next sees nothing of theirs, and can't play it again either.
-  const forgets = useEffectEvent(() => {
+  useWhenLeft(() => {
     turn.current += 1
     put(undefined)
     leavePlace()
@@ -136,7 +136,6 @@ export function useSigns() {
     said.clear()
     cut.current = undefined
   })
-  useEffect(() => whenLeft(() => forgets()), [])
 
   const signTo = async (
     words: string,
@@ -148,7 +147,7 @@ export function useSigns() {
     }: How = {},
   ) => {
     const mine = (turn.current += 1),
-      { signer, slower, answers } = waysNow(client),
+      { signer, slower, answers } = engine.me.ways(),
       parts = partsOf(words)
     if (byItself && answers === 'words' && !isAsked.current) {
       leavePlace()
@@ -161,7 +160,7 @@ export function useSigns() {
       if (!byItself) tell({ words: FAULTS['nothing-to-sign'].says })
       return
     }
-    const server = lineServer(client)
+    const server = lineServer(engine)
     const start = (what: typeof parts, more: Pick<Shown, 'is' | 'says'>) => {
       if (turn.current === mine)
         put({
@@ -186,7 +185,7 @@ export function useSigns() {
     put(waits)
     getPlace(server, signer)
     try {
-      const { words: made, language, tried, lostNot } = await shorten(client, { words, whole }),
+      const { words: made, language, tried, lostNot } = await shorten(engine, { words, whole }),
         says = [language && `It was in ${languageName(language)}.`, lostNot && LOST_NOT].filter(Boolean).join(' ')
       start(partsOf(made), {
         is: waits.is,
@@ -207,7 +206,7 @@ export function useSigns() {
   }
   /** Kakite says this itself. It's signed when that's their way, nobody else is signing, and there's a film of it: nobody pays for what's the same for everybody. */
   const own = (words: string, lost: () => void = () => {}) => {
-    const { signer, slower, answers } = waysNow(client),
+    const { signer, slower, answers } = engine.me.ways(),
       it = now.current,
       isFree = !it || it.isOwn || (it.signer?.now.phase === 'done' && !it.link && !it.mine)
     if (
@@ -268,7 +267,7 @@ export function useSigns() {
         to,
         is: 'made',
         address: (
-          await giveLink(client, {
+          await giveLink(engine, {
             id,
             words: it.signer.parts.map(({ says }) => says).join('\n'),
             ...(withAll && { of: it.of }),
@@ -297,12 +296,12 @@ export function useSigns() {
     wants = (all = false) => {
       isAsked.current = true
       wantsAll.current = all
-      getPlace(lineServer(client), waysNow(client).signer)
+      getPlace(lineServer(engine), engine.me.ways().signer)
     }
   /** Something will be answered, and that takes a moment to think about. Until then the line is there. */
   const soon = () => {
-    const { signer, answers } = waysNow(client)
-    if (answers !== 'words') getPlace(lineServer(client), signer)
+    const { signer, answers } = engine.me.ways()
+    if (answers !== 'words') getPlace(lineServer(engine), signer)
   }
 
   const seen = (words: string | undefined) => (cut.current?.of === words ? cut.current?.seen : undefined)
@@ -558,7 +557,7 @@ function Standing({
   const now = useSyncExternalStore(signer.listen, () => signer.now),
     { phase, at, slower, isThere, fault } = now,
     { parts } = signer
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { beside, answers } = useWays(),
     room = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -687,7 +686,7 @@ function Standing({
                       className="captions"
                       aria-label={beside ? 'Hide the words' : 'Show the words'}
                       title={beside ? 'Hide the words' : 'Show the words'}
-                      onClick={() => void setWays(client, { beside: !beside }).catch(() => {})}
+                      onClick={() => void engine.me.setWays({ beside: !beside }).catch(() => {})}
                     >
                       {beside ? <Captions size={20} aria-hidden /> : <CaptionsOff size={20} aria-hidden />}
                     </button>

@@ -1,22 +1,11 @@
 // Coming in. It shows what you made first, because that's what you're signing in for.
-import { useQueryClient } from '@tanstack/react-query'
 import { shownOf } from '@kakite/core/files'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { inWords } from '@kakite/core/me'
 import { Globe } from 'lucide-react'
 import { createContext, use, useEffect, useEffectEvent, useState, type FormEvent, type ReactNode } from 'react'
 import { asFault, Fault } from '@kakite/core/faults'
-import {
-  askAgain,
-  deleteEverything,
-  forgetHere,
-  ME,
-  sendCode,
-  signInWith,
-  signInWithCode,
-  signInWithPass,
-  useMe,
-} from '../data/me.ts'
+import { ME } from '../engine/copy.ts'
 import { useFilms } from '../data/films.ts'
 import { lookAgain, useThings } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
@@ -26,6 +15,9 @@ import { AnyLine } from '../parts/thing.tsx'
 import { Apple, Google } from '../parts/logos.tsx'
 import { CloseWhole, Whole, WholeTitle } from '../parts/whole.tsx'
 import { useNote } from './note.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { sendCode, signInWith, signInWithCode, signInWithPass } from '../engine/me.ts'
+import { useMe } from '../use/me.ts'
 
 export const EnterContext = createContext<() => void>(() => {})
 export const useEnter = () => use(EnterContext)
@@ -50,7 +42,7 @@ export function EnterAround({ children }: { children: ReactNode }) {
 
 /** They signed in in their browser, and pressed "Open Kakite" there. It can also be what opened the app. */
 function useBroughtBack(done: () => void) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     note = useNote()
   const look = useEffectEvent(async () => {
     const pass = await device().throughBrowser?.take()
@@ -58,8 +50,8 @@ function useBroughtBack(done: () => void) {
     try {
       if (pass === 'too-late') throw new Fault('pass-too-old')
       await signInWithPass(pass)
-      const { person } = await askAgain(client)
-      await lookAgain(client)
+      const { person } = await engine.me.askAgain()
+      await lookAgain(engine)
       // By name: if it's not them, somebody sent them that link.
       note({ words: `You’re signed in as ${person?.name || person?.email}` })
       done()
@@ -113,7 +105,7 @@ function Ways({
   sent: () => void
   close: () => void
 }) {
-  const client = useQueryClient()
+  const engine = useEngine()
   const { data: me } = useMe()
   // Google and Apple only sign people in on a page in a real browser, so an app sends them there.
   const ways = device().app === 'web' ? me?.ways : undefined,
@@ -148,10 +140,10 @@ function Ways({
   const notMine = () =>
     run('not-mine', async () => {
       if (!pending) return
-      const current = (await askAgain(client)).person
+      const current = (await engine.me.askAgain()).person
       if (current?.id !== pending.guest || (current && !current.guest)) throw new Fault('somebody-else')
-      if (current) await deleteEverything(client, current.id, true)
-      else await forgetHere(client)
+      if (current) await engine.me.deleteEverything(current.id, true)
+      else await engine.me.forgetHere()
       close()
     })
 
@@ -255,7 +247,7 @@ function Ways({
 }
 
 function Code({ email, back, done }: { email: string; back: () => void; done: () => void }) {
-  const client = useQueryClient()
+  const engine = useEngine()
   const note = useNote()
   const [code, setCode] = useState('')
   const [again, setAgain] = useState(false)
@@ -267,9 +259,9 @@ function Code({ email, back, done }: { email: string; back: () => void; done: ()
     if (
       !(await run('in', async () => {
         await signInWithCode(email, now)
-        await client.cancelQueries({ queryKey: ME })
-        if ((await askAgain(client)).person?.guest !== false) throw new Fault('not-signed-in')
-        await lookAgain(client)
+        await engine.asks.cancelQueries({ queryKey: ME })
+        if ((await engine.me.askAgain()).person?.guest !== false) throw new Fault('not-signed-in')
+        await lookAgain(engine)
       }))
     )
       return setCode('')

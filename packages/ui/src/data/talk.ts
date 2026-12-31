@@ -6,19 +6,20 @@ import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
 import { likelyLanguages } from '@kakite/core/talk/likely-language'
 import { saidBy } from '@kakite/core/talk/people'
 import { newTalk, type Line, type Talk, type TalkNow } from '@kakite/core/talk/talk'
-import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { sayIt } from './answering.ts'
 import { staysAwake } from './awake.ts'
 import { takesTheEar } from './home-sounds.ts'
 import { getReady, into } from './into.ts'
 import { lookedAt, newKeeper } from './kept-talks.ts'
-import { nameNow, waysNow, whenLeft, useWays } from './me.ts'
 import { lineServer } from './signing.ts'
 import { shorten } from './signs.ts'
 import { beginHands } from './talk-hands.ts'
 import { namesNow } from './things.ts'
 import { device } from './this-device.ts'
+import type { Engine } from '../engine/engine.ts'
+import { whenLeft } from '../engine/leaving.ts'
+import { useWays } from '../use/me.ts'
 
 /* ---------- what this device remembers ---------- */
 
@@ -103,25 +104,25 @@ export const useNow = (talk: Talk) =>
 
 /** Everything a talk needs that isn't about where it happens. */
 export const makeTalk = (
-  client: QueryClient,
+  engine: Engine,
   more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'numbered' | 'ear' | 'call' | 'link'>,
 ) =>
   newTalk({
-    server: lineServer(client),
+    server: lineServer(engine),
     ways: () => {
-      const { signer, slower, keeps } = waysNow(client)
+      const { signer, slower, keeps } = engine.me.ways()
       return {
         signer,
         slower,
         hello: remembersNow().hello,
         keeps: keeps === 'always',
-        name: nameNow(client),
+        name: engine.me.name(),
         says: { how: remembersNow().how, angry: remembersNow().angry || !isAskedFirst() },
       }
     },
-    sound: chosenVoice(client),
-    into: (words, from, to) => into(client, words, from, to),
-    short: (words) => shorten(client, { words, whole: false }),
+    sound: chosenVoice(engine),
+    into: (words, from, to) => into(engine, words, from, to),
+    short: (words) => shorten(engine, { words, whole: false }),
     isHere: device().app !== 'web',
     ...more,
   })
@@ -129,12 +130,12 @@ export const makeTalk = (
 const spoken = new Map<string, Promise<Blob>>(),
   MOST_SPOKEN = 24
 export const forgetSpoken = () => spoken.clear()
-export const chosenVoice = (client: QueryClient) => (words: string) => {
-  const voice = waysNow(client).voice ?? 'woman',
+export const chosenVoice = (engine: Engine) => (words: string) => {
+  const voice = engine.me.ways().voice ?? 'woman',
     name = `${voice} ${words}`,
     there = spoken.get(name)
   if (there) return there
-  const its = sayIt(client, words, voice)
+  const its = sayIt(engine, words, voice)
   spoken.set(name, its)
   its.catch(() => {
     if (spoken.get(name) === its) spoken.delete(name)
@@ -146,13 +147,13 @@ export const chosenVoice = (client: QueryClient) => (words: string) => {
 let ends: (() => void) | undefined
 
 /** One at a time for the whole app. It goes on when they look at another page, until somebody ends it. */
-export function startTalk(client: QueryClient) {
+export function startTalk(engine: Engine) {
   if (isTalking()) return
   // Who's around them most likely speaks what they write in.
-  const language = waysNow(client).languages[0] ?? ENGLISH
+  const language = engine.me.ways().languages[0] ?? ENGLISH
   const { ear } = device(),
-    talk = makeTalk(client, { language, ...(ear && { ear: macEar(ear, () => namesNow(client)) }) })
-  const mine = newKeeper(client, talk, { where: 'here' })
+    talk = makeTalk(engine, { language, ...(ear && { ear: macEar(ear, () => namesNow(engine)) }) })
+  const mine = newKeeper(engine, talk, { where: 'here' })
   const wake = () => talk.wake(),
     pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)
@@ -179,7 +180,7 @@ export function startTalk(client: QueryClient) {
     talk.end()
   }
   put({ talk })
-  beginHands(client, talk)
+  beginHands(engine, talk)
   talk.open()
 }
 /** Voices are forgotten when they leave, so only the names stay on what was said. Also when there was only one of them: the next one is somebody else. */
@@ -218,9 +219,9 @@ export function stopsListening(talk: Talk) {
   if (here.talk === talk) put({ ...here, isStopped: true })
   talk.rest()
 }
-export function listensAgain(client: QueryClient, talk: Talk) {
+export function listensAgain(engine: Engine, talk: Talk) {
   if (here.talk === talk) put({ ...here, isStopped: false })
-  if (talk.now.phase === 'over') startTalk(client)
+  if (talk.now.phase === 'over') startTalk(engine)
   else talk.goOn()
 }
 

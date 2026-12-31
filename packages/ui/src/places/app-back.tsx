@@ -1,10 +1,8 @@
 // They're back from an app's own page. Only who began it can finish it, so a link that somebody sent them connects nothing.
 import { CAME_BACK_APP, type App } from '@kakite/core/apps'
 import { asFault, Fault, type FaultCode } from '@kakite/core/faults'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { toApps, wentTo } from '../data/apps.ts'
-import { useMe } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { CONNECT, nextAfter } from '../frame/connect.tsx'
 import { PageHead } from '../frame/page-head.tsx'
@@ -14,12 +12,14 @@ import { Go, useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 const TO_WORK =
   'I’d like to use Kakite with this app. I sign, and it writes and does things for me. It sees only what I can see, and it sends only after I say yes.'
 
 export function AppBack() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { data: me, isPending } = useMe(),
     { jobs, apps, loading } = useThings(),
     { go } = useWhere(),
@@ -45,13 +45,13 @@ export function AppBack() {
     // What it brought is good for one time only, and has no place in the address bar or its history.
     history.replaceState(null, '', location.pathname)
     if (!person || !brought) return
-    void toApps(client, { do: 'came', brought }).then(
+    void toApps(engine, { do: 'came', brought }).then(
       ({ apps: [app] }) => {
         if (app) done.current?.(app)
       },
       (error) => setWent(asFault(error).code),
     )
-  }, [isReady, person, brought, client])
+  }, [isReady, person, brought, engine])
 
   if (!why)
     return (

@@ -4,17 +4,18 @@ import { MICROS_IN_A_DOLLAR, SERVICES, type Limit, type Service } from '@kakite/
 import type { Running as Now } from '@kakite/server/running'
 import { asFault } from '@kakite/core/faults'
 import { ask } from '@kakite/ui/ask'
-import { Data } from '@kakite/ui/data/provider'
-import { useMe } from '@kakite/ui/me'
+import { EngineProvider } from '@kakite/ui/provider'
 import { NoteAround, useNote } from '@kakite/ui/frame/note'
 import { Button } from '@kakite/ui/parts/button'
 import { Empty, Loading } from '@kakite/ui/parts/empty'
 import { Setting, SwitchSetting } from '@kakite/ui/parts/switch'
 import { CloseIt, Window } from '@kakite/ui/parts/window'
 import { agoOf } from '@kakite/ui/when'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Hand } from 'lucide-react'
 import { useState } from 'react'
+import { useEngine } from '@kakite/ui/provider'
+import { useMe } from '@kakite/ui/me'
 
 const ADDRESS = '/api/running'
 const RUNNING = ['running']
@@ -38,15 +39,15 @@ const spoken = (value: number, counts: Counts) => {
 }
 
 export const Running = () => (
-  <Data>
+  <EngineProvider>
     <NoteAround>
       <Page />
     </NoteAround>
-  </Data>
+  </EngineProvider>
 )
 
 function Page() {
-  const client = useQueryClient()
+  const engine = useEngine()
   const note = useNote()
   const { data: me } = useMe()
   const [task, setTask] = useState<'faults' | Limit>()
@@ -58,7 +59,7 @@ function Page() {
   const { mutateAsync } = useMutation({
     mutationFn: (change: Change) =>
       ask<Now>(ADDRESS, { method: 'POST', body: change, ...(me?.person && { as: me.person.id }) }),
-    onSuccess: (after) => client.setQueryData(RUNNING, after),
+    onSuccess: (after) => engine.asks.setQueryData(RUNNING, after),
   })
   const change = async (what: Change, says: string) => {
     try {

@@ -1,9 +1,6 @@
 // What's kept on this device. When it's full, or doesn't allow it, it's kept while the page is open, and no longer.
 import * as idb from 'idb-keyval'
 
-/** The copy of what the server has, so the app opens at once. */
-export const COPY = 'copy'
-
 /** What this device wouldn't keep. From then on this is the newest, until the page closes. */
 const memory = new Map<string, unknown>()
 

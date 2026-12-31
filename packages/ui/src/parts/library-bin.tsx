@@ -1,12 +1,12 @@
 import type { ForgetReceipt } from '@kakite/core/cards'
 import { changeOf, type News } from '@kakite/core/things'
-import { useQueryClient } from '@tanstack/react-query'
 import { Undo2 } from 'lucide-react'
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ask } from '../data/ask.ts'
-import { personNow, useMe, whileHere } from '../data/me.ts'
 import { lookAgain, putNews, useSave, type Of } from '../data/things.ts'
 import { notYet, useNote } from '../frame/note.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 type Pending = { label: string; apply: () => Promise<void> }
 type Bin = {
@@ -20,7 +20,7 @@ export const useBin = () => use(BinContext)!
 // A deletion belongs to this visit, across filters and reader changes.
 // Nothing touches the record until they leave Library. Undo is local.
 export function LibraryBin({ children }: { children: ReactNode }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     tell = useNote(),
     save = useSave()
   const owner = useMe().data?.person?.id
@@ -44,8 +44,8 @@ export function LibraryBin({ children }: { children: ReactNode }) {
   }, [])
 
   const remove: Bin['remove'] = (letter, label) => {
-    const here = whileHere()
-    const current = () => here() && personNow(client)?.id === owner
+    const here = engine.me.whileHere()
+    const current = () => here() && engine.me.person()?.id === owner
     const apply = async () => {
       if ('kind' in letter) {
         if (!current()) return
@@ -66,11 +66,11 @@ export function LibraryBin({ children }: { children: ReactNode }) {
           body: { id, n, print },
           last: true,
         })
-        if (current()) putNews(client, owner, news)
+        if (current()) putNews(engine, owner, news)
       } catch (error) {
         if (!current()) return
         tell({ words: 'I couldn’t confirm the deletion. ' + notYet(error).words })
-        void lookAgain(client)
+        void lookAgain(engine)
       }
     }
     pending.current.set(letter.id, { label, apply })

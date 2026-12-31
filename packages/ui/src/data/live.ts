@@ -1,7 +1,6 @@
 // Keeps this device up to date: an open line that says "there's something new", and sending what's waiting as soon as it can go.
 import { AtDoor } from '@kakite/core/link/says'
 import { readAs } from '@kakite/core/phone/says'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ask } from './ask.ts'
 import { refreshReviews } from './letter-reviews.ts'
@@ -9,8 +8,9 @@ import { hearTabs } from './device.ts'
 import { lookAtWishes } from './wishes.ts'
 import { lookAtFilms, readAllKept, useFilms } from './films.ts'
 import { atDoor } from './link-talk.ts'
-import { askAgain, useMe } from './me.ts'
 import { lookAgain, lookAtWaiting, send, stopsForSignIn, useWaiting } from './things.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 const FIRST_WAIT_MS = 1_000
 const LONGEST_WAIT_MS = 60_000
@@ -51,7 +51,7 @@ function keepTrying(work: () => Promise<'done' | 'again'>) {
 }
 
 export function useKeepUpToDate() {
-  const client = useQueryClient()
+  const engine = useEngine()
   const { data: me } = useMe()
   const person = me?.person?.id
   const some = useWaiting().some((one) => !one.stuck)
@@ -59,50 +59,51 @@ export function useKeepUpToDate() {
 
   useEffect(() => {
     const refresh = () => {
-      void askAgain(client)
-        .then(() => lookAgain(client))
+      void engine.me
+        .askAgain()
+        .then(() => lookAgain(engine))
         .catch(() => {})
     }
     window.addEventListener(restored, refresh)
     return () => window.removeEventListener(restored, refresh)
-  }, [client])
+  }, [engine])
   useEffect(
     () =>
       hearTabs((news) => {
         if (news === 'reviews') {
-          void refreshReviews(client)
+          void refreshReviews(engine)
           return
         }
-        if (news === 'person') void askAgain(client).catch(() => {})
-        void lookAtWaiting(client)
-        void lookAtFilms(client)
-        void lookAtWishes(client)
-        void lookAgain(client)
+        if (news === 'person') void engine.me.askAgain().catch(() => {})
+        void lookAtWaiting(engine)
+        void lookAtFilms(engine)
+        void lookAtWishes(engine)
+        void lookAgain(engine)
       }),
-    [client],
+    [engine],
   )
 
   useEffect(() => {
     if (!some) return
     return keepTrying(() =>
-      send(client).then(
+      send(engine).then(
         () => 'done' as const,
         (error) => (stopsForSignIn(error) ? 'done' : 'again'),
       ),
     )
     // Again when somebody signs in: that's what it may have been waiting for.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [client, some, person])
+  }, [engine, some, person])
 
   useEffect(() => {
     if (!films) return
     return keepTrying(() =>
-      readAllKept(client, person).then(
+      readAllKept(engine, person).then(
         () => 'done' as const,
         () => 'again',
       ),
     )
-  }, [client, films, person])
+  }, [engine, films, person])
 
   useEffect(() => {
     if (!person) return
@@ -130,8 +131,8 @@ export function useKeepUpToDate() {
             ({ data }) => {
               const knock = readAs(AtDoor, data)
               if (knock) return atDoor.set(knock.door.guests.length ? knock.door : undefined)
-              void lookAgain(client)
-              void askAgain(client).catch(() => {})
+              void lookAgain(engine)
+              void engine.me.askAgain().catch(() => {})
             },
             { signal },
           )
@@ -158,5 +159,5 @@ export function useKeepUpToDate() {
       line?.close()
       atDoor.set(undefined)
     }
-  }, [client, person])
+  }, [engine, person])
 }

@@ -1,7 +1,7 @@
 // Kakite over whatever you're doing. It comes down from the top edge, and it's gone when you've finished.
 import '@kakite/ui/look.css'
 import './over.css'
-import { Data } from '@kakite/ui/data/provider'
+import { EngineProvider } from '@kakite/ui/provider'
 import { thisIs } from '@kakite/ui/device'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { wearSaved } from '@kakite/ui/wear'
@@ -18,9 +18,9 @@ document.documentElement.dataset.theme = 'dark'
 const elsewhere = { path: '/home', go: (path: string) => void mac.ask('open', path) }
 
 createRoot(document.getElementById('page')!).render(
-  <Data>
+  <EngineProvider>
     <WindowProvider {...elsewhere}>
       <Over />
     </WindowProvider>
-  </Data>,
+  </EngineProvider>,
 )

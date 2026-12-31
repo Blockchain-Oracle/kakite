@@ -16,10 +16,10 @@ import { HEARS } from '@kakite/core/hearing/numbers'
 import { useEffect } from 'react'
 import { staysAwake } from './awake.ts'
 import { change, forget, read } from './device.ts'
-import { whenLeft } from './me.ts'
 import { canHearNames, nameEar } from './name-ear.ts'
 import { shared } from './shared.ts'
 import { device } from './this-device.ts'
+import { whenLeft } from '../engine/leaving.ts'
 
 export type HomeSound = KnownSound & {
   id: string

@@ -6,7 +6,6 @@ import { gapsIn } from '@kakite/core/cards'
 import { MOST_READ, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
 import type { Tone } from '@kakite/core/ways'
 import type { Written } from '@kakite/core/writing'
-import { useQueryClient } from '@tanstack/react-query'
 import { Send } from 'lucide-react'
 import { use, useEffect, useLayoutEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -18,7 +17,6 @@ import { cannotSay, othersOf } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
 import { hasShare } from '../data/give-out.ts'
 import { asDeleted, asDraft, bringBack, isDraft, makeAgain, withWords, type How, type Made } from '../data/making.ts'
-import { useWays } from '../data/me.ts'
 import { askLeft } from '../data/signing.ts'
 import { asChange, isKind, thingsNow, useSave } from '../data/things.ts'
 import { toldOnce } from '../data/told.ts'
@@ -33,6 +31,8 @@ import { Own, SignIt } from './signer.tsx'
 import type { Signed } from './signing/signed.ts'
 import { Voiced } from './voiced.tsx'
 import { wordsIn, YourWords, type Doubt } from './your-words.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useWays } from '../use/me.ts'
 
 /** With less signing left today than this, it's kept for them to sign with. */
 const ENOUGH_TO_LOOK_AGAIN = 600
@@ -59,7 +59,7 @@ export function LetterEditor({
 }: ResultProps & { made: Made; after: ReactNode }) {
   const outlet = use(AnswerOnPaper),
     display = use(LetterOnPaper)
-  const client = useQueryClient()
+  const engine = useEngine()
   const save = useSave()
   const tell = useNote()
   const { languages } = useWays()
@@ -104,7 +104,7 @@ export function LetterEditor({
   }
   const again = async (from: string, began: string, how: How, is?: Written['is']) => {
     setBusy(true)
-    const next = await makeAgain({ client, save, note: now.note, from, signed: began, how })
+    const next = await makeAgain({ engine, save, note: now.note, from, signed: began, how })
     setNow(next.written ? { ...next, written: { ...next.written, ...(is && { is }) } } : { ...now, ...next })
     setBusy(false)
   }
@@ -125,7 +125,7 @@ export function LetterEditor({
       [read] = lost,
       [name] = added
     if (lost.length !== 1 || added.length !== 1 || !read || !name) return
-    const same = (await thingsNow(client)).filter(isKind('word')).find((one) => one.words === name)
+    const same = (await thingsNow(engine)).filter(isKind('word')).find((one) => one.words === name)
     const word = same
       ? nextOf(asChange(same), { body: { read: [...new Set([...(same.body.read ?? []), read])].slice(-MOST_READ) } })
       : newThing('word', name, { read: [read] })
@@ -182,7 +182,7 @@ export function LetterEditor({
   const begin = useEffectEvent(() => {
     if (!signed || !draft || lookedAt.has(signed)) return
     lookedAt.add(signed)
-    void askLeft(client).then(
+    void askLeft(engine).then(
       ({ left }) => {
         if (left > ENOUGH_TO_LOOK_AGAIN) void lookAgain(signed)
       },

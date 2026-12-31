@@ -3,8 +3,8 @@
 import { useSyncExternalStore } from 'react'
 import { newTimer } from '@kakite/core/timers'
 import type { Body } from '@kakite/core/things'
-import { whenLeft } from './me.ts'
 import type { Of } from './things.ts'
+import { whenLeft } from '../engine/leaving.ts'
 
 const practiceId = 'practice-'
 const listeners = new Set<() => void>()
@@ -20,7 +20,7 @@ const update = (next: Of<'timer'>[]) => {
   clocks = next
   listeners.forEach((listener) => listener())
 }
-if (typeof window !== 'undefined') whenLeft(() => update([]))
+whenLeft(() => update([]))
 export const usePracticeTimers = () => useSyncExternalStore(subscribe, snapshot, snapshot)
 
 export function startPracticeTimer(ms: number, name: string) {

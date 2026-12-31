@@ -7,7 +7,6 @@ import { exampleFor, onPaper, questionFor, usable } from '../data/app-examples.t
 import { nameOf, useAppPages } from '../data/apps.ts'
 import { useNote } from '../frame/note.tsx'
 import { useThings } from '../data/things.ts'
-import { useWays } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { BY_ADDRESS, CONNECT } from '../frame/connect.tsx'
 import { useDesk } from '../frame/desk.tsx'
@@ -18,6 +17,7 @@ import { Tabs } from '../parts/tabs.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
+import { useWays } from '../use/me.ts'
 
 const dayOne = ['gmail', 'googlecalendar', 'slack', 'notion', 'googledrive']
 const featured = dayOne.map((slug) => FIRST_APPS.find((app) => app.app === slug)!)

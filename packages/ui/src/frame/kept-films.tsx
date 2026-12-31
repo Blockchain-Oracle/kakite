@@ -2,11 +2,9 @@
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
 import { newNote } from '@kakite/core/things'
 import { KEPT_SAYS } from '@kakite/core/signing/own'
-import { useQueryClient } from '@tanstack/react-query'
 import { Hand } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { dropFilm, readKept, type KeptFilm } from '../data/films.ts'
-import { whileHere } from '../data/me.ts'
 import { thingsNow, useSave, asChange, type Of } from '../data/things.ts'
 import { notYet, useNote } from './note.tsx'
 import { asDeleted } from '../data/making.ts'
@@ -16,12 +14,13 @@ import { Reply } from '../parts/reply.tsx'
 import { timeOf } from '../parts/when.ts'
 import type { Keep } from './shape-context.ts'
 import { Own, OwnSays } from './signer.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 const NO_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
 
 /** In the shape, right after signing: why it can't be read now. It's safe, and it's read by itself as soon as it can be. */
 export function KeptUnread({ film, signAgain, type }: { film: KeptFilm; signAgain: () => void; type: () => void }) {
-  const client = useQueryClient()
+  const engine = useEngine()
   const { why = 'broke', stuck } = film
   const typing = (
     <button type="button" className="dark" onClick={type}>
@@ -30,7 +29,7 @@ export function KeptUnread({ film, signAgain, type }: { film: KeptFilm; signAgai
   )
   if (stuck) {
     const drop = (next: () => void) => () => {
-      void dropFilm(client, film.id)
+      void dropFilm(engine, film.id)
       next()
     }
     return (
@@ -76,7 +75,7 @@ export function KeptUnread({ film, signAgain, type }: { film: KeptFilm; signAgai
         <>
           <p className="fine">I kept what you signed.</p>
           <div className="gap">
-            <button type="button" className="dark white" onClick={() => void readKept(client, film.id).catch(() => {})}>
+            <button type="button" className="dark white" onClick={() => void readKept(engine, film.id).catch(() => {})}>
               Try again
             </button>
             {typing}
@@ -99,19 +98,19 @@ const sayWhy = ({ why, stuck }: KeptFilm) => {
 
 /** On Home, for as long as it waits for you. Nothing is done with the words until you say so. */
 export function WaitingFilm({ film }: { film: KeptFilm }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     save = useSave(),
     tell = useNote()
   const [busy, setBusy] = useState(false)
   const at = `Signed at ${timeOf(film.at)}.`
-  const drop = () => dropFilm(client, film.id)
+  const drop = () => dropFilm(engine, film.id)
   // A recovered sentence has lost its destination. “Keep it” is consent
   // to save the text, never to run it against what happens to be open now.
   const take = async (words: string) => {
-    const here = whileHere()
+    const here = engine.me.whileHere()
     setBusy(true)
     try {
-      const saved = await thingsNow(client)
+      const saved = await thingsNow(engine)
       if (!here()) return
       // The same note may already be queued after a failed network write.
       if (!saved.some((one) => one.id === film.id)) {
@@ -136,7 +135,7 @@ export function WaitingFilm({ film }: { film: KeptFilm }) {
         </Button>
       )}
       {film.why && !film.stuck && (
-        <Button onClick={() => void readKept(client, film.id).catch(() => {})}>Try now</Button>
+        <Button onClick={() => void readKept(engine, film.id).catch(() => {})}>Try now</Button>
       )}
       <Button look="plain" disabled={busy} onClick={() => void drop()}>
         Throw it away
@@ -147,14 +146,14 @@ export function WaitingFilm({ film }: { film: KeptFilm }) {
 
 /** Asked for without internet, and the page was closed before it was back. Their words are kept, and nothing has been done with them. */
 export function WaitingWish({ id, as, words, at, typed, note, keep }: Wish & { note: Of<'note'>; keep: Keep }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     save = useSave(),
     [busy, setBusy] = useState(false)
   const goOn = async () => {
-    const here = whileHere()
+    const here = engine.me.whileHere()
     setBusy(true)
     try {
-      await wishOver(client, id)
+      await wishOver(engine, id)
       if (!here()) return
       await keep(words, { typed: Boolean(typed), as })
       if (here()) await save(asDeleted(asChange(note))).catch(() => {})
@@ -167,7 +166,7 @@ export function WaitingWish({ id, as, words, at, typed, note, keep }: Wish & { n
       <Button busy={busy} onClick={() => void goOn()}>
         Go on
       </Button>
-      <Button look="plain" onClick={() => void wishOver(client, id)}>
+      <Button look="plain" onClick={() => void wishOver(engine, id)}>
         Leave it
       </Button>
     </Card>

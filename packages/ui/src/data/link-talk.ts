@@ -10,19 +10,19 @@ import type { AtDoor, TalkLink } from '@kakite/core/link/says'
 import type { ComputerWay } from '@kakite/core/phone/says'
 import { saidSoFar } from '@kakite/core/talk/keeping'
 import type { Talk } from '@kakite/core/talk/talk'
-import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ask } from './ask.ts'
 import { staysAwake } from './awake.ts'
 import { takesTheEar } from './home-sounds.ts'
 import { into } from './into.ts'
 import { backFrom, earlierOf, lookedAt, newKeeper, type Earlier } from './kept-talks.ts'
-import { whenLeft } from './me.ts'
 import { shared } from './shared.ts'
 import { myself } from './signing.ts'
 import { chosenVoice, forgetSpoken, makeTalk, withNames } from './talk.ts'
 import { namesNow } from './things.ts'
 import { device } from './this-device.ts'
+import type { Engine } from '../engine/engine.ts'
+import { whenLeft } from '../engine/leaving.ts'
 
 const ADDRESS = '/api/talk'
 
@@ -43,31 +43,31 @@ export const atDoor = shared<AtDoor['door'] | undefined>(undefined)
 
 let closes: (() => void) | undefined, opening: Promise<void> | undefined, ending: Promise<void> | undefined
 /** Asked twice, it's the same one. */
-export const openLinkTalk = (client: QueryClient) =>
-  (opening ??= open(client)
+export const openLinkTalk = (engine: Engine) =>
+  (opening ??= open(engine)
     .catch((error: unknown) => here.set({ why: asFault(error) }))
     .finally(() => {
       opening = undefined
     }))
 
-async function open(client: QueryClient) {
+async function open(engine: Engine) {
   // Asked for before the last one is over, it would be the last one once more.
   await ending
-  const as = await myself(client),
+  const as = await myself(engine),
     { link } = await ask<{ link: TalkLink }>(ADDRESS, { method: 'POST', as }),
     was = here.now().its
   if (was?.code === link.code && was.talk.now.phase !== 'over') return
   // It goes on from another window, from before the page was loaded again, or from here, when it was on another device meanwhile. What has ended doesn't come back.
   const earlier =
     (await fromAnotherWindow(link.code)) ??
-    (await earlierOf(client, link.code)) ??
+    (await earlierOf(engine, link.code)) ??
     (was?.code === link.code && was.isElsewhere
       ? was.isHandedOver
         ? { lines: saidSoFar(withNames(was.talk.now)), refused: was.link.refused() }
-        : await backFrom(client, was.talk)
+        : await backFrom(engine, was.talk)
       : undefined)
   closes?.()
-  begin(client, link, earlier)
+  begin(engine, link, earlier)
 }
 
 /** The other windows of this browser. Only they hear it: it doesn't leave this device. */
@@ -106,17 +106,17 @@ const besideThem = () => {
     givesBack()
   }
 }
-function begin(client: QueryClient, { code, address }: TalkLink, { lines, refused, ...before }: Partial<Earlier> = {}) {
+function begin(engine: Engine, { code, address }: TalkLink, { lines, refused, ...before }: Partial<Earlier> = {}) {
   const { ear } = device(),
     link = newLink({
       code,
       way: () => ask('/api/live'),
-      ways: async () => (await ask<ComputerWay>('/api/phone', { method: 'POST', as: await myself(client) })).iceServers,
-      into: (words, from, to) => into(client, words, from, to),
-      sound: chosenVoice(client),
+      ways: async () => (await ask<ComputerWay>('/api/phone', { method: 'POST', as: await myself(engine) })).iceServers,
+      into: (words, from, to) => into(engine, words, from, to),
+      sound: chosenVoice(engine),
       // The Mac listens to one of them at a time.
       farEar: ear
-        ? { opens: macEar(ear, () => namesNow(client)), most: 1 }
+        ? { opens: macEar(ear, () => namesNow(engine)), most: 1 }
         : browserHears() && hearsAnySound()
           ? { opens: browserEar, most: LINK.mostFarEars }
           : undefined,
@@ -124,10 +124,10 @@ function begin(client: QueryClient, { code, address }: TalkLink, { lines, refuse
       refused,
     })
   const { call, ear: hears, link: from } = link.talks,
-    talk = makeTalk(client, { language: ENGLISH, ear: hears, call, link: from, ...(lines && { lines }) }),
+    talk = makeTalk(engine, { language: ENGLISH, ear: hears, call, link: from, ...(lines && { lines }) }),
     its: LinkTalk = { code, address, link, talk }
   link.with(talk)
-  const keeper = newKeeper(client, talk, { where: 'link', code, refused: link.refused, before })
+  const keeper = newKeeper(engine, talk, { where: 'link', code, refused: link.refused, before })
   let isHandedOver = false
   const wake = () => talk.wake(),
     pressed = ['pointerdown', 'keydown'] as const
@@ -157,7 +157,7 @@ function begin(client: QueryClient, { code, address }: TalkLink, { lines, refuse
       const isOver = link.now.line === 'over'
       over()
       keeper.ends()
-      if (!isOver) void endsLink(client, its)
+      if (!isOver) void endsLink(engine, its)
     }),
   ]
   const over = () => {
@@ -189,13 +189,13 @@ function begin(client: QueryClient, { code, address }: TalkLink, { lines, refuse
 }
 
 /** From here on nobody comes in with it any more, on whatever device it was opened. */
-export function endsLink(client: QueryClient, its: LinkTalk) {
+export function endsLink(engine: Engine, its: LinkTalk) {
   const put = (notEnded: Fault | undefined) => {
     if (here.now().its?.talk === its.talk) here.set({ its: { ...its, notEnded } })
   }
   const mine = (async () => {
     try {
-      await ask(`${ADDRESS}/${its.code}`, { method: 'DELETE', as: await myself(client), last: true })
+      await ask(`${ADDRESS}/${its.code}`, { method: 'DELETE', as: await myself(engine), last: true })
       put(undefined)
     } catch (error) {
       put(asFault(error))
@@ -205,12 +205,12 @@ export function endsLink(client: QueryClient, its: LinkTalk) {
   return mine
 }
 /** Another link, for another talk. */
-export function anotherLink(client: QueryClient) {
+export function anotherLink(engine: Engine) {
   const { its } = here.now()
   closes?.()
   if (its) lookedAt(its.talk)
   here.set({})
-  return openLinkTalk(client)
+  return openLinkTalk(engine)
 }
 export function forgetLinkTalk() {
   closes?.()
@@ -220,8 +220,8 @@ export function forgetLinkTalk() {
 whenLeft(forgetLinkTalk)
 
 /** Pressed on any page of Kakite. The talk opens for it. */
-export async function letsIn(client: QueryClient, id: string, to: 'in' | 'no') {
-  await openLinkTalk(client)
+export async function letsIn(engine: Engine, id: string, to: 'in' | 'no') {
+  await openLinkTalk(engine)
   here.now().its?.link.lets(id, to)
 }
 /** What their camera sees goes to everybody who's somewhere else. */

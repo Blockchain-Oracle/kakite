@@ -3,7 +3,6 @@ import { addressOf } from '@kakite/core/places'
 import { FAULTS } from '@kakite/core/faults'
 import { ENGLISH } from '@kakite/core/languages'
 import { useAudience } from '../data/audience.ts'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   again,
@@ -19,13 +18,13 @@ import {
   useMissed,
   type Heard,
 } from '../data/home-sounds.ts'
-import { waysNow } from '../data/me.ts'
 import { device } from '../data/this-device.ts'
 import { Button } from '../parts/button.tsx'
 import { timeOf } from '../parts/when.ts'
 import { buzz } from './needs-you.tsx'
 import { useNote } from './note.tsx'
 import { useWhere } from '../parts/which-window.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 const LIST = {
   knock: 'a knock',
@@ -66,13 +65,13 @@ export function Hears({
   /** Others may be looking at this screen, so what somebody said in the room isn't on it. */ isSeen?: boolean
   /** This computer talks itself: a call, or something plays. */ isLoud?: boolean
 }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { isAny } = useHomeSounds(),
     all = useHeard(),
     missed = useMissed(),
     tell = useNote(),
     isHere = device().home?.isHere ?? true
-  const language = useEffectEvent(() => waysNow(client).languages[0] ?? ENGLISH),
+  const language = useEffectEvent(() => engine.me.ways().languages[0] ?? ENGLISH),
     loud = useEffectEvent(() => isLoud)
   useEffect(
     () =>

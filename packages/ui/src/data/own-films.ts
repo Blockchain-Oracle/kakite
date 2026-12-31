@@ -5,7 +5,7 @@ import { filmOpener } from '@kakite/core/signing/tape'
 import { partsOf } from '@kakite/core/signing/to-sign'
 import { USUAL_WAYS, type Signer } from '@kakite/core/ways'
 import { useSyncExternalStore } from 'react'
-import { useWays } from './me.ts'
+import { useWays } from '../use/me.ts'
 
 const FETCHED_WITHIN_MS = 15_000
 let films: OwnFilms = {},

@@ -1,13 +1,12 @@
 import { MOST_NAME, MOST_WORDS, newThing } from '@kakite/core/things'
-import { useQueryClient } from '@tanstack/react-query'
 import { Hand } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { whileHere } from '../data/me.ts'
 import { thingsNow, useSave } from '../data/things.ts'
 import { useDesk, useDeskDraft, type Letter } from '../frame/desk.tsx'
 import { notYet, useNote } from '../frame/note.tsx'
 import { USUAL, useShape, type SignFor } from '../frame/shape-context.ts'
 import { useWhere } from '../parts/which-window.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 const who = 'Who is it for?'
 
@@ -18,7 +17,7 @@ export function LetterSheet({ letter }: { letter: Letter }) {
   const { editLetter } = useDeskDraft()
   const { sign, ask } = useShape()
   const { active } = useDesk()
-  const client = useQueryClient(),
+  const engine = useEngine(),
     save = useSave(),
     tell = useNote()
   const name = useRef<HTMLInputElement>(null),
@@ -72,7 +71,7 @@ export function LetterSheet({ letter }: { letter: Letter }) {
 
   const keep = async () => {
     if (!valid || busy) return
-    const here = whileHere(),
+    const here = engine.me.whileHere(),
       field = name.current
     const copy = newThing('note', words, { to: to.trim() })
     editLetter({ ...letter, saving: true })
@@ -83,7 +82,7 @@ export function LetterSheet({ letter }: { letter: Letter }) {
       tell(notYet(error))
       // Saving can report an offline failure after it queued the copy.
       // Only offer to retry if neither the queue nor the server has it.
-      const saved = await thingsNow(client).catch(() => [])
+      const saved = await thingsNow(engine).catch(() => [])
       if (!saved.some((one) => one.id === copy.id)) {
         editLetter(letter)
         return

@@ -2,12 +2,12 @@
 import { nextOf, type Change } from '@kakite/core/things'
 import { isSamePhrase, newPhrase, phrasesOf, type Phrase as Of_ } from '@kakite/core/talk/phrases'
 import { newVoice, type Voice } from '@kakite/core/talk/voice'
-import type { QueryClient } from '@tanstack/react-query'
 import { notYet, useNote } from '../frame/note.tsx'
-import { whenLeft } from './me.ts'
 import { shared } from './shared.ts'
 import { chosenVoice } from './talk.ts'
 import { asChange, useKind, useSave, type Of } from './things.ts'
+import type { Engine } from '../engine/engine.ts'
+import { whenLeft } from '../engine/leaving.ts'
 
 export type Phrase = Of_<Of<'phrase'>>
 
@@ -49,8 +49,8 @@ type Big = {
 }
 export const big = shared<Big | undefined>(undefined)
 /** In the middle of a press, so that it may speak at once. */
-export function sayBig(client: QueryClient, { words, starter }: Pick<Phrase, 'words' | 'starter'>) {
-  const voice = newVoice({ sound: chosenVoice(client) })
+export function sayBig(engine: Engine, { words, starter }: Pick<Phrase, 'words' | 'starter'>) {
+  const voice = newVoice({ sound: chosenVoice(engine) })
   voice.wake()
   big.set({ words, voice, writes: starter === 'write' })
 }

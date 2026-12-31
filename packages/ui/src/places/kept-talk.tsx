@@ -16,7 +16,6 @@ import {
   type KeptTalk,
 } from '@kakite/core/talk/kept'
 import { changeOf, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
-import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Pencil, Trash2, X } from 'lucide-react'
 import { memo, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAudience } from '../data/audience.ts'
@@ -34,7 +33,6 @@ import {
 } from '../data/kept-talks.ts'
 import { useKnocks, useLinkTalk } from '../data/link-talk.ts'
 import { TalkMark } from '../parts/saved-mark.tsx'
-import { useMe } from '../data/me.ts'
 import { useTalk } from '../data/talk.ts'
 import { useKind, useSave, type Of } from '../data/things.ts'
 import { notYet, useNote } from '../frame/note.tsx'
@@ -52,6 +50,8 @@ import { whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { Back, type From } from './back.tsx'
 import { Whom, Whose, type Put } from './kept-who.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { useMe } from '../use/me.ts'
 
 /* ---------- in the Library ---------- */
 
@@ -82,10 +82,10 @@ export function KeptTalkOpen({ thing, from }: { thing: Of<'talk'>; from: From })
   )
 }
 function KeptPaper({ thing, acts }: { thing: Of<'talk'>; acts?: ReactNode }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     tell = useNote(),
     { id, body } = thing
-  const change = (to: (now: KeptTalk) => KeptTalk) => putTalk(client, id, to).catch((error) => tell(notYet(error)))
+  const change = (to: (now: KeptTalk) => KeptTalk) => putTalk(engine, id, to).catch((error) => tell(notYet(error)))
   const put: Put = (to, says) => {
     void change(to)
     if (says) tell({ words: says, undo: () => void change(() => body) })
@@ -112,7 +112,7 @@ export const notEvery = (why: unknown, go: (path: string) => void) =>
 
 /** `begins`: how it ended, before the question. `again`: what begins the next one. */
 export function AfterTalk({ after, begins, again }: { after: After; begins?: string | undefined; again: ReactNode }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { close: stopSigning } = use(SignsContext),
     { go } = useWhere(),
     tell = useNote(),
@@ -121,16 +121,16 @@ export function AfterTalk({ after, begins, again }: { after: After; begins?: str
     thing = useKind('talk').things.find((one) => one.id === id)
   const every = isEveryTime ? (why: unknown) => tell(notEvery(why, go)) : undefined,
     keep = () => {
-      void keepIt(client, after, every)
+      void keepIt(engine, after, every)
     },
     drop = () => {
       stopSigning()
-      throwAway(client, after, every)
+      throwAway(engine, after, every)
       tell({ words: 'It’s gone' })
     }
   const put: Put = (to, says) => {
-    void putAfter(client, talk, to)
-    if (says) tell({ words: says, undo: () => void putAfter(client, talk, () => its) })
+    void putAfter(engine, talk, to)
+    if (says) tell({ words: says, undo: () => void putAfter(engine, talk, () => its) })
   }
   const asks: InFront['asks'] =
     is !== 'asked'
@@ -194,7 +194,7 @@ export function AfterTalk({ after, begins, again }: { after: After; begins?: str
                     : 'I keep no words, the way you wanted. These are gone when you leave this page.'}
             </p>
             <div className="gap">
-              {isUnsafe && <Button onClick={() => void keepAgain(client, after)}>Try again</Button>}
+              {isUnsafe && <Button onClick={() => void keepAgain(engine, after)}>Try again</Button>}
               {again}
               {is === 'kept' && id && (
                 <Button look="plain" onClick={() => go(`/library/${id}`)}>
@@ -228,7 +228,7 @@ export const ItsOver = () => (
 /** They went on without an answer. On every other page it's still asked, until they say so. */
 export function WordsWait() {
   const { quiet } = useAudience()
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { place } = useWhere(),
     here = useTalk().talk,
     link = useLinkTalk().its?.talk,
@@ -250,7 +250,7 @@ export function WordsWait() {
         <div className="gap">
           <Button
             onClick={() => {
-              void keepIt(client, one).then((unsafe) => tell({ words: unsafe?.says ?? 'It’s in your Library' }))
+              void keepIt(engine, one).then((unsafe) => tell({ words: unsafe?.says ?? 'It’s in your Library' }))
             }}
           >
             Keep them
@@ -258,7 +258,7 @@ export function WordsWait() {
           <Button
             look="plain"
             onClick={() => {
-              throwAway(client, one)
+              throwAway(engine, one)
               tell({ words: 'It’s gone' })
             }}
           >
@@ -299,7 +299,7 @@ function Paper({
   asks?: InFront['asks']
   is: 'kept' | 'not-kept' | 'refused'
 }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     tell = useNote(),
     save = useSave(),
     { go } = useWhere(),
@@ -333,11 +333,11 @@ function Paper({
     setWhy(undefined)
     try {
       const read = latest.current,
-        its = await whatWeAgreed(client, read)
+        its = await whatWeAgreed(engine, read)
       // Somebody's words were taken out meanwhile, or belong to somebody else. Then it stands on something that isn't so any more, and it's read again.
       if (!isSameTalk(read, latest.current)) {
         const now = latest.current,
-          better = await whatWeAgreed(client, now)
+          better = await whatWeAgreed(engine, now)
         put((it) => (isSameTalk(it, now) ? { ...it, agreed: better } : it))
         setFound(better.at)
       } else {
@@ -351,7 +351,7 @@ function Paper({
   }
   const onMyList = async () => {
     try {
-      go(`/library/${await begin(client, PUT_THESE, { selected: toDo.map((words) => `- ${words}`).join('\n') })}`)
+      go(`/library/${await begin(engine, PUT_THESE, { selected: toDo.map((words) => `- ${words}`).join('\n') })}`)
     } catch (error) {
       tell({ words: asFault(error).says })
     }

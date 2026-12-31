@@ -4,7 +4,7 @@ import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { usable } from './app-examples.ts'
 import { ask } from './ask.ts'
-import { useMe } from './me.ts'
+import { useMe } from '../use/me.ts'
 
 export type Slip = { label: string; source: string }
 export type Slips = Map<number, Slip[]>

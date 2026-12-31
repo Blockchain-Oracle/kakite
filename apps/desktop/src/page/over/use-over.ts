@@ -27,7 +27,6 @@ import { KeptPhrase, Started } from '@kakite/ui/frame/written-result'
 import { nameOf, shortly } from '@kakite/ui/short-name'
 import { Told, useTellsLine } from '@kakite/ui/frame/remembered'
 import { theLast } from '@kakite/ui/last'
-import { nameNow, whenLeft, whileHere } from '@kakite/ui/me'
 import { useFront } from '@kakite/ui/frame/front'
 import { ALL_IT_SAYS, CHANGED, useMeant, useSigns, useWaitsForHands, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
 import type { InFront } from '@kakite/ui/shape'
@@ -38,7 +37,6 @@ import { asPicture } from '@kakite/ui/parts/drawn'
 import { Reply } from '@kakite/ui/parts/reply'
 import { asChange, useKind, useSave } from '@kakite/ui/things'
 import { toldOnce, untold } from '@kakite/ui/told'
-import { useQueryClient } from '@tanstack/react-query'
 import { createElement, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { Cursor, Goes, LooksHow, Selected, Tells, Top, Where } from '../../contract.ts'
 import { mac } from '../bridge.ts'
@@ -46,6 +44,8 @@ import { ToFill } from './to-fill.tsx'
 import type { Act, Answer, Line, Now, Says } from './now.ts'
 import { roomFor } from './room.ts'
 import { whichHand } from './which-hand.ts'
+import { useEngine } from '@kakite/ui/provider'
+import { useWhenLeft } from '@kakite/ui/me'
 
 /** Asked so often, and then only You, "What I see", still knows about it. */
 const ASKED_TIMES = [1, 2, 3],
@@ -132,7 +132,7 @@ const lookAt = (how: LooksHow, target?: string) =>
 
 export function useOver() {
   const tellsLine = useTellsLine()
-  const client = useQueryClient(),
+  const engine = useEngine(),
     save = useSave(),
     { things } = useKind('note')
   const { quiet } = useAudience()
@@ -365,7 +365,7 @@ export function useOver() {
     } = {},
   ): Promise<void> => {
     const mine = round.current,
-      isHere = whileHere(),
+      isHere = engine.me.whileHere(),
       isInstead = goes === 'selected' || goes === 'ours' || goes === 'these'
     const name = app.current
     const insertion = target && !isInstead ? inserted.prepare(words, signed) : undefined
@@ -726,7 +726,7 @@ export function useOver() {
     const learns = wants || sees ? undefined : asksToShow(words)
     if (learns?.who === 'me') {
       stay()
-      return void signs.signTo(withName(learns.words, nameNow(client)))
+      return void signs.signTo(withName(learns.words, engine.me.name()))
     }
     // Somebody in front of them wants to see it too, so it's done on the big page.
     if (learns) return open(addressOf('in-person', 'show', learns.words))
@@ -768,7 +768,7 @@ export function useOver() {
     const commandOnly = typed && !wants
     const made = await make({
       commandOnly,
-      client,
+      engine,
       save,
       note,
       signed: words,
@@ -1002,7 +1002,7 @@ export function useOver() {
   const look = async (asked: ToAnswer, target?: string) => {
     const mine = show({ is: 'writing', words: 'Look in my apps' })
     try {
-      const { id, found: comes } = await lookUp(client, asked)
+      const { id, found: comes } = await lookUp(engine, asked)
       setBegun((all) => [...all, id])
       toFront.putJob(id)
       if (mine !== round.current) return
@@ -1069,7 +1069,7 @@ export function useOver() {
       return land({ note: filled, old, ...(written && { written: { ...written, words } }) }, target)
     }
     const mine = show({ is: 'writing', words }),
-      anew = await makeAgain({ client, save, note, from: words, signed: its, how: { tidy: 'little', language } })
+      anew = await makeAgain({ engine, save, note, from: words, signed: its, how: { tidy: 'little', language } })
     if (mine !== round.current) return
     if (anew.why)
       return line(IN_SHORT[anew.why] ?? 'That didn’t work', {
@@ -1104,7 +1104,7 @@ export function useOver() {
   const ask = async (words: string, its: { typed?: string; picked?: string; to?: string | undefined } = {}) => {
     const mine = show({ is: 'writing', words })
     try {
-      const id = await begin(client, words, its)
+      const id = await begin(engine, words, its)
       setBegun((all) => [...all, id])
       toFront.putJob(id)
       if (mine === round.current) toFront.showJob(id)
@@ -1149,7 +1149,7 @@ export function useOver() {
       setNow({ is: 'writing', words, looksAt: app.current })
       asked = { sees: seen, app: app.current }
     }
-    const got = await answersTo(client, asked).catch(asFault)
+    const got = await answersTo(engine, asked).catch(asFault)
     if (mine !== round.current) return
     stopsLooking()
     if (!(got instanceof AFault))
@@ -1202,11 +1202,11 @@ export function useOver() {
       return
     }
     const saw = JSON.stringify([app.current, seen.title, seen.pieces.map(({ words, now: its }) => [words, its])]),
-      isHere = whileHere(),
+      isHere = engine.me.whileHere(),
       got =
         before.current?.saw === saw
           ? before.current.got
-          : await answersTo(client, { sees: seen, app: app.current, byItself: true }).catch(() => undefined)
+          : await answersTo(engine, { sees: seen, app: app.current, byItself: true }).catch(() => undefined)
     // Whoever is here by now may be somebody else.
     if (!isHere() || audience !== audienceNow()) return
     if (got) before.current = { saw, got }
@@ -1309,7 +1309,7 @@ export function useOver() {
   const pin = () => {
     const session = current.current
     const { job, sends, seen: saw, asks } = front.current ?? {}
-    const isHere = whileHere()
+    const isHere = engine.me.whileHere()
     handsIn.current = round.current
     stayOpen()
     if (looksItself.current) stopsLooking()
@@ -1520,7 +1520,7 @@ export function useOver() {
   }
 
   /** Signed out, maybe in Kakite's own window. What was theirs isn't the next person's to see, or to change. */
-  const hasLeft = useEffectEvent(() => {
+  useWhenLeft(() => {
     off(true)
     void mac.ask('forget')
     void mac.ask('setSees', { offers: undefined })
@@ -1531,7 +1531,6 @@ export function useOver() {
     clearGlass()
     away()
   })
-  useEffect(() => whenLeft(() => hasLeft()), [])
 
   const noPlace = now.is === 'waits' && now.why === 'nowhere' ? now : undefined,
     { of } = noPlace ?? {},

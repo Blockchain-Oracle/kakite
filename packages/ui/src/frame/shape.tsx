@@ -16,7 +16,6 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { useLeft } from '../data/me.ts'
 import { Reply } from '../parts/reply.tsx'
 import { lesson } from '../data/phrases.ts'
 import { holdPlayed, usePlayed } from '../data/played.ts'
@@ -42,6 +41,7 @@ import { Signing } from './signing.tsx'
 import type { Signed } from './signing/signed.ts'
 import { TalkCamera, THEY_LEARN, THEY_TRY } from './talk-camera.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
+import { useLeft } from '../use/me.ts'
 
 const ONLY_A_NAME = 2
 const ONLY_ME = 'Only I see this. They don’t hear it.'

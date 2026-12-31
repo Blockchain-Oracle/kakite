@@ -2,11 +2,11 @@
 import { languageName } from '@kakite/core/languages'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
 import { canSay } from '@kakite/core/talk/voice'
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { big } from '../data/phrases.ts'
 import { listensAgain, useLikely, useTalk } from '../data/talk.ts'
 import { canSign, inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 export type Trouble = Pick<InTheWay, 'says' | 'acts'> & {
   /** Nobody can be heard, so this stands where "I'm listening" was. */ isDeaf?: boolean
@@ -16,7 +16,7 @@ type Can = { /** They type instead of signing. */ type: () => void; /** Which la
 
 export function useTrouble(talk: Talk, now: TalkNow, { type, pick }: Can): Trouble | undefined {
   const { getting: fetches, isStopped } = useTalk(),
-    client = useQueryClient(),
+    engine = useEngine(),
     signs = useSigner(now.signer),
     likely = useLikely(now.language),
     [seesSwitch, setSeesSwitch] = useState(false)
@@ -30,7 +30,7 @@ export function useTrouble(talk: Talk, now: TalkNow, { type, pick }: Can): Troub
     if (phase === 'rests' || phase === 'over')
       return {
         says: isStopped ? 'I’ve stopped listening.' : 'Nobody has talked for 5 minutes, so I stopped listening.',
-        acts: [['Listen again', () => listensAgain(client, talk)]],
+        acts: [['Listen again', () => listensAgain(engine, talk)]],
         isDeaf: true,
       }
     if (deaf?.code === 'mic-off')

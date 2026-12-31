@@ -1,19 +1,18 @@
 import { SIGNER } from '@kakite/core/signing/numbers'
 import { newTurn } from '@kakite/core/signing/turn'
 import type { Said } from '@kakite/core/signing/turn-now'
-import { useQueryClient } from '@tanstack/react-query'
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { keepSigned } from '../../data/films.ts'
-import { personNow, waysNow, whileHere } from '../../data/me.ts'
 import { cameraNow, lineServer, lookAtLeft } from '../../data/signing.ts'
 import { notYet, useNote } from '../note.tsx'
 import { SignsContext } from '../signer.tsx'
 import { finishAway, signedOf, wordsOf, type Desk, type Destination } from './signed.ts'
+import { useEngine } from '../../use/provider.tsx'
 
 /** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
 export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
-  const client = useQueryClient()
-  const [stillHere] = useState(whileHere)
+  const engine = useEngine()
+  const [stillHere] = useState(engine.me.whileHere)
   const { isSigning: isWatching } = use(SignsContext)
   const tell = useNote()
   const [pending, setPending] = useState(0)
@@ -39,7 +38,7 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
       try {
         if (allowed && !(await allowed)) return
         // Unread it isn't lost: it goes to Home as a film, and is read there later.
-        const words = await wordsOf(client, said).catch(() => undefined)
+        const words = await wordsOf(engine, said).catch(() => undefined)
         if (!stillHere() || desk?.discard?.()) return
         if (words === '') {
           if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })
@@ -49,7 +48,7 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
           words &&
           mounted &&
           (await deliver?.(words, {
-            ...signedOf(client, words, { films: async () => [await said.film()] }),
+            ...signedOf(engine, words, { films: async () => [await said.film()] }),
             interval: { from: said.from, to: said.to },
           }))
         ) {
@@ -60,13 +59,13 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
         // words to another field. Preserve them for the original owner.
         const parts = words ? [words] : await said.rest()
         if (!stillHere()) return
-        await keepSigned(client, parts, personNow(client)?.id)
+        await keepSigned(engine, parts, engine.me.person()?.id)
         if (mounted) tell({ words: 'Your signing is on Home.' })
       } catch (error) {
         if (mounted) tell(notYet(error))
       } finally {
         settle?.(accepted)
-        void lookAtLeft(client)
+        void lookAtLeft(engine)
       }
     }
     const each = (said: Said, cancelled: boolean) => {
@@ -94,14 +93,14 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
       else void arrive()
     }
     const session = newTurn({
-      server: lineServer(client),
-      signer: waysNow(client).signer,
+      server: lineServer(engine),
+      signer: engine.me.ways().signer,
       camera: id,
       hand,
       waits: true,
       atDesk: !stays,
       isWatching,
-      staysFor: () => (isAnswered && waysNow(client).answers !== 'words' ? SIGNER.restsMs : 0),
+      staysFor: () => (isAnswered && engine.me.ways().answers !== 'words' ? SIGNER.restsMs : 0),
       ...(desk && {
         starting: () => {
           finish?.()
@@ -143,7 +142,7 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
   const leave = useEffectEvent(() => {
     if (!stillHere() || desk?.discard?.() || !isApproved()) turn.discard()
     else if (given.current || !turn.signed || turn.now.phase === 'stopped') turn.close()
-    else void finishAway(client, turn, stillHere).catch(() => {})
+    else void finishAway(engine, turn, stillHere).catch(() => {})
   })
   useEffect(() => {
     // A mount immediately abandoned by React never asks for the camera.
@@ -154,9 +153,9 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
     return () => {
       current = false
       leave()
-      void lookAtLeft(client)
+      void lookAtLeft(engine)
     }
-  }, [client, turn])
+  }, [engine, turn])
   return {
     turn,
     pending,

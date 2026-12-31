@@ -4,9 +4,9 @@ import { baseOf, ENGLISH } from '@kakite/core/languages'
 import { numbersChanged } from '@kakite/core/signing/same-numbers'
 import { isNotLost, knowsNot } from '@kakite/core/signing/same-words'
 import type { Lost, Turned } from '@kakite/core/talk/talk'
-import type { QueryClient } from '@tanstack/react-query'
 import { shorten } from './signs.ts'
 import { writeIt } from './writing.ts'
+import type { Engine } from '../engine/engine.ts'
 
 type Pair = { sourceLanguage: string; targetLanguage: string }
 type Its = { translate: (words: string) => Promise<string> }
@@ -69,7 +69,7 @@ function lostIn(english: string, other: string, language: string, isToEnglish: b
 }
 
 /** `lost`: something may be missing in it, and nothing better was found. Then it's shown and never said or signed by itself. */
-export async function into(client: QueryClient, words: string, from: string, to: string): Promise<Turned> {
+export async function into(engine: Engine, words: string, from: string, to: string): Promise<Turned> {
   const [a, b] = [baseOf(from), baseOf(to)]
   if (a === b) return { words }
   const isToEnglish = b === ENGLISH,
@@ -93,11 +93,11 @@ export async function into(client: QueryClient, words: string, from: string, to:
   try {
     // The browser's own lost something, so somebody better is asked before anybody is troubled with it.
     if (isToEnglish) {
-      const got = await shorten(client, { words, whole: true }),
+      const got = await shorten(engine, { words, whole: true }),
         better = asIs(got.words, got.lostNot)
       return first && better.lost ? first : better
     }
-    const got = await writeIt(client, words, { wants: 'words', tidy: 'nothing', language: to })
+    const got = await writeIt(engine, words, { wants: 'words', tidy: 'nothing', language: to })
     if (got.is !== 'words' || !got.language || baseOf(got.language) !== b) throw new Fault('cant-turn')
     const better = asIs(got.words)
     return first && better.lost ? first : better

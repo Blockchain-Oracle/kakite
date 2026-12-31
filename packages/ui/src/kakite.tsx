@@ -8,7 +8,6 @@ import { useKeepUpToDate } from './data/live.ts'
 import { useKeepPhone } from './data/phone.ts'
 import { lesson } from './data/phrases.ts'
 import { stopPlayed, usePlayed } from './data/played.ts'
-import { Data } from './data/provider.tsx'
 import { FirstVisit } from './first/first-visit.tsx'
 import { AtTheDoor } from './frame/at-the-door.tsx'
 import { BigWords } from './frame/big.tsx'
@@ -23,6 +22,7 @@ import { Places } from './frame/places.tsx'
 import { ShapeAround } from './frame/shape.tsx'
 import { SmallWindow } from './frame/small-window.tsx'
 import { Rings } from './frame/timers.tsx'
+import { EngineProvider } from './use/provider.tsx'
 import { useWhere, WindowProvider } from './parts/which-window.tsx'
 import { Apps } from './places/apps.tsx'
 import { Home } from './places/home.tsx'
@@ -44,7 +44,7 @@ const PLACES: Record<Place, { Page: ComponentType; title: string }> = {
 
 export function Kakite({ path, go }: { path: string; go: (path: string, replace?: boolean) => void }) {
   return (
-    <Data>
+    <EngineProvider>
       <WindowProvider path={path} go={go}>
         <NoteAround>
           <EnterAround>
@@ -58,7 +58,7 @@ export function Kakite({ path, go }: { path: string; go: (path: string, replace?
           </EnterAround>
         </NoteAround>
       </WindowProvider>
-    </Data>
+    </EngineProvider>
   )
 }
 

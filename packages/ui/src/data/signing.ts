@@ -24,10 +24,11 @@ import {
 import type { SignServer } from '@kakite/core/signing/place'
 import { isSlow, sentAt } from '@kakite/core/signing/speed'
 import type { Side } from '@kakite/core/signing/watching'
-import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ask, needsInternet, take } from './ask.ts'
-import { somebody, useMe } from './me.ts'
+import type { Engine } from '../engine/engine.ts'
+import { useMe } from '../use/me.ts'
 
 const ADDRESS = '/api/signing'
 /** A film goes up slowly on weak internet. The server's front door gives up after 60 seconds. */
@@ -53,8 +54,8 @@ async function several<T>(tries: number, work: () => Promise<T>, gone?: AbortSig
   }
 }
 
-export async function myself(client: QueryClient) {
-  const person = await somebody(client)
+export async function myself(engine: Engine) {
+  const person = await engine.me.somebody()
   if (!person) throw new Fault('who-is-this')
   return person.id
 }
@@ -119,21 +120,21 @@ async function readingOf(
 
 /** Has a film read, and waits for its words. Asked again under the same name, it goes on with the same reading. */
 export async function readFilm(
-  client: QueryClient,
+  engine: Engine,
   clip: Clip,
   { careful, gone }: { careful: boolean; gone?: AbortSignal },
 ) {
-  return (await readClip(client, clip, { careful, gone })).words
+  return (await readClip(engine, clip, { careful, gone })).words
 }
 
 /** Keep the exact cut alongside its phrase times for the signer to review locally. */
 export async function readClip(
-  client: QueryClient,
+  engine: Engine,
   clip: Clip,
   { careful, gone }: { careful: boolean; gone?: AbortSignal | undefined },
 ) {
   gone?.throwIfAborted()
-  const as = await myself(client)
+  const as = await myself(engine)
   gone?.throwIfAborted()
   const { id, film, seconds } = await cutOut(clip)
   gone?.throwIfAborted()
@@ -155,9 +156,9 @@ export async function readClip(
   return { ...reading, film, seconds }
 }
 /** What's said in a voice message or a video, on a device that can't hear it by itself. Nothing: they don't want it any more. `id` is its name: asked for again with the same one, it's paid for once. */
-export async function hearFile(client: QueryClient, id: string, { seconds, cut }: OnlySound, gone: AbortSignal) {
+export async function hearFile(engine: Engine, id: string, { seconds, cut }: OnlySound, gone: AbortSignal) {
   needsInternet()
-  const as = await myself(client),
+  const as = await myself(engine),
     { sound, type } = await cut(),
     until = Date.now() + FILM_READ_WITHIN_MS
   try {
@@ -175,24 +176,24 @@ export async function hearFile(client: QueryClient, id: string, { seconds, cut }
   }
 }
 
-export const lineServer = (client: QueryClient): SignServer => ({
+export const lineServer = (engine: Engine): SignServer => ({
   openLine: async (signer) =>
     ask<LinePass>(`${ADDRESS}/lines`, {
       method: 'POST',
-      as: await myself(client),
+      as: await myself(engine),
       body: { signer } satisfies LineWanted,
     }),
   lineNews: async (id: string, news: LineNews) =>
     ask<Left>(`${ADDRESS}/lines/${id}`, {
       method: 'POST',
-      as: await myself(client),
+      as: await myself(engine),
       body: news,
       last: news.now === 'over',
     }),
   film: async (signs, signer, gone) =>
     take(`${ADDRESS}/back`, {
       method: 'POST',
-      as: await myself(client),
+      as: await myself(engine),
       body: { signs, signer } satisfies ToSignBack,
       gone,
       within: FILM_SIGNED_WITHIN_MS,
@@ -210,10 +211,10 @@ export function useLeft() {
 }
 export const isUsedUp = (left: Left | undefined) =>
   left !== undefined && left.left < LEAST_SECONDS && (!left.until || new Date(left.until).getTime() > Date.now())
-export const lookAtLeft = (client: QueryClient) => client.invalidateQueries({ queryKey: LEFT })
-export async function askLeft(client: QueryClient) {
+export const lookAtLeft = (engine: Engine) => engine.asks.invalidateQueries({ queryKey: LEFT })
+export async function askLeft(engine: Engine) {
   needsInternet()
-  return client.fetchQuery({ ...leftOf(await myself(client)), staleTime: 0 })
+  return engine.asks.fetchQuery({ ...leftOf(await myself(engine)), staleTime: 0 })
 }
 
 /* ---------- what this device remembers: a phone and a computer have different cameras, and a phone is often in the hand you'd sign with ---------- */

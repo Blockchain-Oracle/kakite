@@ -6,15 +6,17 @@ import { goesOnWith, keptFrom, wereTold } from '@kakite/core/talk/keeping'
 import { titleIn, withMore, type KeptTalk } from '@kakite/core/talk/kept'
 import type { Line, Talk } from '@kakite/core/talk/talk'
 import { changeOf, newThing, nextOf, type Change } from '@kakite/core/things'
-import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ask } from './ask.ts'
-import { nameNow, personNow, setWays, useMe, waysNow, whenLeft } from './me.ts'
 import { shared } from './shared.ts'
 import { myself } from './signing.ts'
 import { drafts } from './talk-drafts.ts'
 import { asChange, isKind, ownerOf, saveOf, thingsNow, useThings } from './things.ts'
 import { isFor } from './waiting.ts'
+import type { Engine } from '../engine/engine.ts'
+import { useEngine } from '../use/provider.tsx'
+import { whenLeft } from '../engine/leaving.ts'
+import { useMe } from '../use/me.ts'
 
 /** Often enough that a lost window costs a sentence, and not at every word. */
 const WRITES_EVERY_MS = 2_000
@@ -52,75 +54,75 @@ export const lookedAt = (talk: Talk) => {
   if (afters.now().some((one) => one.talk === talk && one.is !== 'asked')) put(talk, undefined)
 }
 /** Something in it is put right. Always from how it stands now: what the brain found may come after they've changed a name, or kept it. */
-export async function putTalk(client: QueryClient, id: string, to: (now: KeptTalk) => KeptTalk) {
-  const thing = (await thingsNow(client)).filter(isKind('talk')).find((one) => one.id === id)
+export async function putTalk(engine: Engine, id: string, to: (now: KeptTalk) => KeptTalk) {
+  const thing = (await thingsNow(engine)).filter(isKind('talk')).find((one) => one.id === id)
   if (!thing) return
   const body = to(thing.body)
-  if (body !== thing.body) await saveOf(client, nextOf(asChange(thing), { words: titleIn(body), body }))
+  if (body !== thing.body) await saveOf(engine, nextOf(asChange(thing), { words: titleIn(body), body }))
 }
-export function putAfter(client: QueryClient, talk: Talk, to: (now: KeptTalk) => KeptTalk) {
+export function putAfter(engine: Engine, talk: Talk, to: (now: KeptTalk) => KeptTalk) {
   const one = afters.now().find((it) => it.talk === talk)
-  if (one?.id) return putTalk(client, one.id, to)
+  if (one?.id) return putTalk(engine, one.id, to)
   if (one) put(talk, { its: to(one.its) })
   return Promise.resolve()
 }
 
 const asThing = (its: KeptTalk) => newThing('talk', titleIn(its), its)
 /** It's on this device from the first moment, so it's kept with no internet too. What went wrong on its way to our server stands beside it in the Library. What comes back is that it's nowhere but on this page: this device has no room for it either. */
-const save = (client: QueryClient, thing: Change, owner?: string) =>
-  saveOf(client, thing, owner).then(
+const save = (engine: Engine, thing: Change, owner?: string) =>
+  saveOf(engine, thing, owner).then(
     () => undefined,
     (error: unknown) => {
       const fault = asFault(error)
       return fault.code === 'only-on-this-page' ? fault : undefined
     },
   )
-const inLibrary = async (client: QueryClient, id: string) =>
-  (await thingsNow(client)).filter(isKind('talk')).find((one) => one.id === id)
+const inLibrary = async (engine: Engine, id: string) =>
+  (await thingsNow(engine)).filter(isKind('talk')).find((one) => one.id === id)
 /** What was written along goes in. When it's there already and they've put something right in it, that stays, and only what's new comes to it. `gone`: it was there, and they threw it away. */
-async function intoLibrary(client: QueryClient, thing: Change, owner?: string): Promise<Fault | 'gone' | undefined> {
-  const there = await inLibrary(client, thing.id),
+async function intoLibrary(engine: Engine, thing: Change, owner?: string): Promise<Fault | 'gone' | undefined> {
+  const there = await inLibrary(engine, thing.id),
     mark = there?.saw.at(-1)
-  if (!there || !mark) return thing.saw.length ? 'gone' : save(client, thing, owner)
+  if (!there || !mark) return thing.saw.length ? 'gone' : save(engine, thing, owner)
   if (mark === thing.mark) return undefined
-  if (thing.saw.includes(mark)) return save(client, thing, owner)
+  if (thing.saw.includes(mark)) return save(engine, thing, owner)
   const body = withMore(there.body, thing.body as KeptTalk)
-  return body === there.body ? undefined : save(client, nextOf(asChange(there), { words: titleIn(body), body }), owner)
+  return body === there.body ? undefined : save(engine, nextOf(asChange(there), { words: titleIn(body), body }), owner)
 }
-async function outOfLibrary(client: QueryClient, id: string, owner?: string) {
-  const there = await inLibrary(client, id)
-  if (there) await save(client, nextOf(asChange(there), { words: '', gone: true }), owner)
+async function outOfLibrary(engine: Engine, id: string, owner?: string) {
+  const there = await inLibrary(engine, id)
+  if (there) await save(engine, nextOf(asChange(there), { words: '', gone: true }), owner)
 }
 
 /** `everyTime`: from now on it's like that, and this is what to do when that didn't work. This one is kept or gone all the same. `unsafe`: what's wrong, when it's only on this page. */
-export function keepIt(client: QueryClient, { talk }: After, everyTime?: (why: unknown) => void) {
+export function keepIt(engine: Engine, { talk }: After, everyTime?: (why: unknown) => void) {
   // The way it stands now: a name may have been put right since they were asked, or they've answered already.
   const one = afters.now().find((it) => it.talk === talk && (it.is === 'asked' || it.is === 'never'))
   if (!one) return Promise.resolve(undefined)
   const thing = asThing(one.its)
   put(talk, { is: 'kept', id: thing.id })
-  if (everyTime) void setWays(client, { keeps: 'always' }).catch(everyTime)
-  return save(client, thing).then((unsafe) => {
+  if (everyTime) void engine.me.setWays({ keeps: 'always' }).catch(everyTime)
+  return save(engine, thing).then((unsafe) => {
     put(talk, { unsafe })
     return unsafe
   })
 }
 export const isAsked = (talk: Talk) => afters.now().some((one) => one.talk === talk && one.is === 'asked')
 /** There may be room by now, or internet. */
-export async function keepAgain(client: QueryClient, { talk, id }: After) {
-  const there = id && (await inLibrary(client, id))
-  if (there) put(talk, { unsafe: await save(client, nextOf(asChange(there), {})) })
+export async function keepAgain(engine: Engine, { talk, id }: After) {
+  const there = id && (await inLibrary(engine, id))
+  if (there) put(talk, { unsafe: await save(engine, nextOf(asChange(there), {})) })
 }
 /** They've kept it, and take that back at once. */
-export async function takesOut(client: QueryClient, talk: Talk) {
+export async function takesOut(engine: Engine, talk: Talk) {
   const id = afters.now().find((one) => one.talk === talk)?.id
   put(talk, undefined)
-  if (id) await outOfLibrary(client, id)
+  if (id) await outOfLibrary(engine, id)
 }
 /** Nobody can bring it back. */
-export function throwAway(client: QueryClient, { talk }: After, everyTime?: (why: unknown) => void) {
+export function throwAway(engine: Engine, { talk }: After, everyTime?: (why: unknown) => void) {
   put(talk, undefined)
-  if (everyTime) void setWays(client, { keeps: 'never' }).catch(everyTime)
+  if (everyTime) void engine.me.setWays({ keeps: 'never' }).catch(everyTime)
 }
 
 /* ---------- while it goes on ---------- */
@@ -135,7 +137,7 @@ export type SoFar = { thing?: Change | undefined; saved?: Change | undefined }
 export type Earlier = SoFar & { lines: Line[]; refused?: readonly string[] }
 /** One for each talk. `refused`: who asked not to be kept. `before`: they left the page and came back to the same talk, or it was somewhere else before. `code`: it's by link. */
 export function newKeeper(
-  client: QueryClient,
+  engine: Engine,
   talk: Talk,
   {
     where,
@@ -147,7 +149,7 @@ export function newKeeper(
 ) {
   const from = (): KeptTalk => keptFrom(talk.now, { where, ...(app && { app }), ended: new Date().toISOString() })
   /** Whose it is. A talk can begin before this page knows who's here. From then on it stays theirs. */
-  let me = personNow(client)
+  let me = engine.me.person()
   let { thing, saved } = before ?? {},
     isWritten = Boolean(thing),
     held: string | undefined,
@@ -161,7 +163,7 @@ export function newKeeper(
     return saved ? nextOf(saved, { ...to, gone: false }) : thing ? changeOf({ ...thing, ...to, saw: [] }) : asThing(its)
   }
   const isRefused = () => talk.now.isForgetting || refused().length > 0
-  const isWanted = () => waysNow(client).keeps === 'always' && wereTold(talk.now, where) && !isRefused()
+  const isWanted = () => engine.me.ways().keeps === 'always' && wereTold(talk.now, where) && !isRefused()
   /** As long as this page holds it, no other one takes it for a talk that got lost. */
   const holds = (id: string) => {
     if (held === id) return
@@ -182,13 +184,13 @@ export function newKeeper(
   const takesBack = () => {
     const id = (saved ?? thing)?.id
     dropsDraft()
-    if (id) last = last.then(() => outOfLibrary(client, id, ownerOf(me)))
+    if (id) last = last.then(() => outOfLibrary(engine, id, ownerOf(me)))
     thing = saved = undefined
   }
   const write = () => {
     clearTimeout(timer)
     timer = undefined
-    me ??= personNow(client)
+    me ??= engine.me.person()
     if (!me) return
     const its = isWanted() ? from() : undefined
     if (!its?.lines.length) return dropsDraft()
@@ -241,7 +243,7 @@ export function newKeeper(
       const its = isWanted() ? from() : undefined
       if (its?.lines.length) {
         thing = asNext(its)
-        void settle(intoLibrary(client, thing, ownerOf(me)))
+        void settle(intoLibrary(engine, thing, ownerOf(me)))
         saved = thing
       } else void settle(Promise.resolve(undefined))
       return { thing, saved }
@@ -253,7 +255,7 @@ export function newKeeper(
       done()
       const its = from(),
         no = refused(),
-        { keeps } = waysNow(client),
+        { keeps } = engine.me.ways(),
         isTold = wereTold(talk.now, where)
       // Nothing is left of it when only somebody who asked not to be kept has talked. They still hear why.
       if (talk.now.isForgetting || (!its.lines.length && !no.length)) {
@@ -282,7 +284,7 @@ export function newKeeper(
         { ...after, ...(is === 'kept' && { id: thing?.id }) },
       ])
       // They threw away what was there of it already, while it went on. So the rest isn't put there unasked.
-      void settle(is === 'kept' && thing ? intoLibrary(client, thing, ownerOf(me)) : Promise.resolve(undefined)).then(
+      void settle(is === 'kept' && thing ? intoLibrary(engine, thing, ownerOf(me)) : Promise.resolve(undefined)).then(
         (how) => {
           if (how === 'gone') put(talk, { is: 'asked', id: undefined })
           else if (how) put(talk, { unsafe: how })
@@ -300,23 +302,23 @@ export type Keeper = ReturnType<typeof newKeeper>
 
 /** The window was closed in the middle of a talk that's kept every time. It goes where it would have gone. */
 export function useFindsLost() {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { loading, fault } = useThings(),
     person = useMe().data?.person?.id,
     isKnown = Boolean(person) && !loading && !fault
   useEffect(() => {
-    if (isKnown && person) void findLost(client, person)
-  }, [client, person, isKnown])
+    if (isKnown && person) void findLost(engine, person)
+  }, [engine, person, isKnown])
 }
-async function findLost(client: QueryClient, person: string) {
+async function findLost(engine: Engine, person: string) {
   const all = Object.entries(await drafts.all()).filter(([, one]) => isFor(person)(one) && !one.isSaved)
   await Promise.all(
     all.map(([id]) => {
       const take = async () => {
         const its = (await drafts.all())[id]
         // It can have waited long, and then somebody else may be here.
-        if (!its || its.isSaved || personNow(client)?.id !== person) return
-        if ((await intoLibrary(client, its.thing, its.owner)) instanceof Fault) return
+        if (!its || its.isSaved || engine.me.person()?.id !== person) return
+        if ((await intoLibrary(engine, its.thing, its.owner)) instanceof Fault) return
         // One by link may go on when they open it again. Then it's still the same one.
         await (its.code ? drafts.put({ ...its, isSaved: true }) : drafts.drop(id))
       }
@@ -328,14 +330,14 @@ async function findLost(client: QueryClient, person: string) {
 /** Nobody waits longer than this for what was said before. */
 const EARLIER_WITHIN_MS = 1_500
 /** What this device wrote down of the talk behind a link, before its page was loaded again. */
-export async function earlierOf(client: QueryClient, code: string): Promise<Earlier | undefined> {
+export async function earlierOf(engine: Engine, code: string): Promise<Earlier | undefined> {
   const all = Object.entries(await drafts.all()),
-    [id] = all.find(([, one]) => one.code === code && isFor(personNow(client)?.id)(one)) ?? []
+    [id] = all.find(([, one]) => one.code === code && isFor(engine.me.person()?.id)(one)) ?? []
   await drafts.drop(...all.filter(([, one]) => one.isSaved && one.code !== code).map(([old]) => old))
   if (!id) return undefined
   const look = async () => {
     const its = (await drafts.all())[id],
-      there = await inLibrary(client, id),
+      there = await inLibrary(engine, id),
       body = its?.isSaved ? there?.body : (its?.thing.body as KeptTalk | undefined)
     return its && body && { thing: its.thing, ...(there && { saved: asChange(there) }), lines: goesOnWith(body) }
   }
@@ -348,10 +350,10 @@ export async function earlierOf(client: QueryClient, code: string): Promise<Earl
   }
 }
 /** What was said here before it went to another device, and what became of it. Thrown away, it stays thrown away. */
-export async function backFrom(client: QueryClient, talk: Talk): Promise<Earlier | undefined> {
+export async function backFrom(engine: Engine, talk: Talk): Promise<Earlier | undefined> {
   const one = afters.now().find((it) => it.talk === talk && it.isElsewhere)
   if (!one) return undefined
-  const there = one.id && (await inLibrary(client, one.id))
+  const there = one.id && (await inLibrary(engine, one.id))
   put(talk, undefined)
   return one.id && !there
     ? undefined
@@ -364,15 +366,15 @@ export async function backFrom(client: QueryClient, talk: Talk): Promise<Earlier
 
 /* ---------- what came out of it ---------- */
 
-export async function whatWeAgreed(client: QueryClient, talk: KeptTalk) {
-  const { asked, skipped } = toAgree(talk, nameNow(client) ?? 'Me')
+export async function whatWeAgreed(engine: Engine, talk: KeptTalk) {
+  const { asked, skipped } = toAgree(talk, engine.me.name() ?? 'Me')
   try {
     return agreedIn(
       talk,
       skipped,
       await ask<WhatWasAgreed>('/api/talk/agreed', {
         method: 'POST',
-        as: await myself(client),
+        as: await myself(engine),
         body: asked,
         within: AGREED_WITHIN_MS + ON_THE_WAY_MS,
       }),

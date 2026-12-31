@@ -14,28 +14,27 @@ import { toSend } from '@kakite/core/seeing'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import type { Voice } from '@kakite/core/ways'
 import { WRITTEN_WITHIN_MS } from '@kakite/core/writing'
-import type { QueryClient } from '@tanstack/react-query'
 import { ask, take } from './ask.ts'
 import { canGiveToApps, giveToApps, type Gave } from './give-out.ts'
 import { theLast } from './last.ts'
 import { begin } from './jobs.ts'
 import { remember, type Made } from './making.ts'
-import { somebody } from './me.ts'
 import { jobNow } from './things.ts'
 import { device } from './this-device.ts'
+import type { Engine } from '../engine/engine.ts'
 
 /** A little longer than the server gives itself, so its own answer comes first. */
 const ON_THE_WAY_MS = 5_000
 
-const who = async (client: QueryClient) => {
-  const person = await somebody(client)
+const who = async (engine: Engine) => {
+  const person = await engine.me.somebody()
   if (!person) throw new Fault('who-is-this')
   return person.id
 }
-export const answersTo = async (client: QueryClient, asked: ToAnswer) =>
+export const answersTo = async (engine: Engine, asked: ToAnswer) =>
   ask<Answers>('/api/answering', {
     method: 'POST',
-    as: await who(client),
+    as: await who(engine),
     body: { ...asked, ...(asked.sees && { sees: toSend(asked.sees) }) },
     within: WRITTEN_WITHIN_MS + ON_THE_WAY_MS,
   })
@@ -43,11 +42,11 @@ export const answersTo = async (client: QueryClient, asked: ToAnswer) =>
 const LOOK_IT_UP =
   'Look in my apps for what I need to answer this message, such as when I’m free, or what we agreed. Only tell me what you found, in a few lines: write to nobody, and change nothing.'
 /** Part of the answer may stand in their own apps. It's a job like any other, so it's shown while it looks. `found`: nothing when it has to ask them something, or came to nothing. */
-export async function lookUp(client: QueryClient, { sees, selected }: ToAnswer) {
-  const id = await begin(client, LOOK_IT_UP, { sees: sees && toSend(sees), selected })
+export async function lookUp(engine: Engine, { sees, selected }: ToAnswer) {
+  const id = await begin(engine, LOOK_IT_UP, { sees: sees && toSend(sees), selected })
   const found = new Promise<string | undefined>((resolve) => {
     const look = () => {
-        const job = jobNow(client, id)
+        const job = jobNow(engine, id)
         if (job?.stands === 'going') return
         stop()
         const rows =
@@ -58,7 +57,7 @@ export async function lookUp(client: QueryClient, { sees, selected }: ToAnswer) 
             : undefined,
         )
       },
-      stop = client.getQueryCache().subscribe(look)
+      stop = engine.asks.getQueryCache().subscribe(look)
     look()
   })
   return { id, found }
@@ -96,10 +95,10 @@ export const cannotSay = ({ words, body }: Pick<Change, 'words' | 'body'>) => {
   const { language = ENGLISH } = body as Body<'note'>
   return baseOf(language) !== ENGLISH ? 'language' : toSay(words).length > MOST_TO_SAY ? 'long' : undefined
 }
-export const sayIt = async (client: QueryClient, words: string, voice: Voice) =>
+export const sayIt = async (engine: Engine, words: string, voice: Voice) =>
   take('/api/speaking', {
     method: 'POST',
-    as: await who(client),
+    as: await who(engine),
     body: { words, voice },
     within: SAID_WITHIN_MS + ON_THE_WAY_MS,
   })

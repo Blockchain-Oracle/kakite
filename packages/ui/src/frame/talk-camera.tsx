@@ -2,16 +2,15 @@
 import { getHandFinder } from '@kakite/core/signing/hands'
 import type { Talk } from '@kakite/core/talk/talk'
 import { newHands } from '@kakite/core/talk/your-hands'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { showsThem } from '../data/link-talk.ts'
 import { askForYes } from '../data/camera-yes.ts'
-import { waysNow } from '../data/me.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
 import { useAudience } from '../data/audience.ts'
 import { UsedUp } from './signing/before.tsx'
 import { CameraFrame } from './signing/frame.tsx'
 import { NoCamera, Opening, seesNothing, troubleIn } from './signing/trouble.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 /** Somebody learns a sign: what the camera is for then. */
 export const THEY_TRY = { signing: 'Watching', waiting: 'Now you try. I’m watching.' },
@@ -73,26 +72,26 @@ function Watches({
   off: () => void
   says?: SaysThere | undefined
 }) {
-  const client = useQueryClient(),
+  const engine = useEngine(),
     { sharing } = useAudience()
   const [hands] = useState(() => {
     const { id, hand } = cameraNow()
     return newHands({
       talk,
-      server: lineServer(client),
-      signer: waysNow(client).signer,
+      server: lineServer(engine),
+      signer: engine.me.ways().signer,
       camera: id,
       hand,
-      readFilm: (clip) => readFilm(client, clip, { careful: false }),
+      readFilm: (clip) => readFilm(engine, clip, { careful: false }),
     })
   })
   useEffect(() => {
     hands.begin()
     return () => {
       hands.close()
-      void lookAtLeft(client)
+      void lookAtLeft(engine)
     }
-  }, [client, hands])
+  }, [engine, hands])
   const { turn, isReading, missed } = useSyncExternalStore(hands.listen, () => hands.now),
     { phase, picture, track, help, blind, signing } = turn
   useEffect(() => {
