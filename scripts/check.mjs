@@ -17,7 +17,7 @@ const ROOT = join(import.meta.dirname, '..'),
   /** Nothing of ours takes this long. What does, hangs. */
   TOO_LONG = 4 * 60_000,
   /** What takes longest in the server's tests, each in a group of its own. The rest is shared out between so many. */
-  SLOW = ['outside', 'apps', 'cards', 'jobs', 'people'],
+  SLOW = ['brought-back', 'outside', 'apps', 'cards', 'jobs', 'people'],
   RESTS = 3,
   KINDS = ['lint', 'types', 'test', 'builds'],
   /** What each server test file is called: "people". */

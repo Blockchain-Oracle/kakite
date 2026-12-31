@@ -30,7 +30,6 @@
   "packages/core/src/language-names.ts": 607,
   "packages/server/src/apps.ts": 602,
   "packages/server/test/apps.test.ts": 583,
-  "packages/server/test/outside.test.ts": 572,
   "packages/ui/src/look/apps.css": 558,
   "packages/ui/src/data/played.ts": 552,
   "packages/ui/src/frame/front.tsx": 552,
