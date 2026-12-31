@@ -59,7 +59,9 @@ function show(it: BrowserWindow) {
 }
 /** For our own checks: everything works, and nothing comes on the screen. */
 declare const KAKITE_TRY: string
-export const quiet = process.argv.includes('--quiet') || KAKITE_TRY !== ''
+/** Opened by one of our tests, which looks at exactly this one. */
+export const isOnlyLookedAt = process.argv.includes('--quiet')
+export const quiet = isOnlyLookedAt || KAKITE_TRY !== ''
 /** An app built only to try an update keeps its things in a folder of its own, also after it has started itself again. */
 // A folder named by whoever starts it goes first, so two of them can run beside each other.
 if (KAKITE_TRY && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', KAKITE_TRY)

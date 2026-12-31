@@ -1,0 +1,100 @@
+{
+  "$schema": "../node_modules/oxlint/configuration_schema.json",
+  "plugins": [],
+  "categories": { "correctness": "off" },
+  "overrides": [
+    {
+      "files": ["**/packages/core/src/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^@kakite/", "message": "core decides and knows nobody else: not the server, not a screen" },
+          { "regex": "^(react|react-dom|lucide-react|next|electron)(/|$)|^@tanstack/react-|^@base-ui/", "message": "core has no React and no screen" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/packages/server/src/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^@kakite/(ui|emails|web|desktop|live)(/|$)", "message": "the server knows core and nobody else" },
+          { "regex": "^(react|react-dom|lucide-react|electron)(/|$)|^@tanstack/react-|^@base-ui/", "message": "the server has no screen" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/packages/ui/src/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)", "message": "ui asks the server through the engine, and is used by the apps, never the other way" },
+          { "regex": "^@base-ui/", "message": "Base UI only in ui/parts/" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/packages/ui/src/look/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^(\\.\\./)+(parts|moments|stage|places|first|use|engine|data|frame|talk)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "look is only colours, letters and sizes: it uses nobody" },
+          { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)|^@base-ui/", "message": "ui never uses the server or an app" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/packages/ui/src/engine/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^(react|react-dom|lucide-react)(/|$)|^@base-ui/", "message": "the engine has no React in it" },
+          { "regex": "^(\\.\\./)+(look|parts|moments|stage|places|first|use|frame|talk)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "the engine knows no screen and no hook" },
+          { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)", "message": "ui never uses the server or an app" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/packages/ui/src/use/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^(\\.\\./)+(parts|moments|stage|places|first|frame|talk)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "a hook reads the engine and knows no screen" },
+          { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)|^@base-ui/", "message": "ui never uses the server or an app. Base UI only in ui/parts/" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/packages/ui/src/parts/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^(\\.\\./)+(use|engine|data)/", "message": "a part gets props and never reads the engine" },
+          { "regex": "^(\\.\\./)+(moments|stage|places|first|frame|talk)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "a part never reaches up into a moment, the stage or a page" },
+          { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)", "message": "ui never uses the server or an app" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/packages/ui/src/{moments,stage,frame,talk}/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^(\\.\\./)+(places|first)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "a moment and the stage never reach up into a page" },
+          { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)", "message": "ui never uses the server or an app" },
+          { "regex": "^@base-ui/", "message": "Base UI only in ui/parts/" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/apps/desktop/src/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^@kakite/(server|emails|web|live)(/|$)|^next(/|$)", "message": "the Mac app asks our server over the net, and never carries it along" },
+          { "regex": "^@base-ui/", "message": "Base UI only in ui/parts/" }
+        ] }]
+      }
+    },
+    {
+      "files": ["**/apps/live/**", "**/apps/web/**", "**/packages/emails/src/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "^@base-ui/", "message": "Base UI only in ui/parts/" },
+          { "regex": "^@kakite/(web|desktop|live)(/|$)|^electron$", "message": "nobody uses an app" }
+        ] }]
+      }
+    }
+  ]
+}

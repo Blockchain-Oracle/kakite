@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { LINK } from '../src/link/numbers.ts'
 import type { FarHearing } from '../src/link/says.ts'
 import { onlyOnce } from '../src/link/twins.ts'
+import { passes } from './clock.ts'
 
 /** What stands there in the end. Both phones write along while it's said, and each finishes it. */
 async function heard(all: readonly (readonly [who: string, words: string, loud: number])[], at = 1_000) {
@@ -20,9 +21,7 @@ async function heard(all: readonly (readonly [who: string, words: string, loud: 
         false,
         isFinal ? at + 1_500 : at,
       )
-  await new Promise((done) => {
-    setTimeout(done, LINK.twinWaitsMs + 60)
-  })
+  await passes(LINK.twinWaitsMs + 60)
   twins.close()
   return [...there].map(([id, it]) => ({
     who: id.split(' ')[0],
@@ -69,13 +68,9 @@ test('a "no" isn’t lost because somebody nearer is still saying "yes"', async 
     at = performance.now()
   twins.take('b', { id: '1', words: 'yes', isFinal: false, loud: 0.4 }, false, at)
   twins.take('a', { id: '1', words: 'no', isFinal: true, loud: 0.1 }, false, at + 50)
-  await new Promise((done) => {
-    setTimeout(done, LINK.twinWaitsMs + 60)
-  })
+  await passes(LINK.twinWaitsMs + 60)
   twins.take('b', { id: '1', words: 'yes', isFinal: true, loud: 0.4 }, false)
-  await new Promise((done) => {
-    setTimeout(done, LINK.twinWaitsMs * 2 + 60)
-  })
+  await passes(LINK.twinWaitsMs * 2 + 60)
   twins.close()
   assert.deepEqual([...there].toSorted(), [
     ['a', 'no'],

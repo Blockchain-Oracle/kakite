@@ -4,6 +4,7 @@ import type { Mic } from '../src/hearing/mic.ts'
 import { newPeople } from '../src/talk/people.ts'
 import { newTalk, type Theirs, type Yours } from '../src/talk/talk.ts'
 import type { SayNews, Spoken, Voice } from '../src/talk/voice.ts'
+import { passes } from './clock.ts'
 
 type Opens = Parameters<typeof newTalk>[0]
 
@@ -18,11 +19,6 @@ Object.assign(globalThis, {
   requestAnimationFrame: () => 0,
   cancelAnimationFrame() {},
 })
-
-export const rest = (ms: number) =>
-  new Promise<void>((done) => {
-    setTimeout(done, ms)
-  })
 
 /** `isOnLink`: they came through a link. Then our own voice can come back, and a lost microphone is looked for again. */
 export function pretendTalk({ isOnLink = false, ...more }: Partial<Opens> & { isOnLink?: boolean } = {}) {
@@ -94,7 +90,7 @@ export function pretendTalk({ isOnLink = false, ...more }: Partial<Opens> & { is
     upTo: (letters: number) => news?.upTo(letters),
     async ends(is: Spoken = 'said') {
       ends?.(is)
-      await rest(5)
+      await passes(5)
     },
     theirs: () => talk.now.lines.filter((one): one is Theirs => one.by === 'them'),
     yours: () => talk.now.lines.filter((one): one is Yours => one.by === 'you'),

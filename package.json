@@ -19,12 +19,13 @@
     "write": "node scripts/look/write.mjs",
     "db": "scripts/db.sh",
     "db:change": "pnpm --filter @kakite/server exec drizzle-kit generate",
-    "lint": "node scripts/old-look.mjs && node scripts/one-way-to-move.mjs && node scripts/long-files.mjs && oxfmt --check && oxlint --deny-warnings",
+    "lint": "node scripts/check.mjs lint",
     "format": "oxfmt",
-    "types": "pnpm -r --parallel run types",
-    "test": "scripts/with-db.sh pnpm -r run test",
-    "check": "pnpm lint && pnpm types && pnpm test",
-    "build": "pnpm --filter @kakite/web --filter @kakite/live build"
+    "types": "node scripts/check.mjs types",
+    "test": "node scripts/check.mjs test",
+    "check": "node scripts/check.mjs",
+    "build": "pnpm --filter @kakite/web --filter @kakite/live build",
+    "move": "node scripts/move.mjs"
   },
   "devDependencies": {
     "oxfmt": "catalog:",

@@ -4,13 +4,14 @@ import { test } from 'node:test'
 import { Fault } from '../src/faults.ts'
 import { TALK } from '../src/talk/numbers.ts'
 import { SAY } from '../src/talk/steer.ts'
-import { pretendTalk, rest } from './pretend-talk.ts'
+import { passes } from './clock.ts'
+import { pretendTalk } from './pretend-talk.ts'
 
 test('a draft becomes a sentence, and then it’s signed', async () => {
   const { talk, ears, hears, theirs, signs } = pretendTalk()
   talk.open()
   assert.equal(talk.now.phase, 'opening')
-  await rest(5)
+  await passes(5)
   assert.equal(talk.now.phase, 'going')
   assert.equal(talk.level(), 0.25)
   ears[0]!.sound(true)
@@ -37,7 +38,7 @@ test('a draft becomes a sentence, and then it’s signed', async () => {
 test('hands up: whoever signs to them waits', async () => {
   const { talk, hears } = pretendTalk()
   talk.open()
-  await rest(5)
+  await passes(5)
   hears('a', 'do you want milk')
   talk.hands('up')
   assert.equal(talk.now.turn, 'you')
@@ -51,9 +52,9 @@ test('hands up: whoever signs to them waits', async () => {
 test('our own voice coming back is nobody’s sentence, and what they said over it stays', async () => {
   const { talk, hears, theirs, said, ends } = pretendTalk({ isOnLink: true })
   talk.open()
-  await rest(5)
+  await passes(5)
   talk.say('Can you come to the shop on Friday?')
-  await rest(5)
+  await passes(5)
   assert.equal(said.length, 1)
   hears('a', 'can you', false)
   assert.deepEqual(theirs(), [])
@@ -71,7 +72,7 @@ test('our own voice coming back is nobody’s sentence, and what they said over 
 test('“again?” is said as a whole sentence, and at once', async () => {
   const { talk, hears, said, yours } = pretendTalk()
   talk.open()
-  await rest(5)
+  await passes(5)
   talk.tell('again?')
   assert.equal(yours()[0]!.words, 'again?')
   assert.equal(yours()[0]!.is, 'held')
@@ -80,7 +81,7 @@ test('“again?” is said as a whole sentence, and at once', async () => {
   talk.tell('again?')
   assert.equal(yours()[0]!.words, SAY.again)
   assert.equal(yours()[0]!.is, 'waits')
-  await rest(5)
+  await passes(5)
   assert.deepEqual(said, [{ words: SAY.again, loud: undefined }])
   talk.end()
 })
@@ -89,9 +90,9 @@ const LONG_ONE = 'I can come and see you on Friday because I have the car and th
 test('signed already, and then it was “can’t”: it’s put right, and signed once more as a correction', async () => {
   const { talk, hears, theirs, signs } = pretendTalk()
   talk.open()
-  await rest(5)
+  await passes(5)
   hears('a', LONG_ONE, false)
-  await rest(1_450)
+  await passes(1_450)
   hears('a', LONG_ONE, false)
   const [first] = theirs()
   assert.equal(first!.isDraft, false)
@@ -117,14 +118,14 @@ test('another language is put into English first, and what may have lost its “
     },
   })
   talk.open()
-  await rest(5)
+  await passes(5)
   hears('a', 'la leche está fresca')
   assert.deepEqual(signs(), [])
-  await rest(5)
+  await passes(5)
   assert.equal(theirs()[0]!.english, 'The milk is fresh.')
   hears('b', 'no puedo venir')
   hears('c', 'todo mal')
-  await rest(5)
+  await passes(5)
   assert.equal(theirs()[1]!.lost, 'not')
   assert.equal(theirs()[2]!.why?.code, 'openai-down')
   assert.deepEqual(signs(), ['The milk is fresh.', 'I’m not sure what they said.', 'Look at the words.'])
@@ -137,7 +138,7 @@ test('another language is put into English first, and what may have lost its “
 test('while somebody learns a sign, what the others say is signed afterwards, and a try is for nobody else', async () => {
   const { talk, hears, theirs, yours, signs } = pretendTalk()
   talk.open()
-  await rest(5)
+  await passes(5)
   const ends = talk.teaches()
   hears('a', 'do you want milk')
   assert.equal(theirs()[0]!.signed, undefined)
@@ -152,7 +153,7 @@ test('while somebody learns a sign, what the others say is signed afterwards, an
   assert.deepEqual(got, ['milk'])
   assert.deepEqual(yours(), [])
   ends()
-  await rest(5)
+  await passes(5)
   assert.deepEqual(signs(), ['Milk.', 'Do you want milk?'])
   assert.deepEqual(theirs()[0]!.signed, { from: 1, to: 2 })
   talk.end()
@@ -161,7 +162,7 @@ test('while somebody learns a sign, what the others say is signed afterwards, an
 test('they’d rather read: nobody signs any more, and the words stay', async () => {
   const { talk, hears, theirs } = pretendTalk()
   talk.open()
-  await rest(5)
+  await passes(5)
   hears('a', 'do you want milk')
   talk.reads(true)
   assert.equal(talk.now.signer, undefined)

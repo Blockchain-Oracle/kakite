@@ -580,7 +580,7 @@ async function lookFor(row: Row, ways: Ways): Promise<Ends> {
   return found ? { stands: 'sent', ...found } : { stands: 'unsure' }
 }
 
-/** It says itself that it begins, and how it ended. Both come in through the door above, so here it's only watched that it doesn't take too long. Holding the row, only one of "it began" and "it never did" can be true. */
+/** It says itself that it begins, and how it ended. Both come in through the door above, so here it's only watched that it doesn't take too long. Holding the row, only one of "it began" and "it never did" can be true. The waiting never keeps a program alive that's otherwise done. */
 async function byTheirComputer({ id, tries }: Row, givesUpAfter: number) {
   const unless = (hasBegun: boolean, to: Partial<Row>) =>
     itsTurn(id, async ({ of, write }) => {
@@ -588,9 +588,9 @@ async function byTheirComputer({ id, tries }: Row, givesUpAfter: number) {
       if (now.stands === 'sending' && now.tries === tries && (now.place.began === tries) === hasBegun)
         await write(id, to)
     })
-  await wait(Math.min(BEGINS_WITHIN_MS, givesUpAfter))
+  await wait(Math.min(BEGINS_WITHIN_MS, givesUpAfter), undefined, { ref: false })
   await unless(false, { stands: 'not-sent', why: DIDNT_BEGIN })
-  await wait(Math.max(0, givesUpAfter - BEGINS_WITHIN_MS))
+  await wait(Math.max(0, givesUpAfter - BEGINS_WITHIN_MS), undefined, { ref: false })
   await unless(true, { stands: 'unsure' })
 }
 
@@ -611,7 +611,7 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
         }
     const found = await Promise.race([
       way.drafts.changed(leaving(row)).catch(() => cantLook),
-      wait(LOOKS_FOR_MS, cantLook),
+      wait(LOOKS_FOR_MS, cantLook, { ref: false }),
     ])
     if (found) {
       await db().update(cards).set({ draft: found.draft }).where(eq(cards.id, id))

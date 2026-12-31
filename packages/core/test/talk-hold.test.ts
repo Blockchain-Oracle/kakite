@@ -6,6 +6,7 @@ import type { Mic } from '../src/hearing/mic.ts'
 import { TALK } from '../src/talk/numbers.ts'
 import { newTalk, type Yours } from '../src/talk/talk.ts'
 import type { SayNews, Spoken, Voice } from '../src/talk/voice.ts'
+import { passes } from './clock.ts'
 
 const MIC: Mic = {
   level: () => 0,
@@ -56,21 +57,16 @@ function opened() {
     yours: () => talk.now.lines.filter((one): one is Yours => one.by === 'you'),
   }
 }
-const rest = (ms: number) =>
-  new Promise<void>((done) => {
-    setTimeout(done, ms)
-  })
-
 test('it’s held first, its sound comes meanwhile, and then it’s said', async () => {
   const { talk, said, fetched, yours } = opened()
   talk.signed('I need one more day.')
   assert.equal(yours()[0]!.is, 'held')
   assert.equal(yours()[0]!.holdsMs, TALK.holdsMs.signed)
   assert.equal(talk.now.turn, 'saying')
-  await rest(300)
+  await passes(300)
   assert.deepEqual(said, [])
   assert.deepEqual(fetched, ['I need one more day.'])
-  await rest(TALK.holdsMs.signed)
+  await passes(TALK.holdsMs.signed)
   assert.deepEqual(said, ['I need one more day.'])
   talk.end()
 })
@@ -78,11 +74,11 @@ test('it’s held first, its sound comes meanwhile, and then it’s said', async
 test('hands up again while it’s held: nobody ever hears it', async () => {
   const { talk, said, yours } = opened()
   talk.signed('I need one more date.')
-  await rest(200)
+  await passes(200)
   talk.hands('up')
   assert.deepEqual(yours(), [])
   assert.deepEqual(talk.now.taken, { words: 'I need one more date.', isBegun: false })
-  await rest(TALK.holdsMs.signed)
+  await passes(TALK.holdsMs.signed)
   assert.deepEqual(said, [])
   talk.hands('down')
   talk.signed('I need one more day.')
@@ -93,7 +89,7 @@ test('hands up again while it’s held: nobody ever hears it', async () => {
 test('hands up while the voice speaks is the next sentence, and stops nothing', async () => {
   const { talk, yours, upTo } = opened()
   talk.tell('I need one more day.')
-  await rest(TALK.holdsMs.typed + 100)
+  await passes(TALK.holdsMs.typed + 100)
   upTo(6)
   talk.hands('up')
   assert.equal(yours()[0]!.is, 'saying')
@@ -104,10 +100,10 @@ test('hands up while the voice speaks is the next sentence, and stops nothing', 
 test('Stop in the middle: what they heard stays, and it’s told', async () => {
   const { talk, yours, upTo } = opened()
   talk.tell('I need one more day.')
-  await rest(TALK.holdsMs.typed + 100)
+  await passes(TALK.holdsMs.typed + 100)
   upTo(4)
   talk.takeBack()
-  await rest(20)
+  await passes(20)
   assert.deepEqual(talk.now.taken, { words: 'I need', isBegun: true })
   assert.equal(yours()[0]!.isCut, true)
   talk.end()

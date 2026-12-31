@@ -2,7 +2,7 @@
 import { MAC_NEWS, WHATS_NEW } from '@kakite/core/mac-app'
 import { app, autoUpdater, dialog, powerMonitor } from 'electron'
 import { keep, kept } from './kept.ts'
-import { quiet } from './window.ts'
+import { isOnlyLookedAt, quiet } from './window.ts'
 
 declare const KAKITE_SERVER: string
 
@@ -31,8 +31,8 @@ export function keepNew(
   { isBusy, isThere }: { isBusy: () => boolean; isThere: () => boolean },
   tell: (version: string) => void,
 ) {
-  // Built here, it isn't packed or signed, so nothing can go in.
-  if (!app.isPackaged) return
+  // Built here, it isn't packed or signed, so nothing can go in. And one that's only opened for a test never swaps itself for another.
+  if (!app.isPackaged || isOnlyLookedAt) return
   autoUpdater.setFeedURL({ url: KAKITE_SERVER + MAC_NEWS, serverType: 'json' })
   let again: NodeJS.Timeout | undefined
   // No internet, or our server is away. Nobody has to know.
