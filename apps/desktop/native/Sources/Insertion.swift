@@ -25,9 +25,14 @@ struct Insertion {
   var range: CFRange { CFRange(location: offset, length: inserted.utf16.count) }
 
   func matches(_ value: String?) -> Bool {
-    guard let value = value.map(withPlainSpaces), !inserted.isEmpty, offset >= 0, offset <= original.utf16.count,
+    guard let value = value.map(withPlainSpaces) else { return false }
+    let before = withPlainSpaces(original)
+    return holds(value, in: before) || holds(withoutLastBreak(value), in: withoutLastBreak(before))
+  }
+  private func holds(_ value: String, in original: String) -> Bool {
+    guard !inserted.isEmpty, offset >= 0, offset <= original.utf16.count,
       value.utf16.count == original.utf16.count + inserted.utf16.count else { return false }
-    let before = withPlainSpaces(original).utf16, actual = value.utf16
+    let before = original.utf16, actual = value.utf16
     return actual.prefix(offset).elementsEqual(before.prefix(offset)) &&
       actual.dropFirst(offset).prefix(inserted.utf16.count).elementsEqual(inserted.utf16) &&
       actual.dropFirst(end).elementsEqual(before.dropFirst(offset))
@@ -47,6 +52,8 @@ struct Insertion {
 
 /// A page can keep a space at the end as one that never breaks the line. It's the same space.
 private func withPlainSpaces(_ text: String) -> String { text.replacingOccurrences(of: "\u{a0}", with: " ") }
+/// A box with formatting is never quite empty: a page keeps one line break in it, and takes it away with the first letter. It stands for nothing.
+private func withoutLastBreak(_ text: String) -> String { text.hasSuffix("\n") ? String(text.dropLast()) : text }
 
 private let receiptLifetime: TimeInterval = 40
 nonisolated(unsafe) private var recent: Insertion?
@@ -163,7 +170,7 @@ func reviseInsertion(_ request: InsertionRequest) -> Reversal {
       lastPut = nil
       guard wrote, let changed = inside(box).text.map(withPlainSpaces) else { return .uncertain }
       guard let nextId = request.nextId, replacement != nil else {
-        edited = changed.utf16.elementsEqual(entry.original.utf16)
+        edited = withoutLastBreak(changed).utf16.elementsEqual(withoutLastBreak(entry.original).utf16)
         return edited ? .removed : .uncertain
       }
       let next = Insertion(id: nextId, place: now, original: entry.original, offset: entry.offset, inserted: text, breaks: entry.breaks)
