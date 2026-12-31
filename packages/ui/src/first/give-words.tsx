@@ -98,29 +98,3 @@ export function FixWords({
     </>
   )
 }
-
-export function Disclosure() {
-  return (
-    <>
-      <div className="fm-way run">
-        <span className="fm-shot">
-          <img src="/first/rest3.webp" alt="" />
-        </span>
-        <span className="fm-shot moves">
-          <img src="/first/rest3.webp" alt="" />
-        </span>
-        <span className="word fm-yours" aria-hidden>
-          Hello.
-        </span>
-        <span />
-        <div>
-          <b>Sign-Speak</b>reads your video. It may keep a copy, and learn from it.
-        </div>
-        <div>
-          <b>OpenAI</b>gets the words. Never the video.
-        </div>
-      </div>
-      <p>I keep no video, unless you save one.</p>
-    </>
-  )
-}

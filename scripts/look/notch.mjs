@@ -47,7 +47,11 @@ try {
   await mac.over(
     `await fetch('/api/auth/sign-in/anonymous', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); return 1`,
   )
-  await mac.over(`localStorage.setItem('kakite-suggestions', 'yes'); return 1`)
+  // They've been through the first visit: they get suggestions, and they've said yes to the camera.
+  await mac.over(
+    `localStorage.setItem('kakite-suggestions', 'yes'); localStorage.setItem('kakite-camera', JSON.stringify({ yes: true }));
+     dispatchEvent(new StorageEvent('storage', { key: 'kakite-camera' })); return 1`,
+  )
   await mac.tell('audience', { sharing: false, quiet: false })
   // A desk behind it, so the black shape can be seen.
   await mac.over(`document.documentElement.style.background = 'linear-gradient(#7d97b5, #d8c9bb)'; return 1`)

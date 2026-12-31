@@ -5,10 +5,11 @@ import { newHands } from '@kakite/core/talk/your-hands'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { showsThem } from '../data/link-talk.ts'
+import { askForYes } from '../data/camera-yes.ts'
 import { waysNow } from '../data/me.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
 import { useAudience } from '../data/audience.ts'
-import { FirstTime, UsedUp } from './signing/before.tsx'
+import { UsedUp } from './signing/before.tsx'
 import { CameraFrame } from './signing/frame.tsx'
 import { NoCamera, Opening, seesNothing, troubleIn } from './signing/trouble.tsx'
 
@@ -38,16 +39,21 @@ export function TalkCamera({
   }, [])
   // A private question releases the shared track, never the user's choice.
   if (suspended) return null
-  if (offFor === talk)
+  if (offFor === talk || !yes)
     return (
       <p className="orelse off">
-        <button type="button" onClick={() => setOff(undefined)}>
+        <button
+          type="button"
+          onClick={() => {
+            setOff(undefined)
+            if (!yes) askForYes({ no: off, type: types })
+          }}
+        >
           Turn the camera on
         </button>{' '}
         to sign to them
       </p>
     )
-  if (!yes) return <FirstTime type={types} close={off} />
   if (isUsedUp(left)) return <UsedUp until={left?.until} type={types} close={off} />
   return <Watches talk={talk} type={types} off={off} says={says} />
 }

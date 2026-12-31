@@ -235,6 +235,12 @@
   color: var(--soft);
   max-width: 34em;
 }
+.first-minute .fm-under p a {
+  color: var(--ink);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .first-minute .fm-acts {
   display: flex;
   flex-wrap: wrap;
@@ -306,81 +312,6 @@
   outline-offset: 3px;
 }
 
-/* where your video goes: the picture stops at Sign-Speak, and only words go on */
-.first-minute .fm-way {
-  max-width: 50cqw;
-  position: relative;
-  display: grid;
-  grid-template-columns: 74px 1fr 1fr;
-  gap: 0 22px;
-  margin-bottom: 20px;
-}
-.first-minute .fm-way::before {
-  content: '';
-  position: absolute;
-  left: 74px;
-  right: calc((100% - 118px) / 2 - 4px);
-  top: 25px;
-  border-top: 2px dashed var(--line);
-}
-.first-minute .fm-way b {
-  display: block;
-  font-weight: var(--btn-w);
-  margin-bottom: 2px;
-}
-.first-minute .fm-way > div {
-  padding-top: 60px;
-  color: var(--soft);
-  font-size: 0.95em;
-  line-height: 1.4;
-}
-.first-minute .fm-way > div b {
-  color: var(--ink);
-}
-.first-minute .fm-way > div::before {
-  content: '';
-  position: absolute;
-  top: 20px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-.first-minute .fm-way .fm-shot {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 74px;
-  height: 52px;
-  border-radius: 13px;
-  overflow: hidden;
-  background: url(./room.jpg) center / cover;
-  z-index: 1;
-}
-.first-minute .fm-way .fm-shot img {
-  position: absolute;
-  height: 150%;
-  left: 50%;
-  top: 6%;
-  translate: -50%;
-}
-.first-minute .fm-way .word {
-  position: absolute;
-  top: 5px;
-  left: calc(74px + 22px);
-  padding: 2px 10px;
-  font-size: 25px;
-  background: var(--marker);
-  color: var(--under-marker);
-  opacity: 0;
-  z-index: 1;
-}
-.first-minute .fm-way.run .fm-shot.moves {
-  animation: first-shot 3.4s var(--after) both;
-}
-.first-minute .fm-way.run .word {
-  animation: first-wordgo 3.4s var(--after) both;
-}
 @keyframes first-shot {
   0% {
     transform: none;
@@ -845,14 +776,6 @@
     height: min(46cqh, 40cqw);
     right: 18cqw;
   }
-  .first-minute .fm-way {
-    max-width: 88cqw;
-    grid-template-columns: 66px 1fr 1fr;
-    gap: 0 12px;
-  }
-  .first-minute .fm-way > div {
-    font-size: 15px;
-  }
   .first-minute .fm-go,
   .first-minute .fm-or {
     padding: 0 14px;
@@ -877,19 +800,6 @@
   }
   .first-minute .fm-mail {
     padding: 16px;
-  }
-  .first-minute .fm-way {
-    grid-template-columns: 1fr 1fr;
-  }
-  .first-minute .fm-way > span:empty {
-    display: none;
-  }
-  .first-minute .fm-way .fm-shot {
-    width: 48px;
-    height: 38px;
-  }
-  .first-minute .fm-way > div::before {
-    display: none;
   }
   .first-minute .fm-acts {
     gap: 7px;
@@ -995,9 +905,6 @@
     order: -1;
     inset: auto;
     margin: -65px auto 7px;
-  }
-  .first-minute .fm-way {
-    width: 100%;
   }
   /* Nothing stands on the edge of the page here, so nobody ends in a straight cut. */
   .first-minute .minute-room .fm-signer,

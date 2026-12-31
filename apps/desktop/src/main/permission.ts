@@ -7,7 +7,8 @@ import { keep } from './kept.ts'
 import { mayType } from './mac.ts'
 
 const LIST = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility'
-export const CAMERA_LIST = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Camera'
+const CAMERA_LIST = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Camera'
+export const openCameraSwitch = () => void shell.openExternal(CAMERA_LIST)
 const LOOK_EVERY_MS = 1_000
 
 export function asks(version = process.getSystemVersion()): Asks {

@@ -176,6 +176,10 @@ export type Device = {
   plays?: { ways: () => Promise<PlayWays>; setWays: (change: Partial<PlayWays>) => Promise<PlayWays> }
   /** The key was pressed while they were in here. */
   hearSign?: (sign: () => void) => () => void
+  /** Only for the shape over the screen: it has no room for a page, so the window opens and asks for the yes to the camera. */
+  askInWindow?: () => void
+  /** The yes is there. The window steps aside, and their picture comes down in the app they were in. */
+  signThere?: () => void
   /** Where the camera is switched on for Kakite, when that isn't beside an address. */
   openCameraSwitch?: () => void
 }

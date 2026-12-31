@@ -272,6 +272,8 @@ export type Asked = {
   /** Kakite's own window, at one place in it. */
   open: (path: string) => void
   openCameraSwitch: () => void
+  /** They've said yes to the camera in the window. It steps aside, and their picture comes down where they were. */
+  signThere: () => void
   types: () => boolean
   setTypes: (on: boolean) => void
   key: () => KeyNow

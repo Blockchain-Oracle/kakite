@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { offerThings, readLocal, writeLocal } from '../data/local.ts'
+import { cameraNow } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import type { Representative } from './prompts.ts'
 
@@ -60,15 +61,24 @@ function start(): Step {
 export function useJourney(exit: () => void, setup = false) {
   const [trail, setTrail] = useState<Step[]>(() => {
     const saved = start()
-    return [setup && !['keys', 'may', 'here'].includes(saved) ? 'keys' : saved]
+    if (!setup || ['keys', 'may', 'here'].includes(saved)) return [saved]
+    return [cameraNow().yes ? 'keys' : 'camera']
   })
+  const [skips, setSkips] = useState(false)
   const step = trail.at(-1)!
   const go = (next: Step) => setTrail((history) => (history.at(-1) === next ? history : [...history, next]))
   const replace = (next: Step) => setTrail((history) => [...history.slice(0, -1), next])
-  const back = () =>
-    setup && trail.length === 1
-      ? exit()
-      : setTrail((history) => (history.length > 1 ? history.slice(0, -1) : ['hello']))
+  const back = () => {
+    setSkips(false)
+    if (setup && trail.length === 1) exit()
+    else setTrail((history) => (history.length > 1 ? history.slice(0, -1) : ['hello']))
+  }
+  /** Past the practice, but not past the yes to the camera: it's asked here, so nothing in the app has to. */
+  const skip = () => {
+    if (cameraNow().yes) return exit()
+    setSkips(true)
+    go('camera')
+  }
   useEffect(() => {
     writeLocal(resumeAt, after[step] ?? step)
   }, [step])
@@ -81,14 +91,14 @@ export function useJourney(exit: () => void, setup = false) {
     )
       return
     event.preventDefault()
-    if (step === 'hello') exit()
+    if (step === 'hello') skip()
     else back()
   })
   useEffect(() => {
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [])
-  return { step, go, replace, back }
+  return { step, go, replace, back, skip, skips }
 }
 
 const recheckInteractionMs = 250

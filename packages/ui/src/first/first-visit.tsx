@@ -1,12 +1,14 @@
 import { LOCAL_PRACTICE, inLocalPractice, setLocalPractice } from '@kakite/core/signing/camera'
 import { useEffect, useState, type ReactNode } from 'react'
 import { readLocal, writeLocal } from '../data/local.ts'
+import { AT_NOTCH, takeFromNotch, yesAsked } from '../data/camera-yes.ts'
 import { useMe } from '../data/me.ts'
 import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
 import { PracticeRings } from '../frame/timers.tsx'
 import { WithShapeAbove } from './above.tsx'
+import { CameraYesOnce } from './camera-yes.tsx'
 import { TypeWords } from './give-words.tsx'
 import { firstVisit, hasFinished, resumeAt, rememberFinish, usedBefore } from './journey.ts'
 import { Minute } from './minute.tsx'
@@ -39,6 +41,8 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
     return () => window.removeEventListener('storage', change)
   }, [])
   const exit = () => {
+    // The visit asked for the camera itself.
+    takeFromNotch()
     rememberFinish()
     setUp(true)
     finish(true)
@@ -59,25 +63,45 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
         />
       </main>
     )
+  const younger = () => {
+    setCamera({ yes: false, waves: false })
+    setLocalPractice(true)
+    protect(true)
+  }
   const newMac = account && device().app === 'mac' && !setUpHere
-  if (!home || (!newMac && (done || account || (data?.person && !readLocal(resumeAt))))) return children
+  if (!home || (!newMac && (done || account || (data?.person && !readLocal(resumeAt)))))
+    return (
+      <>
+        {children}
+        <FromNotch />
+        <CameraYesOnce younger={younger} />
+      </>
+    )
   return (
     <main className="kakite-desk first-minute">
       <PracticeRings />
       <WithShapeAbove>
-        <Minute
-          key={newMac ? 'setup' : 'practice'}
-          setup={Boolean(newMac)}
-          exit={exit}
-          protect={() => {
-            setCamera({ yes: false, waves: false })
-            setLocalPractice(true)
-            protect(true)
-          }}
-        />
+        <Minute key={newMac ? 'setup' : 'practice'} setup={Boolean(newMac)} exit={exit} protect={younger} />
       </WithShapeAbove>
     </main>
   )
+}
+
+/** They pressed their key in another app. After the yes this window steps aside, and their picture comes down over there. */
+function FromNotch() {
+  useEffect(() => {
+    const look = () => {
+      if (!takeFromNotch()) return
+      yesAsked.set({ no: () => undefined, type: () => undefined, yes: () => device().signThere?.() })
+    }
+    const change = (e: StorageEvent) => {
+      if (e.key === AT_NOTCH) look()
+    }
+    look()
+    window.addEventListener('storage', change)
+    return () => window.removeEventListener('storage', change)
+  }, [])
+  return null
 }
 
 function LocalPractice({ changeUser }: { changeUser: () => void }) {

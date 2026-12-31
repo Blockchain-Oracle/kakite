@@ -3,10 +3,8 @@ const opens = async ({ mac, shoot, sleep, TOP }) => {
   await shoot('resting')
   await mac.tell('start', { cursor: 'box', app: 'Notes', top: TOP })
   await sleep(900)
-  await shoot('the very first time')
-  await mac.press('over', 'Use my camera')
-  await sleep(2500)
-  await shoot('after yes')
+  await sleep(1600)
+  await shoot('their picture')
 }
 export const otherFilm = async (its) => {
   await opens(its)
@@ -41,8 +39,6 @@ const readsAs = (mac, words) =>
 const signs = async ({ mac, shoot, sleep, TOP }, words, { endsEarly = false } = {}) => {
   await readsAs(mac, [words])
   await mac.tell('start', { cursor: 'box', app: 'Notes', top: TOP })
-  await sleep(700)
-  await mac.press('over', 'Use my camera')
   await sleep(2500)
   await mac.tell('call', { call: CALL, ways, top: TOP })
   await sleep(1000)
@@ -64,6 +60,26 @@ const CALL = { id: 'com.apple.FaceTime', key: 'com.apple.FaceTime', name: 'FaceT
   MEET = { id: 'com.google.Chrome', key: 'page:Google Meet', name: 'Google Meet', logo: 'googlemeet', hearsUs: false },
   ways = { away: [] }
 export const SCENES = {
+  /** Without a yes to the camera nothing comes down. The key opens the window, where the page of the first visit asks for it. */
+  noYes: async ({ mac, shoot, sleep, TOP }) => {
+    await mac.window(`localStorage.setItem('kakite-first-minute', 'done'); location.reload(); return 1`)
+    await sleep(2500)
+    await mac.over(
+      `localStorage.removeItem('kakite-camera'); dispatchEvent(new StorageEvent('storage', { key: 'kakite-camera' })); return 1`,
+    )
+    await mac.tell('start', { cursor: 'box', app: 'Notes', top: TOP })
+    await sleep(1500)
+    await shoot('pressed the key without a yes')
+    const asked = async (what) => (await mac.asked()).some(([name]) => name === what)
+    const page = await mac.window(`return document.querySelector('[role=dialog] h1')?.textContent`)
+    if (!(await asked('open')) || !page?.includes('camera')) throw new Error(`The window didn’t ask: ${page}`)
+    await mac.press('window', 'I agree')
+    await sleep(500)
+    if (!(await asked('signThere'))) throw new Error('After the yes nobody signs')
+    await mac.tell('start', { cursor: 'box', app: 'Notes', top: TOP })
+    await sleep(1600)
+    await shoot('after the yes, where they were')
+  },
   async camera(its) {
     const { mac, shoot, sleep, TOP } = its
     await opens(its)

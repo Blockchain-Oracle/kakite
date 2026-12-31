@@ -4,7 +4,7 @@ import { getHandFinder } from '@kakite/core/signing/hands'
 import { useEffect, useState } from 'react'
 import { isUsedUp, useCamera, useLeft } from '../data/signing.ts'
 import { Reply } from '../parts/reply.tsx'
-import { FirstTime, UsedUp } from './signing/before.tsx'
+import { NoYet, UsedUp } from './signing/before.tsx'
 import { Watching, type SigningProps } from './signing/watching.tsx'
 
 export function Signing(props: SigningProps) {
@@ -28,7 +28,7 @@ export function Signing(props: SigningProps) {
         The camera is off for local practice.
       </Reply>
     )
-  if (!yes) return <FirstTime {...props} />
+  if (!yes) return <NoYet type={props.type} close={props.close} />
   if (isUsedUp(left)) return <UsedUp until={left?.until} type={props.type} close={props.close} />
   return <Watching key={turns} {...props} again={() => setTurns(turns + 1)} />
 }

@@ -22,6 +22,7 @@
     "./shape": "./src/frame/shape-context.ts",
     "./last": "./src/data/last.ts",
     "./signing": "./src/data/signing.ts",
+    "./camera-yes": "./src/data/camera-yes.ts",
     "./signed": "./src/frame/signing/signed.ts",
     "./audience": "./src/data/audience.ts",
     "./signs": "./src/data/signs.ts",

@@ -17,7 +17,8 @@ import { inList, type Mark, type Unseen } from '@kakite/core/seeing'
 import type { ToWrite, Written } from '@kakite/core/writing'
 import { answersTo, asLetter, lookUp, othersOf } from '@kakite/ui/answering'
 import { begin } from '@kakite/ui/jobs'
-import { asksHand, cameraNow, setCamera } from '@kakite/ui/signing'
+import { askAtNotch } from '@kakite/ui/camera-yes'
+import { asksHand, cameraNow } from '@kakite/ui/signing'
 import { audienceNow, useAudience } from '@kakite/ui/audience'
 import { namesOf, ToPick } from '@kakite/ui/frame/answers'
 import { InDanger } from '@kakite/ui/frame/danger'
@@ -44,6 +45,7 @@ import { mac } from '../bridge.ts'
 import { ToFill } from './to-fill.tsx'
 import type { Act, Answer, Line, Now, Says } from './now.ts'
 import { roomFor } from './room.ts'
+import { whichHand } from './which-hand.ts'
 
 /** Asked so often, and then only You, "What I see", still knows about it. */
 const ASKED_TIMES = [1, 2, 3],
@@ -466,22 +468,7 @@ export function useOver() {
         if (all) meanwhile(all, { stays: 'long' })
         else next()
       }
-    if (signed && asksHand())
-      return () =>
-        line('Do you sign with your left hand?', {
-          acts: (['left', 'right'] as const).map((hand) => ({
-            says: hand === 'left' ? 'Yes' : 'No',
-            does: () => {
-              setCamera({ hand, asked: true })
-              next()
-            },
-          })),
-          stays: 'long',
-          next: () => {
-            setCamera({ asked: true })
-            next()
-          },
-        })
+    if (signed && asksHand()) return () => line('Do you sign with your left hand?', whichHand(next))
     return undefined
   }
 
@@ -1391,6 +1378,7 @@ export function useOver() {
       foldCamera()
       return
     }
+    if (name === 'start' && !cameraNow().yes) return askAtNotch()
     if (name === 'start')
       return come(what as Tells['start'], () => {
         const { selected, peek, example } = what as Tells['start']
@@ -1502,8 +1490,7 @@ export function useOver() {
   const state = camera ? 'signing' : is === 'away' ? 'away' : 'there'
   const plainCopy = now.is === 'waits' && now.copied && now.why === 'nowhere'
   const escape =
-    signing ||
-    (!plainCopy && (now.is === 'signing' ? Boolean(now.under) || !cameraNow().yes : is !== 'away' && is !== 'writing'))
+    signing || (!plainCopy && (now.is === 'signing' ? Boolean(now.under) : is !== 'away' && is !== 'writing'))
   useEffect(() => {
     void mac.ask('now', state, escape)
   }, [state, escape])

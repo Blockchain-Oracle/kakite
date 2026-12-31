@@ -12,6 +12,7 @@
     "walk": "node scripts/look/walk.mjs",
     "film": "node scripts/look/film.mjs",
     "look": "node scripts/look/look.mjs",
+    "look:yes": "node scripts/look/camera-yes.mjs",
     "atlas": "node scripts/look/atlas.mjs",
     "notch": "node scripts/look/notch.mjs",
     "write": "node scripts/look/write.mjs",

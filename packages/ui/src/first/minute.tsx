@@ -7,7 +7,8 @@ import { lookCloser, whichFrom } from '../data/which.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
 import { useEnter } from '../frame/enter.tsx'
 import { Capture } from './capture.tsx'
-import { Disclosure, FixWords, TypeWords } from './give-words.tsx'
+import { CameraYes } from './camera-yes.tsx'
+import { FixWords, TypeWords } from './give-words.tsx'
 import { Faces } from './instruction.tsx'
 import { rememberFinish, rememberVoice, useAdvance, useJourney, voiceForMe } from './journey.ts'
 import { Lend } from './lend.tsx'
@@ -22,7 +23,7 @@ const readWordsMs = 3400
 type Visit = { setup: boolean; exit: () => void; protect: () => void }
 /** One page at a time, from "Please sign something" to the end. There are three ways through it: you sign, somebody signs for you, or you type. */
 export function Minute({ exit, protect, setup }: Visit) {
-  const { step, go, replace, back } = useJourney(exit, setup)
+  const { step, go, replace, back, skip, skips } = useJourney(exit, setup)
   const [words, say] = useState('')
   const [face, point] = useState(-1)
   const [signing, sign] = useState(false)
@@ -86,7 +87,7 @@ export function Minute({ exit, protect, setup }: Visit) {
               <button className="fm-quiet" onClick={enter}>
                 Sign in
               </button>
-              <button className="fm-quiet" onClick={exit}>
+              <button className="fm-quiet" onClick={skip}>
                 Skip
               </button>
             </div>
@@ -144,28 +145,22 @@ export function Minute({ exit, protect, setup }: Visit) {
       )
     case 'camera':
       return (
-        <Stage words={prompts.camera} back={back}>
-          <Disclosure />
-          <Actions>
-            <button
-              className="fm-go"
-              onClick={() => {
-                setCamera({ yes: true })
-                lend(undefined)
-                sign(true)
-                go('capture')
-              }}
-            >
-              That’s fine
-            </button>
-            <button className="fm-or" onClick={type}>
-              I’d rather type
-            </button>
-            <button className="fm-quiet" onClick={protect}>
-              I’m younger than 13
-            </button>
-          </Actions>
-        </Stage>
+        <CameraYes
+          back={back}
+          yes={() => {
+            if (skips) return exit()
+            if (setup) return go('keys')
+            lend(undefined)
+            sign(true)
+            go('capture')
+          }}
+          type={() => {
+            if (skips) exit()
+            else if (setup) go('keys')
+            else type()
+          }}
+          younger={protect}
+        />
       )
     case 'capture':
       return (

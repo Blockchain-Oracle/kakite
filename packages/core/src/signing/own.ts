@@ -40,17 +40,14 @@ export const MAC_SAYS = [
   'Something there gave me orders. I only listen to you',
 ]
 
-/** Under the camera's first question. What happens to a film of you is nothing to leave in small print. */
-export const CAMERA_SAYS = [
-  'Sign-Speak reads your video, and may keep a copy to learn from.',
-  'American Sign Language, 13 and up.',
-] as const
 /** The hour it goes on is written beside it. That can't be on a film made beforehand. */
 export const USED_UP_SAYS = 'No more signing for now. Typing still does everything.'
 export const KEPT_SAYS = 'That’s all the signing for now. I kept it, and I’ll read it when there’s time again.'
 /** What the black shape says when it needs something from them, or something didn't go. Each one stands in packages/ui inside <Own>, word for word. scripts/own-films.mjs says when that isn't so any more. */
 export const SHAPE_SAYS = [
-  'I didn’t see any signing',
+  'I didn’t see signing.',
+  'It’s back, and your words are kept. Shall I go on with this?',
+  'I couldn’t do that. Try asking another way.',
   'No internet. I’ll read it when it’s back.',
   'It changed meanwhile. Look at it once more.',
   'Show me the message, and I’ll think of a few.',
@@ -93,8 +90,6 @@ export const ownLines = () => [
   ),
   ...Object.values(PLACES_SAY),
   ...MAC_SAYS,
-  'I need your camera to see you sign.',
-  ...CAMERA_SAYS,
   USED_UP_SAYS,
   KEPT_SAYS,
   ...SHAPE_SAYS,

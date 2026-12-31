@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client'
 import { mac, thisMac } from './bridge.ts'
 import { Over } from './over/over.tsx'
 
-thisIs({ ...thisMac, home: { ...thisMac.home, isHere: true } })
+thisIs({ ...thisMac, askInWindow: () => void mac.ask('open', '/home'), home: { ...thisMac.home, isHere: true } })
 wearSaved()
 // It hangs over other people's colours, so it's always the black one, with the edge that shows on black.
 document.documentElement.dataset.theme = 'dark'

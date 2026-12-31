@@ -1,7 +1,7 @@
 // The Mac app. It waits for your key, and does nothing until then.
 import { randomUUID } from 'node:crypto'
 import type { MacHeard } from '@kakite/core/hearing/mac'
-import { app, ipcMain, powerMonitor, shell, ShareMenu } from 'electron'
+import { app, ipcMain, powerMonitor, ShareMenu } from 'electron'
 import { connection } from './pages.ts'
 import { appOffers } from './offers.ts'
 import type { Asked, Call, Where } from '../contract.ts'
@@ -105,10 +105,10 @@ import {
 } from './over.ts'
 import { hasStarted, keepNew, knowsWhatsNew, movesIn, newKakite, startAgain, whatsNew } from './new.ts'
 import { isOurs, nameScheme, openPages } from './pages.ts'
-import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
+import { dragOurselves, letMe, openCameraSwitch, stopAsking } from './permission.ts'
 import { tell } from './tell.ts'
 import { hearBrowser, openBrowser, openPage, stopBrowser, takeApp, takePass } from './through-browser.ts'
-import { kakiteWindow, openWindow, quiet } from './window.ts'
+import { kakiteWindow, openWindow, quiet, stepAside } from './window.ts'
 
 // Tab and keyboard app switches don't generate a mouse event.
 const FOCUS_INTERVAL_MS = 250
@@ -635,9 +635,8 @@ const answers: {
   open: (path) => {
     openWindow(path)
   },
-  openCameraSwitch: () => {
-    void shell.openExternal(CAMERA_LIST)
-  },
+  signThere: async () => (await stepAside(), start('start')),
+  openCameraSwitch,
   audience,
   types: canType,
   async setTypes(types) {

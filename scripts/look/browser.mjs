@@ -53,8 +53,10 @@ export async function openChrome({ camera } = {}) {
   const { send } = await connect(address)
   return {
     // Every page in a window of its own: Chrome lets the movement on a tab behind another one stand still.
-    page: async (at, size) => {
-      const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true })
+    // `isNew`: somebody else at the same computer. Nothing the others left is there.
+    page: async (at, size, { isNew = false } = {}) => {
+      const own = isNew ? await send('Target.createBrowserContext') : {}
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true, ...own })
       const page = await attach(`ws://127.0.0.1:${port}/devtools/page/${targetId}`, size, () =>
         send('Target.closeTarget', { targetId }),
       )
