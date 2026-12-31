@@ -7,7 +7,7 @@ import { openInTheirs } from './their-browser.ts'
 
 const SIZE = { width: 1160, height: 800, minWidth: 760, minHeight: 560 }
 /** The page's own white and black, so nothing flashes before it's drawn. */
-const PAPER = { light: '#ffffff', dark: '#121213' }
+const PAPER = { light: '#d3e0dc', dark: '#232627' }
 
 let window: BrowserWindow | undefined
 export const kakiteWindow = () => window

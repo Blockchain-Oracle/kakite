@@ -1,37 +1,53 @@
-/* The look Abu agreed on 28 December 2026. White is yours, black is Kakite, one lime for what you signed and what's alive. */
+/* The look, in one place: context/design/app/how-it-looks.md. A page never has a colour or a letter of its own. */
+@font-face {
+  font-family: 'SN Pro';
+  src: url('./fonts/sn.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Hedvig Letters Serif';
+  src: url('./fonts/hedvig-serif.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
 
-  /* yours. The dark has no tint, and stays one step above Kakite, so Kakite is still the darkest thing there. */
-  --page: light-dark(#fff, #121213);
-  --card: light-dark(#fff, #1b1b1d);
-  --plain: light-dark(#eeeff3, #2a2a2d);
-  --hover: light-dark(#f5f6f9, #202023);
-  --line: light-dark(#e4e5ea, #2f2f33);
-  --ink: light-dark(#14151a, #f4f4f6);
-  --mid: light-dark(#3b3e48, #d6d6da);
-  --soft: light-dark(#5d6270, #a8a8af);
-  --on-ink: light-dark(#fff, #121213);
-  --trouble: light-dark(#b3261e, #ff9d92);
-  --field-edge: light-dark(#8a8f9d, #7d7d86);
-  --key-side: light-dark(#d3d6df, #46464c);
-  --edge: light-dark(rgb(20 24 50 / 0.1), rgb(255 255 255 / 0.1));
-  --lift: 0 0 0 1px var(--edge), 0 24px 44px -26px light-dark(rgb(24 28 66 / 0.5), transparent);
-  --behind: rgb(16 18 36 / 0.5);
+  /* The wall behind everything, a little lighter in one spot, and paper: whatever lies on it. */
+  --wall: light-dark(#d3e0dc, #232627);
+  --near: light-dark(#dfe9e6, #42484a);
+  --paper: light-dark(#fcfdfb, #363c3e);
+  --ink: light-dark(#12191a, #f0f5f2);
+  --soft: light-dark(#40504e, #b9c1c2);
+  --line: light-dark(#12191a24, #f0f5f22b);
+  --fill: light-dark(#12191a0f, #f0f5f216);
+  --btn: var(--ink);
+  --on-btn: light-dark(#fcfdfb, #12191a);
+  --shade: light-dark(#1b2f2b3d, #0006);
+  --field-edge: light-dark(#12191a80, #f0f5f280);
+  --lift: 0 0 0 0.5px var(--line), 0 24px 44px -26px var(--shade);
+  /* The rest of the window, while something lies over it. */
+  --behind: light-dark(#1b2f2b73, #000a);
 
-  /* Kakite: the same in the light and in the dark */
-  --black: #08090b;
-  --raised: #1b1e25;
-  --key: #2a2d35;
-  --key-hover: #3a3e48;
-  --hair: #22252d;
-  --on-black: #fff;
-  --quiet: #c4c7d1;
-  --dim: #a9adb9;
-  --lit: #d5f53b;
-  --lit-hover: #e2ff55;
-  --on-lit: #14151a;
-  --black-edge: light-dark(transparent, rgb(255 255 255 / 0.2));
+  /* Kakite is doing something with these words. Never for looks, and never a warning. */
+  --marker: #d5f53b;
+  --under-marker: #12191a;
+  --marker-line: light-dark(#a6c400, #d5f53b);
+
+  /* Only on the one button that can't be undone. In words it needs a lighter one in the dark. */
+  --danger: #a12543;
+  --trouble: light-dark(#a12543, #ffb3c3);
+
+  /* What lies over other apps: the notch, and what comes out of it. The same in the light and in the dark. */
+  --black: #000;
+  --raised: #1b1f20;
+  --key: #2a2e2f;
+  --key-hover: #3b4042;
+  --on-black: #f0f5f2;
+  --quiet: #c5cdcc;
+  --black-edge: light-dark(transparent, #f0f5f22b);
 
   /* People in a talk, each as easy to read as the words. */
   --who-1: light-dark(#1558c0, #8fbcff);
@@ -43,7 +59,14 @@
   --who-7: light-dark(#00697a, #66d6e6);
   --who-8: light-dark(#b3261e, #ff9d92);
 
-  --font: 'Google Sans Flex Variable', system-ui, sans-serif;
+  /* Kakite speaks in the first one. The second is only for what a person said. */
+  --says: 'SN Pro', system-ui, sans-serif;
+  --yours: 'Hedvig Letters Serif', Georgia, serif;
+  --says-w: 660;
+  --btn-w: 620;
+  --yours-w: 400;
+  /* "Letters" in You makes all of them bigger together. */
+  --t: 1;
 
   --bar: 150px;
   --phone-navigation: 78px;
@@ -51,49 +74,84 @@
   --shape-from-edge: 36px;
   --places-width: 92px;
 
-  --spring-time: 0.62s;
-  /* The movement that was agreed, worked out by `spring()` in the drawings: quick, with one small overshoot. */
+  /* Quick, with one small overshoot, and the slow one for something big: how-it-moves.md */
+  --spring-time: 0.46s;
   --spring: linear(
     0,
-    0.047,
-    0.125,
-    0.22,
-    0.325,
-    0.431,
-    0.534,
-    0.629,
-    0.716,
-    0.791,
-    0.855,
-    0.908,
-    0.951,
-    0.984,
-    1.009,
-    1.026,
-    1.038,
-    1.045,
-    1.048,
-    1.048,
-    1.045,
-    1.042,
-    1.037,
-    1.032,
-    1.027,
-    1.022,
-    1.018,
-    1.014,
-    1.01,
-    1.007,
-    1.004,
-    1.002,
-    1.001,
+    0.0287,
+    0.1007,
+    0.1982,
+    0.308,
+    0.4202,
+    0.5279,
+    0.6268,
+    0.7143,
+    0.7894,
+    0.8519,
+    0.9026,
+    0.9423,
+    0.9725,
+    0.9946,
+    1.0099,
+    1.0198,
+    1.0255,
+    1.028,
+    1.0282,
+    1.0268,
+    1.0244,
+    1.0215,
+    1.0183,
+    1.0152,
+    1.0122,
+    1.0095,
+    1.0072,
+    1.0052,
+    1.0036,
+    1.0023,
+    1.0013,
+    1.0005,
     1,
-    0.999,
-    0.998,
-    0.998,
-    0.998,
-    0.998,
-    0.998,
+    0.9996,
+    0.9994,
+    1
+  );
+  --slow: linear(
+    0,
+    0.028,
+    0.0977,
+    0.1913,
+    0.296,
+    0.4026,
+    0.5048,
+    0.5987,
+    0.6822,
+    0.7544,
+    0.8153,
+    0.8654,
+    0.9059,
+    0.9377,
+    0.9621,
+    0.9803,
+    0.9934,
+    1.0025,
+    1.0084,
+    1.0119,
+    1.0136,
+    1.014,
+    1.0135,
+    1.0125,
+    1.0112,
+    1.0097,
+    1.0082,
+    1.0068,
+    1.0055,
+    1.0043,
+    1.0034,
+    1.0025,
+    1.0018,
+    1.0013,
+    1.0008,
+    1.0005,
     1
   );
 }

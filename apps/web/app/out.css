@@ -73,7 +73,7 @@
   display: flex;
 }
 .out .item .mark {
-  background: #eeeff3;
+  background: #dfe9e6;
 }
 .out .item .mark img {
   width: 23px;
@@ -86,7 +86,7 @@
 }
 .out .logos .mark + .mark {
   margin-left: -12px;
-  box-shadow: 0 0 0 3px var(--page);
+  box-shadow: 0 0 0 3px var(--wall);
 }
 
 /* somebody signing, cut out, and Kakite writing it down. Its line stands under them, so it's never over a hand. */
@@ -134,7 +134,7 @@
     0 18px 34px -18px rgb(8 9 20 / 0.6);
 }
 .writes svg {
-  color: var(--lit);
+  color: var(--marker);
 }
 .writes i {
   display: flex;
@@ -144,10 +144,10 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--dim);
+  background: var(--quiet);
 }
 .shows[data-is='signing'] .writes s {
-  background: var(--lit);
+  background: var(--marker);
   animation: beats 0.7s infinite alternate;
 }
 .shows[data-is='signing'] .writes s:nth-child(2) {
@@ -169,7 +169,7 @@
   width: min(500px, 100%);
   border-radius: 16px;
   background: #ececef;
-  color: #14151a;
+  color: #12191a;
   box-shadow:
     0 0 0 1px rgb(20 24 50 / 0.13),
     0 28px 60px -18px rgb(24 28 66 / 0.5);
@@ -258,7 +258,7 @@
   gap: 4px;
   padding: 4px 0 26px;
   font-size: 18px;
-  color: var(--mid);
+  color: var(--soft);
 }
 
 @media (max-width: 799px) {

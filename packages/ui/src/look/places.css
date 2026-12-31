@@ -54,7 +54,7 @@
 textarea.words {
   field-sizing: content;
   min-height: 2.6em;
-  outline: 3px solid var(--lit);
+  outline: 3px solid var(--marker);
   outline-offset: 6px;
 }
 .first-said {
@@ -67,7 +67,7 @@ textarea.words {
   padding: 0 0 14px;
   font-size: 18px;
   line-height: 1.42;
-  color: var(--mid);
+  color: var(--soft);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -107,10 +107,10 @@ textarea.words {
   line-height: 1.2;
 }
 .groups a:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 .groups a[aria-current] {
-  background: var(--plain);
+  background: var(--fill);
   font-weight: 620;
 }
 .groups a > span {
@@ -162,8 +162,8 @@ textarea.words {
   color: var(--soft);
 }
 .look i {
-  --drawn: #14151a;
-  --under: #eeeff3;
+  --drawn: #12191a;
+  --under: #dfe9e6;
   position: relative;
   display: block;
   width: 132px;
@@ -174,12 +174,12 @@ textarea.words {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .look i.night {
-  --drawn: #f3f4f7;
-  --under: #2a2a2d;
-  background: #121213;
+  --drawn: #f0f5f2;
+  --under: #363c3e;
+  background: #232627;
 }
 .look i.both {
-  background: linear-gradient(105deg, #fff 50%, #121213 50.4%);
+  background: linear-gradient(105deg, #fff 50%, #232627 50.4%);
 }
 /* a title, and what's under it */
 .look i::before {
@@ -220,7 +220,7 @@ textarea.words {
   z-index: 25;
   inset: 0;
   overflow: auto;
-  background: var(--page);
+  background: var(--wall);
   animation: appear 0.2s;
 }
 .enter:focus-visible {
@@ -237,7 +237,7 @@ textarea.words {
   color: var(--soft);
 }
 .enter .skip:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 .enter .two {
   display: grid;
@@ -283,7 +283,7 @@ textarea.words {
   font-weight: 600;
 }
 .ways .way:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 .ways .field {
   padding-top: 14px;
@@ -464,11 +464,11 @@ textarea.words {
   height: 38px;
   padding: 0 11px 3px;
   border-radius: 10px;
-  background: light-dark(#fff, var(--plain));
+  background: light-dark(#fff, var(--fill));
   box-shadow:
-    inset 0 -3px 0 var(--key-side),
-    0 0 0 1px var(--key-side);
-  font: 560 16px/1 var(--font);
+    inset 0 -3px 0 var(--line),
+    0 0 0 1px var(--line);
+  font: 560 16px/1 var(--says);
   white-space: nowrap;
 }
 .keys.big {
@@ -480,8 +480,8 @@ textarea.words {
   padding: 0 26px 7px;
   border-radius: 20px;
   box-shadow:
-    inset 0 -6px 0 var(--key-side),
-    0 0 0 1px var(--key-side),
+    inset 0 -6px 0 var(--line),
+    0 0 0 1px var(--line),
     0 22px 34px -22px light-dark(rgb(24 28 66 / 0.6), #000);
   font-size: 25px;
 }
@@ -514,7 +514,7 @@ textarea.words {
 }
 .free button:hover .btn {
   background: var(--ink);
-  color: var(--on-ink);
+  color: var(--on-btn);
 }
 
 /* One line at the top of Home: a newer Kakite, or the app for this Mac. */
@@ -525,7 +525,7 @@ textarea.words {
   margin-bottom: 18px;
   padding: 12px 12px 12px 14px;
   border-radius: 20px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow: var(--lift);
 }
 .fresh p {
@@ -556,13 +556,13 @@ textarea.words {
   margin: 6px;
   padding: 24px;
   border-radius: 28px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow: var(--lift);
 }
 /* "Send" is for this one. */
 .letter[data-lit] {
   box-shadow:
-    0 0 0 3px var(--lit),
+    0 0 0 3px var(--marker),
     0 0 0 4px light-dark(rgb(8 9 11 / 0.55), transparent),
     var(--lift);
 }
@@ -601,8 +601,8 @@ textarea.words {
 :is(.exact, .words) mark {
   padding: 1px 7px 2px;
   border-radius: 8px;
-  background: var(--lit);
-  color: var(--on-lit);
+  background: var(--marker);
+  color: var(--under-marker);
   font-weight: 600;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -610,7 +610,7 @@ textarea.words {
 textarea.exact {
   field-sizing: content;
   min-height: 2.6em;
-  outline: 3px solid var(--lit);
+  outline: 3px solid var(--marker);
   outline-offset: 6px;
 }
 .letter > .soft,
@@ -629,7 +629,7 @@ textarea.exact {
   min-height: 44px;
   padding: 0 14px;
   border-radius: 13px;
-  background: var(--plain);
+  background: var(--fill);
   font-size: 16px;
   font-weight: 560;
   color: var(--soft);
@@ -679,14 +679,14 @@ textarea.exact {
   padding-top: 14px;
 }
 .says-so :focus-visible {
-  outline-color: var(--lit);
+  outline-color: var(--marker);
 }
 .says-so .spinner {
   border-color: var(--key);
-  border-top-color: var(--lit);
+  border-top-color: var(--marker);
 }
 .says-so > svg {
-  color: var(--lit);
+  color: var(--marker);
 }
 /* A signed yes. The first line has no known length. The second follows
    the message itself, across soft wraps and explicit paragraph breaks. */
@@ -865,7 +865,7 @@ textarea.exact {
 }
 .lid .approval .who small {
   font-size: 14.5px;
-  color: var(--on-black-soft, #c2c8c7);
+  color: var(--quiet, #c2c8c7);
 }
 .lid .approval .who .face {
   width: 44px;
@@ -891,7 +891,7 @@ textarea.exact {
     margin: 0 auto 36px;
     padding: 24px 28px 22px;
     border-radius: 26px;
-    background: var(--card);
+    background: var(--paper);
     box-shadow:
       0 1px 2px #12242110,
       0 14px 30px #12242113,
@@ -1025,7 +1025,7 @@ textarea.exact {
   cursor: default;
 }
 .several input:checked {
-  background: var(--lit)
+  background: var(--marker)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314151a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
     center / 20px no-repeat;
   box-shadow: inset 0 0 0 1px rgb(20 21 26 / 0.35);
@@ -1079,7 +1079,7 @@ textarea.exact {
   min-height: 64px;
   padding: 0 10px 0 18px;
   border-radius: 20px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow: var(--lift);
 }
 .timers b {
@@ -1103,11 +1103,11 @@ textarea.exact {
   overflow: hidden;
   background: #fff;
   box-shadow: inset 0 0 0 1px light-dark(var(--line), transparent);
-  color: #14151a;
+  color: #12191a;
   font-weight: 620;
 }
 .mark.app.plain {
-  background: var(--plain);
+  background: var(--fill);
   box-shadow: none;
   color: var(--ink);
 }
@@ -1138,7 +1138,7 @@ textarea.exact {
   text-align: center;
 }
 .tiles a:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 .tiles b {
   font-weight: 560;
@@ -1167,7 +1167,7 @@ textarea.exact {
 .broke {
   margin-bottom: 6px;
   padding: 12px 14px 12px 12px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow: var(--lift);
 }
 .broke small {
@@ -1261,7 +1261,7 @@ textarea.exact {
   margin-top: 16px;
   padding: 13px 16px;
   border-radius: 16px;
-  background: var(--plain);
+  background: var(--fill);
   line-height: 1.38;
 }
 .kept-line svg {
@@ -1283,7 +1283,7 @@ textarea.exact {
   margin-top: 4px;
   padding: 16px 18px;
   border-radius: 18px;
-  background: var(--plain);
+  background: var(--fill);
   color: var(--ink);
   line-height: 1.42;
 }
@@ -1372,7 +1372,7 @@ textarea.exact {
   height: auto;
   border-radius: 10px;
   background: #fff;
-  box-shadow: 0 0 0 1px var(--edge);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .big-look .look {
   max-height: calc(100dvh - 130px);
@@ -1380,7 +1380,7 @@ textarea.exact {
   max-width: 100%;
   margin: 0 auto;
   box-shadow:
-    0 0 0 1px var(--edge),
+    0 0 0 1px var(--line),
     0 34px 44px -30px light-dark(rgb(24 28 66 / 0.55), #000);
 }
 .sheet {
@@ -1391,9 +1391,9 @@ textarea.exact {
   aspect-ratio: 3 / 4;
   width: 100%;
   border-radius: 10px;
-  background: var(--plain);
-  color: var(--mid);
-  box-shadow: 0 0 0 1px var(--edge);
+  background: var(--fill);
+  color: var(--soft);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .sheet b {
   font-size: 17px;
@@ -1401,7 +1401,7 @@ textarea.exact {
 .thumb {
   overflow: hidden;
   background: none;
-  box-shadow: 0 0 0 1px var(--edge);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .thumb .look,
 .thumb .sheet {
@@ -1469,7 +1469,7 @@ textarea.exact {
   display: grid;
   place-items: center;
   aspect-ratio: 3 / 4;
-  background: var(--plain);
+  background: var(--fill);
 }
 .which.made-here > .soft {
   padding: 14px 0 16px;
@@ -1568,7 +1568,7 @@ textarea.exact {
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  background: var(--plain);
+  background: var(--fill);
   font-size: 24px;
   font-weight: 620;
   color: var(--soft);
@@ -1578,13 +1578,13 @@ textarea.exact {
 }
 .lesson li[data-is='hears'] {
   scale: 1.12;
-  background: var(--hover);
+  background: var(--fill);
   color: var(--ink);
   box-shadow: 0 0 0 3px var(--ink);
 }
 .lesson li[data-is='heard'] {
   background: var(--ink);
-  color: var(--page);
+  color: var(--wall);
 }
 .lesson-says {
   min-height: 2.7em;
@@ -1597,7 +1597,7 @@ textarea.exact {
   width: 100%;
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(var(--ink), var(--ink)) 0 0 / calc(var(--loud) * 100%) 100% no-repeat var(--plain);
+  background: linear-gradient(var(--ink), var(--ink)) 0 0 / calc(var(--loud) * 100%) 100% no-repeat var(--fill);
   transition: background-size 0.2s;
 }
 .lesson .end {

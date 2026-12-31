@@ -19,8 +19,8 @@ export const viewport: Viewport = {
   // On a phone the keys push the page up, so the black shape stays right above them.
   interactiveWidget: 'resizes-content',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#121213' },
+    { media: '(prefers-color-scheme: light)', color: '#d3e0dc' },
+    { media: '(prefers-color-scheme: dark)', color: '#232627' },
   ],
 }
 

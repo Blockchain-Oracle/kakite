@@ -108,13 +108,13 @@
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  color: var(--dim);
+  color: var(--quiet);
 }
 .watch.reading .say {
   color: var(--on-black);
 }
 .watch .say.got {
-  color: var(--lit);
+  color: var(--marker);
 }
 .say small {
   display: block;
@@ -134,7 +134,7 @@
 .orelse button {
   position: relative;
   font-weight: 600;
-  color: var(--lit);
+  color: var(--marker);
 }
 .orelse button::after {
   content: '';
@@ -155,7 +155,7 @@
 .trace i {
   width: 3px;
   border-radius: 2px;
-  background: var(--lit);
+  background: var(--marker);
   animation: reads 0.9s ease-in-out infinite alternate;
 }
 @keyframes reads {
@@ -171,7 +171,7 @@
   height: 3px;
   margin-top: 18px;
   border-radius: 2px;
-  background: var(--lit);
+  background: var(--marker);
   transform-origin: 0 50%;
   animation: runs-out linear forwards;
 }
@@ -215,7 +215,7 @@
 .fixes button[aria-pressed='true'],
 .fixes .unsure {
   background: var(--key);
-  box-shadow: 0 0 0 2px var(--lit);
+  box-shadow: 0 0 0 2px var(--marker);
 }
 .retype input {
   flex: 1;
@@ -283,7 +283,7 @@
   width: 262px;
   aspect-ratio: 4 / 3;
   border-radius: 22px;
-  background: var(--plain);
+  background: var(--fill);
 }
 .cam-off {
   display: grid;
@@ -335,7 +335,7 @@
   gap: 12px;
   aspect-ratio: 1;
   padding: 16px;
-  background: var(--plain);
+  background: var(--fill);
   box-shadow: none;
   text-align: center;
 }
@@ -362,7 +362,7 @@
   height: 30px;
   border-radius: 15px;
   background: var(--ink);
-  color: var(--page);
+  color: var(--wall);
   font-size: 16px;
   font-weight: 620;
 }
@@ -479,7 +479,7 @@
 .fixes.over-it {
   margin-bottom: 12px;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: 1px solid var(--key);
   font-weight: 560;
   text-align: start;
 }
@@ -590,7 +590,7 @@ p.from.none,
 }
 .from .mark.app {
   background: #fff;
-  color: #14151a;
+  color: #12191a;
 }
 .from li span:not(.mark) {
   flex: 1;
@@ -626,7 +626,7 @@ p.from {
   margin: 0 10px 12px;
   padding: 6px 12px 14px;
   border-radius: 22px;
-  background: var(--page);
+  background: var(--wall);
   color: var(--ink);
   font-size: 17px;
   animation: appear 0.25s;

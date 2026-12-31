@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { DOT, drawingOf, PEN, type Label, type Stroke } from './strokes.ts'
 
 const LIT = '#d5f53b',
-  EDGE = '#08090b'
+  EDGE = '#000'
 /** One after the other, and never so slow that somebody waits for the end of it. */
 const A_LINE_S = 0.55,
   ALL_OF_IT_S = 2.6
@@ -144,8 +144,8 @@ function Said({ x, y, words, isDot, color = LIT, one, at }: Label & { one: numbe
         textAnchor="middle"
         fontSize={size}
         fontWeight={700}
-        fontFamily="'Google Sans Flex Variable', system-ui, sans-serif"
-        fill="#14151a"
+        fontFamily="SN Pro, system-ui, sans-serif"
+        fill="#12191a"
       >
         {words}
       </text>

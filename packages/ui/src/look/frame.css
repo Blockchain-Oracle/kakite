@@ -32,11 +32,11 @@
   margin-top: auto;
 }
 .places a:hover {
-  background: var(--hover);
+  background: var(--fill);
   color: var(--ink);
 }
 .places a[aria-current] {
-  background: var(--plain);
+  background: var(--fill);
   color: var(--ink);
   font-weight: 620;
 }
@@ -48,7 +48,7 @@
   height: 11px;
   border-radius: 50%;
   background: var(--trouble);
-  box-shadow: 0 0 0 2.5px var(--page);
+  box-shadow: 0 0 0 2.5px var(--wall);
 }
 .places .ears {
   position: absolute;
@@ -60,8 +60,8 @@
   height: 20px;
   border-radius: 50%;
   background: var(--ink);
-  color: var(--page);
-  box-shadow: 0 0 0 2px var(--page);
+  color: var(--wall);
+  box-shadow: 0 0 0 2px var(--wall);
 }
 .places .face {
   width: 26px;
@@ -110,7 +110,7 @@
   color: var(--soft);
 }
 .signs-page:hover {
-  background: var(--hover);
+  background: var(--fill);
   color: inherit;
 }
 .back {
@@ -125,7 +125,7 @@
   white-space: nowrap;
 }
 .back:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 
 /* Kakite */
@@ -161,7 +161,7 @@
   transform: scaleX(-1);
 }
 .shape :focus-visible {
-  outline-color: var(--lit);
+  outline-color: var(--marker);
 }
 .shape-clip {
   position: absolute;
@@ -194,7 +194,7 @@
   background: none;
   font-size: 18px;
   font-weight: 540;
-  caret-color: var(--lit);
+  caret-color: var(--marker);
 }
 /* You see where you type by the cursor, and it's lime because it's alive. */
 .ask input:focus-visible {
@@ -212,8 +212,8 @@
   height: 48px;
   flex: none;
   border-radius: 16px;
-  background: var(--lit);
-  color: var(--on-lit);
+  background: var(--marker);
+  color: var(--under-marker);
   transition: transform 0.2s;
 }
 .hand:active {
@@ -243,7 +243,7 @@
   height: 40px;
   flex: none;
   border-radius: 12px;
-  color: var(--dim);
+  color: var(--quiet);
 }
 .shape .about button:hover {
   background: var(--key);
@@ -264,7 +264,7 @@
   width: 40px;
   height: 40px;
   border-radius: 13px;
-  color: var(--dim);
+  color: var(--quiet);
 }
 .reply .away:hover {
   background: var(--key);
@@ -362,12 +362,12 @@
 }
 .dark.white {
   background: #fff;
-  color: #14151a;
+  color: #12191a;
 }
 /* Only their finger can do this one. */
 .dark[data-lit] {
-  background: var(--lit);
-  color: var(--on-lit);
+  background: var(--marker);
+  color: var(--under-marker);
 }
 
 /* gives it a picture, where it can't look by itself */
@@ -379,7 +379,7 @@
   flex: none;
   margin-left: -8px;
   border-radius: 14px;
-  color: var(--dim);
+  color: var(--quiet);
 }
 .give:hover {
   background: var(--key);
@@ -395,7 +395,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 20px calc(var(--shape-width) + var(--shape-from-edge) + 28px) 20px 20px;
-  background: var(--page);
+  background: var(--wall);
   animation: appear 0.2s;
 }
 .shown-top {
@@ -417,14 +417,14 @@
     width 0.35s,
     height 0.35s,
     translate 0.35s;
-  box-shadow: 0 0 0 1px var(--edge);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .shown-in[data-moving] {
   transition: none;
 }
 .shown-in[data-looks] {
   box-shadow:
-    0 0 0 3px var(--lit),
+    0 0 0 3px var(--marker),
     0 0 0 4px rgb(8 9 11 / 0.55);
 }
 .shown-in img {
@@ -457,7 +457,7 @@
   inset: 10px;
   display: grid;
   place-items: center;
-  border: 3px dashed var(--lit);
+  border: 3px dashed var(--marker);
   border-radius: 26px;
   background: rgb(8 9 11 / 0.72);
   pointer-events: none;
@@ -507,21 +507,21 @@
     flex: 1;
     height: 58px;
     font-size: 13.5px;
-    color: var(--dim);
+    color: var(--quiet);
   }
   .places a:last-child {
     margin: 0;
   }
   .places a:hover {
     background: none;
-    color: var(--dim);
+    color: var(--quiet);
   }
   .places a[aria-current] {
     background: none;
     color: #fff;
   }
   .places :focus-visible {
-    outline-color: var(--lit);
+    outline-color: var(--marker);
   }
 
   /* On a phone Kakite is where the keys were, with the five places under it. The height is for before the page is awake and has measured what's in it. */
@@ -631,7 +631,7 @@
   color: var(--quiet);
 }
 .steps .yes {
-  color: var(--lit);
+  color: var(--marker);
 }
 .steps span:not(.spinner) {
   flex: 1;
@@ -784,7 +784,7 @@
 }
 .rows .mark.app {
   background: #fff;
-  color: #14151a;
+  color: #12191a;
 }
 .rows .mark.thumb {
   height: 46px;
@@ -816,7 +816,7 @@
   border-radius: 10px;
 }
 .thumbs a:hover {
-  box-shadow: 0 0 0 3px var(--lit);
+  box-shadow: 0 0 0 3px var(--marker);
 }
 .thumbs :is(.look, .sheet) {
   width: 100%;
@@ -912,7 +912,7 @@
   height: 18px;
   flex: none;
   border-color: var(--key);
-  border-top-color: var(--lit);
+  border-top-color: var(--marker);
 }
 .beside span {
   min-width: 0;
@@ -935,7 +935,7 @@
 }
 .beside [data-stands='asking'] small,
 .beside [data-stands='stuck'] small {
-  color: var(--lit);
+  color: var(--marker);
 }
 .beside .shuts {
   display: grid;
@@ -944,10 +944,10 @@
   height: 40px;
   flex: none;
   border-radius: 13px;
-  color: var(--dim);
+  color: var(--quiet);
 }
 .beside :focus-visible {
-  outline-color: var(--lit);
+  outline-color: var(--marker);
 }
 
 /* a timer has ended: the whole room should see it */
@@ -961,8 +961,8 @@
   gap: 36px;
   padding: 24px;
   text-align: center;
-  background: var(--lit);
-  color: var(--on-lit);
+  background: var(--marker);
+  color: var(--under-marker);
   animation: rings 1.1s steps(1) infinite;
 }
 .rings h1 {
@@ -992,12 +992,12 @@
 }
 @keyframes rings {
   0% {
-    background: var(--lit);
-    color: var(--on-lit);
+    background: var(--marker);
+    color: var(--under-marker);
   }
   50% {
     background: #0c0d10;
-    color: var(--lit);
+    color: var(--marker);
   }
 }
 /* A sound at home. It flashes for a minute, then stands there still until they press. */
@@ -1050,8 +1050,8 @@
   inset: 0;
   pointer-events: none;
   box-shadow:
-    inset 0 0 0 7px var(--lit),
-    inset 0 0 70px color-mix(in oklab, var(--lit) 55%, transparent);
+    inset 0 0 0 7px var(--marker),
+    inset 0 0 70px color-mix(in oklab, var(--marker) 55%, transparent);
   animation: glows 1.6s ease-in-out 2 both;
 }
 @keyframes glows {
@@ -1106,7 +1106,7 @@
 .rows mark {
   border-radius: 5px;
   background: none;
-  box-shadow: 0 0 0 2px var(--lit);
+  box-shadow: 0 0 0 2px var(--marker);
   color: var(--on-black);
 }
 .fixes .open {
@@ -1128,7 +1128,7 @@
 }
 .names b {
   font-weight: 640;
-  color: var(--lit);
+  color: var(--marker);
 }
 
 /* how somebody hears it */
@@ -1144,7 +1144,7 @@
   height: 44px;
   border-radius: 15px;
   background: #fff;
-  color: #14151a;
+  color: #12191a;
 }
 .player .goes {
   flex: 1;
@@ -1157,7 +1157,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--lit);
+  background: var(--marker);
   transform-origin: 0 50%;
   transition: transform 0.25s linear;
 }
@@ -1169,7 +1169,7 @@
 }
 .player .spinner {
   border-color: var(--key);
-  border-top-color: var(--lit);
+  border-top-color: var(--marker);
 }
 .says-so.voiced {
   display: block;

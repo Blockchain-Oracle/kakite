@@ -5,9 +5,6 @@
 }
 .app-space,
 .app-dim.kakite-desk {
-  --card: light-dark(#fcfdfb, #363c3e);
-  --fill: light-dark(#12191a0f, #f0f5f216);
-  --soft: light-dark(#40504e, #b9c1c2);
 }
 .kakite main > .app-space {
   display: flex;
@@ -133,7 +130,7 @@
   height: 12px;
   transform: translateX(var(--point));
   transition: transform 0.46s var(--spring);
-  background: var(--card);
+  background: var(--paper);
   clip-path: path('M0 12 C7 12 10 1.5 15 1.5 C20 1.5 23 12 30 12 Z');
 }
 .app-tiles {
@@ -232,7 +229,7 @@
   margin-top: -8px;
 }
 .app-paper {
-  background: var(--card);
+  background: var(--paper);
   border-radius: 22px;
   padding: 27px 30px 13px;
   text-align: center;
@@ -493,7 +490,7 @@
   min-width: 0;
   margin: 10px 10px 10px 0;
   border-radius: 18px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow:
     0 0 0 0.5px var(--line),
     0 18px 44px -18px var(--shade);
@@ -654,7 +651,7 @@
 }
 .app-rules select option,
 .app-account option {
-  background: var(--card);
+  background: var(--paper);
   color: var(--ink);
 }
 .app-rules p {

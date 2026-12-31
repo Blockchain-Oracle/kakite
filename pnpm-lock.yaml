@@ -15,9 +15,6 @@ catalogs:
     '@better-auth/drizzle-adapter':
       specifier: 1.7.32
       version: 1.7.32
-    '@fontsource-variable/google-sans-flex':
-      specifier: 6.0.1
-      version: 6.0.1
     '@mediapipe/tasks-vision':
       specifier: 1.5.0
       version: 1.5.0
@@ -404,9 +401,6 @@ importers:
       '@base-ui/react':
         specifier: 'catalog:'
         version: 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@fontsource-variable/google-sans-flex':
-        specifier: 'catalog:'
-        version: 6.0.1
       '@kakite/core':
         specifier: workspace:*
         version: link:../core
@@ -1220,9 +1214,6 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
-
-  '@fontsource-variable/google-sans-flex@6.0.1':
-    resolution: {integrity: sha512-LSFZ3+ifZpqko4iPkqo65TfOXJA2ZoOYiZpb/M30v0mCwwv+CAX3doQEDhFxDrTPbpR7D1ctx2vlzJdi7Mt6Kg==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -4894,8 +4885,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.13': {}
-
-  '@fontsource-variable/google-sans-flex@6.0.1': {}
 
   '@img/colour@1.1.0':
     optional: true

@@ -9,7 +9,7 @@
   padding: 0 20px;
   border-radius: 14px;
   background: var(--ink);
-  color: var(--on-ink);
+  color: var(--on-btn);
   font-weight: 600;
   white-space: nowrap;
   transition:
@@ -21,7 +21,7 @@
   transform: scale(0.97);
 }
 .btn.plain {
-  background: var(--plain);
+  background: var(--fill);
   color: var(--ink);
 }
 .btn.plain.bad {
@@ -50,7 +50,7 @@
   height: 46px;
   flex: none;
   border-radius: 50%;
-  background: #14151a;
+  background: #12191a;
   color: #fff;
   font-size: 18px;
   font-weight: 600;
@@ -63,7 +63,7 @@
   height: 46px;
   flex: none;
   border-radius: 15px;
-  background: var(--plain);
+  background: var(--fill);
 }
 .spinner {
   display: inline-block;
@@ -110,7 +110,7 @@ h2.part.first {
 }
 a.item:hover,
 button.item:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 .item > span:not(.mark, .face, .end) {
   min-width: 0;
@@ -156,7 +156,7 @@ button.item:hover {
   min-width: 0;
 }
 .item .wide:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 .item .away {
   display: grid;
@@ -167,7 +167,7 @@ button.item:hover {
   color: var(--soft);
 }
 .item .away:hover {
-  background: var(--hover);
+  background: var(--fill);
   color: var(--ink);
 }
 .item .one-line {
@@ -260,14 +260,14 @@ h2 + .set {
 }
 .switch[data-checked] span {
   transform: translateX(22px);
-  background: var(--on-ink);
+  background: var(--on-btn);
 }
 .choice {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
   border-radius: 15px;
-  background: var(--plain);
+  background: var(--fill);
 }
 .choice button {
   display: flex;
@@ -304,7 +304,7 @@ h2 + .set {
   padding: 11px 16px;
   border: 0;
   border-radius: 14px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow: inset 0 0 0 1.5px var(--field-edge);
   font-size: 18px;
   font-weight: 500;
@@ -344,9 +344,9 @@ h2 + .set {
   max-height: calc(100dvh - 24px);
   padding: 28px;
   border-radius: 30px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow:
-    0 0 0 1px var(--edge),
+    0 0 0 1px var(--line),
     0 40px 80px -20px rgb(10 12 30 / 0.5);
   overflow: auto;
   animation: pop 0.5s var(--spring);
@@ -357,7 +357,7 @@ h2 + .set {
   text-wrap: balance;
 }
 .task > p {
-  color: var(--mid);
+  color: var(--soft);
 }
 .task .end {
   display: flex;
@@ -416,7 +416,7 @@ h2 + .set {
   color: var(--soft);
 }
 .pick[data-highlighted] {
-  background: var(--plain);
+  background: var(--fill);
 }
 .none:not(:empty) {
   padding: 8px 4px 22px;
@@ -434,7 +434,7 @@ h2 + .set {
   color: var(--soft);
 }
 .task .shut:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 .task .goes {
   display: grid;
@@ -477,7 +477,7 @@ h2 + .set {
   padding-right: 8px;
 }
 .note :focus-visible {
-  outline-color: var(--lit);
+  outline-color: var(--marker);
 }
 
 .empty {
@@ -503,7 +503,7 @@ h2 + .set {
   margin-bottom: 8px;
   padding: 18px 20px;
   border-radius: 20px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow: var(--lift);
   font-size: 18px;
   line-height: 1.38;

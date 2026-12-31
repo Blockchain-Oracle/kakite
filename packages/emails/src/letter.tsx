@@ -1,9 +1,9 @@
 import { Body, Container, Head, Heading, Html, Preview, Text } from 'react-email'
 import type { ReactNode } from 'react'
 
-const FONT = '"Google Sans Flex", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
-const INK = '#14151a',
-  SOFT = '#5d6270'
+const FONT = '-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+const INK = '#12191a',
+  SOFT = '#40504e'
 
 /** One column, no pictures: Outlook breaks anything cleverer. */
 export function Letter({ preview, title, children }: { preview: string; title: string; children: ReactNode }) {

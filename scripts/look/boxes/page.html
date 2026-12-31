@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Boxes</title>
+<style>
+  body { font: 18px system-ui; margin: 24px; }
+  .box { display: block; width: 92%; min-height: 160px; padding: 12px; border: 1px solid #888; font: inherit; }
+  input.box { min-height: 0; }
+</style>
+<script type="module">
+  // One box, and it says by itself what it holds. `kind`: area, line, rich, password, chat (which is emptied when Enter is pressed) or read.
+  const asked = new URLSearchParams(location.search)
+  const kind = asked.get('kind') ?? 'area',
+    has = asked.get('has') ?? ''
+  const box = document.createElement({ area: 'textarea', line: 'input', password: 'input', chat: 'textarea' }[kind] ?? 'div')
+  box.className = 'box'
+  box.setAttribute('aria-label', 'Message')
+  if (kind === 'password') box.type = 'password'
+  if (kind === 'rich') box.contentEditable = 'true'
+  if (kind === 'read') box.tabIndex = 0
+  const isForm = 'value' in box
+  if (isForm) box.value = has
+  else box.textContent = has
+  document.body.append(box)
+  let sent = 0
+  const tell = () =>
+    fetch('/holds', { method: 'POST', body: JSON.stringify({ kind, holds: isForm ? box.value : box.innerText, sent }) })
+  box.addEventListener('input', tell)
+  box.addEventListener('keydown', ({ key }) => {
+    if (kind !== 'chat' || key !== 'Enter') return
+    sent += 1
+    void tell()
+  })
+  box.focus()
+  if (isForm) box.setSelectionRange(has.length, has.length)
+  else getSelection().selectAllChildren(box), getSelection().collapseToEnd()
+  void tell()
+</script>

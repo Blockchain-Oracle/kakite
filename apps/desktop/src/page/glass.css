@@ -10,7 +10,7 @@ body {
   position: fixed;
   border-radius: 16px;
   box-shadow:
-    inset 0 0 0 2.5px var(--lit),
+    inset 0 0 0 2.5px var(--marker),
     inset 0 0 0 3.5px rgb(8 9 11 / 0.55);
   animation: appear 0.2s;
 }

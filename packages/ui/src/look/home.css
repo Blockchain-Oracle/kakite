@@ -1,13 +1,7 @@
 /* The paper and the tray share the space beside the sidebar. */
 .kakite-desk.kakite {
-  --font: var(--says);
-  --page: var(--wall);
   --places-width: 236px;
   background: radial-gradient(70% 90% at 72% 30%, light-dark(var(--near), var(--wall)), var(--wall));
-  --plain: var(--fill);
-  --hover: var(--fill);
-  --mid: var(--soft);
-  --dim: var(--soft);
 }
 .kakite-desk.kakite main {
   transition: margin-left 0.3s ease;
@@ -229,7 +223,7 @@
   min-height: clamp(230px, 37.5dvh, 300px);
   padding: clamp(22px, 4cqw, 38px);
   border-radius: 14px;
-  background: var(--card);
+  background: var(--paper);
   box-shadow:
     0 0 0 0.5px var(--line),
     0 5px 12px -8px var(--shade),
@@ -367,7 +361,7 @@
   top: calc(100% + 6px);
   left: 0;
   width: min(286px, 75cqw);
-  background: var(--card);
+  background: var(--paper);
   border-radius: 18px;
   padding: 7px;
   box-shadow:
@@ -450,7 +444,7 @@
   background: #fcfdfb;
 }
 .desk-loading i {
-  background: var(--card);
+  background: var(--paper);
   animation: appear 0.25s 0.3s both;
 }
 .kakite-desk .home-desk[data-front='work'] {
@@ -500,7 +494,7 @@
   content: '';
   position: absolute;
   inset: 0 0 -36px;
-  background: var(--card);
+  background: var(--paper);
   border-radius: 26px 26px 0 0;
   box-shadow:
     0 0 0 0.5px var(--line),
@@ -577,7 +571,7 @@
   width: 100%;
   margin: 0;
   padding: 26px 32px 24px;
-  background: var(--card);
+  background: var(--paper);
   border-radius: 14px;
   box-shadow:
     0 0 0 0.5px var(--line),
@@ -601,7 +595,7 @@
 }
 .paper-tray {
   --side: 224px;
-  --mid: min(100%, 364px);
+  --middle: min(100%, 364px);
   width: 100%;
   gap: 14px;
   overflow: clip;
@@ -613,7 +607,7 @@
 }
 .paper-tray[data-middle='true'] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--mid) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--middle) minmax(0, 1fr);
   gap: 0;
 }
 .paper-tray > :is(a, .mac-sheet) {
@@ -648,7 +642,7 @@
 }
 .tray-middle::after,
 .tray-paper {
-  background: var(--card);
+  background: var(--paper);
   box-shadow:
     0 0 0 0.5px var(--line),
     0 4px 22px -6px var(--shade);
@@ -715,8 +709,8 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--card);
-  box-shadow: 0 0 0 2px var(--card);
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
   position: relative;
 }
 .waiting-faces > span + span {
@@ -824,7 +818,7 @@
   position: absolute;
   bottom: -4px;
   right: -5px;
-  border: 2px solid var(--card);
+  border: 2px solid var(--paper);
   background: white;
   border-radius: 6px;
   box-sizing: content-box;
@@ -922,7 +916,7 @@
   max-width: none;
   border-radius: 14px;
   padding: clamp(18px, 4cqw, 30px);
-  background: var(--card);
+  background: var(--paper);
   box-shadow:
     0 0 0 0.5px var(--line),
     0 5px 12px -8px var(--shade),

@@ -1,3 +1,8 @@
+/* The first visit. Its cards belong to somebody else's apps, so they're whiter and darker than our own paper. */
+.first-minute {
+  --card: light-dark(#fdfefe, #191b1c);
+  --fill: light-dark(#12191a12, #f0f5f21c);
+}
 .first-minute .fm-signer {
   position: absolute;
   right: 21cqw;

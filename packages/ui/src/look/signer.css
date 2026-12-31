@@ -54,7 +54,7 @@
 }
 .under p b {
   font-weight: 640;
-  text-decoration: underline 2px var(--lit);
+  text-decoration: underline 2px var(--marker);
   text-underline-offset: 4px;
 }
 .under small {
@@ -89,7 +89,7 @@
   width: 40px;
   height: 40px;
   border-radius: 13px;
-  color: var(--dim);
+  color: var(--quiet);
 }
 .under .away:hover,
 .under .captions:hover {
@@ -121,7 +121,7 @@
   vertical-align: -2px;
 }
 .under :focus-visible {
-  outline-color: var(--lit);
+  outline-color: var(--marker);
 }
 
 @media (min-width: 720px) {
@@ -227,7 +227,7 @@
   height: 208px;
   overflow: hidden;
   border-radius: 26px;
-  background: var(--plain);
+  background: var(--fill);
 }
 .tip + .foot {
   padding-bottom: 26px;
@@ -247,7 +247,7 @@
 }
 .cast [data-checked] .stage {
   box-shadow:
-    0 0 0 3px var(--card),
+    0 0 0 3px var(--paper),
     0 0 0 6px var(--ink);
 }
 @media (max-width: 719px) {
