@@ -1,0 +1,121 @@
+// Every moment of the prototype beside ours: words, letters, sizes, colours and places.
+//   pnpm moments                    opens the workbench and stays, to look at by hand
+//   pnpm moments 13                 all of step 13, on the Mac and on the web, light
+//   pnpm moments 13-seen 2-near     only these.    mac.you.light  a page where nothing happens
+//   … --dark  --mac  --web          only one of the two.    --pictures  both side by side, in .data/moments (throw them away afterwards)
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { join, resolve } from 'node:path'
+import { openBench } from './bench.mjs'
+import { openChrome, openPrototype, PROTOTYPE } from './browser.mjs'
+import { differences } from './differences.mjs'
+import { see } from './see.mjs'
+
+const AT_ONCE = 8,
+  SCREEN = { width: 1400, height: 814 },
+  /** The prototype has a bar of its own under the screen. */ ITS_BAR = 86,
+  OUT = resolve(import.meta.dirname, '../../.data/moments')
+const asked = process.argv.slice(2),
+  flags = new Set(asked.filter((one) => one.startsWith('--'))),
+  wanted = asked.filter((one) => !one.startsWith('--'))
+const closePrototype = await openPrototype(),
+  bench = await openBench()
+if (!wanted.length) {
+  console.log(`${bench.at}/moments.html#mac.home.light\nCtrl+C stops it.`)
+  await new Promise(() => {})
+}
+
+const light = flags.has('--dark') ? 'dark' : 'light',
+  sides = flags.has('--mac') ? ['mac'] : flags.has('--web') ? ['web'] : ['mac', 'web'],
+  chrome = await openChrome()
+if (flags.has('--pictures')) {
+  rmSync(OUT, { recursive: true, force: true })
+  mkdirSync(OUT, { recursive: true })
+}
+/** Which of them the prototype has. The page itself knows it best. */
+async function theirMoments() {
+  const page = await chrome.page(`${PROTOTYPE}/whole/#mac.home.light`, SCREEN)
+  await page.until(
+    'typeof MOMENTS !== "undefined" && typeof K !== "undefined" && Object.values(K.F).some((one) => one.is)',
+  )
+  const all = JSON.parse(await page.run('JSON.stringify(MOMENTS)'))
+  await page.leave()
+  return Object.entries(all).flatMap(([step, its]) =>
+    Object.entries(its).map(([key, [says, only]]) => ({ step, name: `${step}-${key}`, says, only })),
+  )
+}
+const theirs = await theirMoments()
+const looks = wanted.flatMap((want) => {
+  if (want.includes('.')) return [{ name: want, says: '', at: want }]
+  const its = theirs.filter(({ step, name }) => step === want || name === want)
+  if (!its.length) console.log(`The prototype has no “${want}”.`)
+  return its.flatMap((one) =>
+    sides
+      .filter((side) => !one.only || one.only === side[0])
+      .map((side) => ({ ...one, at: `${side}.home.${light}.${one.name}` })),
+  )
+})
+
+const dark = light === 'dark'
+async function lookAt({ at }) {
+  const ours = await chrome.page(`${bench.at}/moments.html?alone#${at}`, { ...SCREEN, dark }, { isNew: true })
+  await ours.until(
+    '[...document.querySelectorAll("iframe")].length > 0 && [...document.querySelectorAll("iframe")].every((one) => one.contentWindow?.bench?.stands)',
+    25_000,
+  )
+  const have = await see(ours)
+  if (!have.hasIt) {
+    await ours.leave()
+    return { have }
+  }
+  const page = await chrome.page(
+    `${PROTOTYPE}/whole/#${at}`,
+    { ...SCREEN, height: SCREEN.height + ITS_BAR, dark },
+    { isNew: true },
+  )
+  await page.stands()
+  const want = await see(page)
+  if (flags.has('--pictures')) {
+    const files = await Promise.all(
+      [page, ours].map(async (one, i) => {
+        const file = join(OUT, `${at}.${i ? 'ours' : 'prototype'}.jpg`)
+        writeFileSync(file, await one.picture())
+        return file
+      }),
+    )
+    execFileSync('magick', [...files, '-gravity', 'north', '-background', '#111', '+append', join(OUT, `${at}.jpg`)])
+    for (const file of files) rmSync(file)
+  }
+  await Promise.all([ours.leave(), page.leave()])
+  return { have, found: differences(want, have) }
+}
+let same = 0
+const notYet = [],
+  left = [...looks]
+await Promise.all(
+  Array.from({ length: Math.min(AT_ONCE, looks.length) }, async () => {
+    for (let one = left.shift(); one; one = left.shift()) {
+      const { have, found } = await lookAt(one).catch((error) => ({
+        have: { broken: [], missing: [] },
+        found: [error.message],
+      }))
+      if (!found) {
+        notYet.push(one)
+        continue
+      }
+      const all = [
+        ...have.broken.map((what) => `broken: ${what}`),
+        ...(have.missing.length ? [`nobody answered: ${have.missing.join(', ')}`] : []),
+        ...found,
+      ]
+      if (!all.length) same += 1
+      console.log(`\n${all.length ? '✖' : '✔'} ${one.at}  ${one.says}${all.map((what) => `\n   ${what}`).join('')}`)
+    }
+  }),
+)
+if (notYet.length) console.log(`\nNot built yet: ${[...new Set(notYet.map(({ name }) => name))].join(' ')}`)
+console.log(`\n${same} of ${looks.length} are the same as the prototype, ${notYet.length} aren’t built yet.`)
+chrome.close()
+closePrototype()
+await bench.close()
+process.exit(0)

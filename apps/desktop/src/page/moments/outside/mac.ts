@@ -1,0 +1,92 @@
+// The Mac's main program, pretended. It answers what the pages ask, and says what a moment needs.
+import type { Asked, Kakite, Told } from '../../../contract.ts'
+
+export const TOP = { width: 185, height: 32 }
+const KEY = { code: 49, with: 2048, says: ['⌥', 'Space'] }
+const nothing = { apps: [], available: [], alternatives: [], ways: { away: [] } }
+
+const ok = () => {}
+/** Only told, and nobody waits for an answer. */
+const TOLD: Partial<Asked> = {
+  now: ok,
+  busy: ok,
+  beside: ok,
+  ring: ok,
+  question: ok,
+  suggestions: ok,
+  waitForClick: ok,
+  windowCamera: ok,
+  offerVisible: ok,
+  stopAsking: ok,
+  hearCall: ok,
+  hearHome: ok,
+  stopHearing: ok,
+  stopHearingHome: ok,
+  stopPlay: ok,
+  stopSaying: ok,
+  wipe: ok,
+  touch: ok,
+  fromLine: ok,
+}
+/** What a Mac says where everything is allowed and nothing is going on. */
+const USUAL: Partial<Asked> = {
+  ...TOLD,
+  audience: () => ({ sharing: false, quiet: false }),
+  callWays: () => ({ away: [] }),
+  playWays: () => ({ away: [] }),
+  playingNow: () => nothing,
+  here: () => ({ cursor: 'box', app: 'Notes', target: 'a box' }),
+  restAt: () => TOP,
+  calling: () => TOP,
+  stand: () => TOP,
+  aside: () => TOP,
+  besideCall: () => null,
+  besidePlay: () => null,
+  connection: () => 'ready',
+  put: () => 'in',
+  receipt: () => null,
+  types: () => true,
+  key: () => KEY,
+  freeKeys: () => [],
+  sees: () => ({ when: 'ask', apps: [], allowed: [] }),
+  knownHere: () => [],
+  microphone: () => ({ is: 'out', using: 'MacBook Pro Microphone' }),
+  itsName: () => 'this-mac',
+  letMe: () => ({ list: 'Device Control and Data Access', how: 'drag' }),
+  newKakite: () => null,
+  whatsNew: () => null,
+  takePass: () => null,
+  takeApp: () => null,
+  iconOf: () => '',
+  useMicrophone: () => true,
+}
+
+export function pretendMac(own: Partial<Asked>, missing: string[]) {
+  const answers: Partial<Asked> = { ...USUAL, ...own },
+    heard = new Map<string, Set<(what: never) => void>>(),
+    /** Said before anybody listened. The page may still be coming up. */ early = new Map<string, unknown>()
+  const mac: Kakite = {
+    ask: async (name, ...with_) => {
+      const answer = answers[name] as ((...all: unknown[]) => never) | undefined
+      if (!answer) missing.push(name)
+      return answer?.(...with_) as never
+    },
+    hear(name, hears) {
+      const all = heard.get(name) ?? new Set()
+      heard.set(name, all.add(hears as (what: never) => void))
+      if (early.has(name)) {
+        const what = early.get(name)
+        early.delete(name)
+        setTimeout(() => hears(what as never))
+      }
+      return () => void all.delete(hears as (what: never) => void)
+    },
+    drag() {},
+  }
+  window.mac = mac
+  return <Name extends keyof Told>(name: Name, what: Told[Name]) => {
+    const all = heard.get(name)
+    if (!all?.size) early.set(name, what)
+    else for (const hears of all) hears(what as never)
+  }
+}

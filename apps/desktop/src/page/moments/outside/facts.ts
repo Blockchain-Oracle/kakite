@@ -1,0 +1,136 @@
+// Whoever is there in every moment, and what they have. A moment names only what's different.
+import type { App } from '@kakite/core/apps'
+import type { Card } from '@kakite/core/cards'
+import type { MadeFile } from '@kakite/core/files'
+import type { Job } from '@kakite/core/jobs'
+import type { Person } from '@kakite/core/me'
+import type { Body, Kind, Thing } from '@kakite/core/things'
+import { USUAL_WAYS } from '@kakite/core/ways'
+import type { Asked } from '../../../contract.ts'
+import type { HandsAre } from './hands.ts'
+
+export type CameraIs = 'there' | 'dark' | 'covered' | 'taken' | 'refused' | 'none'
+export type Facts = {
+  /** The prototype's own evening. */
+  at: Date
+  person: Person | null
+  things: Thing[]
+  cards: Card[]
+  jobs: Job[]
+  apps: App[]
+  files: MadeFile[]
+  offline: boolean
+  /** They've been through the first minute, and said yes to the camera there. */
+  isNew: boolean
+  camera: CameraIs
+  hands: HandsAre
+  /** What the main program answers, where that's something else than usual. */
+  mac: Partial<Asked>
+  /** The same for our server: "GET /api/apps/calendar". */
+  server: Record<string, unknown>
+}
+
+export const NOW = new Date('2026-12-30T17:48:00')
+const MINUTE = 60_000
+/** So many minutes before that evening. */
+export const ago = (minutes: number) => new Date(NOW.getTime() - minutes * MINUTE).toISOString()
+let last = 0
+const id = () => `00000000-0000-4000-8000-${String(++last).padStart(12, '0')}`
+
+export const app = (name: string, key: string, more: Partial<App> = {}): App => ({
+  id: id(),
+  n: ++last,
+  app: key,
+  name,
+  who: 'adaeze@example.com',
+  stands: 'works',
+  may: {},
+  uses: [],
+  stoodAt: ago(60 * 24),
+  ...more,
+})
+export const thing = <K extends Kind>(kind: K, words: string, body: Body<K>, minutes = 60): Thing => ({
+  id: id(),
+  mark: id(),
+  n: ++last,
+  kind,
+  words,
+  body,
+  madeAt: ago(minutes),
+  changedAt: ago(minutes),
+  gone: false,
+})
+export const card = (words: string, more: Partial<Card> = {}): Card => ({
+  id: id(),
+  n: ++last,
+  attempt: 0,
+  does: 'Send',
+  app: 'Gmail',
+  logo: 'gmail',
+  to: [{ name: 'Mom', address: 'mom@example.com' }],
+  words,
+  print: `print-${last}`,
+  stands: 'waiting',
+  madeAt: ago(1),
+  changedAt: ago(1),
+  stoodAt: ago(1),
+  ...more,
+})
+export const job = (asked: string, more: Partial<Job> = {}): Job => ({
+  id: id(),
+  n: ++last,
+  asked,
+  stands: 'done',
+  steps: [],
+  madeAt: ago(2),
+  stoodAt: ago(1),
+  ...more,
+})
+
+const at = NOW.getTime() - 5 * 60 * MINUTE
+export const USUAL: Facts = {
+  at: NOW,
+  person: {
+    id: 'adaeze',
+    guest: false,
+    name: 'Adaeze Obi',
+    email: 'adaeze@example.com',
+    worked: 3,
+    ways: USUAL_WAYS,
+  },
+  things: [
+    thing('note', 'Milk, eggs, rice and the small lemons.', {}, 200),
+    thing(
+      'talk',
+      '',
+      {
+        where: 'here',
+        ended: ago(240),
+        people: [{ id: 1, name: 'Sam' }],
+        lines: [
+          { id: 'l1', who: 1, words: 'Shall we meet on Tuesday at nine?', at },
+          { id: 'l2', who: 0, words: 'Nine is good. I’ll bring the drawings.', at: at + 6000 },
+        ],
+      } as Body<'talk'>,
+      240,
+    ),
+    thing('person', 'Dad', { from: { at: ago(4000), by: 'signed' } }, 4000),
+    thing('fact', 'You can’t eat nuts.', { from: { at: ago(4000), by: 'signed' } }, 4000),
+  ],
+  cards: [],
+  jobs: [],
+  apps: [
+    app('Gmail', 'gmail'),
+    app('Google Calendar', 'googlecalendar'),
+    app('Slack', 'slack'),
+    app('Notion', 'notion'),
+    app('Todoist', 'todoist'),
+  ],
+  files: [],
+  offline: false,
+  isNew: false,
+  camera: 'there',
+  hands: 'down',
+  mac: {},
+  server: {},
+}

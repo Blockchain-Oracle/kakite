@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Mac app straight from the source: save a file, and the open window changes in about a second. Nothing is packed or signed.
-# It comes up invisibly, with its own empty data folder and a pretend camera. Look at it and press it with `pnpm walk`, or through port 9555.
+# It comes up invisibly, with its own empty data folder and a pretend camera. Look at it through port 9555, or at its moments with `pnpm moments`.
 # It starts the server too, if that isn't on yet. Ctrl+C stops what it started.
 # What it can't show: writing into other apps. The Mac only lets the signed app do that: pnpm --filter @kakite/desktop app
 set -euo pipefail
@@ -18,6 +18,10 @@ if ! curl -sfo /dev/null --max-time 2 "$KAKITE_ADDRESS"; then
   for _ in {1..60}; do curl -sfo /dev/null --max-time 5 "$KAKITE_ADDRESS" && break; sleep 1; done
 fi
 
-[[ -f apps/desktop/native/out/mac.node ]] || (cd apps/desktop && native/build.sh)
+# Swift takes half a minute, so only when something in it is newer than what was built last.
+BUILT=apps/desktop/native/out/mac.node
+if [[ ! -f $BUILT || -n $(find apps/desktop/native -path '*/out' -prune -o -path '*/.build' -prune -o -type f -newer "$BUILT" -print -quit) ]]; then
+  (cd apps/desktop && native/build.sh)
+fi
 cd apps/desktop
 node_modules/.bin/electron-vite dev --watch --remoteDebuggingPort "${KAKITE_LOOK:-9555}" -- --quiet --use-fake-device-for-media-stream --use-fake-ui-for-media-stream

@@ -8,6 +8,9 @@ const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const DESIGN = resolve(import.meta.dirname, '../../context/design/app')
 export const PROTOTYPE = 'http://127.0.0.1:3481'
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+const LOOKS_EVERY_MS = 100,
+  STILL_MS = 1_200,
+  WHAT_IT_SAYS = `[...document.querySelectorAll('iframe')].filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((one) => one.contentDocument?.body?.innerText ?? '').join('|') + document.body.innerText`
 
 const isUp = () =>
   fetch(PROTOTYPE).then(
@@ -127,9 +130,30 @@ async function attach(address, { width, height, dark = false }, leave = () => {}
   })
   const mouse = (type, x, y) =>
     send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 })
+  /** Waits for it, and fails loudly when it doesn't come. */
+  const until = async (code, atMost = 15_000) => {
+    for (let waited = 0; waited < atMost; waited += LOOKS_EVERY_MS) {
+      if (await run(`Boolean(${code})`)) return
+      await sleep(LOOKS_EVERY_MS)
+    }
+    throw new Error(`It never came: ${code}`)
+  }
+  /** Nothing that can be read changes any more, in any of its frames. What only moves isn't waited for. */
+  const stands = async (atMost = 9_000) => {
+    let before,
+      since = 0
+    for (let waited = 0; waited < atMost && since < STILL_MS; waited += LOOKS_EVERY_MS) {
+      const now = await run(WHAT_IT_SAYS)
+      since = now === before ? since + LOOKS_EVERY_MS : 0
+      before = now
+      await sleep(LOOKS_EVERY_MS)
+    }
+  }
   return {
     broken,
     run,
+    until,
+    stands,
     resize,
     leave,
     /** Films the page from now on: Chrome sends a picture whenever something moved. */
