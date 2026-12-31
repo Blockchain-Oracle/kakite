@@ -1,5 +1,5 @@
 import { createContext, use, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ownerOf } from '../data/things.ts'
+import { ownerOf } from '../engine/kept/things.ts'
 import { freshTyping } from '../data/typing-offer.ts'
 import { useLeft, useMe } from '../use/me.ts'
 

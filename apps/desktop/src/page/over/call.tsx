@@ -5,18 +5,18 @@ import { nameOf, saidBy, SOMEONE } from '@kakite/core/talk/people'
 import type { Talk, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
 import { asFault } from '@kakite/core/faults'
 import { agreedToSign, toDoIn } from '@kakite/core/talk/kept'
-import { keepAgain, keepIt, lookedAt, putAfter, throwAway, useAfters, whatWeAgreed } from '@kakite/ui/kept-talks'
+import { useAfters } from '@kakite/ui/use/talks'
 import { shortly } from '@kakite/ui/short-name'
-import { useAudience } from '@kakite/ui/audience'
+import { useAudience } from '@kakite/ui/look/audience'
 import { notEvery, NOTHING_AGREED } from '@kakite/ui/places/kept-talk'
-import { useNote } from '@kakite/ui/frame/note'
+import { useNote } from '@kakite/ui/use/note'
 import { Loud, useSigner } from '@kakite/ui/frame/in-the-way'
 import { SignsContext, Stand } from '@kakite/ui/frame/signer'
 import { TalkCamera } from '@kakite/ui/frame/talk-camera'
 import { Dot, HOW, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
-import { useStands, type Size } from '@kakite/ui/signs'
-import { useTalks } from '@kakite/ui/talks'
-import { namesNow } from '@kakite/ui/things'
+import type { Size } from '@kakite/ui/engine/signs'
+import { useStands } from '@kakite/ui/use/signs'
+import { useTalks } from '@kakite/ui/use/room'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
 import { timeOf } from '@kakite/ui/when'
 import { Pick } from '@kakite/ui/places/languages'
@@ -30,8 +30,8 @@ import { line, OneLine, Type } from './line.tsx'
 import { MayISign } from './may-i-sign.tsx'
 import type { Act } from './now.ts'
 import { lateIn, type useCall } from './use-call.ts'
-import { useEngine } from '@kakite/ui/provider'
-import { useWays } from '@kakite/ui/me'
+import { useEngine } from '@kakite/ui/use/provider'
+import { useWays } from '@kakite/ui/use/me'
 
 type Calls = ReturnType<typeof useCall>
 const SIGNS = 'Signing your call',
@@ -317,7 +317,7 @@ export function WhoTalks({
   if (typeof opened === 'object')
     return (
       <div className="part-here">
-        <WhoIsIt talk={talk} people={now.people} asked={opened} close={close} names={namesNow(engine)} />
+        <WhoIsIt talk={talk} people={now.people} asked={opened} close={close} names={engine.things.namesNow()} />
       </div>
     )
   return (
@@ -497,8 +497,8 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
     setReading(talk)
     setWrong(undefined)
     try {
-      const found = await whatWeAgreed(engine, its)
-      void putAfter(engine, talk, (now) => ({ ...now, agreed: found }))
+      const found = await engine.talks.whatWeAgreed(its)
+      void engine.talks.putAfter(talk, (now) => ({ ...now, agreed: found }))
       signs({ ...its, agreed: found })
     } catch (error) {
       setWrong({ of: talk, says: asFault(error).says })
@@ -511,9 +511,9 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
         key={`${id} not`}
         is="line"
         says={unsafe.says}
-        acts={[{ says: 'Try again', does: () => void keepAgain(engine, one) }]}
+        acts={[{ says: 'Try again', does: () => void engine.talks.keepAgain(one) }]}
         stays="waits"
-        next={() => lookedAt(talk)}
+        next={() => engine.talks.lookedAt(talk)}
       />
     )
   if (is === 'kept')
@@ -527,13 +527,13 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
           {
             says: 'Open it',
             does: () => {
-              lookedAt(talk)
+              engine.talks.lookedAt(talk)
               open(`/library/${id}`)
             },
           },
         ]}
         stays="long"
-        next={() => lookedAt(talk)}
+        next={() => engine.talks.lookedAt(talk)}
       />
     )
   const toDo = toDoIn(its),
@@ -554,7 +554,7 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
       </small>
     </>,
     [
-      ['Keep them', () => void keepIt(engine, one)],
+      ['Keep them', () => void engine.talks.keepIt(one)],
       [
         agreed ? 'Sign it' : 'What did we agree?',
         () => {
@@ -563,12 +563,17 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
       ],
       ...(isEvery || agreed
         ? []
-        : [['Every time', () => void keepIt(engine, one, (why) => tell(notEvery(why, open)))] as [string, () => void]]),
+        : [
+            ['Every time', () => void engine.talks.keepIt(one, (why) => tell(notEvery(why, open)))] as [
+              string,
+              () => void,
+            ],
+          ]),
       [
         'Throw them away',
         () => {
           stopSigning()
-          throwAway(engine, one)
+          engine.talks.throwAway(one)
         },
       ],
     ],

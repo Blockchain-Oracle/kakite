@@ -21,6 +21,7 @@ const TOLD: Partial<Asked> = {
   hearCall: ok,
   hearHome: ok,
   stopHearing: ok,
+  stopHearingPage: ok,
   stopHearingHome: ok,
   stopPlay: ok,
   stopSaying: ok,

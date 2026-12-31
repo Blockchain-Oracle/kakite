@@ -2,12 +2,12 @@
 import { isOpen, type Job } from '@kakite/core/jobs'
 import { ChevronRight, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useToJobs } from '../data/jobs.ts'
-import { useThings } from '../data/things.ts'
+import { useToJobs } from '../use/jobs.ts'
+import { useThings } from '../use/things.ts'
 import { Look, madeIn } from '../parts/made.tsx'
 import { jobLine, waitsForYes } from './job.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
-import { useAudience } from '../data/audience.ts'
+import { useAudience } from '../look/audience.ts'
 
 const MOST = 3
 

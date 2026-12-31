@@ -1,16 +1,17 @@
 // Before the first talk: what hears them, what's remembered, and where it isn't allowed. Nobody listens until they press Start.
 import { makerHere } from '@kakite/core/hearing/ear'
-import { setTalks } from '../data/talk.ts'
-import { device } from '../data/this-device.ts'
+import { device } from '../engine/device.ts'
 import { useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 const HEARS = () =>
   device().app === 'web'
     ? [`Your browser’s maker hears the words.`, `Here that’s ${makerHere()}. It writes them down, and I read them.`]
     : ['I hear the words on this Mac.', 'The sound never leaves it. Only the words do, so somebody can sign them.']
 export function FirstTime() {
+  const engine = useEngine()
   const { go } = useWhere()
   return (
     <Window title="Before your first talk" open close={() => go('/')}>
@@ -24,7 +25,7 @@ export function FirstTime() {
         </p>
       ))}
       <div className="end">
-        <Button onClick={() => setTalks({ knows: true })}>Start</Button>
+        <Button onClick={() => engine.room.remember({ knows: true })}>Start</Button>
         <CloseIt says="Not now" />
       </div>
     </Window>

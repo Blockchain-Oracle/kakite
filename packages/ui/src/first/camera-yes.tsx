@@ -1,4 +1,5 @@
 // The one place where somebody says yes to the camera. It's a moment of the first visit, and it comes back once for whoever got in without it.
+import { useStore } from '../use/store.ts'
 import { yesAsked } from '../data/camera-yes.ts'
 import { Whole } from '../parts/whole.tsx'
 import { prompts } from './prompts.ts'
@@ -76,7 +77,7 @@ const close = (then?: () => void) => {
 }
 /** The same page over everything, for somebody who's in already. */
 export function CameraYesOnce({ younger }: { younger: () => void }) {
-  const asked = yesAsked.useNow()
+  const asked = useStore(yesAsked)
   return (
     <Whole
       className="kakite-desk first-minute over-all"

@@ -14,13 +14,12 @@ import { toSend } from '@kakite/core/seeing'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import type { Voice } from '@kakite/core/ways'
 import { WRITTEN_WITHIN_MS } from '@kakite/core/writing'
-import { ask, take } from './ask.ts'
-import { canGiveToApps, giveToApps, type Gave } from './give-out.ts'
+import { ask, take } from '../engine/ask.ts'
+import { canGiveToApps, giveToApps, type Gave } from '../engine/give-out.ts'
 import { theLast } from './last.ts'
-import { begin } from './jobs.ts'
+import { begin } from '../engine/jobs.ts'
 import { remember, type Made } from './making.ts'
-import { jobNow } from './things.ts'
-import { device } from './this-device.ts'
+import { device } from '../engine/device.ts'
 import type { Engine } from '../engine/engine.ts'
 
 /** A little longer than the server gives itself, so its own answer comes first. */
@@ -46,7 +45,7 @@ export async function lookUp(engine: Engine, { sees, selected }: ToAnswer) {
   const id = await begin(engine, LOOK_IT_UP, { sees: sees && toSend(sees), selected })
   const found = new Promise<string | undefined>((resolve) => {
     const look = () => {
-        const job = jobNow(engine, id)
+        const job = engine.things.jobNow(id)
         if (job?.stands === 'going') return
         stop()
         const rows =

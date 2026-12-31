@@ -7,7 +7,7 @@ import { useState } from 'react'
 import type { InTheWay } from '../frame/in-the-way.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
-import { LinkSheet } from '../parts/link-sheet.tsx'
+import { LinkSheet } from '../frame/link-sheet.tsx'
 import { SquareCode } from '../parts/square-code.tsx'
 
 const shownAs = (address: string) => address.replace(/^https?:\/\//, '')

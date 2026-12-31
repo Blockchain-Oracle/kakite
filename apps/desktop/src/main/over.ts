@@ -4,10 +4,10 @@ import { BrowserWindow, screen, type Display } from 'electron'
 import type { Selected, Tells, Told, Top } from '../contract.ts'
 import { keep, kept } from './kept.ts'
 import { housings, keepInBackground } from './mac.ts'
-import { pageAt } from './pages.ts'
+import { isOurs, pageAt } from './pages.ts'
 import { preload } from './preload.ts'
 import { tell } from './tell.ts'
-import { quiet, stayInside } from './window.ts'
+import { itsLook, opensWith, quiet, readsItAgain, stayInside, takeWindow } from './window.ts'
 
 const ROOM = { width: 760, height: 720 }
 /** From its middle to the side of the screen, so all of it stays on there. */
@@ -51,8 +51,29 @@ export function makeOver() {
   made.setHiddenInMissionControl(true)
   made.setIgnoreMouseEvents(true, { forward: true })
   stayInside(made)
+  opensTheWindow(made)
   ready = Promise.all([keepInBackground(made).catch(() => false), made.loadURL(pageAt('over'))]).then(() => {})
   return ready
+}
+
+/** Kakite's window belongs to this page, and reads the engine that lives in here. */
+function opensTheWindow(made: BrowserWindow) {
+  const { webContents: page } = made
+  page.setWindowOpenHandler(({ url }) =>
+    isOurs(url)
+      ? { action: 'allow', outlivesOpener: true, overrideBrowserWindowOptions: itsLook() }
+      : { action: 'deny' },
+  )
+  page.on('did-create-window', takeWindow)
+  opensWith((address) => void ready?.then(() => tellOver('opens', address)))
+  let hasBegun = false
+  page.on('did-finish-load', () => {
+    if (hasBegun) readsItAgain()
+    hasBegun = true
+  })
+  page.on('render-process-gone', (_, { reason }) => {
+    if (reason !== 'clean-exit') page.reload()
+  })
 }
 
 async function topOf({ id, bounds, workArea }: Display, far: number): Promise<Top> {

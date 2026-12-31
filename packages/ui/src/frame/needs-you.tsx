@@ -1,14 +1,15 @@
 // Something needs them, and they may be looking somewhere else: the edge of the page lights up, its name in the tab says how many wait, and a phone buzzes. Never a sound.
 import { waitingForYou } from '../data/home-pile.ts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useFilms } from '../data/films.ts'
-import { useHeard } from '../data/home-sounds.ts'
-import { useKnocks } from '../data/link-talk.ts'
+import { useFilms } from '../use/films.ts'
+import { useHeard } from '../use/home-sounds.ts'
+import { useKnocks } from '../use/link.ts'
 import { isDraft } from '../data/making.ts'
-import { isKind, useThings } from '../data/things.ts'
-import { useWishes } from '../data/wishes.ts'
+import { isKind } from '@kakite/core/kept/kept'
+import { useThings } from '../use/things.ts'
+import { useWishes } from '../use/wishes.ts'
 import { maybe } from './hears.tsx'
-import { useAudience } from '../data/audience.ts'
+import { useAudience } from '../look/audience.ts'
 
 /** Whoever pressed or typed a moment ago is looking at it already. */
 const LOOKS_FOR_MS = 5_000

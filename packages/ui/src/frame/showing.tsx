@@ -6,11 +6,11 @@ import { X } from 'lucide-react'
 import { createContext, use, useEffect, useEffectEvent, useRef, useState, type TouchEvent } from 'react'
 import { fromFile, fromWindow, hasSound, pictureIn, soundIn, type Given } from '../data/picture.ts'
 import { giveSound } from '../data/played.ts'
-import { device } from '../data/this-device.ts'
+import { device } from '../engine/device.ts'
 import { toldOnce } from '../data/told.ts'
 import { asPicture, Drawn } from '../parts/drawn.tsx'
 import { Pad } from '../parts/pad.tsx'
-import { useNote } from './note.tsx'
+import { useNote } from '../use/note.ts'
 import { useWhere } from '../parts/which-window.tsx'
 
 /** Everything about the picture that's there now. A question that was asked before it changed still finds it as it is. */

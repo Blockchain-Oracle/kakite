@@ -21,17 +21,16 @@ import {
   type PointerEvent as Pressed,
   type ReactNode,
 } from 'react'
-import { giveLink } from '../data/links.ts'
-import { bringOwnFilms, isOnFilm, ownFilm } from '../data/own-films.ts'
-import { setStands, shorten, useStands } from '../data/signs.ts'
+import { giveLink } from '../use/links.ts'
+import { useStands } from '../use/signs.ts'
 import { Button } from '../parts/button.tsx'
-import { LinkSheet } from '../parts/link-sheet.tsx'
+import { LinkSheet } from './link-sheet.tsx'
 import { linkName } from '@kakite/core/link/message'
 import { Marked } from '../parts/marked.tsx'
-import { dragThreshold } from './camera-edge.ts'
+import { dragThreshold } from '../use/edge.ts'
 import { useEnter } from './enter.tsx'
-import { useNote } from './note.tsx'
-import type { Signed } from './signing/signed.ts'
+import { useNote } from '../use/note.ts'
+import type { Signed } from '../engine/signed.ts'
 import { LOST_NOT } from './talk-people.tsx'
 import { useEngine } from '../use/provider.tsx'
 import { useMe, useWays, useWhenLeft } from '../use/me.ts'
@@ -115,9 +114,9 @@ export function useSigns() {
   const cut = useRef<{ of: string; seen: number }>(undefined)
   const { signer: who } = useWays()
   useEffect(() => {
-    const soon = setTimeout(() => void bringOwnFilms(who), FETCHES_AFTER_MS)
+    const soon = setTimeout(() => void engine.ownFilms.bring(who), FETCHES_AFTER_MS)
     return () => clearTimeout(soon)
-  }, [who])
+  }, [engine, who])
   // They went somewhere else with the whole page.
   useEffect(
     () => () => {
@@ -171,7 +170,7 @@ export function useSigns() {
           signer: newSigner({
             line: server,
             film: (part, gone) => server.film(what[part]!.signs, signer, gone),
-            own: (part) => ownFilm(what[part]!.signs, signer),
+            own: (part) => engine.ownFilms.of(what[part]!.signs, signer),
             signer,
             parts: what,
             slower,
@@ -185,7 +184,7 @@ export function useSigns() {
     put(waits)
     getPlace(server, signer)
     try {
-      const { words: made, language, tried, lostNot } = await shorten(engine, { words, whole }),
+      const { words: made, language, tried, lostNot } = await engine.signs.shorten({ words, whole }),
         says = [language && `It was in ${languageName(language)}.`, lostNot && LOST_NOT].filter(Boolean).join(' ')
       start(partsOf(made), {
         is: waits.is,
@@ -212,7 +211,7 @@ export function useSigns() {
     if (
       answers === 'words' ||
       !isFree ||
-      !isOnFilm(words, signer) ||
+      !engine.ownFilms.hasAll(words, signer) ||
       Date.now() - (lately.get(words) ?? 0) < SAID_LATELY_MS
     )
       return false
@@ -229,7 +228,7 @@ export function useSigns() {
       is: 'all',
       signer: newSigner({
         film: () => Promise.reject(new Fault('cant-show-signer')),
-        own: (part) => ownFilm(parts[part]!.signs, signer),
+        own: (part) => engine.ownFilms.of(parts[part]!.signs, signer),
         signer,
         parts,
         slower,
@@ -785,6 +784,7 @@ export function Stand({
     | undefined
   close: () => void
 }) {
+  const engine = useEngine()
   const kept = useStands(),
     place = isInCall ? { ...kept, right: undefined, bottom: undefined, ...(kept.inCall ?? beside) } : kept,
     it = useRef<HTMLElement>(null),
@@ -845,7 +845,7 @@ export function Stand({
     })
   }
   const up = () => {
-    if (from.current?.isMoving && moved) setStands(isInCall ? { inCall: moved } : moved)
+    if (from.current?.isMoving && moved) engine.signs.put(isInCall ? { inCall: moved } : moved)
     from.current = undefined
     setMoved(undefined)
   }

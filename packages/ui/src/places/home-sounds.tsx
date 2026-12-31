@@ -17,14 +17,12 @@ import {
   setTalk,
   takesTheEar,
   turnName,
-  useHomeNow,
-  useHomeSounds,
-  useNameless,
   type HomeSound,
 } from '../data/home-sounds.ts'
-import { device } from '../data/this-device.ts'
+import { useHomeNow, useHomeSounds, useNameless } from '../use/home-sounds.ts'
+import { device } from '../engine/device.ts'
 import { WhyNot } from '../frame/hears.tsx'
-import { useNote } from '../frame/note.tsx'
+import { useNote } from '../use/note.ts'
 import { Button } from '../parts/button.tsx'
 import { Field } from '../parts/field.tsx'
 import { SwitchSetting } from '../parts/switch.tsx'

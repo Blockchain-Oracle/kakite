@@ -1,21 +1,15 @@
-// What Kakite says about what it remembers. Plain for now: how it looks comes from the design (`how-it-thinks.md`, "You see it"). What it says and does comes from `data/memory.ts`.
+// What Kakite says about what it remembers. Plain for now: how it looks comes from the design (`how-it-thinks.md`, "You see it"). What it says and does comes from `use/memory.ts`.
 import { asFault } from '@kakite/core/faults'
 import { asForgotten, isPerson, linesTogether } from '@kakite/core/memory'
 import type { Change } from '@kakite/core/things'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { bringBack } from '../data/making.ts'
-import {
-  asBefore,
-  forgetThisComputer,
-  I_FORGOT,
-  I_REMEMBER,
-  newlyLearned,
-  saidUntil,
-  type ToldBack,
-} from '../data/memory.ts'
-import { asChange, useSave, useThings } from '../data/things.ts'
+import { asBefore, forgetThisComputer, newlyLearned, saidUntil } from '../use/memory.ts'
+import { I_FORGOT, I_REMEMBER, type ToldBack } from '../engine/told-here.ts'
+import { asChange } from '@kakite/core/kept/kept'
+import { useSave, useThings } from '../use/things.ts'
 import { Reply } from '../parts/reply.tsx'
-import { useNote } from './note.tsx'
+import { useNote } from '../use/note.ts'
 import { Own } from './signer.tsx'
 
 /** "Remember that…", "Forget that", "How did you know that?" `words`: what they signed, and `gone` the note it isn't. */

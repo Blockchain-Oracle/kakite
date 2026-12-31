@@ -2,9 +2,10 @@
 // When they've finished it goes, and it comes back with the next thing they say.
 import { addressOf } from '@kakite/core/places'
 import type { Talk } from '@kakite/core/talk/talk'
-import { lesson } from '../data/phrases.ts'
-import { useHands } from '../data/talk-hands.ts'
-import { isBegun, useIsOver, useNow, useTalk, useTalks } from '../data/talk.ts'
+import { lesson } from '../use/phrases.ts'
+import { useHands } from '../use/hands.ts'
+import { isBegun } from '../engine/room.ts'
+import { useIsOver, useNow, useTalk, useTalks } from '../use/room.ts'
 import { useSigner } from '../frame/in-the-way.tsx'
 import { useWhere } from '../parts/which-window.tsx'
 import { useStays } from '../parts/stays.ts'

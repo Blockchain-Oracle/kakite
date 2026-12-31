@@ -13,7 +13,7 @@ import {
 } from '@kakite/core/languages'
 import { Check, Plus, X } from 'lucide-react'
 import { useState } from 'react'
-import { useNote } from '../frame/note.tsx'
+import { useNote } from '../use/note.ts'
 import { Button } from '../parts/button.tsx'
 import { Setting } from '../parts/switch.tsx'
 import { Window } from '../parts/window.tsx'

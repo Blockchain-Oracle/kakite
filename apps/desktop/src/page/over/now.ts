@@ -1,5 +1,5 @@
 // Everything Kakite can be doing over the screen. One thing at a time.
-import type { Made } from '@kakite/ui/making'
+import type { Made } from '@kakite/ui/data/making'
 import type { ReactNode } from 'react'
 import type { Asks, Selected } from '../../contract.ts'
 

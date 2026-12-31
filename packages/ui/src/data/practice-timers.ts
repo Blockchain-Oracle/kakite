@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { newTimer } from '@kakite/core/timers'
 import type { Body } from '@kakite/core/things'
-import type { Of } from './things.ts'
+import type { Of } from '@kakite/core/kept/kept'
 import { whenLeft } from '../engine/leaving.ts'
 
 const practiceId = 'practice-'

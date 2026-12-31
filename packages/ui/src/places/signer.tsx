@@ -3,8 +3,9 @@ import { asFault } from '@kakite/core/faults'
 import type { AnswersIn, Signer, SomeWays } from '@kakite/core/ways'
 import { Hand } from 'lucide-react'
 import { use, useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
-import { setStands, useStands, type Side, type Size } from '../data/signs.ts'
-import { useNote } from '../frame/note.tsx'
+import type { Side, Size } from '../engine/signs.ts'
+import { useStands } from '../use/signs.ts'
+import { useNote } from '../use/note.ts'
 import { SignsContext } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
 import { Choice } from '../parts/pick.tsx'
@@ -84,7 +85,7 @@ export function SignerPart() {
         />
       </Setting>
       <Setting name="How big">
-        <Choice name="How big" of={SIZES} now={stands.size} change={(size) => setStands({ size })} />
+        <Choice name="How big" of={SIZES} now={stands.size} change={(size) => engine.signs.put({ size })} />
       </Setting>
       <div className="wide-only">
         <Setting name="Where they stand" why="You can drag them anywhere">
@@ -93,7 +94,7 @@ export function SignerPart() {
             of={isPut ? [...SIDES, PUT] : SIDES}
             now={isPut ? 'put' : (stands.side ?? 'right')}
             change={(to) => {
-              if (to !== 'put') setStands(to)
+              if (to !== 'put') engine.signs.put(to)
             }}
           />
         </Setting>

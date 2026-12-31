@@ -20,18 +20,17 @@ import { agrees } from '@kakite/core/signing/agree'
 import { newNote } from '@kakite/core/things'
 import { STILL_THE_LAST_MS } from '@kakite/core/writing'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { queueReview, resumeReviews } from '../data/letter-reviews.ts'
-import { begin, toJobs } from '../data/jobs.ts'
+import { begin, toJobs } from '../engine/jobs.ts'
 import { asDeleted, isKnownHere, type Making } from '../data/making.ts'
-import { toldHere, type InFront as MemoryInFront } from '../data/memory.ts'
-import { jobNow, openNow, partsOf, useSave, useThings } from '../data/things.ts'
+import { toldHere, type InFront as MemoryInFront } from '../engine/told-here.ts'
+import { useSave, useThings } from '../use/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { JobIn, jobLine, toSign } from './job.tsx'
 import { shortly } from './short-name.ts'
-import { useNote } from './note.tsx'
+import { useNote } from '../use/note.ts'
 import type { InFront, Keep } from './shape-context.ts'
 import { Own } from './signer.tsx'
-import type { Signed } from './signing/signed.ts'
+import type { Signed } from '../engine/signed.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useWhenLeft } from '../use/me.ts'
 
@@ -209,7 +208,7 @@ export function useFront({
       [setTheJob],
     )
   const jobInFront = () => {
-    const job = jobNow(engine, front.current?.job ?? lastJob.current)
+    const job = engine.things.jobNow(front.current?.job ?? lastJob.current)
     return job && (isOpen(job) || front.current?.talks || Date.now() - Date.parse(job.stoodAt) < STILL_THE_LAST_MS)
       ? job
       : undefined
@@ -270,7 +269,7 @@ export function useFront({
   /** "Stop" and "undo" are done at once, and while it asks something, whatever they say is the answer. On the page of a talk all of it is for that, but for what needs no thinking. The rest is for the writer to find out. */
   const toJob = (words: string, signed: Signed | undefined, show: Show) => {
     const said = saidToJob(words),
-      open = said === 'stop' ? openNow(engine) : [],
+      open = said === 'stop' ? engine.things.openJobs() : [],
       job = jobInFront() ?? (open.length === 1 ? open[0] : undefined),
       talks = Boolean(front.current?.talks) && !isKnownHere(things, words),
       what = said === 'undo' && talks && job && !canUndo(job) ? undefined : said
@@ -344,7 +343,7 @@ export function useFront({
           press,
           yes: () => answer(press, true),
           no: () => answer('No', true),
-          isStill: () => isAsking(jobNow(engine, job.id), question.says),
+          isStill: () => isAsking(engine.things.jobNow(job.id), question.says),
           again: (its) =>
             saysYes(its, press) ? 'yes' : saysYes(its) ? undefined : /^no\b/i.test(its.trim()) ? 'no' : undefined,
         },
@@ -386,12 +385,12 @@ export function useFront({
     }
   }, [])
   const reread = useEffectEvent(() => {
-    void resumeReviews(engine, reviewRecords ?? {})
+    void engine.reviews.goOn(reviewRecords ?? {})
     const finished = new Set<string>()
     for (const card of cards) {
       const { id, group, always, stands } = card
       if (!group) continue
-      const parts = partsOf(engine, group)
+      const parts = engine.things.partsOf(group)
       const originals = parts.flatMap((part) => films.current.get(part) ?? [])
       if (
         originals.length &&
@@ -406,9 +405,9 @@ export function useFront({
         const clips = Promise.all(
           originals.map(async ({ signed }) => ({ words: signed.words, clips: await signed.clips() })),
         )
-        void queueReview(engine, card, clips).catch(() => {})
+        void engine.reviews.queue(card, clips).catch(() => {})
       }
-      const job = jobNow(engine, group)
+      const job = engine.things.jobNow(group)
       if (
         originals.length &&
         job &&
@@ -445,7 +444,7 @@ export function useFront({
       if (front.current?.automatic?.(id, always ? check : undefined)) looked.current.add(id)
     }
     for (const id of films.current.keys()) {
-      const job = jobNow(engine, id)
+      const job = engine.things.jobNow(id)
       if (job && !isOpen(job) && !job.steps.some((step) => step.card)) finished.add(id)
     }
     for (const id of finished) films.current.delete(id)

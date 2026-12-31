@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { GET_IT } from '@kakite/core/mac-app'
-import { device } from '../data/this-device.ts'
+import { device } from '../engine/device.ts'
 import { PageHead } from '../frame/page-head.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { Account } from './account.tsx'

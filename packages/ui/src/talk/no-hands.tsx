@@ -3,13 +3,13 @@ import type { FaultCode } from '@kakite/core/faults'
 import type { Talk } from '@kakite/core/talk/talk'
 import { VideoOff } from 'lucide-react'
 import { useState } from 'react'
-import { useAllowed } from '../data/camera-allowed.ts'
+import { useAllowed } from '../use/allowed.ts'
 import { askForYes } from '../data/camera-yes.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
-import { turnHands, useHands, useHandsNow } from '../data/talk-hands.ts'
-import { device } from '../data/this-device.ts'
+import { useHands, useHandsNow } from '../use/hands.ts'
+import { device } from '../engine/device.ts'
 import { whenAgain } from '../parts/when.ts'
 import { useEngine } from '../use/provider.tsx'
 
@@ -31,7 +31,7 @@ export function useNoHands(talk: Talk, type: () => void): NoHandsNow | undefined
     [hasTried, setHasTried] = useState(false)
   const fault = turn?.phase === 'failed' ? turn.fault : undefined,
     begin = () => its?.hands?.begin(),
-    on = () => turnHands(engine, true)
+    on = () => engine.hands.turn(true)
   useAllowed(fault?.code === 'camera-off', begin)
   if (its?.talk !== talk) return undefined
   if (isUsedUp(left))

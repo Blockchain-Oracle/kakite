@@ -8,17 +8,14 @@ import type { Named } from '@kakite/core/hearing/sounds'
 import { ENGLISH } from '@kakite/core/languages'
 import type { Talk } from '@kakite/core/talk/talk'
 import { NO_VOICE } from '@kakite/core/talk/voice'
-import { isEarInUse } from '@kakite/ui/home-sounds'
-import { audienceNow, whenAudienceChanges } from '@kakite/ui/audience'
-import { makeTalk } from '@kakite/ui/talks'
-import { namesNow } from '@kakite/ui/things'
-import { present } from '@kakite/ui/offer-history'
+import { isEarInUse } from '@kakite/ui/data/home-sounds'
+import { audienceNow, whenAudienceChanges } from '@kakite/ui/look/audience'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Playing, PlayingApp } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { useTalkNow, useWaits } from './use-call.ts'
-import { useEngine } from '@kakite/ui/provider'
-import { useWhenLeft } from '@kakite/ui/me'
+import { useEngine } from '@kakite/ui/use/provider'
+import { useWhenLeft } from '@kakite/ui/use/me'
 
 /** The model that tells talk from a song couldn't be opened. */
 const AGAIN_AFTER_MS = 30_000
@@ -95,9 +92,9 @@ export function usePlays({
       write: (language, back) => void mac.ask('writePlay', language, app.id, back),
       stop: () => void mac.ask('stopPlay'),
     })
-    const talk = makeTalk(engine, {
+    const talk = engine.room.make({
       language: speak.current.get(app.id) ?? engine.me.ways().languages[0] ?? ENGLISH,
-      ear: macEar(ear.mac, () => namesNow(engine)),
+      ear: macEar(ear.mac, () => engine.things.namesNow()),
       call: { opens: micOf(ear.mac.hear), voice: NO_VOICE, isGreeted: true },
     })
     const isRead = Boolean(plays.current?.ways.readsOnly)
@@ -256,7 +253,7 @@ export function usePlays({
   })
   const offers = useEffectEvent((app: PlayingApp) => {
     if (
-      present([{ kind: 'speech' }], {
+      engine.offers.present([{ kind: 'speech' }], {
         // If their hands are up or something else hangs there, it waits for its turn.
         busy: isInCall || Boolean(latest.current || wants.current),
         quiet: audienceNow().quiet,

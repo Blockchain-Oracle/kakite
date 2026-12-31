@@ -1,29 +1,27 @@
-import { Download, Laptop, Smartphone, Trash2 } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { deviceName } from '@kakite/core/device/name'
 import { asFault } from '@kakite/core/faults'
-import { ask } from '../data/ask.ts'
+import { useQuery } from '@tanstack/react-query'
+import { Download, Laptop, Smartphone, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ask } from '../engine/ask.ts'
+import { DEVICES } from '../engine/questions.ts'
 import { useEnter } from '../frame/enter.tsx'
-import { useNote } from '../frame/note.tsx'
 import { Own } from '../frame/signer.tsx'
-import { useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
-import { Field } from '../parts/field.tsx'
-import { deviceName } from '../parts/device-name.ts'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { Face } from '../parts/face.tsx'
-import { Window } from '../parts/window.tsx'
+import { Field } from '../parts/field.tsx'
 import { agoOf } from '../parts/when.ts'
-import { AnotherAccount } from './another-account.tsx'
-import { useEngine } from '../use/provider.tsx'
+import { useWhere } from '../parts/which-window.tsx'
+import { Window } from '../parts/window.tsx'
 import { useMe } from '../use/me.ts'
+import { useNote } from '../use/note.ts'
+import { useEngine } from '../use/provider.tsx'
+import { AnotherAccount } from './another-account.tsx'
 
-const DEVICES = ['devices']
 const COPY = '/api/me/copy'
 const TYPE_THIS = 'delete'
 const GOES = ['Everything you kept', 'My keys to your apps', 'Your account, on every device']
-
-type Device = { id: string; what: string; lastSeen: string; here: boolean }
 
 export function Account() {
   const { data: me, isPending } = useMe()
@@ -69,10 +67,7 @@ export function Account() {
 function Devices({ person }: { person: string }) {
   const engine = useEngine()
   const note = useNote()
-  const { data: devices = [], error } = useQuery({
-    queryKey: [...DEVICES, person],
-    queryFn: () => ask<Device[]>('/api/me/devices'),
-  })
+  const { data: devices = [], error } = useQuery(engine.questions.devices(person))
   const out = async (device?: string) => {
     try {
       await ask('/api/me/devices', { method: 'DELETE', as: person, body: { ...(device && { device }) } })

@@ -1,4 +1,4 @@
-import { FIRST_APPS, isOwn, type App, type MayDo } from '@kakite/core/apps'
+import { FIRST_APPS, isOwn, usable, type App, type MayDo } from '@kakite/core/apps'
 
 // A logo belongs to one explicit app reference. The plain question goes to
 // the same handler as signing. Neither route interprets markup in a message.
@@ -29,8 +29,6 @@ const hints = new Map(questions)
 hints.set('gmail', ['Look in ', word('gmail', '.'), ' What’s new today?'])
 hints.set(calendarAndSlack, ['What’s new in ', word('googlecalendar'), ' and ', word('slack', '?')])
 
-// Renewal notices arrive two weeks before a connection actually expires.
-export const usable = (app: App) => app.stands === 'works' && (!app.ends || Date.parse(app.ends) > Date.now())
 export const questionFor = (slug: string) => examples.get(slug)
 export const onPaper = (slug: string, text: string) => (slug === 'todoist' ? 'What do I still have to do today?' : text)
 

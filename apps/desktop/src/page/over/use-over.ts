@@ -15,27 +15,38 @@ import { refusesMemory, NO_SECRETS } from '@kakite/core/memory'
 import { bareName, newNote, nextOf, type Body } from '@kakite/core/things'
 import { inList, type Mark, type Unseen } from '@kakite/core/seeing'
 import type { ToWrite, Written } from '@kakite/core/writing'
-import { answersTo, asLetter, lookUp, othersOf } from '@kakite/ui/answering'
-import { begin } from '@kakite/ui/jobs'
-import { askAtNotch } from '@kakite/ui/camera-yes'
-import { audienceNow, useAudience } from '@kakite/ui/audience'
+import { answersTo, asLetter, lookUp, othersOf } from '@kakite/ui/data/answering'
+import { begin } from '@kakite/ui/engine/jobs'
+import { askAtNotch } from '@kakite/ui/data/camera-yes'
+import { audienceNow, useAudience } from '@kakite/ui/look/audience'
 import { namesOf, ToPick } from '@kakite/ui/frame/answers'
 import { InDanger } from '@kakite/ui/frame/danger'
 import { saysOpen } from '@kakite/ui/frame/gaps'
 import { KeptPhrase, Started } from '@kakite/ui/frame/written-result'
 import { nameOf, shortly } from '@kakite/ui/short-name'
 import { Told, useTellsLine } from '@kakite/ui/frame/remembered'
-import { theLast } from '@kakite/ui/last'
+import { theLast } from '@kakite/ui/data/last'
 import { useFront } from '@kakite/ui/frame/front'
 import { ALL_IT_SAYS, CHANGED, useMeant, useSigns, useWaitsForHands, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
 import type { InFront } from '@kakite/ui/shape'
-import type { Signed } from '@kakite/ui/signed'
+import type { Signed } from '@kakite/ui/engine/signed'
 import { INSERTION_ACTIONS_MS, useInsertions } from './insertions.tsx'
-import { asWent, bringBack, goBack, hasFirst, isDraft, make, makeAgain, withWords, type Made } from '@kakite/ui/making'
+import {
+  asWent,
+  bringBack,
+  goBack,
+  hasFirst,
+  isDraft,
+  make,
+  makeAgain,
+  withWords,
+  type Made,
+} from '@kakite/ui/data/making'
 import { asPicture } from '@kakite/ui/parts/drawn'
 import { Reply } from '@kakite/ui/parts/reply'
-import { asChange, useKind, useSave } from '@kakite/ui/things'
-import { toldOnce, untold } from '@kakite/ui/told'
+import { asChange } from '@kakite/core/kept/kept'
+import { useKind, useSave } from '@kakite/ui/use/things'
+import { toldOnce, untold } from '@kakite/ui/data/told'
 import { createElement, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { Cursor, Goes, LooksHow, Selected, Tells, Top, Where } from '../../contract.ts'
 import { mac } from '../bridge.ts'
@@ -43,8 +54,8 @@ import { ToFill } from './to-fill.tsx'
 import type { Act, Answer, Line, Now, Says } from './now.ts'
 import { roomFor } from './room.ts'
 import { whichHand } from './which-hand.ts'
-import { useEngine } from '@kakite/ui/provider'
-import { useWhenLeft } from '@kakite/ui/me'
+import { useEngine } from '@kakite/ui/use/provider'
+import { useWhenLeft } from '@kakite/ui/use/me'
 
 /** Asked so often, and then only You, "What I see", still knows about it. */
 const ASKED_TIMES = [1, 2, 3],

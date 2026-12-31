@@ -1,12 +1,13 @@
 import { cameraAllowed, canFilm, inLocalPractice, PHONE_CAMERA } from '@kakite/core/signing/camera'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
-import { useSuggestions } from '../data/local.ts'
-import { useCameraNow } from '../data/phone.ts'
+import { useSuggestions } from '../use/offers.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useCameraNow } from '../use/phone-camera.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
-import { device } from '../data/this-device.ts'
-import { showTypingOffer, TYPING, usedTypingOffer } from '../data/typing-offer.ts'
+import { device } from '../engine/device.ts'
+import { TYPING } from '../data/typing-offer.ts'
 import { useDesk, useDeskDraft } from '../frame/desk.tsx'
 import { useShape } from '../frame/shape-context.ts'
 
@@ -25,6 +26,7 @@ async function available(phone: boolean) {
 }
 
 export function useContinueSigning(ready: boolean) {
+  const { offers } = useEngine()
   const { value, typing, guardEdit, change } = useDeskDraft()
   const { hold, start, active, onPaper } = useDesk()
   const { sign } = useShape()
@@ -86,7 +88,7 @@ export function useContinueSigning(ready: boolean) {
     const at = round.current
     const here = () => round.current === at && !document.hidden && field === document.activeElement
     timer.current = setTimeout(async () => {
-      if (!here() || !(await available(phone)) || !here() || !showTypingOffer()) return
+      if (!here() || !(await available(phone)) || !here() || !offers.present([{ kind: 'typing' }])) return
       draft.mark()
       show(true)
       timer.current = setTimeout(stop, TYPING.hintMs)
@@ -113,7 +115,7 @@ export function useContinueSigning(ready: boolean) {
       typeInstead: focus,
       got(words) {
         if (!field.isConnected || !unchanged() || !words.trim()) return
-        if (offered) usedTypingOffer()
+        if (offered) offers.note({ kind: 'typing' }, 'used')
         change(value + (/\s$/u.test(value) ? '' : ' ') + words.trim())
         requestAnimationFrame(() => {
           if (field.isConnected) focus()

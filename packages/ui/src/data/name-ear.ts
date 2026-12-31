@@ -6,7 +6,7 @@ import { whyNot } from '@kakite/core/hearing/mac'
 import { withNames, wordsOfNames } from '@kakite/core/hearing/names'
 import { HEARS } from '@kakite/core/hearing/numbers'
 import { bareName } from '@kakite/core/things'
-import { device } from './this-device.ts'
+import { device } from '../engine/device.ts'
 
 const MOST_WORDS = 14
 /** "Kemi, Mum, Mrs Ade": each of them, as it's compared. */

@@ -1,8 +1,8 @@
 // Nobody signs before they've said yes to the camera, and that's asked in one place: the first visit. Whoever came in without it, because they
 // typed or signed in somewhere new, sees that same page once, over the window. Nothing at the notch and nothing in the app ever asks again.
-import { readLocal, writeLocal } from './local.ts'
-import { shared } from './shared.ts'
-import { device } from './this-device.ts'
+import { readLocal, writeLocal } from '../engine/local.ts'
+import { newStore } from '@kakite/core/store'
+import { device } from '../engine/device.ts'
 import type { Engine } from '../engine/engine.ts'
 
 type Asked = {
@@ -10,7 +10,7 @@ type Asked = {
   type: () => void
   /** After the yes, when nothing here waits for it by itself. */ yes?: () => void
 }
-export const yesAsked = shared<Asked | undefined>(undefined)
+export const yesAsked = newStore<Asked | undefined>(undefined)
 
 export function askForYes(asked: Asked) {
   const { askInWindow } = device()

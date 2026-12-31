@@ -4,14 +4,13 @@ import { SAY } from '@kakite/core/talk/steer'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
 import { Ellipsis, Keyboard } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { lesson } from '../data/phrases.ts'
-import { stopsListening } from '../data/talk.ts'
-import { asksForNames, thatsEverybody } from '../data/who-sits.ts'
+import { lesson } from '../use/phrases.ts'
 import { useWhere } from '../parts/which-window.tsx'
 import { addressOf } from '@kakite/core/places'
 import { Menu } from '../parts/menu.tsx'
 import { NoHands, type NoHandsNow } from './no-hands.tsx'
 import { TYPES_HERE } from './type-to-them.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 type Does = {
   /** Open or close where you type. */ type: () => void
@@ -41,12 +40,13 @@ export function Foot({
   /** Why they can't be seen signing. */ noHands: NoHandsNow | undefined
   does: Does
 }) {
+  const engine = useEngine()
   if (isNaming)
     return (
       <footer className="talk-below">
         <TypeButton isTyping={isTyping} type={does.type} says="Type a name" takes="Add it" />
         <span>
-          <button type="button" className="main" onClick={() => thatsEverybody(talk)}>
+          <button type="button" className="main" onClick={() => engine.table.thatsEverybody(talk)}>
             That’s everybody
           </button>
         </span>
@@ -139,6 +139,7 @@ function More({
   isOpening: boolean
   does: Does
 }) {
+  const engine = useEngine()
   const { go } = useWhere()
   return (
     <Menu
@@ -166,12 +167,12 @@ function More({
         { says: 'They’d rather type', does: does.theyType },
         does.turnsRound && { says: 'Lay it between us', does: does.turnsRound },
         !isOpening && people.length < 2
-          ? { says: 'More people are here now', does: () => asksForNames(talk) }
+          ? { says: 'More people are here now', does: () => engine.table.asksForNames(talk) }
           : undefined,
         isOpening
           ? { says: 'Play a video, and I sign it', does: () => go(addressOf('in-person', 'plays')) }
           : undefined,
-        phase === 'rests' ? undefined : { says: 'Stop listening', does: () => stopsListening(talk) },
+        phase === 'rests' ? undefined : { says: 'Stop listening', does: () => engine.room.stopsListening(talk) },
       ]}
     />
   )

@@ -3,8 +3,8 @@ import { languageName } from '@kakite/core/languages'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
 import { canSay } from '@kakite/core/talk/voice'
 import { useState } from 'react'
-import { big } from '../data/phrases.ts'
-import { listensAgain, useLikely, useTalk } from '../data/talk.ts'
+import { big } from '../use/phrases.ts'
+import { useLikely, useTalk } from '../use/room.ts'
 import { canSign, inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { useEngine } from '../use/provider.tsx'
 
@@ -30,7 +30,7 @@ export function useTrouble(talk: Talk, now: TalkNow, { type, pick }: Can): Troub
     if (phase === 'rests' || phase === 'over')
       return {
         says: isStopped ? 'I’ve stopped listening.' : 'Nobody has talked for 5 minutes, so I stopped listening.',
-        acts: [['Listen again', () => listensAgain(engine, talk)]],
+        acts: [['Listen again', () => engine.room.listensAgain(talk)]],
         isDeaf: true,
       }
     if (deaf?.code === 'mic-off')

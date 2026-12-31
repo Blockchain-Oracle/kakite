@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { offerThings, readLocal, writeLocal } from '../data/local.ts'
-import { device } from '../data/this-device.ts'
+import { readLocal, writeLocal } from '../engine/local.ts'
+import { device } from '../engine/device.ts'
+import type { Engine } from '../engine/engine.ts'
 import type { Representative } from './prompts.ts'
 import { useEngine } from '../use/provider.tsx'
 
@@ -43,9 +44,9 @@ export const voiceForMe = () => {
 }
 export const rememberVoice = (name: Representative | undefined) => writeLocal(speaksForMe, name ?? '')
 
-export async function allowSuggestions(yes: boolean) {
+export async function allowSuggestions(engine: Engine, yes: boolean) {
   if (device().sees) await device().sees?.set({ offers: yes })
-  offerThings(yes)
+  engine.offers.turn(yes)
 }
 
 export const hasFinished = () => readLocal(firstVisit) === 'done'

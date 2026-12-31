@@ -2,12 +2,12 @@
 // Kakite, the same everywhere. The web, the Mac and the phone each say where you are and how to move.
 import type { Place } from '@kakite/core/places'
 import { useEffect, type ComponentType } from 'react'
-import { useDoesHere } from './data/jobs.ts'
-import { useFindsLost } from './data/kept-talks.ts'
-import { useKeepUpToDate } from './data/live.ts'
-import { useKeepPhone } from './data/phone.ts'
-import { lesson } from './data/phrases.ts'
-import { stopPlayed, usePlayed } from './data/played.ts'
+import { KeepsGoing } from './use/keeps-going.ts'
+import type { Engine } from './engine/engine.ts'
+import { useKeepPhone } from './use/phone-camera.ts'
+import { lesson } from './use/phrases.ts'
+import { stopPlayed } from './data/played.ts'
+import { usePlayed } from './use/played.ts'
 import { FirstVisit } from './first/first-visit.tsx'
 import { AtTheDoor } from './frame/at-the-door.tsx'
 import { BigWords } from './frame/big.tsx'
@@ -27,7 +27,7 @@ import { useWhere, WindowProvider } from './parts/which-window.tsx'
 import { Apps } from './places/apps.tsx'
 import { Home } from './places/home.tsx'
 import { WordsWait } from './places/kept-talk.tsx'
-import { Library } from './places/library.tsx'
+import { Library } from './places/library/library.tsx'
 import { LinkTalk } from './places/link-talk.tsx'
 import { You } from './places/you.tsx'
 import { Talk } from './talk/page.tsx'
@@ -42,9 +42,12 @@ const PLACES: Record<Place, { Page: ComponentType; title: string }> = {
   you: { Page: You, title: 'You' },
 }
 
-export function Kakite({ path, go }: { path: string; go: (path: string, replace?: boolean) => void }) {
+type Where = { path: string; go: (path: string, replace?: boolean) => void }
+/** `engine`: another page holds it already, and this one only shows it. */
+export function Kakite({ path, go, engine }: Where & { engine?: Engine }) {
   return (
-    <EngineProvider>
+    <EngineProvider {...(engine && { engine })}>
+      {!engine && <KeepsGoing />}
       <WindowProvider path={path} go={go}>
         <NoteAround>
           <EnterAround>
@@ -70,12 +73,9 @@ function Here() {
     isPlays = place === 'in-person' && what === 'plays',
     isInFront = place === 'in-person' && what !== 'phrases' && !isPlays
   const { Page, title } = PLACES[place]
-  useKeepUpToDate()
-  useDoesHere()
   useSaysWhoThatWas(useTellsLine())
   useKeepPhone()
   useConnectedBack()
-  useFindsLost()
   // Somebody was being shown a sign. In another place nobody is in front of you any more, and over a link their hands would speak.
   useEffect(() => {
     if (!isInFront) lesson.set(undefined)

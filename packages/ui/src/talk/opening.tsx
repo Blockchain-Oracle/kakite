@@ -2,12 +2,12 @@
 import { helloOf } from '@kakite/core/talk/steer'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
 import { useRef, useState } from 'react'
-import { asksForNames } from '../data/who-sits.ts'
 import { Button } from '../parts/button.tsx'
 import { RoomLine } from '../parts/moving-line.tsx'
 import type { Trouble } from './trouble.ts'
 import { Note } from './note.tsx'
 import { useWays } from '../use/me.ts'
+import { useEngine } from '../use/provider.tsx'
 
 export const Listening = ({ talk, trouble }: { talk: Talk; trouble: Trouble | undefined }) => (
   <div className="opening">
@@ -32,6 +32,7 @@ export function Hello({
   now: TalkNow
   /** They can be seen signing. Otherwise the voice doesn't say that they sign. */ signs: boolean
 }) {
+  const engine = useEngine()
   const { keeps } = useWays(),
     words = useRef<HTMLQuoteElement>(null),
     // Once they've written their own, it stays theirs.
@@ -62,7 +63,7 @@ export function Hello({
         <Button onClick={says} disabled={now.deaf?.code === 'no-internet'}>
           Say hello
         </Button>
-        <Button look="plain" onClick={() => asksForNames(talk, signs)}>
+        <Button look="plain" onClick={() => engine.table.asksForNames(talk, signs)}>
           We’re several people
         </Button>
       </div>

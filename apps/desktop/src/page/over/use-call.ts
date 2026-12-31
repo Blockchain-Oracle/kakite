@@ -1,20 +1,18 @@
 // A call in another app, with Kakite beside it. What they say there is signed, and what you sign is said there.
 // It begins and ends with the call. Its words are only kept when they say so, and nothing of Kakite's own talk with you gets in.
-import { present } from '@kakite/ui/offer-history'
 import type { CallWays } from '@kakite/core/device'
 import { macEar, micOf, type MacHears } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { newVoiceInto, type Plays } from '@kakite/core/talk/voice'
-import { newKeeper, type Keeper } from '@kakite/ui/kept-talks'
-import { chosenVoice, makeTalk, withNames } from '@kakite/ui/talks'
-import { namesNow } from '@kakite/ui/things'
+import { withNames } from '@kakite/ui/engine/room'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import type { Call, Tells, Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { useEngine } from '@kakite/ui/provider'
-import { useWhenLeft } from '@kakite/ui/me'
+import type { Engine } from '@kakite/ui/engine/engine'
+import { useEngine } from '@kakite/ui/use/provider'
+import { useWhenLeft } from '@kakite/ui/use/me'
 
 /** After they switched to Kakite's microphone, the call needs a moment to take it. */
 const TAKES_IT_MS = 4_000
@@ -151,7 +149,7 @@ export function useCall({
   /** They know who's talking. It isn't said again after a pause, only in the next call. */
   const isGreeted = useRef(false),
     /** What was said in this call so far, also while nobody signs it. */ said = useRef<{
-      keeper: Keeper
+      keeper: ReturnType<Engine['talks']['newKeeper']>
       lines: readonly Line[]
       numbered: number
     }>(undefined),
@@ -166,19 +164,19 @@ export function useCall({
       isHeard: () => canTalk(latest.current),
     }
     const { lines, numbered } = said.current ?? {}
-    const talk = makeTalk(engine, {
+    const talk = engine.room.make({
       ...(lines && { lines, numbered }),
       language: engine.me.ways().languages[0] ?? ENGLISH,
-      ear: macEar(EARS, () => [...told.current, ...namesNow(engine)]),
+      ear: macEar(EARS, () => [...told.current, ...engine.things.namesNow()]),
       call: {
         opens: micOf(EARS.hear),
-        voice: newVoiceInto({ sound: chosenVoice(engine), plays }),
+        voice: newVoiceInto({ sound: engine.room.chosenVoice(), plays }),
         isGreeted: isGreeted.current,
       },
     })
     const before = said.current?.keeper.leaves()
     said.current = {
-      keeper: newKeeper(engine, talk, { where: 'call', app: it.call.name, before }),
+      keeper: engine.talks.newKeeper(talk, { where: 'call', app: it.call.name, before }),
       lines: [],
       numbered: numbered ?? 0,
     }
@@ -221,7 +219,7 @@ export function useCall({
 
   const starts = (call: Call, ways: CallWays) => {
     // If their hands are up or something else hangs there, it waits for its turn.
-    const offer = ways.signs !== false && present([{ kind: 'call' }])
+    const offer = ways.signs !== false && engine.offers.present([{ kind: 'call' }])
     put({ call, ways, speaks: false, ...(offer && { asks: 'signs' }) })
   }
   /** Back after a moment without a microphone: `same` when that has to be asked. While nobody speaks for them there's nothing to get wrong. */

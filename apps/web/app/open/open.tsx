@@ -2,18 +2,19 @@
 // The app sent them here to sign in, because Google and Apple only do that in a real browser. One press takes them back, signed in.
 import { asFault } from '@kakite/core/faults'
 import { COMES_BACK, LOCK, PASS } from '@kakite/core/hand-over'
-import { ask } from '@kakite/ui/ask'
-import { EngineProvider } from '@kakite/ui/provider'
+import { ask } from '@kakite/ui/engine/ask'
+import { EngineProvider } from '@kakite/ui/use/provider'
 import { EnterAround, useEnter } from '@kakite/ui/frame/enter'
-import { NoteAround, useNote } from '@kakite/ui/frame/note'
+import { useNote } from '@kakite/ui/use/note'
+import { NoteAround } from '@kakite/ui/frame/note'
 import { Button } from '@kakite/ui/parts/button'
 import { Loading } from '@kakite/ui/parts/empty'
 import { Face } from '@kakite/ui/parts/face'
 import Link from 'next/link'
 import { useState } from 'react'
 import { Out, Signer } from '../out.tsx'
-import { useEngine } from '@kakite/ui/provider'
-import { useMe } from '@kakite/ui/me'
+import { useEngine } from '@kakite/ui/use/provider'
+import { useMe } from '@kakite/ui/use/me'
 
 /** `lock` is from the app that sent them. Without it nobody asked for this. */
 export const Open = ({ lock }: { lock: string | undefined }) => (

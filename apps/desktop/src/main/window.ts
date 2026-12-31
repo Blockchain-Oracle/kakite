@@ -9,17 +9,33 @@ const SIZE = { width: 1160, height: 800, minWidth: 760, minHeight: 560 }
 /** The page's own white and black, so nothing flashes before it's drawn. */
 const PAPER = { light: '#d3e0dc', dark: '#232627' }
 
-let window: BrowserWindow | undefined
+let window: BrowserWindow | undefined,
+  /** It's being opened, and this is where it goes when it's there. */
+  opening: string | undefined
 export const kakiteWindow = () => window
 
 /** Without a place it stays where it was, and a new one opens at Home. */
 export function openWindow(path?: string) {
+  if (opening) return void (opening = path ?? opening)
   if (window) {
     if (path) tell(window, 'go', path)
-    show(window)
-    return
+    return show(window)
   }
-  const made = (window = new BrowserWindow({
+  opening = path ?? '/home'
+  opens(pageAt('window', opening))
+}
+/** The notch's page started again, and its engine with it. A window that still read the old one would show old words and do nothing. */
+export function readsItAgain() {
+  if (window) window.webContents.reload()
+  else if (opening) opens(pageAt('window', opening))
+}
+let opens: (address: string) => void = () => {}
+/** The notch's page opens it. Only then can both read the same engine. */
+export const opensWith = (open: typeof opens) => {
+  opens = open
+}
+export const itsLook = () =>
+  ({
     ...SIZE,
     show: false,
     title: 'Kakite',
@@ -27,14 +43,20 @@ export function openWindow(path?: string) {
     trafficLightPosition: { x: 20, y: 20 },
     backgroundColor: PAPER[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'],
     webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false },
-  }))
+  }) as const
+/** It's there, and from here on it's ours to show and to close. */
+export function takeWindow(made: BrowserWindow) {
+  window = made
   stayInside(made)
-  made.once('ready-to-show', () => show(made))
+  made.once('ready-to-show', () => {
+    if (opening) tell(made, 'go', opening)
+    opening = undefined
+    show(made)
+  })
   made.on('closed', () => {
-    window = undefined
+    window = opening = undefined
     app.dock?.hide()
   })
-  void made.loadURL(pageAt('window', path ?? '/home'))
 }
 
 /** The app they were in needs a moment to come back. */

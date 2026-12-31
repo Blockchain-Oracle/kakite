@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Above } from './above.tsx'
 import { affirmative, Capture } from './capture.tsx'
 import { allowSuggestions, useAdvance } from './journey.ts'
+import { useEngine } from '../use/provider.tsx'
 import type { Practice } from './practice.tsx'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
@@ -25,6 +26,7 @@ function Daniel() {
 
 /** Shows one suggestion, and asks. This one is yours: whoever signs for you doesn't answer it, and doesn't say again what you pressed. */
 export function Suggestions({ back, next, represents, signing }: Practice) {
+  const engine = useEngine()
   const [turn, take] = useState<'asked' | 'shown' | 'camera' | 'landed'>('asked')
   const [answer, write] = useState('')
   const [saving, save] = useState(false)
@@ -35,7 +37,7 @@ export function Suggestions({ back, next, represents, signing }: Practice) {
     if (saving) return
     save(true)
     try {
-      await allowSuggestions(yes)
+      await allowSuggestions(engine, yes)
     } catch {
       save(false)
       take('shown')

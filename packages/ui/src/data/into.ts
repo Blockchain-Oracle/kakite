@@ -4,8 +4,7 @@ import { baseOf, ENGLISH } from '@kakite/core/languages'
 import { numbersChanged } from '@kakite/core/signing/same-numbers'
 import { isNotLost, knowsNot } from '@kakite/core/signing/same-words'
 import type { Lost, Turned } from '@kakite/core/talk/talk'
-import { shorten } from './signs.ts'
-import { writeIt } from './writing.ts'
+import { writeIt } from '../engine/writing.ts'
 import type { Engine } from '../engine/engine.ts'
 
 type Pair = { sourceLanguage: string; targetLanguage: string }
@@ -93,7 +92,7 @@ export async function into(engine: Engine, words: string, from: string, to: stri
   try {
     // The browser's own lost something, so somebody better is asked before anybody is troubled with it.
     if (isToEnglish) {
-      const got = await shorten(engine, { words, whole: true }),
+      const got = await engine.signs.shorten({ words, whole: true }),
         better = asIs(got.words, got.lostNot)
       return first && better.lost ? first : better
     }

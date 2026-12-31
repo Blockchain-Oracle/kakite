@@ -1,10 +1,11 @@
 // In person. Somebody is in front of you, and nobody presses anything: they talk, and you see it signed. You sign, and they hear it.
 import { addressOf } from '@kakite/core/places'
 import { useEffect } from 'react'
-import { useAfters } from '../data/kept-talks.ts'
-import { lesson } from '../data/phrases.ts'
+import { useAfters } from '../use/talks.ts'
+import { lesson } from '../use/phrases.ts'
 import { stopPlayed } from '../data/played.ts'
-import { isBegun, leavesUnbegun, startTalk, useIsOver, useNow, useTalk, useTalks } from '../data/talk.ts'
+import { isBegun } from '../engine/room.ts'
+import { useIsOver, useNow, useTalk, useTalks } from '../use/room.ts'
 import type { Talk as Talking } from '@kakite/core/talk/talk'
 import { useWhere } from '../parts/which-window.tsx'
 import { Phrases } from '../places/phrases.tsx'
@@ -58,9 +59,9 @@ function Here({ theyWrite }: { theyWrite: boolean }) {
     // Nobody was there any more, so nobody is listened to until they say so.
     if (isAsked || (isOver && talk?.now.isAlone)) return
     stopPlayed()
-    startTalk(engine)
+    engine.room.start()
   }, [engine, isAsked, talk, isOver])
-  useEffect(() => leavesUnbegun, [])
+  useEffect(() => engine.room.leavesUnbegun, [engine])
   if (!talk) return null
   return (
     <>

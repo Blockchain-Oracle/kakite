@@ -2,11 +2,12 @@
 import type { Seat } from '@kakite/core/talk/round'
 import type { Talk, TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { isNow, isSeated, sitsFurther } from '../data/who-sits.ts'
+import { isSeated } from '../engine/table.ts'
 import { HOW } from '../frame/talk-people.tsx'
 import { Face } from '../parts/face.tsx'
 import { Menu } from '../parts/menu.tsx'
 import { slotsFor } from './beside.ts'
+import { useEngine } from '../use/provider.tsx'
 
 const STEP = 108,
   /** Whoever signs stands in the middle, and nobody sits in front of them. */ SIGNER = 180,
@@ -26,6 +27,7 @@ export function Seats({
   isNaming: boolean
   /** People you've told Kakite about. */ names: readonly string[]
 }) {
+  const engine = useEngine()
   const row = useRef<HTMLDivElement>(null),
     [room, setRoom] = useState(0)
   useLayoutEffect(() => {
@@ -52,11 +54,11 @@ export function Seats({
           isOn={seat.id !== undefined && seat.id === talking}
           how={seat.id !== undefined && last?.voice === seat.id ? last.how : undefined}
           offers={names.filter((name) => !seats.some((one) => one.name === name))}
-          pushed={(far) => sitsFurther(talk, seat, Math.round(far / STEP))}
-          say={(name) => isNow(talk, seat, name)}
+          pushed={(far) => engine.table.sitsFurther(talk, seat, Math.round(far / STEP))}
+          say={(name) => engine.table.isNow(talk, seat, name)}
           further={{
-            left: i > 0 ? () => sitsFurther(talk, seat, -1) : undefined,
-            right: i < seats.length - 1 ? () => sitsFurther(talk, seat, 1) : undefined,
+            left: i > 0 ? () => engine.table.sitsFurther(talk, seat, -1) : undefined,
+            right: i < seats.length - 1 ? () => engine.table.sitsFurther(talk, seat, 1) : undefined,
           }}
           isMe={seat.id === undefined ? undefined : () => talk.name(seat.id!, { isMe: true })}
         />

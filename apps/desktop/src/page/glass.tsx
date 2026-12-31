@@ -1,7 +1,7 @@
 // The glass over the whole screen: a thin line round what Kakite is looking at, and what's drawn there. Their own line too, when they draw round something.
 import '@kakite/ui/look.css'
 import './glass.css'
-import { wearSaved } from '@kakite/ui/wear'
+import { wearSaved } from '@kakite/ui/look/look'
 import { Drawn } from '@kakite/ui/parts/drawn'
 import { Pad } from '@kakite/ui/parts/pad'
 import { useState, useSyncExternalStore } from 'react'

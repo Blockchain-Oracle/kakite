@@ -4,19 +4,11 @@ import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { Clock, EarOff, Ellipsis, EraserIcon, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { useAfters } from '../data/kept-talks.ts'
-import {
-  anotherLink,
-  endsLink,
-  insideOf,
-  openLinkTalk,
-  useKnocks,
-  useLinkNow,
-  useLinkTalk,
-  type LinkTalk as Talking,
-} from '../data/link-talk.ts'
+import { useAfters } from '../use/talks.ts'
+import { insideOf, type LinkTalk as Talking } from '../engine/link.ts'
+import { useKnocks, useLinkNow, useLinkTalk } from '../use/link.ts'
 import { stopPlayed } from '../data/played.ts'
-import { useInFront } from '../data/shared.ts'
+import { useInFront } from '../use/in-front.ts'
 import { Door } from '../frame/at-the-door.tsx'
 import { inTheWay, Says, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { shortly } from '../frame/short-name.ts'
@@ -37,7 +29,7 @@ export function LinkTalk() {
   const engine = useEngine(),
     { its, why } = useLinkTalk()
   useEffect(() => {
-    void openLinkTalk(engine)
+    void engine.link.open()
   }, [engine])
   if (its) return <Its key={its.code} its={its} />
   return (
@@ -46,7 +38,7 @@ export function LinkTalk() {
       {why ? (
         <div className="link-none">
           <p>{why.says}</p>
-          <Button onClick={() => void openLinkTalk(engine)}>Try again</Button>
+          <Button onClick={() => void engine.link.open()}>Try again</Button>
         </div>
       ) : (
         <p className="link-none" role="status">
@@ -90,7 +82,7 @@ function Its({ its }: { its: Talking }) {
       <PageHead place="meetings" name="Meetings" />
       {!isOver && <Door knocks={knocks} />}
       {isOver ? (
-        <Over its={its} now={now} again={() => void anotherLink(engine)} />
+        <Over its={its} now={now} again={() => void engine.link.another()} />
       ) : isGoing ? (
         <Live its={its} now={now} room={room} />
       ) : (
@@ -318,7 +310,7 @@ function Over({
     after = useAfters().find((one) => one.talk === its.talk)
   if (its.isElsewhere) {
     const back = (
-      <Button look={after?.is === 'asked' ? 'plain' : 'main'} onClick={() => void openLinkTalk(engine)}>
+      <Button look={after?.is === 'asked' ? 'plain' : 'main'} onClick={() => void engine.link.open()}>
         Bring it here
       </Button>
     )
@@ -348,7 +340,7 @@ function Over({
     : `${isAlone ? 'I ended it, because nobody was talking.' : 'It’s over.'} The link opens nothing now.`
   // Ending the link comes before the words: as long as it opens, somebody can still come in.
   const next = its.notEnded ? (
-    <Button onClick={() => void endsLink(engine, its)}>End it</Button>
+    <Button onClick={() => void engine.link.ends(its)}>End it</Button>
   ) : (
     <Button look={after?.is === 'asked' || after?.unsafe ? 'plain' : 'main'} onClick={again}>
       New link

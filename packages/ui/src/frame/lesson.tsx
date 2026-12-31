@@ -5,7 +5,7 @@ import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Talk } from '@kakite/core/talk/talk'
 import { MOST_PHRASE } from '@kakite/core/things'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
-import { lesson } from '../data/phrases.ts'
+import { lesson } from '../use/phrases.ts'
 import { Button } from '../parts/button.tsx'
 
 /** What people want to be able to say first. Anything else is signed or typed. */

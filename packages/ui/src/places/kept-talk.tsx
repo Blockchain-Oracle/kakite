@@ -18,24 +18,16 @@ import {
 import { changeOf, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
 import { ArrowRight, Pencil, Trash2, X } from 'lucide-react'
 import { memo, use, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useAudience } from '../data/audience.ts'
-import { begin } from '../data/jobs.ts'
-import {
-  isAsked,
-  keepAgain,
-  keepIt,
-  putAfter,
-  putTalk,
-  throwAway,
-  useAfters,
-  whatWeAgreed,
-  type After,
-} from '../data/kept-talks.ts'
-import { useKnocks, useLinkTalk } from '../data/link-talk.ts'
+import { useAudience } from '../look/audience.ts'
+import { begin } from '../engine/jobs.ts'
+import type { After } from '../engine/kept/talks.ts'
+import { useAfters } from '../use/talks.ts'
+import { useKnocks, useLinkTalk } from '../use/link.ts'
 import { TalkMark } from '../parts/saved-mark.tsx'
-import { useTalk } from '../data/talk.ts'
-import { useKind, useSave, type Of } from '../data/things.ts'
-import { notYet, useNote } from '../frame/note.tsx'
+import { useTalk } from '../use/room.ts'
+import type { Of } from '@kakite/core/kept/kept'
+import { useKind, useSave } from '../use/things.ts'
+import { notYet, useNote } from '../use/note.ts'
 import { useHint, useInFront, type InFront } from '../frame/shape-context.ts'
 import { SignIt, SignsContext, SignsItself } from '../frame/signer.tsx'
 import { HOW } from '../frame/talk-people.tsx'
@@ -46,7 +38,7 @@ import { Copy } from '../parts/copy.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { Setting, SwitchSetting } from '../parts/switch.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
-import { whatIsWrong } from '../parts/thing.tsx'
+import { whatIsWrong } from './library/line.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { Back, type From } from './back.tsx'
 import { Whom, Whose, type Put } from './kept-who.tsx'
@@ -85,7 +77,7 @@ function KeptPaper({ thing, acts }: { thing: Of<'talk'>; acts?: ReactNode }) {
   const engine = useEngine(),
     tell = useNote(),
     { id, body } = thing
-  const change = (to: (now: KeptTalk) => KeptTalk) => putTalk(engine, id, to).catch((error) => tell(notYet(error)))
+  const change = (to: (now: KeptTalk) => KeptTalk) => engine.talks.putTalk(id, to).catch((error) => tell(notYet(error)))
   const put: Put = (to, says) => {
     void change(to)
     if (says) tell({ words: says, undo: () => void change(() => body) })
@@ -121,22 +113,22 @@ export function AfterTalk({ after, begins, again }: { after: After; begins?: str
     thing = useKind('talk').things.find((one) => one.id === id)
   const every = isEveryTime ? (why: unknown) => tell(notEvery(why, go)) : undefined,
     keep = () => {
-      void keepIt(engine, after, every)
+      void engine.talks.keepIt(after, every)
     },
     drop = () => {
       stopSigning()
-      throwAway(engine, after, every)
+      engine.talks.throwAway(after, every)
       tell({ words: 'It’s gone' })
     }
   const put: Put = (to, says) => {
-    void putAfter(engine, talk, to)
-    if (says) tell({ words: says, undo: () => void putAfter(engine, talk, () => its) })
+    void engine.talks.putAfter(talk, to)
+    if (says) tell({ words: says, undo: () => void engine.talks.putAfter(talk, () => its) })
   }
   const asks: InFront['asks'] =
     is !== 'asked'
       ? undefined
       : {
-          isStill: () => isAsked(talk),
+          isStill: () => engine.talks.isAsked(talk),
           answers: [
             { is: 'keep them', press: 'Keep them', hears: (words) => KEEPS.test(words.trim()), does: keep },
             {
@@ -194,7 +186,7 @@ export function AfterTalk({ after, begins, again }: { after: After; begins?: str
                     : 'I keep no words, the way you wanted. These are gone when you leave this page.'}
             </p>
             <div className="gap">
-              {isUnsafe && <Button onClick={() => void keepAgain(engine, after)}>Try again</Button>}
+              {isUnsafe && <Button onClick={() => void engine.talks.keepAgain(after)}>Try again</Button>}
               {again}
               {is === 'kept' && id && (
                 <Button look="plain" onClick={() => go(`/library/${id}`)}>
@@ -250,7 +242,7 @@ export function WordsWait() {
         <div className="gap">
           <Button
             onClick={() => {
-              void keepIt(engine, one).then((unsafe) => tell({ words: unsafe?.says ?? 'It’s in your Library' }))
+              void engine.talks.keepIt(one).then((unsafe) => tell({ words: unsafe?.says ?? 'It’s in your Library' }))
             }}
           >
             Keep them
@@ -258,7 +250,7 @@ export function WordsWait() {
           <Button
             look="plain"
             onClick={() => {
-              throwAway(engine, one)
+              engine.talks.throwAway(one)
               tell({ words: 'It’s gone' })
             }}
           >
@@ -333,11 +325,11 @@ function Paper({
     setWhy(undefined)
     try {
       const read = latest.current,
-        its = await whatWeAgreed(engine, read)
+        its = await engine.talks.whatWeAgreed(read)
       // Somebody's words were taken out meanwhile, or belong to somebody else. Then it stands on something that isn't so any more, and it's read again.
       if (!isSameTalk(read, latest.current)) {
         const now = latest.current,
-          better = await whatWeAgreed(engine, now)
+          better = await engine.talks.whatWeAgreed(now)
         put((it) => (isSameTalk(it, now) ? { ...it, agreed: better } : it))
         setFound(better.at)
       } else {

@@ -1,0 +1,98 @@
+// What only a page shows, and nothing else in here needs: the apps there are, their links, their devices, their calendar.
+// It's asked in here all the same. A window that asked it itself could be shut before the answer, and then nobody would ever get one.
+import type { AppPage, Could, Offered } from '@kakite/core/apps'
+import type { CalendarReading } from '@kakite/core/calendar'
+import { Fault } from '@kakite/core/faults'
+import type { Shared } from '@kakite/core/shared'
+import { infiniteQueryOptions, queryOptions, skipToken } from '@tanstack/react-query'
+import { ask } from './ask.ts'
+import { device } from './device.ts'
+import type { Engine } from './engine.ts'
+
+/** What apps there are, and what can be done with one, stays true this long. */
+const STILL_TRUE_MS = 3_600_000,
+  /** They're still going through the months. */ SETTLE_MS = 280,
+  /** The other side sets up a session first, and then has a minute for it. */ CALENDAR_WITHIN_MS = 90_000
+export const LINKS = '/api/shared',
+  DEVICES = ['devices'],
+  KNOWN_HERE = ['known-here']
+/** What only this computer knows. It's looked at again whenever they come back. */
+const fromHere = { networkMode: 'always', staleTime: 0, refetchOnWindowFocus: 'always' } as const
+
+type Month = { id: string; n: number; from: string; until: string }
+export type Device = { id: string; what: string; lastSeen: string; here: boolean }
+
+export function newQuestions(engine: Engine) {
+  return {
+    links: (person: string | undefined) =>
+      queryOptions({
+        queryKey: ['shared', person],
+        queryFn: async ({ signal }) => {
+          const found = await ask<{ person: string; shared: Shared[] }>(LINKS, { gone: signal })
+          if (found.person !== person) throw new Fault('somebody-else')
+          return found.shared
+        },
+      }),
+    appPages: (look: string) =>
+      infiniteQueryOptions({
+        queryKey: ['directory', look],
+        staleTime: STILL_TRUE_MS,
+        initialPageParam: '',
+        queryFn: async ({ pageParam }) => {
+          await engine.me.somebody()
+          return ask<AppPage>('/api/apps?' + new URLSearchParams({ browse: '1', look, cursor: pageParam }).toString())
+        },
+        getNextPageParam: ({ next }, _pages, _last, used) => (next && !used.includes(next) ? next : undefined),
+      }),
+    /** One app, and what I could do there. */
+    could: (app: string | undefined) =>
+      queryOptions({
+        queryKey: ['could', app],
+        queryFn: app
+          ? async () => {
+              await engine.me.somebody()
+              return ask<{ app: Offered; can: Could }>(`/api/apps/${encodeURIComponent(app)}`)
+            }
+          : skipToken,
+        staleTime: STILL_TRUE_MS,
+      }),
+    /** One for each account, by its number. A calendar is never written onto this device. */
+    month: (person: string, body: Month) =>
+      queryOptions({
+        queryKey: ['calendar-window', person, body],
+        queryFn: async ({ signal }) => {
+          await new Promise((settled) => {
+            setTimeout(settled, SETTLE_MS)
+          })
+          signal.throwIfAborted()
+          return ask<CalendarReading>('/api/apps/calendar', {
+            method: 'POST',
+            as: person,
+            body,
+            gone: signal,
+            within: CALENDAR_WITHIN_MS,
+          })
+        },
+        retry: false,
+        gcTime: 0,
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+      }),
+    devices: (person: string) =>
+      queryOptions({ queryKey: [...DEVICES, person], queryFn: () => ask<Device[]>('/api/me/devices') }),
+    /** A file they have on this computer, as it lies there now. */
+    fileNow(id: string) {
+      const { files } = device()
+      return queryOptions({
+        queryKey: ['file-now', id],
+        queryFn: files ? () => files.now(id) : skipToken,
+        ...fromHere,
+      })
+    },
+    /** "Gmail is signed in, in Zen." Only an app of its own can know it. */
+    knownHere() {
+      const { knows } = device()
+      return queryOptions({ queryKey: KNOWN_HERE, queryFn: knows ? () => knows.now() : skipToken, ...fromHere })
+    },
+  }
+}

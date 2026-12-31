@@ -1,7 +1,7 @@
 import { saidTimer } from '@kakite/core/timers'
 import { startPracticeTimer } from './practice-timers.ts'
-import { setLook } from './look.ts'
-import type { Look } from './look-before.ts'
+import { setLook } from '../look/look.ts'
+import type { Look } from '../look/before.ts'
 
 type Result = { says: string; undo?: () => void }
 const size =

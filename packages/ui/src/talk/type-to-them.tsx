@@ -1,7 +1,7 @@
 // Typing to somebody who's there. What you say often stands under it, ready to press.
 import type { Talk } from '@kakite/core/talk/talk'
 import { useState, type KeyboardEvent } from 'react'
-import { usePhrases } from '../data/phrases.ts'
+import { usePhrases } from '../use/phrases.ts'
 import { Go } from '../parts/which-window.tsx'
 import { typeHere } from '../parts/focus.ts'
 

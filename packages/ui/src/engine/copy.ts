@@ -3,7 +3,7 @@ import { Fault } from '@kakite/core/faults'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
 import { QueryClient } from '@tanstack/react-query'
 import { persistQueryClient } from '@tanstack/react-query-persist-client'
-import { change, forget, read } from '../data/device.ts'
+import { change, forget, read } from './on-device.ts'
 
 /** The copy of what the server has, by its name on this device. */
 export const COPY = 'copy'

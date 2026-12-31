@@ -1,8 +1,8 @@
 // Kakite itself: the black shape. It asks, it answers, and it grows for what it has to say.
 import { inDanger } from '@kakite/core/danger'
+import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
 import { asksToShow, lastSaid, saidPhrase } from '@kakite/core/talk/phrases'
 import type { Talk } from '@kakite/core/talk/talk'
-import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
 import { Hand, ImagePlus } from 'lucide-react'
 import {
   use,
@@ -16,35 +16,38 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { Reply } from '../parts/reply.tsx'
-import { lesson } from '../data/phrases.ts'
-import { holdPlayed, usePlayed } from '../data/played.ts'
+import { holdPlayed } from '../data/played.ts'
+import { device } from '../engine/device.ts'
+import type { Signed } from '../engine/signed.ts'
 import { isUsedUp } from '../engine/signing.ts'
-import { useSecondsLeft } from '../use/signing.ts'
+import { Reply } from '../parts/reply.tsx'
 import { useCamera } from '../use/camera.ts'
-import { device } from '../data/this-device.ts'
-import { useUnfinished } from '../data/unfinished.ts'
-import { useThings } from '../data/things.ts'
-import { AboutWords, useAbout } from './about.tsx'
-import { CONNECT } from './connect.tsx'
-import { useCameraEdge } from './camera-edge.ts'
-import { deskPage, useDeskCamera } from './desk-camera.ts'
-import { AnswerOnPaper, LetterOnPaper, DeskTools, useDeskDraft } from './desk.tsx'
-import { Beside } from './beside.tsx'
-import { Names } from './answers.tsx'
-import { useKeep, WHAT_TO_SAY } from './keep.tsx'
-import { useSigner } from './in-the-way.tsx'
-import { canGiveWindow, Give, PictureFile } from './seen.tsx'
-import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
-import { ShapeContext, USUAL, type Ask, type InFront, type SignFor } from './shape-context.ts'
-import { TakesContext, useNote } from './note.tsx'
-import { Own, SignsContext, TheSigner, useMeant, useSigns, useWaitsForHands, CHANGED, type Meant } from './signer.tsx'
-import { Signing } from './signing.tsx'
-import type { Signed } from './signing/signed.ts'
-import { TalkCamera, THEY_LEARN, THEY_TRY } from './talk-camera.tsx'
-import { startedByMistake, useWaves } from './waves.ts'
+import { deskPage, useDeskCamera } from '../use/desk-camera.ts'
+import { useCameraEdge } from '../use/edge.ts'
 import { useLeft } from '../use/me.ts'
+import { TakesContext, useNote } from '../use/note.ts'
+import { lesson } from '../use/phrases.ts'
+import { usePlayed } from '../use/played.ts'
 import { useEngine } from '../use/provider.tsx'
+import { useShapeHeight } from '../use/shape-height.ts'
+import { useSecondsLeft } from '../use/signing.ts'
+import { useStore } from '../use/store.ts'
+import { useThings } from '../use/things.ts'
+import { useUnfinished } from '../use/unfinished.ts'
+import { startedByMistake, useWaves } from '../use/waves.ts'
+import { AboutWords, useAbout } from './about.tsx'
+import { Names } from './answers.tsx'
+import { Beside } from './beside.tsx'
+import { CONNECT } from './connect.tsx'
+import { AnswerOnPaper, DeskTools, LetterOnPaper, useDeskDraft } from './desk.tsx'
+import { useSigner } from './in-the-way.tsx'
+import { useKeep, WHAT_TO_SAY } from './keep.tsx'
+import { canGiveWindow, Give, PictureFile } from './seen.tsx'
+import { ShapeContext, USUAL, type Ask, type InFront, type SignFor } from './shape-context.ts'
+import { DropHere, ShowingContext, Shown, useShowing } from './showing.tsx'
+import { CHANGED, Own, SignsContext, TheSigner, useMeant, useSigns, useWaitsForHands, type Meant } from './signer.tsx'
+import { Signing } from './signing.tsx'
+import { TalkCamera, THEY_LEARN, THEY_TRY } from './talk-camera.tsx'
 
 const ONLY_A_NAME = 2
 const ONLY_ME = 'Only I see this. They don’t hear it.'
@@ -71,7 +74,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     signing = camera?.isQuiet ? undefined : camera
   /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
   const [talk, setTalk] = useState<Talk>(),
-    teaches = lesson.useNow()
+    teaches = useStore(lesson)
   const [editor, editing] = useState<SignFor>()
   const [capturing, setCapturing] = useState(false)
   const onDesk = deskPage(path)
@@ -181,23 +184,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isBusy = [useUnfinished(), signing, isWriting, talk].some(Boolean)
   useEffect(() => device().busy?.(isBusy), [isBusy])
   const inside = useRef<HTMLDivElement>(null)
-  const [height, setHeight] = useState<number>()
-  useLayoutEffect(() => {
-    if (!inside.current) return
-    const page = document.documentElement
-    const look = new ResizeObserver(([seen]) => {
-      const tall = seen?.borderBoxSize[0]?.blockSize
-      setHeight(tall)
-      // On a phone the short notes stand on top of the shape, however tall it is.
-      page.style.setProperty('--shape-height', `${tall ?? 0}px`)
-    })
-    look.observe(inside.current)
-    return () => {
-      look.disconnect()
-      page.style.removeProperty('--shape-height')
-    }
-  }, [])
-
+  const height = useShapeHeight(inside)
   const hand = useRef<HTMLButtonElement>(null),
     was = useRef(false)
   useEffect(() => {

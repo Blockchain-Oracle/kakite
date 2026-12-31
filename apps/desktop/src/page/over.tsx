@@ -1,16 +1,20 @@
 // Kakite over whatever you're doing. It comes down from the top edge, and it's gone when you've finished.
 import '@kakite/ui/look.css'
 import './over.css'
-import { EngineProvider } from '@kakite/ui/provider'
-import { thisIs } from '@kakite/ui/device'
+import { EngineProvider } from '@kakite/ui/use/provider'
+import { thisIs } from '@kakite/ui/engine/device'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
-import { wearSaved } from '@kakite/ui/wear'
+import { wearSaved } from '@kakite/ui/look/look'
 import { createRoot } from 'react-dom/client'
 import { mac, thisMac } from './bridge.ts'
+import { makesEngine } from './one-engine.tsx'
 import { Over } from './over/over.tsx'
 
 thisIs({ ...thisMac, askInWindow: () => void mac.ask('open', '/home'), home: { ...thisMac.home, isHere: true } })
 wearSaved()
+const engine = makesEngine()
+// Kakite's window is opened from here and not by the main program. Only then may it read what's in this page.
+mac.hear('opens', (address) => void window.open(address, 'kakite'))
 // It hangs over other people's colours, so it's always the black one, with the edge that shows on black.
 document.documentElement.dataset.theme = 'dark'
 
@@ -18,7 +22,7 @@ document.documentElement.dataset.theme = 'dark'
 const elsewhere = { path: '/home', go: (path: string) => void mac.ask('open', path) }
 
 createRoot(document.getElementById('page')!).render(
-  <EngineProvider>
+  <EngineProvider engine={engine}>
     <WindowProvider {...elsewhere}>
       <Over />
     </WindowProvider>

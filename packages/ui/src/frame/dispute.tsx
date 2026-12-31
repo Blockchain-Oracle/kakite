@@ -1,7 +1,7 @@
 import { question, type Dispute } from '@kakite/core/signing/disputes'
 import { useEffect, useRef, useState } from 'react'
-import { useAudience } from '../data/audience.ts'
-import type { Choice } from '../data/letter-reviews.ts'
+import { useAudience } from '../look/audience.ts'
+import type { Choice } from '@kakite/core/signing/disputes'
 
 const REPLAY_SPEED = 0.7
 

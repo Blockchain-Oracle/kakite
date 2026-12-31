@@ -1,15 +1,16 @@
 // Timers. They're the same on every device, and at the end the whole screen lights up, because a sound is no use here.
-import { useAudience } from '../data/audience.ts'
+import { useAudience } from '../look/audience.ts'
 import { asFault } from '@kakite/core/faults'
 import { nextOf, type Body } from '@kakite/core/things'
 import { isRinging, leftOf } from '@kakite/core/timers'
 import { Pause, Play, Timer, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { asChange, useKind, useSave, type Of } from '../data/things.ts'
+import { asChange, type Of } from '@kakite/core/kept/kept'
+import { useKind, useSave } from '../use/things.ts'
 import { timeOf } from '../parts/when.ts'
 import { buzz } from './needs-you.tsx'
 import { changePracticeTimer, usePracticeTimers } from '../data/practice-timers.ts'
-import { useNote } from './note.tsx'
+import { useNote } from '../use/note.ts'
 
 const TICKS_MS = 250,
   BUZZES_MS = 2_000,

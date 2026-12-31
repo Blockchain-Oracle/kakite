@@ -1,12 +1,12 @@
 // The talk itself, the same with somebody in front of you and with a link. There's one place under the camera, and both of you use it in turn:
 // their words with somebody signing them, or the black, which is you. The paper below is the table, and what's been said lies on it.
+import { useStore } from '../use/store.ts'
 import type { Talk } from '@kakite/core/talk/talk'
 import { useEffect, useEffectEvent, useState } from 'react'
-import { lesson } from '../data/phrases.ts'
-import { useHands } from '../data/talk-hands.ts'
-import { speaks, useNow, useTalks } from '../data/talk.ts'
-import { namesNow } from '../data/things.ts'
-import { takesNames, typesName, useTable } from '../data/who-sits.ts'
+import { lesson } from '../use/phrases.ts'
+import { useHands } from '../use/hands.ts'
+import { useNow, useTalks } from '../use/room.ts'
+import { useTable } from '../use/table.ts'
 import { useSigner } from '../frame/in-the-way.tsx'
 import { Lesson } from '../frame/lesson.tsx'
 import { Pick } from '../places/languages.tsx'
@@ -37,13 +37,14 @@ export function Stage({
   /** They were asked to write it down. */ theyWrite?: boolean
   end: () => void
 }) {
+  const engine = useEngine()
   const now = useNow(talk),
     { how } = useTalks(),
     { seats, isNaming } = useTable(talk),
     { hands } = useHands() ?? {},
     signs = useSigner(now.signer),
-    names = namesNow(useEngine()),
-    shows = lesson.useNow()
+    names = engine.things.namesNow(),
+    shows = useStore(lesson)
   const [typing, setTyping] = useState<'words' | 'name'>(),
     [theyType, setTheyType] = useState(theyWrite),
     [picks, setPicks] = useState(false),
@@ -59,7 +60,7 @@ export function Stage({
       isTyping,
       stopsTyping,
       isTheirTurn: isTheirTurn.is,
-      types: isNaming ? { says: 'A name', takes: (name) => typesName(talk, name) } : undefined,
+      types: isNaming ? { says: 'A name', takes: (name) => engine.table.typesName(talk, name) } : undefined,
     }),
     // Both of you use one place in turn. When it's yours, all they've said lies on the table.
     isCovered = yours.isDown
@@ -71,7 +72,7 @@ export function Stage({
     noHands = useNoHands(talk, () => setTyping('words')),
     isOpening = !isBegun && !isNaming
   const { lines, people } = now
-  useEffect(() => takesNames(talk, { lines, people }), [talk, lines, people])
+  useEffect(() => engine.table.takesNames(talk, { lines, people }), [engine, talk, lines, people])
 
   return (
     <section
@@ -135,7 +136,7 @@ export function Stage({
           // It may be the one it was all along, and I only thought it wasn't.
           has={now.hard === 'foreign' ? [] : [now.language]}
           pick={(one) => {
-            speaks(one)
+            engine.room.speaks(one)
             setPicks(false)
           }}
         />

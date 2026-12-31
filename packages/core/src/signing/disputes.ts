@@ -4,6 +4,8 @@ import { factsIn, hasNot } from './same-words.ts'
 import type { Phrase } from './contract.ts'
 
 export type Dispute = { from: number; first: string; other: string; whole: boolean }
+/** With the film of it, so they can see what they signed. */
+export type Choice = Dispute & { film: Blob; range?: { start: number; end: number } | undefined }
 export const question = ({ first, other, whole }: Dispute) =>
   whole ? 'Which one did you sign?' : first + ' or ' + other + '?'
 const normalize = (s: string) => s.normalize('NFC').toLowerCase().replaceAll('’', "'")

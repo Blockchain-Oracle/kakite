@@ -3,25 +3,23 @@ import { whatChanged } from '@kakite/core/changed'
 import { baseOf, languageName } from '@kakite/core/languages'
 import { whereIs } from '@kakite/core/places'
 import { Beside } from '@kakite/ui/frame/beside'
-import { useAudience } from '@kakite/ui/audience'
+import { useAudience } from '@kakite/ui/look/audience'
 import { EnterContext } from '@kakite/ui/frame/enter'
 import { waitsForYes } from '@kakite/ui/frame/job'
 import { Hears } from '@kakite/ui/frame/hears'
 import { shortly } from '@kakite/ui/short-name'
-import { NoteContext, type Said } from '@kakite/ui/frame/note'
+import { NoteContext, type Said } from '@kakite/ui/use/note'
 import { useSaysWhoThatWas, useTellsLine } from '@kakite/ui/frame/remembered'
 import { Rings } from '@kakite/ui/frame/timers'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
-import { useDoesHere } from '@kakite/ui/jobs'
 import { Opened } from '@kakite/ui/places/home'
 import { ShapeContext } from '@kakite/ui/shape'
-import { useThings } from '@kakite/ui/things'
-import { useKeepUpToDate } from '@kakite/ui/live'
-import { useKeepPhone } from '@kakite/ui/phone'
+import { useThings } from '@kakite/ui/use/things'
+import { useKeepPhone } from '@kakite/ui/use/phone-camera'
 import { SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/signer'
 import { Signing } from '@kakite/ui/frame/signing'
 import { Copy } from '@kakite/ui/parts/copy'
-import { hasFirst } from '@kakite/ui/making'
+import { hasFirst } from '@kakite/ui/data/making'
 import { Copy as Copied, Eye, Hand, LockKeyhole, X } from 'lucide-react'
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Asks, Selected } from '../../contract.ts'
@@ -153,8 +151,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       !isClear &&
       (quiet ? <About drop={notAbout}>About your selection</About> : <AboutWords {...about} drop={notAbout} />)
     )
-  useKeepUpToDate()
-  useDoesHere()
   // Only where something of ours hangs already: it never comes up by itself for this. Otherwise it's said in the window, or the next time.
   useSaysWhoThatWas(
     useTellsLine(),

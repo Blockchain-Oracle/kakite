@@ -142,7 +142,14 @@ export const whoseIs = (code: FaultCode): Service | undefined => (FAULTS[code] a
 
 export type FaultCode = keyof typeof FAULTS
 
+/** Kakite's window and the notch are two pages, each with a class of its own for this. By its mark a fault is one in both. */
+const MARK = Symbol.for('kakite.fault')
+
 export class Fault extends Error {
+  static override [Symbol.hasInstance](it: unknown): it is Fault {
+    return typeof it === 'object' && it !== null && MARK in it
+  }
+  readonly [MARK] = true
   readonly code: FaultCode
   constructor(code: FaultCode, cause?: unknown) {
     super(code, { cause })

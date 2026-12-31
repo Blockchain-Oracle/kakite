@@ -1,6 +1,6 @@
 // The black shape at the top of the screen. Resting, it's the camera housing. It grows out of it for what's in it, and back into it.
 import { lessonChannel } from '@kakite/core/first-lesson'
-import { useAudience } from '@kakite/ui/audience'
+import { useAudience } from '@kakite/ui/look/audience'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import {
   useEffect,
@@ -14,7 +14,7 @@ import {
 } from 'react'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { useEngine } from '@kakite/ui/provider'
+import { useEngine } from '@kakite/ui/use/provider'
 
 /** Without a housing it comes from nowhere, and this much stays free at the top. */
 const pointDelayMs = 90,

@@ -15,19 +15,20 @@ import { asWritten, shortly, withoutEnd } from './short-name.ts'
 import type { ResultProps } from './written-result.tsx'
 import { cannotSay, othersOf } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
-import { hasShare } from '../data/give-out.ts'
+import { hasShare } from '../engine/give-out.ts'
 import { asDeleted, asDraft, bringBack, isDraft, makeAgain, withWords, type How, type Made } from '../data/making.ts'
-import { asChange, isKind, thingsNow, useSave } from '../data/things.ts'
+import { asChange, isKind } from '@kakite/core/kept/kept'
+import { useSave } from '../use/things.ts'
 import { toldOnce } from '../data/told.ts'
 import { Copy } from '../parts/copy.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { TONES } from '../parts/tones.ts'
 import { AsksGap } from './gaps.tsx'
-import { useNote } from './note.tsx'
+import { useNote } from '../use/note.ts'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from './send-out.tsx'
 import { useSaysHow } from './shape-context.ts'
 import { Own, SignIt } from './signer.tsx'
-import type { Signed } from './signing/signed.ts'
+import type { Signed } from '../engine/signed.ts'
 import { Voiced } from './voiced.tsx'
 import { wordsIn, YourWords, type Doubt } from './your-words.tsx'
 import { useEngine } from '../use/provider.tsx'
@@ -124,7 +125,7 @@ export function LetterEditor({
       [read] = lost,
       [name] = added
     if (lost.length !== 1 || added.length !== 1 || !read || !name) return
-    const same = (await thingsNow(engine)).filter(isKind('word')).find((one) => one.words === name)
+    const same = (await engine.things.now()).filter(isKind('word')).find((one) => one.words === name)
     const word = same
       ? nextOf(asChange(same), { body: { read: [...new Set([...(same.body.read ?? []), read])].slice(-MOST_READ) } })
       : newThing('word', name, { read: [read] })

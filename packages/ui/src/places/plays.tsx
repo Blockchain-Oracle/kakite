@@ -19,7 +19,8 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
-import { insideOf, useLinkNow, useLinkTalk } from '../data/link-talk.ts'
+import { insideOf } from '../engine/link.ts'
+import { useLinkNow, useLinkTalk } from '../use/link.ts'
 import {
   canShareTab,
   canStandInFront,
@@ -33,14 +34,13 @@ import {
   shareTab,
   standInFront,
   stopPlayed,
-  usePlayed,
   writeAnyway,
   type Its,
   type Trouble,
 } from '../data/played.ts'
-import { useInBrowser } from '../data/shared.ts'
-import { namesNow } from '../data/things.ts'
-import { device } from '../data/this-device.ts'
+import { usePlayed } from '../use/played.ts'
+import { useInBrowser } from '../use/in-front.ts'
+import { device } from '../engine/device.ts'
 import { inTheWay, Loud, Says, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { Everybody, WhatYouMissed, WhoIs, type AsksWho } from '../frame/talk-people.tsx'
@@ -51,7 +51,7 @@ import { SwitchSetting } from '../parts/switch.tsx'
 import { Window } from '../parts/window.tsx'
 import { Pick } from './languages.tsx'
 import { useEngine } from '../use/provider.tsx'
-import { useNow } from '../data/talk.ts'
+import { useNow } from '../use/room.ts'
 
 const SOUNDS = 'audio/*,video/*'
 
@@ -409,7 +409,13 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
           </>
         )}
       </Window>
-      <WhoIs talk={talk} people={now.people} asked={asked} close={() => setAsked(undefined)} names={namesNow(engine)} />
+      <WhoIs
+        talk={talk}
+        people={now.people}
+        asked={asked}
+        close={() => setAsked(undefined)}
+        names={engine.things.namesNow()}
+      />
     </section>
   )
 }

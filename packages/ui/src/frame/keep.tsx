@@ -21,32 +21,29 @@ import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { thingsNow, useSave, ownerOf } from '../data/things.ts'
-import { wish, wishOver } from '../data/wishes.ts'
+import { ownerOf } from '../engine/kept/things.ts'
+import { useSave } from '../use/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { useEnter } from './enter.tsx'
 import { useWhere } from '../parts/which-window.tsx'
 import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
-import { giveOut, type Gave } from '../data/give-out.ts'
-import { isWithGuests } from '../data/link-talk.ts'
-import { isPhone } from '../data/phone.ts'
-import { lesson } from '../data/phrases.ts'
+import { giveOut, type Gave } from '../engine/give-out.ts'
+import { lesson } from '../use/phrases.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
 import { Names, namesOf, ToPick } from './answers.tsx'
 import { InDanger, openPhone } from './danger.tsx'
-import { begin } from '../data/jobs.ts'
+import { begin } from '../engine/jobs.ts'
 import { saidAbout, useFront } from './front.tsx'
 import { saysOpen } from './gaps.tsx'
 import { WrittenResult } from './written-result.tsx'
 import { SentLate, UntilSent } from './until-sent.tsx'
 import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
 import type { Selecting } from './about.tsx'
-import { useNote } from './note.tsx'
+import { useNote } from '../use/note.ts'
 import type { InFront, Keep } from './shape-context.ts'
 import { ALL_IT_SAYS, Own, WHAT_IT_SAYS, type Meant, type Signs } from './signer.tsx'
-import type { Signed } from './signing/signed.ts'
+import type { Signed } from '../engine/signed.ts'
 import type { Showing } from './showing.tsx'
-import { isTalking } from '../data/talk.ts'
 import { sendsVoice } from './voiced.tsx'
 import { useEngine } from '../use/provider.tsx'
 
@@ -179,7 +176,7 @@ export function useKeep(
     const target = shown.current?.at === path ? shown.current : undefined
     const letter = target?.id
     if (isSeeing && !letter) return false
-    const draft = theDraft(await thingsNow(engine).catch(() => []), letter),
+    const draft = theDraft(await engine.things.now().catch(() => []), letter),
       isShown = draft?.id === letter
     if (!active.current || here.current !== path || target !== shown.current) return true
     if (target && (!draft || draft.mark !== target.mark)) {
@@ -380,7 +377,7 @@ export function useKeep(
   const asksAgain = async (words: string) => {
     if (!asksForAnswers(words)) return false
     const target = shown.current
-    const letter = target?.at === path ? theDraft(await thingsNow(engine).catch(() => []), target.id) : undefined
+    const letter = target?.at === path ? theDraft(await engine.things.now().catch(() => []), target.id) : undefined
     if (!active.current || here.current !== path || target !== shown.current) return true
     const got = letter && othersOf(letter)
     if (target && letter?.mark !== target.mark) tell({ words: 'That draft changed. Open it again to check it.' })
@@ -428,8 +425,8 @@ export function useKeep(
   const showThem = ({ who, words }: NonNullable<ReturnType<typeof asksToShow>>) => {
     const its = withName(words, engine.me.name())
     if (who === 'me') return void signs.signTo(its)
-    if (isWithGuests()) return tell({ words: 'That works when they sit in front of you.' })
-    if (isTalking()) lesson.set(its)
+    if (engine.link.isWithGuests()) return tell({ words: 'That works when they sit in front of you.' })
+    if (engine.room.isTalking()) lesson.set(its)
     else go(addressOf('in-person', 'show', its))
   }
 
@@ -464,12 +461,12 @@ export function useKeep(
         <InDanger
           key={turn.current}
           danger={danger}
-          isPhone={isPhone()}
+          isPhone={engine.phone.isPhone()}
           notIt={() => void keep(words, { signed, typed, isSafe: true, as })}
           done={() => say(null)}
         />,
       )
-      if (isPhone()) openPhone(danger)
+      if (engine.phone.isPhone()) openPhone(danger)
       return
     }
     if (refusesMemory(words)) {
@@ -620,7 +617,7 @@ export function useKeep(
         }
       /** It's with us now. Only what couldn't be done before is done, and it's the same note, so nothing is there twice. */
       const goOn = () => {
-          void wishOver(engine, note.id)
+          void engine.wishes.over(note.id)
           void making.then((first) => {
             if (!isWanted()) return
             if (!first.why) return kept(engine.me.person())
@@ -631,7 +628,7 @@ export function useKeep(
           })
         },
         leave = () => {
-          void wishOver(engine, note.id)
+          void engine.wishes.over(note.id)
           close()
         }
       // A text they saved is on this device. That works without internet too.
@@ -641,7 +638,7 @@ export function useKeep(
       recover?.()
       // What was selected or shown to it is only here for as long as this page is.
       if (fault.code !== 'sign-in-first' && !there && !selected && !wants)
-        void wish(engine, {
+        void engine.wishes.add({
           id: note.id,
           as,
           words: note.words,

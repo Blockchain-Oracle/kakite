@@ -13,13 +13,11 @@ import {
 } from '@kakite/core/hearing/known-sounds'
 import { openRoom } from '@kakite/core/hearing/mic'
 import { HEARS } from '@kakite/core/hearing/numbers'
-import { useEffect } from 'react'
-import { staysAwake } from './awake.ts'
-import { change, forget, read } from './device.ts'
-import { canHearNames, nameEar } from './name-ear.ts'
-import { shared } from './shared.ts'
-import { device } from './this-device.ts'
+import { newStore } from '@kakite/core/store'
+import { staysAwake } from '../engine/awake.ts'
 import { whenLeft } from '../engine/leaving.ts'
+import { change, forget, read } from '../engine/on-device.ts'
+import { canHearNames, nameEar } from './name-ear.ts'
 
 export type HomeSound = KnownSound & {
   id: string
@@ -32,7 +30,7 @@ const NAME = 'kakite-home-sounds',
   NOTHING: Kept = { sounds: [], called: '', isCalled: false, isTalk: false }
 /** There from the start, and off. */
 export const USUAL: readonly Usual[] = ['knock', 'bell', 'baby']
-const usualOne = (usual: Usual): HomeSound => ({
+export const usualOne = (usual: Usual): HomeSound => ({
   id: usual,
   usual,
   name: '',
@@ -64,20 +62,16 @@ export type Heard = {
   words?: string | undefined
 }
 
-const kept = shared<Kept | undefined>(undefined),
-  now = shared<HomeNow>({ is: 'off' }),
-  heard = shared<readonly Heard[]>([]),
-  missed = shared<{ from: number; to: number } | undefined>(undefined),
-  nameless = shared<Fault | undefined>(undefined)
-export const useHomeNow = now.useNow,
-  useHeard = heard.useNow,
-  useMissed = missed.useNow,
-  /** Why it can't hear their name, though it hears everything else. */ useNameless = nameless.useNow
+export const kept = newStore<Kept | undefined>(undefined),
+  now = newStore<HomeNow>({ is: 'off' }),
+  heard = newStore<readonly Heard[]>([]),
+  missed = newStore<{ from: number; to: number } | undefined>(undefined),
+  nameless = newStore<Fault | undefined>(undefined)
 export const missedSeen = () => missed.set(undefined)
 
 /* ---------- all windows of this device ---------- */
 
-type News =
+export type News =
   | { kept: true }
   | { nameless: Fault['code'] | undefined }
   | { now: HomeNow }
@@ -85,11 +79,12 @@ type News =
   | { asks: true }
   | { again: true; anyway?: boolean }
   | { talked: true }
-const windows = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(NAME)
+/** Only in a page: our server has channels too, and one that's open there would never close. */
+export const windows = typeof document === 'undefined' ? undefined : new BroadcastChannel(NAME)
 let isListener = false,
   nudge: (() => void) | undefined,
   isAnyway = false
-const load = async () => kept.set({ ...NOTHING, ...(await read<Kept>(NAME)) })
+export const load = async () => kept.set({ ...NOTHING, ...(await read<Kept>(NAME)) })
 /** A fault loses what it is on the way to another window, all but its name. */
 const asNews = ({ is, why }: HomeNow) => ({ now: { is, ...(why && { why: { code: why.code } }) } }) as News
 windows?.addEventListener('message', ({ data }: MessageEvent<News>) => {
@@ -136,30 +131,6 @@ export async function turnName(to: Pick<Kept, 'called'>, language: string) {
 const show = (to: readonly Heard[]) => {
   heard.set(to)
   windows?.postMessage({ heard: to } satisfies News)
-}
-
-/** What's on, and everything it learned. */
-export function useHomeSounds() {
-  const its = kept.useNow()
-  useEffect(() => {
-    if (!kept.now()) void load()
-    windows?.postMessage({ asks: true } satisfies News)
-  }, [])
-  const sounds = its?.sounds ?? [],
-    usual = USUAL.map((one) => sounds.find(({ id }) => id === one) ?? usualOne(one)),
-    own = sounds.filter((one) => !one.usual)
-  return {
-    isLoading: !its,
-    usual,
-    own,
-    called: its?.called ?? '',
-    isCalled: Boolean(its?.isCalled && device().home?.name),
-    isTalk: Boolean(its?.isTalk),
-    isAny: Boolean(
-      its &&
-      (its.isTalk || sounds.some(({ isOn }) => isOn) || (its.isCalled && its.called.trim() && device().home?.name)),
-    ),
-  }
 }
 async function edit(to: (now: Kept) => Kept) {
   await change<Kept>(NAME, (is) => to({ ...NOTHING, ...is }))

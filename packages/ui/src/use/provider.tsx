@@ -1,6 +1,6 @@
 import { IsRestoringProvider, QueryClientProvider } from '@tanstack/react-query'
 import { createContext, use, useEffect, useState, type ReactNode } from 'react'
-import { useWhatCameEarly } from '../data/early.ts'
+import { useWhatCameEarly } from './early.ts'
 import { newEngine, type Engine } from '../engine/engine.ts'
 import { forgetAll } from '../engine/leaving.ts'
 import { useStore } from './store.ts'

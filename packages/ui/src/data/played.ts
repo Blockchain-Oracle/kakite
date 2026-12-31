@@ -11,18 +11,16 @@ import { heardAs, soundIn } from '@kakite/core/hearing/sound-file'
 import { ENGLISH } from '@kakite/core/languages'
 import { isInSight, whenSightChanges } from '@kakite/core/signing/in-sight'
 import { partsOf } from '@kakite/core/signing/to-sign'
+import { newStore } from '@kakite/core/store'
 import type { Talk } from '@kakite/core/talk/talk'
 import { NO_VOICE } from '@kakite/core/talk/voice'
-import { needsInternet } from './ask.ts'
-import { staysAwake } from './awake.ts'
-import { takesTheEar } from './home-sounds.ts'
-import { getReady } from './into.ts'
-import { shared } from './shared.ts'
-import { makeTalk } from './talk.ts'
-import { namesNow } from './things.ts'
-import { device } from './this-device.ts'
+import { needsInternet } from '../engine/ask.ts'
+import { staysAwake } from '../engine/awake.ts'
+import { device } from '../engine/device.ts'
 import type { Engine } from '../engine/engine.ts'
 import { whenLeft } from '../engine/leaving.ts'
+import { takesTheEar } from './home-sounds.ts'
+import { getReady } from './into.ts'
 
 const LOOKS_EVERY_MS = 500
 const SMALL = { width: 340, height: 470 }
@@ -80,8 +78,7 @@ type Here = {
   /** In front of everything else, so the signer stands beside the video. */
   small?: Window
 }
-const here = shared<Here>({})
-export const usePlayed = here.useNow
+export const here = newStore<Here>({})
 const put = (to: Here) => {
   const { small } = here.now()
   here.set({ ...(small && !small.closed && { small }), ...to })
@@ -184,9 +181,9 @@ function begin(engine: Engine, { sound, hears, closes, ...its }: Begins) {
   const { ear } = device(),
     mic = sound && micOfSound(sound),
     sieve = mic && onlyTalk(location.origin, mic.sound)
-  const talk = makeTalk(engine, {
+  const talk = engine.room.make({
     language: (mic && engine.me.ways().languages[0]) ?? ENGLISH,
-    ear: sieve?.through(ear ? macEar(ear, () => namesNow(engine)) : browserEar) ?? (() => NOBODY_HEARS),
+    ear: sieve?.through(ear ? macEar(ear, () => engine.things.namesNow()) : browserEar) ?? (() => NOBODY_HEARS),
     call: { opens: async () => mic ?? NOTHING_HEARD, voice: NO_VOICE, isGreeted: true },
   })
   const letsSleep = staysAwake(),

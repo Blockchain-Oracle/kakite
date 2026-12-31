@@ -3,20 +3,11 @@ import { addressOf, choicesOf, fileNameOf, saidWhich, type MadeFile } from '@kak
 import { asFault } from '@kakite/core/faults'
 import { ArrowRight, Bookmark, Download, FileText, Hand, Printer, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import {
-  giveFile,
-  goesAs,
-  openFile,
-  opensHere,
-  printFile,
-  prints,
-  useItsNow,
-  useSayIfItsTheirs,
-  useToFiles,
-} from '../data/files.ts'
-import { begin } from '../data/jobs.ts'
-import { useThings } from '../data/things.ts'
-import { useNote } from '../frame/note.tsx'
+import { useItsNow, useSayIfItsTheirs, useToFiles } from '../use/files.ts'
+import { giveFile, goesAs, openFile, opensHere, printFile, prints } from '../engine/files.ts'
+import { begin } from '../engine/jobs.ts'
+import { useThings } from '../use/things.ts'
+import { useNote } from '../use/note.ts'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'

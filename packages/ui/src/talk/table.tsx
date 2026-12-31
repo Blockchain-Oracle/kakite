@@ -5,7 +5,7 @@ import { Hand, Volume2 } from 'lucide-react'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { LOST_NOT, whyMissed } from '../frame/talk-people.tsx'
 import { useNotTaken } from '../frame/talk-words.tsx'
-import { big } from '../data/phrases.ts'
+import { big } from '../use/phrases.ts'
 import { Menu } from '../parts/menu.tsx'
 import type { Laid } from './beside.ts'
 

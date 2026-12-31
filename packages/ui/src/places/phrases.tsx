@@ -1,7 +1,7 @@
 // What you say often when you're out. One press: it stands there big, and says it. No internet and no microphone needed.
 import { Hand, Pencil, Plus, Trash2, Volume2 } from 'lucide-react'
 import { useState } from 'react'
-import { sayBig, usePhrases, type Phrase } from '../data/phrases.ts'
+import { sayBig, usePhrases, type Phrase } from '../use/phrases.ts'
 import { PageHead } from '../frame/page-head.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { Own } from '../frame/signer.tsx'

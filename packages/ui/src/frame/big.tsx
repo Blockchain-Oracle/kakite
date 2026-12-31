@@ -1,10 +1,11 @@
 // Your words, as big as the screen, and said aloud. For somebody in front of you, who has a second and no idea what this is.
+import { useStore } from '../use/store.ts'
 import { addressOf } from '@kakite/core/places'
 import { ENGLISH } from '@kakite/core/languages'
 import { Keyboard, MessagesSquare, Plus, RotateCcw, Volume2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { staysAwake } from '../data/awake.ts'
-import { big, usePhrases } from '../data/phrases.ts'
+import { staysAwake } from '../engine/awake.ts'
+import { big, usePhrases } from '../use/phrases.ts'
 import { Button } from '../parts/button.tsx'
 import { CloseWhole, Whole } from '../parts/whole.tsx'
 import { useWhere } from '../parts/which-window.tsx'
@@ -12,7 +13,7 @@ import { useWhere } from '../parts/which-window.tsx'
 const shut = () => big.set(undefined)
 
 export function BigWords() {
-  const it = big.useNow()
+  const it = useStore(big)
   return (
     <Whole className="big-page" name="Your words, big" open={Boolean(it)} close={shut}>
       {it && <Shown key={it.words} {...it} />}

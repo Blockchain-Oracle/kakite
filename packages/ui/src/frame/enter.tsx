@@ -6,15 +6,15 @@ import { Globe } from 'lucide-react'
 import { createContext, use, useEffect, useEffectEvent, useState, type FormEvent, type ReactNode } from 'react'
 import { asFault, Fault } from '@kakite/core/faults'
 import { ME } from '../engine/copy.ts'
-import { useFilms } from '../data/films.ts'
-import { lookAgain, useThings } from '../data/things.ts'
-import { device } from '../data/this-device.ts'
+import { useFilms } from '../use/films.ts'
+import { useThings } from '../use/things.ts'
+import { device } from '../engine/device.ts'
 import { Button } from '../parts/button.tsx'
 import { NUMBERS, Six } from '../parts/six.tsx'
-import { AnyLine } from '../parts/thing.tsx'
+import { AnyLine } from '../places/library/line.tsx'
 import { Apple, Google } from '../parts/logos.tsx'
 import { CloseWhole, Whole, WholeTitle } from '../parts/whole.tsx'
-import { useNote } from './note.tsx'
+import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 import { sendCode, signInWith, signInWithCode, signInWithPass } from '../engine/me.ts'
 import { useMe } from '../use/me.ts'
@@ -51,7 +51,7 @@ function useBroughtBack(done: () => void) {
       if (pass === 'too-late') throw new Fault('pass-too-old')
       await signInWithPass(pass)
       const { person } = await engine.me.askAgain()
-      await lookAgain(engine)
+      await engine.things.lookAgain()
       // By name: if it's not them, somebody sent them that link.
       note({ words: `You’re signed in as ${person?.name || person?.email}` })
       done()
@@ -261,7 +261,7 @@ function Code({ email, back, done }: { email: string; back: () => void; done: ()
         await signInWithCode(email, now)
         await engine.asks.cancelQueries({ queryKey: ME })
         if ((await engine.me.askAgain()).person?.guest !== false) throw new Fault('not-signed-in')
-        await lookAgain(engine)
+        await engine.things.lookAgain()
       }))
     )
       return setCode('')

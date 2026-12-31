@@ -1,6 +1,6 @@
 import { Hand, ArrowUp, FileImage, ImagePlus, PictureInPicture2 } from 'lucide-react'
 import { use, useEffect, useRef, useState } from 'react'
-import { device } from '../data/this-device.ts'
+import { device } from '../engine/device.ts'
 import { useDesk, useDeskDraft } from '../frame/desk.tsx'
 import { canGiveWindow, PictureFile } from '../frame/seen.tsx'
 import { useInFront, useShape } from '../frame/shape-context.ts'

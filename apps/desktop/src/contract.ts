@@ -157,6 +157,8 @@ export type Tells = {
   heard: MacHeard
   /** The same, from the microphone, while it listens for their name. */
   homeHeard: MacHeard
+  /** What the microphone hears in a talk. */ pageHeard: MacHeard
+  /** Kakite's window, at this address. */ opens: string
   voiced: Voiced
 }
 
@@ -208,6 +210,7 @@ export type Asked = {
   /** The same, for whoever listens at home: they want to know when somebody says their name. A talk in Kakite's window goes first. */
   hearHome: (language: string) => void
   stopHearingHome: () => void
+  stopHearingPage: () => void
   stopHearing: () => void
   /** How much of the screen is free on each side of the call's own window. */
   /** The picture of an app that makes a sound. Empty when there's none. */
@@ -327,7 +330,6 @@ export type WindowTells = {
   key: KeyNow
   pressed: Pressed
   /** The key, while they're in here. */ sign: null
-  /** What the microphone of this window hears. */ pageHeard: MacHeard
   types: boolean
   newKakite: string
   /** From the browser. */ cameBack: null

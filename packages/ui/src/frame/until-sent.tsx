@@ -2,8 +2,7 @@
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
 import type { Change } from '@kakite/core/things'
 import { useEffect, useEffectEvent, useState } from 'react'
-import { useWaiting } from '../data/things.ts'
-import { showsWish } from '../data/wishes.ts'
+import { useWaiting } from '../use/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { Own } from './signer.tsx'
 import { useEngine } from '../use/provider.tsx'
@@ -14,7 +13,7 @@ const STILL_MEANT_MS = 120_000
 /** Home shows it too, once nobody does here any more. */
 function useShownHere(id: string) {
   const engine = useEngine()
-  useEffect(() => showsWish(engine, id), [engine, id])
+  useEffect(() => engine.wishes.shows(id), [engine, id])
 }
 
 type Its = { note: Change; goOn: () => void; done: () => void }

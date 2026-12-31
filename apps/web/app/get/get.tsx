@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { Out, Signer } from '../out.tsx'
-import { lookCloser, type Which } from '@kakite/ui/which'
+import { lookCloser, type Which } from '@kakite/ui/engine/which-computer'
 
 const MEGABYTE = 1_000_000
 const NEEDS = `macOS ${OLDEST_MAC.big}.${OLDEST_MAC.small}`

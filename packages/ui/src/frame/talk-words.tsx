@@ -14,8 +14,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { big } from '../data/phrases.ts'
-import { useTalks } from '../data/talk.ts'
+import { big } from '../use/phrases.ts'
+import { useTalks } from '../use/room.ts'
 import { useShown } from '../use/shown.ts'
 import { Loud } from './in-the-way.tsx'
 import { isGoingOn, SaidBy, type AsksWho } from './talk-people.tsx'

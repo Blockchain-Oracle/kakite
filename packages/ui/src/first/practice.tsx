@@ -1,7 +1,7 @@
 import { Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { firstAction } from '../data/first-action.ts'
-import { useLook } from '../data/look.ts'
+import { useLook } from '../look/look.ts'
 import { Capture } from './capture.tsx'
 import { useAdvance } from './journey.ts'
 import { Lend } from './lend.tsx'

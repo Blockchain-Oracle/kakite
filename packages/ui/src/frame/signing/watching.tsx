@@ -9,14 +9,14 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { useAudience } from '../../data/audience.ts'
+import { useAudience } from '../../look/audience.ts'
 import { AppIdeas } from '../app-ideas.tsx'
-import { useCameraSize } from '../camera-size.ts'
+import { useCameraSize } from '../../use/size.ts'
 import { CameraFrame, TypeToAsk } from './frame.tsx'
 import { FromFilm } from './from-film.tsx'
-import { signedOf, type Desk, type Signed } from './signed.ts'
+import { signedOf, type Desk, type Signed } from '../../engine/signed.ts'
 import { NoCamera, Nothing, Opening, seesNothing, Stopped, troubleIn } from './trouble.tsx'
-import { useTurn } from './use-turn.ts'
+import { useTurn } from '../../use/turn.ts'
 import { useEngine } from '../../use/provider.tsx'
 
 export type SigningProps = {

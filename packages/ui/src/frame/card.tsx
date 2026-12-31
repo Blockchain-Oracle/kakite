@@ -17,9 +17,9 @@ import {
 } from '@kakite/core/cards'
 import { Check, ChevronLeft, ExternalLink, Send, Trash2, Undo2, Zap } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
-import { answerReview } from '../data/letter-reviews.ts'
-import { useIsElsewhere } from '../data/jobs.ts'
-import { useToCards, type MyCard } from '../data/things.ts'
+import { useIsElsewhere } from '../use/jobs.ts'
+import type { MyCard } from '@kakite/core/kept/kept'
+import { useToCards } from '../use/things.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
 import { typeHere } from '../parts/focus.ts'
@@ -27,8 +27,8 @@ import { detailOf, More } from '../parts/more.tsx'
 import { SaysSo } from '../parts/says-so.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
-import { revision, selection, useApproval } from './approval.ts'
-import { useNote } from './note.tsx'
+import { revision, selection, useApproval } from '../use/leaves.ts'
+import { useNote } from '../use/note.ts'
 import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
 import { useInFront, useSaysHow, useShape } from './shape-context.ts'
 import { CHANGED, SignIt } from './signer.tsx'
@@ -173,7 +173,7 @@ function useDoes(cards: MyCard[], key: string, selected = cards) {
       approval.cancel()
       const accepted = await approval.answer(
         identity,
-        (signal) => answerReview(engine, disputed, question, undefined, signal),
+        (signal) => engine.reviews.answer(disputed, question, undefined, signal),
         key,
       )
       choosing.current = false
@@ -209,8 +209,7 @@ function useDoes(cards: MyCard[], key: string, selected = cards) {
     }
     try {
       const accepted = await approval.answer(identity, () =>
-        answerReview(
-          engine,
+        engine.reviews.answer(
           card,
           question,
           !other

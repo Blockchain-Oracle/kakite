@@ -1,9 +1,9 @@
 import { MOST_NAME, MOST_WORDS, newThing } from '@kakite/core/things'
 import { Hand } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { thingsNow, useSave } from '../data/things.ts'
+import { useSave } from '../use/things.ts'
 import { useDesk, useDeskDraft, type Letter } from '../frame/desk.tsx'
-import { notYet, useNote } from '../frame/note.tsx'
+import { notYet, useNote } from '../use/note.ts'
 import { USUAL, useShape, type SignFor } from '../frame/shape-context.ts'
 import { useWhere } from '../parts/which-window.tsx'
 import { useEngine } from '../use/provider.tsx'
@@ -82,7 +82,7 @@ export function LetterSheet({ letter }: { letter: Letter }) {
       tell(notYet(error))
       // Saving can report an offline failure after it queued the copy.
       // Only offer to retry if neither the queue nor the server has it.
-      const saved = await thingsNow(engine).catch(() => [])
+      const saved = await engine.things.now().catch(() => [])
       if (!saved.some((one) => one.id === copy.id)) {
         editLetter(letter)
         return

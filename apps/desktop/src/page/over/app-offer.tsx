@@ -2,8 +2,9 @@
 import { examples, introName, type Example } from '@kakite/core/app-offers'
 import { enabled, LIMIT } from '@kakite/core/offers'
 import { AppMark } from '@kakite/ui/parts/app-mark'
-import { offerThings, usePassiveSuggestions } from '@kakite/ui/local'
-import { choose, historyHere, noteOffer, useMayOffer } from '@kakite/ui/offer-history'
+import type { Engine } from '@kakite/ui/engine/engine'
+import { useMayOffer, useSaidYesToOffers } from '@kakite/ui/use/offers'
+import { useEngine } from '@kakite/ui/use/provider'
 import { Hand } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { AppOffer } from '../../contract.ts'
@@ -18,7 +19,7 @@ const suggestion = (app: Example) => ({ kind: 'app', app }) as const
 const isForWriting = (app: Example) => app === 'notes' || app === 'googledocs'
 
 export function ExampleLine({ app }: { app: Example }) {
-  const allowed = usePassiveSuggestions()
+  const allowed = useSaidYesToOffers()
   return allowed && !isForWriting(app) ? (
     <span className="arrival-example">
       <span>{examples[app]}</span>or anything else
@@ -38,16 +39,17 @@ export function useAppOffer({
   /** They're seen already, so there's nothing to open first. */ isOnCamera: boolean
   isSigning: boolean
 }) {
-  const on = usePassiveSuggestions()
+  const { offers } = useEngine(),
+    on = useSaidYesToOffers()
   const [item, put] = useState<Introduction>()
   /** The last one they left alone still says that it was the last one. */
   const introduced = useMayOffer('app') || Boolean(item)
   const receive = useEffectEvent((offer: AppOffer | null) => {
-    if (!offer || !on || !choose([suggestion(offer.app)], { busy: !room.opens, quiet })) return put(undefined)
+    if (!offer || !on || !offers.choose([suggestion(offer.app)], { busy: !room.opens, quiet })) return put(undefined)
     put({ ...offer, stage: 'ask' })
   })
   const started = useEffectEvent((app: Example | undefined) => {
-    if (app) noteOffer(suggestion(app), 'used')
+    if (app) offers.note(suggestion(app), 'used')
     put(undefined)
   })
   useEffect(() => {
@@ -72,16 +74,16 @@ export function useAppOffer({
   useEffect(() => {
     if (asked === undefined || !app) return
     void mac.ask('offerVisible', asked, true)
-    const seen = setTimeout(() => noteOffer(suggestion(app), 'shown'), SEEN_AFTER_MS)
+    const seen = setTimeout(() => offers.note(suggestion(app), 'shown'), SEEN_AFTER_MS)
     return () => {
       clearTimeout(seen)
       void mac.ask('offerVisible', asked, false)
     }
-  }, [asked, app])
+  }, [asked, app, offers])
   // They sign with it in front of them. That's what it was for, whatever they say.
   useEffect(() => {
-    if (app && isSigning) noteOffer(suggestion(app), 'used')
-  }, [app, isSigning])
+    if (app && isSigning) offers.note(suggestion(app), 'used')
+  }, [app, isSigning, offers])
   if (!isFree || !item) return null
   return (
     <Introduces
@@ -103,12 +105,13 @@ function Introduces({
   to,
   gone,
 }: Introduction & { isOnCamera: boolean; to: (stage: Introduction['stage']) => void; gone: () => void }) {
-  const name = introName(app),
+  const { offers } = useEngine(),
+    name = introName(app),
     writes = isForWriting(app),
     its = { icon: <AppMark app={app} name={name} small />, isOwnIcon: app === 'notes' }
   const after = { ...its, isWide: true, goesIn: LIMIT.declineMs, gone }
-  const resumes = (what: Parameters<typeof noteOffer>[0]) => () => {
-    noteOffer(what, 'resume')
+  const resumes = (what: Parameters<Engine['offers']['note']>[0]) => () => {
+    offers.note(what, 'resume')
     gone()
   }
   if (stage === 'declined')
@@ -120,11 +123,11 @@ function Introduces({
           {
             says: `Never in ${name}`,
             does: () => {
-              noteOffer(suggestion(app), 'never')
+              offers.note(suggestion(app), 'never')
               to('never')
             },
           },
-          { says: 'Never offer anything', does: () => offerThings(false) },
+          { says: 'Never offer anything', does: () => offers.turn(false) },
         ]}
       />
     )
@@ -168,7 +171,7 @@ function Introduces({
       isWide={app === 'gmail' || app === 'outlook'}
       goesIn={LIMIT.hintMs}
       isTimed
-      gone={() => (enabled(historyHere(), 'app') ? gone() : to('rest'))}
+      gone={() => (enabled(offers.history(), 'app') ? gone() : to('rest'))}
       answers={[...(isOnCamera ? [] : [accepts]), { says: 'Not now', does: () => to('declined') }]}
     />
   )

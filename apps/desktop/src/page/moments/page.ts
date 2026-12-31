@@ -29,8 +29,17 @@ if (is === 'notch') {
   document.documentElement.dataset.theme = 'dark'
   document.documentElement.dataset.over = ''
   await import('../over.tsx')
-} else if (is === 'window') await import('../window.tsx')
-else await import('./web.tsx')
+} else if (is === 'window') {
+  // Nothing opened this one, so it stands on an engine of its own.
+  const [{ thisIs }, { thisMac }, { makesEngine }] = await Promise.all([
+    import('@kakite/ui/engine/device'),
+    import('../bridge.ts'),
+    import('../one-engine.tsx'),
+  ])
+  thisIs(thisMac)
+  makesEngine()
+  await import('../window.tsx')
+} else await import('./web.tsx')
 await isQuiet()
 const plays = is === 'notch' ? [moment?.notch] : is === 'window' ? [moment?.window] : [moment?.window, moment?.notch]
 try {

@@ -1,10 +1,10 @@
 import { isPerson } from '@kakite/core/memory'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cameraHints } from '../data/app-examples.ts'
-import { useThings } from '../data/things.ts'
-import { useLook } from '../data/look.ts'
+import { useThings } from '../use/things.ts'
+import { useLook } from '../look/look.ts'
 import { AppSentence } from '../parts/app-mark.tsx'
-import { useSuggestions } from '../data/local.ts'
+import { useSuggestions } from '../use/offers.ts'
 import { useWays } from '../use/me.ts'
 
 const dwellMs = 4400

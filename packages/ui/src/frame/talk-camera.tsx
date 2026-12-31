@@ -3,12 +3,11 @@ import { getHandFinder } from '@kakite/core/signing/hands'
 import type { Talk } from '@kakite/core/talk/talk'
 import { newHands } from '@kakite/core/talk/your-hands'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { showsThem } from '../data/link-talk.ts'
 import { askForYes } from '../data/camera-yes.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
-import { useAudience } from '../data/audience.ts'
+import { useAudience } from '../look/audience.ts'
 import { UsedUp } from './signing/before.tsx'
 import { CameraFrame } from './signing/frame.tsx'
 import { NoCamera, Opening, seesNothing, troubleIn } from './signing/trouble.tsx'
@@ -97,9 +96,9 @@ function Watches({
   const { turn, isReading, missed } = useSyncExternalStore(hands.listen, () => hands.now),
     { phase, picture, track, help, blind, signing } = turn
   useEffect(() => {
-    showsThem(talk, track, Boolean(picture?.isTurned))
-    return () => showsThem(talk, undefined, false)
-  }, [talk, track, picture])
+    engine.link.showsThem(talk, track, Boolean(picture?.isTurned))
+    return () => engine.link.showsThem(talk, undefined, false)
+  }, [engine, talk, track, picture])
   if (phase === 'failed') return <NoCamera now={turn} again={hands.begin} type={type} close={off} />
   const reads = isReading && !signing,
     trouble = troubleIn(turn, true)

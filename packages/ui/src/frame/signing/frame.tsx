@@ -5,10 +5,10 @@ import type { Side } from '@kakite/core/signing/watching'
 import type { Turn } from '@kakite/core/signing/turn'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useAudience } from '../../data/audience.ts'
+import { useAudience } from '../../look/audience.ts'
 import { Movement } from '../../parts/moving-line.tsx'
 import { useShown } from '../../use/shown.ts'
-import type { CameraSize } from '../camera-size.ts'
+import type { CameraSize } from '../../use/size.ts'
 
 /** The very picture that's sent, turned round like a mirror. */
 export function Shown({ picture }: { picture: Seen }) {

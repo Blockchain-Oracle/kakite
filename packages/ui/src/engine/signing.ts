@@ -23,7 +23,7 @@ import {
 import type { SignServer } from '@kakite/core/signing/place'
 import { isSlow, sentAt } from '@kakite/core/signing/speed'
 import { queryOptions } from '@tanstack/react-query'
-import { ask, needsInternet, take } from '../data/ask.ts'
+import { ask, needsInternet, take } from './ask.ts'
 import type { Engine } from './engine.ts'
 
 const ADDRESS = '/api/signing'

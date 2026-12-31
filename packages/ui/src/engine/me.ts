@@ -4,17 +4,14 @@ import type { Pass } from '@kakite/core/hand-over'
 import type { InOther, Me, MeNow, Person } from '@kakite/core/me'
 import { newStore } from '@kakite/core/store'
 import { USUAL_WAYS, type SomeWays } from '@kakite/core/ways'
-import { ask, needsInternet } from '../data/ask.ts'
-import { forget, tellTabs } from '../data/device.ts'
-import { filmsHere, heldFilms } from '../data/films.ts'
+import { ask, needsInternet } from './ask.ts'
+import { forget, tellTabs } from './on-device.ts'
+import { filmsHere } from './kept/films.ts'
 import { theLast } from '../data/last.ts'
-import { heldReviews } from '../data/letter-reviews.ts'
-import { forgetOften } from '../data/often.ts'
-import { forgetComputer } from '../data/phone.ts'
-import { drafts } from '../data/talk-drafts.ts'
-import { device } from '../data/this-device.ts'
-import { isFor, isOnly, passedOn, waiting, type Held } from '../data/waiting.ts'
-import { heldWishes } from '../data/wishes.ts'
+import { forgetOften } from './often.ts'
+import { drafts } from './kept/talk-drafts.ts'
+import { device } from './device.ts'
+import { isFor, isOnly, passedOn, waiting, type Held } from './kept/waiting.ts'
 import { COPY, ME, THINGS } from './copy.ts'
 import type { Engine } from './engine.ts'
 
@@ -36,15 +33,15 @@ export function newMe(engine: Engine) {
   const name = () => person()?.name.trim().split(' ')[0] || undefined
 
   /** Everything that lies on this device and nowhere else. A new kind of it belongs here, or it stays behind when they leave. */
-  const held: Held[] = [waiting, drafts, heldWishes(engine), heldFilms(engine), heldReviews(engine)]
+  const held = (): Held[] => [waiting, drafts, engine.wishes.held(), engine.films.held(), engine.reviews.held()]
   const waitFor = async () => [
-    ...new Set((await Promise.all(held.map((its) => its.owners()))).flat().filter((one) => one !== undefined)),
+    ...new Set((await Promise.all(held().map((its) => its.owners()))).flat().filter((one) => one !== undefined)),
   ]
   /** How many things would be gone for good if they signed out now. */
   async function onlyHere() {
     const its = isFor(person()?.id)
     return (
-      (await heldReviews(engine).owners()).filter((owner) => its({ owner })).length +
+      (await engine.reviews.held().owners()).filter((owner) => its({ owner })).length +
       (await waiting.all()).filter(its).length +
       (await filmsHere()).filter(its).length +
       Object.values(await drafts.all()).filter((one) => !one.isSaved && its(one)).length
@@ -60,14 +57,14 @@ export function newMe(engine: Engine) {
     theLast.forget()
     forgetOften()
     engine.camera.forget()
-    forgetComputer()
+    engine.phone.forget()
   }
   async function forgetOf(whose: string | undefined) {
     takesLeave()
     // Straight away: the copy is written a moment late, and the page may be closed before that.
     await forget(COPY)
     // Somebody else's still waits for them.
-    for (const its of held) await its.forget(isFor(whose))
+    for (const its of held()) await its.forget(isFor(whose))
   }
 
   /**
@@ -87,10 +84,11 @@ export function newMe(engine: Engine) {
     // They were a guest before, or another account of theirs is in this one now. It's the same person, so what still waits here under that number is this one's.
     if (here && numbers.length) {
       for (const one of numbers) passedOn(one, here)
-      for (const one of await waitFor()) if (numbers.includes(one)) for (const its of held) await its.passOn(one, here)
+      for (const one of await waitFor())
+        if (numbers.includes(one)) for (const its of held()) await its.passOn(one, here)
     }
     // Signed out here long ago, and since then they've deleted everything.
-    for (const one of over) if (one !== was) for (const its of held) await its.forget(isOnly(one))
+    for (const one of over) if (one !== was) for (const its of held()) await its.forget(isOnly(one))
     if (before && was !== here) {
       if (was) asks.removeQueries({ predicate: ({ queryKey }) => queryKey.includes(was) })
       if (deleted) await forgetOf(was)

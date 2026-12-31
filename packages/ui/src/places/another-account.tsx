@@ -2,8 +2,7 @@
 import { useState } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { inWords, type InOther } from '@kakite/core/me'
-import { lookAgain } from '../data/things.ts'
-import { useNote } from '../frame/note.tsx'
+import { useNote } from '../use/note.ts'
 import { Button } from '../parts/button.tsx'
 import { Field } from '../parts/field.tsx'
 import { NUMBERS, Six } from '../parts/six.tsx'
@@ -72,7 +71,7 @@ function Steps({ person, mine, close }: { person: string; mine: string; close: (
       // It's done. When this page can't show it yet, it does with the next look.
       await engine.me
         .askAgain()
-        .then(() => lookAgain(engine))
+        .then(() => engine.things.lookAgain())
         .catch(() => {})
     })
   const says = (

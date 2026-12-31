@@ -4,8 +4,24 @@ import { newStore, type Store } from '@kakite/core/store'
 import type { QueryClient } from '@tanstack/react-query'
 import { keepsCopy, newAsks } from './copy.ts'
 import { newMe } from './me.ts'
+import { newLinkTalk } from './link.ts'
+import { newLive } from './live.ts'
+import { newRoom } from './room.ts'
+import { newHandsHere } from './hands.ts'
+import { newTalks } from './kept/talks.ts'
+import { newTable } from './table.ts'
+import { newPhoneCamera } from './phone-camera.ts'
+import { newOwnFilms } from './own-films.ts'
+import { newWishes } from './kept/wishes.ts'
+import { newFilms } from './kept/films.ts'
+import { newThings } from './kept/things.ts'
+import { newReviews } from './kept/reviews.ts'
+import { newSigns } from './signs.ts'
 import { newSigning } from './signing.ts'
 import { newCamera } from './camera.ts'
+import { newOffers } from './offers.ts'
+import { newPresses } from './presses.ts'
+import { newQuestions } from './questions.ts'
 
 export type Engine = {
   /** Everything our server was asked, and what it said. */
@@ -17,6 +33,22 @@ export type Engine = {
   whileOn: (runs: () => () => void) => void
   camera: ReturnType<typeof newCamera>
   signing: ReturnType<typeof newSigning>
+  signs: ReturnType<typeof newSigns>
+  reviews: ReturnType<typeof newReviews>
+  things: ReturnType<typeof newThings>
+  films: ReturnType<typeof newFilms>
+  wishes: ReturnType<typeof newWishes>
+  ownFilms: ReturnType<typeof newOwnFilms>
+  phone: ReturnType<typeof newPhoneCamera>
+  table: ReturnType<typeof newTable>
+  talks: ReturnType<typeof newTalks>
+  hands: ReturnType<typeof newHandsHere>
+  room: ReturnType<typeof newRoom>
+  link: ReturnType<typeof newLinkTalk>
+  offers: ReturnType<typeof newOffers>
+  live: ReturnType<typeof newLive>
+  presses: ReturnType<typeof newPresses>
+  questions: ReturnType<typeof newQuestions>
   /** From here on it's alive. What comes back ends it. */
   begin: () => () => void
 }
@@ -31,6 +63,22 @@ export function newEngine(): Engine {
   engine.me = newMe(engine)
   engine.camera = newCamera(engine)
   engine.signing = newSigning(engine)
+  engine.signs = newSigns(engine)
+  engine.reviews = newReviews(engine)
+  engine.things = newThings(engine)
+  engine.films = newFilms(engine)
+  engine.wishes = newWishes(engine)
+  engine.ownFilms = newOwnFilms()
+  engine.phone = newPhoneCamera(engine)
+  engine.table = newTable(engine)
+  engine.talks = newTalks(engine)
+  engine.hands = newHandsHere(engine)
+  engine.room = newRoom(engine)
+  engine.link = newLinkTalk(engine)
+  engine.offers = newOffers(engine)
+  engine.live = newLive(engine)
+  engine.presses = newPresses(engine)
+  engine.questions = newQuestions(engine)
   engine.begin = () => {
     const ends = running.map((runs) => runs())
     return () => {

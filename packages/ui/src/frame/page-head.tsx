@@ -3,7 +3,7 @@ import type { Place } from '@kakite/core/places'
 import { PLACES_SAY } from '@kakite/core/signing/own'
 import { Hand } from 'lucide-react'
 import { use } from 'react'
-import { useIsOnFilm } from '../data/own-films.ts'
+import { useIsOnFilm } from '../use/own-films.ts'
 import { SignsContext } from './signer.tsx'
 
 export function PageHead({ place, name, isPhoneOnly = false }: { place: Place; name: string; isPhoneOnly?: boolean }) {

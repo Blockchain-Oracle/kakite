@@ -1,9 +1,7 @@
 // The browser can only offer on its own Home sheet. Only counters and the
 // device preference survive the draft. Never keep its text or keystrokes here.
-import { enabled, LIMIT } from '@kakite/core/offers'
-import { historyHere, noteOffer, present } from './offer-history.ts'
+import { LIMIT } from '@kakite/core/offers'
 
-const typing = { kind: 'typing' } as const
 export const TYPING = { words: 40, pauseMs: LIMIT.settleMs, hintMs: LIMIT.hintMs }
 export function freshTyping() {
   let typed = 0,
@@ -21,8 +19,3 @@ export function freshTyping() {
     },
   }
 }
-
-export const offersTyping = () => enabled(historyHere(), 'typing')
-export const allowTypingOffers = (on: boolean) => noteOffer(typing, on ? 'resume' : 'never')
-export const showTypingOffer = () => Boolean(present([typing]))
-export const usedTypingOffer = () => noteOffer(typing, 'used')

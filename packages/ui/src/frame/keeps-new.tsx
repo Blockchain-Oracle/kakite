@@ -1,7 +1,7 @@
 // Mac update and release notices. The browser download belongs in the sidebar.
 import { Sparkles, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { device } from '../data/this-device.ts'
+import { device } from '../engine/device.ts'
 import { Button } from '../parts/button.tsx'
 import { useWhere } from '../parts/which-window.tsx'
 

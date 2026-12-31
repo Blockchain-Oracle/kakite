@@ -511,7 +511,7 @@ const answers: {
     void hearCall(language, (news) => tellOver('heard', news))
   },
   async hearPage(language) {
-    pageIs = 'window'
+    pageIs = 'talk'
     await hear({ ear: 'page', language })
   },
   async hearHome(language) {
@@ -525,8 +525,10 @@ const answers: {
     await feed(rate, sound)
   },
   besideCall: () => besideCall(itsDisplay().workArea),
-  // Only their own: the window doesn't stop what the shape listens to.
-  stopHearing: () => {},
+  async stopHearingPage() {
+    if (pageIs === 'talk') await stopHearing('page')
+  },
+  stopHearing: stopHearingCall,
   async say(what) {
     await say(what)
   },
@@ -687,11 +689,11 @@ const answers: {
   knowsWhatsNew,
 }
 
-/** The call is told to the shape, and what our own page hears to the window. Except when it's the shape itself that listens for their name. */
-let pageIs: 'window' | 'home' = 'window'
+/** Who listens to the microphone: a talk, or the shape for their name. */
+let pageIs: 'talk' | 'home' = 'talk'
 const toItsPage = (from: WhichEar, news: MacHeard) => {
   if (from === 'app') return tellOver(isPlayHeard() ? 'playHeard' : 'heard', news)
-  if (pageIs !== 'home') return tell(kakiteWindow(), 'pageHeard', news)
+  if (pageIs !== 'home') return tellOver('pageHeard', news)
   tellOver('homeHeard', news)
   // Whether it can hear their name at all is asked where they switch it on, and that's the window.
   if ('ear' in news) tell(kakiteWindow(), 'homeHeard', news)
@@ -700,12 +702,6 @@ const toItsPage = (from: WhichEar, news: MacHeard) => {
 function listen() {
   ipcMain.handle('ask', (from, name: keyof Asked, ...with_: unknown[]) => {
     if (!isOurs(from.senderFrame?.url ?? '') || !Object.hasOwn(answers, name)) throw new Error('not for you')
-    if (name === 'stopHearing')
-      return from.sender === kakiteWindow()?.webContents
-        ? pageIs === 'window'
-          ? stopHearing('page')
-          : undefined
-        : stopHearingCall()
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => {

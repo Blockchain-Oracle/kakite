@@ -1,4 +1,4 @@
-import type { Signed } from '@kakite/ui/signed'
+import type { Signed } from '@kakite/ui/engine/signed'
 import { Undo2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Insert } from '../../contract.ts'

@@ -9,10 +9,10 @@ import { newTimer, saidTimer } from '@kakite/core/timers'
 import { MOST_HOW } from '@kakite/core/ways'
 import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
 import { theLast } from './last.ts'
-import { notAgain, wishedAgain } from './often.ts'
-import { toldHere, undoOf, type InFront, type ToldBack } from './memory.ts'
-import { asChange, isKind, thingsNow, type Mine } from './things.ts'
-import { writeIt } from './writing.ts'
+import { notAgain, wishedAgain } from '../engine/often.ts'
+import { toldHere, undoOf, type InFront, type ToldBack } from '../engine/told-here.ts'
+import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
+import { writeIt } from '../engine/writing.ts'
 import type { Engine } from '../engine/engine.ts'
 
 const isNamed =
@@ -232,7 +232,7 @@ export async function make({
   const began = Date.now(),
     isHere = engine.me.whileHere(),
     selected = how?.selected
-  const all = await thingsNow(engine).catch((): Mine[] => []),
+  const all = await engine.things.now().catch((): Mine[] => []),
     recent = theRecent(notesIn(all, note.id)),
     lastOne = recent && asChange(recent)
 

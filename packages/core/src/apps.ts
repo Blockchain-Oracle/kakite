@@ -133,3 +133,7 @@ export const FIRST_APPS: Offered[] = [
   ['microsoft_teams', 'Microsoft Teams'],
   ['youtube', 'YouTube'],
 ].map(([app, name]) => ({ app: app!, name: name!, how: 'page' }))
+
+/** It can be asked something now. The note that it ends comes two weeks before it really does. */
+export const usable = (app: Pick<App, 'stands' | 'ends'>) =>
+  app.stands === 'works' && (!app.ends || Date.parse(app.ends) > Date.now())

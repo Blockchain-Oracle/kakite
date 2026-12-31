@@ -2,7 +2,7 @@ import { Ability, Cannot, type DoesHere } from '@kakite/core/abilities'
 import { type Device } from '@kakite/core/device'
 import type { Presses } from '@kakite/core/pressing'
 import { suspendCameras } from '@kakite/core/signing/camera'
-import { setAudience } from '@kakite/ui/audience'
+import { setAudience } from '@kakite/ui/look/audience'
 import type { Kakite } from '../contract.ts'
 
 declare global {
@@ -120,7 +120,7 @@ export const thisMac: Device = {
   hearSign: (sign) => mac.hear('sign', sign),
   ear: {
     open: (language) => void mac.ask('hearPage', language),
-    close: () => void mac.ask('stopHearing'),
+    close: () => void mac.ask('stopHearingPage'),
     hear: (news) => mac.hear('pageHeard', news),
     feed: (rate, sound) => void mac.ask('feed', rate, sound),
   },

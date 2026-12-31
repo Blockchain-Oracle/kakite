@@ -1,7 +1,7 @@
 // Somebody opened the link and stands at the door. Nobody comes in without a press here.
 import { useEffect } from 'react'
-import { letsIn, useKnocks } from '../data/link-talk.ts'
-import { useAudience } from '../data/audience.ts'
+import { useKnocks } from '../use/link.ts'
+import { useAudience } from '../look/audience.ts'
 import { Button } from '../parts/button.tsx'
 import { buzz } from './needs-you.tsx'
 import { addressOf } from '@kakite/core/places'
@@ -31,13 +31,13 @@ export function Door({ knocks, comes }: { knocks: Knocks; /** Somebody was let i
           <div className="gap">
             <Button
               onClick={() => {
-                void letsIn(engine, id, 'in')
+                void engine.link.letsIn(id, 'in')
                 comes?.()
               }}
             >
               Let in
             </Button>
-            <Button look="plain" onClick={() => void letsIn(engine, id, 'no')}>
+            <Button look="plain" onClick={() => void engine.link.letsIn(id, 'no')}>
               Not now
             </Button>
           </div>

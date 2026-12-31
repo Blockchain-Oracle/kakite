@@ -2,9 +2,8 @@
 import { asFault } from '@kakite/core/faults'
 import { namedIn, nameIn, YOU } from '@kakite/core/talk/kept'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { keepIt, putAfter, takesOut, throwAway, type After } from '../data/kept-talks.ts'
-import { namesNow } from '../data/things.ts'
-import { useNote } from '../frame/note.tsx'
+import type { After } from '../engine/kept/talks.ts'
+import { useNote } from '../use/note.ts'
 import { Button } from '../parts/button.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { Field } from '../parts/field.tsx'
@@ -32,17 +31,18 @@ export function KeepWords({ after }: { after: After }) {
   // What was said last is what they remember, so that's what they see.
   useLayoutEffect(() => list.current?.scrollTo({ top: list.current.scrollHeight }), [])
   const keeps = () =>
-    void keepIt(engine, after, next === 'always' ? wrong : undefined).then((unsafe) =>
+    void engine.talks.keepIt(after, next === 'always' ? wrong : undefined).then((unsafe) =>
       note(
         unsafe
           ? { words: unsafe.says }
           : {
               words: 'It’s in your Library.',
-              undo: () => void takesOut(engine, talk).then(() => note({ words: 'It’s out of your Library again.' })),
+              undo: () =>
+                void engine.talks.takesOut(talk).then(() => note({ words: 'It’s out of your Library again.' })),
             },
       ),
     )
-  const drops = () => throwAway(engine, after, next === 'never' ? wrong : undefined)
+  const drops = () => engine.talks.throwAway(after, next === 'never' ? wrong : undefined)
   return (
     // Nothing else closes it. What becomes of the words is theirs to say, and Escape doesn't say it.
     <Window title="Keep the words?" open close={() => {}}>
@@ -78,7 +78,7 @@ function WhoWasIt({ after: { its, talk } }: { after: After }) {
   const [wasOpen] = useState(!only?.name)
   if (!only || second || !wasOpen) return null
   const is = (to: string) =>
-    void putAfter(engine, talk, (now) =>
+    void engine.talks.putAfter(talk, (now) =>
       to.trim() ? namedIn(now, only.id, to) : { ...now, people: now.people.map(({ id }) => ({ id })) },
     )
   if (isTyping)
@@ -103,7 +103,7 @@ function WhoWasIt({ after: { its, talk } }: { after: After }) {
         is={only.name ?? NOBODY}
         of={[
           { id: NOBODY, says: 'I don’t say' },
-          ...namesNow(engine).map((one) => ({ id: one, says: one })),
+          ...engine.things.namesNow().map((one) => ({ id: one, says: one })),
           { id: ANOTHER, says: 'Another name' },
         ]}
         pick={(to) => (to === ANOTHER ? setIsTyping(true) : is(to))}

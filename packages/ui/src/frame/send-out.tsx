@@ -2,9 +2,9 @@
 import type { Body, Change } from '@kakite/core/things'
 import { useEffect, useRef, useState } from 'react'
 import { giveSound } from '../data/answering.ts'
-import { giveOut, type Gave } from '../data/give-out.ts'
+import { giveOut, type Gave } from '../engine/give-out.ts'
 import { asWent } from '../data/making.ts'
-import { device } from '../data/this-device.ts'
+import { device } from '../engine/device.ts'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { useEngine } from '../use/provider.tsx'
 

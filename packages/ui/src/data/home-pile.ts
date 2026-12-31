@@ -2,9 +2,9 @@
 // are one decision. Never turn a receipt with an unresolved doubt into a second item.
 import { isOver } from '@kakite/core/cards'
 import type { Job } from '@kakite/core/jobs'
-import type { KeptFilm } from './films.ts'
-import type { MyCard, Of } from './things.ts'
-import type { useWishes } from './wishes.ts'
+import type { KeptFilm } from '../engine/kept/films.ts'
+import type { MyCard, Of } from '@kakite/core/kept/kept'
+import type { useWishes } from '../use/wishes.ts'
 
 type Wish = ReturnType<typeof useWishes>[number]
 export type Waiting = { id: string } & (

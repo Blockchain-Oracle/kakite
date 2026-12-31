@@ -2,13 +2,14 @@
 import '@kakite/ui/look.css'
 import './window.css'
 import { observeCameras } from '@kakite/core/signing/camera'
-import { serverRestored } from '@kakite/ui/live'
+import type { Engine } from '@kakite/ui/engine/engine'
 import { Kakite } from '@kakite/ui/kakite'
-import { thisIs } from '@kakite/ui/device'
-import { wearSaved } from '@kakite/ui/wear'
+import { thisIs } from '@kakite/ui/engine/device'
+import { wearSaved } from '@kakite/ui/look/look'
 import { StrictMode, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { mac, thisMac } from './bridge.ts'
+import { itsEngine } from './one-engine.tsx'
 
 observeCameras((active) => void mac.ask('windowCamera', active))
 window.addEventListener('pagehide', () => void mac.ask('windowCamera', false))
@@ -18,7 +19,7 @@ wearSaved()
 const RETRY_MS = 12_000,
   RECHECK_MS = 60_000
 
-function ConnectionNotice() {
+function ConnectionNotice({ engine }: { engine: Engine }) {
   const [service, report] = useState<'ready' | 'live' | 'server'>('ready')
   const [checking, show] = useState(false)
   const retry = useRef<() => void>(undefined)
@@ -34,7 +35,7 @@ function ConnectionNotice() {
       show(true)
       const state = await mac.ask('connection').catch(() => 'server' as const)
       if (!active) return
-      if (wasDown && state === 'ready') serverRestored()
+      if (wasDown && state === 'ready') engine.live.cameBack()
       wasDown = state !== 'ready'
       report(state)
       show(false)
@@ -55,7 +56,7 @@ function ConnectionNotice() {
       window.removeEventListener('offline', refresh)
       window.removeEventListener('focus', refresh)
     }
-  }, [])
+  }, [engine])
   if (service === 'ready') return null
   return (
     <aside className="kakite-desk server-warning" role="status">
@@ -67,7 +68,7 @@ function ConnectionNotice() {
   )
 }
 
-function Window() {
+function Window({ engine }: { engine: Engine }) {
   const [path, setPath] = useState(location.pathname)
   useEffect(() => {
     const back = () => setPath(location.pathname)
@@ -82,14 +83,25 @@ function Window() {
   useEffect(() => mac.hear('go', (to) => sentTo(to)), [])
   return (
     <>
-      <Kakite path={path} go={go} />
-      <ConnectionNotice />
+      <Kakite path={path} go={go} engine={engine} />
+      <ConnectionNotice engine={engine} />
     </>
   )
 }
 
-createRoot(document.getElementById('page')!).render(
+const engine = await itsEngine(),
+  root = createRoot(document.getElementById('page')!)
+root.render(
   <StrictMode>
-    <Window />
+    <Window engine={engine} />
   </StrictMode>,
 )
+const noPress = engine.presses.from(document)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) engine.live.isBackInFront()
+})
+// The engine goes on without this window. What it still held of it would never go away again.
+window.addEventListener('pagehide', () => {
+  noPress()
+  root.unmount()
+})

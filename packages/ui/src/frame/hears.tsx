@@ -2,27 +2,15 @@
 import { addressOf } from '@kakite/core/places'
 import { FAULTS } from '@kakite/core/faults'
 import { ENGLISH } from '@kakite/core/languages'
-import { useAudience } from '../data/audience.ts'
+import { useAudience } from '../look/audience.ts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import {
-  again,
-  answered,
-  listens,
-  mayAsk,
-  missedSeen,
-  TALKING,
-  THEIR_NAME,
-  useHeard,
-  useHomeNow,
-  useHomeSounds,
-  useMissed,
-  type Heard,
-} from '../data/home-sounds.ts'
-import { device } from '../data/this-device.ts'
+import { again, answered, listens, mayAsk, missedSeen, TALKING, THEIR_NAME, type Heard } from '../data/home-sounds.ts'
+import { useHeard, useHomeNow, useHomeSounds, useMissed } from '../use/home-sounds.ts'
+import { device } from '../engine/device.ts'
 import { Button } from '../parts/button.tsx'
 import { timeOf } from '../parts/when.ts'
 import { buzz } from './needs-you.tsx'
-import { useNote } from './note.tsx'
+import { useNote } from '../use/note.ts'
 import { useWhere } from '../parts/which-window.tsx'
 import { useEngine } from '../use/provider.tsx'
 
