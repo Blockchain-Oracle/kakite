@@ -23,6 +23,9 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "forgetAll":
     forgetAll()
     return try encoder.encode(true)
+  case "otherBox": return try encoder.encode(otherBox(asked(AnotherBox.self)))
+  case "receipt": return try encoder.encode(receiptState(asked(InsertionRequest.self)))
+  case "reviseInsertion": return try encoder.encode(reviseInsertion(asked(InsertionRequest.self)))
   case "put": return try encoder.encode(put(asked(Words.self)))
   case "keepPlace":
     try keepPlace(asked(Keeps.self))
@@ -72,8 +75,9 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
     let from = try asked([Key].self)
     return try encoder.encode(onMain { from.map(NamedKey.init) })
   case "clicks":
-    let isOn = try asked(Bool.self)
-    onMain { Clicks.shared.watch(isOn) }
+    struct ClickWatch: Decodable { let on: Bool; let editor: Bool }
+    let mode = try asked(ClickWatch.self)
+    onMain { Clicks.shared.watch(mode.on, editor: mode.editor) }
     return try encoder.encode(true)
   case "appAt": return try encoder.encode(Bundle(path: asked(String.self))?.bundleIdentifier ?? "")
   case "scrolls":

@@ -46,7 +46,7 @@ export function Over() {
 }
 
 function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | undefined> }) {
-  const { place: toOpen, now, top, setTop, desk, camera, stayOpen, closeCamera, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, type, hang, inFront, toFront, theJob, begun, line, open, signs, means, sendMine, stay, setEditingLink, reviewLink } = useOver()
+  const { controls, point, place: toOpen, now, top, setTop, desk, camera, stayOpen, closeCamera, about, notAbout, onGlass, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, type, hang, inFront, toFront, theJob, begun, line, open, signs, means, sendMine, stay, setEditingLink, reviewLink } = useOver()
   const { jobOf, cards } = useThings(), job = jobOf(theJob), [hint, setHint] = useState<string>(), isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => { tellsRef.current = ({ words, act, undo }) => { const more = act ?? (undo && { says: 'Undo', does: undo }); line(words, more ? { acts: [{ says: more.says, does: () => { more.does(); next() } }], stays: 'long' } : {}) } })
@@ -95,9 +95,10 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       {sharing ? signer : <>
       {calls && (isAfter ? <AfterCall open={open} /> : isPlay ? <InPlay play={play} open={open} /> : <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />)}
       {desk && !call.now?.talk && (
-        <div className="signs mac-camera">
+        <div className="signs mac-camera" onPointerEnter={() => point(true)} onPointerLeave={() => point(false)}>
           <Phone />
           <Signing resizable desk={desk} says={usual ?? hint ?? (camera?.example && !quiet ? <ExampleLine app={camera.example} /> : undefined) ?? (under?.is === 'says' ? under.asks : undefined)} got={(words, signed) => void take(words, { signed })} close={closeCamera} type={() => type(under)} />
+          {controls}
           {!onGlass && <button type="button" className="over round" aria-label="Draw round something" onClick={drawRound}><Pencil size={20} aria-hidden /></button>}
         </div>
       )}
@@ -115,7 +116,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
           {!quiet && <p dir="auto">{now.words}</p>}
           <span><Copied size={17} aria-hidden />Copied</span>
         </div>
-        : <Waits key={quiet ? now.words : undefined} copied={now.copied} words={now.words} why={now.why} put={now.why === 'tooLong' ? undefined : () => putWaiting()} toOpen={toOpen} away={() => away()} />)}
+        : <Waits key={quiet ? now.words : undefined} copied={now.copied} words={now.words} why={now.why} put={now.why === 'tooLong' || now.why === 'nowhere' ? undefined : () => putWaiting()} toOpen={toOpen} away={() => away()} />)}
       {now.is === 'letMe' && <LetMe {...now.asks} isToSee={Boolean(now.goOn)} away={() => away()} />}
       {now.is === 'typing' && (
         <>

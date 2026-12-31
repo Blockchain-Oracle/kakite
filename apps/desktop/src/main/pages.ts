@@ -37,12 +37,29 @@ const RULES = [
 /** Has to be said before the app is ready. */
 export const nameScheme = () => protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }])
 
+const HEALTH_TIMEOUT_MS = 4_000
+
+async function healthy(url: string) {
+  try {
+    const response = await fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) })
+    return response.ok && (await response.json() as { well?: boolean }).well === true
+  } catch { return false }
+}
+
+/** Check both processes without cookies, content or account details. A Mac
+ * can be online while the local development server isn't running. */
+export async function connection() {
+  const live = KAKITE_LIVE.replace(/^ws/, 'http').replace(/\/$/, '')
+  const [web, line] = await Promise.all([healthy(KAKITE_SERVER + '/api/health'), healthy(live + '/health')])
+  return !web ? 'server' : !line ? 'live' : 'ready'
+}
+
 export function openPages() {
   const ours = session.defaultSession
   ours.setUserAgent(`Kakite/${app.getVersion()} (Macintosh; Mac OS X) ${ours.getUserAgent()}`)
   protocol.handle(SCHEME, (asked) => {
     const { pathname, search } = new URL(asked.url)
-    return pathname.startsWith('/api/') ? passOn(asked, pathname + search) : file(pathname)
+    return pathname.startsWith('/api/') ? passOn(asked, pathname + search) : file(pathname, search)
   })
   // Our own pages, the camera, and the microphone for a talk. Nothing else, for nobody else.
   ours.setPermissionCheckHandler((_page, wants, from) => isOurs(from) && (wants === 'media' || wants === 'clipboard-sanitized-write'))
@@ -69,9 +86,12 @@ async function passOn(asked: Request, path: string) {
   return new Response(answer.body, { status: answer.status, headers: back })
 }
 
+/** Only while building: the pages come straight from the source, and change while the app is open (`pnpm app`). */
+const LIVE_PAGES = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 const folder = join(import.meta.dirname, '../renderer')
 
-async function file(path: string) {
+async function file(path: string, search: string) {
+  if (LIVE_PAGES) return fetch(LIVE_PAGES + (extname(path) || /^\/(@|node_modules\/)/.test(path) ? path : '/window.html') + search)
   // "/library/018f…" is a place inside the window, and not a file.
   const isPage = !extname(path) || path.endsWith('.html'), wanted = normalize(join(folder, extname(path) ? decodeURIComponent(path) : 'window.html'))
   if (!wanted.startsWith(folder + sep)) return new Response(null, { status: 404 })

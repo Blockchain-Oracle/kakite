@@ -157,7 +157,7 @@ export function LetterEditor({ visible, after, note, typed, gave, signed, said, 
       {isOpen && <AsksGap inShape words={mine} gaps={gaps} put={fill} />}
       {showsVoice && !out.asks && <Voiced note={now.note} out={out} words={() => { setIsVoice(false); if (cannotSay(now.note)) void out.send() }} />}
       {!busy && !showsVoice && out.is === 'press' && <p className="fine">Press Send, and pick the app. That needs your finger.</p>}
-      {!busy && out.is === 'not in' && <p className="fine">It didn’t go in. It’s still here.</p>}
+      {!busy && out.placement && <p className="fine">{out.placement}</p>}
       {!busy && body.went && <p className="fine">{howItWent(body.went)}.{body.went.how === 'given' && ' Press Send in that app.'}</p>}
       {!busy && !out.asks && !showsVoice && (
         <LetterTools remove={remove} main={<>

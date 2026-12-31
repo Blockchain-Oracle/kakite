@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Everything Kakite needs, on this computer: the database, the web app and the live line. Ctrl+C stops both programs.
+# Another port, when this one is taken: KAKITE_PORT=3700 pnpm dev. The live line is the one after it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -7,6 +8,10 @@ cd "$(dirname "$0")/.."
 for file in iris-speak kakite; do
   [[ -f $HOME/.config/secrets/$file.env ]] && { set -a; source "$HOME/.config/secrets/$file.env"; set +a; }
 done
+
+readonly WEB=${KAKITE_PORT:-3400}
+readonly LIVE=$((WEB + 1))
+export KAKITE_ADDRESS=http://localhost:$WEB LIVE_ADDRESS=ws://localhost:$LIVE
 
 scripts/db.sh
 node scripts/big-files.mjs
@@ -22,7 +27,7 @@ export SIGNING_IS_A_TEST=1
 pnpm --filter @kakite/server exec node src/db/migrate.ts
 
 trap 'trap - EXIT; kill $(jobs -p) 2>/dev/null; wait' EXIT INT TERM
-(cd apps/live && PORT=3401 exec node src/main.ts) & live=$!
-(cd apps/web && exec node_modules/.bin/next dev --port 3400) & web=$!
+(cd apps/live && PORT=$LIVE exec node src/main.ts) & live=$!
+(cd apps/web && exec node_modules/.bin/next dev --port $WEB) & web=$!
 # When one of them stops, so does the other. The Mac's own bash is too old for "wait -n".
 while kill -0 $live 2>/dev/null && kill -0 $web 2>/dev/null; do sleep 1; done

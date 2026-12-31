@@ -12,6 +12,7 @@ struct Words: Decodable {
   let over: Over?
   /// Which words those are, as the page knows them. It and we each remember something, so only when both mean the same is anything written over.
   let old: String?
+  var insertion: InsertionRequest? = nil
 }
 
 enum Over: String, Decodable {
@@ -110,8 +111,10 @@ func isKeyboardTheirs() -> Bool {
 nonisolated(unsafe) var lastPut: (place: Place, words: Selected)?
 
 /// Right after they landed: they end where the cursor is now.
-private func remember(_ words: String, in app: pid_t) {
+private func remember(_ words: String, in app: pid_t, epoch: UInt, record: () -> Void = {}) {
   line.sync {
+    guard destinationEpoch == epoch, !isTypingHidden() else { return }
+    record()
     lastPut = nil
     // Looked at again: the window's name often changes with the first words in it.
     let place = place(in: app)
@@ -137,22 +140,27 @@ private func needsSpace(before box: AXUIElement?) -> Bool {
 /// A paste or a keystroke would go to the new app. Only use the original
 /// element's own insertion method, once, if the app still proves its identity.
 /// If the result is uncertain, never retry in the foreground.
-private func putBehind(_ text: String, into target: Destination) -> Landed {
+private func putDirect(_ wanted: Words, into target: Destination, epoch: UInt, behind: Bool) -> Landed {
   let was = target.place
   guard was.window != nil, let box = was.focused, let range = target.range, range.length == 0 else { return .elsewhere }
-  let result: (String, Inside)? = line.sync {
+  let result: (String, Inside, CFRange)? = line.sync {
     guard mayType(into: was.app, asking: false), isExactly(was), canSet(box, kAXSelectedTextAttribute) else { return nil }
     let before = inside(box)
-    let words = (needsSpace(before: box) ? " " : "") + text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard before.says, isExactly(was), let at = selectedRange(of: box), at.length == 0, at.location == range.location, destination(target.id) != nil, !isTypingHidden() else { return nil }
+    let words = (needsSpace(before: box) ? " " : "") + wanted.words.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard before.text != nil, !words.isEmpty, canSet(box, kAXSelectedTextRangeAttribute), isExactly(was), let at = selectedRange(of: box), at.length == 0,
+      permittedCaret(wanted, was, from: range, at: at), destination(target.id) != nil,
+      destinationEpoch == epoch, !isTypingHidden(), behind || onMain({ inFront()?.processIdentifier }) == was.app else { return nil }
     let wrote = AXUIElementSetAttributeValue(box, kAXSelectedTextAttribute as CFString, words as CFString)
     // Some apps time out after applying the change.
-    return (words, wrote == .success ? before : Inside(count: nil, text: nil))
+    return (words, wrote == .success ? before : Inside(count: nil, text: nil), at)
   }
-  guard let (words, before) = result else { return .elsewhere }
-  guard before.says, lands(words, for: range, in: box, from: before) == .ours else { return .unseen }
-  remember(words.trimmingCharacters(in: .whitespacesAndNewlines), in: was.app)
-  return .behind
+  guard let (words, before, at) = result else { return .elsewhere }
+  guard let original = before.text, lands(words, for: at, in: box, from: before) == .ours,
+    line.sync(execute: { Insertion(id: target.id, place: was, original: original, offset: at.location, inserted: words).matches(inside(box).text) }) else { return .unseen }
+  remember(words.trimmingCharacters(in: .whitespacesAndNewlines), in: was.app, epoch: epoch) {
+    rememberInsertion(wanted.insertion, at: at, in: was, before: before, added: words)
+  }
+  return behind ? .behind : .isIn
 }
 
 /// Off the main thread: that's where the app's request for the words is answered.
@@ -160,7 +168,8 @@ private func putBehind(_ text: String, into target: Destination) -> Landed {
 func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
   clipboardLine.sync {
     guard let app = onMain({ inFront()?.processIdentifier }) else { return wanted.target == nil ? .nowhere : .elsewhere }
-    let (pin, fallback, isAllowed) = line.sync { (wanted.target.flatMap(destination), held, mayType(into: app, asking: false)) }
+    guard app != getpid() else { return .elsewhere }
+    let (pin, fallback, isAllowed, epoch) = line.sync { (wanted.target.flatMap(destination), held, mayType(into: app, asking: false), destinationEpoch) }
     if isTypingHidden() { return .password }
     if wanted.target != nil && pin == nil { return .elsewhere }
     let was = pin?.place ?? fallback
@@ -175,11 +184,18 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
       guard pin.place.cursor == .box, pin.place.focused != nil else { return .elsewhere }
       if pin.place.app != app {
         guard wanted.over == nil && !wanted.here else { return .elsewhere }
-        return putBehind(wanted.words, into: pin)
+        return putDirect(wanted, into: pin, epoch: epoch, behind: true)
       }
       guard now.cursor == .box, isStill(pin.place, now), isSame(pin.place.focused, now.focused) else { return .elsewhere }
+      if wanted.over == nil, wanted.insertion != nil {
+        return putDirect(wanted, into: pin, epoch: epoch, behind: false)
+      }
       if wanted.over == nil, let was = pin.range {
-        guard let at = line.sync(execute: { now.focused.flatMap(selectedRange) }), at.location == was.location, at.length == was.length else { return .elsewhere }
+        let matches = line.sync {
+          guard let at = now.focused.flatMap(selectedRange) else { return false }
+          return permittedCaret(wanted, now, from: was, at: at)
+        }
+        guard matches else { return .elsewhere }
       }
     }
     if let only, !isSame(now.focused, only) { return .elsewhere }
@@ -212,7 +228,9 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
       // They were there already.
       switch old?.words == words ? .ours : lands(words, for: at, in: now.focused, from: before) {
       case .ours:
-        remember(space ? String(words.dropFirst()) : words, in: app)
+        remember(space ? String(words.dropFirst()) : words, in: app, epoch: epoch) {
+          rememberInsertion(old == nil ? wanted.insertion : nil, at: at, in: now, before: before, added: words)
+        }
         return .isIn
       case .another: return .unseen
       case .nothing: return nil
@@ -223,12 +241,14 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
     guard line.sync(execute: { isSame(part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app)), now.focused) }), onMain({ inFront()?.processIdentifier }) == app else { return .elsewhere }
     func unchanged() -> Bool {
       let same = line.sync {
-        guard !isTypingHidden() else { return false }
+        guard destinationEpoch == epoch, !isTypingHidden() else { return false }
         guard let pin else { return isExactly(now) }
         guard destination(pin.id) != nil, isExactly(pin.place) else { return false }
         if let at {
           guard let range = now.focused.flatMap(selectedRange) else { return false }
-          return range.location == at.location && range.length == at.length
+          guard range.location == at.location && range.length == at.length else { return false }
+          if wanted.over == nil, let was = pin.range, was.length == 0 { return permittedCaret(wanted, now, from: was, at: range) }
+          return true
         }
         return true
       }

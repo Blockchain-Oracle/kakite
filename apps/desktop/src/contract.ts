@@ -8,6 +8,7 @@ import type { Presses } from '@kakite/core/pressing'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
+export type Insert = { id: string; after?: string }
 export type Landed = 'cancelled' | 'behind' | 'in' | 'unseen' | 'nowhere' | 'elsewhere' | 'password' | 'notAllowed' | 'notTaken'
 /** `nowhere`: they're in an app, and not in a box. `unknown`: that app doesn't say. */
 export type Cursor = 'box' | 'nowhere' | 'password' | 'unknown'
@@ -78,6 +79,10 @@ export type Tells = {
   /** Escape. */
   stop: null
   again: Where & { top: Top }
+  putting: null
+  placed: { id: string; top: Top; app: string }
+  chooseBox: { top: Top; missed: boolean }
+  boxClosed: null
   /** They clicked in another app while words wait for a box. */
   click: { cursor: Cursor; target?: string }
   /** They switched it on in Kakite's window, and the Mac wants to be asked. */
@@ -115,9 +120,15 @@ export type Asked = {
   acceptOffer: (id: number) => boolean
   audience: () => Tells['audience']
   /** `old` is what they take the place of. If that isn't what's there, nothing is touched. */
-  put: (words: string, goes: Goes, old?: string, target?: string) => Landed
+  put: (words: string, goes: Goes, old?: string, target?: string, insertion?: Insert) => Landed
+  otherBox: (id: string, target: string) => boolean
+  receipt: (id: string) => { joined: boolean; lifetimeMs: number } | null
+  reviseInsertion: (id: string, nextId: string, replacement?: string) => 'removed' | 'replaced' | 'uncertain' | 'changed'
   /** From Kakite's own window: it steps aside, and the words go into the box they were in before. */
-  putInBox: (words: string) => 'in' | 'unseen' | 'out'
+  connection: () => 'server' | 'live' | 'ready'
+  cancelBox: () => void
+  stopWriting: () => void
+  putInBox: (words: string) => 'in' | 'unseen' | 'out' | 'undone' | 'activate'
   /** Opens the Mac's own list of where words can go, at the mouse. It never says what they picked. */
   share: (words: string) => void
   /** Somebody signed out. */

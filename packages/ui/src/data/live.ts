@@ -18,6 +18,10 @@ const LONGEST_WAIT_MS = 60_000
 /** Longer each time, and never the same for everybody, so a server that comes back isn't hit by all of them at once. */
 const waitAfter = (tries: number) => Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** tries) * (0.5 + Math.random() / 2)
 
+// The Mac can regain its server without the network itself changing.
+const restored = 'kakite:restored'
+export const serverRestored = () => window.dispatchEvent(new Event(restored))
+
 /** Does something again and again until it's done, sooner when the internet comes back. */
 function keepTrying(work: () => Promise<'done' | 'again'>) {
   let tries = 0, stopped = false, timer: ReturnType<typeof setTimeout> | undefined
@@ -31,8 +35,9 @@ function keepTrying(work: () => Promise<'done' | 'again'>) {
   }
   const sooner = () => { tries = 0; void go() }
   window.addEventListener('online', sooner)
+  window.addEventListener(restored, sooner)
   void go()
-  return () => { stopped = true; clearTimeout(timer); window.removeEventListener('online', sooner) }
+  return () => { stopped = true; clearTimeout(timer); window.removeEventListener('online', sooner); window.removeEventListener(restored, sooner) }
 }
 
 export function useKeepUpToDate() {
@@ -42,6 +47,11 @@ export function useKeepUpToDate() {
   const some = useWaiting().some((one) => !one.stuck)
   const films = useFilms().some((one) => one.words === undefined && !one.stuck)
 
+  useEffect(() => {
+    const refresh = () => { void askAgain(client).then(() => lookAgain(client)).catch(() => {}) }
+    window.addEventListener(restored, refresh)
+    return () => window.removeEventListener(restored, refresh)
+  }, [client])
   useEffect(() => hearTabs((news) => { if (news === 'reviews') { void refreshReviews(client); return } if (news === 'person') void askAgain(client).catch(() => {}); void lookAtWaiting(client); void lookAtFilms(client); void lookAtWishes(client); void lookAgain(client) }), [client])
 
   useEffect(() => {

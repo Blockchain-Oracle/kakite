@@ -2,10 +2,11 @@
 import '@kakite/ui/look.css'
 import './window.css'
 import { observeCameras } from '@kakite/core/signing/camera'
+import { serverRestored } from '@kakite/ui/live'
 import { Kakite } from '@kakite/ui/kakite'
 import { thisIs } from '@kakite/ui/device'
 import { wearSaved } from '@kakite/ui/wear'
-import { StrictMode, useEffect, useEffectEvent, useState } from 'react'
+import { StrictMode, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { mac, thisMac } from './bridge.ts'
 
@@ -13,6 +14,51 @@ observeCameras(active => void mac.ask('windowCamera', active))
 window.addEventListener('pagehide', () => void mac.ask('windowCamera', false))
 thisIs(thisMac)
 wearSaved()
+
+const RETRY_MS = 12_000, RECHECK_MS = 60_000
+
+function ConnectionNotice() {
+  const [service, report] = useState<'ready' | 'live' | 'server'>('ready')
+  const [checking, show] = useState(false)
+  const retry = useRef<() => void>(undefined)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined, active = true, busy = false
+    let wasDown = false
+    async function check() {
+      if (busy) return
+      clearTimeout(timer)
+      busy = true
+      show(true)
+      const state = await mac.ask('connection').catch(() => 'server' as const)
+      if (!active) return
+      if (wasDown && state === 'ready') serverRestored()
+      wasDown = state !== 'ready'
+      report(state)
+      show(false)
+      busy = false
+      timer = setTimeout(() => void check(), state === 'ready' ? RECHECK_MS : RETRY_MS)
+    }
+    const refresh = () => void check()
+    retry.current = refresh
+    refresh()
+    window.addEventListener('online', refresh)
+    window.addEventListener('offline', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      retry.current = undefined
+      active = false
+      clearTimeout(timer)
+      window.removeEventListener('online', refresh)
+      window.removeEventListener('offline', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+  if (service === 'ready') return null
+  return <aside className="kakite-desk server-warning" role="status">
+    <span>{service === 'server' ? 'Kakite can’t reach its server.' : 'Kakite lost its live connection.'}</span>
+    <button type="button" disabled={checking} onClick={() => retry.current?.()}>{checking ? 'Checking…' : 'Try again'}</button>
+  </aside>
+}
 
 function Window() {
   const [path, setPath] = useState(location.pathname)
@@ -24,7 +70,7 @@ function Window() {
   const go = (to: string, replace = false) => { if (to !== location.pathname) history[replace ? 'replaceState' : 'pushState'](null, '', to); setPath(to) }
   const sentTo = useEffectEvent(go)
   useEffect(() => mac.hear('go', (to) => sentTo(to)), [])
-  return <Kakite path={path} go={go} />
+  return <><Kakite path={path} go={go} /><ConnectionNotice /></>
 }
 
 createRoot(document.getElementById('page')!).render(<StrictMode><Window /></StrictMode>)

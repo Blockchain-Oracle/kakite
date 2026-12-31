@@ -27,6 +27,7 @@ import { KeptUnread } from './kept-films.tsx'
 import { Own, OwnSays, SignsContext } from './signer.tsx'
 
 export type Signed = {
+  interval?: Pick<Said, 'from' | 'to'>
   /** The original utterance, before the writer expands a shortcut. */
   words: string
   clips: () => Promise<Clip[]>
@@ -38,8 +39,9 @@ export type Signed = {
   /** The film once more too, by the quick one. For a signed yes, which is only a second long. */
   makeSure: () => Promise<string>
 }
-type Destination = (words: string, signed: Signed) => boolean
+type Destination = (words: string, signed: Signed) => boolean | Promise<boolean>
 type Desk = {
+  inOrder?: boolean
   pin: () => Destination | { ready: Promise<boolean>; deliver: Destination }
   hands?: () => ((words?: string) => void) | undefined
   busy?: (active: boolean) => void
@@ -131,6 +133,9 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
     let mounted: Desk | undefined, destination: Destination | undefined, approved: Promise<boolean> | undefined
     let finish: ((words?: string) => void) | undefined
     let cleared = true
+    // Keep the order in which hands came down, even if a later transcript
+    // resolves first. Capture the destination before waiting, never after.
+    let previous = Promise.resolve()
     const attach = (target: Desk | undefined) => { mounted = target }
     const { id, hand } = cameraNow()
     const receive = async (said: Said, deliver?: Destination, allowed?: Promise<boolean>, settle?: (words?: string) => void) => {
@@ -143,7 +148,7 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
           if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })
           return
         }
-        if (words && mounted && deliver?.(words, signedOf(client, words, { films: async () => [await said.film()] }))) { accepted = words; return }
+        if (words && mounted && await deliver?.(words, { ...signedOf(client, words, { films: async () => [await said.film()] }), interval: { from: said.from, to: said.to } })) { accepted = words; return }
         // A replaced draft, navigation or closing cannot redirect delayed
         // words to another field. Preserve them for the original owner.
         const parts = words ? [words] : await said.rest()
@@ -168,7 +173,10 @@ function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
       }
       setFinished(n => n + 1)
       setPending(n => n + 1)
-      void receive(said, deliver, allowed, settle).finally(() => { if (mounted) setPending(n => n - 1) })
+      const arrive = () => receive(said, deliver, allowed, settle).finally(() => { if (mounted) setPending(n => n - 1) })
+      // An approval has its own hold and must be able to stop a send now.
+      if (mounted.inOrder && !settle) previous = previous.then(arrive, arrive)
+      else void arrive()
     }
     const session = newTurn({
       server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits: true, atDesk: !stays, isWatching,

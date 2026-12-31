@@ -15,6 +15,7 @@ import { forgetCamera } from './signing.ts'
 import { drafts } from './talk-drafts.ts'
 import { isFor, isOnly, passedOn, waiting, type Held } from './waiting.ts'
 import { heldReviews } from './letter-reviews.ts'
+import { device } from './this-device.ts'
 import { heldWishes } from './wishes.ts'
 
 /** Goes up each time somebody leaves this device and takes their things along. */
@@ -139,12 +140,14 @@ export async function signInWith(provider: 'google' | 'apple') {
 
 /** Out of this device, for good. */
 export async function deleteEverything(client: QueryClient, person: string, guestOnly = false) {
+  await device().stopWriting?.()
   await ask(guestOnly ? '/api/me?guest=1' : '/api/me', { method: 'DELETE', as: person })
   await forgetHere(client)
 }
 
 /** Out of this device, and everything of theirs with it. */
 export async function signOut(client: QueryClient) {
+  await device().stopWriting?.()
   const person = client.getQueryData<Me>(ME)?.person?.id
   if ((await askAgain(client)).person?.id !== person) throw new Fault('somebody-else')
   await ask('/api/auth/sign-out', { method: 'POST', body: {} })
@@ -160,6 +163,7 @@ export async function forgetHere(client: QueryClient) {
 
 /** Whoever comes next says yes to the camera for themselves. */
 function takesLeave() {
+  void device().stopWriting?.().catch(() => {})
   gone()
   theLast.forget()
   forgetOften()

@@ -176,6 +176,15 @@ body { user-select: none; }
 .lid:has(.mac-camera:only-child [data-size=small]) { border-radius: 0 0 13px 13px; }
 .lid-in:has(.mac-camera [data-size=small]) { padding-top: 0; }
 .mac-camera { margin-inline: auto; }
+.lid:has(.mac-camera:only-child .inserted) { border-radius: 0 0 26px 26px; }
+.mac-camera:has(.inserted) .watch-panel { margin-inline: auto; }
+.mac-camera:has(.inserted > :nth-child(3)) .watch-panel[data-size=small] { width: max(408px, var(--housing) + 96px); }
+.mac-camera .inserted { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 0 auto; padding: 21px 0 15px; max-width: 256px; }
+.mac-camera .inserted:has(> :nth-child(3)) { max-width: 372px; }
+.mac-camera .inserted button { min-height: 38px; padding-inline: 15px; border-radius: 13px; background: #2a2e2f; color: #fff; font: 560 15.5px var(--says); }
+.mac-camera .inserted button:hover { background: #3b4042; }
+.mac-camera .inserted button[aria-pressed=true] { background: #f0f5f2; color: #12191a; }
+.mac-camera .inserted [aria-label="Undo"] { display: inline-grid; place-items: center; width: 44px; padding: 0; }
 .mac-camera:has([data-size]) { width: max-content; }
 .mac-camera:has([data-size]) :is(.over.round, .over.type) { display: none; }
 .mac-camera .watch-panel[data-size] .you-here {

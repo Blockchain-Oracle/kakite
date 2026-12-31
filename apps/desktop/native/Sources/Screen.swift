@@ -1,5 +1,6 @@
 // The camera housing at the top of a Mac's screen, our own window over everything, and the next click in another app.
 import AppKit
+@preconcurrency import ApplicationServices
 
 /// Display mirroring includes the source display. A screen shared inside a meeting
 /// app does not have to be mirrored, so this can never clear the menu choice.
@@ -53,13 +54,41 @@ struct Housing: Encodable {
   return true
 }
 
-/// While words wait for a box. The Mac tells about clicks in other apps without a permission, and only that there was one.
+/// The click stays on this Mac. A menu, title bar or focus handoff must
+/// never count as a click in the editor that happens to have the caret.
 @MainActor final class Clicks {
   static let shared = Clicks()
+  private var down: AXUIElement?
+  private var anchor: ClickedEditor?
+  func consume() -> ClickedEditor? { defer { anchor = nil }; return anchor }
   private var watcher: Any?
-  func watch(_ isOn: Bool) {
+  func watch(_ isOn: Bool, editor: Bool) {
     if let watcher { NSEvent.removeMonitor(watcher) }
-    watcher = isOn ? NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in tell(.click) } : nil
+    down = nil
+    anchor = nil
+    watcher = isOn ? NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.anchor = nil
+        if !editor {
+          if event.type == .leftMouseUp { tell(.click) }
+          return
+        }
+        guard let cg = event.cgEvent else { self.down = nil; return }
+        let pid = pid_t(clamping: cg.getIntegerValueField(.eventTargetUnixProcessID))
+        if event.type == .leftMouseDown {
+          self.down = clickedEditor(at: cg.location, in: pid)
+          return
+        }
+        defer { self.down = nil }
+        if let down = self.down, let field = clickedEditor(at: cg.location, in: pid), isSame(down, field),
+          let selection = selectedRange(of: field), selection.length == 0,
+          let window = part(kAXWindowAttribute, of: field) {
+          self.anchor = ClickedEditor(pid: pid, field: field, window: window, offset: selection.location)
+        }
+        tell(.click)
+      }
+    } : nil
   }
 }
 

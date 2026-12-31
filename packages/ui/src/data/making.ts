@@ -69,6 +69,8 @@ export type Making = {
   front?: InFront | undefined
   /** Typed, and not signed. */
   typed?: boolean
+  /** Type to ask on the Mac has no authority to write in an external box. */
+  commandOnly?: boolean
   /** They drew round something, or showed a picture. Then it's about that, and nobody has to find out first. */
   isAboutScreen?: boolean
 }
@@ -144,7 +146,7 @@ const NOT_KEPT: Written['is'][] = ['saved', 'answer', 'look', 'picture', 'draw',
 const IS_THEIRS: Written['is'][] = ['words', 'write']
 
 /** Writes it out and does what they meant with it. It never fails: then the note is as it was signed, and says why. */
-export async function make({ client, save, note, signed, how, first, look, begin, as = newJob(), isWanted = () => true, hasLast = false, card, front, typed = false, isAboutScreen }: Making): Promise<Made> {
+export async function make({ client, save, note, signed, how, first, look, begin, as = newJob(), isWanted = () => true, hasLast = false, card, front, typed = false, isAboutScreen, commandOnly = false }: Making): Promise<Made> {
   const began = Date.now(), isHere = whileHere(), selected = how?.selected
   const all = await thingsNow(client).catch((): Mine[] => []), recent = theRecent(notesIn(all, note.id)), lastOne = recent && asChange(recent)
 
@@ -210,6 +212,14 @@ export async function make({ client, save, note, signed, how, first, look, begin
     const stopped = () => { void notANote(); return { note, written, gone } }
     if (!isWanted() && !IS_THEIRS.includes(is)) return stopped()
 
+    // A typed question can use the same jobs, confirmations and selected
+    // context. It may never silently turn into dictation, including retries.
+    if (is === 'more' || (commandOnly && ['words', 'write', 'change', 'back', 'last', 'saved'].includes(is))) {
+      if (!isWanted()) return stopped()
+      theLast.isnt(note.id, lastOne?.id)
+      return does(signed, { ...(seen.sees && { sees: seen.sees }), ...(selected && { selected: selected.words }) })
+    }
+
     if (card && (is === 'change' || is === 'back')) {
       await notANote()
       const to = is === 'back' ? cardBefore.get(ofThat(card, card.words)) : words
@@ -238,7 +248,6 @@ export async function make({ client, save, note, signed, how, first, look, begin
       return { ...(back ?? { note: lastOne, written }), gone }
     }
     if (is === 'last' && (lastOne || hasLast)) { void notANote(); return { note: lastOne ?? note, written, gone } }
-    if (is === 'more') { theLast.isnt(note.id, lastOne?.id); return does(signed, { ...(seen.sees && { sees: seen.sees }), ...(selected && { selected: selected.words }) }) }
     if (NOT_KEPT.includes(is)) { void notANote(); return { note, written, gone, ...seen } }
     if ((is === 'save' && (words || selected || lastOne)) || is === 'teach') {
       const kind = is === 'teach' ? 'voice' : 'text', what = words || selected?.words || lastOne!.words

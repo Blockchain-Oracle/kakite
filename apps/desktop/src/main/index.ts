@@ -1,6 +1,8 @@
 // The Mac app. It waits for your key, and does nothing until then.
+import { randomUUID } from 'node:crypto'
 import type { MacHeard } from '@kakite/core/hearing/mac'
 import { app, ipcMain, powerMonitor, shell, ShareMenu } from 'electron'
+import { connection } from './pages.ts'
 import { appOffers } from './offers.ts'
 import type { Asked, Where } from '../contract.ts'
 import { acceptPlay, besidePlay, forgetPlays, heardPlays, isPlayHeard, lookAtPlays, playingNow, playWays, setPlayWays, stopPlay, watchPlays, writePlay } from './plays.ts'
@@ -13,7 +15,7 @@ import { allHere, forgetHere } from './known-here.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { draw, drewRound, isDrawn, look, lookAnyway, pictureWithMarks, saveDrawing, showDrawing, signedAt, stopLooking, typesNow, wipe } from './look.ts'
 import { addNever, never, setSees } from './never.ts'
-import { canSay, clickedBox, copyWords, feed, focusNow, forgetAll, forgetSelected, hear, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, releaseTargets, say, stopHearing, stopSaying, watchMirroring, whereTheyAre, type WhichEar } from './mac.ts'
+import { checkInsertion, reviseInsertion, otherBox, canSay, clickedBox, copyWords, feed, focusNow, forgetAll, forgetSelected, hear, hearClicks, hearMac, hearScrolls, keepPlace, mayType, putWords, releaseTargets, say, stopHearing, stopSaying, watchMirroring, whereTheyAre, type WhichEar } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
 import { comeDown, itsDisplay, keepClear, makeOver, pushAside, ring, setShown, setTouch, setTyping, stand, tellOver } from './over.ts'
@@ -22,7 +24,7 @@ import { isOurs, nameScheme, openPages } from './pages.ts'
 import { CAMERA_LIST, dragOurselves, letMe, stopAsking } from './permission.ts'
 import { tell } from './tell.ts'
 import { hearBrowser, openBrowser, openPage, stopBrowser, takeApp, takePass } from './through-browser.ts'
-import { kakiteWindow, openWindow, quiet, stepAside } from './window.ts'
+import { kakiteWindow, openWindow, quiet } from './window.ts'
 
 // Tab and keyboard app switches don't generate a mouse event.
 const FOCUS_INTERVAL_MS = 250
@@ -33,12 +35,30 @@ const CLICK_SETTLES_MS = 180
 const OPENS_MS = 900
 
 nameScheme()
+if (quiet) app.setActivationPolicy('accessory')
 
 let now: 'away' | 'there' | 'signing' = 'away', needsEscape = false, isOnKakite = false, isWindowBusy = false, isBeside = false, isStanding = false, isCalling = false, holdsForSigner = false
 const isSeen = () => now !== 'away' || isBeside || isStanding || isCalling
 /** Every press is another question, maybe in another app. What was asked before it may not look there. */
 let asks = 0, lookup = 0
 let lastTarget: string | undefined
+type PlacedResult = 'in' | 'unseen' | 'undone'
+let placed: { id: string; finishDraft: (result: PlacedResult) => void } | undefined
+let revoked = 0
+const RECEIPT_LIMIT_MS = 40_000
+
+// Only mark the draft after the opportunity to undo it.
+function untilUndoCloses(id: string) {
+  return new Promise<PlacedResult>(resolve => {
+    const timer = setTimeout(() => finishDraft('in'), RECEIPT_LIMIT_MS)
+    function finishDraft(result: PlacedResult) {
+      if (placed?.id === id) placed = undefined
+      clearTimeout(timer)
+      resolve(result)
+    }
+    placed = { id, finishDraft }
+  })
+}
 
 /** The app in front is looked at first: once Kakite is there, it's too late. */
 async function start(what: 'start' | 'again', fromLine?: boolean) {
@@ -61,7 +81,7 @@ async function start(what: 'start' | 'again', fromLine?: boolean) {
     if (!fromLine) tell(kakiteWindow(), 'sign', null)
     return
   }
-  const where = await here(), top = await comeDown(where.selected?.frame)
+  const where = await here(what === 'again'), top = await comeDown(where.selected?.frame)
   if ((fromLine && audience().quiet) || mine !== asks || locked() || (windowCamera && kakiteWindow())) return
   if (fromLine) tellOver('start', { ...where, top, peek: true })
   else tellOver(what, { ...where, top })
@@ -125,11 +145,14 @@ const power = () => {
   tellOver('power', paused)
 }
 function secure() {
+  cancelChoice()
   offers.clear()
   acceptPlay(null)
   ++asks
   ++lookup
+  ++revoked
   lastTarget = undefined
+  placed?.finishDraft('unseen')
   watch(false)
   void releaseTargets()
   tellOver('secure', null)
@@ -151,11 +174,46 @@ function watch(on: boolean) {
   void poll()
 }
 
+const overState = () => now
+const CHOOSE_BOX_MS = 20_000
+type Chosen = { target: string; app: string }
+let boxChoice: { finish: (destination?: Chosen) => void } | undefined
+function cancelChoice() { boxChoice?.finish() }
+
+// A frontmost window is not consent to paste into it. Nothing is written
+// until a new click hits an actual, empty-selection editor in that app.
+function chooseBox(): Promise<Chosen | undefined> {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => finish(), CHOOSE_BOX_MS)
+    function finish(destination?: Chosen) {
+      if (boxChoice?.finish !== finish) return
+      clearTimeout(timer)
+      boxChoice = undefined
+      ++clickId
+      if (!needsBox) void hearClicks(false)
+      resolve(destination)
+    }
+    boxChoice = { finish }
+    void hearClicks(true, true).catch(() => finish())
+  })
+}
+
 async function clicked() {
   if (isOnKakite) return
-  const mine = watching, id = ++clickId
+  const mine = watching, id = ++clickId, picking = boxChoice
   await new Promise((settled) => { setTimeout(settled, CLICK_SETTLES_MS) })
   if (id !== clickId || mine !== watching || locked()) return
+  if (picking) {
+    const field = await clickedBox(mayRead()).catch(() => undefined)
+    if (id !== clickId || mine !== watching || locked() || picking !== boxChoice) return
+    if (field?.cursor === 'password') return secure()
+    if (field?.target && field.name && field.cursor === 'box') picking.finish({ target: field.target, app: field.name })
+    else {
+      const top = await comeDown()
+      if (id === clickId && mine === watching && !locked() && picking === boxChoice) tellOver('chooseBox', { top, missed: true })
+    }
+    return
+  }
   const focus = await (needsBox ? clickedBox(mayRead()) : focusNow(kept().types)).catch(() => undefined)
   if (id !== clickId || mine !== watching || locked()) return
   if (!focus || focus.cursor === 'password') return secure()
@@ -175,34 +233,69 @@ const gone = () => { tellOver('wiped', null); settle() }
 const canType = async () => kept().types && mayType(process.pid)
 
 const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => ReturnType<Asked[Name]> | Promise<ReturnType<Asked[Name]>> } = {
-  async put(words, goes, old, target) {
+  otherBox: (id, target) => !locked() && kept().types && otherBox(id, target, never()),
+  receipt: id => locked() || !kept().types ? null : checkInsertion(id, never()),
+  async reviseInsertion(id, nextId, replacement) {
+    const draft = placed?.id === id && now === 'there' && replacement === undefined ? placed : undefined
+    if (locked() || !kept().types || (!draft && (audience().quiet || now !== 'signing'))) return 'changed'
+    if (draft) placed = undefined
+    const result = await reviseInsertion(id, never(), nextId, replacement).catch(() => 'uncertain' as const)
+    draft?.finishDraft(result === 'removed' ? 'undone' : 'unseen')
+    return result
+  },
+  async put(words, goes, old, target, insertion) {
     if (locked() || (target && now !== 'signing' && !needsBox)) return 'cancelled'
     // They never asked for this yet, so the Mac isn't asked either.
     if (!kept().types) { await copyWords(words); return 'notAllowed' }
-    return putWords(words, goes, old, target)
+    return putWords(words, goes, old, target, insertion && { ...insertion, never: never() })
   },
+  connection,
+  cancelBox: cancelChoice,
+  stopWriting: async () => { secure(); await forgetAll() },
   async putInBox(words) {
-    if (!(await canType())) return 'out'
-    if (locked()) return 'out'
-    const mine = watching
-    await stepAside()
-    if (locked() || mine !== watching) return 'out'
-    const landed = await putWords(words, 'here')
-    if (landed === 'in' || landed === 'unseen') return landed
+    const window = kakiteWindow(), started = revoked
+    if (placed || boxChoice || !window || now !== 'away' || !words.trim() || locked() || !(await canType())) return 'out'
+    const top = await comeDown()
+    if (started !== revoked || !kept().types || placed || boxChoice || locked() || now !== 'away') return 'out'
+    if (!window.isFocused()) {
+      openWindow()
+      return 'activate'
+    }
+    offers.clear()
+    app.hide()
+    tellOver('chooseBox', { top, missed: false })
+    const at = await chooseBox()
+    if (started !== revoked) return 'out'
+    if (locked() || overState() !== 'there' || !kept().types || !at) {
+      if (!locked() && overState() !== 'signing') { tellOver('boxClosed', null); openWindow() }
+      return 'out'
+    }
+    tellOver('putting', null)
+    const mine = watching, id = randomUUID()
+    const landed = await putWords(words, 'here', undefined, at.target, { id, never: never() }).catch(() => 'unseen' as const)
+    if (mine !== watching || locked() || !kept().types) return 'out'
+    if (landed === 'in' && await checkInsertion(id, never()).catch(() => null)) {
+      if (mine !== watching || locked()) return 'out'
+      const outcome = untilUndoCloses(id)
+      tellOver('placed', { id, top, app: at.app })
+      return outcome
+    }
+    tellOver('boxClosed', null)
     openWindow()
-    return 'out'
+    return landed === 'in' || landed === 'unseen' ? 'unseen' : 'out'
   },
   share: (words) => new Promise((closed) => { const window = kakiteWindow(); new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() }) }),
   suggestions: on => offers.enable(on),
   offerVisible: (id, visible) => offers.show(id, visible),
   acceptOffer: id => offers.accept(id),
-  async forget() { await offers.enable(false); forgetCalls(); forgetPlays(); forgetHere(); await forgetAll() },
+  async forget() { secure(); await forgetAll(); await offers.enable(false); forgetCalls(); forgetPlays(); forgetHere() },
   async copy(words) { if (!locked()) await copyWords(words) },
-  async waitForClick(on, box = false) { ++clickId; needsBox = on && box; await hearClicks(on) },
+  async waitForClick(on, box = false) { ++clickId; needsBox = on && box; await hearClicks(on || Boolean(boxChoice), kept().types && (needsBox || Boolean(boxChoice))) },
   now(is, escape = is !== 'away') {
     const changed = now !== is
     if (changed && now === 'signing') void releaseTargets()
     now = is
+    if (is !== 'there') { cancelChoice(); placed?.finishDraft('in') }
     if (is !== 'away') offers.clear()
     needsEscape = escape
     if (changed) {
@@ -257,9 +350,9 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
     return look(how, () => (how !== 'itself' || !audience().quiet) && !locked() && now !== 'away' && asks === its && lookup === request && (!target || target === lastTarget))
   },
   async draw(marks, next, stays) {
-    const placed = await draw(marks, stays, gone), top = await keepClear(placed.flatMap(({ box }) => (box ? [{ x: box[0], y: box[1], width: box[2], height: box[3] }] : [])), next)
+    const marksPlaced = await draw(marks, stays, gone), top = await keepClear(marksPlaced.flatMap(({ box }) => (box ? [{ x: box[0], y: box[1], width: box[2], height: box[3] }] : [])), next)
     settle()
-    return { isDrawn: placed.length > 0, ...(top && { top }) }
+    return { isDrawn: marksPlaced.length > 0, ...(top && { top }) }
   },
   wipe,
   async pen(on) { if (on) await pen(on, itsDisplay()); else await wipeGlass() },
@@ -282,7 +375,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   openCameraSwitch: () => { void shell.openExternal(CAMERA_LIST) },
   audience,
   types: canType,
-  async setTypes(types) { keep({ types }); await offers.refresh(); if (types && !(await canType())) tellOver('letMe', { top: await comeDown() }) },
+  async setTypes(types) { keep({ types }); if (!types) secure(); await offers.refresh(); if (types && !(await canType())) tellOver('letMe', { top: await comeDown() }) },
   key: keyNow,
   setKey,
   keepKey,

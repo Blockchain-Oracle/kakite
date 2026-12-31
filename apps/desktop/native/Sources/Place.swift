@@ -81,6 +81,11 @@ func cursor(in focused: AXUIElement?) -> Cursor {
 
 /// Only on `line`.
 func place(in app: pid_t) -> Place {
+  // Electron runs its own AX callbacks on the calling thread. Enabling
+  // accessibility on ourselves from this worker would enter V8 off-main.
+  guard app != getpid() else {
+    return Place(app: app, window: nil, title: "", focused: nil, label: "", cursor: .nowhere)
+  }
   let owner = wake(app), focused = part(kAXFocusedUIElementAttribute, of: owner)
   let window = part(kAXFocusedWindowAttribute, of: owner) ?? part(kAXMainWindowAttribute, of: owner)
   let label = focused.map { box in [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].compactMap { textOf(box, $0) }.joined(separator: " ") }
@@ -122,13 +127,14 @@ private let rememberedDestinations = 20
 nonisolated(unsafe) private var destinations: [Destination] = []
 
 func destination(_ id: String) -> Destination? { destinations.first { $0.id == id } }
-func clearDestinations() { destinations.removeAll() }
+nonisolated(unsafe) private(set) var destinationEpoch: UInt = 0
+func clearDestinations() { destinationEpoch &+= 1; destinations.removeAll(); forgetInsertion() }
 
 struct Focus: Encodable { let app: pid_t?; let cursor: Cursor }
 func focus(allowed: Bool) -> Focus {
   let app = onMain { inFront()?.processIdentifier }
   if isTypingHidden() { return Focus(app: app, cursor: .password) }
-  guard allowed, let app else { return Focus(app: app, cursor: .unknown) }
+  guard allowed, let app, app != getpid() else { return Focus(app: app, cursor: .unknown) }
   return line.sync {
     guard mayType(into: app, asking: false) else { return Focus(app: app, cursor: .unknown) }
     let owner = AXUIElementCreateApplication(app)
@@ -139,10 +145,40 @@ func focus(allowed: Bool) -> Focus {
 
 struct Where: Encodable { var target: String?; var app: pid_t?; var name: String?; var cursor = Cursor.unknown; var selected: Selection? }
 
+// Keep only the AX identities and the caret from the actual gesture. A
+// dismissed popover exposing a different field must not redirect a write.
+struct ClickedEditor: @unchecked Sendable {
+  let pid: pid_t
+  let field: AXUIElement
+  let window: AXUIElement
+  let offset: Int
+}
+
+func clickedEditor(at point: CGPoint, in pid: pid_t) -> AXUIElement? {
+  guard pid > 0, pid != getpid(), !isTypingHidden() else { return nil }
+  let system = AXUIElementCreateSystemWide()
+  var hit: AXUIElement?
+  guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit) == .success else { return nil }
+  let maxParents = 8
+  for _ in 0..<maxParents {
+    guard let here = hit else { return nil }
+    var owner: pid_t = 0
+    guard AXUIElementGetPid(here, &owner) == .success, owner == pid else { return nil }
+    AXUIElementSetMessagingTimeout(here, patience)
+    guard let role = textOf(here, kAXRoleAttribute) else { return nil }
+    if writtenIn.contains(role) { return cursor(in: here) == .box ? here : nil }
+    guard [kAXStaticTextRole, kAXGroupRole].contains(role) else { return nil }
+    hit = part(kAXParentAttribute, of: here)
+  }
+  return nil
+}
+
 /// `never` once they've let us write for them, with the places Kakite doesn't look at. Before that only the app's name is known, and whether it's a password.
 func whereTheyAre(never: Never?, pin: Bool = false, click: Bool = false) -> Where {
   let front = onMain { inFront().map { ($0.processIdentifier, $0.localizedName) } }
   guard let (app, name) = front else { return Where() }
+  let anchor = click ? onMain { Clicks.shared.consume() } : nil
+  guard app != getpid(), !click || anchor?.pid == app else { return Where() }
   return line.sync {
     var now = never != nil && mayType(into: app, asking: false) ? place(in: app) : nil
     // What they selected isn't read in there either.
@@ -154,7 +190,10 @@ func whereTheyAre(never: Never?, pin: Bool = false, click: Bool = false) -> Wher
       let held = captured
       let id = UUID().uuidString
       let range = held.cursor == .box ? held.focused.flatMap(selectedRange) : nil
-      if click && range?.length != 0 { return found }
+      if click {
+        guard let anchor, let never, range?.length == 0, range?.location == anchor.offset,
+          isSame(anchor.field, held.focused), isSame(anchor.window, held.window), leftOut(held, by: never) == nil else { return found }
+      }
       if destinations.count >= rememberedDestinations { destinations.removeFirst() }
       destinations.append(Destination(id: id, place: held, range: range))
       found.target = id

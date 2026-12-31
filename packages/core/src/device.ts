@@ -104,8 +104,9 @@ export type Device = {
   connects?: { open: (to: string) => Promise<void>; hear: (back: () => void) => () => void; take: () => Promise<string | null> }
   /** Opens this computer's own list of where words can go. It doesn't say what they picked. A browser has its own. */
   share?: (words: string) => Promise<void>
-  /** Kakite steps aside, and the words go into the box they were in before. `out`: they didn't, and it's back. */
-  putInBox?: (words: string) => Promise<'in' | 'unseen' | 'out'>
+  stopWriting?: () => Promise<void>
+  /** One explicit click in an editor. Wait for any Undo before marking the draft. */
+  putInBox?: (words: string) => Promise<'in' | 'unseen' | 'out' | 'undone' | 'activate'>
   /** What it can do by itself for something they asked. `id` is its own name for as long as it's on, the same for all its windows. */
   does?: { id: () => Promise<string>; with: DoesHere; /** Remembers where they were when they started asking for this. By the time it's done they can be somewhere else. `now`: where the cursor is at this moment, because a new document was opened for them. */ keepPlace: (job: string, now?: boolean) => Promise<void> }
   /** Other apps' boxes and buttons. Only a computer lets anybody do that. */

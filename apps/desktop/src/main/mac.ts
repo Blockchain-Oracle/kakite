@@ -7,7 +7,7 @@ import type { Piece as Heard } from '@kakite/core/hearing/names'
 import type { PageForms } from '@kakite/core/page'
 import type { Box, Piece, Unseen } from '@kakite/core/seeing'
 import { app, type BrowserWindow } from 'electron'
-import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
+import type { Asked, Cursor, Goes, Insert, Landed, Selected } from '../contract.ts'
 
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
 type News = { foreground?: object; key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object
@@ -35,7 +35,7 @@ export type Never = { apps: string[]; sites: string[]; siteWords: string[]; wind
 /** Remembers it too: words only go back to where this was. `never` once they've let Kakite write for them, with the places it doesn't look at. */
 export const whereTheyAre = (never: Never | null, pin = false) => call<{ target?: string; app?: number; name?: string; cursor: Cursor; selected?: Selected }>(pin ? 'pin' : 'where', never)
 export const releaseTargets = () => call('releaseTargets')
-export const clickedBox = (never: Never | null) => call<{ cursor: Cursor; target?: string }>('clicked', never)
+export const clickedBox = (never: Never | null) => call<{ cursor: Cursor; name?: string; target?: string }>('clicked', never)
 export const focusNow = (allowed: boolean) => call<{ app?: number; cursor: Cursor }>('focus', allowed)
 /** The words of the window they were in, with their places. `leftOut` when it's one of those, and then nothing was read. */
 export type Seen = { /** Which look it was. A piece's number only means something in its own list. */ list: number; leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] }; /** In a browser: where the page is from. */ site?: string }
@@ -50,7 +50,10 @@ export const hearScrolls = (on: boolean) => call('scrolls', on)
 export const appAt = (path: string) => call<string>('appAt', path)
 export const forgetSelected = () => call('forgetSelected')
 export const forgetAll = () => call('forgetAll')
-export const putWords = (words: string, goes: Goes, old?: string, target?: string) => call<Landed>('put', { words, target, here: goes === 'here', ...(goes !== 'here' && goes !== 'there' && { over: goes, old }) })
+export const otherBox = (id: string, target: string, never: Never) => call<boolean>('otherBox', { id, target, never })
+export const checkInsertion = (id: string, never: Never) => call<ReturnType<Asked['receipt']>>('receipt', { id, never })
+export const reviseInsertion = (id: string, never: Never, nextId: string, replacement?: string) => call<ReturnType<Asked['reviseInsertion']>>('reviseInsertion', { id, never, nextId, replacement })
+export const putWords = (words: string, goes: Goes, old?: string, target?: string, insertion?: Insert & { never: Never }) => call<Landed>('put', { words, target, insertion, here: goes === 'here', ...(goes !== 'here' && goes !== 'there' && { over: goes, old }) })
 /** Where they were when they asked for this, for later. `now`: where the cursor is at this moment. */
 export const keepPlace = (job: string, now: boolean) => call('keepPlace', { job, now })
 /** A whole page, in every form an app may want. `isPlain`: it only took the words. */
@@ -68,7 +71,7 @@ export const listenForKeys = (keys: (Key & { name: string })[]) => call<string[]
 export const learnKey = (on: boolean) => call('learnKey', on)
 /** What's written on them, and whether they're in use already. */
 export const nameKeys = (keys: Key[]) => call<Pressed[]>('nameKeys', keys)
-export const hearClicks = (on: boolean) => call('clicks', on)
+export const hearClicks = (on: boolean, editor = false) => call('clicks', { on, editor })
 
 /* ---------- calls ---------- */
 

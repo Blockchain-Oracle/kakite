@@ -31,6 +31,7 @@ import { useFront } from '@kakite/ui/frame/front'
 import { ALL_IT_SAYS, CHANGED, useMeant, useSigns, useWaitsForHands, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
 import type { InFront } from '@kakite/ui/shape'
 import type { Signed } from '@kakite/ui/frame/signing'
+import { INSERTION_ACTIONS_MS, useInsertions } from './insertions.tsx'
 import { asWent, bringBack, goBack, hasFirst, isDraft, make, makeAgain, withWords, type Made } from '@kakite/ui/making'
 import { asPicture } from '@kakite/ui/parts/drawn'
 import { Reply } from '@kakite/ui/parts/reply'
@@ -60,6 +61,7 @@ const THE_ONE = ['The first one.', 'The second one.', 'The third one.', 'The fou
 const IN_SHORT: Partial<Record<FaultCode, string>> = { 'no-internet': 'No internet', 'your-day-used': 'That’s all for today', stopped: 'Not right now' }
 
 /** Signing hears these two by itself, in the window too. */
+const cancelBox = () => void mac.ask('cancelBox')
 const press = (key: 'Enter' | 'Escape') => document.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
 
 const withItsWords = ({ piece: _, ...mark }: Mark, words: string | undefined): Mark => ({ ...mark, ...(words && { words }) })
@@ -105,6 +107,7 @@ export function useOver() {
   const off = (discard = false) => {
     if (current.current) current.current.discarded = discard
     current.current = undefined
+    inserted.clear()
     copied.current = ''
     setSession(undefined)
     reading(false)
@@ -200,20 +203,29 @@ export function useOver() {
 
   /** `old` is what they take the place of. `after` is what there still is to say about them, once they're in. */
   const lastIn = useRef<{ words: string; at: number }>(undefined)
-  const put = async (words: string, { goes = 'there', old, of, after, target }: { target?: string | undefined; goes?: Goes; old?: string | undefined; of?: Made | undefined; after?: (() => void) | undefined } = {}) => {
+  const inserted = useInsertions(quiet, {
+    say: message => line(message),
+    sign: words => { stay(); void signs.signTo(words, { isPressed: true }) },
+    repeat: (words, target) => put(words, { target, goes: 'here' }),
+    corrected: words => { lastIn.current = words ? { words, at: Date.now() } : undefined },
+  })
+  const put = async (words: string, { goes = 'there', old, of, after, target, signed }: { signed?: Signed | undefined; target?: string | undefined; goes?: Goes; old?: string | undefined; of?: Made | undefined; after?: (() => void) | undefined } = {}): Promise<void> => {
     const mine = round.current, isHere = whileHere(), isInstead = goes === 'selected' || goes === 'ours' || goes === 'these'
     const name = app.current
-    const result = await mac.ask('put', words, goes, old, target).catch(() => 'unseen' as const)
-    const landed = result === 'behind' ? 'in' : result
+    const insertion = target && !isInstead ? inserted.prepare(words, signed) : undefined
+    const result = await mac.ask('put', words, goes, old, target, insertion?.request).catch(() => 'unseen' as const)
+    const confirmed = result === 'in' || result === 'behind'
+    const landed = !confirmed ? result : insertion && !await insertion.confirm() ? 'unseen' : 'in'
     // Whoever is here by now may be somebody else.
     const letter = of && isDraft(of.note) ? of : undefined, went = () => { if (letter && isHere()) { letter.note = asWent(letter.note, 'typed'); void save(letter.note).catch(() => {}) } }
-    if (isHere() && (landed === 'in' || landed === 'unseen')) lastIn.current = { words, at: Date.now() }
+    if (isHere() && landed === 'in') lastIn.current = { words, at: Date.now() }
     if (landed === 'in') went()
     if (mine !== round.current) return
     if (landed === 'in') {
       copied.current = ''
       doneWith()
       if (result === 'behind') return line(name ? `In ${name}.` : 'In the other window.', { mark: 'done', next: after ?? next })
+      if (insertion && current.current) foldCamera()
       return (after ?? next)()
     }
     if (landed === 'cancelled') return
@@ -239,9 +251,9 @@ export function useOver() {
 
   /** A saved text isn't a note, and can still be the last thing that went in. */
   const theirLast = (note: { words: string; madeAt: string } | undefined) => (lastIn.current && (!note || lastIn.current.at >= Date.parse(note.madeAt)) ? lastIn.current.words : note?.words)
-  const again = async () => {
-    const last = theirLast(things.find(({ words }) => words))
-    if (last) await put(last); else line('There’s nothing to type again yet')
+  const again = async (target?: string) => {
+    const last = lastIn.current?.words
+    if (last && target) await put(last, { target }); else if (last) line('Click where you type and try again.'); else line('There’s nothing to type again yet')
   }
 
   /** One thing at the most. The rest is in the Library. */
@@ -349,6 +361,7 @@ export function useOver() {
     if (refusesMemory(words)) return line(NO_SECRETS)
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
     if (!wants && !sees && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(this_ ?? answered.current) })) return stay()
+    if (signed && !wants && !sees && !front.current && !this_ && await inserted.command(words, target)) return
     if (!wants && !sees && asksToSign(words)) return signIt(words, this_)
     const learns = wants || sees ? undefined : asksToShow(words)
     if (learns?.who === 'me') { stay(); return void signs.signTo(withName(learns.words, nameNow(client))) }
@@ -378,11 +391,13 @@ export function useOver() {
       setNow({ is: 'writing', words, looksAt: app.current })
       return seen
     }
+    const commandOnly = typed && !wants
     const made = await make({
+      commandOnly,
       client, save, note, signed: words, first: saving, isWanted: () => mine === round.current, begin: job.begin, as, front: job.front, typed: Boolean(typed), hasLast: Boolean(lastIn.current), ...(wants !== 'words' && { look }), isAboutScreen: isRound || sees !== undefined,
       how: {
         ...(typed && { tidy: 'nothing' as const }), ...(app.current && { app: app.current }), ...(selected && { selected }), ...(answered.current && { answered: answered.current }), ...(wants && { wants }),
-        ...(!wants && job.doing), ...(cursor.current === 'nowhere' && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks) }),
+        ...(!wants && job.doing), ...((commandOnly || cursor.current === 'nowhere') && !selected && { isReading: true }), ...(there && { drawn: inList(there.marks) }),
       },
     })
     // There's nothing to sign back. Somebody else can have the line.
@@ -403,7 +418,7 @@ export function useOver() {
     if (made.learned) setTimeout(() => { if (mine === round.current) tellsLine(made.learned!) }, SAYS_LEARNED_AFTER_MS)
     if (made.note.kind === 'phrase') return hang(createElement(KeptPhrase, { made, signed: words, done: next }))
     if (made.note.kind === 'timer') return hang(createElement(Started, { timer: made.note, signed: words, gone: made.gone, done: next }))
-    if (made.why && (selected || hasTried || made.notBegun)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, target, about: this_, as: made.notBegun, ...(sees && { sees }) }), target)
+    if (made.why && (commandOnly || selected || hasTried || made.notBegun)) return couldNot(made.why, made, words, () => void take(words, { typed, wants, target, about: this_, as: made.notBegun, ...(sees && { sees }) }), target)
     if (made.unseen) return notSeen(made.unseen, words, typed, target)
     if (is === 'draw') {
       if (!isDrawn) return line('It moved while I was looking', { acts: [{ says: 'Try again', does: () => void take(words, { typed, sees: 'yes', target }) }, writeInstead(words, undefined, target)], stays: 'long' })
@@ -426,6 +441,8 @@ export function useOver() {
       answered.current = { asked: words, said: written!.english ?? written!.words }
       return void show(current.current ? { is: 'signing', stays: true, under: answer } : answer)
     }
+    // Defense at the only boundary that can put these words into another app.
+    if (commandOnly) return line('I couldn’t do that. Try asking another way.', { stays: 'long' })
     if (is === 'saved' && which) return line('Which one?', { acts: which.map((one) => ({ says: nameOf(one, which), does: () => void put(one.words, { target }) })), stays: 'long' })
     // Taken for one of these two, it may still have been words.
     if (is === 'saved') return put(written!.words, bareName(name) === bareName(words) ? { target } : { target, after: () => meanwhile(name, { mark: 'done', acts: [writeInstead(words, undefined, target)] }) })
@@ -442,12 +459,18 @@ export function useOver() {
     const who = await kept
     if (mine !== round.current) return
     if (written?.tried) return void show({ is: 'waits', words: final, why: 'orders', of: made, after: leftToSay({ ...made, written: { ...written, tried: '' } }, who, !typed) })
-    await put(final, { target, of: made, after: leftToSay(made, who, !typed) })
+    await put(final, { target, signed, of: made, after: leftToSay(made, who, !typed) })
   }
   /** What was waiting goes in: where they say, or in the place of the old words. */
-  const putWaiting = (target?: string) => { if (now.is === 'waits') void put(now.words, { target, goes: now.why === 'link' ? 'selected' : now.why === 'changed' ? 'these' : 'here', old: now.old, of: now.of, after: now.after }) }
-
-  /* ---------- a few answers to the message in front of them ---------- */
+  const putWaiting = (target?: string) => {
+    if (now.is !== 'waits') return
+    const goes = now.why === 'link' ? 'selected' : now.why === 'changed' ? 'these' : 'here'
+    if (!target && goes === 'here') {
+      show({ ...now, copied: false, why: 'nowhere' })
+      return
+    }
+    void put(now.words, { target, goes, old: now.old, of: now.of, after: now.after })
+  }
 
   /** What hangs there to pick from, or the one they picked with something still open in it. It counts for as long as it hangs there. */
   const offered = useRef<{ target?: string | undefined; what: ReactNode; got: Answers; asked?: ToAnswer | undefined; was?: Made['note'] | undefined; fills?: { made: Made; its: string; gap: string } }>(undefined)
@@ -644,17 +667,17 @@ export function useOver() {
       if (current.current === session) secure()
       return false
     })
-    const deliver = (words: string, signed: Signed) => {
+    const deliver = async (words: string, signed: Signed) => {
       if (!where || !session || current.current !== session || !isHere() ||
           job !== front.current?.job || sends !== front.current?.sends || saw !== front.current?.seen) return false
       if (/^that[’']?s all[.!]?$/i.test(words.trim())) { closeCamera(); return true }
       seen(where)
-      void take(words, { signed, target: where.target, about: where.selected })
+      await take(words, { signed, target: where.target, about: where.selected })
       return true
     }
     return { ready, deliver }
   }
-  const desk = camera && { pin, hands: () => front.current?.hands?.(), signing: setSigning, fold, small: camera.selected, expand: camera.selected && !readingSelection, discard: () => camera.discarded }
+  const desk = camera && { inOrder: true, pin, hands: () => front.current?.hands?.(), signing: setSigning, fold, small: camera.selected, expand: camera.selected && !readingSelection, discard: () => camera.discarded }
 
   const heard = useEffectEvent(<Name extends keyof Tells>(name: Name, what: Tells[Name]) => {
     if (name === 'secure') return secure()
@@ -662,6 +685,7 @@ export function useOver() {
     if (name === 'start') return come(what as Tells['start'], () => {
       const { selected, peek, example } = what as Tells['start']
       const read = Boolean(selected && !peek)
+      inserted.clear()
       current.current = { discarded: false, selected: read, peek: Boolean(peek), example }
       setSession(current.current)
       reading(read)
@@ -671,7 +695,22 @@ export function useOver() {
       show(under ? { is: 'signing', stays: true, under } : { is: 'signing', stays: false })
       if (!under && !selected && !peek && !example && cursor.current !== 'password') void byItself()
     })
-    if (name === 'again') return come(what as Tells['again'], () => { show({ is: 'writing', words: 'The same thing here too' }); void again() })
+    if (name === 'chooseBox') {
+      if (current.current || now.is === 'says') return void mac.ask('cancelBox')
+      const { top: at, missed } = what as Tells['chooseBox']
+      setTop(at)
+      return line(missed ? 'I couldn’t find the box. Click where you type.' : 'Click the box you want me to write in.', { stays: 'waits', next: cancelBox, acts: [{ says: 'Cancel', does: cancelBox }] })
+    }
+    if (name === 'putting' && !current.current) return line('Writing…')
+    if (name === 'boxClosed') { if (!current.current && now.is === 'line') away(); return }
+    if (name === 'placed') {
+      if (current.current || now.is !== 'line') return
+      const { top: at, id, app: destination } = what as Tells['placed']
+      setTop(at)
+      const undo = inserted.placed(id)
+      return line(quiet ? 'In the box.' : `In ${destination}.`, { duration: INSERTION_ACTIONS_MS, mark: 'done', acts: [{ says: 'Undo', does: () => void undo() }] })
+    }
+    if (name === 'again') return come(what as Tells['again'], () => { show({ is: 'writing', words: 'The same thing here too' }); void again((what as Tells['again']).target) })
     if (name === 'done') return closeCamera()
     if (name === 'stop') {
       // The pencil goes first. What they were reading stays.
@@ -684,6 +723,7 @@ export function useOver() {
       foldCamera()
       const { cursor: at, target } = what as Tells['click']
       if (now.is === 'waits' && now.why === 'nowhere' && at === 'box' && target) putWaiting(target)
+      else if (inserted.watch) void inserted.clicked(at === 'box' ? target : undefined)
       return
     }
     if (name === 'letMe') { setTop((what as Tells['letMe']).top); return void letMe('') }
@@ -701,7 +741,7 @@ export function useOver() {
   })
   useEffect(() => {
     void mac.ask('restAt').then(at => { if (!current.current) setTop(at) })
-    const names = ['start', 'secure', 'fold', 'done', 'stop', 'again', 'click', 'letMe', 'allowed', 'wiped', 'round'] as const
+    const names = ['start', 'secure', 'fold', 'done', 'stop', 'again', 'chooseBox', 'putting', 'boxClosed', 'placed', 'click', 'letMe', 'allowed', 'wiped', 'round'] as const
     const stops = names.map((name) => mac.hear(name, (what) => heard(name, what)))
     return () => stops.forEach((stop) => stop())
   }, [])
@@ -712,7 +752,7 @@ export function useOver() {
   const escape = signing || (!plainCopy && (now.is === 'signing' ? Boolean(now.under) || !cameraNow().yes : is !== 'away' && is !== 'writing'))
   useEffect(() => { void mac.ask('now', state, escape) }, [state, escape])
   /** A click says where they go. Selecting old words begins with a click too, so then only the button does it. */
-  const needsBox = now.is === 'waits' && now.why === 'nowhere'
+  const needsBox = (now.is === 'waits' && now.why === 'nowhere') || inserted.watch
   const waitsForClick = Boolean(camera) || needsBox
   useEffect(() => { if (!waitsForClick) return; void mac.ask('waitForClick', true, needsBox); return () => void mac.ask('waitForClick', false) }, [waitsForClick, needsBox])
   useEffect(() => { if (is !== 'letMe') return; return () => void mac.ask('stopAsking') }, [is])
@@ -726,5 +766,6 @@ export function useOver() {
 
   const drawRound = () => { setGlass({ is: 'pen' }); void mac.ask('pen', true) }
   const noPlace = now.is === 'waits' && now.why === 'nowhere' ? now : undefined, { of } = noPlace ?? {}, isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
-  return { place: noPlace && { isReply, open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply) }, now, top, setTop, desk, camera, stayOpen, closeCamera, about: readingSelection ? undefined : about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, type: (under?: Answer | Line | Says) => { signs.holdOn(); void type(under) }, signs, means, sendMine, stay, setEditingLink, reviewLink, hang, inFront, toFront, theJob, begun, line, open }
+  const controls = now.is === 'signing' && !now.under && !signing && !signs.shown && !about && !onGlass ? inserted.controls : undefined
+  return { controls, point: inserted.point, place: noPlace && { isReply, open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply) }, now, top, setTop, desk, camera, stayOpen, closeCamera, about: readingSelection ? undefined : about, notAbout: doneWith, onGlass: onGlass?.is, drawRound, clearGlass, away, next, putWaiting, take, back, mineBack, answerInstead, show, type: (under?: Answer | Line | Says) => { signs.holdOn(); void type(under) }, signs, means, sendMine, stay, setEditingLink, reviewLink, hang, inFront, toFront, theJob, begun, line, open }
 }

@@ -34,7 +34,7 @@ export function OneLine({ says, small, mark, acts = [], next, stays, duration, i
   )
 }
 
-export function Type({ says = 'Type to Kakite', begins, take }: { says?: string | undefined; begins?: () => void; take: (words: string) => void }) {
+export function Type({ says = 'What do you need?', begins, take }: { says?: string | undefined; begins?: () => void; take: (words: string) => void }) {
   const [words, setWords] = useState('')
   return (
     <form className="to-type" onSubmit={(sent) => { sent.preventDefault(); if (words.trim()) take(words.trim()) }}>

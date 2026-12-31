@@ -322,7 +322,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
         {gap && <AsksGap words={english ?? words} gaps={gaps} busy={isFilling} put={(to, says) => void fill(to, says)} />}
         {showsVoice && !out.asks && <div className="says-so voiced"><Voiced note={asChange(thing)} out={out} words={() => { setIsVoice(false); if (cannotSay(thing)) void out.send() }} /></div>}
         {!showsVoice && out.is === 'press' && <p className="soft asks-you">Press Send, and pick the app. That needs your finger.</p>}
-        {out.is === 'not in' && <p className="soft asks-you">It didn’t go in. It’s still here.</p>}
+        {out.placement && <p className="soft asks-you">{out.placement}</p>}
         {went?.how === 'given' && isStill && <p className="soft asks-you">Press Send in that app, if you haven’t yet.</p>}
         {out.asks && isStill ? <><p className="soft asks-you">{out.asks.says}</p><div className="gap"><Button onClick={out.asks.yes}>Yes</Button><Button look="plain" onClick={out.notYet}>Not yet</Button></div></> : !showsVoice && <div className="gap">
           {changing === undefined
