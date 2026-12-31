@@ -13,13 +13,15 @@
     "atlas": "node scripts/look/atlas.mjs",
     "db": "scripts/db.sh",
     "db:change": "pnpm --filter @kakite/server exec drizzle-kit generate",
-    "lint": "oxlint --deny-warnings",
+    "lint": "oxfmt --check && oxlint --deny-warnings",
+    "format": "oxfmt",
     "types": "pnpm -r --parallel run types",
     "test": "scripts/with-db.sh pnpm -r run test",
     "check": "pnpm lint && pnpm types && pnpm test",
     "build": "pnpm --filter @kakite/web --filter @kakite/live build"
   },
   "devDependencies": {
+    "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:"
   }

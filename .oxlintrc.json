@@ -23,13 +23,22 @@
         "argsIgnorePattern": "^_",
         "varsIgnorePattern": "^_"
       }
+    ],
+    "max-lines": [
+      "error",
+      {
+        "max": 400,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
     ]
   },
   "ignorePatterns": [
     "**/.next",
     "**/out",
     "**/dist",
-    "**/next-env.d.ts"
+    "**/next-env.d.ts",
+    "landing/public"
   ],
   "overrides": [
     {
@@ -40,6 +49,67 @@
       ],
       "rules": {
         "nextjs/no-img-element": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/desktop/src/main/index.ts",
+        "apps/desktop/src/page/over/call.tsx",
+        "apps/desktop/src/page/over/over.tsx",
+        "apps/desktop/src/page/over/use-over.ts",
+        "apps/web/app/t/[code]/visit.tsx",
+        "packages/core/src/language-names.ts",
+        "packages/core/src/link/guest.ts",
+        "packages/core/src/link/host.ts",
+        "packages/core/src/memory.ts",
+        "packages/core/src/signing/compare.ts",
+        "packages/core/src/signing/signer.ts",
+        "packages/core/src/signing/turn.ts",
+        "packages/core/src/talk/talk.ts",
+        "packages/server/src/apps.ts",
+        "packages/server/src/cards.ts",
+        "packages/server/src/connected.ts",
+        "packages/server/src/db/schema.ts",
+        "packages/server/src/doing.ts",
+        "packages/server/src/jobs.ts",
+        "packages/server/src/writing.ts",
+        "packages/server/test/apps.test.ts",
+        "packages/server/test/cards.test.ts",
+        "packages/server/test/files.test.ts",
+        "packages/server/test/jobs.test.ts",
+        "packages/server/test/outside.test.ts",
+        "packages/server/test/people.test.ts",
+        "packages/ui/src/data/home-sounds.ts",
+        "packages/ui/src/data/played.ts",
+        "packages/ui/src/frame/card.tsx",
+        "packages/ui/src/frame/front.tsx",
+        "packages/ui/src/frame/job.tsx",
+        "packages/ui/src/frame/keep.tsx",
+        "packages/ui/src/frame/letter-editor.tsx",
+        "packages/ui/src/frame/shape.tsx",
+        "packages/ui/src/frame/signer.tsx",
+        "packages/ui/src/frame/signing.tsx",
+        "packages/ui/src/frame/written-result.tsx",
+        "packages/ui/src/places/apps.tsx",
+        "packages/ui/src/places/directory.tsx",
+        "packages/ui/src/places/home-sounds.tsx",
+        "packages/ui/src/places/kept-talk.tsx",
+        "packages/ui/src/places/library.tsx",
+        "packages/ui/src/places/link-talk.tsx",
+        "packages/ui/src/places/plays.tsx",
+        "packages/ui/src/places/talk.tsx"
+      ],
+      "rules": {
+        "max-lines": "off"
+      }
+    },
+    {
+      "files": [
+        "scripts/look/**",
+        "landing/**"
+      ],
+      "rules": {
+        "unicorn/consistent-function-scoping": "off"
       }
     }
   ]

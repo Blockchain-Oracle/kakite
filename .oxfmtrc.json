@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "semi": false,
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "landing/public",
+    "**/public",
+    "**/migrations",
+    "**/drizzle",
+    "**/*.md",
+    "**/*.json",
+    "**/*.yaml",
+    "**/*.yml",
+    "**/*.html",
+    "context",
+    "refs",
+    "packages/core/voice-files",
+    "**/*.jsonc"
+  ]
+}
