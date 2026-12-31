@@ -6,6 +6,7 @@ import { db } from './db/index.ts'
 import { cards, connected, deleted, fileBytes, files, jobs, noted, people, shared, sharedFilms, things } from './db/schema.ts'
 import { FORGOTTEN_FILE } from './files.ts'
 import { emptyJob } from './jobs.ts'
+import { restoreForgotten } from './memory.ts'
 import { HALF_BACK } from './outside.ts'
 import { takenBack } from './shared.ts'
 
@@ -14,7 +15,7 @@ const FURTHER = 1_000_000_000, MOST_AT_ONCE = 1_000
 const ASKS_AGAIN = (may: ReturnType<typeof sql>) => sql`jsonb_strip_nulls(jsonb_build_object('others', case when ${may} ->> 'others' = 'always' then 'ask' end, 'gone', case when ${may} ->> 'gone' = 'always' then 'ask' end))`
 const LOOK_FIRST = 'Kakite was brought back from a copy. Look first if this already happened.'
 /** What the list outside can say was deleted: `outside.ts`. */
-export const LISTED = ['people', 'things', 'cards', 'jobs', 'files', 'shared', 'connected', 'forgotten'] as const
+export const LISTED = ['people', 'things', 'cards', 'jobs', 'files', 'shared', 'connected', 'forgotten', 'unlearned'] as const
 export type Gone = Partial<Record<(typeof LISTED)[number], string[]>>
 /** Where each of them lies. People have a list of their own. */
 const LIES_IN = { things, cards, jobs, files, shared, connected, forgotten: connected } as const
@@ -32,6 +33,7 @@ export async function settleAfterCopy(gone: Gone) {
     await each(gone.people, (ids) => tx.insert(deleted).values(ids.map((person) => ({ person }))).onConflictDoUpdate({ target: deleted.person, set: { at: new Date() } }))
     const did = {
       'people who deleted everything': await each(gone.people, (ids) => tx.delete(people).where(inArray(people.id, ids))),
+      'forgotten details protected': await restoreForgotten(tx, gone.unlearned, gone.things),
       // With a new name for this change: one that was made elsewhere without knowing about it can't undo it.
       'things deleted again': (await each(gone.things, (ids) => tx.update(things).set({ gone: true, words: '', body: {}, changedAt: new Date(), marks: sql`${things.marks} || gen_random_uuid()` }).where(and(inArray(things.id, ids), eq(things.gone, false)))))
         + (await each(gone.jobs, (ids) => tx.update(jobs).set({ ...emptyJob(), stands: 'stopped', from: sql`${jobs.from} - 'typed' - 'here'` }).where(and(inArray(jobs.id, ids), eq(jobs.gone, false)))))

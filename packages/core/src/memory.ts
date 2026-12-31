@@ -51,7 +51,7 @@ const COUNTS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, 
 const A_DAY_MS = 86_400_000, IN_A_WEEK = 7
 const NTH = String.raw`(\d{1,2})(?:st|nd|rd|th)?`, ITS_MONTH = `(${MONTHS.map((month) => `${month}|${month.slice(0, 3)}`).join('|')})`
 const UNTIL = String.raw`(?:up )?(?:until|till|’til|'til|through)`
-const LASTS = new RegExp(String.raw`,?\s*\b(?:${UNTIL} (?:the )?(?:${NTH}(?: of)? ${ITS_MONTH}|${ITS_MONTH}\.? ${NTH}|${NTH}|(tomorrow|today|tonight|${WEEKDAYS.join('|')})|end of (?:the |this )?(week|month|year))|(?:for (?:the next |another )?(\d{1,2}|${Object.keys(COUNTS).join('|')})(?: of)? (day|week|month)s?)|(today|tonight|this (?:week|month|year)))\b(?: (?:morning|afternoon|evening|night))?`, 'i')
+const LASTS = new RegExp(String.raw`,?\s*\b(?:${UNTIL} (?:the )?(?:${NTH}(?: of)? ${ITS_MONTH}|${ITS_MONTH}\.? ${NTH}|${NTH}|(tomorrow|today|tonight|${WEEKDAYS.join('|')})|end of (?:the |this )?(week|month|year))|(?:for (?:the next |another )?(\d{1,2}|${Object.keys(COUNTS).join('|')})(?: of)? (day|week|month)s?)|(today|tonight|this (?:week|month|year)))\b(?:,? (\d{4})\b)?(?: (?:morning|afternoon|evening|night))?`, 'i')
 /** It says that it ends, and nobody here can say when. */
 const ENDS_SOMEHOW = new RegExp(String.raw`\b(?:${UNTIL}|as long as|for now|at the moment|tomorrow|next (?:week|month|year)|this (?:weekend|summer|winter|spring|autumn|fall))\b`, 'i')
 type Day = { y: number; m: number; d: number }
@@ -67,10 +67,11 @@ const capital = (words: string) => words.charAt(0).toLocaleUpperCase() + words.s
 export function untilIn(words: string, now: Date, zone: string): { until: string; words: string } | 'no idea' | undefined {
   const found = LASTS.exec(words)
   if (!found) return ENDS_SOMEHOW.test(words) ? 'no idea' : undefined
-  const [all, d1, m1, m2, d2, d3, near, endOf, count, unit, during] = found, today = dayOf(now, zone)
+  const [all, d1, m1, m2, d2, d3, near, endOf, count, unit, during, year] = found, today = dayOf(now, zone)
   const monthOf = (name: string) => MONTHS.findIndex((month) => month.startsWith(name.toLowerCase())) + 1
   const day = ((): Day | undefined => {
     const its = d1 ?? d2, month = m1 ?? m2
+    if (year) return its && month ? { y: Number(year), m: monthOf(month), d: Number(its) } : undefined
     if (its && month) { const same = { y: today.y, m: monthOf(month), d: Number(its) }; return isBefore(same, today) ? { ...same, y: same.y + 1 } : same }
     if (d3) { const same = { ...today, d: Number(d3) }; return isBefore(same, today) ? { y: today.m === 12 ? today.y + 1 : today.y, m: (today.m % 12) + 1, d: Number(d3) } : same }
     const end = endOf ?? during?.replace(/^this /i, ''), weekday = new Date(Date.UTC(today.y, today.m - 1, today.d)).getUTCDay()
@@ -83,7 +84,7 @@ export function untilIn(words: string, now: Date, zone: string): { until: string
   })()
   const until = day && isReal(day) ? momentThere(`${day.y}-${two(day.m)}-${two(day.d)}T23:59`, zone) : undefined
   if (!until || !day) return 'no idea'
-  const says = `until ${day.d} ${capital(MONTHS[day.m - 1]!)}${day.y === today.y || (day.y === today.y + 1 && day.m < today.m) ? '' : ` ${day.y}`}`
+  const says = `until ${day.d} ${capital(MONTHS[day.m - 1]!)}${!year && (day.y === today.y || (day.y === today.y + 1 && day.m < today.m)) ? '' : ` ${day.y}`}`
   return { until: until.toISOString(), words: `${words.slice(0, found.index)} ${says}${words.slice(found.index + all.length)}`.replaceAll(/\s+/g, ' ').trim() }
 }
 export const isOver = ({ until }: Pick<Body<'fact'>, 'until'>, now = Date.now()) => until !== undefined && Date.parse(until) < now
@@ -144,6 +145,12 @@ export type Told =
 
 const whom = (called: string) => called.replace(/^the\s+/i, '')
 /** What a sentence says by itself about what's remembered, so that nobody has to think about it: it works without internet too. Nothing, when it could be anything else. `about`: something of ours lies in front of them, so "forget that" and "how did you know that?" are about it. */
+/** Check before a note or a retry can reach device storage. */
+export const refusesMemory = (said: string) => {
+  const words = said.trim().replaceAll(/\s+/g, ' ')
+  return isSecret(words) && (SAYS_REMEMBER.test(words) || KEEPS.test(words))
+}
+
 export function toldToKeep(said: string, { now = new Date(), zone, isAbout = false, knows = () => false }: { now?: Date; zone: string; isAbout?: boolean; /** Somebody it remembers by that name. */ knows?: (called: string) => boolean }): Told | undefined {
   const words = said.trim().replaceAll(/\s+/g, ' ')
   if (isAbout && HOW_COME.test(words)) return { is: 'how' }
@@ -157,7 +164,7 @@ export function toldToKeep(said: string, { now = new Date(), zone, isAbout = fal
   }
   const rest = KEEPS.exec(words)?.[1]
   // Asked for by its name, there's nothing in it yet: "Remember my password."
-  if (/^\W*(?:please )?remember\b/i.test(words) && isSecret(words)) return { is: 'secret' }
+  if (refusesMemory(words)) return { is: 'secret' }
   if (!rest || rest.includes('?')) return undefined
   if (isSecret(rest)) return { is: 'secret' }
   if (A_TEXT_OF_THEIRS.test(rest)) return undefined
@@ -195,8 +202,34 @@ const partsOf = (name: string) => bareName(name).split(' ').filter((part) => par
 const isIn = (part: string, there: string) => ` ${there} `.includes(` ${part} `) || ` ${there} `.includes(` ${part}s `)
 /** They say this person's name, or the word they have for them. "Sam" is meant by "Sam", and both Sams are then. */
 export function isNamed({ words, body: { name = '' } }: Pick<Person, 'words' | 'body'>, said: string) {
-  const there = bareName(said.replaceAll(/['’]s\b/g, ''))
-  return [bareCalled(words), bareName(name)].some((one) => one && isIn(one, there)) || [...(IS_KIN.test(bareCalled(words)) ? [] : partsOf(words).slice(0, 1)), ...partsOf(name).slice(0, 1)].some((part) => isIn(part, there))
+  const there = nameText(said)
+  return namesOf(words, name).some(one => isIn(one, there))
+}
+const nameText = (words: string) => bareName(words.replaceAll(/['’]s\b/gi, '').replaceAll(/[^\p{L}\p{M}\p{N}'’-]+|[–—/]+/gu, ' '))
+const namesOf = (words: string, name: string) => {
+  const called = bareCalled(words)
+  return [called, bareName(name), ...(IS_KIN.test(called) ? [] : partsOf(words).slice(0, 1)), ...partsOf(name).slice(0, 1)].filter(Boolean)
+}
+// Index private names once per request. Including full names preserves
+// titles and kinship terms as well as the first-name and possessive rules.
+function mentionsClosed(closed: readonly Person[]) {
+  const names = new Map<string, Set<string>>()
+  for (const { words, body } of closed) for (const key of namesOf(words, body.name ?? '')) {
+    const first = key.split(' ')[0]!
+    if (!names.has(first)) names.set(first, new Set())
+    names.get(first)!.add(key)
+  }
+  return (words: string) => {
+    if (!names.size) return false
+    const line = nameText(words)
+    for (const part of line.split(' ')) {
+      for (const key of part.endsWith('s') ? [part, part.slice(0, -1)] : [part]) {
+        const candidates = names.get(key)
+        if (candidates) for (const name of candidates) if (isIn(name, line)) return true
+      }
+    }
+    return false
+  }
 }
 const LONG_ENOUGH = 4
 /** How many letters are different, and never more than one: "Gozi" and "Ngozi". */
@@ -216,13 +249,25 @@ export function isNearlyNamed(person: Pick<Person, 'words' | 'body'>, said: stri
 const MOST_ALONG = 60
 export type Along = { people: (Person & { isNearly?: true })[]; /** How they like it. */ how: Fact[]; /** What's true about them now. */ facts: Fact[] }
 /** What goes along with a request: whoever they name, how they like it, and what's true about them. Nothing they closed, unless they name it themselves. Nothing that's over. The newest first. */
-export function alongWith(all: readonly Kept[], said: string, now = Date.now()): Along {
-  const everybody = all.filter(isPerson), people = everybody.flatMap((one) => (isNamed(one, said) ? [one] : !one.body.quiet && isNearlyNamed(one, said) ? [{ ...one, isNearly: true as const }] : []))
+export function alongWith<T extends Kept>(all: readonly T[], said: string, now = Date.now()): Along & { available: T[] } {
+  // A modal “May I” is not a request about a person called May.
+  const namesInRequest = said.replace(/^\s*(?:may|will|can)\s+(?:i|you|we|they|he|she)\b/i, '')
+  const named = (one: Person) => isNamed(one, one.body.quiet ? namesInRequest : said)
+  const everybody = all.filter(isPerson), people = everybody.flatMap((one) => (named(one) ? [one] : !one.body.quiet && isNearlyNamed(one, said) ? [{ ...one, isNearly: true as const }] : []))
   // "Never bring up Tom" also closes "Tom owes you money", wherever that stands.
-  const closed = everybody.filter(({ body }) => body.quiet).filter((one) => !isNamed(one, said))
-  const lines = all.filter(isFact).filter(({ words, body }) => !isOver(body, now) && !closed.some((one) => isNamed(one, `${words} ${body.about ?? ''}`)) && (!body.quiet || isSaidIn(words, said)))
+  const closed = everybody.filter(({ body }) => body.quiet).filter((one) => !named(one))
+  const blocked = mentionsClosed(closed), privateIds = new Set(closed.map(one => one.id))
+  // Search terms from the model cannot reopen a private line. Only the
+  // person's own request can do that. Apply this before either result limit.
+  const available = all.filter(one => {
+    if (isPerson(one)) return !privateIds.has(one.id)
+    if (!isFact(one)) return false
+    const { words, body } = one
+    return !isOver(body, now) && !blocked(`${words} ${body.about ?? ''}`) && (!body.quiet || isSaidIn(words, said))
+  })
+  const lines = available.filter(isFact)
   const isAboutOne = ({ about }: Body<'fact'>) => !about || people.some((one) => bareCalled(one.words) === bareCalled(about)) || isNamed({ words: about, body: { from: NOWHERE } }, said)
-  return { people: people.slice(0, MOST_ALONG), how: lines.filter(({ body }) => body.isHow && isAboutOne(body)).slice(0, MOST_ALONG), facts: lines.filter(({ body }) => !body.isHow && isAboutOne(body)).slice(0, MOST_ALONG) }
+  return { available, people: people.slice(0, MOST_ALONG), how: lines.filter(({ body }) => body.isHow && isAboutOne(body)).slice(0, MOST_ALONG), facts: lines.filter(({ body }) => !body.isHow && isAboutOne(body)).slice(0, MOST_ALONG) }
 }
 const NOWHERE: From = { at: '', by: 'sent' }
 
@@ -312,7 +357,7 @@ export function tellPerson(all: readonly Change[], { called, name, app }: { call
   const had = lines(all).filter(isPerson).find((one) => isSamePerson(called, one)), its = name?.trim().slice(0, MOST_NAME), place: Place | undefined = app ? { app, ...(its && app !== 'Email' && { called: its }), times: 0, last: from.at } : undefined
   if (!had) return newPerson(calledAs(called), { ...(its && bareName(its) !== bareCalled(called) && { name: its }), ...(place && { at: [place] }), from })
   // Somebody else is that now: the places of the one before go with them.
-  const { at = [], quiet: _, was: __, ...body } = had.body, isAnother = Boolean(its && body.name && bareName(its) !== bareName(body.name)), stays = isAnother ? [] : at, there = place && stays.find((one) => one.app === place.app), top = there ?? place
+  const { at = [], was: _, ...body } = had.body, isAnother = Boolean(its && body.name && bareName(its) !== bareName(body.name)), stays = isAnother ? [] : at, there = place && stays.find((one) => one.app === place.app), top = there ?? place
   const now = [...(top ? [top] : []), ...stays.filter((one) => one !== there)].slice(0, MOST_PLACES)
   return nextOf(had, { body: { ...body, ...(its && bareName(its) !== bareCalled(had.words) && { name: its }), ...(now.length && { at: now }), from } })
 }
@@ -322,7 +367,7 @@ const WHERE_SOMEBODY_IS = /^(.{1,60}?(?:[’']re|[’']s| are| is| live| lives) 
 export function tellFact(all: readonly Change[], { words, about, until, isHow, topic, insteadOf }: { words: string; about?: string | undefined; until?: string | undefined; isHow?: boolean | undefined; topic?: string | undefined; insteadOf?: string | undefined }, from: From): Change {
   const where = whereSaid(words), had = lines(all).filter(isFact).find((one) => isSameLine(one.words, words) || (insteadOf && isSameLine(one.words, insteadOf)) || (topic && one.body.topic === topic) || (where && whereSaid(one.words) === where))
   const fresh = newFact(words.slice(0, MOST_FACT), { ...(about && { about: calledAs(about).slice(0, MOST_NAME) }), ...(isHow && { isHow }), ...(topic && { topic }), ...(until && { until }), from })
-  return had ? nextOf(had, { words: fresh.words, body: fresh.body }) : fresh
+  return had ? nextOf(had, { words: fresh.words, body: had.body.quiet ? { ...fresh.body, quiet: true } : fresh.body }) : fresh
 }
 /** "Never bring up Tom", and "You can bring up Tom". Nothing, when that's how it is. */
 export function tellQuiet(all: readonly Change[], called: string, isQuiet: boolean, from: From): Change | undefined {
@@ -348,7 +393,7 @@ export const asForgotten = (all: readonly Change[]) => all.map((one) => nextOf(o
 const SHOWN_BY_NAME = 3
 /** It says what's really there: a few of their people and one line of theirs. Never one that somebody beside them shouldn't read. */
 export function allOfIt(all: readonly Change[]): { people: string[]; more: number; line?: string; lines: number } {
-  const there = linesToForget(all, 'everything'), everybody = there.filter(isPerson), them = everybody.filter(({ body }) => !body.quiet), facts = there.filter(isFact), line = facts.find(({ words, body }) => !body.close && !body.quiet && !isClose(words) && !everybody.some((one) => one.body.quiet && isNamed(one, `${words} ${body.about ?? ''}`)))
+  const there = linesToForget(all, 'everything'), everybody = there.filter(isPerson), them = everybody.filter(({ body }) => !body.quiet), facts = there.filter(isFact), line = facts.find(({ words, body }) => !isOver(body) && !body.close && !body.quiet && !isClose(words) && !everybody.some((one) => one.body.quiet && isNamed(one, `${words} ${body.about ?? ''}`)))
   return { people: them.slice(0, SHOWN_BY_NAME).map(({ words }) => words), more: Math.max(0, them.length - SHOWN_BY_NAME), ...(line && { line: line.words }), lines: facts.length }
 }
 export function askToForgetAll(all: readonly Change[]): string {

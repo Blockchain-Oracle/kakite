@@ -27,19 +27,23 @@ const isIn = (words: string, said: string) => ` ${bareName(said)} `.includes(` $
 
 export async function wishedFor(name: string, args: Record<string, unknown>, { owner, said, isSigned, zone, job, isUnkept, hasRead, readIn }: About): Promise<Wish> {
   const [{ ways }, all] = await Promise.all([known(owner), linesOf(db(), owner)]), now = new Date(), from = { at: now.toISOString(), by: isSigned ? 'signed' as const : 'typed' as const, said: said.slice(0, MOST_FACT), job }
+  const ambiguous = (called: string) => all.filter(isPerson).filter(one => isSamePerson(called, one)).length > 1
+  const choose = { tells: { did_not_work: 'There is more than one person by that name. Ask which one.' } }
   if (name === 'forget') {
     const what = wordsIn(args, 'what', MOST_FACT), isAll = bareName(what) === 'everything', its = linesToForget(all, isAll ? 'everything' : { line: what }), who = its.length ? its : linesToForget(all, { called: what })
+    if (!isAll && (ambiguous(what) || who.filter(isPerson).length > 1)) return choose
     if (!who.length) return { tells: { nothing_there: 'You don’t remember anything like that.' } }
     // All of it is never forgotten by one word. And a line they didn't name themselves goes only when they say so.
     const isNamed = who.every((one) => (isPerson(one) ? isIn(one.words, said) || (one.body.name !== undefined && isIn(one.body.name, said)) : isTheirOwn(one.words, said) || (one.body as { about?: string }).about !== undefined && isIn(String((one.body as { about?: string }).about), said)))
-    return { changes: asForgotten(who), done: { forgotten: who.map(lineOf) }, ...(isAll ? { asks: { says: askToForgetAll(all), yes: 'Forget everything' } } : !isNamed && { asks: { says: `Shall I forget this? ${who.map(lineOf).join(' ')}`.slice(0, 2 * MOST_FACT), yes: 'Forget it' } }) }
+    return { changes: asForgotten(who), done: { forgotten: who.length }, ...(isAll ? { asks: { says: askToForgetAll(all), yes: 'Forget everything' } } : !isNamed && { asks: { says: `Shall I forget this? ${who.map(lineOf).join(' ')}`.slice(0, 2 * MOST_FACT), yes: 'Forget it' } }) }
   }
   if (name === 'never_bring_up') {
     const who = wordsIn(args, 'who', MOST_NAME), isAgain = args.again === true
     if (!who) return { tells: { did_not_work: 'Say who.' } }
+    if (ambiguous(who)) return choose
     const change = tellQuiet(all, who, !isAgain, from), called = inside(calledAs(who))
     if (!change) return { tells: { done: true, note: 'It was like that already.' } }
-    return { changes: [change], done: { done: true }, ...(!isIn(who, said) && { asks: { says: isAgain ? `May I bring up ${called} again?` : `Shall I never bring up ${called}?`, yes: isAgain ? 'You may' : 'Never' } }) }
+    return { changes: [change], done: { done: true }, ...((isAgain || !isIn(who, said)) && { asks: { says: isAgain ? `May I bring up ${called} again?` : `Shall I never bring up ${called}?`, yes: isAgain ? 'You may' : 'Never' } }) }
   }
 
   if (!ways.remembers) return { tells: { not_kept: 'They switched off that you remember new things. Say so in one sentence: it can be switched on again under You.' } }
@@ -47,9 +51,10 @@ export async function wishedFor(name: string, args: Record<string, unknown>, { o
   const [sentence, about, real, app, day, insteadOf] = [wordsIn(args, 'sentence', MOST_FACT), wordsIn(args, 'about', MOST_NAME), wordsIn(args, 'name', MOST_NAME), wordsIn(args, 'app', MOST_NAME), wordsIn(args, 'until', 10), wordsIn(args, 'instead_of', MOST_FACT)]
   if (isSecret(`${sentence}\n${real}\n${said}`)) return { tells: { not_kept: `Never a password, a code or the number of a card. Say: “${NO_SECRETS}”` } }
   if (about && (real || app)) {
+    if (ambiguous(about)) return choose
     const change = tellPerson(all, { called: about, name: real || undefined, app: app || undefined }, from), isTheirs = [about, real, app].every((one) => !one || isIn(one, said))
-    const had = all.find((one) => isPerson(one) && isSamePerson(about, one)), line = lineOf(change)
-    return { changes: [change], done: { you_will_remember: line, ...(had && { before: lineOf(had) }) }, ...(!isTheirs && { asks: { says: `Shall I remember this? ${line}${hasRead ? ` I read it${readIn ? ` in ${readIn}` : ''}, it isn’t from you.` : ''}`, yes: 'Remember it' } }) }
+    const line = lineOf(change)
+    return { changes: [change], done: { you_will_remember: line }, ...(!isTheirs && { asks: { says: `Shall I remember this? ${line}${hasRead ? ` I read it${readIn ? ` in ${readIn}` : ''}, it isn’t from you.` : ''}`, yes: 'Remember it' } }) }
   }
   if (!sentence) return { tells: { did_not_work: 'Say what to remember, as a sentence.' } }
   const ends = untilIn(said, now, zone), at = day ? momentThere(`${day}T23:59`, zone) : undefined

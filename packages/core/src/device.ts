@@ -97,7 +97,7 @@ export type Device = {
   /** Looking at other apps' windows. */
   sees?: { now: () => Promise<MaySee>; set: (change: Partial<MaySee>) => Promise<MaySee>; /** They pick an app that's never looked at. */ add: () => Promise<MaySee> }
   /** How things work on this one computer. It never leaves it, except as a sentence beside something they ask for. `forget` without a name: all of it. */
-  knows?: { now: () => Promise<KnownHere[]>; told: () => Promise<string[]>; forget: (name?: string) => Promise<KnownHere[]> }
+  knows?: { now: () => Promise<KnownHere[]>; forget: (name?: string) => Promise<KnownHere[]> }
   /** It keeps itself new. `waiting`: a newer one is here, and goes in when it starts again. `news`: what's new in this one, until they've seen it. */
   keepsNew?: { waiting: () => Promise<string | null>; hear: (is: (version: string) => void) => () => void; startAgain: () => Promise<void>; news: () => Promise<{ says: string; to: string } | null>; knows: () => Promise<void> }
   /** They're signing, typing, or something of theirs is being written. Then it isn't started again. */

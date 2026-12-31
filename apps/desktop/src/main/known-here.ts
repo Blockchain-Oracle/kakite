@@ -1,5 +1,5 @@
 // What this Mac learned about itself while it did something for them: "Gmail is signed in, in Zen." It lies in this Mac's own file and goes when they sign out.
-import { browserFor, LONGEST_HERE, MOST_TOLD_HERE, sayHere, seenHere, stillKnown, type KnownHere, type PageSeen } from '@kakite/core/known-here'
+import { browserFor, seenHere, stillKnown, type KnownHere, type PageSeen } from '@kakite/core/known-here'
 import { keep, kept } from './kept.ts'
 
 /** Opened so long ago at the most, a page to sign in on is about that one. */
@@ -14,7 +14,6 @@ export function sawPage(page: Omit<PageSeen, 'wanted'>) {
 }
 export const allHere = (): KnownHere[] => stillKnown(kept().knownHere ?? [])
 /** What goes along with something they ask. */
-export const toldHere = () => allHere().filter(({ is }) => is !== 'opens').slice(0, MOST_TOLD_HERE).map((one) => sayHere(one).slice(0, LONGEST_HERE))
 export const browserOf = (page: string) => browserFor(allHere(), page)
 /** Without a name: all of it. */
 export const forgetHere = (name?: string) => { opened = undefined; keep({ knownHere: name === undefined ? undefined : allHere().filter((one) => one.name !== name) }) }

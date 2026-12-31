@@ -184,9 +184,8 @@ export type Asked = {
   /** What it just didn't look at isn't a bank after all, or they want it anyway. */
   lookAnyway: (how: 'once' | 'always') => void
   sees: () => MaySee
-  /** How things work on this Mac, and what of it goes along with something they ask. */
+  /** What this Mac knows locally about apps and browsers. */
   knownHere: () => KnownHere[]
-  toldHere: () => string[]
   forgetHere: (name?: string) => KnownHere[]
   setSees: (change: Partial<MaySee>) => MaySee
   addNever: () => MaySee

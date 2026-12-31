@@ -78,6 +78,7 @@ export function thingsOf(whose: string) {
         const now = new Map<string, Row>()
         const write = async (id: string, change: Change) => {
           const { mark, kind, words, body, madeAt } = change, stays = !isRemembered(kind) || (await mayStay(tx, person, there.get(id), change)), gone = change.gone || !stays
+          if (!stays && there.has(id)) return
           const holds = { n: ++n, changedAt: new Date(), gone, words: gone ? '' : words, body: gone ? {} : body, marks: [...(there.get(id)?.marks ?? []), mark].slice(-MOST_MARKS) }
           const [row] = await tx.insert(things).values({ id, owner: person, kind, madeAt: new Date(madeAt), ...holds }).onConflictDoUpdate({ target: things.id, set: holds, setWhere: eq(things.owner, person) }).returning()
           if (!row) throw new Fault('not-yours')

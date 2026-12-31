@@ -11,6 +11,7 @@ import { saysYes } from '@kakite/core/jobs'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
 import { baseOf, isChecked, languageName } from '@kakite/core/languages'
+import { refusesMemory, NO_SECRETS } from '@kakite/core/memory'
 import { bareName, newNote, nextOf, type Body } from '@kakite/core/things'
 import { inList, type Mark, type Unseen } from '@kakite/core/seeing'
 import type { ToWrite, Written } from '@kakite/core/writing'
@@ -345,6 +346,7 @@ export function useOver() {
     // Before anything else. It needs no internet, and it's kept nowhere.
     const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
     if (danger) return hang(createElement(InDanger, { danger, isPhone: false, notIt: () => void take(words, { typed, signed, sees, target, about: this_, isSafe: true }), done: next }))
+    if (refusesMemory(words)) return line(NO_SECRETS)
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
     if (!wants && !sees && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(this_ ?? answered.current) })) return stay()
     if (!wants && !sees && asksToSign(words)) return signIt(words, this_)

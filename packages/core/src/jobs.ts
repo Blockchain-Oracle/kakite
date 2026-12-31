@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { Ability } from './abilities.ts'
 import type { Detail } from './cards.ts'
 import type { HelpId } from './help.ts'
-import { LONGEST_HERE, MOST_TOLD_HERE } from './known-here.ts'
 import { Holds, MOST_WRITTEN } from './pressing.ts'
 import { Sees } from './seeing.ts'
 import { bareName, MOST_NAME } from './things.ts'
@@ -128,8 +127,6 @@ export const ToJobs = z.discriminatedUnion('do', [
     /** Which device this is, for as long as it's open, and what it can do. */
     device: z.string().min(1).max(80), can: z.array(Ability).max(50),
     zone: z.string().max(80),
-    /** How things work on this computer: "Gmail is signed in, in Zen." */
-    here: z.array(z.string().max(LONGEST_HERE)).max(MOST_TOLD_HERE).optional(),
     /** What's on their screen, or a picture they gave, when it's about that. Others may have written it. */
     sees: Sees.optional(),
     /** What they selected. */

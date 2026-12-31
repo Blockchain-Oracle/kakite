@@ -2,7 +2,7 @@
 // It's kept like their notes, one row for each line, so every device has it and can take it back. Only two things ever put a line there: what they say themselves, and something that worked.
 import { createHmac, hkdfSync, type BinaryLike } from 'node:crypto'
 import type { Reader } from '@kakite/core/cards'
-import { addressOf, alongWith, bareCalled, calledAs, isFact, isLasting, isNamed, isPerson, isSamePerson, isSecret, kinAsked, lineOf, newFact, SHORT_KEEPS, whereIn, type Along, type Person } from '@kakite/core/memory'
+import { addressOf, alongWith, bareCalled, calledAs, isLasting, isNamed, isPerson, isSamePerson, isSecret, kinAsked, lineOf, newFact, SHORT_KEEPS, whereIn, type Along } from '@kakite/core/memory'
 import { bareName, MOST_NAME, MOST_PLACES, type Body, type Change, type Kind, type Place } from '@kakite/core/things'
 import { USUAL_WAYS } from '@kakite/core/ways'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
@@ -14,13 +14,12 @@ import { env } from './env.ts'
 type Card = typeof cards.$inferSelect
 type Were = { kind: string; words: string; body: Record<string, unknown>; gone: boolean }
 
-/** So many are looked at for one request. The newest, when there are more. */
-const MOST_LINES = 2_000
+// Eligibility and forgetting need the whole set, including the oldest quiet names.
 const remembered = ['person', 'fact'] as const
 export const isRemembered = (kind: string) => (remembered as readonly string[]).includes(kind)
 /** Every line there is, the newest first, as the change it stands for. */
 export async function linesOf(tx: Pick<Tx, 'select'>, owner: string): Promise<Change[]> {
-  const all = await tx.select().from(things).where(and(eq(things.owner, owner), eq(things.gone, false), inArray(things.kind, [...remembered]))).orderBy(desc(things.changedAt)).limit(MOST_LINES)
+  const all = await tx.select().from(things).where(and(eq(things.owner, owner), eq(things.gone, false), inArray(things.kind, [...remembered]))).orderBy(desc(things.changedAt))
   return all.map(({ id, kind, words, body, marks, madeAt }) => ({ id, kind: kind as Kind, words, body, mark: marks.at(-1) ?? id, saw: marks.slice(0, -1), madeAt: madeAt.toISOString(), gone: false }))
 }
 
@@ -53,6 +52,43 @@ export const bringForgotten = async (tx: Tx, from: string, to: string) => {
   await tx.execute(sql`insert into ${unlearned} (owner, mark, at) select ${to}::uuid, mark, at from ${unlearned} where owner = ${from}::uuid on conflict do nothing`)
 }
 
+/** The backup may have the whole contact even when just one address was
+ * removed later. Reapply the opaque deletion marks before exposing any rows.
+ * Old lists only identify deleted rows, so derive their marks while we can. */
+export async function restoreForgotten(tx: Tx, listed: string[] = [], removed: string[] = []) {
+  const byOwner = new Map<string, Set<string>>()
+  const remember = (owner: string, mark: string) => {
+    if (!byOwner.has(owner)) byOwner.set(owner, new Set())
+    byOwner.get(owner)!.add(mark)
+  }
+  for (const entry of listed) {
+    const [owner, mark] = entry.split(':')
+    if (owner && mark) remember(owner, mark)
+  }
+  const gone = new Set(removed)
+  if (gone.size) {
+    const rows = await tx.select().from(things).where(and(sql`${things.id} = any(${sql.param(removed)}::uuid[])`, eq(things.gone, false), inArray(things.kind, [...remembered])))
+    for (const row of rows) for (const mark of marksOf(row)) remember(row.owner, mark)
+  }
+  let count = 0
+  for (const [owner, marks] of byOwner) {
+    if (!(await tx.select({ id: people.id }).from(people).where(eq(people.id, owner))).length) continue
+    await tx.execute(sql`insert into unlearned (owner, mark) select ${owner}::uuid, unnest(${sql.param([...marks])}::text[])
+      on conflict (owner, mark) do update set at = now()`)
+    count += marks.size
+    for (const row of await linesOf(tx, owner)) {
+      if (gone.has(row.id) || !marksOf(row).some(mark => marks.has(mark))) continue
+      const body = row.body as Body<'person'>
+      const at = body.at?.filter(place => !marks.has(ofPlace(place)))
+      const { was: _was, from, ...rest } = body
+      const { said: _said, ...origin } = from
+      const change = isPerson(row) ? { body: { ...rest, at, from: origin } } : { gone: true, words: '', body: {} }
+      await tx.update(things).set({ ...change, changedAt: new Date(), marks: sql`array_append(${things.marks}, gen_random_uuid())` }).where(and(eq(things.owner, owner), eq(things.id, row.id)))
+    }
+  }
+  return count
+}
+
 /* ---------- learned when it went ---------- */
 
 const sameAddress = (a: string | undefined, b: string | undefined) => a !== undefined && b !== undefined && a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -73,12 +109,11 @@ const mayLearn = async (tx: Tx, owner: string, from: (typeof jobs.$inferSelect)[
   const [me] = await tx.select({ ways: people.ways }).from(people).where(eq(people.id, owner))
   return ({ ...USUAL_WAYS, ...me?.ways }).remembers && !from?.unkept
 }
-/** So much of what they asked says which kind of thing it was. */
-const MOST_OF_ASKED = 80
 /** There were two lists, they were asked which one, and it worked. The next time nobody asks. Their own list, so it only stands with what's remembered. */
 export async function learnWhere(tx: Tx, owner: string, next: () => number, { job, place, app }: { job: Pick<typeof jobs.$inferSelect, 'id' | 'asked' | 'from'>; place: string; app: string }) {
   if (!(await mayLearn(tx, owner, job.from)) || isSecret(job.asked)) return
-  const asked = job.asked.replaceAll(/\s+/g, ' ').trim(), short = asked.length > MOST_OF_ASKED ? `${asked.slice(0, MOST_OF_ASKED).trimEnd()}…` : asked.replace(/[.!]+$/, ''), words = `“${short}” goes to “${place}”, in ${app}.`
+  if (isSecret(place)) return
+  const words = `Your list in ${app} is “${place}”.`
   if ((await areForgotten(tx, owner, [markOf('line', words)])).size || (await linesOf(tx, owner)).some((one) => bareName(one.words) === bareName(words))) return
   const { id, mark, body } = newFact(words, { from: { at: new Date().toISOString(), by: job.from.signed ? 'signed' : 'typed', job: job.id } })
   await tx.insert(things).values({ id, owner, kind: 'fact', words, body, n: next(), madeAt: new Date(), marks: [mark] })
@@ -135,10 +170,9 @@ export async function learnFrom(tx: Tx, owner: string, card: Card, next: () => n
 
 /* ---------- what goes along with a request ---------- */
 
-export type Remembers = Along & { /** Everybody they closed, and didn't name now. */ closed: Person[]; all: Change[] }
+export type Remembers = Along & { available: Change[] }
 export async function rememberedFor(owner: string, said: string): Promise<Remembers> {
-  const all = await linesOf(db(), owner)
-  return { ...alongWith(all, said), closed: all.filter(isPerson).filter((one) => one.body.quiet && !isNamed(one, said)), all }
+  return alongWith(await linesOf(db(), owner), said)
 }
 /** An address they gave by writing there before. It was never made up, and it's nobody else's word. */
 export const addressesIn = ({ people: them }: Pick<Along, 'people'>) => them.filter(({ isNearly }) => !isNearly).flatMap(({ body }) => (body.at ?? []).flatMap(({ address }) => address ?? []))
@@ -162,12 +196,12 @@ export async function meantIn(owner: string, app: string, find: string[]) {
   const everybody = (await linesOf(db(), owner)).filter(isPerson)
   return find.flatMap((name) => {
     const [one, other] = everybody.filter((person) => isSamePerson(name, person)), called = one?.body.at?.find((place) => place.app === app)?.called
-    return !other && called && bareName(called) !== bareName(name) ? [{ name, was: called }] : []
+    return !one?.body.quiet && !other && called && bareName(called) !== bareName(name) ? [{ name, was: called }] : []
   })
 }
 
 /** Lines to find again by some words: what they ask about when they ask what's known. */
-export const linesWith = ({ all, closed }: Pick<Remembers, 'all' | 'closed'>, looking: string) => {
-  const words = bareName(looking).split(' ').filter((one) => one.length > 2), open = all.filter((one) => !closed.some((they) => they.id === one.id || (isFact(one) && isNamed(they, `${one.words} ${one.body.about ?? ''}`))))
+export const linesWith = ({ available: open }: Remembers, looking: string) => {
+  const words = bareName(looking).split(' ').filter((one) => one.length > 2)
   return open.filter((one) => !words.length || words.some((word) => bareName(`${lineOf(one)} ${isPerson(one) ? (one.body.at ?? []).map(({ address = '', called = '' }) => `${address} ${called}`).join(' ') : ''}`).includes(word)))
 }

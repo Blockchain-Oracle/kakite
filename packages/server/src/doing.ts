@@ -190,7 +190,7 @@ class Working {
   private readonly codes: Codes
   /** What's remembered and goes along with this one. Looked up once for each thing they say. */
   private memory: { said: string; has: Remembers } | undefined
-  constructor(row: Row, holder: string, asker: Asker & { name: string }, texts: Awaited<ReturnType<typeof textsOf>>, apps: Connected[]) { this.row = row; this.holder = holder; this.asker = asker; this.texts = texts; this.apps = apps; this.codes = { ...row.codes } }
+  constructor(row: Row, holder: string, asker: Asker & { name: string }, texts: Awaited<ReturnType<typeof textsOf>>, apps: Connected[], memory: { said: string; has: Remembers }) { this.memory = memory; this.row = row; this.holder = holder; this.asker = asker; this.texts = texts; this.apps = apps; this.codes = { ...row.codes } }
 
   get heard() { return this.row.heard as Item[] }
   /** They've had an answer here already. All of that would go out of sight if it moved to another one. */
@@ -296,8 +296,6 @@ class Working {
       taught.length ? `What they taught you. When they sign the name, do all of it:\n${taught.join('\n')}` : '',
       timers.length ? `Their timers right now:\n${timers.join('\n')}` : '',
       this.texts.hide(toldAlong(has)),
-      // Never tried with the real brain. A sentence of ours each, put together on their computer out of a site's name and a browser's.
-      from.here?.length ? `How things work on the computer they're using. What you see there goes before it:\n${from.here.map((one) => `- ${one}`).join('\n')}` : '',
     ].filter(Boolean).join('\n')
   }
 
@@ -933,12 +931,14 @@ async function workOn(id: string) {
   const holder = newId(), first = await claim(id, holder)
   if (!first) return
   try {
-    const [[who], texts, apps] = await Promise.all([db().select().from(people).where(eq(people.id, first.owner)), textsOf(first.owner), connectedOf(first.owner).catch(() => [])])
+    const said = [saidIn(first.heard as Item[]), ...first.saidSince].join('\n')
+    const memory = rememberedFor(first.owner, said)
+    const [[who], texts, apps, has] = await Promise.all([db().select().from(people).where(eq(people.id, first.owner)), textsOf(first.owner, memory), connectedOf(first.owner).catch(() => []), memory])
     if (!who) return
     const row = first.rounds || first.from.known.length ? first : { ...first, from: { ...first.from, known: await knownTo(first.owner) } }
     const target = row.from.example
     const available = target ? apps.filter(one => one.id === target.id && one.n === target.n && one.works && one.may.reads !== 'never') : apps
-    const working = new Working(row, holder, { id: who.id, guest: Boolean(who.isAnonymous), name: who.isAnonymous ? '' : who.name }, texts, available)
+    const working = new Working(row, holder, { id: who.id, guest: Boolean(who.isAnonymous), name: who.isAnonymous ? '' : who.name }, texts, available, { said, has })
     if (target && !available.length) {
       await working.save(() => ({ stands: 'stuck', shows: { says: 'This account or its permissions changed. Choose it again under Apps.' }, ...FREE }))
       return

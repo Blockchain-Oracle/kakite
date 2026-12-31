@@ -2,7 +2,7 @@ import './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ToJobs } from '@kakite/core/jobs'
-import { asForgotten, fromOf, lineOf, newFact, newPerson } from '@kakite/core/memory'
+import { allOfIt, asForgotten, fromOf, lineOf, newFact, newPerson, refusesMemory, untilIn } from '@kakite/core/memory'
 import { newNote, nextOf, type Body } from '@kakite/core/things'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
@@ -11,7 +11,7 @@ import { db } from '../src/db/index.ts'
 import { cards, jobs, people, unlearned } from '../src/db/schema.ts'
 import { workDue } from '../src/doing.ts'
 import { jobsOf } from '../src/jobs.ts'
-import { linesOf, meantIn } from '../src/memory.ts'
+import { linesOf, linesWith, meantIn, rememberedFor, restoreForgotten } from '../src/memory.ts'
 import { bringTogether, thingsOf } from '../src/things.ts'
 import { call, haveThem, pretend, says } from './pretend.ts'
 import { person } from './setup.ts'
@@ -155,10 +155,44 @@ test('they’re asked once which list, and taken back it’s never learned by it
     return over(id)
   }
   assert.equal((await puts('Put milk on the list')).steps.at(-1)!.stands, 'done')
-  assert.deepEqual(await lines(owner), ['“Put milk on the list” goes to “Groceries”, in list.'])
+  assert.deepEqual(await lines(owner), ['Your list in list is “Groceries”.'])
   await puts('Put milk on the list')
   assert.equal((await lines(owner)).length, 1)
   await thingsOf(owner).save(asForgotten(await linesOf(db(), owner)))
   await puts('Put milk on the list')
   assert.deepEqual(await lines(owner), [])
+})
+
+test('only the person can reopen quiet names, never a search term or an app alias', async () => {
+  const { id } = await person()
+  const at = [{ app: 'Chats', called: 'Papa (home)', last: new Date().toISOString(), times: 1 }]
+  const hidden = newPerson('Dad', { quiet: true, from: said(), at })
+  const stale = newFact('You are in Oslo.', { until: '2001-01-01T00:00:00.000Z', from: said() })
+  await thingsOf(id).save([hidden, stale, newFact('Dad/Anne own bikes.', { from: said() }), newPerson('May', { quiet: true, from: said() })])
+  const context = await rememberedFor(id, 'May I read my calendar?')
+  assert.deepEqual(linesWith(context, ''), [])
+  assert.deepEqual(await meantIn(id, 'Chats', ['Dad']), [])
+  assert.equal(linesWith(await rememberedFor(id, 'Ask Dad about bikes'), 'bikes').length, 1)
+  assert.equal(allOfIt([stale]).line, undefined)
+  assert.equal(refusesMemory('Remember my door   code is 5512'), true)
+  const end = untilIn('In Lisbon until January 3, 2028', new Date('2026-12-30T12:00:00Z'), 'UTC')
+  assert.ok(end && end !== 'no idea' && end.until.startsWith('2028-01-03'))
+})
+
+test('restoring a contact after one address was forgotten keeps its other address and strips stale sources', async () => {
+  const { id } = await person(), last = new Date().toISOString()
+  const first = { app: 'mail', address: 'deleted@example.com', times: 1, last }
+  const second = { ...first, address: 'stays@example.com' }
+  const contact = newPerson('Ada', { from: { ...said(), said: first.address }, at: [first, second], was: { words: 'Ada', at: [first] } })
+  const mine = thingsOf(id)
+  await mine.save([contact])
+  await mine.save([nextOf(contact, { body: { from: said(), at: [second] } })])
+  const [forgot] = await db().select().from(unlearned)
+  assert.ok(forgot)
+  const [current] = await linesOf(db(), id)
+  await mine.save([nextOf(current!, { body: contact.body })])
+  assert.ok(JSON.stringify(await linesOf(db(), id)).includes(first.address))
+  for (let i = 0; i < 2; i++) await db().transaction(tx => restoreForgotten(tx, [id + ':' + forgot.mark]))
+  const after = JSON.stringify(await linesOf(db(), id))
+  assert.ok(!after.includes(first.address) && after.includes(second.address))
 })

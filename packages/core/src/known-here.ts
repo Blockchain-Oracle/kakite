@@ -5,7 +5,7 @@ import { z } from 'zod'
 /** `sites`: every address it had on the way. `in`: somebody is signed in there. `out`: nobody is, and that only counts today. `opens`: it's only known where. */
 export const KnownHere = z.strictObject({ name: z.string().max(80), sites: z.array(z.string().max(253)).min(1).max(8), browser: z.string().max(80).optional(), is: z.enum(['in', 'out', 'opens']), at: z.string().max(40) })
 export type KnownHere = z.infer<typeof KnownHere>
-export const MOST_KNOWN_HERE = 40, MOST_TOLD_HERE = 12, LONGEST_HERE = 200
+export const MOST_KNOWN_HERE = 40, LONGEST_HERE = 200
 
 /** What a look at a page says about it. `wanted`: the address they opened just before. Google sends somebody who isn't signed in to another one. */
 export type PageSeen = { site: string; title?: string | undefined; browser?: string | undefined; wanted?: string | undefined; pieces: readonly { words: string; is?: string | undefined }[] }

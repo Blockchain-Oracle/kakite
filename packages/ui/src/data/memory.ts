@@ -2,7 +2,7 @@
 // Whoever draws it takes everything from here: the words, the lines, and what a press does.
 import type { Reader } from '@kakite/core/cards'
 import type { Job } from '@kakite/core/jobs'
-import { addressOf, askToForgetAll, asForgotten, bareCalled, calledAs, fromOf, inside, isClose, isFact, isOver, isPerson, isSamePerson, isSecret, lineOf, linesTogether, linesToForget, NO_SECRETS, SAYS_REMEMBER, tellFact, tellPerson, tellQuiet, toldToKeep, type Fact, type Told } from '@kakite/core/memory'
+import { addressOf, askToForgetAll, asForgotten, calledAs, fromOf, inside, isClose, isFact, isOver, isPerson, isSamePerson, isSecret, lineOf, linesTogether, linesToForget, NO_SECRETS, SAYS_REMEMBER, tellFact, tellPerson, tellQuiet, toldToKeep, type Fact, type Told } from '@kakite/core/memory'
 import { bareName, MOST_FACT, MOST_NAME, nextOf, type Body, type Change, type Place } from '@kakite/core/things'
 import type { Tone } from '@kakite/core/ways'
 import { sayHere, type KnownHere } from '@kakite/core/known-here'
@@ -52,11 +52,16 @@ export function toldHere(client: QueryClient, all: readonly Mine[], said: string
   }
   if (told.is === 'forget') {
     if (told.what === 'everything') return linesToForget(everything, 'everything').length ? asks(askToForgetAll(everything), 'Forget everything', asForgotten(linesToForget(everything, 'everything'))) : { told: { says: 'There’s nothing I remember about you.' }, changes: [] }
+    if (typeof told.what === 'object' && 'called' in told.what) {
+      const name = told.what.called
+      if (all.filter(isPerson).filter(one => isSamePerson(name, one)).length > 1) return { told: { says: 'Which one? Choose them in Contacts and memories.' }, changes: [] }
+    }
     const lines = told.what === 'that' ? its.map(asChange) : linesToForget(everything, told.what)
     // It isn't one of these lines. A note, perhaps, or something in an app.
     if (!lines.length) return undefined
     return forgets(lines, typeof told.what === 'object' && 'called' in told.what ? `I’ve forgotten ${inside(told.what.called)}.` : I_FORGOT)
   }
+  if ('called' in told && all.filter(isPerson).filter(one => isSamePerson(told.called, one)).length > 1) return { told: { says: 'Which one? Choose them in Contacts and memories.' }, changes: [] }
   if ('called' in told && told.is !== 'person') {
     const isQuiet = told.is === 'quiet', change = tellQuiet(everything, told.called, isQuiet, from), who = inside(told.called)
     return change ? { told: { says: isQuiet ? `I’ll never bring up ${who}.` : `I may bring up ${who} again.`, undo: undoOf(all, [change]) }, changes: [change] } : { told: { says: 'It’s like that already.' }, changes: [] }
@@ -101,6 +106,11 @@ export function useKnownHere() {
 }
 
 /** Everything it remembers, and all that can be done with it. Every act gives back what puts it right again. */
+function toldHereForInput(words: string, everything: Change[]) {
+  const parsed = toldToKeep(SAYS_REMEMBER.test(words) ? words : `Remember ${words}`, { zone: zoneHere() })
+  if (parsed?.is !== 'fact') return
+  return tellFact(everything, parsed, { at: new Date().toISOString(), by: 'typed' })
+}
 export function useMemory() {
   const { remembered, loading, fault } = useThings(), save = useSave(), { remembers } = useWays(), everything = remembered.map(asChange)
   const people = remembered.filter(isPerson) as MyPerson[], facts = remembered.filter(isFact) as MyFact[]
@@ -115,7 +125,7 @@ export function useMemory() {
     /** Those that never stand where somebody beside them could read them by chance. They're one press away. */
     isPrivate: ({ words, body }: Pick<Fact, 'words' | 'body'>) => Boolean(body.close) || Boolean(body.quiet) || isClose(words) || people.some((one) => one.body.quiet && body.about !== undefined && isSamePerson(body.about, one)),
     line: lineOf, from: fromOf,
-    forget: (one: Mine) => doIt(...asForgotten(isPerson(one) ? linesToForget(everything, { called: one.words }) : [asChange(one)])),
+    forget: (one: Mine) => doIt(...asForgotten(isPerson(one) && !isTwice(people, one) ? linesToForget(everything, { called: one.words }) : [asChange(one)])),
     /** What it asks first, with what would really be lost. */
     asksToForgetAll: askToForgetAll(everything), hasAny: remembered.length > 0,
     forgetAll: async () => { await forgetThisComputer(); return doIt(...asForgotten(linesToForget(everything, 'everything'))) },
@@ -129,10 +139,17 @@ export function useMemory() {
     /** The one they write to now stands first. */
     usePlace: (one: MyPerson, place: Place) => change(one, { at: [place, ...(one.body.at ?? []).filter((its) => its !== place)] }),
     /** The first day's boxes, and "Add somebody". */
-    tell: (words: string) => doIt(tellFact(everything, { words }, { at: new Date().toISOString(), by: 'typed' })),
-    add: (called: string, name?: string, app?: string) => doIt(tellPerson(everything, { called, name, app }, { at: new Date().toISOString(), by: 'typed' })),
+    tell: (words: string) => {
+      if (!remembers || !words.trim() || isSecret(words) || (isClose(words) && !SAYS_REMEMBER.test(words))) return
+      const spoken = toldHereForInput(words, everything)
+      if (spoken) return doIt(spoken)
+    },
+    add: (called: string, name?: string, app?: string) => {
+      if (!remembers || !called.trim() || isSecret([called, name, app].join(' '))) return
+      return doIt(tellPerson([], { called, name, app }, { at: new Date().toISOString(), by: 'typed' }))
+    },
   }
 }
 /** Two of one name are two rows, and each says more than the name. */
-export const isTwice = (people: readonly MyPerson[], one: MyPerson) => people.filter(({ words }) => bareCalled(words) === bareCalled(one.words)).length > 1
+export const isTwice = (people: readonly MyPerson[], one: MyPerson) => people.some(other => other.id !== one.id && isSamePerson(one.words, other))
 export type { Told }

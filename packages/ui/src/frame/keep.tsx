@@ -2,6 +2,7 @@
 import { newJob } from '@kakite/core/jobs'
 import { asksForAnswers, asksForVoice, whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
+import { refusesMemory, NO_SECRETS } from '@kakite/core/memory'
 import { inDanger } from '@kakite/core/danger'
 import { asFault, Fault, FAULTS } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
@@ -236,6 +237,7 @@ export function useKeep(say: (answer: ReactNode) => void, path: string, showing:
       if (isPhone()) openPhone(danger)
       return
     }
+    if (refusesMemory(words)) { tell({ words: NO_SECRETS }); return }
     signs.saidBy(Boolean(signed))
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
     if (!example && !wants && !front.current?.counts && signs.heard(words, { signed, isAbout: Boolean(showing.now.given ?? about.now) })) return

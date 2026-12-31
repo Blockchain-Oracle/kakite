@@ -10,7 +10,7 @@ import { WRITTEN_WITHIN_MS, type ToWrite, type Written } from '@kakite/core/writ
 import { z } from 'zod'
 import { giveBack, take, type Asker } from './limits.ts'
 import { ask, atMost, sizeOf, tokensOf } from './openai.ts'
-import { rememberedFor } from './memory.ts'
+import { rememberedFor, type Remembers } from './memory.ts'
 import { known } from './people.ts'
 import { described, Marks, marksOn, quoted, ROOM_TO_DRAW, SEEING, wordsOf } from './seeing.ts'
 import { MOST_KNOWN, ofKinds, oneMore } from './things.ts'
@@ -192,8 +192,8 @@ const tagged = (name: string, texts: Text[]) => texts.find(({ tag }) => bare(tag
 const fill = (words: string, texts: Text[]) => putBack(words.trim().replaceAll(BRACKETS, (_, name: string) => tagged(name, texts)?.words ?? name))
 
 /** The same care for a job: the brain only gets the names of their texts, and our own code puts them in where it goes out. */
-export async function textsOf(person: string) {
-  const { words, texts } = await theirWords(person)
+export async function textsOf(person: string, memory?: Promise<Remembers>) {
+  const { words, texts } = await theirWords(person, '', memory)
   return { words, names: texts.map(({ tag }) => tag), hide: hider([...texts]), hideIn: (sees: Sees) => hidden(sees, hider([...texts]), [...texts]), fill: (text: string) => (namesIn(text).length ? fill(text, texts) : text) }
 }
 
@@ -212,11 +212,11 @@ function savedTexts(all: { name: string; words: string }[]): Text[] {
   return apart.map((text, i) => { const before = apart.slice(0, i).filter(({ name }) => bare(name) === bare(text.name)).length; return { ...text, tag: before ? `${text.name} ${before + 1}` : text.name } })
 }
 
-async function theirWords(person: string, said = ''): Promise<Theirs> {
+async function theirWords(person: string, said = '', memory?: Promise<Remembers>): Promise<Theirs> {
   // Every single text, because each of them has to be found and hidden.
-  const [some, texts, has] = await Promise.all([ofKinds(person, ['word', 'voice'], MOST_KNOWN), ofKinds(person, ['text']), rememberedFor(person, said)]), all = [...some, ...texts]
+  const [some, texts, has] = await Promise.all([ofKinds(person, ['word', 'voice'], MOST_KNOWN), ofKinds(person, ['text']), memory ?? rememberedFor(person, said)]), all = [...some, ...texts]
   // The names of their people help to read what was signed. Somebody they closed isn't named to anybody, unless they do it themselves.
-  const called = has.all.filter(isPerson).filter((one) => !has.closed.some(({ id }) => id === one.id)).flatMap(({ words, body }) => [...(isKin(words) ? [] : [words]), ...(body.name ? [body.name] : [])]).slice(0, MOST_KNOWN)
+  const called = has.available.filter(isPerson).flatMap(({ words, body }) => [...(isKin(words) ? [] : [words]), ...(body.name ? [body.name] : [])]).slice(0, MOST_KNOWN)
   const of = <K extends 'word' | 'text' | 'voice'>(kind: K) => all.filter((one) => one.kind === kind).map(({ words, body }) => ({ words, body: body as Body<K> }))
   return {
     words: [...of('word').map(({ words, body }) => ({ word: words, read: body.read ?? [] })), ...called.filter((name, i) => called.indexOf(name) === i && !of('word').some(({ words }) => bare(words) === bare(name))).map((word) => ({ word, read: [] }))],

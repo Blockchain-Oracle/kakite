@@ -124,6 +124,7 @@ export async function keepOutside({ within = 30_000, always = false }: { within?
     if ((await tx.select().from(noted).where(eq(noted.name, HALF_BACK))).length) throw Object.assign(new Error('this database is only half back'), { code: 'only half back' })
     const { rows } = await tx.execute<{ line: string }>(sql`
       select 'people ' || person as line from deleted where at > ${lately}
+      union all select 'unlearned ' || owner || ':' || mark from unlearned where at > ${lately}
       union all select 'things ' || id from things where gone and changed_at > ${lately}
       union all select 'cards ' || id from cards where stands = 'gone' and stood_at > ${lately}
       union all select 'jobs ' || id from jobs where gone and stood_at > ${lately}
