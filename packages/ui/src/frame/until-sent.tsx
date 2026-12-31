@@ -4,7 +4,7 @@ import type { Change } from '@kakite/core/things'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useWaiting } from '../use/things.ts'
 import { Reply } from '../parts/reply.tsx'
-import { Own } from './signer.tsx'
+import { Own } from '../moments/sign-it.tsx'
 import { useEngine } from '../use/provider.tsx'
 
 /** Later than this it may mean something else by now, like "in ten minutes". Then it asks. */

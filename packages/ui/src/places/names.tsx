@@ -6,7 +6,7 @@ import { asChange, type Of } from '@kakite/core/kept/kept'
 import { useKind, useSave } from '../use/things.ts'
 import { notYet, useNote } from '../use/note.ts'
 import { useShape } from '../frame/shape-context.ts'
-import { Own } from '../frame/signer.tsx'
+import { Own } from '../moments/sign-it.tsx'
 import { Button } from '../parts/button.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 

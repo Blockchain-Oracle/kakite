@@ -1,7 +1,6 @@
 import { LOCAL_PRACTICE, inLocalPractice, setLocalPractice } from '@kakite/core/signing/camera'
 import { useEffect, useState, type ReactNode } from 'react'
 import { readLocal, writeLocal } from '../engine/local.ts'
-import { AT_NOTCH, takeFromNotch, yesAsked } from '../data/camera-yes.ts'
 import { device } from '../engine/device.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
 import { PracticeRings } from '../frame/timers.tsx'
@@ -43,7 +42,7 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
   }, [])
   const exit = () => {
     // The visit asked for the camera itself.
-    takeFromNotch(engine)
+    engine.mayI.forget()
     rememberFinish()
     setUp(true)
     finish(true)
@@ -74,7 +73,6 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
     return (
       <>
         {children}
-        <FromNotch />
         <CameraYesOnce younger={younger} />
       </>
     )
@@ -86,24 +84,6 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
       </WithShapeAbove>
     </main>
   )
-}
-
-/** They pressed their key in another app. After the yes this window steps aside, and their picture comes down over there. */
-function FromNotch() {
-  const engine = useEngine()
-  useEffect(() => {
-    const look = () => {
-      if (!takeFromNotch(engine)) return
-      yesAsked.set({ no: () => undefined, type: () => undefined, yes: () => device().signThere?.() })
-    }
-    const change = (e: StorageEvent) => {
-      if (e.key === AT_NOTCH) look()
-    }
-    look()
-    window.addEventListener('storage', change)
-    return () => window.removeEventListener('storage', change)
-  }, [engine])
-  return null
 }
 
 function LocalPractice({ changeUser }: { changeUser: () => void }) {

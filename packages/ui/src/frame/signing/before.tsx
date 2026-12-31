@@ -1,10 +1,11 @@
 // Before there's a camera: did they say yes to it, and is there any signing left.
 import { USED_UP_SAYS } from '@kakite/core/signing/own'
 import { useEffect, useEffectEvent } from 'react'
-import { askForYes } from '../../data/camera-yes.ts'
+import { askForYes } from '../../use/may-i.ts'
 import { Reply } from '../../parts/reply.tsx'
 import { whenAgain } from '../../parts/when.ts'
-import { OwnSays } from '../signer.tsx'
+import { useEngine } from '../../use/provider.tsx'
+import { OwnSays } from '../../moments/sign-it.tsx'
 
 /** Before there's a camera, Escape goes back too. */
 function useEscape(back: () => void) {
@@ -22,7 +23,8 @@ function useEscape(back: () => void) {
 
 /** Nobody signs before their yes. The page of the first visit asks for it, and then their picture is there. */
 export function NoYet({ type, close }: { type: () => void; close: () => void }) {
-  const ask = useEffectEvent(() => askForYes({ no: close, type }))
+  const engine = useEngine(),
+    ask = useEffectEvent(() => askForYes(engine, { no: close, type }))
   useEffect(() => ask(), [])
   return null
 }

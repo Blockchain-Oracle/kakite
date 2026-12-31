@@ -1,5 +1,5 @@
 import { asFault } from '@kakite/core/faults'
-import { newTurn, type Turn } from '@kakite/core/signing/turn'
+import type { Turn } from '@kakite/core/signing/turn'
 import { X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { isUsedUp } from '../engine/signing.ts'
@@ -8,7 +8,6 @@ import { useCamera } from '../use/camera.ts'
 import { useAudience } from '../look/audience.ts'
 import { device } from '../engine/device.ts'
 import { Shown } from '../frame/signing/frame.tsx'
-import { useTakesCamera } from '../use/waves.ts'
 import { Movement } from '../parts/moving-line.tsx'
 import { whenAgain } from '../parts/when.ts'
 import { Above } from './above.tsx'
@@ -79,20 +78,10 @@ function Attempt({
 }: CaptureProps & { retry: () => void }) {
   const { sharing } = useAudience()
   const engine = useEngine()
-  useTakesCamera()
   const [introducing, introduce] = useState(Boolean(first))
-  const [turn] = useState(() => {
-    const { id, hand } = engine.camera.now()
-    return newTurn({
-      server: engine.signing.lineServer(),
-      signer: engine.me.ways().signer,
-      camera: id,
-      hand,
-      waits: true,
-      firstVisit: true,
-      starting: () => introduce(false),
-    })
-  })
+  const [turn] = useState(() =>
+    engine.turns.opens(document, { waits: true, firstVisit: true, starting: () => introduce(false) }),
+  )
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const [problem, show] = useState('')
   const active = useRef(false)

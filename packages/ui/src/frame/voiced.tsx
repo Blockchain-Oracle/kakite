@@ -9,7 +9,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cannotSay, sayIt, VOICES } from '../data/answering.ts'
 import { useNote } from '../use/note.ts'
 import type { useSendOut } from './send-out.tsx'
-import { Own } from './signer.tsx'
+import { Own } from '../moments/sign-it.tsx'
 import { useEngine } from '../use/provider.tsx'
 import { useWays } from '../use/me.ts'
 

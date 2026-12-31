@@ -1,7 +1,7 @@
 // Your hands in the talk that's going on. The camera belongs to the talk and to no page: it begins with it, stays on whatever they look at, and goes when the talk is over.
 import { newStore } from '@kakite/core/store'
 import type { Talk } from '@kakite/core/talk/talk'
-import { newHands } from '@kakite/core/talk/your-hands'
+import type { newHands } from '@kakite/core/talk/your-hands'
 import type { Engine } from './engine.ts'
 
 export type Hands = ReturnType<typeof newHands>
@@ -26,20 +26,12 @@ export function newHandsHere(engine: Engine) {
     const its = here.now()
     if (!its) return
     its.hands?.close()
-    const { yes, id, hand } = engine.camera.now()
-    if (!isOn || !yes) {
+    if (!isOn || !engine.camera.now().yes) {
       here.set({ talk: its.talk, ...(!isOn && { isOff: true }) })
       if (its.hands) void engine.signing.lookAtLeft()
       return
     }
-    const hands = newHands({
-      talk: its.talk,
-      server: engine.signing.lineServer(),
-      signer: engine.me.ways().signer,
-      camera: id,
-      hand,
-      readFilm: (clip) => engine.signing.readFilm(clip, { careful: false }),
-    })
+    const hands = engine.turns.forTalk(its.talk, document)
     here.set({ talk: its.talk, hands })
     hands.begin()
   }

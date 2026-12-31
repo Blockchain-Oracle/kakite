@@ -12,7 +12,7 @@ import { Button } from '../parts/button.tsx'
 import { Field } from '../parts/field.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
 import { useNote } from '../use/note.ts'
-import { Own } from './signer.tsx'
+import { Own } from '../moments/sign-it.tsx'
 import { useWhere } from '../parts/which-window.tsx'
 import { useEngine } from '../use/provider.tsx'
 

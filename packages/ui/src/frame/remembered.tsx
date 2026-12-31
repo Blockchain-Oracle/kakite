@@ -10,7 +10,7 @@ import { asChange } from '@kakite/core/kept/kept'
 import { useSave, useThings } from '../use/things.ts'
 import { Reply } from '../parts/reply.tsx'
 import { useNote } from '../use/note.ts'
-import { Own } from './signer.tsx'
+import { Own } from '../moments/sign-it.tsx'
 
 /** "Remember that…", "Forget that", "How did you know that?" `words`: what they signed, and `gone` the note it isn't. */
 export function Told({

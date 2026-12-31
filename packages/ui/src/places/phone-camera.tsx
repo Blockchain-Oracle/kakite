@@ -8,7 +8,6 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { wayToComputer } from '../engine/phone-camera.ts'
 import { useIsPhone, useMyComputer, useNewSquare, usePhone } from '../use/phone-camera.ts'
 import { useNote } from '../use/note.ts'
-import { useTakesCamera } from '../use/waves.ts'
 import { useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { thisDevice } from '@kakite/core/device/name'
@@ -118,7 +117,8 @@ function Being({ room, stop, lost }: { room: string; stop: () => void; lost: (wh
     shown = useRef<HTMLVideoElement>(null)
   const { state, picture, computer, sleeps } = now
   const gone = useEffectEvent(lost)
-  useTakesCamera()
+  const engine = useEngine()
+  useEffect(() => engine.turns.takes({ page: document }), [engine])
   useEffect(
     () => beCamera({ room, phone: thisDevice(), way: wayToComputer, changed: setNow, lost: (why) => gone(why) }).close,
     [room],

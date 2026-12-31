@@ -74,11 +74,7 @@ type Size = { width: number; height: number; fps: number }
 // is outstanding. Waking never gives that request a fresh lease.
 const open = new Set<Camera>()
 let suspended = false,
-  revision = 0,
-  report: ((on: boolean) => void) | undefined
-export function observeCameras(changed: (on: boolean) => void) {
-  report = changed
-}
+  revision = 0
 export function suspendCameras(paused: boolean) {
   suspended = paused
   if (!paused) return
@@ -96,13 +92,10 @@ function managed(camera: Camera, when: number): Camera {
   const active: Camera = {
     ...camera,
     close() {
-      if (!open.delete(active)) return
-      camera.close()
-      if (!open.size) report?.(false)
+      if (open.delete(active)) camera.close()
     },
   }
   open.add(active)
-  if (open.size === 1) report?.(true)
   return active
 }
 

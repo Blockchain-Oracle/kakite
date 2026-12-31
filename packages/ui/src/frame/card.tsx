@@ -1,8 +1,5 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
-import { addressOf } from '@kakite/core/places'
-import { answerTo, replaceChoice } from '@kakite/core/signing/disputes'
 import { whichOffered } from '@kakite/core/answering'
-import { asFault, type FaultCode } from '@kakite/core/faults'
 import {
   CHECKING_AFTER_MS,
   gapsIn,
@@ -15,32 +12,36 @@ import {
   saidToGap,
   type ToCards,
 } from '@kakite/core/cards'
+import { asFault, type FaultCode } from '@kakite/core/faults'
+import type { MyCard } from '@kakite/core/kept/kept'
+import { addressOf } from '@kakite/core/places'
+import { answerTo, replaceChoice } from '@kakite/core/signing/disputes'
 import { Check, ChevronLeft, ExternalLink, Send, Trash2, Undo2, Zap } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
-import { useIsElsewhere } from '../use/jobs.ts'
-import type { MyCard } from '@kakite/core/kept/kept'
-import { useToCards } from '../use/things.ts'
+import { SignIt } from '../moments/sign-it.tsx'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { detailOf, More } from '../parts/more.tsx'
-import { SaysSo } from '../parts/says-so.tsx'
 import { Choice } from '../parts/pick.tsx'
+import { SaysSo } from '../parts/says-so.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
-import { revision, selection, useApproval } from '../use/leaves.ts'
+import { Go, useWhere } from '../parts/which-window.tsx'
+import { useIsElsewhere } from '../use/jobs.ts'
+import { useApproval } from '../use/leaves.ts'
+import { revision, selection } from '../engine/leaves.ts'
 import { useNote } from '../use/note.ts'
+import { useEngine } from '../use/provider.tsx'
+import { CHANGED } from '../use/signer.ts'
+import { useToCards } from '../use/things.ts'
+import { Disagreement, DisputedWords, useWordChange } from './dispute.tsx'
 import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
 import { useInFront, useSaysHow, useShape } from './shape-context.ts'
-import { CHANGED, SignIt } from './signer.tsx'
-import { Disagreement, DisputedWords, useWordChange } from './dispute.tsx'
-import { Go, useWhere } from '../parts/which-window.tsx'
-import { useEngine } from '../use/provider.tsx'
-import { useLeft, useMe } from '../use/me.ts'
 
 /** It changed under their finger. For so long nothing is sent, so they press what they've read. */
-const RESTS_MS = 1_200
+export const RESTS_MS = 1_200
 /** What a card does when nothing else is said. Only this one has a sign the box can show. */
-const SENDS = 'Send'
+export const SENDS = 'Send'
 const TICKS_MS = 200,
   LOOKS_AGAIN_MS = 60_000
 
@@ -83,7 +84,7 @@ function standsThere({ stands, to, app = 'that app', does, stoodAt, why }: MyCar
 }
 
 /** Before a yes, all of it: who it's for, what it's about, every word, and everything that goes along. */
-const asCard = ({ to, about, words, more = [] }: MyCard) =>
+export const asCard = ({ to, about, words, more = [] }: MyCard) =>
   [
     to.length ? `To ${names({ to })}` : '',
     to.some(({ found }) => found) ? 'This address came from something I read, not from you' : '',
@@ -97,10 +98,11 @@ const asCard = ({ to, about, words, more = [] }: MyCard) =>
 /** A letter is sent. An event is made, and a task is given away. */
 export const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
 /** "Send" is a yes to a letter, and to nothing else. Whatever this one does is only done by its own button. */
-const isOnlyPressed = ({ does }: Pick<MyCard, 'does'>) => `“Send” is only for messages. For this one, press “${does}”.`
+export const isOnlyPressed = ({ does }: Pick<MyCard, 'does'>) =>
+  `“Send” is only for messages. For this one, press “${does}”.`
 
 /** They said something to it that can't be done now. This is why. */
-function whyNot(cards: MyCard[]) {
+export function whyNot(cards: MyCard[]) {
   const has = (stands: MyCard['stands']) => cards.some((card) => card.stands === stands)
   if (has('sending')) return 'It’s on its way already.'
   // Beginning to say something takes it back, and they were quicker than our server.
@@ -111,7 +113,7 @@ function whyNot(cards: MyCard[]) {
 const isCutOff = (code: FaultCode) => code === 'cant-reach-us' || code === 'no-internet'
 
 /** Moves on by itself, and quickly while something counts. */
-function useNow(isMoving: boolean) {
+export function useNow(isMoving: boolean) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), isMoving ? TICKS_MS : LOOKS_AGAIN_MS)
@@ -121,7 +123,7 @@ function useNow(isMoving: boolean) {
 }
 
 /** Everything that can be done with one or more cards. What goes wrong is said at the bottom, and the card shows how it is now. */
-function useDoes(cards: MyCard[], key: string, selected = cards) {
+export function useDoes(cards: MyCard[], key: string, selected = cards) {
   const engine = useEngine(),
     { go } = useWhere()
   const wordChange = useWordChange()
@@ -332,7 +334,7 @@ function useDoes(cards: MyCard[], key: string, selected = cards) {
 }
 
 /** Escape takes it back, for as long as it counts. */
-function useCardKeys(canUndo: boolean, back: () => void, send?: (() => void) | undefined) {
+export function useCardKeys(canUndo: boolean, back: () => void, send?: (() => void) | undefined) {
   const isOn = canUndo || Boolean(send)
   const pressed = useEffectEvent((press: KeyboardEvent) => {
     if (press.defaultPrevented || press.isComposing || press.repeat) return
@@ -762,7 +764,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
 
 type Status = { status?: string | undefined; reading?: boolean | undefined }
 const LONG_LETTER = 100
-function State({ status, reading }: Status) {
+export function State({ status, reading }: Status) {
   return (
     <small className="approval-state" role="status">
       <span data-reading={reading}>{status}</span>
@@ -779,7 +781,7 @@ const Head = ({ card, ...status }: { card: MyCard } & Status) => (
   </div>
 )
 /** Who it's for and where it goes out from, the same wherever a yes can be given. An address that didn't come from them says so. */
-function ForWhom({ card }: { card: MyCard }) {
+export function ForWhom({ card }: { card: MyCard }) {
   const { to, app, account } = card,
     from = [app, account && `from ${account}`].filter(Boolean).join(', '),
     found = to.filter((one) => one.found)
@@ -807,7 +809,7 @@ export const CardMark = ({ card }: { card: MyCard }) =>
 
 // A sliced inline background follows the text through wrapping and font
 // changes. Its right edge stays put as the line recedes from the first word.
-function Marked({
+export function Marked({
   card,
   gaps,
   now,
@@ -833,199 +835,14 @@ function Marked({
   )
 }
 
-function Undo({ back }: { back: () => void }) {
+export function Undo({ back }: { back: () => void }) {
   return (
     <button type="button" className="approval-undo" title="Undo" aria-label="Undo" onClick={back}>
       <Undo2 size={23} aria-hidden />
     </button>
   )
 }
-
-/* ---------- several things of one job, with one yes ---------- */
-
-export function CardsOpen({ cards }: { cards: MyCard[] }) {
-  const counting = cards.filter(({ stands }) => stands === 'counting'),
-    now = useNow(cards.some(isGoing))
-  // Only exclusions survive opening one member and coming back. Neither
-  // the yes nor its countdown can be reconstructed from this session key.
-  const engine = useEngine(),
-    group = cards[0]!.group ?? cards[0]!.id
-  const excluded = ['excluded', useLeft(), useMe().data?.person?.id, group] as const
-  const [off, changeOff] = useState(() => engine.asks.getQueryData<string[]>(excluded) ?? [])
-  const setOff = (list: string[]) => {
-    engine.asks.setQueryData(excluded, list)
-    changeOff(list)
-  }
-  const waits = cards.filter(isWaiting),
-    picked = waits.filter((card) => !off.includes(card.id) && !gapsIn(card).length)
-  const key = selection(picked),
-    does = useDoes(cards, key, picked),
-    { view, approval } = does
-  const prints = selection(waits),
-    [saw, setSaw] = useState(prints),
-    [rests, setRests] = useState(false)
-  if (saw !== prints) {
-    setSaw(prints)
-    setRests(true)
-  }
-  useEffect(() => {
-    if (!rests) return
-    const timer = setTimeout(() => setRests(false), RESTS_MS)
-    return () => clearTimeout(timer)
-  }, [rests])
-  const yes = (which = picked) => {
-    if (which.length && !rests && !does.busy)
-      void does.yes(which, does.isFromBefore || which.some((card) => isOld(card, now)))
-  }
-  /** What the word "send" covers, signed or typed. The others wait for the button. */
-  const letters = picked.filter(isSend)
-  const isGoingOut = cards.some(isGoing),
-    isAsked = waits.length > 0 && !counting.length,
-    [first = waits[0]] = picked,
-    doesWhat = picked.every((card) => card.does === first?.does) ? (first?.does ?? SENDS) : 'Do all'
-  const canUndo = counting.some((c) => c.until === undefined || c.until > now) && !view.finishing
-  const press = () => {
-    if (!rests && !does.busy) void does.pressed(picked, yes)
-  }
-  useCardKeys(
-    canUndo || Boolean(view.reading || view.paused || view.pressed),
-    () => void does.back(),
-    isAsked && picked.length ? press : undefined,
-  )
-  useSaysHow(isAsked && doesWhat === SENDS)
-  useInFront({
-    hands: does.hands,
-    ...(isAsked && {
-      confirm(intent, signed) {
-        if (intent === 'drop') {
-          does.hold()
-          return
-        }
-        if (!rests && !does.busy && letters.length) approval.check(key, intent, signed, () => yes(letters))
-      },
-    }),
-    said(what) {
-      if (what === 'hold') {
-        does.hold()
-        return undefined
-      }
-      if (what === 'back' && (canUndo || approval.busy())) {
-        void does.back()
-        return ''
-      }
-      if (!isAsked || (what === 'back' && isGoingOut)) return whyNot(cards)
-      if (what === 'back') return 'Nothing’s going out.'
-      if (what === 'drop') return 'Open the one you mean first.'
-      if (rests) return CHANGED
-      yes(letters)
-      return letters.length
-        ? ''
-        : first && picked.length
-          ? isOnlyPressed({ does: doesWhat })
-          : 'You’ve ticked none of them.'
-    },
-    ...(cards.every(isOver) && { over: true }),
-    ...((canUndo || view.reading || view.paused || view.pressed) && { counts: true }),
-    ...(isAsked && { seen: key }),
-    ...(isAsked && letters.length > 0 && { sends: selection(letters) }),
-    ...does.decide(),
-  })
-  return (
-    <>
-      <article className="letter approval" data-pressed={view.pressed}>
-        <h1>
-          {isGoingOut
-            ? 'On their way'
-            : !waits.length
-              ? 'That’s all of them'
-              : waits.length < cards.length
-                ? `${inWords(waits.length)} still wait${waits.length === 1 ? 's' : ''}`
-                : `${inWords(waits.length)} things go out. All of them?`}
-        </h1>
-        <ul className="several">
-          {cards.map((card) => {
-            const { id } = card,
-              waiting = isWaiting(card),
-              gaps = waiting ? gapsIn(card) : [],
-              isPicked = !off.includes(id) && !gaps.length
-            return (
-              <li key={id}>
-                <label>
-                  <CardMark card={card} />
-                  <span>
-                    <ForWhom card={card} />
-                    {card.about && card.to.length > 0 && <b className="about">{card.about}</b>}
-                    <span className="exact" dir="auto">
-                      {does.question && does.question === card.doubt ? (
-                        <DisputedWords words={card.words} choice={card.doubt} />
-                      ) : (
-                        <Marked card={card} gaps={gaps} now={now} left={view.left} swap={does.swap} />
-                      )}
-                    </span>
-                    {card.more && <More more={card.more} />}
-                    {(!waiting || card.stands === 'not-sent') && card.stands !== 'counting' && (
-                      <small>{standsLine(card, now)}</small>
-                    )}
-                    {waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}
-                  </span>
-                  {waiting && (
-                    <input
-                      type="checkbox"
-                      checked={isPicked}
-                      disabled={gaps.length > 0}
-                      onChange={() => {
-                        approval.stop()
-                        setOff(isPicked ? [...off, id] : off.filter((one) => one !== id))
-                      }}
-                    />
-                  )}
-                </label>
-                {does.ask(card)}
-                {card.stands !== 'counting' && (
-                  <Go className="link" to={['home', id, 'only']}>
-                    {gaps.length ? 'Fill it in first' : waiting ? 'Change it' : 'Open'}
-                  </Go>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-        {canUndo && (
-          <div className="approval-copy">
-            <State
-              status={
-                view.paused ? (view.status ?? 'Waiting for you') : view.left ? 'Sending' : 'Waiting for confirmation'
-              }
-            />
-            <Undo back={() => void does.back()} />
-          </div>
-        )}
-        {isAsked && (
-          <div className="gap approval-actions">
-            <Button busy={does.busy} disabled={rests || !picked.length} onClick={press}>
-              {doesWhat !== SENDS && <Check size={19} aria-hidden />}
-              {doesWhat}
-              {picked.length > 0 && ` ${picked.length}`}
-            </Button>
-            <State status={view.status} reading={view.reading} />
-            {picked.length > 0 && (
-              <SignIt
-                words={picked.map(asCard).join('\n')}
-                isOnPage
-                byRequest
-                mine={{ id: picked.map(({ id, print }) => `${id} ${print}`).join(), isFixed: true }}
-              />
-            )}
-          </div>
-        )}
-      </article>
-    </>
-  )
-}
-
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
-const inWords = (count: number) => WORDS[count] ?? String(count)
-const onDay = (iso: string) => {
+export const onDay = (iso: string) => {
   const day = dayOf(iso)
   return day === 'Today' ? `at ${timeOf(iso)}` : day === 'Yesterday' ? 'yesterday' : `on ${day}`
 }

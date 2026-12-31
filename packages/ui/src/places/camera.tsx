@@ -2,7 +2,7 @@
 import type { Fault } from '@kakite/core/faults'
 import { cameraAllowed, camerasHere, PHONE_CAMERA } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
-import { checkCamera, type Says } from '@kakite/core/signing/looking'
+import type { Says } from '@kakite/core/signing/looking'
 import type { Seen } from '@kakite/core/signing/seen'
 import type { Side } from '@kakite/core/signing/watching'
 import { Check, Smartphone, Video, X } from 'lucide-react'
@@ -10,9 +10,8 @@ import { useEffect, useState } from 'react'
 import { useCameraNow, useIsPhone, usePhone } from '../use/phone-camera.ts'
 import { useCamera } from '../use/camera.ts'
 import { useAudience } from '../look/audience.ts'
-import { Own } from '../frame/signer.tsx'
+import { Own } from '../moments/sign-it.tsx'
 import { Shown } from '../frame/signing/frame.tsx'
-import { useTakesCamera } from '../use/waves.ts'
 import { Go } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { Choice } from '../parts/pick.tsx'
@@ -152,20 +151,15 @@ export function CameraPart() {
 
 /** What I'd send, and whether it's good enough to read. The camera goes off with it. */
 function Mine({ camera, off, lost }: { camera: string | undefined; off: () => void; lost: (why: Fault) => void }) {
-  const [says, setSays] = useState<Says>(),
+  const engine = useEngine(),
+    [says, setSays] = useState<Says>(),
     [picture, setPicture] = useState<Seen>()
   const [gone] = useState(() => lost)
   const { sharing } = useAudience()
-  useTakesCamera()
   useEffect(() => {
     void getHandFinder()
-    return checkCamera({
-      camera,
-      shown: setPicture,
-      says: setSays,
-      lost: gone,
-    })
-  }, [camera, gone])
+    return engine.turns.checks(document, { camera, shown: setPicture, says: setSays, lost: gone })
+  }, [engine, camera, gone])
   return (
     <>
       <div className="cam-on">

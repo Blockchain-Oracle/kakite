@@ -4,7 +4,7 @@ import type { Talk } from '@kakite/core/talk/talk'
 import { VideoOff } from 'lucide-react'
 import { useState } from 'react'
 import { useAllowed } from '../use/allowed.ts'
-import { askForYes } from '../data/camera-yes.ts'
+import { askForYes } from '../use/may-i.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
@@ -41,7 +41,7 @@ export function useNoHands(talk: Talk, type: () => void): NoHandsNow | undefined
   if (!its.hands)
     return {
       says: 'Your camera is off',
-      act: ['Turn it on', () => (yes ? on() : askForYes({ no: () => {}, type, yes: on }))],
+      act: ['Turn it on', () => (yes ? on() : askForYes(engine, { no: () => {}, type, yes: on }))],
     }
   if (turn?.phase !== 'failed') return undefined
   if (fault?.code !== 'camera-off')

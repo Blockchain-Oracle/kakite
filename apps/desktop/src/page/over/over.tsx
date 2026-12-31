@@ -1,31 +1,34 @@
 import { isOpen, type Job } from '@kakite/core/jobs'
-import { whatChanged } from '@kakite/core/changed'
 import { baseOf, languageName } from '@kakite/core/languages'
 import { whereIs } from '@kakite/core/places'
+import { hasFirst } from '@kakite/ui/data/making'
 import { Beside } from '@kakite/ui/frame/beside'
-import { useAudience } from '@kakite/ui/look/audience'
 import { EnterContext } from '@kakite/ui/frame/enter'
-import { waitsForYes } from '@kakite/ui/frame/job'
 import { Hears } from '@kakite/ui/frame/hears'
-import { shortly } from '@kakite/ui/short-name'
-import { NoteContext, type Said } from '@kakite/ui/use/note'
+import { waitsForYes } from '@kakite/ui/frame/job'
 import { useSaysWhoThatWas, useTellsLine } from '@kakite/ui/frame/remembered'
+import { Signing } from '@kakite/ui/frame/signing'
 import { Rings } from '@kakite/ui/frame/timers'
+import { useAudience } from '@kakite/ui/look/audience'
+import { SignIt, SignsItself } from '@kakite/ui/moments/sign-it'
+import { TheSigner } from '@kakite/ui/moments/signer'
+import { Copy } from '@kakite/ui/parts/copy'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { Opened } from '@kakite/ui/places/home'
 import { ShapeContext } from '@kakite/ui/shape'
-import { useThings } from '@kakite/ui/use/things'
+import { shortly } from '@kakite/ui/short-name'
+import { NoteContext, type Said } from '@kakite/ui/use/note'
 import { useKeepPhone } from '@kakite/ui/use/phone-camera'
-import { SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/signer'
-import { Signing } from '@kakite/ui/frame/signing'
-import { Copy } from '@kakite/ui/parts/copy'
-import { hasFirst } from '@kakite/ui/data/making'
-import { Copy as Copied, Eye, Hand, LockKeyhole, X } from 'lucide-react'
-import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
-import type { Asks, Selected } from '../../contract.ts'
+import { SignsContext } from '@kakite/ui/use/signer'
+import { useThings } from '@kakite/ui/use/things'
+import { Copy as Copied, Eye, LockKeyhole, X } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
+import type { Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { AfterCall, CallSigner, InCall, useAfterCall } from './call.tsx'
 import { ExampleLine, useAppOffer } from './app-offer.tsx'
+import { AfterCall, InCall, useAfterCall } from './call.tsx'
+import { CallSigner } from './call-signer.tsx'
+import { Changes, LetMe } from './changes.tsx'
 import { Lid } from './lid.tsx'
 import { OneLine, PRESS_IT_MS, Type, WAITS_MS } from './line.tsx'
 import type { Answer, Line, Now } from './now.ts'
@@ -594,102 +597,6 @@ function Answered({
             <X size={19} aria-hidden />
           </button>
         )}
-      </div>
-    </div>
-  )
-}
-
-const CROSSED = { same: 'span', gone: 's', new: 'ins' } as const
-function Changes({
-  old,
-  words,
-  keep,
-  undo,
-  answer,
-  before,
-}: {
-  old: string
-  words: string
-  keep: () => void
-  undo: () => void
-  /** It was about something they selected, so they may only have asked. */ answer: (() => void) | undefined
-  /** It was changed more than once, so theirs isn't the crossed-out one. */ before?: (() => void) | undefined
-}) {
-  const { hold } = usePasses(WAITS_MS, keep)
-  return (
-    <div className="card" role="status" {...hold}>
-      <p className="changes" dir="auto">
-        {whatChanged(old, words).map(({ words: part, is }, i) => {
-          const Part = CROSSED[is],
-            end = part.trimEnd()
-          return (
-            <Fragment key={i}>
-              <Part>{end}</Part>
-              {part.slice(end.length)}
-            </Fragment>
-          )
-        })}
-      </p>
-      <div className="gap">
-        <button type="button" className="dark white" onClick={keep}>
-          Keep it
-        </button>
-        {before && (
-          <button type="button" className="dark" onClick={before}>
-            The one before
-          </button>
-        )}
-        <button type="button" className="dark" onClick={undo}>
-          Put mine back
-        </button>
-        {answer && (
-          <button type="button" className="dark" onClick={answer}>
-            Answer instead
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** Over the Mac's own list. It goes on by itself when Kakite is switched on there. */
-function LetMe({ list, how, isToSee, away }: Asks & { isToSee: boolean; away: () => void }) {
-  return (
-    <div className="card help">
-      <h2>
-        {how === 'drag'
-          ? 'Drag me into the list'
-          : isToSee
-            ? 'Let me see what’s in front of you'
-            : 'Let me put your words in the box'}
-      </h2>
-      {how === 'drag' ? (
-        <>
-          <button
-            type="button"
-            className="me"
-            draggable
-            aria-label={`Kakite. Drag it into “${list}”`}
-            onDragStart={(drag) => {
-              drag.preventDefault()
-              mac.drag()
-            }}
-          >
-            <Hand size={34} strokeWidth={2} aria-hidden />
-          </button>
-          <p className="fine">Already there? Switch me on.</p>
-        </>
-      ) : (
-        <ol>
-          {['Press +', 'Pick Kakite', 'Choose At Any Time'].map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-      )}
-      <div className="gap">
-        <button type="button" className="dark" onClick={away}>
-          Later
-        </button>
       </div>
     </div>
   )

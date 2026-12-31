@@ -1,5 +1,4 @@
 // What you signed or typed is kept at once, and then becomes the English you meant. The same in every place.
-import { newJob } from '@kakite/core/jobs'
 import {
   asksForAnswers,
   asksForVoice,
@@ -9,43 +8,47 @@ import {
   type ToAnswer,
 } from '@kakite/core/answering'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
-import { refusesMemory, NO_SECRETS } from '@kakite/core/memory'
 import { inDanger } from '@kakite/core/danger'
 import { asFault, Fault, FAULTS } from '@kakite/core/faults'
+import { newJob } from '@kakite/core/jobs'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
-import { leavePlace } from '@kakite/core/signing/place'
+import { NO_SECRETS, refusesMemory } from '@kakite/core/memory'
 import { addressOf, whereIs } from '@kakite/core/places'
 import { PLACES_SAY } from '@kakite/core/signing/own'
+import { leavePlace } from '@kakite/core/signing/place'
 import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ownerOf } from '../engine/kept/things.ts'
-import { useSave } from '../use/things.ts'
-import { Reply } from '../parts/reply.tsx'
-import { useEnter } from './enter.tsx'
-import { useWhere } from '../parts/which-window.tsx'
 import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
-import { giveOut, type Gave } from '../engine/give-out.ts'
-import { lesson } from '../use/phrases.ts'
 import { asDeleted, asWent, isDraft, make, makeAgain, theDraft, withWords, type Made } from '../data/making.ts'
+import { giveOut, type Gave } from '../engine/give-out.ts'
+import { begin } from '../engine/jobs.ts'
+import { ownerOf } from '../engine/kept/things.ts'
+import type { Signed } from '../engine/signed.ts'
+import { type Signs } from '../engine/signer.ts'
+import { Own } from '../moments/sign-it.tsx'
+import { Reply } from '../parts/reply.tsx'
+import { useWhere } from '../parts/which-window.tsx'
+import { useNote } from '../use/note.ts'
+import { usePaperRef } from '../use/paper-ref.ts'
+import { lesson } from '../use/phrases.ts'
+import { useEngine } from '../use/provider.tsx'
+import { ALL_IT_SAYS, WHAT_IT_SAYS, type Meant } from '../use/signer.ts'
+import { useSave } from '../use/things.ts'
+import type { Selecting } from './about.tsx'
 import { Names, namesOf, ToPick } from './answers.tsx'
 import { InDanger, openPhone } from './danger.tsx'
-import { begin } from '../engine/jobs.ts'
+import { useEnter } from './enter.tsx'
 import { saidAbout, useFront } from './front.tsx'
 import { saysOpen } from './gaps.tsx'
-import { WrittenResult } from './written-result.tsx'
-import { SentLate, UntilSent } from './until-sent.tsx'
 import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
-import type { Selecting } from './about.tsx'
-import { useNote } from '../use/note.ts'
 import type { InFront, Keep } from './shape-context.ts'
-import { ALL_IT_SAYS, Own, WHAT_IT_SAYS, type Meant, type Signs } from './signer.tsx'
-import type { Signed } from '../engine/signed.ts'
 import type { Showing } from './showing.tsx'
+import { SentLate, UntilSent } from './until-sent.tsx'
 import { sendsVoice } from './voiced.tsx'
-import { useEngine } from '../use/provider.tsx'
+import { WrittenResult } from './written-result.tsx'
 
 /** Long enough to see that it's done, before being asked who you are. */
 const SEE_IT_FIRST_MS = 1_600
@@ -56,14 +59,6 @@ export const WHAT_TO_SAY = 'What should I say?'
 
 /** With nothing on it that could be meant, it's what the page is for. */
 const THE_PAGE = /\b(?:page|place|screen)\b/i
-
-function usePaperRef<T extends { at: string }>(path: string) {
-  const ref = useRef<T>(undefined)
-  useLayoutEffect(() => {
-    if (ref.current?.at !== path) ref.current = undefined
-  }, [path])
-  return ref
-}
 
 export function useKeep(
   say: (answer: ReactNode) => void,

@@ -1,49 +1,46 @@
 // A talk and its words: who said what, what came out of it, and where that was said. It looks the same before it's kept and after.
 import { asFault, type Fault } from '@kakite/core/faults'
+import type { Of } from '@kakite/core/kept/kept'
 import {
   agreedForOthers,
   agreedToSign,
   isSameTalk,
   KEPT,
   longIn,
-  nameIn,
-  saidOf,
   titleIn,
   toDoIn,
   wordsIn,
-  YOU,
   type KeptLine,
   type KeptTalk,
 } from '@kakite/core/talk/kept'
 import { changeOf, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
-import { ArrowRight, Pencil, Trash2, X } from 'lucide-react'
-import { memo, use, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useAudience } from '../look/audience.ts'
+import { Pencil, Trash2, X } from 'lucide-react'
+import { use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { begin } from '../engine/jobs.ts'
 import type { After } from '../engine/kept/talks.ts'
-import { useAfters } from '../use/talks.ts'
-import { useKnocks, useLinkTalk } from '../use/link.ts'
-import { TalkMark } from '../parts/saved-mark.tsx'
-import { useTalk } from '../use/room.ts'
-import type { Of } from '@kakite/core/kept/kept'
-import { useKind, useSave } from '../use/things.ts'
-import { notYet, useNote } from '../use/note.ts'
 import { useHint, useInFront, type InFront } from '../frame/shape-context.ts'
-import { SignIt, SignsContext, SignsItself } from '../frame/signer.tsx'
-import { HOW } from '../frame/talk-people.tsx'
-import { LOST, Unsure, useNotTaken } from '../frame/talk-words.tsx'
-import { useWhere } from '../parts/which-window.tsx'
+import { useNotTaken } from '../frame/talk-words.tsx'
+import { useAudience } from '../look/audience.ts'
+import { SignIt, SignsItself } from '../moments/sign-it.tsx'
 import { Button } from '../parts/button.tsx'
-import { Copy } from '../parts/copy.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { Setting, SwitchSetting } from '../parts/switch.tsx'
-import { CloseIt, Window } from '../parts/window.tsx'
-import { whatIsWrong } from './library/line.tsx'
+import { TalkMark } from '../parts/saved-mark.tsx'
+import { SwitchSetting } from '../parts/switch.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
-import { Back, type From } from './back.tsx'
-import { Whom, Whose, type Put } from './kept-who.tsx'
-import { useEngine } from '../use/provider.tsx'
+import { useWhere } from '../parts/which-window.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
+import { useKnocks, useLinkTalk } from '../use/link.ts'
 import { useMe } from '../use/me.ts'
+import { notYet, useNote } from '../use/note.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useTalk } from '../use/room.ts'
+import { SignsContext } from '../use/signer.ts'
+import { useAfters } from '../use/talks.ts'
+import { useKind, useSave } from '../use/things.ts'
+import { Back, type From } from './back.tsx'
+import { Whose, type Put } from './kept-who.tsx'
+import { Found, Said, Takes } from './library/found.tsx'
+import { whatIsWrong } from './library/line.tsx'
 
 /* ---------- in the Library ---------- */
 
@@ -535,117 +532,4 @@ function Paper({
   )
 }
 export const NOTHING_AGREED = 'Nobody agreed on anything in this one.'
-const idOf = (line: string) => `said ${line}`
-const Takes = ({
-  name,
-  why,
-  words,
-  send,
-}: {
-  name: string
-  why: string
-  words: string
-  send?: ((words: string) => void) | undefined
-}) => (
-  <Setting name={name} why={why}>
-    <span className="gap">
-      {send && <Button onClick={() => send(words)}>Send</Button>}
-      <Copy className="btn plain" words={words} />
-    </span>
-  </Setting>
-)
-
-/** One thing that came out of it. A press shows where it was said. */
-function Found({
-  one: { words, from, unsure },
-  who,
-  talk,
-  show,
-}: {
-  one: NonNullable<KeptTalk['agreed']>['agreed'][number]
-  who?: number | undefined
-  talk: KeptTalk
-  show: (from: readonly string[]) => void
-}) {
-  // What it isn't sure of is never said without the sentence itself.
-  const original = unsure && talk.lines.find(({ id }) => from.includes(id))
-  return (
-    <li>
-      <button type="button" title="Where it was said" onClick={() => show(from)}>
-        {who !== undefined && <Whom talk={talk} who={who} />}
-        <span dir="auto">
-          {words}
-          {original && (
-            <small>
-              Look at this one again. {nameIn(talk, original.who)} said: “{saidOf(original)}”
-            </small>
-          )}
-        </span>
-        <ArrowRight size={19} aria-hidden />
-      </button>
-    </li>
-  )
-}
-const Said = memo(function Said({
-  line,
-  talk,
-  goesOn,
-  isLit,
-  ask,
-}: {
-  line: KeptLine
-  talk: KeptTalk
-  goesOn: boolean
-  isLit: boolean
-  ask: ((line: KeptLine) => void) | undefined
-}) {
-  const { id, who, words, english, theirs, how, unsure, lost, cut, at } = line,
-    name = nameIn(talk, who),
-    /** Stopped in another language, so the English says more than they heard. */ isHalf = Boolean(cut && theirs)
-  return (
-    <li id={idOf(id)} data-on={goesOn ? '' : undefined} data-lit={isLit ? '' : undefined}>
-      {!goesOn ? (
-        <Whom talk={talk} who={who} />
-      ) : ask ? (
-        <button
-          type="button"
-          className="goes-on"
-          aria-label={`${name} said this one too. Put it right`}
-          title="Put it right"
-          onClick={() => ask(line)}
-        />
-      ) : (
-        <i aria-hidden />
-      )}
-      <div>
-        {goesOn ? (
-          <span className="sr">{name}: </span>
-        ) : (
-          <span className="said-by">
-            {!ask || (who === YOU && !talk.people.length) ? (
-              <b>{name}</b>
-            ) : (
-              <button type="button" title="Put it right" onClick={() => ask(line)}>
-                {name}
-              </button>
-            )}
-            {how && <i>{HOW[how]}</i>}
-          </span>
-        )}
-        <p dir="auto">
-          <Unsure words={isHalf ? theirs! : words} unsure={(unsure ?? []).map((word) => ({ word }))} />
-        </p>
-        {!isHalf && (english ?? theirs) && (
-          <p className="soft" dir="auto">
-            {english ?? theirs}
-          </p>
-        )}
-        {lost && <p className="soft">{LOST[lost]}</p>}
-        {cut && (
-          <p className="soft">It was stopped here, so nobody heard the rest.{isHalf && ` You wrote: “${words}”`}</p>
-        )}
-      </div>
-      <time dateTime={new Date(at).toISOString()}>{timeOf(new Date(at).toISOString())}</time>
-    </li>
-  )
-})
+export const idOf = (line: string) => `said ${line}`

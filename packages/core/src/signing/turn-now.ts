@@ -75,6 +75,7 @@ export type Said = {
  * everybody, so none is taken before their hands come up. What they sign until it's there is played to it a little later.
  * `staysFor`: how long the place is kept when the words are there, because the answer will be signed. `isWatching`: they're looking at the signer, so
  * nobody minds how long their hands stay down.
+ * `page`: where it's seen. Nobody is filmed by a page they can't see. `uses`: called when the camera goes on, and what comes back when it's off.
  * `raised`: one hand held up over their head. Nothing, when that means nothing right now.
  * `each`: a talk or the desk. `starting` fixes the destination of this sentence. The camera stays on when the hands come down, what they said is handed over, and the next thing can begin right away.
  */
@@ -83,6 +84,8 @@ export type TurnOptions = {
   signer: Signer
   camera?: string | undefined
   hand?: Side | undefined
+  page?: Document
+  uses?: () => () => void
   waits?: boolean
   firstVisit?: boolean
   atDesk?: boolean

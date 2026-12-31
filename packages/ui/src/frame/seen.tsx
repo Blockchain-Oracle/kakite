@@ -12,7 +12,7 @@ import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { shortly } from './short-name.ts'
 import type { Keep } from './shape-context.ts'
-import { Own, SignIt, SignsItself } from './signer.tsx'
+import { Own, SignIt, SignsItself } from '../moments/sign-it.tsx'
 import { savePicture, usePicture, type Showing } from './showing.tsx'
 
 /** They press the number, and it's as if they had signed this. */

@@ -4,8 +4,9 @@ import { nameOf, saidBy, SOMEONE, type How, type Person } from '@kakite/core/tal
 import type { Line, Talk, TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { Check, Hand, X } from 'lucide-react'
 import { useId, useState } from 'react'
-import { typeHere } from '../parts/focus.ts'
+import { LOST_NOT } from '../engine/signer.ts'
 import { Button } from '../parts/button.tsx'
+import { typeHere } from '../parts/focus.ts'
 import { CloseIt, Window } from '../parts/window.tsx'
 
 export const HOW: Record<How, string> = {
@@ -258,7 +259,6 @@ export const howLong = (since: number) => {
   const minutes = Math.max(1, Math.round((Date.now() - since) / MINUTE))
   return minutes === 1 ? 'The last minute' : `The last ${minutes} minutes`
 }
-export const LOST_NOT = 'It says “not” somewhere, and this doesn’t.'
 export const whyMissed = ({ why, isForgetting }: { why?: Fault | undefined; isForgetting: boolean }) =>
   why
     ? why.code === 'no-internet'

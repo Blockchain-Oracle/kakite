@@ -16,10 +16,11 @@ type Through = {
   often: Often
   opened: (picture: Picture) => Sees & { canvas?: Picture['all'] }
   lost: (fault: Fault) => void
+  uses?: (() => () => void) | undefined
 }
 
 /** The camera is on from here until what comes back is called, or until it's lost. */
-function lookThrough({ camera: wanted, size, often, opened, lost }: Through) {
+function lookThrough({ camera: wanted, size, often, opened, lost, uses }: Through) {
   let over = false,
     shut: (() => void) | undefined
   const stop = () => {
@@ -32,7 +33,7 @@ function lookThrough({ camera: wanted, size, often, opened, lost }: Through) {
     lost(new Fault('camera-gone'))
   }
   const open = async () => {
-    const yourself = await openYourself({ camera: wanted, size, isWanted: () => !over })
+    const yourself = await openYourself({ camera: wanted, size, uses, isWanted: () => !over })
     if (!yourself) return
     const { camera, picture, close } = yourself
     shut = () => {
@@ -62,11 +63,13 @@ export function checkCamera({
   shown,
   says,
   lost,
+  uses,
 }: {
   camera: string | undefined
   shown: (picture: Seen) => void
   says: (what: Says) => void
   lost: (fault: Fault) => void
+  uses?: Through['uses']
 }) {
   let handsAt = -Infinity,
     isClose = false,
@@ -77,6 +80,7 @@ export function checkCamera({
   return lookThrough({
     camera,
     lost,
+    uses,
     size: CAMERA,
     often: { hands: HANDS_A_SECOND, faces: FACES_A_SECOND },
     opened(picture) {
@@ -104,11 +108,13 @@ export function waitForWave({
   seen,
   go,
   lost,
+  uses,
 }: {
   camera: string | undefined
   seen: () => void
   go: () => void
   lost: (fault: Fault) => void
+  uses?: Through['uses']
 }) {
   const often: Often = { hands: WAVE.looks.idle, faces: FACES_A_SECOND },
     ask = watchForWave()
@@ -117,6 +123,7 @@ export function waitForWave({
   return lookThrough({
     camera,
     lost,
+    uses,
     often,
     size: WAVE.camera,
     opened: ({ all, camera: { width, height } }) => ({

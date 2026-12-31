@@ -26,6 +26,8 @@ export function newTurn({
   signer,
   camera: wanted,
   hand = 'right',
+  page = document,
+  uses,
   waits = false,
   firstVisit = false,
   atDesk = false,
@@ -55,7 +57,7 @@ export function newTurn({
   /** The camera was unplugged, or another app took it. What was signed until now is read. */
   const unplugged = () => void done(new Fault('camera-lost'))
   const hidden = () => {
-    if (document.hidden) void done()
+    if (page.hidden) void done()
   }
 
   async function begin() {
@@ -75,7 +77,8 @@ export function newTurn({
       yourself = await openYourself({
         camera: wanted,
         turned: hand === 'left',
-        isWanted: () => !isOver() && !(atDesk && each && document.hidden),
+        uses,
+        isWanted: () => !isOver() && !(atDesk && each && page.hidden),
       })
       if (yourself) watch(yourself)
       else if (!isOver()) set({ phase: 'nothing' })
@@ -390,7 +393,7 @@ export function newTurn({
     })
 
     const stopWaiting = camera.gone(unplugged)
-    document.addEventListener('visibilitychange', hidden)
+    page.addEventListener('visibilitychange', hidden)
     const cancel = () => {
       sent.close()
       line.close(0)
@@ -406,7 +409,7 @@ export function newTurn({
       stopLooking()
       mine.film.stop()
       stopWaiting()
-      document.removeEventListener('visibilitychange', hidden)
+      page.removeEventListener('visibilitychange', hidden)
       close()
       pick = undefined
       if (discard) return cancel()

@@ -13,6 +13,14 @@ import { Over } from './over/over.tsx'
 thisIs({ ...thisMac, askInWindow: () => void mac.ask('open', '/home'), home: { ...thisMac.home, isHere: true } })
 wearSaved()
 const engine = makesEngine()
+// Whose camera is on. While it's the window's, your key signs over there.
+engine.turns.holders.hear(
+  () =>
+    void mac.ask(
+      'windowCamera',
+      engine.turns.holders.now().some(({ page }) => page !== document),
+    ),
+)
 // Kakite's window is opened from here and not by the main program. Only then may it read what's in this page.
 mac.hear('opens', (address) => void window.open(address, 'kakite'))
 // It hangs over other people's colours, so it's always the black one, with the edge that shows on black.

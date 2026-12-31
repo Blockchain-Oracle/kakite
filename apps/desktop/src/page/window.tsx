@@ -1,7 +1,6 @@
 // Kakite's own window. The five places are the same ones as on the web.
 import '@kakite/ui/look.css'
 import './window.css'
-import { observeCameras } from '@kakite/core/signing/camera'
 import type { Engine } from '@kakite/ui/engine/engine'
 import { Kakite } from '@kakite/ui/kakite'
 import { thisIs } from '@kakite/ui/engine/device'
@@ -11,8 +10,6 @@ import { createRoot } from 'react-dom/client'
 import { mac, thisMac } from './bridge.ts'
 import { itsEngine } from './one-engine.tsx'
 
-observeCameras((active) => void mac.ask('windowCamera', active))
-window.addEventListener('pagehide', () => void mac.ask('windowCamera', false))
 thisIs(thisMac)
 wearSaved()
 
@@ -104,4 +101,5 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => {
   noPress()
   root.unmount()
+  engine.mayI.forget()
 })

@@ -5,7 +5,7 @@ import { useDesk, useDeskDraft } from '../frame/desk.tsx'
 import { canGiveWindow, PictureFile } from '../frame/seen.tsx'
 import { useInFront, useShape } from '../frame/shape-context.ts'
 import { usePicture } from '../frame/showing.tsx'
-import { SignsContext } from '../frame/signer.tsx'
+import { SignsContext } from '../use/signer.ts'
 import { SignLabel, useContinueSigning } from './continue-signing.tsx'
 
 export function Sheet() {

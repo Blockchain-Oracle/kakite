@@ -38,7 +38,7 @@ import { CONNECT } from './connect.tsx'
 import { WhereFrom } from '../parts/from.tsx'
 import { useNote } from '../use/note.ts'
 import { useHint, useInFront, useShape } from './shape-context.ts'
-import { SignIt, SignsItself } from './signer.tsx'
+import { SignIt, SignsItself } from '../moments/sign-it.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
 
 /** Settings of every kind, and only few answers are about one. So they come when they're needed. */

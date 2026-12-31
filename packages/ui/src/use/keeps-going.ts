@@ -5,7 +5,7 @@ import { stopsForSignIn } from '../engine/kept/things.ts'
 import { hearTabs } from '../engine/on-device.ts'
 import { useFilms } from './films.ts'
 import { useDoesHere } from './jobs.ts'
-import { useMe } from './me.ts'
+import { useMe, useWays } from './me.ts'
 import { useEngine } from './provider.tsx'
 import { useFindsLost } from './talks.ts'
 import { useWaiting } from './things.ts'
@@ -14,7 +14,20 @@ export function KeepsGoing() {
   useKeepUpToDate()
   useDoesHere()
   useFindsLost()
+  useOwnFilmsHere()
   return null
+}
+
+/** After everything they're waiting for. */
+const FETCHES_AFTER_MS = 2_000
+/** Kakite's own lines, signed by the one they picked. */
+function useOwnFilmsHere() {
+  const { ownFilms } = useEngine(),
+    { signer } = useWays()
+  useEffect(() => {
+    const soon = setTimeout(() => void ownFilms.bring(signer), FETCHES_AFTER_MS)
+    return () => clearTimeout(soon)
+  }, [ownFilms, signer])
 }
 
 function useKeepUpToDate() {

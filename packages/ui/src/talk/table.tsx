@@ -3,10 +3,11 @@ import { nameOf, saidBy } from '@kakite/core/talk/people'
 import type { Line, Talk, TalkNow } from '@kakite/core/talk/talk'
 import { Hand, Volume2 } from 'lucide-react'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { LOST_NOT, whyMissed } from '../frame/talk-people.tsx'
+import { LOST_NOT } from '../engine/signer.ts'
+import { whyMissed } from '../frame/talk-people.tsx'
 import { useNotTaken } from '../frame/talk-words.tsx'
-import { big } from '../use/phrases.ts'
 import { Menu } from '../parts/menu.tsx'
+import { big } from '../use/phrases.ts'
 import type { Laid } from './beside.ts'
 
 const nameIn = (now: TalkNow, line: Line) => {

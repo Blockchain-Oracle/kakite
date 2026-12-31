@@ -20,10 +20,12 @@ type Opens = {
   signer: Signer
   camera?: string | undefined
   hand?: Side | undefined
+  page?: Document
+  uses?: () => () => void
   readFilm: (clip: Clip) => Promise<string>
 }
 
-export function newHands({ talk, readFilm, ...options }: Opens) {
+export function newHands({ talk, readFilm, page = document, ...options }: Opens) {
   let turn: Turn | undefined,
     waits = 0,
     inTurn = Promise.resolve(),
@@ -78,6 +80,7 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
     isOver = false
     const mine = newTurn({
       ...options,
+      page,
       isWatching: () => talk.now.turn === 'signing',
       raised: () => (talk.now.people.length > 1 && !talk.isTrying ? talk.myTurn : undefined),
       staysFor: () => TALK.placeRestsMs,
@@ -115,16 +118,16 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
   function whenSeen(then: () => void) {
     stopsWaiting?.()
     const look = () => {
-      if (document.hidden) return
+      if (page.hidden) return
       stopsWaiting?.()
       then()
     }
     stopsWaiting = () => {
-      document.removeEventListener('visibilitychange', look)
+      page.removeEventListener('visibilitychange', look)
       stopsWaiting = undefined
     }
-    document.addEventListener('visibilitychange', look)
-    if (!document.hidden) setTimeout(look)
+    page.addEventListener('visibilitychange', look)
+    if (!page.hidden) setTimeout(look)
   }
 
   return {

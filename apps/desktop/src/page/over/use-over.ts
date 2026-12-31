@@ -1,36 +1,22 @@
 // What happens over the screen: the key, your words, and where they end up.
 import { asksForAnswers, whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
-import { leavePlace } from '@kakite/core/signing/place'
-import { addressOf } from '@kakite/core/places'
-import { asksForAll, asksToDraw, asksToSign } from '@kakite/core/signing/to-sign'
-import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { inDanger } from '@kakite/core/danger'
-import { asFault, Fault as AFault, FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
+import { Fault as AFault, asFault, FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
 import { saysYes } from '@kakite/core/jobs'
+import { asChange } from '@kakite/core/kept/kept'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
-import { baseOf, isChecked, languageName } from '@kakite/core/languages'
-import { refusesMemory, NO_SECRETS } from '@kakite/core/memory'
-import { bareName, newNote, nextOf, type Body } from '@kakite/core/things'
+import { NO_SECRETS, refusesMemory } from '@kakite/core/memory'
+import { addressOf } from '@kakite/core/places'
 import { inList, type Mark, type Unseen } from '@kakite/core/seeing'
-import type { ToWrite, Written } from '@kakite/core/writing'
+import { leavePlace } from '@kakite/core/signing/place'
+import { asksForAll, asksToDraw, asksToSign } from '@kakite/core/signing/to-sign'
+import { asksToShow, withName } from '@kakite/core/talk/phrases'
+import { bareName, newNote, nextOf, type Body } from '@kakite/core/things'
+import type { ToWrite } from '@kakite/core/writing'
 import { answersTo, asLetter, lookUp, othersOf } from '@kakite/ui/data/answering'
-import { begin } from '@kakite/ui/engine/jobs'
-import { askAtNotch } from '@kakite/ui/data/camera-yes'
-import { audienceNow, useAudience } from '@kakite/ui/look/audience'
-import { namesOf, ToPick } from '@kakite/ui/frame/answers'
-import { InDanger } from '@kakite/ui/frame/danger'
-import { saysOpen } from '@kakite/ui/frame/gaps'
-import { KeptPhrase, Started } from '@kakite/ui/frame/written-result'
-import { nameOf, shortly } from '@kakite/ui/short-name'
-import { Told, useTellsLine } from '@kakite/ui/frame/remembered'
 import { theLast } from '@kakite/ui/data/last'
-import { useFront } from '@kakite/ui/frame/front'
-import { ALL_IT_SAYS, CHANGED, useMeant, useSigns, useWaitsForHands, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
-import type { InFront } from '@kakite/ui/shape'
-import type { Signed } from '@kakite/ui/engine/signed'
-import { INSERTION_ACTIONS_MS, useInsertions } from './insertions.tsx'
 import {
   asWent,
   bringBack,
@@ -42,20 +28,34 @@ import {
   withWords,
   type Made,
 } from '@kakite/ui/data/making'
+import { toldOnce, untold } from '@kakite/ui/data/told'
+import { begin } from '@kakite/ui/engine/jobs'
+import type { Signed } from '@kakite/ui/engine/signed'
+import { namesOf, ToPick } from '@kakite/ui/frame/answers'
+import { InDanger } from '@kakite/ui/frame/danger'
+import { useFront } from '@kakite/ui/frame/front'
+import { saysOpen } from '@kakite/ui/frame/gaps'
+import { Told, useTellsLine } from '@kakite/ui/frame/remembered'
+import { KeptPhrase, Started } from '@kakite/ui/frame/written-result'
+import { audienceNow, useAudience } from '@kakite/ui/look/audience'
 import { asPicture } from '@kakite/ui/parts/drawn'
 import { Reply } from '@kakite/ui/parts/reply'
-import { asChange } from '@kakite/core/kept/kept'
+import type { InFront } from '@kakite/ui/shape'
+import { nameOf, shortly } from '@kakite/ui/short-name'
+import { askForYes } from '@kakite/ui/use/may-i'
+import { useWhenLeft } from '@kakite/ui/use/me'
+import { useEngine } from '@kakite/ui/use/provider'
+import { ALL_IT_SAYS, CHANGED, useMeant, useSigns, useWaitsForHands, WHAT_IT_SAYS } from '@kakite/ui/use/signer'
 import { useKind, useSave } from '@kakite/ui/use/things'
-import { toldOnce, untold } from '@kakite/ui/data/told'
 import { createElement, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { Cursor, Goes, LooksHow, Selected, Tells, Top, Where } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { ToFill } from './to-fill.tsx'
+import { INSERTION_ACTIONS_MS, useInsertions } from './insertions.tsx'
 import type { Act, Answer, Line, Now, Says } from './now.ts'
 import { roomFor } from './room.ts'
+import { ToFill } from './to-fill.tsx'
+import { CLOSED, IN_SHORT, inEnglish, NONE, toOf, withItsWords, withoutSuggestion, withUnder } from './under.ts'
 import { whichHand } from './which-hand.ts'
-import { useEngine } from '@kakite/ui/use/provider'
-import { useWhenLeft } from '@kakite/ui/use/me'
 
 /** Asked so often, and then only You, "What I see", still knows about it. */
 const ASKED_TIMES = [1, 2, 3],
@@ -74,33 +74,10 @@ const LAPTOP: Top = { width: 196, height: 34 }
 /** They press the number, and it's as if they had signed this. */
 const THE_ONE = ['The first one.', 'The second one.', 'The third one.', 'The fourth one.', 'The fifth one.']
 
-/** Beside two buttons there's only room for this much. */
-const IN_SHORT: Partial<Record<FaultCode, string>> = {
-  'no-internet': 'No internet',
-  'your-day-used': 'That’s all for today',
-  stopped: 'Not right now',
-}
-
 /** Signing hears these two by itself, in the window too. */
 const cancelBox = () => void mac.ask('cancelBox')
 const press = (key: 'Enter' | 'Escape') =>
   document.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
-
-const withItsWords = ({ piece: _, ...mark }: Mark, words: string | undefined): Mark => ({
-  ...mark,
-  ...(words && { words }),
-})
-/** They're gone, or it isn't about that any more. */
-const CLOSED: Unseen = { unseen: 'closed' }
-const NONE: Answers = {
-  is: 'nothing',
-  from: '',
-  wants: '',
-  isGroup: false,
-  to: [],
-  offered: [],
-  learned: { all: 0, same: 0 },
-}
 /** What I drew, with `isAsked` when they wanted the drawing itself: then it stays when I go. Or their own line round something, which says what "this" is. */
 type OnGlass =
   | {
@@ -111,32 +88,6 @@ type OnGlass =
   | { is: 'pen' }
   | { is: 'round' }
   | undefined
-
-/** What went in is in another language, so it's said in English too. Once for each language: nobody has checked it. */
-const inEnglish = ({ language, english }: Pick<Written, 'language' | 'english'>) =>
-  [
-    language && !isChecked(language) && toldOnce(`unchecked:${baseOf(language)}`)
-      ? `Nobody who reads ${languageName(language)} has checked mine yet.`
-      : '',
-    english ? `It says: ${english}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
-/** Beside the camera, which goes on. What hangs there already stays. */
-const withUnder =
-  (under: Line | Says) =>
-  (was: Now): Now =>
-    was.is === 'signing' && !was.under ? { ...was, under } : was
-// Closing the camera promotes what's underneath it. Drop the unsolicited
-// suggestion in either position, leaving requested work in place.
-function withoutSuggestion(was: Now): Now {
-  if ('automatic' in was && was.automatic) return { is: 'away' }
-  if ('under' in was && was.under && 'automatic' in was.under && was.under.automatic)
-    return { ...was, under: undefined }
-  return was
-}
-const toOf = ({ body }: Made['note']) => (body as Body<'note'>).to ?? ''
 const lookAt = (how: LooksHow, target?: string) =>
   mac.ask('look', how, target).catch((): Unseen => ({ unseen: 'nothing' }))
 
@@ -1389,7 +1340,7 @@ export function useOver() {
       foldCamera()
       return
     }
-    if (name === 'start' && !engine.camera.now().yes) return askAtNotch()
+    if (name === 'start' && !engine.camera.now().yes) return askForYes(engine)
     if (name === 'start')
       return come(what as Tells['start'], () => {
         const { selected, peek, example } = what as Tells['start']

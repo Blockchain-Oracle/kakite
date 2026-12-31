@@ -1,27 +1,26 @@
 // Kakite beside a call: what they say is signed next to it, and what you sign is said in it.
 // At the top of the screen there's only as much as is needed right now. What's private stays away: others may see this screen too.
+import { asFault } from '@kakite/core/faults'
 import { baseOf, languageName } from '@kakite/core/languages'
+import { agreedToSign, toDoIn } from '@kakite/core/talk/kept'
 import { nameOf, saidBy, SOMEONE } from '@kakite/core/talk/people'
 import type { Talk, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
-import { asFault } from '@kakite/core/faults'
-import { agreedToSign, toDoIn } from '@kakite/core/talk/kept'
-import { useAfters } from '@kakite/ui/use/talks'
-import { shortly } from '@kakite/ui/short-name'
-import { useAudience } from '@kakite/ui/look/audience'
-import { notEvery, NOTHING_AGREED } from '@kakite/ui/places/kept-talk'
-import { useNote } from '@kakite/ui/use/note'
-import { Loud, useSigner } from '@kakite/ui/frame/in-the-way'
-import { SignsContext, Stand } from '@kakite/ui/frame/signer'
+import { Loud } from '@kakite/ui/frame/in-the-way'
 import { TalkCamera } from '@kakite/ui/frame/talk-camera'
-import { Dot, HOW, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
-import type { Size } from '@kakite/ui/engine/signs'
-import { useStands } from '@kakite/ui/use/signs'
-import { useTalks } from '@kakite/ui/use/room'
+import { Dot, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
+import { useAudience } from '@kakite/ui/look/audience'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
-import { timeOf } from '@kakite/ui/when'
+import { notEvery, NOTHING_AGREED } from '@kakite/ui/places/kept-talk'
 import { Pick } from '@kakite/ui/places/languages'
+import { shortly } from '@kakite/ui/short-name'
+import { useWays } from '@kakite/ui/use/me'
+import { useNote } from '@kakite/ui/use/note'
+import { useEngine } from '@kakite/ui/use/provider'
+import { SignsContext } from '@kakite/ui/use/signer'
+import { useAfters } from '@kakite/ui/use/talks'
+import { timeOf } from '@kakite/ui/when'
 import { ChevronRight, Ellipsis, X } from 'lucide-react'
-import { use, useEffect, useEffectEvent, useState } from 'react'
+import { use, useEffect, useState } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { AppIcon } from './app-icon.tsx'
@@ -30,8 +29,6 @@ import { line, OneLine, Type } from './line.tsx'
 import { MayISign } from './may-i-sign.tsx'
 import type { Act } from './now.ts'
 import { lateIn, type useCall } from './use-call.ts'
-import { useEngine } from '@kakite/ui/use/provider'
-import { useWays } from '@kakite/ui/use/me'
 
 type Calls = ReturnType<typeof useCall>
 const SIGNS = 'Signing your call',
@@ -578,114 +575,5 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
       ],
     ],
     Boolean(agreed),
-  )
-}
-/* ---------- beside the call ---------- */
-
-/** As in over.css. */
-const WIDE: Record<Size, number> = { small: 230, middle: 290, big: 420 },
-  FROM_BELOW = 18
-/** In the middle of the free room, on the side that has more of it. Where neither has enough, they stand in the corner, and can be dragged. */
-function roomFor(wide: number, { left, right }: { left: number; right: number }) {
-  const room = Math.max(left, right)
-  if (room < wide) return 'nowhere' as const
-  const aside = (room - wide) / 2
-  return { right: right >= left ? aside : innerWidth - wide - aside, bottom: FROM_BELOW }
-}
-
-/** Nobody has said anything for so long, and it's all been signed. They stand there only while they're needed. */
-const LEAVES_AFTER_MS = 10_000
-/** "Sign it shorter" says several sentences at once. The words above the newest one stay few. */
-const MOST_ABOVE = 1
-/** `beside`: how much is free next to the app's own window. `isRead`: nobody signs it, so there are only the words. */
-export function CallSigner({
-  talkNow: now,
-  beside: freeOf,
-  close,
-  isPlayed = false,
-  isRead = false,
-  isHidden,
-  stands,
-}: {
-  talkNow: TalkNow | undefined
-  beside: () => Promise<{ left: number; right: number } | null>
-  close: () => void
-  /** A video, so one voice alone needs no name. */ isPlayed?: boolean
-  isRead?: boolean
-  /** Kakite signs something of its own. There's room for one. */ isHidden: boolean
-  stands: (is: boolean) => void
-}) {
-  const { how } = useTalks(),
-    signer = now?.signer,
-    its = useSigner(signer)
-  const theirs = (now?.lines ?? []).filter((one): one is Theirs => one.by === 'them'),
-    newest = theirs.at(-1),
-    isThere = Boolean(its?.isThere && its.phase !== 'done' && its.phase !== 'words')
-  const isNamed = !isPlayed || (now?.people.length ?? 0) > 1
-  // What's written last isn't always what's being signed. Then both are there.
-  const signed =
-      isThere && its ? theirs.filter((one) => one.signed && one.signed.from <= its.at && its.at < one.signed.to) : [],
-    shown = newest ? [...signed.filter((one) => one !== newest).slice(-MOST_ABOVE), newest] : []
-  const [leftAt, setLeftAt] = useState<string>(),
-    last = newest && `${newest.id} ${newest.words}`,
-    isResting = !isThere && its?.phase !== 'coming' && !newest?.isDraft
-  useEffect(() => {
-    if (!isResting || !last) return
-    const timer = setTimeout(() => setLeftAt(last), LEAVES_AFTER_MS)
-    return () => clearTimeout(timer)
-  }, [isResting, last])
-  const isHere = !isHidden && shown.length > 0 && (leftAt !== last || !isResting)
-  useEffect(() => {
-    stands(isHere)
-    return () => stands(false)
-  }, [stands, isHere])
-  // Off the app's own window, if there's room for them.
-  const look = useEffectEvent(() => freeOf()),
-    { size } = useStands(),
-    [beside, setBeside] = useState<{ right: number; bottom: number } | 'nowhere'>()
-  useEffect(() => {
-    if (!isHere) return
-    let isStill = true
-    void look()
-      .catch(() => null)
-      .then((free) => {
-        if (isStill) setBeside(free ? roomFor(WIDE[size], free) : 'nowhere')
-      })
-    return () => {
-      isStill = false
-      setBeside(undefined)
-    }
-  }, [isHere, size])
-  if (!isHere || !beside) return null
-  return (
-    <Stand
-      isInCall
-      beside={beside === 'nowhere' ? undefined : beside}
-      signer={signer}
-      isComing={!isRead && its?.phase !== 'words'}
-      isThere={isThere}
-      close={close}
-      says={
-        <div className="call-says" role="log" aria-label="What they say">
-          {shown.map((one) => {
-            const by = now && saidBy(now, one),
-              who = [isNamed && (by?.name ?? SOMEONE), how && one.how && HOW[one.how]].filter(Boolean).join(', ')
-            return (
-              <p key={one.id} data-draft={one.isDraft ? '' : undefined} dir="auto">
-                {who && (
-                  <>
-                    <strong>
-                      {who[0]!.toUpperCase()}
-                      {who.slice(1)}:
-                    </strong>{' '}
-                  </>
-                )}
-                {one.english ?? one.words}
-              </p>
-            )
-          })}
-        </div>
-      }
-    />
   )
 }

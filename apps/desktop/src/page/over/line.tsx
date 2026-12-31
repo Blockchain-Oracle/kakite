@@ -1,5 +1,6 @@
 // The small things that hang from the top of the screen: one line with what can be pressed on it, and a line to type in.
-import { Own, SignsContext } from '@kakite/ui/frame/signer'
+import { SignsContext } from '@kakite/ui/use/signer'
+import { Own } from '@kakite/ui/moments/sign-it'
 import { typeHere } from '@kakite/ui/focus'
 import { Check, Hand, LockKeyhole, X } from 'lucide-react'
 import { isValidElement, use, useState, type ReactNode } from 'react'

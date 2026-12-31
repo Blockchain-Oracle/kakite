@@ -1,9 +1,8 @@
 // Your camera while you talk with somebody. It stays on, so nobody presses anything: you sign, and they hear it.
 import { getHandFinder } from '@kakite/core/signing/hands'
 import type { Talk } from '@kakite/core/talk/talk'
-import { newHands } from '@kakite/core/talk/your-hands'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { askForYes } from '../data/camera-yes.ts'
+import { askForYes } from '../use/may-i.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
@@ -30,7 +29,8 @@ export function TalkCamera({
   says?: SaysThere
   suspended?: boolean
 }) {
-  const { yes } = useCamera(),
+  const engine = useEngine(),
+    { yes } = useCamera(),
     left = useSecondsLeft(),
     [offFor, setOff] = useState<Talk>(),
     off = () => setOff(talk),
@@ -50,7 +50,7 @@ export function TalkCamera({
           type="button"
           onClick={() => {
             setOff(undefined)
-            if (!yes) askForYes({ no: off, type: types })
+            if (!yes) askForYes(engine, { no: off, type: types })
           }}
         >
           Turn the camera on
@@ -75,17 +75,7 @@ function Watches({
 }) {
   const engine = useEngine(),
     { sharing } = useAudience()
-  const [hands] = useState(() => {
-    const { id, hand } = engine.camera.now()
-    return newHands({
-      talk,
-      server: engine.signing.lineServer(),
-      signer: engine.me.ways().signer,
-      camera: id,
-      hand,
-      readFilm: (clip) => engine.signing.readFilm(clip, { careful: false }),
-    })
-  })
+  const [hands] = useState(() => engine.turns.forTalk(talk, document))
   useEffect(() => {
     hands.begin()
     return () => {

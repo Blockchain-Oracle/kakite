@@ -10,6 +10,9 @@ import { newRoom } from './room.ts'
 import { newHandsHere } from './hands.ts'
 import { newTalks } from './kept/talks.ts'
 import { newTable } from './table.ts'
+import { newMayI } from './may-i.ts'
+import { newTheSigner } from './signer.ts'
+import { newTurns } from './turns.ts'
 import { newPhoneCamera } from './phone-camera.ts'
 import { newOwnFilms } from './own-films.ts'
 import { newWishes } from './kept/wishes.ts'
@@ -32,8 +35,11 @@ export type Engine = {
   /** For its parts: this runs as long as Kakite is on, and what comes back stops it. */
   whileOn: (runs: () => () => void) => void
   camera: ReturnType<typeof newCamera>
+  mayI: ReturnType<typeof newMayI>
+  turns: ReturnType<typeof newTurns>
   signing: ReturnType<typeof newSigning>
   signs: ReturnType<typeof newSigns>
+  signer: ReturnType<typeof newTheSigner>
   reviews: ReturnType<typeof newReviews>
   things: ReturnType<typeof newThings>
   films: ReturnType<typeof newFilms>
@@ -62,8 +68,11 @@ export function newEngine(): Engine {
   // Each part holds on to the engine and asks it for the others, so none of them has to come first.
   engine.me = newMe(engine)
   engine.camera = newCamera(engine)
+  engine.mayI = newMayI()
+  engine.turns = newTurns(engine)
   engine.signing = newSigning(engine)
   engine.signs = newSigns(engine)
+  engine.signer = newTheSigner(engine)
   engine.reviews = newReviews(engine)
   engine.things = newThings(engine)
   engine.films = newFilms(engine)

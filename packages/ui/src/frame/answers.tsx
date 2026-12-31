@@ -7,7 +7,7 @@ import { useThings } from '../use/things.ts'
 import { toldOnce } from '../data/told.ts'
 import { Reply } from '../parts/reply.tsx'
 import { WithGaps } from './gaps.tsx'
-import { Own, SignIt, SignsItself } from './signer.tsx'
+import { Own, SignIt, SignsItself } from '../moments/sign-it.tsx'
 import { useWays } from '../use/me.ts'
 
 const EVERYBODY = 'Everybody there will read it.',

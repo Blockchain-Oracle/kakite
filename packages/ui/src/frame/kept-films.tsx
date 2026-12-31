@@ -14,7 +14,7 @@ import { Button } from '../parts/button.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { timeOf } from '../parts/when.ts'
 import type { Keep } from './shape-context.ts'
-import { Own, OwnSays } from './signer.tsx'
+import { Own, OwnSays } from '../moments/sign-it.tsx'
 import { useEngine } from '../use/provider.tsx'
 
 const NO_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
