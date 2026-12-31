@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kakite: select it, ask about it, change it</title>
+<link rel="icon" href="/app/a/kakite.svg">
+<link rel="stylesheet" href="../over.css">
+<link rel="stylesheet" href="../signed/signed.css">
+<link rel="stylesheet" href="../home.css">
+<link rel="stylesheet" href="ask.css">
+<link rel="stylesheet" href="../view.css">
+<script src="../view.js"></script>
+</head>
+<body>
+<main id="stage">
+  <div class="desk"></div>
+  <header class="menubar"><img src="/app/a/apple.svg" alt=""><b id="menuname">Chrome</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span><i class="green" title="The camera is on"></i><time>Wed 30 Dec &nbsp;17:48</time></header>
+
+  <!-- Gmail: a letter in hard English -->
+  <article class="win gmail front" data-app="gmail" style="--x:5;--y:10;--w:57;--h:78;--z:9">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="top"><img src="/app/a/gmail.svg" alt=""><b>Gmail</b><span class="find"><i class="ico" style="--ico:url(/app/a/i-search.svg)"></i>Search mail</span></div>
+    <aside><span class="new"><i class="ico" style="--ico:url(/app/a/i-pencil.svg)"></i>Compose</span><p class="now"><i class="ico" style="--ico:url(/app/a/i-inbox.svg)"></i>Inbox<em>3</em></p><p><i class="ico" style="--ico:url(/app/a/i-star.svg)"></i>Starred</p><p><i class="ico" style="--ico:url(/app/a/i-clock.svg)"></i>Snoozed</p><p><i class="ico" style="--ico:url(/app/a/i-send.svg)"></i>Sent</p></aside>
+    <section class="mail"><h3>Notice of revised charges</h3><header><b class="face" style="--f:#6b5b2e">H</b><span><b>Harbor Garages</b><small>to me</small></span><time>16:55</time><i class="ico" style="--ico:url(/app/a/i-reply.svg)"></i></header><div class="letter"></div>
+      <div class="reply" id="reply" hidden><small>To Harbor Garages</small><p id="replied"></p><footer><span class="go">Send</span></footer></div></section>
+  </article>
+
+  <!-- Slack: a message of your own that isn't sent -->
+  <article class="win slack" data-app="slack" style="--x:43;--y:11;--w:54;--h:76">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <nav><b>L</b><span><i class="ico" style="--ico:url(/app/a/i-house.svg)"></i>Home</span><span class="now"><i class="ico" style="--ico:url(/app/a/i-smile.svg)"></i>DMs</span><span><i class="ico" style="--ico:url(/app/a/i-bell.svg)"></i>Activity</span></nav>
+    <aside><h3>Direct messages</h3><p class="now"><b class="face" style="--f:#0b7a75">D</b><span><b>Daniel</b><small>When can you finish it?</small></span></p><p><b class="face" style="--f:#33658a">S</b><span><b>Sam</b><small>You: the new icons are in</small></span></p><p><b class="face" style="--f:#a4532f">P</b><span><b>Priya</b><small>See you at ten</small></span></p></aside>
+    <section><header><b class="face" style="--f:#0b7a75">D</b><b>Daniel</b><i class="ico" style="--ico:url(/app/a/i-headphones.svg)"></i></header>
+      <div class="said"><p class="msg"><b class="face" style="--f:#0b7a75">D</b><span><b>Daniel</b><time>17:31</time><br>When can you finish the design?</span></p></div>
+      <div class="field"><div class="box at"><q class="s own"></q></div><footer><i class="ico" style="--ico:url(/app/a/i-plus.svg)"></i><i class="ico" style="--ico:url(/app/a/i-type.svg)"></i><i class="ico" style="--ico:url(/app/a/i-smile.svg)"></i><i class="ico go" style="--ico:url(/app/a/i-send.svg)"></i></footer></div></section>
+  </article>
+
+  <!-- Chrome: a form -->
+  <article class="win library" data-app="form" style="--x:19;--y:9;--w:62;--h:80">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="top"><span class="find"><i class="ico" style="--ico:url(/app/a/i-lock.svg)"></i>Harbor Library</span></div>
+    <section class="sheetlike"></section>
+  </article>
+
+  <!-- the web: Kakite's own paper, with what you put in -->
+  <section class="kpage" data-app="page">
+    <nav aria-label="Kakite"><button class="now"><svg viewBox="0 0 24 24"><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/></svg>Home</button><button><svg viewBox="0 0 24 24"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></svg>Talk</button><button><svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 11h8"/><path d="M8 7h6"/></svg>Library</button><button><svg viewBox="0 0 24 24"><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/><path d="M14 3h7v7h-7z"/></svg>Apps</button><button><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>You</button></nav>
+    <div class="paper" data-doc="gmail"><div class="head"><span id="docname">Harbor Garages</span><span>30 December</span></div>
+      <div class="letter"></div><p class="yours"><q class="s own"></q></p><div class="shot" inert><section class="sheetlike"></section></div>
+      <div class="asks" aria-live="polite"><button class="signit" data-do="signit">Sign it to me</button><span class="ask">Sign or type about it</span><span class="ans" hidden><span></span></span></div></div>
+  </section>
+
+  <nav class="dock"><img src="/app/a/mac-finder.webp" alt="Finder"><b data-front="gmail"><img src="/app/a/chrome.svg" alt="Chrome"></b><b data-front="slack"><img src="/app/a/slack.svg" alt="Slack"></b><img src="/app/a/mac-notes.webp" alt="Notes"><img src="/app/a/kakite-icon.webp" alt="Kakite"></nav>
+
+  <!-- the pen's lines, over whatever app it is -->
+  <svg id="ink" aria-hidden="true"></svg>
+
+  <!-- the one who signs to you -->
+  <div class="stand" id="stand" role="group" aria-label="The answer"><div class="who" id="who"></div><div class="base" id="base" aria-live="polite"></div></div>
+
+  <!-- the notch -->
+  <div class="you" id="you" data-size="line" data-kind="" role="group" aria-label="Kakite">
+    <div class="pic" id="pic"><div class="cam" id="cam"></div><em class="whois">You</em></div>
+    <svg class="hand" id="hand" viewBox="0 0 200 26" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="in" id="in" aria-live="polite"></div>
+    <i class="short"></i>
+    <button class="shut" data-do="close" aria-label="Close the camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div id="press" aria-hidden="true"></div>
+</main>
+
+<footer class="try">
+  <div class="row"><b>Go to:</b><span id="goto"><button data-go="gmail">A hard letter</button><button data-go="slack">Your own words</button><button data-go="form">A form</button></span><b>You sign:</b><span id="hands"></span></div>
+  <div class="row"><span class="seg" data-pick="on"><button value="mac">Mac</button><button value="web">Web</button></span><span class="seg" data-pick="light"><button value="light">Light</button><button value="dark">Dark</button></span>
+    <button data-press="key">⌥ Space</button><button data-press="esc">Escape</button>
+    <label>What if <select id="whatif"></select></label><button id="show">Show me</button><button id="again">Start again</button><em id="hint">To try things out. Not part of the design</em></div>
+</footer>
+<script src="levels.js"></script>
+<script src="../home.js"></script>
+<script src="../touch.js"></script>
+<script src="moments.js"></script>
+<script src="ask.js"></script>
+</body>
+</html>

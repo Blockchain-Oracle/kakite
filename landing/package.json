@@ -1,0 +1,28 @@
+{
+  "name": "@kakite/landing",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.24.0",
+  "engines": { "node": ">=24.18 <25" },
+  "scripts": {
+    "dev": "node build.ts && node --watch dist/main.mjs",
+    "build": "node build.ts",
+    "types": "tsc --noEmit",
+    "test": "node build.ts && node --test 'test/*.test.ts'",
+    "ship": "./ship.sh"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-email": "6.11.23",
+    "resend": "6.51.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

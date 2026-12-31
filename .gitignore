@@ -20,3 +20,5 @@ CLAUDE.md
 apps/*/public/hands/
 apps/*/public/voices/
 apps/*/public/licences.txt
+# The film on /demo is long. landing/ship.sh sends it along.
+landing/public/film/ada-*.mp4

@@ -1,0 +1,36 @@
+/* Step 9, on top of steps 2 and 8: the pen, your versions at the notch, and three things to try it on */
+.letter q, .own, .reply q { quotes: none } .own a { color: #1264a3; text-decoration: none } [data-light=dark] .own a { color: #6cb8ee } .open .s { cursor: pointer }
+.slack .box { cursor: text; color: var(--fg); min-height: 5.4em; font-size: 1.08em; line-height: 1.5; user-select: text } .slack .own::selection, .slack .own ::selection { background: #b3d7ff } [data-light=dark] .slack .own::selection { background: #3f638b }
+
+/* the pen: lime with a dark edge, so it's seen on any page */
+#ink { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 18; pointer-events: none; overflow: visible } [data-on=web] #ink { z-index: 21 }
+#ink path { fill: none; stroke-linecap: round; stroke-linejoin: round } #ink .edge { stroke: #08090b; stroke-width: 6.5 } #ink .line { stroke: var(--marker); stroke-width: 4 } #ink .thin .edge { stroke-width: 4.5 } #ink .thin .line { stroke-width: 2.6 }
+#ink > g { transition: opacity .28s, translate .55s var(--slow) }
+#ink .goes { opacity: 0 } #ink .tip circle { fill: var(--marker); stroke: #08090b; stroke-width: 2.4 } #ink .tip { transition: opacity .15s }
+#ink .no circle { fill: var(--marker); stroke: #08090b; stroke-width: 1.6 } #ink .no text { font: 700 16px var(--says); fill: #12191a; text-anchor: middle } #ink .no { transform-box: fill-box; transform-origin: center; animation: no .3s var(--spring) } @keyframes no { from { transform: scale(.4); opacity: 0 } }
+
+/* new words get the marker once, letter by letter, as in step 2 */
+.s.fresh { --m: linear-gradient(var(--marker), var(--marker)); --i: linear-gradient(var(--under-marker), var(--under-marker)); background: var(--i) 0 0 / 0% 100% no-repeat text, linear-gradient(currentColor, currentColor) 0 0 / 100% 100% no-repeat text, var(--m) 0 0 / 0% 100% no-repeat border-box; -webkit-text-fill-color: transparent; transition: none } .s.fresh.lit { animation: lit 1.35s forwards }
+.s.ask-me { background: linear-gradient(var(--marker), var(--marker)) 0 100% / 100% 0 no-repeat } .sure { background: linear-gradient(var(--marker), var(--marker)) 0 100% / 100% 3px no-repeat, linear-gradient(#08090b, #08090b) 0 100% / 100% 4.5px no-repeat; padding-bottom: 3px }
+
+/* your versions, by the names you signed */
+.vers { display: flex; align-items: center; justify-content: space-between; gap: 10px } .vers div { display: flex; background: #1d2021; border-radius: 13px; padding: 3px } .vers button { min-height: 36px; padding: 0 13px; border-radius: 10px; font: 560 15.5px var(--says); color: #fff; white-space: nowrap; transition: background .18s, color .18s } .vers div button:hover { background: #2f3435 } .vers [aria-pressed=true], .vers div [aria-pressed=true]:hover { background: #f0f5f2; color: #12191a }
+.vers > button { color: #c5cdcc; padding: 0 4px } .vers > button:hover, .vers > [aria-expanded=true] { color: #fff } .vers > [aria-expanded=true] { text-decoration: underline 1.5px; text-underline-offset: 5px }
+.diff { font: 400 19.5px/1.42 var(--yours), serif; margin: 13px 0 1px; text-wrap: pretty } .diff s { color: #a5afae; text-decoration-thickness: 1.5px } .diff ins { text-decoration: none; background: linear-gradient(var(--marker), var(--marker)) 0 100% / 100% 2.5px no-repeat; padding-bottom: 2px }
+.you[data-kind=after] .pills, .you[data-kind=after] .tells + .pills { margin-top: 0 } .you[data-kind=after] .tells + .pills { margin-top: 11px } .quote { font-family: var(--yours); font-size: 1.1em } .new-one { font: 400 21px/1.25 var(--yours), serif; margin: 8px 0 12px; text-align: center; text-wrap: balance }
+
+/* Gmail's own reply box */
+.reply { margin-top: 20px; border-radius: 14px; box-shadow: 0 0 0 1px #0002, 0 4px 14px #0002; padding: 12px 16px } .reply p { min-height: 2.6em; padding: 8px 0; font: 1.08em/1.5 Arial, sans-serif } .reply .go { display: inline-block; background: #0b57d0; color: #fff; border-radius: 99px; padding: 7px 20px; font-weight: 500 } [data-light=dark] .reply { box-shadow: 0 0 0 1px #fff3 }
+
+/* a form */
+.library { transition: opacity .3s; --bg: #fff; --fg: #1c2430; --dim: #5a6472; display: grid; grid-template-rows: auto 1fr } [data-light=dark] .library { --bg: #1b1e23; --fg: #eee; --dim: #a9b0b9 } .library .top { padding: 9px 20px 9px 84px; border-bottom: 1px solid var(--rule) } .library .find { justify-content: center }
+.sheetlike { padding: 4.6cqh 9% 20px; overflow: auto; scrollbar-width: none } .sheetlike h3 { font: 700 1.9em/1.1 Georgia, serif; margin: 0 0 1em } .sheetlike .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6em 10% } .sheetlike label { display: grid; gap: 5px; color: var(--dim) } .sheetlike input:not([type=checkbox]) { all: unset; box-sizing: border-box; width: 100%; height: 2.7em; border-radius: 9px; padding: 0 13px; color: var(--fg); box-shadow: inset 0 0 0 1px #8889 } .sheetlike input:not([type=checkbox]):focus { box-shadow: inset 0 0 0 2px #0b57d0 } .sheetlike .tick { display: inline-flex; align-items: center; gap: 11px; margin: 1.7em 0 1.5em; color: var(--fg) } .sheetlike .tick input { width: 20px; height: 20px; accent-color: #0b57d0; margin: 0 } .sheetlike .get { display: block; width: max-content; background: #0b57d0; color: #fff; border-radius: 9px; padding: 9px 22px; font-weight: 600 }
+
+/* the web: one paper, three things on it */
+.paper { transition: top .55s var(--slow), max-height .55s var(--slow) } .paper:not([data-doc=gmail]) .letter, .paper:not([data-doc=slack]) .yours, .paper:not([data-doc=form]) .shot { display: none } .paper .yours { font: 400 29px/1.3 var(--yours), serif; letter-spacing: -.012em; user-select: text } .paper .own a { color: inherit; text-decoration: underline 1.5px; text-underline-offset: 4px }
+.shot { --fg: #1c2430; --dim: #5a6472; background: #fff; color: var(--fg); margin: 0 -14px; border-radius: 4px; box-shadow: 0 0 0 1px #0002; font: 14.5px/1.38 system-ui } .shot .sheetlike { padding: 24px 30px } .asks { min-height: 72px } .asks .ans { font: 620 20px/1.25 var(--says); color: var(--ink) } .asks .ans span { background: linear-gradient(var(--marker), var(--marker)) 0 100% / 0% 3px no-repeat; padding-bottom: 3px } .asks .ans .run { background-size: 100% 3px; transition: background-size var(--secs, 2s) linear } .asks [hidden] { display: none }
+#hands button[data-no] { opacity: 1; box-shadow: inset 0 0 0 1px #8b9493; background: none; color: #f0f5f2 } #hands button[data-no]:hover { background: #2a2e2f }
+@media (prefers-reduced-motion: reduce) { #ink > g { transition: none } .s.fresh.lit { animation: none; -webkit-text-fill-color: currentColor; background: none } #ink .no { animation: none } }
+.you.out :is(.hand, .short) { opacity: 0 !important; transition: none } /* the line is on your page now */
+.library:not(.front) { opacity: 0; pointer-events: none } /* one thing at a time: the form only comes when it's its turn */
+.asks { box-shadow: 0 6px 0 var(--paper) }

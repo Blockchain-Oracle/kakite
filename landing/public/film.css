@@ -1,0 +1,60 @@
+/* The film: before it, while it plays and after it. One black box runs through all three, the same box that writes in the film. /demo is this by itself, and the big page opens it out of its laptop */
+@font-face { font-family: Hedvig; src: url(/app/a/hedvig-serif.woff2) } @font-face { font-family: SN; src: url(/app/a/sn.woff2); font-weight: 200 900 }
+.alone { margin: 0; background: #0e1418 }
+.film { --marker: #d5f53b; --land: cubic-bezier(.22, 1.12, .36, 1); --calm: cubic-bezier(.3, .7, .1, 1); --edge: max(24px, 4.4cqw); position: fixed; inset: 0; overflow: hidden; container-type: size; background: linear-gradient(155deg, #33403f, #1b252a 45%, #0e1418); color: #f4f8f6; font: 560 17px/1.35 SN, system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none }
+.film * { box-sizing: border-box; margin: 0 } .film :is(button, input) { font: inherit; color: inherit; border: 0; background: none } .film button { cursor: pointer } .film a { color: inherit; text-decoration: none } .film svg { width: 24px; height: 24px; fill: currentColor; flex: none } .film :focus-visible { outline: 3px solid #fff; outline-offset: 3px }
+.film [hidden] { display: none !important }
+
+/* the two moving pictures: a grey market where only she has her colour, and her mother laughing */
+.film .scene { position: absolute; left: 50%; top: 50%; width: max(100cqw, 177.78cqh); aspect-ratio: 16 / 9; translate: -50% -50%; opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s } .film .scene video { display: block; width: 100%; height: 100%; object-fit: cover }
+.film[data-at=before] .then, .film[data-at=after] .now { opacity: 1; visibility: visible; transition: opacity .9s, visibility 0s }
+.film .now::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b0d0e66, #0b0d0e00 22%, #0b0d0e00 52%, #0b0d0ea6) }
+.film .reel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 } .film[data-at=playing] .reel { opacity: 1 } .film[data-at=playing] { background: #0b0d0e } .film.quiet[data-at=playing] { cursor: none }
+
+/* the box */
+.film .box, .film .ghost { background: #0b0d0e; border-radius: clamp(26px, 2.7cqw, 40px); box-shadow: 0 30px 70px -20px #000a } .film .ghost { position: absolute; visibility: hidden }
+.film .box { position: absolute; z-index: 2; opacity: 0; visibility: hidden } .film :is(h1, h2) { font: 400 1em/1.04 Hedvig, serif; letter-spacing: -.012em }
+.film .ask { right: var(--edge); bottom: max(6.4cqh, 28px); width: min-content; padding: min(2.7cqw, 4.8cqh) min(2.9cqw, 5.1cqh) } .film[data-at=before] .ask { opacity: 1; visibility: visible }
+.film h1 { font-size: min(6.4cqw, 11.4cqh); width: min-content; min-width: 4.1em; margin-bottom: .42em } .film h1 i { font-style: normal; opacity: 0 } .film h1 i.on { opacity: 1 } .film h1 .word { white-space: nowrap }
+.film .caret { position: relative } .film .caret::after { content: ""; position: absolute; left: calc(100% + .06em); top: .12em; width: max(3px, .045em); height: 1em; background: var(--marker); animation: blink 1.06s steps(1) infinite } @keyframes blink { 50% { opacity: 0 } }
+.film .watch { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 0 22px 0 18px; border-radius: 20px; background: var(--marker); color: #0b0d0e; font-size: 20px; font-weight: 680; letter-spacing: -.015em; white-space: nowrap; transition: transform .2s var(--land) } .film .watch svg { width: 27px; height: 27px } .film .watch small { margin-left: auto; padding-left: 14px; font-size: 16px; font-weight: 600; opacity: .72 } .film .watch:active { transform: scale(.98) }
+@media (hover: hover) { .film .watch:hover { background: #e2ff4f } }
+
+/* after: the box asks for an email */
+.film .end { position: absolute; inset: auto 0 max(4.6cqh, 20px); z-index: 2; display: grid; justify-items: center; gap: 14px; opacity: 0; visibility: hidden; translate: 0 calc(-1 * var(--keys, 0px)) } .film[data-at=after] .end { opacity: 1; visibility: visible }
+.film .list { position: relative; width: min(560px, 100cqw - 28px); padding: 26px 28px 22px } .film[data-at=after] .list { opacity: 1; visibility: visible } .film h2 { font-size: clamp(32px, 3.4cqw, 46px) }
+.film .line { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 6px 6px 6px 20px; border-radius: 18px; background: linear-gradient(var(--marker), var(--marker)) 0 100% / 0% 3px no-repeat #ffffff1f; transition: background-size 1s linear; overflow: hidden } .film .saves .line { background-size: 100% 3px }
+.film .line input { flex: 1; min-width: 0; height: 52px; font-size: 20px; outline: 0; caret-color: var(--marker); user-select: text; -webkit-user-select: text } .film .line input::placeholder { color: #a4aeab } .film .line button { height: 50px; padding: 0 22px; border-radius: 14px; background: var(--marker); color: #0b0d0e; font-size: 18px; font-weight: 680 } .film .line:has(input:focus-visible) { box-shadow: 0 0 0 2px #fff }
+.film #said { padding-top: 12px; font-size: 16px; color: #c3ccc9 } .film .wrong #said { color: #fff; font-weight: 640 } .film .wrong .line { animation: no .32s } @keyframes no { 25% { translate: -6px } 60% { translate: 5px } }
+.film .thanked .line { display: none } .film .thanks { height: min(264px, 34cqh); margin: 0 0 20px; border-radius: 22px; overflow: hidden; background: linear-gradient(165deg, #75808c, #4b5562 45%, #2c333d) } .film .thanks video { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom }
+.film .then-what { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center } .film .then-what > * { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 16px; background: #0b0d0e8c; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 17px; font-weight: 620 } .film .then-what svg { width: 19px; height: 19px }
+@media (hover: hover) { .film .then-what > :hover { background: #0b0d0ecc } }
+
+/* the top and the controls. While it plays they go away when you leave them alone */
+.film header { position: absolute; z-index: 3; inset: 0 0 auto; height: 76px; padding: 0 var(--edge); display: flex; align-items: center; justify-content: space-between; transition: opacity .3s; background: linear-gradient(#0b0d0e80, #0b0d0e00) } .film .logo { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 23px; font-weight: 700; letter-spacing: -.03em } .film .logo i { width: 34px; height: 34px; background: url(/app/a/kakite.svg) center / contain no-repeat }
+.film .join { min-height: 46px; padding: 0 18px; border-radius: 15px; background: #0b0d0e8c; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-weight: 640 } .film[data-at=after] .join { visibility: hidden }
+.film .x { width: 46px; height: 46px; padding: 11px; border-radius: 50%; background: #0b0d0e8c } .film .x svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round }
+.film .bar { position: absolute; z-index: 3; inset: auto 0 0; display: flex; align-items: center; gap: 8px; padding: 46px calc(var(--edge) - 12px) max(14px, env(safe-area-inset-bottom)); background: linear-gradient(#0b0d0e00, #0b0d0ecc); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s } .film[data-at=playing] .bar { opacity: 1; visibility: visible; transition: opacity .2s }
+.film.quiet[data-at=playing] :is(header, .bar) { opacity: 0; pointer-events: none }
+.film .bar button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px } .film .bar button:hover { background: #ffffff1f } .film .bar .play svg { width: 30px; height: 30px } .film .sound path + path, .film .full path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
+.film .bar time { min-width: 44px; font-size: 16px; font-variant-numeric: tabular-nums; text-align: center } .film .play .a, .film .paused .play .b, .film .sound .b, .film .mute .sound .a { display: none } .film .paused .play .a, .film .mute .sound .b { display: inline }
+/* the line is grey until Kakite comes in, and lime from there */
+.film .when { flex: 1; min-width: 0; height: 48px; appearance: none; -webkit-appearance: none; cursor: pointer; background: linear-gradient(90deg, #a9bccb var(--turn), var(--marker) var(--turn)) 0 50% / 100% 6px no-repeat; --rest: linear-gradient(90deg, #0000 var(--gone), #0b0d0eb8 var(--gone)); border-radius: 6px } .film .when { background: var(--rest) 0 50% / 100% 6px no-repeat, linear-gradient(90deg, #a9bccb var(--turn), var(--marker) var(--turn)) 0 50% / 100% 6px no-repeat }
+.film .when::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px #0008 } .film .when::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff }
+
+/* a phone, held upright: she stands above the box */
+@container (max-aspect-ratio: 11 / 10) {
+  .film .then { top: 46%; left: 45%; width: 194cqh } .film .ask { left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); width: auto; padding: 22px 20px 20px 24px }
+}
+@media (max-aspect-ratio: 11/10) {
+  .film { --edge: 18px } .film h1 { width: auto; font-size: min(14.4cqw, 9.4cqh); margin-bottom: .36em } .film .ask .watch { margin-left: -4px; width: calc(100% + 4px) }
+  .film header { height: 68px } .film .end { gap: 10px; bottom: max(12px, env(safe-area-inset-bottom)) } .film .list { padding: 22px 20px 18px } .film .line input { font-size: 18px } .film .when { height: 44px }
+  .film .bar { gap: 2px; padding-inline: 8px }
+}
+@media (max-width: 360px) { .film .line button { padding: 0 16px } .film .watch small { padding-left: 6px } }
+/* a phone on its side */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) { .film h1 { font-size: min(6.4cqw, 15cqh) } .film .watch { min-height: 52px } .film .list { padding: 16px 20px 14px } .film h2 { font-size: 28px } .film .line { margin-top: 10px } .film #said { padding-top: 8px } .film header { height: 60px } }
+@media (prefers-reduced-motion: reduce) { .film *, .film *::after { transition-duration: .01s !important; animation: none !important } }
+
+/* over the big page: it comes out of the laptop */
+#film { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; background: none; overflow: hidden } #film::backdrop { background: #0b0d0e; opacity: 0; transition: opacity .5s } #film.open::backdrop { opacity: .8 }
