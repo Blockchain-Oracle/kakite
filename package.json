@@ -17,7 +17,7 @@
     "write": "node scripts/look/write.mjs",
     "db": "scripts/db.sh",
     "db:change": "pnpm --filter @kakite/server exec drizzle-kit generate",
-    "lint": "node scripts/old-look.mjs && oxfmt --check && oxlint --deny-warnings",
+    "lint": "node scripts/old-look.mjs && node scripts/long-files.mjs && oxfmt --check && oxlint --deny-warnings",
     "format": "oxfmt",
     "types": "pnpm -r --parallel run types",
     "test": "scripts/with-db.sh pnpm -r run test",

@@ -510,8 +510,8 @@ export function useFront({
     const { asks } = front.current ?? {},
       answer = asks?.answers.find(({ hears }) => hears(words))
     if (asks && answer) {
-      const { is, press, does, hears } = answer
-      if (signed)
+      const { is, press, does, hears, isLight } = answer
+      if (signed && !isLight)
         void makeSure(
           words,
           signed,

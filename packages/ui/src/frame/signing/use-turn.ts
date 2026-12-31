@@ -7,7 +7,7 @@ import { personNow, waysNow, whileHere } from '../../data/me.ts'
 import { cameraNow, lineServer, lookAtLeft } from '../../data/signing.ts'
 import { notYet, useNote } from '../note.tsx'
 import { SignsContext } from '../signer.tsx'
-import { finishAway, signedOf, type Desk, type Destination } from './signed.ts'
+import { finishAway, signedOf, wordsOf, type Desk, type Destination } from './signed.ts'
 
 /** The turn belongs to this part of the screen. When it goes, the camera goes off, and what was signed is kept. */
 export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefined) {
@@ -37,7 +37,8 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
       let accepted: string | undefined
       try {
         if (allowed && !(await allowed)) return
-        const words = await said.words
+        // Unread it isn't lost: it goes to Home as a film, and is read there later.
+        const words = await wordsOf(client, said).catch(() => undefined)
         if (!stillHere() || desk?.discard?.()) return
         if (words === '') {
           if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })

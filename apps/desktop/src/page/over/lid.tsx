@@ -29,6 +29,7 @@ export function Lid({
   top,
   setTop,
   isAway,
+  isBeside,
   camera,
   stay,
   close,
@@ -40,6 +41,7 @@ export function Lid({
   top: Top
   setTop: (top: Top) => void
   isAway: boolean
+  /** Their picture and a question at the same time. */ isBeside: boolean
   children: ReactNode
 }) {
   const inside = useRef<HTMLDivElement>(null),
@@ -151,7 +153,7 @@ export function Lid({
         </span>
       )}
       <div className="lid-clip">
-        <div className="lid-in" ref={inside}>
+        <div className="lid-in" data-beside={isBeside ? '' : undefined} ref={inside}>
           {children}
         </div>
       </div>

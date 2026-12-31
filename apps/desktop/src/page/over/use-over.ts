@@ -43,6 +43,7 @@ import type { Cursor, Goes, LooksHow, Selected, Tells, Top, Where } from '../../
 import { mac } from '../bridge.ts'
 import { ToFill } from './to-fill.tsx'
 import type { Act, Answer, Line, Now, Says } from './now.ts'
+import { roomFor } from './room.ts'
 
 /** Asked so often, and then only You, "What I see", still knows about it. */
 const ASKED_TIMES = [1, 2, 3],
@@ -144,7 +145,8 @@ export function useOver() {
   const current = useRef<Session>(undefined),
     [camera, setSession] = useState<Session>()
   const [fold, setFold] = useState(0),
-    [signing, setSigning] = useState(false)
+    [signing, setSigning] = useState(false),
+    /** Their hands are up, or what they signed is still being read. */ [isSigning, setIsSigning] = useState(false)
   const [readingSelection, reading] = useState(false)
   const copied = useRef('')
   const foldCamera = () => setFold((n) => n + 1)
@@ -156,6 +158,7 @@ export function useOver() {
     setSession(undefined)
     reading(false)
     setSigning(false)
+    setIsSigning(false)
   }
   /** Where they are, by name. It says something about who the words are for. */
   const app = useRef(''),
@@ -1318,7 +1321,7 @@ export function useOver() {
   }
   const pin = () => {
     const session = current.current
-    const { job, sends, seen: saw } = front.current ?? {}
+    const { job, sends, seen: saw, asks } = front.current ?? {}
     const isHere = whileHere()
     handsIn.current = round.current
     stayOpen()
@@ -1355,6 +1358,11 @@ export function useOver() {
         saw !== front.current?.seen
       )
         return false
+      // A yes to something that isn't there any more is no message for the app they're in.
+      if (asks && !asks.isStill() && asks.answers.some(({ hears }) => hears(words))) {
+        line('That was over already.')
+        return true
+      }
       if (/^that[’']?s all[.!]?$/i.test(words.trim())) {
         closeCamera()
         return true
@@ -1370,6 +1378,7 @@ export function useOver() {
     pin,
     hands: () => front.current?.hands?.(),
     signing: setSigning,
+    busy: setIsSigning,
     fold,
     small: camera.selected,
     expand: camera.selected && !readingSelection,
@@ -1542,7 +1551,14 @@ export function useOver() {
     isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
   const controls =
     now.is === 'signing' && !now.under && !signing && !signs.shown && !about && !onGlass ? inserted.controls : undefined
+  const room = roomFor({
+    now,
+    isSigning,
+    isTaken: Boolean(controls || about || onGlass || camera?.peek || signs.shown),
+  })
   return {
+    room,
+    isSigning,
     controls,
     point: inserted.point,
     place: noPlace && {

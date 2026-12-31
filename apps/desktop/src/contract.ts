@@ -165,6 +165,9 @@ export type Asked = {
   suggestions: (on: boolean) => void
   offerVisible: (id: number, visible: boolean) => void
   acceptOffer: (id: number) => boolean
+  /** Something was asked at the notch. As long as it stands there, Escape makes it go. */ question: (
+    is: boolean,
+  ) => void
   audience: () => Tells['audience']
   /** `old` is what they take the place of. If that isn't what's there, nothing is touched. */
   put: (words: string, goes: Goes, old?: string, target?: string, insertion?: Insert) => Landed

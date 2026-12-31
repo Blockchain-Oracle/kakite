@@ -128,7 +128,8 @@ let now: 'away' | 'there' | 'signing' = 'away',
   isBeside = false,
   isStanding = false,
   isCalling = false,
-  holdsForSigner = false
+  holdsForSigner = false,
+  hasQuestion = false
 const isSeen = () => now !== 'away' || isBeside || isStanding || isCalling
 /** Every press is another question, maybe in another app. What was asked before it may not look there. */
 let asks = 0,
@@ -154,7 +155,8 @@ function untilUndoCloses(id: string) {
 
 /** The app in front is looked at first: once Kakite is there, it's too late. */
 async function start(what: 'start' | 'again', fromLine?: boolean) {
-  if (what === 'start' && offers.visible()) {
+  // With the camera open there's nothing to accept: they just sign.
+  if (what === 'start' && now !== 'signing' && offers.visible()) {
     if (fromLine !== true) await offers.accept()
     return
   }
@@ -223,7 +225,11 @@ const offers = appOffers({
   free: () =>
     !locked() &&
     !audience().quiet &&
-    !isSeen() &&
+    // An open camera isn't in its way. If their hands are down is known in the page.
+    now !== 'there' &&
+    !isBeside &&
+    !isStanding &&
+    !isCalling &&
     !isDrawn() &&
     !(kakiteWindow() && (kakiteWindow()?.isFocused() || windowCamera || isWindowBusy)),
   tell: (offer) => tellOver('appOffer', offer),
@@ -350,7 +356,7 @@ async function clicked() {
 const mayRead = () => (kept().types ? never() : null)
 /** A drawing can stay when Kakite has gone up again, and somebody can still be signing. As long as they're there, Escape takes them away, and what's under a drawing is remembered. */
 function settle() {
-  holdEscape(needsEscape || isDrawn() || holdsForSigner)
+  holdEscape(needsEscape || hasQuestion || isDrawn() || holdsForSigner)
   if (now === 'away' && !isDrawn()) void forgetSelected()
 }
 const gone = () => {
@@ -439,6 +445,10 @@ const answers: {
     }),
   suggestions: (on) => offers.enable(on),
   offerVisible: (id, visible) => offers.show(id, visible),
+  question(is) {
+    hasQuestion = is
+    settle()
+  },
   acceptOffer: (id) => offers.accept(id),
   async forget() {
     secure()
@@ -464,7 +474,7 @@ const answers: {
       cancelChoice()
       placed?.finishDraft('in')
     }
-    if (is !== 'away') offers.clear()
+    if (changed && is !== 'away') offers.clear()
     needsEscape = escape
     if (changed) {
       if (is === 'signing') isHere()

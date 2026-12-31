@@ -66,7 +66,14 @@ export type InFront = {
   /** A question of this page, and the words that answer it. Signed, they're read twice before anything happens: without its "don't" a no is a yes. */
   asks?: {
     isStill: () => boolean
-    answers: readonly { is: string; press: string; hears: (words: string) => boolean; does: () => void }[]
+    answers: readonly {
+      is: string
+      press: string
+      hears: (words: string) => boolean
+      does: () => void
+      /** Read wrong, nothing is lost: it's seen at once, and can be taken back. So nobody waits for a second reading. */
+      isLight?: boolean
+    }[]
   }
   /** What only this page understands, such as "the second one". What it gives back is said, and `undefined` means it isn't for this one. */
   heard?: (words: string) => string | undefined

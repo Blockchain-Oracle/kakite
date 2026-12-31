@@ -2,8 +2,10 @@
 import { Own } from '@kakite/ui/frame/signer'
 import { typeHere } from '@kakite/ui/focus'
 import { Check, LockKeyhole, X } from 'lucide-react'
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useState } from 'react'
 import type { Line } from './now.ts'
+import { usePasses } from './passes.ts'
+import { useSignedAnswers } from './question.tsx'
 
 /** Long enough to read, and to reach for a button. */
 const READ_IT_MS = 2_600,
@@ -11,18 +13,6 @@ const READ_IT_MS = 2_600,
 export const PRESS_IT_MS = 9_000
 /** Then they've walked away. */
 export const WAITS_MS = 60_000
-
-/** Something passes by itself, but never from under your mouse. */
-export function usePasses(ms: number | undefined, then: () => void) {
-  const [held, setHeld] = useState(false),
-    pass = useEffectEvent(then)
-  useEffect(() => {
-    if (held || ms === undefined) return
-    const timer = setTimeout(pass, ms)
-    return () => clearTimeout(timer)
-  }, [held, ms])
-  return { onPointerEnter: () => setHeld(true), onPointerLeave: () => setHeld(false) }
-}
 
 /** More letters than this, buttons too, and the buttons go under the words. */
 const IN_A_ROW = 52
@@ -38,13 +28,17 @@ export function OneLine({
   duration,
   isStill,
 }: Line & { isStill?: boolean }) {
-  const hold = usePasses(
+  const { hold } = usePasses(
       duration ??
         (stays === 'waits' ? WAITS_MS : Math.max(stays ? PRESS_IT_MS : READ_IT_MS, says.length * A_LETTER_MS)),
       isStill ? () => {} : next,
     ),
     Mark = mark && MARKS[mark],
     isTall = Boolean(small) || [says, ...acts.map((act) => act.says)].join('').length > IN_A_ROW
+  useSignedAnswers(
+    acts.flatMap(({ says: name, does }) => (typeof name === 'string' ? [{ says: name, does }] : [])),
+    says.endsWith('?'),
+  )
   return (
     <p className={isTall ? 'strip tall' : 'strip'} role="status" {...hold}>
       {Mark && <Mark className={mark} size={20} aria-hidden />}

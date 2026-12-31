@@ -257,7 +257,8 @@ export function usePlays({
   const offers = useEffectEvent((app: PlayingApp) => {
     if (
       present([{ kind: 'speech' }], {
-        busy: !isFree || isInCall || Boolean(latest.current || wants.current),
+        // If their hands are up or something else hangs there, it waits for its turn.
+        busy: isInCall || Boolean(latest.current || wants.current),
         quiet: audienceNow().quiet,
       })
     )

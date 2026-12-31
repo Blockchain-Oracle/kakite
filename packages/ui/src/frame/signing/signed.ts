@@ -32,6 +32,14 @@ export type Desk = {
   small?: boolean
   expand?: boolean
 }
+/** All of it in words. There are only a few live places, so what the live line didn't bring is read from the film. */
+export async function wordsOf(client: QueryClient, said: Said) {
+  const live = await said.words
+  if (live !== undefined) return live
+  const parts = await said.rest(),
+    read = parts.map((part) => (typeof part === 'string' ? part : readFilm(client, part, { careful: false })))
+  return (await Promise.all(read)).join(' ').trim()
+}
 /** They went somewhere else before their words came. The words then wait on Home, and are never put into something else. */
 export async function finishAway(client: QueryClient, turn: Turn, stillHere: () => boolean) {
   turn.done()

@@ -4,6 +4,7 @@ import { examples } from '@kakite/core/app-offers'
 import {
   decide,
   emptyHistory,
+  enabled,
   newDay,
   record,
   type Conditions,
@@ -11,6 +12,7 @@ import {
   type Offer,
   type Outcome,
 } from '@kakite/core/offers'
+import { useSyncExternalStore } from 'react'
 import { readLocal, suggestionsAllowed, writeLocal } from './local.ts'
 
 const key = 'kakite-offers',
@@ -49,9 +51,32 @@ export function noteOffer(item: Offer, outcome: Outcome) {
     } catch {
       /* the new key takes precedence */
     }
+  changed.forEach((tell) => tell())
 }
+const changed = new Set<() => void>()
+const listen = (tell: () => void) => {
+  const other = (event: StorageEvent) => {
+    if (event.key === null || event.key === key) tell()
+  }
+  changed.add(tell)
+  addEventListener('storage', other)
+  return () => {
+    changed.delete(tell)
+    removeEventListener('storage', other)
+  }
+}
+/** Whether they still want this kind, here or in another window. */
+export const useMayOffer = (kind: Parameters<typeof enabled>[1]) =>
+  useSyncExternalStore(
+    listen,
+    () => enabled(historyHere(), kind),
+    () => false,
+  )
+/** Which one may come up now. Nothing is counted yet: that's for when somebody can have read it. */
+export const choose = <T extends Offer>(events: readonly T[], state: Omit<Conditions, 'suggestions'> = {}) =>
+  decide(events, { ...state, suggestions: suggestionsAllowed() }, historyHere())
 export function present<T extends Offer>(events: readonly T[], state: Omit<Conditions, 'suggestions'> = {}) {
-  const item = decide(events, { ...state, suggestions: suggestionsAllowed() }, historyHere())
+  const item = choose(events, state)
   if (item) noteOffer(item, 'shown')
   return item
 }

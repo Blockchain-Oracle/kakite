@@ -86,9 +86,7 @@ export const useTalkNow = (talk: Talk | undefined): TalkNow | undefined =>
 export function useCall({
   setTop,
   isSigned,
-  busy,
 }: {
-  busy: boolean
   setTop: (top: Top) => void
   /** Kakite signs something of its own to them. The call's signer waits meanwhile. */ isSigned: boolean
 }) {
@@ -224,7 +222,8 @@ export function useCall({
   }
 
   const starts = (call: Call, ways: CallWays) => {
-    const offer = ways.signs !== false && present([{ kind: 'call' }], { busy: busy || isSigned })
+    // If their hands are up or something else hangs there, it waits for its turn.
+    const offer = ways.signs !== false && present([{ kind: 'call' }])
     put({ call, ways, speaks: false, ...(offer && { asks: 'signs' }) })
   }
   /** Back after a moment without a microphone: `same` when that has to be asked. While nobody speaks for them there's nothing to get wrong. */
