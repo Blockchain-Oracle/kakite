@@ -1,0 +1,1 @@
+CREATE INDEX "cards_group" ON "cards" USING btree ("group") WHERE "cards"."group" is not null;

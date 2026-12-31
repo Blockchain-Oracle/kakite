@@ -205,11 +205,6 @@ export const openCalls = (heard: Item[]) => {
   const done = new Set(heard.filter(isAnswer).map(({ call_id: id }) => id))
   return heard.filter(isCall).filter(({ call_id: id }) => !done.has(id))
 }
-/** It ends with something they have to answer, or with the answer itself. */
-export const ENDS = {
-  asks: ['ask_the_person', 'connect_app', 'carry_on_after_yes', 'come_back_later'],
-  answers: ['answer_with_a_few', 'where_from'],
-} as const
 /** Every one of them gets this for an answer. One that's left open is done with the next word they say. */
 export const notDone = (calls: Call[], why: string): Item[] =>
   calls.map((call) =>

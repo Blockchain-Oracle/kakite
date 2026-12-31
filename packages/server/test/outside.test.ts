@@ -401,7 +401,7 @@ const there = (address: string, does: string) =>
     [
       '--input-type=module',
       '-e',
-      `const all = Object.assign({}, ...(await Promise.all(['things', 'outside', 'doing'].map((name) => import('${new URL('../src/', import.meta.url)}' + name + '.ts'))))), { closeDb } = await import('${new URL('../src/db/index.ts', import.meta.url)}'); await all.${does}; await closeDb()`,
+      `const all = Object.assign({}, ...(await Promise.all(['things', 'outside', 'agent/clean-up'].map((name) => import('${new URL('../src/', import.meta.url)}' + name + '.ts'))))), { closeDb } = await import('${new URL('../src/db/index.ts', import.meta.url)}'); await all.${does}; await closeDb()`,
     ],
     { env: { ...process.env, DATABASE_URL: address } },
   )

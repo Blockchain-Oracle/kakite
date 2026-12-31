@@ -9,7 +9,8 @@ import { env } from '@kakite/server/env'
 import { guestOf, isOurRoom, readPass } from '@kakite/server/live-pass'
 import { askAfterLost, keepDrafts, landAll, sendDue } from '@kakite/server/cards'
 import { forgetHalfway, giveKeysBack, lookForBroken } from '@kakite/server/connected'
-import { askAfterStopped, landJobs, workDue } from '@kakite/server/doing'
+import { askAfterStopped } from '@kakite/server/agent/clean-up'
+import { landJobs, workDue } from '@kakite/server/agent/queue'
 import { behindTalk, findTalk, guessedWrong } from '@kakite/server/talk-link'
 import { NEWS_CHANNEL, TALK_CHANNEL } from '@kakite/server/turn'
 import { forgetOldFilmsThere, hangUpLost, settleReadings } from '@kakite/server/signing'
@@ -45,6 +46,8 @@ const SETTLE_READINGS_EVERY_MS = 60_000
 /** After "Sending in 1", nobody should wait for the next look. */
 const SEND_EVERY_MS = 500,
   WORK_EVERY_MS = 500
+/** One change is often told more than once in the same moment. */
+const SOON_MS = 15
 const ASK_AFTER_LOST_EVERY_MS = 30_000,
   KEEP_DRAFTS_EVERY_MS = 2_000
 const GIVE_KEYS_BACK_EVERY_MS = 5_000,
@@ -112,6 +115,15 @@ function welcome(line: WebSocket) {
   })
 }
 
+let soon: NodeJS.Timeout | undefined
+/** Whatever changed may have been a new job, or the yes one waited for. All that comes in the same moment is one look. */
+const workSoon = () => {
+  soon ??= setTimeout(() => {
+    soon = undefined
+    void work()
+  }, SOON_MS)
+}
+
 async function listen() {
   const database = new Client({ connectionString: env.database })
   const again = () => {
@@ -125,7 +137,10 @@ async function listen() {
   database.on('notification', ({ channel, payload }) => {
     if (!payload) return
     if (channel === TALK_CHANNEL) void lookBehind(payload).catch(() => {})
-    else tell(payload)
+    else {
+      tell(payload)
+      workSoon()
+    }
   })
   try {
     await database.connect()
@@ -205,15 +220,17 @@ async function couldnt(what: string, error: unknown) {
     await itBroke((fault && whoseIs(fault)) || 'kakite', `couldn't ${what}: ${code}`).catch(() => {}) // The database itself is away. It says so by not being well.
 }
 /** One after the other: when one takes long, the next waits. */
-function every(ms: number, what: string, work: () => Promise<unknown>) {
+const oneAtATime = (what: string, work: () => Promise<unknown>) => {
   let busy = false
-  return setInterval(async () => {
+  return async () => {
     if (busy) return
     busy = true
     await work().catch((error) => couldnt(what, error))
     busy = false
-  }, ms)
+  }
 }
+const every = (ms: number, what: string, work: () => Promise<unknown>) => setInterval(oneAtATime(what, work), ms)
+const work = oneAtATime('work on a job', () => workDue())
 const clocks = [
   every(STILL_THERE_MS, 'look who’s still there', look),
   every(TIDY_EVERY_MS, 'tidy up', tidyUp),
@@ -225,7 +242,7 @@ const clocks = [
   every(FORGET_FILMS_EVERY_MS, 'forget old films', forgetOldFilmsThere),
   every(SETTLE_READINGS_EVERY_MS, 'count what was read', settleReadings),
   every(SEND_EVERY_MS, 'send what’s due', () => sendDue()),
-  every(WORK_EVERY_MS, 'work on a job', () => workDue()),
+  setInterval(work, WORK_EVERY_MS),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was lost', () => askAfterLost()),
   every(KEEP_DRAFTS_EVERY_MS, 'keep a draft', () => keepDrafts()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was stopped halfway', askAfterStopped),

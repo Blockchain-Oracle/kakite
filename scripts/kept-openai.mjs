@@ -35,7 +35,7 @@ const same = (words) =>
 /** The question as it is, and the question without our own rules in it. */
 function marksOf(method, path, body) {
   if (!body) return { exact: mark([method, path]) }
-  const { safety_identifier: _, prompt_cache_key: __, ...question } = body,
+  const { safety_identifier: _, prompt_cache_key: __, prompt_cache_options: ___, ...question } = body,
     format = question.text?.format?.name
   const theirs = Array.isArray(question.input)
     ? question.input.filter(({ role }) => role !== 'developer')

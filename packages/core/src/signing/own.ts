@@ -16,6 +16,7 @@ export const PLACES_SAY: Record<Place, string> = {
 
 /** What the Mac's black shape says when something didn't go, or it needs an answer. "Good" and "Gone" are one word, and gone in a moment. scripts/own-films.mjs says when one of these isn't in its code any more, or a new one isn't here. */
 export const MAC_SAYS = [
+  'I couldn’t do that. Try asking another way.',
   'That didn’t work',
   'No internet',
   'That’s all for today',
@@ -47,7 +48,6 @@ export const KEPT_SAYS = 'That’s all the signing for now. I kept it, and I’l
 export const SHAPE_SAYS = [
   'I didn’t see signing.',
   'It’s back, and your words are kept. Shall I go on with this?',
-  'I couldn’t do that. Try asking another way.',
   'No internet. I’ll read it when it’s back.',
   'It changed meanwhile. Look at it once more.',
   'Show me the message, and I’ll think of a few.',

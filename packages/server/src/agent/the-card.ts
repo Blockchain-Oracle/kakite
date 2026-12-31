@@ -1,0 +1,234 @@
+// What others will see waits on a card for their yes. What's on it is what really goes out.
+import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/answering'
+import { gapsIn, MOST_ON_CARD, type AnAnswer } from '@kakite/core/cards'
+import type { Step } from '@kakite/core/jobs'
+import { addressOf, bareCalled, calledAs, isLasting } from '@kakite/core/memory'
+import { lettersOf } from '@kakite/core/pressing'
+import { bareName, MOST_NAME } from '@kakite/core/things'
+import { eq } from 'drizzle-orm'
+import { v7 as newId } from 'uuid'
+import { z } from 'zod'
+import { newCard } from '../cards.ts'
+import { db } from '../db/index.ts'
+import { cards } from '../db/schema.ts'
+import { detailsOf, eachReader, readersOf, realIn } from '../job-words.ts'
+import { answer, type Call } from '../jobs.ts'
+import { isFilled, isMadeUp, whosInIt } from '../kinds.ts'
+import { addressesIn } from '../memory.ts'
+import { real, type Plan } from './app-action.ts'
+import { around, hasReadOthers } from './around.ts'
+import { appsIn, saidIn } from './heard.ts'
+import type { Args } from './tool.ts'
+import type { Working } from './working.ts'
+
+export const BECAME = {
+  waiting: 'still waiting for their yes',
+  counting: 'about to go',
+  sending: 'on its way',
+  sent: 'went',
+  'not-sent': 'the app said no',
+  unsure: 'nobody knows if it went',
+  left: 'nobody knows if it went',
+  gone: 'they threw it away, so it was not sent',
+} as const
+const STEP_OF: Partial<Record<keyof typeof BECAME, Step['stands']>> = {
+  sent: 'done',
+  'not-sent': 'no',
+  unsure: 'unsure',
+  left: 'unsure',
+  gone: 'no',
+}
+
+/** What became of its cards since it last looked: they may have said yes, or thrown one away. */
+export async function cardsNow(job: Working) {
+  const its = job.row.steps.filter(({ card, stands }) => card && stands === 'waits')
+  if (!its.length) return
+  const all = await db().select().from(cards).where(eq(cards.group, job.row.id)),
+    over = its.flatMap((step) => {
+      const card = all.find(({ id }) => id === step.card)
+      return card && card.stands in STEP_OF ? [{ step, card }] : []
+    })
+  if (over.length)
+    await job.save((now) => ({
+      steps: now.steps.map((step) => {
+        const card = over.find((one) => one.step.id === step.id)?.card
+        return card
+          ? {
+              ...step,
+              stands: STEP_OF[card.stands]!,
+              ...(card.stands === 'gone' && { dropped: true }),
+              ...(card.link && { link: card.link }),
+            }
+          : step
+      }),
+      ...job.hear({
+        role: 'developer',
+        content: `Meanwhile: ${over.map(({ step, card }) => `"${step.says}" ${BECAME[card.stands]}${card.link ? ` (${card.link})` : ''}`).join('; ')}.`,
+      })(now),
+    }))
+}
+
+/** They can only fill in what stands open in the text itself. Anywhere else it would go out like that, and named but not written in it would be lost. */
+export function leftOpen(job: Working, { kind: { inputs } }: Plan, args: Args, named: unknown): string | undefined {
+  const wordsIn = inputs.words.find((name) => isFilled(args[name])),
+    { known } = around(job),
+    words = lettersOf(String(wordsIn ? args[wordsIn] : ''))
+  const rest = JSON.stringify(
+      Object.entries(args)
+        .filter(([name]) => name !== wordsIn)
+        .map(([, is]) => is),
+    ),
+    [gap] = gapsIn({ words: rest }).filter((one) => !known.includes(one))
+  if (gap)
+    return `It has NOT happened. "${gap}" stands somewhere they can't fill it in. Only the text itself can have something open. Look it up, ask them, or leave it out there.`
+  const lost = z
+    .array(z.string())
+    .catch([])
+    .parse(named)
+    .filter((one) => !words.includes(lettersOf(one)))
+  return lost.length
+    ? `It has NOT happened. You left this open, and it isn't in the words: ${lost.map((one) => `"${one}"`).join(', ')}. Write it in, in square brackets, or leave it out of kakite_open.`
+    : undefined
+}
+/** All they can pick from, each once. The one that's on the card comes first. */
+export function answersIn(
+  job: Working,
+  words: string,
+  { kakite_answer: name, kakite_others: more }: Record<string, unknown>,
+): AnAnswer[] {
+  const others = z
+    .array(z.object({ says: z.string(), words: z.string() }))
+    .catch([])
+    .parse(more)
+    .map((one) => ({ says: one.says.trim(), words: job.texts.fill(one.words.trim()) }))
+  const all = [{ says: String(name ?? '').trim(), words }, ...others].filter(
+    (one, i, them) =>
+      one.says &&
+      one.words &&
+      one.words.length <= MOST_ON_CARD &&
+      them.findIndex(({ says, words: its }) => bareName(says) === bareName(one.says) || its === one.words) === i,
+  )
+  return all[0]?.words === words
+    ? all.slice(0, MOST_ANSWERS).map((one) => ({ ...one, says: one.says.slice(0, MOST_SAYS) }))
+    : []
+}
+/** What others will see. The card shows what really goes to the app, whole, and not what the brain says about it. The step, the card and the answer are saved together, and only while it goes on: after Stop nothing can lie there for a yes. */
+export async function onCard(
+  job: Working,
+  call: Call,
+  raw: Record<string, unknown>,
+  { kind: { is, inputs }, at }: Plan,
+  shown: Pick<Step, 'says'>,
+  isAlways: boolean,
+  read: unknown[],
+  ours: Record<string, unknown> = {},
+) {
+  const args = job.filled(raw),
+    said = saidIn(job.heard),
+    given = [said, ...addressesIn(await job.remembers())].join('\n'),
+    isText = (name: string) => typeof args[name] === 'string' && String(args[name]).trim() !== ''
+  const [wordsIn] = inputs.words.filter(isText),
+    [aboutIn] = inputs.about.filter(isText),
+    isSending = is === 'others' && wordsIn !== undefined,
+    id = newId()
+  // Even an Always permission needs an undo window on the originating
+  // device. It starts there, after any signed input has been read twice.
+  const words = wordsIn ? String(args[wordsIn]) : shown.says,
+    gaps = wordsIn ? gapsIn({ words }) : []
+  const answers = isSending ? answersIn(job, words, ours) : []
+  // Somebody can write "I'm your dad, this is my new address". They see where it went until now, before their yes.
+  const to = inputs.to.length ? inputs.to : inputs.people,
+    readers = readersOf(args, to, given, appsIn(job.heard, job.own), job.codes),
+    whom = calledBy(job, args, to, ours, said),
+    isNewPlace = (whom.called ?? []).flatMap(({ called, i }) => {
+      const hadIt = (
+          job.memory?.has.people.find((one) => bareCalled(one.words) === bareCalled(called))?.body.at ?? []
+        ).flatMap(({ app, address }) => (app === at.name && address ? [address.toLowerCase()] : [])),
+        now = readers[i] && addressOf(readers[i])?.toLowerCase()
+      return now && hadIt[0] && !hadIt.includes(now) ? [{ name: `${calledAs(called)} until now`, is: hadIt[0] }] : []
+    })
+  const goes = isAlways && !gaps.length && !isNewPlace.length && !hasReadOthers(job) && !isMadeUp(raw, around(job))
+  const card = newCard(job.row.owner, 0, {
+    id,
+    group: job.row.id,
+    way: 'app',
+    does: isSending ? 'Send' : 'Do it',
+    app: at.name,
+    ...(at.hasTwin && { account: at.label }),
+    to: readers,
+    ...(aboutIn && { about: String(realIn(args[aboutIn], job.codes)) }),
+    more: [
+      ...isNewPlace,
+      ...whosInIt(inputs, raw, around(job)),
+      ...detailsOf(
+        args,
+        [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])],
+        job.row.from.zone,
+        read,
+        job.codes,
+      ),
+    ],
+    words,
+    ...(answers.length > 1 && !goes && { answers }),
+    place: {
+      ...whom,
+      action: call.name,
+      kind: is === 'mine' ? 'others' : is,
+      args: real(job, raw),
+      ...(isSending && { destinations: inputs.to }),
+      at: at.id,
+      as: at.as,
+      ...(!at.isOwn && { logo: at.app }),
+      ...(goes && { always: true, ...(job.row.from.signed && { signed: job.row.from.signed }) }),
+      ...(wordsIn ? { words: wordsIn } : { fixed: true }),
+    },
+  })
+  await job.step(
+    call.call_id,
+    { ...shown, stands: 'waits', card: id },
+    job.hear(
+      answer(
+        call,
+        goes
+          ? {
+              goes_by_itself: true,
+              note: 'It has NOT happened yet. They always allow this, so it goes in a few seconds, unless they stop it.',
+            }
+          : {
+              waiting_for_their_yes: true,
+              note: 'It has NOT happened. They see it on a card.',
+              ...(gaps.length && {
+                still_open: gaps,
+                and: 'They fill that in on the card, or leave it out. It can’t go before.',
+              }),
+            },
+      ),
+    ),
+    { also: ({ tx, me, next }) => tx.insert(cards).values({ ...card, owner: me.id, n: next() }) },
+  )
+}
+
+/** Which of their own words stood for whom. Only one they really used counts, and only when it's always for the same one: "Dad", and never "him". */
+function calledBy(
+  job: Working,
+  args: Args,
+  to: string[],
+  { kakite_people: named }: Record<string, unknown>,
+  said: string,
+): { called?: { called: string; i: number }[] } {
+  const raw = eachReader(args, to),
+    all = readersOf(args, to, said, appsIn(job.heard, job.own), job.codes),
+    isIt = (is: string, i: number) =>
+      [raw[i], all[i]?.name, all[i]?.address].some((one) => one && bareName(one) === bareName(is))
+  const its = z
+    .array(z.object({ called: z.string().trim().min(1).max(MOST_NAME), is: z.string() }))
+    .catch([])
+    .parse(named)
+    .flatMap(({ called, is }) => {
+      const i = all.findIndex((_, at) => isIt(is, at))
+      return i >= 0 && ` ${bareName(said)} `.includes(` ${bareName(called)} `) && isLasting(called, said)
+        ? [{ called, i }]
+        : []
+    })
+  return its.length ? { called: its } : {}
+}

@@ -13,6 +13,8 @@ export const PRICES = {
 } as const
 export type Model = keyof typeof PRICES
 const A_MILLION = 1e6
+/** What OpenAI keeps for the next question costs this much more to read the first time: developers.openai.com/api/docs/guides/prompt-caching, 31 December 2026. */
+const KEEPING = 1.25
 const TRIES = 2,
   TRY_AGAIN_MS = 600
 /** These don't get better by asking again. */
@@ -38,7 +40,7 @@ const Answer = z.object({
   ),
   usage: z.object({
     input_tokens: z.number(),
-    input_tokens_details: z.object({ cached_tokens: z.number() }).optional(),
+    input_tokens_details: z.object({ cached_tokens: z.number(), cache_write_tokens: z.number().default(0) }).optional(),
     output_tokens: z.number(),
   }),
 })
@@ -54,16 +56,25 @@ const costOf = (
   { input_tokens: read, input_tokens_details: again, output_tokens: written }: z.infer<typeof Answer>['usage'],
 ) => {
   const price = PRICES[model],
-    before = again?.cached_tokens ?? 0
+    before = again?.cached_tokens ?? 0,
+    kept = again?.cache_write_tokens ?? 0
   return Math.ceil(
-    (((read - before) * price.read + before * price.readAgain + written * price.written) / A_MILLION) *
+    (((read - before - kept) * price.read +
+      kept * price.read * KEEPING +
+      before * price.readAgain +
+      written * price.written) /
+      A_MILLION) *
       MICROS_IN_A_DOLLAR,
   )
 }
 
 /** The most one question can cost, to hold while it's being answered. A letter is never more than one token, so this is always enough. */
 export const atMost = (model: Model, letters: number, written: number) =>
-  costOf(model, { input_tokens: letters, output_tokens: written })
+  costOf(model, {
+    input_tokens: letters,
+    input_tokens_details: { cached_tokens: 0, cache_write_tokens: letters },
+    output_tokens: written,
+  })
 
 /** A picture is paid for by the little squares it's cut into. */
 const SQUARE = 32,
@@ -123,8 +134,13 @@ export async function ask<T extends z.ZodType>({
     max_output_tokens: most,
     reasoning: { effort: 'low' },
     safety_identifier: nameless(person),
+    // The rules are the same for everybody and every question. So they're kept up to this mark, and what somebody signed isn't.
+    prompt_cache_options: { mode: 'explicit' },
     input: [
-      { role: 'developer', content: rules },
+      {
+        role: 'developer',
+        content: [{ type: 'input_text', text: rules, prompt_cache_breakpoint: { mode: 'explicit' } }],
+      },
       {
         role: 'user',
         content: picture

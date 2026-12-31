@@ -134,6 +134,13 @@
       "when": 1798670335619,
       "tag": "0018_unlearned",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798710250211,
+      "tag": "0019_cards_of_a_job",
+      "breakpoints": true
     }
   ]
 }

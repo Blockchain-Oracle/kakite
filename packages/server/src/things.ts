@@ -57,6 +57,17 @@ const asThing = (row: Row): Thing => ({
   madeAt: row.madeAt.toISOString(),
   changedAt: row.changedAt.toISOString(),
 })
+/** A thing the way a device has it, to change it from here. */
+export const asChange = ({ id, marks, kind, words, body, madeAt }: Row): Change => ({
+  id,
+  mark: marks.at(-1) ?? id,
+  saw: marks.slice(0, -1),
+  kind: kind as Kind,
+  words,
+  body,
+  madeAt: madeAt.toISOString(),
+  gone: false,
+})
 
 export function thingsOf(whose: string) {
   return {
