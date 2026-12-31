@@ -23,7 +23,8 @@ export async function openPrototype() {
   return () => server.kill()
 }
 
-export async function openChrome() {
+/** `camera`: a .mjpeg film that plays where somebody's camera would be, over and over. */
+export async function openChrome({ camera } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'kakite-look-'))
   const chrome = spawn(
     CHROME,
@@ -33,11 +34,13 @@ export async function openChrome() {
       `--user-data-dir=${profile}`,
       '--no-first-run',
       '--mute-audio',
+      '--use-angle=metal',
       '--disable-background-timer-throttling',
       '--disable-renderer-backgrounding',
       '--disable-backgrounding-occluded-windows',
       '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream',
+      ...(camera ? [`--use-file-for-fake-video-capture=${camera}`] : []),
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   )

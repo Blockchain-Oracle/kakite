@@ -92,7 +92,7 @@
   left: 88px;
   top: 9px;
   height: 34px;
-  font-size: 15px;
+  font-size: calc(15px * var(--t));
 }
 .first-minute .fm-talk {
   top: calc(max(15cqh, 84px) + var(--yield, 0px));

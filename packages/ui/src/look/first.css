@@ -67,7 +67,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 15px;
+  font-size: calc(15px * var(--t));
   font-weight: var(--btn-w);
   color: var(--soft);
   z-index: 3;
@@ -430,7 +430,7 @@
   display: flex;
   gap: 11px;
   align-items: center;
-  font-size: 15px;
+  font-size: calc(15px * var(--t));
 }
 .first-minute .fm-mail header img {
   width: 22px;
@@ -438,7 +438,7 @@
 .first-minute .fm-mail header span {
   margin-left: auto;
   color: var(--soft);
-  font-size: 13px;
+  font-size: calc(14.5px * var(--t));
 }
 .first-minute .fm-mail .fm-p {
   margin: 14px 0 20px;
@@ -565,7 +565,7 @@
   }
 }
 .first-minute .trio {
-  clip-path: inset(-40% 0 0 0);
+  clip-path: inset(-40% -3cqw 0); /* only below: whoever stands at the side keeps their arm */
 }
 .first-minute .trio .fm-fig > * {
   filter: drop-shadow(-10px 10px 16px var(--shade));
@@ -768,7 +768,7 @@
   left: calc(5.2cqw - 8px);
   top: 22px;
   height: 44px;
-  font-size: 17px;
+  font-size: calc(17px * var(--t));
 }
 .first-minute .fm-big {
   background: transparent;
@@ -993,6 +993,60 @@
   }
   .first-minute .fm-way {
     width: 100%;
+  }
+  /* Nothing stands on the edge of the page here, so nobody ends in a straight cut. */
+  .first-minute .minute-room .fm-signer,
+  .first-minute .trio .fm-fig {
+    mask-image: linear-gradient(#000 76%, transparent);
+  }
+  /* the shape comes down where the signer just left, and the question makes room for it */
+  .first-minute .fm-lines {
+    transition: translate 0.46s var(--spring);
+  }
+  .first-minute:has(.above[data-is='down']) .minute-room:has(.fm-signer) .fm-lines {
+    translate: 0 140px;
+  }
+  .first-minute:has(.above[data-is='offer']) .minute-room:has(.fm-signer) .fm-lines {
+    translate: 0 26px;
+  }
+  .first-minute .fm-talk {
+    top: calc(80px + var(--yield, 0px));
+  }
+  /* the shape is as wide as the page nearly, and half a word helps nobody */
+  .first-minute .backto {
+    transition: opacity 0.2s;
+  }
+  .first-minute:has(.above:is([data-is='down'], [data-is='offer'])) .backto {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .first-minute:has(.above[data-is='down']) .minute-room:not([data-turn='you']) .fm-talk {
+    --yield: 140px;
+  }
+  /* three people under each other, each beside what they say */
+  .first-minute .trio {
+    inset: 128px 0 20px;
+    height: auto;
+    grid-template: repeat(3, minmax(0, 1fr)) / 1fr;
+    clip-path: none;
+  }
+  .first-minute .trio button {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    overflow: clip;
+  }
+  .first-minute .trio .fm-fig {
+    height: min(25cqh, 54cqw);
+    margin: 0 -7cqw 0 -6cqw;
+    align-self: flex-end;
+  }
+  .first-minute .trio b {
+    flex: 1;
+    max-width: none;
+    margin: 0 5.2cqw 0 0;
+    font-size: 25px;
+    text-align: left;
   }
 }
 

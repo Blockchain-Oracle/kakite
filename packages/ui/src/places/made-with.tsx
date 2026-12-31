@@ -3,7 +3,12 @@ import { ExternalLink } from 'lucide-react'
 
 type Its = { name: string; does: string; by?: string; link: string; licence?: string }
 const ONLINE: Its[] = [
-  { name: 'Sign-Speak', does: 'Reads your signing, signs back, and speaks for you', link: 'https://sign-speak.com' },
+  {
+    name: 'Sign-Speak',
+    does: 'Reads your signing, signs back, and speaks for you',
+    by: 'The people who sign to you are made on a computer. Nobody who signs has checked their signing yet',
+    link: 'https://sign-speak.com',
+  },
   { name: 'OpenAI', does: 'Thinks, writes and draws', link: 'https://openai.com' },
   { name: 'Composio', does: 'Connects your apps', link: 'https://composio.dev' },
 ]

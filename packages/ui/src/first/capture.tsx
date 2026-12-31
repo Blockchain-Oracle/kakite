@@ -1,6 +1,7 @@
 import { asFault } from '@kakite/core/faults'
 import { newTurn, type Turn } from '@kakite/core/signing/turn'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { waysNow, whenLeft } from '../data/me.ts'
 import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
@@ -248,6 +249,9 @@ function Attempt({
               </div>
             )}
             <Movement turn={turn} reads={!ready && !waiting} />
+            <button className="shut" onClick={type} aria-label="Close the camera">
+              <X aria-hidden />
+            </button>
           </Above>
         )
       }

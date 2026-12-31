@@ -188,28 +188,26 @@ export function Minute({ exit, protect, setup }: Visit) {
     case 'words':
       return (
         <Stage mine words={words} back={back}>
-          <Actions>
-            <button className="fm-or" onClick={() => go('wrong')}>
-              Not quite
-            </button>
-          </Actions>
+          {/* Whoever doesn't sign can't tell if it's right. */}
+          {!represents && (
+            <Actions>
+              <button className="fm-or" onClick={() => go('wrong')}>
+                Not quite
+              </button>
+            </Actions>
+          )}
         </Stage>
       )
     case 'wrong':
       return (
-        <Stage
-          page
-          back={back}
-          words={represents === 'two' ? 'Which word is wrong?' : prompts.wrong}
-          represents={represents}
-        >
+        <Stage page back={back} words={prompts.wrong}>
           <FixWords
             initial={words}
             accept={(fixed) => {
               say(fixed)
               replace('answer')
             }}
-            retry={() => replace(represents ? 'pick' : signing ? 'capture' : 'type')}
+            retry={() => replace(signing ? 'capture' : 'type')}
           />
         </Stage>
       )

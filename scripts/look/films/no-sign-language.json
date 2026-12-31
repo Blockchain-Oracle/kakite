@@ -30,9 +30,12 @@
     "Skip",
     "Your camera",
     "Close the camera",
-    "Sign it again"
+    "Sign it again",
+    "Not quite",
+    "Made up.",
+    "09:41"
   ],
-  "why": "It isn't their own camera, so there is nothing to close. Nobody who doesn't sign is asked to watch it again. And the yes to suggestions waits until they press Yes.",
+  "why": "Sam doesn't sign, so nobody asks them to watch it again, or if what was read is right. It isn't their camera, so there is nothing to close. The yes to suggestions is theirs: they press it, and nobody signs it a second time.",
   "mac": {
     "end": "Press these two keys",
     "mayDiffer": [

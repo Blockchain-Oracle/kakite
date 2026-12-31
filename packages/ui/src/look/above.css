@@ -177,3 +177,32 @@
 .first-minute:has(.above[data-is='down']) .minute-room:not([data-turn='you']) .fm-talk {
   --yield: 15cqh;
 }
+.above .shut {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: #000a;
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.above[data-is='down'] .shut {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* it looks small, and a finger still finds it */
+.above .shut::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.above .shut svg {
+  width: 15px;
+}

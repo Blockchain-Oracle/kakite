@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Above } from './above.tsx'
 import { affirmative, Capture } from './capture.tsx'
 import { allowSuggestions, useAdvance } from './journey.ts'
-import { Lend } from './lend.tsx'
 import type { Practice } from './practice.tsx'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
@@ -17,16 +16,16 @@ function Daniel() {
       <header>
         <img src="/first/whatsapp-icon.svg" alt="" />
         <b>Daniel</b>
-        <span>09:41</span>
+        <span>Made up.</span>
       </header>
       <div className="fm-p">Dinner at my house, Saturday at 7?</div>
     </div>
   )
 }
 
-/** Shows one suggestion, and asks. Whoever signs for you never says yes before you did. */
+/** Shows one suggestion, and asks. This one is yours: whoever signs for you doesn't answer it, and doesn't say again what you pressed. */
 export function Suggestions({ back, next, represents, signing }: Practice) {
-  const [turn, take] = useState<'asked' | 'shown' | 'camera' | 'lent' | 'landed'>('asked')
+  const [turn, take] = useState<'asked' | 'shown' | 'camera' | 'landed'>('asked')
   const [answer, write] = useState('')
   const [saving, save] = useState(false)
   const [issue, problem] = useState('')
@@ -44,7 +43,6 @@ export function Suggestions({ back, next, represents, signing }: Practice) {
       return
     }
     if (signed) lands(signed)
-    else if (yes && represents) take('lent')
     else next()
   }
   const lands = (words: string) => {
@@ -91,14 +89,14 @@ export function Suggestions({ back, next, represents, signing }: Practice) {
           </div>
         </Above>
       )}
-      {turn === 'lent' && represents && <Lend who={represents} says="fine" done={lands} />}
-      {turn === 'landed' && (
-        <div className="fm-mine fm-yours" role="status">
-          <Ink words={answer} />
-        </div>
-      )}
       {issue && <p role="status">{issue}</p>}
       <Actions>
+        {/* Where the buttons were. Under the message it would look like an answer to Daniel. */}
+        {turn === 'landed' && (
+          <div className="fm-mine fm-yours" role="status">
+            <Ink words={answer} />
+          </div>
+        )}
         {(turn === 'asked' || turn === 'shown') && (
           <>
             <button className="fm-go" disabled={saving} onClick={() => void choose(true)}>
