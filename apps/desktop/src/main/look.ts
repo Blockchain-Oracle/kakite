@@ -18,7 +18,12 @@ const LOOKS_AT_MOST_MS = 60_000
 
 /** Where the mouse was when they signed, if it wasn't on Kakite, at the start of the current question. */
 let mouse: [number, number] | undefined
-export function signedAt(isOnKakite: boolean) { const { x, y } = screen.getCursorScreenPoint(); mouse = isOnKakite ? undefined : [x, y]; once = []; refused = undefined }
+export function signedAt(isOnKakite: boolean) {
+  const { x, y } = screen.getCursorScreenPoint()
+  mouse = isOnKakite ? undefined : [x, y]
+  once = []
+  refused = undefined
+}
 let ring: Box | undefined
 /** They drew round it on the glass. Their line stays, so they can see what "this" is. */
 export async function drewRound(path: string, box: Box, whenGone: () => void) {
@@ -29,11 +34,26 @@ export async function drewRound(path: string, box: Box, whenGone: () => void) {
 }
 
 /** Only a personal exclusion can be lifted for this question. */
-let refused: NeverLooked | undefined, once: string[] = []
-export const lookAnyway = (how: 'once' | 'always') => { const excluded = refused; refused = undefined; if (!excluded) return; if (how === 'once') once.push(excluded.id); else allow(excluded.id, excluded.name) }
+let refused: NeverLooked | undefined,
+  once: string[] = []
+export const lookAnyway = (how: 'once' | 'always') => {
+  const excluded = refused
+  refused = undefined
+  if (!excluded) return
+  if (how === 'once') once.push(excluded.id)
+  else allow(excluded.id, excluded.name)
+}
 
 /** What was seen last. A picture has points of its own, so many to one on the screen. */
-let last: { frame: Box; scale: number; words: Box[]; /** Where something stands on a picture. */ ink: Box[]; /** It was the window in front, so it's known when that goes. */ isFront: boolean } | undefined
+let last:
+  | {
+      frame: Box
+      scale: number
+      words: Box[]
+      /** Where something stands on a picture. */ ink: Box[]
+      /** It was the window in front, so it's known when that goes. */ isFront: boolean
+    }
+  | undefined
 
 const CLOSED: Unseen = { unseen: 'closed' }
 function notThere(leftOut: NonNullable<Seen['leftOut']>): Unseen {
@@ -46,28 +66,51 @@ function notThere(leftOut: NonNullable<Seen['leftOut']>): Unseen {
 export async function look(how: LooksHow, isWanted: () => boolean): Promise<Sees | Unseen> {
   if (!isWanted()) return CLOSED
   if (how === 'pick') return picture(true, isWanted)
-  const { when, offers } = kept().sees, isItself = how === 'itself'
+  const { when, offers } = kept().sees,
+    isItself = how === 'itself'
   if (when === 'never') return { unseen: 'never' }
   if (isItself && (!offers || when !== 'always')) return CLOSED
   if (when === 'ask' && how === 'words') return { unseen: 'ask' }
   if (!kept().types || !(await mayType(process.pid))) return { unseen: 'notAllowed' }
   if (!isWanted()) return CLOSED
   if (how === 'picture') return picture(false, isWanted)
-  const seen = await read({ mouse: isItself ? null : mouse ?? null, ring: isItself ? null : ring ?? null, never: never(once) }, isWanted)
+  const seen = await read(
+    { mouse: isItself ? null : (mouse ?? null), ring: isItself ? null : (ring ?? null), never: never(once) },
+    isWanted,
+  )
   if (isItself) return 'pieces' in seen && !seen.pieces.length ? { unseen: 'nothing' } : seen
-  return 'unseen' in seen && seen.unseen === 'picture' ? seen : 'pieces' in seen && !seen.pieces.length ? picture(false, isWanted) : seen
+  return 'unseen' in seen && seen.unseen === 'picture'
+    ? seen
+    : 'pieces' in seen && !seen.pieces.length
+      ? picture(false, isWanted)
+      : seen
 }
 
 /** The window in front, to do something in it. They asked for that, so it isn't asked again whether it may look. */
-export async function lookToPress({ menus, never: where }: { menus: boolean; never: ReturnType<typeof never> }, isWanted: () => boolean): Promise<{ list: number; sees: Extract<Sees, { pieces: unknown }>; site?: string } | Unseen> {
+export async function lookToPress(
+  { menus, never: where }: { menus: boolean; never: ReturnType<typeof never> },
+  isWanted: () => boolean,
+): Promise<{ list: number; sees: Extract<Sees, { pieces: unknown }>; site?: string } | Unseen> {
   if (kept().sees.when === 'never') return { unseen: 'never' }
   if (!kept().types || !(await mayType(process.pid))) return { unseen: 'notAllowed' }
-  let list = 0, site: string | undefined
-  const seen = await read({ mouse: null, ring: null, menus, never: where }, isWanted, (its, from) => { list = its; site = from })
-  return 'unseen' in seen ? seen : seen.pieces.length ? { list, sees: seen, ...(site && { site }) } : { unseen: 'nothing' }
+  let list = 0,
+    site: string | undefined
+  const seen = await read({ mouse: null, ring: null, menus, never: where }, isWanted, (its, from) => {
+    list = its
+    site = from
+  })
+  return 'unseen' in seen
+    ? seen
+    : seen.pieces.length
+      ? { list, sees: seen, ...(site && { site }) }
+      : { unseen: 'nothing' }
 }
 
-async function read(asked: { mouse: [number, number] | null; ring: Box | null; menus?: boolean; never: ReturnType<typeof never> }, isWanted: () => boolean, whichList?: (list: number, site?: string) => void): Promise<Extract<Sees, { pieces: unknown }> | Unseen> {
+async function read(
+  asked: { mouse: [number, number] | null; ring: Box | null; menus?: boolean; never: ReturnType<typeof never> },
+  isWanted: () => boolean,
+  whichList?: (list: number, site?: string) => void,
+): Promise<Extract<Sees, { pieces: unknown }> | Unseen> {
   const { list, leftOut, frame, title, pieces, isCut, points, site } = await lookAt(asked)
   // They closed Kakite, or asked something else, while it was still looking.
   if (!isWanted()) return CLOSED
@@ -75,7 +118,13 @@ async function read(asked: { mouse: [number, number] | null; ring: Box | null; m
   if (leftOut) return notThere(leftOut)
   if (!frame) return { unseen: 'picture' }
   looking(frame)
-  last = { frame, scale: 1, ink: [], isFront: true, words: pieces.flatMap(({ at }) => (at ? [[frame[0] + at[0], frame[1] + at[1], at[2], at[3]] as Box] : [])) }
+  last = {
+    frame,
+    scale: 1,
+    ink: [],
+    isFront: true,
+    words: pieces.flatMap(({ at }) => (at ? [[frame[0] + at[0], frame[1] + at[1], at[2], at[3]] as Box] : [])),
+  }
   return { width: frame[2], height: frame[3], ...(title && { title }), pieces, isCut, ...(points && { points }) }
 }
 
@@ -86,22 +135,49 @@ function looking(frame: Box) {
   looks = setTimeout(() => void glass.looksAt(undefined), LOOKS_AT_MOST_MS)
 }
 
-export function stopLooking() { once = []; clearTimeout(looks); void glass.looksAt(undefined) }
+export function stopLooking() {
+  once = []
+  clearTimeout(looks)
+  void glass.looksAt(undefined)
+}
 
 async function picture(picks: boolean, isWanted: () => boolean): Promise<Sees | Unseen> {
   const { picture: seen, why, leftOut, isPicked } = await pictureOf({ picks, keeps: false, never: never(once) })
   if (!isWanted()) return CLOSED
   if (leftOut) return notThere(leftOut)
   if (!seen) return { unseen: why ?? 'nothing' }
-  const { frame, width, height, title } = seen, scale = frame[2] / width
+  const { frame, width, height, title } = seen,
+    scale = frame[2] / width
   looking(frame)
-  last = { frame, scale, words: [], ink: inkIn(seen.picture, width).map(([x, y, w, h]) => [frame[0] + x * scale, frame[1] + y * scale, w * scale, h * scale]), isFront: !isPicked }
+  last = {
+    frame,
+    scale,
+    words: [],
+    ink: inkIn(seen.picture, width).map(([x, y, w, h]) => [
+      frame[0] + x * scale,
+      frame[1] + y * scale,
+      w * scale,
+      h * scale,
+    ]),
+    isFront: !isPicked,
+  }
   const to = ([x, y, w, h]: Box): Box => [(x - frame[0]) / scale, (y - frame[1]) / scale, w / scale, h / scale]
-  const box = ring ? to(ring) : mouse && !picks ? to([mouse[0] - POINT, mouse[1] - POINT, POINT * 2, POINT * 2]) : undefined
-  return { width, height, ...(title && { title }), picture: `data:image/jpeg;base64,${seen.picture}`, ...(box && { points: { by: ring ? 'pen' as const : 'mouse' as const, box } }) }
+  const box = ring
+    ? to(ring)
+    : mouse && !picks
+      ? to([mouse[0] - POINT, mouse[1] - POINT, POINT * 2, POINT * 2])
+      : undefined
+  return {
+    width,
+    height,
+    ...(title && { title }),
+    picture: `data:image/jpeg;base64,${seen.picture}`,
+    ...(box && { points: { by: ring ? ('pen' as const) : ('mouse' as const), box } }),
+  }
 }
 function inkIn(base64: string, wide: number): Box[] {
-  const small = nativeImage.createFromBuffer(Buffer.from(base64, 'base64')).resize({ width: Math.min(INK_WIDE, wide) }), { width, height } = small.getSize()
+  const small = nativeImage.createFromBuffer(Buffer.from(base64, 'base64')).resize({ width: Math.min(INK_WIDE, wide) }),
+    { width, height } = small.getSize()
   return width && height ? inkOf(small.toBitmap(), width, height, wide / width).busy : []
 }
 /** About this much round the tip of the mouse is what they mean. */
@@ -109,37 +185,74 @@ const POINT = 12
 
 /* ---------- what's drawn ---------- */
 
-let fits: ReturnType<typeof setInterval> | undefined, wiped = () => {}
+let fits: ReturnType<typeof setInterval> | undefined,
+  wiped = () => {}
 export const isDrawn = () => glass.glassNow().marks.length > 0
 
 /** Every mark goes where its words are at this moment. What has gone meanwhile isn't drawn. Says where they are. `stays`: what's there already belongs to it. */
-export async function draw(marks: Mark[], stays: boolean, whenGone: () => void, /** Which look their numbers are from. */ list?: number): Promise<Placed[]> {
+export async function draw(
+  marks: Mark[],
+  stays: boolean,
+  whenGone: () => void,
+  /** Which look their numbers are from. */ list?: number,
+): Promise<Placed[]> {
   clearTimeout(looks)
   ring = undefined
-  if (stays && isDrawn() && !marks.length) { await glass.looksAt(undefined); return glass.glassNow().marks.map(({ box, ...mark }) => ({ ...mark, ...(box && { box: glass.onScreen(box) }) })) }
+  if (stays && isDrawn() && !marks.length) {
+    await glass.looksAt(undefined)
+    return glass.glassNow().marks.map(({ box, ...mark }) => ({ ...mark, ...(box && { box: glass.onScreen(box) }) }))
+  }
   stopWatching()
   const seen = last
-  if (!marks.length || !seen) { await glass.wipe(); return [] }
-  const { frame: [x, y], scale } = seen, on = marks.filter((mark) => mark.piece !== undefined)
-  const found = await placesOf(on.map(({ piece, words }) => ({ piece: piece!, ...(words && { words }), ...(list !== undefined && { list }) }))).catch(() => [])
+  if (!marks.length || !seen) {
+    await glass.wipe()
+    return []
+  }
+  const {
+      frame: [x, y],
+      scale,
+    } = seen,
+    on = marks.filter((mark) => mark.piece !== undefined)
+  const found = await placesOf(
+    on.map(({ piece, words }) => ({ piece: piece!, ...(words && { words }), ...(list !== undefined && { list }) })),
+  ).catch(() => [])
   const placed = marks.flatMap(({ piece, words, box, ...mark }): Placed[] => {
     if (mark.path) return [{ ...mark, from: { x, y, scale } }]
-    const at = piece === undefined ? box && [x + box[0] * scale, y + box[1] * scale, box[2] * scale, box[3] * scale] as Box : found[on.findIndex((one) => one.piece === piece && one.words === words)]
+    const at =
+      piece === undefined
+        ? box && ([x + box[0] * scale, y + box[1] * scale, box[2] * scale, box[3] * scale] as Box)
+        : found[on.findIndex((one) => one.piece === piece && one.words === words)]
     return at ? [{ ...mark, box: at }] : []
   })
-  if (!placed.length) { await glass.wipe(); return [] }
+  if (!placed.length) {
+    await glass.wipe()
+    return []
+  }
   await glass.draw(placed, seen.frame, seen, stays)
   wiped = whenGone
   await hearScrolls(true)
   // Over a window they picked, only scrolling and Escape take it away.
-  if (seen.isFront) fits = setInterval(() => void isDrawingRight().then((isRight) => { if (!isRight && !isTyping) void wipe() }), FITS_EVERY_MS)
+  if (seen.isFront)
+    fits = setInterval(
+      () =>
+        void isDrawingRight().then((isRight) => {
+          if (!isRight && !isTyping) void wipe()
+        }),
+      FITS_EVERY_MS,
+    )
   return placed
 }
 /** While they type to Kakite, their app isn't in front. */
 let isTyping = false
-export const typesNow = (on: boolean) => { isTyping = on }
+export const typesNow = (on: boolean) => {
+  isTyping = on
+}
 
-function stopWatching() { clearInterval(fits); fits = undefined; void hearScrolls(false) }
+function stopWatching() {
+  clearInterval(fits)
+  fits = undefined
+  void hearScrolls(false)
+}
 export async function wipe() {
   const was = isDrawn()
   clearTimeout(looks)
@@ -153,13 +266,25 @@ export async function wipe() {
 
 /** The window as it is now, and what's drawn on it, in the picture's own points. */
 export async function pictureWithMarks(): Promise<Kept> {
-  const { marks } = glass.glassNow(), { picture: seen } = await pictureOf({ picks: true, keeps: true, never: null })
+  const { marks } = glass.glassNow(),
+    { picture: seen } = await pictureOf({ picks: true, keeps: true, never: null })
   if (!seen) return { why: 'closed' }
   if (!last || seen.frame.some((one, i) => Math.abs(one - last!.frame[i]!) > SAME)) return { why: 'another' }
-  const { frame, width, height } = seen, scale = width / frame[2], [left, top] = glass.onScreen([0, 0, 0, 0]), dx = left - frame[0], dy = top - frame[1]
+  const { frame, width, height } = seen,
+    scale = width / frame[2],
+    [left, top] = glass.onScreen([0, 0, 0, 0]),
+    dx = left - frame[0],
+    dy = top - frame[1]
   return {
-    picture: `data:image/png;base64,${seen.picture}`, width, height, one: scale,
-    marks: marks.map(({ box, from, ...mark }) => ({ ...mark, ...(box && { box: [(box[0] + dx) * scale, (box[1] + dy) * scale, box[2] * scale, box[3] * scale] as Box }), ...(from && { from: { x: (from.x + dx) * scale, y: (from.y + dy) * scale, scale: from.scale * scale } }) })),
+    picture: `data:image/png;base64,${seen.picture}`,
+    width,
+    height,
+    one: scale,
+    marks: marks.map(({ box, from, ...mark }) => ({
+      ...mark,
+      ...(box && { box: [(box[0] + dx) * scale, (box[1] + dy) * scale, box[2] * scale, box[3] * scale] as Box }),
+      ...(from && { from: { x: (from.x + dx) * scale, y: (from.y + dy) * scale, scale: from.scale * scale } }),
+    })),
   }
 }
 /** They can pick another window than the one that's drawn on. */
@@ -167,10 +292,12 @@ const SAME = 3
 const FOLDER = 'Kakite'
 let saved = ''
 export async function saveDrawing(bytes: ArrayBuffer) {
-  const folder = join(app.getPath('pictures'), FOLDER), when = new Date().toLocaleString('sv').replaceAll(':', '.')
+  const folder = join(app.getPath('pictures'), FOLDER),
+    when = new Date().toLocaleString('sv').replaceAll(':', '.')
   await mkdir(folder, { recursive: true })
   saved = join(folder, `Drawing ${when}.png`)
   await writeFile(saved, Buffer.from(bytes))
 }
-export const showDrawing = () => { if (saved) shell.showItemInFolder(saved) }
-
+export const showDrawing = () => {
+  if (saved) shell.showItemInFolder(saved)
+}

@@ -15,15 +15,33 @@ export const examples = {
   outlook: 'Which emails need an answer?',
 } as const
 export type Example = keyof typeof examples
-export const introName = (app: Example) => FIRST_APPS.find(item => item.app === app)?.name ?? (app === 'notes' ? 'Notes' : 'Discord')
+export const introName = (app: Example) =>
+  FIRST_APPS.find((item) => item.app === app)?.name ?? (app === 'notes' ? 'Notes' : 'Discord')
 export const isExample = (id: string): id is Example => Object.hasOwn(examples, id)
 export const bundles: Record<string, Example> = {
-  'com.apple.Notes': 'notes', 'com.hnc.Discord': 'discord', 'com.tinyspeck.slackmacgap': 'slack',
-  'notion.id': 'notion', 'com.todoist.mac.Todoist': 'todoist',
+  'com.apple.Notes': 'notes',
+  'com.hnc.Discord': 'discord',
+  'com.tinyspeck.slackmacgap': 'slack',
+  'notion.id': 'notion',
+  'com.todoist.mac.Todoist': 'todoist',
 }
 export const sites: Record<string, Example> = {
-  'mail.google.com': 'gmail', 'calendar.google.com': 'googlecalendar', 'docs.google.com': 'googledocs',
-  'app.slack.com': 'slack', 'discord.com': 'discord', 'www.notion.so': 'notion', 'app.todoist.com': 'todoist',
-  'outlook.live.com': 'outlook', 'outlook.office.com': 'outlook',
+  'mail.google.com': 'gmail',
+  'calendar.google.com': 'googlecalendar',
+  'docs.google.com': 'googledocs',
+  'app.slack.com': 'slack',
+  'discord.com': 'discord',
+  'www.notion.so': 'notion',
+  'app.todoist.com': 'todoist',
+  'outlook.live.com': 'outlook',
+  'outlook.office.com': 'outlook',
 }
-export const browsers = ['com.google.Chrome', 'com.apple.Safari', 'org.mozilla.firefox', 'app.zen-browser.zen', 'com.microsoft.edgemac', 'company.thebrowser.Browser', 'com.brave.Browser']
+export const browsers = [
+  'com.google.Chrome',
+  'com.apple.Safari',
+  'org.mozilla.firefox',
+  'app.zen-browser.zen',
+  'com.microsoft.edgemac',
+  'company.thebrowser.Browser',
+  'com.brave.Browser',
+]

@@ -11,4 +11,5 @@ export function whereIs(path: string): Where | undefined {
   const [place, ...inside] = path.split('/').filter(Boolean).map(decodeURIComponent)
   return isPlace(place) ? { place, inside } : undefined
 }
-export const addressOf = (place: Place, ...inside: string[]) => `/${[place, ...inside.map(encodeURIComponent)].join('/')}`
+export const addressOf = (place: Place, ...inside: string[]) =>
+  `/${[place, ...inside.map(encodeURIComponent)].join('/')}`

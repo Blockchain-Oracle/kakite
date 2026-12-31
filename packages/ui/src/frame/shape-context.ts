@@ -7,10 +7,34 @@ import type { ToWrite } from '@kakite/core/writing'
 import type { Signed } from './signing.tsx'
 
 /** What the box says here. Where it `finds`, your words look for something. Everywhere else they're kept and written out. */
-export type Ask = { says: string; finds?: boolean; /** Even a wave or a hands-free continuation belongs to this field. */ literal?: boolean; search?: SignFor }
+export type Ask = {
+  says: string
+  finds?: boolean
+  /** Even a wave or a hands-free continuation belongs to this field. */ literal?: boolean
+  search?: SignFor
+}
 /** Signing that's for something else, like one word that was read wrong. */
-export type SignFor = { field?: { current: HTMLInputElement | HTMLTextAreaElement | null }; continuesDraft?: boolean; finds?: boolean; command?: (words: string) => boolean; says?: ReactNode; typeInstead?: () => void; got: (words: string) => void }
-export type Keep = (words: string, how?: { signed?: Signed | undefined; typed?: boolean; /** An example starts its own request. */ example?: true | AppExample; /** It was taken for something else. */ wants?: ToWrite['wants']; /** They said it's no emergency. */ isSafe?: boolean; /** The writing sheet can take this back if saving fails. */ recover?: () => void; /** Tried again: what the job was called the first time. */ as?: string | undefined }) => Promise<void>
+export type SignFor = {
+  field?: { current: HTMLInputElement | HTMLTextAreaElement | null }
+  continuesDraft?: boolean
+  finds?: boolean
+  command?: (words: string) => boolean
+  says?: ReactNode
+  typeInstead?: () => void
+  got: (words: string) => void
+}
+export type Keep = (
+  words: string,
+  how?: {
+    signed?: Signed | undefined
+    typed?: boolean
+    /** An example starts its own request. */ example?: true | AppExample
+    /** It was taken for something else. */ wants?: ToWrite['wants']
+    /** They said it's no emergency. */ isSafe?: boolean
+    /** The writing sheet can take this back if saving fails. */ recover?: () => void
+    /** Tried again: what the job was called the first time. */ as?: string | undefined
+  },
+) => Promise<void>
 /** What's open in front of them and waits for a yes. "Send", signed or typed, is for this one, and so is "shorter". */
 export type InFront = {
   /** `hold`: they've begun to sign or type while it counts, so it waits for what they have to say. What it gives back is said, and `undefined` means it isn't for this one. */
@@ -36,9 +60,14 @@ export type InFront = {
   /** Something Kakite made for them, on its own page. "Make it blue" is about that. */
   file?: { id: string; asked: string; name: string }
   /** Something of theirs to read, on its own page, like a kept talk. What they ask here goes along with it. */
-  reads?: { name: string; words: () => string } | /** They haven't said yet if it's kept. So its words stay here, and only that is known. */ 'not-kept'
+  reads?:
+    | { name: string; words: () => string }
+    | /** They haven't said yet if it's kept. So its words stay here, and only that is known. */ 'not-kept'
   /** A question of this page, and the words that answer it. Signed, they're read twice before anything happens: without its "don't" a no is a yes. */
-  asks?: { isStill: () => boolean; answers: readonly { is: string; press: string; hears: (words: string) => boolean; does: () => void }[] }
+  asks?: {
+    isStill: () => boolean
+    answers: readonly { is: string; press: string; hears: (words: string) => boolean; does: () => void }[]
+  }
   /** What only this page understands, such as "the second one". What it gives back is said, and `undefined` means it isn't for this one. */
   heard?: (words: string) => string | undefined
   /** The names of what they can pick from here, so they're there to see while they sign which one. */
@@ -46,11 +75,40 @@ export type InFront = {
   /** For a card. A note is found by itself, as the last one they had open. */
   card?: { id: string; words: string; change: (words: string) => Promise<unknown> }
 }
-type Shape = { signingEditor?: boolean; /** A short-lived editor takes signed input without replacing the underlying page’s search or draft. */ editing?: (field: SignFor | undefined) => void; /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void; /** What the box says meanwhile, unless this place looks for things. */ hint: (says: string | undefined, isFirst?: boolean) => void; say: (answer: ReactNode) => void; ask: (ask: Ask) => void; sign: (what: SignFor) => void; keep: Keep; /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (job: string) => () => void; /** Two people talk. As long as that goes on, what's signed and typed here is said to them. */ talks: (talk: Talk | undefined) => void }
+type Shape = {
+  signingEditor?: boolean
+  /** A short-lived editor takes signed input without replacing the underlying page’s search or draft. */ editing?: (
+    field: SignFor | undefined,
+  ) => void
+  /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void
+  /** What the box says meanwhile, unless this place looks for things. */ hint: (
+    says: string | undefined,
+    isFirst?: boolean,
+  ) => void
+  say: (answer: ReactNode) => void
+  ask: (ask: Ask) => void
+  sign: (what: SignFor) => void
+  keep: Keep
+  /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (
+    job: string,
+  ) => () => void
+  /** Two people talk. As long as that goes on, what's signed and typed here is said to them. */ talks: (
+    talk: Talk | undefined,
+  ) => void
+}
 
 export const USUAL: Ask = { says: 'Sign or type anything' }
 
-export const ShapeContext = createContext<Shape>({ inFront: () => () => {}, hint: () => {}, say: () => {}, ask: () => {}, sign: () => {}, keep: async () => {}, inView: () => () => {}, talks: () => {} })
+export const ShapeContext = createContext<Shape>({
+  inFront: () => () => {},
+  hint: () => {},
+  say: () => {},
+  ask: () => {},
+  sign: () => {},
+  keep: async () => {},
+  inView: () => () => {},
+  talks: () => {},
+})
 export const useShape = () => use(ShapeContext)
 
 /** For as long as it's open. It's put there anew each time, so it always knows the newest words. */
@@ -62,7 +120,11 @@ export function useInFront(what: InFront | undefined) {
 /** What the box says for as long as this is open. `isFirst`: also when there's a picture, because it's what they're asked right now. */
 export function useHint(says: string | undefined, isFirst = false) {
   const { hint } = useShape()
-  useEffect(() => { if (!says) return; hint(says, isFirst); return () => hint(undefined) }, [hint, says, isFirst])
+  useEffect(() => {
+    if (!says) return
+    hint(says, isFirst)
+    return () => hint(undefined)
+  }, [hint, says, isFirst])
 }
 /** The box shows the sign that sends it, for as long as something waits in front of them. */
 export const useSaysHow = (isOn: boolean) => useHint(isOn ? SIGN_TO_SEND : undefined)

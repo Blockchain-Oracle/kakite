@@ -1,7 +1,9 @@
 import { useLayoutEffect, type RefObject } from 'react'
 
 const positionKey = 'kakite-camera-edge'
-const middle = 0.5, step = 0.05, dragThreshold = 5
+const middle = 0.5,
+  step = 0.05,
+  dragThreshold = 5
 
 // Keep a fraction of the space the preview can travel. Folding it, zooming
 // and resizing the window all leave the whole picture and its controls in reach.
@@ -17,18 +19,32 @@ export function useCameraEdge(shape: RefObject<HTMLElement | null>, enabled: boo
     try {
       const saved = Number(localStorage.getItem(positionKey) ?? middle)
       if (Number.isFinite(saved)) place(saved)
-    } catch { /* The default is the middle. */ }
-    const save = () => {
-      try { localStorage.setItem(positionKey, String(position)) } catch { /* Only for this visit. */ }
+    } catch {
+      /* The default is the middle. */
     }
-    const handle = (target: EventTarget | null): target is HTMLButtonElement => target instanceof HTMLButtonElement &&
-      target.matches('.fold-camera') && Boolean(getComputedStyle(root).getPropertyValue('--camera-movable'))
-    let drag: { id: number; x: number; from: number; room: number } | undefined, moved = false
+    const save = () => {
+      try {
+        localStorage.setItem(positionKey, String(position))
+      } catch {
+        /* Only for this visit. */
+      }
+    }
+    const handle = (target: EventTarget | null): target is HTMLButtonElement =>
+      target instanceof HTMLButtonElement &&
+      target.matches('.fold-camera') &&
+      Boolean(getComputedStyle(root).getPropertyValue('--camera-movable'))
+    let drag: { id: number; x: number; from: number; room: number } | undefined,
+      moved = false
     const down = (event: PointerEvent) => {
       if (!event.isPrimary || event.button !== 0) return
       moved = false
       if (!handle(event.target)) return
-      drag = { id: event.pointerId, x: event.clientX, from: position, room: document.documentElement.clientWidth - root.offsetWidth }
+      drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        from: position,
+        room: document.documentElement.clientWidth - root.offsetWidth,
+      }
       event.target.setPointerCapture(event.pointerId)
     }
     const move = (event: PointerEvent) => {
@@ -57,7 +73,8 @@ export function useCameraEdge(shape: RefObject<HTMLElement | null>, enabled: boo
       event.preventDefault()
       save()
     }
-    const controller = new AbortController(), { signal } = controller
+    const controller = new AbortController(),
+      { signal } = controller
     root.addEventListener('pointerdown', down, { signal })
     root.addEventListener('pointermove', move, { signal })
     root.addEventListener('lostpointercapture', end, { signal })

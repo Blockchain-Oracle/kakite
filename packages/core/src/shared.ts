@@ -11,7 +11,12 @@ export const MOST_SHARED = 100
 
 export const ToShare = z.discriminatedUnion('do', [
   /** The device names it, so asked twice it's one link. `of`: what it was made from, when they want that behind it too. */
-  z.strictObject({ do: z.literal('give'), id: z.uuid(), words: z.string().trim().min(1).max(MOST_TO_WRITE), of: z.string().trim().min(1).max(MOST_TO_WRITE).optional() }),
+  z.strictObject({
+    do: z.literal('give'),
+    id: z.uuid(),
+    words: z.string().trim().min(1).max(MOST_TO_WRITE),
+    of: z.string().trim().min(1).max(MOST_TO_WRITE).optional(),
+  }),
   z.strictObject({ do: z.literal('take back'), id: z.uuid() }),
 ])
 export type ToShare = z.infer<typeof ToShare>

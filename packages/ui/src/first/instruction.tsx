@@ -5,12 +5,23 @@ import { useLook } from '../data/look.ts'
 import { instruction, people, type Representative } from './prompts.ts'
 
 const timing = { arrive: 200, rest: 900, between: 1400, plays: 3, faceDelay: 250, fallback: 1500 }
-export const reduced = () => document.documentElement.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches
+export const reduced = () =>
+  document.documentElement.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches
 
-
-export function Instruction({ words, represents, finished, duration, between, once }: {
-  words: string; represents?: Representative | undefined; finished?: (() => void) | undefined
-  duration: (seconds: number) => void; between?: ((index: number) => void) | undefined; once: boolean
+export function Instruction({
+  words,
+  represents,
+  finished,
+  duration,
+  between,
+  once,
+}: {
+  words: string
+  represents?: Representative | undefined
+  finished?: (() => void) | undefined
+  duration: (seconds: number) => void
+  between?: ((index: number) => void) | undefined
+  once: boolean
 }) {
   const film = instruction(words, represents)
   const [phase, setPhase] = useState<'enter' | 'play' | 'wait' | 'away' | 'error'>('enter')
@@ -29,21 +40,49 @@ export function Instruction({ words, represents, finished, duration, between, on
     const delay = phase === 'enter' ? timing.arrive : end ? timing.rest : timing.between + played * timing.rest
     const pause = phase === 'wait' && !reduced() ? setTimeout(nextFace, timing.faceDelay) : undefined
     const id = setTimeout(() => {
-      if (phase === 'wait' && end) { setPhase('away'); done() }
-      else setPhase('play')
+      if (phase === 'wait' && end) {
+        setPhase('away')
+        done()
+      } else setPhase('play')
     }, delay)
-    return () => { clearTimeout(id); clearTimeout(pause) }
+    return () => {
+      clearTimeout(id)
+      clearTimeout(pause)
+    }
   }, [phase, ready, played, still, once])
   if (!film || phase === 'error') return null
-  const replay = () => { setPlayed(timing.plays); setPhase('play') }
-  return <>
-    <div className={'fm-signer' + (phase === 'away' || phase === 'enter' ? ' away' : '')}
-      onPointerEnter={() => { if (phase === 'wait') setPhase('play') }}>
-      <Film {...film} duration={duration} play={phase === 'play'} ended={() => { setPlayed(n => n + 1); setPhase('wait') }} failed={() => setPhase('error')} />
-    </div>
-    {phase === 'away' && <button className="once-more" onClick={replay}><Hand aria-hidden />Sign it again</button>}
-    <small className="film-status">Computer-generated signing · Not checked yet</small>
-  </>
+  const replay = () => {
+    setPlayed(timing.plays)
+    setPhase('play')
+  }
+  return (
+    <>
+      <div
+        className={'fm-signer' + (phase === 'away' || phase === 'enter' ? ' away' : '')}
+        onPointerEnter={() => {
+          if (phase === 'wait') setPhase('play')
+        }}
+      >
+        <Film
+          {...film}
+          duration={duration}
+          play={phase === 'play'}
+          ended={() => {
+            setPlayed((n) => n + 1)
+            setPhase('wait')
+          }}
+          failed={() => setPhase('error')}
+        />
+      </div>
+      {phase === 'away' && (
+        <button className="once-more" onClick={replay}>
+          <Hand aria-hidden />
+          Sign it again
+        </button>
+      )}
+      <small className="film-status">Computer-generated signing · Not checked yet</small>
+    </>
+  )
 }
 
 export function Faces({ active, choose }: { active?: number; choose?: (who: Representative) => void }) {
@@ -55,16 +94,40 @@ export function Faces({ active, choose }: { active?: number; choose?: (who: Repr
     const id = setTimeout(() => advance(0), timing.rest)
     return () => clearTimeout(id)
   }, [pick, pointed])
-  return <div className={pick ? 'trio' : 'fm-faces'}>
-    {people.map(({ id, face, clip, example }, i) => {
-      const finish = () => { if (pointed === undefined) advance(i + 1) }
-      const view = <span className="fm-fig" key={id}>
-        <Film face={face} clip={clip} play={(pick ? (pointed ?? next) : active) === i} ended={finish} failed={finish} />
-      </span>
-      return choose ? <button key={id} onFocus={() => point(i)} onPointerEnter={() => point(i)} onClick={() => choose(id)}
-        style={{ '--i': i } as CSSProperties}><b>{example}</b>{view}</button> : view
-    })}
-  </div>
+  return (
+    <div className={pick ? 'trio' : 'fm-faces'}>
+      {people.map(({ id, face, clip, example }, i) => {
+        const finish = () => {
+          if (pointed === undefined) advance(i + 1)
+        }
+        const view = (
+          <span className="fm-fig" key={id}>
+            <Film
+              face={face}
+              clip={clip}
+              play={(pick ? (pointed ?? next) : active) === i}
+              ended={finish}
+              failed={finish}
+            />
+          </span>
+        )
+        return choose ? (
+          <button
+            key={id}
+            onFocus={() => point(i)}
+            onPointerEnter={() => point(i)}
+            onClick={() => choose(id)}
+            style={{ '--i': i } as CSSProperties}
+          >
+            <b>{example}</b>
+            {view}
+          </button>
+        ) : (
+          view
+        )
+      })}
+    </div>
+  )
 }
 
 export function Words({ words, mine = false, duration }: { words: string; mine?: boolean; duration: number }) {
@@ -81,13 +144,39 @@ export function Words({ words, mine = false, duration }: { words: string; mine?:
       const to = el.getBoundingClientRect()
       const dx = from.x + from.width / 2 - to.x - to.width / 2
       const dy = from.bottom - to.y - to.height / 2
-      return el.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.12)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'none', opacity: 1 }], { duration: 700, delay: i * step, easing: ease, fill: 'backwards' })
+      return el.animate(
+        [
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.12)', opacity: 0 },
+          { opacity: 1, offset: 0.25 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 700, delay: i * step, easing: ease, fill: 'backwards' },
+      )
     })
-    return () => moves.forEach(move => move.cancel())
+    return () => moves.forEach((move) => move.cancel())
   }, [mine, parts.length])
-  return <h1 ref={line} tabIndex={-1} className={'fm-line' + (mine ? ' fm-yours' : '')}>
-    <span className="fm-inked">{parts.map((word, i) => <span key={i}>{i > 0 && ' '}<span className="fm-w" style={{ '--d': (duration ? .3 + i / parts.length * duration * .8 : i * .05) + 's' } as CSSProperties}>{word}</span></span>)}
-      {mine && <span className="fm-marker lit" aria-hidden><span>{words}</span></span>}
-    </span>
-  </h1>
+  return (
+    <h1 ref={line} tabIndex={-1} className={'fm-line' + (mine ? ' fm-yours' : '')}>
+      <span className="fm-inked">
+        {parts.map((word, i) => (
+          <span key={i}>
+            {i > 0 && ' '}
+            <span
+              className="fm-w"
+              style={
+                { '--d': (duration ? 0.3 + (i / parts.length) * duration * 0.8 : i * 0.05) + 's' } as CSSProperties
+              }
+            >
+              {word}
+            </span>
+          </span>
+        ))}
+        {mine && (
+          <span className="fm-marker lit" aria-hidden>
+            <span>{words}</span>
+          </span>
+        )}
+      </span>
+    </h1>
+  )
 }

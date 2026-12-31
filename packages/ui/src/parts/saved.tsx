@@ -14,11 +14,19 @@ import { JobMark, NoteMark, TalkMark } from './saved-mark.tsx'
 import { Link2 } from 'lucide-react'
 import { CardLine, JobLine, TalkLine, ThingLine } from './thing.tsx'
 
-export const kinds = ['Letters and messages', 'Signed links', 'Talks and calls', 'Things I made', 'Things I did', 'Notes', 'Answers'] as const
+export const kinds = [
+  'Letters and messages',
+  'Signed links',
+  'Talks and calls',
+  'Things I made',
+  'Things I did',
+  'Notes',
+  'Answers',
+] as const
 type Entry = {
   id: string
   at: string
-  kind: typeof kinds[number]
+  kind: (typeof kinds)[number]
   recent: boolean
   later?: boolean
   message?: MyCard
@@ -33,13 +41,17 @@ export type Records = { data: ReturnType<typeof useThings>['records']; links: Re
 const namesOf = (names: (string | undefined)[]) => names.filter((name): name is string => Boolean(name?.trim()))
 function conversation(job: Job) {
   const turns = [job, ...(job.talked ?? [])]
-  const rows = turns.flatMap(turn => turn.rows ?? [])
+  const rows = turns.flatMap((turn) => turn.rows ?? [])
   return {
-    people: namesOf(rows.map(row => row.who)),
+    people: namesOf(rows.map((row) => row.who)),
     words: [
-      ...turns.flatMap(turn => [turn.asked, turn.says, ...(turn.looked ?? []).flatMap(item => [item.app, item.account])]),
-      ...rows.flatMap(row => [row.what, row.app, row.when]),
-      ...didOf(job).flatMap(step => [step.says, step.app, step.account]),
+      ...turns.flatMap((turn) => [
+        turn.asked,
+        turn.says,
+        ...(turn.looked ?? []).flatMap((item) => [item.app, item.account]),
+      ]),
+      ...rows.flatMap((row) => [row.what, row.app, row.when]),
+      ...didOf(job).flatMap((step) => [step.says, step.app, step.account]),
     ],
   }
 }
@@ -48,55 +60,143 @@ function conversation(job: Job) {
 // transcripts, and only visible rows need React elements.
 export function savedEntries({ data: { things, files, jobs, cards, removed }, links }: Records) {
   const entries: Entry[] = []
-  for (const thing of things.filter(isKind('note'))) entries.push({
-    id: thing.id, recent: !isDraft(thing), at: thing.madeAt, kind: thing.body.to === undefined ? 'Notes' : 'Letters and messages',
-    search: () => ({ words: [thing.words], people: namesOf([thing.body.to]) }),
-    line: () => <ThingLine thing={thing} />,
-    ...(!thing.body.went && { place: 'home' as const }),
-    preview: () => <><b>{thing.body.to || 'Note'}</b><span className="tray-paper"><NoteMark to={thing.body.to} /><span dir="auto">{thing.words}</span></span></>,
-  })
-  for (const thing of things.filter(isKind('talk'))) entries.push({
-    id: thing.id, recent: true, at: thing.madeAt, kind: 'Talks and calls',
-    search: () => ({
-      people: namesOf(thing.body.people.map(one => one.name)),
-      words: [thing.words, thing.body.app, thing.body.agreed?.short, ...thing.body.lines.flatMap(one => [one.words, one.english, one.theirs])],
-    }),
-    line: () => <TalkLine thing={thing} />,
-    preview: () => <><b>{thing.words}</b><span className="tray-paper"><TalkMark talk={thing.body} /><span dir="auto">{thing.body.agreed?.short || thing.body.lines[0]?.words}</span></span></>,
-  })
+  for (const thing of things.filter(isKind('note')))
+    entries.push({
+      id: thing.id,
+      recent: !isDraft(thing),
+      at: thing.madeAt,
+      kind: thing.body.to === undefined ? 'Notes' : 'Letters and messages',
+      search: () => ({ words: [thing.words], people: namesOf([thing.body.to]) }),
+      line: () => <ThingLine thing={thing} />,
+      ...(!thing.body.went && { place: 'home' as const }),
+      preview: () => (
+        <>
+          <b>{thing.body.to || 'Note'}</b>
+          <span className="tray-paper">
+            <NoteMark to={thing.body.to} />
+            <span dir="auto">{thing.words}</span>
+          </span>
+        </>
+      ),
+    })
+  for (const thing of things.filter(isKind('talk')))
+    entries.push({
+      id: thing.id,
+      recent: true,
+      at: thing.madeAt,
+      kind: 'Talks and calls',
+      search: () => ({
+        people: namesOf(thing.body.people.map((one) => one.name)),
+        words: [
+          thing.words,
+          thing.body.app,
+          thing.body.agreed?.short,
+          ...thing.body.lines.flatMap((one) => [one.words, one.english, one.theirs]),
+        ],
+      }),
+      line: () => <TalkLine thing={thing} />,
+      preview: () => (
+        <>
+          <b>{thing.words}</b>
+          <span className="tray-paper">
+            <TalkMark talk={thing.body} />
+            <span dir="auto">{thing.body.agreed?.short || thing.body.lines[0]?.words}</span>
+          </span>
+        </>
+      ),
+    })
   const receipts = cards.filter(isOver)
-  for (const card of receipts) entries.push({
-    id: card.id, recent: true, message: card.correspondence ? card : undefined, at: card.stoodAt, kind: isSend(card) ? 'Letters and messages' : 'Things I did',
-    search: () => ({ people: namesOf(card.to.map(reader => reader.name)), words: [card.words, titleOf(card), card.about, card.app, card.account, ...card.to.map(reader => reader.address)] }),
-    line: () => <CardLine card={card} in="library" />,
-    preview: () => <><b>{titleOf(card)}</b><span className="tray-paper"><CardMark card={card} /><span dir="auto">{card.words || card.about}</span></span></>,
-  })
+  for (const card of receipts)
+    entries.push({
+      id: card.id,
+      recent: true,
+      message: card.correspondence ? card : undefined,
+      at: card.stoodAt,
+      kind: isSend(card) ? 'Letters and messages' : 'Things I did',
+      search: () => ({
+        people: namesOf(card.to.map((reader) => reader.name)),
+        words: [
+          card.words,
+          titleOf(card),
+          card.about,
+          card.app,
+          card.account,
+          ...card.to.map((reader) => reader.address),
+        ],
+      }),
+      line: () => <CardLine card={card} in="library" />,
+      preview: () => (
+        <>
+          <b>{titleOf(card)}</b>
+          <span className="tray-paper">
+            <CardMark card={card} />
+            <span dir="auto">{card.words || card.about}</span>
+          </span>
+        </>
+      ),
+    })
   const shown = shownOf(files)
-  for (const file of shown) entries.push({
-    id: file.id, recent: true, at: file.madeAt, kind: 'Things I made',
-    search: () => ({ people: [], words: [file.name, file.asked, whatIs(file.kind), 'Kakite'] }),
-    line: () => <MadeLine file={file} all={files} />,
-    preview: () => <><b>{file.name}</b><span className="tray-paper made"><Look file={file} /></span></>,
-  })
-  const visible = new Set(shown.map(file => file.id))
-  const sent = new Map(receipts.filter(card => card.stands === 'sent').map(card => [card.id, card.group]))
+  for (const file of shown)
+    entries.push({
+      id: file.id,
+      recent: true,
+      at: file.madeAt,
+      kind: 'Things I made',
+      search: () => ({ people: [], words: [file.name, file.asked, whatIs(file.kind), 'Kakite'] }),
+      line: () => <MadeLine file={file} all={files} />,
+      preview: () => (
+        <>
+          <b>{file.name}</b>
+          <span className="tray-paper made">
+            <Look file={file} />
+          </span>
+        </>
+      ),
+    })
+  const visible = new Set(shown.map((file) => file.id))
+  const sent = new Map(receipts.filter((card) => card.stands === 'sent').map((card) => [card.id, card.group]))
   for (const [id, group] of removed) sent.set(id, group)
   for (const job of jobs) {
     if (represented(job, visible, sent)) continue
     const later = goesOnLater(job)
     entries.push({
-      id: job.id, later, inProgress: job.stands === 'going', recent: job.stands === 'done', at: later && job.wakesAt ? job.wakesAt : job.stoodAt,
+      id: job.id,
+      later,
+      inProgress: job.stands === 'going',
+      recent: job.stands === 'done',
+      at: later && job.wakesAt ? job.wakesAt : job.stoodAt,
       kind: savedAction(job) ? 'Things I did' : 'Answers',
       search: () => conversation(job),
-      line: () => <JobLine job={job} in="library" />, place: 'home',
-      preview: () => <><b dir="auto">{job.asked}</b><span className="tray-paper"><JobMark job={job} /><span dir="auto">{job.says || job.rows?.[0]?.what}</span></span></>,
+      line: () => <JobLine job={job} in="library" />,
+      place: 'home',
+      preview: () => (
+        <>
+          <b dir="auto">{job.asked}</b>
+          <span className="tray-paper">
+            <JobMark job={job} />
+            <span dir="auto">{job.says || job.rows?.[0]?.what}</span>
+          </span>
+        </>
+      ),
     })
   }
-  for (const link of links) entries.push({
-    id: link.id, recent: true, at: link.madeAt, kind: 'Signed links',
-    search: () => ({ people: [], words: [link.words, 'Signed link'] }),
-    line: () => <SharedLine shared={link} />,
-    preview: () => <><b>Signed link</b><span className="tray-paper"><Link2 size={24} aria-hidden /><span dir="auto">{link.words}</span></span></>,
-  })
+  for (const link of links)
+    entries.push({
+      id: link.id,
+      recent: true,
+      at: link.madeAt,
+      kind: 'Signed links',
+      search: () => ({ people: [], words: [link.words, 'Signed link'] }),
+      line: () => <SharedLine shared={link} />,
+      preview: () => (
+        <>
+          <b>Signed link</b>
+          <span className="tray-paper">
+            <Link2 size={24} aria-hidden />
+            <span dir="auto">{link.words}</span>
+          </span>
+        </>
+      ),
+    })
   return entries.toSorted((a, b) => b.at.localeCompare(a.at))
 }

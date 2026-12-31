@@ -89,26 +89,56 @@ export type Device = {
     keep: () => Promise<void>
   }
   /** Writing in other apps, once they've let it. */
-  types?: { now: () => Promise<boolean>; set: (on: boolean) => Promise<void>; hear: (changed: (on: boolean) => void) => () => void }
+  types?: {
+    now: () => Promise<boolean>
+    set: (on: boolean) => Promise<void>
+    hear: (changed: (on: boolean) => void) => () => void
+  }
   /** Looking at other apps' windows. */
-  sees?: { now: () => Promise<MaySee>; set: (change: Partial<MaySee>) => Promise<MaySee>; /** They pick an app that's never looked at. */ add: () => Promise<MaySee> }
+  sees?: {
+    now: () => Promise<MaySee>
+    set: (change: Partial<MaySee>) => Promise<MaySee>
+    /** They pick an app that's never looked at. */ add: () => Promise<MaySee>
+  }
   /** How things work on this one computer. It never leaves it, except as a sentence beside something they ask for. `forget` without a name: all of it. */
   knows?: { now: () => Promise<KnownHere[]>; forget: (name?: string) => Promise<KnownHere[]> }
   /** It keeps itself new. `waiting`: a newer one is here, and goes in when it starts again. `news`: what's new in this one, until they've seen it. */
-  keepsNew?: { waiting: () => Promise<string | null>; hear: (is: (version: string) => void) => () => void; startAgain: () => Promise<void>; news: () => Promise<{ says: string; to: string } | null>; knows: () => Promise<void> }
+  keepsNew?: {
+    waiting: () => Promise<string | null>
+    hear: (is: (version: string) => void) => () => void
+    startAgain: () => Promise<void>
+    news: () => Promise<{ says: string; to: string } | null>
+    knows: () => Promise<void>
+  }
   /** They're signing, typing, or something of theirs is being written. Then it isn't started again. */
   busy?: (is: boolean) => void
   /** Google and Apple only sign people in on a page in a real browser. `hear` tells when they're back, and `take` gives what they brought, once. After `stop` nothing from there counts. */
-  throughBrowser?: { open: () => Promise<void>; stop: () => Promise<void>; hear: (back: () => void) => () => void; take: () => Promise<Pass | 'too-late' | null> }
+  throughBrowser?: {
+    open: () => Promise<void>
+    stop: () => Promise<void>
+    hear: (back: () => void) => () => void
+    take: () => Promise<Pass | 'too-late' | null>
+  }
   /** An app's own page to sign in on, in their browser. `take` gives what they came back with, once. */
-  connects?: { open: (to: string) => Promise<void>; hear: (back: () => void) => () => void; take: () => Promise<string | null> }
+  connects?: {
+    open: (to: string) => Promise<void>
+    hear: (back: () => void) => () => void
+    take: () => Promise<string | null>
+  }
   /** Opens this computer's own list of where words can go. It doesn't say what they picked. A browser has its own. */
   share?: (words: string) => Promise<void>
   stopWriting?: () => Promise<void>
   /** One explicit click in an editor. Wait for any Undo before marking the draft. */
   putInBox?: (words: string) => Promise<'in' | 'unseen' | 'out' | 'undone' | 'activate'>
   /** What it can do by itself for something they asked. `id` is its own name for as long as it's on, the same for all its windows. */
-  does?: { id: () => Promise<string>; with: DoesHere; /** Remembers where they were when they started asking for this. By the time it's done they can be somewhere else. `now`: where the cursor is at this moment, because a new document was opened for them. */ keepPlace: (job: string, now?: boolean) => Promise<void> }
+  does?: {
+    id: () => Promise<string>
+    with: DoesHere
+    /** Remembers where they were when they started asking for this. By the time it's done they can be somewhere else. `now`: where the cursor is at this moment, because a new document was opened for them. */ keepPlace: (
+      job: string,
+      now?: boolean,
+    ) => Promise<void>
+  }
   /** Other apps' boxes and buttons. Only a computer lets anybody do that. */
   presses?: Presses & { /** They said yes on this computer. */ isHere: () => void }
   /** A file that was made for them, handed to this computer. `shown`: it does something by itself when it's opened, so it's only shown where it lies. Elsewhere it's saved and given on the way a browser does that. */
@@ -133,7 +163,13 @@ export type Device = {
   /** Sounds at home. Another window of this app has its ear open and shows what it hears, over whatever they're doing. `name`: somebody says their name, and only this computer knows. */
   home?: { isHere: boolean; name?: MacHears }
   /** Signing and speaking in a call of another app. */
-  calls?: { ways: () => Promise<CallWays>; setWays: (change: Partial<CallWays>) => Promise<CallWays>; microphone: () => Promise<OurMicrophone>; putIn: () => Promise<PutIn>; takeOut: () => Promise<PutIn> }
+  calls?: {
+    ways: () => Promise<CallWays>
+    setWays: (change: Partial<CallWays>) => Promise<CallWays>
+    microphone: () => Promise<OurMicrophone>
+    putIn: () => Promise<PutIn>
+    takeOut: () => Promise<PutIn>
+  }
   /** Signing what plays in other apps. */
   plays?: { ways: () => Promise<PlayWays>; setWays: (change: Partial<PlayWays>) => Promise<PlayWays> }
   /** The key was pressed while they were in here. */

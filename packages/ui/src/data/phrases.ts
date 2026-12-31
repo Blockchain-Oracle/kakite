@@ -12,13 +12,25 @@ import { asChange, useKind, useSave, type Of } from './things.ts'
 export type Phrase = Of_<Of<'phrase'>>
 
 export function usePhrases() {
-  const { things, loading, fault } = useKind('phrase'), save = useSave(), tell = useNote(), all = phrasesOf(things)
+  const { things, loading, fault } = useKind('phrase'),
+    save = useSave(),
+    tell = useNote(),
+    all = phrasesOf(things)
   const keep = (change: Change) => void save(change).catch((error) => tell(notYet(error)))
-  const isThere = (words: string, but?: Phrase) => all.some((one) => one.id !== but?.id && isSamePhrase(one.words, words))
+  const isThere = (words: string, but?: Phrase) =>
+    all.some((one) => one.id !== but?.id && isSamePhrase(one.words, words))
   return {
-    all, loading, fault, isThere,
-    add(words: string) { if (isThere(words)) tell({ words: 'You have that one already' }); else keep(newPhrase(words)) },
-    change({ was, starter }: Phrase, words: string) { keep(was ? nextOf(asChange(was), { words: words.trim() }) : newPhrase(words, starter)) },
+    all,
+    loading,
+    fault,
+    isThere,
+    add(words: string) {
+      if (isThere(words)) tell({ words: 'You have that one already' })
+      else keep(newPhrase(words))
+    },
+    change({ was, starter }: Phrase, words: string) {
+      keep(was ? nextOf(asChange(was), { words: words.trim() }) : newPhrase(words, starter))
+    },
     /** One that was there from the start stays gone: what's kept is that it has no words. */
     remove({ was, starter, words }: Phrase) {
       const gone = was ? nextOf(asChange(was), starter ? { words: '' } : { gone: true }) : newPhrase('', starter)
@@ -29,7 +41,12 @@ export function usePhrases() {
 }
 
 /** Words that fill the whole screen, for whoever is in front of you. */
-type Big = { words: string; /** Its own voice. */ voice?: Voice; /** In a talk, the talk says it. */ again?: () => void; /** They're asked to write, so that's what comes next. */ writes?: boolean }
+type Big = {
+  words: string
+  /** Its own voice. */ voice?: Voice
+  /** In a talk, the talk says it. */ again?: () => void
+  /** They're asked to write, so that's what comes next. */ writes?: boolean
+}
 export const big = shared<Big | undefined>(undefined)
 /** In the middle of a press, so that it may speak at once. */
 export function sayBig(client: QueryClient, { words, starter }: Pick<Phrase, 'words' | 'starter'>) {
@@ -42,4 +59,7 @@ export function sayBig(client: QueryClient, { words, starter }: Pick<Phrase, 'wo
 export const lesson = shared<string | undefined>(undefined)
 
 /** Whoever sits here next sees none of it. */
-whenLeft(() => { big.set(undefined); lesson.set(undefined) })
+whenLeft(() => {
+  big.set(undefined)
+  lesson.set(undefined)
+})

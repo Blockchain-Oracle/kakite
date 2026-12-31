@@ -31,9 +31,14 @@ export async function openPicture(camera: MediaStreamTrack, { turned = false } =
   all.muted = true
   all.playsInline = true
   all.srcObject = new MediaStream([camera])
-  await all.play().catch((error: unknown) => { throw new Fault('camera-taken', error) })
+  await all.play().catch((error: unknown) => {
+    throw new Fault('camera-taken', error)
+  })
   const from = { width: all.videoWidth, height: all.videoHeight }
-  const size = from.height > from.width ? { width: PICTURE.short, height: PICTURE.long } : { width: PICTURE.long, height: PICTURE.short }
+  const size =
+    from.height > from.width
+      ? { width: PICTURE.short, height: PICTURE.long }
+      : { width: PICTURE.long, height: PICTURE.short }
   const canvas = Object.assign(document.createElement('canvas'), size)
   const pen = canvas.getContext('2d', { alpha: false })
   // Nothing by itself: a canvas that looks the same as before would send no picture at all, and the first signs would be lost.
@@ -49,9 +54,11 @@ export async function openPicture(camera: MediaStreamTrack, { turned = false } =
   const goOn = () => void all.play().catch(() => {})
   all.addEventListener('pause', goOn)
   const heard = new Set<(at: number) => void>()
-  let cut: Cut = { ...frameFor(from, size), hide: [] }, next = 0
+  let cut: Cut = { ...frameFor(from, size), hide: [] },
+    next = 0
   const paint = () => {
-    const scale = size.width / cut.width, { x, y, width, height } = cutNow(all, from, size, cut)
+    const scale = size.width / cut.width,
+      { x, y, width, height } = cutNow(all, from, size, cut)
     pen.drawImage(all, x, y, width, height, 0, 0, size.width, size.height)
     pen.fillStyle = HIDDEN
     for (const one of cut.hide) pen.fillRect(one.x * scale, 0, one.width * scale, size.height)
@@ -62,10 +69,26 @@ export async function openPicture(camera: MediaStreamTrack, { turned = false } =
   }
   next = all.requestVideoFrameCallback(paint)
   return {
-    track, size, camera: from, all, canvas,
-    cut: (to) => { cut = to },
-    painted(then) { heard.add(then); return () => { heard.delete(then) } },
-    close() { all.removeEventListener('pause', goOn); all.cancelVideoFrameCallback(next); track.stop(); all.srcObject = null },
+    track,
+    size,
+    camera: from,
+    all,
+    canvas,
+    cut: (to) => {
+      cut = to
+    },
+    painted(then) {
+      heard.add(then)
+      return () => {
+        heard.delete(then)
+      }
+    },
+    close() {
+      all.removeEventListener('pause', goOn)
+      all.cancelVideoFrameCallback(next)
+      track.stop()
+      all.srcObject = null
+    },
   }
 }
 

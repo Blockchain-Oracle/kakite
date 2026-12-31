@@ -4,10 +4,23 @@ import { test } from 'node:test'
 import { newJudge } from '../src/hearing/plays.ts'
 import type { Named } from '../src/hearing/sounds.ts'
 
-const every = (judge: ReturnType<typeof newJudge>, from: number, looks: number, one: { talk: number; music?: number; sings?: number; named?: Named }) => { const said: Named[] = []; for (let i = 0; i < looks; i += 1) { const named = judge.hear({ at: from + i * 500, music: 0, sings: 0, named: undefined, ...one }); if (named) said.push(named) } return said }
+const every = (
+  judge: ReturnType<typeof newJudge>,
+  from: number,
+  looks: number,
+  one: { talk: number; music?: number; sings?: number; named?: Named },
+) => {
+  const said: Named[] = []
+  for (let i = 0; i < looks; i += 1) {
+    const named = judge.hear({ at: from + i * 500, music: 0, sings: 0, named: undefined, ...one })
+    if (named) said.push(named)
+  }
+  return said
+}
 
 test('somebody who talks is noticed at the second look, and a song never', () => {
-  const talk = newJudge(), song = newJudge()
+  const talk = newJudge(),
+    song = newJudge()
   every(talk, 1_000, 1, { talk: 0.98 })
   assert.equal(talk.talks(1_000), false)
   every(talk, 1_500, 1, { talk: 0.98 })
@@ -34,10 +47,14 @@ test('another sound gets its word once, and not in a song or while somebody talk
   assert.deepEqual(every(its, 61_000, 1, { talk: 0, named: 'ringing' }), ['ringing'])
 })
 test('one short word is enough when it’s very sure, and a song without instruments stops being signed', () => {
-  const word = newJudge(), sung = newJudge()
-  every(word, 1_000, 1, { talk: 0.96 }); every(word, 1_500, 1, { talk: 0 })
+  const word = newJudge(),
+    sung = newJudge()
+  every(word, 1_000, 1, { talk: 0.96 })
+  every(word, 1_500, 1, { talk: 0 })
   assert.equal(word.talks(1_500), true)
-  every(sung, 0, 10, { talk: 0.9 }); every(sung, 5_000, 1, { talk: 0.9, sings: 0.05 }); every(sung, 5_500, 8, { talk: 0.9 })
+  every(sung, 0, 10, { talk: 0.9 })
+  every(sung, 5_000, 1, { talk: 0.9, sings: 0.05 })
+  every(sung, 5_500, 8, { talk: 0.9 })
   assert.equal(sung.talks(9_000), false)
   every(sung, 9_500, 10, { talk: 0.9 })
   assert.equal(sung.talks(14_000), true)

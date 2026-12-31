@@ -17,13 +17,19 @@ export function welcomeToRoom(line: WebSocket, isOurs: Checks) {
   line.once('message', (words) => {
     clearTimeout(tooLate)
     const joins = readAs(Joins, words)
-    if (!joins || !isOurs.room(joins.room) || (joins.as === 'computer' && !isOurs.pass(joins.pass))) return line.close(HUNG_UP.noPass, 'no pass')
-    const { as, room: name } = joins, room = rooms.get(name) ?? {}, other = () => room[OTHER[as]]
+    if (!joins || !isOurs.room(joins.room) || (joins.as === 'computer' && !isOurs.pass(joins.pass)))
+      return line.close(HUNG_UP.noPass, 'no pass')
+    const { as, room: name } = joins,
+      room = rooms.get(name) ?? {},
+      other = () => room[OTHER[as]]
     rooms.set(name, room)
     // The newest one is the one somebody is holding.
     room[as]?.close(HUNG_UP.anotherCame, 'another one came')
     room[as] = line
-    const tellBoth = () => { for (const side of ['computer', 'phone'] as const) room[side]?.send(JSON.stringify({ here: Boolean(room[OTHER[side]]) })) }
+    const tellBoth = () => {
+      for (const side of ['computer', 'phone'] as const)
+        room[side]?.send(JSON.stringify({ here: Boolean(room[OTHER[side]]) }))
+    }
     let said = 0
     line.on('message', (more, isBinary) => {
       if (isBinary || ++said > MOST_SAID) return line.close(1008, 'too much')
@@ -32,7 +38,8 @@ export function welcomeToRoom(line: WebSocket, isOurs: Checks) {
     line.on('close', () => {
       if (room[as] !== line) return
       delete room[as]
-      if (other()) tellBoth(); else if (rooms.get(name) === room) rooms.delete(name)
+      if (other()) tellBoth()
+      else if (rooms.get(name) === room) rooms.delete(name)
     })
     tellBoth()
   })

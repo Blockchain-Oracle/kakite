@@ -8,7 +8,11 @@ import type { Point, Side } from './watching.ts'
 /** `turned` is 0 when somebody looks straight at the camera, and about 0.3 with the head half turned. */
 export type SeenFace = Face & { turned: number }
 export type Order = { files: string } | { picture: ImageBitmap; find: 'hands' | 'faces' }
-export type Answer = { now: 'ready' } | { now: 'broken'; why: string } | { now: 'hands'; hands: Point[][]; whose: Side[]; dark: boolean } | { now: 'faces'; faces: SeenFace[] }
+export type Answer =
+  | { now: 'ready' }
+  | { now: 'broken'; why: string }
+  | { now: 'hands'; hands: Point[][]; whose: Side[]; dark: boolean }
+  | { now: 'faces'; faces: SeenFace[] }
 
 type OwnScope = { import?: (url: string) => Promise<unknown>; importScripts?: (...urls: string[]) => void }
 const scope = globalThis as unknown as OwnScope
@@ -31,7 +35,13 @@ const make = <T>(one: (delegate: 'GPU' | 'CPU') => Promise<T>) => one('GPU').cat
 async function start(files: string) {
   address = `${files}${HAND_FILES}`
   const library = await FilesetResolver.forVisionTasks(address, true)
-  hands = await make((delegate) => GestureRecognizer.createFromOptions(library, { baseOptions: { modelAssetPath: `${address}/gesture_recognizer.task`, delegate }, runningMode: 'VIDEO', numHands: 2 }))
+  hands = await make((delegate) =>
+    GestureRecognizer.createFromOptions(library, {
+      baseOptions: { modelAssetPath: `${address}/gesture_recognizer.task`, delegate },
+      runningMode: 'VIDEO',
+      numHands: 2,
+    }),
+  )
   await warmUp(hands).catch(() => {})
 }
 
@@ -44,16 +54,23 @@ async function warmUp(finder: GestureRecognizer) {
   const none = new OffscreenCanvas(some.width, some.height)
   none.getContext('2d')?.fillRect(0, 0, some.width, some.height)
   const now = performance.now()
-  for (const [i, picture] of [some, some, none].entries()) finder.recognizeForVideo(picture as unknown as HTMLCanvasElement, now + i)
+  for (const [i, picture] of [some, some, none].entries())
+    finder.recognizeForVideo(picture as unknown as HTMLCanvasElement, now + i)
 }
 
 async function makeFaces() {
   // Its loader clears itself away once a finder has started, and a file only ever runs once under one address.
   const { wasmLoaderPath, ...rest } = await FilesetResolver.forVisionTasks(address, true)
-  return make((delegate) => FaceDetector.createFromOptions({ ...rest, wasmLoaderPath: `${wasmLoaderPath}?faces` }, { baseOptions: { modelAssetPath: `${address}/blaze_face_short_range.tflite`, delegate }, runningMode: 'VIDEO' }))
+  return make((delegate) =>
+    FaceDetector.createFromOptions(
+      { ...rest, wasmLoaderPath: `${wasmLoaderPath}?faces` },
+      { baseOptions: { modelAssetPath: `${address}/blaze_face_short_range.tflite`, delegate }, runningMode: 'VIDEO' },
+    ),
+  )
 }
 
-const small = new OffscreenCanvas(32, 24), pen = small.getContext('2d', { willReadFrequently: true })
+const small = new OffscreenCanvas(32, 24),
+  pen = small.getContext('2d', { willReadFrequently: true })
 function isDark(picture: ImageBitmap) {
   if (!pen) return false
   pen.drawImage(picture, 0, 0, small.width, small.height)
@@ -64,28 +81,50 @@ function isDark(picture: ImageBitmap) {
 }
 
 function findHands(picture: ImageBitmap) {
-  const { landmarks = [], handedness = [] } = hands?.recognizeForVideo(picture as unknown as HTMLCanvasElement, performance.now()) ?? {}
-  say({ now: 'hands', hands: landmarks.map((points) => points.map(({ x, y }) => ({ x, y }))), whose: handedness.map(([side]) => (side?.categoryName === 'Left' ? 'left' : 'right')), dark: isDark(picture) })
+  const { landmarks = [], handedness = [] } =
+    hands?.recognizeForVideo(picture as unknown as HTMLCanvasElement, performance.now()) ?? {}
+  say({
+    now: 'hands',
+    hands: landmarks.map((points) => points.map(({ x, y }) => ({ x, y }))),
+    whose: handedness.map(([side]) => (side?.categoryName === 'Left' ? 'left' : 'right')),
+    dark: isDark(picture),
+  })
 }
 
 /** Its points are the right eye, the left eye, the tip of the nose, and three more. */
 async function findFaces(picture: ImageBitmap) {
-  const { detections } = (await (faces ??= makeFaces())).detectForVideo(picture as unknown as HTMLCanvasElement, performance.now())
+  const { detections } = (await (faces ??= makeFaces())).detectForVideo(
+    picture as unknown as HTMLCanvasElement,
+    performance.now(),
+  )
   say({
     now: 'faces',
-    faces: detections.flatMap(({ boundingBox: box, keypoints: [right, left, nose] }) => (box && right && left && nose
-      ? { x: (box.originX + box.width / 2) / picture.width, y: (box.originY + box.height / 2) / picture.height, width: box.width / picture.width, turned: (nose.x - (right.x + left.x) / 2) / Math.max(1e-6, Math.abs(left.x - right.x)) }
-      : [])),
+    faces: detections.flatMap(({ boundingBox: box, keypoints: [right, left, nose] }) =>
+      box && right && left && nose
+        ? {
+            x: (box.originX + box.width / 2) / picture.width,
+            y: (box.originY + box.height / 2) / picture.height,
+            width: box.width / picture.width,
+            turned: (nose.x - (right.x + left.x) / 2) / Math.max(1e-6, Math.abs(left.x - right.x)),
+          }
+        : [],
+    ),
   })
 }
 
 addEventListener('message', async ({ data }: MessageEvent<Order>) => {
-  if ('files' in data) return start(data.files).then(() => say({ now: 'ready' }), (error: unknown) => say({ now: 'broken', why: String(error) }))
+  if ('files' in data)
+    return start(data.files).then(
+      () => say({ now: 'ready' }),
+      (error: unknown) => say({ now: 'broken', why: String(error) }),
+    )
   try {
     if (data.find === 'hands') findHands(data.picture)
     else await findFaces(data.picture)
   } catch (error) {
     say(data.find === 'hands' ? { now: 'hands', hands: [], whose: [], dark: false } : { now: 'faces', faces: [] })
     console.error('A picture could not be looked at.', error)
-  } finally { data.picture.close() }
+  } finally {
+    data.picture.close()
+  }
 })

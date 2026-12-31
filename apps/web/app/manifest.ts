@@ -8,7 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'Kakite',
     short_name: 'Kakite',
-    description: 'You sign instead of talking. Kakite writes it where you’re typing, does what you ask, and signs back.',
+    description:
+      'You sign instead of talking. Kakite writes it where you’re typing, does what you ask, and signs back.',
     start_url: '/home',
     display: 'standalone',
     background_color: '#ffffff',

@@ -8,14 +8,18 @@ type Box = HTMLInputElement | HTMLTextAreaElement
 type Early = { did: [HTMLElement, [Element, string][] | undefined][]; stop: () => void }
 const early = () => (window as unknown as Partial<Record<typeof HELD, Early>>)[HELD]
 
-const TYPED_IN = 'input:not([type]), input[type=text], input[type=search], input[type=email], input[type=url], input[type=tel], textarea'
+const TYPED_IN =
+  'input:not([type]), input[type=text], input[type=search], input[type=email], input[type=url], input[type=tel], textarea'
 /** Past React, which only hears of a change it can see. */
 function put(box: Box, value: string) {
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box) as object, 'value')!.set!.call(box, value)
   box.dispatchEvent(new Event('input', { bubbles: true }))
 }
 const isBox = (one: Element): one is Box => one.matches(TYPED_IN)
-const nap = () => new Promise((go) => { setTimeout(go) })
+const nap = () =>
+  new Promise((go) => {
+    setTimeout(go)
+  })
 
 async function goOn(did: Early['did']) {
   // One after another, because the second may need what the first one changed.
@@ -28,12 +32,15 @@ async function goOn(did: Early['did']) {
 }
 /** They may have gone on typing after Enter. That stays in the box, as it would have on a page that was awake. */
 async function sendAsItWas(form: HTMLFormElement, had: [Element, string][]) {
-  const since = had.flatMap(([box, was]): { box: Box; was: string; now: string }[] => (isBox(box) && box.isConnected && box.value !== was ? [{ box, was, now: box.value }] : []))
+  const since = had.flatMap(([box, was]): { box: Box; was: string; now: string }[] =>
+    isBox(box) && box.isConnected && box.value !== was ? [{ box, was, now: box.value }] : [],
+  )
   for (const { box, was } of since) put(box, was)
   if (since.length) await nap()
   form.requestSubmit()
   if (since.length) await nap()
-  for (const { box, was, now } of since) if (box.isConnected) put(box, !box.value && now.startsWith(was) ? now.slice(was.length).trimStart() : now)
+  for (const { box, was, now } of since)
+    if (box.isConnected) put(box, !box.value && now.startsWith(was) ? now.slice(was.length).trimStart() : now)
 }
 
 /** In the outermost part of every page that has something to press or type in. */
@@ -43,10 +50,17 @@ export function useWhatCameEarly() {
     const held = early()
     if (!held) return
     delete (window as unknown as Partial<Record<typeof HELD, Early>>)[HELD]
-    const typed = [...document.querySelectorAll<Box>(TYPED_IN)].flatMap((box): [Box, string][] => (box.value && box.value !== box.defaultValue ? [[box, box.value]] : []))
-    const picked = [...document.querySelectorAll('select')].filter(({ options }) => [...options].some(({ selected, defaultSelected }) => defaultSelected && !selected))
+    const typed = [...document.querySelectorAll<Box>(TYPED_IN)].flatMap((box): [Box, string][] =>
+      box.value && box.value !== box.defaultValue ? [[box, box.value]] : [],
+    )
+    const picked = [...document.querySelectorAll('select')].filter(({ options }) =>
+      [...options].some(({ selected, defaultSelected }) => defaultSelected && !selected),
+    )
     held.stop()
-    for (const [box, value] of typed) { put(box, ''); put(box, value) }
+    for (const [box, value] of typed) {
+      put(box, '')
+      put(box, value)
+    }
     for (const one of picked) one.dispatchEvent(new Event('change', { bubbles: true }))
     // Everything else on the page listens by then.
     if (held.did.length) setTimeout(() => void goOn(held.did))

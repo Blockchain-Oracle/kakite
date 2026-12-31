@@ -1,247 +1,1183 @@
 /* The frame: five places, what's yours in the middle, and Kakite's black shape hanging from an edge. */
-.kakite { height: 100%; }
+.kakite {
+  height: 100%;
+}
 
-.places { position: fixed; z-index: 6; inset: 0 auto 0 0; width: var(--places-width); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; }
-.places a { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; height: 60px; border-radius: 16px; font-size: 14px; font-weight: 540; color: var(--soft); transition: background 0.15s, color 0.15s; }
-.places a:last-child { margin-top: auto; }
-.places a:hover { background: var(--hover); color: var(--ink); }
-.places a[aria-current] { background: var(--plain); color: var(--ink); font-weight: 620; }
-.places .dot { position: absolute; left: calc(50% + 9px); top: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--trouble); box-shadow: 0 0 0 2.5px var(--page); }
-.places .ears { position: absolute; left: calc(50% + 7px); top: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--page); box-shadow: 0 0 0 2px var(--page); }
-.places .face { width: 26px; height: 26px; margin: -2px 0; border-radius: 9px; font-size: 14px; }
+.places {
+  position: fixed;
+  z-index: 6;
+  inset: 0 auto 0 0;
+  width: var(--places-width);
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.places a {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  height: 60px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--soft);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.places a:last-child {
+  margin-top: auto;
+}
+.places a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.places a[aria-current] {
+  background: var(--plain);
+  color: var(--ink);
+  font-weight: 620;
+}
+.places .dot {
+  position: absolute;
+  left: calc(50% + 9px);
+  top: 8px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--trouble);
+  box-shadow: 0 0 0 2.5px var(--page);
+}
+.places .ears {
+  position: absolute;
+  left: calc(50% + 7px);
+  top: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--page);
+  box-shadow: 0 0 0 2px var(--page);
+}
+.places .face {
+  width: 26px;
+  height: 26px;
+  margin: -2px 0;
+  border-radius: 9px;
+  font-size: 14px;
+}
 
-.kakite main { height: 100%; margin-left: var(--places-width); padding: 0 30px 40px 24px; overflow: auto; scroll-padding-block: 80px; }
-.kakite main:focus-visible { outline: 0; }
-.kakite main > * { max-width: 900px; }
-.head { display: flex; align-items: center; gap: 12px; height: 76px; padding: 2px calc(var(--shape-width) + 24px) 0 6px; }
-.head h1 { font-size: 32px; text-wrap: balance; }
-.head h1 small { font-size: inherit; font-weight: 480; color: var(--soft); }
-.signs-page { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; color: var(--soft); }
-.signs-page:hover { background: var(--hover); color: inherit; }
-.back { display: inline-flex; align-items: center; gap: 6px; height: 44px; margin-left: -8px; padding: 0 16px 0 9px; border-radius: 14px; font-weight: 600; white-space: nowrap; }
-.back:hover { background: var(--hover); }
+.kakite main {
+  height: 100%;
+  margin-left: var(--places-width);
+  padding: 0 30px 40px 24px;
+  overflow: auto;
+  scroll-padding-block: 80px;
+}
+.kakite main:focus-visible {
+  outline: 0;
+}
+.kakite main > * {
+  max-width: 900px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 76px;
+  padding: 2px calc(var(--shape-width) + 24px) 0 6px;
+}
+.head h1 {
+  font-size: 32px;
+  text-wrap: balance;
+}
+.head h1 small {
+  font-size: inherit;
+  font-weight: 480;
+  color: var(--soft);
+}
+.signs-page {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--soft);
+}
+.signs-page:hover {
+  background: var(--hover);
+  color: inherit;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  margin-left: -8px;
+  padding: 0 16px 0 9px;
+  border-radius: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.back:hover {
+  background: var(--hover);
+}
 
 /* Kakite */
-.shape { position: fixed; z-index: 7; right: var(--shape-from-edge); top: 0; width: var(--shape-width); height: 76px; color: var(--on-black); background: var(--black); border-radius: 0 0 30px 30px; box-shadow: 0 0 0 1px var(--black-edge), 0 30px 50px -28px light-dark(rgb(24 28 66 / 0.55), #000); transition: height var(--spring-time) var(--spring); }
-.shape::before, .shape::after { content: ''; position: absolute; top: 0; width: 16px; height: 16px; background: radial-gradient(circle at 0 100%, transparent 15.5px, var(--black) 16px); }
-.shape::before { right: 100%; }
-.shape::after { left: 100%; transform: scaleX(-1); }
-.shape :focus-visible { outline-color: var(--lit); }
-.shape-clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
-.shape-in { position: absolute; inset: 0 0 auto; max-height: calc(100dvh - 14px); overflow: hidden auto; scrollbar-width: none; border-radius: inherit; }
+.shape {
+  position: fixed;
+  z-index: 7;
+  right: var(--shape-from-edge);
+  top: 0;
+  width: var(--shape-width);
+  height: 76px;
+  color: var(--on-black);
+  background: var(--black);
+  border-radius: 0 0 30px 30px;
+  box-shadow:
+    0 0 0 1px var(--black-edge),
+    0 30px 50px -28px light-dark(rgb(24 28 66 / 0.55), #000);
+  transition: height var(--spring-time) var(--spring);
+}
+.shape::before,
+.shape::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(circle at 0 100%, transparent 15.5px, var(--black) 16px);
+}
+.shape::before {
+  right: 100%;
+}
+.shape::after {
+  left: 100%;
+  transform: scaleX(-1);
+}
+.shape :focus-visible {
+  outline-color: var(--lit);
+}
+.shape-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.shape-in {
+  position: absolute;
+  inset: 0 0 auto;
+  max-height: calc(100dvh - 14px);
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border-radius: inherit;
+}
 
-.ask { display: flex; align-items: center; gap: 12px; padding: 14px; }
-.ask input { flex: 1; min-width: 0; height: 48px; padding: 0 6px; border: 0; border-radius: 12px; background: none; font-size: 18px; font-weight: 540; caret-color: var(--lit); }
+.ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+}
+.ask input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 18px;
+  font-weight: 540;
+  caret-color: var(--lit);
+}
 /* You see where you type by the cursor, and it's lime because it's alive. */
-.ask input:focus-visible { outline: 0; }
-.ask input::placeholder { color: var(--quiet); opacity: 1; }
-.hand { position: relative; display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--lit); color: var(--on-lit); transition: transform 0.2s; }
-.hand:active { transform: scale(0.94); }
+.ask input:focus-visible {
+  outline: 0;
+}
+.ask input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+.hand {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 16px;
+  background: var(--lit);
+  color: var(--on-lit);
+  transition: transform 0.2s;
+}
+.hand:active {
+  transform: scale(0.94);
+}
 
 /* what they selected, and sign about next */
-.shape .about { display: flex; align-items: center; gap: 4px; padding: 0 10px 10px 20px; font-size: 16px; color: var(--quiet); animation: appear 0.2s; }
-.shape .about span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shape .about button { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; color: var(--dim); }
-.shape .about button:hover { background: var(--key); color: var(--on-black); }
+.shape .about {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 10px 20px;
+  font-size: 16px;
+  color: var(--quiet);
+  animation: appear 0.2s;
+}
+.shape .about span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shape .about button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  color: var(--dim);
+}
+.shape .about button:hover {
+  background: var(--key);
+  color: var(--on-black);
+}
 
-.reply { position: relative; padding: 6px 20px 20px; animation: pop var(--spring-time) var(--spring); }
-.reply .away { position: absolute; right: 10px; top: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: var(--dim); }
-.reply .away:hover { background: var(--key); color: var(--on-black); }
-.reply .away + p { padding-right: 34px; }
-.reply p { font-size: 20px; font-weight: 540; line-height: 1.38; text-wrap: pretty; }
-.reply small { display: block; padding-bottom: 5px; font-size: 16px; line-height: 1.35; color: var(--quiet); }
-.reply .gap { padding-top: 14px; }
+.reply {
+  position: relative;
+  padding: 6px 20px 20px;
+  animation: pop var(--spring-time) var(--spring);
+}
+.reply .away {
+  position: absolute;
+  right: 10px;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  color: var(--dim);
+}
+.reply .away:hover {
+  background: var(--key);
+  color: var(--on-black);
+}
+.reply .away + p {
+  padding-right: 34px;
+}
+.reply p {
+  font-size: 20px;
+  font-weight: 540;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+.reply small {
+  display: block;
+  padding-bottom: 5px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--quiet);
+}
+.reply .gap {
+  padding-top: 14px;
+}
 /* An emergency: the number is the biggest thing there is, to read out or to press. */
-.reply .away + p:has(.sos) { padding-right: 0; }
-.sos { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px 22px; text-align: start; padding-top: 2px; font-size: 46px; font-weight: 640; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.sos small { padding: 0; letter-spacing: 0; }
-.sos a { flex: 1 1 0; flex-direction: column; align-items: flex-start; gap: 0; height: auto; padding: 12px 18px 10px; border-radius: 18px; font: inherit; font-size: 38px; }
-.sos a.white small { color: #55575f; }
-.reply .aloud { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--key); }
-.reply .fine { padding-top: 14px; font-size: 16px; font-weight: 440; color: var(--quiet); }
+.reply .away + p:has(.sos) {
+  padding-right: 0;
+}
+.sos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px 22px;
+  text-align: start;
+  padding-top: 2px;
+  font-size: 46px;
+  font-weight: 640;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.sos small {
+  padding: 0;
+  letter-spacing: 0;
+}
+.sos a {
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  height: auto;
+  padding: 12px 18px 10px;
+  border-radius: 18px;
+  font: inherit;
+  font-size: 38px;
+}
+.sos a.white small {
+  color: #55575f;
+}
+.reply .aloud {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--key);
+}
+.reply .fine {
+  padding-top: 14px;
+  font-size: 16px;
+  font-weight: 440;
+  color: var(--quiet);
+}
 
-.dark { position: relative; display: inline-flex; align-items: center; gap: 8px; flex: none; height: 36px; padding: 0 14px; border-radius: 11px; background: var(--key); font-size: 15.5px; font-weight: 600; white-space: nowrap; transition: background 0.15s; }
-.dark::after { content: ''; position: absolute; inset: -4px 0; }
-.dark:hover { background: var(--key-hover); }
-.dark.white { background: #fff; color: #14151a; }
+.dark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--key);
+  font-size: 15.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.dark::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.dark:hover {
+  background: var(--key-hover);
+}
+.dark.white {
+  background: #fff;
+  color: #14151a;
+}
 /* Only their finger can do this one. */
-.dark[data-lit] { background: var(--lit); color: var(--on-lit); }
+.dark[data-lit] {
+  background: var(--lit);
+  color: var(--on-lit);
+}
 
 /* gives it a picture, where it can't look by itself */
-.give { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin-left: -8px; border-radius: 14px; color: var(--dim); }
-.give:hover { background: var(--key); color: var(--on-black); }
+.give {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin-left: -8px;
+  border-radius: 14px;
+  color: var(--dim);
+}
+.give:hover {
+  background: var(--key);
+  color: var(--on-black);
+}
 
 /* the picture they gave it, as big as there's room for */
-.shown { position: fixed; z-index: 5; inset: 0 0 0 var(--places-width); display: flex; flex-direction: column; gap: 12px; padding: 20px calc(var(--shape-width) + var(--shape-from-edge) + 28px) 20px 20px; background: var(--page); animation: appear 0.2s; }
-.shown-top { display: flex; align-items: center; gap: 10px; }
-.shown-room { flex: 1; min-height: 0; overflow: clip; overflow-clip-margin: 6px; }
-.shown-in { position: relative; margin: 0 auto; border-radius: 14px; transition: width 0.35s, height 0.35s, translate 0.35s; box-shadow: 0 0 0 1px var(--edge); }
-.shown-in[data-moving] { transition: none; }
-.shown-in[data-looks] { box-shadow: 0 0 0 3px var(--lit), 0 0 0 4px rgb(8 9 11 / 0.55); }
-.shown-in img { display: block; width: 100%; height: 100%; border-radius: inherit; user-select: none; }
-.shown .pad { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; cursor: crosshair; touch-action: pinch-zoom; }
+.shown {
+  position: fixed;
+  z-index: 5;
+  inset: 0 0 0 var(--places-width);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px calc(var(--shape-width) + var(--shape-from-edge) + 28px) 20px 20px;
+  background: var(--page);
+  animation: appear 0.2s;
+}
+.shown-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shown-room {
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+.shown-in {
+  position: relative;
+  margin: 0 auto;
+  border-radius: 14px;
+  transition:
+    width 0.35s,
+    height 0.35s,
+    translate 0.35s;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.shown-in[data-moving] {
+  transition: none;
+}
+.shown-in[data-looks] {
+  box-shadow:
+    0 0 0 3px var(--lit),
+    0 0 0 4px rgb(8 9 11 / 0.55);
+}
+.shown-in img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  user-select: none;
+}
+.shown .pad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  cursor: crosshair;
+  touch-action: pinch-zoom;
+}
 /* Two fingers move it here. When all of it can be seen, they make it bigger. */
-.shown-room[data-moves] .pad { touch-action: none; }
-.shown .tip { padding: 0; text-align: center; }
-.drop-here { position: fixed; z-index: 9; inset: 10px; display: grid; place-items: center; border: 3px dashed var(--lit); border-radius: 26px; background: rgb(8 9 11 / 0.72); pointer-events: none; animation: appear 0.15s; }
-.drop-here p { font-size: 24px; font-weight: 600; color: #fff; }
+.shown-room[data-moves] .pad {
+  touch-action: none;
+}
+.shown .tip {
+  padding: 0;
+  text-align: center;
+}
+.drop-here {
+  position: fixed;
+  z-index: 9;
+  inset: 10px;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--lit);
+  border-radius: 26px;
+  background: rgb(8 9 11 / 0.72);
+  pointer-events: none;
+  animation: appear 0.15s;
+}
+.drop-here p {
+  font-size: 24px;
+  font-weight: 600;
+  color: #fff;
+}
 
 @media (max-width: 1000px) {
-  .head h1 { font-size: 27px; line-height: 1.12; }
+  .head h1 {
+    font-size: 27px;
+    line-height: 1.12;
+  }
 }
 @media (max-width: 719px) {
   /* What it says can be tall. The end of the page still comes out above it. */
-  .kakite main { --under: calc(max(var(--bar), var(--shape-height, 0px)) + 22px); margin: 0; padding: 0 12px var(--under); scroll-padding-bottom: var(--under); }
-  .head { height: auto; min-height: 60px; padding: 8px 6px 4px; }
-  .head h1 { font-size: 30px; line-height: 1.12; }
+  .kakite main {
+    --under: calc(max(var(--bar), var(--shape-height, 0px)) + 22px);
+    margin: 0;
+    padding: 0 12px var(--under);
+    scroll-padding-bottom: var(--under);
+  }
+  .head {
+    height: auto;
+    min-height: 60px;
+    padding: 8px 6px 4px;
+  }
+  .head h1 {
+    font-size: 30px;
+    line-height: 1.12;
+  }
 
-  .places { inset: auto 0 0; z-index: 8; width: auto; height: var(--phone-navigation); padding: 0 8px 16px; flex-direction: row; gap: 0; background: var(--black); }
-  .places a { flex: 1; height: 58px; font-size: 13.5px; color: var(--dim); }
-  .places a:last-child { margin: 0; }
-  .places a:hover { background: none; color: var(--dim); }
-  .places a[aria-current] { background: none; color: #fff; }
-  .places :focus-visible { outline-color: var(--lit); }
+  .places {
+    inset: auto 0 0;
+    z-index: 8;
+    width: auto;
+    height: var(--phone-navigation);
+    padding: 0 8px 16px;
+    flex-direction: row;
+    gap: 0;
+    background: var(--black);
+  }
+  .places a {
+    flex: 1;
+    height: 58px;
+    font-size: 13.5px;
+    color: var(--dim);
+  }
+  .places a:last-child {
+    margin: 0;
+  }
+  .places a:hover {
+    background: none;
+    color: var(--dim);
+  }
+  .places a[aria-current] {
+    background: none;
+    color: #fff;
+  }
+  .places :focus-visible {
+    outline-color: var(--lit);
+  }
 
   /* On a phone Kakite is where the keys were, with the five places under it. The height is for before the page is awake and has measured what's in it. */
-  .shape { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 146px; border-radius: 30px 30px 0 0; box-shadow: 0 0 0 1px var(--black-edge), 0 -18px 40px -22px light-dark(rgb(24 28 66 / 0.5), #000); }
-  .shape::before, .shape::after { display: none; }
-  .shape-in { inset: auto 0 0; display: flex; flex-direction: column; padding-bottom: 74px; }
-  .shape .about, .shape .asks { order: -1; padding: 8px 10px 0 20px; }
-  .shape .asks { padding-block: 14px 0; }
-  .shape-in > [role='status'] { order: -2; }
-  .reply { padding: 18px 20px 12px; }
-  .reply .away { top: 8px; }
+  .shape {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 146px;
+    border-radius: 30px 30px 0 0;
+    box-shadow:
+      0 0 0 1px var(--black-edge),
+      0 -18px 40px -22px light-dark(rgb(24 28 66 / 0.5), #000);
+  }
+  .shape::before,
+  .shape::after {
+    display: none;
+  }
+  .shape-in {
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 74px;
+  }
+  .shape .about,
+  .shape .asks {
+    order: -1;
+    padding: 8px 10px 0 20px;
+  }
+  .shape .asks {
+    padding-block: 14px 0;
+  }
+  .shape-in > [role='status'] {
+    order: -2;
+  }
+  .reply {
+    padding: 18px 20px 12px;
+  }
+  .reply .away {
+    top: 8px;
+  }
   /* A long answer goes by under it. What you say next always has its place. */
-  .ask { position: sticky; z-index: 1; bottom: 0; padding: 12px 14px 8px; background: var(--black); }
-  .ask input { padding-left: 10px; }
-  .shown { inset: 0 0 var(--shape-height, 150px); gap: 8px; padding: 10px 12px 14px; }
-  body:has(.shape .reply) .shown .tip { display: none; }
-  .give { order: 1; margin: 0; }
-  .hand { order: 2; width: 52px; height: 52px; border-radius: 18px; }
+  .ask {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    padding: 12px 14px 8px;
+    background: var(--black);
+  }
+  .ask input {
+    padding-left: 10px;
+  }
+  .shown {
+    inset: 0 0 var(--shape-height, 150px);
+    gap: 8px;
+    padding: 10px 12px 14px;
+  }
+  body:has(.shape .reply) .shown .tip {
+    display: none;
+  }
+  .give {
+    order: 1;
+    margin: 0;
+  }
+  .hand {
+    order: 2;
+    width: 52px;
+    height: 52px;
+    border-radius: 18px;
+  }
 }
 @media (max-width: 350px) {
-  .ask input { padding-left: 6px; font-size: 16.5px; }
-  .places a { font-size: 12.5px; }
+  .ask input {
+    padding-left: 6px;
+    font-size: 16.5px;
+  }
+  .places a {
+    font-size: 12.5px;
+  }
 }
 
 /* something that's being done: each step on its line */
-.job .spinner { display: inline-block; width: 18px; height: 18px; vertical-align: -2px; }
-.steps { padding-top: 12px; font-size: 17px; }
-.job p + .steps { padding-top: 10px; }
-.steps li { display: flex; align-items: center; gap: 12px; min-height: 42px; animation: appear 0.25s; }
-.steps li > svg, .steps li > .spinner { flex: none; color: var(--quiet); }
-.steps .yes { color: var(--lit); }
-.steps span:not(.spinner) { flex: 1; min-width: 0; line-height: 1.3; }
-.steps small { display: inline-block; padding: 0; white-space: nowrap; font-size: 15px; color: var(--quiet); }
-.steps a, .steps button { display: grid; place-items: center; min-width: 40px; height: 40px; flex: none; border-radius: 12px; font-size: 15.5px; font-weight: 600; color: var(--quiet); }
-.steps a:hover, .steps button:hover { background: var(--key); color: var(--on-black); }
-.steps .before button { height: 34px; margin-left: -10px; padding: 0 10px; }
-.steps [data-stands='undone'] > span, .steps [data-stands='no'] > span { color: var(--quiet); }
-.steps [data-stands='undone'] > span { text-decoration: line-through; }
-.says-so.job { display: block; padding: 16px 18px 18px; }
-.says-so.job p { font-size: 20px; line-height: 1.38; }
-.says-so.job .gap { padding-top: 14px; }
-.clock { font-size: 44px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.job .spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: -2px;
+}
+.steps {
+  padding-top: 12px;
+  font-size: 17px;
+}
+.job p + .steps {
+  padding-top: 10px;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  animation: appear 0.25s;
+}
+.steps li > svg,
+.steps li > .spinner {
+  flex: none;
+  color: var(--quiet);
+}
+.steps .yes {
+  color: var(--lit);
+}
+.steps span:not(.spinner) {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.steps small {
+  display: inline-block;
+  padding: 0;
+  white-space: nowrap;
+  font-size: 15px;
+  color: var(--quiet);
+}
+.steps a,
+.steps button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--quiet);
+}
+.steps a:hover,
+.steps button:hover {
+  background: var(--key);
+  color: var(--on-black);
+}
+.steps .before button {
+  height: 34px;
+  margin-left: -10px;
+  padding: 0 10px;
+}
+.steps [data-stands='undone'] > span,
+.steps [data-stands='no'] > span {
+  color: var(--quiet);
+}
+.steps [data-stands='undone'] > span {
+  text-decoration: line-through;
+}
+.says-so.job {
+  display: block;
+  padding: 16px 18px 18px;
+}
+.says-so.job p {
+  font-size: 20px;
+  line-height: 1.38;
+}
+.says-so.job .gap {
+  padding-top: 14px;
+}
+.clock {
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
 
 /* somebody else's words that gave orders */
-.steps .warned { flex-wrap: wrap; }
-.steps .warned button { padding: 0 12px; background: var(--key); color: var(--on-black); }
-.steps .warned q { flex: 1 1 100%; margin: 0 0 8px 31px; padding: 10px 14px; border-radius: 12px; background: var(--raised); quotes: none; font-size: 16px; line-height: 1.4; color: var(--quiet); overflow-wrap: anywhere; }
+.steps .warned {
+  flex-wrap: wrap;
+}
+.steps .warned button {
+  padding: 0 12px;
+  background: var(--key);
+  color: var(--on-black);
+}
+.steps .warned q {
+  flex: 1 1 100%;
+  margin: 0 0 8px 31px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--raised);
+  quotes: none;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}
 
 /* a few things to pick from, under an answer */
-.rows { display: grid; gap: 2px; margin: 12px -8px 0; }
-.rows li { display: flex; align-items: center; border-radius: 14px; animation: appear 0.25s; }
-.rows li:hover { background: var(--raised); }
-.rows li > :is(a, button):first-child { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 7px 8px; border-radius: 14px; text-align: start; color: inherit; }
-.rows li > a:last-child:not(:first-child) { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 12px; color: var(--quiet); }
-.rows li > a:last-child:not(:first-child):hover { background: var(--key); color: var(--on-black); }
-.rows span:not(.mark, .face, .sheet) { min-width: 0; }
-.rows b { display: block; font-size: 17px; font-weight: 580; line-height: 1.3; color: var(--on-black); overflow-wrap: anywhere; }
-.rows small { display: block; padding: 2px 0 0; font-size: 15px; line-height: 1.3; color: var(--quiet); }
-.rows :is(.face, .mark) { width: 38px; height: 38px; background: var(--key); box-shadow: none; font-size: 16px; font-weight: 600; color: var(--on-black); }
-.rows .mark.app { background: #fff; color: #14151a; }
-.rows .mark.thumb { height: 46px; border-radius: 9px; }
-.rows .sheet { color: var(--quiet); }
-.rows .before > button:first-child { min-height: 44px; padding-left: 58px; font-size: 16px; font-weight: 560; color: var(--quiet); }
+.rows {
+  display: grid;
+  gap: 2px;
+  margin: 12px -8px 0;
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  border-radius: 14px;
+  animation: appear 0.25s;
+}
+.rows li:hover {
+  background: var(--raised);
+}
+.rows li > :is(a, button):first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 7px 8px;
+  border-radius: 14px;
+  text-align: start;
+  color: inherit;
+}
+.rows li > a:last-child:not(:first-child) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  color: var(--quiet);
+}
+.rows li > a:last-child:not(:first-child):hover {
+  background: var(--key);
+  color: var(--on-black);
+}
+.rows span:not(.mark, .face, .sheet) {
+  min-width: 0;
+}
+.rows b {
+  display: block;
+  font-size: 17px;
+  font-weight: 580;
+  line-height: 1.3;
+  color: var(--on-black);
+  overflow-wrap: anywhere;
+}
+.rows small {
+  display: block;
+  padding: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--quiet);
+}
+.rows :is(.face, .mark) {
+  width: 38px;
+  height: 38px;
+  background: var(--key);
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--on-black);
+}
+.rows .mark.app {
+  background: #fff;
+  color: #14151a;
+}
+.rows .mark.thumb {
+  height: 46px;
+  border-radius: 9px;
+}
+.rows .sheet {
+  color: var(--quiet);
+}
+.rows .before > button:first-child {
+  min-height: 44px;
+  padding-left: 58px;
+  font-size: 16px;
+  font-weight: 560;
+  color: var(--quiet);
+}
 
 /* what it made, small */
-.thumbs { display: flex; align-items: center; gap: 10px; padding-top: 14px; }
-.thumbs a { display: block; width: 72px; height: 88px; overflow: hidden; border-radius: 10px; }
-.thumbs a:hover { box-shadow: 0 0 0 3px var(--lit); }
-.thumbs :is(.look, .sheet) { width: 100%; height: 100%; object-fit: cover; object-position: top; box-shadow: none; }
-.thumbs .sheet { background: var(--key); color: var(--quiet); }
-.thumbs > b { font-size: 16px; color: var(--quiet); }
+.thumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+}
+.thumbs a {
+  display: block;
+  width: 72px;
+  height: 88px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.thumbs a:hover {
+  box-shadow: 0 0 0 3px var(--lit);
+}
+.thumbs :is(.look, .sheet) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  box-shadow: none;
+}
+.thumbs .sheet {
+  background: var(--key);
+  color: var(--quiet);
+}
+.thumbs > b {
+  font-size: 16px;
+  color: var(--quiet);
+}
 /* the page that goes to the printer, which nobody sees here */
-.paper { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }
+.paper {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 
 /* a second, smaller black shape: what goes on meanwhile */
-.beside { position: fixed; z-index: 6; right: calc(var(--shape-from-edge) + var(--shape-width) + 22px); top: 0; width: 290px; padding: 6px; color: var(--on-black); background: var(--black); border-radius: 0 0 22px 22px; box-shadow: 0 0 0 1px var(--black-edge), 0 24px 40px -26px light-dark(rgb(24 28 66 / 0.55), #000); animation: appear 0.25s; }
-.beside li { display: flex; align-items: center; }
-.beside li > button:first-child, .beside li > a { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 52px; padding: 5px 8px 5px 12px; border-radius: 16px; text-align: left; }
-.beside li > a:not(.made) { min-height: 40px; gap: 4px; font-size: 15.5px; color: var(--quiet); }
-.beside .fan { display: flex; flex: none; gap: 4px; }
-.beside .fan :is(.look, .sheet) { width: 30px; height: 40px; object-fit: cover; object-position: top; border-radius: 6px; box-shadow: none; }
-.beside .fan .sheet b, .beside .fan .sheet svg { display: none; }
-.beside .made { color: var(--on-black); }
-.beside button:hover, .beside a:hover { background: var(--key); }
-.beside .spinner { width: 18px; height: 18px; flex: none; border-color: var(--key); border-top-color: var(--lit); }
-.beside span { min-width: 0; }
-.beside b, .beside small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
-.beside b { font-size: 16px; font-weight: 600; }
-.beside small { font-size: 15px; color: var(--quiet); }
-.beside [data-stands='asking'] small, .beside [data-stands='stuck'] small { color: var(--lit); }
-.beside .shuts { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 13px; color: var(--dim); }
-.beside :focus-visible { outline-color: var(--lit); }
+.beside {
+  position: fixed;
+  z-index: 6;
+  right: calc(var(--shape-from-edge) + var(--shape-width) + 22px);
+  top: 0;
+  width: 290px;
+  padding: 6px;
+  color: var(--on-black);
+  background: var(--black);
+  border-radius: 0 0 22px 22px;
+  box-shadow:
+    0 0 0 1px var(--black-edge),
+    0 24px 40px -26px light-dark(rgb(24 28 66 / 0.55), #000);
+  animation: appear 0.25s;
+}
+.beside li {
+  display: flex;
+  align-items: center;
+}
+.beside li > button:first-child,
+.beside li > a {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 5px 8px 5px 12px;
+  border-radius: 16px;
+  text-align: left;
+}
+.beside li > a:not(.made) {
+  min-height: 40px;
+  gap: 4px;
+  font-size: 15.5px;
+  color: var(--quiet);
+}
+.beside .fan {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.beside .fan :is(.look, .sheet) {
+  width: 30px;
+  height: 40px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.beside .fan .sheet b,
+.beside .fan .sheet svg {
+  display: none;
+}
+.beside .made {
+  color: var(--on-black);
+}
+.beside button:hover,
+.beside a:hover {
+  background: var(--key);
+}
+.beside .spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-color: var(--key);
+  border-top-color: var(--lit);
+}
+.beside span {
+  min-width: 0;
+}
+.beside b,
+.beside small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+.beside b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.beside small {
+  font-size: 15px;
+  color: var(--quiet);
+}
+.beside [data-stands='asking'] small,
+.beside [data-stands='stuck'] small {
+  color: var(--lit);
+}
+.beside .shuts {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 13px;
+  color: var(--dim);
+}
+.beside :focus-visible {
+  outline-color: var(--lit);
+}
 
 /* a timer has ended: the whole room should see it */
-.rings { position: fixed; z-index: 20; inset: 0; display: grid; align-content: center; justify-items: center; gap: 36px; padding: 24px; text-align: center; background: var(--lit); color: var(--on-lit); animation: rings 1.1s steps(1) infinite; }
-.rings h1 { max-width: 100%; font-size: clamp(56px, 15vw, 190px); font-weight: 650; line-height: 0.98; letter-spacing: -0.045em; overflow-wrap: anywhere; }
-.rings .gap { justify-content: center; gap: 14px; }
-/* The ring keeps it in sight while everything behind it is as black as it is. */
-.rings .btn { height: 64px; padding: 0 34px; font-size: 21px; background: #0c0d10; color: #fff; box-shadow: 0 0 0 2.5px #fff; }
-.rings .btn.plain { background: #fff; color: #0c0d10; }
-@keyframes rings { 0% { background: var(--lit); color: var(--on-lit); } 50% { background: #0c0d10; color: var(--lit); } }
-/* A sound at home. It flashes for a minute, then stands there still until they press. */
-.rings.heard h1 { font-size: clamp(52px, 11vw, 150px); text-wrap: balance; }
-.rings.heard p { display: grid; gap: 10px; font-size: 24px; font-weight: 560; line-height: 1.3; }
-.rings.heard q { font-size: clamp(26px, 3.4vw, 44px); line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
-.rings[data-compact] {
-  inset: 0 auto auto 50%; translate: -50% 0; width: max-content; max-width: 100%;
-  gap: 14px; padding: 42px 20px 16px; border-radius: 0 0 24px 24px;
+.rings {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 36px;
+  padding: 24px;
+  text-align: center;
+  background: var(--lit);
+  color: var(--on-lit);
+  animation: rings 1.1s steps(1) infinite;
 }
-.rings[data-compact] h1 { font-size: 30px; }
-.rings[data-compact] .btn { height: 44px; padding: 0 14px; font-size: 16px; }
-.rings[data-calm] { animation: none; }
-@media (prefers-reduced-motion: reduce) { .rings { animation: none; } }
+.rings h1 {
+  max-width: 100%;
+  font-size: clamp(56px, 15vw, 190px);
+  font-weight: 650;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.rings .gap {
+  justify-content: center;
+  gap: 14px;
+}
+/* The ring keeps it in sight while everything behind it is as black as it is. */
+.rings .btn {
+  height: 64px;
+  padding: 0 34px;
+  font-size: 21px;
+  background: #0c0d10;
+  color: #fff;
+  box-shadow: 0 0 0 2.5px #fff;
+}
+.rings .btn.plain {
+  background: #fff;
+  color: #0c0d10;
+}
+@keyframes rings {
+  0% {
+    background: var(--lit);
+    color: var(--on-lit);
+  }
+  50% {
+    background: #0c0d10;
+    color: var(--lit);
+  }
+}
+/* A sound at home. It flashes for a minute, then stands there still until they press. */
+.rings.heard h1 {
+  font-size: clamp(52px, 11vw, 150px);
+  text-wrap: balance;
+}
+.rings.heard p {
+  display: grid;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+.rings.heard q {
+  font-size: clamp(26px, 3.4vw, 44px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.rings[data-compact] {
+  inset: 0 auto auto 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 100%;
+  gap: 14px;
+  padding: 42px 20px 16px;
+  border-radius: 0 0 24px 24px;
+}
+.rings[data-compact] h1 {
+  font-size: 30px;
+}
+.rings[data-compact] .btn {
+  height: 44px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+.rings[data-calm] {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rings {
+    animation: none;
+  }
+}
 /* Something needs them. It glows twice, slowly, and with less movement it only stays lit for as long. */
-.edge { position: fixed; z-index: 19; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 7px var(--lit), inset 0 0 70px color-mix(in oklab, var(--lit) 55%, transparent); animation: glows 1.6s ease-in-out 2 both; }
-@keyframes glows { 0%, 100% { opacity: 0; } 40%, 60% { opacity: 1; } }
+.edge {
+  position: fixed;
+  z-index: 19;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 7px var(--lit),
+    inset 0 0 70px color-mix(in oklab, var(--lit) 55%, transparent);
+  animation: glows 1.6s ease-in-out 2 both;
+}
+@keyframes glows {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+}
 
-@media (max-width: 1160px) { .beside { width: 220px; right: calc(var(--shape-from-edge) + var(--shape-width) + 18px); } }
+@media (max-width: 1160px) {
+  .beside {
+    width: 220px;
+    right: calc(var(--shape-from-edge) + var(--shape-width) + 18px);
+  }
+}
 @media (max-width: 719px) {
-  .beside { top: auto; right: 12px; left: 12px; bottom: calc(var(--shape-height, 150px) + 10px); width: auto; border-radius: 22px; }
-  .beside li:nth-child(n + 3) { display: none; }
+  .beside {
+    top: auto;
+    right: 12px;
+    left: 12px;
+    bottom: calc(var(--shape-height, 150px) + 10px);
+    width: auto;
+    border-radius: 22px;
+  }
+  .beside li:nth-child(n + 3) {
+    display: none;
+  }
   /* The end of the page can still be brought above it. */
-  .kakite:has(.beside) main { padding-bottom: calc(var(--under) + 130px); scroll-padding-bottom: calc(var(--under) + 130px); }
+  .kakite:has(.beside) main {
+    padding-bottom: calc(var(--under) + 130px);
+    scroll-padding-bottom: calc(var(--under) + 130px);
+  }
 }
 
 /* a few answers to a message, and what was left open in one */
-.asks { padding: 0 20px 14px; animation: appear 0.2s; }
-.answers small { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2; white-space: pre-line; }
-.rows mark { border-radius: 5px; background: none; box-shadow: 0 0 0 2px var(--lit); color: var(--on-black); }
-.fixes .open { margin-inline: 3px; padding-block: 1px 2px; margin-block: -1px; }
-.unbroken { white-space: nowrap; }
-.unbroken button { white-space: normal; }
-.names { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
-.names b { font-weight: 640; color: var(--lit); }
+.asks {
+  padding: 0 20px 14px;
+  animation: appear 0.2s;
+}
+.answers small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  white-space: pre-line;
+}
+.rows mark {
+  border-radius: 5px;
+  background: none;
+  box-shadow: 0 0 0 2px var(--lit);
+  color: var(--on-black);
+}
+.fixes .open {
+  margin-inline: 3px;
+  padding-block: 1px 2px;
+  margin-block: -1px;
+}
+.unbroken {
+  white-space: nowrap;
+}
+.unbroken button {
+  white-space: normal;
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+}
+.names b {
+  font-weight: 640;
+  color: var(--lit);
+}
 
 /* how somebody hears it */
-.player { display: flex; align-items: center; gap: 14px; padding-top: 14px; }
-.player .hand { order: 0; width: 44px; height: 44px; border-radius: 15px; background: #fff; color: #14151a; }
-.player .goes { flex: 1; height: 5px; overflow: hidden; border-radius: 3px; background: var(--key); }
-.player .goes i { display: block; height: 100%; border-radius: inherit; background: var(--lit); transform-origin: 0 50%; transition: transform 0.25s linear; }
-.player .long { font-size: 17px; font-weight: 580; font-variant-numeric: tabular-nums; color: var(--on-black); }
-.player .spinner { border-color: var(--key); border-top-color: var(--lit); }
-.says-so.voiced { display: block; padding: 4px 18px 16px; }
-.says-so.voiced .fine { padding-top: 12px; }
-.says-so.voiced .gap { padding-top: 14px; }
+.player {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 14px;
+}
+.player .hand {
+  order: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: #fff;
+  color: #14151a;
+}
+.player .goes {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--key);
+}
+.player .goes i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lit);
+  transform-origin: 0 50%;
+  transition: transform 0.25s linear;
+}
+.player .long {
+  font-size: 17px;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-black);
+}
+.player .spinner {
+  border-color: var(--key);
+  border-top-color: var(--lit);
+}
+.says-so.voiced {
+  display: block;
+  padding: 4px 18px 16px;
+}
+.says-so.voiced .fine {
+  padding-top: 12px;
+}
+.says-so.voiced .gap {
+  padding-top: 14px;
+}

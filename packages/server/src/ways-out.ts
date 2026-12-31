@@ -7,7 +7,18 @@ import { changedThere, keepDraft, type Draft } from './drafts.ts'
 import { linkIn } from './job-words.ts'
 
 /** Exactly what was on the card when they said yes. `id` is new for each time it's let out, so an app that takes a name for a request can tell two of them apart. */
-export type Leaving = { automatic?: boolean; id: string; owner: string; to: Reader[]; about: string | null; words: string; account: string | null; place: Record<string, unknown>; print: string; draft: Draft | null }
+export type Leaving = {
+  automatic?: boolean
+  id: string
+  owner: string
+  to: Reader[]
+  about: string | null
+  words: string
+  account: string | null
+  place: Record<string, unknown>
+  print: string
+  draft: Draft | null
+}
 type Found = { link?: string }
 
 export type WayOut = {
@@ -16,7 +27,10 @@ export type WayOut = {
   /** Looks in the app if it's there. Nothing found proves nothing: it can still be on its way. */
   look?: (card: Leaving) => Promise<Found | undefined>
   /** The same letter in the app's own drafts, while it waits. `keep` brings it there or takes it away, and asks `begins` right before it puts one there. `changed` says why it shouldn't go out like this, and throws when it can't look. */
-  drafts?: { keep: (card: Leaving, isWanted: boolean, begins: () => Promise<boolean>) => Promise<Draft | null>; changed: (card: Leaving) => Promise<{ why: string; draft: Draft } | undefined> }
+  drafts?: {
+    keep: (card: Leaving, isWanted: boolean, begins: () => Promise<boolean>) => Promise<Draft | null>
+    changed: (card: Leaving) => Promise<{ why: string; draft: Draft } | undefined>
+  }
 }
 
 /** The app didn't take it, and said why in words a person can read. Nothing left. */
@@ -28,16 +42,40 @@ export const WAYS_OUT: Ways = {
   app: {
     drafts: { keep: keepDraft, changed: changedThere },
     async go({ owner, words, place, automatic }) {
-      const { action, args, at, as, words: wordsIn, kind } = place as { action: string; args: Record<string, unknown>; at?: string; as?: As; words?: string; /** What they decide about it under. */ kind?: Sort }
+      const {
+        action,
+        args,
+        at,
+        as,
+        words: wordsIn,
+        kind,
+      } = place as {
+        action: string
+        args: Record<string, unknown>
+        at?: string
+        as?: As
+        words?: string
+        /** What they decide about it under. */ kind?: Sort
+      }
       // It goes out with exactly the account that was on the card, or not at all.
       const app = at ? await oneOf(owner, at) : undefined
       if (!app) throw new SaidNo('That app isn’t connected any more.')
       // Said after the card was ready, or while it counted down. It's looked at here, so there's no way round it.
-      if (app.may[kind ?? 'others'] === 'never') throw new SaidNo(`You’ve told me never to do this in ${app.name}. You can change that under Apps.`)
-      if (automatic && app.may[kind ?? 'others'] !== 'always') throw new SaidNo('You changed what I may do. Check this once more and press it to go ahead.')
-      if (as && app.works && !isStillAs(app, as)) throw new SaidNo(`You’ve signed in to ${app.name} again since${app.as.who ? `, as ${app.as.who}` : ''}. Ask me once more, so it goes out from the right one.`)
-      const ran: Ran = app.works ? await runIn(owner, app, action, wordsIn ? { ...args, [wordsIn]: words } : args) : { worked: false, why: '', certain: true, broken: true }
-      if (ran.worked) { const link = linkIn(ran.data); return { ...(link && { link }) } }
+      if (app.may[kind ?? 'others'] === 'never')
+        throw new SaidNo(`You’ve told me never to do this in ${app.name}. You can change that under Apps.`)
+      if (automatic && app.may[kind ?? 'others'] !== 'always')
+        throw new SaidNo('You changed what I may do. Check this once more and press it to go ahead.')
+      if (as && app.works && !isStillAs(app, as))
+        throw new SaidNo(
+          `You’ve signed in to ${app.name} again since${app.as.who ? `, as ${app.as.who}` : ''}. Ask me once more, so it goes out from the right one.`,
+        )
+      const ran: Ran = app.works
+        ? await runIn(owner, app, action, wordsIn ? { ...args, [wordsIn]: words } : args)
+        : { worked: false, why: '', certain: true, broken: true }
+      if (ran.worked) {
+        const link = linkIn(ran.data)
+        return { ...(link && { link }) }
+      }
       if (ran.broken) throw new SaidNo(`${app.name} signed you out. Sign in again under Apps, then press it once more.`)
       if (ran.certain) throw new SaidNo(ran.why)
       throw new Error('nobody knows')

@@ -13,10 +13,17 @@ import type { Job } from './jobs.ts'
 export const MOST_WORDS = 100_000
 /** The database can't hold this one. Nobody types it, but pasting can bring it along. */
 const NOTHING = '\0'
-const plainText = z.string().max(MOST_WORDS).refine((words) => !words.includes(NOTHING))
+const plainText = z
+  .string()
+  .max(MOST_WORDS)
+  .refine((words) => !words.includes(NOTHING))
 /** A name you sign, or a word. */
 export const MOST_NAME = 80
-const shortText = z.string().trim().max(MOST_NAME).refine((words) => !words.includes(NOTHING))
+const shortText = z
+  .string()
+  .trim()
+  .max(MOST_NAME)
+  .refine((words) => !words.includes(NOTHING))
 /** Said in one breath, and still readable from across a counter. */
 export const MOST_PHRASE = 300
 /** How many ways of misreading one name are remembered. */
@@ -89,7 +96,13 @@ const BODIES = {
     /** Never brought up, unless they name them. */
     quiet: z.literal(true).optional(),
     /** How this one was before it was learned anew, for as long as that can be taken back. */
-    was: z.strictObject({ words: shortText.min(1), name: shortText.min(1).optional(), at: z.array(Place).max(MOST_PLACES).optional() }).optional(),
+    was: z
+      .strictObject({
+        words: shortText.min(1),
+        name: shortText.min(1).optional(),
+        at: z.array(Place).max(MOST_PLACES).optional(),
+      })
+      .optional(),
     from: From,
   }),
   /** A plain sentence that stays true: "You can't eat nuts." */
@@ -111,10 +124,24 @@ const BODIES = {
 /** "Talk with" two long names "and 4 more". */
 const MOST_IN_A_TITLE = 300
 /** Names and ways of writing go along with everything they sign, so those can't be long. */
-const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = { word: MOST_NAME, voice: MOST_HOW, timer: MOST_NAME, trick: MOST_HOW, talk: MOST_IN_A_TITLE, phrase: MOST_PHRASE, person: MOST_NAME, fact: MOST_FACT }
+const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = {
+  word: MOST_NAME,
+  voice: MOST_HOW,
+  timer: MOST_NAME,
+  trick: MOST_HOW,
+  talk: MOST_IN_A_TITLE,
+  phrase: MOST_PHRASE,
+  person: MOST_NAME,
+  fact: MOST_FACT,
+}
 
 /** How a name is compared: "My address!" and "my address" are the same one. */
-export const bareName = (name: string) => name.toLowerCase().replaceAll(/[^\p{L}\p{N} ]/gu, '').replaceAll(/\s+/g, ' ').trim()
+export const bareName = (name: string) =>
+  name
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N} ]/gu, '')
+    .replaceAll(/\s+/g, ' ')
+    .trim()
 
 export type Kind = keyof typeof BODIES
 export type Body<K extends Kind = Kind> = z.infer<(typeof BODIES)[K]>
@@ -143,7 +170,8 @@ export const Change = z
     if (change.gone) return
     const inside = BODIES[change.kind].safeParse(change.body)
     if (!inside.success) check.addIssue({ code: 'custom', path: ['body'], message: 'This isn’t what this kind holds' })
-    if (change.words.length > (MOST_OF[change.kind] ?? MOST_WORDS)) check.addIssue({ code: 'custom', path: ['words'], message: 'Too long for this kind' })
+    if (change.words.length > (MOST_OF[change.kind] ?? MOST_WORDS))
+      check.addIssue({ code: 'custom', path: ['words'], message: 'Too long for this kind' })
   })
 
 /** The same thing, once the server has it. `n` is the change's place in that person's own count. */
@@ -161,15 +189,31 @@ export const Thing = z.object({
 })
 
 export const Changes = z.strictObject({ changes: z.array(Change).min(1).max(MOST_CHANGES_AT_ONCE) })
-export const News = z.object({ person: z.string(), n: z.number().int(), more: z.boolean(), things: z.array(Thing), cards: z.array(z.custom<Card>()), jobs: z.array(z.custom<Job>()), apps: z.array(z.custom<App>()), files: z.array(z.custom<MadeFile>()) })
+export const News = z.object({
+  person: z.string(),
+  n: z.number().int(),
+  more: z.boolean(),
+  things: z.array(Thing),
+  cards: z.array(z.custom<Card>()),
+  jobs: z.array(z.custom<Job>()),
+  apps: z.array(z.custom<App>()),
+  files: z.array(z.custom<MadeFile>()),
+})
 
 export type Change = z.infer<typeof Change>
 export type Thing = z.infer<typeof Thing>
 export type News = z.infer<typeof News>
 
 /** Names a change, just before it's kept. */
-export const changeOf = ({ saw, words, ...what }: Omit<Change, 'mark'>): Change => ({ ...what, words: words.replaceAll(NOTHING, ''), mark: newId(), saw: saw.slice(-MOST_MARKS) })
-export const newThing = <K extends Kind>(kind: K, words: string, body: Body<K>) => changeOf({ id: newId(), saw: [], kind, words, body, madeAt: new Date().toISOString(), gone: false })
+export const changeOf = ({ saw, words, ...what }: Omit<Change, 'mark'>): Change => ({
+  ...what,
+  words: words.replaceAll(NOTHING, ''),
+  mark: newId(),
+  saw: saw.slice(-MOST_MARKS),
+})
+export const newThing = <K extends Kind>(kind: K, words: string, body: Body<K>) =>
+  changeOf({ id: newId(), saw: [], kind, words, body, madeAt: new Date().toISOString(), gone: false })
 export const newNote = (words: string) => newThing('note', words, {})
 /** The same thing again, changed by somebody who can see `before`. */
-export const nextOf = (before: Change, to: Partial<Pick<Change, 'words' | 'body' | 'gone'>>) => changeOf({ ...before, ...to, saw: [...before.saw, before.mark] })
+export const nextOf = (before: Change, to: Partial<Pick<Change, 'words' | 'body' | 'gone'>>) =>
+  changeOf({ ...before, ...to, saw: [...before.saw, before.mark] })

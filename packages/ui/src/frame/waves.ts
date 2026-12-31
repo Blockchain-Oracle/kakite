@@ -10,12 +10,19 @@ const TRY_AGAIN_MS = 20_000
 
 /** Another part of the page has the camera. A phone can't give it twice. */
 const taken = shared(0)
-export const useTakesCamera = () => useEffect(() => { taken.set(taken.now() + 1); return () => taken.set(taken.now() - 1) }, [])
+export const useTakesCamera = () =>
+  useEffect(() => {
+    taken.set(taken.now() + 1)
+    return () => taken.set(taken.now() - 1)
+  }, [])
 
 /** `waiting` means the camera is on, and `seen` that there was a wave and the hand is still up. */
 export function useWaves(may: boolean, start: () => void): 'off' | 'waiting' | 'seen' {
-  const { waves } = useCamera(), id = useCameraNow()
-  const isInFront = useInFront(), isFree = taken.useNow() === 0, isOn = isFree && isInFront && may && Boolean(waves)
+  const { waves } = useCamera(),
+    id = useCameraNow()
+  const isInFront = useInFront(),
+    isFree = taken.useNow() === 0,
+    isOn = isFree && isInFront && may && Boolean(waves)
   const [seen, setSeen] = useState(false)
   const go = useEffectEvent(start)
   useEffect(() => {
@@ -27,18 +34,26 @@ export function useWaves(may: boolean, start: () => void): 'off' | 'waiting' | '
         seen: () => setSeen(true),
         go: () => go(),
         // Another app has it, or it was unplugged: tried again quietly. Switched off for me, it stays off.
-        lost: ({ code }) => { if (code !== 'camera-off') again = setTimeout(wait, TRY_AGAIN_MS) },
+        lost: ({ code }) => {
+          if (code !== 'camera-off') again = setTimeout(wait, TRY_AGAIN_MS)
+        },
       })
     }
     wait()
-    return () => { stop?.(); clearTimeout(again); setSeen(false) }
+    return () => {
+      stop?.()
+      clearTimeout(again)
+      setSeen(false)
+    }
   }, [isOn, id])
   return !isOn ? 'off' : seen ? 'seen' : 'waiting'
 }
 
 /** It started, and nobody signed. True when that's been often enough today to ask whether to stop. */
 export function startedByMistake() {
-  const day = new Date().toDateString(), before = cameraNow().mistakes, today = (before?.day === day ? before.count : 0) + 1
+  const day = new Date().toDateString(),
+    before = cameraNow().mistakes,
+    today = (before?.day === day ? before.count : 0) + 1
   setCamera({ mistakes: { day, count: today } })
   return today === WAVE.mistakes
 }

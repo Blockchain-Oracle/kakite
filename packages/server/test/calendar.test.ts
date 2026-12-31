@@ -22,21 +22,37 @@ test('only calendar labels and times leave the server, even for partial results'
     { event: { ...dentist, attendees: [{ self: true, responseStatus: 'declined' }] } },
   ]
   assert.deepEqual(calendarReading({ events, errors_by_calendar: { other: 'offline' } }), {
-    events: [expected, { title: 'Holiday', start: '2026-12-25', end: '2026-12-26' }], partial: true,
+    events: [expected, { title: 'Holiday', start: '2026-12-25', end: '2026-12-26' }],
+    partial: true,
   })
   assert.deepEqual(calendarReading({ events: [{ event: { summary: 'No date' } }] }), { events: [], partial: true })
 })
 
 test('calendar rejects stale accounts and permission changes including while reading', async () => {
-  const { id } = await person(), other = await person()
+  const { id } = await person(),
+    other = await person()
   let change = false
-  const { did } = pretend({ GOOGLECALENDAR_EVENTS_LIST_ALL_CALENDARS: { is: 'reads', does: async () => {
-    if (change) await db().update(connected).set({ may: { reads: 'never' } }).where(eq(connected.owner, id))
-    return returned
-  } } })
+  const { did } = pretend({
+    GOOGLECALENDAR_EVENTS_LIST_ALL_CALENDARS: {
+      is: 'reads',
+      does: async () => {
+        if (change)
+          await db()
+            .update(connected)
+            .set({ may: { reads: 'never' } })
+            .where(eq(connected.owner, id))
+        return returned
+      },
+    },
+  })
   await haveThem(id)
   const [one] = await connectedOf(id)
-  const range = CalendarWindow.parse({ id: one!.id, n: one!.n, from: '2026-12-01T00:00:00Z', until: '2027-01-01T00:00:00Z' })
+  const range = CalendarWindow.parse({
+    id: one!.id,
+    n: one!.n,
+    from: '2026-12-01T00:00:00Z',
+    until: '2027-01-01T00:00:00Z',
+  })
   assert.ok(!CalendarWindow.safeParse({ ...range, until: '2028-01-01T00:00:00Z' }).success)
   assert.deepEqual(await calendarFor(other.id, range), { events: [] })
   assert.deepEqual(await calendarFor(id, { ...range, n: range.n + 1 }), { events: [] })
@@ -45,7 +61,10 @@ test('calendar rejects stale accounts and permission changes including while rea
   change = true
   assert.deepEqual(await calendarFor(id, range), { events: [] })
   assert.deepEqual(await calendarFor(id, range), { events: [] })
-  await db().update(connected).set({ may: { reads: 'ask' } }).where(eq(connected.owner, id))
+  await db()
+    .update(connected)
+    .set({ may: { reads: 'ask' } })
+    .where(eq(connected.owner, id))
   assert.deepEqual(await calendarFor(id, range), { events: [] })
   assert.equal(did.length, 2)
 })

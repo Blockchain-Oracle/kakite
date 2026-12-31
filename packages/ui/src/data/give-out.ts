@@ -21,7 +21,10 @@ export async function giveOut(words: string): Promise<Gave> {
 /** A preview already offers Copy. Never open a different app after a failed share. */
 export async function shareText(words: string): Promise<Gave> {
   const { share } = device()
-  if (share) { await share(words); return 'perhaps' }
+  if (share) {
+    await share(words)
+    return 'perhaps'
+  }
   if (!hasShare()) throw new Error('Sharing isn’t available')
   return browserShare({ text: words })
 }
@@ -41,4 +44,10 @@ async function browserShare(payload: ShareData): Promise<Gave> {
   }
 }
 
-export const canGiveToApps = (file: File) => { try { return navigator.canShare?.({ files: [file] }) ?? false } catch { return false } }
+export const canGiveToApps = (file: File) => {
+  try {
+    return navigator.canShare?.({ files: [file] }) ?? false
+  } catch {
+    return false
+  }
+}

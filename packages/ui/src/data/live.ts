@@ -24,7 +24,9 @@ export const serverRestored = () => window.dispatchEvent(new Event(restored))
 
 /** Does something again and again until it's done, sooner when the internet comes back. */
 function keepTrying(work: () => Promise<'done' | 'again'>) {
-  let tries = 0, stopped = false, timer: ReturnType<typeof setTimeout> | undefined
+  let tries = 0,
+    stopped = false,
+    timer: ReturnType<typeof setTimeout> | undefined
   const go = async () => {
     clearTimeout(timer)
     const began = Date.now()
@@ -33,11 +35,19 @@ function keepTrying(work: () => Promise<'done' | 'again'>) {
     if (Date.now() - began > LONGEST_WAIT_MS) tries = 0
     if (!stopped && now === 'again') timer = setTimeout(go, waitAfter(tries++))
   }
-  const sooner = () => { tries = 0; void go() }
+  const sooner = () => {
+    tries = 0
+    void go()
+  }
   window.addEventListener('online', sooner)
   window.addEventListener(restored, sooner)
   void go()
-  return () => { stopped = true; clearTimeout(timer); window.removeEventListener('online', sooner); window.removeEventListener(restored, sooner) }
+  return () => {
+    stopped = true
+    clearTimeout(timer)
+    window.removeEventListener('online', sooner)
+    window.removeEventListener(restored, sooner)
+  }
 }
 
 export function useKeepUpToDate() {
@@ -48,22 +58,50 @@ export function useKeepUpToDate() {
   const films = useFilms().some((one) => one.words === undefined && !one.stuck)
 
   useEffect(() => {
-    const refresh = () => { void askAgain(client).then(() => lookAgain(client)).catch(() => {}) }
+    const refresh = () => {
+      void askAgain(client)
+        .then(() => lookAgain(client))
+        .catch(() => {})
+    }
     window.addEventListener(restored, refresh)
     return () => window.removeEventListener(restored, refresh)
   }, [client])
-  useEffect(() => hearTabs((news) => { if (news === 'reviews') { void refreshReviews(client); return } if (news === 'person') void askAgain(client).catch(() => {}); void lookAtWaiting(client); void lookAtFilms(client); void lookAtWishes(client); void lookAgain(client) }), [client])
+  useEffect(
+    () =>
+      hearTabs((news) => {
+        if (news === 'reviews') {
+          void refreshReviews(client)
+          return
+        }
+        if (news === 'person') void askAgain(client).catch(() => {})
+        void lookAtWaiting(client)
+        void lookAtFilms(client)
+        void lookAtWishes(client)
+        void lookAgain(client)
+      }),
+    [client],
+  )
 
   useEffect(() => {
     if (!some) return
-    return keepTrying(() => send(client).then(() => 'done' as const, (error) => (stopsForSignIn(error) ? 'done' : 'again')))
+    return keepTrying(() =>
+      send(client).then(
+        () => 'done' as const,
+        (error) => (stopsForSignIn(error) ? 'done' : 'again'),
+      ),
+    )
     // Again when somebody signs in: that's what it may have been waiting for.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [client, some, person])
 
   useEffect(() => {
     if (!films) return
-    return keepTrying(() => readAllKept(client, person).then(() => 'done' as const, () => 'again'))
+    return keepTrying(() =>
+      readAllKept(client, person).then(
+        () => 'done' as const,
+        () => 'again',
+      ),
+    )
   }, [client, films, person])
 
   useEffect(() => {
@@ -78,27 +116,47 @@ export function useKeepUpToDate() {
       if (connecting || line || signal.aborted) return 'done'
       connecting = true
       try {
-        const { address, pass } = await ask<{ address: string; pass: string }>('/api/live', { gone: signal, as: person })
+        const { address, pass } = await ask<{ address: string; pass: string }>('/api/live', {
+          gone: signal,
+          as: person,
+        })
         if (signal.aborted) return 'done'
         await new Promise<void>((closed) => {
           const socket = new WebSocket(address)
           line = socket
           socket.addEventListener('open', () => socket.send(pass), { signal })
-          socket.addEventListener('message', ({ data }) => {
-            const knock = readAs(AtDoor, data)
-            if (knock) return atDoor.set(knock.door.guests.length ? knock.door : undefined)
-            void lookAgain(client)
-            void askAgain(client).catch(() => {})
-          }, { signal })
-          socket.addEventListener('close', () => {
-            if (!signal.aborted) atDoor.set(undefined)
-            closed()
-          }, { once: true })
+          socket.addEventListener(
+            'message',
+            ({ data }) => {
+              const knock = readAs(AtDoor, data)
+              if (knock) return atDoor.set(knock.door.guests.length ? knock.door : undefined)
+              void lookAgain(client)
+              void askAgain(client).catch(() => {})
+            },
+            { signal },
+          )
+          socket.addEventListener(
+            'close',
+            () => {
+              if (!signal.aborted) atDoor.set(undefined)
+              closed()
+            },
+            { once: true },
+          )
         })
-      } catch { /* Periodic reads continue until the live connection returns. */ }
-      finally { line = undefined; connecting = false }
+      } catch {
+        /* Periodic reads continue until the live connection returns. */
+      } finally {
+        line = undefined
+        connecting = false
+      }
       return 'again'
     })
-    return () => { stop(); owner.abort(); line?.close(); atDoor.set(undefined) }
+    return () => {
+      stop()
+      owner.abort()
+      line?.close()
+      atDoor.set(undefined)
+    }
   }, [client, person])
 }

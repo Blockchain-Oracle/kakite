@@ -10,37 +10,88 @@ import { guestOf } from '@kakite/server/live-pass'
 import { WebSocket, WebSocketServer } from 'ws'
 import { makeTalks } from '../src/talks.ts'
 
-const LINKS: Record<string, { owner: string; isOver: boolean }> = { 'one-two-three': { owner: 'kemi', isOver: false }, 'four-five-six': { owner: 'somebody else', isOver: false }, 'old-old-old': { owner: 'kemi', isOver: true } }
-const doors: AtDoor[] = [], told: string[] = [], guesses: string[] = []
-let isHome = 0, homes = 0
+const LINKS: Record<string, { owner: string; isOver: boolean }> = {
+  'one-two-three': { owner: 'kemi', isOver: false },
+  'four-five-six': { owner: 'somebody else', isOver: false },
+  'old-old-old': { owner: 'kemi', isOver: true },
+}
+const doors: AtDoor[] = [],
+  told: string[] = [],
+  guesses: string[] = []
+let isHome = 0,
+  homes = 0
 const talks = makeTalks({
-  person: (pass) => pass.split(' ')[2], behind: async (code) => LINKS[code], find: async (code, address) => (address === 'guesser' ? 'wait' : LINKS[code]), guessedWrong: async (address) => guesses.push(address), idOf: guestOf,
-  tell: (owner, words) => { told.push(owner); doors.push(words); return isHome },
+  person: (pass) => pass.split(' ')[2],
+  behind: async (code) => LINKS[code],
+  find: async (code, address) => (address === 'guesser' ? 'wait' : LINKS[code]),
+  guessedWrong: async (address) => guesses.push(address),
+  idOf: guestOf,
+  tell: (owner, words) => {
+    told.push(owner)
+    doors.push(words)
+    return isHome
+  },
 })
 const server = new WebSocketServer({ port: 0, host: '127.0.0.1' })
 await once(server, 'listening')
 server.on('connection', (line, request) => talks.welcome(line, request.url?.slice(1) || `home ${++homes}`))
-after(() => { for (const line of server.clients) line.terminate(); server.close() })
+after(() => {
+  for (const line of server.clients) line.terminate()
+  server.close()
+})
 
-type Heard = { you?: You; guests?: { id: string; name: string; stands: string; isThere: boolean }[]; from?: string; says?: unknown }
+type Heard = {
+  you?: You
+  guests?: { id: string; name: string; stands: string; isThere: boolean }[]
+  from?: string
+  says?: unknown
+}
 async function come(joins: object, path = '') {
-  const line = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}/${path}`), heard: Heard[] = []
+  const line = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}/${path}`),
+    heard: Heard[] = []
   let hungUp: number | undefined
   line.on('message', (words) => heard.push(JSON.parse(String(words))))
-  line.on('close', (code) => { hungUp = code })
+  line.on('close', (code) => {
+    hungUp = code
+  })
   await once(line, 'open')
   line.send(JSON.stringify(joins))
   await quiet()
-  return { line, heard, hungUp: () => hungUp, say: async (words: object) => { line.send(JSON.stringify(words)); await quiet() }, you: () => heard.findLast((one) => one.you)?.you, guests: () => heard.findLast((one) => one.guests)?.guests ?? [], said: () => heard.filter((one) => one.from) }
+  return {
+    line,
+    heard,
+    hungUp: () => hungUp,
+    say: async (words: object) => {
+      line.send(JSON.stringify(words))
+      await quiet()
+    },
+    you: () => heard.findLast((one) => one.you)?.you,
+    guests: () => heard.findLast((one) => one.guests)?.guests ?? [],
+    said: () => heard.filter((one) => one.from),
+  }
 }
-const quiet = (ms = 60) => new Promise((done) => { setTimeout(done, ms) })
-const host = (code: string, { pass = 'pass of kemi', has = [] as { id: string; name: string }[] } = {}) => come({ as: 'host', code, pass, visit: randomUUID(), has })
-const guest = (code: string, name: string, secret: string = randomUUID(), from = '') => come({ as: 'guest', code, secret, visit: randomUUID(), name, isHere: false }, from)
+const quiet = (ms = 60) =>
+  new Promise((done) => {
+    setTimeout(done, ms)
+  })
+const host = (code: string, { pass = 'pass of kemi', has = [] as { id: string; name: string }[] } = {}) =>
+  come({ as: 'host', code, pass, visit: randomUUID(), has })
+const guest = (code: string, name: string, secret: string = randomUUID(), from = '') =>
+  come({ as: 'guest', code, secret, visit: randomUUID(), name, isHere: false }, from)
 
 test('nobody at the door hears or is heard, until they’re let in', async () => {
-  const code = 'one-two-three', kemi = await host(code), priya = await guest(code, 'Priya'), sam = await guest(code, 'Sam')
+  const code = 'one-two-three',
+    kemi = await host(code),
+    priya = await guest(code, 'Priya'),
+    sam = await guest(code, 'Sam')
   const [p, s] = [priya.you()!.id, sam.you()!.id]
-  assert.deepEqual(kemi.guests().map(({ name, stands }) => [name, stands]), [['Priya', 'door'], ['Sam', 'door']])
+  assert.deepEqual(
+    kemi.guests().map(({ name, stands }) => [name, stands]),
+    [
+      ['Priya', 'door'],
+      ['Sam', 'door'],
+    ],
+  )
   await priya.say({ to: 'host', says: 'let me in!' })
   await priya.say({ to: s, says: 'psst' })
   await kemi.say({ to: 'all', says: 'a secret' })
@@ -60,7 +111,10 @@ test('nobody at the door hears or is heard, until they’re let in', async () =>
   await kemi.say({ let: s, to: 'in' })
   await priya.say({ to: s, says: 'hi Sam' })
   assert.deepEqual(sam.said(), [{ from: p, says: 'hi Sam' }])
-  assert.deepEqual(priya.you()!.others.map(({ name }) => name), ['Sam'])
+  assert.deepEqual(
+    priya.you()!.others.map(({ name }) => name),
+    ['Sam'],
+  )
   // One of them can't speak to everybody as if they were Kemi.
   await priya.say({ to: 'all', says: 'I’m Kemi' })
   assert.equal(sam.said().length, 1)
@@ -75,14 +129,28 @@ test('nobody at the door hears or is heard, until they’re let in', async () =>
 })
 
 test('letting yourself in, and being somebody else, don’t work', async () => {
-  const code = 'one-two-three', stranger = await guest(code, 'Stranger')
+  const code = 'one-two-three',
+    stranger = await guest(code, 'Stranger')
   await stranger.say({ let: stranger.you()!.id, to: 'in' })
   assert.equal(stranger.hungUp(), 1008)
-  const all = await Promise.all([host(code, { pass: 'nobody' }), come({ as: 'host', code }), come({ as: 'guest', code, name: 'No secret' })])
-  assert.deepEqual(all.map((one) => one.hungUp()), all.map(() => HUNG_UP.noPass))
-  assert.deepEqual((await Promise.all([guest('old-old-old', 'Late'), guest('not-a-link', 'Lost')])).map((one) => one.hungUp()), [HUNG_UP.over, HUNG_UP.over])
+  const all = await Promise.all([
+    host(code, { pass: 'nobody' }),
+    come({ as: 'host', code }),
+    come({ as: 'guest', code, name: 'No secret' }),
+  ])
+  assert.deepEqual(
+    all.map((one) => one.hungUp()),
+    all.map(() => HUNG_UP.noPass),
+  )
+  assert.deepEqual(
+    (await Promise.all([guest('old-old-old', 'Late'), guest('not-a-link', 'Lost')])).map((one) => one.hungUp()),
+    [HUNG_UP.over, HUNG_UP.over],
+  )
   // Somebody else's link sounds the same as none at all, and both count as a guess.
-  assert.deepEqual((await Promise.all([host('four-five-six'), host('not-a-link')])).map((one) => one.hungUp()), [HUNG_UP.over, HUNG_UP.over])
+  assert.deepEqual(
+    (await Promise.all([host('four-five-six'), host('not-a-link')])).map((one) => one.hungUp()),
+    [HUNG_UP.over, HUNG_UP.over],
+  )
   assert.equal(guesses.length, 2)
   // After too many guesses a right one doesn't open either.
   assert.equal((await guest(code, 'Guesser', randomUUID(), 'guesser')).hungUp(), HUNG_UP.full)
@@ -91,11 +159,18 @@ test('letting yourself in, and being somebody else, don’t work', async () => {
 })
 
 test('whoever was let in comes back without knocking, also after the line was started again', async () => {
-  const code = 'one-two-three', secret = randomUUID(), kemi = await host(code), priya = await guest(code, 'Priya', secret), id = priya.you()!.id
+  const code = 'one-two-three',
+    secret = randomUUID(),
+    kemi = await host(code),
+    priya = await guest(code, 'Priya', secret),
+    id = priya.you()!.id
   await kemi.say({ let: id, to: 'in' })
   priya.line.close()
   await quiet()
-  assert.deepEqual(kemi.guests().map(({ stands, isThere }) => [stands, isThere]), [['in', false]])
+  assert.deepEqual(
+    kemi.guests().map(({ stands, isThere }) => [stands, isThere]),
+    [['in', false]],
+  )
   const back = await guest(code, 'Priya', secret)
   assert.equal(back.you()!.stands, 'in')
   // Kemi's own line breaks. Priya stays, and is told.
@@ -145,9 +220,18 @@ test('who’s at the door is told on Kemi’s other pages while the talk is open
 })
 
 test('only so many come in, and nobody can flood it', async () => {
-  const code = 'one-two-three', kemi = await host(code), all = []
-  for (let i = 0; i <= ROOM.most; i += 1) { const one = await guest(code, `Guest ${i}`); all.push(one); await kemi.say({ let: one.you()!.id, to: 'in' }) }
-  assert.deepEqual(all.map((one) => one.you()!.stands), [...Array.from({ length: ROOM.most }, () => 'in'), 'door'])
+  const code = 'one-two-three',
+    kemi = await host(code),
+    all = []
+  for (let i = 0; i <= ROOM.most; i += 1) {
+    const one = await guest(code, `Guest ${i}`)
+    all.push(one)
+    await kemi.say({ let: one.you()!.id, to: 'in' })
+  }
+  assert.deepEqual(
+    all.map((one) => one.you()!.stands),
+    [...Array.from({ length: ROOM.most }, () => 'in'), 'door'],
+  )
   const [first] = all
   for (let i = 0; i <= ROOM.mostSaid.guest; i += 1) first!.line.send(JSON.stringify({ to: 'host', says: i }))
   await quiet(200)
@@ -161,10 +245,17 @@ test('only so many come in, and nobody can flood it', async () => {
 })
 
 test('a yes is for the name it was given to', async () => {
-  const code = 'one-two-three', secret = randomUUID(), kemi = await host(code), bob = await guest(code, 'Bob', secret), id = bob.you()!.id
+  const code = 'one-two-three',
+    secret = randomUUID(),
+    kemi = await host(code),
+    bob = await guest(code, 'Bob', secret),
+    id = bob.you()!.id
   await kemi.say({ let: id, to: 'in' })
   const asAda = await guest(code, 'Ada', secret)
-  assert.deepEqual([asAda.you()!.stands, kemi.guests().map(({ name, stands }) => [name, stands])], ['door', [['Ada', 'door']]])
+  assert.deepEqual(
+    [asAda.you()!.stands, kemi.guests().map(({ name, stands }) => [name, stands])],
+    ['door', [['Ada', 'door']]],
+  )
   await asAda.say({ to: 'host', says: 'I agree' })
   assert.deepEqual(kemi.said(), [])
   // Kemi's page still knows him as Bob, and that lets no Ada in.
@@ -177,26 +268,45 @@ test('a yes is for the name it was given to', async () => {
 })
 
 test('one address can’t keep everybody else out, or knock for ever', async () => {
-  const code = 'one-two-three', kemi = await host(code), all = []
+  const code = 'one-two-three',
+    kemi = await host(code),
+    all = []
   for (let i = 0; i < ROOM.mostFromOne + 1; i += 1) all.push(await guest(code, `Nobody ${i}`, randomUUID(), 'one flat'))
-  assert.deepEqual(all.map((one) => one.hungUp()), [...Array.from({ length: ROOM.mostFromOne }, () => undefined), HUNG_UP.full])
+  assert.deepEqual(
+    all.map((one) => one.hungUp()),
+    [...Array.from({ length: ROOM.mostFromOne }, () => undefined), HUNG_UP.full],
+  )
   assert.equal((await guest(code, 'Priya')).you()!.stands, 'door')
   // Refused, they go out and come in as somebody new, again and again.
   for (const one of all) if (one.you()) await kemi.say({ let: one.you()!.id, to: 'no' })
   let knocked: number = ROOM.mostFromOne
   for (const one of all) one.line.close()
   await quiet()
-  while (knocked < 100 && (await guest(code, 'Me again', randomUUID(), 'one flat').then(async (one) => { const isAtDoor = one.you()?.stands === 'door'; await one.say({ leaves: true }); return isAtDoor }))) knocked += 1
+  while (
+    knocked < 100 &&
+    (await guest(code, 'Me again', randomUUID(), 'one flat').then(async (one) => {
+      const isAtDoor = one.you()?.stands === 'door'
+      await one.say({ leaves: true })
+      return isAtDoor
+    }))
+  )
+    knocked += 1
   assert.equal(knocked, ROOM.mostKnocks)
   talks.over(code)
   await quiet()
 })
 
 test('whoever was refused makes room for somebody new', async () => {
-  const code = 'one-two-three', kemi = await host(code), priya = await guest(code, 'Priya')
+  const code = 'one-two-three',
+    kemi = await host(code),
+    priya = await guest(code, 'Priya')
   await kemi.say({ let: priya.you()!.id, to: 'in' })
   const refused: Awaited<ReturnType<typeof guest>>[] = []
-  for (let i = 1; i < ROOM.knows; i += 1) { const one = await guest(code, `Nobody ${i}`); await kemi.say({ let: one.you()!.id, to: 'no' }); refused.push(one) }
+  for (let i = 1; i < ROOM.knows; i += 1) {
+    const one = await guest(code, `Nobody ${i}`)
+    await kemi.say({ let: one.you()!.id, to: 'no' })
+    refused.push(one)
+  }
   const ade = await guest(code, 'Ade')
   assert.deepEqual([ade.you()!.stands, refused[0]!.hungUp(), priya.you()!.stands], ['door', HUNG_UP.full, 'in'])
   // Going out doesn't make a "not now" forgotten.
@@ -207,7 +317,13 @@ test('whoever was refused makes room for somebody new', async () => {
 })
 
 test('“Don’t keep mine” reaches Kemi also from somebody who was just taken out, or has left', async () => {
-  const code = 'one-two-three', kemi = await host(code), priya = await guest(code, 'Priya'), sam = await guest(code, 'Sam'), [p, s] = [priya.you()!.id, sam.you()!.id], wishes = (of: typeof kemi) => (of.heard.findLast((one) => one.guests) as { wishes?: { id: string; forget: boolean }[] }).wishes
+  const code = 'one-two-three',
+    kemi = await host(code),
+    priya = await guest(code, 'Priya'),
+    sam = await guest(code, 'Sam'),
+    [p, s] = [priya.you()!.id, sam.you()!.id],
+    wishes = (of: typeof kemi) =>
+      (of.heard.findLast((one) => one.guests) as { wishes?: { id: string; forget: boolean }[] }).wishes
   for (const id of [p, s]) await kemi.say({ let: id, to: 'in' })
   await kemi.say({ let: p, to: 'no' })
   await priya.say({ forget: true })
@@ -222,8 +338,16 @@ test('“Don’t keep mine” reaches Kemi also from somebody who was just taken
   kemi.line.close()
   await sam.say({ forget: true })
   await sam.say({ leaves: true })
-  const back = await host(code, { has: [{ id: p, name: 'Priya' }, { id: s, name: 'Sam' }] })
-  assert.deepEqual(wishes(back)?.map(({ id }) => id), [p, s])
+  const back = await host(code, {
+    has: [
+      { id: p, name: 'Priya' },
+      { id: s, name: 'Sam' },
+    ],
+  })
+  assert.deepEqual(
+    wishes(back)?.map(({ id }) => id),
+    [p, s],
+  )
   // Another page of Kemi's hasn't heard it yet.
   assert.equal(priya.you()!.forget, undefined)
   talks.over(code)
@@ -233,7 +357,8 @@ test('“Don’t keep mine” reaches Kemi also from somebody who was just taken
 test('who made the link signs in while somebody is there: the talk goes on, and the door is told to who they are now', async () => {
   const code = 'seven-eight-nine'
   LINKS[code] = { owner: 'a-guest', isOver: false }
-  const kemi = await host(code, { pass: 'pass of a-guest' }), priya = await guest(code, 'Priya')
+  const kemi = await host(code, { pass: 'pass of a-guest' }),
+    priya = await guest(code, 'Priya')
   await kemi.say({ let: priya.you()!.id, to: 'in' })
   LINKS[code] = { owner: 'kemi', isOver: false }
   talks.belongsTo(code, 'kemi')
@@ -243,7 +368,10 @@ test('who made the link signs in while somebody is there: the talk goes on, and 
   assert.deepEqual(kemi.said(), [{ from: priya.you()!.id, says: 'still here' }])
   // They load their page again, as who they are now. The number they had as a guest opens it no more.
   const again = await host(code, { has: [{ id: priya.you()!.id, name: 'Priya' }] })
-  assert.deepEqual([again.guests().map(({ name, stands }) => [name, stands]), again.hungUp()], [[['Priya', 'in']], undefined])
+  assert.deepEqual(
+    [again.guests().map(({ name, stands }) => [name, stands]), again.hungUp()],
+    [[['Priya', 'in']], undefined],
+  )
   const old = await host(code, { pass: 'pass of a-guest' })
   assert.notEqual(old.hungUp(), undefined)
   assert.equal(again.hungUp(), undefined)

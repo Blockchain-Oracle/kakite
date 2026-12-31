@@ -13,16 +13,29 @@ const found = cache(behind)
 // A chat preview never gets the words of the letter. After withdrawal
 // even the sender and the kind of link must disappear from the preview.
 export async function generateMetadata({ params }: At): Promise<Metadata> {
-  const { code } = await params, it = await found(code)
+  const { code } = await params,
+    it = await found(code)
   const privacy = { robots: { index: false, follow: false }, referrer: 'no-referrer' } as const
   if (!it || it.gone) return { ...privacy, title: 'Kakite', description: 'This link is unavailable.' }
   const preview = linkPreview('letter', it.from)
-  return { ...privacy, metadataBase: new URL(env.address), ...preview, openGraph: { ...preview, images: ['/s/' + code + '/preview'] }, twitter: { card: 'summary_large_image' } }
+  return {
+    ...privacy,
+    metadataBase: new URL(env.address),
+    ...preview,
+    openGraph: { ...preview, images: ['/s/' + code + '/preview'] },
+    twitter: { card: 'summary_large_image' },
+  }
 }
 
 export default async function Page({ params }: At) {
-  const { code } = await params, it = await found(code)
-  if (!it || it.gone) return <GuestNotice title={it ? 'This isn’t here any more.' : 'This link doesn’t open anything.'}
-    why={it ? 'Whoever sent it to you has deleted it.' : 'Check the link in the chat or ask for a new one.'} />
+  const { code } = await params,
+    it = await found(code)
+  if (!it || it.gone)
+    return (
+      <GuestNotice
+        title={it ? 'This isn’t here any more.' : 'This link doesn’t open anything.'}
+        why={it ? 'Whoever sent it to you has deleted it.' : 'Check the link in the chat or ask for a new one.'}
+      />
+    )
   return <Watch key={code} code={code} {...it} />
 }

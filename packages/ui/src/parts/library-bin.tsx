@@ -20,7 +20,9 @@ export const useBin = () => use(BinContext)!
 // A deletion belongs to this visit, across filters and reader changes.
 // Nothing touches the record until they leave Library. Undo is local.
 export function LibraryBin({ children }: { children: ReactNode }) {
-  const client = useQueryClient(), tell = useNote(), save = useSave()
+  const client = useQueryClient(),
+    tell = useNote(),
+    save = useSave()
   const owner = useMe().data?.person?.id
   const pending = useRef(new Map<string, Pending>())
   const [marked, show] = useState(new Map<string, Pending>())
@@ -48,15 +50,21 @@ export function LibraryBin({ children }: { children: ReactNode }) {
       if ('kind' in letter) {
         if (!current()) return
         const { id, kind, saw, madeAt } = letter
-        try { await save(changeOf({ id, kind, saw, madeAt, words: '', body: {}, gone: true })) }
-        catch (error) { if (current()) tell(notYet(error)) }
+        try {
+          await save(changeOf({ id, kind, saw, madeAt, words: '', body: {}, gone: true }))
+        } catch (error) {
+          if (current()) tell(notYet(error))
+        }
         return
       }
       if (!owner) return
       const { id, n, print } = letter
       try {
         const news = await ask<Pick<News, 'cards' | 'jobs'>>('/api/cards/forget', {
-          method: 'POST', as: owner, body: { id, n, print }, last: true,
+          method: 'POST',
+          as: owner,
+          body: { id, n, print },
+          last: true,
         })
         if (current()) putNews(client, owner, news)
       } catch (error) {
@@ -79,12 +87,22 @@ export function LibraryRow({ id, children }: { id: string; children: ReactNode }
   const { marked, undo } = useBin()
   const removed = marked.get(id)
   if (!removed) return children
-  return <div className="deleted-letter">
-    <span role="status">{removed.label} deleted</span>
-    <button type="button" data-undo={id} aria-label={'Undo deletion of ' + removed.label} onClick={event => {
-      const row = event.currentTarget.parentElement?.parentElement
-      undo(id)
-      requestAnimationFrame(() => row?.querySelector<HTMLElement>('.item')?.focus({ preventScroll: true }))
-    }}><Undo2 size={20} aria-hidden />Undo</button>
-  </div>
+  return (
+    <div className="deleted-letter">
+      <span role="status">{removed.label} deleted</span>
+      <button
+        type="button"
+        data-undo={id}
+        aria-label={'Undo deletion of ' + removed.label}
+        onClick={(event) => {
+          const row = event.currentTarget.parentElement?.parentElement
+          undo(id)
+          requestAnimationFrame(() => row?.querySelector<HTMLElement>('.item')?.focus({ preventScroll: true }))
+        }}
+      >
+        <Undo2 size={20} aria-hidden />
+        Undo
+      </button>
+    </div>
+  )
 }

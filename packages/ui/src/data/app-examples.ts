@@ -6,7 +6,7 @@ export type AppWord = { name: string; logo: string; punctuation: string }
 export type Sentence = readonly (string | AppWord)[]
 const names = new Map(FIRST_APPS.map(({ app, name }) => [app, name]))
 const word = (logo: string, punctuation = ''): AppWord => ({ logo, name: names.get(logo)!, punctuation })
-const plain = (parts: Sentence) => parts.map(p => typeof p === 'string' ? p : p.name + p.punctuation).join('')
+const plain = (parts: Sentence) => parts.map((p) => (typeof p === 'string' ? p : p.name + p.punctuation)).join('')
 
 // These suggestions only read. A real contact or a task must come from the app.
 const questions = new Map<string, Sentence>([
@@ -32,7 +32,7 @@ hints.set(calendarAndSlack, ['What’s new in ', word('googlecalendar'), ' and '
 // Renewal notices arrive two weeks before a connection actually expires.
 export const usable = (app: App) => app.stands === 'works' && (!app.ends || Date.parse(app.ends) > Date.now())
 export const questionFor = (slug: string) => examples.get(slug)
-export const onPaper = (slug: string, text: string) => slug === 'todoist' ? 'What do I still have to do today?' : text
+export const onPaper = (slug: string, text: string) => (slug === 'todoist' ? 'What do I still have to do today?' : text)
 
 export function exampleFor(app: App, defaults: MayDo) {
   if (isOwn(app) || !usable(app) || (app.may.reads ?? defaults.reads) === 'never') return
@@ -42,8 +42,8 @@ export function exampleFor(app: App, defaults: MayDo) {
 // A multi-app example is a hint only. Try it stays bound to one account.
 // Reevaluate every required connection when permissions or availability change.
 export function cameraHints(apps: App[], defaults: MayDo) {
-  const available = new Set(apps.filter(app => exampleFor(app, defaults)).map(app => app.app))
+  const available = new Set(apps.filter((app) => exampleFor(app, defaults)).map((app) => app.app))
   const order = [...available]
   if (available.has('googlecalendar') && available.has('slack')) order.push(calendarAndSlack)
-  return new Map(order.map(key => [key, hints.get(key)!]))
+  return new Map(order.map((key) => [key, hints.get(key)!]))
 }

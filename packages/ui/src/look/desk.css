@@ -1,10 +1,21 @@
 /* Shared by the first minute and the desk. Keep system controls and other apps in their own type. */
-@font-face { font-family: "SN Pro"; src: url("./fonts/sn.woff2") format("woff2"); font-weight: 200 900; font-display: swap }
-@font-face { font-family: "Hedvig Letters Serif"; src: url("./fonts/hedvig-serif.woff2") format("woff2"); font-weight: 400; font-display: swap }
+@font-face {
+  font-family: 'SN Pro';
+  src: url('./fonts/sn.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Hedvig Letters Serif';
+  src: url('./fonts/hedvig-serif.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
 
-.kakite-desk, .watch-panel[data-size] {
-  --says: "SN Pro", system-ui, sans-serif;
-  --yours: "Hedvig Letters Serif", Georgia, serif;
+.kakite-desk,
+.watch-panel[data-size] {
+  --says: 'SN Pro', system-ui, sans-serif;
+  --yours: 'Hedvig Letters Serif', Georgia, serif;
   --says-w: 660;
   --btn-w: 620;
   --yours-w: 400;
@@ -21,15 +32,99 @@
   --marker: #d5f53b;
   --under-marker: #12191a;
   --t: 1;
-  --spring: linear(0, 0.0287, 0.1007, 0.1982, 0.308, 0.4202, 0.5279, 0.6268, 0.7143, 0.7894, 0.8519, 0.9026, 0.9423, 0.9725, 0.9946, 1.0099, 1.0198, 1.0255, 1.028, 1.0282, 1.0268, 1.0244, 1.0215, 1.0183, 1.0152, 1.0122, 1.0095, 1.0072, 1.0052, 1.0036, 1.0023, 1.0013, 1.0005, 1, 0.9996, 0.9994, 1);
-  --slow: linear(0, 0.028, 0.0977, 0.1913, 0.296, 0.4026, 0.5048, 0.5987, 0.6822, 0.7544, 0.8153, 0.8654, 0.9059, 0.9377, 0.9621, 0.9803, 0.9934, 1.0025, 1.0084, 1.0119, 1.0136, 1.014, 1.0135, 1.0125, 1.0112, 1.0097, 1.0082, 1.0068, 1.0055, 1.0043, 1.0034, 1.0025, 1.0018, 1.0013, 1.0008, 1.0005, 1);
+  --spring: linear(
+    0,
+    0.0287,
+    0.1007,
+    0.1982,
+    0.308,
+    0.4202,
+    0.5279,
+    0.6268,
+    0.7143,
+    0.7894,
+    0.8519,
+    0.9026,
+    0.9423,
+    0.9725,
+    0.9946,
+    1.0099,
+    1.0198,
+    1.0255,
+    1.028,
+    1.0282,
+    1.0268,
+    1.0244,
+    1.0215,
+    1.0183,
+    1.0152,
+    1.0122,
+    1.0095,
+    1.0072,
+    1.0052,
+    1.0036,
+    1.0023,
+    1.0013,
+    1.0005,
+    1,
+    0.9996,
+    0.9994,
+    1
+  );
+  --slow: linear(
+    0,
+    0.028,
+    0.0977,
+    0.1913,
+    0.296,
+    0.4026,
+    0.5048,
+    0.5987,
+    0.6822,
+    0.7544,
+    0.8153,
+    0.8654,
+    0.9059,
+    0.9377,
+    0.9621,
+    0.9803,
+    0.9934,
+    1.0025,
+    1.0084,
+    1.0119,
+    1.0136,
+    1.014,
+    1.0135,
+    1.0125,
+    1.0112,
+    1.0097,
+    1.0082,
+    1.0068,
+    1.0055,
+    1.0043,
+    1.0034,
+    1.0025,
+    1.0018,
+    1.0013,
+    1.0008,
+    1.0005,
+    1
+  );
 }
 .kakite-desk {
   font: 400 17px/1.45 var(--says);
   color: var(--ink);
   background: radial-gradient(60% 80% at 79% 34%, var(--near), var(--wall));
 }
-.kakite-desk [hidden] { display: none !important }
-.kakite-desk :focus-visible { outline-offset: 3px }
-.kakite-desk button { text-align: center }
-.kakite-desk button:focus-visible { outline: 3px solid var(--ink) }
+.kakite-desk [hidden] {
+  display: none !important;
+}
+.kakite-desk :focus-visible {
+  outline-offset: 3px;
+}
+.kakite-desk button {
+  text-align: center;
+}
+.kakite-desk button:focus-visible {
+  outline: 3px solid var(--ink);
+}

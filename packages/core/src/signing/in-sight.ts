@@ -6,9 +6,21 @@ export const isInSight = () => !document.hidden || Boolean(small()?.window)
 
 /** Whenever that may have changed. What comes back stops it. */
 export function whenSightChanges(then: () => void) {
-  const its = small(), closes = () => { setTimeout(then) }, watches = () => its?.window?.addEventListener('pagehide', closes, { once: true }), opens = () => { watches(); then() }
+  const its = small(),
+    closes = () => {
+      setTimeout(then)
+    },
+    watches = () => its?.window?.addEventListener('pagehide', closes, { once: true }),
+    opens = () => {
+      watches()
+      then()
+    }
   document.addEventListener('visibilitychange', then)
   its?.addEventListener('enter', opens)
   watches()
-  return () => { document.removeEventListener('visibilitychange', then); its?.removeEventListener('enter', opens); its?.window?.removeEventListener('pagehide', closes) }
+  return () => {
+    document.removeEventListener('visibilitychange', then)
+    its?.removeEventListener('enter', opens)
+    its?.window?.removeEventListener('pagehide', closes)
+  }
 }

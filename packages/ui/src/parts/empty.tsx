@@ -8,4 +8,9 @@ export const Empty = ({ title, children }: { title: ReactNode; children?: ReactN
   </div>
 )
 
-export const Loading = () => <div className="empty" role="status"><span className="spinner" aria-hidden /><span className="sr">Opening</span></div>
+export const Loading = () => (
+  <div className="empty" role="status">
+    <span className="spinner" aria-hidden />
+    <span className="sr">Opening</span>
+  </div>
+)

@@ -8,5 +8,13 @@ export default function PartHere({ id }: { id: HelpId }) {
   const part = partOf(id)
   // Not on this device: a phone has no key to change. The answer says where there is one.
   if (!part) return null
-  return <section className="part-here" aria-label={HELP[id].name}><Go className="its-page" to={['you', id]}>{HELP[id].name}<ChevronRight size={20} aria-hidden /></Go>{part.page}</section>
+  return (
+    <section className="part-here" aria-label={HELP[id].name}>
+      <Go className="its-page" to={['you', id]}>
+        {HELP[id].name}
+        <ChevronRight size={20} aria-hidden />
+      </Go>
+      {part.page}
+    </section>
+  )
 }

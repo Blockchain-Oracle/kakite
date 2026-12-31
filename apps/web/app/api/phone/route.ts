@@ -8,4 +8,7 @@ import { forAnyone, forSomebody } from '@/server/answer.ts'
 export const GET = forAnyone(async () => ({ address: env.liveAddress }) satisfies PhoneWay)
 
 /** For the computer, which has to be somebody's. */
-export const POST = forSomebody(async ({ who }) => ({ address: env.liveAddress, pass: makePass(who.id), iceServers: await waysThrough(who.id) }) satisfies ComputerWay)
+export const POST = forSomebody(
+  async ({ who }) =>
+    ({ address: env.liveAddress, pass: makePass(who.id), iceServers: await waysThrough(who.id) }) satisfies ComputerWay,
+)

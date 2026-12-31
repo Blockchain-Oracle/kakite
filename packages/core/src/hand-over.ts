@@ -5,7 +5,8 @@
 export const OPEN_APP = '/open'
 /** The app is opened with this address, and the pass and its lock at the end. */
 export const COMES_BACK = 'kakite://in'
-export const PASS = 'pass', LOCK = 'lock'
+export const PASS = 'pass',
+  LOCK = 'lock'
 /** Long enough to sign in with a code by email on the way. */
 export const SECRET_LASTS_MIN = 15
 export const PASS_LASTS_MIN = 2

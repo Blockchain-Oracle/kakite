@@ -1,5 +1,15 @@
 // Which box or button comes next, in an app on somebody's own computer. That computer looks, asks here, does it, and looks again. What was in its window is kept nowhere.
-import { isBox, isSecret, riskier, riskOf, RISKS, SEARCHES, type Next, type Text, type ToPress } from '@kakite/core/pressing'
+import {
+  isBox,
+  isSecret,
+  riskier,
+  riskOf,
+  RISKS,
+  SEARCHES,
+  type Next,
+  type Text,
+  type ToPress,
+} from '@kakite/core/pressing'
 import type { Sees } from '@kakite/core/seeing'
 import { bareName } from '@kakite/core/things'
 import { z } from 'zod'
@@ -11,7 +21,8 @@ import { textsOf } from './writing.ts'
 
 /** 36 of 36 on three websites, 28 December 2026. The writer's model did no better, and costs twice as much. */
 const PICKER = 'gpt-6.1-terra'
-const MOST_ANSWERED = 3_000, ANSWERED_WITHIN_MS = 30_000
+const MOST_ANSWERED = 3_000,
+  ANSWERED_WITHIN_MS = 30_000
 /** A window's title isn't a whole page. */
 const LONGEST_WHY = 200
 
@@ -45,7 +56,13 @@ What isn't needed is -1, or empty.`
 
 const Answer = z.strictObject({
   does: z.enum(['press', 'write', 'enter', 'show', 'which', 'done', 'cannot']),
-  piece: z.int(), text: z.int(), pieces: z.array(z.int()), risk: z.enum(RISKS), to: z.int(), words: z.string(), why: z.string(),
+  piece: z.int(),
+  text: z.int(),
+  pieces: z.array(z.int()),
+  risk: z.enum(RISKS),
+  to: z.int(),
+  words: z.string(),
+  why: z.string(),
 })
 
 /** Every text has one number: first those to look for, then those that are written. */
@@ -54,14 +71,23 @@ const textsIn = ({ find = [], writes = [] }: ToPress['task']): { text: Text; say
   ...writes.map(({ what, words }, i) => ({ text: { writes: i }, says: `${what}: ${quoted(words)}` })),
 ]
 const isFind = (text: Text): text is { find: number } => 'find' in text
-const NOT_FOUND = { does: 'cannot', why: 'I didn’t find the right button there.' } as const, A_CODE = { does: 'cannot', why: 'I don’t write passwords or codes. That box is yours.' } as const
+const NOT_FOUND = { does: 'cannot', why: 'I didn’t find the right button there.' } as const,
+  A_CODE = { does: 'cannot', why: 'I don’t write passwords or codes. That box is yours.' } as const
 
 /** It's told what to choose from. Whether it may be done is decided here, and once more on their computer. */
-export function checked(asked: ToPress, { does, piece, text, pieces: several, risk, to, words, why }: z.infer<typeof Answer>): Next {
+export function checked(
+  asked: ToPress,
+  { does, piece, text, pieces: several, risk, to, words, why }: z.infer<typeof Answer>,
+): Next {
   if (!('pieces' in asked.sees) || does === 'done') return does === 'done' ? { does } : NOT_FOUND
-  const all = asked.sees.pieces, its = all[piece], has = (at: number) => all[at] !== undefined
+  const all = asked.sees.pieces,
+    its = all[piece],
+    has = (at: number) => all[at] !== undefined
   if (does === 'cannot') return { does, why: why.trim().slice(0, LONGEST_WHY) || NOT_FOUND.why }
-  if (does === 'which') { const those = [...new Set(several)].filter(has); return those.length > 1 ? { does, pieces: those } : NOT_FOUND }
+  if (does === 'which') {
+    const those = [...new Set(several)].filter(has)
+    return those.length > 1 ? { does, pieces: those } : NOT_FOUND
+  }
   if (!its) return NOT_FOUND
   if (does === 'show') return { does, piece }
   if (does === 'write') {
@@ -80,38 +106,92 @@ export function checked(asked: ToPress, { does, piece, text, pieces: several, ri
     return { does, piece, risk: isSearch ? riskOf(asked, risk, 'Search') : risk === 'theirs' ? risk : 'waits', ...goes }
   }
   // Beside a password every button is about signing in.
-  const isBesideOne = its.is === 'button' && all.some(({ is }) => is === 'password box'), said = words.trim(), part = said && said !== its.words && its.words.includes(said) ? said : undefined
+  const isBesideOne = its.is === 'button' && all.some(({ is }) => is === 'password box'),
+    said = words.trim(),
+    part = said && said !== its.words && its.words.includes(said) ? said : undefined
   // A part can sound harmless when the whole isn't: "this chat", of "Delete this chat". Their computer looks at the whole of what it presses, too.
   const whole = part === undefined || its.is ? riskOf(asked, risk, its.words, its.is) : risk
-  return { does, piece, risk: isBesideOne ? 'theirs' : part === undefined ? whole : riskier(whole, riskOf(asked, risk, part, its.is ?? 'link')), ...goes, ...(part !== undefined && { words: part }) }
+  return {
+    does,
+    piece,
+    risk: isBesideOne
+      ? 'theirs'
+      : part === undefined
+        ? whole
+        : riskier(whole, riskOf(asked, risk, part, its.is ?? 'link')),
+    ...goes,
+    ...(part !== undefined && { words: part }),
+  }
 }
 
 const SAME_COLUMN = 8
 /** Two rows under each other with that name. Its own chat, open beside the list, isn't a second one. */
 function areTwo(name: string, sees: Sees) {
   if (!('pieces' in sees)) return false
-  const bare = bareName(name), those = sees.pieces.flatMap(({ words, at }) => { const its = bareName(words); return its === bare || its.startsWith(`${bare} `) ? [at?.[0]] : [] })
+  const bare = bareName(name),
+    those = sees.pieces.flatMap(({ words, at }) => {
+      const its = bareName(words)
+      return its === bare || its.startsWith(`${bare} `) ? [at?.[0]] : []
+    })
   // One that's further down has no place yet, and can be the right one.
-  return those.some((left, i) => those.some((other, k) => k > i && (left === undefined || other === undefined || Math.abs(left - other) < SAME_COLUMN)))
+  return those.some((left, i) =>
+    those.some(
+      (other, k) => k > i && (left === undefined || other === undefined || Math.abs(left - other) < SAME_COLUMN),
+    ),
+  )
 }
 
 export async function nextPress(who: Asker, asked: ToPress): Promise<Next> {
-  const [{ hide, hideIn }, meant] = await Promise.all([textsOf(who.id), meantIn(who.id, asked.app, asked.task.find ?? [])]), { task, app, before, isIn } = asked, sees = hideIn(asked.sees)
-  const texts = textsIn(task), isThere = (text: Text) => !isFind(text) && isIn.includes(text.writes)
+  const [{ hide, hideIn }, meant] = await Promise.all([
+      textsOf(who.id),
+      meantIn(who.id, asked.app, asked.task.find ?? []),
+    ]),
+    { task, app, before, isIn } = asked,
+    sees = hideIn(asked.sees)
+  const texts = textsIn(task),
+    isThere = (text: Text) => !isFind(text) && isIn.includes(text.writes)
   const words = [
     `The goal: ${hide(task.goal)}\n`,
-    texts.length ? `Their texts:\n${texts.map(({ text, says }, i) => `${i} ${hide(says)}${isThere(text) ? ' (is in its box by now)' : ''}`).join('\n')}\n` : 'There is nothing to write.\n',
+    texts.length
+      ? `Their texts:\n${texts.map(({ text, says }, i) => `${i} ${hide(says)}${isThere(text) ? ' (is in its box by now)' : ''}`).join('\n')}\n`
+      : 'There is nothing to write.\n',
     task.others ? 'Others will see what is written.\n' : '',
     // A name is all that's remembered, and anybody can call themselves that.
-    ...meant.filter(({ was }) => !areTwo(was, sees)).map(({ name, was }) => `The last time they said ${quoted(name)} here, it was the one called ${quoted(was)}. If that very one is there, and only one is called that, take it and don't ask.\n`),
-    before.length ? `What you did so far:\n${before.map(({ did, changed }, i) => `${i + 1}. ${hide(did)}${changed ? '' : ': nothing changed after it'}`).join('\n')}\n` : 'This is the first step.\n',
-    `The app: ${app}\n`, described(sees),
+    ...meant
+      .filter(({ was }) => !areTwo(was, sees))
+      .map(
+        ({ name, was }) =>
+          `The last time they said ${quoted(name)} here, it was the one called ${quoted(was)}. If that very one is there, and only one is called that, take it and don't ask.\n`,
+      ),
+    before.length
+      ? `What you did so far:\n${before.map(({ did, changed }, i) => `${i + 1}. ${hide(did)}${changed ? '' : ': nothing changed after it'}`).join('\n')}\n`
+      : 'This is the first step.\n',
+    `The app: ${app}\n`,
+    described(sees),
   ].join('')
-  const most = atMost(PICKER, RULES.length + words.length, MOST_ANSWERED), id = await take(who, 'thinking', most, { least: 1 }), signal = AbortSignal.timeout(ANSWERED_WITHIN_MS)
-  let micros = 0, isAnswered = false
+  const most = atMost(PICKER, RULES.length + words.length, MOST_ANSWERED),
+    id = await take(who, 'thinking', most, { least: 1 }),
+    signal = AbortSignal.timeout(ANSWERED_WITHIN_MS)
+  let micros = 0,
+    isAnswered = false
   try {
-    const answer = await ask({ model: PICKER, rules: RULES, asked: words, answer: Answer, name: 'next', person: who.id, most: MOST_ANSWERED, signal, cost: (cost) => { micros += cost; isAnswered = true } })
+    const answer = await ask({
+      model: PICKER,
+      rules: RULES,
+      asked: words,
+      answer: Answer,
+      name: 'next',
+      person: who.id,
+      most: MOST_ANSWERED,
+      signal,
+      cost: (cost) => {
+        micros += cost
+        isAnswered = true
+      },
+    })
     // The words of a piece are compared with what's really there, and the brain only saw what was hidden.
     return checked({ ...asked, sees }, answer)
-  } finally { await giveBack(id, who.id, micros + (signal.aborted && !isAnswered ? most : 0), micros) }
+  } finally {
+    await giveBack(id, who.id, micros + (signal.aborted && !isAnswered ? most : 0), micros)
+  }
 }

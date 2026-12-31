@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 
-const openAfterMs = 250, shrinkAfterMs = 400
+const openAfterMs = 250,
+  shrinkAfterMs = 400
 
 // Resizing is entirely visual. The same video element, input track and
 // recognition turn stay mounted, including while the user works elsewhere.
@@ -10,8 +11,16 @@ export function useCameraSize(enabled: boolean, smallAtFirst = false) {
   const panel = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const cancel = useCallback(() => clearTimeout(timer.current), [])
-  const expand = useCallback(() => { cancel(); preview(false); fold(false) }, [cancel])
-  const shrink = useCallback(() => { cancel(); preview(false); fold(true) }, [cancel])
+  const expand = useCallback(() => {
+    cancel()
+    preview(false)
+    fold(false)
+  }, [cancel])
+  const shrink = useCallback(() => {
+    cancel()
+    preview(false)
+    fold(true)
+  }, [cancel])
   useEffect(() => {
     if (!enabled) return
     function outside(event: globalThis.PointerEvent) {
@@ -19,7 +28,10 @@ export function useCameraSize(enabled: boolean, smallAtFirst = false) {
       shrink()
     }
     document.addEventListener('pointerdown', outside, true)
-    return () => { document.removeEventListener('pointerdown', outside, true); cancel() }
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      cancel()
+    }
   }, [cancel, enabled, shrink])
 
   const over = (event: PointerEvent, entering: boolean) => {
@@ -29,13 +41,24 @@ export function useCameraSize(enabled: boolean, smallAtFirst = false) {
   }
   const pin = useCallback(() => {
     cancel()
-    if (peek) { preview(false); fold(false) }
+    if (peek) {
+      preview(false)
+      fold(false)
+    }
   }, [cancel, peek])
   const small = enabled && folded && !peek
   return {
-    panel, small, shrink, pin, expand,
+    panel,
+    small,
+    shrink,
+    pin,
+    expand,
     enter: (event: PointerEvent) => over(event, true),
     leave: (event: PointerEvent) => over(event, false),
-    toggle: () => { cancel(); preview(false); fold(!folded) },
+    toggle: () => {
+      cancel()
+      preview(false)
+      fold(!folded)
+    },
   }
 }

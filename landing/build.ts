@@ -7,8 +7,17 @@ const OUT = join(import.meta.dirname, 'dist')
 
 await rm(OUT, { recursive: true, force: true })
 await build({
-  absWorkingDir: import.meta.dirname, outdir: OUT, entryPoints: ['src/main.ts', 'src/letter.tsx'],
-  bundle: true, splitting: true, platform: 'node', format: 'esm', target: 'node24', jsx: 'automatic', legalComments: 'external', outExtension: { '.js': '.mjs' },
+  absWorkingDir: import.meta.dirname,
+  outdir: OUT,
+  entryPoints: ['src/main.ts', 'src/letter.tsx'],
+  bundle: true,
+  splitting: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node24',
+  jsx: 'automatic',
+  legalComments: 'external',
+  outExtension: { '.js': '.mjs' },
   define: { 'process.env.NODE_ENV': '"production"' },
   // The Postgres library asks for its parts the old way, and tries this one only if it's there.
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },

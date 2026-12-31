@@ -4,21 +4,37 @@ import { device } from '../data/this-device.ts'
 export function deskPage(path: string) {
   // Settings that own a preview and a shared conversation have their own
   // consent and lifetime. Never move a private stream into either one.
-  return device().app === 'web' && /^\/(?:$|home(?:\/|$)|apps(?:\/|$)|library(?:\/|$)|you(?:\/|$))/.test(path) &&
+  return (
+    device().app === 'web' &&
+    /^\/(?:$|home(?:\/|$)|apps(?:\/|$)|library(?:\/|$)|you(?:\/|$))/.test(path) &&
     !/^\/you\/camera(?:\/|$)/.test(path)
+  )
 }
 
 function secret(field: EventTarget | null) {
-  return field instanceof HTMLInputElement && (field.type === 'password' ||
-    ['current-password', 'new-password', 'one-time-code'].includes(field.autocomplete))
+  return (
+    field instanceof HTMLInputElement &&
+    (field.type === 'password' || ['current-password', 'new-password', 'one-time-code'].includes(field.autocomplete))
+  )
 }
 
 export function useDeskCamera(enabled: boolean, open: boolean, start: () => void, close: () => void) {
   const stop = useEffectEvent(close)
   const toggle = useEffectEvent((event: KeyboardEvent) => {
     const key = navigator.userAgent.includes('Windows') ? 'KeyK' : 'Space'
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.shiftKey ||
-        !event.altKey || event.code !== key || document.hidden || secret(event.target)) return
+    if (
+      event.defaultPrevented ||
+      event.repeat ||
+      event.isComposing ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      !event.altKey ||
+      event.code !== key ||
+      document.hidden ||
+      secret(event.target)
+    )
+      return
     if (!open && document.querySelector('dialog[open], [role="dialog"]')) return
     event.preventDefault()
     if (open) close()
@@ -33,7 +49,9 @@ export function useDeskCamera(enabled: boolean, open: boolean, start: () => void
   useEffect(() => {
     if (!open) return
     const away = () => stop()
-    const check = () => { if (document.hidden || secret(document.activeElement)) away() }
+    const check = () => {
+      if (document.hidden || secret(document.activeElement)) away()
+    }
     window.addEventListener('pagehide', away)
     document.addEventListener('visibilitychange', check)
     document.addEventListener('focusin', check, true)

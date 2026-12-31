@@ -6,7 +6,10 @@ const LASTS_MS = 60_000
 const SECRET_BYTES = 16
 
 const sign = (words: string) => createHmac('sha256', env.liveSecret).update(words).digest('base64url')
-const isSame = (right: string, given: string) => { const [a, b] = [Buffer.from(right), Buffer.from(given)]; return a.length === b.length && timingSafeEqual(a, b) }
+const isSame = (right: string, given: string) => {
+  const [a, b] = [Buffer.from(right), Buffer.from(given)]
+  return a.length === b.length && timingSafeEqual(a, b)
+}
 
 export function makePass(person: string, now = Date.now()) {
   const words = `${person}.${now + LASTS_MS}`

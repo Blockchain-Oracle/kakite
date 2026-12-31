@@ -21,10 +21,22 @@ export type Line = {
 }
 
 /** What they asked about something they selected, or about their screen, and what I said. `acts` are for when it was meant another way, or for picking one of two. */
-export type Answer = { is: 'answer'; asked: string; made: Made; /** The words it's about. */ of?: string | undefined; acts?: Act[] }
+export type Answer = {
+  is: 'answer'
+  asked: string
+  made: Made
+  /** The words it's about. */ of?: string | undefined
+  acts?: Act[]
+}
 
 /** Something with a life of its own: a job, a card that waits for a yes, a timer. */
-export type Says = { is: 'says'; what: ReactNode; automatic?: true; /** What the camera asks for meanwhile. */ asks?: string | undefined; /** What there is to say about it, under it. */ more?: ReactNode }
+export type Says = {
+  is: 'says'
+  what: ReactNode
+  automatic?: true
+  /** What the camera asks for meanwhile. */ asks?: string | undefined
+  /** What there is to say about it, under it. */ more?: ReactNode
+}
 
 export type Now =
   | { is: 'away' }
@@ -33,12 +45,30 @@ export type Now =
   | Answer
   | Says
   /** The old words beside the new ones. */
-  | { is: 'changes'; made: Made; asked: string; /** What they had selected, when it was about that. */ about?: Selected | undefined }
+  | {
+      is: 'changes'
+      made: Made
+      asked: string
+      /** What they had selected, when it was about that. */ about?: Selected | undefined
+    }
   | { is: 'writing'; words: string; /** The app whose window it's reading. */ looksAt?: string }
   | Line
   /** They weren't in a box, or they've gone somewhere else since. Or it's a new version of words that are already in one. */
-  | { is: 'waits'; copied?: boolean; words: string; why: 'nowhere' | 'elsewhere' | 'changed' | 'readOnly' | 'tooLong' | 'link' | 'orders'; /** The words they'd take the place of. */ old?: string | undefined; /** Whose words these are. A letter that's in the box isn't waiting any more. */ of?: Made | undefined; /** What there still is to say, once they're in. */ after?: (() => void) | undefined }
+  | {
+      is: 'waits'
+      copied?: boolean
+      words: string
+      why: 'nowhere' | 'elsewhere' | 'changed' | 'readOnly' | 'tooLong' | 'link' | 'orders'
+      /** The words they'd take the place of. */ old?: string | undefined
+      /** Whose words these are. A letter that's in the box isn't waiting any more. */ of?: Made | undefined
+      /** What there still is to say, once they're in. */ after?: (() => void) | undefined
+    }
   /** The Mac has to be told once that Kakite may write. */
-  | { is: 'letMe'; words: string; asks: Asks; /** It was to see their screen, and this goes on with it. */ goOn?: () => void }
+  | {
+      is: 'letMe'
+      words: string
+      asks: Asks
+      /** It was to see their screen, and this goes on with it. */ goOn?: () => void
+    }
   /** Only now does the shape take the keyboard. Before that, what they type is for the app underneath. */
   | { is: 'typing'; under?: Answer | Line | Says | undefined }

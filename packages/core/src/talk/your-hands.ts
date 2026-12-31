@@ -8,12 +8,39 @@ import type { Signer } from '../ways.ts'
 import { TALK } from './numbers.ts'
 import type { Talk } from './talk.ts'
 
-export type HandsNow = { turn: TurnNow; /** What they've signed is being read. They can go on signing meanwhile. */ isReading: boolean; /** The last one came to nothing. */ missed?: Fault | 'nothing' | undefined }
-type Opens = { talk: Talk; server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; readFilm: (clip: Clip) => Promise<string> }
+export type HandsNow = {
+  turn: TurnNow
+  /** What they've signed is being read. They can go on signing meanwhile. */ isReading: boolean
+  /** The last one came to nothing. */ missed?: Fault | 'nothing' | undefined
+}
+type Opens = {
+  talk: Talk
+  server: LineServer
+  signer: Signer
+  camera?: string | undefined
+  hand?: Side | undefined
+  readFilm: (clip: Clip) => Promise<string>
+}
 
 export function newHands({ talk, readFilm, ...options }: Opens) {
-  let turn: Turn | undefined, waits = 0, inTurn = Promise.resolve(), isOver = false, moves: readonly number[] = []
-  let now: HandsNow = { turn: { phase: 'opening', words: '', signing: false, blind: false, busy: false, weak: false, lastMinute: false, instead: false }, isReading: false }
+  let turn: Turn | undefined,
+    waits = 0,
+    inTurn = Promise.resolve(),
+    isOver = false,
+    moves: readonly number[] = []
+  let now: HandsNow = {
+    turn: {
+      phase: 'opening',
+      words: '',
+      signing: false,
+      blind: false,
+      busy: false,
+      weak: false,
+      lastMinute: false,
+      instead: false,
+    },
+    isReading: false,
+  }
   const hearing = new Set<() => void>()
   const tell = (change: Partial<HandsNow>) => {
     now = { ...now, ...change, isReading: waits > 0 }
@@ -21,19 +48,44 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
     for (const hear of hearing) hear()
   }
 
-  const wordsOf = async (said: Pick<Said, 'words' | 'rest'>) => (await said.words) ?? (await Promise.all((await said.rest()).map((part) => (typeof part === 'string' ? part : readFilm(part))))).join(' ')
+  const wordsOf = async (said: Pick<Said, 'words' | 'rest'>) =>
+    (await said.words) ??
+    (await Promise.all((await said.rest()).map((part) => (typeof part === 'string' ? part : readFilm(part))))).join(' ')
   /** One after the other: what they signed first is said first, also when its film takes longer. */
   const take = (said: Pick<Said, 'words' | 'rest'> & Partial<Pick<Said, 'from' | 'to'>>) => {
     const got = wordsOf(said)
     got.catch(() => {})
     waits += 1
-    inTurn = inTurn.then(() => got).then((its) => { talk.signed(its, said.from, said.to); return its.trim() ? undefined : 'nothing' as const }, (error: unknown) => asFault(error)).then((missed) => { waits -= 1; tell({ missed }) })
+    inTurn = inTurn
+      .then(() => got)
+      .then(
+        (its) => {
+          talk.signed(its, said.from, said.to)
+          return its.trim() ? undefined : ('nothing' as const)
+        },
+        (error: unknown) => asFault(error),
+      )
+      .then((missed) => {
+        waits -= 1
+        tell({ missed })
+      })
   }
 
   function begin() {
     turn?.close()
     isOver = false
-    const mine = newTurn({ ...options, isWatching: () => talk.now.turn === 'signing', raised: () => (talk.now.people.length > 1 && !talk.isTrying ? talk.myTurn : undefined), staysFor: () => TALK.placeRestsMs, each: (said) => { from = undefined; moves = said.moves; take(said); tell({ missed: undefined }) } })
+    const mine = newTurn({
+      ...options,
+      isWatching: () => talk.now.turn === 'signing',
+      raised: () => (talk.now.people.length > 1 && !talk.isTrying ? talk.myTurn : undefined),
+      staysFor: () => TALK.placeRestsMs,
+      each: (said) => {
+        from = undefined
+        moves = said.moves
+        take(said)
+        tell({ missed: undefined })
+      },
+    })
     turn = mine
     /** Read later, it's still from when they signed it. */
     let from: number | undefined, to: number | undefined
@@ -44,8 +96,14 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
       if (phase === 'reading') to ??= performance.now()
       tell({ turn: mine.now, ...(mine.now.signing && { missed: undefined }) })
       // It ended by itself, or they said so: where nobody can look for hands, that's the only way. So the next one begins.
-      if (phase === 'read') { take({ from: from ?? to, to, words: Promise.resolve(words), rest: async () => [] }); begin() }
-      if (phase === 'film') { take({ from: from ?? to, to, words: Promise.resolve(undefined), rest: mine.rest }); begin() }
+      if (phase === 'read') {
+        take({ from: from ?? to, to, words: Promise.resolve(words), rest: async () => [] })
+        begin()
+      }
+      if (phase === 'film') {
+        take({ from: from ?? to, to, words: Promise.resolve(undefined), rest: mine.rest })
+        begin()
+      }
       if (phase === 'nothing') whenSeen(begin)
     })
     mine.begin()
@@ -54,21 +112,43 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
   let stopsWaiting: (() => void) | undefined
   function whenSeen(then: () => void) {
     stopsWaiting?.()
-    const look = () => { if (document.hidden) return; stopsWaiting?.(); then() }
-    stopsWaiting = () => { document.removeEventListener('visibilitychange', look); stopsWaiting = undefined }
+    const look = () => {
+      if (document.hidden) return
+      stopsWaiting?.()
+      then()
+    }
+    stopsWaiting = () => {
+      document.removeEventListener('visibilitychange', look)
+      stopsWaiting = undefined
+    }
     document.addEventListener('visibilitychange', look)
     if (!document.hidden) setTimeout(look)
   }
 
   return {
-    get now() { return now },
-    get moves() { return waits && !turn?.now.signing ? moves : (turn?.moves ?? []) },
-    listen(hear: () => void) { hearing.add(hear); return () => { hearing.delete(hear) } },
+    get now() {
+      return now
+    },
+    get moves() {
+      return waits && !turn?.now.signing ? moves : (turn?.moves ?? [])
+    },
+    listen(hear: () => void) {
+      hearing.add(hear)
+      return () => {
+        hearing.delete(hear)
+      }
+    },
     begin,
     /** Where it can't see for itself when they've finished. */
     done: () => turn?.done(),
     pick: (side: Side) => turn?.pick(side),
     /** The camera goes off. What was signed before that is still said. */
-    close() { isOver = true; stopsWaiting?.(); turn?.close(); turn = undefined; tell({ turn: { ...now.turn, phase: 'opening', signing: false } }) },
+    close() {
+      isOver = true
+      stopsWaiting?.()
+      turn?.close()
+      turn = undefined
+      tell({ turn: { ...now.turn, phase: 'opening', signing: false } })
+    },
   }
 }

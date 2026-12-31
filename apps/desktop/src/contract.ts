@@ -1,6 +1,18 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
 import type { Ability, Did } from '@kakite/core/abilities'
-import type { CallWays, InHand, ItsNow, Key, KeyNow, MaySee, NamedKey, OurMicrophone, PlayWays, Pressed, PutIn } from '@kakite/core/device'
+import type {
+  CallWays,
+  InHand,
+  ItsNow,
+  Key,
+  KeyNow,
+  MaySee,
+  NamedKey,
+  OurMicrophone,
+  PlayWays,
+  Pressed,
+  PutIn,
+} from '@kakite/core/device'
 import type { Pass } from '@kakite/core/hand-over'
 import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { KnownHere } from '@kakite/core/known-here'
@@ -9,7 +21,16 @@ import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
 export type Insert = { id: string; after?: string }
-export type Landed = 'cancelled' | 'behind' | 'in' | 'unseen' | 'nowhere' | 'elsewhere' | 'password' | 'notAllowed' | 'notTaken'
+export type Landed =
+  | 'cancelled'
+  | 'behind'
+  | 'in'
+  | 'unseen'
+  | 'nowhere'
+  | 'elsewhere'
+  | 'password'
+  | 'notAllowed'
+  | 'notTaken'
 /** `nowhere`: they're in an app, and not in a box. `unknown`: that app doesn't say. */
 export type Cursor = 'box' | 'nowhere' | 'password' | 'unknown'
 /**
@@ -37,18 +58,33 @@ export type Where = { target?: string; cursor: Cursor; app: string; selected?: S
 export type Asks = { list: string; how: 'drag' | 'plus' }
 
 /** The screen Kakite comes down on: how high the camera sits in it, and how wide. */
-export type Top = { width: number; height: number; /** Where the shape is, from the middle of its window. It's only anywhere else while that's as wide as the screen. */ aside?: number }
+export type Top = {
+  width: number
+  height: number
+  /** Where the shape is, from the middle of its window. It's only anywhere else while that's as wide as the screen. */ aside?: number
+}
 
 /** `picture`: only if the Mac lets us without asking. `pick`: they choose the window in the Mac's own list. `yes`: they were asked first, and said so. `itself`: nobody asked anything yet, so only its words, and only if they said once that it may. */
 export type LooksHow = 'words' | 'yes' | 'picture' | 'pick' | 'itself'
 /** What's on the glass over the screen. */
-export type Glass = { /** Of the screen it's over. The page itself only knows after a while. */ width: number; height: number; /** The window Kakite is looking at. */ looksAt?: Box | undefined; marks: Placed[]; /** Where there are words, so no number lies on one. */ words?: Box[]; /** On a picture: where something stands. */ ink?: Box[]; /** They draw round something themselves. */ isPen: boolean }
+export type Glass = {
+  /** Of the screen it's over. The page itself only knows after a while. */ width: number
+  height: number
+  /** The window Kakite is looking at. */ looksAt?: Box | undefined
+  marks: Placed[]
+  /** Where there are words, so no number lies on one. */ words?: Box[]
+  /** On a picture: where something stands. */ ink?: Box[]
+  /** They draw round something themselves. */ isPen: boolean
+}
 /** A picture of the window, and what's drawn on it in the picture's own points. `one` of the screen's is this many of those. */
-export type Kept = { picture: string; width: number; height: number; one: number; marks: Placed[] } | { why: 'closed' | 'another' }
+export type Kept =
+  | { picture: string; width: number; height: number; one: number; marks: Placed[] }
+  | { why: 'closed' | 'another' }
 
 /** A call in another app: it hears and plays at the same time, and that's all anybody needs to know. */
 export type Call = {
-  id: string; name: string
+  id: string
+  name: string
   /** Kakite's own microphone is the one that it uses, right now. */
   hearsUs: boolean
   /** The one it uses instead. */
@@ -61,7 +97,13 @@ export type Call = {
 /** Something plays there. Whether anybody talks in it, nobody knows yet. */
 export type PlayingApp = { id: string; name: string; session: number }
 /** The ones that are listened to, the newest first. `may`: the Mac asks them right now if Kakite may, or they've said no to it. */
-export type Playing = { apps: PlayingApp[]; available: number[]; alternatives: PlayingApp[]; ways: PlayWays; may?: 'asking' | 'notAllowed' | undefined }
+export type Playing = {
+  apps: PlayingApp[]
+  available: number[]
+  alternatives: PlayingApp[]
+  ways: PlayWays
+  may?: 'asking' | 'notAllowed' | undefined
+}
 export type Voiced = { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 
 /** From the main program to the shape over the screen. */
@@ -123,7 +165,11 @@ export type Asked = {
   put: (words: string, goes: Goes, old?: string, target?: string, insertion?: Insert) => Landed
   otherBox: (id: string, target: string) => boolean
   receipt: (id: string) => { joined: boolean; lifetimeMs: number } | null
-  reviseInsertion: (id: string, nextId: string, replacement?: string) => 'removed' | 'replaced' | 'uncertain' | 'changed'
+  reviseInsertion: (
+    id: string,
+    nextId: string,
+    replacement?: string,
+  ) => 'removed' | 'replaced' | 'uncertain' | 'changed'
   /** From Kakite's own window: it steps aside, and the words go into the box they were in before. */
   connection: () => 'server' | 'live' | 'ready'
   cancelBox: () => void
@@ -239,7 +285,11 @@ export type Asked = {
   /** This Mac's own name for as long as Kakite is open. Both pages have the same one. */
   itsName: () => string
   /** Something they asked for that happens on this Mac. */
-  doHere: (name: Exclude<Ability, 'use'>, what: Record<string, unknown>, job: string) => { did: Did } | { cannot: string }
+  doHere: (
+    name: Exclude<Ability, 'use'>,
+    what: Record<string, unknown>,
+    job: string,
+  ) => { did: Did } | { cannot: string }
   /** Where they were when they started asking for this, or with `now` where the cursor is by now. What belongs in their document goes there. */
   keepPlace: (job: string, now?: boolean) => void
   /** A file that was made for them. */
@@ -261,7 +311,17 @@ export type Asked = {
 }
 
 /** From the main program to Kakite's own window. */
-export type WindowTells = { go: string; key: KeyNow; pressed: Pressed; /** The key, while they're in here. */ sign: null; /** What the microphone of this window hears. */ pageHeard: MacHeard; types: boolean; newKakite: string; /** From the browser. */ cameBack: null; /** And from an app's page. */ appBack: null }
+export type WindowTells = {
+  go: string
+  key: KeyNow
+  pressed: Pressed
+  /** The key, while they're in here. */ sign: null
+  /** What the microphone of this window hears. */ pageHeard: MacHeard
+  types: boolean
+  newKakite: string
+  /** From the browser. */ cameBack: null
+  /** And from an app's page. */ appBack: null
+}
 
 /** And to the glass. */
 export type GlassTells = { glass: Glass }

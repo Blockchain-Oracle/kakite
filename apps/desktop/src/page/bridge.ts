@@ -5,7 +5,11 @@ import { suspendCameras } from '@kakite/core/signing/camera'
 import { setAudience } from '@kakite/ui/audience'
 import type { Kakite } from '../contract.ts'
 
-declare global { interface Window { mac: Kakite } }
+declare global {
+  interface Window {
+    mac: Kakite
+  }
+}
 
 export const mac = window.mac
 mac.hear('power', suspendCameras)
@@ -13,17 +17,33 @@ mac.hear('power', suspendCameras)
 // delivered during startup wins over a stale reply to the initial request.
 setAudience({ sharing: true, quiet: true })
 let heardAudience = false
-mac.hear('audience', next => { heardAudience = true; setAudience(next) })
-void mac.ask('audience').then(next => { if (!heardAudience) setAudience(next) }).catch(() => {})
+mac.hear('audience', (next) => {
+  heardAudience = true
+  setAudience(next)
+})
+void mac
+  .ask('audience')
+  .then((next) => {
+    if (!heardAudience) setAudience(next)
+  })
+  .catch(() => {})
 
 /** All of them happen in the main program. Why one couldn't comes back in words. */
-const does = Object.fromEntries(Ability.options.filter((name) => name !== 'use').map((name) => [name, async (what: Record<string, unknown>, job: string) => {
-  const how = await mac.ask('doHere', name, what, job)
-  if ('cannot' in how) throw new Cannot(how.cannot)
-  return how.did
-}])) as DoesHere
+const does = Object.fromEntries(
+  Ability.options
+    .filter((name) => name !== 'use')
+    .map((name) => [
+      name,
+      async (what: Record<string, unknown>, job: string) => {
+        const how = await mac.ask('doHere', name, what, job)
+        if ('cannot' in how) throw new Cannot(how.cannot)
+        return how.did
+      },
+    ]),
+) as DoesHere
 
-const using = <Name extends keyof Presses>(name: Name, ...with_: Parameters<Presses[Name]>) => mac.ask('presses', name, with_) as ReturnType<Presses[Name]>
+const using = <Name extends keyof Presses>(name: Name, ...with_: Parameters<Presses[Name]>) =>
+  mac.ask('presses', name, with_) as ReturnType<Presses[Name]>
 
 /** What this Mac can do for the pages everybody shares. */
 export const thisMac: Device = {
@@ -34,24 +54,61 @@ export const thisMac: Device = {
     learn(pressed) {
       void mac.ask('learnKey', true)
       const stop = mac.hear('pressed', pressed)
-      return () => { stop(); void mac.ask('learnKey', false) }
+      return () => {
+        stop()
+        void mac.ask('learnKey', false)
+      }
     },
     set: (key) => mac.ask('setKey', key),
     free: () => mac.ask('freeKeys'),
     keep: () => mac.ask('keepKey'),
   },
-  types: { now: () => mac.ask('types'), set: (on) => mac.ask('setTypes', on), hear: (changed) => mac.hear('types', changed) },
+  types: {
+    now: () => mac.ask('types'),
+    set: (on) => mac.ask('setTypes', on),
+    hear: (changed) => mac.hear('types', changed),
+  },
   sees: { now: () => mac.ask('sees'), set: (change) => mac.ask('setSees', change), add: () => mac.ask('addNever') },
   knows: { now: () => mac.ask('knownHere'), forget: (name) => mac.ask('forgetHere', name) },
-  throughBrowser: { open: () => mac.ask('openBrowser'), stop: () => mac.ask('stopBrowser'), hear: (back) => mac.hear('cameBack', back), take: () => mac.ask('takePass') },
-  connects: { open: (to) => mac.ask('openPage', to), hear: (back) => mac.hear('appBack', back), take: () => mac.ask('takeApp') },
-  keepsNew: { waiting: () => mac.ask('newKakite'), hear: (is) => mac.hear('newKakite', is), startAgain: () => mac.ask('startAgain'), news: () => mac.ask('whatsNew'), knows: () => mac.ask('knowsWhatsNew') },
+  throughBrowser: {
+    open: () => mac.ask('openBrowser'),
+    stop: () => mac.ask('stopBrowser'),
+    hear: (back) => mac.hear('cameBack', back),
+    take: () => mac.ask('takePass'),
+  },
+  connects: {
+    open: (to) => mac.ask('openPage', to),
+    hear: (back) => mac.hear('appBack', back),
+    take: () => mac.ask('takeApp'),
+  },
+  keepsNew: {
+    waiting: () => mac.ask('newKakite'),
+    hear: (is) => mac.hear('newKakite', is),
+    startAgain: () => mac.ask('startAgain'),
+    news: () => mac.ask('whatsNew'),
+    knows: () => mac.ask('knowsWhatsNew'),
+  },
   does: { id: () => mac.ask('itsName'), with: does, keepPlace: (job, now) => mac.ask('keepPlace', job, now) },
-  files: { open: (file) => mac.ask('openFile', file), print: (file) => mac.ask('printFile', file), share: (file) => mac.ask('shareFile', file), now: (id) => mac.ask('fileNow', id), isTheirs: (id, isIt) => mac.ask('fileIsTheirs', id, isIt), theirs: (id) => mac.ask('theirFile', id), became: (id, its) => mac.ask('fileBecame', id, its) },
+  files: {
+    open: (file) => mac.ask('openFile', file),
+    print: (file) => mac.ask('printFile', file),
+    share: (file) => mac.ask('shareFile', file),
+    now: (id) => mac.ask('fileNow', id),
+    isTheirs: (id, isIt) => mac.ask('fileIsTheirs', id, isIt),
+    theirs: (id) => mac.ask('theirFile', id),
+    became: (id, its) => mac.ask('fileBecame', id, its),
+  },
   presses: {
-    begin: (app) => using('begin', app), look: (run, menus) => using('look', run, menus), whole: (run, spot) => using('whole', run, spot), act: (run, step) => using('act', run, step),
-    light: (run, pieces) => using('light', run, pieces), hold: (run, ready) => using('hold', run, ready), end: (run, isLit) => using('end', run, isLit),
-    press: (id, words) => using('press', id, words), how: (id) => using('how', id), isHere: () => void mac.ask('isHere'),
+    begin: (app) => using('begin', app),
+    look: (run, menus) => using('look', run, menus),
+    whole: (run, spot) => using('whole', run, spot),
+    act: (run, step) => using('act', run, step),
+    light: (run, pieces) => using('light', run, pieces),
+    hold: (run, ready) => using('hold', run, ready),
+    end: (run, isLit) => using('end', run, isLit),
+    press: (id, words) => using('press', id, words),
+    how: (id) => using('how', id),
+    isHere: () => void mac.ask('isHere'),
   },
   stopWriting: () => mac.ask('stopWriting'),
   putInBox: (words) => mac.ask('putInBox', words),
@@ -60,9 +117,28 @@ export const thisMac: Device = {
   savePicture: (picture) => mac.ask('saveDrawing', picture),
   openCameraSwitch: () => void mac.ask('openCameraSwitch'),
   hearSign: (sign) => mac.hear('sign', sign),
-  ear: { open: (language) => void mac.ask('hearPage', language), close: () => void mac.ask('stopHearing'), hear: (news) => mac.hear('pageHeard', news), feed: (rate, sound) => void mac.ask('feed', rate, sound) },
+  ear: {
+    open: (language) => void mac.ask('hearPage', language),
+    close: () => void mac.ask('stopHearing'),
+    hear: (news) => mac.hear('pageHeard', news),
+    feed: (rate, sound) => void mac.ask('feed', rate, sound),
+  },
   // It's the shape that listens at home: it's always there, and it's over everything.
-  home: { isHere: false, name: { open: (language) => void mac.ask('hearHome', language), close: () => void mac.ask('stopHearingHome'), hear: (news) => mac.hear('homeHeard', news), feed: (rate, sound) => void mac.ask('feed', rate, sound) } },
+  home: {
+    isHere: false,
+    name: {
+      open: (language) => void mac.ask('hearHome', language),
+      close: () => void mac.ask('stopHearingHome'),
+      hear: (news) => mac.hear('homeHeard', news),
+      feed: (rate, sound) => void mac.ask('feed', rate, sound),
+    },
+  },
   plays: { ways: () => mac.ask('playWays'), setWays: (change) => mac.ask('setPlayWays', change) },
-  calls: { ways: () => mac.ask('callWays'), setWays: (change) => mac.ask('setCallWays', change), microphone: () => mac.ask('microphone'), putIn: () => mac.ask('putMicrophoneIn'), takeOut: () => mac.ask('takeMicrophoneOut') },
+  calls: {
+    ways: () => mac.ask('callWays'),
+    setWays: (change) => mac.ask('setCallWays', change),
+    microphone: () => mac.ask('microphone'),
+    putIn: () => mac.ask('putMicrophoneIn'),
+    takeOut: () => mac.ask('takeMicrophoneOut'),
+  },
 }

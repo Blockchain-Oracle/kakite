@@ -12,18 +12,41 @@ const SHOWN = 3
 type Knocks = readonly { id: string; name: string }[]
 
 export function Door({ knocks, comes }: { knocks: Knocks; /** Somebody was let in. */ comes?: () => void }) {
-  const client = useQueryClient(), shown = knocks.slice(0, SHOWN), more = knocks.length - shown.length
+  const client = useQueryClient(),
+    shown = knocks.slice(0, SHOWN),
+    more = knocks.length - shown.length
   if (!knocks.length) return null
   return (
     <ul className="at-door" aria-label="At the door" aria-live="polite">
       {shown.map(({ id, name }) => (
         <li key={id}>
-          <i className="who-face none" aria-hidden>{[...name][0]?.toUpperCase()}</i>
-          <span><b dir="auto">{name}</b><small>is at the door</small></span>
-          <div className="gap"><Button onClick={() => { void letsIn(client, id, 'in'); comes?.() }}>Let in</Button><Button look="plain" onClick={() => void letsIn(client, id, 'no')}>Not now</Button></div>
+          <i className="who-face none" aria-hidden>
+            {[...name][0]?.toUpperCase()}
+          </i>
+          <span>
+            <b dir="auto">{name}</b>
+            <small>is at the door</small>
+          </span>
+          <div className="gap">
+            <Button
+              onClick={() => {
+                void letsIn(client, id, 'in')
+                comes?.()
+              }}
+            >
+              Let in
+            </Button>
+            <Button look="plain" onClick={() => void letsIn(client, id, 'no')}>
+              Not now
+            </Button>
+          </div>
         </li>
       ))}
-      {more > 0 && <li className="more-at-door">{more} more {more === 1 ? 'is' : 'are'} waiting</li>}
+      {more > 0 && (
+        <li className="more-at-door">
+          {more} more {more === 1 ? 'is' : 'are'} waiting
+        </li>
+      )}
     </ul>
   )
 }
@@ -31,9 +54,20 @@ export function Door({ knocks, comes }: { knocks: Knocks; /** Somebody was let i
 /** On every other page of Kakite. */
 export function AtTheDoor() {
   const { quiet } = useAudience()
-  const { place, inside, go } = useWhere(), knocks = useKnocks(), isThere = place === 'talk' && inside[0] === 'link', first = knocks[0]?.id
-  useEffect(() => { if (first) buzz() }, [first])
-  return isThere || !knocks.length ? null : <div className="door-over">{quiet
-    ? <Button onClick={() => go('/talk/link')}>See who’s waiting</Button>
-    : <Door knocks={knocks} comes={() => go('/talk/link')} />}</div>
+  const { place, inside, go } = useWhere(),
+    knocks = useKnocks(),
+    isThere = place === 'talk' && inside[0] === 'link',
+    first = knocks[0]?.id
+  useEffect(() => {
+    if (first) buzz()
+  }, [first])
+  return isThere || !knocks.length ? null : (
+    <div className="door-over">
+      {quiet ? (
+        <Button onClick={() => go('/talk/link')}>See who’s waiting</Button>
+      ) : (
+        <Door knocks={knocks} comes={() => go('/talk/link')} />
+      )}
+    </div>
+  )
 }

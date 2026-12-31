@@ -15,7 +15,8 @@ export async function sayIt(who: Asker, { words, voice }: ToSay): Promise<ArrayB
   const said = toSay(words)
   // Only a 🎉, for example.
   if (!/[\p{L}\p{N}]/u.test(said)) throw new Fault('nothing-to-say')
-  const most = Math.ceil(said.length / LETTERS_A_SECOND), id = await take(who, 'speaking', most)
+  const most = Math.ceil(said.length / LETTERS_A_SECOND),
+    id = await take(who, 'speaking', most)
   // Broken off halfway, nobody says what it cost. So all of it stays counted.
   let seconds = most
   try {
@@ -25,5 +26,7 @@ export async function sayIt(who: Asker, { words, voice }: ToSay): Promise<ArrayB
   } catch (error) {
     if (saidNo(error)) seconds = 0
     throw error
-  } finally { await giveBack(id, who.id, seconds, seconds * MICROS_A_SECOND) }
+  } finally {
+    await giveBack(id, who.id, seconds, seconds * MICROS_A_SECOND)
+  }
 }

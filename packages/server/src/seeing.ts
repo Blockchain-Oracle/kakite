@@ -29,7 +29,18 @@ Marks go under "marks". Without any, leave it empty. Each thing has a mark of it
 "says": what's written beside it: a number, or a word or two. Otherwise empty.
 On a picture, copy the words you took something from under "read", exactly as they stand there. Otherwise "read" is empty.`
 
-export const Marks = z.array(z.strictObject({ how: z.enum(HOW), piece: z.int(), words: z.string(), box: z.array(z.number()), path: z.string(), filled: z.boolean(), color: z.string(), says: z.string() }))
+export const Marks = z.array(
+  z.strictObject({
+    how: z.enum(HOW),
+    piece: z.int(),
+    words: z.string(),
+    box: z.array(z.number()),
+    path: z.string(),
+    filled: z.boolean(),
+    color: z.string(),
+    says: z.string(),
+  }),
+)
 type Drawn = z.infer<typeof Marks>[number]
 
 /** Room for the strokes of a drawing. A ring needs next to nothing. */
@@ -40,20 +51,31 @@ export const quoted = (words: string) => JSON.stringify(words)
 
 /** Every piece on a line of its own, with its number, place and words. Their saved texts are out of it by now. */
 export function described(sees: Sees) {
-  const { width, height, title } = sees, size = `${Math.round(width)} wide, ${Math.round(height)} high`, called = title ? `, called ${quoted(title)}` : ''
-  if ('picture' in sees) return `Their screen, as a picture, ${size}${called}.\n${sees.points ? `They ${sees.points.by === 'pen' ? 'drew round' : 'point at'} this part of it: ${round(sees.points.box)}\n` : ''}`
-  const lines = sees.pieces.map(({ words, is, now, at }, i) => `${i} ${at ? `[${round(at)}]` : '[not in view]'}${is ? ` ${is}` : ''} ${quoted(words)}${now === undefined ? '' : now ? ` has ${quoted(now)}` : ' is empty'}`)
-  const points = sees.points && `${sees.points.by === 'pen' ? 'They drew round' : 'Their mouse is on'}: ${sees.points.pieces.join(', ')}\n`
+  const { width, height, title } = sees,
+    size = `${Math.round(width)} wide, ${Math.round(height)} high`,
+    called = title ? `, called ${quoted(title)}` : ''
+  if ('picture' in sees)
+    return `Their screen, as a picture, ${size}${called}.\n${sees.points ? `They ${sees.points.by === 'pen' ? 'drew round' : 'point at'} this part of it: ${round(sees.points.box)}\n` : ''}`
+  const lines = sees.pieces.map(
+    ({ words, is, now, at }, i) =>
+      `${i} ${at ? `[${round(at)}]` : '[not in view]'}${is ? ` ${is}` : ''} ${quoted(words)}${now === undefined ? '' : now ? ` has ${quoted(now)}` : ' is empty'}`,
+  )
+  const points =
+    sees.points &&
+    `${sees.points.by === 'pen' ? 'They drew round' : 'Their mouse is on'}: ${sees.points.pieces.join(', ')}\n`
   return `Their screen: a window ${size}${called}. Each piece has its number, its place as [x y width height], what it is, and its words.\n${lines.join('\n')}\n${sees.isCut ? 'There was more than fits here.\n' : ''}${points ?? ''}`
 }
 
 /** All the words there, to hold what's written against. */
-export const wordsOf = (sees: Sees) => [sees.title ?? '', ...('pieces' in sees ? sees.pieces.flatMap(({ words, now = '' }) => [words, now]) : [])].join('\n')
+export const wordsOf = (sees: Sees) =>
+  [sees.title ?? '', ...('pieces' in sees ? sees.pieces.flatMap(({ words, now = '' }) => [words, now]) : [])].join('\n')
 
 /** From the middle of one end to the middle of the other, and how high. */
-const FROM_END_TO_END = 5, HARDLY = 0.4
+const FROM_END_TO_END = 5,
+  HARDLY = 0.4
 function leaning([x1 = 0, y1 = 0, x2 = 0, y2 = 0, high = 0]: number[]) {
-  const wide = Math.hypot(x2 - x1, y2 - y1), tilt = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI
+  const wide = Math.hypot(x2 - x1, y2 - y1),
+    tilt = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI
   return [(x1 + x2 - wide) / 2, (y1 + y2 - high) / 2, wide, high, Math.abs(tilt) < HARDLY ? 0 : tilt]
 }
 
@@ -64,11 +86,21 @@ export function marksOn(sees: Sees, drawn: Drawn[]): Mark[] {
     if (how === 'pen') return isPath(path) ? [{ ...more, path: path.trim(), ...(filled && { filled }) }] : []
     if ('picture' in sees) {
       const [x, y, wide, high, tilt] = box.length === FROM_END_TO_END ? leaning(box) : box
-      return x !== undefined && y !== undefined && wide && high && x < sees.width && y < sees.height && wide > 0 && high > 0 ? [{ ...more, box: [x, y, wide, high], ...(tilt && { tilt }) }] : []
+      return x !== undefined &&
+        y !== undefined &&
+        wide &&
+        high &&
+        x < sees.width &&
+        y < sees.height &&
+        wide > 0 &&
+        high > 0
+        ? [{ ...more, box: [x, y, wide, high], ...(tilt && { tilt }) }]
+        : []
     }
     const piece = sees.pieces[number]
     if (!piece?.at) return []
-    const part = words.trim(), isPart = part && part !== piece.words && (piece.words.includes(part) || piece.now?.includes(part))
+    const part = words.trim(),
+      isPart = part && part !== piece.words && (piece.words.includes(part) || piece.now?.includes(part))
     return [{ ...more, piece: number, ...(isPart && { words: part }) }]
   })
 }

@@ -1,4 +1,12 @@
-const BROWSERS: [RegExp, string][] = [[/Kakite\//, 'Kakite'], [/Edg/, 'Edge'], [/OPR/, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]
+const BROWSERS: [RegExp, string][] = [
+  [/Kakite\//, 'Kakite'],
+  [/Edg/, 'Edge'],
+  [/OPR/, 'Opera'],
+  [/SamsungBrowser/, 'Samsung Internet'],
+  [/Firefox|FxiOS/, 'Firefox'],
+  [/Chrome|CriOS/, 'Chrome'],
+  [/Safari/, 'Safari'],
+]
 type Device = { looks: RegExp; name: string; kind: 'phone' | 'computer'; /** Behind "Chrome on". */ on: string }
 const DEVICES: Device[] = [
   { looks: /iPhone/, name: 'iPhone', kind: 'phone', on: 'an iPhone' },
@@ -13,7 +21,8 @@ const deviceOf = (line: string) => DEVICES.find(({ looks }) => looks.test(line))
 
 /** "Chrome on a Mac", from the long line a browser says about itself. */
 export function deviceName(line: string) {
-  const browser = BROWSERS.find(([looks]) => looks.test(line))?.[1], device = deviceOf(line)
+  const browser = BROWSERS.find(([looks]) => looks.test(line))?.[1],
+    device = deviceOf(line)
   return { name: browser && device ? `${browser} on ${device.on}` : 'Another device', kind: device?.kind ?? 'computer' }
 }
 

@@ -24,5 +24,9 @@ export function Movement({ turn }: { turn: Pick<Turn, 'moves'> }) {
     draw()
     return () => cancelAnimationFrame(frame)
   }, [turn])
-  return <svg className="hand-movement" viewBox={'0 0 ' + samples + ' 26'} preserveAspectRatio="none" aria-hidden><path ref={path} vectorEffect="non-scaling-stroke" /></svg>
+  return (
+    <svg className="hand-movement" viewBox={'0 0 ' + samples + ' 26'} preserveAspectRatio="none" aria-hidden>
+      <path ref={path} vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
 }

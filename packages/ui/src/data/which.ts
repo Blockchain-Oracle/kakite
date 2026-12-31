@@ -19,7 +19,9 @@ export async function lookCloser(first: Which): Promise<Which> {
   if (first !== 'mac') return first
   // An iPad says it's a Mac. No Mac can be touched.
   if (navigator.maxTouchPoints > 1) return 'phone'
-  const told = await (navigator as More).userAgentData?.getHighEntropyValues(['architecture', 'platformVersion']).catch(() => undefined)
+  const told = await (navigator as More).userAgentData
+    ?.getHighEntropyValues(['architecture', 'platformVersion'])
+    .catch(() => undefined)
   if (told?.architecture) {
     if (told.architecture !== 'arm') return 'mac-intel'
     const [big = 0, small = 0] = (told.platformVersion ?? '').split('.').map(Number)

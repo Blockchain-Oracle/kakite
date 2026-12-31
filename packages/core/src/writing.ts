@@ -18,7 +18,9 @@ export const ToWrite = z.strictObject({
   tone: Tone.optional(),
   language: Language.optional(),
   /** What they made just before, in English, and the language it went out in. */
-  before: z.strictObject({ words: z.string().trim().min(1).max(MOST_TO_WRITE), language: Language.optional() }).optional(),
+  before: z
+    .strictObject({ words: z.string().trim().min(1).max(MOST_TO_WRITE), language: Language.optional() })
+    .optional(),
   /** What they pointed at in the app they're in, by selecting it. `canChange` when it's in a box of theirs. */
   selected: z.strictObject({ words: z.string().trim().min(1).max(MOST_TO_WRITE), canChange: z.boolean() }).optional(),
   /** What's on their screen. Only sent once it turned out that they mean something there. */
@@ -30,9 +32,16 @@ export const ToWrite = z.strictObject({
   /** What Kakite has drawn on their screen, and is still there. Empty when they gave a picture and nothing's on it. In this order, so "the second one" is the second. */
   drawn: z.array(z.string().trim().max(LONGEST_IN_LIST)).max(MOST_IN_LIST).optional(),
   /** What they asked about it just before, and what we said. "Easier, please" is about that. */
-  answered: z.strictObject({ asked: z.string().trim().min(1).max(MOST_TO_WRITE), said: z.string().trim().min(1).max(MOST_TO_WRITE) }).optional(),
+  answered: z
+    .strictObject({
+      asked: z.string().trim().min(1).max(MOST_TO_WRITE),
+      said: z.string().trim().min(1).max(MOST_TO_WRITE),
+    })
+    .optional(),
   /** What Kakite is doing for them, or has just done. "No, the other one" is about that. */
-  doing: z.strictObject({ asked: z.string().trim().min(1).max(MOST_TO_WRITE), said: z.string().trim().max(MOST_TO_WRITE) }).optional(),
+  doing: z
+    .strictObject({ asked: z.string().trim().min(1).max(MOST_TO_WRITE), said: z.string().trim().max(MOST_TO_WRITE) })
+    .optional(),
   /** It was taken for something else, and they pressed what it really is. */
   wants: z.enum(['change', 'answer', 'words']).optional(),
   /** The name of the app they're in. Only a hint of who it's for. */
@@ -49,7 +58,23 @@ export type Written = {
    * `which`: two things there could be meant, and both are marked. `clear` and `keep` are about what's drawn there already.
    * `more`: they want something else than writing.
    */
-  is: 'words' | 'write' | 'change' | 'back' | 'answer' | 'saved' | 'save' | 'teach' | 'last' | 'more' | 'look' | 'picture' | 'draw' | 'which' | 'clear' | 'keep'
+  is:
+    | 'words'
+    | 'write'
+    | 'change'
+    | 'back'
+    | 'answer'
+    | 'saved'
+    | 'save'
+    | 'teach'
+    | 'last'
+    | 'more'
+    | 'look'
+    | 'picture'
+    | 'draw'
+    | 'which'
+    | 'clear'
+    | 'keep'
   words: string
   /** Parts of it to look at once more. */
   look: string[]

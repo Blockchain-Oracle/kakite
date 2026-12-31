@@ -1,205 +1,866 @@
 /* You sign: your own picture, what Kakite sees, and what it says about it. */
-.shape [hidden] { display: none; }
-.shape.signing .shape-in { padding-bottom: 14px; }
-.shape.signing .reply { padding-top: 22px; }
-.you-here { position: relative; min-height: 200px; margin: 8px 8px 0; border-radius: 24px; }
-.you-here[data-empty] { aspect-ratio: 4 / 3; background: var(--raised); }
-.mirror { display: grid; place-items: center; }
+.shape [hidden] {
+  display: none;
+}
+.shape.signing .shape-in {
+  padding-bottom: 14px;
+}
+.shape.signing .reply {
+  padding-top: 22px;
+}
+.you-here {
+  position: relative;
+  min-height: 200px;
+  margin: 8px 8px 0;
+  border-radius: 24px;
+}
+.you-here[data-empty] {
+  aspect-ratio: 4 / 3;
+  background: var(--raised);
+}
+.mirror {
+  display: grid;
+  place-items: center;
+}
 /* Covers the initial IPC snapshot, switching devices and the camera test
    even if a frame arrives while the view is changing. Remote signers stay. */
-:root[data-sharing] .mirror { visibility: hidden; }
-.hidden-preview-note { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding-inline: 36px; }
-.preview-hidden { position: relative; width: 100%; min-height: 54px; color: white; }
-.preview-hidden .hand-movement { display: block; width: 98px; height: 26px; margin: auto; padding-block: 14px; box-sizing: content-box; pointer-events: none; fill: none; stroke: var(--marker); stroke-width: 3px; stroke-linecap: round; }
-.preview-hidden > .over, .preview-hidden ~ .over { top: 5px; }
+:root[data-sharing] .mirror {
+  visibility: hidden;
+}
+.hidden-preview-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding-inline: 36px;
+}
+.preview-hidden {
+  position: relative;
+  width: 100%;
+  min-height: 54px;
+  color: white;
+}
+.preview-hidden .hand-movement {
+  display: block;
+  width: 98px;
+  height: 26px;
+  margin: auto;
+  padding-block: 14px;
+  box-sizing: content-box;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--marker);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+.preview-hidden > .over,
+.preview-hidden ~ .over {
+  top: 5px;
+}
 /* All of it, never cut: what's outside your picture isn't read. */
-.mirror > * { display: block; max-width: 100%; max-height: min(46dvh, 380px); border-radius: 24px; transform: scaleX(-1); }
+.mirror > * {
+  display: block;
+  max-width: 100%;
+  max-height: min(46dvh, 380px);
+  border-radius: 24px;
+  transform: scaleX(-1);
+}
 /* A left-hander's picture is turned round before it's sent, so it's a mirror already. */
-.mirror > [data-turned] { transform: none; }
+.mirror > [data-turned] {
+  transform: none;
+}
 /* On the picture, which has 8 round it. */
-.over { position: absolute; top: 16px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: rgb(8 9 11 / 0.72); }
-.over:hover { background: var(--black); }
-.over.type { left: 16px; }
-.over.stop { right: 16px; }
-.watch { display: flex; align-items: center; justify-content: center; gap: 13px; min-height: 66px; padding: 10px 20px 12px; }
-.say { max-height: 5.2em; overflow: auto; scrollbar-width: none; font-size: 19px; font-weight: 540; line-height: 1.3; text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--dim); }
-.watch.reading .say { color: var(--on-black); }
-.watch .say.got { color: var(--lit); }
-.say small { display: block; padding-top: 4px; font-size: 16px; font-weight: 440; color: var(--quiet); }
-.orelse { padding: 0 20px 12px; font-size: 17px; font-weight: 440; text-align: center; text-wrap: balance; color: var(--quiet); }
-.orelse button { position: relative; font-weight: 600; color: var(--lit); }
-.orelse button::after { content: ''; position: absolute; inset: -11px -5px; }
-.gap.under { justify-content: center; padding: 0 20px 12px; }
-.trace { display: flex; align-items: center; gap: 3px; height: 22px; flex: none; }
-.trace i { width: 3px; border-radius: 2px; background: var(--lit); animation: reads 0.9s ease-in-out infinite alternate; }
-@keyframes reads { from { transform: scaleY(0.8); } to { transform: scaleY(1.35); } }
-.runs-out { display: block; height: 3px; margin-top: 18px; border-radius: 2px; background: var(--lit); transform-origin: 0 50%; animation: runs-out linear forwards; }
-@keyframes runs-out { to { transform: scaleX(0); } }
-.reply .fine .link { color: var(--on-black); }
+.over {
+  position: absolute;
+  top: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: rgb(8 9 11 / 0.72);
+}
+.over:hover {
+  background: var(--black);
+}
+.over.type {
+  left: 16px;
+}
+.over.stop {
+  right: 16px;
+}
+.watch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  min-height: 66px;
+  padding: 10px 20px 12px;
+}
+.say {
+  max-height: 5.2em;
+  overflow: auto;
+  scrollbar-width: none;
+  font-size: 19px;
+  font-weight: 540;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--dim);
+}
+.watch.reading .say {
+  color: var(--on-black);
+}
+.watch .say.got {
+  color: var(--lit);
+}
+.say small {
+  display: block;
+  padding-top: 4px;
+  font-size: 16px;
+  font-weight: 440;
+  color: var(--quiet);
+}
+.orelse {
+  padding: 0 20px 12px;
+  font-size: 17px;
+  font-weight: 440;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--quiet);
+}
+.orelse button {
+  position: relative;
+  font-weight: 600;
+  color: var(--lit);
+}
+.orelse button::after {
+  content: '';
+  position: absolute;
+  inset: -11px -5px;
+}
+.gap.under {
+  justify-content: center;
+  padding: 0 20px 12px;
+}
+.trace {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  flex: none;
+}
+.trace i {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--lit);
+  animation: reads 0.9s ease-in-out infinite alternate;
+}
+@keyframes reads {
+  from {
+    transform: scaleY(0.8);
+  }
+  to {
+    transform: scaleY(1.35);
+  }
+}
+.runs-out {
+  display: block;
+  height: 3px;
+  margin-top: 18px;
+  border-radius: 2px;
+  background: var(--lit);
+  transform-origin: 0 50%;
+  animation: runs-out linear forwards;
+}
+@keyframes runs-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+.reply .fine .link {
+  color: var(--on-black);
+}
 
 /* each of your words can be put right */
-.reply.after { padding-top: 0; }
-.reply:has(+ .after) { padding-bottom: 0; }
-.reply.after .fine { padding-top: 16px; }
-.fixes { display: block; white-space: pre-wrap; }
+.reply.after {
+  padding-top: 0;
+}
+.reply:has(+ .after) {
+  padding-bottom: 0;
+}
+.reply.after .fine {
+  padding-top: 16px;
+}
+.fixes {
+  display: block;
+  white-space: pre-wrap;
+}
 /* What's added round a word is taken off again, or every word pushes the lines apart. */
-.fixes button { margin: -3px -4px -5px; padding: 3px 4px 5px; border-radius: 10px; font-weight: 560; transition: background 0.15s; }
-.fixes.still { color: var(--quiet); }
-.fixes button:hover { background: var(--raised); }
-.fixes button[aria-pressed='true'], .fixes .unsure { background: var(--key); box-shadow: 0 0 0 2px var(--lit); }
-.retype input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--raised); font-size: 18px; font-weight: 540; }
+.fixes button {
+  margin: -3px -4px -5px;
+  padding: 3px 4px 5px;
+  border-radius: 10px;
+  font-weight: 560;
+  transition: background 0.15s;
+}
+.fixes.still {
+  color: var(--quiet);
+}
+.fixes button:hover {
+  background: var(--raised);
+}
+.fixes button[aria-pressed='true'],
+.fixes .unsure {
+  background: var(--key);
+  box-shadow: 0 0 0 2px var(--lit);
+}
+.retype input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--raised);
+  font-size: 18px;
+  font-weight: 540;
+}
 
 /* what you signed, waiting for you on Home */
-.waits { display: grid; grid-template-columns: 48px 1fr; gap: 14px; max-width: 640px; padding: 14px 12px 16px 8px; }
-.waits + .waits { border-top: 1px solid var(--line); }
-.waits h3 { padding-top: 2px; font-size: 21px; font-weight: 560; letter-spacing: -0.02em; line-height: 1.3; overflow-wrap: anywhere; }
-.waits p { font-size: 16px; }
-.waits .gap { padding-top: 12px; }
+.waits {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 14px;
+  max-width: 640px;
+  padding: 14px 12px 16px 8px;
+}
+.waits + .waits {
+  border-top: 1px solid var(--line);
+}
+.waits h3 {
+  padding-top: 2px;
+  font-size: 21px;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.waits p {
+  font-size: 16px;
+}
+.waits .gap {
+  padding-top: 12px;
+}
 
-.lines { display: grid; gap: 14px; padding: 12px 0 4px; font-weight: 540; line-height: 1.35; }
-.lines li { display: flex; gap: 13px; }
-.lines svg { margin-top: 1px; color: var(--soft); }
+.lines {
+  display: grid;
+  gap: 14px;
+  padding: 12px 0 4px;
+  font-weight: 540;
+  line-height: 1.35;
+}
+.lines li {
+  display: flex;
+  gap: 13px;
+}
+.lines svg {
+  margin-top: 1px;
+  color: var(--soft);
+}
 
 /* your camera, in You */
-.cam { display: grid; gap: 10px; justify-items: start; padding: 4px 6px 14px; }
-.cam-off, .cam-on { width: 262px; aspect-ratio: 4 / 3; border-radius: 22px; background: var(--plain); }
-.cam-off { display: grid; place-items: center; }
-.cam-on { position: relative; }
-.cam-on canvas { max-height: none; }
-.cam-on .over { top: 8px; color: #fff; }
-.cam-on .over.stop { right: 8px; }
-.says { display: flex; align-items: center; gap: 9px; min-height: 24px; color: var(--soft); }
+.cam {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 4px 6px 14px;
+}
+.cam-off,
+.cam-on {
+  width: 262px;
+  aspect-ratio: 4 / 3;
+  border-radius: 22px;
+  background: var(--plain);
+}
+.cam-off {
+  display: grid;
+  place-items: center;
+}
+.cam-on {
+  position: relative;
+}
+.cam-on canvas {
+  max-height: none;
+}
+.cam-on .over {
+  top: 8px;
+  color: #fff;
+}
+.cam-on .over.stop {
+  right: 8px;
+}
+.says {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 24px;
+  color: var(--soft);
+}
 
 /* your phone as the camera */
-.gap.or-phone { padding: 4px 6px 18px; }
-.phonecam { display: flex; flex-wrap: wrap; align-items: center; gap: 34px; padding: 6px 6px 18px; }
-.square-code { width: 220px; flex: none; border-radius: 24px; background: #fff; box-shadow: var(--lift); }
-.square-code[data-empty] { display: grid; place-content: center; justify-items: center; gap: 12px; aspect-ratio: 1; padding: 16px; background: var(--plain); box-shadow: none; text-align: center; }
-.how3 { display: grid; flex: 1 1 260px; gap: 14px; padding: 6px; font-size: 19px; list-style: none; counter-reset: how; }
-.how3 li { display: flex; gap: 14px; counter-increment: how; }
-.how3 li::before { content: counter(how); display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 15px; background: var(--ink); color: var(--page); font-size: 16px; font-weight: 620; }
-.be-it { display: grid; justify-items: start; gap: 18px; padding: 4px 6px; font-size: 21px; font-weight: 540; }
-.being { position: fixed; inset: 0; z-index: 25; display: grid; grid-template-rows: 1fr auto auto auto; justify-items: center; gap: 14px; padding: 14px 14px max(26px, env(safe-area-inset-bottom)); background: var(--black); color: var(--on-black); text-align: center; }
-.being { grid-template-columns: 100%; }
-.being video { place-self: center; max-width: 100%; max-height: 100%; min-height: 0; border-radius: 24px; transform: scaleX(-1); }
-.being video[data-off] { visibility: hidden; }
-.being h2 { font-size: 22px; font-weight: 540; }
-.being p { color: var(--quiet); }
-.being .dark { min-height: 54px; padding: 0 34px; font-size: 18px; }
+.gap.or-phone {
+  padding: 4px 6px 18px;
+}
+.phonecam {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 34px;
+  padding: 6px 6px 18px;
+}
+.square-code {
+  width: 220px;
+  flex: none;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: var(--lift);
+}
+.square-code[data-empty] {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  aspect-ratio: 1;
+  padding: 16px;
+  background: var(--plain);
+  box-shadow: none;
+  text-align: center;
+}
+.how3 {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 14px;
+  padding: 6px;
+  font-size: 19px;
+  list-style: none;
+  counter-reset: how;
+}
+.how3 li {
+  display: flex;
+  gap: 14px;
+  counter-increment: how;
+}
+.how3 li::before {
+  content: counter(how);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 16px;
+  font-weight: 620;
+}
+.be-it {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  padding: 4px 6px;
+  font-size: 21px;
+  font-weight: 540;
+}
+.being {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  grid-template-rows: 1fr auto auto auto;
+  justify-items: center;
+  gap: 14px;
+  padding: 14px 14px max(26px, env(safe-area-inset-bottom));
+  background: var(--black);
+  color: var(--on-black);
+  text-align: center;
+}
+.being {
+  grid-template-columns: 100%;
+}
+.being video {
+  place-self: center;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 24px;
+  transform: scaleX(-1);
+}
+.being video[data-off] {
+  visibility: hidden;
+}
+.being h2 {
+  font-size: 22px;
+  font-weight: 540;
+}
+.being p {
+  color: var(--quiet);
+}
+.being .dark {
+  min-height: 54px;
+  padding: 0 34px;
+  font-size: 18px;
+}
 
 /* waiting for your wave, or for your hands while somebody signs to you: the camera is on, and you can always see that it is */
-.hand[data-waves]::after { content: ''; position: absolute; right: -3px; top: -3px; width: 15px; height: 15px; border: 3px solid var(--black); border-radius: 50%; background: #34c759; }
-.hand[data-waves='seen'] svg { animation: waves 0.5s ease-in-out infinite alternate; transform-origin: 50% 85%; }
-@keyframes waves { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.hand[data-waves]::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 15px;
+  height: 15px;
+  border: 3px solid var(--black);
+  border-radius: 50%;
+  background: #34c759;
+}
+.hand[data-waves='seen'] svg {
+  animation: waves 0.5s ease-in-out infinite alternate;
+  transform-origin: 50% 85%;
+}
+@keyframes waves {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
 
 @media (min-width: 720px) {
-  body:has(.shape.signing:not([data-desk-camera]), .shape .reply) .kakite main { margin-right: calc(var(--shape-width) + 38px); }
-  body:has(.shape.signing, .shape .reply) .head { padding-right: 0; }
+  body:has(.shape.signing:not([data-desk-camera]), .shape .reply) .kakite main {
+    margin-right: calc(var(--shape-width) + 38px);
+  }
+  body:has(.shape.signing, .shape .reply) .head {
+    padding-right: 0;
+  }
   body .shape.signing[data-desk-camera]:not([data-with-answer]):has(.watch-panel[data-size]) {
     --camera-movable: yes;
     right: auto;
     left: var(--camera-left, 50%);
     transform: translateX(calc(0% - var(--camera-left, 50%)));
   }
-  .shape[data-desk-camera]:not([data-with-answer]) .fold-camera { touch-action: none; cursor: grab }
-  .shape[data-desk-camera] .fold-camera:active { cursor: grabbing }
-  body:has(.shape[data-desk-camera]:not([data-with-answer]) .watch-panel[data-size=big]) .library-top {
-    padding-top: max(48px, var(--shape-height, 0px))
+  .shape[data-desk-camera]:not([data-with-answer]) .fold-camera {
+    touch-action: none;
+    cursor: grab;
+  }
+  .shape[data-desk-camera] .fold-camera:active {
+    cursor: grabbing;
+  }
+  body:has(.shape[data-desk-camera]:not([data-with-answer]) .watch-panel[data-size='big']) .library-top {
+    padding-top: max(48px, var(--shape-height, 0px));
   }
 }
 @media (max-width: 719px) {
-  .shape.signing .shape-in { padding-bottom: 26px; }
-  body:has(.shape.signing:not(:has(.watch-panel[data-size]))) .places { display: none; }
-  .shape.signing:has(.watch-panel[data-size]) { bottom: var(--phone-navigation) }
+  .shape.signing .shape-in {
+    padding-bottom: 26px;
+  }
+  body:has(.shape.signing:not(:has(.watch-panel[data-size]))) .places {
+    display: none;
+  }
+  .shape.signing:has(.watch-panel[data-size]) {
+    bottom: var(--phone-navigation);
+  }
 }
 
 /* what goes out in another language, and under it the English it was made from */
-.fixes.over-it { margin-bottom: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--hair); font-weight: 560; text-align: start; }
-.fixes[data-under] { font-size: 17px; line-height: 1.45; color: var(--quiet); }
-.fixes[data-under] button { font-weight: 480; }
-.reply .named { font-weight: 600; color: var(--on-black); }
+.fixes.over-it {
+  margin-bottom: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+  font-weight: 560;
+  text-align: start;
+}
+.fixes[data-under] {
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+.fixes[data-under] button {
+  font-weight: 480;
+}
+.reply .named {
+  font-weight: 600;
+  color: var(--on-black);
+}
 /* one of a few, inside the black shape */
-.shape .choice:not(.part-here .choice) { margin-top: 16px; background: var(--raised); }
-.shape .choice:not(.part-here .choice) button { min-height: 38px; color: var(--quiet); }
-.shape .choice:not(.part-here .choice) button:hover { color: var(--on-black); }
-.shape .choice:not(.part-here .choice) button[data-checked] { background: var(--key-hover); color: var(--on-black); box-shadow: none; }
+.shape .choice:not(.part-here .choice) {
+  margin-top: 16px;
+  background: var(--raised);
+}
+.shape .choice:not(.part-here .choice) button {
+  min-height: 38px;
+  color: var(--quiet);
+}
+.shape .choice:not(.part-here .choice) button:hover {
+  color: var(--on-black);
+}
+.shape .choice:not(.part-here .choice) button[data-checked] {
+  background: var(--key-hover);
+  color: var(--on-black);
+  box-shadow: none;
+}
 
 /* where an answer is from, right under it */
-.from { padding-top: 12px; font-size: 16px; color: var(--quiet); }
-.from:not(.none) > button { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: -4px -10px; padding: 6px 10px; border-radius: 12px; font-weight: 520; line-height: 1.3; text-align: start; }
-.from:not(.none) > button:hover { background: var(--key); color: var(--on-black); }
-.from:not(.none) > button span { overflow-wrap: anywhere; }
-.from:not(.none) > button svg { flex: none; transition: transform 0.2s; }
-.from:not(.none) > button[aria-expanded='true'] svg { transform: rotate(180deg); }
-p.from.none, .says-so.job p.from, .reply .from p, .says-so.job .from p { font-size: 16px; font-weight: 440; color: var(--quiet); }
-.from ul { display: grid; gap: 2px; max-height: 292px; margin: 0 -8px; padding: 8px 8px 0; overflow-y: auto; }
-.from li, .from li a { display: flex; align-items: center; gap: 12px; min-height: 52px; }
-.from li a { flex: 1; min-width: 0; margin: 0 -8px; padding: 6px 8px; border-radius: 14px; }
-.from li a:hover { background: var(--key); }
-.from li a > svg { flex: none; }
-.from .mark { width: 36px; height: 36px; border-radius: 11px; background: var(--key); color: var(--quiet); }
-.from .mark.app { background: #fff; color: #14151a; }
-.from li span:not(.mark) { flex: 1; min-width: 0; }
-.from li b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 560; line-height: 1.3; color: var(--on-black); overflow-wrap: anywhere; }
-.from li small { display: block; padding: 0; font-size: 15px; line-height: 1.35; color: var(--quiet); }
-p.from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.from {
+  padding-top: 12px;
+  font-size: 16px;
+  color: var(--quiet);
+}
+.from:not(.none) > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: -4px -10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-weight: 520;
+  line-height: 1.3;
+  text-align: start;
+}
+.from:not(.none) > button:hover {
+  background: var(--key);
+  color: var(--on-black);
+}
+.from:not(.none) > button span {
+  overflow-wrap: anywhere;
+}
+.from:not(.none) > button svg {
+  flex: none;
+  transition: transform 0.2s;
+}
+.from:not(.none) > button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+p.from.none,
+.says-so.job p.from,
+.reply .from p,
+.says-so.job .from p {
+  font-size: 16px;
+  font-weight: 440;
+  color: var(--quiet);
+}
+.from ul {
+  display: grid;
+  gap: 2px;
+  max-height: 292px;
+  margin: 0 -8px;
+  padding: 8px 8px 0;
+  overflow-y: auto;
+}
+.from li,
+.from li a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+.from li a {
+  flex: 1;
+  min-width: 0;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border-radius: 14px;
+}
+.from li a:hover {
+  background: var(--key);
+}
+.from li a > svg {
+  flex: none;
+}
+.from .mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--key);
+  color: var(--quiet);
+}
+.from .mark.app {
+  background: #fff;
+  color: #14151a;
+}
+.from li span:not(.mark) {
+  flex: 1;
+  min-width: 0;
+}
+.from li b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 560;
+  line-height: 1.3;
+  color: var(--on-black);
+  overflow-wrap: anywhere;
+}
+.from li small {
+  display: block;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--quiet);
+}
+p.from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
 
 /* a part of the settings under an answer about it: a piece of the page, with the page's own colours */
-.part-here { container: pane / inline-size; margin: 0 10px 12px; padding: 6px 12px 14px; border-radius: 22px; background: var(--page); color: var(--ink); font-size: 17px; animation: appear 0.25s; }
-.part-here .its-page { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 6px; font-size: 18px; font-weight: 620; }
-.letter .part-here { margin: 14px 0 0; padding: 4px 0 0; }
-.part-here :focus-visible { outline-color: var(--ink); }
-.part-here .cast { gap: 8px; padding-inline: 0; }
-.part-here .cast .stage { height: 116px; border-radius: 20px; }
+.part-here {
+  container: pane / inline-size;
+  margin: 0 10px 12px;
+  padding: 6px 12px 14px;
+  border-radius: 22px;
+  background: var(--page);
+  color: var(--ink);
+  font-size: 17px;
+  animation: appear 0.25s;
+}
+.part-here .its-page {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 6px;
+  font-size: 18px;
+  font-weight: 620;
+}
+.letter .part-here {
+  margin: 14px 0 0;
+  padding: 4px 0 0;
+}
+.part-here :focus-visible {
+  outline-color: var(--ink);
+}
+.part-here .cast {
+  gap: 8px;
+  padding-inline: 0;
+}
+.part-here .cast .stage {
+  height: 116px;
+  border-radius: 20px;
+}
 
 /* a talk: each question, and what was answered */
 /* Room for the question over it. */
-.talked > h2 + .says-so { scroll-margin-top: 70px; }
-.talked > h2 { padding: 26px 0 10px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.talked > h2 + .says-so {
+  scroll-margin-top: 70px;
+}
+.talked > h2 {
+  padding: 26px 0 10px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 
 /* The preview and recognizer share one camera. Only the idle landscape
    preview uses the wide crop. Once hands rise, show the complete input. */
-.watch-me { position: absolute; bottom: 8px; left: 9px; padding: 2px 9px 3px; border-radius: 9px; background: #000a; color: #fff; font: 560 13px/1.35 var(--says); pointer-events: none }
-.watch-panel .hand-movement { position: absolute; left: 10px; width: calc(100% - 20px); top: calc(100% + 7px); height: 26px; pointer-events: none; fill: none; stroke: var(--marker); stroke-width: 3px; stroke-linecap: round }
-.fold-camera { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; background: none }
-.fold-camera:focus-visible { outline-offset: -4px }
-.shape.signing:has(.watch-panel[data-size]) { background: #000; color: white; box-shadow: none; transition: height .46s var(--spring), width .46s var(--spring), border-radius .46s var(--spring) }
-.shape.signing:has(.watch-panel[data-size]) :is(.shape-in,.watch-panel) { padding: 0 }
-.shape.signing:has(.watch-panel[data-size])::before, .shape.signing:has(.watch-panel[data-size])::after { width: 13px; height: 13px; background: radial-gradient(circle at 0 100%, transparent 12.5px, #000 13px) }
-.shape.signing:not([data-with-answer]):has(.watch-panel[data-size=big]) { width: min(252px,100vw) }
-.shape.signing:has(.watch-panel[data-size=big] .app-idea) { width: min(300px,100vw) }
-.watch-panel[data-size=big] { padding-bottom: 12px }
-.watch-panel[data-size=big] .you-here { min-height: 0; border-radius: 22px; margin: 8px 8px 0 }
-.watch-panel[data-size=big] .mirror { border-radius: inherit; overflow: hidden }
-.watch-panel[data-size=big] .mirror > * { width: 100%; height: auto; max-height: 44dvh; object-fit: contain; border-radius: 0 }
-.watch-panel[data-size=big]:not([data-started],[data-portrait]) .mirror > * { height: min(150px,36dvh); object-fit: cover }
-.watch-panel[data-size=big] .over { top: 8px; transition: opacity .16s ease; color: white }
-.watch-panel[data-size=big] .over.type { left: 8px }
-.watch-panel[data-size=big] .over.stop { right: 8px }
-@media (min-width: 720px) and (not (pointer:coarse)) {
-  .watch-panel[data-size=big]:not(:hover,:focus-within) .over { opacity: 0 }
+.watch-me {
+  position: absolute;
+  bottom: 8px;
+  left: 9px;
+  padding: 2px 9px 3px;
+  border-radius: 9px;
+  background: #000a;
+  color: #fff;
+  font: 560 13px/1.35 var(--says);
+  pointer-events: none;
 }
-.watch-panel[data-size=big] .watch { padding: 34px 16px 12px; min-height: 42px }
-.watch-panel[data-size=big] .say { font: 540 16px/1.22 var(--says); color: white }
-.watch-panel[data-size=big] .orelse { font-size: 15px; padding-bottom: 12px }
-.watch-panel[data-size=big]:has(.app-idea) .watch { padding: 8px 16px 12px; min-height: 66px }
-.watch-panel[data-size=big]:has(.app-idea) .hand-movement { display: none }
-.watch-panel[data-size=big] .say:has(.app-idea) { font: 400 17.5px/1.22 var(--yours), serif; text-wrap: balance; color: white }
-.app-idea { animation: appear .22s ease }
-.app-idea .app-name { white-space: nowrap }
-.app-idea .app-name .app-small { width: 1.08em; height: 1.08em; padding: 0; margin: 0 .22em 0 0; object-fit: contain; vertical-align: -.17em; background: transparent }
-.shape.signing[data-with-answer] .watch-panel[data-size] { margin-inline: auto; width: min(252px,100%) }
-.shape.signing[data-with-answer] .watch-panel[data-size=small] { width: 172px }
-.shape.signing:not([data-with-answer]):has(.watch-panel[data-size=small]) { width: 172px; border-radius: 0 0 18px 18px }
-.watch-panel[data-size=small] .you-here { margin: 0; height: 45px; min-height: 0 }
-.watch-panel[data-size=small] .mirror { position: absolute; left: 8px; top: 7px; width: 44px; height: 31px; overflow: hidden; border-radius: 9px }
-.watch-panel[data-size=small] .mirror > * { width: 100%; height: 31px; object-fit: cover; border-radius: 0 }
-.watch-panel[data-size=small] .hand-movement { left: 60px; width: 98px; top: 10px }
-.watch-panel[data-size=small] :is(.over, .watch, .orelse, .watch-me) { display: none }
+.watch-panel .hand-movement {
+  position: absolute;
+  left: 10px;
+  width: calc(100% - 20px);
+  top: calc(100% + 7px);
+  height: 26px;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--marker);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+.fold-camera {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: none;
+}
+.fold-camera:focus-visible {
+  outline-offset: -4px;
+}
+.shape.signing:has(.watch-panel[data-size]) {
+  background: #000;
+  color: white;
+  box-shadow: none;
+  transition:
+    height 0.46s var(--spring),
+    width 0.46s var(--spring),
+    border-radius 0.46s var(--spring);
+}
+.shape.signing:has(.watch-panel[data-size]) :is(.shape-in, .watch-panel) {
+  padding: 0;
+}
+.shape.signing:has(.watch-panel[data-size])::before,
+.shape.signing:has(.watch-panel[data-size])::after {
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 0 100%, transparent 12.5px, #000 13px);
+}
+.shape.signing:not([data-with-answer]):has(.watch-panel[data-size='big']) {
+  width: min(252px, 100vw);
+}
+.shape.signing:has(.watch-panel[data-size='big'] .app-idea) {
+  width: min(300px, 100vw);
+}
+.watch-panel[data-size='big'] {
+  padding-bottom: 12px;
+}
+.watch-panel[data-size='big'] .you-here {
+  min-height: 0;
+  border-radius: 22px;
+  margin: 8px 8px 0;
+}
+.watch-panel[data-size='big'] .mirror {
+  border-radius: inherit;
+  overflow: hidden;
+}
+.watch-panel[data-size='big'] .mirror > * {
+  width: 100%;
+  height: auto;
+  max-height: 44dvh;
+  object-fit: contain;
+  border-radius: 0;
+}
+.watch-panel[data-size='big']:not([data-started], [data-portrait]) .mirror > * {
+  height: min(150px, 36dvh);
+  object-fit: cover;
+}
+.watch-panel[data-size='big'] .over {
+  top: 8px;
+  transition: opacity 0.16s ease;
+  color: white;
+}
+.watch-panel[data-size='big'] .over.type {
+  left: 8px;
+}
+.watch-panel[data-size='big'] .over.stop {
+  right: 8px;
+}
+@media (min-width: 720px) and (not (pointer: coarse)) {
+  .watch-panel[data-size='big']:not(:hover, :focus-within) .over {
+    opacity: 0;
+  }
+}
+.watch-panel[data-size='big'] .watch {
+  padding: 34px 16px 12px;
+  min-height: 42px;
+}
+.watch-panel[data-size='big'] .say {
+  font: 540 16px/1.22 var(--says);
+  color: white;
+}
+.watch-panel[data-size='big'] .orelse {
+  font-size: 15px;
+  padding-bottom: 12px;
+}
+.watch-panel[data-size='big']:has(.app-idea) .watch {
+  padding: 8px 16px 12px;
+  min-height: 66px;
+}
+.watch-panel[data-size='big']:has(.app-idea) .hand-movement {
+  display: none;
+}
+.watch-panel[data-size='big'] .say:has(.app-idea) {
+  font:
+    400 17.5px/1.22 var(--yours),
+    serif;
+  text-wrap: balance;
+  color: white;
+}
+.app-idea {
+  animation: appear 0.22s ease;
+}
+.app-idea .app-name {
+  white-space: nowrap;
+}
+.app-idea .app-name .app-small {
+  width: 1.08em;
+  height: 1.08em;
+  padding: 0;
+  margin: 0 0.22em 0 0;
+  object-fit: contain;
+  vertical-align: -0.17em;
+  background: transparent;
+}
+.shape.signing[data-with-answer] .watch-panel[data-size] {
+  margin-inline: auto;
+  width: min(252px, 100%);
+}
+.shape.signing[data-with-answer] .watch-panel[data-size='small'] {
+  width: 172px;
+}
+.shape.signing:not([data-with-answer]):has(.watch-panel[data-size='small']) {
+  width: 172px;
+  border-radius: 0 0 18px 18px;
+}
+.watch-panel[data-size='small'] .you-here {
+  margin: 0;
+  height: 45px;
+  min-height: 0;
+}
+.watch-panel[data-size='small'] .mirror {
+  position: absolute;
+  left: 8px;
+  top: 7px;
+  width: 44px;
+  height: 31px;
+  overflow: hidden;
+  border-radius: 9px;
+}
+.watch-panel[data-size='small'] .mirror > * {
+  width: 100%;
+  height: 31px;
+  object-fit: cover;
+  border-radius: 0;
+}
+.watch-panel[data-size='small'] .hand-movement {
+  left: 60px;
+  width: 98px;
+  top: 10px;
+}
+.watch-panel[data-size='small'] :is(.over, .watch, .orelse, .watch-me) {
+  display: none;
+}
 @media (max-width: 719px) {
-  .shape.signing:has(.watch-panel[data-size]) { margin-inline: auto }
-  .shape.signing:has(.watch-panel[data-size=small]) { border-radius: 18px 18px 0 0 }
+  .shape.signing:has(.watch-panel[data-size]) {
+    margin-inline: auto;
+  }
+  .shape.signing:has(.watch-panel[data-size='small']) {
+    border-radius: 18px 18px 0 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shape.signing:has(.watch-panel[data-size]), .watch-panel .over { transition: none }
+  .shape.signing:has(.watch-panel[data-size]),
+  .watch-panel .over {
+    transition: none;
+  }
 }

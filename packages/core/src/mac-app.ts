@@ -1,7 +1,12 @@
 // The Mac app as people get it. The same names are used by the script that makes it, the server that gives it out, and the app that keeps itself new.
 
 /** The one that lies on the server for people to download now. */
-export type MacApp = { version: string; /** When it was made. */ at: string; /** Of the download. */ bytes: number; /** Of what the app fetches for itself: its size, and its fingerprint. */ zip: { bytes: number; sha256: string } }
+export type MacApp = {
+  version: string
+  /** When it was made. */ at: string
+  /** Of the download. */ bytes: number
+  /** Of what the app fetches for itself: its size, and its fingerprint. */ zip: { bytes: number; sha256: string }
+}
 
 /** The page that finds out which computer this is, and gives the right one. */
 export const GET_IT = '/get'

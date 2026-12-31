@@ -1,28 +1,88 @@
 /* Keep the three window controls clear, including after a manual fold.
    The strip stays draggable except where Kakite has an actual control. */
-#page { height: 100% }
-.kakite::before, .first-minute::before { content: ''; position: fixed; z-index: 5; inset: 0 0 auto; height: 34px; -webkit-app-region: drag }
-.first-minute::before { z-index: auto }
-.kakite main, .places a, .places button, .shape, .enter .skip, .first-minute :is(button,input,.first-camera) { -webkit-app-region: no-drag }
-.kakite-desk .places { padding-top: 62px }
-.kakite-desk .places[data-folded=true] { padding-top: 88px }
-.kakite-desk .fold-side { position: absolute; left: 92px; top: 9px; width: 34px; height: 34px; margin: 0; border-radius: 10px; transition: left .3s ease, top .3s ease }
-.kakite-desk .places[data-folded=true] .fold-side { left: 21px; top: 42px }
+#page {
+  height: 100%;
+}
+.kakite::before,
+.first-minute::before {
+  content: '';
+  position: fixed;
+  z-index: 5;
+  inset: 0 0 auto;
+  height: 34px;
+  -webkit-app-region: drag;
+}
+.first-minute::before {
+  z-index: auto;
+}
+.kakite main,
+.places a,
+.places button,
+.shape,
+.enter .skip,
+.first-minute :is(button, input, .first-camera) {
+  -webkit-app-region: no-drag;
+}
+.kakite-desk .places {
+  padding-top: 62px;
+}
+.kakite-desk .places[data-folded='true'] {
+  padding-top: 88px;
+}
+.kakite-desk .fold-side {
+  position: absolute;
+  left: 92px;
+  top: 9px;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  border-radius: 10px;
+  transition:
+    left 0.3s ease,
+    top 0.3s ease;
+}
+.kakite-desk .places[data-folded='true'] .fold-side {
+  left: 21px;
+  top: 42px;
+}
 @media (prefers-reduced-motion: reduce) {
-  .kakite-desk .fold-side { transition: none }
+  .kakite-desk .fold-side {
+    transition: none;
+  }
 }
 
 /* Step 16's current problem and the small action from the same sheet. */
-#page:has(.server-warning) { display: flex; flex-direction: column; }
-#page:has(.server-warning) > :is(.kakite, .first-minute) { flex: 1; min-height: 0; position: relative; }
+#page:has(.server-warning) {
+  display: flex;
+  flex-direction: column;
+}
+#page:has(.server-warning) > :is(.kakite, .first-minute) {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
 .server-warning.kakite-desk {
-  flex: none; margin: 6px auto 14px;
-  width: max-content; max-width: calc(100% - 32px); height: auto;
-  display: flex; align-items: center; gap: 14px; padding: 13px 13px 13px 16px;
-  border-radius: 16px; background: linear-gradient(var(--fill), var(--fill)), var(--card);
-  color: var(--ink); font: 600 16px/1.35 var(--says); -webkit-app-region: no-drag;
+  flex: none;
+  margin: 6px auto 14px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 13px 13px 16px;
+  border-radius: 16px;
+  background: linear-gradient(var(--fill), var(--fill)), var(--card);
+  color: var(--ink);
+  font: 600 16px/1.35 var(--says);
+  -webkit-app-region: no-drag;
 }
 .server-warning button {
-  background: var(--ink); color: var(--card); font: 560 15.5px var(--says);
-  border-radius: 13px; padding: 0 15px; min-height: 38px; white-space: nowrap;
+  background: var(--ink);
+  color: var(--card);
+  font: 560 15.5px var(--says);
+  border-radius: 13px;
+  padding: 0 15px;
+  min-height: 38px;
+  white-space: nowrap;
 }

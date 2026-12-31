@@ -1,6 +1,14 @@
 // This window alone can finish an approval. There is no runnable deadline
 // on the server while it is reading the film, counting, or holding a sign.
-import { couldBeSend, HOLD_UP_TO_MS, LEAVES_AFTER_MS, REREAD_WITHIN_MS, saidToCard, type Card, type ToCards } from '@kakite/core/cards'
+import {
+  couldBeSend,
+  HOLD_UP_TO_MS,
+  LEAVES_AFTER_MS,
+  REREAD_WITHIN_MS,
+  saidToCard,
+  type Card,
+  type ToCards,
+} from '@kakite/core/cards'
 import { useLayoutEffect, useState } from 'react'
 import type { Signed } from './signing.tsx'
 
@@ -8,9 +16,19 @@ type Revision = Pick<Card, 'id' | 'print' | 'attempt'>
 export const revision = ({ id, print, attempt }: Card): Revision => ({ id, print, attempt })
 export const selection = (cards: Card[]) => JSON.stringify(cards.map(revision))
 type Act = (request: ToCards) => Promise<Card[] | undefined>
-type View = { status?: string; reading?: boolean; pressed?: boolean; left?: number; paused?: boolean; finishing?: boolean }
+type View = {
+  status?: string
+  reading?: boolean
+  pressed?: boolean
+  left?: number
+  paused?: boolean
+  finishing?: boolean
+}
 type Intent = 'send' | 'drop'
-const checking = (intent: Intent) => ({ status: 'Making sure you said ' + (intent === 'send' ? 'send' : 'delete'), reading: true })
+const checking = (intent: Intent) => ({
+  status: 'Making sure you said ' + (intent === 'send' ? 'send' : 'delete'),
+  reading: true,
+})
 type Reading = { key: string; intent: Intent; until: number; done: () => void; confirmed?: boolean; pausedAt?: number }
 type Countdown = { cards?: Revision[]; remaining: number; last: number; act: Act }
 const TICK_MS = 80
@@ -23,12 +41,17 @@ const unsure = (what: string) => 'I’m not sure you said “' + what + '”.'
 export function approval(show: (view: View) => void) {
   let reading: Reading | undefined, count: Countdown | undefined
   let timer: ReturnType<typeof setInterval> | undefined, heldAt: number | undefined
-  let lastTick = 0, active = false
+  let lastTick = 0,
+    active = false
   // An explicit Send can be waiting for the same card in another tab.
   // It must be cancellable even before the server sees a yes.
   let pressing: { key: string; controller: AbortController } | undefined
   const hands = new Set<object>()
-  let question = '', accepted = '', waitingSince: number | undefined, revising = false, deciding = false
+  let question = '',
+    accepted = '',
+    waitingSince: number | undefined,
+    revising = false,
+    deciding = false
   const waits = () => question !== '' && question !== accepted && (reading?.intent === 'send' || !!count)
   const pending = () => {
     waitingSince ??= Date.now()
@@ -47,7 +70,9 @@ export function approval(show: (view: View) => void) {
     if (active) show(status ? { status } : {})
     if (old?.cards) void old.act({ do: 'stop', cards: old.cards })
   }
-  const cancel = () => { if (pressing || reading || count) stop(STOPPED) }
+  const cancel = () => {
+    if (pressing || reading || count) stop(STOPPED)
+  }
   const tick = () => {
     const now = Date.now()
     if (!active || !awake() || now < lastTick || now - lastTick > MAX_GAP_MS) return cancel()
@@ -87,7 +112,7 @@ export function approval(show: (view: View) => void) {
     clear()
     // From this instant a missing reply means unknown. Never retry or promise an undo.
     show({ finishing: true })
-    void act({ do: 'release', cards }).then(result => {
+    void act({ do: 'release', cards }).then((result) => {
       if (!result) void act({ do: 'stop', cards })
       if (active && !reading && !count) show({})
     })
@@ -106,7 +131,10 @@ export function approval(show: (view: View) => void) {
     show({ pressed: true })
     watch()
     const answer = await act({ do: 'yes', cards: which.map(revision), old })
-    if (!answer) { if (count === attempt) stop(STOPPED); return }
+    if (!answer) {
+      if (count === attempt) stop(STOPPED)
+      return
+    }
     const cards = answer.map(revision)
     if (attempt !== count || !active || !awake()) {
       if (count === attempt) stop(STOPPED)
@@ -117,7 +145,12 @@ export function approval(show: (view: View) => void) {
     attempt.last = Date.now()
     tick()
   }
-  const check = (key: string, intent: Intent, signed: Pick<Signed, 'makeSure'> | (() => Promise<boolean>), done: () => void) => {
+  const check = (
+    key: string,
+    intent: Intent,
+    signed: Pick<Signed, 'makeSure'> | (() => Promise<boolean>),
+    done: () => void,
+  ) => {
     if (count) return
     clear()
     if (!active || !awake()) return stop(STOPPED)
@@ -127,23 +160,27 @@ export function approval(show: (view: View) => void) {
     if (waits()) pending()
     else show(checking(intent))
     watch()
-    const result = typeof signed === 'function'
-      ? signed().then(ok => ok ? intent : undefined)
-      : signed.makeSure().then(words => saidToCard(words, true))
-    void result.catch(() => undefined).then(action => {
-      if (reading !== mine) return
-      if (action !== intent) {
-        stop(action ? 'It wasn’t “' + what + '”. Nothing went.' : unsure(what))
-        return
-      }
-      mine.confirmed = true
-      tick()
-    })
+    const result =
+      typeof signed === 'function'
+        ? signed().then((ok) => (ok ? intent : undefined))
+        : signed.makeSure().then((words) => saidToCard(words, true))
+    void result
+      .catch(() => undefined)
+      .then((action) => {
+        if (reading !== mine) return
+        if (action !== intent) {
+          stop(action ? 'It wasn’t “' + what + '”. Nothing went.' : unsure(what))
+          return
+        }
+        mine.confirmed = true
+        tick()
+      })
   }
   // Count each utterance, including overlapping transcripts. A missing
   // result is never a reason to continue. Negative signs win immediately.
   const hold = () => {
-    const token = {}, before = reading ?? count
+    const token = {},
+      before = reading ?? count
     if (!hands.size) heldAt = Date.now()
     hands.add(token)
     if (count?.cards) tick()
@@ -151,8 +188,14 @@ export function approval(show: (view: View) => void) {
       if (!hands.delete(token)) return
       // "Don't send" can be heard as "I'll send it". A second possible
       // command during the countdown must never silently resume the first.
-      if (!words || saidToCard(words, true) === 'back' ||
-        (before && (before === reading || before === count) && (couldBeSend(words) || saidToCard(words, true) === 'drop'))) cancel()
+      if (
+        !words ||
+        saidToCard(words, true) === 'back' ||
+        (before &&
+          (before === reading || before === count) &&
+          (couldBeSend(words) || saidToCard(words, true) === 'drop'))
+      )
+        cancel()
       if (!hands.size) {
         if (heldAt !== undefined && Date.now() - heldAt >= HOLD_UP_TO_MS) cancel()
         heldAt = undefined
@@ -163,26 +206,36 @@ export function approval(show: (view: View) => void) {
   }
   // A choice changes a disarmed attempt atomically on the server. A
   // disappearing view can stop that attempt but can never release it.
-  const revise = async (card: Card, save: () => Promise<Card | undefined>, done: (fresh: Card) => void, selected: Card[]) => {
+  const revise = async (
+    card: Card,
+    save: () => Promise<Card | undefined>,
+    done: (fresh: Card) => void,
+    selected: Card[],
+  ) => {
     if (revising) return
     if (reading?.intent === 'drop') cancel()
-    const attempt = count, review = reading
-    if (card.stands === 'counting' && !attempt?.cards?.some(c => c.id === card.id && c.attempt === card.attempt)) return
+    const attempt = count,
+      review = reading
+    if (card.stands === 'counting' && !attempt?.cards?.some((c) => c.id === card.id && c.attempt === card.attempt))
+      return
     revising = true
     try {
       const fresh = await save()
-      if (!fresh) { cancel(); return }
+      if (!fresh) {
+        cancel()
+        return
+      }
       if (fresh.stands === 'counting') {
         if (!active || !awake() || !attempt?.cards || attempt !== count) {
           if (attempt) void attempt.act({ do: 'stop', cards: [revision(fresh)] })
           return
         }
-        attempt.cards = attempt.cards.map(c => c.id === card.id ? revision(fresh) : c)
+        attempt.cards = attempt.cards.map((c) => (c.id === card.id ? revision(fresh) : c))
         attempt.remaining = LEAVES_AFTER_MS
         attempt.last = Date.now()
       }
       if (review?.intent === 'send' && review === reading) {
-        review.key = selection(selected.map(c => c.id === card.id ? fresh : c))
+        review.key = selection(selected.map((c) => (c.id === card.id ? fresh : c)))
         review.done = () => done(fresh)
       }
     } finally {
@@ -190,7 +243,12 @@ export function approval(show: (view: View) => void) {
     }
   }
   return {
-    start, stop, cancel, check, hold, revise,
+    start,
+    stop,
+    cancel,
+    check,
+    hold,
+    revise,
     async answer(expected: string, work: (signal?: AbortSignal) => Promise<boolean>, pressKey?: string) {
       if (!active || !awake() || !expected || question !== expected || deciding) return false
       const press = pressKey ? { key: pressKey, controller: new AbortController() } : undefined
@@ -205,7 +263,10 @@ export function approval(show: (view: View) => void) {
       try {
         const ok = await work(press?.controller.signal)
         if (press && pressing !== press) return false
-        if (!ok) { cancel(); return false }
+        if (!ok) {
+          cancel()
+          return false
+        }
         // Never apply a late response to the next question.
         if (question === expected) accepted = expected
         return active && awake()
@@ -213,12 +274,15 @@ export function approval(show: (view: View) => void) {
         if (!press || pressing === press) cancel()
         return false
       } finally {
-        if (press && pressing === press) { clear(); show({}) }
+        if (press && pressing === press) {
+          clear()
+          show({})
+        }
         deciding = false
         if (count) count.last = Date.now()
       }
     },
-    owns: (card: Card) => Boolean(count?.cards?.some(c => c.id === card.id && c.attempt === card.attempt)),
+    owns: (card: Card) => Boolean(count?.cards?.some((c) => c.id === card.id && c.attempt === card.attempt)),
     gate(key: string) {
       if (key === question) return
       if (question && !accepted && !revising && !deciding && waits()) cancel()
@@ -233,12 +297,24 @@ export function approval(show: (view: View) => void) {
       if (pressing && pressing.key !== key) cancel()
       if (revising || deciding) return
       if (reading && reading.key !== key) stop()
-      if (count?.cards?.some(({ id, attempt, print }) => !cards.some(c => c.id === id && c.print === print &&
-        (c.attempt < attempt || (c.attempt === attempt && c.stands === 'counting'))))) cancel()
+      if (
+        count?.cards?.some(
+          ({ id, attempt, print }) =>
+            !cards.some(
+              (c) =>
+                c.id === id &&
+                c.print === print &&
+                (c.attempt < attempt || (c.attempt === attempt && c.stands === 'counting')),
+            ),
+        )
+      )
+        cancel()
     },
     mount() {
       active = true
-      const hidden = () => { if (document.hidden) cancel() }
+      const hidden = () => {
+        if (document.hidden) cancel()
+      }
       document.addEventListener('visibilitychange', hidden)
       document.addEventListener('freeze', cancel)
       window.addEventListener('pagehide', cancel)

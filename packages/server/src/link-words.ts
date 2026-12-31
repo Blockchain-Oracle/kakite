@@ -17,4 +17,6 @@ raven ribbon rice river robin rocket rocky rooster rosemary ruby saddle saffron 
 skyline slipper smile snowy sofa solar sonnet south sparrow spiral spoon spring spruce squirrel starfish station stone story strawberry stream summer sunday sunny sunset swan swift syrup table
 tablet tangerine teacup teapot tiger timber toast tomato topaz trail train travel treehouse trumpet tulip tunnel turquoise turtle twilight umbrella valley vanilla velvet village violet violin walnut walrus
 water waffle wagon window winter willow wonder woolen yellow yogurt zebra zigzag zinnia
-`.trim().split(/\s+/)
+`
+  .trim()
+  .split(/\s+/)

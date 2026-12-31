@@ -12,13 +12,17 @@ void main() {
 
 export type Painter = ReturnType<typeof newPainter>
 export function newPainter() {
-  const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false })
+  const canvas = document.createElement('canvas'),
+    gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false })
   let halfPoint: WebGLUniformLocation | null = null
 
   function ready() {
     if (!gl) return
     const program = gl.createProgram()
-    for (const [kind, source] of [[gl.VERTEX_SHADER, CORNERS], [gl.FRAGMENT_SHADER, POINTS]] as const) {
+    for (const [kind, source] of [
+      [gl.VERTEX_SHADER, CORNERS],
+      [gl.FRAGMENT_SHADER, POINTS],
+    ] as const) {
       const shader = gl.createShader(kind)
       if (!shader) return
       gl.shaderSource(shader, source)
@@ -33,7 +37,13 @@ export function newPainter() {
     gl.enableVertexAttribArray(corner)
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value)
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ] as const)
+      gl.texParameteri(gl.TEXTURE_2D, name, value)
     halfPoint = gl.getUniformLocation(program, 'half_point')
   }
   ready()
@@ -45,8 +55,14 @@ export function newPainter() {
     canvas,
     draw(picture: VideoFrame) {
       if (!gl || gl.isContextLost()) return
-      const { displayWidth: width, displayHeight } = picture, height = displayHeight / 2
-      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; gl.viewport(0, 0, width, height); gl.uniform1f(halfPoint, 0.5 / displayHeight) }
+      const { displayWidth: width, displayHeight } = picture,
+        height = displayHeight / 2
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+        gl.viewport(0, 0, width, height)
+        gl.uniform1f(halfPoint, 0.5 / displayHeight)
+      }
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, picture)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     },

@@ -9,7 +9,8 @@ import { app, net, protocol, session, systemPreferences } from 'electron'
 declare const KAKITE_SERVER: string
 declare const KAKITE_LIVE: string
 
-const SCHEME = 'kakite', HOME = `${SCHEME}://app`
+const SCHEME = 'kakite',
+  HOME = `${SCHEME}://app`
 const SIGN_SPEAK = 'https://api.sign-speak.com'
 /** Only these go on to our server. */
 const PASSED_ON = ['content-type', FROM, FOR]
@@ -35,15 +36,27 @@ const RULES = [
 ].join('; ')
 
 /** Has to be said before the app is ready. */
-export const nameScheme = () => protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }])
+export const nameScheme = () =>
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true },
+    },
+  ])
 
 const HEALTH_TIMEOUT_MS = 4_000
 
 async function healthy(url: string) {
   try {
-    const response = await fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) })
-    return response.ok && (await response.json() as { well?: boolean }).well === true
-  } catch { return false }
+    const response = await fetch(url, {
+      redirect: 'error',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    })
+    return response.ok && ((await response.json()) as { well?: boolean }).well === true
+  } catch {
+    return false
+  }
 }
 
 /** Check both processes without cookies, content or account details. A Mac
@@ -62,22 +75,39 @@ export function openPages() {
     return pathname.startsWith('/api/') ? passOn(asked, pathname + search) : file(pathname, search)
   })
   // Our own pages, the camera, and the microphone for a talk. Nothing else, for nobody else.
-  ours.setPermissionCheckHandler((_page, wants, from) => isOurs(from) && (wants === 'media' || wants === 'clipboard-sanitized-write'))
+  ours.setPermissionCheckHandler(
+    (_page, wants, from) => isOurs(from) && (wants === 'media' || wants === 'clipboard-sanitized-write'),
+  )
   ours.setPermissionRequestHandler((page, wants, answer, details) => {
     const wanted = wants === 'media' && 'mediaTypes' in details ? (details.mediaTypes ?? []) : []
     if (!isOurs(page.getURL())) return answer(false)
     // A pretend camera or microphone, for our own checks, isn't the Mac's to give.
     if (wanted.length && app.commandLine.hasSwitch('use-fake-device-for-media-stream')) return answer(true)
-    if (wanted.length) return void Promise.all(wanted.map((type) => systemPreferences.askForMediaAccess(type === 'video' ? 'camera' : 'microphone'))).then((all) => answer(all.every(Boolean)), () => answer(false))
+    if (wanted.length)
+      return void Promise.all(
+        wanted.map((type) => systemPreferences.askForMediaAccess(type === 'video' ? 'camera' : 'microphone')),
+      ).then(
+        (all) => answer(all.every(Boolean)),
+        () => answer(false),
+      )
     answer(wants === 'clipboard-sanitized-write')
   })
 }
 
 async function passOn(asked: Request, path: string) {
   const headers = new Headers({ origin: new URL(KAKITE_SERVER).origin })
-  for (const name of PASSED_ON) { const value = asked.headers.get(name); if (value) headers.set(name, value) }
+  for (const name of PASSED_ON) {
+    const value = asked.headers.get(name)
+    if (value) headers.set(name, value)
+  }
   const body = asked.method === 'GET' ? undefined : await asked.arrayBuffer()
-  const answer = await session.defaultSession.fetch(KAKITE_SERVER + path, { method: asked.method, headers, credentials: 'include', redirect: 'manual', ...(body?.byteLength && { body }) })
+  const answer = await session.defaultSession.fetch(KAKITE_SERVER + path, {
+    method: asked.method,
+    headers,
+    credentials: 'include',
+    redirect: 'manual',
+    ...(body?.byteLength && { body }),
+  })
   const back = new Headers(answer.headers)
   back.delete('set-cookie')
   // It's unpacked by now.
@@ -91,11 +121,16 @@ const LIVE_PAGES = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_UR
 const folder = join(import.meta.dirname, '../renderer')
 
 async function file(path: string, search: string) {
-  if (LIVE_PAGES) return fetch(LIVE_PAGES + (extname(path) || /^\/(@|node_modules\/)/.test(path) ? path : '/window.html') + search)
+  if (LIVE_PAGES)
+    return fetch(LIVE_PAGES + (extname(path) || /^\/(@|node_modules\/)/.test(path) ? path : '/window.html') + search)
   // "/library/018f…" is a place inside the window, and not a file.
-  const isPage = !extname(path) || path.endsWith('.html'), wanted = normalize(join(folder, extname(path) ? decodeURIComponent(path) : 'window.html'))
+  const isPage = !extname(path) || path.endsWith('.html'),
+    wanted = normalize(join(folder, extname(path) ? decodeURIComponent(path) : 'window.html'))
   if (!wanted.startsWith(folder + sep)) return new Response(null, { status: 404 })
   const found = await net.fetch(pathToFileURL(wanted).href).catch(() => new Response(null, { status: 404 }))
   if (!isPage) return found
-  return new Response(found.body, { status: found.status, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': RULES } })
+  return new Response(found.body, {
+    status: found.status,
+    headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': RULES },
+  })
 }

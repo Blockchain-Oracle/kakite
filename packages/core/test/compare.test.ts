@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compareReadings, factsChanged, factsIn, namesChanged, numbersChanged, turnedAround } from '../src/signing/compare.ts'
+import {
+  compareReadings,
+  factsChanged,
+  factsIn,
+  namesChanged,
+  numbersChanged,
+  turnedAround,
+} from '../src/signing/compare.ts'
 
 const same: [string, string][] = [
   ['Cook the egg for ten minutes.', 'Cook the eggs for 10 minutes.'],
@@ -39,7 +46,13 @@ test('two readings about different things', () => {
 })
 
 test('names, days, times, numbers and "not" are always found', () => {
-  assert.deepEqual(factsIn("I can't come tomorrow. Can we meet Maria on Thursday at 3:30?"), ["can't", 'tomorrow', 'Maria', 'Thursday', '3:30'])
+  assert.deepEqual(factsIn("I can't come tomorrow. Can we meet Maria on Thursday at 3:30?"), [
+    "can't",
+    'tomorrow',
+    'Maria',
+    'Thursday',
+    '3:30',
+  ])
   assert.deepEqual(factsIn('Please don’t call me. Take 500 mg, not two.'), ['don’t', '500', 'not', 'two'])
   assert.deepEqual(factsIn('Please send me an email.'), [])
   assert.deepEqual(factsIn('See you there.\nRegards,\nThe office of Dr. Bello'), ['Dr', 'Bello'])
@@ -47,9 +60,18 @@ test('names, days, times, numbers and "not" are always found', () => {
 
 test('a message says which days, numbers and "not" it lost or made up', () => {
   assert.deepEqual(factsChanged("Tell my boss I can't come at 3.", "Hi, I can't come at 3."), { lost: [], added: [] })
-  assert.deepEqual(factsChanged("Tell my boss I can't come at 3.", 'Hi, I can come in.'), { lost: ['not', '3'], added: [] })
-  assert.deepEqual(factsChanged('Tell my boss I am sick.', "I'm sick and can't come in today."), { lost: [], added: ['not', 'today'] })
-  assert.deepEqual(factsChanged('Tell them yes.', 'Yes, Tuesday at 9 works.', 'Can you come on Tuesday at 9?'), { lost: [], added: [] })
+  assert.deepEqual(factsChanged("Tell my boss I can't come at 3.", 'Hi, I can come in.'), {
+    lost: ['not', '3'],
+    added: [],
+  })
+  assert.deepEqual(factsChanged('Tell my boss I am sick.', "I'm sick and can't come in today."), {
+    lost: [],
+    added: ['not', 'today'],
+  })
+  assert.deepEqual(factsChanged('Tell them yes.', 'Yes, Tuesday at 9 works.', 'Can you come on Tuesday at 9?'), {
+    lost: [],
+    added: [],
+  })
   assert.deepEqual(factsChanged('Tell mom I need twenty dollars.', 'I need $20.'), { lost: [], added: [] })
 })
 
@@ -62,22 +84,46 @@ test('a word or a zero that isn’t a fact doesn’t stop a good message', () =>
 })
 
 test('a change that turns a yes into a no says where', () => {
-  assert.equal(turnedAround('Hi Marta. I can come at 11. I bring cake.', "Hi Marta. I can't come at 11. I bring cake."), "I can't come at 11.")
+  assert.equal(
+    turnedAround('Hi Marta. I can come at 11. I bring cake.', "Hi Marta. I can't come at 11. I bring cake."),
+    "I can't come at 11.",
+  )
   assert.equal(turnedAround("Hi Marta. I can't come at 11.", 'Hi Marta. I can come at 11.'), 'I can come at 11.')
   assert.equal(turnedAround("I can't come at 11.", "I'm unable to come at 11."), undefined)
   // One of two.
-  assert.equal(turnedAround("I can't come. I can't call you either.", "I can't come. I can call you."), 'I can call you.')
+  assert.equal(
+    turnedAround("I can't come. I can't call you either.", "I can't come. I can call you."),
+    'I can call you.',
+  )
   // Two became one, and one was left out.
-  assert.equal(turnedAround("I can't come on Friday. I bring cake on Sunday.", "I can't come on Friday, but I bring cake on Sunday."), undefined)
+  assert.equal(
+    turnedAround(
+      "I can't come on Friday. I bring cake on Sunday.",
+      "I can't come on Friday, but I bring cake on Sunday.",
+    ),
+    undefined,
+  )
   // One became two, and its "not" is in one of them.
-  assert.equal(turnedAround("Hi Sam, sorry I can't come to the meeting on Tuesday.", 'Hi Sam,\n\nI am sorry I cannot come to the meeting on Tuesday.'), undefined)
+  assert.equal(
+    turnedAround(
+      "Hi Sam, sorry I can't come to the meeting on Tuesday.",
+      'Hi Sam,\n\nI am sorry I cannot come to the meeting on Tuesday.',
+    ),
+    undefined,
+  )
   assert.equal(turnedAround("I can come on Friday. Don't wait for the cake.", 'I can come on Friday.'), undefined)
 })
 
 test('a message says which names it lost or made up', () => {
   assert.deepEqual(namesChanged('Yesterday Dana tell Luis.', 'Yesterday Dana told Luis.'), { lost: [], added: [] })
-  assert.deepEqual(namesChanged('I meet Maria today.', 'Today I’m meeting Marta.'), { lost: ['Maria'], added: ['Marta'] })
-  assert.deepEqual(namesChanged('buy eggs, dish soap', 'Buy:\n- Eggs\n- Dish soap\n\nThank you'), { lost: [], added: [] })
+  assert.deepEqual(namesChanged('I meet Maria today.', 'Today I’m meeting Marta.'), {
+    lost: ['Maria'],
+    added: ['Marta'],
+  })
+  assert.deepEqual(namesChanged('buy eggs, dish soap', 'Buy:\n- Eggs\n- Dish soap\n\nThank you'), {
+    lost: [],
+    added: [],
+  })
 })
 
 test('a translation keeps every number', () => {
@@ -89,7 +135,11 @@ test('a translation keeps every number', () => {
     ['Take one pill twice a day.', 'Nimm 1 Tablette 2-mal am Tag.'],
     ['1. Wash\n2. Dry', '- Lavar\n- Secar'],
   ]
-  for (const [english, other] of right) assert.deepEqual(numbersChanged(english, other), { lost: [], added: [] }, `${english} / ${other}`)
-  assert.deepEqual(numbersChanged('The meeting is at 3:30.', 'La riunione è alle 15:30.'), { lost: ['3'], added: ['15'] })
+  for (const [english, other] of right)
+    assert.deepEqual(numbersChanged(english, other), { lost: [], added: [] }, `${english} / ${other}`)
+  assert.deepEqual(numbersChanged('The meeting is at 3:30.', 'La riunione è alle 15:30.'), {
+    lost: ['3'],
+    added: ['15'],
+  })
   assert.deepEqual(numbersChanged('Room 14 on the 9th.', 'Oda 41, ayın 9’u.'), { lost: ['14'], added: ['41'] })
 })

@@ -1,168 +1,763 @@
 /* One scroll area, from the connection row to the last directory result. */
-.kakite.kakite-desk main:has(.app-space) { padding: 0; overflow: hidden }
-.app-space, .app-dim.kakite-desk { --card: light-dark(#fcfdfb, #363c3e); --fill: light-dark(#12191a0f, #f0f5f216); --soft: light-dark(#40504e, #b9c1c2) }
-.kakite main > .app-space { display: flex; height: 100%; max-width: none }
-.app-list-pane { flex: 1; min-width: 0; overflow: auto; padding: 0 34px 66px }
-.app-space:has(.app-aside) .app-list-pane { padding-inline: 26px }
-.kakite main .app-room { --sheet-type: 40px; --heading: 24px; --text: 16.5px; --small: 15px; --top: 40px; max-width: 900px; margin: auto; padding-top: var(--top); container-type: inline-size }
-[data-app=mac] .kakite main .app-room { --sheet-type: 34px; --heading: 22px; --text: 16px; --small: 14.5px; --top: 24px; max-width: 820px }
-.app-shelf { font-size: var(--text); font-weight: 540; line-height: 1.3 }
-.app-room h2 { font-size: var(--heading); letter-spacing: -.022em; font-weight: 640 }
-.app-tabs, .app-try, .more-apps, .app-links, .app-more, .app-invoke, .app-search { display: flex; align-items: center; flex-wrap: wrap }
-.app-tabs { gap: 28px; margin-bottom: 20px }
-.app-tabs > button { font-weight: 640; color: var(--soft); font-size: var(--heading); letter-spacing: -.022em; min-height: 42px; border-bottom: 3px solid transparent }
-.app-tabs > button[aria-pressed=true] { color: var(--ink); border-color: light-dark(#a6c400, var(--marker)) }
-.app-search { flex-wrap: nowrap; width: 270px; background: var(--fill); border-radius: 13px; margin-left: auto; min-height: 42px; padding: 0 8px 0 14px; gap: 8px }
-.app-search:focus-within { box-shadow: 0 0 0 2px var(--soft) }
-.app-search input { outline: 0; background: transparent; border: 0; flex: 1; min-width: 0; font: inherit; color: var(--ink) }
-.app-search input::placeholder { color: var(--soft); opacity: 1 }
-.app-search button { flex: none; width: 34px; min-height: 42px; display: grid; place-items: center }
-.app-row { --icon-size: 84px; --slot: 116px; position: relative; display: flex; flex-wrap: wrap; justify-content: center }
-.app-row:has(> :nth-child(9)) { --icon-size: 68px; --slot: 104px }
-.app-row[data-tail]::after { content: ''; position: absolute; bottom: -1px; left: -15px; width: 30px; height: 12px; transform: translateX(var(--point)); transition: transform .46s var(--spring); background: var(--card); clip-path: path('M0 12 C7 12 10 1.5 15 1.5 C20 1.5 23 12 30 12 Z') }
-.app-tiles { display: grid; justify-content: center; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 19px 10px; align-items: start }
-.app-row > button, .app-tiles > a { position: relative; display: grid; justify-items: center; align-content: end; gap: 9px; color: var(--ink); font-weight: 540; font-size: var(--small); text-align: center; overflow-wrap: anywhere; min-width: 0; line-height: 1.25 }
-.app-row > button { width: min(var(--slot),20cqw); padding: 0 4px 12px; color: var(--soft) }
-.app-row > button > span:nth-child(2) { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.app-row > button[aria-pressed=true] { color: var(--ink); font-weight: 660 }
-.kakite-desk .app-row > button:focus-visible { outline: 0 }
-.app-row > button:focus-visible > span:nth-child(2) { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px }
-.app-aside .app.mark, .app-shelf .app.mark { width: var(--icon-size, 52px); height: var(--icon-size, 52px); display: grid; place-items: center; border-radius: 23.5%; background: white; color: #192021; overflow: hidden; box-shadow: 0 0 0 .5px var(--line), 0 6px 14px -8px var(--shade); transition: scale .46s var(--spring), width .5s var(--slow), height .5s var(--slow) }
-.app-row .mark { transform-origin: 50% 100%; scale: .7 }
-.app-row :is(button:has(+ [aria-pressed=true]), [aria-pressed=true] + button) .mark { scale: .85 }
-.app-row [aria-pressed=true] .mark { scale: 1 }
-.app-tiles a:hover .mark { scale: 1.05 }
-.app-aside .mark img, .app-shelf .mark img { width: 62%; height: 62%; object-fit: contain }
-:is(.app-aside, .app-shelf) :is(img[src$="/todoist.svg"], img[src$="/canva.svg"], img[src$="/dropbox.svg"], img[src$="/trello.svg"]) { width: 108%; height: 108%; max-width: none }
-.app-shelf small { font-size: 13px; color: var(--soft) }
-.app-row small { margin-top: -8px }
-.app-paper { background: var(--card); border-radius: 22px; padding: 27px 30px 13px; text-align: center; box-shadow: 0 0 0 .5px var(--line), 0 1px 2px var(--line), 0 14px 34px -12px var(--shade) }
-.app-topic p { font: 400 var(--sheet-type)/1.14 var(--yours); text-wrap: balance; letter-spacing: -.016em; animation: appear .24s ease }
-.app-try, .app-links, .app-more, .app-invoke { justify-content: center; gap: 8px 12px; color: var(--soft) }
-.app-try { margin: 17px 0 21px }
-.app-links, .app-invoke { margin: 0 -14px; border-top: 1px solid var(--line); padding-top: 10px; gap: 0 2px }
-.app-links > *, .app-invoke { display: flex; align-items: center; min-height: 44px; padding-inline: 13px; gap: 8px }
-.app-links a, .app-more a, .app-more button, .more-apps button, .app-type { display: inline-flex; align-items: center; font-weight: 580; gap: 8px; min-height: 44px; color: var(--ink) }
-.app-try .do, .app-more button, .more-apps button { background: var(--btn); color: var(--on-btn); font-weight: 600; padding: 0 17px; min-height: 44px; border-radius: 13px; display: inline-flex; align-items: center }
-.app-try .do:active { transform: scale(.96) }
-.app-try .app-key, .app-key .key-touch { display: flex; align-items: center; gap: 6px; min-height: 44px }
-.app-key .key-help { margin-left: 6px }
-.app-key kbd { display: grid; place-items: center; min-width: 34px; height: 33px; padding: 0 11px; border-radius: 9px; background: light-dark(#20282a,#f0f5f2); color: light-dark(#f4f8f6,#171c1d); font: 600 var(--small)/1 var(--says); box-shadow: 0 3px 0 light-dark(#0b1011,#98a3a0); transition: transform .12s, box-shadow .12s }
-.app-key:active kbd { transform: translateY(2px); box-shadow: 0 1px 0 #0b1011 }
+.kakite.kakite-desk main:has(.app-space) {
+  padding: 0;
+  overflow: hidden;
+}
+.app-space,
+.app-dim.kakite-desk {
+  --card: light-dark(#fcfdfb, #363c3e);
+  --fill: light-dark(#12191a0f, #f0f5f216);
+  --soft: light-dark(#40504e, #b9c1c2);
+}
+.kakite main > .app-space {
+  display: flex;
+  height: 100%;
+  max-width: none;
+}
+.app-list-pane {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 0 34px 66px;
+}
+.app-space:has(.app-aside) .app-list-pane {
+  padding-inline: 26px;
+}
+.kakite main .app-room {
+  --sheet-type: 40px;
+  --heading: 24px;
+  --text: 16.5px;
+  --small: 15px;
+  --top: 40px;
+  max-width: 900px;
+  margin: auto;
+  padding-top: var(--top);
+  container-type: inline-size;
+}
+[data-app='mac'] .kakite main .app-room {
+  --sheet-type: 34px;
+  --heading: 22px;
+  --text: 16px;
+  --small: 14.5px;
+  --top: 24px;
+  max-width: 820px;
+}
+.app-shelf {
+  font-size: var(--text);
+  font-weight: 540;
+  line-height: 1.3;
+}
+.app-room h2 {
+  font-size: var(--heading);
+  letter-spacing: -0.022em;
+  font-weight: 640;
+}
+.app-tabs,
+.app-try,
+.more-apps,
+.app-links,
+.app-more,
+.app-invoke,
+.app-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.app-tabs {
+  gap: 28px;
+  margin-bottom: 20px;
+}
+.app-tabs > button {
+  font-weight: 640;
+  color: var(--soft);
+  font-size: var(--heading);
+  letter-spacing: -0.022em;
+  min-height: 42px;
+  border-bottom: 3px solid transparent;
+}
+.app-tabs > button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: light-dark(#a6c400, var(--marker));
+}
+.app-search {
+  flex-wrap: nowrap;
+  width: 270px;
+  background: var(--fill);
+  border-radius: 13px;
+  margin-left: auto;
+  min-height: 42px;
+  padding: 0 8px 0 14px;
+  gap: 8px;
+}
+.app-search:focus-within {
+  box-shadow: 0 0 0 2px var(--soft);
+}
+.app-search input {
+  outline: 0;
+  background: transparent;
+  border: 0;
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+}
+.app-search input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.app-search button {
+  flex: none;
+  width: 34px;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+}
+.app-row {
+  --icon-size: 84px;
+  --slot: 116px;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.app-row:has(> :nth-child(9)) {
+  --icon-size: 68px;
+  --slot: 104px;
+}
+.app-row[data-tail]::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: -15px;
+  width: 30px;
+  height: 12px;
+  transform: translateX(var(--point));
+  transition: transform 0.46s var(--spring);
+  background: var(--card);
+  clip-path: path('M0 12 C7 12 10 1.5 15 1.5 C20 1.5 23 12 30 12 Z');
+}
+.app-tiles {
+  display: grid;
+  justify-content: center;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 19px 10px;
+  align-items: start;
+}
+.app-row > button,
+.app-tiles > a {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 9px;
+  color: var(--ink);
+  font-weight: 540;
+  font-size: var(--small);
+  text-align: center;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.25;
+}
+.app-row > button {
+  width: min(var(--slot), 20cqw);
+  padding: 0 4px 12px;
+  color: var(--soft);
+}
+.app-row > button > span:nth-child(2) {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-row > button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 660;
+}
+.kakite-desk .app-row > button:focus-visible {
+  outline: 0;
+}
+.app-row > button:focus-visible > span:nth-child(2) {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.app-aside .app.mark,
+.app-shelf .app.mark {
+  width: var(--icon-size, 52px);
+  height: var(--icon-size, 52px);
+  display: grid;
+  place-items: center;
+  border-radius: 23.5%;
+  background: white;
+  color: #192021;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 6px 14px -8px var(--shade);
+  transition:
+    scale 0.46s var(--spring),
+    width 0.5s var(--slow),
+    height 0.5s var(--slow);
+}
+.app-row .mark {
+  transform-origin: 50% 100%;
+  scale: 0.7;
+}
+.app-row :is(button:has(+ [aria-pressed='true']), [aria-pressed='true'] + button) .mark {
+  scale: 0.85;
+}
+.app-row [aria-pressed='true'] .mark {
+  scale: 1;
+}
+.app-tiles a:hover .mark {
+  scale: 1.05;
+}
+.app-aside .mark img,
+.app-shelf .mark img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+}
+:is(.app-aside, .app-shelf)
+  :is(img[src$='/todoist.svg'], img[src$='/canva.svg'], img[src$='/dropbox.svg'], img[src$='/trello.svg']) {
+  width: 108%;
+  height: 108%;
+  max-width: none;
+}
+.app-shelf small {
+  font-size: 13px;
+  color: var(--soft);
+}
+.app-row small {
+  margin-top: -8px;
+}
+.app-paper {
+  background: var(--card);
+  border-radius: 22px;
+  padding: 27px 30px 13px;
+  text-align: center;
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 1px 2px var(--line),
+    0 14px 34px -12px var(--shade);
+}
+.app-topic p {
+  font: 400 var(--sheet-type)/1.14 var(--yours);
+  text-wrap: balance;
+  letter-spacing: -0.016em;
+  animation: appear 0.24s ease;
+}
+.app-try,
+.app-links,
+.app-more,
+.app-invoke {
+  justify-content: center;
+  gap: 8px 12px;
+  color: var(--soft);
+}
+.app-try {
+  margin: 17px 0 21px;
+}
+.app-links,
+.app-invoke {
+  margin: 0 -14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  gap: 0 2px;
+}
+.app-links > *,
+.app-invoke {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 13px;
+  gap: 8px;
+}
+.app-links a,
+.app-more a,
+.app-more button,
+.more-apps button,
+.app-type {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 580;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink);
+}
+.app-try .do,
+.app-more button,
+.more-apps button {
+  background: var(--btn);
+  color: var(--on-btn);
+  font-weight: 600;
+  padding: 0 17px;
+  min-height: 44px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+}
+.app-try .do:active {
+  transform: scale(0.96);
+}
+.app-try .app-key,
+.app-key .key-touch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.app-key .key-help {
+  margin-left: 6px;
+}
+.app-key kbd {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 33px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: light-dark(#20282a, #f0f5f2);
+  color: light-dark(#f4f8f6, #171c1d);
+  font: 600 var(--small)/1 var(--says);
+  box-shadow: 0 3px 0 light-dark(#0b1011, #98a3a0);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.app-key:active kbd {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0b1011;
+}
 @media (min-width: 720px) and (not (pointer: coarse)) {
-  .app-key:has(kbd) .key-touch { display: none }
-  .app-key:has(kbd) + .app-type:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%) }
+  .app-key:has(kbd) .key-touch {
+    display: none;
+  }
+  .app-key:has(kbd) + .app-type:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 @media (max-width: 719px), (pointer: coarse) {
-  .app-key kbd, .app-key .key-help { display: none }
+  .app-key kbd,
+  .app-key .key-help {
+    display: none;
+  }
 }
-.app-more button, .more-apps button { background: var(--fill); color: var(--ink) }
-.more-apps { justify-content: space-between; margin: 30px 0 21px }
-.app-more { margin-block: 28px }
-.app-description { margin-top: 26px; color: var(--soft) }
-.app-shelf > h2 { margin-block: 20px }
-.app-space:has(.app-aside) .app-row { --slot: 88px; --icon-size: 68px }
-.app-space:has(.app-aside) .app-topic p { font-size: calc(var(--sheet-type) * .86) }
-.app-space:has(.app-aside) .app-paper { padding: 24px 22px 6px }
-.app-space:has(.app-aside) .app-tiles { grid-template-columns: repeat(4,minmax(0,1fr)) }
+.app-more button,
+.more-apps button {
+  background: var(--fill);
+  color: var(--ink);
+}
+.more-apps {
+  justify-content: space-between;
+  margin: 30px 0 21px;
+}
+.app-more {
+  margin-block: 28px;
+}
+.app-description {
+  margin-top: 26px;
+  color: var(--soft);
+}
+.app-shelf > h2 {
+  margin-block: 20px;
+}
+.app-space:has(.app-aside) .app-row {
+  --slot: 88px;
+  --icon-size: 68px;
+}
+.app-space:has(.app-aside) .app-topic p {
+  font-size: calc(var(--sheet-type) * 0.86);
+}
+.app-space:has(.app-aside) .app-paper {
+  padding: 24px 22px 6px;
+}
+.app-space:has(.app-aside) .app-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 @media (min-width: 720px) {
-  body:has(.app-room) .shape { left: 50%; right: auto; transform: translateX(-50%) }
-  body:has(.app-space > .app-aside) .shape { left: min(50%, calc(100% - 412px - var(--shape-width, 392px) / 2)) }
-  body:has(.shape:not([hidden])) .kakite.kakite-desk main:has(.app-room) { margin-right: 0 }
-  .kakite main .app-room { transition: padding-top .7s var(--slow) }
-  body:has(.shape.signing:not([hidden],[data-with-answer]) .watch-panel[data-size=big]) .kakite main .app-room { padding-top: calc(var(--top) + max(0px, var(--shape-height, 0px) - 46px)) }
+  body:has(.app-room) .shape {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  body:has(.app-space > .app-aside) .shape {
+    left: min(50%, calc(100% - 412px - var(--shape-width, 392px) / 2));
+  }
+  body:has(.shape:not([hidden])) .kakite.kakite-desk main:has(.app-room) {
+    margin-right: 0;
+  }
+  .kakite main .app-room {
+    transition: padding-top 0.7s var(--slow);
+  }
+  body:has(.shape.signing:not([hidden], [data-with-answer]) .watch-panel[data-size='big']) .kakite main .app-room {
+    padding-top: calc(var(--top) + max(0px, var(--shape-height, 0px) - 46px));
+  }
   /* Replies float between the controls, or below them on a narrow desk.
      The height of a result never changes the layout of the page. */
-  body:has(.app-shelf) .shape:is(:not(.signing),[data-with-answer]):has(.reply) {
-    left: var(--answer-x, 50%); top: var(--answer-y, 0px);
+  body:has(.app-shelf) .shape:is(:not(.signing), [data-with-answer]):has(.reply) {
+    left: var(--answer-x, 50%);
+    top: var(--answer-y, 0px);
     width: min(var(--shape-width), var(--answer-room, 100vw));
     border-start-start-radius: var(--answer-corner, 0px);
-    border-start-end-radius: var(--answer-corner, 0px)
+    border-start-end-radius: var(--answer-corner, 0px);
   }
-  body:has(.app-shelf) .shape:is(:not(.signing),[data-with-answer]):has(.reply) .shape-in { max-height: calc(100dvh - var(--answer-y, 0px) - 14px) }
-  body:has(.app-shelf) .shape:is(:not(.signing),[data-with-answer]):has(.reply)::before,
-  body:has(.app-shelf) .shape:is(:not(.signing),[data-with-answer]):has(.reply)::after { display: var(--answer-wing, block) }
-  body:has(.shape:not([hidden],.signing) .reply) .app-shelf > :is(.app-paper, .app-row):not(:focus-within) { opacity: .48; filter: blur(2px) }
+  body:has(.app-shelf) .shape:is(:not(.signing), [data-with-answer]):has(.reply) .shape-in {
+    max-height: calc(100dvh - var(--answer-y, 0px) - 14px);
+  }
+  body:has(.app-shelf) .shape:is(:not(.signing), [data-with-answer]):has(.reply)::before,
+  body:has(.app-shelf) .shape:is(:not(.signing), [data-with-answer]):has(.reply)::after {
+    display: var(--answer-wing, block);
+  }
+  body:has(.shape:not([hidden], .signing) .reply) .app-shelf > :is(.app-paper, .app-row):not(:focus-within) {
+    opacity: 0.48;
+    filter: blur(2px);
+  }
 }
 @container (width < 654px) {
-  .app-shelf { --sheet-type: 30px; --heading: 20px; --small: clamp(12px,3.85cqw,14px) }
-  .app-tabs { gap: 8px 18px; margin-bottom: 12px }
-  .app-search { width: 100% }
-  .app-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)) }
-  .app-row > button { padding-inline: 1px }
-  .app-shelf .app-row .mark { width: min(64px,17cqw); height: min(64px,17cqw) }
-  .app-try, .app-invoke { gap: 4px 14px }
-  .app-paper { border-radius: 16px; padding: 22px 16px 10px }
+  .app-shelf {
+    --sheet-type: 30px;
+    --heading: 20px;
+    --small: clamp(12px, 3.85cqw, 14px);
+  }
+  .app-tabs {
+    gap: 8px 18px;
+    margin-bottom: 12px;
+  }
+  .app-search {
+    width: 100%;
+  }
+  .app-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .app-row > button {
+    padding-inline: 1px;
+  }
+  .app-shelf .app-row .mark {
+    width: min(64px, 17cqw);
+    height: min(64px, 17cqw);
+  }
+  .app-try,
+  .app-invoke {
+    gap: 4px 14px;
+  }
+  .app-paper {
+    border-radius: 16px;
+    padding: 22px 16px 10px;
+  }
 }
 @media (max-width: 719px) {
-  .app-list-pane { padding: 0 16px var(--under) }
-  .kakite main .app-room { padding-top: 12px }
+  .app-list-pane {
+    padding: 0 16px var(--under);
+  }
+  .kakite main .app-room {
+    padding-top: 12px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-idea, .app-shelf *, .app-row::after, .kakite main .app-room, .kakite-desk .places, .kakite-desk.kakite main, .home-desk * { animation: none !important; transition: none !important }
+  .app-idea,
+  .app-shelf *,
+  .app-row::after,
+  .kakite main .app-room,
+  .kakite-desk .places,
+  .kakite-desk.kakite main,
+  .home-desk * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
-.app.mark { position: relative }
-.app-initial { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 650; color: #27302e }
+.app.mark {
+  position: relative;
+}
+.app-initial {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 650;
+  color: #27302e;
+}
 
 /* Details share the workspace on a computer. A narrow window uses a
    modal layer with the same controls and its own scroll area. */
-.app-aside { --icon-size: 46px; display: flex; flex-direction: column; width: min(392px, 100%); min-width: 0; margin: 10px 10px 10px 0; border-radius: 18px; background: var(--card); box-shadow: 0 0 0 .5px var(--line), 0 18px 44px -18px var(--shade); overflow: hidden; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere }
-.app-aside:focus { outline: none }
-.app-dim.kakite-desk { position: fixed; inset: 0; z-index: 16; display: flex; justify-content: flex-end; padding: max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom)); background: var(--behind) }
-.app-dim .app-aside { margin: 0 }
-.app-title { display: flex; align-items: center; gap: 13px; padding: 17px 14px 11px 22px }
-.app-title > div { flex: 1; min-width: 0; overflow: hidden }
-.app-title h2 { font-size: 22px; font-weight: 680; letter-spacing: -.025em; margin-bottom: 3px }
-.app-title > div > span { display: block; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
-.app-title > button { flex: none; font-weight: 620; padding: 0 16px; min-height: 44px; border-radius: 13px; background: var(--fill) }
-.app-aside .app-tabs { flex: none; padding: 0 22px; margin: 0; gap: 28px; border-bottom: 1px solid var(--line) }
-.app-aside .app-tabs > button { font-size: 16px; min-height: 45px }
-.app-detail { padding: 0 22px 18px; min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain }
-.app-detail .tip, .app-detail .set { padding-inline: 0 }
-.app-detail .says-so { margin-top: 14px }
-.app-detail h3 { font-size: 18px; padding-block: 20px 10px }
-.app-use { padding-block: 8px; border-top: 1px solid var(--line) }
-.app-aside footer { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--line); padding: 6px 12px; gap: 0 4px }
-.app-aside footer > :is(button,a), .app-log a { padding: 10px 7px; display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 620; border-radius: 10px; text-align: left }
-.app-aside footer > button { margin-left: auto }
-.app-aside footer > :hover, .app-log a:hover { background: var(--fill) }
-.app-rules { min-inline-size: 0; padding: 0; border: none; font-size: 16px }
-.app-rules > :is(label,div) { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 570; padding-block: 7px }
-.app-rules > label { border-bottom: 1px solid var(--line) }
-.app-rules > label.rule-scope { justify-content: flex-start; min-height: 63px }
-.app-rules div > span { flex: none; color: var(--soft) }
-.app-rules select, .app-account { max-width: 58%; padding: 7px 8px; border: 0; border-radius: 8px; background: var(--fill); color: var(--ink); font: inherit; font-size: 15px; font-weight: 580; text-overflow: ellipsis; cursor: pointer }
-.app-rules select:disabled { opacity: .65 }
-.app-rules select option, .app-account option { background: var(--card); color: var(--ink) }
-.app-rules p { padding: 12px 0 4px }
-.app-account { max-width: 100%; padding: 4px 6px }
-.app-links > span { min-width: 0 }
-.app-first { padding-block: 24px }
-.app-first p { margin-bottom: 12px }
-.app-first blockquote { margin-bottom: 20px; font-size: 22px; letter-spacing: -.02em; text-wrap: balance }
-.app-first .do { min-height: 44px; border-radius: 12px; font-weight: 630; background: var(--btn); color: var(--on-btn); padding: 10px 16px }
-.app-log li { padding: 18px 0 8px; border-bottom: 1px solid var(--line) }
-.app-log header { display: flex; align-items: center; gap: 10px }
-.app-log header time { font-size: 14px; color: var(--soft); margin-left: auto }
-.app-log p { padding-block: 14px 6px }
-.all-permissions { margin: 30px auto 12px; max-width: 660px }
-.all-permissions summary { cursor: pointer; font-size: 18px; font-weight: 610; min-height: 44px }
+.app-aside {
+  --icon-size: 46px;
+  display: flex;
+  flex-direction: column;
+  width: min(392px, 100%);
+  min-width: 0;
+  margin: 10px 10px 10px 0;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 18px 44px -18px var(--shade);
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.app-aside:focus {
+  outline: none;
+}
+.app-dim.kakite-desk {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  display: flex;
+  justify-content: flex-end;
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  background: var(--behind);
+}
+.app-dim .app-aside {
+  margin: 0;
+}
+.app-title {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px 14px 11px 22px;
+}
+.app-title > div {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.app-title h2 {
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  margin-bottom: 3px;
+}
+.app-title > div > span {
+  display: block;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.app-title > button {
+  flex: none;
+  font-weight: 620;
+  padding: 0 16px;
+  min-height: 44px;
+  border-radius: 13px;
+  background: var(--fill);
+}
+.app-aside .app-tabs {
+  flex: none;
+  padding: 0 22px;
+  margin: 0;
+  gap: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.app-aside .app-tabs > button {
+  font-size: 16px;
+  min-height: 45px;
+}
+.app-detail {
+  padding: 0 22px 18px;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.app-detail .tip,
+.app-detail .set {
+  padding-inline: 0;
+}
+.app-detail .says-so {
+  margin-top: 14px;
+}
+.app-detail h3 {
+  font-size: 18px;
+  padding-block: 20px 10px;
+}
+.app-use {
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+}
+.app-aside footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 6px 12px;
+  gap: 0 4px;
+}
+.app-aside footer > :is(button, a),
+.app-log a {
+  padding: 10px 7px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 620;
+  border-radius: 10px;
+  text-align: left;
+}
+.app-aside footer > button {
+  margin-left: auto;
+}
+.app-aside footer > :hover,
+.app-log a:hover {
+  background: var(--fill);
+}
+.app-rules {
+  min-inline-size: 0;
+  padding: 0;
+  border: none;
+  font-size: 16px;
+}
+.app-rules > :is(label, div) {
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 570;
+  padding-block: 7px;
+}
+.app-rules > label {
+  border-bottom: 1px solid var(--line);
+}
+.app-rules > label.rule-scope {
+  justify-content: flex-start;
+  min-height: 63px;
+}
+.app-rules div > span {
+  flex: none;
+  color: var(--soft);
+}
+.app-rules select,
+.app-account {
+  max-width: 58%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 580;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.app-rules select:disabled {
+  opacity: 0.65;
+}
+.app-rules select option,
+.app-account option {
+  background: var(--card);
+  color: var(--ink);
+}
+.app-rules p {
+  padding: 12px 0 4px;
+}
+.app-account {
+  max-width: 100%;
+  padding: 4px 6px;
+}
+.app-links > span {
+  min-width: 0;
+}
+.app-first {
+  padding-block: 24px;
+}
+.app-first p {
+  margin-bottom: 12px;
+}
+.app-first blockquote {
+  margin-bottom: 20px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.app-first .do {
+  min-height: 44px;
+  border-radius: 12px;
+  font-weight: 630;
+  background: var(--btn);
+  color: var(--on-btn);
+  padding: 10px 16px;
+}
+.app-log li {
+  padding: 18px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.app-log header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.app-log header time {
+  font-size: 14px;
+  color: var(--soft);
+  margin-left: auto;
+}
+.app-log p {
+  padding-block: 14px 6px;
+}
+.all-permissions {
+  margin: 30px auto 12px;
+  max-width: 660px;
+}
+.all-permissions summary {
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 610;
+  min-height: 44px;
+}
 @container (width >= 500px) and (width < 654px) {
-  .app-tabs { flex-wrap: nowrap; gap: 16px }
-  .app-search { width: clamp(154px, 35cqw, 212px) }
-  .app-tabs > button { flex: none }
+  .app-tabs {
+    flex-wrap: nowrap;
+    gap: 16px;
+  }
+  .app-search {
+    width: clamp(154px, 35cqw, 212px);
+  }
+  .app-tabs > button {
+    flex: none;
+  }
 }
 @media (max-width: 440px) {
-  .app-aside footer { padding-inline: 8px }
-  .app-aside footer > :is(button,a) { font-size: 14px; padding-inline: 5px }
+  .app-aside footer {
+    padding-inline: 8px;
+  }
+  .app-aside footer > :is(button, a) {
+    font-size: 14px;
+    padding-inline: 5px;
+  }
 }
 @media (max-width: 370px) {
-  .app-aside .app-tabs { gap: 12px; padding: 0 12px }
-  .app-detail { padding-inline: 12px }
-  .app-aside .app-tabs > button { font-size: 15px }
+  .app-aside .app-tabs {
+    gap: 12px;
+    padding: 0 12px;
+  }
+  .app-detail {
+    padding-inline: 12px;
+  }
+  .app-aside .app-tabs > button {
+    font-size: 15px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .app-aside { animation: app-arrives .32s var(--spring) }
-  .app-detail { animation: appear .22s ease }
+  .app-aside {
+    animation: app-arrives 0.32s var(--spring);
+  }
+  .app-detail {
+    animation: appear 0.22s ease;
+  }
 }
-@keyframes app-arrives { from { opacity: 0; transform: translateX(26px) } }
+@keyframes app-arrives {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+}

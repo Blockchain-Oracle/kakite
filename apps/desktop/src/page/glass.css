@@ -1,12 +1,38 @@
 /* A clear window over the whole screen. */
-html, body { background: none; overflow: hidden; }
+html,
+body {
+  background: none;
+  overflow: hidden;
+}
 
 /* the window it's looking at */
-.looks-at { position: fixed; border-radius: 16px; box-shadow: inset 0 0 0 2.5px var(--lit), inset 0 0 0 3.5px rgb(8 9 11 / 0.55); animation: appear 0.2s; }
+.looks-at {
+  position: fixed;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 2.5px var(--lit),
+    inset 0 0 0 3.5px rgb(8 9 11 / 0.55);
+  animation: appear 0.2s;
+}
 
 /* Goes softly. The window itself goes just after. */
-.ink { position: fixed; inset: 0; transition: opacity 0.22s; }
-.ink[data-gone] { opacity: 0; }
+.ink {
+  position: fixed;
+  inset: 0;
+  transition: opacity 0.22s;
+}
+.ink[data-gone] {
+  opacity: 0;
+}
 
 /* they draw round something */
-.pad { position: fixed; inset: 0; width: 100%; height: 100%; background: rgb(8 9 11 / 0.14); cursor: crosshair; touch-action: none; animation: appear 0.2s; }
+.pad {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: rgb(8 9 11 / 0.14);
+  cursor: crosshair;
+  touch-action: none;
+  animation: appear 0.2s;
+}

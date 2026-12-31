@@ -10,7 +10,8 @@ const WATCHER = 'kakite-watch'
 
 export async function GET(request: Request) {
   try {
-    if (request.headers.get('user-agent') === WATCHER) await note(WATCH); else await db().execute(sql`select 1`)
+    if (request.headers.get('user-agent') === WATCHER) await note(WATCH)
+    else await db().execute(sql`select 1`)
     return Response.json({ well: true, version: env.release })
   } catch {
     return Response.json({ well: false, version: env.release }, { status: 503 })

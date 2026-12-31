@@ -34,18 +34,25 @@ const LISTEN_AGAIN_MS = 1_000
 const LINE_LASTS_MS = 1_800_000
 const TIDY_EVERY_MS = 3_600_000
 /** There are only two live places for signing, so one that was left behind is freed quickly. */
-const TELL_TROUBLES_EVERY_MS = 60_000, LOOK_WHATS_LEFT_EVERY_MS = 600_000, KEEP_OUTSIDE_EVERY_MS = 60_000
+const TELL_TROUBLES_EVERY_MS = 60_000,
+  LOOK_WHATS_LEFT_EVERY_MS = 600_000,
+  KEEP_OUTSIDE_EVERY_MS = 60_000
 /** One a night. Between them it only looks if it's time. */
 const COPY_EVERY_MS = 600_000
 const FREE_PLACES_EVERY_MS = 3_000
 const FORGET_FILMS_EVERY_MS = 300_000
 const SETTLE_READINGS_EVERY_MS = 60_000
 /** After "Sending in 1", nobody should wait for the next look. */
-const SEND_EVERY_MS = 500, WORK_EVERY_MS = 500
-const ASK_AFTER_LOST_EVERY_MS = 30_000, KEEP_DRAFTS_EVERY_MS = 2_000
-const GIVE_KEYS_BACK_EVERY_MS = 5_000, LOOK_FOR_BROKEN_EVERY_MS = 900_000, FORGET_HALFWAY_EVERY_MS = 300_000
+const SEND_EVERY_MS = 500,
+  WORK_EVERY_MS = 500
+const ASK_AFTER_LOST_EVERY_MS = 30_000,
+  KEEP_DRAFTS_EVERY_MS = 2_000
+const GIVE_KEYS_BACK_EVERY_MS = 5_000,
+  LOOK_FOR_BROKEN_EVERY_MS = 900_000,
+  FORGET_HALFWAY_EVERY_MS = 300_000
 /** People at a door that went away. And a talk whose link is over, when nobody could tell us. */
-const LOOK_AT_DOORS_EVERY_MS = 2_000, LOOK_FOR_OVER_EVERY_MS = 60_000
+const LOOK_AT_DOORS_EVERY_MS = 2_000,
+  LOOK_FOR_OVER_EVERY_MS = 60_000
 /** Our server gives a program ten seconds to stop. */
 const LANDS_WITHIN_MS = 8_000
 /** Open lines from one address. A whole school, or everybody on one phone network, can share it. Guess. */
@@ -58,10 +65,27 @@ let listening = false
 
 const tell = (person: string) => lines.get(person)?.forEach((line) => line.send(NEWS))
 /** An app that's older than this doesn't know what it means, and only looks for news. */
-const tellDoor = (person: string, words: AtDoor) => { const theirs = lines.get(person); theirs?.forEach((line) => line.send(JSON.stringify(words))); return theirs?.size ?? 0 }
-const talks = makeTalks({ person: readPass, behind: behindTalk, find: findTalk, guessedWrong, idOf: guestOf, tell: tellDoor })
-const lookBehind = async (code: string) => { const link = await behindTalk(code); if (link && !link.isOver) talks.belongsTo(code, link.owner); else talks.over(code) }
-const lookForOver = async () => { for (const code of talks.codes()) await lookBehind(code) }
+const tellDoor = (person: string, words: AtDoor) => {
+  const theirs = lines.get(person)
+  theirs?.forEach((line) => line.send(JSON.stringify(words)))
+  return theirs?.size ?? 0
+}
+const talks = makeTalks({
+  person: readPass,
+  behind: behindTalk,
+  find: findTalk,
+  guessedWrong,
+  idOf: guestOf,
+  tell: tellDoor,
+})
+const lookBehind = async (code: string) => {
+  const link = await behindTalk(code)
+  if (link && !link.isOver) talks.belongsTo(code, link.owner)
+  else talks.over(code)
+}
+const lookForOver = async () => {
+  for (const code of talks.codes()) await lookBehind(code)
+}
 
 function keep(line: WebSocket) {
   alive.add(line)
@@ -78,7 +102,11 @@ function welcome(line: WebSocket) {
     const theirs = lines.get(person) ?? new Set()
     lines.set(person, theirs.add(line))
     const enough = setTimeout(() => line.close(4000, 'come again'), LINE_LASTS_MS)
-    line.on('close', () => { clearTimeout(enough); theirs.delete(line); if (!theirs.size && lines.get(person) === theirs) lines.delete(person) })
+    line.on('close', () => {
+      clearTimeout(enough)
+      theirs.delete(line)
+      if (!theirs.size && lines.get(person) === theirs) lines.delete(person)
+    })
     line.send(NEWS)
     talks.cameHome(person)
   })
@@ -86,9 +114,19 @@ function welcome(line: WebSocket) {
 
 async function listen() {
   const database = new Client({ connectionString: env.database })
-  const again = () => { if (listening) console.error('lost the database, trying again'); listening = false; database.removeAllListeners('end'); void database.end().catch(() => {}); setTimeout(listen, LISTEN_AGAIN_MS) }
+  const again = () => {
+    if (listening) console.error('lost the database, trying again')
+    listening = false
+    database.removeAllListeners('end')
+    void database.end().catch(() => {})
+    setTimeout(listen, LISTEN_AGAIN_MS)
+  }
   database.on('error', () => {})
-  database.on('notification', ({ channel, payload }) => { if (!payload) return; if (channel === TALK_CHANNEL) void lookBehind(payload).catch(() => {}); else tell(payload) })
+  database.on('notification', ({ channel, payload }) => {
+    if (!payload) return
+    if (channel === TALK_CHANNEL) void lookBehind(payload).catch(() => {})
+    else tell(payload)
+  })
   try {
     await database.connect()
     await database.query(`listen ${NEWS_CHANNEL}`)
@@ -98,30 +136,48 @@ async function listen() {
     // Something may have changed while nobody was listening.
     for (const person of lines.keys()) tell(person)
     void lookForOver().catch(() => {})
-  } catch { again() }
+  } catch {
+    again()
+  }
 }
 
 // Nothing goes out and nothing is worked on before what was deleted since is out of it again.
-if (await isHalfBack()) throw new Error('This database was only half brought back. Run scripts/bring-back.sh on it once more.')
+if (await isHalfBack())
+  throw new Error('This database was only half brought back. Run scripts/bring-back.sh on it once more.')
 
 const web = createServer((request, answer) => {
   if (gives(request, answer, env.downloads)) return
   const well = request.url === '/health' && listening
-  answer.writeHead(well ? 200 : request.url === '/health' ? 503 : 404, { 'content-type': 'application/json' }).end(JSON.stringify({ well, version: env.release }))
+  answer
+    .writeHead(well ? 200 : request.url === '/health' ? 503 : 404, { 'content-type': 'application/json' })
+    .end(JSON.stringify({ well, version: env.release }))
 })
-const news = new WebSocketServer({ noServer: true, maxPayload: LONGEST_PASS }), rooms = new WebSocketServer({ noServer: true, maxPayload: LONGEST_SAID }), talking = new WebSocketServer({ noServer: true, maxPayload: LONGEST_IN_TALK })
+const news = new WebSocketServer({ noServer: true, maxPayload: LONGEST_PASS }),
+  rooms = new WebSocketServer({ noServer: true, maxPayload: LONGEST_SAID }),
+  talking = new WebSocketServer({ noServer: true, maxPayload: LONGEST_IN_TALK })
 const everyLine = () => [...news.clients, ...rooms.clients, ...talking.clients]
 const from = new Map<string, number>()
 const addressOf = ({ headers, socket }: IncomingMessage) => whereFrom(headers['x-forwarded-for'], socket.remoteAddress)
 web.on('upgrade', (request, socket, head) => {
-  const goesTo = [[PHONE_PATH, rooms], [TALK_PATH, talking]] as const, its = goesTo.find(([path]) => request.url?.endsWith(path))?.[1] ?? news, address = addressOf(request), now = (from.get(address) ?? 0) + 1
+  const goesTo = [
+      [PHONE_PATH, rooms],
+      [TALK_PATH, talking],
+    ] as const,
+    its = goesTo.find(([path]) => request.url?.endsWith(path))?.[1] ?? news,
+    address = addressOf(request),
+    now = (from.get(address) ?? 0) + 1
   if (now > MOST_FROM_ONE_ADDRESS) return socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n')
   from.set(address, now)
-  socket.once('close', () => { const left = (from.get(address) ?? 1) - 1; if (left) from.set(address, left); else from.delete(address) })
+  socket.once('close', () => {
+    const left = (from.get(address) ?? 1) - 1
+    if (left) from.set(address, left)
+    else from.delete(address)
+  })
   its.handleUpgrade(request, socket, head, (line) => {
     keep(line)
     if (its === news) return welcome(line)
-    if (its === rooms) welcomeToRoom(line, { pass: (pass) => Boolean(readPass(pass)), room: isOurRoom }); else talks.welcome(line, address)
+    if (its === rooms) welcomeToRoom(line, { pass: (pass) => Boolean(readPass(pass)), room: isOurRoom })
+    else talks.welcome(line, address)
     const enough = setTimeout(() => line.close(4000, 'come again'), LINE_LASTS_MS)
     line.on('close', () => clearTimeout(enough))
   })
@@ -129,7 +185,10 @@ web.on('upgrade', (request, socket, head) => {
 
 async function look() {
   for (const line of everyLine()) {
-    if (!alive.has(line)) { line.terminate(); continue }
+    if (!alive.has(line)) {
+      line.terminate()
+      continue
+    }
     alive.delete(line)
     line.ping()
   }
@@ -138,15 +197,22 @@ const tidy = () => tidyUp().catch((error) => console.error('couldn’t tidy up',
 
 /** Whoever runs Kakite hears of it, unless they stopped that part themselves. */
 async function couldnt(what: string, error: unknown) {
-  const { code } = kindOf(error), fault = error instanceof Fault ? error.code : undefined
+  const { code } = kindOf(error),
+    fault = error instanceof Fault ? error.code : undefined
   if (fault === 'stopped') return
   console.error(`couldn’t ${what}`, code)
-  if (!isWritten(error)) await itBroke((fault && whoseIs(fault)) || 'kakite', `couldn't ${what}: ${code}`).catch(() => {}) // The database itself is away. It says so by not being well.
+  if (!isWritten(error))
+    await itBroke((fault && whoseIs(fault)) || 'kakite', `couldn't ${what}: ${code}`).catch(() => {}) // The database itself is away. It says so by not being well.
 }
 /** One after the other: when one takes long, the next waits. */
 function every(ms: number, what: string, work: () => Promise<unknown>) {
   let busy = false
-  return setInterval(async () => { if (busy) return; busy = true; await work().catch((error) => couldnt(what, error)); busy = false }, ms)
+  return setInterval(async () => {
+    if (busy) return
+    busy = true
+    await work().catch((error) => couldnt(what, error))
+    busy = false
+  }, ms)
 }
 const clocks = [
   every(STILL_THERE_MS, 'look who’s still there', look),
@@ -174,7 +240,12 @@ async function stop() {
   clocks.forEach(clearInterval)
   for (const line of everyLine()) line.close(1012, 'a new version is starting')
   // What's on its way comes first, or nobody would know if it went.
-  await Promise.race([Promise.all([landAll(), landJobs()]), new Promise((enough) => { setTimeout(enough, LANDS_WITHIN_MS) })])
+  await Promise.race([
+    Promise.all([landAll(), landJobs()]),
+    new Promise((enough) => {
+      setTimeout(enough, LANDS_WITHIN_MS)
+    }),
+  ])
   web.close(() => process.exit(0))
 }
 process.on('SIGTERM', () => void stop())

@@ -23,7 +23,10 @@ test('a missing negative gets two whole sentences, never the instruction or a si
   assert.equal(q?.other, 'That’s not fine.')
   assert.equal(answerTo(q!, "That's not fine."), 'other')
   assert.equal(answerTo(q!, 'not'), undefined)
-  assert.equal(disputes('Tell Maya yes, that’s fine.', 'Tell Maya that’s not fine.', body)[0]?.other, 'that’s not fine.')
+  assert.equal(
+    disputes('Tell Maya yes, that’s fine.', 'Tell Maya that’s not fine.', body)[0]?.other,
+    'that’s not fine.',
+  )
 })
 test('range comes from a unique phrase on the original clip, else the whole sentence', () => {
   const p = { start: 1, end: 3, text: 'Meet me on Monday.' }
@@ -35,6 +38,13 @@ test('range comes from a unique phrase on the original clip, else the whole sent
 
 test('the recipient in the request and a capitalized verb are not editable message facts', () => {
   assert.deepEqual(disputes('Bring the poster.', 'Cancel the poster.', 'Bring the poster.'), [])
-  assert.deepEqual(disputes('Tell Maya I’ll see Sam on Friday.', 'Tell Fred I’ll see Sam on Monday.', 'Hi Maya, I’ll see Sam on Friday.').map(question), ['Friday or Monday?'])
+  assert.deepEqual(
+    disputes(
+      'Tell Maya I’ll see Sam on Friday.',
+      'Tell Fred I’ll see Sam on Monday.',
+      'Hi Maya, I’ll see Sam on Friday.',
+    ).map(question),
+    ['Friday or Monday?'],
+  )
   assert.deepEqual(disputes('Maria called.', 'Marta called.', 'Maria called.').map(question), ['Maria or Marta?'])
 })

@@ -29,21 +29,33 @@ export function MacSetup({ step, back, finish, next, replace, words, represents,
   const [pending, wait] = useState(false)
   const [tried, triedKey] = useState(false)
   const [listening, listen] = useState(false)
-  const pressed = useEffectEvent(() => { if (step === 'keys') triedKey(true) })
-  const granted = useEffectEvent((on: boolean) => { if (step === 'may' && on) replace('thanks') })
+  const pressed = useEffectEvent(() => {
+    if (step === 'keys') triedKey(true)
+  })
+  const granted = useEffectEvent((on: boolean) => {
+    if (step === 'may' && on) replace('thanks')
+  })
   useEffect(() => {
     if (step !== 'keys' || !key) return
     void key.now().then(setCurrent)
     const off = key.hear(setCurrent)
     const stop = hearSign?.(() => pressed())
-    return () => { off(); stop?.() }
+    return () => {
+      off()
+      stop?.()
+    }
   }, [step, key, hearSign])
   useEffect(() => {
     if (step !== 'may' || !types) return
     let active = true
-    void types.now().then(on => { if (active) granted(on) })
-    const unsubscribe = types.hear(on => granted(on))
-    return () => { active = false; unsubscribe() }
+    void types.now().then((on) => {
+      if (active) granted(on)
+    })
+    const unsubscribe = types.hear((on) => granted(on))
+    return () => {
+      active = false
+      unsubscribe()
+    }
   }, [step, types])
   async function pick(choice?: NamedKey) {
     if (!key) return
@@ -53,7 +65,9 @@ export function MacSetup({ step, back, finish, next, replace, words, represents,
       setCurrent(await key.now())
       offer([])
       tell('')
-    } catch { tell('Those keys aren’t available. Try another pair.') }
+    } catch {
+      tell('Those keys aren’t available. Try another pair.')
+    }
   }
   async function permit(yes: boolean) {
     if (!types) return
@@ -63,40 +77,108 @@ export function MacSetup({ step, back, finish, next, replace, words, represents,
       if (!yes) replace('here')
       else if (await types.now()) replace('thanks')
       else tell('Switch on Kakite in System Settings.')
-    } catch { tell('I couldn’t open the switch. You can still copy.') }
-    finally { wait(false) }
+    } catch {
+      tell('I couldn’t open the switch. You can still copy.')
+    } finally {
+      wait(false)
+    }
   }
-  if (step === 'keys' && tried) return <Stage page words="That opens me in every app." back={() => triedKey(false)}>
-    <ShortcutHeard names={current?.says ?? []} next={() => { triedKey(false); next('may') }} />
-    <Actions><button className="fm-quiet" onClick={() => { triedKey(false); next('may') }}>Skip</button></Actions>
-  </Stage>
-  if (step === 'keys') return <Stage page back={back} words={current?.also ? prompts.taken : prompts.keys} represents={represents}>
-    {current && <Keyboard names={current.says} down={false} />}
-    {current?.also && <p>{current.also} also opens with these keys.</p>}
-    {message && <p role="status">{message}</p>}
-    <Actions>
-      {choices.map(option => <button className="fm-or" key={option.says.join()} onClick={() => void pick(option)}>{option.says.join(' + ')}</button>)}
-      {!choices.length && <button className="fm-quiet" onClick={() => void key?.free().then(offer)}>Other keys</button>}
-      {current?.also && <button className="fm-or" onClick={() => void pick()}>Keep these keys</button>}
-      <button className="fm-quiet" onClick={() => next('may')}>Skip</button>
-    </Actions>
-  </Stage>
-  if (step === 'may' && listening) return <Capture confirmYes prompt={prompts.may} back={() => listen(false)} type={() => listen(false)}
-    result={answer => {
-      listen(false)
-      if (affirmative(answer)) void permit(true)
-      else if (/^no(?:,? thanks)?[.!]?$/i.test(answer.trim())) void permit(false)
-      else tell('I didn’t catch that. Try again or choose below.')
-    }} />
-  if (step === 'may') return <Stage page words={prompts.may} back={back} represents={represents}>
-    <WritingExample words={words || 'Hello.'} />
-    {message && <p role="status">{message}</p>}
-    <Actions><button className="fm-go" disabled={pending} onClick={() => void permit(true)}>Open the switch</button>
-      <button className="fm-or" disabled={pending} onClick={() => void permit(false)}>No, I’ll copy</button>
-      {signing && <button className="fm-quiet" disabled={pending} onClick={() => listen(true)}>Sign my answer</button>}</Actions>
-  </Stage>
-  if (step === 'thanks') return <Stage once words={prompts.thanks} represents={represents} finish={() => replace('here')}>
-    <Actions><button className="fm-quiet" onClick={() => replace('here')}>Skip</button></Actions></Stage>
+  if (step === 'keys' && tried)
+    return (
+      <Stage page words="That opens me in every app." back={() => triedKey(false)}>
+        <ShortcutHeard
+          names={current?.says ?? []}
+          next={() => {
+            triedKey(false)
+            next('may')
+          }}
+        />
+        <Actions>
+          <button
+            className="fm-quiet"
+            onClick={() => {
+              triedKey(false)
+              next('may')
+            }}
+          >
+            Skip
+          </button>
+        </Actions>
+      </Stage>
+    )
+  if (step === 'keys')
+    return (
+      <Stage page back={back} words={current?.also ? prompts.taken : prompts.keys} represents={represents}>
+        {current && <Keyboard names={current.says} down={false} />}
+        {current?.also && <p>{current.also} also opens with these keys.</p>}
+        {message && <p role="status">{message}</p>}
+        <Actions>
+          {choices.map((option) => (
+            <button className="fm-or" key={option.says.join()} onClick={() => void pick(option)}>
+              {option.says.join(' + ')}
+            </button>
+          ))}
+          {!choices.length && (
+            <button className="fm-quiet" onClick={() => void key?.free().then(offer)}>
+              Other keys
+            </button>
+          )}
+          {current?.also && (
+            <button className="fm-or" onClick={() => void pick()}>
+              Keep these keys
+            </button>
+          )}
+          <button className="fm-quiet" onClick={() => next('may')}>
+            Skip
+          </button>
+        </Actions>
+      </Stage>
+    )
+  if (step === 'may' && listening)
+    return (
+      <Capture
+        confirmYes
+        prompt={prompts.may}
+        back={() => listen(false)}
+        type={() => listen(false)}
+        result={(answer) => {
+          listen(false)
+          if (affirmative(answer)) void permit(true)
+          else if (/^no(?:,? thanks)?[.!]?$/i.test(answer.trim())) void permit(false)
+          else tell('I didn’t catch that. Try again or choose below.')
+        }}
+      />
+    )
+  if (step === 'may')
+    return (
+      <Stage page words={prompts.may} back={back} represents={represents}>
+        <WritingExample words={words || 'Hello.'} />
+        {message && <p role="status">{message}</p>}
+        <Actions>
+          <button className="fm-go" disabled={pending} onClick={() => void permit(true)}>
+            Open the switch
+          </button>
+          <button className="fm-or" disabled={pending} onClick={() => void permit(false)}>
+            No, I’ll copy
+          </button>
+          {signing && (
+            <button className="fm-quiet" disabled={pending} onClick={() => listen(true)}>
+              Sign my answer
+            </button>
+          )}
+        </Actions>
+      </Stage>
+    )
+  if (step === 'thanks')
+    return (
+      <Stage once words={prompts.thanks} represents={represents} finish={() => replace('here')}>
+        <Actions>
+          <button className="fm-quiet" onClick={() => replace('here')}>
+            Skip
+          </button>
+        </Actions>
+      </Stage>
+    )
   return <NotchLesson signing={signing} back={back} finish={finish} represents={represents} />
 }
 
@@ -107,13 +189,31 @@ function NotchLesson({ back, finish, represents, signing }: Pick<Setup, 'back' |
   const learned = useEffectEvent(finish)
   useEffect(() => {
     if (!ready || !yes || quiet) return
-    const lesson = lessonChannel(signal => { if (signal === 'pinned') learned() })
+    const lesson = lessonChannel((signal) => {
+      if (signal === 'pinned') learned()
+    })
     const hide = () => lesson.signal('hide')
     lesson.signal('show')
     window.addEventListener('pagehide', hide)
-    return () => { window.removeEventListener('pagehide', hide); hide(); lesson.close() }
+    return () => {
+      window.removeEventListener('pagehide', hide)
+      hide()
+      lesson.close()
+    }
   }, [ready, yes, quiet])
-  return <Stage words={ready && yes && !quiet ? 'Look, up there.' : prompts.here} once finish={() => point(true)} back={back} represents={represents}>
-    <Actions><button className="fm-go" onClick={finish}>Open Home</button></Actions>
-  </Stage>
+  return (
+    <Stage
+      words={ready && yes && !quiet ? 'Look, up there.' : prompts.here}
+      once
+      finish={() => point(true)}
+      back={back}
+      represents={represents}
+    >
+      <Actions>
+        <button className="fm-go" onClick={finish}>
+          Open Home
+        </button>
+      </Actions>
+    </Stage>
+  )
 }

@@ -24,7 +24,10 @@ export function useToday() {
     const refresh = () => set(new Date())
     const timer = setTimeout(refresh, localDay(today, 1) - Date.now())
     window.addEventListener('focus', refresh)
-    return () => { clearTimeout(timer); window.removeEventListener('focus', refresh) }
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+    }
   }, [today])
   return today
 }
@@ -53,13 +56,14 @@ export function frequent(entries: Entry[]) {
 // receipts can share a pile. No name, label, or app lookup can create one.
 function rowsOf(entries: Entry[], fold: boolean) {
   const messages = new Map<string, MyCard[]>()
-  if (fold) for (const { message } of entries) {
-    if (!message?.correspondence) continue
-    const group = messages.get(message.correspondence)
-    if (group) group.push(message)
-    else messages.set(message.correspondence, [message])
-  }
-  return entries.flatMap(entry => {
+  if (fold)
+    for (const { message } of entries) {
+      if (!message?.correspondence) continue
+      const group = messages.get(message.correspondence)
+      if (group) group.push(message)
+      else messages.set(message.correspondence, [message])
+    }
+  return entries.flatMap((entry) => {
     const key = entry.message?.correspondence
     const pile = key && messages.get(key)
     if (!pile || pile.length < pileSize) return [{ key: entry.id, entry, rest: [] as MyCard[] }]
@@ -69,7 +73,7 @@ function rowsOf(entries: Entry[], fold: boolean) {
 
 function Pile({ entry, rest, selected }: { entry: Entry; rest: MyCard[]; selected?: string }) {
   const panel = useId()
-  const reading = rest.some(card => card.id === selected)
+  const reading = rest.some((card) => card.id === selected)
   const [open, expand] = useState(reading)
   const [revealed, reveal] = useState(reading ? selected : undefined)
   // Opening an older receipt from Home or Apps must reveal the exact link.
@@ -79,34 +83,84 @@ function Pile({ entry, rest, selected }: { entry: Entry; rest: MyCard[]; selecte
     reveal(active)
     if (active) expand(true)
   }
-  return <li>
-    <div className="pile-head" data-selected={entry.id === selected || (!open && reading) || undefined}>
-      <LibraryRow id={entry.id}>{entry.line()}</LibraryRow>
-      <button type="button" className="pile" aria-controls={panel} aria-expanded={open}
-        aria-label={(open ? 'Fewer' : rest.length + ' more') + ' messages to ' + rest[0]!.to[0]!.name}
-        onClick={() => expand(!open)}>
-        {open ? 'Fewer' : rest.length + ' more'}<ChevronDown size={14} aria-hidden />
-      </button>
-    </div>
-    <div className="pile-rest" id={panel} hidden={!open}>
-      {open && rest.map(card => <div key={card.id} data-selected={card.id === selected || undefined}>
-        <LibraryRow id={card.id}><Go className="item" to={['library', card.id]} aria-current={card.id === selected || undefined}>
-          <span className="one-line" dir="auto"><span className="sr">{card.to[0]?.name}, {timeOf(card.stoodAt)}. </span>{inOneLine(card.words)}</span>
-        </Go></LibraryRow>
-      </div>)}
-    </div>
-  </li>
+  return (
+    <li>
+      <div className="pile-head" data-selected={entry.id === selected || (!open && reading) || undefined}>
+        <LibraryRow id={entry.id}>{entry.line()}</LibraryRow>
+        <button
+          type="button"
+          className="pile"
+          aria-controls={panel}
+          aria-expanded={open}
+          aria-label={(open ? 'Fewer' : rest.length + ' more') + ' messages to ' + rest[0]!.to[0]!.name}
+          onClick={() => expand(!open)}
+        >
+          {open ? 'Fewer' : rest.length + ' more'}
+          <ChevronDown size={14} aria-hidden />
+        </button>
+      </div>
+      <div className="pile-rest" id={panel} hidden={!open}>
+        {open &&
+          rest.map((card) => (
+            <div key={card.id} data-selected={card.id === selected || undefined}>
+              <LibraryRow id={card.id}>
+                <Go className="item" to={['library', card.id]} aria-current={card.id === selected || undefined}>
+                  <span className="one-line" dir="auto">
+                    <span className="sr">
+                      {card.to[0]?.name}, {timeOf(card.stoodAt)}.{' '}
+                    </span>
+                    {inOneLine(card.words)}
+                  </span>
+                </Go>
+              </LibraryRow>
+            </div>
+          ))}
+      </div>
+    </li>
+  )
 }
 
-export function LibraryDay({ day, today, entries, selected, fold, slip }: { day: number; slip?: Slip; today: Date; entries: Entry[]; selected?: string; fold: boolean }) {
-  return <section className="library-day" data-day={day}>
-    <h2>{label(day, today)}<small>{dateOf(day, today)}</small>
-      {slip && <span className="day-slip" title={slip.source}><AppMark small app={CALENDAR} name={slip.source} />
-        <span><span className="sr">{slip.source}, </span><bdi>{slip.label}</bdi></span>
-      </span>}
-    </h2>
-    <ul>{rowsOf(entries, fold).map(({ entry, key, rest }) => rest.length
-      ? <Pile key={key} entry={entry} rest={rest} selected={selected} />
-      : <li key={entry.id} data-selected={entry.id === selected || undefined}><LibraryRow id={entry.id}>{entry.line()}</LibraryRow></li>)}</ul>
-  </section>
+export function LibraryDay({
+  day,
+  today,
+  entries,
+  selected,
+  fold,
+  slip,
+}: {
+  day: number
+  slip?: Slip
+  today: Date
+  entries: Entry[]
+  selected?: string
+  fold: boolean
+}) {
+  return (
+    <section className="library-day" data-day={day}>
+      <h2>
+        {label(day, today)}
+        <small>{dateOf(day, today)}</small>
+        {slip && (
+          <span className="day-slip" title={slip.source}>
+            <AppMark small app={CALENDAR} name={slip.source} />
+            <span>
+              <span className="sr">{slip.source}, </span>
+              <bdi>{slip.label}</bdi>
+            </span>
+          </span>
+        )}
+      </h2>
+      <ul>
+        {rowsOf(entries, fold).map(({ entry, key, rest }) =>
+          rest.length ? (
+            <Pile key={key} entry={entry} rest={rest} selected={selected} />
+          ) : (
+            <li key={entry.id} data-selected={entry.id === selected || undefined}>
+              <LibraryRow id={entry.id}>{entry.line()}</LibraryRow>
+            </li>
+          ),
+        )}
+      </ul>
+    </section>
+  )
 }

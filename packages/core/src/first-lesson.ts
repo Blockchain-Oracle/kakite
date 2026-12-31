@@ -3,6 +3,6 @@
 type Signal = 'show' | 'hide' | 'pinned'
 export function lessonChannel(onSignal: (event: Signal) => void) {
   const bus = new BroadcastChannel('kakite-first-lesson')
-  bus.addEventListener('message', event => onSignal(event.data))
+  bus.addEventListener('message', (event) => onSignal(event.data))
   return { signal: (event: Signal) => bus.postMessage(event), close: () => bus.close() }
 }

@@ -17,7 +17,10 @@ type Effects = {
 // No history of visited websites. One pending introduction becomes invalid
 // on ANY new focus, tab, lock, visibility or sharing change, even in one PID.
 export function appOffers({ free, tell, begin }: Effects) {
-  let enabled = false, version = 0, shown = false, taking = false
+  let enabled = false,
+    version = 0,
+    shown = false,
+    taking = false
   let place: Place | undefined, timer: ReturnType<typeof setTimeout> | undefined
   let watching = Promise.resolve()
   const allowed = () => enabled && kept().types && free()
@@ -32,9 +35,14 @@ export function appOffers({ free, tell, begin }: Effects) {
   function refresh() {
     clear()
     // Rapid toggling must not leave an earlier 'on' after a later 'off'.
-    watching = watching.then(async () => {
-      await watchFront(enabled && kept().types ? [...Object.keys(bundles), ...browsers] : [])
-    }).catch(() => { enabled = false; clear() })
+    watching = watching
+      .then(async () => {
+        await watchFront(enabled && kept().types ? [...Object.keys(bundles), ...browsers] : [])
+      })
+      .catch(() => {
+        enabled = false
+        clear()
+      })
     return watching
   }
   async function settled(id: number) {
@@ -56,12 +64,20 @@ export function appOffers({ free, tell, begin }: Effects) {
       const here = await check(0)
       if (!valid() || here?.pid !== was.pid || here.app !== was.app) return false
       return await begin(was, valid)
-    } catch { return false }
-    finally { if (version === id) clear() }
+    } catch {
+      return false
+    } finally {
+      if (version === id) clear()
+    }
   }
   return {
-    accept, clear, refresh,
-    enable(on: boolean) { enabled = on === true; return refresh() },
+    accept,
+    clear,
+    refresh,
+    enable(on: boolean) {
+      enabled = on === true
+      return refresh()
+    },
     visible: () => shown,
     show(id: number, visible: boolean) {
       if (id !== version || !place) return
@@ -71,7 +87,13 @@ export function appOffers({ free, tell, begin }: Effects) {
       clear()
       if (!allowed()) return
       const id = version
-      timer = setTimeout(() => void settled(id).catch(() => { if (id === version) clear() }), LIMIT.settleMs)
+      timer = setTimeout(
+        () =>
+          void settled(id).catch(() => {
+            if (id === version) clear()
+          }),
+        LIMIT.settleMs,
+      )
     },
   }
 }

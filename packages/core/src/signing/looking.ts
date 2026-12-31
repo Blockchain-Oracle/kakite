@@ -9,35 +9,79 @@ import { openPicture, type Picture } from './picture.ts'
 import { areUp } from './watching.ts'
 import { watchForWave } from './wave.ts'
 
-type Through = { camera: string | undefined; size: { width: number; height: number; fps: number }; often: Often; opened: (picture: Picture) => Sees & { canvas?: Picture['all'] }; lost: (fault: Fault) => void }
+type Through = {
+  camera: string | undefined
+  size: { width: number; height: number; fps: number }
+  often: Often
+  opened: (picture: Picture) => Sees & { canvas?: Picture['all'] }
+  lost: (fault: Fault) => void
+}
 
 /** The camera is on from here until what comes back is called, or until it's lost. */
 function lookThrough({ camera: wanted, size, often, opened, lost }: Through) {
-  let over = false, shut: (() => void) | undefined
-  const stop = () => { over = true; shut?.(); shut = undefined }
-  const gone = () => { stop(); lost(new Fault('camera-gone')) }
+  let over = false,
+    shut: (() => void) | undefined
+  const stop = () => {
+    over = true
+    shut?.()
+    shut = undefined
+  }
+  const gone = () => {
+    stop()
+    lost(new Fault('camera-gone'))
+  }
   const open = async () => {
     const camera = await openCamera(wanted, size)
     if (over) return camera.close()
-    const picture = await openPicture(camera.track).catch((error: unknown) => { camera.close(); throw error })
-    shut = () => { stopWaiting(); stopLooking(); picture.close(); camera.close() }
+    const picture = await openPicture(camera.track).catch((error: unknown) => {
+      camera.close()
+      throw error
+    })
+    shut = () => {
+      stopWaiting()
+      stopLooking()
+      picture.close()
+      camera.close()
+    }
     const { canvas = picture.canvas, ...sees } = opened(picture)
     const stopLooking = lookAt({ ...picture, canvas }, sees, often)
     const stopWaiting = camera.gone(gone)
     if (over) shut()
   }
-  void open().catch((error: unknown) => { if (!over) { stop(); lost(asFault(error)) } })
+  void open().catch((error: unknown) => {
+    if (!over) {
+      stop()
+      lost(asFault(error))
+    }
+  })
   return stop
 }
 
 export type Says = 'hands' | 'no-hands' | 'dark' | 'close' | 'cant-tell'
 
 /** Your own picture as I'd send it, and what's right or wrong with it. */
-export function checkCamera({ camera, shown, says, lost }: { camera: string | undefined; shown: (picture: HTMLCanvasElement) => void; says: (what: Says) => void; lost: (fault: Fault) => void }) {
-  let handsAt = -Infinity, isClose = false, now: Says | undefined
-  const say = (what: Says) => { if (what !== now) says((now = what)) }
+export function checkCamera({
+  camera,
+  shown,
+  says,
+  lost,
+}: {
+  camera: string | undefined
+  shown: (picture: HTMLCanvasElement) => void
+  says: (what: Says) => void
+  lost: (fault: Fault) => void
+}) {
+  let handsAt = -Infinity,
+    isClose = false,
+    now: Says | undefined
+  const say = (what: Says) => {
+    if (what !== now) says((now = what))
+  }
   return lookThrough({
-    camera, lost, size: CAMERA, often: { hands: HANDS_A_SECOND, faces: FACES_A_SECOND },
+    camera,
+    lost,
+    size: CAMERA,
+    often: { hands: HANDS_A_SECOND, faces: FACES_A_SECOND },
     opened(picture) {
       shown(picture.canvas)
       return {
@@ -58,15 +102,32 @@ export function checkCamera({ camera, shown, says, lost }: { camera: string | un
 }
 
 /** `seen` says so at once. `go` comes when the hand is down again, so the wave itself is never read as a sign. */
-export function waitForWave({ camera, seen, go, lost }: { camera: string | undefined; seen: () => void; go: () => void; lost: (fault: Fault) => void }) {
-  const often: Often = { hands: WAVE.looks.idle, faces: FACES_A_SECOND }, ask = watchForWave()
-  let faces: SeenFace[] = [], closelyUntil = 0
+export function waitForWave({
+  camera,
+  seen,
+  go,
+  lost,
+}: {
+  camera: string | undefined
+  seen: () => void
+  go: () => void
+  lost: (fault: Fault) => void
+}) {
+  const often: Often = { hands: WAVE.looks.idle, faces: FACES_A_SECOND },
+    ask = watchForWave()
+  let faces: SeenFace[] = [],
+    closelyUntil = 0
   return lookThrough({
-    camera, lost, often, size: WAVE.camera,
+    camera,
+    lost,
+    often,
+    size: WAVE.camera,
     opened: ({ all, camera: { width, height } }) => ({
       // All of the camera's picture: a hand beside you is often outside what I'd send.
       canvas: all,
-      faces: (now) => { faces = now },
+      faces: (now) => {
+        faces = now
+      },
       hands({ at, hands }) {
         if (hands.length) closelyUntil = at + WAVE.nearForMs
         often.hands = at < closelyUntil ? WAVE.looks.near : WAVE.looks.idle

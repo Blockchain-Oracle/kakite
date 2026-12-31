@@ -1,7 +1,11 @@
 // For a browser that's too old to draw Kakite. So it's one plain page, with nothing in it that an old browser wouldn't know.
 import { NextResponse } from 'next/server'
 
-const NEWEST = [['Chrome', 'https://www.google.com/chrome/'], ['Safari', 'https://support.apple.com/102665'], ['Firefox', 'https://www.mozilla.org/firefox/']]
+const NEWEST = [
+  ['Chrome', 'https://www.google.com/chrome/'],
+  ['Safari', 'https://support.apple.com/102665'],
+  ['Firefox', 'https://www.mozilla.org/firefox/'],
+]
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kakite</title><style>
 body{margin:0;padding:9vh 24px;font:19px/1.5 system-ui,-apple-system,sans-serif;color:#14151a;background:#fff}
 div{max-width:620px;margin:0 auto}h1{margin:0 0 10px;font-size:42px;line-height:1.08;letter-spacing:-.03em}

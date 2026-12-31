@@ -3,31 +3,43 @@ const day = (when: Date) => new Date(when.getFullYear(), when.getMonth(), when.g
 
 /** "Today", "Yesterday", or "Tuesday 12 January". */
 export function dayOf(iso: string, now = new Date()) {
-  const when = new Date(iso), ago = Math.round((day(now) - day(when)) / DAY_MS)
+  const when = new Date(iso),
+    ago = Math.round((day(now) - day(when)) / DAY_MS)
   if (ago === 0) return 'Today'
   if (ago === 1) return 'Yesterday'
-  return when.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...(when.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
+  return when.toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(when.getFullYear() !== now.getFullYear() && { year: 'numeric' }),
+  })
 }
 
-export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+export const timeOf = (iso: string) =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
 /** Further away than this, "on Friday" would be another Friday. */
 const THIS_WEEK = 6
 /** "17:30" today, "9:00 tomorrow", "9:00 on Friday", or "27 January". */
 export function whenAgain(iso: string, now = new Date()) {
-  const when = new Date(iso), days = Math.round((day(when) - day(now)) / DAY_MS)
+  const when = new Date(iso),
+    days = Math.round((day(when) - day(now)) / DAY_MS)
   if (days <= 0) return timeOf(iso)
   if (days > THIS_WEEK) return when.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
-  return days === 1 ? `${timeOf(iso)} tomorrow` : `${timeOf(iso)} on ${when.toLocaleDateString(undefined, { weekday: 'long' })}`
+  return days === 1
+    ? `${timeOf(iso)} tomorrow`
+    : `${timeOf(iso)} on ${when.toLocaleDateString(undefined, { weekday: 'long' })}`
 }
 
 /** "today at 17:30", "tomorrow at 9:00", or "on Friday 3 January at 9:00": for something still to come. */
 export function comesOn(iso: string, now = new Date()) {
-  const when = new Date(iso), days = Math.round((day(when) - day(now)) / DAY_MS)
+  const when = new Date(iso),
+    days = Math.round((day(when) - day(now)) / DAY_MS)
   return `${days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${dayOf(iso, now)}`} at ${timeOf(iso)}`
 }
 
-const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS
+const MINUTE_MS = 60_000,
+  HOUR_MS = 60 * MINUTE_MS
 export function agoOf(iso: string, now = Date.now()) {
   const ago = now - new Date(iso).getTime()
   if (ago < MINUTE_MS) return 'Now'

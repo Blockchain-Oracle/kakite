@@ -46,12 +46,28 @@ const file = () => join(app.getPath('userData'), 'this-mac.json')
 let now: Kept | undefined
 
 function saved(): Kept {
-  const usual: Kept = { key: FIRST_KEY, types: false, aside: 0, sees: USUAL_SEES, calls: { away: [] }, plays: { away: [] } }
-  try { return { ...usual, ...JSON.parse(readFileSync(file(), 'utf8')) } } catch { return usual }
+  const usual: Kept = {
+    key: FIRST_KEY,
+    types: false,
+    aside: 0,
+    sees: USUAL_SEES,
+    calls: { away: [] },
+    plays: { away: [] },
+  }
+  try {
+    return { ...usual, ...JSON.parse(readFileSync(file(), 'utf8')) }
+  } catch {
+    return usual
+  }
 }
 export const kept = () => (now ??= saved())
 export function keep(change: Partial<Kept>) {
   now = { ...kept(), ...change }
   // Beside it first, so losing power halfway never leaves half a file. With a full disk it holds until Kakite is closed, and Kakite still starts.
-  try { writeFileSync(`${file()}.new`, JSON.stringify(now)); renameSync(`${file()}.new`, file()) } catch (error) { console.error('couldn’t keep it:', error) }
+  try {
+    writeFileSync(`${file()}.new`, JSON.stringify(now))
+    renameSync(`${file()}.new`, file())
+  } catch (error) {
+    console.error('couldn’t keep it:', error)
+  }
 }

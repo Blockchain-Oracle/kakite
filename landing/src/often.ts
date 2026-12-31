@@ -2,9 +2,13 @@
 export class Often {
   readonly #most: number
   readonly #seen = new Map<string, number>()
-  constructor(most: number) { this.#most = most }
+  constructor(most: number) {
+    this.#most = most
+  }
 
-  isOver(who: string) { return (this.#seen.get(who) ?? 0) >= this.#most }
+  isOver(who: string) {
+    return (this.#seen.get(who) ?? 0) >= this.#most
+  }
 
   may(who: string) {
     if (this.isOver(who)) return false

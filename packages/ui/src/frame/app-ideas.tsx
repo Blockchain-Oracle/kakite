@@ -16,18 +16,20 @@ export function AppIdeas({ paused, children }: { paused: boolean; children: (ide
   const { apps: defaults, remembers } = useWays()
   const used = useMemo(() => {
     const times = new Map<string, number>()
-    if (remembers) for (const one of remembered) {
-      if (one.stuck || one.waiting || !isPerson(one) || one.body.quiet) continue
-      for (const { key, times: n } of one.body.at ?? []) if (key && n > 0) times.set(key, n + (times.get(key) ?? 0))
-    }
+    if (remembers)
+      for (const one of remembered) {
+        if (one.stuck || one.waiting || !isPerson(one) || one.body.quiet) continue
+        for (const { key, times: n } of one.body.at ?? []) if (key && n > 0) times.set(key, n + (times.get(key) ?? 0))
+      }
     return times
   }, [remembered, remembers])
   const available = cameraHints(stale || fault ? [] : apps, defaults)
   const order = [...available.keys()].toSorted((a, b) => (used.get(b) ?? 0) - (used.get(a) ?? 0))
   const [index, move] = useState(0)
   const at = order.findIndex((key, i) => i >= index && available.has(key))
-  const key = order[at], idea = key && available.get(key)
-  const more = at >= 0 && order.slice(at + 1).some(next => available.has(next))
+  const key = order[at],
+    idea = key && available.get(key)
+  const more = at >= 0 && order.slice(at + 1).some((next) => available.has(next))
   const [systemStill, reduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const still = useLook().still || systemStill
   useEffect(() => {
@@ -45,8 +47,15 @@ export function AppIdeas({ paused, children }: { paused: boolean; children: (ide
     }
     wait()
     document.addEventListener('visibilitychange', wait)
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wait) }
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', wait)
+    }
   }, [at, more, paused, still, suggestions])
   if (!idea || !suggestions) return children()
-  return children(<span key={key} className="app-idea" aria-live="off"><AppSentence parts={idea} /></span>)
+  return children(
+    <span key={key} className="app-idea" aria-live="off">
+      <AppSentence parts={idea} />
+    </span>,
+  )
 }

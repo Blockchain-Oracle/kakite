@@ -10,13 +10,25 @@ import { Button } from '../parts/button.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
 
 /** Several at once are fine: "Siobhán, Kemi, Riverside". */
-const apart = (typed: string) => typed.split(/[,;\n]/).map((one) => one.trim().replace(/[.!?]+$/, '').slice(0, MOST_NAME)).filter(Boolean)
+const apart = (typed: string) =>
+  typed
+    .split(/[,;\n]/)
+    .map((one) =>
+      one
+        .trim()
+        .replace(/[.!?]+$/, '')
+        .slice(0, MOST_NAME),
+    )
+    .filter(Boolean)
 
-const isNew = (one: string, others: string[]) => !others.some((other) => other.toLocaleLowerCase() === one.toLocaleLowerCase())
+const isNew = (one: string, others: string[]) =>
+  !others.some((other) => other.toLocaleLowerCase() === one.toLocaleLowerCase())
 
 export function Names() {
   const { things, loading, fault } = useKind('word')
-  const save = useSave(), note = useNote(), { sign } = useShape()
+  const save = useSave(),
+    note = useNote(),
+    { sign } = useShape()
   const [typed, setTyped] = useState('')
   const keep = (change: Change) => save(change).catch((error) => note(notYet(error)))
   const add = (from: string) => {
@@ -34,18 +46,52 @@ export function Names() {
   if (loading) return <Loading />
   return (
     <>
-      <form className="add" onSubmit={(sent) => { sent.preventDefault(); add(typed) }}>
-        <label className="field"><span className="sr">A name or a word</span><input value={typed} placeholder="A name or a word" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" onChange={(now) => setTyped(now.target.value)} /></label>
-        {typed.trim() ? <Button type="submit">Add</Button> : <Button look="plain" onClick={() => sign({ says: 'Spell it with your hand', got: add })}>Spell it</Button>}
+      <form
+        className="add"
+        onSubmit={(sent) => {
+          sent.preventDefault()
+          add(typed)
+        }}
+      >
+        <label className="field">
+          <span className="sr">A name or a word</span>
+          <input
+            value={typed}
+            placeholder="A name or a word"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            onChange={(now) => setTyped(now.target.value)}
+          />
+        </label>
+        {typed.trim() ? (
+          <Button type="submit">Add</Button>
+        ) : (
+          <Button look="plain" onClick={() => sign({ says: 'Spell it with your hand', got: add })}>
+            Spell it
+          </Button>
+        )}
       </form>
-      {!things.length && <Empty title={fault ? <Own>{fault.says}</Own> : 'Which names should I get right?'}>{!fault && 'People, places, where you work. When you fix one in your words, I learn it too.'}</Empty>}
+      {!things.length && (
+        <Empty title={fault ? <Own>{fault.says}</Own> : 'Which names should I get right?'}>
+          {!fault && 'People, places, where you work. When you fix one in your words, I learn it too.'}
+        </Empty>
+      )}
       <ul className="list">
-        {things.toSorted((a, b) => a.words.localeCompare(b.words)).map((one) => (
-          <li className="item bare" key={one.id}>
-            <span><b>{one.words}</b>{one.body.read && <small>I used to read {one.body.read.map((read) => `“${read}”`).join(', ')}</small>}</span>
-            <button type="button" className="away" aria-label={`Forget ${one.words}`} onClick={() => remove(one)}><Trash2 size={20} aria-hidden /></button>
-          </li>
-        ))}
+        {things
+          .toSorted((a, b) => a.words.localeCompare(b.words))
+          .map((one) => (
+            <li className="item bare" key={one.id}>
+              <span>
+                <b>{one.words}</b>
+                {one.body.read && <small>I used to read {one.body.read.map((read) => `“${read}”`).join(', ')}</small>}
+              </span>
+              <button type="button" className="away" aria-label={`Forget ${one.words}`} onClick={() => remove(one)}>
+                <Trash2 size={20} aria-hidden />
+              </button>
+            </li>
+          ))}
       </ul>
     </>
   )

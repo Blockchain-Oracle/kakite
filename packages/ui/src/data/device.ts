@@ -9,13 +9,22 @@ const memory = new Map<string, unknown>()
 
 export async function read<T>(name: string): Promise<T | undefined> {
   if (memory.has(name)) return memory.get(name) as T | undefined
-  try { return await idb.get<T>(name) } catch { return undefined }
+  try {
+    return await idb.get<T>(name)
+  } catch {
+    return undefined
+  }
 }
 
 /** Reads and writes in one go, so two open tabs can't undo each other. Says whether the device really kept it. */
 export async function change<T>(name: string, to: (now: T | undefined) => T) {
   if (!memory.has(name)) {
-    try { await idb.update<T>(name, to); return true } catch { /* no room, or a private window that doesn't allow it */ }
+    try {
+      await idb.update<T>(name, to)
+      return true
+    } catch {
+      /* no room, or a private window that doesn't allow it */
+    }
   }
   memory.set(name, to(await read<T>(name)))
   return false
@@ -23,7 +32,11 @@ export async function change<T>(name: string, to: (now: T | undefined) => T) {
 
 export async function forget(name: string) {
   memory.delete(name)
-  try { await idb.del(name) } catch { /* it was only in memory */ }
+  try {
+    await idb.del(name)
+  } catch {
+    /* it was only in memory */
+  }
 }
 
 const CHANNEL = 'kakite'

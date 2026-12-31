@@ -12,8 +12,14 @@ const NAME = 'kakite-talk-drafts'
 export const drafts = {
   all: async () => (await read<Drafts>(NAME)) ?? {},
   owners: async () => Object.values(await drafts.all()).map(({ owner }) => owner),
-  put: (draft: Draft) => change<Drafts>(NAME, (all = {}) => ({ ...all, [draft.thing.id]: { ...draft, owner: whoNow(draft.owner) } })),
-  passOn: (from: string, to: string) => change<Drafts>(NAME, (all = {}) => Object.fromEntries(givenOn(Object.values(all), from, to).map((one) => [one.thing.id, one]))),
-  forget: (whose: (one: Owned) => boolean) => change<Drafts>(NAME, (all = {}) => Object.fromEntries(Object.entries(all).filter(([, one]) => !whose(one)))),
-  drop: (...ids: string[]) => change<Drafts>(NAME, (all = {}) => Object.fromEntries(Object.entries(all).filter(([id]) => !ids.includes(id)))),
+  put: (draft: Draft) =>
+    change<Drafts>(NAME, (all = {}) => ({ ...all, [draft.thing.id]: { ...draft, owner: whoNow(draft.owner) } })),
+  passOn: (from: string, to: string) =>
+    change<Drafts>(NAME, (all = {}) =>
+      Object.fromEntries(givenOn(Object.values(all), from, to).map((one) => [one.thing.id, one])),
+    ),
+  forget: (whose: (one: Owned) => boolean) =>
+    change<Drafts>(NAME, (all = {}) => Object.fromEntries(Object.entries(all).filter(([, one]) => !whose(one)))),
+  drop: (...ids: string[]) =>
+    change<Drafts>(NAME, (all = {}) => Object.fromEntries(Object.entries(all).filter(([id]) => !ids.includes(id)))),
 }

@@ -7,7 +7,9 @@ let current = alone
 const listeners = new Set<() => void>()
 export const whenAudienceChanges = (changed: () => void) => {
   listeners.add(changed)
-  return () => { listeners.delete(changed) }
+  return () => {
+    listeners.delete(changed)
+  }
 }
 export const audienceNow = () => current
 export const useAudience = () => useSyncExternalStore(whenAudienceChanges, audienceNow, () => alone)
@@ -16,5 +18,5 @@ export function setAudience(next: typeof alone) {
   document.documentElement.toggleAttribute('data-sharing', next.sharing)
   if (current.sharing === next.sharing && current.quiet === next.quiet) return
   current = next
-  listeners.forEach(changed => changed())
+  listeners.forEach((changed) => changed())
 }

@@ -2,20 +2,54 @@
 import { lessonChannel } from '@kakite/core/first-lesson'
 import { useAudience } from '@kakite/ui/audience'
 import { cameraNow } from '@kakite/ui/signing'
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 
 /** Without a housing it comes from nowhere, and this much stays free at the top. */
-const pointDelayMs = 90, pinnedMessageMs = 3000
+const pointDelayMs = 90,
+  pinnedMessageMs = 3000
 const FREE = 12
-const NARROWEST = 196, BASE_HEIGHT = 34, LOOK_MS = 250, LEAVE_MS = 400, DRAG_PX = 5
+const NARROWEST = 196,
+  BASE_HEIGHT = 34,
+  LOOK_MS = 250,
+  LEAVE_MS = 400,
+  DRAG_PX = 5
 
-export function Lid({ top, setTop, isAway, camera, stay, close, children }: { stay: () => void; camera: { peek: boolean } | undefined; close: () => void; top: Top; setTop: (top: Top) => void; isAway: boolean; children: ReactNode }) {
-  const inside = useRef<HTMLDivElement>(null), [size, setSize] = useState({ width: 0, height: 0 })
+export function Lid({
+  top,
+  setTop,
+  isAway,
+  camera,
+  stay,
+  close,
+  children,
+}: {
+  stay: () => void
+  camera: { peek: boolean } | undefined
+  close: () => void
+  top: Top
+  setTop: (top: Top) => void
+  isAway: boolean
+  children: ReactNode
+}) {
+  const inside = useRef<HTMLDivElement>(null),
+    [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
     if (!inside.current) return
-    const look = new ResizeObserver(([seen]) => { const box = seen?.borderBoxSize[0]; if (box) setSize({ width: box.inlineSize, height: box.blockSize }) })
+    const look = new ResizeObserver(([seen]) => {
+      const box = seen?.borderBoxSize[0]
+      if (box) setSize({ width: box.inlineSize, height: box.blockSize })
+    })
     look.observe(inside.current)
     return () => look.disconnect()
   }, [])
@@ -25,12 +59,15 @@ export function Lid({ top, setTop, isAway, camera, stay, close, children }: { st
   const [lesson, teach] = useState<'point' | 'pinned'>()
   const channel = useRef<ReturnType<typeof lessonChannel> | undefined>(undefined)
   useEffect(() => {
-    const bus = lessonChannel(signal => {
+    const bus = lessonChannel((signal) => {
       if (signal === 'show') teach('point')
-      if (signal === 'hide') teach(at => at === 'pinned' ? at : undefined)
+      if (signal === 'hide') teach((at) => (at === 'pinned' ? at : undefined))
     })
     channel.current = bus
-    return () => { bus.close(); channel.current = undefined }
+    return () => {
+      bus.close()
+      channel.current = undefined
+    }
   }, [])
   useEffect(() => {
     if (lesson !== 'pinned') return
@@ -42,33 +79,82 @@ export function Lid({ top, setTop, isAway, camera, stay, close, children }: { st
     teach('pinned')
     channel.current?.signal('pinned')
   }
-  const tip = !lesson || quiet ? '' : lesson === 'pinned' && camera ? 'I stay, in every app.' : camera?.peek ? 'Click, and I stay open.' : isAway && lesson === 'point' ? 'Point here' : ''
+  const tip =
+    !lesson || quiet
+      ? ''
+      : lesson === 'pinned' && camera
+        ? 'I stay, in every app.'
+        : camera?.peek
+          ? 'Click, and I stay open.'
+          : isAway && lesson === 'point'
+            ? 'Point here'
+            : ''
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const cancel = () => clearTimeout(timer.current)
-  const finish = useEffectEvent(() => { if (camera?.peek) close() })
-  const leave = () => { cancel(); if (camera?.peek) timer.current = setTimeout(() => finish(), LEAVE_MS) }
+  const finish = useEffectEvent(() => {
+    if (camera?.peek) close()
+  })
+  const leave = () => {
+    cancel()
+    if (camera?.peek) timer.current = setTimeout(() => finish(), LEAVE_MS)
+  }
   useLayoutEffect(() => {
     if (!isAway && camera?.peek && !lid.current?.matches(':hover')) timer.current = setTimeout(() => finish(), LEAVE_MS)
     return () => clearTimeout(timer.current)
   }, [camera, isAway])
   const enter = () => {
     cancel()
-    if (isAway && cameraNow().yes) timer.current = setTimeout(() => void mac.ask('fromLine', true), lesson === 'point' ? pointDelayMs : LOOK_MS)
+    if (isAway && cameraNow().yes)
+      timer.current = setTimeout(() => void mac.ask('fromLine', true), lesson === 'point' ? pointDelayMs : LOOK_MS)
   }
   // For what goes on beside it, too.
   useLayoutEffect(() => document.documentElement.style.setProperty('--aside', `${top.aside ?? 0}px`), [top.aside])
   const rest = top.width || NARROWEST
   return (
-    <aside ref={lid} className="lid" aria-label="Kakite" onPointerEnter={enter} onPointerLeave={leave}
-      onClickCapture={event => {
+    <aside
+      ref={lid}
+      className="lid"
+      aria-label="Kakite"
+      onPointerEnter={enter}
+      onPointerLeave={leave}
+      onClickCapture={(event) => {
         if (!camera?.peek) return
         pin()
         stay()
         if ((event.target as Element).closest('.fold-camera')) event.stopPropagation()
-      }} data-away={isAway ? '' : undefined} onPointerDown={(down) => push(down, setTop)} style={{ '--top': `${Math.max(top.height, FREE)}px`, '--housing': `${top.width}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? Math.max(top.height, BASE_HEIGHT) : size.height } as CSSProperties}>
-      {isAway && <button type="button" className="resting-line" aria-label="Open camera" onClick={() => { cancel(); void mac.ask('fromLine', false) }} />}
-      {tip && <span role="status" className="lesson-tip">{tip}</span>}
-      <div className="lid-clip"><div className="lid-in" ref={inside}>{children}</div></div>
+      }}
+      data-away={isAway ? '' : undefined}
+      onPointerDown={(down) => push(down, setTop)}
+      style={
+        {
+          '--top': `${Math.max(top.height, FREE)}px`,
+          '--housing': `${top.width}px`,
+          width: isAway ? rest : Math.max(size.width, rest),
+          height: isAway ? Math.max(top.height, BASE_HEIGHT) : size.height,
+        } as CSSProperties
+      }
+    >
+      {isAway && (
+        <button
+          type="button"
+          className="resting-line"
+          aria-label="Open camera"
+          onClick={() => {
+            cancel()
+            void mac.ask('fromLine', false)
+          }}
+        />
+      )}
+      {tip && (
+        <span role="status" className="lesson-tip">
+          {tip}
+        </span>
+      )}
+      <div className="lid-clip">
+        <div className="lid-in" ref={inside}>
+          {children}
+        </div>
+      </div>
     </aside>
   )
 }
@@ -76,13 +162,20 @@ export function Lid({ top, setTop, isAway, camera, stay, close, children }: { st
 const prevent = (event: MouseEvent) => event.stopPropagation()
 
 /** Taken anywhere that isn't a button, it goes along the edge with the mouse. */
-function push({ target, currentTarget: lid, pointerId, screenX: from, button }: PointerEvent<HTMLElement>, setTop: (top: Top) => void) {
+function push(
+  { target, currentTarget: lid, pointerId, screenX: from, button }: PointerEvent<HTMLElement>,
+  setTop: (top: Top) => void,
+) {
   if (button || (target as Element).closest('button:not(.fold-camera,.resting-line), input, textarea, a')) return
   const handle = target as Element
   handle.setPointerCapture(pointerId)
   let by = 0
   const go = async (letGo: boolean) => setTop(await mac.ask('aside', by, letGo))
-  const moved = ({ screenX }: globalThis.PointerEvent) => { if (screenX - from === by || (!by && Math.abs(screenX - from) < DRAG_PX)) return; by = screenX - from; void go(false) }
+  const moved = ({ screenX }: globalThis.PointerEvent) => {
+    if (screenX - from === by || (!by && Math.abs(screenX - from) < DRAG_PX)) return
+    by = screenX - from
+    void go(false)
+  }
   const over = () => {
     lid.removeEventListener('pointermove', moved)
     if (!by) return
@@ -97,17 +190,31 @@ function push({ target, currentTarget: lid, pointerId, screenX: from, button }: 
 /** Our window is much bigger than the shape. Beside the shape, the mouse belongs to the app underneath. */
 function useTouch() {
   useEffect(() => {
-    let on = false, at: [number, number] = [-1, -1]
+    let on = false,
+      at: [number, number] = [-1, -1]
     const look = () => {
       const now = Boolean(document.elementFromPoint(...at)?.closest('.lid, .beside, .rings, .signer'))
-      if (now !== on) { on = now; void mac.ask('touch', now) }
+      if (now !== on) {
+        on = now
+        void mac.ask('touch', now)
+      }
     }
-    const moved = ({ clientX, clientY }: MouseEvent) => { at = [clientX, clientY]; look() }
-    const left = () => { at = [-1, -1]; look() }
+    const moved = ({ clientX, clientY }: MouseEvent) => {
+      at = [clientX, clientY]
+      look()
+    }
+    const left = () => {
+      at = [-1, -1]
+      look()
+    }
     document.addEventListener('mousemove', moved)
     document.documentElement.addEventListener('mouseleave', left)
     // It can shrink away from under a mouse that isn't moving.
     document.addEventListener('transitionend', look)
-    return () => { document.removeEventListener('mousemove', moved); document.documentElement.removeEventListener('mouseleave', left); document.removeEventListener('transitionend', look) }
+    return () => {
+      document.removeEventListener('mousemove', moved)
+      document.documentElement.removeEventListener('mouseleave', left)
+      document.removeEventListener('transitionend', look)
+    }
   }, [])
 }

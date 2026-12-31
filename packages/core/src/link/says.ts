@@ -4,7 +4,8 @@ import { IceServers } from '../signing/contract.ts'
 import { Language } from '../languages.ts'
 import { ROOM } from './numbers.ts'
 
-export const TALK_AT = '/t', TALK_PATH = '/talk'
+export const TALK_AT = '/t',
+  TALK_PATH = '/talk'
 /** Behind the address in the square, so Kakite knows who's in the same room. The link that's sent hasn't got it. */
 export const HERE_MARK = '#here'
 /** The longest thing that's ever said at once, in letters. */
@@ -13,15 +14,27 @@ export const LONGEST_SAID = 40_000
 export const HUNG_UP = { noPass: 4401, anotherCame: 4409, over: 4410, full: 4429 } as const
 
 /** Three words, so it can be read out. */
-export const TalkCode = z.string().max(40).regex(/^[a-z]+-[a-z]+-[a-z]+$/)
+export const TalkCode = z
+  .string()
+  .max(40)
+  .regex(/^[a-z]+-[a-z]+-[a-z]+$/)
 export const isTalkCode = (code: string) => TalkCode.safeParse(code).success
 /** One link of theirs. */
 export type TalkLink = { code: string; address: string; madeAt: string }
 
 export const MOST_NAME = 60
 /** The way they typed it, without what can't be seen. */
-export const cleanName = (name: string) => name.normalize('NFC').replaceAll(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replaceAll(/\s+/g, ' ').trim().slice(0, MOST_NAME)
-const Name = z.string().max(MOST_NAME).refine((name) => name !== '' && cleanName(name) === name)
+export const cleanName = (name: string) =>
+  name
+    .normalize('NFC')
+    .replaceAll(/[\p{C}\p{Zl}\p{Zp}]/gu, '')
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+    .slice(0, MOST_NAME)
+const Name = z
+  .string()
+  .max(MOST_NAME)
+  .refine((name) => name !== '' && cleanName(name) === name)
 /** Who somebody is in here. The live line makes it from a secret only they have, so nobody can say they're somebody else. */
 const Id = z.string().regex(/^[\w-]{22}$/)
 /** The page they're on right now. A new one after every load, so the other side knows that the old way to them is gone. */
@@ -29,19 +42,48 @@ const Visit = z.uuid()
 
 export const ComesIn = z.discriminatedUnion('as', [
   /** `has`: everybody they've let in already, for a line that was started again and knows nobody. The yes was for that name. */
-  z.strictObject({ as: z.literal('host'), code: TalkCode, pass: z.string().max(300), visit: Visit, has: z.array(z.strictObject({ id: Id, name: Name })).max(ROOM.knows) }),
-  z.strictObject({ as: z.literal('guest'), code: TalkCode, secret: z.uuid(), visit: Visit, name: Name, /** In the same room as whoever signs. */ isHere: z.boolean() }),
+  z.strictObject({
+    as: z.literal('host'),
+    code: TalkCode,
+    pass: z.string().max(300),
+    visit: Visit,
+    has: z.array(z.strictObject({ id: Id, name: Name })).max(ROOM.knows),
+  }),
+  z.strictObject({
+    as: z.literal('guest'),
+    code: TalkCode,
+    secret: z.uuid(),
+    visit: Visit,
+    name: Name,
+    /** In the same room as whoever signs. */ isHere: z.boolean(),
+  }),
 ])
 export type ComesIn = z.infer<typeof ComesIn>
 
 const Stands = z.enum(['door', 'in', 'no'])
 export type Stands = z.infer<typeof Stands>
-export const Guest = z.object({ id: Id, name: Name, isHere: z.boolean(), stands: Stands, /** Their page is open, and its line isn't broken. */ isThere: z.boolean(), visit: Visit })
+export const Guest = z.object({
+  id: Id,
+  name: Name,
+  isHere: z.boolean(),
+  stands: Stands,
+  /** Their page is open, and its line isn't broken. */ isThere: z.boolean(),
+  visit: Visit,
+})
 export type Guest = z.infer<typeof Guest>
 
 /* ---------- what the live line says itself ---------- */
 
-export const You = z.object({ id: Id, stands: Stands, /** At the same table. Whoever signs can say so too. */ isHere: z.boolean(), /** The page of whoever signs, while it's there. Another one knows nothing of what was said before. */ host: Visit.nullable(), /** Some page of theirs was told that somebody is at the door. */ isTold: z.boolean(), /** Whoever signs knows that their words aren't kept, or are again. */ forget: z.boolean().optional(), mayAskAgain: z.boolean(), /** Everybody else, once they're in. */ others: z.array(Guest) })
+export const You = z.object({
+  id: Id,
+  stands: Stands,
+  /** At the same table. Whoever signs can say so too. */ isHere: z.boolean(),
+  /** The page of whoever signs, while it's there. Another one knows nothing of what was said before. */ host: Visit.nullable(),
+  /** Some page of theirs was told that somebody is at the door. */ isTold: z.boolean(),
+  /** Whoever signs knows that their words aren't kept, or are again. */ forget: z.boolean().optional(),
+  mayAskAgain: z.boolean(),
+  /** Everybody else, once they're in. */ others: z.array(Guest),
+})
 export type You = z.infer<typeof You>
 export const RoomSays = z.union([
   z.object({ you: You }),
@@ -52,7 +94,9 @@ export const RoomSays = z.union([
 ])
 export type RoomSays = z.infer<typeof RoomSays>
 /** To every other page of Kakite they have open: who's at the door of their link, while its talk is open nowhere. */
-export const AtDoor = z.object({ door: z.object({ code: TalkCode, guests: z.array(z.object({ id: Id, name: Name })) }) })
+export const AtDoor = z.object({
+  door: z.object({ code: TalkCode, guests: z.array(z.object({ id: Id, name: Name })) }),
+})
 export type AtDoor = z.infer<typeof AtDoor>
 /** What's asked of the live line itself. */
 export const ToRoom = z.union([
@@ -75,15 +119,36 @@ export type From = 'host' | (string & {})
 
 /* ---------- from one to the other ---------- */
 
-const Address = z.object({ candidate: z.string().max(1_000), sdpMid: z.string().max(20).nullish(), sdpMLineIndex: z.number().int().nullish(), usernameFragment: z.string().max(300).nullish() })
+const Address = z.object({
+  candidate: z.string().max(1_000),
+  sdpMid: z.string().max(20).nullish(),
+  sdpMLineIndex: z.number().int().nullish(),
+  usernameFragment: z.string().max(300).nullish(),
+})
 const Description = z.string().max(LONGEST_SAID)
 /** For the pictures and the sound, straight from one to the other. Every try has its own name, so what comes late is never taken for a newer one. */
-export const Joining = z.union([z.strictObject({ id: z.uuid(), offer: Description }), z.strictObject({ id: z.uuid(), answer: Description }), z.strictObject({ id: z.uuid(), found: Address }), /** Whoever offers: do it again. */ z.strictObject({ again: z.literal(true) })])
+export const Joining = z.union([
+  z.strictObject({ id: z.uuid(), offer: Description }),
+  z.strictObject({ id: z.uuid(), answer: Description }),
+  z.strictObject({ id: z.uuid(), found: Address }),
+  /** Whoever offers: do it again. */ z.strictObject({ again: z.literal(true) }),
+])
 export type Joining = z.infer<typeof Joining>
 
-const Words = z.string().max(4_000), Said = z.string().max(80)
+const Words = z.string().max(4_000),
+  Said = z.string().max(80)
 /** A sentence of theirs, the way a browser hears it. */
-export const Hearing = z.strictObject({ id: Said, words: Words, isFinal: z.boolean(), unsure: z.array(z.strictObject({ word: Words, or: Words.optional() })).max(40).optional(), isUnclear: z.boolean().optional(), /** From 0 to 1, over all of it: whose phone was nearer. */ loud: z.number().optional() })
+export const Hearing = z.strictObject({
+  id: Said,
+  words: Words,
+  isFinal: z.boolean(),
+  unsure: z
+    .array(z.strictObject({ word: Words, or: Words.optional() }))
+    .max(40)
+    .optional(),
+  isUnclear: z.boolean().optional(),
+  /** From 0 to 1, over all of it: whose phone was nearer. */ loud: z.number().optional(),
+})
 export type FarHearing = z.infer<typeof Hearing>
 
 /** What their device can do, and what they want. */
@@ -102,7 +167,11 @@ export const Is = z.strictObject({
 export type Is = z.infer<typeof Is>
 
 /** What a voice does on their device. `isLast`: it's over, one way or another. */
-export const VoiceNews = z.strictObject({ id: z.uuid(), is: z.enum(['begins', 'goes on', 'said', 'cannot', /** Their browser wants a press first. */ 'press', 'stopped']), upTo: z.number().int().optional() })
+export const VoiceNews = z.strictObject({
+  id: z.uuid(),
+  is: z.enum(['begins', 'goes on', 'said', 'cannot', /** Their browser wants a press first. */ 'press', 'stopped']),
+  upTo: z.number().int().optional(),
+})
 export type VoiceNews = z.infer<typeof VoiceNews>
 
 const Loud = z.number().min(0).max(1)
@@ -122,7 +191,16 @@ export const FromGuest = z.union([
 export type FromGuest = z.infer<typeof FromGuest>
 
 /** One line of the talk, the way everybody sees it. `by`: whoever signs, or somebody's name in here. */
-export const Shown = z.strictObject({ id: z.string().max(120), by: z.union([z.literal('host'), Id]), name: z.string().max(MOST_NAME).optional(), words: Words, /** In their language, when it's another one. */ theirs: Words.optional(), isDraft: z.boolean(), /** Not said yet. */ waits: z.boolean().optional(), /** This may be missing in what they read, so they see both. */ lost: z.enum(['not', 'number']).optional() })
+export const Shown = z.strictObject({
+  id: z.string().max(120),
+  by: z.union([z.literal('host'), Id]),
+  name: z.string().max(MOST_NAME).optional(),
+  words: Words,
+  /** In their language, when it's another one. */ theirs: Words.optional(),
+  isDraft: z.boolean(),
+  /** Not said yet. */ waits: z.boolean().optional(),
+  /** This may be missing in what they read, so they see both. */ lost: z.enum(['not', 'number']).optional(),
+})
 export type Shown = z.infer<typeof Shown>
 export const TURNS = ['listening', 'talking', 'signing', 'you', 'reading', 'saying'] as const
 
@@ -131,13 +209,42 @@ export const FromHost = z.union([
   z.strictObject({ hello: z.literal(true) }),
   /** All of these have come. */
   z.strictObject({ got: z.array(n).max(200) }),
-  z.strictObject({ /** Another one after whoever signs has loaded their page again. */ talk: z.uuid(), lines: z.array(Shown).max(200), gone: z.array(z.string().max(120)).max(200), /** What they had before doesn't count. */ isAll: z.boolean() }),
-  z.strictObject({ turn: z.enum(TURNS), /** They're on another page of Kakite. */ isAway: z.boolean(), /** Their camera is on, and shown. */ camera: z.boolean(), /** They sign with their left hand, so their picture was turned round for whoever reads it. */ isTurned: z.boolean() }),
-  z.strictObject({ say: z.strictObject({ id: z.uuid(), words: Words, language: Language, loud: z.number().int(), /** How many pieces of the chosen voice come after this. None: their own device says it. */ pieces: z.number().int().max(200) }) }),
-  z.strictObject({ piece: z.strictObject({ id: z.uuid(), at: z.number().int(), sound: z.string().max(LONGEST_SAID) }) }),
+  z.strictObject({
+    /** Another one after whoever signs has loaded their page again. */ talk: z.uuid(),
+    lines: z.array(Shown).max(200),
+    gone: z.array(z.string().max(120)).max(200),
+    /** What they had before doesn't count. */ isAll: z.boolean(),
+  }),
+  z.strictObject({
+    turn: z.enum(TURNS),
+    /** They're on another page of Kakite. */ isAway: z.boolean(),
+    /** Their camera is on, and shown. */ camera: z.boolean(),
+    /** They sign with their left hand, so their picture was turned round for whoever reads it. */ isTurned:
+      z.boolean(),
+  }),
+  z.strictObject({
+    say: z.strictObject({
+      id: z.uuid(),
+      words: Words,
+      language: Language,
+      loud: z.number().int(),
+      /** How many pieces of the chosen voice come after this. None: their own device says it. */ pieces: z
+        .number()
+        .int()
+        .max(200),
+    }),
+  }),
+  z.strictObject({
+    piece: z.strictObject({ id: z.uuid(), at: z.number().int(), sound: z.string().max(LONGEST_SAID) }),
+  }),
   z.strictObject({ hush: z.literal(true) }),
   /** Who writes down what this one says: their own browser, the one of whoever signs, or nobody. Then who needs their sound: the others, or whoever signs. */
-  z.strictObject({ ear: z.enum(['own', 'sent', 'none']), sends: z.boolean(), toHost: z.boolean(), /** Somebody else is there who can't hear them, and only reads them. */ isUnheard: z.boolean().optional() }),
+  z.strictObject({
+    ear: z.enum(['own', 'sent', 'none']),
+    sends: z.boolean(),
+    toHost: z.boolean(),
+    /** Somebody else is there who can't hear them, and only reads them. */ isUnheard: z.boolean().optional(),
+  }),
   /** Whom they see and hear straight, without us. */
   z.strictObject({ meets: z.array(Id).max(ROOM.most), ways: IceServers }),
   /** Whoever signs knows it better than their browser does. */

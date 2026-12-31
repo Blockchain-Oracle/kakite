@@ -6,7 +6,10 @@ import { PLAYS } from '../src/hearing/numbers.ts'
 import { newSieve } from '../src/hearing/plays.ts'
 
 const said = (id: string, words: string, isFinal = true): Hearing => ({ id, words, isFinal })
-const make = () => { const came: string[] = []; return { came, sieve: newSieve({ hears: ({ words }) => came.push(words) }) } }
+const make = () => {
+  const came: string[] = []
+  return { came, sieve: newSieve({ hears: ({ words }) => came.push(words) }) }
+}
 
 test('the first words wait until it’s sure that somebody talks, and then they come too', () => {
   const { came, sieve } = make()

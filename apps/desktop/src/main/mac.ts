@@ -10,10 +10,21 @@ import { app, type BrowserWindow } from 'electron'
 import type { Asked, Cursor, Goes, Insert, Landed, Selected } from '../contract.ts'
 
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
-type News = { foreground?: object; key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object
-  sounds?: { apps: SoundApp[] }; plays?: { app: string; sound: string }
+type News = {
+  foreground?: object
+  key?: { name: string; isDown: boolean }
+  learned?: { key: Pressed }
+  also?: { app: string }
+  click?: object
+  scroll?: object
+  hands?: object
+  sounds?: { apps: SoundApp[] }
+  plays?: { app: string; sound: string }
   mirroring?: { on: boolean }
-  heard?: { ear: WhichEar; words: string; isFinal: boolean; pieces: Heard[]; others: string[] }; ear?: { ear: WhichEar; is: EarIs; part?: number }; loud?: { ear: WhichEar; decibels: number }; piece?: { ear: WhichEar; sound: string }
+  heard?: { ear: WhichEar; words: string; isFinal: boolean; pieces: Heard[]; others: string[] }
+  ear?: { ear: WhichEar; is: EarIs; part?: number }
+  loud?: { ear: WhichEar; decibels: number }
+  piece?: { ear: WhichEar; sound: string }
   voice?: { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 }
 /** What an app plays, or the microphone of one of our pages. */
@@ -23,28 +34,69 @@ export type SoundApp = OneDevice & { hears: boolean; plays: boolean; microphones
 
 let addon: Addon | undefined
 const load = () => (addon ??= createRequire(import.meta.url)(join(app.getAppPath(), 'native/out/mac.node')) as Addon)
-const call = async <T>(name: string, input: unknown = null) => JSON.parse(await load().call(name, JSON.stringify(input))) as T
+const call = async <T>(name: string, input: unknown = null) =>
+  JSON.parse(await load().call(name, JSON.stringify(input))) as T
 
 /** The Swift part takes one listener, once. */
 export const hearMac = (heard: (news: News) => void) => load().listen((news) => heard(JSON.parse(news) as News))
 export const watchFront = (apps: string[]) => call<boolean>('watchFront', apps)
-export const offerPlace = (rules: { never: Never; apps: Record<string, string>; sites: Record<string, string>; browsers: string[]; idle: number }) => call<{ app: string; pid: number } | null>('offerPlace', rules)
+export const offerPlace = (rules: {
+  never: Never
+  apps: Record<string, string>
+  sites: Record<string, string>
+  browsers: string[]
+  idle: number
+}) => call<{ app: string; pid: number } | null>('offerPlace', rules)
 export const watchMirroring = () => call<boolean>('watchMirroring')
 
-export type Never = { apps: string[]; sites: string[]; siteWords: string[]; windowWords: string[]; money: boolean; allowed: string[] }
+export type Never = {
+  apps: string[]
+  sites: string[]
+  siteWords: string[]
+  windowWords: string[]
+  money: boolean
+  allowed: string[]
+}
 /** Remembers it too: words only go back to where this was. `never` once they've let Kakite write for them, with the places it doesn't look at. */
-export const whereTheyAre = (never: Never | null, pin = false) => call<{ target?: string; app?: number; name?: string; cursor: Cursor; selected?: Selected }>(pin ? 'pin' : 'where', never)
+export const whereTheyAre = (never: Never | null, pin = false) =>
+  call<{ target?: string; app?: number; name?: string; cursor: Cursor; selected?: Selected }>(
+    pin ? 'pin' : 'where',
+    never,
+  )
 export const releaseTargets = () => call('releaseTargets')
-export const clickedBox = (never: Never | null) => call<{ cursor: Cursor; name?: string; target?: string }>('clicked', never)
+export const clickedBox = (never: Never | null) =>
+  call<{ cursor: Cursor; name?: string; target?: string }>('clicked', never)
 export const focusNow = (allowed: boolean) => call<{ app?: number; cursor: Cursor }>('focus', allowed)
 /** The words of the window they were in, with their places. `leftOut` when it's one of those, and then nothing was read. */
-export type Seen = { /** Which look it was. A piece's number only means something in its own list. */ list: number; leftOut?: { is: 'app' | 'site' | 'window'; id: string }; frame?: Box; title?: string; pieces: Piece[]; isCut: boolean; points?: { by: 'mouse' | 'pen'; pieces: number[] }; /** In a browser: where the page is from. */ site?: string }
-export const lookAt = (asked: { never: Never; mouse: [number, number] | null; ring: Box | null; /** With what's in the menu at the top. */ menus?: boolean }) => call<Seen>('look', asked)
+export type Seen = {
+  /** Which look it was. A piece's number only means something in its own list. */ list: number
+  leftOut?: { is: 'app' | 'site' | 'window'; id: string }
+  frame?: Box
+  title?: string
+  pieces: Piece[]
+  isCut: boolean
+  points?: { by: 'mouse' | 'pen'; pieces: number[] }
+  /** In a browser: where the page is from. */ site?: string
+}
+export const lookAt = (asked: {
+  never: Never
+  mouse: [number, number] | null
+  ring: Box | null
+  /** With what's in the menu at the top. */ menus?: boolean
+}) => call<Seen>('look', asked)
 /** Where these are now, on the screen. */
-export const placesOf = (spots: { piece: number; words?: string; /** Nothing when they've looked again since. */ list?: number }[]) => call<(Box | null)[]>('places', spots)
+export const placesOf = (
+  spots: { piece: number; words?: string; /** Nothing when they've looked again since. */ list?: number }[],
+) => call<(Box | null)[]>('places', spots)
 export const isDrawingRight = () => call<boolean>('isDrawingRight')
 /** Waits for them when they pick. */
-export const pictureOf = (asked: { picks: boolean; keeps: boolean; never: Never | null }) => call<{ picture?: { frame: Box; width: number; height: number; title?: string; picture: string }; why?: Unseen['unseen']; leftOut?: Seen['leftOut']; /** They chose it in the Mac's own list, so it may be another window than the one in front. */ isPicked: boolean }>('picture', asked)
+export const pictureOf = (asked: { picks: boolean; keeps: boolean; never: Never | null }) =>
+  call<{
+    picture?: { frame: Box; width: number; height: number; title?: string; picture: string }
+    why?: Unseen['unseen']
+    leftOut?: Seen['leftOut']
+    /** They chose it in the Mac's own list, so it may be another window than the one in front. */ isPicked: boolean
+  }>('picture', asked)
 export const hearScrolls = (on: boolean) => call('scrolls', on)
 /** What an app calls itself. */
 export const appAt = (path: string) => call<string>('appAt', path)
@@ -52,16 +104,34 @@ export const forgetSelected = () => call('forgetSelected')
 export const forgetAll = () => call('forgetAll')
 export const otherBox = (id: string, target: string, never: Never) => call<boolean>('otherBox', { id, target, never })
 export const checkInsertion = (id: string, never: Never) => call<ReturnType<Asked['receipt']>>('receipt', { id, never })
-export const reviseInsertion = (id: string, never: Never, nextId: string, replacement?: string) => call<ReturnType<Asked['reviseInsertion']>>('reviseInsertion', { id, never, nextId, replacement })
-export const putWords = (words: string, goes: Goes, old?: string, target?: string, insertion?: Insert & { never: Never }) => call<Landed>('put', { words, target, insertion, here: goes === 'here', ...(goes !== 'here' && goes !== 'there' && { over: goes, old }) })
+export const reviseInsertion = (id: string, never: Never, nextId: string, replacement?: string) =>
+  call<ReturnType<Asked['reviseInsertion']>>('reviseInsertion', { id, never, nextId, replacement })
+export const putWords = (
+  words: string,
+  goes: Goes,
+  old?: string,
+  target?: string,
+  insertion?: Insert & { never: Never },
+) =>
+  call<Landed>('put', {
+    words,
+    target,
+    insertion,
+    here: goes === 'here',
+    ...(goes !== 'here' && goes !== 'there' && { over: goes, old }),
+  })
 /** Where they were when they asked for this, for later. `now`: where the cursor is at this moment. */
 export const keepPlace = (job: string, now: boolean) => call('keepPlace', { job, now })
 /** A whole page, in every form an app may want. `isPlain`: it only took the words. */
-export const putPage = (page: PageForms & { job: string; here: boolean; /** This page, for taking it out again. */ which: string }) => call<{ landed: Landed; app?: string; isPlain: boolean; canTakeOut: boolean }>('page', page)
+export const putPage = (
+  page: PageForms & { job: string; here: boolean; /** This page, for taking it out again. */ which: string },
+) => call<{ landed: Landed; app?: string; isPlain: boolean; canTakeOut: boolean }>('page', page)
 export const copyPage = (page: PageForms) => call('copyPage', { ...page, job: '', here: true })
-export const takePageOut = (which?: string) => call<'out' | 'changed' | 'elsewhere' | 'partly' | 'another'>('takePageOut', { which })
+export const takePageOut = (which?: string) =>
+  call<'out' | 'changed' | 'elsewhere' | 'partly' | 'another'>('takePageOut', { which })
 /** The Mac's own window for it. False when it can't go on paper. */
-export const printThis = (path: string, name: string, on: BrowserWindow) => call<boolean>('print', { path, name, window: Number(on.getNativeWindowHandle().readBigUInt64LE()) })
+export const printThis = (path: string, name: string, on: BrowserWindow) =>
+  call<boolean>('print', { path, name, window: Number(on.getNativeWindowHandle().readBigUInt64LE()) })
 export const copyWords = (words: string) => call('copy', words)
 /** With `asking` the Mac shows its own question. Never at the start of the app. */
 export const mayType = (into: number, asking = false) => call<boolean>('mayType', { app: into, asking })
@@ -79,17 +149,31 @@ export const hearClicks = (on: boolean, editor = false) => call('clicks', { on, 
 export const watchSounds = (on: boolean) => call('sounds', on)
 /** Whether the Mac lets us hear what another app plays. It has no open way to ask that, so it can be `unknown`. */
 export const mayHear = () => call<'yes' | 'no' | 'unasked' | 'unknown'>('mayHear')
-export const hear = (what: { ear: WhichEar; language: string; app?: string; /** So many seconds of what was there before, when it's listened to already. */ back?: number }) => call('hear', what)
+export const hear = (what: {
+  ear: WhichEar
+  language: string
+  app?: string
+  /** So many seconds of what was there before, when it's listened to already. */ back?: number
+}) => call('hear', what)
 /** What these play comes as sound, each by itself. Nothing is written down. */
 export const listenTo = (apps: string[]) => call('listenTo', apps)
 export const stopHearing = (ear: WhichEar) => call('stopHearing', ear)
-export const feed = (rate: number, sound: Float32Array) => call('feed', { rate, sound: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength).toString('base64') })
+export const feed = (rate: number, sound: Float32Array) =>
+  call('feed', { rate, sound: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength).toString('base64') })
 /** Into Kakite's own microphone, and never out of the speaker. */
-export const say = ({ sound: its, ...what }: { id: string; words: string; language: string; sound?: Uint8Array }) => call('say', { ...what, ...(its && { sound: Buffer.from(its).toString('base64') }) })
+export const say = ({ sound: its, ...what }: { id: string; words: string; language: string; sound?: Uint8Array }) =>
+  call('say', { ...what, ...(its && { sound: Buffer.from(its).toString('base64') }) })
 export const stopSaying = () => call('stopSaying')
 export const canSay = (language: string) => call<boolean>('canSay', language)
 /** `isThere`: the Mac's sound service has it. `usual`: the one apps use when nobody picked another, if it isn't ours. */
-export const microphone = () => call<{ version?: number; isThere: boolean; isUsual: boolean; usual?: OneDevice; /** Every other one that's here now. */ others: OneDevice[] }>('microphone')
+export const microphone = () =>
+  call<{
+    version?: number
+    isThere: boolean
+    isUsual: boolean
+    usual?: OneDevice
+    /** Every other one that's here now. */ others: OneDevice[]
+  }>('microphone')
 /** From the top left of the screen: x, y, width, height. The biggest one first. */
 export const windowsOf = (id: string) => call<[number, number, number, number][]>('windowsOf', id)
 export const makeUsual = (id: string) => call<boolean>('makeUsual', id)
@@ -110,29 +194,57 @@ export const showPiece = (spot: Spot) => call<Acted>('showPiece', spot)
 export const fillPiece = (spot: Spot & { isFind: boolean }) => call<Acted>('fill', spot)
 export const enterIn = (spot: Spot) => call<Acted>('enter', spot)
 /** Which button it is, what it's called, what's in the boxes and whose chat it is, until they've said yes. */
-export const holdReady = (ready: Spot & { id: string; name?: string; to?: number; isKey: boolean; never: Never }) => call<{ isHeld: boolean; to?: string; row?: string; stood: { name: string; words: string; goes: boolean }[]; hasMore: boolean }>('hold', ready)
+export const holdReady = (ready: Spot & { id: string; name?: string; to?: number; isKey: boolean; never: Never }) =>
+  call<{
+    isHeld: boolean
+    to?: string
+    row?: string
+    stood: { name: string; words: string; goes: boolean }[]
+    hasMore: boolean
+  }>('hold', ready)
 export type HowReady = 'ready' | 'there' | 'gone' | 'another' | 'changed' | 'off' | 'never'
 export const howIsIt = (id: string, never: Never) => call<HowReady>('howIsIt', { id, never })
 /** Looks once more, presses it once, and looks what came of it. */
-export const pressReady = (asked: { id: string; never: Never; old?: string | undefined; words?: string | undefined }) => call<{ is: 'there' | 'changed' | 'unsure' | 'no'; why?: HowReady }>('pressReady', asked)
+export const pressReady = (asked: { id: string; never: Never; old?: string | undefined; words?: string | undefined }) =>
+  call<{ is: 'there' | 'changed' | 'unsure' | 'no'; why?: HowReady }>('pressReady', asked)
 export const hearHands = (on: boolean) => call('hands', on)
 
 /* ---------- what they ask for on the Mac itself. Null: this Mac has no such thing ---------- */
 
-export const sound = (to: { to?: number | undefined; by?: number | undefined; off?: boolean | undefined }) => call<{ was: number; now: number; wasOff: boolean; off: boolean } | null>('sound', to)
+export const sound = (to: { to?: number | undefined; by?: number | undefined; off?: boolean | undefined }) =>
+  call<{ was: number; now: number; wasOff: boolean; off: boolean } | null>('sound', to)
 export const softer = (how: number) => call<{ was: number; now: number }>('softer', how)
 export const dark = (on: boolean) => call<{ was: boolean; now: boolean } | null>('dark', on)
-export const captions = (to: { on?: boolean | undefined; size?: number | undefined }) => call<{ wasOn: boolean; on: boolean; was: number; size: number }>('captions', to)
+export const captions = (to: { on?: boolean | undefined; size?: number | undefined }) =>
+  call<{ wasOn: boolean; on: boolean; was: number; size: number }>('captions', to)
 /** `isFar`: it's something that runs, and not in the places where apps are. */
-type InWhich = { /** They named one. */ browser?: string | undefined; /** The one they named the last time. */ usual?: string | undefined; /** When it isn't sure which one they mean, it opens none. */ asks?: boolean }
-export const openThis = (what: string, how: InWhich = {}) => call<{ opened?: string; isFar?: boolean; /** The program itself. */ app?: number; /** The browser. */ with?: string; /** Nothing was opened: it can be any of these. */ among?: string[]; noBrowser?: boolean }>('open', { what, ...how })
+type InWhich = {
+  /** They named one. */ browser?: string | undefined
+  /** The one they named the last time. */ usual?: string | undefined
+  /** When it isn't sure which one they mean, it opens none. */ asks?: boolean
+}
+export const openThis = (what: string, how: InWhich = {}) =>
+  call<{
+    opened?: string
+    isFar?: boolean
+    /** The program itself. */ app?: number
+    /** The browser. */ with?: string
+    /** Nothing was opened: it can be any of these. */ among?: string[]
+    noBrowser?: boolean
+  }>('open', { what, ...how })
 export const appsHere = () => call<{ front?: string; open: string[]; hidden: string[]; all: string[] }>('apps')
 /** The names of those that did, and what isn't open. */
-export const showApps = (asked: { names: string[]; isAllBut: boolean; hides: boolean }) => call<{ did: string[]; notThere: string[] }>('showApps', asked)
+export const showApps = (asked: { names: string[]; isAllBut: boolean; hides: boolean }) =>
+  call<{ did: string[]; notThere: string[] }>('showApps', asked)
 export const quitApp = (name: string) => call<{ name?: string; isGone: boolean }>('quit', name)
-export const windowsBeside = (apps: [left: string, right: string], which: string) => call<{ done: string[]; why?: 'notAllowed' | 'notThere' | 'noWindow' | 'wont'; name?: string }>('beside', { apps, which })
+export const windowsBeside = (apps: [left: string, right: string], which: string) =>
+  call<{ done: string[]; why?: 'notAllowed' | 'notThere' | 'noWindow' | 'wont'; name?: string }>('beside', {
+    apps,
+    which,
+  })
 /** `left`: they were moved since, so they stay. */
 export const windowsBefore = (which?: string) => call<{ done: string[]; left: string[] }>('asBefore', { which })
 
 export const housings = () => call<{ screen: number; width: number; height: number }[]>('housings')
-export const keepInBackground = (window: BrowserWindow) => call<boolean>('keepInBackground', Number(window.getNativeWindowHandle().readBigUInt64LE()))
+export const keepInBackground = (window: BrowserWindow) =>
+  call<boolean>('keepInBackground', Number(window.getNativeWindowHandle().readBigUInt64LE()))

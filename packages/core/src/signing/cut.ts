@@ -16,18 +16,25 @@ export function frameFor(camera: Size, shape: Size, you?: Face): Frame {
   const biggest = Math.min(camera.width / shape.width, camera.height / shape.height)
   const needed = you ? (you.width * camera.width * SIGNING_ROOM.width) / shape.width : biggest
   const scale = needed < biggest * CUT_WHEN_UNDER ? needed : biggest
-  const width = shape.width * scale, height = shape.height * scale
+  const width = shape.width * scale,
+    height = shape.height * scale
   return {
     x: between(0, (you?.x ?? 0.5) * camera.width - width / 2, camera.width - width),
-    y: between(0, you ? you.y * camera.height - height * SIGNING_ROOM.faceFromTop : (camera.height - height) / 2, camera.height - height),
-    width, height,
+    y: between(
+      0,
+      you ? you.y * camera.height - height * SIGNING_ROOM.faceFromTop : (camera.height - height) / 2,
+      camera.height - height,
+    ),
+    width,
+    height,
   }
 }
 
 /** From halfway to the next person on each side, everything is painted over. */
 export function hideFor(camera: Size, { x, width }: Frame, you: Face, others: Face[]): Cut['hide'] {
   const halfway = (one: number) => between(0, ((you.x + one) / 2) * camera.width - x, width)
-  const left = others.filter((one) => one.x < you.x).map((one) => one.x), right = others.filter((one) => one.x >= you.x).map((one) => one.x)
+  const left = others.filter((one) => one.x < you.x).map((one) => one.x),
+    right = others.filter((one) => one.x >= you.x).map((one) => one.x)
   return [
     ...(left.length ? [{ x: 0, width: halfway(Math.max(...left)) }] : []),
     ...(right.length ? [{ x: halfway(Math.min(...right)), width: width - halfway(Math.min(...right)) }] : []),
@@ -42,4 +49,7 @@ export function couldBeYou(faces: Face[]) {
 
 const apart = (a: Face, b: Face) => Math.hypot(a.x - b.x, a.y - b.y)
 /** The same person a moment later. A face is missed now and then, and then nobody is you: never whoever is next to you. */
-export const sameAs = (face: Face, faces: Face[]) => faces.filter((one) => apart(face, one) < face.width * SAME_FACE_WITHIN).toSorted((a, b) => apart(face, a) - apart(face, b))[0]
+export const sameAs = (face: Face, faces: Face[]) =>
+  faces
+    .filter((one) => apart(face, one) < face.width * SAME_FACE_WITHIN)
+    .toSorted((a, b) => apart(face, a) - apart(face, b))[0]

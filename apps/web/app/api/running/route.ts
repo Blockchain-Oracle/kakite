@@ -12,9 +12,14 @@ const Change = z.union([
 ])
 
 /** Anybody else hears that there's nothing here. */
-async function onlyRunners(who: Who) { if (!(await runsKakite(who))) throw new Fault('not-yours') }
+async function onlyRunners(who: Who) {
+  if (!(await runsKakite(who))) throw new Fault('not-yours')
+}
 
-export const GET = forSomebody(async ({ who }) => { await onlyRunners(who); return runningNow() })
+export const GET = forSomebody(async ({ who }) => {
+  await onlyRunners(who)
+  return runningNow()
+})
 
 export const POST = forSomebody(async ({ request, who }) => {
   await onlyRunners(who)

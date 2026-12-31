@@ -34,7 +34,8 @@ test('somebody who vanished gives their place up, somebody who’s still here do
 })
 
 test('a day is a day, and what wasn’t used goes back', async () => {
-  const who = await person(), guest = await person({ guest: true })
+  const who = await person(),
+    guest = await person({ guest: true })
   const taken = await take(who, 'signing', HOUR)
   await assert.rejects(take(who, 'signing', 1), { code: 'your-day-used' })
   await giveBack(taken, who.id, 60)
@@ -73,7 +74,8 @@ test('trouble is counted every time', async () => {
 })
 
 test('a pass for the live line is for one person, for a minute', () => {
-  const now = Date.now(), pass = makePass('me', now)
+  const now = Date.now(),
+    pass = makePass('me', now)
   assert.equal(readPass(pass, now), 'me')
   assert.equal(readPass(pass.replace('me', 'you'), now), undefined)
   assert.equal(readPass(pass, now + 61_000), undefined)
@@ -143,7 +145,9 @@ test('a device can’t say less than it said, go on with nothing left, or keep o
   assert.equal(await goOn(second, who, 80), undefined)
   await setLimit('signing-a-day', HOUR)
   const third = await take(await person(), 'signing', 60, LIVE)
-  await db().execute(sql`update used set at = now() - interval '21 minutes', theirs = 'call_2', seen_at = now() where id = ${third}`)
+  await db().execute(
+    sql`update used set at = now() - interval '21 minutes', theirs = 'call_2', seen_at = now() where id = ${third}`,
+  )
   assert.equal(await hangUpLost(), 1)
 })
 
@@ -157,7 +161,8 @@ test('what a guest used stays used when they delete everything', async () => {
 
 test('what somebody with an account used isn’t a guest’s, also when they delete everything, and what a guest used goes along when they sign in', async () => {
   await setLimit('thinking-a-day-guests', 100)
-  const kemi = await person(), guest = await person({ guest: true })
+  const kemi = await person(),
+    guest = await person({ guest: true })
   await take(kemi, 'thinking', 90)
   await take(guest, 'thinking', 90)
   await deleteEverything(kemi.id)

@@ -113,10 +113,23 @@ export const LISTENS = {
 } as const
 
 /** A raised voice, against how the same person usually talks: 90% of the shouted sentences, none of the plain ones. */
-export const EFFORT = { higherBy: 5, tonesUp: 3, /** Times how far a voice usually is from its own middle. */ spreads: 3, /** Looks at them before that. */ knowsAfter: 8, /** Two voices at once sound higher than one. */ mostTogetherMs: 300, leastTones: 4, /** And one look alone can be a cough. */ leastLooks: 1, /** After a pause this long somebody can sound quite different, so it's only measured from there on. */ pauseMs: 250 } as const
+export const EFFORT = {
+  higherBy: 5,
+  tonesUp: 3,
+  /** Times how far a voice usually is from its own middle. */ spreads: 3,
+  /** Looks at them before that. */ knowsAfter: 8,
+  /** Two voices at once sound higher than one. */ mostTogetherMs: 300,
+  leastTones: 4,
+  /** And one look alone can be a cough. */ leastLooks: 1,
+  /** After a pause this long somebody can sound quite different, so it's only measured from there on. */ pauseMs: 250,
+} as const
 
 /** "Maybe angry", against how they usually sound. Then 4 of 10 angry sentences are found, nearly every loud one, and 1 of 10 very happy ones is taken for it. In 15 minutes of calm meetings: never. */
-export const ANGER = { over: 2.8, /** Moments of them before that, half a second each. */ knowsAfter: 12, /** This much of it is talk. */ talks: 0.3 } as const
+export const ANGER = {
+  over: 2.8,
+  /** Moments of them before that, half a second each. */ knowsAfter: 12,
+  /** This much of it is talk. */ talks: 0.3,
+} as const
 
 /** Sounds at home: a knock, a bell, a baby, and what they teach. Tried on 400 marked sounds, eight doorbells and two hours of talk: context/plan/27-out-with-your-phone.md. */
 export const HOME = {

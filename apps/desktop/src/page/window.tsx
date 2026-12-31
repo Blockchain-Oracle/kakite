@@ -10,19 +10,22 @@ import { StrictMode, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { mac, thisMac } from './bridge.ts'
 
-observeCameras(active => void mac.ask('windowCamera', active))
+observeCameras((active) => void mac.ask('windowCamera', active))
 window.addEventListener('pagehide', () => void mac.ask('windowCamera', false))
 thisIs(thisMac)
 wearSaved()
 
-const RETRY_MS = 12_000, RECHECK_MS = 60_000
+const RETRY_MS = 12_000,
+  RECHECK_MS = 60_000
 
 function ConnectionNotice() {
   const [service, report] = useState<'ready' | 'live' | 'server'>('ready')
   const [checking, show] = useState(false)
   const retry = useRef<() => void>(undefined)
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined, active = true, busy = false
+    let timer: ReturnType<typeof setTimeout> | undefined,
+      active = true,
+      busy = false
     let wasDown = false
     async function check() {
       if (busy) return
@@ -54,10 +57,14 @@ function ConnectionNotice() {
     }
   }, [])
   if (service === 'ready') return null
-  return <aside className="kakite-desk server-warning" role="status">
-    <span>{service === 'server' ? 'Kakite can’t reach its server.' : 'Kakite lost its live connection.'}</span>
-    <button type="button" disabled={checking} onClick={() => retry.current?.()}>{checking ? 'Checking…' : 'Try again'}</button>
-  </aside>
+  return (
+    <aside className="kakite-desk server-warning" role="status">
+      <span>{service === 'server' ? 'Kakite can’t reach its server.' : 'Kakite lost its live connection.'}</span>
+      <button type="button" disabled={checking} onClick={() => retry.current?.()}>
+        {checking ? 'Checking…' : 'Try again'}
+      </button>
+    </aside>
+  )
 }
 
 function Window() {
@@ -67,10 +74,22 @@ function Window() {
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
-  const go = (to: string, replace = false) => { if (to !== location.pathname) history[replace ? 'replaceState' : 'pushState'](null, '', to); setPath(to) }
+  const go = (to: string, replace = false) => {
+    if (to !== location.pathname) history[replace ? 'replaceState' : 'pushState'](null, '', to)
+    setPath(to)
+  }
   const sentTo = useEffectEvent(go)
   useEffect(() => mac.hear('go', (to) => sentTo(to)), [])
-  return <><Kakite path={path} go={go} /><ConnectionNotice /></>
+  return (
+    <>
+      <Kakite path={path} go={go} />
+      <ConnectionNotice />
+    </>
+  )
 }
 
-createRoot(document.getElementById('page')!).render(<StrictMode><Window /></StrictMode>)
+createRoot(document.getElementById('page')!).render(
+  <StrictMode>
+    <Window />
+  </StrictMode>,
+)

@@ -16,15 +16,42 @@ import { useState } from 'react'
 import { Out, Signer } from '../out.tsx'
 
 /** `lock` is from the app that sent them. Without it nobody asked for this. */
-export const Open = ({ lock }: { lock: string | undefined }) => <Data><NoteAround><EnterAround><Out beside={<Signer />}><Page lock={lock} /></Out></EnterAround></NoteAround></Data>
+export const Open = ({ lock }: { lock: string | undefined }) => (
+  <Data>
+    <NoteAround>
+      <EnterAround>
+        <Out beside={<Signer />}>
+          <Page lock={lock} />
+        </Out>
+      </EnterAround>
+    </NoteAround>
+  </Data>
+)
 
 function Page({ lock }: { lock: string | undefined }) {
-  const { data: me, isPending } = useMe(), enter = useEnter(), note = useNote(), client = useQueryClient()
+  const { data: me, isPending } = useMe(),
+    enter = useEnter(),
+    note = useNote(),
+    client = useQueryClient()
   const [is, setIs] = useState<'here' | 'busy' | 'gone'>('here')
-  if (!lock) return <><h1>Start in Kakite.</h1><p className="fine">Open it on your computer, and press Sign in there. It brings you back here.</p></>
+  if (!lock)
+    return (
+      <>
+        <h1>Start in Kakite.</h1>
+        <p className="fine">Open it on your computer, and press Sign in there. It brings you back here.</p>
+      </>
+    )
   if (isPending) return <Loading />
   const person = me?.person
-  if (!person || person.guest) return <><h1>Sign in, and I take you back to Kakite.</h1><Button big onClick={enter}>Sign in</Button></>
+  if (!person || person.guest)
+    return (
+      <>
+        <h1>Sign in, and I take you back to Kakite.</h1>
+        <Button big onClick={enter}>
+          Sign in
+        </Button>
+      </>
+    )
   const { id, name, email } = person
   const open = async () => {
     setIs('busy')
@@ -32,14 +59,38 @@ function Page({ lock }: { lock: string | undefined }) {
       const { pass } = await ask<{ pass: string }>('/api/auth/app/pass', { method: 'POST', body: { lock, person: id } })
       location.href = `${COMES_BACK}?${PASS}=${pass}&${LOCK}=${lock}`
       setIs('gone')
-    } catch (error) { setIs('here'); note({ words: asFault(error).says }); await askAgain(client).catch(() => {}) }
+    } catch (error) {
+      setIs('here')
+      note({ words: asFault(error).says })
+      await askAgain(client).catch(() => {})
+    }
   }
   return (
     <>
       <h1>{is === 'gone' ? 'Now look at Kakite.' : 'Open Kakite as you?'}</h1>
-      <div className="who"><Face name={name || email} /><span><b>{name || email}</b>{name && <small>{email}</small>}</span></div>
-      <Button big busy={is === 'busy'} onClick={open}>{is === 'gone' ? 'Open it again' : 'Open Kakite'}</Button>
-      <p className="fine">{is === 'gone' ? 'You can close this page.' : <>Not you? <Link className="link" href="/you/account">Sign out here first</Link>.</>}</p>
+      <div className="who">
+        <Face name={name || email} />
+        <span>
+          <b>{name || email}</b>
+          {name && <small>{email}</small>}
+        </span>
+      </div>
+      <Button big busy={is === 'busy'} onClick={open}>
+        {is === 'gone' ? 'Open it again' : 'Open Kakite'}
+      </Button>
+      <p className="fine">
+        {is === 'gone' ? (
+          'You can close this page.'
+        ) : (
+          <>
+            Not you?{' '}
+            <Link className="link" href="/you/account">
+              Sign out here first
+            </Link>
+            .
+          </>
+        )}
+      </p>
     </>
   )
 }

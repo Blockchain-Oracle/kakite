@@ -16,7 +16,16 @@ test('what they sign goes into the open spot the way it’s said there', () => {
 })
 
 test('a wish, a question or a yes to send never lands in the letter', () => {
-  for (const said of ['Shorter', 'Make it warmer', 'Change the day', 'Send it', 'What should I say?', 'When is it?', 'I already told her that yesterday evening at the shop']) assert.equal(into(said), undefined, said)
+  for (const said of [
+    'Shorter',
+    'Make it warmer',
+    'Change the day',
+    'Send it',
+    'What should I say?',
+    'When is it?',
+    'I already told her that yesterday evening at the shop',
+  ])
+    assert.equal(into(said), undefined, said)
 })
 
 test('only a question in brackets is open, and it can be left out', () => {
@@ -32,15 +41,36 @@ test('a number, a day or a price that nobody told it is found', () => {
   assert.ok(numbersMadeUp('When can you finish the design?', 'It’s ready at 5.').length)
   assert.equal(numbersMadeUp('Can you come at 5?', 'Yes, 5 is fine.').length, 0)
   // Written out in the message, it's known. That one there is written out is no reason to let any other through.
-  for (const [there, answer] of [['It’s half past three', '3:30 is fine.'], ['A quarter to four?', '3:45 is good.'], ['It’s two hundred and fifty', '250 works.'], ['Twenty-five of us, or 5 million', 'So 25, or 5000000.'], ['Half of it now', '50% is fine.']] as const) assert.deepEqual(numbersMadeUp(there, answer), [], answer)
-  assert.deepEqual(numbersMadeUp('Twenty people came to the half-day talk', 'It costs $1450 on the 7th.'), ['1450', '7'])
+  for (const [there, answer] of [
+    ['It’s half past three', '3:30 is fine.'],
+    ['A quarter to four?', '3:45 is good.'],
+    ['It’s two hundred and fifty', '250 works.'],
+    ['Twenty-five of us, or 5 million', 'So 25, or 5000000.'],
+    ['Half of it now', '50% is fine.'],
+  ] as const)
+    assert.deepEqual(numbersMadeUp(there, answer), [], answer)
+  assert.deepEqual(numbersMadeUp('Twenty people came to the half-day talk', 'It costs $1450 on the 7th.'), [
+    '1450',
+    '7',
+  ])
 })
 
 test('the usual ways to ask, to pick and to say it aloud', () => {
-  for (const said of ['What should I say?', 'What can I answer her?', 'Help me answer this message']) assert.ok(asksForAnswers(said), said)
-  for (const said of ['What should I say to the bank about my card?', 'Say hello to Maya']) assert.ok(!asksForAnswers(said), said)
+  for (const said of ['What should I say?', 'What can I answer her?', 'Help me answer this message'])
+    assert.ok(asksForAnswers(said), said)
+  for (const said of ['What should I say to the bank about my card?', 'Say hello to Maya'])
+    assert.ok(!asksForAnswers(said), said)
   const offered = [{ says: 'On Friday.' }, { says: 'Not yet, sorry.' }]
-  assert.deepEqual(['The second one', 'Number 1', 'not yet sorry', 'The third one', 'Friday is fine'].map((said) => whichOffered(said, offered)), [1, 0, 1, undefined, undefined])
-  assert.ok(asksForVoice('As a voice message') && asksForVoice('Send it as a voice note') && !asksForVoice('Send her a voice message that I’m late'))
+  assert.deepEqual(
+    ['The second one', 'Number 1', 'not yet sorry', 'The third one', 'Friday is fine'].map((said) =>
+      whichOffered(said, offered),
+    ),
+    [1, 0, 1, undefined, undefined],
+  )
+  assert.ok(
+    asksForVoice('As a voice message') &&
+      asksForVoice('Send it as a voice note') &&
+      !asksForVoice('Send her a voice message that I’m late'),
+  )
   assert.equal(toSay('**Hi** 🎉 Maya!\n- one'), 'Hi Maya!\none')
 })

@@ -3,7 +3,10 @@ import { Fault, type FaultCode } from '../faults.ts'
 import { CAMERA } from './numbers.ts'
 
 export type Camera = {
-  track: MediaStreamTrack; id: string | undefined; name: string; close: () => void
+  track: MediaStreamTrack
+  id: string | undefined
+  name: string
+  close: () => void
   /** Calls once, when it goes away by itself: unplugged, taken by another app, or a phone that fell asleep. What comes back stops the waiting. */
   gone: (then: () => void) => () => void
   /** Not the one they picked. That one isn't there. */
@@ -15,29 +18,54 @@ export const LOCAL_PRACTICE = 'kakite-local-practice'
 let localOnly = false
 export function setLocalPractice(on: boolean) {
   localOnly = on
-  try { if (on) localStorage.setItem(LOCAL_PRACTICE, 'yes'); else localStorage.removeItem(LOCAL_PRACTICE) } catch { /* Keep it in this process. */ }
+  try {
+    if (on) localStorage.setItem(LOCAL_PRACTICE, 'yes')
+    else localStorage.removeItem(LOCAL_PRACTICE)
+  } catch {
+    /* Keep it in this process. */
+  }
 }
 export function inLocalPractice() {
-  try { return localStorage.getItem(LOCAL_PRACTICE) === 'yes' || localOnly } catch { return localOnly }
+  try {
+    return localStorage.getItem(LOCAL_PRACTICE) === 'yes' || localOnly
+  } catch {
+    return localOnly
+  }
 }
-if (typeof window !== 'undefined') window.addEventListener('storage', event => {
-  if (event.key === LOCAL_PRACTICE || event.key === null) localOnly = event.newValue === 'yes'
-})
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (event) => {
+    if (event.key === LOCAL_PRACTICE || event.key === null) localOnly = event.newValue === 'yes'
+  })
 
 /** A paired phone is outside the browser’s own list. */
 export const PHONE_CAMERA = 'phone'
 let phone: (() => Promise<Camera>) | undefined
-export const bringCamera = (see: (() => Promise<Camera>) | undefined) => { phone = see }
+export const bringCamera = (see: (() => Promise<Camera>) | undefined) => {
+  phone = see
+}
 
-const NAMES: Record<string, FaultCode> = { NotAllowedError: 'camera-off', SecurityError: 'camera-off', NotReadableError: 'camera-taken', AbortError: 'camera-taken' }
-const whatWentWrong = (error: unknown) => new Fault((error instanceof DOMException && NAMES[error.name]) || 'camera-none', error)
+const NAMES: Record<string, FaultCode> = {
+  NotAllowedError: 'camera-off',
+  SecurityError: 'camera-off',
+  NotReadableError: 'camera-taken',
+  AbortError: 'camera-taken',
+}
+const whatWentWrong = (error: unknown) =>
+  new Fault((error instanceof DOMException && NAMES[error.name]) || 'camera-none', error)
 
 /** An old browser, or a page that isn't on a secure address. */
-export const canFilm = () => isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia) && ['MediaRecorder', 'RTCPeerConnection'].every((need) => need in globalThis)
+export const canFilm = () =>
+  isSecureContext &&
+  Boolean(navigator.mediaDevices?.getUserMedia) &&
+  ['MediaRecorder', 'RTCPeerConnection'].every((need) => need in globalThis)
 
 /** What the browser will do when we ask. Not every one will say. */
 export async function cameraAllowed(): Promise<PermissionState | undefined> {
-  try { return (await navigator.permissions.query({ name: 'camera' as PermissionName })).state } catch { return undefined }
+  try {
+    return (await navigator.permissions.query({ name: 'camera' as PermissionName })).state
+  } catch {
+    return undefined
+  }
 }
 
 type Size = { width: number; height: number; fps: number }
@@ -45,8 +73,12 @@ type Size = { width: number; height: number; fps: number }
 // The native shell can lock while a permission request or phone handoff
 // is outstanding. Waking never gives that request a fresh lease.
 const open = new Set<Camera>()
-let suspended = false, revision = 0, report: ((on: boolean) => void) | undefined
-export function observeCameras(changed: (on: boolean) => void) { report = changed }
+let suspended = false,
+  revision = 0,
+  report: ((on: boolean) => void) | undefined
+export function observeCameras(changed: (on: boolean) => void) {
+  report = changed
+}
 export function suspendCameras(paused: boolean) {
   suspended = paused
   if (!paused) return
@@ -57,9 +89,13 @@ export function suspendCameras(paused: boolean) {
   }
 }
 function managed(camera: Camera, when: number): Camera {
-  if (suspended || when !== revision || inLocalPractice()) { camera.close(); throw new Fault('camera-off') }
+  if (suspended || when !== revision || inLocalPractice()) {
+    camera.close()
+    throw new Fault('camera-off')
+  }
   const active: Camera = {
-    ...camera, close() {
+    ...camera,
+    close() {
       if (!open.delete(active)) return
       camera.close()
       if (!open.size) report?.(false)
@@ -80,7 +116,9 @@ export async function openCamera(id?: string, size?: Size): Promise<Camera> {
     return managed(await phone(), when)
   } catch (away) {
     if (suspended || when !== revision) throw new Fault('camera-off')
-    const here = await openHere(undefined, size).catch((error: unknown) => { throw error instanceof Fault && error.code === 'camera-none' ? away : error })
+    const here = await openHere(undefined, size).catch((error: unknown) => {
+      throw error instanceof Fault && error.code === 'camera-none' ? away : error
+    })
     return { ...here, instead: true }
   }
 }
@@ -91,18 +129,36 @@ export async function openHere(id?: string, { width, height, fps }: Size = CAMER
   if (suspended || inLocalPractice()) throw new Fault('camera-off')
   if (!canFilm()) throw new Fault('cant-film')
   const size = { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps, max: fps } }
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...(id ? { deviceId: { ideal: id } } : { facingMode: 'user' }) } }).catch((error: unknown) => { throw whatWentWrong(error) })
-  if (inLocalPractice()) { stream.getTracks().forEach(track => track.stop()); throw new Fault('camera-off') }
+  const stream = await navigator.mediaDevices
+    .getUserMedia({ audio: false, video: { ...size, ...(id ? { deviceId: { ideal: id } } : { facingMode: 'user' }) } })
+    .catch((error: unknown) => {
+      throw whatWentWrong(error)
+    })
+  if (inLocalPractice()) {
+    stream.getTracks().forEach((track) => track.stop())
+    throw new Fault('camera-off')
+  }
   const [track] = stream.getVideoTracks()
   if (!track) throw new Fault('camera-none')
-  return managed({
-    track, id: track.getSettings().deviceId, name: track.label, close: () => track.stop(),
-    gone(then) { track.addEventListener('ended', then, { once: true }); return () => track.removeEventListener('ended', then) },
-  }, when)
+  return managed(
+    {
+      track,
+      id: track.getSettings().deviceId,
+      name: track.label,
+      close: () => track.stop(),
+      gone(then) {
+        track.addEventListener('ended', then, { once: true })
+        return () => track.removeEventListener('ended', then)
+      },
+    },
+    when,
+  )
 }
 
 /** Their names are only told once a camera has been allowed. Some browsers put the maker's number behind them, which says nothing. */
 export async function camerasHere() {
   const all = await navigator.mediaDevices.enumerateDevices().catch(() => [])
-  return all.flatMap(({ kind, deviceId, label }) => (kind === 'videoinput' && deviceId ? { id: deviceId, name: label.replace(/ \([\da-f]{4}:[\da-f]{4}\)$/i, '') } : []))
+  return all.flatMap(({ kind, deviceId, label }) =>
+    kind === 'videoinput' && deviceId ? { id: deviceId, name: label.replace(/ \([\da-f]{4}:[\da-f]{4}\)$/i, '') } : [],
+  )
 }

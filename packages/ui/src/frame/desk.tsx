@@ -33,18 +33,33 @@ function Session({ children }: { children: ReactNode }) {
   const hasDraft = Boolean(value.trim() || letter)
   useEffect(() => {
     if (!hasDraft) return
-    const leaving = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
+    const leaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
     window.addEventListener('beforeunload', leaving)
     return () => window.removeEventListener('beforeunload', leaving)
   }, [hasDraft])
-  const guardEdit = () => { const at = revision.current; return () => at === revision.current }
-  const change = (words: string) => { revision.current++; if (!words.trim()) typing.current = freshTyping(); set(words) }
+  const guardEdit = () => {
+    const at = revision.current
+    return () => at === revision.current
+  }
+  const change = (words: string) => {
+    revision.current++
+    if (!words.trim()) typing.current = freshTyping()
+    set(words)
+  }
   // A failed request may give the sheet back, never over a later edit.
   const take = () => {
     const before = typing.current
     change('')
     const unchanged = guardEdit()
-    return () => { if (unchanged()) { change(value); typing.current = before } }
+    return () => {
+      if (unchanged()) {
+        change(value)
+        typing.current = before
+      }
+    }
   }
   return <DraftContext value={{ value, change, take, typing, guardEdit, letter, editLetter }}>{children}</DraftContext>
 }
@@ -52,6 +67,17 @@ function Session({ children }: { children: ReactNode }) {
 // The answer stays mounted once. Only Home supplies a sheet to put it on.
 export const LetterOnPaper = createContext<((id: string) => () => void) | null>(null)
 export const AnswerOnPaper = createContext<HTMLDivElement | null>(null)
-type Composer = { continuingDraft: boolean; isForKakite: (words: string) => boolean; onPaper: string | undefined; paper: (node: HTMLDivElement | null) => void; endPreview?: (() => void) | undefined; type: () => void; start: () => void; active: boolean; hold: () => void; clear: () => void }
+type Composer = {
+  continuingDraft: boolean
+  isForKakite: (words: string) => boolean
+  onPaper: string | undefined
+  paper: (node: HTMLDivElement | null) => void
+  endPreview?: (() => void) | undefined
+  type: () => void
+  start: () => void
+  active: boolean
+  hold: () => void
+  clear: () => void
+}
 export const DeskTools = createContext<Composer | null>(null)
 export const useDesk = () => use(DeskTools)!

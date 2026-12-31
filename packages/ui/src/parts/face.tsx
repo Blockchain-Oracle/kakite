@@ -18,5 +18,9 @@ export function previewFace(name: string) {
 
 export function Face({ name }: { name: string }) {
   const { initial, colour } = faceOf(name)
-  return <span className="face" aria-hidden style={{ backgroundColor: colour }}>{initial}</span>
+  return (
+    <span className="face" aria-hidden style={{ backgroundColor: colour }}>
+      {initial}
+    </span>
+  )
 }

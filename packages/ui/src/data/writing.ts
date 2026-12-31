@@ -13,5 +13,10 @@ export async function writeIt(client: QueryClient, words: string, how: Omit<ToWr
   if (words.trim().length > MOST_TO_WRITE) return { is: 'words', words, look: [], left: [] }
   const person = await somebody(client)
   if (!person) throw new Fault('who-is-this')
-  return ask<Written>('/api/writing', { method: 'POST', as: person.id, body: { words, ...how }, within: WRITTEN_WITHIN_MS + ON_THE_WAY_MS })
+  return ask<Written>('/api/writing', {
+    method: 'POST',
+    as: person.id,
+    body: { words, ...how },
+    within: WRITTEN_WITHIN_MS + ON_THE_WAY_MS,
+  })
 }

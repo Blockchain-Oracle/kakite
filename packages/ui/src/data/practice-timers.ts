@@ -8,10 +8,18 @@ import type { Of } from './things.ts'
 
 const practiceId = 'practice-'
 const listeners = new Set<() => void>()
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 let clocks: Of<'timer'>[] = []
 const snapshot = () => clocks
-const update = (next: Of<'timer'>[]) => { clocks = next; listeners.forEach(listener => listener()) }
+const update = (next: Of<'timer'>[]) => {
+  clocks = next
+  listeners.forEach((listener) => listener())
+}
 if (typeof window !== 'undefined') whenLeft(() => update([]))
 export const usePracticeTimers = () => useSyncExternalStore(subscribe, snapshot, snapshot)
 
@@ -19,10 +27,10 @@ export function startPracticeTimer(ms: number, name: string) {
   const original = newTimer(ms, name)
   const timer = { ...original, id: practiceId + original.id }
   update([...clocks, { ...timer, kind: 'timer', body: timer.body as Body<'timer'>, waiting: false }])
-  return () => update(clocks.filter(one => one.id !== timer.id))
+  return () => update(clocks.filter((one) => one.id !== timer.id))
 }
 export function changePracticeTimer(id: string, body?: Body<'timer'>) {
   if (!id.startsWith(practiceId)) return false
-  update(clocks.flatMap(timer => timer.id !== id ? [timer] : body ? [{ ...timer, body }] : []))
+  update(clocks.flatMap((timer) => (timer.id !== id ? [timer] : body ? [{ ...timer, body }] : [])))
   return true
 }

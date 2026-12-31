@@ -14,17 +14,26 @@ import { dayOf, timeOf } from '../parts/when.ts'
 
 export const SharedLine = ({ shared: { id, words, madeAt } }: { shared: Shared }) => (
   <Go className="item" to={['library', id]}>
-    <span className="mark"><Link2 size={21} aria-hidden /></span>
-    <span><b>{inOneLine(words)}</b><small>Signed, for anybody with the link</small></span>
+    <span className="mark">
+      <Link2 size={21} aria-hidden />
+    </span>
+    <span>
+      <b>{inOneLine(words)}</b>
+      <small>Signed, for anybody with the link</small>
+    </span>
     <time dateTime={madeAt}>{timeOf(madeAt)}</time>
   </Go>
 )
 
 export function SharedOpen({ shared: { id, address, words, hasOf, madeAt } }: { shared: Shared }) {
   const [sharing, show] = useState(false)
-  const take = useTakeBack(), note = useNote(), { go } = useWhere(), [isTaking, setIsTaking] = useState(false)
+  const take = useTakeBack(),
+    note = useNote(),
+    { go } = useWhere(),
+    [isTaking, setIsTaking] = useState(false)
   const back = async (button: HTMLButtonElement) => {
-    const here = whileHere(), reader = button.closest('.library-aside')
+    const here = whileHere(),
+      reader = button.closest('.library-aside')
     setIsTaking(true)
     try {
       await take(id)
@@ -37,26 +46,44 @@ export function SharedOpen({ shared: { id, address, words, hasOf, madeAt } }: { 
       note({ words: asFault(error).says })
     }
   }
-  return <article className="reading-paper saved-message">
-    <header className="reading-title">
-      <span className="mark"><Link2 size={21} aria-hidden /></span>
-      <div>
-        <b>Signed, for anybody with the link</b>
-        <time dateTime={madeAt}>{dayOf(madeAt)} at {timeOf(madeAt)}</time>
+  return (
+    <article className="reading-paper saved-message">
+      <header className="reading-title">
+        <span className="mark">
+          <Link2 size={21} aria-hidden />
+        </span>
+        <div>
+          <b>Signed, for anybody with the link</b>
+          <time dateTime={madeAt}>
+            {dayOf(madeAt)} at {timeOf(madeAt)}
+          </time>
+        </div>
+        <Go to={['library']} replace className="reading-close">
+          Close
+        </Go>
+      </header>
+      <div className="reading-body">
+        <h3>What they can read</h3>
+        <p className="letter-text" dir="auto">
+          {words}
+        </p>
+        {hasOf && <p className="delivery">They can open the whole text too.</p>}
+        <p className="delivery">
+          Taking it back closes the link for everyone. The message stays in the chat. You can’t undo this.
+        </p>
       </div>
-      <Go to={['library']} replace className="reading-close">Close</Go>
-    </header>
-    <div className="reading-body">
-      <h3>What they can read</h3>
-      <p className="letter-text" dir="auto">{words}</p>
-      {hasOf && <p className="delivery">They can open the whole text too.</p>}
-      <p className="delivery">Taking it back closes the link for everyone. The message stays in the chat. You can’t undo this.</p>
-    </div>
-    <footer className="reading-actions">
-      <Button disabled={isTaking} onClick={() => show(true)}>Share</Button>
-      <a className="btn plain" href={address} target="_blank" rel="noreferrer">See it</a>
-      <Button look="plain" busy={isTaking} onClick={event => void back(event.currentTarget)}>Take it back</Button>
-    </footer>
-    {sharing && <LinkSheet kind="letter" address={address} close={() => show(false)} />}
-  </article>
+      <footer className="reading-actions">
+        <Button disabled={isTaking} onClick={() => show(true)}>
+          Share
+        </Button>
+        <a className="btn plain" href={address} target="_blank" rel="noreferrer">
+          See it
+        </a>
+        <Button look="plain" busy={isTaking} onClick={(event) => void back(event.currentTarget)}>
+          Take it back
+        </Button>
+      </footer>
+      {sharing && <LinkSheet kind="letter" address={address} close={() => show(false)} />}
+    </article>
+  )
 }

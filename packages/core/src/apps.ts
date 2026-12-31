@@ -21,7 +21,15 @@ export const USUAL_MAY: MayDo = { reads: 'always', mine: 'always', others: 'ask'
 export type AppStands = 'coming' | 'works' | 'broken' | 'off'
 
 /** One thing that an app they added can do, in that app's own words. */
-export type Does = { name: string; says: string; /** Stands for everything it says about itself. */ print: string; /** They've said that it only looks, and it hasn't changed since. */ trusted?: boolean; /** It has changed since they said that. */ changed?: boolean; /** It says itself that it changes something, so this can't be said of it. */ changes?: boolean; /** It says itself that it only looks. */ looks?: boolean }
+export type Does = {
+  name: string
+  says: string
+  /** Stands for everything it says about itself. */ print: string
+  /** They've said that it only looks, and it hasn't changed since. */ trusted?: boolean
+  /** It has changed since they said that. */ changed?: boolean
+  /** It says itself that it changes something, so this can't be said of it. */ changes?: boolean
+  /** It says itself that it only looks. */ looks?: boolean
+}
 
 export type App = {
   id: string
@@ -51,18 +59,36 @@ export type App = {
 export const isOwn = ({ host }: Pick<App, 'host'>) => host !== undefined
 /** Before it ends by itself they hear of it. */
 const SOON_MS = 14 * 24 * 3_600_000
-export const endsSoon = ({ ends }: Pick<App, 'ends'>, now = Date.now()) => ends !== undefined && Date.parse(ends) - now < SOON_MS
+export const endsSoon = ({ ends }: Pick<App, 'ends'>, now = Date.now()) =>
+  ends !== undefined && Date.parse(ends) - now < SOON_MS
 /** It needs them: they were signed out there, or soon will be. */
-export const needsThem = (app: Pick<App, 'stands' | 'ends'>) => app.stands === 'broken' || (app.stands === 'works' && endsSoon(app))
+export const needsThem = (app: Pick<App, 'stands' | 'ends'>) =>
+  app.stands === 'broken' || (app.stands === 'works' && endsSoon(app))
 
 /** One that can be connected. `key`: it has no page to sign in on, and wants a key. `not yet`: it doesn't let Kakite in. */
-export type Offered = { app: string; name: string; does?: string; how: 'page' | 'key' | 'not yet'; /** Where its makers say how to get a key. */ help?: string }
+export type Offered = {
+  app: string
+  name: string
+  does?: string
+  how: 'page' | 'key' | 'not yet'
+  /** Where its makers say how to get a key. */ help?: string
+}
 export type AppPage = { apps: Offered[]; next?: string }
 /** What it could do there, in the app's own words. */
 export type Could = { looks: string[]; changes: string[]; many: number }
 
-export const MOST_USES = 20, MOST_CALLED = 40, MOST_USE = 80, MOST_ADDRESS = 500, MOST_KEY = 4_000
-const id = z.uuid(), short = (most: number) => z.string().trim().max(most).refine((said) => !said.includes('\0'))
+export const MOST_USES = 20,
+  MOST_CALLED = 40,
+  MOST_USE = 80,
+  MOST_ADDRESS = 500,
+  MOST_KEY = 4_000
+const id = z.uuid(),
+  short = (most: number) =>
+    z
+      .string()
+      .trim()
+      .max(most)
+      .refine((said) => !said.includes('\0'))
 /** What an app is called at the service that carries it. */
 export const AppName = z.string().regex(/^[a-z\d][\w-]{0,99}$/i)
 export const ToApps = z.discriminatedUnion('do', [
@@ -91,4 +117,19 @@ export const CAME_BACK = '/apps/back'
 export const CAME_BACK_APP = 'kakite://apps'
 
 /** What most people have, for whoever has none yet. Any other is found by its name. */
-export const FIRST_APPS: Offered[] = [['gmail', 'Gmail'], ['googlecalendar', 'Google Calendar'], ['slack', 'Slack'], ['notion', 'Notion'], ['canva', 'Canva'], ['googledrive', 'Google Drive'], ['outlook', 'Outlook'], ['todoist', 'Todoist'], ['zoom', 'Zoom'], ['googledocs', 'Google Docs'], ['trello', 'Trello'], ['dropbox', 'Dropbox'], ['microsoft_teams', 'Microsoft Teams'], ['youtube', 'YouTube']].map(([app, name]) => ({ app: app!, name: name!, how: 'page' }))
+export const FIRST_APPS: Offered[] = [
+  ['gmail', 'Gmail'],
+  ['googlecalendar', 'Google Calendar'],
+  ['slack', 'Slack'],
+  ['notion', 'Notion'],
+  ['canva', 'Canva'],
+  ['googledrive', 'Google Drive'],
+  ['outlook', 'Outlook'],
+  ['todoist', 'Todoist'],
+  ['zoom', 'Zoom'],
+  ['googledocs', 'Google Docs'],
+  ['trello', 'Trello'],
+  ['dropbox', 'Dropbox'],
+  ['microsoft_teams', 'Microsoft Teams'],
+  ['youtube', 'YouTube'],
+].map(([app, name]) => ({ app: app!, name: name!, how: 'page' }))

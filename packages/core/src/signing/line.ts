@@ -7,13 +7,25 @@ import { PICTURES_BEFORE, PICTURES_FLOW_WITHIN_MS, WORDS_WITHIN_MS } from './num
 import { outgoing, takePlace, type LineServer } from './place.ts'
 import type { Sent } from './sent.ts'
 
-type Options = { server: LineServer; signer: Signer; /** What they sign gets an answer in signs, so the signer is kept ready. */ isAnswered: boolean; sent: Sent; ready: () => void; lost: (why: Fault) => void; left: (seconds: number) => void; slow: (slow: boolean) => void }
+type Options = {
+  server: LineServer
+  signer: Signer
+  /** What they sign gets an answer in signs, so the signer is kept ready. */ isAnswered: boolean
+  sent: Sent
+  ready: () => void
+  lost: (why: Fault) => void
+  left: (seconds: number) => void
+  slow: (slow: boolean) => void
+}
 export type Line = ReturnType<typeof openLine>
 
-const PICTURES_FLOW = 5, LOOK_AGAIN_MS = 40
+const PICTURES_FLOW = 5,
+  LOOK_AGAIN_MS = 40
 
 export function openLine({ server, signer, isAnswered, sent, ready, lost, left, slow }: Options) {
-  let over = false, words: PromiseWithResolvers<string> | undefined, call: Call | undefined
+  let over = false,
+    words: PromiseWithResolvers<string> | undefined,
+    call: Call | undefined
   const up = Promise.withResolvers<Call>()
   up.promise.catch(() => {})
   const place = takePlace(server, signer)
@@ -27,8 +39,18 @@ export function openLine({ server, signer, isAnswered, sent, ready, lost, left, 
     return true
   }
   const leave = place.use({
-    signs: isAnswered, left, slow, lost: (why) => { if (end(why)) lost(why) },
-    said: (one) => { if (one.type === 'slr.transcript.done') { words?.resolve(one.text.trim()); words = undefined } },
+    signs: isAnswered,
+    left,
+    slow,
+    lost: (why) => {
+      if (end(why)) lost(why)
+    },
+    said: (one) => {
+      if (one.type === 'slr.transcript.done') {
+        words?.resolve(one.text.trim())
+        words = undefined
+      }
+    },
   })
 
   async function open() {
@@ -63,11 +85,18 @@ export function openLine({ server, signer, isAnswered, sent, ready, lost, left, 
         const late = setTimeout(() => place.close(new Fault('sign-speak-down')), WORDS_WITHIN_MS)
         return mine.promise.finally(() => clearTimeout(late))
       })
-      turn = got.then(() => {}, () => {})
+      turn = got.then(
+        () => {},
+        () => {},
+      )
       return { end: (to: number) => ended.resolve(to), words: got }
     },
     /** With `forMs` the place stays ready, because an answer is about to be signed. */
-    close(forMs = 0) { if (!end(new Fault('sign-speak-down'))) return; void call?.show(null).catch(() => {}); leave(forMs) },
+    close(forMs = 0) {
+      if (!end(new Fault('sign-speak-down'))) return
+      void call?.show(null).catch(() => {})
+      leave(forMs)
+    },
   }
 }
 
@@ -78,6 +107,8 @@ async function flowing(call: Call, before: number, sent: Sent, isOver: () => boo
     // Then it's in the film, and somebody else can have the place.
     if (performance.now() > until) throw new Fault('sign-speak-down')
     sent.prime()
-    await new Promise((done) => { setTimeout(done, LOOK_AGAIN_MS) })
+    await new Promise((done) => {
+      setTimeout(done, LOOK_AGAIN_MS)
+    })
   }
 }

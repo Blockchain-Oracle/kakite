@@ -10,9 +10,15 @@ export function typeHere(field: HTMLInputElement | HTMLTextAreaElement | null) {
 export function useComeBack(first?: () => HTMLElement | null) {
   const before = useRef<Element>(null)
   return {
-    initialFocus: () => { before.current = document.activeElement; return first ? first() : true },
+    initialFocus: () => {
+      before.current = document.activeElement
+      return first ? first() : true
+    },
     finalFocus: () => {
-      const back = before.current !== document.body && before.current?.isConnected ? before.current : document.querySelector('main')
+      const back =
+        before.current !== document.body && before.current?.isConnected
+          ? before.current
+          : document.querySelector('main')
       return back instanceof HTMLElement ? back : true
     },
   }

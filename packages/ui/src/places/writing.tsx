@@ -11,7 +11,11 @@ import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
 import { TONES } from '../parts/tones.ts'
 import { NamedThings } from './named.tsx'
 
-const HOW_MUCH = [['nothing', 'Nothing'], ['little', 'A little'], ['lot', 'A lot']] as const
+const HOW_MUCH = [
+  ['nothing', 'Nothing'],
+  ['little', 'A little'],
+  ['lot', 'A lot'],
+] as const
 /** By who reads it, and never by the name of an app. */
 const READERS: Record<For, { name: string; why: string; to: string }> = {
   official: { name: 'Work, and official', why: 'Your boss, a landlord, a bank', to: ', to your boss' },
@@ -38,23 +42,52 @@ const WROTE: Record<Exclude<Tidy, 'nothing'>, Record<Tone, string>> = {
 export function Writing() {
   const client = useQueryClient()
   const note = useNote()
-  const ways = useWays(), { tidy } = ways
+  const ways = useWays(),
+    { tidy } = ways
   /** The example is to whoever they changed last. */
   const [reader, setReader] = useState<For>('else')
   const change = (to: SomeWays) => void setWays(client, to).catch((error) => note({ words: asFault(error).says }))
   return (
     <>
       <div className="was-is">
-        <p><small>You sign</small>{SIGNED}</p>
+        <p>
+          <small>You sign</small>
+          {SIGNED}
+        </p>
         <ArrowRight size={21} aria-hidden />
-        <p aria-live="polite"><small>I write{tidy !== 'nothing' && READERS[reader].to}</small><b>{tidy === 'nothing' ? SIGNED : WROTE[tidy][ways[reader]]}</b></p>
+        <p aria-live="polite">
+          <small>I write{tidy !== 'nothing' && READERS[reader].to}</small>
+          <b>{tidy === 'nothing' ? SIGNED : WROTE[tidy][ways[reader]]}</b>
+        </p>
       </div>
-      <Setting name="How much I tidy"><Choice name="How much I tidy" of={HOW_MUCH} now={tidy} change={(to) => change({ tidy: to })} /></Setting>
+      <Setting name="How much I tidy">
+        <Choice name="How much I tidy" of={HOW_MUCH} now={tidy} change={(to) => change({ tidy: to })} />
+      </Setting>
       {ORDER.map((one) => (
-        <Setting key={one} name={READERS[one].name} why={READERS[one].why}><Choice name={READERS[one].name} of={TONES} now={ways[one]} change={(to) => { setReader(one); change({ [one]: to }) }} /></Setting>
+        <Setting key={one} name={READERS[one].name} why={READERS[one].why}>
+          <Choice
+            name={READERS[one].name}
+            of={TONES}
+            now={ways[one]}
+            change={(to) => {
+              setReader(one)
+              change({ [one]: to })
+            }}
+          />
+        </Setting>
       ))}
-      <SwitchSetting name="Learn from what I’ve written" why="What you sent, or had me put in a box. So an answer sounds like you, and most like how you write to that person" on={ways.learns} change={(to) => change({ learns: to })} />
-      <Setting name="Voice messages" why="The voice somebody hears. It’s never yours. Sign-Speak says it, and may keep the words to learn from"><Choice name="Voice messages" of={VOICES} now={ways.voice ?? ''} change={(to) => change({ voice: to })} /></Setting>
+      <SwitchSetting
+        name="Learn from what I’ve written"
+        why="What you sent, or had me put in a box. So an answer sounds like you, and most like how you write to that person"
+        on={ways.learns}
+        change={(to) => change({ learns: to })}
+      />
+      <Setting
+        name="Voice messages"
+        why="The voice somebody hears. It’s never yours. Sign-Speak says it, and may keep the words to learn from"
+      >
+        <Choice name="Voice messages" of={VOICES} now={ways.voice ?? ''} change={(to) => change({ voice: to })} />
+      </Setting>
       <h2 className="part">Your own ways</h2>
       <NamedThings kind="voice" />
     </>

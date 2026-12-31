@@ -16,9 +16,23 @@ export type Way = ReturnType<typeof joinWith>
 
 export function joinWith({ begins, ways, say, bitsASecond, changed }: Options) {
   type Going = { id: string; peer: RTCPeerConnection; isTold: boolean; found: RTCIceCandidateInit[]; stop: () => void }
-  let now: Going | undefined, mine: Tracks = {}, isOver = false, tries = 0, again: ReturnType<typeof setTimeout> | undefined, inTurn = Promise.resolve()
-  const senders = ({ peer }: Going) => Object.fromEntries(peer.getTransceivers().map(({ sender, receiver }) => [receiver.track.kind, sender])) as { audio?: RTCRtpSender; video?: RTCRtpSender }
-  const put = async (it: Going) => { const { audio, video } = senders(it); await Promise.all([audio?.replaceTrack(mine.audio ?? null), video?.replaceTrack(mine.video ?? null)]).catch(() => {}) }
+  let now: Going | undefined,
+    mine: Tracks = {},
+    isOver = false,
+    tries = 0,
+    again: ReturnType<typeof setTimeout> | undefined,
+    inTurn = Promise.resolve()
+  const senders = ({ peer }: Going) =>
+    Object.fromEntries(peer.getTransceivers().map(({ sender, receiver }) => [receiver.track.kind, sender])) as {
+      audio?: RTCRtpSender
+      video?: RTCRtpSender
+    }
+  const put = async (it: Going) => {
+    const { audio, video } = senders(it)
+    await Promise.all([audio?.replaceTrack(mine.audio ?? null), video?.replaceTrack(mine.video ?? null)]).catch(
+      () => {},
+    )
+  }
   async function sharp({ video }: ReturnType<typeof senders>) {
     if (!video) return
     const how = video.getParameters()
@@ -33,25 +47,57 @@ export function joinWith({ begins, ways, say, bitsASecond, changed }: Options) {
     const peer = new RTCPeerConnection({ iceServers: iceServers as RTCIceServer[], bundlePolicy: 'max-bundle' })
     const late = setTimeout(() => broke(), LINK.joinsWithinMs)
     let mends: ReturnType<typeof setTimeout> | undefined
-    const it: Going = { id, peer, isTold: false, found: [], stop() { clearTimeout(late); clearTimeout(mends); peer.close(); if (now === it) { now = undefined; changed(undefined) } } }
+    const it: Going = {
+      id,
+      peer,
+      isTold: false,
+      found: [],
+      stop() {
+        clearTimeout(late)
+        clearTimeout(mends)
+        peer.close()
+        if (now === it) {
+          now = undefined
+          changed(undefined)
+        }
+      },
+    }
     const broke = () => {
       if (now !== it) return
       it.stop()
       if (isOver) return
-      again = setTimeout(() => { if (begins) void offer(); else say({ again: true }) }, Math.min(LINK.joinsAgainMostMs, LINK.joinsAgainMs * 2 ** tries++))
+      again = setTimeout(
+        () => {
+          if (begins) void offer()
+          else say({ again: true })
+        },
+        Math.min(LINK.joinsAgainMostMs, LINK.joinsAgainMs * 2 ** tries++),
+      )
     }
     peer.addEventListener('connectionstatechange', () => {
       clearTimeout(mends)
-      if (peer.connectionState === 'connected') { clearTimeout(late); tries = 0; if (now === it) changed(new MediaStream(peer.getTransceivers().map(({ receiver }) => receiver.track))) }
+      if (peer.connectionState === 'connected') {
+        clearTimeout(late)
+        tries = 0
+        if (now === it) changed(new MediaStream(peer.getTransceivers().map(({ receiver }) => receiver.track)))
+      }
       if (peer.connectionState === 'failed') broke()
       if (peer.connectionState === 'disconnected') mends = setTimeout(broke, LINK.mendsWithinMs)
     })
     // One that's sent before the description it belongs to is thrown away on the other side.
-    peer.addEventListener('icecandidate', ({ candidate }) => { if (!candidate) return; if (it.isTold) say({ id, found: candidate.toJSON() as { candidate: string } }); else it.found.push(candidate.toJSON()) })
+    peer.addEventListener('icecandidate', ({ candidate }) => {
+      if (!candidate) return
+      if (it.isTold) say({ id, found: candidate.toJSON() as { candidate: string } })
+      else it.found.push(candidate.toJSON())
+    })
     now = it
     return it
   }
-  const told = (it: Going, what: Joining) => { say(what); it.isTold = true; for (const found of it.found.splice(0)) say({ id: it.id, found: found as { candidate: string } }) }
+  const told = (it: Going, what: Joining) => {
+    say(what)
+    it.isTold = true
+    for (const found of it.found.splice(0)) say({ id: it.id, found: found as { candidate: string } })
+  }
 
   async function offer() {
     clearTimeout(again)
@@ -63,11 +109,16 @@ export function joinWith({ begins, ways, say, bitsASecond, changed }: Options) {
       await put(it)
       await it.peer.setLocalDescription()
       if (now === it) told(it, { id: it.id, offer: it.peer.localDescription!.sdp })
-    } catch { it.stop() }
+    } catch {
+      it.stop()
+    }
   }
   async function hear(it: Joining) {
     if (isOver) return
-    if ('again' in it) { if (begins) await offer(); return }
+    if ('again' in it) {
+      if (begins) await offer()
+      return
+    }
     if ('offer' in it) {
       if (begins) return
       clearTimeout(again)
@@ -81,14 +132,26 @@ export function joinWith({ begins, ways, say, bitsASecond, changed }: Options) {
       return sharp(senders(its))
     }
     if (it.id !== now?.id) return
-    if ('answer' in it) { await now.peer.setRemoteDescription({ type: 'answer', sdp: it.answer }); return sharp(senders(now)) }
+    if ('answer' in it) {
+      await now.peer.setRemoteDescription({ type: 'answer', sdp: it.answer })
+      return sharp(senders(now))
+    }
     await now.peer.addIceCandidate(it.found as RTCIceCandidateInit)
   }
   if (begins) void offer()
   return {
     /** One after the other: an address that comes with the answer can't be used before it. */
-    take(it: Joining) { inTurn = inTurn.then(() => hear(it)).catch(() => {}) },
-    sends(tracks: Tracks) { mine = tracks; if (now) void put(now) },
-    close() { isOver = true; clearTimeout(again); now?.stop() },
+    take(it: Joining) {
+      inTurn = inTurn.then(() => hear(it)).catch(() => {})
+    },
+    sends(tracks: Tracks) {
+      mine = tracks
+      if (now) void put(now)
+    },
+    close() {
+      isOver = true
+      clearTimeout(again)
+      now?.stop()
+    },
   }
 }

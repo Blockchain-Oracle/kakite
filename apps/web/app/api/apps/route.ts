@@ -11,7 +11,8 @@ const LOOKS_OFTEN = { window: 60, max: 60 }
 /** `look`: a name, or a part of one. Without it, the ones most people have. */
 export const GET = forSomebody(async ({ request, who }) => {
   if (await askedTooOften(`apps-look:${who.id}`, LOOKS_OFTEN)) throw new Fault('too-fast')
-  const params = new URL(request.url).searchParams, look = params.get('look') ?? ''
+  const params = new URL(request.url).searchParams,
+    look = params.get('look') ?? ''
   if (params.has('browse')) return browseApps(look, params.get('cursor') ?? '')
   return { apps: await offered(look) }
 })

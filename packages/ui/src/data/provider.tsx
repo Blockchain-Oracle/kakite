@@ -13,10 +13,26 @@ const FRESH_FOR_MS = 30_000
 const TRIES = 2
 const KEPT_ON_DEVICE = [ME[0], THINGS[0]]
 
-const makeClient = () => new QueryClient({
-  defaultOptions: { queries: { gcTime: Infinity, staleTime: FRESH_FOR_MS, networkMode: 'offlineFirst', retry: (times, error) => times < TRIES && error instanceof Fault && error.soon } },
-})
-const makePersister = () => createAsyncStoragePersister({ key: COPY, storage: { getItem: read<string>, setItem: (name, value: string) => change<string>(name, () => value), removeItem: forget } })
+const makeClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        gcTime: Infinity,
+        staleTime: FRESH_FOR_MS,
+        networkMode: 'offlineFirst',
+        retry: (times, error) => times < TRIES && error instanceof Fault && error.soon,
+      },
+    },
+  })
+const makePersister = () =>
+  createAsyncStoragePersister({
+    key: COPY,
+    storage: {
+      getItem: read<string>,
+      setItem: (name, value: string) => change<string>(name, () => value),
+      removeItem: forget,
+    },
+  })
 
 /** Opens at once with the copy on this device, then asks for what's new. */
 export function Data({ children }: { children: ReactNode }) {
@@ -25,7 +41,19 @@ export function Data({ children }: { children: ReactNode }) {
   useWhatCameEarly()
   return (
     // The copy can be older than the last sign-in. It's shown, and then always asked again.
-    <PersistQueryClientProvider client={client} onSuccess={() => void client.invalidateQueries()} persistOptions={{ persister, maxAge: Infinity, buster: SHAPE, dehydrateOptions: { shouldDehydrateQuery: ({ queryKey, state }) => state.status === 'success' && KEPT_ON_DEVICE.includes(String(queryKey[0])) } }}>
+    <PersistQueryClientProvider
+      client={client}
+      onSuccess={() => void client.invalidateQueries()}
+      persistOptions={{
+        persister,
+        maxAge: Infinity,
+        buster: SHAPE,
+        dehydrateOptions: {
+          shouldDehydrateQuery: ({ queryKey, state }) =>
+            state.status === 'success' && KEPT_ON_DEVICE.includes(String(queryKey[0])),
+        },
+      }}
+    >
       {children}
     </PersistQueryClientProvider>
   )

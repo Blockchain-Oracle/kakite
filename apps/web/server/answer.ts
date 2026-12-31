@@ -44,7 +44,8 @@ function asFault(error: unknown) {
 }
 
 /** For anyone, known or not. */
-export const forAnyone = (work: (asked: Asked) => Promise<unknown>) => (request: Request, place: Place) => run(request, place, work)
+export const forAnyone = (work: (asked: Asked) => Promise<unknown>) => (request: Request, place: Place) =>
+  run(request, place, work)
 
 /** Only for somebody we know, a guest too. A change also says who it's for, so an old page can't change what's somebody else's. */
 export const forSomebody = (work: (known: Known) => Promise<unknown>) => (request: Request, place: Place) =>

@@ -14,18 +14,32 @@ export type CameraNow = {
   /** This phone won't promise to keep its screen on. */
   sleeps: boolean
 }
-type Options = { room: string; phone: string; way: () => Promise<PhoneWay>; changed: (now: CameraNow) => void; /** It can't go on. */ lost: (why: Fault | 'taken') => void }
+type Options = {
+  room: string
+  phone: string
+  way: () => Promise<PhoneWay>
+  changed: (now: CameraNow) => void
+  /** It can't go on. */ lost: (why: Fault | 'taken') => void
+}
 type Joined = { id: string; line: RTCPeerConnection; sender: RTCRtpSender; channel?: RTCDataChannel }
 
 export function beCamera({ room, phone, way, changed, lost }: Options) {
-  let over = false, now: CameraNow = { state: 'looking', sleeps: false }, joined: Joined | undefined
+  let over = false,
+    now: CameraNow = { state: 'looking', sleeps: false },
+    joined: Joined | undefined
   let camera: Camera | undefined, stopWatching: (() => void) | undefined
   /** On from the start, so you see where to stand it. After that the computer says. */
   let wanted = true
-  const set = (change: Partial<CameraNow>) => { now = { ...now, ...change }; changed(now) }
+  const set = (change: Partial<CameraNow>) => {
+    now = { ...now, ...change }
+    changed(now)
+  }
 
   const says = (): PhoneSays['camera'] => (document.hidden || camera?.track.muted ? 'away' : camera ? 'on' : 'off')
-  const tell = () => { if (joined?.channel?.readyState === 'open') joined.channel.send(JSON.stringify({ camera: says() } satisfies PhoneSays)) }
+  const tell = () => {
+    if (joined?.channel?.readyState === 'open')
+      joined.channel.send(JSON.stringify({ camera: says() } satisfies PhoneSays))
+  }
   const telling = setInterval(tell, PHONE.hereEveryMs)
 
   function shut() {
@@ -38,21 +52,36 @@ export function beCamera({ room, phone, way, changed, lost }: Options) {
   }
   /** Turns the camera on or off, whichever it should be by now. One at a time, or a phone opens it twice. */
   const settle = () => {
-    steps = steps.then(async () => {
-      const on = wanted && !over && !document.hidden
-      if (on && !camera) {
-        const mine = await openHere()
-        if (over) return mine.close()
-        const { track } = (camera = mine), stop = mine.gone(() => { shut(); void settle() })
-        track.addEventListener('mute', tell)
-        track.addEventListener('unmute', tell)
-        stopWatching = () => { stop(); track.removeEventListener('mute', tell); track.removeEventListener('unmute', tell) }
-        set({ picture: new MediaStream([track]) })
-      }
-      if (!on && camera) shut()
-      await joined?.sender.replaceTrack(camera?.track ?? null)
-      tell()
-    }).catch((error: unknown) => { if (!over) { close(); lost(asFault(error)) } })
+    steps = steps
+      .then(async () => {
+        const on = wanted && !over && !document.hidden
+        if (on && !camera) {
+          const mine = await openHere()
+          if (over) return mine.close()
+          const { track } = (camera = mine),
+            stop = mine.gone(() => {
+              shut()
+              void settle()
+            })
+          track.addEventListener('mute', tell)
+          track.addEventListener('unmute', tell)
+          stopWatching = () => {
+            stop()
+            track.removeEventListener('mute', tell)
+            track.removeEventListener('unmute', tell)
+          }
+          set({ picture: new MediaStream([track]) })
+        }
+        if (!on && camera) shut()
+        await joined?.sender.replaceTrack(camera?.track ?? null)
+        tell()
+      })
+      .catch((error: unknown) => {
+        if (!over) {
+          close()
+          lost(asFault(error))
+        }
+      })
     return steps
   }
   let steps = Promise.resolve()
@@ -60,8 +89,13 @@ export function beCamera({ room, phone, way, changed, lost }: Options) {
   const line = meet({
     open: async () => ({ ...(await way()), joins: { as: 'phone', room } }),
     here: () => {},
-    heard: (said) => { inTurn = inTurn.then(() => hear(said)).catch(() => {}) },
-    taken: () => { close(); lost('taken') },
+    heard: (said) => {
+      inTurn = inTurn.then(() => hear(said)).catch(() => {})
+    },
+    taken: () => {
+      close()
+      lost('taken')
+    },
   })
   let inTurn = Promise.resolve()
 
@@ -91,12 +125,20 @@ export function beCamera({ room, phone, way, changed, lost }: Options) {
       if (peer.connectionState === 'failed') gone()
       if (peer.connectionState === 'disconnected') silent = setTimeout(gone, DISCONNECTED_MS)
     })
-    peer.addEventListener('icecandidate', ({ candidate }) => { if (candidate) line.say({ id, found: candidate.toJSON() as { candidate: string } }) })
+    peer.addEventListener('icecandidate', ({ candidate }) => {
+      if (candidate) line.say({ id, found: candidate.toJSON() as { candidate: string } })
+    })
     peer.addEventListener('datachannel', ({ channel }) => {
       if (joined?.line !== peer) return
       joined.channel = channel
       channel.addEventListener('close', gone)
-      channel.addEventListener('message', ({ data }) => { const asked = readAs(ComputerSays, data); if (asked) { wanted = asked.want; void settle() } })
+      channel.addEventListener('message', ({ data }) => {
+        const asked = readAs(ComputerSays, data)
+        if (asked) {
+          wanted = asked.want
+          void settle()
+        }
+      })
       set({ state: 'ready', computer })
       tell()
     })
@@ -111,13 +153,21 @@ export function beCamera({ room, phone, way, changed, lost }: Options) {
     line.say({ id, answer: peer.localDescription!.sdp, phone })
   }
 
-  const seen = () => { void settle(); void stayAwake() }
+  const seen = () => {
+    void settle()
+    void stayAwake()
+  }
   document.addEventListener('visibilitychange', seen)
   let awake: WakeLockSentinel | undefined
   /** The phone lets go of it by itself whenever the page is hidden. */
   async function stayAwake() {
     if (over || document.hidden) return
-    try { awake = await navigator.wakeLock.request('screen'); set({ sleeps: false }) } catch { set({ sleeps: true }) }
+    try {
+      awake = await navigator.wakeLock.request('screen')
+      set({ sleeps: false })
+    } catch {
+      set({ sleeps: true })
+    }
     if (over) void awake?.release()
   }
   void stayAwake()

@@ -12,7 +12,10 @@ export function linkPreview(kind: LinkKind, name?: string) {
   const who = linkName(kind, name) ?? 'Somebody'
   return kind === 'talk'
     ? { title: who + ' wants to talk with you', description: 'Just talk. No app, no account.' }
-    : { title: who + ' sent you this, signed', description: 'Somebody signs it, with the words beside it. You need no account.' }
+    : {
+        title: who + ' sent you this, signed',
+        description: 'Somebody signs it, with the words beside it. You need no account.',
+      }
 }
 
 export const introduction = {

@@ -17,10 +17,16 @@ export const Joins = z.discriminatedUnion('as', [
 ])
 export type Joins = z.infer<typeof Joins>
 
-const Name = z.string().max(60), Description = z.string().max(LONGEST_SAID)
+const Name = z.string().max(60),
+  Description = z.string().max(LONGEST_SAID)
 /** Every offer has its own name, so an answer that comes late is never taken for the answer to a newer one. */
 const id = z.uuid()
-const Address = z.object({ candidate: z.string().max(1_000), sdpMid: z.string().max(20).nullish(), sdpMLineIndex: z.number().int().nullish(), usernameFragment: z.string().max(300).nullish() })
+const Address = z.object({
+  candidate: z.string().max(1_000),
+  sdpMid: z.string().max(20).nullish(),
+  sdpMLineIndex: z.number().int().nullish(),
+  usernameFragment: z.string().max(300).nullish(),
+})
 export const Said = z.union([
   /** From the live line itself, whenever the other one comes or goes. */
   z.strictObject({ here: z.boolean() }),
@@ -42,5 +48,9 @@ export type ComputerWay = PhoneWay & { pass: string; iceServers: IceServers }
 
 /** Anything we don't know is left alone. */
 export function readAs<T>(kind: z.ZodType<T>, raw: unknown): T | undefined {
-  try { return kind.safeParse(JSON.parse(String(raw))).data } catch { return undefined }
+  try {
+    return kind.safeParse(JSON.parse(String(raw))).data
+  } catch {
+    return undefined
+  }
 }

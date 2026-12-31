@@ -56,7 +56,22 @@ export const Ways = z.strictObject({
   keeps: Keeps,
 })
 export type Ways = z.infer<typeof Ways>
-export const USUAL_WAYS: Ways = { tidy: 'little', official: 'formal', friends: 'warm', else: 'plain', languages: ['en'], apps: USUAL_MAY, learns: true, remembers: true, voice: null, signer: 'two', answers: 'both', slower: false, beside: true, keeps: 'ask' }
+export const USUAL_WAYS: Ways = {
+  tidy: 'little',
+  official: 'formal',
+  friends: 'warm',
+  else: 'plain',
+  languages: ['en'],
+  apps: USUAL_MAY,
+  learns: true,
+  remembers: true,
+  voice: null,
+  signer: 'two',
+  answers: 'both',
+  slower: false,
+  beside: true,
+  keeps: 'ask',
+}
 /** What somebody changed. A piece that adds a way adds it above. */
 export const SomeWays = Ways.partial()
 export type SomeWays = z.infer<typeof SomeWays>

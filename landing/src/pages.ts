@@ -18,13 +18,23 @@ ${inside}
 </html>
 `
 
-export const leaving = (id: string) => page('Leave the list', `<h1>Leave the list?</h1>
+export const leaving = (id: string) =>
+  page(
+    'Leave the list',
+    `<h1>Leave the list?</h1>
 <form method="post" action="/off/${safe(id)}"><button>Take me off</button></form>
-<p class="soft">Your address is deleted right away.</p>`)
+<p class="soft">Your address is deleted right away.</p>`,
+  )
 
-export const left = page('You’re off the list', `<h1>You’re off the list.</h1>
+export const left = page(
+  'You’re off the list',
+  `<h1>You’re off the list.</h1>
 <p class="soft">Your address is deleted.</p>
-<p><a class="button" href="/">Back to Kakite</a></p>`)
+<p><a class="button" href="/">Back to Kakite</a></p>`,
+)
 
-export const lost = page('Not here', `<h1>There’s nothing here.</h1>
-<p><a class="button" href="/">Go to Kakite</a></p>`)
+export const lost = page(
+  'Not here',
+  `<h1>There’s nothing here.</h1>
+<p><a class="button" href="/">Go to Kakite</a></p>`,
+)

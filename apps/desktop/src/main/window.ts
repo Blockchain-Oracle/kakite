@@ -14,14 +14,26 @@ export const kakiteWindow = () => window
 
 /** Without a place it stays where it was, and a new one opens at Home. */
 export function openWindow(path?: string) {
-  if (window) { if (path) tell(window, 'go', path); show(window); return }
-  const made = window = new BrowserWindow({
-    ...SIZE, show: false, title: 'Kakite', titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 20 },
-    backgroundColor: PAPER[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'], webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false },
-  })
+  if (window) {
+    if (path) tell(window, 'go', path)
+    show(window)
+    return
+  }
+  const made = (window = new BrowserWindow({
+    ...SIZE,
+    show: false,
+    title: 'Kakite',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 20, y: 20 },
+    backgroundColor: PAPER[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'],
+    webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false },
+  }))
   stayInside(made)
   made.once('ready-to-show', () => show(made))
-  made.on('closed', () => { window = undefined; app.dock?.hide() })
+  made.on('closed', () => {
+    window = undefined
+    app.dock?.hide()
+  })
   void made.loadURL(pageAt('window', path ?? '/home'))
 }
 
@@ -31,7 +43,9 @@ const STEPS_ASIDE_MS = 350
 export async function stepAside(): Promise<boolean> {
   if (!window?.isFocused()) return false
   app.hide()
-  await new Promise((aside) => { setTimeout(aside, STEPS_ASIDE_MS) })
+  await new Promise((aside) => {
+    setTimeout(aside, STEPS_ASIDE_MS)
+  })
   return true
 }
 
@@ -51,6 +65,11 @@ if (KAKITE_TRY) app.setPath('userData', KAKITE_TRY)
 
 /** No page of ours ever leads somewhere else. A link to the outside opens in their own browser. */
 export function stayInside({ webContents: page }: BrowserWindow) {
-  page.on('will-navigate', (going) => { if (!isOurs(going.url)) going.preventDefault() })
-  page.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) void openInTheirs(url); return { action: 'deny' } })
+  page.on('will-navigate', (going) => {
+    if (!isOurs(going.url)) going.preventDefault()
+  })
+  page.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void openInTheirs(url)
+    return { action: 'deny' }
+  })
 }

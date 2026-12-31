@@ -7,7 +7,9 @@ const kakite: Kakite = {
   hear(name, heard) {
     const on = (_event: IpcRendererEvent, what: Parameters<typeof heard>[0]) => heard(what)
     ipcRenderer.on(name, on)
-    return () => { ipcRenderer.off(name, on) }
+    return () => {
+      ipcRenderer.off(name, on)
+    }
   },
   drag: () => ipcRenderer.send('drag'),
 }

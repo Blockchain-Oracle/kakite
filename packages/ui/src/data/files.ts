@@ -1,5 +1,14 @@
 // The files Kakite made for them, in their own hands: opened, saved, printed, or given to another app on this device.
-import { addressOf, canPrint, fileNameOf, isPicture, typeOf, type MadeFile, type PartOfAFile, type ToFiles } from '@kakite/core/files'
+import {
+  addressOf,
+  canPrint,
+  fileNameOf,
+  isPicture,
+  typeOf,
+  type MadeFile,
+  type PartOfAFile,
+  type ToFiles,
+} from '@kakite/core/files'
 import { asFault, Fault } from '@kakite/core/faults'
 import { newJob } from '@kakite/core/jobs'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -11,7 +20,8 @@ import { device } from './this-device.ts'
 
 /** Picks one of several, throws one away, or brings it back. */
 export function useToFiles() {
-  const client = useQueryClient(), person = useMe().data?.person?.id
+  const client = useQueryClient(),
+    person = useMe().data?.person?.id
   return async (asked: ToFiles) => {
     if (!person) throw new Fault('who-is-this')
     try {
@@ -32,11 +42,18 @@ function bytesOf({ id }: MadeFile, part: PartOfAFile) {
   if (lately?.of !== of) {
     const mine = { of, bytes: take(of) }
     lately = mine
-    mine.bytes.catch(() => { if (lately === mine) lately = undefined })
+    mine.bytes.catch(() => {
+      if (lately === mine) lately = undefined
+    })
   }
   return lately.bytes
 }
-const inHand = async (file: MadeFile, part: PartOfAFile = 'whole') => ({ id: file.id, name: file.name, kind: part === 'print' ? 'pdf' : file.kind, bytes: await (await bytesOf(file, part)).arrayBuffer() })
+const inHand = async (file: MadeFile, part: PartOfAFile = 'whole') => ({
+  id: file.id,
+  name: file.name,
+  kind: part === 'print' ? 'pdf' : file.kind,
+  bytes: await (await bytesOf(file, part)).arrayBuffer(),
+})
 
 /** On a phone, printing is in the list where it's given to other apps. */
 const isInHand = () => matchMedia('(hover: none) and (pointer: coarse)').matches
@@ -44,16 +61,24 @@ export const prints = (file: MadeFile) => canPrint(file) && !isInHand()
 
 /* ---------- to another app ---------- */
 
-const named = (file: MadeFile, part: PartOfAFile, bytes: Blob[] = []) => { const kind = part === 'print' ? 'pdf' : file.kind; return new File(bytes, fileNameOf({ name: file.name, kind }), { type: typeOf(kind) }) }
+const named = (file: MadeFile, part: PartOfAFile, bytes: Blob[] = []) => {
+  const kind = part === 'print' ? 'pdf' : file.kind
+  return new File(bytes, fileNameOf({ name: file.name, kind }), { type: typeOf(kind) })
+}
 /** An empty one of the same name is enough to ask. */
 const mayGive = (file: MadeFile, part: PartOfAFile) => canGiveToApps(named(file, part))
 /** What can be given to other apps here: the file itself, or else how it looks on paper. */
-export const goesAs = (file: MadeFile): PartOfAFile | undefined => (device().files || mayGive(file, 'whole') ? 'whole' : file.prints && mayGive(file, 'print') ? 'print' : undefined)
+export const goesAs = (file: MadeFile): PartOfAFile | undefined =>
+  device().files || mayGive(file, 'whole') ? 'whole' : file.prints && mayGive(file, 'print') ? 'print' : undefined
 
 export async function giveFile(file: MadeFile): Promise<Gave> {
-  const { files } = device(), as = goesAs(file)
+  const { files } = device(),
+    as = goesAs(file)
   if (!as) throw new Fault('broke')
-  if (files) { await files.share(await inHand(file)); return 'perhaps' }
+  if (files) {
+    await files.share(await inHand(file))
+    return 'perhaps'
+  }
   return giveToApps(named(file, as, [await bytesOf(file, as)]))
 }
 
@@ -66,22 +91,39 @@ export const openFile = async (file: MadeFile) => device().files!.open(await inH
 /** Of the one on this computer. Looked at again whenever they come back to Kakite. */
 export function useItsNow({ id }: MadeFile) {
   const { files } = device()
-  return useQuery({ queryKey: ['file-now', id], queryFn: () => files!.now(id), enabled: Boolean(files), networkMode: 'always', staleTime: 0, refetchOnWindowFocus: 'always' }).data
+  return useQuery({
+    queryKey: ['file-now', id],
+    queryFn: () => files!.now(id),
+    enabled: Boolean(files),
+    networkMode: 'always',
+    staleTime: 0,
+    refetchOnWindowFocus: 'always',
+  }).data
 }
 /** They say if what lies there under its name is still this one. */
 export function useSayIfItsTheirs() {
   const client = useQueryClient()
-  return async (id: string, isIt: boolean) => { await device().files?.isTheirs(id, isIt); await client.invalidateQueries({ queryKey: ['file-now', id] }) }
+  return async (id: string, isIt: boolean) => {
+    await device().files?.isTheirs(id, isIt)
+    await client.invalidateQueries({ queryKey: ['file-now', id] })
+  }
 }
 const TAKES_MS = 55_000
 /** Something about this file is asked for. When they changed it in its own app, that's the one they mean: it comes here first, as a new version, and nothing they did gets lost. */
 export async function asTheyHaveIt(client: QueryClient, id: string, person: string): Promise<string> {
-  const { files } = device(), theirs = await files?.theirs(id)
+  const { files } = device(),
+    theirs = await files?.theirs(id)
   if (!files || !theirs) return id
-  const its = newJob(), all = new FormData()
+  const its = newJob(),
+    all = new FormData()
   all.set('whole', new Blob([theirs.bytes]))
   if (theirs.picture) all.set('picture', new Blob([theirs.picture]))
-  const { files: news } = await ask<{ files: MadeFile[] }>(`${addressOf(id)}?as=${its}`, { method: 'PUT', as: person, file: all, within: TAKES_MS })
+  const { files: news } = await ask<{ files: MadeFile[] }>(`${addressOf(id)}?as=${its}`, {
+    method: 'PUT',
+    as: person,
+    file: all,
+    within: TAKES_MS,
+  })
   putNews(client, person, { files: news })
   // It can be there already, from the last time they asked.
   const now = news[0]?.id ?? its
@@ -94,9 +136,12 @@ export async function asTheyHaveIt(client: QueryClient, id: string, person: stri
 const PAPER_STAYS_MS = 120_000
 /** `opened`: they changed it, so its own app puts it on paper. */
 export async function printFile(file: MadeFile): Promise<'printed' | 'opened'> {
-  const part = file.prints ? 'print' : 'whole', { files } = device()
+  const part = file.prints ? 'print' : 'whole',
+    { files } = device()
   if (files) return files.print(await inHand(file, part))
-  const address = URL.createObjectURL(new Blob([await bytesOf(file, part)], { type: typeOf(part === 'print' ? 'pdf' : file.kind) }))
+  const address = URL.createObjectURL(
+    new Blob([await bytesOf(file, part)], { type: typeOf(part === 'print' ? 'pdf' : file.kind) }),
+  )
   // The printer's own window looks at it for as long as it's open, and nobody says when that is.
   setTimeout(() => URL.revokeObjectURL(address), PAPER_STAYS_MS)
   if (!(await fromFrame(address, isPicture(file.kind)))) window.open(address, '_blank', 'noopener')
@@ -108,10 +153,21 @@ async function fromFrame(address: string, isPic: boolean) {
   frame.className = 'paper'
   frame.ariaHidden = 'true'
   frame.tabIndex = -1
-  const isThere = new Promise((there) => { frame.addEventListener('load', there, { once: true }) })
-  if (isPic) frame.srcdoc = `<style>@page{margin:10mm}body{margin:0}img{display:block;max-width:100%;max-height:100vh;margin:auto}</style><img src="${address}" alt="">`; else frame.src = address
+  const isThere = new Promise((there) => {
+    frame.addEventListener('load', there, { once: true })
+  })
+  if (isPic)
+    frame.srcdoc = `<style>@page{margin:10mm}body{margin:0}img{display:block;max-width:100%;max-height:100vh;margin:auto}</style><img src="${address}" alt="">`
+  else frame.src = address
   document.body.append(frame)
   setTimeout(() => frame.remove(), PAPER_STAYS_MS)
   await isThere
-  try { frame.contentWindow!.focus(); frame.contentWindow!.print(); return true } catch { frame.remove(); return false }
+  try {
+    frame.contentWindow!.focus()
+    frame.contentWindow!.print()
+    return true
+  } catch {
+    frame.remove()
+    return false
+  }
 }

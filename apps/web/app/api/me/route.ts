@@ -8,8 +8,11 @@ import { forAnyone, forSomebody } from '@/server/answer.ts'
 
 /** The device says who it had until now. */
 export const GET = forAnyone(async ({ request, who }): Promise<MeNow> => {
-  const was = request.headers.get(FOR), before = who && !who.guest ? await numbersBefore(who.id) : []
-  const over = (await deletedOf([...(was ? [was] : []), ...(request.headers.get(WAITS_FOR)?.split(',') ?? [])])).filter((one) => one !== who?.id)
+  const was = request.headers.get(FOR),
+    before = who && !who.guest ? await numbersBefore(who.id) : []
+  const over = (await deletedOf([...(was ? [was] : []), ...(request.headers.get(WAITS_FOR)?.split(',') ?? [])])).filter(
+    (one) => one !== who?.id,
+  )
   return {
     person: who ? { id: who.id, guest: who.guest, name: who.name, email: who.email, ...(await known(who.id)) } : null,
     ways: { google: Boolean(env.google), apple: Boolean(env.apple) },

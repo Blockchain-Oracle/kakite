@@ -4,5 +4,5 @@ import { linkImage } from '../../../link-image.tsx'
 
 export async function GET(request: Request, { params }: { params: Promise<{ code: string }> }) {
   const talk = await findTalk((await params).code, whereFrom(request.headers.get('x-forwarded-for')))
-  return linkImage(!talk || talk === 'wait' || talk.isOver ? undefined : talk.from ?? '')
+  return linkImage(!talk || talk === 'wait' || talk.isOver ? undefined : (talk.from ?? ''))
 }

@@ -13,7 +13,12 @@ export const isService = (word: unknown): word is Service => typeof word === 'st
 
 /** What one person can use up in a day. Signing, speaking and calls are counted in seconds, thinking in millionths of a dollar. */
 export type Use = 'signing' | 'speaking' | 'thinking' | 'calls'
-export const SERVICE_OF: Record<Use, Service> = { signing: 'sign-speak', speaking: 'sign-speak', thinking: 'openai', calls: 'twilio' }
+export const SERVICE_OF: Record<Use, Service> = {
+  signing: 'sign-speak',
+  speaking: 'sign-speak',
+  thinking: 'openai',
+  calls: 'twilio',
+}
 
 const HOUR = 3_600
 export const MICROS_IN_A_DOLLAR = 1_000_000
@@ -22,13 +27,21 @@ export const MICROS_IN_A_DOLLAR = 1_000_000
 export const LIMITS = {
   'signing-a-day': { starts: HOUR, counts: 'seconds', says: 'Signing for each person, a day' },
   'signing-a-day-guest': { starts: HOUR / 4, counts: 'seconds', says: 'Signing for a guest, a day' },
-  'signing-when-short': { starts: 20 * 60, counts: 'seconds', says: 'Signing for each person, when hours are running out' },
+  'signing-when-short': {
+    starts: 20 * 60,
+    counts: 'seconds',
+    says: 'Signing for each person, when hours are running out',
+  },
   'speaking-a-day': { starts: 10 * 60, counts: 'seconds', says: 'Voice messages for each person, a day' },
   'speaking-a-day-guest': { starts: 2 * 60, counts: 'seconds', says: 'Voice messages for a guest, a day' },
   'speaking-a-day-guests': { starts: HOUR, counts: 'seconds', says: 'Voice messages for all guests together, a day' },
   'thinking-a-day': { starts: 5 * MICROS_IN_A_DOLLAR, counts: 'dollars', says: 'Thinking for each person, a day' },
   'thinking-a-day-guest': { starts: MICROS_IN_A_DOLLAR, counts: 'dollars', says: 'Thinking for a guest, a day' },
-  'thinking-a-day-guests': { starts: 25 * MICROS_IN_A_DOLLAR, counts: 'dollars', says: 'Thinking for all guests together, a day' },
+  'thinking-a-day-guests': {
+    starts: 25 * MICROS_IN_A_DOLLAR,
+    counts: 'dollars',
+    says: 'Thinking for all guests together, a day',
+  },
   'calls-a-day': { starts: HOUR / 2, counts: 'seconds', says: 'Phone calls for each person, a day' },
   'calls-a-day-guest': { starts: 5 * 60, counts: 'seconds', says: 'Phone calls for a guest, a day' },
   'calls-a-day-guests': { starts: HOUR, counts: 'seconds', says: 'Phone calls for all guests together, a day' },

@@ -17,4 +17,10 @@ document.documentElement.dataset.theme = 'dark'
 /** There's nowhere to go in here. Every place is in Kakite's own window. */
 const elsewhere = { path: '/home', go: (path: string) => void mac.ask('open', path) }
 
-createRoot(document.getElementById('page')!).render(<Data><MovingContext value={elsewhere}><Over /></MovingContext></Data>)
+createRoot(document.getElementById('page')!).render(
+  <Data>
+    <MovingContext value={elsewhere}>
+      <Over />
+    </MovingContext>
+  </Data>,
+)

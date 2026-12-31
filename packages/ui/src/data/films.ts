@@ -23,20 +23,25 @@ async function edit(client: QueryClient, to: (all: KeptFilm[]) => KeptFilm[]) {
   await lookAtFilms(client)
 }
 type To = { [K in keyof KeptFilm]?: KeptFilm[K] | undefined }
-const changeOne = (client: QueryClient, id: string, to: To) => edit(client, (all) => all.map((one) => (one.id === id ? ({ ...one, ...to } as KeptFilm) : one)))
+const changeOne = (client: QueryClient, id: string, to: To) =>
+  edit(client, (all) => all.map((one) => (one.id === id ? ({ ...one, ...to } as KeptFilm) : one)))
 
 export const lookAtFilms = (client: QueryClient) => client.invalidateQueries({ queryKey: FILMS })
 export function useFilms() {
   const person = useMe().data?.person?.id
-  return (useQuery({ queryKey: FILMS, queryFn: filmsHere, networkMode: 'always', staleTime: Infinity }).data ?? []).filter(isFor(person))
+  return (
+    useQuery({ queryKey: FILMS, queryFn: filmsHere, networkMode: 'always', staleTime: Infinity }).data ?? []
+  ).filter(isFor(person))
 }
 
 /** Words and films, in the order they were signed. With no film among them there's nothing left to read. */
 export async function keepSigned(client: QueryClient, parts: (string | Clip)[], by?: string) {
-  const stillHere = whileHere(), owner = whoNow(by), one: KeptFilm = { id: crypto.randomUUID(), at: new Date().toISOString(), ...(owner && { owner }) }
+  const stillHere = whileHere(),
+    owner = whoNow(by),
+    one: KeptFilm = { id: crypto.randomUUID(), at: new Date().toISOString(), ...(owner && { owner }) }
   if (parts.every((part) => typeof part === 'string')) one.words = parts.join(' ')
   else await change(nameOf(one.id), () => parts)
-  await edit(client, all => stillHere() ? [...all, one] : all)
+  await edit(client, (all) => (stillHere() ? [...all, one] : all))
   if (!stillHere()) {
     await dropFilm(client, one.id)
     throw new Fault('somebody-else')
@@ -51,7 +56,8 @@ export async function dropFilm(client: QueryClient, id: string) {
 
 /** `asked` when somebody pressed for it: they see it start again. By itself it's tried quietly, or what went wrong would come and go on the screen. */
 async function readOne(client: QueryClient, id: string, asked: boolean, gone: AbortSignal) {
-  const current = async () => (await filmsHere()).find(one => one.id === id && !gone.aborted && isFor(personNow(client)?.id)(one))
+  const current = async () =>
+    (await filmsHere()).find((one) => one.id === id && !gone.aborted && isFor(personNow(client)?.id)(one))
   const known = await current()
   if (!known || known.words !== undefined) return
   if (known.why && asked) await changeOne(client, id, { why: undefined })
@@ -62,17 +68,19 @@ async function readOne(client: QueryClient, id: string, asked: boolean, gone: Ab
       if (typeof part === 'string') continue
       // Asked first: sending a whole film just to hear "no more today" would waste their internet.
       if ((await askLeft(client)).left < part.seconds) throw new Fault('your-day-used')
-      if (!await current()) return
+      if (!(await current())) return
       parts[i] = await readFilm(client, part, { careful: false, gone })
-      if (!await current()) return
+      if (!(await current())) return
       // A concurrent discard can win between reading the list and this write.
-      await change<(string | Clip)[] | undefined>(nameOf(id), previous => previous && !gone.aborted ? parts : previous)
+      await change<(string | Clip)[] | undefined>(nameOf(id), (previous) =>
+        previous && !gone.aborted ? parts : previous,
+      )
     }
-    if (!await current()) return
+    if (!(await current())) return
     await changeOne(client, id, { words: parts.join(' ').trim(), why: undefined })
     await forget(nameOf(id))
   } catch (error) {
-    if (!await current()) return
+    if (!(await current())) return
     const { code } = asFault(error)
     await changeOne(client, id, { why: code, stuck: NEVER.includes(code) })
     throw error
@@ -80,22 +88,30 @@ async function readOne(client: QueryClient, id: string, asked: boolean, gone: Ab
 }
 
 /** Two open tabs take turns, so nothing is sent twice. */
-const inTurn = <T>(work: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request('kakite-films', work) as Promise<T> : work())
+const inTurn = <T>(work: () => Promise<T>): Promise<T> =>
+  navigator.locks ? (navigator.locks.request('kakite-films', work) as Promise<T>) : work()
 export async function readKept(client: QueryClient, id: string, asked = true) {
   // Listen before waiting for the lock. A request queued by a previous
   // guest must not start with the next person's account or allowance.
-  const pending = new AbortController(), stop = whenLeft(() => pending.abort())
-  try { await inTurn(() => readOne(client, id, asked, pending.signal)) }
-  finally { stop() }
+  const pending = new AbortController(),
+    stop = whenLeft(() => pending.abort())
+  try {
+    await inTurn(() => readOne(client, id, asked, pending.signal))
+  } finally {
+    stop()
+  }
 }
 
 /** Everything of this person's that still waits. */
 export async function readAllKept(client: QueryClient, person: string | undefined) {
-  for (const one of (await filmsHere()).filter(isFor(person))) if (one.words === undefined && !one.stuck) await readKept(client, one.id, false)
+  for (const one of (await filmsHere()).filter(isFor(person)))
+    if (one.words === undefined && !one.stuck) await readKept(client, one.id, false)
 }
 
 export const heldFilms = (client: QueryClient): Held => ({
   owners: async () => (await filmsHere()).map(({ owner }) => owner),
   passOn: (from, to) => edit(client, (all) => givenOn(all, from, to)),
-  forget: async (whose) => { for (const one of (await filmsHere()).filter(whose)) await dropFilm(client, one.id) },
+  forget: async (whose) => {
+    for (const one of (await filmsHere()).filter(whose)) await dropFilm(client, one.id)
+  },
 })

@@ -16,7 +16,15 @@ import { device } from './this-device.ts'
 import { isFor, waiting, type Waiting } from './waiting.ts'
 
 /** What the server has, up to change number `n`. */
-type Kept = { n: number; withCorrespondence?: boolean; things: Record<string, Thing>; /** A copy from before there were any has none. */ cards?: Record<string, MyCard>; jobs?: Record<string, Job>; apps?: Record<string, App>; files?: Record<string, MadeFile> }
+type Kept = {
+  n: number
+  withCorrespondence?: boolean
+  things: Record<string, Thing>
+  /** A copy from before there were any has none. */ cards?: Record<string, MyCard>
+  jobs?: Record<string, Job>
+  apps?: Record<string, App>
+  files?: Record<string, MadeFile>
+}
 /** `until`: when it leaves. `since`: when it was let out. Both by this device's own clock, because no two agree. */
 export type MyCard = Card & { until?: number; since?: number; doubt?: Choice; corrected?: string }
 /** `saw` is every change to it that's on the screen: a change made from here says so. */
@@ -32,17 +40,50 @@ const LOOK_NOW_MS = 1_000
 const LOOK_SOON_MS = 3_000
 
 /** The newest of each. An answer that comes late never covers a newer one. */
-function together(kept: Kept | undefined, { things = [], cards = [], jobs = [], apps = [], files = [] }: Partial<Pick<News, 'things' | 'cards' | 'jobs' | 'apps' | 'files'>>, n = kept?.n ?? 0): Kept {
-  const all = { ...kept?.things }, theirs = { ...kept?.cards }, asked = { ...kept?.jobs }, theirApps = { ...kept?.apps }, made = { ...kept?.files }, now = Date.now()
+function together(
+  kept: Kept | undefined,
+  {
+    things = [],
+    cards = [],
+    jobs = [],
+    apps = [],
+    files = [],
+  }: Partial<Pick<News, 'things' | 'cards' | 'jobs' | 'apps' | 'files'>>,
+  n = kept?.n ?? 0,
+): Kept {
+  const all = { ...kept?.things },
+    theirs = { ...kept?.cards },
+    asked = { ...kept?.jobs },
+    theirApps = { ...kept?.apps },
+    made = { ...kept?.files },
+    now = Date.now()
   for (const thing of things) if (thing.n >= (all[thing.id]?.n ?? 0)) all[thing.id] = thing
-  for (const { leavesIn, sendingFor, ...card } of cards) if (card.n >= (theirs[card.id]?.n ?? 0)) theirs[card.id] = { ...card, ...(leavesIn !== undefined && { until: now + leavesIn }), ...(sendingFor !== undefined && { since: now - sendingFor }) }
+  for (const { leavesIn, sendingFor, ...card } of cards)
+    if (card.n >= (theirs[card.id]?.n ?? 0))
+      theirs[card.id] = {
+        ...card,
+        ...(leavesIn !== undefined && { until: now + leavesIn }),
+        ...(sendingFor !== undefined && { since: now - sendingFor }),
+      }
   for (const job of jobs) if (job.n >= (asked[job.id]?.n ?? 0)) asked[job.id] = job
   for (const app of apps) if (app.n >= (theirApps[app.id]?.n ?? 0)) theirApps[app.id] = app
   for (const file of files) if (file.n >= (made[file.id]?.n ?? 0)) made[file.id] = file
-  return { n, withCorrespondence: kept?.withCorrespondence, things: all, cards: theirs, jobs: asked, apps: theirApps, files: made }
+  return {
+    n,
+    withCorrespondence: kept?.withCorrespondence,
+    things: all,
+    cards: theirs,
+    jobs: asked,
+    apps: theirApps,
+    files: made,
+  }
 }
 /** An answer of our server that already says how something stands now. */
-export const putNews = (client: QueryClient, person: string, news: Partial<Pick<News, 'cards' | 'jobs' | 'apps' | 'files'>>) => client.setQueryData<Kept>(keyOf(person), (kept) => together(kept, news))
+export const putNews = (
+  client: QueryClient,
+  person: string,
+  news: Partial<Pick<News, 'cards' | 'jobs' | 'apps' | 'files'>>,
+) => client.setQueryData<Kept>(keyOf(person), (kept) => together(kept, news))
 
 async function catchUp(client: QueryClient, person: string): Promise<Kept> {
   // Re-read legacy receipts once, retaining the offline copy during pagination.
@@ -53,7 +94,10 @@ async function catchUp(client: QueryClient, person: string): Promise<Kept> {
     if (asFault(error).code === 'who-is-this') void askAgain(client)
     throw error
   })
-  if (news.person !== person) { void askAgain(client); throw new Fault('who-is-this') }
+  if (news.person !== person) {
+    void askAgain(client)
+    throw new Fault('who-is-this')
+  }
   const now = together(client.getQueryData<Kept>(keyOf(person)), news, news.n)
   now.withCorrespondence = true
   if (!news.more) return now
@@ -70,18 +114,37 @@ export function useWaiting() {
   return useMemo(() => (data ?? []).filter(isFor(person)), [data, person])
 }
 
-const asMine = ({ id, mark, kind, words, body, madeAt }: Change | Thing, before: string[] = []) => ({ id, saw: [...before, mark], kind, words, body, madeAt })
+const asMine = ({ id, mark, kind, words, body, madeAt }: Change | Thing, before: string[] = []) => ({
+  id,
+  saw: [...before, mark],
+  kind,
+  words,
+  body,
+  madeAt,
+})
 
 export function useThings() {
   const client = useQueryClient()
   const me = useMe()
   const person = me.data?.person?.id
-  const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
+  const kept = useQuery({
+    queryKey: keyOf(person ?? 'nobody'),
+    queryFn: person ? () => catchUp(client, person) : skipToken,
+    refetchInterval: ({ state }) =>
+      Object.values(state.data?.cards ?? {}).some(isGoing)
+        ? LOOK_NOW_MS
+        : Object.values(state.data?.jobs ?? {}).some(isWorking)
+          ? LOOK_SOON_MS
+          : LOOK_ANYWAY_MS,
+  })
   const waits = useWaiting()
   const reviews = useReviews(person)
   const fresh = !me.error && !kept.error
   const records = useMemo(() => recordsOf(kept.data, waits, reviews, fresh), [kept.data, waits, reviews, fresh])
-  return { ...records, records, loading: me.isPending || (Boolean(person) && kept.isPending),
+  return {
+    ...records,
+    records,
+    loading: me.isPending || (Boolean(person) && kept.isPending),
     fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
     // Hydration can briefly restore an empty guest before the account's
     // first read. Treat that as a snapshot, not an arrival notification.
@@ -91,33 +154,56 @@ export function useThings() {
     retry: async () => {
       const received = await me.refetch()
       if (person && received.data?.person?.id === person) await kept.refetch()
-    } }
+    },
+  }
 }
 
 // A new keystroke is not new history. Keep derived lists and receipt
 // indexes stable until the owner, cached records or local amendments change.
-function recordsOf(snapshot: Kept | undefined, waits: Waiting[], reviews: ReturnType<typeof useReviews>, fresh: boolean) {
+function recordsOf(
+  snapshot: Kept | undefined,
+  waits: Waiting[],
+  reviews: ReturnType<typeof useReviews>,
+  fresh: boolean,
+) {
   const cards = cardsIn(snapshot, fresh).map((card): MyCard => {
     const doubt = reviews(card)
     if (doubt) return { ...card, doubt }
     const original = card.correctionOf && snapshot?.cards?.[card.correctionOf]
     if (!original || !isWaiting(card)) return card
-    const before = original.words.split(/\s+/), after = card.words.split(/\s+/)
-    let start = 0, end = 0
+    const before = original.words.split(/\s+/),
+      after = card.words.split(/\s+/)
+    let start = 0,
+      end = 0
     while (start < after.length && before[start] === after[start]) start++
     while (end < after.length - start && before.at(-end - 1) === after.at(-end - 1)) end++
     return { ...card, corrected: after.slice(start, after.length - end).join(' ') }
   })
-  const removed = new Map(Object.values(snapshot?.cards ?? {}).filter(one => one.forgotten && one.group).map(one => [one.id, one.group]))
+  const removed = new Map(
+    Object.values(snapshot?.cards ?? {})
+      .filter((one) => one.forgotten && one.group)
+      .map((one) => [one.id, one.group]),
+  )
   const jobs = jobsIn(snapshot, cards)
-  const index = new Map(jobs.map(job => [job.id, job]))
+  const index = new Map(jobs.map((job) => [job.id, job]))
   const jobOf = (id: string | undefined) => {
     const is = id && (snapshot?.jobs?.[id]?.movedTo ?? id)
     return is ? index.get(is) : undefined
   }
 
-  const all = laidOver(snapshot, waits), remembered = all.filter(isOfMemory)
-  return { things: all.filter(one => !isOfMemory(one)), remembered, cards, reviewRecords: snapshot?.cards, removed, jobs, jobOf, apps: appsIn(snapshot), files: filesIn(snapshot) }
+  const all = laidOver(snapshot, waits),
+    remembered = all.filter(isOfMemory)
+  return {
+    things: all.filter((one) => !isOfMemory(one)),
+    remembered,
+    cards,
+    reviewRecords: snapshot?.cards,
+    removed,
+    jobs,
+    jobOf,
+    apps: appsIn(snapshot),
+    files: filesIn(snapshot),
+  }
 }
 
 // A pending approval must point at the exact connected account. Keep
@@ -126,52 +212,93 @@ function cardMark(card: MyCard, kept: Kept | undefined, fresh: boolean): MyCard 
   if (!card.logo || (!isWaiting(card) && !isGoing(card))) return card
   const source = card.correctionOf ? kept?.cards?.[card.correctionOf] : card
   const job = source?.group && kept?.jobs?.[source.group]
-  const id = job && !job.gone && job.steps.find(step => step.card === source.id)?.at
+  const id = job && !job.gone && job.steps.find((step) => step.card === source.id)?.at
   const app = id && kept?.apps?.[id]
   if (fresh && app && !app.gone && !isOwn(app) && app.app === card.logo && usable(app)) return card
   const { logo: _, ...rest } = card
   return rest
 }
-const cardsIn = (kept: Kept | undefined, fresh: boolean) => Object.values(kept?.cards ?? {}).filter(({ stands, forgotten }) => stands !== 'gone' && !forgotten).map(card => cardMark(card, kept, fresh)).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
-const OF_CARDS: Partial<Record<MyCard['stands'], Step['stands']>> = { counting: 'doing', sending: 'doing', sent: 'done', 'not-sent': 'no', unsure: 'unsure', left: 'unsure' }
+const cardsIn = (kept: Kept | undefined, fresh: boolean) =>
+  Object.values(kept?.cards ?? {})
+    .filter(({ stands, forgotten }) => stands !== 'gone' && !forgotten)
+    .map((card) => cardMark(card, kept, fresh))
+    .toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || b.id.localeCompare(a.id))
+const OF_CARDS: Partial<Record<MyCard['stands'], Step['stands']>> = {
+  counting: 'doing',
+  sending: 'doing',
+  sent: 'done',
+  'not-sent': 'no',
+  unsure: 'unsure',
+  left: 'unsure',
+}
 // Project the same card onto the step without shifting the boundary of
 // the next question when someone discards an earlier approval.
 function withCards(job: Job, cards: Map<string, MyCard>, kept: Kept): Job {
-  return { ...job, steps: job.steps.map(step => {
-    if (!step.card) return step
-    const record = kept.cards?.[step.card]
-    if (record?.forgotten && record.group === job.id) {
-      const { link: _, ...base } = step
-      return { ...base, stands: step.stands === 'waits' ? 'done' : step.stands }
-    }
-    if (step.stands !== 'waits') return step
-    if (kept.cards?.[step.card]?.stands === 'gone') return { ...step, stands: 'no', dropped: true }
-    const card = cards.get(step.card)
-    const { logo: _, ...base } = step
-    if (!card) return base
-    return { ...base, stands: OF_CARDS[card.stands] ?? 'waits', ...(card.logo && { logo: card.logo }), ...(card.link && { link: card.link }) }
-  }) }
+  return {
+    ...job,
+    steps: job.steps.map((step) => {
+      if (!step.card) return step
+      const record = kept.cards?.[step.card]
+      if (record?.forgotten && record.group === job.id) {
+        const { link: _, ...base } = step
+        return { ...base, stands: step.stands === 'waits' ? 'done' : step.stands }
+      }
+      if (step.stands !== 'waits') return step
+      if (kept.cards?.[step.card]?.stands === 'gone') return { ...step, stands: 'no', dropped: true }
+      const card = cards.get(step.card)
+      const { logo: _, ...base } = step
+      if (!card) return base
+      return {
+        ...base,
+        stands: OF_CARDS[card.stands] ?? 'waits',
+        ...(card.logo && { logo: card.logo }),
+        ...(card.link && { link: card.link }),
+      }
+    }),
+  }
 }
 /** Those they began to connect aren't there yet. */
-const appsIn = (kept: Kept | undefined) => Object.values(kept?.apps ?? {}).filter(({ gone, stands }) => !gone && stands !== 'coming').toSorted((a, b) => a.name.localeCompare(b.name) || (a.who ?? '').localeCompare(b.who ?? ''))
+const appsIn = (kept: Kept | undefined) =>
+  Object.values(kept?.apps ?? {})
+    .filter(({ gone, stands }) => !gone && stands !== 'coming')
+    .toSorted((a, b) => a.name.localeCompare(b.name) || (a.who ?? '').localeCompare(b.who ?? ''))
 /** All there are, also the versions before and what they didn't pick. `shownOf` says which of them stand in a list. */
-const filesIn = (kept: Kept | undefined) => Object.values(kept?.files ?? {}).filter(({ gone }) => !gone).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || a.id.localeCompare(b.id))
+const filesIn = (kept: Kept | undefined) =>
+  Object.values(kept?.files ?? {})
+    .filter(({ gone }) => !gone)
+    .toSorted((a, b) => b.madeAt.localeCompare(a.madeAt) || a.id.localeCompare(b.id))
 function jobsIn(kept: Kept | undefined, cards: MyCard[]) {
   if (!kept?.jobs) return []
-  const byId = new Map(cards.map(card => [card.id, card]))
-  return Object.values(kept.jobs).filter(job => !job.gone)
-    .map(job => withCards(job, byId, kept)).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
+  const byId = new Map(cards.map((card) => [card.id, card]))
+  return Object.values(kept.jobs)
+    .filter((job) => !job.gone)
+    .map((job) => withCards(job, byId, kept))
+    .toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
 }
 /** One of them as it is now, also when it went somewhere else. */
-const jobsNow = (client: QueryClient) => { const person = client.getQueryData<Me>(ME)?.person?.id; return person ? client.getQueryData<Kept>(keyOf(person))?.jobs : undefined }
-export const openNow = (client: QueryClient): Job[] => Object.values(jobsNow(client) ?? {}).filter((job) => !job.gone && isOpen(job))
+const jobsNow = (client: QueryClient) => {
+  const person = client.getQueryData<Me>(ME)?.person?.id
+  return person ? client.getQueryData<Kept>(keyOf(person))?.jobs : undefined
+}
+export const openNow = (client: QueryClient): Job[] =>
+  Object.values(jobsNow(client) ?? {}).filter((job) => !job.gone && isOpen(job))
 /** What was said for it, and for those whose words were passed on to it. */
-export const partsOf = (client: QueryClient, id: string): string[] => [id, ...Object.values(jobsNow(client) ?? {}).filter(({ movedTo }) => movedTo === id).map((job) => job.id)]
-export const jobNow = (client: QueryClient, id: string | undefined): Job | undefined => { const all = jobsNow(client), one = id ? all?.[id] : undefined; return one?.movedTo ? all?.[one.movedTo] : one?.gone ? undefined : one }
+export const partsOf = (client: QueryClient, id: string): string[] => [
+  id,
+  ...Object.values(jobsNow(client) ?? {})
+    .filter(({ movedTo }) => movedTo === id)
+    .map((job) => job.id),
+]
+export const jobNow = (client: QueryClient, id: string | undefined): Job | undefined => {
+  const all = jobsNow(client),
+    one = id ? all?.[id] : undefined
+  return one?.movedTo ? all?.[one.movedTo] : one?.gone ? undefined : one
+}
 
 /** What they do with a card, and how it stands then. It needs our server: nothing is sent later without them knowing. */
 export function useToCards() {
-  const client = useQueryClient(), person = useMe().data?.person?.id
+  const client = useQueryClient(),
+    person = useMe().data?.person?.id
   return async (asked: ToCards) => {
     if (!person) throw new Fault('who-is-this')
     // What's pressed on this computer is only pressed while somebody is at it.
@@ -195,7 +322,8 @@ const isOfMemory = ({ kind }: Mine) => kind === 'person' || kind === 'fact'
 /** Newest first. */
 function laidOver(kept: Kept | undefined, waits: Waiting[]) {
   const all = new Map<string, Mine>()
-  for (const thing of Object.values(kept?.things ?? {})) if (!thing.gone) all.set(thing.id, { ...asMine(thing), waiting: false })
+  for (const thing of Object.values(kept?.things ?? {}))
+    if (!thing.gone) all.set(thing.id, { ...asMine(thing), waiting: false })
   for (const { change, stuck } of waits) {
     if (change.gone) all.delete(change.id)
     else all.set(change.id, { ...asMine(change, change.saw), waiting: true, ...(stuck && { stuck }) })
@@ -204,9 +332,21 @@ function laidOver(kept: Kept | undefined, waits: Waiting[]) {
 }
 
 export type Of<K extends Kind> = Omit<Mine, 'kind' | 'body'> & { kind: K; body: Body<K> }
-export const isKind = <K extends Kind>(kind: K) => (thing: Mine): thing is Of<K> => thing.kind === kind
+export const isKind =
+  <K extends Kind>(kind: K) =>
+  (thing: Mine): thing is Of<K> =>
+    thing.kind === kind
 /** What's on the screen, as the change it stands for. The next one made from it says that it saw this. */
-export const asChange = ({ id, saw, kind, words, body, madeAt }: Mine): Change => ({ id, saw: saw.slice(0, -1), mark: saw.at(-1)!, kind, words, body, madeAt, gone: false })
+export const asChange = ({ id, saw, kind, words, body, madeAt }: Mine): Change => ({
+  id,
+  saw: saw.slice(0, -1),
+  mark: saw.at(-1)!,
+  kind,
+  words,
+  body,
+  madeAt,
+  gone: false,
+})
 /** Only one kind of them: the notes, the names, the saved texts. */
 export function useKind<K extends Kind>(kind: K) {
   const { things, remembered, ...rest } = useThings()
@@ -215,18 +355,29 @@ export function useKind<K extends Kind>(kind: K) {
 /** The same, asked once and not from the screen. */
 export async function thingsNow(client: QueryClient) {
   const person = client.getQueryData<Me>(ME)?.person?.id
-  return laidOver(person ? client.getQueryData<Kept>(keyOf(person)) : undefined, (await waiting.all()).filter(isFor(person)))
+  return laidOver(
+    person ? client.getQueryData<Kept>(keyOf(person)) : undefined,
+    (await waiting.all()).filter(isFor(person)),
+  )
 }
 
 /** Names and words they told Kakite to get right, as far as this page knows them. */
-export const namesNow = (client: QueryClient) => { const person = client.getQueryData<Me>(ME)?.person?.id, kept = person ? client.getQueryData<Kept>(keyOf(person)) : undefined; return Object.values(kept?.things ?? {}).filter(({ kind, gone }) => kind === 'word' && !gone).map(({ words }) => words) }
+export const namesNow = (client: QueryClient) => {
+  const person = client.getQueryData<Me>(ME)?.person?.id,
+    kept = person ? client.getQueryData<Kept>(keyOf(person)) : undefined
+  return Object.values(kept?.things ?? {})
+    .filter(({ kind, gone }) => kind === 'word' && !gone)
+    .map(({ words }) => words)
+}
 
 const asksForSignIn = ({ code }: Fault) => code === 'sign-in-first' || code === 'who-is-this'
 
 async function sendAll(client: QueryClient): Promise<void> {
   const person = (await waiting.all()).some((one) => !one.stuck) ? await somebody(client) : undefined
   if (!person) return
-  const next = (await waiting.all()).filter((one) => !one.stuck && isFor(person.id)(one)).slice(0, person.guest ? 1 : MOST_CHANGES_AT_ONCE)
+  const next = (await waiting.all())
+    .filter((one) => !one.stuck && isFor(person.id)(one))
+    .slice(0, person.guest ? 1 : MOST_CHANGES_AT_ONCE)
   if (!next.length) return
   await sendSome(client, person.id, next)
   if (person.guest) await askAgain(client)
@@ -235,7 +386,11 @@ async function sendAll(client: QueryClient): Promise<void> {
 
 async function sendSome(client: QueryClient, person: string, some: Waiting[]) {
   try {
-    const saved = await ask<{ person: string; things: Thing[] }>('/api/things', { method: 'POST', as: person, body: { changes: some.map((one) => one.change) } })
+    const saved = await ask<{ person: string; things: Thing[] }>('/api/things', {
+      method: 'POST',
+      as: person,
+      body: { changes: some.map((one) => one.change) },
+    })
     client.setQueryData<Kept>(keyOf(saved.person), (kept) => together(kept, saved))
     await waiting.sent(some.map((one) => one.change.mark))
   } catch (error) {
@@ -253,7 +408,8 @@ async function sendSome(client: QueryClient, person: string, some: Waiting[]) {
 }
 
 /** Two open tabs take turns, so nothing goes twice. */
-export const send = (client: QueryClient): Promise<void> => (navigator.locks ? navigator.locks.request('kakite-send', () => sendAll(client)) : sendAll(client))
+export const send = (client: QueryClient): Promise<void> =>
+  navigator.locks ? navigator.locks.request('kakite-send', () => sendAll(client)) : sendAll(client)
 
 /** Whose a change is. Nobody's in particular: a guest's, and that belongs to whoever is at this device. */
 export const ownerOf = (me: Person | null | undefined) => (me && !me.guest ? me.id : undefined)
@@ -273,7 +429,8 @@ export async function saveOf(client: QueryClient, change: Change, owner = ownerO
   }
 }
 export function useSave() {
-  const client = useQueryClient(), owner = ownerOf(useMe().data?.person)
+  const client = useQueryClient(),
+    owner = ownerOf(useMe().data?.person)
   return (change: Change) => saveOf(client, change, owner)
 }
 

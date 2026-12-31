@@ -10,7 +10,12 @@ export type Waved = 'seen' | 'go' | undefined
 
 const WRIST = 0
 /** The middle joint and the tip of each finger. A thumb says nothing. */
-const FINGERS = [[6, 8], [10, 12], [14, 16], [18, 20]] as const
+const FINGERS = [
+  [6, 8],
+  [10, 12],
+  [14, 16],
+  [18, 20],
+] as const
 const KNUCKLE = 9
 const MIDDLE_TIP = 12
 
@@ -35,7 +40,10 @@ function heldUp(hand: Point[], face: SeenFace): Held | undefined {
   const its = openHand(hand)
   if (!its) return undefined
   const { wrist, knuckle, tip, long } = its
-  const isTheirs = long > face.width * WAVE.hand.least && long < face.width * WAVE.hand.most && Math.abs(wrist.x - face.x) < face.width * WAVE.reach
+  const isTheirs =
+    long > face.width * WAVE.hand.least &&
+    long < face.width * WAVE.hand.most &&
+    Math.abs(wrist.x - face.x) < face.width * WAVE.reach
   const isUp = wrist.y - tip.y > long * WAVE.upright && tip.y < face.y + face.width
   return isTheirs && isUp ? { tip: tip.x - face.x, height: knuckle.y - face.y, long } : undefined
 }
@@ -48,7 +56,10 @@ function facing(faces: SeenFace[]): SeenFace | undefined {
 
 /** One hand is sometimes found twice, and it's still one. Two hands up is clapping without sound, or a sign. */
 function onlyOne([hand, ...others]: Held[]): Held | undefined {
-  return hand && others.every(({ tip, height }) => Math.hypot(tip - hand.tip, height - hand.height) < hand.long * WAVE.sameHand) ? hand : undefined
+  return hand &&
+    others.every(({ tip, height }) => Math.hypot(tip - hand.tip, height - hand.height) < hand.long * WAVE.sameHand)
+    ? hand
+    : undefined
 }
 
 /** Times the fingertips turned round, a good part of the hand's own length apart. */
@@ -75,14 +86,26 @@ export function watchForWave() {
 
   const follow = (hand: Held, now: number, face: SeenFace) => {
     // A wave goes from side to side. What came before the hand rose or sank to here belongs to something else.
-    const from = track.findLastIndex(({ at, height }) => now - at > WAVE.withinMs || Math.abs(height - hand.height) > face.width * WAVE.level)
+    const from = track.findLastIndex(
+      ({ at, height }) => now - at > WAVE.withinMs || Math.abs(height - hand.height) > face.width * WAVE.level,
+    )
     track = [...track.slice(from + 1), { at: now, ...hand }]
   }
 
   return ({ hands, faces, shape }: WaveLook, now: number): Waved => {
     // From here on every size is in heights of the picture, across as well as up.
     const face = facing(faces.map((one) => ({ ...one, x: one.x * shape, width: one.width * shape })))
-    const hand = face && onlyOne(hands.flatMap((points) => heldUp(points.map(({ x, y }) => ({ x: x * shape, y })), face) ?? []))
+    const hand =
+      face &&
+      onlyOne(
+        hands.flatMap(
+          (points) =>
+            heldUp(
+              points.map(({ x, y }) => ({ x: x * shape, y })),
+              face,
+            ) ?? [],
+        ),
+      )
     const last = track.at(-1)
     if (hand) follow(hand, now, face)
     else if (!last || now - last.at > WAVE.missedMs) track = []

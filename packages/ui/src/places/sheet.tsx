@@ -26,11 +26,16 @@ export function Sheet() {
     const update = () => setOnline(navigator.onLine)
     window.addEventListener('online', update)
     window.addEventListener('offline', update)
-    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update) }
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
   }, [])
   useEffect(() => {
     if (!show) return
-    const out = (event: Event) => { if (event.target instanceof Node && !picker.current?.contains(event.target)) open(false) }
+    const out = (event: Event) => {
+      if (event.target instanceof Node && !picker.current?.contains(event.target)) open(false)
+    }
     const close = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
       event.preventDefault()
@@ -58,36 +63,107 @@ export function Sheet() {
   const canShare = canGiveWindow()
   const attach = canShare ? 'Add a file or a tab' : 'Add a picture'
   const prompt = onPaper ? 'Sign or type more' : 'Sign or type anything'
-  const sign = online && <button ref={writing.button} type="button" className="primary" disabled={continuingDraft}
-    onPointerDown={e => { if (writing.hint) e.preventDefault() }} onClick={writing.begin} onBlur={writing.stop}>
-    <Hand size={20} aria-hidden /><SignLabel hint={writing.hint} />
-  </button>
-  return <section className="writing-sheet" aria-label="Ask Kakite">
-    <div ref={paper} className="paper-answer" role="status" />
-    <form className="sheet-compose" onSubmit={e => { e.preventDefault(); submit() }}>
-      {onPaper && sign}
-      <textarea className="sheet-input" aria-label={prompt} rows={onPaper ? 1 : 2}
-        placeholder={online ? prompt : 'No internet. Type it, and I’ll keep it.'}
-        ref={writing.input} value={value} readOnly={continuingDraft} onChange={writing.write} onCompositionStart={writing.stop}
-        onBlur={e => { if (e.relatedTarget !== writing.button.current) writing.stop() }}
-        onKeyDown={e => { if (!continuingDraft && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
-      <div className="sheet-actions">
-        {!onPaper && sign}
-        <div ref={picker} className="pick-source">
-          <button ref={trigger} type="button" aria-expanded={show} aria-label={attach} title={attach} disabled={isLooking || continuingDraft}
-            onClick={() => canShare ? open(!show) : file.current?.click()}>{onPaper ? <ImagePlus size={21} aria-hidden /> : <>
-              <ImagePlus className="compact-attach" size={21} aria-hidden /><span>{attach}</span>
-            </>}</button>
-          {show && <div className="source-list">
-            <button type="button" onClick={() => { open(false); file.current?.click() }}><FileImage size={19} aria-hidden />A picture</button>
-            <button type="button" onClick={() => { open(false); void giveWindow() }}><PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window</button>
-          </div>}
-          <PictureFile file={file} giveFile={giveFile} />
+  const sign = online && (
+    <button
+      ref={writing.button}
+      type="button"
+      className="primary"
+      disabled={continuingDraft}
+      onPointerDown={(e) => {
+        if (writing.hint) e.preventDefault()
+      }}
+      onClick={writing.begin}
+      onBlur={writing.stop}
+    >
+      <Hand size={20} aria-hidden />
+      <SignLabel hint={writing.hint} />
+    </button>
+  )
+  return (
+    <section className="writing-sheet" aria-label="Ask Kakite">
+      <div ref={paper} className="paper-answer" role="status" />
+      <form
+        className="sheet-compose"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        {onPaper && sign}
+        <textarea
+          className="sheet-input"
+          aria-label={prompt}
+          rows={onPaper ? 1 : 2}
+          placeholder={online ? prompt : 'No internet. Type it, and I’ll keep it.'}
+          ref={writing.input}
+          value={value}
+          readOnly={continuingDraft}
+          onChange={writing.write}
+          onCompositionStart={writing.stop}
+          onBlur={(e) => {
+            if (e.relatedTarget !== writing.button.current) writing.stop()
+          }}
+          onKeyDown={(e) => {
+            if (!continuingDraft && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              submit()
+            }
+          }}
+        />
+        <div className="sheet-actions">
+          {!onPaper && sign}
+          <div ref={picker} className="pick-source">
+            <button
+              ref={trigger}
+              type="button"
+              aria-expanded={show}
+              aria-label={attach}
+              title={attach}
+              disabled={isLooking || continuingDraft}
+              onClick={() => (canShare ? open(!show) : file.current?.click())}
+            >
+              {onPaper ? (
+                <ImagePlus size={21} aria-hidden />
+              ) : (
+                <>
+                  <ImagePlus className="compact-attach" size={21} aria-hidden />
+                  <span>{attach}</span>
+                </>
+              )}
+            </button>
+            {show && (
+              <div className="source-list">
+                <button
+                  type="button"
+                  onClick={() => {
+                    open(false)
+                    file.current?.click()
+                  }}
+                >
+                  <FileImage size={19} aria-hidden />A picture
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    open(false)
+                    void giveWindow()
+                  }}
+                >
+                  <PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window
+                </button>
+              </div>
+            )}
+            <PictureFile file={file} giveFile={giveFile} />
+          </div>
+          {value.trim() && (
+            <button className="primary sheet-send" aria-label="Ask Kakite" disabled={continuingDraft}>
+              <ArrowUp size={20} aria-hidden />
+            </button>
+          )}
         </div>
-        {value.trim() && <button className="primary sheet-send" aria-label="Ask Kakite" disabled={continuingDraft}><ArrowUp size={20} aria-hidden /></button>}
-      </div>
-    </form>
-  </section>
+      </form>
+    </section>
+  )
 }
 
 const firstLetter = 'From 1 April, your rent will be 1,250 a month. Until then it stays 1,180.'
@@ -99,16 +175,24 @@ export function Starters() {
   const [dark, setDark] = useState(false)
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme:dark)')
-    const update = () => setDark(document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : media.matches)
+    const update = () =>
+      setDark(
+        document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : media.matches,
+      )
     const observer = new MutationObserver(update)
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     media.addEventListener('change', update)
     update()
-    return () => { observer.disconnect(); media.removeEventListener('change', update) }
+    return () => {
+      observer.disconnect()
+      media.removeEventListener('change', update)
+    }
   }, [])
   const items = [
     { kind: 'egg', words: 'What can I cook with eggs and rice?' },
-    mac ? { kind: dark ? 'sun' : 'moon', words: dark ? 'Make my Mac light.' : 'Make my Mac dark.' } : { kind: 'bubble', words: 'How do I say no to a friend?' },
+    mac
+      ? { kind: dark ? 'sun' : 'moon', words: dark ? 'Make my Mac light.' : 'Make my Mac dark.' }
+      : { kind: 'bubble', words: 'How do I say no to a friend?' },
     { kind: 'letter', words: 'Sign this letter to me.' },
   ]
   const tryIt = (kind: string, words: string) => {
@@ -118,9 +202,14 @@ export function Starters() {
       void signTo(firstLetter, { whole: true, isPressed: true })
     } else void keep(words, { typed: true, example: true })
   }
-  return <section className="starters" aria-label="Try one">
-    {items.map(({ kind, words }) => <button key={kind} className={'starter ' + kind} onClick={() => tryIt(kind, words)}>
-      <span>{words}</span><img src={'/desk/' + kind + '.svg'} alt="" />
-    </button>)}
-  </section>
+  return (
+    <section className="starters" aria-label="Try one">
+      {items.map(({ kind, words }) => (
+        <button key={kind} className={'starter ' + kind} onClick={() => tryIt(kind, words)}>
+          <span>{words}</span>
+          <img src={'/desk/' + kind + '.svg'} alt="" />
+        </button>
+      ))}
+    </section>
+  )
 }

@@ -11,4 +11,5 @@ export function shortly(words: string) {
   return `${line.slice(0, end > 0 ? end : SHORTLY).replace(/[,;:]$/, '')}…`
 }
 /** Two texts can have the same name. Then it's how they begin. */
-export const nameOf = ({ name, words }: { name: string; words: string }, among: { name: string }[]) => (among.filter((one) => bareName(one.name) === bareName(name)).length > 1 ? shortly(words) : name)
+export const nameOf = ({ name, words }: { name: string; words: string }, among: { name: string }[]) =>
+  among.filter((one) => bareName(one.name) === bareName(name)).length > 1 ? shortly(words) : name

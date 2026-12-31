@@ -23,11 +23,16 @@ export async function newRoomFor(person: string) {
 
 /** Never stops anybody: without the way round, two devices on the same wifi still find each other. */
 export async function waysThrough(person: string): Promise<IceServers> {
-  const id = env.key('TURN_KEY_ID'), key = env.key('TURN_KEY_API_TOKEN')
-  if (!id || !key || (await stoppedNow()).has('cloudflare') || (await askedTooOften(`way-round:${person}`, WAYS_ROUND))) return STRAIGHT
+  const id = env.key('TURN_KEY_ID'),
+    key = env.key('TURN_KEY_API_TOKEN')
+  if (!id || !key || (await stoppedNow()).has('cloudflare') || (await askedTooOften(`way-round:${person}`, WAYS_ROUND)))
+    return STRAIGHT
   try {
     const answer = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`, {
-      method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ ttl: PHONE.wayLastsS }), signal: AbortSignal.timeout(ANSWERS_WITHIN_MS),
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ttl: PHONE.wayLastsS }),
+      signal: AbortSignal.timeout(ANSWERS_WITHIN_MS),
     })
     if (!answer.ok) throw Object.assign(new Error('Cloudflare said no'), { code: answer.status })
     return z.object({ iceServers: IceServers }).parse(await answer.json()).iceServers

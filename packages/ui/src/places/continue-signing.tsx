@@ -14,9 +14,12 @@ const count = (words: string) => words.match(/\S+/gu)?.length ?? 0
 async function available(phone: boolean) {
   if (inLocalPractice()) return false
   if (phone) return true
-  if (!canFilm() || await cameraAllowed() === 'denied') return false
-  try { return (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'videoinput') }
-  catch { return false }
+  if (!canFilm() || (await cameraAllowed()) === 'denied') return false
+  try {
+    return (await navigator.mediaDevices.enumerateDevices()).some((d) => d.kind === 'videoinput')
+  } catch {
+    return false
+  }
 }
 
 export function useContinueSigning(ready: boolean) {
@@ -25,12 +28,19 @@ export function useContinueSigning(ready: boolean) {
   const { sign } = useShape()
   const web = device().app === 'web'
   const phone = useCameraNow() === PHONE_CAMERA
-  const { yes } = useCamera(), usedUp = isUsedUp(useLeft())
+  const { yes } = useCamera(),
+    usedUp = isUsedUp(useLeft())
   const mayOffer = useSuggestions() && web && ready && !onPaper && !active && yes && !usedUp
   const [hint, show] = useState(false)
-  const input = useRef<HTMLTextAreaElement>(null), button = useRef<HTMLButtonElement>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), round = useRef(0)
-  const stop = useCallback(() => { ++round.current; clearTimeout(timer.current); show(false) }, [])
+  const input = useRef<HTMLTextAreaElement>(null),
+    button = useRef<HTMLButtonElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    round = useRef(0)
+  const stop = useCallback(() => {
+    ++round.current
+    clearTimeout(timer.current)
+    show(false)
+  }, [])
   useEffect(() => {
     if (!mayOffer) return
     window.addEventListener('blur', stop)
@@ -47,21 +57,34 @@ export function useContinueSigning(ready: boolean) {
   const write = (event: ChangeEvent<HTMLTextAreaElement>) => {
     stop()
     hold()
-    const field = event.currentTarget, next = field.value, native = event.nativeEvent
+    const field = event.currentTarget,
+      next = field.value,
+      native = event.nativeEvent
     change(next)
     if (!web || !next.trim() || typing.current.seen) return
-    const draft = typing.current, words = count(next)
+    const draft = typing.current,
+      words = count(next)
     // Count only words added by hand at the end. Never count a restored draft,
     // a paste, a replacement, an intermediate composition or a deletion.
     const added = words - count(value)
-    if (added < 0) { draft.add(added); return }
-    if (!(native instanceof InputEvent) || native.inputType !== 'insertText' || native.isComposing ||
-        !next.startsWith(value) || field.selectionEnd !== next.length || added > 1) return
+    if (added < 0) {
+      draft.add(added)
+      return
+    }
+    if (
+      !(native instanceof InputEvent) ||
+      native.inputType !== 'insertText' ||
+      native.isComposing ||
+      !next.startsWith(value) ||
+      field.selectionEnd !== next.length ||
+      added > 1
+    )
+      return
     if (draft.add(added) < TYPING.words || !mayOffer) return
     const at = round.current
     const here = () => round.current === at && !document.hidden && field === document.activeElement
     timer.current = setTimeout(async () => {
-      if (!here() || !await available(phone) || !here() || !showTypingOffer()) return
+      if (!here() || !(await available(phone)) || !here() || !showTypingOffer()) return
       draft.mark()
       show(true)
       timer.current = setTimeout(stop, TYPING.hintMs)
@@ -76,15 +99,25 @@ export function useContinueSigning(ready: boolean) {
     if (!web || !value.trim() || !field) return start()
     hold()
     const unchanged = guardEdit()
-    const focus = () => { field.focus(); field.setSelectionRange(field.value.length, field.value.length) }
+    const focus = () => {
+      field.focus()
+      field.setSelectionRange(field.value.length, field.value.length)
+    }
     const offered = hint
     typing.current.mark()
-    sign({ continuesDraft: true, says: 'Sign more words', typeInstead: focus, got(words) {
-      if (!field.isConnected || !unchanged() || !words.trim()) return
-      if (offered) usedTypingOffer()
-      change(value + (/\s$/u.test(value) ? '' : ' ') + words.trim())
-      requestAnimationFrame(() => { if (field.isConnected) focus() })
-    } })
+    sign({
+      continuesDraft: true,
+      says: 'Sign more words',
+      typeInstead: focus,
+      got(words) {
+        if (!field.isConnected || !unchanged() || !words.trim()) return
+        if (offered) usedTypingOffer()
+        change(value + (/\s$/u.test(value) ? '' : ' ') + words.trim())
+        requestAnimationFrame(() => {
+          if (field.isConnected) focus()
+        })
+      },
+    })
   }
   return { input, button, write, begin, stop, hint: mayOffer && hint }
 }
@@ -92,13 +125,21 @@ export function useContinueSigning(ready: boolean) {
 export function SignLabel({ hint }: { hint: boolean }) {
   const label = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
-    const el = label.current, word = el?.children[hint ? 1 : 0]
+    const el = label.current,
+      word = el?.children[hint ? 1 : 0]
     if (!el || !word) return
-    const measure = () => { el.style.width = Math.ceil(word.getBoundingClientRect().width) + 'px' }
+    const measure = () => {
+      el.style.width = Math.ceil(word.getBoundingClientRect().width) + 'px'
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(word)
     return () => observer.disconnect()
   }, [hint])
-  return <span className="sheet-sign-label" ref={label}><span aria-hidden={hint}>Sign</span><span aria-hidden={!hint}>Go on by signing</span></span>
+  return (
+    <span className="sheet-sign-label" ref={label}>
+      <span aria-hidden={hint}>Sign</span>
+      <span aria-hidden={!hint}>Go on by signing</span>
+    </span>
+  )
 }

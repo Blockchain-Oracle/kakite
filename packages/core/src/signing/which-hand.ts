@@ -11,7 +11,8 @@ export function watchWhich(turned: boolean) {
       if (up.length === 1) alone[(up[0] === 'left') === turned ? 'right' : 'left']++
     },
     leads(): Side | undefined {
-      const { left, right } = alone, side = left > right ? 'left' : 'right'
+      const { left, right } = alone,
+        side = left > right ? 'left' : 'right'
       return left + right >= LEADS.looks && alone[side] / (left + right) >= LEADS.share ? side : undefined
     },
   }
