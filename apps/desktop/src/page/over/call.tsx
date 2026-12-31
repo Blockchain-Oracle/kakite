@@ -45,7 +45,9 @@ import {
 } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
+import { AppIcon } from './app-icon.tsx'
 import { OneLine, Type } from './line.tsx'
+import { MayISign } from './may-i-sign.tsx'
 import type { Act } from './now.ts'
 import { lateIn, type useCall } from './use-call.ts'
 
@@ -412,19 +414,24 @@ function Asks({ call }: { call: Calls }) {
   const { now, close, stop } = call
   if (!now?.asks) return null
   const {
-    call: { name, microphone },
+    call: { id, name, logo, microphone },
     asks,
     isOver,
   } = now
-  const lines: Record<NonNullable<typeof asks>, { says: string; small?: string | undefined; acts: Act[] }> = {
-    signs: {
-      says: `A call in ${name}. Shall I sign it to you?`,
-      small: 'I hear it on this Mac. Only the words go out, to be signed.',
-      acts: [
-        { says: 'Yes', does: call.signs },
-        { says: `Not in ${name}`, does: call.away },
-      ],
-    },
+  if (asks === 'signs')
+    return (
+      <MayISign
+        icon={<AppIcon id={id} name={name} logo={logo} />}
+        isOwnIcon={!logo}
+        name={name}
+        why={`A call in ${name}`}
+        says="Shall I sign it to you?"
+        yes={call.signs}
+        notNow={() => stop()}
+        never={call.away}
+      />
+    )
+  const lines: Record<typeof asks, { says: string; small?: string | undefined; acts: Act[] }> = {
     speaks: {
       says: 'Shall I speak for you in here too?',
       small: microphone && `${name} uses ${microphone} now, so they may hear your room.`,
@@ -469,7 +476,6 @@ function Asks({ call }: { call: Calls }) {
   }
   return (
     <OneLine
-      isStill={asks === 'signs'}
       key={`${asks} ${now.hasFailed}`}
       is="line"
       {...lines[asks]}
@@ -479,11 +485,9 @@ function Asks({ call }: { call: Calls }) {
           ? () => call.quiet(true)
           : asks === 'stopped'
             ? close
-            : asks === 'signs'
-              ? () => stop()
-              : asks === 'same'
-                ? () => call.quiet(true)
-                : close
+            : asks === 'same'
+              ? () => call.quiet(true)
+              : close
       }
     />
   )

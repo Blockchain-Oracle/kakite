@@ -8,8 +8,10 @@ import { Ellipsis, X } from 'lucide-react'
 import { useState } from 'react'
 import type { Act } from './now.ts'
 import { mac } from '../bridge.ts'
+import { AppIcon } from './app-icon.tsx'
 import { Hinders, line, Row, useKeyboard, WhatLanguage, WhoTalks } from './call.tsx'
 import { OneLine } from './line.tsx'
+import { MayISign } from './may-i-sign.tsx'
 import type { AsksPlay, usePlays } from './use-plays.ts'
 
 type Playing = ReturnType<typeof usePlays>
@@ -151,67 +153,74 @@ export function InPlay({ play, open }: { play: Playing; open: (path: string) => 
   )
 }
 
+function lineOf(
+  asks: Exclude<AsksPlay, { is: 'first' }>,
+  play: Playing,
+): { says: string; small?: string; acts: Act[] } {
+  switch (asks.is) {
+    case 'never':
+      return {
+        says: `Never in ${asks.app.name}?`,
+        acts: [
+          { says: 'Only not this one', does: play.close },
+          { says: `Never in ${asks.app.name}`, does: () => play.away(asks.app) },
+        ],
+      }
+    case 'which':
+      return {
+        says: 'Two apps are playing. Which one?',
+        acts: asks.apps.map((app) => ({ says: app.name, does: () => play.this(app) })),
+      }
+    case 'goOn':
+      return {
+        says: 'I’ve signed for 20 minutes. Shall I go on?',
+        small: 'There’s one hour of signing a day. The words go on either way.',
+        acts: [
+          { says: 'Go on', does: play.goOn },
+          { says: 'Only the words', does: play.onlyWords },
+        ],
+      }
+    case 'silent':
+      return {
+        says: `I hear nothing from ${asks.app.name}.`,
+        small: 'It may be paused. Try again when you see somebody talking.',
+        acts: [],
+      }
+    case 'nobody':
+      return {
+        says: `Nobody talks in ${asks.app.name} right now.`,
+        small: 'Choose it again when somebody talks.',
+        acts: [],
+      }
+    case 'notAllowed':
+      return {
+        says: 'I’m not allowed to hear what your Mac plays.',
+        acts: [{ says: 'Show me the switch', does: () => void mac.ask('openHearingSwitch') }],
+      }
+  }
+}
+
 /** One question at a time. Each goes by itself when nobody answers. */
 function Asks({ play, asks }: { play: Playing; asks: AsksPlay }) {
-  const { close } = play,
-    lines = (): { says: string; small?: string; acts: Act[] } => {
-      switch (asks.is) {
-        case 'first':
-          return {
-            says: `Something’s playing in ${asks.app.name}. Shall I sign it when somebody talks?`,
-            small: 'I hear it on this Mac and keep nothing. Only the words go out, to be signed.',
-            acts: [
-              { says: 'Yes', does: play.yes },
-              { says: `Not in ${asks.app.name}`, does: () => play.away(asks.app) },
-            ],
-          }
-        case 'never':
-          return {
-            says: `Never in ${asks.app.name}?`,
-            acts: [
-              { says: 'Only not this one', does: close },
-              { says: `Never in ${asks.app.name}`, does: () => play.away(asks.app) },
-            ],
-          }
-        case 'which':
-          return {
-            says: 'Two apps are playing. Which one?',
-            acts: asks.apps.map((app) => ({ says: app.name, does: () => play.this(app) })),
-          }
-        case 'goOn':
-          return {
-            says: 'I’ve signed for 20 minutes. Shall I go on?',
-            small: 'There’s one hour of signing a day. The words go on either way.',
-            acts: [
-              { says: 'Go on', does: play.goOn },
-              { says: 'Only the words', does: play.onlyWords },
-            ],
-          }
-        case 'silent':
-          return {
-            says: `I hear nothing from ${asks.app.name}.`,
-            small: 'It may be paused. Try again when you see somebody talking.',
-            acts: [],
-          }
-        case 'nobody':
-          return {
-            says: `Nobody talks in ${asks.app.name} right now.`,
-            small: 'Choose it again when somebody talks.',
-            acts: [],
-          }
-        case 'notAllowed':
-          return {
-            says: 'I’m not allowed to hear what your Mac plays.',
-            acts: [{ says: 'Show me the switch', does: () => void mac.ask('openHearingSwitch') }],
-          }
-      }
-    }
+  const { close } = play
+  if (asks.is === 'first')
+    return (
+      <MayISign
+        icon={<AppIcon id={asks.app.id} name={asks.app.name} />}
+        isOwnIcon
+        name={asks.app.name}
+        why={`Something’s playing in ${asks.app.name}`}
+        says="Shall I sign it?"
+        yes={play.yes}
+        notNow={close}
+        never={() => play.away(asks.app)}
+      />
+    )
   return (
     <OneLine
-      isStill={asks.is === 'first'}
       key={asks.is}
       is="line"
-      {...lines()}
+      {...lineOf(asks, play)}
       stays={asks.is === 'never' || asks.is === 'silent' || asks.is === 'nobody' ? 'long' : 'waits'}
       next={asks.is === 'which' ? () => play.this(asks.apps[0]) : asks.is === 'goOn' ? play.onlyWords : close}
     />

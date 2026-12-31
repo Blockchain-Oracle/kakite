@@ -42,9 +42,9 @@ export type PlayNow = {
   isRead: boolean
 }
 export type AsksPlay =
+  | { is: 'first'; app: PlayingApp }
   | {
       is:
-        | 'first'
         | 'never'
         | /** They asked for this one, and there's no sound. */ 'silent'
         | /** There is, and nobody talks. */ 'nobody'

@@ -28,6 +28,11 @@
   width: 27px;
   height: 27px;
 }
+/* An app's own icon comes from the Mac with its shape and its air round it. */
+.arrival .arrival-logo .app-icon {
+  width: 52px;
+  height: 52px;
+}
 .arrival-logo[data-own] {
   background: transparent;
 }
@@ -45,8 +50,7 @@
   font: 480 14.5px/1.25 var(--says);
   color: #c5cdcc;
 }
-.arrival-copy b,
-b.arrival-copy {
+.arrival-copy b {
   font: 640 17.5px/1.25 var(--says);
   letter-spacing: -0.01em;
 }

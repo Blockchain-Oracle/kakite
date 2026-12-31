@@ -1,0 +1,88 @@
+// Abu dictated to an assistant, and Kakite asked about a call. So this has a test.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { callAt, isItACall } from '../src/talk/which-call.ts'
+
+const both = { hears: true, plays: true },
+  chrome = 'com.google.Chrome',
+  is = (id: string, more: Partial<Parameters<typeof isItACall>[0]> = {}, known: { id: string }[] = []) =>
+    isItACall({ id, ...both, ...more }, known).is,
+  at = (address: string) => callAt({ address, title: '' })?.name,
+  on = (...addresses: string[]) => addresses.map((address) => ({ address, title: '' }))
+
+test('an app made for calls is in one while it hears and plays', () => {
+  for (const id of ['us.zoom.xos', 'com.apple.FaceTime', 'com.microsoft.teams2', 'net.whatsapp.WhatsApp'])
+    assert.equal(is(id), 'call')
+  assert.equal(is('US.ZOOM.XOS'), 'call')
+  assert.equal(is('com.microsoft.teams2.modulehost'), 'call')
+  assert.equal(is('com.hnc.DiscordFake'), 'maybe')
+})
+test('a voice message in the same app only hears, and a video there only plays', () => {
+  assert.equal(is('net.whatsapp.WhatsApp', { plays: false }), 'no')
+  assert.equal(is('com.hnc.Discord', { hears: false }), 'no')
+})
+test('dictation, an assistant, a recorder and an emulator never come up by themselves', () => {
+  for (const id of [
+    'com.electron.wispr-flow',
+    'com.openai.codex',
+    'com.anthropic.claudefordesktop',
+    'com.obsproject.obs-studio',
+    'com.google.android.studio',
+  ])
+    assert.equal(is(id), 'maybe')
+})
+test('what they once called a call is one from then on', () => {
+  const known = [{ id: 'org.studio.live' }]
+  assert.equal(is('org.studio.live', {}, known), 'call')
+  assert.equal(is('org.studio.live', { plays: false }, known), 'no')
+})
+test('whoever joins muted is in the call too', () => {
+  const muted = { hears: false, isConnected: true }
+  assert.equal(is('us.zoom.xos', muted), 'call')
+  assert.equal(is(chrome, { ...muted, pages: on('https://meet.google.com/meet/abc-defg-hij') }), 'call')
+  assert.equal(is(chrome, muted), 'maybe')
+})
+test('a browser is in a call when a page with one is open in it', () => {
+  assert.deepEqual(
+    isItACall({ id: chrome, ...both, pages: on('https://x.com/home', 'https://meet.google.com/abc-defg-hij') }),
+    { is: 'call', in: { name: 'Google Meet', logo: 'googlemeet' } },
+  )
+  assert.equal(is(chrome, { pages: on('https://chatgpt.com/', 'https://meet.google.com/landing') }), 'maybe')
+  assert.equal(is(chrome), 'maybe')
+  assert.equal(is(`${chrome}.app.kjgfgldnnfoeklkmfkjfagphfepbbdan`), 'call')
+})
+test('only the part of a site where calls are', () => {
+  const calls = {
+    'https://meet.google.com/abc-defg-hij?authuser=1': 'Google Meet',
+    'https://meet.google.com/meet/abc-defg-hij': 'Google Meet',
+    'https://app.zoom.us/wc/81234567890/join': 'Zoom',
+    'https://app.zoom.us/wc/join/81234567890': 'Zoom',
+    'https://teams.cloud.microsoft/v2/': 'Teams',
+    'https://acme.webex.com/meet/ada': 'Webex',
+    'https://app.slack.com/huddle/T1/C1': 'Slack',
+    'https://discord.com/channels/1/2': 'Discord',
+    'https://meet.jit.si/MondayMorning': 'Jitsi Meet',
+    'https://acme.whereby.com/standup': 'Whereby',
+  }
+  for (const [address, name] of Object.entries(calls)) assert.equal(at(address), name, address)
+  for (const address of [
+    'https://meet.google.com/new',
+    'https://zoom.us/pricing',
+    'https://us05web.zoom.us/j/81234567890',
+    'https://www.webex.com/pricing.html',
+    'https://discord.com/download',
+    'https://meet.jit.si/static/close.html',
+    'https://whereby.com/pricing',
+    'https://meet.google.com.evil.example/abc-defg-hij',
+    'https://example.com/?go=meet.google.com/abc-defg-hij',
+    'http://meet.google.com/abc-defg-hij',
+    'not an address',
+  ])
+    assert.equal(at(address), undefined, address)
+})
+test('a window without an address is known by the code in its title, and by nothing less', () => {
+  assert.equal(callAt({ title: 'Meet - abc-defg-hij' })?.name, 'Google Meet')
+  assert.equal(callAt({ title: 'abc-defg-hij' })?.name, 'Google Meet')
+  assert.equal(callAt({ title: 'Meet' }), undefined)
+  assert.equal(callAt({ address: 'https://github.com/x', title: 'Meet - abc-defg-hij' }), undefined)
+})

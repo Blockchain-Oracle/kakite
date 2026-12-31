@@ -61,7 +61,8 @@ function show(it: BrowserWindow) {
 declare const KAKITE_TRY: string
 export const quiet = process.argv.includes('--quiet') || KAKITE_TRY !== ''
 /** An app built only to try an update keeps its things in a folder of its own, also after it has started itself again. */
-if (KAKITE_TRY) app.setPath('userData', KAKITE_TRY)
+// A folder named by whoever starts it goes first, so two of them can run beside each other.
+if (KAKITE_TRY && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', KAKITE_TRY)
 
 /** No page of ours ever leads somewhere else. A link to the outside opens in their own browser. */
 export function stayInside({ webContents: page }: BrowserWindow) {

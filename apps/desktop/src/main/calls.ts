@@ -1,4 +1,4 @@
-// A call in any app. An app that hears and plays at the same time is in one, so there's no list of call apps.
+// A call in any app. What counts as one is decided in core/talk/which-call.ts, from what the Mac says about its sound.
 // It only notices, listens and speaks. It never joins a call, leaves one or mutes anybody.
 import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -6,8 +6,10 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { CallWays, OurMicrophone, PutIn } from '@kakite/core/device'
 import type { MacHeard } from '@kakite/core/hearing/mac'
+import { isItACall, type Place } from '@kakite/core/talk/which-call'
 import { app, screen, shell } from 'electron'
 import type { Call } from '../contract.ts'
+import { lookAtPages, pagesIn } from './call-pages.ts'
 import { keep, kept } from './kept.ts'
 import { hear, makeUsual, mayHear, microphone, stopHearing, watchSounds, windowsOf, type SoundApp } from './mac.ts'
 
@@ -32,27 +34,42 @@ const HEARING_LIST = 'x-apple.systempreferences:com.apple.settings.PrivacySecuri
 
 /* ---------- noticing ---------- */
 
+/** `in`: the page it's in, for a call in a browser. It keeps that name when another tab comes to the front. */
+type CallApp = SoundApp & { in?: Place | undefined }
 let apps: SoundApp[] = [],
-  call: SoundApp | undefined,
+  call: CallApp | undefined,
   silentAt: number | undefined,
   later: ReturnType<typeof setTimeout> | undefined
-/** Since when each of them hears. */
+/** Since when each of them hears and plays. */
 const since = new Map<string, number>()
 let changed: (call: Call | null) => void = () => {}
 const usesOurs = ({ hears, microphones }: SoundApp) => hears && microphones.some(({ id }) => id === OURS)
-const asCall = (its: SoundApp): Call => {
+const sureOf = (its: SoundApp) => isItACall({ ...its, pages: pagesIn(its.id) }, kept().calls.known)
+/** Others may hear or see this Mac now, also in a call that Kakite was sent away from. */
+export const isInACall = (all: SoundApp[]) => all.some((one) => sureOf(one).is === 'call')
+const pageIn = (its: SoundApp) => {
+  const sure = sureOf(its)
+  return sure.is === 'call' ? sure.in : undefined
+}
+/** What "Never in Google Meet" is about: that page, and not everything in the browser. */
+const keyOf = ({ id, in: page }: CallApp) => (page ? `page:${page.name}` : id)
+const asCall = (its: CallApp): Call => {
   const { id, name, hears, plays, microphones } = its,
     other = microphones.find((one) => one.id !== OURS),
     also = usesOurs(its) && apps.find((one) => one.id !== id && usesOurs(one))
   return {
     id,
-    name,
+    key: keyOf(its),
+    name: its.in?.name ?? name,
+    ...(its.in?.logo && { logo: its.in.logo }),
     hearsUs: usesOurs(its),
     ...(other && { microphone: other.name }),
     ...(!hears && { gone: { plays } }),
     ...(also && { also: also.name }),
   }
 }
+/** Where one that has just made a sound lies. */
+export const pathOf = (id: string) => apps.find((one) => one.id === id)?.path
 export const callNow = () => (call ? asCall(call) : null)
 let told = 'null'
 const tells = (now: Call | null) => {
@@ -61,9 +78,10 @@ const tells = (now: Call | null) => {
   told = its
   changed(now)
 }
-const isRefused = (id: string) => {
-  const { signs, away } = kept().calls
-  return signs === false || away.some((one) => one.id === id)
+const isRefused = (its: CallApp) => {
+  const { signs, away } = kept().calls,
+    key = keyOf(its)
+  return signs === false || away.some((one) => one.id === key)
 }
 const lookIn = (ms: number) => {
   clearTimeout(later)
@@ -76,33 +94,65 @@ function look() {
   if (call) {
     const was = call,
       now = apps.find(({ id }) => id === was.id)
-    if (isRefused(was.id)) over()
-    else if (now?.hears) {
+    if (isRefused(was)) over()
+    else if (now?.hears || now?.isConnected) {
       silentAt = undefined
-      call = now
-      return tells(asCall(now))
+      call = { ...now, in: was.in }
+      return tells(asCall(call))
     } else {
       silentAt ??= at
       const left = silentAt + (now?.plays ? MUTED_FOR_MS : OVER_AFTER_MS) - at
       if (left > 0) {
-        tells(asCall(now ?? { ...was, hears: false, plays: false, microphones: [] }))
+        tells(asCall({ ...(now ?? { ...was, hears: false, plays: false, microphones: [] }), in: was.in }))
         return lookIn(left)
       }
       over()
     }
   }
-  for (const { id, hears } of apps)
-    if (!hears) since.delete(id)
+  // Both, all the time: somebody who says one sentence into a voice message, or watches a video, isn't in a call.
+  for (const { id, hears, plays, isConnected } of apps)
+    if (!plays || !(hears || isConnected)) since.delete(id)
     else if (!since.has(id)) since.set(id, at)
   for (const id of since.keys()) if (!apps.some((one) => one.id === id)) since.delete(id)
+  lookAtPages(
+    [...since.keys()].filter((id) => id !== call?.id),
+    (id) => apps.some((one) => one.id === id && sureOf(one).is === 'call'),
+    look,
+  )
+  noticeMaybe()
   const waits = apps
-    .filter(({ id, hears, plays }) => hears && plays && !isRefused(id))
+    .filter((one) => sureOf(one).is === 'call')
+    .map((one): CallApp => ({ ...one, in: pageIn(one) }))
+    .filter((one) => !isRefused(one))
     .toSorted((a, b) => since.get(a.id)! - since.get(b.id)!)[0]
   if (!waits) return
   const left = since.get(waits.id)! + BEGINS_AFTER_MS - at
   if (left > 0) return lookIn(left)
   call = waits
   tells(asCall(waits))
+}
+/** It hears and plays, and nobody but them knows if that's a call. So it only stands in the menu, and once they've asked for it there, it's known. */
+let maybe: SoundApp | undefined,
+  maybeChanged = () => {}
+function noticeMaybe() {
+  const found = kept().calls.signs === false ? undefined : apps.find((one) => sureOf(one).is === 'maybe')
+  if (found?.id === maybe?.id) return
+  maybe = found
+  maybeChanged()
+}
+export const maybeCall = () => (call || !maybe ? undefined : { id: maybe.id, name: maybe.name })
+export function itIsACall({ id, name }: { id: string; name: string }) {
+  const { calls } = kept()
+  keep({
+    calls: {
+      ...calls,
+      known: [...(calls.known ?? []).filter((one) => one.id !== id), { id, name }],
+      away: calls.away.filter((one) => one.id !== id),
+    },
+  })
+  // They've just said so. It doesn't have to be sure of it for four seconds more.
+  since.set(id, 0)
+  look()
 }
 /** Nothing of it goes on, whatever the page does. */
 function over() {
@@ -123,8 +173,9 @@ export function heardSounds(now: SoundApp[]) {
   apps = now
   look()
 }
-export async function watchCalls(tellsOf: typeof changed) {
+export async function watchCalls(tellsOf: typeof changed, tellsOfMaybe: () => void) {
   changed = tellsOf
+  maybeChanged = tellsOfMaybe
   // It broke in the middle of a call, or the Mac was switched off.
   await inTurn(letGo)
   await watch()

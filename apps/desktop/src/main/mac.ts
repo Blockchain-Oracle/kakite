@@ -6,6 +6,7 @@ import type { EarIs } from '@kakite/core/hearing/mac'
 import type { Piece as Heard } from '@kakite/core/hearing/names'
 import type { PageForms } from '@kakite/core/page'
 import type { Box, Piece, Unseen } from '@kakite/core/seeing'
+import type { OpenPage } from '@kakite/core/talk/which-call'
 import { app, type BrowserWindow } from 'electron'
 import type { Asked, Cursor, Goes, Insert, Landed, Selected } from '../contract.ts'
 
@@ -30,7 +31,15 @@ type News = {
 /** What an app plays, or the microphone of one of our pages. */
 export type WhichEar = 'app' | 'page'
 type OneDevice = { id: string; name: string }
-export type SoundApp = OneDevice & { hears: boolean; plays: boolean; microphones: OneDevice[]; isMusicOrGame?: boolean }
+export type SoundApp = OneDevice & {
+  path: string
+  hears: boolean
+  plays: boolean
+  microphones: OneDevice[]
+  isMusicOrGame?: boolean
+  /** It keeps the Mac awake for a call, also while they're muted in it. */
+  isConnected?: boolean
+}
 
 let addon: Addon | undefined
 const load = () => (addon ??= createRequire(import.meta.url)(join(app.getAppPath(), 'native/out/mac.node')) as Addon)
@@ -99,6 +108,8 @@ export const pictureOf = (asked: { picks: boolean; keeps: boolean; never: Never 
   }>('picture', asked)
 export const hearScrolls = (on: boolean) => call('scrolls', on)
 /** What an app calls itself. */
+/** What's open in each window of a browser. Nothing when it isn't one. */
+export const openPages = (id: string) => call<OpenPage[] | null>('openPages', id)
 export const appAt = (path: string) => call<string>('appAt', path)
 export const forgetSelected = () => call('forgetSelected')
 export const forgetAll = () => call('forgetAll')

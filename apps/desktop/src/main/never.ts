@@ -1,7 +1,8 @@
 // Where Kakite never looks. What somebody adds is theirs, and only on this Mac: a list of banks and password apps says a lot about a person.
 import { basename } from 'node:path'
 import type { MaySee } from '@kakite/core/device'
-import { dialog, nativeImage, type BrowserWindow } from 'electron'
+import { dialog, type BrowserWindow } from 'electron'
+import { iconAt } from './icon.ts'
 import { keep, kept } from './kept.ts'
 import { appAt } from './mac.ts'
 
@@ -143,7 +144,6 @@ export function allow(id: string, name: string) {
   setSees({ apps: without(apps, id), allowed: [...without(allowed, id), { id, name }] })
 }
 
-const ICON = { width: 64, height: 64 }
 /** They pick it like any file, because everybody knows how to do that. */
 export async function addNever(over: BrowserWindow) {
   const { canceled, filePaths } = await dialog.showOpenDialog(over, {
@@ -156,10 +156,7 @@ export async function addNever(over: BrowserWindow) {
   if (canceled) return
   const found = await Promise.all(
     filePaths.map(async (path) => {
-      const icon = await nativeImage.createThumbnailFromPath(path, ICON).then(
-        (one) => one.toDataURL(),
-        () => '',
-      )
+      const icon = await iconAt(path)
       return { id: await appAt(path).catch(() => ''), name: basename(path, '.app'), ...(icon && { icon }) }
     }),
   )

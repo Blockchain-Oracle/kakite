@@ -343,7 +343,7 @@ export function useCall({
       ends()
       put(undefined)
       void set({
-        away: [...it.ways.away.filter(({ id }) => id !== it.call.id), { id: it.call.id, name: it.call.name }],
+        away: [...it.ways.away.filter(({ id }) => id !== it.call.key), { id: it.call.key, name: it.call.name }],
       })
     },
     /** "Maya and Dr Okafor, about the Lagos site." With only one name in it, that's who is talking. */

@@ -4,7 +4,7 @@ import type { MacHeard } from '@kakite/core/hearing/mac'
 import { app, ipcMain, powerMonitor, shell, ShareMenu } from 'electron'
 import { connection } from './pages.ts'
 import { appOffers } from './offers.ts'
-import type { Asked, Where } from '../contract.ts'
+import type { Asked, Call, Where } from '../contract.ts'
 import {
   acceptPlay,
   besidePlay,
@@ -27,6 +27,10 @@ import {
   hearCall,
   isHoldingMicrophone,
   letGoOfCalls,
+  isInACall,
+  itIsACall,
+  maybeCall,
+  pathOf,
   openHearingSwitch,
   ourMicrophone,
   putMicrophoneIn,
@@ -39,6 +43,7 @@ import {
 import { doHere, ITS_NAME } from './does.ts'
 import { fileBecame, fileIsTheirs, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
 import { alsoOpened, freeKeys, holdEscape, keepKey, keyNow, learn, setKey, startKeys, type KeyName } from './key.ts'
+import { iconAt } from './icon.ts'
 import { keep, kept } from './kept.ts'
 import { allHere, forgetHere } from './known-here.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
@@ -365,7 +370,8 @@ const answers: {
   receipt: (id) => (locked() || !kept().types ? null : checkInsertion(id, never())),
   async reviseInsertion(id, nextId, replacement) {
     const draft = placed?.id === id && now === 'there' && replacement === undefined ? placed : undefined
-    if (locked() || !kept().types || (!draft && (audience().quiet || now !== 'signing'))) return 'changed'
+    // Pressed by them, so it's also done while others may be watching.
+    if (locked() || !kept().types || (!draft && now !== 'signing')) return 'changed'
     if (draft) placed = undefined
     const result = await reviseInsertion(id, never(), nextId, replacement).catch(() => 'uncertain' as const)
     draft?.finishDraft(result === 'removed' ? 'undone' : 'unseen')
@@ -530,6 +536,10 @@ const answers: {
   stopPlay,
   besidePlay: (its) => besidePlay(its, itsDisplay().workArea),
   callWays: () => kept().calls,
+  iconOf(id) {
+    const path = pathOf(id)
+    return path ? iconAt(path) : ''
+  },
   setCallWays,
   microphone: ourMicrophone,
   putMicrophoneIn,
@@ -728,7 +738,7 @@ function listen() {
         // An app can be excluded from call signing and still have an audience.
         // Only use the activity already reported by the Mac. Never start listening here.
         const was = twoWayAudio
-        twoWayAudio = sounds.apps.some((app_) => app_.hears && app_.plays)
+        twoWayAudio = isInACall(sounds.apps)
         if (was !== twoWayAudio) tellAudience()
         heardSounds(sounds.apps)
         heardPlays(sounds.apps)
@@ -825,17 +835,35 @@ else {
     drawMenu()
     if (!quiet) await startKeys()
     // Kakite may be open in the middle of something else. Then the shape stays where it is.
-    let callRevision = 0
-    await watchCalls(async (call) => {
-      const revision = ++callRevision
-      tellAudience()
-      menu.call = call ? { name: call.name, sign: () => tellOver('signCall', null) } : undefined
+    let askedFor: string | undefined
+    const callInMenu = (call: Call | null) => {
+      const maybe = maybeCall()
+      menu.call = call
+        ? { name: call.name, sign: () => tellOver('signCall', null) }
+        : maybe && {
+            name: maybe.name,
+            sign: () => {
+              askedFor = maybe.id
+              itIsACall(maybe)
+            },
+          }
       drawMenu()
-      lookAtPlays()
-      const top = call && !isSeen() ? await comeDown() : undefined
-      if (revision !== callRevision || (call && locked())) return
-      tellOver('call', { call, ways: kept().calls, ...(top && { top }) })
-    }).catch((error) => {
+    }
+    let callRevision = 0
+    await watchCalls(
+      async (call) => {
+        const revision = ++callRevision
+        tellAudience()
+        callInMenu(call)
+        lookAtPlays()
+        const top = call && !isSeen() ? await comeDown() : undefined
+        if (revision !== callRevision || (call && locked())) return
+        tellOver('call', { call, ways: kept().calls, ...(top && { top }) })
+        if (call && call.id === askedFor) tellOver('signCall', null)
+        askedFor = undefined
+      },
+      () => callInMenu(callNow()),
+    ).catch((error) => {
       console.error('can’t notice calls:', error)
     })
     watchPlays({

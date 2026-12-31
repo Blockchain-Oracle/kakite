@@ -7,6 +7,7 @@ import { Hand, Undo2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { AppOffer } from '../../contract.ts'
 import { mac } from '../bridge.ts'
+import { OfferRow } from './offer-row.tsx'
 
 const suggestion = (app: Example) => ({ kind: 'app', app }) as const
 function Icon({ app }: { app: Example }) {
@@ -98,59 +99,60 @@ export function useAppOffer({ busy, quiet }: { busy: boolean; quiet: boolean }) 
     put(undefined)
   }
   const decline = () => put({ ...item, stage: 'declined' })
-  return (
-    <div
-      className="arrival"
-      role="status"
-      key={id}
-      data-wide={stage !== 'ask' || app === 'gmail' || app === 'outlook' ? '' : undefined}
-    >
-      <span className="arrival-logo" data-own={app === 'notes' ? '' : undefined}>
-        <Icon app={app} />
-      </span>
-      {stage === 'ask' ? (
-        <>
-          <span className="arrival-copy">
-            <small>{writes ? 'In ' + name : 'You can sign here:'}</small>
-            <b className={writes ? '' : 'mine'}>{examples[app]}</b>
-          </span>
-          <button type="button" className="yes" onClick={() => void accept()}>
-            <Hand size={19} strokeWidth={2.2} aria-hidden />
-            Sign{keys.length > 0 && <kbd>{keys.join(' ')}</kbd>}
-          </button>
-          <button type="button" onClick={decline}>
-            Not now
-          </button>
-          <span className="arrival-time" style={{ animationDuration: LIMIT.hintMs + 'ms' }} />
-        </>
-      ) : stage === 'declined' ? (
-        <>
-          <b className="arrival-copy">OK.</b>
-          <button type="button" onClick={never}>
-            Never in {name}
-          </button>
-          <button type="button" onClick={() => offerThings(false)}>
-            Never offer anything
-          </button>
-        </>
-      ) : stage === 'rest' ? (
-        <>
-          <b className="arrival-copy">I won’t offer this any more.</b>
-          <button type="button" onClick={resume}>
-            Go on offering
-          </button>
-        </>
-      ) : (
-        <span className="arrival-copy">
-          <small>You can change it in You</small>
-          <b>I won’t offer anything in {name}.</b>
-        </span>
-      )}
-      {stage === 'never' && (
+  const icon = <Icon app={app} />,
+    isOwnIcon = app === 'notes'
+  if (stage === 'declined')
+    return (
+      <OfferRow key={id} icon={icon} isOwnIcon={isOwnIcon} says="OK." isWide>
+        <button type="button" onClick={never}>
+          Never in {name}
+        </button>
+        <button type="button" onClick={() => offerThings(false)}>
+          Never offer anything
+        </button>
+      </OfferRow>
+    )
+  if (stage === 'rest')
+    return (
+      <OfferRow key={id} icon={icon} isOwnIcon={isOwnIcon} says="I won’t offer this any more." isWide>
+        <button type="button" onClick={resume}>
+          Go on offering
+        </button>
+      </OfferRow>
+    )
+  if (stage === 'never')
+    return (
+      <OfferRow
+        key={id}
+        icon={icon}
+        isOwnIcon={isOwnIcon}
+        why="You can change it in You"
+        says={`I won’t offer anything in ${name}.`}
+        isWide
+      >
         <button type="button" aria-label="Undo" onClick={undo}>
           <Undo2 size={22} aria-hidden />
         </button>
-      )}
-    </div>
+      </OfferRow>
+    )
+  return (
+    <OfferRow
+      key={id}
+      icon={icon}
+      isOwnIcon={isOwnIcon}
+      why={writes ? 'In ' + name : 'You can sign here:'}
+      says={examples[app]}
+      isTheirs={!writes}
+      isWide={app === 'gmail' || app === 'outlook'}
+      goesIn={LIMIT.hintMs}
+    >
+      <button type="button" className="yes" onClick={() => void accept()}>
+        <Hand size={19} strokeWidth={2.2} aria-hidden />
+        Sign{keys.length > 0 && <kbd>{keys.join(' ')}</kbd>}
+      </button>
+      <button type="button" onClick={decline}>
+        Not now
+      </button>
+    </OfferRow>
   )
 }

@@ -5,6 +5,7 @@ import { Face } from './face.tsx'
 
 const local = new Set(FIRST_APPS.map(({ app }) => app))
 local.add('discord')
+local.add('googlemeet')
 const picture = (app: string) =>
   app === 'notes'
     ? '/desk/apps/notes.webp'

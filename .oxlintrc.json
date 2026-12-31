@@ -45,7 +45,8 @@
       "files": [
         "apps/web/**",
         "packages/ui/src/**",
-        "packages/emails/src/**"
+        "packages/emails/src/**",
+        "apps/desktop/src/**"
       ],
       "rules": {
         "nextjs/no-img-element": "off"

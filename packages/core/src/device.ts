@@ -49,8 +49,10 @@ export type CallWays = {
   signs?: boolean | undefined
   /** `undefined`: they're asked in every call. */
   speaks?: 'always' | 'never' | undefined
-  /** Apps it stays away from. */
+  /** Apps and pages it stays away from. */
   away: { id: string; name: string }[]
+  /** Apps nobody makes for calls, that they've had one in. */
+  known?: { id: string; name: string }[]
 }
 /** What plays in other apps on this computer: a video, a lesson, a voice message. Kept on it only. */
 export type PlayWays = {

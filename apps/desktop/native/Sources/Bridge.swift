@@ -126,6 +126,7 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "canSay": return try encoder.encode(Speaks.voice(for: asked(String.self)) != nil)
   case "microphone": return try encoder.encode(ourMicrophone())
   case "makeUsual": return try encoder.encode(makeUsual(asked(String.self)))
+  case "openPages": return try encoder.encode(openPages(in: asked(String.self)))
   case "windowsOf": return try encoder.encode(windowsOf(app: asked(String.self)))
   case "housings": return try encoder.encode(onMain { housings() })
   case "watchFront":

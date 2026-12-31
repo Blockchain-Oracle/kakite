@@ -84,7 +84,12 @@ export type Kept =
 /** A call in another app: it hears and plays at the same time, and that's all anybody needs to know. */
 export type Call = {
   id: string
+  /** What "never here" is kept under: the app, or the page it's in. */
+  key: string
+  /** The app, or the page it's in: "Zoom", "Google Meet". */
   name: string
+  /** Our picture of that page. An app's own comes from the Mac. */
+  logo?: string
   /** Kakite's own microphone is the one that it uses, right now. */
   hearsUs: boolean
   /** The one it uses instead. */
@@ -202,6 +207,8 @@ export type Asked = {
   stopHearingHome: () => void
   stopHearing: () => void
   /** How much of the screen is free on each side of the call's own window. */
+  /** The picture of an app that makes a sound. Empty when there's none. */
+  iconOf: (id: string) => string
   besideCall: () => { left: number; right: number } | null
   acceptPlay: (choice: PlayingApp | null, explicit?: boolean) => boolean
   playingNow: () => Playing
