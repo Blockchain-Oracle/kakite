@@ -3,7 +3,8 @@ import { Fault } from '@kakite/core/faults'
 import { baseOf, asLanguage, ENGLISH, languageName } from '@kakite/core/languages'
 import { isKin, isPerson, SHORT_KEEPS } from '@kakite/core/memory'
 import { cardsIn, LONGEST_SIDE, type Sees } from '@kakite/core/seeing'
-import { factsChanged, namesChanged, numbersChanged, turnedAround } from '@kakite/core/signing/compare'
+import { numbersChanged } from '@kakite/core/signing/same-numbers'
+import { factsChanged, namesChanged, turnedAround } from '@kakite/core/signing/same-words'
 import { bareName as bare, MOST_NAME, type Body } from '@kakite/core/things'
 import { FOR, MOST_HOW, Tone, type Tidy } from '@kakite/core/ways'
 import { WRITTEN_WITHIN_MS, type ToWrite, type Written } from '@kakite/core/writing'
@@ -24,7 +25,6 @@ const TOKENS_A_LETTER = 3
 const TRIES = 2
 /** An answer leaves no note, so it's counted here as one of a guest's three. */
 const COUNTS: Written['is'][] = ['answer', 'draw']
-
 const RULES = `You write for a Deaf person who signs to Kakite instead of typing. A computer read their signing, and hands you rough English. Sign language has its own grammar, so this is translating, not correcting. A good interpreter keeps the meaning, the mood and the names, and drops the false starts.
 
 First decide what it is:

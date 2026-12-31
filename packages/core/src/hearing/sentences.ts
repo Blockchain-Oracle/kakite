@@ -1,7 +1,7 @@
 // From drafts to sentences. Somebody who doesn't stop talking is cut where a thought ends, and English that came without marks gets them:
 // a question that's signed like a statement isn't a question.
 import { baseOf, ENGLISH } from '../languages.ts'
-import { saysOther } from '../signing/compare.ts'
+import { saysOther } from '../signing/same-words.ts'
 import type { Hearing } from './ear.ts'
 import { A_WORD_MS, DRAFTS_KEPT, LONG } from './numbers.ts'
 import { settle, type Unsure } from './sure.ts'

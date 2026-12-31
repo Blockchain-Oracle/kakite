@@ -1,6 +1,6 @@
 // A letter the way somebody hears it. They chose the voice, and nothing ever says that it's theirs. The sound is kept nowhere.
 import { asFault, FAULTS, type FaultCode } from '@kakite/core/faults'
-import { namesChanged } from '@kakite/core/signing/compare'
+import { namesChanged } from '@kakite/core/signing/same-words'
 import type { Body, Change } from '@kakite/core/things'
 import type { Voice } from '@kakite/core/ways'
 import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'

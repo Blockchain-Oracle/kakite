@@ -1,7 +1,8 @@
 // From their language into English, and back. The browser does it itself where it can: at once, for nothing, and what's said stays on this device. Everywhere else our server does it.
 import { Fault } from '@kakite/core/faults'
 import { baseOf, ENGLISH } from '@kakite/core/languages'
-import { isNotLost, knowsNot, numbersChanged } from '@kakite/core/signing/compare'
+import { numbersChanged } from '@kakite/core/signing/same-numbers'
+import { isNotLost, knowsNot } from '@kakite/core/signing/same-words'
 import type { Lost, Turned } from '@kakite/core/talk/talk'
 import type { QueryClient } from '@tanstack/react-query'
 import { shorten } from './signs.ts'

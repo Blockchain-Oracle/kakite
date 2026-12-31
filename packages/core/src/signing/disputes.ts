@@ -1,6 +1,6 @@
 // Attach a disagreement to a specific range of the outgoing text, never the
 // addressee, the instructions that preceded the letter or an inferred third word.
-import { factsIn, hasNot } from './compare.ts'
+import { factsIn, hasNot } from './same-words.ts'
 import type { Phrase } from './contract.ts'
 
 export type Dispute = { from: number; first: string; other: string; whole: boolean }

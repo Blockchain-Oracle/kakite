@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { factsChanged, turnedAround } from '../packages/core/src/signing/compare.ts'
+import { factsChanged, turnedAround } from '../packages/core/src/signing/same-words.ts'
 import { MAC_SAYS, nameOfFilm, OWN_FILMS, ownParts, SHAPE_SAYS } from '../packages/core/src/signing/own.ts'
 import { secondsFor } from '../packages/core/src/signing/to-sign.ts'
 

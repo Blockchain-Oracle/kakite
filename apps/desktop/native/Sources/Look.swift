@@ -10,7 +10,8 @@ private let mostAsked = 4_000, mostPieces = 600, mostLetters = 11_000, deepest =
 /// Of the text in one box: what's in view, and as much around it as fits in this.
 private let longestBox = 6_000
 /// Of the name of a button or a heading.
-private let longestName = 300, mostInName = 40, mostInBox = 200
+private let longestName = 300, mostInName = 40
+let mostInBox = 200
 /// Smaller pictures without a name are decoration.
 private let smallestPicture: CGFloat = 80
 /// Two parts of a sentence stand on the same line, give or take this.
@@ -456,79 +457,5 @@ private func smallest(in found: [Seen], where fits: (CGRect) -> Bool) -> Int? {
   found.indices.filter { at in found[at].frame.map(fits) ?? false }.min { one, other in let a = found[one].frame!, b = found[other].frame!; return a.width * a.height < b.width * b.height }
 }
 
-/* ---- to draw on it ---- */
-
-struct Spot: Decodable { let piece: Int; let words: String?; /** From another look by now, so the number means something else. */ var list: Int? }
-
-/// What a drawing belongs to. When one of these moves, it doesn't fit any more.
-private nonisolated(unsafe) var drawnOn: [(element: AXUIElement, frame: CGRect)] = []
-private nonisolated(unsafe) var drawnIn: (app: pid_t, window: AXUIElement, frame: CGRect, title: String)?
-
-/// Where they are at this moment, on the screen. Nil for what has gone meanwhile.
-func places(of spots: [Spot]) -> [[Double]?] {
-  line.sync {
-    drawnOn = []
-    drawnIn = held.flatMap { held in held.window.flatMap { window in frame(of: window).map { (held.app, window, $0, held.title) } } }
-    return spots.map { spot in
-      guard spot.list == nil || spot.list == seenList, seen.indices.contains(spot.piece), let found = place(of: seen[spot.piece], spot.words) else { return nil }
-      if let first = seen[spot.piece].parts.first?.element, let its = frame(of: first) { drawnOn.append((first, its)) }
-      return list(found)
-    }
-  }
-}
-
-private func place(of piece: Seen, _ words: String?) -> CGRect? {
-  let frames = piece.parts.compactMap { frame(of: $0.element) }.filter { $0.width > 0 && $0.height > 0 }
-  guard let whole = frames.dropFirst().reduce(frames.first, { $0?.union($1) }) else { return nil }
-  guard let words, !words.isEmpty else { return whole }
-  if let written = piece.now, let box = piece.parts.first?.element, written.contains(words) {
-    let all = (textOf(box, kAXValueAttribute) ?? written) as NSString
-    // A box with bold words in it is a page of its own, and only its parts know where they are.
-    return bounds(of: all.range(of: words), in: box, of: all, frames[0]) ?? place(of: words, in: texts(under: read(box, kAXChildrenAttribute) as? [AXUIElement] ?? [], atMost: mostInBox).0) ?? whole
-  }
-  return piece.label == nil ? place(of: words, in: piece.parts) ?? whole : whole
-}
-
-/// They can go over more than one part of a sentence.
-private func place(of words: String, in parts: [Seen.Part]) -> CGRect? {
-  let wanted = (parts.map(\.words).joined() as NSString).range(of: words)
-  guard wanted.location != NSNotFound else { return nil }
-  var from = 0, found: CGRect?
-  for part in parts {
-    let its = part.words as NSString, shared = NSIntersectionRange(NSRange(location: from, length: its.length), wanted)
-    if shared.length > 0, let frame = frame(of: part.element) {
-      let raw = (textOf(part.element, kAXValueAttribute) ?? part.words) as NSString
-      // A space we put between two parts isn't in the app.
-      let at = NSRange(location: max(0, shared.location - from - max(0, its.length - raw.length)), length: shared.length)
-      if let here = bounds(of: at, in: part.element, of: raw, frame) { found = found?.union(here) ?? here }
-    }
-    from += its.length
-  }
-  return found
-}
-
-private func bounds(of range: NSRange, in element: AXUIElement, of all: NSString, _ frame: CGRect) -> CGRect? {
-  guard range.location != NSNotFound, range.length > 0, range.location + range.length <= all.length else { return nil }
-  var asked = CFRange(location: range.location, length: range.length), answer: CFTypeRef?, found = CGRect.zero
-  if let about = AXValueCreate(.cfRange, &asked), AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, about, &answer) == .success, let answer, CFGetTypeID(answer) == AXValueGetTypeID(), AXValueGetValue(answer as! AXValue, .cgRect, &found),
-    found.width > 1, found.height > 1, frame.insetBy(dx: -12, dy: -12).contains(CGPoint(x: found.midX, y: found.midY)) { return found }
-  // It doesn't say. On one line it's about as far in as its letters are.
-  guard frame.height < oneLine, !all.contains("\n") else { return nil }
-  let letter = frame.width / CGFloat(all.length)
-  return CGRect(x: frame.minX + letter * CGFloat(range.location), y: frame.minY, width: letter * CGFloat(range.length), height: frame.height)
-}
-private let oneLine: CGFloat = 34
-
-/// Nothing moved, and they're still in that window. Asked a few times a second while something is drawn.
-func isDrawingRight() -> Bool { onMain { inFront()?.processIdentifier }.map(isDrawingRight(in:)) ?? false }
-func isDrawingRight(in front: pid_t) -> Bool {
-  line.sync {
-    guard let was = drawnIn, front == was.app, frame(of: was.window) == was.frame else { return false }
-    let now = part(kAXFocusedWindowAttribute, of: AXUIElementCreateApplication(was.app))
-    guard now.map({ CFEqual($0, was.window) }) ?? true, (textOf(was.window, kAXTitleAttribute) ?? "") == was.title else { return false }
-    return drawnOn.allSatisfy { frame(of: $0.element) == $0.frame }
-  }
-}
-
 /// Only on `line`.
-func forgetSeen() { seen = []; drawnOn = []; drawnIn = nil }
+func forgetSeen() { seen = []; forgetDrawn() }

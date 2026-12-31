@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  compareReadings,
-  factsChanged,
-  factsIn,
-  namesChanged,
-  numbersChanged,
-  turnedAround,
-} from '../src/signing/compare.ts'
+import { numbersChanged } from '../src/signing/same-numbers.ts'
+import { compareReadings, factsChanged, factsIn, namesChanged, turnedAround } from '../src/signing/same-words.ts'
 
 const same: [string, string][] = [
   ['Cook the egg for ten minutes.', 'Cook the eggs for 10 minutes.'],

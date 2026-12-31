@@ -1,7 +1,7 @@
 // What you just signed or typed. It's kept already, and here it becomes what you meant. Your own words are always one press away.
 import { asFault, FAULTS } from '@kakite/core/faults'
 import { baseOf, ENGLISH, isChecked, languageName } from '@kakite/core/languages'
-import { compareReadings, namesChanged } from '@kakite/core/signing/compare'
+import { compareReadings, namesChanged } from '@kakite/core/signing/same-words'
 import { gapsIn } from '@kakite/core/cards'
 import { MOST_READ, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
 import type { Tone } from '@kakite/core/ways'

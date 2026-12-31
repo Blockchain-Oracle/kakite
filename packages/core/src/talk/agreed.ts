@@ -1,13 +1,7 @@
 // "What did we agree?" The brain reads a talk and says which sentences each thing stands on. Whether it really stands there is looked up here, by our own code.
 import { z } from 'zod'
-import {
-  hasNot,
-  namesChanged,
-  numbersMadeUp,
-  numberWordsMadeUp,
-  factsChanged,
-  turnedInShort,
-} from '../signing/compare.ts'
+import { numbersMadeUp, numberWordsMadeUp } from '../signing/same-numbers.ts'
+import { hasNot, namesChanged, factsChanged, turnedInShort } from '../signing/same-words.ts'
 import { KEPT, nameIn, saidOf, YOU, type Agreed, type KeptTalk } from './kept.ts'
 
 /** As much as somebody says in four hours. */

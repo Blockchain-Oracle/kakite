@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { asksForAnswers, asksForVoice, toSay, whichOffered } from '../src/answering.ts'
 import { gapsIn, leftOut, saidToGap } from '../src/cards.ts'
-import { numbersMadeUp } from '../src/signing/compare.ts'
+import { numbersMadeUp } from '../src/signing/same-numbers.ts'
 
 const LETTER = 'Hi Maya! You’ll have it [when?]. See you.'
 const into = (said: string, words = LETTER, [gap] = gapsIn({ words })) => saidToGap(words, gap!, said)?.words

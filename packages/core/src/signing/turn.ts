@@ -2,71 +2,25 @@
 //
 // Two things happen at once. Each sentence is read live, over the line. And everything is filmed here, on the device.
 // Whatever the line didn't bring is cut out of the film, and `rest` hands it over to be kept and read from there.
-import { asFault, Fault, type FaultCode } from '../faults.ts'
-import type { Signer } from '../ways.ts'
-import { openCamera, type Camera } from './camera.ts'
-import { couldBeYou, frameFor, hideFor, sameAs, type Face } from './cut.ts'
-import { startFilm, type Clip, type Film } from './film.ts'
+import { asFault, Fault } from '../faults.ts'
+import { newState } from '../store.ts'
+import { couldBeYou, type Face } from './cut.ts'
+import { startFilm } from './film.ts'
 import { lookAt } from './hands.ts'
-import { openLine, type Line } from './line.ts'
-import {
-  DESK_IDLE,
-  FINDER_LATE_MS,
-  IN_A_TALK,
-  LEFT_MS,
-  LONGEST_FILM_S,
-  NOBODY_THERE_MS,
-  RAISED,
-  SECONDS_AHEAD,
-  TWO_PEOPLE_FOR_MS,
-} from './numbers.ts'
-import { openPicture, type Picture } from './picture.ts'
-import type { LineServer } from './place.ts'
-import { watchForRaised } from './raised.ts'
+import { DESK_IDLE, FINDER_LATE_MS, IN_A_TALK, NOBODY_THERE_MS, RAISED } from './numbers.ts'
+import { raisedInTurn } from './raised.ts'
 import { openSent } from './sent.ts'
+import { allWordsOf, filmsOf, restOf, wordsIn, type Part, type Sentence } from './signed-parts.ts'
 import { isSlow } from './speed.ts'
-import { USUAL, type Said, type TurnNow } from './turn-now.ts'
+import { USUAL, type TurnNow, type TurnOptions } from './turn-now.ts'
 import { areUp, watchSigning, type Look, type Side } from './watching.ts'
+import { newTurnLine } from './turn-line.ts'
 import { watchWhich } from './which-hand.ts'
+import { whoSigns } from './who-signs.ts'
+import { openYourself, type Yourself } from './yourself.ts'
 
 export type Turn = ReturnType<typeof newTurn>
 
-type Sentence = {
-  from: number
-  to?: number
-  words?: string
-  /** The film of this one, and of those after it that belong to it. */ clip?: Promise<Clip>
-  live?: { end: (to: number) => void; words: Promise<string> }
-}
-/** From one time the camera went on until it went off. "I wasn't done" starts another. */
-type Part = { film: Film; sentences: Sentence[] }
-const OUT_OF_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
-const TRY_LINE_AGAIN_MS = 4_000,
-  MOST_LINE_TRIES = 4
-const together = (words: (string | undefined)[]) => words.filter(Boolean).join(' ')
-
-/**
- * Nothing happens until `begin`. `hand` is the one they sign with. `waits` when they may not sign at all: there are only two live places for
- * everybody, so none is taken before their hands come up. What they sign until it's there is played to it a little later.
- * `staysFor`: how long the place is kept when the words are there, because the answer will be signed. `isWatching`: they're looking at the signer, so
- * nobody minds how long their hands stay down.
- * `raised`: one hand held up over their head. Nothing, when that means nothing right now.
- * `each`: a talk or the desk. `starting` fixes the destination of this sentence. The camera stays on when the hands come down, what they said is handed over, and the next thing can begin right away.
- */
-type Options = {
-  server: LineServer
-  signer: Signer
-  camera?: string | undefined
-  hand?: Side | undefined
-  waits?: boolean
-  firstVisit?: boolean
-  atDesk?: boolean
-  staysFor?: () => number
-  isWatching?: () => boolean
-  starting?: () => void | Promise<boolean>
-  each?: ((said: Said, cancelled: boolean) => void) | undefined
-  raised?: () => (() => void) | undefined
-}
 export function newTurn({
   server,
   signer,
@@ -80,14 +34,10 @@ export function newTurn({
   starting,
   each,
   raised,
-}: Options) {
+}: TurnOptions) {
   const parts: Part[] = []
-  let now: TurnNow = { phase: 'opening', words: '', ...USUAL }
-  const listeners = new Set<() => void>()
-  const set = (change: Partial<TurnNow>) => {
-    now = { ...now, ...change }
-    for (const heard of listeners) heard()
-  }
+  const state = newState<TurnNow>({ phase: 'opening', words: '', ...USUAL }),
+    set = state.change
   /** How much the hands moved, look by look: the shape of what was signed. */
   const moves: number[] = []
   const which = watchWhich(hand === 'left')
@@ -99,8 +49,8 @@ export function newTurn({
   const finishing = new Set<() => void>()
   let cancelSentence: (() => void) | undefined
   /** Something is being signed, or could be. */
-  const isBusy = () => now.signing || now.blind
-  const wordsNow = () => together(parts.flatMap((one) => one.sentences.map(({ words }) => words)))
+  const isBusy = () => state.now().signing || state.now().blind
+  const wordsNow = () => wordsIn(parts)
 
   /** The camera was unplugged, or another app took it. What was signed until now is read. */
   const unplugged = () => void done(new Fault('camera-lost'))
@@ -120,25 +70,17 @@ export function newTurn({
       ...USUAL,
       weak: isSlow(),
     })
-    let camera: Camera | undefined, picture: Picture | undefined
+    let yourself: Yourself | undefined
     try {
-      camera = await openCamera(wanted)
-      if (isOver()) return camera.close()
-      if (atDesk && each && document.hidden) {
-        camera.close()
-        set({ phase: 'nothing' })
-        return
-      }
-      picture = await openPicture(camera.track, { turned: hand === 'left' })
-      if (isOver() || (atDesk && each && document.hidden)) {
-        picture.close()
-        camera.close()
-        if (!isOver()) set({ phase: 'nothing' })
-        return
-      }
-      watch(camera, picture)
+      yourself = await openYourself({
+        camera: wanted,
+        turned: hand === 'left',
+        isWanted: () => !isOver() && !(atDesk && each && document.hidden),
+      })
+      if (yourself) watch(yourself)
+      else if (!isOver()) set({ phase: 'nothing' })
     } catch (error) {
-      camera?.close()
+      yourself?.close()
       if (!isOver()) {
         round++
         set(parts.length ? { phase: 'stopped', fault: asFault(error) } : { phase: 'failed', fault: asFault(error) })
@@ -146,7 +88,7 @@ export function newTurn({
     }
   }
 
-  function watch(camera: Camera, picture: Picture) {
+  function watch({ camera, picture, close }: Yourself) {
     const desk = Boolean(each && atDesk)
     // Practice never needs idle video. Both framing and the pre-roll stay local.
     const handsOnly = desk || firstVisit
@@ -155,53 +97,21 @@ export function newTurn({
     let mine: Part = { film: startFilm(picture.track), sentences: [] },
       filmedFrom = performance.now()
     parts.push(mine)
-    let line: Line | undefined,
-      tries = 0,
-      again: ReturnType<typeof setTimeout> | undefined,
-      over = false
+    let over = false
     const last = () => mine.sentences.at(-1)
-
-    let calls = 0
-    const callLine = () => {
-      tries++
-      if (calls++) sent.again()
-      line = openLine({
-        server,
-        signer,
-        sent,
-        isAnswered: staysFor() > 0,
-        ready: () => {
-          tries = 0
-          if (now.busy) set({ busy: false })
-        },
-        left: (seconds) => {
-          set({ lastMinute: seconds < SECONDS_AHEAD })
-          if (seconds < 1) void done()
-        },
-        slow: (weak) => {
-          if (weak !== now.weak) set({ weak })
-        },
-        lost: ({ code }) => {
-          line = undefined
-          if (over) return
-          // For the film too. Going on would only waste what they sign.
-          if (OUT_OF_HOURS.includes(code)) return void done(new Fault(code))
-          if (code === 'places-taken') set({ busy: true })
-          // Already on film. A retry while idle would have neither hands
-          // nor a sentence to read. The next sign opens a fresh line.
-          if (desk) return
-          if (tries >= MOST_LINE_TRIES) {
-            if (!each) return
-            tries = 0
-            again = setTimeout(callLine, IN_A_TALK.lineAgainMs)
-            return
-          }
-          again = setTimeout(callLine, TRY_LINE_AGAIN_MS)
-        },
-      })
-    }
-    let isCalled = !waits && !firstVisit
-    if (isCalled) callLine()
+    const line = newTurnLine({
+      server,
+      signer,
+      sent,
+      staysFor,
+      isAt: desk ? 'desk' : each ? 'talk' : 'once',
+      isOver: () => over,
+      busy: (busy) => set({ busy }),
+      lastMinute: (lastMinute) => set({ lastMinute }),
+      slow: (weak) => set({ weak }),
+      ends: (why) => void done(why),
+    })
+    if (!waits && !firstVisit) line.call()
 
     // A desk camera can stay open while the line belongs to someone else.
     // Wait for the final transcript, unless another sentence already needs it.
@@ -212,25 +122,17 @@ export function newTurn({
       const release = () => {
         if (over || pending !== read || last()) return
         pending = undefined
-        clearTimeout(again)
-        line?.close(staysFor())
-        line = undefined
-        isCalled = false
-        tries = calls = 0
-        sent.again()
+        line.rests()
       }
       void read.then(release, release)
     }
     const connect = (sentence: Sentence) => {
-      if (!isCalled) {
-        isCalled = true
-        callLine()
-      }
+      line.call()
       const { from } = sentence
       sent.signing(from)
       // No line at all: it's in the film.
-      if (!line) return
-      sentence.live = line.sentence(from)
+      if (!line.now) return
+      sentence.live = line.now.sentence(from)
       sentence.live.words.then(
         (words) => {
           sentence.words = words
@@ -290,11 +192,7 @@ export function newTurn({
         signed = moves.splice(0)
       if (!was.sentences.length) return
       set({ words: '', signing: false, begun: false })
-      const words = Promise.allSettled(was.sentences.map((one) => one.live?.words)).then(() =>
-        was.sentences.some((one) => one.words === undefined)
-          ? undefined
-          : together(was.sentences.map((one) => one.words)),
-      )
+      const words = allWordsOf(was)
       const from = was.sentences[0]!.from,
         to = was.sentences.at(-1)!.to ?? performance.now()
       releaseAfter(words)
@@ -309,52 +207,25 @@ export function newTurn({
     const startedAt = performance.now()
     let look: ReturnType<typeof watchSigning> | undefined,
       werentUp = false
-    const raises = watchForRaised()
-    /** They were last seen holding a hand up then, and it's no sign until it has come down. */
-    let raisedAt: number | undefined
-    const isRaising = (seen: Look) => {
-      const means = raised?.()
-      if (raisedAt !== undefined && (!areUp(seen.hands) || !you)) {
-        raisedAt = look = undefined
-        return false
-      }
-      if (!you || (!means && raisedAt === undefined)) return false
-      const { width, height } = picture.camera,
-        its = raises(
-          seen.hands.map((points) => points.map(({ x, y }) => ({ x: (x * frame.width) / frame.height, y }))),
-          {
-            x: (you.x * width - frame.x) / frame.height,
-            y: (you.y * height - frame.y) / frame.height,
-            width: (you.width * width) / frame.height,
-          },
-          seen.at,
-        )
-      if (raisedAt !== undefined) {
-        if (its.isHigh) raisedAt = seen.at
-        if (seen.at - raisedAt < RAISED.leavesMs) return true
-        // It isn't up there any more, and it isn't down either. So they're signing, since it left.
-        raisedAt = undefined
+    const raising = raisedInTurn({
+      means: () => raised?.(),
+      you: () => who.inFrame(picture.camera),
+      /** They held it up while they were signing, and that's a sign. */
+      isSigning: (since) => Boolean(last() && last()!.to === undefined && since - last()!.from > RAISED.comesUpMs),
+      // Whatever comes next is looked at from the beginning.
+      down: (since) => {
         look = undefined
-        upSince ??= seen.at - RAISED.leavesMs
-        return false
-      }
-      if (
-        !means ||
-        its.since === undefined ||
-        (last() && last()!.to === undefined && its.since - last()!.from > RAISED.comesUpMs)
-      )
-        return false
-      raisedAt = seen.at
-      drop()
-      moves.length = 0
-      set({ signing: false, begun: false, words: '' })
-      means()
-      return true
-    }
-    /** Two people are there and it isn't clear yet who signs: since when, and since when hands have been up. */
+        if (since !== undefined) upSince ??= since
+      },
+      up: () => {
+        drop()
+        moves.length = 0
+        set({ signing: false, begun: false, words: '' })
+      },
+    })
     const thinkingMs = atDesk ? DESK_IDLE.thinkingMs : NOBODY_THERE_MS
-    let twoSince: number | undefined,
-      upSince: number | undefined,
+    /** Since when hands have been up. */
+    let upSince: number | undefined,
       watchedAt = startedAt
     let waitForRest = false
     if (desk)
@@ -365,8 +236,7 @@ export function newTurn({
         look = undefined
         handOver(true)
       }
-    // A camera producing no frames, or a detector still loading, cannot
-    // keep the light on forever. This timer does not depend on callbacks.
+    // No picture may ever come, or nobody to look at it. The light goes out then too, so this counts by itself.
     let idle: ReturnType<typeof setTimeout> | undefined
     const checkIdle = () => {
       if (over) return
@@ -382,8 +252,8 @@ export function newTurn({
       framedFrom = startedAt
     const framing = () => {
       if (!firstVisit || over) return
-      const framed = visible && lit && now.help !== 'two'
-      if (framed !== now.framed) {
+      const framed = visible && lit && state.now().help !== 'two'
+      if (framed !== state.now().framed) {
         if (!last()) {
           if (framed) {
             framedFrom = performance.now()
@@ -398,10 +268,10 @@ export function newTurn({
       if (firstVisit) {
         lit = !seen.dark
         framing()
-        if (!last() && (!now.framed || seen.at < framedFrom)) {
+        if (!last() && (!state.now().framed || seen.at < framedFrom)) {
           look = undefined
           upSince = undefined
-          if (now.help !== 'two' && now.help !== (lit ? undefined : 'dark')) set({ help: lit ? undefined : 'dark' })
+          if (state.now().help !== 'two') set({ help: lit ? undefined : 'dark' })
           return
         }
         if (last() && areUp(seen.hands)) watchedAt = seen.at
@@ -416,21 +286,15 @@ export function newTurn({
         // Nobody needs a film of nothing.
         if (seen.at - filmedFrom > IN_A_TALK.filmsNothingMs) nextFilm()
         if (isWatching()) busyAt = seen.at
-        if (!desk && line && seen.at - busyAt > IN_A_TALK.lineRestsMs) {
-          line.close(staysFor())
-          line = undefined
-          isCalled = false
-          calls = 0
-          sent.again()
-        }
+        if (!desk && line.now && seen.at - busyAt > IN_A_TALK.lineRestsMs) line.rests()
       } else busyAt = seen.at
-      if (twoSince !== undefined) {
+      if (who.unclearSince !== undefined) {
         // Nobody is read before it's clear whose hands these are.
         upSince = areUp(seen.hands) ? (upSince ?? seen.at) : undefined
-        if (now.help === 'two' && seen.at - Math.max(twoSince, watchedAt) > NOBODY_THERE_MS) void done()
+        if (state.now().help === 'two' && seen.at - Math.max(who.unclearSince, watchedAt) > NOBODY_THERE_MS) void done()
         return
       }
-      if (isRaising(seen)) return
+      if (raising(seen)) return
       look ??= watchSigning(seen.at)
       const { happens, since = seen.at, help, moved, up } = look(seen)
       which.look(seen)
@@ -446,84 +310,49 @@ export function newTurn({
           open(firstVisit ? Math.max(framedFrom, from) : from)
         }
         upSince = undefined
-        // You were the only one there when it began. Whoever comes now isn't you.
-        if (you) sure = true
+        who.began()
         // From here on it sees for itself when they've finished.
-        if (now.blind) set({ blind: false })
+        set({ blind: false })
       }
       if (happens === 'pauses' || happens === 'ends') shut(since)
       if (happens === 'nothing') drop()
-      if (now.help !== 'two' && now.help !== help) set({ help })
+      if (state.now().help !== 'two') set({ help })
       const signing = up && last()?.to === undefined && Boolean(last())
-      const begun = mine.sentences.length > 0
-      if (signing !== now.signing || begun !== now.begun) set({ signing, begun })
+      set({ signing, begun: mine.sentences.length > 0 })
       // While it's blind these looks are from a while ago, and there are newer ones to come.
       if (happens === 'ends' && each) handOver()
-      else if (happens === 'ends' || (happens === 'nobody' && !now.blind && seen.at - watchedAt >= thinkingMs))
+      else if (happens === 'ends' || (happens === 'nobody' && !state.now().blind && seen.at - watchedAt >= thinkingMs))
         void done()
     }
     /** It has now looked at everything since the camera came on, and there were no hands. */
     const caughtUp = () => {
-      if (now.blind) {
+      if (state.now().blind) {
         drop()
         set({ blind: false })
       }
     }
 
-    /** `sure` once you were there alone, or said which one is you. `them` is everybody else, painted over until they've really left. */
-    let you: Face | undefined,
-      youSeenAt = 0,
-      aloneSince = 0,
-      sure = false,
-      them: { face: Face; at: number }[] = [],
-      twoSeenAt = -Infinity
-    let frame = frameFor(picture.camera, picture.size)
-    const isYou = (face: Face) => {
-      you = face
-      youSeenAt = performance.now()
-    }
-    const show = () => {
-      // The frame never moves while they sign: that would change how the signs look. Painting somebody over can't wait.
-      if (!isBusy()) frame = frameFor(picture.camera, picture.size, you)
-      picture.cut({
-        ...frame,
-        hide: you
-          ? hideFor(
-              picture.camera,
-              frame,
-              you,
-              them.map(({ face }) => face),
-            )
-          : [],
-      })
-    }
-    /** It's clear again who signs. */
-    const decided = () => {
-      twoSince = pick = undefined
-      show()
-      if (now.help === 'two') set({ help: undefined, picture: picture.canvas })
-    }
-    const askWhich = (people: Face[]) => {
-      // Until they say, nobody is sent or filmed. They see the camera's own picture instead.
-      picture.cut({ ...frame, hide: [{ x: 0, width: frame.width }] })
-      if (now.help !== 'two') set({ help: 'two', picture: picture.all })
-      pick = (side) => {
-        // Shown as a mirror: your left is the camera's right.
-        const chosen = side === 'left' ? people.at(-1)! : people[0]!,
-          at = performance.now()
-        isYou(chosen)
-        sure = true
-        them = people.filter((one) => one !== chosen).map((face) => ({ face, at }))
+    const who = whoSigns({
+      picture,
+      isBusy,
+      isAsked: () => state.now().help === 'two',
+      asks: (picks) => {
+        pick = picks
+        // They see the camera's own picture instead.
+        set({ help: 'two', picture: picture.all })
+      },
+      decided: (picked) => {
+        pick = undefined
         // Hands that were up before could have been anybody's.
-        upSince = undefined
-        decided()
-      }
-    }
+        if (picked) upSince = undefined
+        if (state.now().help === 'two') set({ help: undefined, picture: picture.canvas })
+      },
+    })
     const faces = (seen: Face[]) => {
       const at = performance.now(),
         people = couldBeYou(seen)
       if (firstVisit) {
-        visible = people.length === 1 || (sure && !!you && !!sameAs(you, people))
+        visible = who.isThere(people)
         framing()
       }
       // Missing face detection at startup is not evidence that someone left.
@@ -533,41 +362,13 @@ export function newTurn({
         !isBusy() &&
         !isWatching() &&
         !people.length &&
-        youSeenAt &&
-        at - Math.max(youSeenAt, watchedAt) >= DESK_IDLE.awayMs
+        who.seenAt &&
+        at - Math.max(who.seenAt, watchedAt) >= DESK_IDLE.awayMs
       ) {
         void done()
         return
       }
-      if (people.length > 1) twoSeenAt = at
-      if (!sure && at - twoSeenAt < (now.help === 'two' ? LEFT_MS : TWO_PEOPLE_FOR_MS)) {
-        if (people.length < 2 || isBusy()) return
-        twoSince ??= at
-        if (at - twoSince >= TWO_PEOPLE_FOR_MS) askWhich(people)
-        return
-      }
-      if (you) {
-        const me = sameAs(you, seen)
-        // While your own face is missed, a new one could be you. Only the ones that were there already are somebody else.
-        const others = people.filter((one) => (me ? one !== me : them.some(({ face }) => sameAs(face, [one]))))
-        if (me) isYou(me)
-        else if (at - youSeenAt > LEFT_MS && !isBusy()) {
-          you = undefined
-          sure = false
-          them = []
-        }
-        if (you)
-          them = [
-            ...others.map((face) => ({ face, at })),
-            ...them.filter((one) => at - one.at < LEFT_MS && !sameAs(one.face, others)),
-          ]
-        if (at - aloneSince > TWO_PEOPLE_FOR_MS) sure = Boolean(you)
-      } else if (people[0]) {
-        isYou(people[0])
-        aloneSince = at
-      }
-      if (twoSince === undefined) show()
-      else decided()
+      who.look(seen, people, at)
     }
     // Nothing they sign while nobody's looking may be missed, so all of it counts.
     // While somebody signs to them they most likely only watch, and then there's nothing to read.
@@ -592,13 +393,13 @@ export function newTurn({
     document.addEventListener('visibilitychange', hidden)
     const cancel = () => {
       sent.close()
-      line?.close(0)
+      line.close(0)
     }
     closeAll = (discard = false) => {
       over = true
       cancelSentence = undefined
       closeAll = undefined
-      clearTimeout(again)
+      line.stopsTrying()
       clearTimeout(late)
       clearTimeout(idle)
       shut(performance.now())
@@ -606,15 +407,14 @@ export function newTurn({
       mine.film.stop()
       stopWaiting()
       document.removeEventListener('visibilitychange', hidden)
-      picture.close()
-      camera.close()
+      close()
       pick = undefined
       if (discard) return cancel()
       // The last sentence is still on its way. Then the place goes to somebody else.
       finishing.add(cancel)
       void Promise.allSettled([pending, ...mine.sentences.map((one) => one.live?.words)]).then(() => {
         if (!finishing.delete(cancel)) return
-        line?.close(staysFor())
+        line.close()
         sent.close()
       })
     }
@@ -623,7 +423,7 @@ export function newTurn({
 
   /** The hands came down, or somebody said so. */
   async function done(fault?: Fault) {
-    if (now.phase !== 'watching') return
+    if (state.now().phase !== 'watching') return
     const mine = ++round
     closeAll?.()
     await readAll(() => mine !== round, fault)
@@ -643,33 +443,9 @@ export function newTurn({
     else set({ phase: wordsNow() ? 'read' : 'nothing', words: wordsNow() })
   }
 
-  /** All of it in the order it was signed: words where there are some, and films of the rest. */
-  async function restOf(part: Part) {
-    const all: (string | Clip)[] = [],
-      films = new Map(stretchesOf(part).map(({ some, clip }) => [some[0], clip]))
-    for (const one of part.sentences) {
-      if (one.words) all.push(one.words)
-      const clip = films.get(one)
-      if (clip) all.push(await clip)
-    }
-    return all
-  }
-  /** Whatever the line didn't bring: each stretch of it as one film, cut once. */
-  function stretchesOf({ film, sentences }: Part) {
-    const all: Sentence[][] = []
-    sentences.forEach((one, i) => {
-      if (one.words !== undefined) return
-      const last = all.at(-1)
-      if (last && sentences[i - 1] === last.at(-1) && !one.clip && one.to! - last[0]!.from < LONGEST_FILM_S * 1_000)
-        last.push(one)
-      else all.push([one])
-    })
-    return all.map((some) => ({ some, clip: (some[0]!.clip ??= film.clip(some[0]!.from, some.at(-1)!.to!)) }))
-  }
-
   return {
     get now() {
-      return now
+      return state.now()
     },
     get moves(): readonly number[] {
       return moves
@@ -678,18 +454,13 @@ export function newTurn({
     get leads() {
       return which.leads()
     },
-    listen(heard: () => void) {
-      listeners.add(heard)
-      return () => {
-        listeners.delete(heard)
-      }
-    },
+    listen: state.hear,
     /** For anybody who'd rather press than put their hands down. */
     done: () => void done(),
     cancelSentence: () => cancelSentence?.(),
     /** Escape outside a continuing session. The camera goes off at once. */
     stop() {
-      if (now.phase !== 'watching' && now.phase !== 'opening' && now.phase !== 'reading') return
+      if (state.now().phase !== 'watching' && state.now().phase !== 'opening' && state.now().phase !== 'reading') return
       round++
       closeAll?.()
       set({ phase: 'stopped', signing: false, begun: false, picture: undefined })
@@ -705,12 +476,7 @@ export function newTurn({
     /** For keeping it until it can be read. */
     rest: async () => (await Promise.all(parts.map(restOf))).flat(),
     /** Films of everything that was signed, to be read once more by the careful one. */
-    films: () =>
-      Promise.all(
-        parts
-          .filter((one) => one.sentences.length)
-          .map(({ film, sentences }) => film.clip(sentences[0]!.from, sentences.at(-1)!.to ?? performance.now())),
-      ),
+    films: () => filmsOf(parts),
     /** Somebody left. Nothing stays on. */
     discard() {
       round++
@@ -718,12 +484,12 @@ export function newTurn({
       for (const cancel of finishing) cancel()
       finishing.clear()
       parts.length = moves.length = 0
-      listeners.clear()
+      state.end()
     },
     close() {
       round++
       closeAll?.()
-      listeners.clear()
+      state.end()
     },
   }
 }

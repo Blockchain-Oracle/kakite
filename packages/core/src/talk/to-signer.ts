@@ -2,7 +2,7 @@
 import { asFault } from '../faults.ts'
 import { asSentence } from '../hearing/sentences.ts'
 import { ENGLISH } from '../languages.ts'
-import { saysOther, sharedOut } from '../signing/compare.ts'
+import { saysOther, sharedOut } from '../signing/same-words.ts'
 import type { Theirs } from './kinds.ts'
 import { piecesOf } from './lines.ts'
 import { TALK } from './numbers.ts'

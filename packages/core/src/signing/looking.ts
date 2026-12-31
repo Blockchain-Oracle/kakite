@@ -1,13 +1,13 @@
 // The camera, for everything that isn't signing: checking it, and waiting for a wave. All of it happens on this device, and nothing is sent.
 import { asFault, Fault } from '../faults.ts'
-import { openCamera } from './camera.ts'
 import { frameFor } from './cut.ts'
 import { lookAt, type Often, type Sees } from './hands.ts'
 import type { SeenFace } from './hands.worker.ts'
 import { CAMERA, FACES_A_SECOND, HANDS_A_SECOND, SAYS_FOR_MS, TOO_CLOSE, WAVE } from './numbers.ts'
-import { openPicture, type Picture } from './picture.ts'
+import type { Picture } from './picture.ts'
 import { areUp } from './watching.ts'
 import { watchForWave } from './wave.ts'
+import { openYourself } from './yourself.ts'
 
 type Through = {
   camera: string | undefined
@@ -31,17 +31,13 @@ function lookThrough({ camera: wanted, size, often, opened, lost }: Through) {
     lost(new Fault('camera-gone'))
   }
   const open = async () => {
-    const camera = await openCamera(wanted, size)
-    if (over) return camera.close()
-    const picture = await openPicture(camera.track).catch((error: unknown) => {
-      camera.close()
-      throw error
-    })
+    const yourself = await openYourself({ camera: wanted, size, isWanted: () => !over })
+    if (!yourself) return
+    const { camera, picture, close } = yourself
     shut = () => {
       stopWaiting()
       stopLooking()
-      picture.close()
-      camera.close()
+      close()
     }
     const { canvas = picture.canvas, ...sees } = opened(picture)
     const stopLooking = lookAt({ ...picture, canvas }, sees, often)

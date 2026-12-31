@@ -3,7 +3,7 @@
 // Whether it's really what they said is looked up by our own code, in packages/core/src/talk/agreed.ts.
 import { Fault } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
-import { hasNot, turnedInShort } from '@kakite/core/signing/compare'
+import { hasNot, turnedInShort } from '@kakite/core/signing/same-words'
 import {
   AGREED_WITHIN_MS,
   isShaky,

@@ -1,7 +1,9 @@
 // What a turn of signing looks like from outside: how far it is, and what somebody said.
 import type { Fault } from '../faults.ts'
+import type { Signer } from '../ways.ts'
 import type { Clip } from './film.ts'
-import type { Help } from './watching.ts'
+import type { LineServer } from './place.ts'
+import type { Help, Side } from './watching.ts'
 
 export type Phase =
   /** The camera is coming on. */
@@ -65,4 +67,27 @@ export type Said = {
   film: () => Promise<Clip>
   rest: () => Promise<(string | Clip)[]>
   moves: readonly number[]
+}
+
+/**
+ * Nothing happens until `begin`. `hand` is the one they sign with. `waits` when they may not sign at all: there are only two live places for
+ * everybody, so none is taken before their hands come up. What they sign until it's there is played to it a little later.
+ * `staysFor`: how long the place is kept when the words are there, because the answer will be signed. `isWatching`: they're looking at the signer, so
+ * nobody minds how long their hands stay down.
+ * `raised`: one hand held up over their head. Nothing, when that means nothing right now.
+ * `each`: a talk or the desk. `starting` fixes the destination of this sentence. The camera stays on when the hands come down, what they said is handed over, and the next thing can begin right away.
+ */
+export type TurnOptions = {
+  server: LineServer
+  signer: Signer
+  camera?: string | undefined
+  hand?: Side | undefined
+  waits?: boolean
+  firstVisit?: boolean
+  atDesk?: boolean
+  staysFor?: () => number
+  isWatching?: () => boolean
+  starting?: () => void | Promise<boolean>
+  each?: ((said: Said, cancelled: boolean) => void) | undefined
+  raised?: () => (() => void) | undefined
 }

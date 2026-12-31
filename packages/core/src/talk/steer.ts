@@ -1,5 +1,5 @@
 // The small things around a talk, said for you: "again?" becomes a whole sentence, and a word that was put right is told as one.
-import { saysOther } from '../signing/compare.ts'
+import { saysOther } from '../signing/same-words.ts'
 
 const tokens = (words: string) => words.split(/\s+/).filter(Boolean)
 const bare = (word: string) =>

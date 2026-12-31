@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { sentencesFrom, type Sentence } from '../src/hearing/sentences.ts'
-import { isNotLost, saysOther, sharedOut } from '../src/signing/compare.ts'
+import { isNotLost, saysOther, sharedOut } from '../src/signing/same-words.ts'
 import { meantBy, SAY, steerOf, withoutOurs } from '../src/talk/steer.ts'
 
 const LONG_ONE = 'I can come and see you on Friday because I have the car and then we can go to the shop'

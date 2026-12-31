@@ -4,19 +4,20 @@ import AppKit
 @preconcurrency import ApplicationServices
 import Carbon.HIToolbox
 
-/// The words in a row don't take a press themselves, and the row does. This far up, and never something that fills much of the window: that would be the page.
-private let mostUp = 4, mostOfWindow: CGFloat = 0.25
 /// Browsers, and apps made like one, can be read long before they can be pressed: that only comes once they think a screen reader is there, and they take two seconds over it. Until then a press "works" and nothing happens.
-private let presses: TimeInterval = 4, mostAsked = 60
+private let presses: TimeInterval = 4
+/// Buttons and words that are asked about, before it gives up.
+let mostPressable = 60
 private let settles: TimeInterval = 0.15, looksEvery: TimeInterval = 0.25, looksFor: TimeInterval = 4
 private let comesToFront: TimeInterval = 3
 private let selects: TimeInterval = 1, empties: TimeInterval = 1, selectsEvery: TimeInterval = 0.05
 private let mostHeld = 5
-private let moves: CGFloat = 4
+/// Less than this, and it stands where it stood.
+let hardlyMoved: CGFloat = 4
 /// They often ask for the next thing soon, and waking takes two seconds.
 private let staysAwake: TimeInterval = 5 * 60
 /// A name on top of a chat stands in a low strip. What's taller has the messages in it.
-private let strip: CGFloat = 160
+let lowStrip: CGFloat = 160
 /// What fills this much of a window is a page they're writing, and not a message.
 private let wholePage: CGFloat = 0.4, mostBoxes = 6
 /// So many steps out from a box, for what belongs to it.
@@ -42,43 +43,6 @@ enum Acted: String, Encodable {
   case notIn
 }
 
-private func actions(of element: AXUIElement) -> [String] {
-  var all: CFArray?
-  return AXUIElementCopyActionNames(element, &all) == .success ? all as? [String] ?? [] : []
-}
-private func isOn(_ element: AXUIElement) -> Bool { read(element, kAXEnabledAttribute) as? Bool ?? true }
-private func area(_ frame: CGRect?) -> CGFloat { frame.map { max(1, $0.width * $0.height) } ?? 1 }
-
-/// What really takes the press.
-private func pressable(from element: AXUIElement, in window: AXUIElement) -> AXUIElement? {
-  let most = max(area(frame(of: element)), area(frame(of: window)) * mostOfWindow)
-  var now: AXUIElement? = element
-  for step in 0...mostUp {
-    guard let here = now, let role = textOf(here, kAXRoleAttribute), ![kAXWindowRole, "AXWebArea", kAXScrollAreaRole, kAXApplicationRole].contains(role) else { return nil }
-    if step > 0, area(frame(of: here)) > most { return nil }
-    if actions(of: here).contains(kAXPressAction) { return here }
-    now = part(kAXParentAttribute, of: here)
-  }
-  return nil
-}
-
-private func nameOf(_ element: AXUIElement) -> String { [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].compactMap { textOf(element, $0) }.first { !$0.isEmpty } ?? "" }
-/// Its whole name: what it calls itself, and every word that stands in it. A link that says "Delete this chat" can be found by "this chat", and is still that link.
-private func whole(_ element: AXUIElement) -> String {
-  let own = nameOf(element).trimmed, inside = texts(under: read(element, kAXChildrenAttribute) as? [AXUIElement] ?? [], atMost: mostAsked).0.map(\.words).joined().trimmed
-  return inside.isEmpty || own.contains(inside) ? own : own.isEmpty || inside.contains(own) ? inside : "\(own) \(inside)"
-}
-/// What does something by itself. Everything else is a row, or something with more in it.
-private let acts: [String: String] = [kAXButtonRole: "button", kAXMenuButtonRole: "button", kAXPopUpButtonRole: "button", kAXDisclosureTriangleRole: "button", "AXLink": "link", kAXMenuItemRole: "menu item"]
-/// `isRow`: it stands in a list, so pressing it opens something.
-struct Whole: Encodable { let name: String; let kind: String?; let isRow: Bool; enum CodingKeys: String, CodingKey { case name, kind = "is", isRow } }
-func wholeOf(_ spot: Spots) -> Whole? {
-  line.sync {
-    guard let window = seenIn?.window, let target = element(spot).flatMap({ pressable(from: $0, in: window) }) else { return nil }
-    return Whole(name: whole(target), kind: textOf(target, kAXRoleAttribute).flatMap { acts[$0] }, isRow: isInList(up(from: target)))
-  }
-}
-
 /// Which apps were told that somebody reads them, and have to hear that it's over. Only touched on `line`.
 private nonisolated(unsafe) var woken: Set<pid_t> = []
 private func isRead(_ app: pid_t, _ isSo: Bool) { AXUIElementSetAttributeValue(AXUIElementCreateApplication(app), "AXEnhancedUserInterface" as CFString, isSo ? kCFBooleanTrue : kCFBooleanFalse) }
@@ -86,7 +50,7 @@ private func isRead(_ app: pid_t, _ isSo: Bool) { AXUIElementSetAttributeValue(A
 private func takesPresses(_ window: AXUIElement, by never: Never) -> Bool {
   guard let all = words(in: window, by: never) else { return true }
   let buttons = all.filter { $0.kind == "button" }
-  return (buttons.isEmpty ? all : buttons).prefix(mostAsked).contains { one in one.parts.first.map { pressable(from: $0.element, in: window) != nil } ?? false }
+  return (buttons.isEmpty ? all : buttons).prefix(mostPressable).contains { one in one.parts.first.map { pressable(from: $0.element, in: window) != nil } ?? false }
 }
 /// `can`: there's something in front that can be used. `isBrowser`: whose pages it shows, nobody knows.
 struct Begun: Encodable { let can: Bool; let isBrowser: Bool }
@@ -108,7 +72,7 @@ private func letGo() { for app in woken where !ready.contains(where: { $0.it.app
 func endUsing() { DispatchQueue.global().asyncAfter(deadline: .now() + staysAwake) { line.sync { letGo() } } }
 
 /// Only on `line`. The very part they meant, when it's a link in the middle of a sentence.
-private func element(_ spot: Spots) -> AXUIElement? {
+func element(_ spot: Spots) -> AXUIElement? {
   guard spot.list == seenList, seen.indices.contains(spot.piece) else { return nil }
   let parts = seen[spot.piece].parts
   guard let words = spot.words, !words.isEmpty else { return parts.first?.element }
@@ -155,7 +119,7 @@ private nonisolated(unsafe) var nevers: Never?
 private nonisolated(unsafe) var filled: [(box: AXUIElement, words: String, beside: [String]?)] = []
 /// Names we looked for, and where. Only those may be taken out again: anything else in a box is theirs.
 private nonisolated(unsafe) var looked: [(box: AXUIElement, words: String)] = []
-private func isOurs(_ box: AXUIElement, _ words: String) -> Bool { looked.contains { isSame($0.box, box) && bare($0.words) == bare(words) } }
+private func isOurs(_ box: AXUIElement, _ words: String) -> Bool { looked.contains { isSame($0.box, box) && onlyLetters($0.words) == onlyLetters(words) } }
 
 private func focus(_ box: AXUIElement, in app: pid_t) -> Bool {
   let owner = AXUIElementCreateApplication(app)
@@ -176,7 +140,7 @@ private func asWritten(_ words: String) -> String {
   }))
 }
 private func isSameText(_ one: String, _ other: String) -> Bool { asWritten(one) == asWritten(other) }
-private func bare(_ words: String) -> String { let only = String(String.UnicodeScalarView(words.unicodeScalars.filter(CharacterSet.alphanumerics.contains))); return only.isEmpty ? words.filter { !$0.isWhitespace } : only }
+func onlyLetters(_ words: String) -> String { let only = String(String.UnicodeScalarView(words.unicodeScalars.filter(CharacterSet.alphanumerics.contains))); return only.isEmpty ? words.filter { !$0.isWhitespace } : only }
 
 func fill(_ spot: Spots) -> Acted {
   guard let words = spot.words else { return .notIn }
@@ -186,13 +150,13 @@ func fill(_ spot: Spots) -> Acted {
     guard seen.indices.contains(spot.piece), let box = seen[spot.piece].parts.first?.element, let its = textOf(box, kAXRoleAttribute) else { return (.gone, nil, []) }
     guard textOf(box, kAXSubroleAttribute) != kAXSecureTextFieldSubrole, its != "AXButton", !isTypingHidden() else { return (.password, nil, []) }
     // An older search is in the way. Anything else that's written there is theirs, and stays.
-    if let old = inside(box).text, !bare(old).isEmpty {
+    if let old = inside(box).text, !onlyLetters(old).isEmpty {
       guard spot.isFind == true, seen[spot.piece].kind == "search box" || isOurs(box, old) else { return (.full, nil, []) }
       AXUIElementSetAttributeValue(box, kAXValueAttribute as CFString, "" as CFString)
       // A browser does that a moment later.
       let until = Date(timeIntervalSinceNow: empties)
-      while !bare(inside(box).text ?? "").isEmpty, Date() < until { Thread.sleep(forTimeInterval: selectsEvery) }
-      guard bare(inside(box).text ?? "").isEmpty else { return (.full, nil, []) }
+      while !onlyLetters(inside(box).text ?? "").isEmpty, Date() < until { Thread.sleep(forTimeInterval: selectsEvery) }
+      guard onlyLetters(inside(box).text ?? "").isEmpty else { return (.full, nil, []) }
     }
     guard focus(box, in: was.app) else { return (.gone, nil, []) }
     held = place(in: was.app)
@@ -208,8 +172,8 @@ func fill(_ spot: Spots) -> Acted {
   default:
     // Some apps make a name of an address the moment it comes in. Then the box is empty, and it stands beside it.
     let isBeside = line.sync { () -> Bool in
-      guard spot.isFind != true, let box, let nevers, let window = seenIn?.window, bare(inside(box).text ?? "").isEmpty, let all = KakiteMac.words(in: window, by: nevers) else { return false }
-      guard more(beside(box, among: all), than: stood).contains(where: { bare($0).contains(bare(words)) }) else { return false }
+      guard spot.isFind != true, let box, let nevers, let window = seenIn?.window, onlyLetters(inside(box).text ?? "").isEmpty, let all = KakiteMac.words(in: window, by: nevers) else { return false }
+      guard more(beside(box, among: all), than: stood).contains(where: { onlyLetters($0).contains(onlyLetters(words)) }) else { return false }
       filled.append((box, words, stood))
       return true
     }
@@ -280,13 +244,13 @@ private func beside(_ box: AXUIElement, among all: [Seen]) -> [String] {
   let words = all.filter { $0.kind != "box" && !$0.words.trimmed.isEmpty && $0.frame != nil }
   var now = part(kAXParentAttribute, of: box)
   for _ in 0..<mostAround {
-    guard let here = now, let its = frame(of: here), its.height <= strip else { break }
+    guard let here = now, let its = frame(of: here), its.height <= lowStrip else { break }
     let there = words.filter { $0.frame.map { its.contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false }
     if !there.isEmpty { return there.map(\.words.trimmed) }
     now = part(kAXParentAttribute, of: here)
   }
   // A page often doesn't tell the Mac about such a strip. Then it's what stands right next to the box on its line, and right next to that.
-  guard var line = frame(of: box), line.height <= strip else { return [] }
+  guard var line = frame(of: box), line.height <= lowStrip else { return [] }
   var there: [String] = [], left = words.filter { $0.frame.map { $0.midY >= line.minY && $0.midY <= line.maxY } ?? false }
   while let next = left.firstIndex(where: { $0.frame.map { $0.minX - line.maxX <= nextTo && line.minX - $0.maxX <= nextTo } ?? false }) {
     let one = left.remove(at: next)
@@ -306,48 +270,6 @@ private func more(_ all: [String], than before: [String]) -> [String] {
 private func hasMore(_ all: [String], than before: [String]) -> Bool { !more(all, than: before).isEmpty }
 
 /* whose chat it is */
-
-private let listed: Set<String> = [kAXListRole, kAXTableRole, kAXOutlineRole, kAXRowRole, kAXScrollAreaRole, "AXContentList", "AXApplicationLog", "AXDefinitionList"]
-/// From it up to its window.
-private func up(from element: AXUIElement) -> [AXUIElement] {
-  var all: [AXUIElement] = [], now: AXUIElement? = element
-  while let here = now, all.count < 140, textOf(here, kAXRoleAttribute) != kAXWindowRole { all.append(here); now = part(kAXParentAttribute, of: here) }
-  return all
-}
-/// A list of its own in there. The page, and everything around it, scrolls too, and that makes it no list.
-private let rows = listed.subtracting([kAXScrollAreaRole])
-private func isInList(_ way: [AXUIElement]) -> Bool { way.prefix { textOf($0, kAXRoleAttribute) != "AXWebArea" }.contains { one in [kAXRoleAttribute, kAXSubroleAttribute].contains { textOf(one, $0).map(rows.contains) ?? false } } }
-private func isListed(_ one: AXUIElement) -> Bool { [kAXRoleAttribute, kAXSubroleAttribute].contains { textOf(one, $0).map(listed.contains) ?? false } }
-/// The name stands on top of the chat this belongs to. In a group, "Dad" stands over every message of Dad's too, and that says nothing about who reads it.
-/// So it has to be in a low strip of its own, in no list, with nothing over it. Where that can't be seen, nobody is named.
-/// `row`: it only stands beside the button, in the same row of a list. That says which row, and not who it goes to: "Sam", and "Join" beside him, in the family's chat.
-private enum Stood { case onTop, row }
-private func standing(_ name: Seen, of its: AXUIElement, isBox: Bool, among all: [Seen]) -> Stood? {
-  guard let element = name.parts.first?.element, let at = name.frame, let there = frame(of: its) else { return nil }
-  let below = up(from: its), mine = up(from: element)
-  guard let meets = mine.firstIndex(where: { one in below.contains { isSame($0, one) } }), let both = frame(of: mine[meets]) else { return nil }
-  guard !mine[..<meets].contains(where: isListed) else { return nil }
-  if isBox {
-    guard at.maxY <= there.minY + moves, meets > 0, let own = frame(of: mine[meets - 1]), own.height <= strip else { return nil }
-  } else {
-    // The button is beside the name: "Dad", and "Voice call" in the same strip.
-    guard both.height <= strip else { return nil }
-    if isInList(Array(mine[meets...])) { return .row }
-  }
-  // What a browser has over its page isn't a part of it.
-  let top = below.last { textOf($0, kAXRoleAttribute) == "AXWebArea" }.flatMap(frame(of:))?.minY ?? -.infinity
-  let isUnder = all.contains { one in
-    guard let other = one.frame, other.minY >= top - moves else { return false }
-    return other.maxY <= at.minY + moves && other.minX < both.maxX && other.maxX > both.minX
-  }
-  return isUnder ? nil : .onTop
-}
-/// "(2) Dad | WhatsApp" is called Dad, in WhatsApp or on its page. "Dad - 60th birthday" is somebody else's chat.
-private func isCalled(_ title: String, _ name: String, in app: pid_t, on site: String?) -> Bool {
-  let parts = { (words: String) in words.components(separatedBy: CharacterSet(charactersIn: "|–—•·")).flatMap { $0.components(separatedBy: " - ") }.map { bare($0).lowercased() }.filter { !$0.isEmpty } }
-  let own = [NSRunningApplication(processIdentifier: app)?.localizedName.map { bare($0).lowercased() }].compactMap(\.self) + (site?.lowercased().components(separatedBy: ".") ?? []), wanted = parts(name)
-  return !wanted.isEmpty && parts(title.replacingOccurrences(of: "^\\s*\\(\\d+\\+?\\)\\s*", with: "", options: .regularExpression)).filter { wanted.contains($0) || !own.contains($0) } == wanted
-}
 
 struct Holding: Encodable {
   struct Stood: Encodable { let name: String, words: String, goes: Bool }
@@ -371,7 +293,7 @@ func holdReady(_ asked: ToHold) -> Holding {
     let all = KakiteMac.words(in: window, by: asked.never) ?? []
     // They can have written it themselves, and only want it sent.
     let written = seen.filter { $0.kind == "box" }.compactMap { one -> (box: AXUIElement, name: String, words: String, isSmall: Bool)? in
-      guard let box = one.parts.first?.element, !filled.contains(where: { isSame($0.box, box) }), let words = inside(box).text?.trimmed, !bare(words).isEmpty else { return nil }
+      guard let box = one.parts.first?.element, !filled.contains(where: { isSame($0.box, box) }), let words = inside(box).text?.trimmed, !onlyLetters(words).isEmpty else { return nil }
       return (box, one.words.trimmed, words, one.frame.map { area($0) < area(its) * wholePage } ?? false)
     }
     let stood = written.filter(\.isSmall).prefix(mostBoxes), theirs = stood.filter { !isOurs($0.box, $0.words) }, cursor = part(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(place.app))
@@ -380,8 +302,8 @@ func holdReady(_ asked: ToHold) -> Holding {
     let message = filled.map(\.words.count).max()
     let boxes = (goes.map { [(box: $0.box, words: $0.words, beside: nil)] } ?? filled).map { one -> (box: AXUIElement, words: String, now: String, became: [String]) in
       let now = inside(one.box).text?.trimmed ?? "", its = now.isEmpty ? one.beside.map { more(beside(one.box, among: all), than: $0) } ?? [] : []
-      let became = one.words.count < message ?? 0 || its.contains { bare($0).contains(bare(one.words)) } ? its : []
-      return (one.box, one.words, bare(now) == bare(one.words) || !became.isEmpty ? now : one.words, became)
+      let became = one.words.count < message ?? 0 || its.contains { onlyLetters($0).contains(onlyLetters(one.words)) } ? its : []
+      return (one.box, one.words, onlyLetters(now) == onlyLetters(one.words) || !became.isEmpty ? now : one.words, became)
     }
     // Then the card says what's really in there.
     let altered = boxes.map { one in (box: one.box, words: one.words, now: one.became.isEmpty ? one.now : one.became.filter { $0.contains { $0.isLetter || $0.isNumber } }.joined(separator: ", ")) }.filter { !isSameText($0.now, $0.words) }.map { one in Holding.Stood(name: seen.first { $0.parts.first.map { isSame($0.element, one.box) } ?? false }?.words.trimmed ?? "", words: one.now, goes: true) }
@@ -408,7 +330,7 @@ private func again(_ one: Marked, in window: AXUIElement, by never: Never) -> AX
   if whole(one.element) == one.name, textOf(one.element, kAXRoleAttribute) != nil { return one.element }
   guard let at = one.at, let its = frame(of: window), let all = KakiteMac.words(in: window, by: never) else { return nil }
   let spot = CGPoint(x: its.minX + at.minX, y: its.minY + at.minY)
-  let isThere = { (frame: CGRect) -> Bool in abs(frame.minX - spot.x) < moves && abs(frame.minY - spot.y) < moves }
+  let isThere = { (frame: CGRect) -> Bool in abs(frame.minX - spot.x) < hardlyMoved && abs(frame.minY - spot.y) < hardlyMoved }
   return all.first { $0.words.trimmed == one.words && $0.frame.map(isThere) == true }?.parts.first?.element
 }
 
@@ -428,7 +350,7 @@ enum Stands: String, Encodable {
 }
 
 /// Outside the boxes. A longer text is cut into lines and paragraphs there, so they're read as one.
-private func times(_ words: String, among all: [Seen]) -> Int { bare(all.filter { $0.now == nil }.map(\.words).joined()).components(separatedBy: bare(words)).count - 1 }
+private func times(_ words: String, among all: [Seen]) -> Int { onlyLetters(all.filter { $0.now == nil }.map(\.words).joined()).components(separatedBy: onlyLetters(words)).count - 1 }
 /// Only on `line`.
 private func stands(_ it: Ready, by never: Never) -> Stands {
   guard NSRunningApplication(processIdentifier: it.app)?.isTerminated == false, frame(of: it.window) != nil else { return .gone }
@@ -440,7 +362,7 @@ private func stands(_ it: Ready, by never: Never) -> Stands {
   // Its title often counts what's new, or says that it's being written.
   if it.to == nil, it.titled == nil, !isStill(Place(app: it.app, window: it.window, title: it.title, focused: nil, label: "", cursor: .nowhere), now) { return .another }
   for (box, words, was, before, _) in it.boxes where !isSameText(inside(box).text ?? "", was) {
-    let isEmpty = bare(inside(box).text ?? "").isEmpty
+    let isEmpty = onlyLetters(inside(box).text ?? "").isEmpty
     return isEmpty && times(words, among: all) > before ? .there : .changed
   }
   if it.beside.contains(where: { !isSameText(inside($0.box).text ?? "", $0.words) }) || hasMore(filledIn(all), than: it.filledIn) || hasMore(besideBoxes(all, but: it.boxes.filter(\.became.isEmpty).map(\.box)), than: it.rows) || it.boxes.contains(where: { hasMore($0.became, than: beside($0.box, among: all)) }) { return .changed }
@@ -515,7 +437,7 @@ func pressReady(_ asked: Which) -> Pressed {
     Thread.sleep(forTimeInterval: looksEvery)
     let isOver = line.sync { () -> Pressed? in
       if it.boxes.isEmpty { return frame(of: it.window) == nil || says(KakiteMac.words(in: it.window, by: asked.never) ?? []) != says(was) ? Pressed(how: .changed) : nil }
-      let isOut = it.boxes.allSatisfy { bare(inside($0.box).text ?? "") != bare($0.words) }
+      let isOut = it.boxes.allSatisfy { onlyLetters(inside($0.box).text ?? "") != onlyLetters($0.words) }
       guard isOut, let all = KakiteMac.words(in: it.window, by: asked.never) else { return nil }
       return it.boxes.contains { times($0.words, among: all) > $0.times } ? Pressed(how: .there) : nil
     }

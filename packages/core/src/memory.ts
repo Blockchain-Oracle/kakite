@@ -2,7 +2,7 @@
 // It only ever holds what's true, never what to do. What's in front of them always goes first.
 import type { Reader } from './cards.ts'
 import { cardsIn } from './seeing.ts'
-import { factsChanged, factsIn, hasNot, namesChanged } from './signing/compare.ts'
+import { factsChanged, factsIn, hasNot, namesChanged } from './signing/same-words.ts'
 import {
   bareName,
   MOST_FACT,

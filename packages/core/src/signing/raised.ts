@@ -1,6 +1,6 @@
 // A hand held up, like in a classroom: "I want to say something". Everything is measured in heights of the picture, across as well as up.
 import { RAISED } from './numbers.ts'
-import type { Point } from './watching.ts'
+import { areUp, type Look, type Point } from './watching.ts'
 import { openHand } from './wave.ts'
 
 /** Where their face is in the picture that's looked at, and how wide it is. */
@@ -38,5 +38,48 @@ export function watchForRaised() {
     const from = since
     since = before = undefined
     return { isHigh, since: from }
+  }
+}
+
+type InTurn = {
+  /** What a raised hand does right now. Nothing, when it means nothing. */ means: () => (() => void) | undefined
+  /** Your face in what's looked at, and how wide that is for its height. */
+  you: () => (FaceThere & { shape: number }) | undefined
+  isSigning: (since: number) => boolean
+  /** The hand is up, and it isn't a sign. */ up: () => void
+  /** It's down again. `since`: it went on into signing then. */ down: (since?: number) => void
+}
+/** The same in the middle of a turn: says whether this look belongs to a raised hand, and then nothing in it is a sign. */
+export function raisedInTurn({ means, you, isSigning, up, down }: InTurn) {
+  const raises = watchForRaised()
+  /** They were last seen holding a hand up then, and it's no sign until it has come down. */
+  let raisedAt: number | undefined
+  return ({ hands, at }: Pick<Look, 'hands' | 'at'>) => {
+    const does = means(),
+      face = you()
+    if (raisedAt !== undefined && (!areUp(hands) || !face)) {
+      raisedAt = undefined
+      down()
+      return false
+    }
+    if (!face || (!does && raisedAt === undefined)) return false
+    const its = raises(
+      hands.map((points) => points.map(({ x, y }) => ({ x: x * face.shape, y }))),
+      face,
+      at,
+    )
+    if (raisedAt !== undefined) {
+      if (its.isHigh) raisedAt = at
+      if (at - raisedAt < RAISED.leavesMs) return true
+      // It isn't up there any more, and it isn't down either. So they're signing, since it left.
+      raisedAt = undefined
+      down(at - RAISED.leavesMs)
+      return false
+    }
+    if (!does || its.since === undefined || isSigning(its.since)) return false
+    raisedAt = at
+    up()
+    does()
+    return true
   }
 }

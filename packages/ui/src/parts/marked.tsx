@@ -1,4 +1,4 @@
-import { factsIn } from '@kakite/core/signing/compare'
+import { factsIn } from '@kakite/core/signing/same-words'
 
 /** Names, days, times, numbers and "not": what the signer sometimes gets wrong, and what hurts most then. */
 export function Marked({ words }: { words: string }) {
