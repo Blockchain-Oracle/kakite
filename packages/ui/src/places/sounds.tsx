@@ -33,7 +33,7 @@ function PlaysPart({ plays }: { plays: NonNullable<ReturnType<typeof device>['pl
   const set = (change: Partial<PlayWays>) => void plays.setWays(change).then(setNow)
   return (
     <>
-      <SwitchSetting name="Sign what plays" why="A video, a lesson, a voice message, in any app, as soon as somebody talks in it. Never a song. I hear it on this Mac and keep nothing" on={now.signs === true} change={(signs) => set({ signs })} />
+      <SwitchSetting name="Offer to sign what plays" why="When something plays, I ask first. I only listen to the app you choose, and I keep no recording." on={now.signs !== false} change={(signs) => set({ signs })} />
       {now.signs && <SwitchSetting name="Only the words" why="I write them down, and nobody signs them" on={Boolean(now.readsOnly)} change={(is) => set({ readsOnly: is || undefined })} />}
       {now.signs !== false && now.away.length > 0 && (
         <>
@@ -60,7 +60,7 @@ function Calls({ calls }: { calls: NonNullable<ReturnType<typeof device>['calls'
   const isIn = microphone && microphone.is !== 'out'
   return (
     <>
-      <SwitchSetting name="Sign my calls" why="In any app, as soon as somebody talks there. I hear it on this Mac, and only the words go to Sign-Speak to be signed" on={now.signs !== false} change={(signs) => set({ signs })} />
+      <SwitchSetting name="Offer to sign my calls" why="I ask at the start of each call. If you say yes, I hear it on this Mac and send the words to Sign-Speak." on={now.signs !== false} change={(signs) => set({ signs })} />
       {now.signs !== false && (
         <>
           <Setting name="Speak for me in calls" why="You sign, and they hear a voice"><Choice name="Speak for me in calls" of={SPEAKS} now={now.speaks ?? 'ask'} change={(to) => set({ speaks: to === 'ask' ? undefined : to })} /></Setting>

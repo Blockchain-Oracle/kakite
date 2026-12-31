@@ -1,4 +1,5 @@
-// What plays on this Mac: a video, a lesson, a voice message, in any app. Until they've said yes, nothing of it is heard. After that our own page finds out if somebody talks in it, and only then it's written down.
+// Playback activity enables an offer. Only an explicit choice enables listening
+// to that application, and the permission ends with this playback.
 import type { PlayWays } from '@kakite/core/device'
 import { PLAYS } from '@kakite/core/hearing/numbers'
 import type { Playing, PlayingApp } from '../contract.ts'
@@ -10,13 +11,25 @@ type Tells = { plays: (now: Playing) => void; /** It would like to sign this, an
 let apps: SoundApp[] = [], tells: Tells = { plays: () => {}, offers: () => false, newest: () => {} }, told = '', inMenu: string | undefined, later: ReturnType<typeof setTimeout> | undefined, may: Playing['may']
 /** When each of them began. 0: it was playing before Kakite looked, and an app can keep its sound open all day without making any. */
 const began = new Map<string, number>()
-let isFirst = true
+let isFirst = true, generation = 0
+const sessions = new Map<string, number>()
+// Only a fresh press can grant the current playback. Saved preferences
+// configure the next offer and never start a new audio capture.
+let accepted: string | undefined
+export function acceptPlay(choice: PlayingApp | null) {
+  const id = choice?.id
+  if (choice && (!id || sessions.get(id) !== choice.session || !playing().some(app => app.id === id))) return false
+  accepted = id ?? undefined
+  if (id) keep({ plays: { ...kept().plays, signs: true } })
+  lookAtPlays()
+  return true
+}
 
 /** Apple's own hearing came with this one. An older Mac is never asked, because it couldn't. */
 const HEARS_FROM = 26, isTooOld = () => Number.parseInt(process.getSystemVersion(), 10) < HEARS_FROM
-const waysNow = (): PlayWays => { const { offered: _, ...ways } = kept().plays; return { ...ways, ...(isTooOld() && { isTooOld: true }) } }
-const today = () => new Date().toDateString()
-const asApp = ({ id, name }: SoundApp): PlayingApp => ({ id, name })
+const waysNow = (): PlayWays => ({ ...kept().plays, ...(isTooOld() && { isTooOld: true }) })
+const offered = new Set<number>()
+const asApp = ({ id, name }: SoundApp): PlayingApp => ({ id, name, session: sessions.get(id)! })
 /** The newest first. An app that hears too is in a call, or about to be. */
 function playing() {
   const { signs, away } = kept().plays
@@ -28,28 +41,31 @@ export function heardPlays(now: SoundApp[]) { apps = now; lookAtPlays() }
 /** Also when a call has begun or ended: while there's one, nothing else is heard. */
 export function lookAtPlays() {
   clearTimeout(later)
-  const at = Date.now(), { signs, offered } = kept().plays
+  const at = Date.now()
   for (const { id, plays } of apps) if (!plays) began.delete(id); else if (!began.has(id)) began.set(id, isFirst ? 0 : at)
   for (const id of began.keys()) if (!apps.some((one) => one.id === id)) began.delete(id)
   isFirst = false
-  const all = playing(), now = all.slice(0, PLAYS.mostApps), its = all.find(({ id }) => id === writes)
-  // The one that's being signed stays, however many others begin.
-  if (its && !now.includes(its)) now[now.length - 1] = its
-  void listens(signs ? now.map(({ id }) => id) : [])
-  says(signs ? now : [])
+  const all = playing(), now = all.slice(0, PLAYS.mostApps), its = all.find(({ id }) => id === accepted)
+  for (const id of sessions.keys()) if (!all.some(app => app.id === id)) { offered.delete(sessions.get(id)!); sessions.delete(id) }
+  for (const { id } of all) if (!sessions.has(id)) sessions.set(id, ++generation)
+  if (!its) accepted = undefined
+  else offered.add(sessions.get(its.id)!)
+  alternatives = its ? now.filter(app => app.id !== its.id && !app.isMusicOrGame).map(asApp) : []
+  void listens(its ? [its.id] : [])
+  says(its ? [its] : [])
   const newest = now[0]
   if (newest?.id !== inMenu) { inMenu = newest?.id; tells.newest(newest && asApp(newest)) }
-  // What only plays music or a game is never asked about: nobody has said that Kakite may hear, so it can't tell. Once they've said yes, talk in there counts too.
-  const asksFor = now.find(({ isMusicOrGame }) => !isMusicOrGame), from = asksFor && began.get(asksFor.id)
-  if (signs !== undefined || !asksFor || !from || offered === today()) return
+  // No audio is needed to offer. One question per playback, excluding music.
+  const asksFor = now.find(({ isMusicOrGame, id }) => !isMusicOrGame && !offered.has(sessions.get(id)!))
+  const from = asksFor && began.get(asksFor.id)
+  if (accepted || !asksFor || !from) return
   const left = from + PLAYS.offersAfterMs - at
   if (left > 0) { later = setTimeout(lookAtPlays, left); return }
-  // A prompt withheld while presenting doesn't use today's chance.
-  if (tells.offers(asApp(asksFor))) keep({ plays: { ...kept().plays, offered: today() } })
+  if (tells.offers(asApp(asksFor))) offered.add(sessions.get(asksFor.id)!)
 }
-let latest: SoundApp[] = []
+let latest: SoundApp[] = [], alternatives: PlayingApp[] = []
 /** Also asked for, by a page that has just been opened. */
-export const playingNow = (): Playing => ({ apps: latest.map(asApp), ways: waysNow(), ...(latest.length > 0 && may && { may }) })
+export const playingNow = (): Playing => ({ apps: latest.map(asApp), available: [...sessions.values()], alternatives, ways: waysNow(), ...(latest.length > 0 && may && { may }) })
 function says(now: SoundApp[]) {
   latest = now
   const its = playingNow(), words = JSON.stringify(its)
@@ -68,7 +84,7 @@ export function setPlayWays(change: Partial<PlayWays>) {
   return waysNow()
 }
 /** Somebody signed out. Whoever sits here next is asked for themselves. */
-export function forgetPlays() { keep({ plays: { away: [] } }); lookAtPlays() }
+export function forgetPlays() { apps = []; began.clear(); accepted = undefined; keep({ plays: { away: [] } }); lookAtPlays() }
 
 /* ---------- listening ---------- */
 
@@ -76,16 +92,17 @@ let wanted: string[] = [], round = 0, /** Whose words are being written down. */
 /** The Mac has one place for writing down what an app says. A call goes first, so what comes after it began isn't for this any more. */
 export const isPlayHeard = () => writes !== undefined
 async function listens(ids: string[]) {
-  const was = wanted
-  wanted = ids
-  if (writes && !ids.length) await stopPlay()
-  if (!ids.length) { if (was.length) { round += 1; may = undefined; await listenTo([]) } return }
-  if (was.length) { if (ids.join() !== was.join()) await listenTo(ids); return }
+  if (wanted[0] === ids[0]) return
   const mine = ++round
+  wanted = ids
+  may = undefined
+  const stop = writes ? stopPlay() : Promise.resolve()
+  await Promise.all([stop, listenTo([])])
+  if (!ids.length || mine !== round) return
   await whenAllowed({
     // What was begun before they said yes stays silent.
-    start: async () => { await listenTo([]); await listenTo(wanted) },
-    says: (is) => { may = is; lookAtPlays() },
+    start: async () => { await listenTo([]); if (mine === round && wanted.length) await listenTo(wanted) },
+    says: (is) => { if (mine === round) { may = is; lookAtPlays() } },
     isMine: () => mine === round,
   })
 }

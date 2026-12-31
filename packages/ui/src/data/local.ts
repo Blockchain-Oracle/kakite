@@ -26,4 +26,6 @@ export function offerThings(on: boolean) {
   choice = readLocal(suggestions) === value ? undefined : on
   changed.forEach(tell => tell())
 }
+const explicitlyAllowed = () => choice ?? readLocal(suggestions) === 'yes'
+export const usePassiveSuggestions = () => useSyncExternalStore(listen, explicitlyAllowed, () => false)
 export const useSuggestions = () => useSyncExternalStore(listen, suggestionsAllowed, () => false)

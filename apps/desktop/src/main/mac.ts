@@ -10,7 +10,7 @@ import { app, type BrowserWindow } from 'electron'
 import type { Cursor, Goes, Landed, Selected } from '../contract.ts'
 
 type Addon = { call: (name: string, input: string) => Promise<string>; listen: (hear: (news: string) => void) => void }
-type News = { key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object
+type News = { foreground?: object; key?: { name: string; isDown: boolean }; learned?: { key: Pressed }; also?: { app: string }; click?: object; scroll?: object; hands?: object
   sounds?: { apps: SoundApp[] }; plays?: { app: string; sound: string }
   mirroring?: { on: boolean }
   heard?: { ear: WhichEar; words: string; isFinal: boolean; pieces: Heard[]; others: string[] }; ear?: { ear: WhichEar; is: EarIs; part?: number }; loud?: { ear: WhichEar; decibels: number }; piece?: { ear: WhichEar; sound: string }
@@ -27,6 +27,8 @@ const call = async <T>(name: string, input: unknown = null) => JSON.parse(await 
 
 /** The Swift part takes one listener, once. */
 export const hearMac = (heard: (news: News) => void) => load().listen((news) => heard(JSON.parse(news) as News))
+export const watchFront = (apps: string[]) => call<boolean>('watchFront', apps)
+export const offerPlace = (rules: { never: Never; apps: Record<string, string>; sites: Record<string, string>; browsers: string[]; idle: number }) => call<{ app: string; pid: number } | null>('offerPlace', rules)
 export const watchMirroring = () => call<boolean>('watchMirroring')
 
 export type Never = { apps: string[]; sites: string[]; siteWords: string[]; windowWords: string[]; money: boolean; allowed: string[] }

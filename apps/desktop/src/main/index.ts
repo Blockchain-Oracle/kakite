@@ -1,8 +1,9 @@
 // The Mac app. It waits for your key, and does nothing until then.
 import type { MacHeard } from '@kakite/core/hearing/mac'
 import { app, ipcMain, powerMonitor, shell, ShareMenu } from 'electron'
+import { appOffers } from './offers.ts'
 import type { Asked, Where } from '../contract.ts'
-import { besidePlay, forgetPlays, heardPlays, isPlayHeard, lookAtPlays, playingNow, playWays, setPlayWays, stopPlay, watchPlays, writePlay } from './plays.ts'
+import { acceptPlay, besidePlay, forgetPlays, heardPlays, isPlayHeard, lookAtPlays, playingNow, playWays, setPlayWays, stopPlay, watchPlays, writePlay } from './plays.ts'
 import { besideCall, callNow, forgetCalls, heardSounds, hearCall, isHoldingMicrophone, letGoOfCalls, openHearingSwitch, ourMicrophone, putMicrophoneIn, setCallWays, stopHearingCall, takeMicrophoneOut, useMicrophone, watchCalls } from './calls.ts'
 import { doHere, ITS_NAME } from './does.ts'
 import { fileBecame, fileIsTheirs, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
@@ -41,6 +42,11 @@ let lastTarget: string | undefined
 
 /** The app in front is looked at first: once Kakite is there, it's too late. */
 async function start(what: 'start' | 'again', fromLine?: boolean) {
+  if (what === 'start' && offers.visible()) {
+    if (fromLine !== true) await offers.accept()
+    return
+  }
+  offers.clear()
   if ((fromLine && audience().quiet) || locked() || (fromLine !== undefined && (isCalling || isStanding))) return
   if (what === 'start' && now === 'signing') {
     if (!fromLine) tellOver('done', null)
@@ -89,7 +95,25 @@ function audience() {
   const sharing = sharingChosen || mirrored !== false
   return { sharing, quiet: sharing || twoWayAudio || callNow() !== null }
 }
+const offers = appOffers({
+  free: () => !locked() && !audience().quiet && !isSeen() && !isDrawn() && !(kakiteWindow() && (kakiteWindow()?.isFocused() || windowCamera || isWindowBusy)),
+  tell: offer => tellOver('appOffer', offer),
+  async begin(place, valid) {
+    const mine = ++asks
+    const top = await comeDown()
+    const focus = await focusNow(kept().types)
+    if (focus.app !== place.pid || focus.cursor === 'password' || focus.cursor === 'unknown' || mine !== asks || !valid()) return false
+    ++lookup
+    lastTarget = undefined
+    lastApp = focus.app
+    // A suggestion accepts signing only. No selection read, screen query,
+    // automatic reply draft or command is implied by that press.
+    tellOver('start', { app: place.app, cursor: focus.cursor, top, example: place.app })
+    return true
+  },
+})
 function tellAudience() {
+  if (audience().quiet) { offers.clear(); acceptPlay(null) }
   const next = audience()
   tell(kakiteWindow(), 'audience', next)
   tellOver('audience', next)
@@ -101,6 +125,8 @@ const power = () => {
   tellOver('power', paused)
 }
 function secure() {
+  offers.clear()
+  acceptPlay(null)
   ++asks
   ++lookup
   lastTarget = undefined
@@ -167,13 +193,17 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
     return 'out'
   },
   share: (words) => new Promise((closed) => { const window = kakiteWindow(); new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() }) }),
-  async forget() { forgetCalls(); forgetPlays(); forgetHere(); await forgetAll() },
+  suggestions: on => offers.enable(on),
+  offerVisible: (id, visible) => offers.show(id, visible),
+  acceptOffer: id => offers.accept(id),
+  async forget() { await offers.enable(false); forgetCalls(); forgetPlays(); forgetHere(); await forgetAll() },
   async copy(words) { if (!locked()) await copyWords(words) },
   async waitForClick(on, box = false) { ++clickId; needsBox = on && box; await hearClicks(on) },
   now(is, escape = is !== 'away') {
     const changed = now !== is
     if (changed && now === 'signing') void releaseTargets()
     now = is
+    if (is !== 'away') offers.clear()
     needsEscape = escape
     if (changed) {
       if (is === 'signing') isHere()
@@ -206,6 +236,10 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   playingNow,
   playWays,
   setPlayWays,
+  acceptPlay: (choice, explicit) => {
+    if (choice && (locked() || twoWayAudio || (audience().quiet && !explicit))) return false
+    return acceptPlay(choice)
+  },
   writePlay,
   stopPlay,
   besidePlay: (its) => besidePlay(its, itsDisplay().workArea),
@@ -237,7 +271,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   sees: () => kept().sees,
   knownHere: allHere,
   forgetHere(name) { forgetHere(name); return allHere() },
-  setSees(change) { setSees(change); return kept().sees },
+  setSees(change) { offers.clear(); setSees(change); return kept().sees },
   async addNever() { const window = kakiteWindow(); if (window) await addNever(window); return kept().sees },
   touch: (on) => { isOnKakite = on; setTouch(on) },
   aside: pushAside,
@@ -248,7 +282,7 @@ const answers: { [Name in keyof Asked]: (...with_: Parameters<Asked[Name]>) => R
   openCameraSwitch: () => { void shell.openExternal(CAMERA_LIST) },
   audience,
   types: canType,
-  async setTypes(types) { keep({ types }); if (types && !(await canType())) tellOver('letMe', { top: await comeDown() }) },
+  async setTypes(types) { keep({ types }); await offers.refresh(); if (types && !(await canType())) tellOver('letMe', { top: await comeDown() }) },
   key: keyNow,
   setKey,
   keepKey,
@@ -299,7 +333,8 @@ function listen() {
     return (answers[name] as (...with_: unknown[]) => unknown)(...with_)
   })
   ipcMain.on('drag', ({ sender, senderFrame }) => { if (isOurs(senderFrame?.url ?? '')) dragOurselves(sender) })
-  hearMac(({ key, learned, also, click, scroll, hands, sounds, mirroring, plays, heard, ear, loud, piece, voice }) => {
+  hearMac(({ foreground, key, learned, also, click, scroll, hands, sounds, mirroring, plays, heard, ear, loud, piece, voice }) => {
+    if (foreground) offers.changed()
     if (mirroring) { mirrored = mirroring.on; tellAudience() }
     if (key) pressed(key.name as KeyName, key.isDown)
     if (learned) tell(kakiteWindow(), 'pressed', learned.key)

@@ -69,12 +69,13 @@ private let page = "AXWebArea"
 private func address(of page: AXUIElement) -> URL? { read(page, kAXURLAttribute) as? URL }
 private func site(of page: AXUIElement) -> String? { address(of: page)?.host() }
 /// The page something is in. Found by going up from it, so nothing else is read.
-func site(around element: AXUIElement?) -> String? {
-  var now = element, found: String?
+func site(around element: AXUIElement?) -> String? { outerPage(around: element)?.host() }
+func outerPage(around element: AXUIElement?) -> URL? {
+  var now = element, found: URL?
   for _ in 0..<deepest {
     guard let here = now else { break }
     // The outermost one is the page they know they're on.
-    if textOf(here, kAXRoleAttribute) == page, let its = site(of: here) { found = its }
+    if textOf(here, kAXRoleAttribute) == page, let its = address(of: here), its.host() != nil { found = its }
     now = part(kAXParentAttribute, of: here)
   }
   return found

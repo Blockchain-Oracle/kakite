@@ -13,6 +13,7 @@ import { audienceNow, whenAudienceChanges } from '@kakite/ui/audience'
 import { waysNow, whenLeft } from '@kakite/ui/me'
 import { makeTalk } from '@kakite/ui/talks'
 import { namesNow } from '@kakite/ui/things'
+import { present } from '@kakite/ui/offer-history'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Playing, PlayingApp } from '../../contract.ts'
@@ -83,6 +84,7 @@ export function usePlays({ isFree, isInCall, isSigned, isSigning }: {
   function end() {
     const it = latest.current
     if (!it) return
+    void mac.ask('acceptPlay', null)
     it.talk.end()
     it.ear.close()
     put(undefined)
@@ -101,20 +103,20 @@ export function usePlays({ isFree, isInCall, isSigned, isSigning }: {
     // They chose one of them, so nothing else comes up while that one is only beginning.
     if (!it) {
       const wanted = wants.current?.app.id
-      if (may && isFree && (!audienceNow().quiet || wanted)) {
-        const next = apps.find(app => (!wanted || wanted === app.id) && isTalking(app))
-        if (next) begin(next, wanted === next.id)
+      if (wanted && may && isFree) {
+        const next = apps.find(app => wants.current?.app.session === app.session && wanted === app.id && isTalking(app))
+        if (next) begin(next, true)
       }
       return
     }
     if (!may) return end()
-    const is = apps.some(({ id }) => id === it.app.id) && isTalking(it.app), other = apps.find((app) => app.id !== it.app.id && talkedFor(app) > PLAYS.bothMs)
+    const is = apps.some(({ id }) => id === it.app.id) && isTalking(it.app), other = plays.current?.alternatives.find(app => !isOut(app))
     const signs = it.talk.now.signer?.now.phase, isSignedStill = signs === 'coming' || signs === 'signing' || signs === 'waiting'
     talks(is)
     // Signing comes after talking, and nobody is cut off in the middle of it.
     if (is || isSignedStill) talkedAt.current = at
     // This one was stopped, and something else goes on.
-    else if (other || at - talkedAt.current > PLAYS.overMs) { end(); if (other) begin(other); return }
+    else if (at - talkedAt.current > PLAYS.overMs) { end(); return }
     if (other && !audienceNow().quiet && talkedFor(it.app) > PLAYS.bothMs) setAsks((was) => was ?? { is: 'which', apps: [it.app, other] })
     if (signs === 'signing') signedMs.current += passed
     if (signedMs.current >= PLAYS.asksAfterMs) { signedMs.current = 0; reads(true); setAsks({ is: 'goOn' }) }
@@ -125,6 +127,7 @@ export function usePlays({ isFree, isInCall, isSigned, isSigning }: {
     if (!it || latest.current) { wants.current = undefined; return }
     if (at - it.at < SAYS_SO_AFTER_MS || plays.current?.may) return
     wants.current = undefined
+    void mac.ask('acceptPlay', null)
     const judge = heard.current?.judge(it.app.id)
     setAsks({ is: !judge || judge.silentFor(at) > SAYS_SO_AFTER_MS ? 'silent' : 'nobody', app: it.app })
   }
@@ -151,28 +154,40 @@ export function usePlays({ isFree, isInCall, isSigned, isSigning }: {
     if (it.may === 'notAllowed' && !hasToldNo.current) { hasToldNo.current = true; setAsks({ is: 'notAllowed' }) }
     if (it.may !== 'notAllowed') setAsks((was) => (was?.is === 'notAllowed' ? undefined : was))
     if (it.ways.readsOnly !== readBefore) reads(Boolean(it.ways.readsOnly))
+    const pending = wants.current
+    if (pending && !it.available.includes(pending.app.session)) wants.current = undefined
+    setAsks(was => was?.is === 'first' && !it.available.includes(was.app.session) ? undefined : was)
+    // Stop the tap at source end. Let the last signed words finish.
+    if (!it.apps.length && !latest.current) close()
     if (!it.ways.signs) end()
     // Before the first sound comes, so nothing of it is missed.
     else if (it.apps.length) opened()
     look()
   })
   const sounds = useEffectEvent((app: string, sound: string) => { opened(); heard.current?.hear(app, soundOf(sound)) })
-  const offers = useEffectEvent((app: PlayingApp) => { if (isFree && !isInCall && !audienceNow().quiet) setAsks({ is: 'first', app }) })
+  const offers = useEffectEvent((app: PlayingApp) => { if (present([{ kind: 'speech' }], { busy: !isFree || isInCall || Boolean(latest.current || wants.current), quiet: audienceNow().quiet })) setAsks({ is: 'first', app }) })
+  const request = (app: PlayingApp, explicit = false) => {
+    const token = { app, at: performance.now() }
+    wants.current = token
+    void mac.ask('acceptPlay', app, explicit).then(ok => {
+      if (!ok && wants.current === token) { wants.current = undefined; void mac.ask('acceptPlay', null); setAsks({ is: 'silent', app }) }
+    })
+  }
   /** From the menu, so it's this one, whatever they said about it before. */
   const signThis = useEffectEvent((app: PlayingApp) => {
     if (!plays.current?.ways.signs) return setAsks({ is: 'first', app })
     notThis.current.delete(app.id)
     const before = latest.current?.app
-    if (latest.current && before?.id === app.id) put({ ...latest.current, requested: true })
-    if (before && before.id !== app.id) { notThis.current.set(before.id, performance.now()); end() }
+    if (latest.current && before?.session === app.session) return put({ ...latest.current, requested: true })
+    if (before && before.session !== app.session) { notThis.current.set(before.id, performance.now()); end() }
     setAsks(undefined)
-    wants.current = { app, at: performance.now() }
-    look()
+    request(app, true)
   })
   // There's one place for a signer, and a call goes first.
   const callBegins = useEffectEvent(() => { end(); setAsks(undefined); setNamed(undefined) })
   const silence = useEffectEvent(() => {
-    if (!latest.current?.requested) end()
+    wants.current = undefined
+    end()
     setNamed(undefined)
     setAsks(was => was?.is === 'first' || was?.is === 'which' ? undefined : was)
   })
@@ -180,7 +195,7 @@ export function usePlays({ isFree, isInCall, isSigned, isSigning }: {
   useEffect(() => {
     void mac.ask('playingNow').then((it) => says(it))
     const stops = [mac.hear('call', ({ call }) => { if (call) callBegins() }), mac.hear('plays', (it) => says(it)), mac.hear('playing', ({ app, sound }) => sounds(app, sound)), mac.hear('offerPlay', (app) => offers(app)), mac.hear('signPlay', (app) => signThis(app))]
-    return () => { for (const its of stops) its(); close() }
+    return () => { for (const its of stops) its(); close(); void mac.ask('acceptPlay', null) }
   }, [])
   const isAny = Boolean(playing?.apps.length) || Boolean(now)
   useEffect(() => {
@@ -202,10 +217,10 @@ export function usePlays({ isFree, isInCall, isSigned, isSigning }: {
     /** Short and over: a voice message. It can be signed once more. */
     isOver: Boolean(now && !now.isOn && first && last && last.at - first.at < PLAYS.againUnderMs),
     close: () => setAsks(undefined), passed: () => setNamed(undefined), away,
-    yes: () => { if (asks?.is === 'first') wants.current = { app: asks.app, at: performance.now() }; setAsks(undefined); set({ signs: true }) },
+    yes: () => { if (asks?.is === 'first') request(asks.app); setAsks(undefined) },
     notThis: () => { const it = latest.current; if (!it) return; notThis.current.set(it.app.id, performance.now()); end(); setAsks({ is: 'never', app: it.app }) },
     /** Two of them talk, and it's this one. */
-    this: (app: PlayingApp) => { if (asks?.is !== 'which') return; for (const other of asks.apps) if (other.id !== app.id) notThis.current.set(other.id, performance.now()); setAsks(undefined); if (latest.current?.app.id !== app.id) { end(); begin(app, true) } },
+    this: (app: PlayingApp) => { if (asks?.is !== 'which') return; for (const other of asks.apps) if (other.id !== app.id) notThis.current.set(other.id, performance.now()); setAsks(undefined); if (latest.current?.app.id !== app.id) { end(); request(app) } },
     goOn: () => { setAsks(undefined); reads(false) },
     /** Only this one. The next one is signed again. */
     onlyWords: () => { setAsks(undefined); reads(true) },

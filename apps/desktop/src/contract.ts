@@ -58,15 +58,17 @@ export type Call = {
   also?: string | undefined
 }
 /** Something plays there. Whether anybody talks in it, nobody knows yet. */
-export type PlayingApp = { id: string; name: string }
+export type PlayingApp = { id: string; name: string; session: number }
 /** The ones that are listened to, the newest first. `may`: the Mac asks them right now if Kakite may, or they've said no to it. */
-export type Playing = { apps: PlayingApp[]; ways: PlayWays; may?: 'asking' | 'notAllowed' | undefined }
+export type Playing = { apps: PlayingApp[]; available: number[]; alternatives: PlayingApp[]; ways: PlayWays; may?: 'asking' | 'notAllowed' | undefined }
 export type Voiced = { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 
 /** From the main program to the shape over the screen. */
+export type AppOffer = { id: number; app: import('@kakite/core/app-offers').Example; keys: string[] }
 export type Tells = {
+  appOffer: AppOffer | null
   /** The key went down, or it was pressed in the menu. */
-  start: Where & { top: Top; peek?: boolean }
+  start: Where & { top: Top; example?: AppOffer['app']; peek?: boolean }
   secure: null
   fold: null
   power: boolean
@@ -108,6 +110,9 @@ export type Tells = {
 
 /** What a page can ask. Each answers later. */
 export type Asked = {
+  suggestions: (on: boolean) => void
+  offerVisible: (id: number, visible: boolean) => void
+  acceptOffer: (id: number) => boolean
   audience: () => Tells['audience']
   /** `old` is what they take the place of. If that isn't what's there, nothing is touched. */
   put: (words: string, goes: Goes, old?: string, target?: string) => Landed
@@ -141,6 +146,7 @@ export type Asked = {
   stopHearing: () => void
   /** How much of the screen is free on each side of the call's own window. */
   besideCall: () => { left: number; right: number } | null
+  acceptPlay: (choice: PlayingApp | null, explicit?: boolean) => boolean
   playingNow: () => Playing
   playWays: () => PlayWays
   setPlayWays: (change: Partial<PlayWays>) => PlayWays

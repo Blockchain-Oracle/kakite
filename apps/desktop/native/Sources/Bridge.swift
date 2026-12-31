@@ -124,6 +124,13 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "makeUsual": return try encoder.encode(makeUsual(asked(String.self)))
   case "windowsOf": return try encoder.encode(windowsOf(app: asked(String.self)))
   case "housings": return try encoder.encode(onMain { housings() })
+  case "watchFront":
+    let apps = try asked([String].self)
+    onMain { FrontWatch.shared.watch(apps) }
+    return try encoder.encode(true)
+  case "offerPlace":
+    let query = try asked(OfferQuery.self)
+    return try encoder.encode(line.sync { offerPlace(query) })
   case "watchMirroring": return try encoder.encode(onMain { Mirroring.shared.watch() })
   case "keepInBackground":
     let view = try asked(UInt.self)
@@ -150,6 +157,7 @@ enum News: Encodable {
   case learned(key: NamedKey)
   /// Another app opened something right after our key.
   case also(app: String)
+  case foreground
   case click
   case scroll
   /// They took the mouse or the keyboard themselves.

@@ -27,6 +27,7 @@ import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, 
 import type { Asks, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { AfterCall, CallSigner, InCall, useAfterCall } from './call.tsx'
+import { ExampleLine, useAppOffer } from './app-offer.tsx'
 import { Lid } from './lid.tsx'
 import { OneLine, PRESS_IT_MS, Type, usePasses, WAITS_MS } from './line.tsx'
 import type { Answer, Line, Now } from './now.ts'
@@ -66,7 +67,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   // Only where something of ours hangs already: it never comes up by itself for this. Otherwise it's said in the window, or the next time.
   useSaysWhoThatWas(useTellsLine(), now.is === 'says' || now.is === 'line' || (now.is === 'signing' && now.stays && now.under !== undefined))
   // In a call other people may be looking at this screen too, so nothing comes up on it by itself.
-  const isSigned = Boolean(signs.shown), call = useCall({ setTop, isSigned }), [callStands, setCallStands] = useState(false), isInCall = Boolean(call.now && !call.now.isOver)
+  const isSigned = Boolean(signs.shown), call = useCall({ setTop, isSigned, busy: !isAway || Boolean(camera) }), [callStands, setCallStands] = useState(false), isInCall = Boolean(call.now && !call.now.isOver)
   const isAfter = Boolean(useAfterCall()) && !quiet && !call.isShown, play = usePlays({ isFree: isAway && !call.isShown && !isAfter && !isSigned, isInCall, isSigned, isSigning: Boolean(camera) })
   const stands = isSigned ? 'mine' : callStands ? 'call' : undefined, stood = useRef<typeof stands>(undefined), stand = useEffectEvent((is: typeof stands) => { if (is === stood.current) return; stood.current = is; void mac.ask('stand', Boolean(is), is === 'call').then(setTop) })
   useEffect(() => stand(stands), [stands])
@@ -77,6 +78,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const [rings, setRings] = useState(false), [isHeard, setIsHeard] = useState(false), isLit = rings || isHeard
   useEffect(() => void mac.ask('ring', isLit && !quiet), [isLit, quiet])
   const sharing = Boolean(signs.shown?.link?.address)
+  const offer = useAppOffer({ busy: !isAway || Boolean(camera) || isSigned || calls || isInCall || sharing || isLit || Boolean(onGlass), quiet })
   const suspendDesk = useEffectEvent(closeCamera)
   useEffect(() => { if (camera && (sharing || call.now?.talk)) suspendDesk() }, [camera, sharing, call.now?.talk])
   const pauseCall = useEffectEvent(() => { if (call.now?.talk) call.stop('stopped') })
@@ -88,13 +90,14 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
   return (
     <MovingContext value={{ path: '/home', go }}><ShapeContext value={{ inFront, hint: setHint, say: hang, ask: () => {}, sign: () => {}, keep: (words, how = {}) => take(words, how), inView: () => () => {}, talks: () => {} }}><SignsContext value={{ signTo: signs.signTo, close: signs.close, own: signs.own, means, isSigning: signs.isSigning }}><EnterContext value={() => open('/you/account')}>
-    <Lid top={top} setTop={setTop} isAway={isAway && !calls && !sharing} camera={camera} stay={stayOpen} close={closeCamera}>
+    <Lid top={top} setTop={setTop} isAway={isAway && !calls && !sharing && !offer} camera={camera} stay={stayOpen} close={closeCamera}>
+      {offer}
       {sharing ? signer : <>
       {calls && (isAfter ? <AfterCall open={open} /> : isPlay ? <InPlay play={play} open={open} /> : <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />)}
       {desk && !call.now?.talk && (
         <div className="signs mac-camera">
           <Phone />
-          <Signing resizable desk={desk} says={usual ?? hint ?? (under?.is === 'says' ? under.asks : undefined)} got={(words, signed) => void take(words, { signed })} close={closeCamera} type={() => type(under)} />
+          <Signing resizable desk={desk} says={usual ?? hint ?? (camera?.example && !quiet ? <ExampleLine app={camera.example} /> : undefined) ?? (under?.is === 'says' ? under.asks : undefined)} got={(words, signed) => void take(words, { signed })} close={closeCamera} type={() => type(under)} />
           {!onGlass && <button type="button" className="over round" aria-label="Draw round something" onClick={drawRound}><Pencil size={20} aria-hidden /></button>}
         </div>
       )}

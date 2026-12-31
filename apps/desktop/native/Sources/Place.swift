@@ -68,7 +68,7 @@ func isTypingHidden() -> Bool {
   return NSRunningApplication(processIdentifier: holder)?.bundleIdentifier != "com.apple.loginwindow"
 }
 
-private func cursor(in focused: AXUIElement?) -> Cursor {
+func cursor(in focused: AXUIElement?) -> Cursor {
   if isTypingHidden() { return .password }
   guard let focused, let role = textOf(focused, kAXRoleAttribute) else { return .unknown }
   if textOf(focused, kAXSubroleAttribute) == kAXSecureTextFieldSubrole { return .password }

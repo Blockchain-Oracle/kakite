@@ -47,7 +47,7 @@ export function Lid({ top, setTop, isAway, camera, stay, close, children }: { st
   const cancel = () => clearTimeout(timer.current)
   const finish = useEffectEvent(() => { if (camera?.peek) close() })
   const leave = () => { cancel(); if (camera?.peek) timer.current = setTimeout(() => finish(), LEAVE_MS) }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isAway && camera?.peek && !lid.current?.matches(':hover')) timer.current = setTimeout(() => finish(), LEAVE_MS)
     return () => clearTimeout(timer.current)
   }, [camera, isAway])

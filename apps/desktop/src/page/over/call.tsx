@@ -131,7 +131,7 @@ function Asks({ call }: { call: Calls }) {
     same: { says: `You’re back in ${name}. Is it the same call?`, small: 'Until you say so, I’m silent.', acts: [{ says: 'The same one', does: call.same }, { says: 'Another one', does: call.another }] },
     stopped: { says: 'I stopped signing this call.', acts: [{ says: 'Go on', does: call.begin }, { says: `Never in ${name}`, does: call.away }] },
   }
-  return <OneLine key={`${asks} ${now.hasFailed}`} is="line" {...lines[asks]} stays={asks === 'stopped' ? 'long' : 'waits'} next={asks === 'password' && !isOver ? () => call.quiet(true) : asks === 'stopped' ? close : asks === 'signs' ? () => stop() : asks === 'same' ? () => call.quiet(true) : close} />
+  return <OneLine isStill={asks === 'signs'} key={`${asks} ${now.hasFailed}`} is="line" {...lines[asks]} stays={asks === 'stopped' ? 'long' : 'waits'} next={asks === 'password' && !isOver ? () => call.quiet(true) : asks === 'stopped' ? close : asks === 'signs' ? () => stop() : asks === 'same' ? () => call.quiet(true) : close} />
 }
 
 /** What stands in it, small words too. */

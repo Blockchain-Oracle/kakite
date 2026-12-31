@@ -30,8 +30,8 @@ type Kept = {
   sees: Sees
   /** What it does in a call. Nothing of a call itself is ever here. */
   calls: CallWays
-  /** What it does when something plays. `offered`: the day it last asked if it may, and they didn't say. Nothing of what played is ever here. */
-  plays: PlayWays & { offered?: string | undefined }
+  /** Playback choices only. Active sessions never survive a restart. */
+  plays: PlayWays
   /** The microphone that apps used before a call. It's put back after it, also when Kakite broke in the middle. */
   usedBefore?: string | undefined
   /** The browser they named the last time, for when more than one is open. */

@@ -51,7 +51,7 @@ const STILL_THERE_MS = 600_000
 /** By then the words stand where they were typing. */
 const SAYS_LEARNED_AFTER_MS = 1_500
 const SELECTION_END_MS = 6_000, SHORT_END_MS = 7_000, COPIED_MS = 2_000
-type Session = { discarded: boolean; selected: boolean; peek: boolean }
+type Session = { example?: Tells['start']['example']; discarded: boolean; selected: boolean; peek: boolean }
 const LAPTOP: Top = { width: 196, height: 34 }
 /** They press the number, and it's as if they had signed this. */
 const THE_ONE = ['The first one.', 'The second one.', 'The third one.', 'The fourth one.', 'The fifth one.']
@@ -660,16 +660,16 @@ export function useOver() {
     if (name === 'secure') return secure()
     if (name === 'fold') { foldCamera(); return }
     if (name === 'start') return come(what as Tells['start'], () => {
-      const { selected, peek } = what as Tells['start']
+      const { selected, peek, example } = what as Tells['start']
       const read = Boolean(selected && !peek)
-      current.current = { discarded: false, selected: read, peek: Boolean(peek) }
+      current.current = { discarded: false, selected: read, peek: Boolean(peek), example }
       setSession(current.current)
       reading(read)
       if (selected && read) void signs.signTo(selected.words, { isPressed: true })
       // A question or a card hangs there: it stays in sight, and what they sign may be for that.
       const under = now.is === 'says' ? now : now.is === 'signing' && now.under?.is === 'says' ? now.under : undefined
       show(under ? { is: 'signing', stays: true, under } : { is: 'signing', stays: false })
-      if (!under && !selected && !peek && cursor.current !== 'password') void byItself()
+      if (!under && !selected && !peek && !example && cursor.current !== 'password') void byItself()
     })
     if (name === 'again') return come(what as Tells['again'], () => { show({ is: 'writing', words: 'The same thing here too' }); void again() })
     if (name === 'done') return closeCamera()

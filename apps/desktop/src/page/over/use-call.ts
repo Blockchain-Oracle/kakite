@@ -1,5 +1,6 @@
 // A call in another app, with Kakite beside it. What they say there is signed, and what you sign is said there.
 // It begins and ends with the call. Its words are only kept when they say so, and nothing of Kakite's own talk with you gets in.
+import { present } from '@kakite/ui/offer-history'
 import type { CallWays } from '@kakite/core/device'
 import { macEar, micOf, type MacHears } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
@@ -65,7 +66,7 @@ export function useWaits(signer: OpenSigner | undefined, is: boolean) {
 }
 export const useTalkNow = (talk: Talk | undefined): TalkNow | undefined => useSyncExternalStore(talk?.listen ?? never, talk ? () => talk.now : NOTHING, NOTHING)
 
-export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** Kakite signs something of its own to them. The call's signer waits meanwhile. */ isSigned: boolean }) {
+export function useCall({ setTop, isSigned, busy }: { busy: boolean; setTop: (top: Top) => void; /** Kakite signs something of its own to them. The call's signer waits meanwhile. */ isSigned: boolean }) {
   const client = useQueryClient(), [now, setNow] = useState<CallNow>(), latest = useRef(now), told = useRef<string[]>([]), /** The talk they've been asked in if Kakite may speak. */ asked = useRef<Talk>(undefined), { voice } = useWays()
   /** Every change goes through here. So the moment nobody can hear it, or somebody else can, it stops in the middle of the word. */
   const put = (next: CallNow | undefined) => {
@@ -132,8 +133,8 @@ export function useCall({ setTop, isSigned }: { setTop: (top: Top) => void; /** 
   const over = () => { const it = latest.current; ends(); if (it?.putsInLater || it?.isPuttingIn) change({ isOver: true, asks: 'password' }); else put(undefined) }
 
   const starts = (call: Call, ways: CallWays) => {
-    put({ call, ways, speaks: false, ...(ways.signs === undefined && { asks: 'signs' }) })
-    if (ways.signs) begin()
+    const offer = ways.signs !== false && present([{ kind: 'call' }], { busy: busy || isSigned })
+    put({ call, ways, speaks: false, ...(offer && { asks: 'signs' }) })
   }
   /** Back after a moment without a microphone: `same` when that has to be asked. While nobody speaks for them there's nothing to get wrong. */
   const backAs = (it: CallNow, call: Call): Pick<CallNow, 'asks'> => {

@@ -4,7 +4,8 @@ import type { Sentence } from '../data/app-examples.ts'
 import { Face } from './face.tsx'
 
 const local = new Set(FIRST_APPS.map(({ app }) => app))
-const picture = (app: string) => local.has(app) ? '/desk/apps/' + app + '.svg' : '/api/apps/logo/' + encodeURIComponent(app)
+local.add('discord')
+const picture = (app: string) => app === 'notes' ? '/desk/apps/notes.webp' : local.has(app) ? '/desk/apps/' + app + '.svg' : '/api/apps/logo/' + encodeURIComponent(app)
 const badge = 18, full = 28
 
 /** The first row works offline. For the rest only our server contacts the provider. */

@@ -3,7 +3,10 @@ import type { MaySee, NeverLooked } from '@kakite/core/device'
 import { EyeOff, Globe, Landmark, Lock, Plus, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { device } from '../data/this-device.ts'
-import { offerThings, useSuggestions } from '../data/local.ts'
+import { introName, isExample } from '@kakite/core/app-offers'
+import { enabled as enabledHere } from '@kakite/core/offers'
+import { historyHere, noteOffer } from '../data/offer-history.ts'
+import { offerThings, usePassiveSuggestions, useSuggestions } from '../data/local.ts'
 import { allowTypingOffers, offersTyping } from '../data/typing-offer.ts'
 import { useNote } from '../frame/note.tsx'
 import { Go } from '../frame/where.tsx'
@@ -62,11 +65,24 @@ export function MaySeePart() {
 
 /** Each app has its own page for it, so here's only the way there. */
 function InYourApps() {
-  const enabled = useSuggestions()
+  const usual = useSuggestions(), passive = usePassiveSuggestions(), mac = device().app === 'mac'
+  const enabled = mac ? passive : usual
+  const [history, update] = useState(historyHere)
+  const muted = history.muted.filter(isExample)
+  useEffect(() => {
+    const refresh = () => update(historyHere())
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
   const [offers, setOffers] = useState(offersTyping)
   return <>
     <Setting name="What’s in the apps you connected" why="Only when you ask me for something there"><Go className="btn plain" to={['apps']}>Open Apps</Go></Setting>
     <SwitchSetting name="I offer things" why="Up to three times a day. You can always ask me yourself." on={enabled} change={offerThings} />
+    {enabled && mac && <>
+      <SwitchSetting name="When I open an app or a website" why="I remember which tips I showed on this Mac. I don’t keep a list of pages you visit." on={enabledHere(history, 'app')}
+        change={on => { noteOffer({ kind: 'app' }, on ? 'resume' : 'never'); update(historyHere()) }} />
+      {muted.map(app => <Setting key={app} name={'Never in ' + introName(app)}><Button onClick={() => { noteOffer({ kind: 'app', app }, 'resume'); update(historyHere()) }}>Allow</Button></Setting>)}
+    </>}
     {enabled && device().app === 'web' && <SwitchSetting name="Offer to go on by signing" why="Only while you type on Home in this browser. The suggestion never turns on your camera." on={offers}
       change={on => { allowTypingOffers(on); setOffers(on) }} />}
   </>

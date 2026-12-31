@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { isPerson } from '@kakite/core/memory'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cameraHints } from '../data/app-examples.ts'
 import { useThings } from '../data/things.ts'
 import { useLook } from '../data/look.ts'
@@ -7,16 +8,22 @@ import { AppSentence } from '../parts/app-mark.tsx'
 import { useSuggestions } from '../data/local.ts'
 
 const dwellMs = 4400
-// Freeze only the order at entry. Permissions, disconnections and failures
+// Rank only examples the current connections permit. Permissions, disconnections and failures
 // are live, even if the account changes while the camera is still opening.
 export function AppIdeas({ paused, children }: { paused: boolean; children: (idea?: ReactNode) => ReactNode }) {
   const suggestions = useSuggestions()
-  const { apps, stale, fault } = useThings()
-  const defaults = useWays().apps
-  const [frozen, freeze] = useState<string[]>()
+  const { apps, remembered, stale, fault } = useThings()
+  const { apps: defaults, remembers } = useWays()
+  const used = useMemo(() => {
+    const times = new Map<string, number>()
+    if (remembers) for (const one of remembered) {
+      if (one.stuck || one.waiting || !isPerson(one) || one.body.quiet) continue
+      for (const { key, times: n } of one.body.at ?? []) if (key && n > 0) times.set(key, n + (times.get(key) ?? 0))
+    }
+    return times
+  }, [remembered, remembers])
   const available = cameraHints(stale || fault ? [] : apps, defaults)
-  const order = frozen ?? [...available.keys()]
-  if (!frozen && !stale && !fault && order.length) freeze(order)
+  const order = [...available.keys()].toSorted((a, b) => (used.get(b) ?? 0) - (used.get(a) ?? 0))
   const [index, move] = useState(0)
   const at = order.findIndex((key, i) => i >= index && available.has(key))
   const key = order[at], idea = key && available.get(key)

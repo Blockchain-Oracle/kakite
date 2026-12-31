@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     "./look.css": "./src/look/index.css",
+    "./offer-history": "./src/data/offer-history.ts",
+    "./local": "./src/data/local.ts",
     "./look": "./src/data/look-before.ts",
     "./early": "./src/data/early.ts",
     "./ask": "./src/data/ask.ts",
