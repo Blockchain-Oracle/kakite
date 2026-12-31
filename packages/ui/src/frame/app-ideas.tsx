@@ -4,12 +4,13 @@ import { useThings } from '../data/things.ts'
 import { useLook } from '../data/look.ts'
 import { useWays } from '../data/me.ts'
 import { AppSentence } from '../parts/app-mark.tsx'
-import { suggestionsAllowed } from '../data/local.ts'
+import { useSuggestions } from '../data/local.ts'
 
 const dwellMs = 4400
 // Freeze only the order at entry. Permissions, disconnections and failures
 // are live, even if the account changes while the camera is still opening.
 export function AppIdeas({ paused, children }: { paused: boolean; children: (idea?: ReactNode) => ReactNode }) {
+  const suggestions = useSuggestions()
   const { apps, stale, fault } = useThings()
   const defaults = useWays().apps
   const [frozen, freeze] = useState<string[]>()
@@ -29,7 +30,7 @@ export function AppIdeas({ paused, children }: { paused: boolean; children: (ide
     return () => media.removeEventListener('change', changed)
   }, [])
   useEffect(() => {
-    if (paused || !more || still || !suggestionsAllowed()) return
+    if (paused || !more || still || !suggestions) return
     let timer: ReturnType<typeof setTimeout> | undefined
     const wait = () => {
       clearTimeout(timer)
@@ -38,7 +39,7 @@ export function AppIdeas({ paused, children }: { paused: boolean; children: (ide
     wait()
     document.addEventListener('visibilitychange', wait)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wait) }
-  }, [at, more, paused, still])
-  if (!idea || !suggestionsAllowed()) return children()
+  }, [at, more, paused, still, suggestions])
+  if (!idea || !suggestions) return children()
   return children(<span key={key} className="app-idea" aria-live="off"><AppSentence parts={idea} /></span>)
 }

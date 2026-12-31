@@ -18,9 +18,12 @@ type CaptureProps = {
   type: () => void
   result: (text: string) => void
   first?: boolean
+  confirmYes?: boolean
   prompt?: string
   children?: ReactNode
 }
+
+export const affirmative = (words: string) => /^(?:yes|yes please|yes, please|that’s fine|that's fine)[.!]?$/i.test(words.trim())
 
 export function Capture(props: CaptureProps) {
   const [attempt, retry] = useState(0)
@@ -46,16 +49,14 @@ async function finishFilm(turn: Turn, client: QueryClient, gone: AbortSignal) {
   return words.join(' ').trim()
 }
 
-function Attempt({ back, type, retry, result, first, prompt, children }: CaptureProps & { retry: () => void }) {
+function Attempt({ back, type, retry, result, first, prompt, children, confirmYes }: CaptureProps & { retry: () => void }) {
   const { sharing } = useAudience()
   const client = useQueryClient()
   useTakesCamera()
   const [introducing, introduce] = useState(Boolean(first))
-  const [{ turn, started }] = useState(() => {
-    let watching = Boolean(first)
+  const [turn] = useState(() => {
     const { id, hand } = cameraNow()
-    const practice = newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits: true, isWatching: () => watching })
-    return { turn: practice, started: () => { watching = false } }
+    return newTurn({ server: lineServer(client), signer: waysNow(client).signer, camera: id, hand, waits: true, firstVisit: true, starting: () => introduce(false) })
   })
   const now = useSyncExternalStore(turn.listen, () => turn.now)
   const [problem, show] = useState('')
@@ -75,7 +76,7 @@ function Attempt({ back, type, retry, result, first, prompt, children }: Capture
   })
   useEffect(() => {
     active.current = true
-    const stop = () => { active.current = false; reading.current?.abort(); turn.close() }
+    const stop = () => { active.current = false; reading.current?.abort(); turn.discard() }
     const off = whenLeft(() => { stop(); cancel() })
     const hide = () => { if (document.hidden) { stop(); cancel() } }
     document.addEventListener('visibilitychange', hide)
@@ -94,16 +95,29 @@ function Attempt({ back, type, retry, result, first, prompt, children }: Capture
   }, [client, turn])
   const { phase, fault, picture, help } = now
   useEffect(() => {
-    if (phase === 'read') { queueMicrotask(() => given(turn.now.words)); return }
-    if (phase !== 'film' || fault) return
-    if (!active.current) return
+    if (first && fault?.code === 'camera-off' && active.current) cancel()
+  }, [first, fault])
+  useEffect(() => {
+    if ((phase !== 'read' && phase !== 'film') || fault || !active.current) return
     const transfer = new AbortController()
     reading.current = transfer
-    void finishFilm(turn, client, transfer.signal).then(text => {
-      if (!transfer.signal.aborted && text !== undefined) given(text)
-    }, error => { if (!transfer.signal.aborted) show(asFault(error).says) })
+    const accept = async () => {
+      const text = phase === 'read' ? turn.now.words : await finishFilm(turn, client, transfer.signal)
+      if (text === undefined || transfer.signal.aborted) return
+      if (confirmYes && affirmative(text)) {
+        // A missing “don't” must not enable automatic suggestions or
+        // ask for system access. Check the same signing a second way.
+        const clips = await turn.films()
+        if (clips.length !== 1 || !clips[0] || !cameraNow().yes) return cancel()
+        const careful = await readFilm(client, clips[0], { careful: true, gone: transfer.signal })
+        if (transfer.signal.aborted) return
+        if (!affirmative(careful)) return cancel()
+      }
+      if (!transfer.signal.aborted) given(text)
+    }
+    void accept().catch(error => { if (!transfer.signal.aborted) show(asFault(error).says) })
     return () => { transfer.abort(); reading.current = undefined }
-  }, [phase, fault, turn, client])
+  }, [phase, fault, turn, client, confirmYes])
 
   const failure = problem || fault?.says || (phase === 'nothing' || phase === 'failed' || phase === 'stopped' ? 'I didn’t catch that. Please try again.' : '')
   if (failure) return <Stage words={prompts.type} back={back}>
@@ -112,11 +126,12 @@ function Attempt({ back, type, retry, result, first, prompt, children }: Capture
       {device().openCameraSwitch && <button className="fm-quiet" onClick={device().openCameraSwitch}>Camera settings</button>}</Actions>
   </Stage>
   const ready = phase === 'watching'
-  const seeing = ready && introducing
+  const checking = ready && introducing && !now.framed && !now.signing
+  const seeing = ready && introducing && !checking && !now.signing
   const waiting = phase === 'opening'
-  const begin = () => { started(); introduce(false) }
-  const title = waiting ? prompts.allow : seeing ? prompts.see : phase === 'film' ? prompts.wait : ready ? (prompt ?? prompts.sign) : 'Reading your signs…'
-  const tip = help === 'dark' ? 'Turn on a light.' : help === 'no-hands' ? 'A little further back.' : help === 'two' ? 'Which one are you?' :
+  const begin = () => introduce(false)
+  const title = waiting ? prompts.allow : checking ? (help === 'dark' ? 'Turn on a light.' : help === 'two' ? 'Which one are you?' : 'A little further back.') : seeing ? prompts.see : phase === 'film' ? prompts.wait : ready ? (prompt ?? prompts.sign) : 'Reading your signs…'
+  const tip = checking ? '' : help === 'dark' ? 'Turn on a light.' : help === 'no-hands' ? 'A little further back.' : help === 'two' ? 'Which one are you?' :
     now.busy ? 'Many people are signing. I’ll read your video when you finish.' : now.weak ? 'Slow internet.' : now.blind ? 'Press Done when you finish.' : ''
   return <Stage page={Boolean(children)} words={title} key={title} back={back} once ownsCamera={!seeing && !waiting && phase !== 'film'}
     finish={seeing ? begin : undefined} top={picture && <div className="first-camera" data-small={sharing || !ready || seeing}>
@@ -127,8 +142,8 @@ function Attempt({ back, type, retry, result, first, prompt, children }: Capture
     <Actions>
       {help === 'two' && <><button className="fm-go" onClick={() => turn.pick('left')}>The left one</button>
         <button className="fm-or" onClick={() => turn.pick('right')}>The right one</button></>}
-      {ready && !seeing && help !== 'two' && <button className="fm-go" onClick={turn.done}>Done</button>}
-      {seeing && <button className="fm-go" onClick={begin}>I’m ready</button>}
+      {ready && !introducing && help !== 'two' && <button className="fm-go" onClick={turn.done}>Done</button>}
+      {ready && introducing && now.framed && help !== 'two' && <button className="fm-go" onClick={begin}>I’m ready</button>}
       <button className="fm-or" onClick={type}>Type instead</button>
     </Actions>
   </Stage>

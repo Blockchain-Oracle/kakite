@@ -1,14 +1,14 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { readLocal, suggestions, writeLocal } from '../data/local.ts'
+import { offerThings, readLocal, writeLocal } from '../data/local.ts'
 import { device } from '../data/this-device.ts'
 import type { Representative } from './prompts.ts'
 
-export type Step = 'hello' | 'camera' | 'capture' | 'type' | 'pick' | 'preview' | 'represent' | 'words' | 'wrong' | 'answer' | 'mail' | 'help' | 'offer' | 'keys' | 'may' | 'thanks' | 'here' | 'apps'
+export type Step = 'hello' | 'camera' | 'capture' | 'type' | 'pick' | 'preview' | 'represent' | 'words' | 'wrong' | 'answer' | 'mail' | 'help' | 'offer' | 'keys' | 'may' | 'thanks' | 'here' | 'apps' | 'draft'
 export const firstVisit = 'kakite-first-minute'
 export const resumeAt = 'kakite-first-place'
 const speaksForMe = 'kakite-speaks-for-me'
 const safeStops: Step[] = ['hello', 'camera', 'type', 'pick', 'mail', 'help', 'offer', 'keys', 'may', 'here', 'apps']
-const after: Partial<Record<Step, Step>> = { preview: 'pick', represent: 'type', capture: 'camera', words: 'type', wrong: 'type', answer: 'mail', thanks: 'here' }
+const after: Partial<Record<Step, Step>> = { preview: 'pick', represent: 'type', capture: 'camera', words: 'type', wrong: 'type', answer: 'mail', thanks: 'here', draft: 'help' }
 
 export const voiceForMe = () => {
   const name = readLocal(speaksForMe)
@@ -18,7 +18,7 @@ export const rememberVoice = (name: Representative) => writeLocal(speaksForMe, n
 
 export async function allowSuggestions(yes: boolean) {
   if (device().sees) await device().sees?.set({ offers: yes })
-  writeLocal(suggestions, yes ? 'yes' : 'no')
+  offerThings(yes)
 }
 
 export const hasFinished = () => readLocal(firstVisit) === 'done'
@@ -31,12 +31,15 @@ function start(): Step {
   const saved = readLocal(resumeAt)
   return safeStops.find(step => step === saved) ?? 'hello'
 }
-export function useJourney(exit: () => void) {
-  const [trail, setTrail] = useState<Step[]>(() => [start()])
+export function useJourney(exit: () => void, setup = false) {
+  const [trail, setTrail] = useState<Step[]>(() => {
+    const saved = start()
+    return [setup && !['keys', 'may', 'here'].includes(saved) ? 'keys' : saved]
+  })
   const step = trail.at(-1)!
   const go = (next: Step) => setTrail(history => history.at(-1) === next ? history : [...history, next])
   const replace = (next: Step) => setTrail(history => [...history.slice(0, -1), next])
-  const back = () => setTrail(history => history.length > 1 ? history.slice(0, -1) : ['hello'])
+  const back = () => setup && trail.length === 1 ? exit() : setTrail(history => history.length > 1 ? history.slice(0, -1) : ['hello'])
   useEffect(() => { writeLocal(resumeAt, after[step] ?? step) }, [step])
   const escape = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.key !== 'Escape' || document.querySelector('[role=dialog]')) return

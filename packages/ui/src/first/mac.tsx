@@ -1,5 +1,10 @@
+import { lessonChannel } from '@kakite/core/first-lesson'
 import type { KeyNow, NamedKey } from '@kakite/core/device'
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useAudience } from '../data/audience.ts'
+import { useCamera } from '../data/signing.ts'
+import { affirmative, Capture } from './capture.tsx'
+import { Keyboard, ShortcutHeard, WritingExample } from './keyboard.tsx'
 import { device } from '../data/this-device.ts'
 import { prompts, type Representative } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
@@ -11,17 +16,20 @@ type Setup = {
   finish: () => void
   next: (step: Step) => void
   replace: (step: Step) => void
+  signing: boolean
   words: string
   represents: Representative | undefined
 }
 
-export function MacSetup({ step, back, finish, next, replace, words, represents }: Setup) {
+export function MacSetup({ step, back, finish, next, replace, words, represents, signing }: Setup) {
   const { key, types, hearSign } = device()
   const [current, setCurrent] = useState<KeyNow>()
   const [choices, offer] = useState<NamedKey[]>([])
   const [message, tell] = useState('')
   const [pending, wait] = useState(false)
-  const pressed = useEffectEvent(() => { if (step === 'keys') next('may') })
+  const [tried, triedKey] = useState(false)
+  const [listening, listen] = useState(false)
+  const pressed = useEffectEvent(() => { if (step === 'keys') triedKey(true) })
   const granted = useEffectEvent((on: boolean) => { if (step === 'may' && on) replace('thanks') })
   useEffect(() => {
     if (step !== 'keys' || !key) return
@@ -58,29 +66,54 @@ export function MacSetup({ step, back, finish, next, replace, words, represents 
     } catch { tell('I couldn’t open the switch. You can still copy.') }
     finally { wait(false) }
   }
+  if (step === 'keys' && tried) return <Stage page words="That opens me in every app." back={() => triedKey(false)}>
+    <ShortcutHeard names={current?.says ?? []} next={() => { triedKey(false); next('may') }} />
+    <Actions><button className="fm-quiet" onClick={() => { triedKey(false); next('may') }}>Skip</button></Actions>
+  </Stage>
   if (step === 'keys') return <Stage page back={back} words={current?.also ? prompts.taken : prompts.keys} represents={represents}>
-    {current && <div className="fm-keys">{current.says.map((label, i) => <kbd key={i}>{label}</kbd>)}</div>}
+    {current && <Keyboard names={current.says} down={false} />}
     {current?.also && <p>{current.also} also opens with these keys.</p>}
     {message && <p role="status">{message}</p>}
     <Actions>
       {choices.map(option => <button className="fm-or" key={option.says.join()} onClick={() => void pick(option)}>{option.says.join(' + ')}</button>)}
-      {!choices.length && <button className="fm-or" onClick={() => void key?.free().then(offer)}>Other keys</button>}
+      {!choices.length && <button className="fm-quiet" onClick={() => void key?.free().then(offer)}>Other keys</button>}
       {current?.also && <button className="fm-or" onClick={() => void pick()}>Keep these keys</button>}
       <button className="fm-quiet" onClick={() => next('may')}>Skip</button>
     </Actions>
   </Stage>
+  if (step === 'may' && listening) return <Capture confirmYes prompt={prompts.may} back={() => listen(false)} type={() => listen(false)}
+    result={answer => {
+      listen(false)
+      if (affirmative(answer)) void permit(true)
+      else if (/^no(?:,? thanks)?[.!]?$/i.test(answer.trim())) void permit(false)
+      else tell('I didn’t catch that. Try again or choose below.')
+    }} />
   if (step === 'may') return <Stage page words={prompts.may} back={back} represents={represents}>
-    <div className="fm-pair">
-      <div className="fm-paper"><header><img src="/first/mac-notes.webp" alt="" />Notes</header>{words}</div>
-      <div className="switchrow"><img src="/first/kakite-icon.webp" alt="" />Kakite<span className="switch" aria-hidden /></div>
-    </div>
+    <WritingExample words={words || 'Hello.'} />
     {message && <p role="status">{message}</p>}
     <Actions><button className="fm-go" disabled={pending} onClick={() => void permit(true)}>Open the switch</button>
-      <button className="fm-or" disabled={pending} onClick={() => void permit(false)}>No, I’ll copy</button></Actions>
+      <button className="fm-or" disabled={pending} onClick={() => void permit(false)}>No, I’ll copy</button>
+      {signing && <button className="fm-quiet" disabled={pending} onClick={() => listen(true)}>Sign my answer</button>}</Actions>
   </Stage>
   if (step === 'thanks') return <Stage once words={prompts.thanks} represents={represents} finish={() => replace('here')}>
     <Actions><button className="fm-quiet" onClick={() => replace('here')}>Skip</button></Actions></Stage>
-  return <Stage words={prompts.here} back={back} represents={represents}>
+  return <NotchLesson signing={signing} back={back} finish={finish} represents={represents} />
+}
+
+function NotchLesson({ back, finish, represents, signing }: Pick<Setup, 'back' | 'finish' | 'represents' | 'signing'>) {
+  const [ready, point] = useState(false)
+  const yes = useCamera().yes && signing
+  const { quiet } = useAudience()
+  const learned = useEffectEvent(finish)
+  useEffect(() => {
+    if (!ready || !yes || quiet) return
+    const lesson = lessonChannel(signal => { if (signal === 'pinned') learned() })
+    const hide = () => lesson.signal('hide')
+    lesson.signal('show')
+    window.addEventListener('pagehide', hide)
+    return () => { window.removeEventListener('pagehide', hide); hide(); lesson.close() }
+  }, [ready, yes, quiet])
+  return <Stage words={ready && yes && !quiet ? 'Look, up there.' : prompts.here} once finish={() => point(true)} back={back} represents={represents}>
     <Actions><button className="fm-go" onClick={finish}>Open Home</button></Actions>
   </Stage>
 }

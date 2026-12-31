@@ -80,9 +80,9 @@
 .first-minute .fm-mail input { all: unset; width: 100%; font: inherit }
 .first-minute .caret { width: 2px; height: 1.2em; background: var(--ink); animation: first-blink 1s steps(1) infinite }
 @keyframes first-blink { 50% { opacity: 0 } }
-.first-minute .wa { font-family: system-ui; max-width: min(560px, 48cqw); background: #fff; color: #111b21 }
-.first-minute .wa .fm-p { background: #d9fdd3; color: #111b21; padding: 9px 13px; border-radius: 4px 14px 14px; margin: 10px 0 0; width: fit-content }
-.first-minute .wa header span { color: #667781 }
+.first-minute .wa { font-family: system-ui; max-width: min(560px, 48cqw); background: light-dark(#fff, #111b21); color: light-dark(#111b21, #e9edef) }
+.first-minute .wa .fm-p { background: light-dark(#d9fdd3, #202c33); color: light-dark(#111b21, #e9edef); padding: 9px 13px; border-radius: 4px 14px 14px; margin: 10px 0 0; width: fit-content }
+.first-minute .wa header span { color: light-dark(#667781, #a7bbc5) }
 
 .first-minute .fm-asks { display: grid; gap: 10px; justify-items: start; margin-bottom: 14px }
 .first-minute .askit { font-family: var(--yours), serif; font-weight: var(--yours-w); font-size: calc(min(4.3cqw, 8cqh) * var(--t)); line-height: 1.1; padding: .3em .55em .36em; border-radius: 24px; background: var(--card); text-align: left; box-shadow: 0 6px 20px #1b2f2b17; transition: transform .35s var(--spring) }
@@ -122,8 +122,8 @@
 .first-minute .fm-paper .caret { display: inline-block; vertical-align: -.2em }
 .first-minute .switchrow { display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: 20px; padding: 16px 20px; font: 500 19px system-ui; box-shadow: 0 6px 20px #1b2f2b17 }
 .first-minute .switchrow img { width: 42px }
-.first-minute .switchrow .sw { scale: 1.35; margin-right: 8px }
-.first-minute .switchrow .sw { margin-left: auto }
+.first-minute .switchrow .sw { display: block; width: 42px; height: 25px; border-radius: 18px; margin-left: auto; padding: 2px; background: var(--soft) }
+.first-minute .switchrow .sw::after { content: ''; display: block; border-radius: 50%; width: 21px; height: 21px; background: white; box-shadow: 0 1px 3px #0002 }
 .first-minute { position: fixed; inset: 0; container-type: size; overflow: hidden }
 .first-minute .minute-room { position: absolute; inset: 0; overflow: hidden }
 .first-minute .fm-talk { min-height: 0; overflow: auto; scrollbar-width: thin; padding: 6px; margin: -6px }
@@ -172,7 +172,10 @@
   .first-minute .lendme { padding-right: 10px; font-size: 15px }
   .first-minute .fm-faces .fm-fig { width: 38px; height: 38px }
 }
-.first-minute .fm-keys kbd { display: grid; place-items: center; min-width: 88px; height: 88px; background: var(--ink); color: var(--wall); font: 620 24px var(--says); border-radius: 14px; padding: 0 28px; box-shadow: 0 4px 0 var(--soft) }
+.first-minute .fm-keys :is(kbd,i) { display: grid; place-items: center; flex: 1; min-width: 0; height: clamp(58px, 15cqh, 116px); font: 600 clamp(17px, 2.2cqw, 28px)/1 system-ui; border-radius: 12px; background: var(--card); box-shadow: 0 4px 0 var(--line), 0 0 0 1px var(--line) }
+.first-minute .fm-keys kbd { background: var(--ink); color: var(--wall); min-width: min-content; box-shadow: 0 4px 0 var(--soft) }
+.first-minute .fm-keys kbd[data-space=true] { flex-grow: 5; text-transform: lowercase }
+.first-minute .fm-keys[data-pressed=true] kbd { background: var(--marker); color: var(--under-marker); transform: translateY(4px); box-shadow: none }
 .first-minute .ask-here { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; max-width: 100% }
 .first-minute .ask-here input { min-width: 0; background: transparent; border: 0; border-bottom: 2px solid var(--soft); font: 400 26px var(--yours); padding: 6px 0 }
 .first-camera { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 252px; max-width: 84cqw; height: min(28cqh, 200px); padding: 8px 8px 42px; color: white; background: #000; border-radius: 0 0 30px 30px; transition: width .46s var(--spring), height .46s var(--spring); z-index: 2; animation: camera-down .46s var(--spring) }

@@ -226,3 +226,10 @@ body { user-select: none; }
 .mac-copied span { display: flex; align-items: center; gap: 7px; margin-top: 10px; color: #c5cdcc; font: 480 17px/1.22 var(--says); }
 .lid-in:has([data-size=big]) .mac-copied { max-width: 300px; }
 .lid-in:has([data-size=big]) .mac-copied p { font-size: 22px; }
+
+.lesson-tip {
+  position: absolute; left: 50%; top: calc(100% + 10px); translate: -50% 0;
+  padding: 9px 15px; border-radius: 16px; background: var(--black);
+  color: var(--on-black); font-size: 16px; font-weight: 570; white-space: nowrap;
+  pointer-events: none;
+}

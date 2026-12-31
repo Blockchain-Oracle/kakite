@@ -1,5 +1,6 @@
 import { cameraAllowed, canFilm, inLocalPractice, PHONE_CAMERA } from '@kakite/core/signing/camera'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useSuggestions } from '../data/local.ts'
 import { useCameraNow } from '../data/phone.ts'
 import { isUsedUp, useCamera, useLeft } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
@@ -25,7 +26,7 @@ export function useContinueSigning(ready: boolean) {
   const web = device().app === 'web'
   const phone = useCameraNow() === PHONE_CAMERA
   const { yes } = useCamera(), usedUp = isUsedUp(useLeft())
-  const mayOffer = web && ready && !onPaper && !active && yes && !usedUp
+  const mayOffer = useSuggestions() && web && ready && !onPaper && !active && yes && !usedUp
   const [hint, show] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null), button = useRef<HTMLButtonElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), round = useRef(0)

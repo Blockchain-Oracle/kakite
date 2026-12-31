@@ -1,10 +1,13 @@
 // The black shape at the top of the screen. Resting, it's the camera housing. It grows out of it for what's in it, and back into it.
+import { lessonChannel } from '@kakite/core/first-lesson'
+import { useAudience } from '@kakite/ui/audience'
 import { cameraNow } from '@kakite/ui/signing'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 
 /** Without a housing it comes from nowhere, and this much stays free at the top. */
+const pointDelayMs = 90, pinnedMessageMs = 3000
 const FREE = 12
 const NARROWEST = 196, BASE_HEIGHT = 34, LOOK_MS = 250, LEAVE_MS = 400, DRAG_PX = 5
 
@@ -18,6 +21,28 @@ export function Lid({ top, setTop, isAway, camera, stay, close, children }: { st
   }, [])
   useTouch()
   const lid = useRef<HTMLElement>(null)
+  const { quiet } = useAudience()
+  const [lesson, teach] = useState<'point' | 'pinned'>()
+  const channel = useRef<ReturnType<typeof lessonChannel> | undefined>(undefined)
+  useEffect(() => {
+    const bus = lessonChannel(signal => {
+      if (signal === 'show') teach('point')
+      if (signal === 'hide') teach(at => at === 'pinned' ? at : undefined)
+    })
+    channel.current = bus
+    return () => { bus.close(); channel.current = undefined }
+  }, [])
+  useEffect(() => {
+    if (lesson !== 'pinned') return
+    const id = setTimeout(() => teach(undefined), pinnedMessageMs)
+    return () => clearTimeout(id)
+  }, [lesson])
+  const pin = () => {
+    if (lesson !== 'point' || quiet) return
+    teach('pinned')
+    channel.current?.signal('pinned')
+  }
+  const tip = !lesson || quiet ? '' : lesson === 'pinned' && camera ? 'I stay, in every app.' : camera?.peek ? 'Click, and I stay open.' : isAway && lesson === 'point' ? 'Point here' : ''
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const cancel = () => clearTimeout(timer.current)
   const finish = useEffectEvent(() => { if (camera?.peek) close() })
@@ -28,7 +53,7 @@ export function Lid({ top, setTop, isAway, camera, stay, close, children }: { st
   }, [camera, isAway])
   const enter = () => {
     cancel()
-    if (isAway && cameraNow().yes) timer.current = setTimeout(() => void mac.ask('fromLine', true), LOOK_MS)
+    if (isAway && cameraNow().yes) timer.current = setTimeout(() => void mac.ask('fromLine', true), lesson === 'point' ? pointDelayMs : LOOK_MS)
   }
   // For what goes on beside it, too.
   useLayoutEffect(() => document.documentElement.style.setProperty('--aside', `${top.aside ?? 0}px`), [top.aside])
@@ -37,10 +62,12 @@ export function Lid({ top, setTop, isAway, camera, stay, close, children }: { st
     <aside ref={lid} className="lid" aria-label="Kakite" onPointerEnter={enter} onPointerLeave={leave}
       onClickCapture={event => {
         if (!camera?.peek) return
+        pin()
         stay()
         if ((event.target as Element).closest('.fold-camera')) event.stopPropagation()
       }} data-away={isAway ? '' : undefined} onPointerDown={(down) => push(down, setTop)} style={{ '--top': `${Math.max(top.height, FREE)}px`, '--housing': `${top.width}px`, width: isAway ? rest : Math.max(size.width, rest), height: isAway ? Math.max(top.height, BASE_HEIGHT) : size.height } as CSSProperties}>
       {isAway && <button type="button" className="resting-line" aria-label="Open camera" onClick={() => { cancel(); void mac.ask('fromLine', false) }} />}
+      {tip && <span role="status" className="lesson-tip">{tip}</span>}
       <div className="lid-clip"><div className="lid-in" ref={inside}>{children}</div></div>
     </aside>
   )

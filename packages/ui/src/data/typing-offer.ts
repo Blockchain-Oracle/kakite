@@ -1,5 +1,7 @@
 // The browser can only offer on its own Home sheet. Only counters and the
 // device preference survive the draft. Never keep its text or keystrokes here.
+import { suggestionsAllowed } from './local.ts'
+
 const KEY = 'kakite-typing-offer'
 const LIMIT = { perDay: 3, ignored: 3, learned: 5 }
 export const TYPING = { words: 40, pauseMs: 1500, hintMs: 8000 }
@@ -36,7 +38,7 @@ export function allowTypingOffers(allow: boolean) {
 }
 export function showTypingOffer() {
   const counts = current()
-  if (!allowed(counts) || counts.shown >= LIMIT.perDay) return false
+  if (!suggestionsAllowed() || !allowed(counts) || counts.shown >= LIMIT.perDay) return false
   save({ ...counts, shown: counts.shown + 1, ignored: counts.ignored + 1 })
   return true
 }

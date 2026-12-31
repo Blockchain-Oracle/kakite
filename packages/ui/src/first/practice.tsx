@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Undo2 } from 'lucide-react'
-import { setLook, useLook } from '../data/look.ts'
-import { Capture } from './capture.tsx'
+import { firstAction } from '../data/first-action.ts'
+import { useLook } from '../data/look.ts'
+import { affirmative, Capture } from './capture.tsx'
 import { allowSuggestions, useAdvance } from './journey.ts'
 import { prompts, type Representative } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
@@ -40,26 +41,24 @@ export function PracticeReply({ back, next, signing, represents }: Practice) {
   </Stage>
 }
 
-const changeSize = /^\s*(?:please\s+)?(?:(?:make|can you make) (?:the |your |my )?(?:letters|text|font|words) (?:bigger|larger|smaller)|(?:increase|decrease) (?:the )?(?:text|font|letter) size)[.!?]*\s*$/i
 export function TryAction({ back, next, signing, represents, later }: Practice & { later: (words: string) => void }) {
-  const { letters } = useLook()
+  const look = useLook(), { letters } = look
   const [input, choose] = useState<'intro' | 'sign' | 'type' | 'defer'>(signing ? 'intro' : 'type')
   const [typed, write] = useState('')
-  const [change, remember] = useState<{ before: typeof letters; after: typeof letters; words: string }>()
+  const [change, remember] = useState<NonNullable<ReturnType<typeof firstAction>> & { words: string }>()
   const [undone, undo] = useState(false)
   useAdvance(change && !undone ? showUndoMs : undefined, next)
   const ask = (words: string) => {
     if (!words.trim()) return
-    if (!changeSize.test(words)) { write(words); choose('defer'); return }
-    const after = /smaller|decrease/i.test(words) ? 'normal' : 'bigger'
-    if (letters !== after) setLook({ letters: after })
-    remember({ before: letters, after, words })
+    const applied = firstAction(words, look)
+    if (!applied) { write(words); choose('defer'); return }
+    remember({ ...applied, words })
   }
   if (change) return <Stage mine words={change.words} back={back}>
-    <p role="status">{undone ? 'Back as it was.' : letters === 'bigger' ? 'Every letter in Kakite is bigger now.' : 'The letters are back to their usual size.'}</p>
+    <p role="status">{undone ? 'Back as it was.' : change.says}</p>
     <Actions>
-      {change.before !== change.after && !undone && letters === change.after &&
-        <button className="fm-or" onClick={() => { setLook({ letters: change.before }); undo(true) }}><Undo2 aria-hidden />Undo</button>}
+      {change.undo && !undone &&
+        <button className="fm-or" onClick={() => { change.undo?.(); undo(true) }}><Undo2 aria-hidden />Undo</button>}
       <button className="fm-quiet" onClick={next}>Done</button>
     </Actions>
   </Stage>
@@ -93,10 +92,11 @@ export function Suggestions({ back, next, represents, signing }: Practice) {
     try { await allowSuggestions(yes); next() }
     catch { save(false); problem('I couldn’t save that. Try again.') }
   }
-  if (listening) return <Capture prompt="Do you want suggestions from me?" back={() => listen(false)} type={() => listen(false)}
+  if (listening) return <Capture confirmYes prompt="Do you want suggestions from me?" back={() => listen(false)} type={() => listen(false)}
     result={words => {
       listen(false)
-      if (/^(no|only when i ask|no thanks)[.!]?$/i.test(words.trim())) void choose(false)
+      if (affirmative(words)) void choose(true)
+      else if (/^(no|only when i ask|no thanks)[.!]?$/i.test(words.trim())) void choose(false)
       else problem('I read “' + words + '”. Please choose below.')
     }} />
   return <Stage page words={prompts.offer} back={back} represents={represents} once finish={() => show(true)}

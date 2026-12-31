@@ -8,11 +8,12 @@ import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { lookCloser, whichFrom } from '../data/which.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
+import { PracticeRings } from '../frame/timers.tsx'
 import { useEnter } from '../frame/enter.tsx'
 import { Capture } from './capture.tsx'
 import { Disclosure, FixWords, TypeWords } from './give-words.tsx'
 import { Faces } from './instruction.tsx'
-import { firstVisit, resumeAt, rememberFinish, rememberVoice, usedBefore, useAdvance, useJourney, voiceForMe } from './journey.ts'
+import { firstVisit, hasFinished, resumeAt, rememberFinish, rememberVoice, usedBefore, useAdvance, useJourney, voiceForMe } from './journey.ts'
 import { PracticeReply, Suggestions, TryAction } from './practice.tsx'
 import { prompts } from './prompts.ts'
 import { PreviewChoice, Represent } from './represent.tsx'
@@ -27,24 +28,27 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
   const { data } = useMe()
   const [ready, check] = useState(false)
   const [done, finish] = useState(false)
+  const [setUpHere, setUp] = useState(false)
   const [child, protect] = useState(false)
   const draft = useDeskDraft()
   const account = data?.person && !data.person.guest
   const home = ['/', '/home', '/window.html'].includes(path)
   useEffect(() => {
-    const sync = () => { finish(usedBefore()); protect(inLocalPractice()); check(true) }
+    const sync = () => { finish(usedBefore()); setUp(hasFinished()); protect(inLocalPractice()); check(true) }
     sync()
     const change = (e: StorageEvent) => { if (e.key === firstVisit || e.key === LOCAL_PRACTICE) sync() }
     window.addEventListener('storage', change)
     return () => window.removeEventListener('storage', change)
   }, [])
-  const exit = () => { rememberFinish(); finish(true) }
+  const exit = () => { rememberFinish(); setUp(true); finish(true) }
   useEffect(() => { if (child && draft.value) draft.change('') }, [child, draft])
   if (!ready) return <div className="kakite-desk first-minute" />
   if (child) return <main className="kakite-desk first-minute"><LocalPractice changeUser={() => { setLocalPractice(false); writeLocal(resumeAt, 'hello'); protect(false) }} /></main>
-  if (!home || done || account || (data?.person && !readLocal(resumeAt))) return children
+  const newMac = account && device().app === 'mac' && !setUpHere
+  if (!home || (!newMac && (done || account || (data?.person && !readLocal(resumeAt))))) return children
   return <main className="kakite-desk first-minute">
-    <Minute exit={exit} protect={() => { setCamera({ yes: false, waves: false }); setLocalPractice(true); protect(true) }} />
+    <PracticeRings />
+    <Minute key={newMac ? 'setup' : 'practice'} setup={Boolean(newMac)} exit={exit} protect={() => { setCamera({ yes: false, waves: false }); setLocalPractice(true); protect(true) }} />
   </main>
 }
 
@@ -61,8 +65,8 @@ function LocalPractice({ changeUser }: { changeUser: () => void }) {
     <Stage page words={prompts.type} back={() => type(false)}><TypeWords initial="" accept={say} /></Stage>
 }
 
-function Minute({ exit, protect }: { exit: () => void; protect: () => void }) {
-  const { step, go, replace, back } = useJourney(exit)
+function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; protect: () => void }) {
+  const { step, go, replace, back } = useJourney(exit, setup)
   const [words, say] = useState('')
   const [face, point] = useState(-1)
   const [signing, sign] = useState(false)
@@ -76,15 +80,18 @@ function Minute({ exit, protect }: { exit: () => void; protect: () => void }) {
     if (!mac) void lookCloser(whichFrom(navigator.userAgent)).then(which => offerMac(which === 'mac'))
   }, [mac])
   useEffect(() => { if (step === 'camera') void getHandFinder() }, [step])
-  const finish = () => { if (pending) go('apps'); else exit() }
+  const finish = () => { if (pending) go('draft'); else exit() }
+  const afterDraft = () => { if (!mac && getMac) replace('apps'); else exit() }
   const result = (text: string) => { say(text); if (step === 'capture') replace('words'); else go('words') }
-  const type = () => { sign(false); replace('type') }
+  const leaveCamera = () => { setCamera({ yes: false, waves: false }); sign(false) }
+  const type = () => { leaveCamera(); replace('type') }
   const greeting = /\b(hello|hi|hey|good (morning|evening))\b/i.test(words)
   const practice = { back, signing, represents }
   useAdvance(step === 'words' ? readWordsMs : undefined, () => replace('answer'))
   const afterOffer = () => {
     if (mac) go('keys')
-    else if (getMac || pending) go('apps')
+    else if (pending) go('draft')
+    else if (getMac) go('apps')
     else exit()
   }
   switch (step) {
@@ -105,7 +112,7 @@ function Minute({ exit, protect }: { exit: () => void; protect: () => void }) {
         <button className="fm-or" onClick={() => go('type')}>I’d rather type</button>
         <button className="fm-quiet" onClick={protect}>I’m younger than 13</button></Actions>
     </Stage>
-    case 'capture': return <Capture first back={back} type={type} result={result} />
+    case 'capture': return <Capture first back={() => { leaveCamera(); back() }} type={type} result={result} />
     case 'type': return <Stage page words={prompts.type} back={back} represents={represents}>
       <TypeWords initial={words} represent={!!represents} accept={text => { sign(false); if (represents) { say(text); go('represent') } else result(text) }} camera={() => go('camera')} />
     </Stage>
@@ -124,12 +131,14 @@ function Minute({ exit, protect }: { exit: () => void; protect: () => void }) {
     case 'offer': return <Suggestions {...practice} next={afterOffer} />
     case 'keys': case 'may': case 'thanks': case 'here':
       return <MacSetup {...practice} step={step} words={words} next={go} replace={replace} finish={finish} />
-    case 'apps': return <Stage words={pending ? 'Keep this request?' : prompts.apps} back={back} represents={represents}>
-      {pending && <p className="fm-yours">{pending}</p>}
-      <Actions>
-        {pending && <button className="fm-go" onClick={() => { draft.change(pending); exit() }}>Open as a draft</button>}
-        {!pending && getMac && <button className="fm-go" onClick={() => { rememberFinish(); location.assign('/get') }}>Get the Mac app</button>}
-        <button className="fm-or" onClick={exit}>{pending ? 'Discard' : 'Not now'}</button></Actions>
+    case 'draft': return <Stage words="Keep this request?" back={back} represents={represents}>
+      <p className="fm-yours">{pending}</p>
+      <Actions><button className="fm-go" onClick={() => { draft.change(pending); exit() }}>Open as a draft</button>
+        <button className="fm-or" onClick={afterDraft}>Discard</button></Actions>
+    </Stage>
+    case 'apps': return <Stage words={prompts.apps} back={back} represents={represents}>
+      <Actions><button className="fm-go" onClick={() => { rememberFinish(); location.assign('/get') }}>Get the Mac app</button>
+        <button className="fm-or" onClick={exit}>Not now</button></Actions>
     </Stage>
   }
 }

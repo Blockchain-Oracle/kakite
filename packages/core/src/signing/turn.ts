@@ -41,6 +41,8 @@ export type TurnNow = {
   /** The same, for somebody who sees them from somewhere else. It's cut, so nobody beside them is in it. */
   track?: MediaStreamTrack | undefined
   help?: Help | 'two'
+  /** Only established locally after a usable person and light were both seen. */
+  framed?: boolean
   /** Hands are up right now. */
   signing: boolean
   /** It isn't looking for hands, or not yet, so they say themselves when they've finished. */
@@ -65,7 +67,7 @@ export type Said = { /** When their hands went up for it, and when they came dow
 
 const OUT_OF_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
 const TRY_LINE_AGAIN_MS = 4_000, MOST_LINE_TRIES = 4
-const USUAL = { signing: false, blind: false, busy: false, weak: false, lastMinute: false, instead: false }
+const USUAL = { framed: false, signing: false, blind: false, busy: false, weak: false, lastMinute: false, instead: false }
 const together = (words: (string | undefined)[]) => words.filter(Boolean).join(' ')
 
 /**
@@ -76,8 +78,8 @@ const together = (words: (string | undefined)[]) => words.filter(Boolean).join('
  * `raised`: one hand held up over their head. Nothing, when that means nothing right now.
  * `each`: a talk or the desk. `starting` fixes the destination of this sentence. The camera stays on when the hands come down, what they said is handed over, and the next thing can begin right away.
  */
-type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; atDesk?: boolean; staysFor?: () => number; isWatching?: () => boolean; starting?: () => void | Promise<boolean>; each?: ((said: Said, cancelled: boolean) => void) | undefined; raised?: () => (() => void) | undefined }
-export function newTurn({ server, signer, camera: wanted, hand = 'right', waits = false, atDesk = false, staysFor = () => 0, isWatching = () => false, starting, each, raised }: Options) {
+type Options = { server: LineServer; signer: Signer; camera?: string | undefined; hand?: Side | undefined; waits?: boolean; firstVisit?: boolean; atDesk?: boolean; staysFor?: () => number; isWatching?: () => boolean; starting?: () => void | Promise<boolean>; each?: ((said: Said, cancelled: boolean) => void) | undefined; raised?: () => (() => void) | undefined }
+export function newTurn({ server, signer, camera: wanted, hand = 'right', waits = false, firstVisit = false, atDesk = false, staysFor = () => 0, isWatching = () => false, starting, each, raised }: Options) {
   const parts: Part[] = []
   let now: TurnNow = { phase: 'opening', words: '', ...USUAL }
   const listeners = new Set<() => void>()
@@ -119,7 +121,9 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
 
   function watch(camera: Camera, picture: Picture) {
     const desk = Boolean(each && atDesk)
-    const sent = openSent(picture, desk)
+    // Practice never needs idle video. Both framing and the pre-roll stay local.
+    const handsOnly = desk || firstVisit
+    const sent = openSent(picture, handsOnly)
     let mine: Part = { film: startFilm(picture.track), sentences: [] }, filmedFrom = performance.now()
     parts.push(mine)
     let line: Line | undefined, tries = 0, again: ReturnType<typeof setTimeout> | undefined, over = false
@@ -151,7 +155,7 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
         },
       })
     }
-    let isCalled = !waits
+    let isCalled = !waits && !firstVisit
     if (isCalled) callLine()
 
     // A desk camera can stay open while the line belongs to someone else.
@@ -267,13 +271,33 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     const checkIdle = () => {
       if (over) return
       const nowAt = performance.now()
-      if (isWatching()) watchedAt = nowAt
+      if (!firstVisit && isWatching()) watchedAt = nowAt
       const remaining = thinkingMs - (nowAt - watchedAt)
       if (remaining <= 0) void done()
       else idle = setTimeout(checkIdle, remaining)
     }
-    if (desk) idle = setTimeout(checkIdle, thinkingMs)
+    if (handsOnly) idle = setTimeout(checkIdle, thinkingMs)
+    let visible = false, lit = false, framedFrom = startedAt
+    const framing = () => {
+      if (!firstVisit || over) return
+      const framed = visible && lit && now.help !== 'two'
+      if (framed !== now.framed) {
+        if (framed) framedFrom = performance.now()
+        set({ framed })
+      }
+    }
     const hands = (seen: Look) => {
+      if (firstVisit) {
+        lit = !seen.dark
+        framing()
+        if (!last() && (!now.framed || seen.at < framedFrom)) {
+          look = undefined
+          upSince = undefined
+          if (now.help !== 'two' && now.help !== (lit ? undefined : 'dark')) set({ help: lit ? undefined : 'dark' })
+          return
+        }
+        if (last() && areUp(seen.hands)) watchedAt = seen.at
+      }
       if (waitForRest && areUp(seen.hands)) {
         if (seen.at - watchedAt >= thinkingMs) void done()
         return
@@ -300,7 +324,10 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
       else if (!werentUp) { werentUp = true; sent.watched() }
       if (happens === 'starts' || happens === 'goes on') {
         // Hands that were up at the very first look came up before it.
-        if (last()?.to !== undefined || !last()) open(werentUp ? (upSince ?? since) : startedAt)
+        if (last()?.to !== undefined || !last()) {
+          const from = werentUp ? (upSince ?? since) : startedAt
+          open(firstVisit ? Math.max(framedFrom, from) : from)
+        }
         upSince = undefined
         // You were the only one there when it began. Whoever comes now isn't you.
         if (you) sure = true
@@ -351,6 +378,10 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     }
     const faces = (seen: Face[]) => {
       const at = performance.now(), people = couldBeYou(seen)
+      if (firstVisit) {
+        visible = people.length === 1 || (sure && !!you && !!sameAs(you, people))
+        framing()
+      }
       // Missing face detection at startup is not evidence that someone left.
       // Never cut off a sign in progress or a conversation.
       if (atDesk && !isBusy() && !isWatching() && !people.length && youSeenAt && at - Math.max(youSeenAt, watchedAt) >= DESK_IDLE.awayMs) {
@@ -379,8 +410,8 @@ export function newTurn({ server, signer, camera: wanted, hand = 'right', waits 
     // While somebody signs to them they most likely only watch, and then there's nothing to read.
     const blind = () => { clearTimeout(late); if (last() || isWatching()) return; set({ blind: true }); open(startedAt) }
     // A slow or unavailable detector is never consent to stream an idle desk.
-    const late = desk ? undefined : setTimeout(blind, FINDER_LATE_MS)
-    const stopLooking = lookAt(picture, { hands, faces, looking: () => clearTimeout(late), blind: desk ? () => void done(new Fault('cant-film')) : blind, caughtUp })
+    const late = handsOnly ? undefined : setTimeout(blind, FINDER_LATE_MS)
+    const stopLooking = lookAt(picture, { hands, faces, looking: () => clearTimeout(late), blind: handsOnly ? () => void done(new Fault('cant-film')) : blind, ...(!firstVisit && { caughtUp }) })
 
     const stopWaiting = camera.gone(unplugged)
     document.addEventListener('visibilitychange', hidden)

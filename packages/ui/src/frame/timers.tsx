@@ -1,13 +1,14 @@
 // Timers. They're the same on every device, and at the end the whole screen lights up, because a sound is no use here.
 import { useAudience } from '../data/audience.ts'
 import { asFault } from '@kakite/core/faults'
-import { nextOf } from '@kakite/core/things'
+import { nextOf, type Body } from '@kakite/core/things'
 import { isRinging, leftOf } from '@kakite/core/timers'
 import { Pause, Play, Timer, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { asChange, useKind, useSave, type Of } from '../data/things.ts'
 import { timeOf } from '../parts/when.ts'
 import { buzz } from './needs-you.tsx'
+import { changePracticeTimer, usePracticeTimers } from '../data/practice-timers.ts'
 import { useNote } from './note.tsx'
 
 const TICKS_MS = 250, BUZZES_MS = 2_000, MORE_MS = 5 * 60_000
@@ -27,7 +28,11 @@ export function clockOf(ms: number) {
 const nameOf = ({ words }: Of<'timer'>) => (words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Timer')
 
 function useTimer(timer: Of<'timer'>) {
-  const save = useSave(), tell = useNote(), keep = (to: Parameters<typeof nextOf>[1]) => void save(nextOf(asChange(timer), to)).catch((error) => tell({ words: asFault(error).says })), { long, left } = timer.body
+  const save = useSave(), tell = useNote(), { long, left } = timer.body
+  const keep = (to: { gone: true } | { body: Body<'timer'> }) => {
+    if (changePracticeTimer(timer.id, 'body' in to ? to.body : undefined)) return
+    void save(nextOf(asChange(timer), to)).catch((error) => tell({ words: asFault(error).says }))
+  }
   return {
     stop: () => keep({ gone: true }),
     more: () => keep({ body: { ends: new Date(Date.now() + MORE_MS).toISOString(), long } }),
@@ -39,7 +44,7 @@ function useTimer(timer: Of<'timer'>) {
 /** All that run, the one that ends first on top. */
 export function Timers() {
   const { things } = useKind('timer')
-  return <TimerList things={things} />
+  return <TimerList things={[...usePracticeTimers(), ...things]} />
 }
 export function TimerList({ things }: { things: Of<'timer'>[] }) {
   const now = useNow(things.length > 0)
@@ -66,7 +71,14 @@ export function TimerIn({ id }: { id: string }) {
 
 /** It has ended. This is over everything, in every place. */
 export function Rings({ shows }: { shows?: (is: boolean) => void }) {
-  const { things } = useKind('timer'), now = useNow(things.length > 0), [first] = things.filter(({ body }) => isRinging(body, now) && now - Date.parse(body.ends) < RINGS_FOR_MS)
+  const { things } = useKind('timer')
+  return <Ringing things={[...usePracticeTimers(), ...things]} shows={shows} />
+}
+export function PracticeRings() {
+  return <Ringing things={usePracticeTimers()} />
+}
+function Ringing({ things, shows }: { things: Of<'timer'>[]; shows?: ((is: boolean) => void) | undefined }) {
+  const now = useNow(things.length > 0), [first] = things.filter(({ body }) => isRinging(body, now) && now - Date.parse(body.ends) < RINGS_FOR_MS)
   const is = Boolean(first)
   useEffect(() => shows?.(is), [shows, is])
   return first ? <Ring key={first.id} timer={first} /> : null
