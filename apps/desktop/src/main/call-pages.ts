@@ -25,7 +25,8 @@ export function lookAtPages(ids: string[], isFound: (id: string) => boolean, cha
     const pages = await openPages(id).catch(() => its.pages)
     // It isn't a browser, so there's nothing to look at, ever.
     if (!pages || looks.get(id) !== its) return
-    its.pages = pages
+    // Only the first look is at the moment they pressed something. Whatever they turn to later didn't start the sound.
+    its.pages = its.times ? pages.map((page) => ({ ...page, isInFront: false })) : pages
     its.times += 1
     if (isFound(id)) return changed()
     its.next = setTimeout(() => void look(id), its.times < SOON_TIMES ? SOON_MS : LATER_MS)

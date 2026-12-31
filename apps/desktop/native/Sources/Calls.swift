@@ -26,7 +26,7 @@ func connected(_ idOf: (pid_t) -> String?) -> Set<String> {
 
 /* ---- the page of each window ---- */
 
-struct OpenPage: Encodable { let address: String?; let title: String }
+struct OpenPage: Encodable { let address: String?; let title: String; let isInFront: Bool }
 private let mostWindows = 12, mostPieces = 400, howDeep = 40
 /// A site that was installed as an app: `com.google.Chrome.app.` and 32 letters, or one of Safari's.
 private func isWebApp(_ id: String) -> Bool { id.range(of: #"\.app\.[a-p]{32}$|^com\.apple\.Safari\.WebApp\."#, options: .regularExpression) != nil }
@@ -41,9 +41,15 @@ func openPages(in app: String) -> [OpenPage]? {
   let owner = AXUIElementCreateApplication(pid)
   AXUIElementSetMessagingTimeout(owner, patience)
   let windows = read(owner, kAXWindowsAttribute) as? [AXUIElement] ?? []
+  // The browser may be behind another app. Then it still says which of its own windows was in front.
+  let front = part(kAXFocusedWindowAttribute, of: owner) ?? part(kAXMainWindowAttribute, of: owner) ?? windows.first
   return windows.prefix(mostWindows).map { window in
     AXUIElementSetMessagingTimeout(window, patience)
-    return OpenPage(address: textOf(window, kAXDocumentAttribute) ?? addressIn(window), title: textOf(window, kAXTitleAttribute) ?? "")
+    return OpenPage(
+      address: textOf(window, kAXDocumentAttribute) ?? addressIn(window),
+      title: textOf(window, kAXTitleAttribute) ?? "",
+      isInFront: front.map { CFEqual($0, window) } ?? false
+    )
   }
 }
 /// The nearest page, level by level. It never goes inside one.

@@ -7,7 +7,7 @@ const both = { hears: true, plays: true },
   chrome = 'com.google.Chrome',
   is = (id: string, more: Partial<Parameters<typeof isItACall>[0]> = {}, known: { id: string }[] = []) =>
     isItACall({ id, ...both, ...more }, known).is,
-  at = (address: string) => callAt({ address, title: '' })?.name,
+  at = (address: string) => callAt({ address, title: '', isInFront: true })?.name,
   on = (...addresses: string[]) => addresses.map((address) => ({ address, title: '' }))
 
 test('an app made for calls is in one while it hears and plays', () => {
@@ -50,6 +50,14 @@ test('a browser is in a call when a page with one is open in it', () => {
   assert.equal(is(chrome, { pages: on('https://chatgpt.com/', 'https://meet.google.com/landing') }), 'maybe')
   assert.equal(is(chrome), 'maybe')
   assert.equal(is(`${chrome}.app.kjgfgldnnfoeklkmfkjfagphfepbbdan`), 'call')
+})
+test('a chat that stands open behind something else is no call', () => {
+  const whatsapp = { address: 'https://web.whatsapp.com/', title: 'WhatsApp' },
+    chatgpt = { address: 'https://chatgpt.com/', title: 'ChatGPT', isInFront: true }
+  assert.equal(is(chrome, { pages: [chatgpt, whatsapp] }), 'maybe')
+  assert.equal(is(chrome, { pages: [{ ...whatsapp, isInFront: true }] }), 'call')
+  // Nobody has a call's own page open by chance, so that one may stand anywhere.
+  assert.equal(is(chrome, { pages: [chatgpt, ...on('https://app.slack.com/huddle/T1/C1')] }), 'call')
 })
 test('only the part of a site where calls are', () => {
   const calls = {

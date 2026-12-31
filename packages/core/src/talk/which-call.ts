@@ -49,7 +49,12 @@ const isMadeForCalls = (id: string) => {
 
 export type Place = { name: string; /** Its picture, where we have one. */ logo?: string }
 /** A page with a call in it. `path`: only this part of the site is one. The host is always the whole host, never a word somewhere in an address. */
-type CallSite = Place & { host: RegExp; path?: RegExp }
+type CallSite = Place & {
+  host: RegExp
+  path?: RegExp
+  /** They write there too, and leave it open all day. So it counts only when it's in front as the sound begins. */
+  isForChats?: boolean
+}
 const MEET: Place = { name: 'Google Meet', logo: 'googlemeet' },
   CODE = '[a-z]{3}-[a-z]{4}-[a-z]{3}'
 const CALL_SITES: CallSite[] = [
@@ -57,11 +62,23 @@ const CALL_SITES: CallSite[] = [
   { ...MEET, host: /^meet\.google\.com$/, path: new RegExp(`^/(?:meet/)?${CODE}/?$`) },
   // /j/ only opens the app.
   { name: 'Zoom', logo: 'zoom', host: /(?:^|\.)zoom(?:gov)?\.(?:us|com)$/, path: /^\/wc\/(?:join\/)?\d+/ },
-  { name: 'Teams', logo: 'microsoft_teams', host: /^teams\.(?:microsoft\.com|live\.com|cloud\.microsoft)$/ },
+  {
+    name: 'Teams',
+    logo: 'microsoft_teams',
+    host: /^teams\.(?:microsoft\.com|live\.com|cloud\.microsoft)$/,
+    isForChats: true,
+  },
   { name: 'Webex', host: /\.webex\.com$/, path: /^\/(?:.*\/)?(?:meet|wbxmjs|webappng)\// },
-  { name: 'Slack', logo: 'slack', host: /^app\.slack\.com$/, path: /^\/(?:huddle|client)\// },
-  { name: 'Discord', logo: 'discord', host: /^(?:(?:ptb|canary)\.)?discord\.com$/, path: /^\/channels\/[^/]+\/[^/]+/ },
-  { name: 'WhatsApp', host: /^web\.whatsapp\.com$/ },
+  { name: 'Slack', logo: 'slack', host: /^app\.slack\.com$/, path: /^\/huddle\// },
+  { name: 'Slack', logo: 'slack', host: /^app\.slack\.com$/, path: /^\/client\//, isForChats: true },
+  {
+    name: 'Discord',
+    logo: 'discord',
+    host: /^(?:(?:ptb|canary)\.)?discord\.com$/,
+    path: /^\/channels\/[^/]+\/[^/]+/,
+    isForChats: true,
+  },
+  { name: 'WhatsApp', host: /^web\.whatsapp\.com$/, isForChats: true },
   { name: 'Messenger', host: /^(?:www\.)?(?:messenger|facebook)\.com$/, path: /^\/(?:groupcall|videocall|call)\// },
   {
     name: 'Jitsi Meet',
@@ -80,8 +97,8 @@ const CALL_SITES: CallSite[] = [
 const MEET_TITLE = new RegExp(`^(?:Meet [-–—] )?${CODE}$`)
 
 /** What's open in one window of a browser. */
-export type OpenPage = { address?: string | undefined; title: string }
-export function callAt({ address, title }: OpenPage): Place | undefined {
+export type OpenPage = { address?: string | undefined; title: string; isInFront?: boolean }
+export function callAt({ address, title, isInFront }: OpenPage): Place | undefined {
   if (!address) return MEET_TITLE.test(title) ? MEET : undefined
   let url: URL
   try {
@@ -90,7 +107,10 @@ export function callAt({ address, title }: OpenPage): Place | undefined {
     return
   }
   if (url.protocol !== 'https:') return
-  const its = CALL_SITES.find(({ host, path }) => host.test(url.hostname) && (path?.test(url.pathname) ?? true))
+  const its = CALL_SITES.find(
+    ({ host, path, isForChats }) =>
+      host.test(url.hostname) && (path?.test(url.pathname) ?? true) && (isInFront || !isForChats),
+  )
   return its && { name: its.name, ...(its.logo && { logo: its.logo }) }
 }
 
