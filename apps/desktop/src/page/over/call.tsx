@@ -10,20 +10,10 @@ import { shortly } from '@kakite/ui/short-name'
 import { useAudience } from '@kakite/ui/audience'
 import { notEvery, NOTHING_AGREED } from '@kakite/ui/places/kept-talk'
 import { useNote } from '@kakite/ui/frame/note'
-import { inTheWay, Loud, useSigner } from '@kakite/ui/frame/in-the-way'
+import { Loud, useSigner } from '@kakite/ui/frame/in-the-way'
 import { SignsContext, Stand } from '@kakite/ui/frame/signer'
 import { TalkCamera } from '@kakite/ui/frame/talk-camera'
-import {
-  colourOf,
-  Dot,
-  HOW,
-  howLong,
-  LOST_NOT,
-  whoAsks,
-  WhoIsIt,
-  whyMissed,
-  type AsksWho,
-} from '@kakite/ui/frame/talk-people'
+import { colourOf, Dot, HOW, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
 import { useStands, type Size } from '@kakite/ui/signs'
 import { useWays } from '@kakite/ui/me'
 import { useTalks } from '@kakite/ui/talks'
@@ -32,21 +22,13 @@ import { SwitchSetting } from '@kakite/ui/parts/settings'
 import { timeOf } from '@kakite/ui/when'
 import { Pick } from '@kakite/ui/places/languages'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Ellipsis, Hand, X } from 'lucide-react'
-import {
-  isValidElement,
-  use,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { ChevronRight, Ellipsis, X } from 'lucide-react'
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { AppIcon } from './app-icon.tsx'
-import { OneLine, Type } from './line.tsx'
+import { Hinders } from './hinders.tsx'
+import { line, OneLine, Type } from './line.tsx'
 import { MayISign } from './may-i-sign.tsx'
 import type { Act } from './now.ts'
 import { lateIn, type useCall } from './use-call.ts'
@@ -493,45 +475,6 @@ function Asks({ call }: { call: Calls }) {
   )
 }
 
-/** What stands in it, small words too. */
-const wordsIn = (it: ReactNode): string =>
-  typeof it === 'string' || typeof it === 'number'
-    ? String(it)
-    : Array.isArray(it)
-      ? it.map(wordsIn).join('')
-      : isValidElement<{ children?: ReactNode }>(it)
-        ? ` ${wordsIn(it.props.children)}`
-        : ''
-/** Kakite's own line can be signed too, by the signer that's for Kakite's own words. */
-const SignLine = ({ words }: { words: string }) => {
-  const { signTo } = use(SignsContext)
-  return (
-    <button
-      type="button"
-      className="shuts"
-      aria-label="Sign it to me"
-      title="Sign it to me"
-      onClick={() => void signTo(words, { isPressed: true, whole: true })}
-    >
-      <Hand size={19} aria-hidden />
-    </button>
-  )
-}
-export const line = (
-  says: ReactNode,
-  acts: [string, () => void][] = [],
-  /** One of what can be pressed signs it already. */ isSigned = false,
-) => (
-  <p className="strip tall" role="status">
-    <span className="line">{says}</span>
-    {!isSigned && <SignLine words={wordsIn(says).trim()} />}
-    {acts.map(([name, does], i) => (
-      <button key={name} type="button" className={i ? 'dark' : 'dark white'} onClick={does}>
-        {name}
-      </button>
-    ))}
-  </p>
-)
 /** The call is over. It stays until they answer, because without a yes the words are gone. Nothing of them stands here until they ask for it: others may still see this screen. */
 export const useAfterCall = () => useAfters().find(({ is }) => is === 'asked' || is === 'kept')
 export function AfterCall({ open }: { open: (path: string) => void }) {
@@ -632,72 +575,6 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
     Boolean(agreed),
   )
 }
-/** What gets in the way. That nobody can hear them comes first: they can't notice it themselves. Without a `call` it's a video, and nobody there hears them anyway. */
-export function Hinders({ call, talk, now, pick }: { call?: Calls; talk: Talk; now: TalkNow; pick: () => void }) {
-  const it = call?.now,
-    signs = useSigner(now.signer),
-    { deaf, getting, language, lines } = now,
-    last = lines.at(-1),
-    its = languageName(baseOf(language))
-  if (now.missed) {
-    const { missed } = now,
-      why = missed.is === 'not' ? missed.why : undefined
-    return line(
-      <>
-        {missed.is === 'here'
-          ? missed.words
-          : missed.is === 'reading'
-            ? 'One moment'
-            : whyMissed({ why, isForgetting: now.isForgetting })}
-        <small>{missed.is === 'here' && missed.lostNot ? LOST_NOT : howLong(missed.since)}</small>
-      </>,
-      [
-        ...(why
-          ? ([
-              ['Try again', talk.missed],
-              ['Sign the last words', talk.lastWords],
-            ] satisfies [string, () => void][])
-          : []),
-        ['Close', talk.knowsIt],
-      ],
-    )
-  }
-  if (it?.isAsked) return line('The Mac asks if I may hear the call. Press Allow.')
-  if (call && it?.speaks && it.call.also && it.call.also !== it.alsoIsFine)
-    return line(
-      <>
-        {it.call.also} hears through my microphone too, so I’m silent.
-        <small>Pick another microphone in one of them.</small>
-      </>,
-      [['Both may hear it', call.alsoIsFine]],
-    )
-  if (it?.speaks && it.call.gone && last?.by === 'you' && last.is === 'press')
-    return line(
-      <>
-        {it.call.name} doesn’t hear anybody right now, so this waits.<small>Are you muted there?</small>
-      </>,
-    )
-  if (it?.speaks && it.picksAnother)
-    return line(
-      <>
-        They can’t hear you yet. In {it.call.name}, pick “Kakite” as the microphone.
-        {it.call.microphone && <small>It uses {it.call.microphone} now, so they hear your room.</small>}
-      </>,
-      last?.by === 'you' ? [['Copy it for the chat', () => void mac.ask('copy', last.words)]] : [],
-    )
-  if (last?.by === 'you' && last.is === 'read')
-    return line(last.why ? 'They can’t hear this one.' : `I have no voice for ${its}.`, [
-      ['Copy it for the chat', () => void mac.ask('copy', last.words)],
-    ])
-  if (deaf?.code === 'may-not-hear')
-    return line(deaf.says, [['Show me the switch', () => void mac.ask('openHearingSwitch')]])
-  if (deaf?.code === 'cant-hear-that') return line(`I can’t hear ${its} here.`, [['Another language', pick]])
-  if (deaf) return line(deaf.says, deaf.again ? [['Try again', talk.open]] : [])
-  if (getting !== undefined) return line(`Getting ${its} ready on this Mac. ${Math.round(getting * 100)}%`)
-  const other = inTheWay(talk, now, signs, pick, !call)
-  return other ? line(other.says, other.acts) : null
-}
-
 /* ---------- beside the call ---------- */
 
 /** As in over.css. */

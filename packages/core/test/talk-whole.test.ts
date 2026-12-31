@@ -66,7 +66,7 @@ test('a call has its own way back, and a microphone that isn’t allowed isn’t
         tries += 1
         throw new Fault('mic-off')
       },
-      voice: { can: async () => false, say: async () => 'cannot', wake() {}, anew() {}, stop() {}, close() {} },
+      voice: { can: () => false, say: async () => 'cannot', wake() {}, stop() {}, close() {} },
     },
   })
   talk.open()
@@ -83,7 +83,7 @@ test('in a call the first words have a hello before them, once', async () => {
       ways: () => ({ signer: 'maya' as never, slower: false, hello: true, keeps: true }),
       call: {
         opens: () => new Promise(() => {}),
-        voice: { can: async () => false, say: async () => 'cannot', wake() {}, anew() {}, stop() {}, close() {} },
+        voice: { can: () => false, say: async () => 'cannot', wake() {}, stop() {}, close() {} },
       },
     })
   talk.tell('I need one more day.')

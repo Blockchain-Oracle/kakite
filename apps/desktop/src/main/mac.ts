@@ -172,10 +172,9 @@ export const stopHearing = (ear: WhichEar) => call('stopHearing', ear)
 export const feed = (rate: number, sound: Float32Array) =>
   call('feed', { rate, sound: Buffer.from(sound.buffer, sound.byteOffset, sound.byteLength).toString('base64') })
 /** Into Kakite's own microphone, and never out of the speaker. */
-export const say = ({ sound: its, ...what }: { id: string; words: string; language: string; sound?: Uint8Array }) =>
-  call('say', { ...what, ...(its && { sound: Buffer.from(its).toString('base64') }) })
+export const say = ({ id, sound }: { id: string; sound: Uint8Array }) =>
+  call('say', { id, sound: Buffer.from(sound).toString('base64') })
 export const stopSaying = () => call('stopSaying')
-export const canSay = (language: string) => call<boolean>('canSay', language)
 /** `isThere`: the Mac's sound service has it. `usual`: the one apps use when nobody picked another, if it isn't ours. */
 export const microphone = () =>
   call<{

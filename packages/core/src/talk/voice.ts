@@ -1,4 +1,5 @@
-// The voice that says what you sign. The one you chose first. When it doesn't come in time, or can't speak their language, or there's no internet, the device's own.
+// The voice that says what you sign: Sign-Speak's, and nobody else's. When it's late it's waited for. When it can't come, they read your words.
+import { asFault } from '../faults.ts'
 import { baseOf, ENGLISH } from '../languages.ts'
 import type { Lost } from './kinds.ts'
 import { VOICE } from './numbers.ts'
@@ -6,7 +7,7 @@ import { VOICE } from './numbers.ts'
 export type Spoken =
   | 'said'
   | /** The browser wants a press on the page first. */ 'press'
-  | /** Nothing here speaks this language. */ 'cannot'
+  | /** It didn't come, or doesn't speak this language. */ 'cannot'
   | 'stopped'
   | /** It may say something else in their language, so nobody said it. */ 'doubt'
 export type SayNews = {
@@ -17,38 +18,17 @@ export type SayNews = {
   /** It was put into their language on the way. */ turned?: (into: { words: string; lost?: Lost | undefined }) => void
 }
 export type Voice = {
-  /** Something here speaks this language. */
-  can: (language: string) => Promise<boolean>
+  can: (language: string) => boolean
   /** One after the other. Whoever calls waits for the one before. `loud`: over people who are talking, for the how manieth time. */
   say: (words: string, language: string, news: SayNews, loud?: number) => Promise<Spoken>
   /** In the middle of a press: from then on this page may speak. */
   wake: () => void
-  /** Another voice was chosen: it's tried at once. */
-  anew: () => void
   stop: () => void
   close: () => void
 }
 
-const speaker = () => (typeof speechSynthesis === 'undefined' ? undefined : speechSynthesis)
-let known: Promise<SpeechSynthesisVoice[]> | undefined
-/** The list comes a moment after it's asked for. */
-const voices = () =>
-  (known ??= new Promise((done) => {
-    const its = speaker(),
-      now = its?.getVoices() ?? []
-    if (now.length || !its) return done(now)
-    const come = () => done(its.getVoices())
-    its.addEventListener('voiceschanged', come, { once: true })
-    setTimeout(come, 1_000)
-  }))
-/** One that lives on this device doesn't stop in the middle of a long sentence, and works without internet. */
-async function voiceFor(language: string) {
-  const all = (await voices()).filter(({ lang }) => baseOf(lang.replace('_', '-')).toLowerCase() === baseOf(language)),
-    its = (one: SpeechSynthesisVoice) =>
-      (one.localService ? 4 : 0) + (one.default ? 2 : 0) + (one.lang.replace('_', '-') === language ? 1 : 0)
-  return all.toSorted((a, b) => its(b) - its(a))[0]
-}
-const canSay = async (language: string) => baseOf(language) === ENGLISH || Boolean(await voiceFor(language))
+/** Sign-Speak's voice speaks English. */
+export const canSay = (language: string) => baseOf(language) === ENGLISH
 
 /** How far it is, when nobody tells: a number takes longer to say than its letters, and a full stop is a breath. */
 function pacer(words: string) {
@@ -70,25 +50,19 @@ const silence = () =>
 const asPress = (error: unknown): Spoken =>
   error instanceof DOMException && error.name === 'NotAllowedError' ? 'press' : 'cannot'
 
-/** The chosen voice, when it comes in time. It only speaks English. When it doesn't come, it isn't waited for again and again. */
 export type Sound = (words: string) => Promise<Blob>
-export function theChosen(sound: Sound) {
-  let ownUntil = 0
-  return {
-    async get(words: string, language: string) {
-      if (baseOf(language) !== ENGLISH || performance.now() < ownUntil || !navigator.onLine) return undefined
-      const its = await Promise.race([
-        sound(words).catch(() => undefined),
-        new Promise<undefined>((late) => {
-          setTimeout(late, VOICE.waitsMs)
-        }),
-      ])
-      if (!its) ownUntil = performance.now() + VOICE.staysMs
-      return its
-    },
-    anew() {
-      ownUntil = 0
-    },
+/** The sound of it, or nothing when it doesn't come. It's waited for, because a voice that changes in the middle of a talk is hard to follow. */
+export const inTime = (sound: Sound) => async (words: string, language: string) => {
+  if (!canSay(language)) return undefined
+  const late = Promise.withResolvers<undefined>(),
+    timer = setTimeout(late.resolve, VOICE.waitsMs)
+  const its = sound(words)
+    .catch((error: unknown) => (asFault(error).again ? sound(words) : undefined))
+    .catch(() => undefined)
+  try {
+    return await Promise.race([its, late.promise])
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -122,21 +96,21 @@ async function louder(sound: Blob, asked: number): Promise<Blob> {
 
 export function newVoice({ sound }: { sound: Sound }): Voice {
   const audio = new Audio(),
-    its = theChosen(sound)
+    get = inTime(sound)
   let turn = 0,
     stopNow: (() => void) | undefined
 
-  async function chosen(
+  async function plays(
     words: string,
     language: string,
     news: SayNews,
     isOver: () => boolean,
     loud: number,
-  ): Promise<Spoken | undefined> {
-    const plain = await its.get(words, language),
+  ): Promise<Spoken> {
+    const plain = await get(words, language),
       got = plain && loud ? await louder(plain, loud) : plain
     if (isOver()) return 'stopped'
-    if (!got) return undefined
+    if (!got) return 'cannot'
     const address = URL.createObjectURL(got),
       at = pacer(words),
       done = Promise.withResolvers<Spoken>()
@@ -176,60 +150,6 @@ export function newVoice({ sound }: { sound: Sound }): Voice {
     }
   }
 
-  async function own(words: string, language: string, news: SayNews, isOver: () => boolean): Promise<Spoken> {
-    const mouth = speaker(),
-      voice = await voiceFor(language)
-    if (!mouth || (!voice && baseOf(language) !== ENGLISH)) return 'cannot'
-    if (isOver()) return 'stopped'
-    const done = Promise.withResolvers<Spoken>(),
-      one = new SpeechSynthesisUtterance(words),
-      at = pacer(words)
-    if (voice) one.voice = voice
-    one.lang = voice?.lang ?? language
-    let frame = 0,
-      isTold = false,
-      startedAt = 0,
-      late = setTimeout(() => done.resolve('cannot'), VOICE.beginsWithinMs)
-    const long = (words.length / VOICE.lettersASecond) * 1_000
-    // It's known to go quiet without ever saying that it's over.
-    const begins = () => {
-      if (startedAt) return
-      startedAt = performance.now()
-      clearTimeout(late)
-      late = setTimeout(() => done.resolve('said'), long * 3 + VOICE.beginsWithinMs)
-      news.begins()
-      step()
-    }
-    const step = () => {
-      if (isTold) return
-      frame = requestAnimationFrame(step)
-      news.upTo(at(Math.min(0.96, (performance.now() - startedAt) / long)))
-    }
-    one.addEventListener('start', begins)
-    one.addEventListener('boundary', ({ name, charIndex, charLength }) => {
-      if (name === 'sentence') return
-      isTold = true
-      news.upTo(charIndex + (charLength || (/^\S*/.exec(words.slice(charIndex))?.[0].length ?? 1)))
-    })
-    one.addEventListener('end', () => done.resolve('said'))
-    one.addEventListener('error', ({ error }) =>
-      done.resolve(
-        error === 'not-allowed' ? 'press' : error === 'canceled' || error === 'interrupted' ? 'stopped' : 'cannot',
-      ),
-    )
-    stopNow = () => {
-      mouth.cancel()
-      done.resolve('stopped')
-    }
-    mouth.speak(one)
-    try {
-      return await done.promise
-    } finally {
-      clearTimeout(late)
-      cancelAnimationFrame(frame)
-    }
-  }
-
   const stop = () => {
     turn += 1
     stopNow?.()
@@ -240,8 +160,7 @@ export function newVoice({ sound }: { sound: Sound }): Voice {
     async say(words, language, news, loud = 0) {
       const mine = ++turn,
         isOver = () => mine !== turn,
-        got = await chosen(words, language, news, isOver, loud)
-      const is = got === undefined || got === 'cannot' ? await own(words, language, news, isOver) : got
+        is = await plays(words, language, news, isOver, loud)
       if (is === 'said') news.upTo(words.length)
       return isOver() ? 'stopped' : is
     },
@@ -256,7 +175,6 @@ export function newVoice({ sound }: { sound: Sound }): Voice {
         })
         .finally(() => URL.revokeObjectURL(none))
     },
-    anew: its.anew,
     stop,
     close() {
       stop()
@@ -268,23 +186,16 @@ export function newVoice({ sound }: { sound: Sound }): Voice {
 /** Where a voice comes out that isn't this page's speaker: in a call, in Kakite's own microphone. */
 /** For what nobody can answer: a video, a voice message. */
 export const NO_VOICE: Voice = {
-  can: async () => false,
+  can: () => false,
   say: async () => 'cannot',
   wake() {},
-  anew() {},
   stop() {},
   close() {},
 }
 
 export type Plays = {
-  say: (it: {
-    id: string
-    words: string
-    language: string
-    /** The chosen voice. Without it, this computer says it itself. */ sound?: Uint8Array
-  }) => void
+  say: (it: { id: string; sound: Uint8Array }) => void
   stop: () => void
-  can: (language: string) => Promise<boolean>
   hear: (
     news: (it: { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; /** All of it. */ seconds: number }) => void,
   ) => () => void
@@ -292,7 +203,7 @@ export type Plays = {
   isHeard: () => boolean
 }
 export function newVoiceInto({ sound, plays }: { sound: Sound; plays: Plays }): Voice {
-  const chosen = theChosen(sound)
+  const get = inTime(sound)
   let turn = 0,
     stopNow: (() => void) | undefined
   const stop = () => {
@@ -301,7 +212,7 @@ export function newVoiceInto({ sound, plays }: { sound: Sound; plays: Plays }): 
     stopNow?.()
   }
   return {
-    can: plays.can,
+    can: canSay,
     async say(words, language, news, loud = 0) {
       const mine = ++turn,
         isOver = () => mine !== turn,
@@ -309,11 +220,12 @@ export function newVoiceInto({ sound, plays }: { sound: Sound; plays: Plays }): 
       if (!plays.isHeard()) return 'press'
       // Cut off because nobody could hear it any more isn't said.
       const ends = (): Spoken => (plays.isHeard() ? 'stopped' : 'press'),
-        plain = await chosen.get(words, language),
+        plain = await get(words, language),
         its = plain && loud ? await louder(plain, loud) : plain,
         bytes = its && new Uint8Array(await its.arrayBuffer())
       if (isOver()) return ends()
       if (!plays.isHeard()) return 'press'
+      if (!bytes) return 'cannot'
       const at = pacer(words),
         done = Promise.withResolvers<Spoken>()
       let frame = 0,
@@ -334,7 +246,7 @@ export function newVoiceInto({ sound, plays }: { sound: Sound; plays: Plays }): 
         step()
       })
       stopNow = () => done.resolve('stopped')
-      plays.say({ id, words, language, ...(bytes && { sound: bytes }) })
+      plays.say({ id, sound: bytes })
       try {
         const is = await done.promise
         if (is === 'said') news.upTo(words.length)
@@ -346,7 +258,6 @@ export function newVoiceInto({ sound, plays }: { sound: Sound; plays: Plays }): 
       }
     },
     wake() {},
-    anew: chosen.anew,
     stop,
     close: stop,
   }

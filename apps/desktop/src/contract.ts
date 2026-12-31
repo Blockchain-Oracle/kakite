@@ -222,9 +222,8 @@ export type Asked = {
   stopPlay: () => void
   besidePlay: (app: string) => { left: number; right: number } | null
   /** Into the call, through Kakite's own microphone. Nothing of it comes out of the speaker. */
-  say: (what: { id: string; words: string; language: string; sound?: Uint8Array }) => void
+  say: (what: { id: string; sound: Uint8Array }) => void
   stopSaying: () => void
-  canSay: (language: string) => boolean
   callWays: () => CallWays
   setCallWays: (change: Partial<CallWays>) => CallWays
   microphone: () => OurMicrophone

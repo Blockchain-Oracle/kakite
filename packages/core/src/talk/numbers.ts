@@ -56,12 +56,8 @@ export const TALK = {
 } as const
 
 export const VOICE = {
-  /** Then the device's own voice says it. */
-  waitsMs: 3_000,
-  /** And goes on saying things for this long: a voice that changes with every sentence is hard to follow. */
-  staysMs: 60_000,
-  /** What a voice says in a second, in letters. For the words that light up, when nobody tells when they come. */
-  lettersASecond: 14,
+  /** Then they read it instead. A long sentence takes up to five seconds to make, measured on 31 December 2026. */
+  waitsMs: 10_000,
   /** It begins at once, or something is wrong. */
   beginsWithinMs: 4_000,
   /** After it's over, what's still heard of it isn't theirs. */

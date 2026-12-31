@@ -47,10 +47,10 @@ export const LINK = {
   /** How loud they are, and only when it changed. */
   loudEveryMs: 300,
   loudBy: 0.06,
-  /** One piece of the chosen voice, in letters. */
+  /** One piece of the voice, in letters. */
   pieceLetters: 24_000,
-  /** Then their own device says it. */
-  piecesWithinMs: 3_000,
+  /** Then they read it. */
+  piecesWithinMs: 6_000,
   /** Whoever signs is gone, or the line is. A sentence that's being said is still written down, and then nobody listens. */
   listensOnMs: 10_000,
   mostTyped: 1_000,
@@ -60,8 +60,8 @@ export const LINK = {
   mostSeen: 500,
   /** How far their device is with saying it. */
   upToEveryMs: 250,
-  /** A device that said nothing for this long isn't saying it. */
-  voiceLateMs: 5_000,
+  /** A device that said nothing for this long isn't saying it. Longer than it waits for the pieces. */
+  voiceLateMs: 8_000,
 
   /** Two phones at one table heard the same sentence. Measured: both are finished within 300 ms of each other. */
   twinWaitsMs: 550,

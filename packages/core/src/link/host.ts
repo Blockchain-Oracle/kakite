@@ -7,7 +7,7 @@ import { baseOf, ENGLISH } from '../languages.ts'
 import type { IceServers } from '../signing/contract.ts'
 import type { People, Person } from '../talk/people.ts'
 import type { Talk, TalkNow, Turned } from '../talk/talk.ts'
-import { newVoice, theChosen, type SayNews, type Sound, type Spoken, type Voice } from '../talk/voice.ts'
+import { inTime, newVoice, type SayNews, type Sound, type Spoken, type Voice } from '../talk/voice.ts'
 import { joinWith, type Tracks, type Way } from './join.ts'
 import { openTalkLine, type LineIs } from './line.ts'
 import { PEOPLE } from '../talk/numbers.ts'
@@ -504,7 +504,7 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
 
   /* ---------- the voice, where they are ---------- */
 
-  const chosen = theChosen(sound),
+  const get = inTime(sound),
     here = newVoice({
       sound: (words) => (kept?.words === words && kept.sound ? Promise.resolve(kept.sound) : sound(words)),
     })
@@ -603,7 +603,7 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
   const isFor = (one: Mine, { id, at }: { id: string; at: number }) =>
     wasIn(one, at) || Boolean(waited.get(id)?.has(one.id))
   const voice: Voice = {
-    can: async () => true,
+    can: () => true,
     async say(words, _, news: SayNews, loud = 0) {
       const mine = ++turn,
         isGone = () => mine !== turn,
@@ -628,7 +628,7 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
       )
       // English is better than nothing, and it's there to be read.
       if (languages.some(isEnglish) || others.some((one) => !one.words)) {
-        const its = await chosen.get(words, ENGLISH)
+        const its = await get(words, ENGLISH)
         if (!isGone()) kept = { words, sound: its }
       }
       if (isGone()) return 'stopped'
@@ -702,10 +702,6 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
       return ends.includes('press') ? 'press' : 'cannot'
     },
     wake: here.wake,
-    anew() {
-      chosen.anew()
-      here.anew()
-    },
     stop() {
       turn += 1
       voices.stop()

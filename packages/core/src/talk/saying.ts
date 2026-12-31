@@ -129,7 +129,7 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
         return change<Yours>(id, { is: 'read', why: asFault(error) })
       }
     }
-    if (!(await voice.can(language))) return change<Yours>(id, { is: 'read' })
+    if (!voice.can(language)) return change<Yours>(id, { is: 'read' })
     if (!(await isLetGo(id, theirs))) return
     await theirPause(line.loud ? TALK.turnWaitsMs : undefined)
     if (isOver() || dropped.has(id)) return

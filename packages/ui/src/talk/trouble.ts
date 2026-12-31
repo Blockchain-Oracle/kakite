@@ -1,6 +1,7 @@
 // What isn't right in a talk, one thing at a time, and what to press. First why nobody can hear, then what only they can decide, then the rest.
 import { languageName } from '@kakite/core/languages'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
+import { canSay } from '@kakite/core/talk/voice'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { big } from '../data/phrases.ts'
@@ -43,7 +44,11 @@ export function useTrouble(talk: Talk, now: TalkNow, { type, pick }: Can): Troub
     if (deaf?.code === 'cant-hear-that')
       return { says: `I can’t hear ${languageName(language)} here.`, acts: [['Another language', pick]], isDeaf: true }
     if (deaf?.code === 'no-internet')
-      return { says: 'No internet. Type, and they still hear you.', acts: [['Type', type]], isDeaf: true }
+      return {
+        says: 'No internet, so I have no voice. Type, and show it to them.',
+        acts: [['Type', type]],
+        isDeaf: true,
+      }
     if (deaf)
       return {
         says: deaf.says,
@@ -69,7 +74,10 @@ export function useTrouble(talk: Talk, now: TalkNow, { type, pick }: Can): Troub
       }
     if (last.is === 'read')
       return {
-        says: last.why ? 'They can’t hear this one.' : `I have no voice for ${languageName(now.language)}.`,
+        says:
+          last.why || canSay(now.language)
+            ? 'They can’t hear this one.'
+            : `I have no voice for ${languageName(now.language)}.`,
         acts: [['Show it large', () => big.set({ words: last.theirs ?? last.words })]],
       }
     return undefined

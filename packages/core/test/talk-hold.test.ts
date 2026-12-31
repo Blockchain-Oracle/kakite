@@ -22,7 +22,7 @@ function opened() {
     fetched: string[] = []
   let news: SayNews | undefined, ends: ((is: Spoken) => void) | undefined
   const voice: Voice = {
-    can: async () => true,
+    can: () => true,
     say(words, _, its) {
       said.push(words)
       news = its
@@ -32,7 +32,6 @@ function opened() {
       })
     },
     wake() {},
-    anew() {},
     stop: () => ends?.('stopped'),
     close() {},
   }

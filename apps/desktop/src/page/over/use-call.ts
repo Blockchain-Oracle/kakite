@@ -8,7 +8,7 @@ import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { newVoiceInto, type Plays } from '@kakite/core/talk/voice'
 import { newKeeper, type Keeper } from '@kakite/ui/kept-talks'
-import { useWays, waysNow, whenLeft } from '@kakite/ui/me'
+import { waysNow, whenLeft } from '@kakite/ui/me'
 import { chosenVoice, makeTalk, withNames } from '@kakite/ui/talks'
 import { namesNow } from '@kakite/ui/things'
 import { useQueryClient } from '@tanstack/react-query'
@@ -94,8 +94,7 @@ export function useCall({
     [now, setNow] = useState<CallNow>(),
     latest = useRef(now),
     told = useRef<string[]>([]),
-    /** The talk they've been asked in if Kakite may speak. */ asked = useRef<Talk>(undefined),
-    { voice } = useWays()
+    /** The talk they've been asked in if Kakite may speak. */ asked = useRef<Talk>(undefined)
   /** Every change goes through here. So the moment nobody can hear it, or somebody else can, it stops in the middle of the word. */
   const put = (next: CallNow | undefined) => {
     const was = latest.current
@@ -163,7 +162,6 @@ export function useCall({
     const plays: Plays = {
       say: (what) => void mac.ask('say', what),
       stop: () => void mac.ask('stopSaying'),
-      can: (language) => mac.ask('canSay', language),
       hear: (news) => mac.hear('voiced', news),
       isHeard: () => canTalk(latest.current),
     }
@@ -288,13 +286,6 @@ export function useCall({
   useEffect(() => {
     if (isAsking) askSpeaks()
   }, [isAsking])
-  const chosen = useRef(voice),
-    otherVoice = useEffectEvent((to: typeof voice) => {
-      if (to === chosen.current) return
-      chosen.current = to
-      latest.current?.talk?.otherVoice()
-    })
-  useEffect(() => otherVoice(voice), [voice])
   // Only one of them signs at a time.
   useWaits(talkNow?.signer, isSigned)
 

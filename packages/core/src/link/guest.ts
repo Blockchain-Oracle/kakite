@@ -411,7 +411,6 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
   async function plays(it: Words) {
     const { id, words, language: its, loud } = it
     sound = it.sound
-    if (sound) voice.anew()
     let toldAt = 0
     const is = await voice.say(
       words,

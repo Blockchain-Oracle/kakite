@@ -228,10 +228,7 @@ export const FromHost = z.union([
       words: Words,
       language: Language,
       loud: z.number().int(),
-      /** How many pieces of the chosen voice come after this. None: their own device says it. */ pieces: z
-        .number()
-        .int()
-        .max(200),
+      /** How many pieces of the voice come after this. None: they read it. */ pieces: z.number().int().max(200),
     }),
   }),
   z.strictObject({

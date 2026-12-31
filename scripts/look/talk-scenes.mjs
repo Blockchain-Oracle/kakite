@@ -114,6 +114,27 @@ export const SCENES = {
       ['look', 'no internet'],
     ],
   },
+  // Sign-Speak's voice says no, twice. Nobody else speaks instead.
+  silent: {
+    steps: [
+      ['wait', 2000],
+      ['says', 'Your order is ready.', 120],
+      ['wait', 2500],
+      [
+        'ask',
+        `(() => { const before = window.fetch; window.__spoke = 0; window.fetch = (to, how) => String(to?.url ?? to).includes('/api/speaking') ? (window.__spoke += 1, Promise.resolve(Response.json({ code: 'sign-speak-down', says: 'no' }, { status: 502 }))) : before(to, how); speechSynthesis.speak = () => { throw new Error('the computer spoke') } })()`,
+      ],
+      ['press', 'Type'],
+      ['wait', 700],
+      ['write', 'Can I pay by card?'],
+      ['enter'],
+      ['wait', 6000],
+      ['look', 'the voice didn’t come'],
+      ['press', 'Show it large'],
+      ['wait', 900],
+      ['look', 'shown to them instead'],
+    ],
+  },
   several: {
     steps: [
       ['wait', 2000],

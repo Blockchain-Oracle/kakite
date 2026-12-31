@@ -126,7 +126,6 @@ export function newTalk({ isHere = false, numbered = 0, ear: opensEar = browserE
     sayAnyway: saying.sayAnyway,
     /** Never said, and it won't be. */
     leaves: saying.leaves,
-    otherVoice: voice.anew,
 
     /* ---------- what you sign, type or press ---------- */
 

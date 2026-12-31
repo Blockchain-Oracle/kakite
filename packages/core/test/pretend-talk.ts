@@ -32,7 +32,7 @@ export function pretendTalk({ isOnLink = false, ...more }: Partial<Opens> & { is
     asksShort: string[] = []
   let ends: ((is: Spoken) => void) | undefined, news: SayNews | undefined
   const voice: Voice = {
-    can: async () => true,
+    can: () => true,
     say(words, _, its, loud) {
       said.push({ words, loud })
       news = its
@@ -42,7 +42,6 @@ export function pretendTalk({ isOnLink = false, ...more }: Partial<Opens> & { is
       })
     },
     wake() {},
-    anew() {},
     stop: () => ends?.('stopped'),
     close() {},
   }

@@ -66,7 +66,6 @@ import {
   checkInsertion,
   reviseInsertion,
   otherBox,
-  canSay,
   clickedBox,
   copyWords,
   feed,
@@ -534,7 +533,6 @@ const answers: {
   async stopSaying() {
     await stopSaying()
   },
-  canSay,
   playingNow,
   playWays,
   setPlayWays,

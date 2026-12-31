@@ -1,8 +1,8 @@
 // The small things that hang from the top of the screen: one line with what can be pressed on it, and a line to type in.
-import { Own } from '@kakite/ui/frame/signer'
+import { Own, SignsContext } from '@kakite/ui/frame/signer'
 import { typeHere } from '@kakite/ui/focus'
-import { Check, LockKeyhole, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Hand, LockKeyhole, X } from 'lucide-react'
+import { isValidElement, use, useState, type ReactNode } from 'react'
 import type { Line } from './now.ts'
 import { usePasses } from './passes.ts'
 import { useSignedAnswers } from './question.tsx'
@@ -95,3 +95,45 @@ export function Type({
     </form>
   )
 }
+
+/* ---------- one line that can be signed ---------- */
+
+/** What stands in it, small words too. */
+const wordsIn = (it: ReactNode): string =>
+  typeof it === 'string' || typeof it === 'number'
+    ? String(it)
+    : Array.isArray(it)
+      ? it.map(wordsIn).join('')
+      : isValidElement<{ children?: ReactNode }>(it)
+        ? ` ${wordsIn(it.props.children)}`
+        : ''
+/** Kakite's own line can be signed too, by the signer that's for Kakite's own words. */
+const SignLine = ({ words }: { words: string }) => {
+  const { signTo } = use(SignsContext)
+  return (
+    <button
+      type="button"
+      className="shuts"
+      aria-label="Sign it to me"
+      title="Sign it to me"
+      onClick={() => void signTo(words, { isPressed: true, whole: true })}
+    >
+      <Hand size={19} aria-hidden />
+    </button>
+  )
+}
+export const line = (
+  says: ReactNode,
+  acts: [string, () => void][] = [],
+  /** One of what can be pressed signs it already. */ isSigned = false,
+) => (
+  <p className="strip tall" role="status">
+    <span className="line">{says}</span>
+    {!isSigned && <SignLine words={wordsIn(says).trim()} />}
+    {acts.map(([name, does], i) => (
+      <button key={name} type="button" className={i ? 'dark' : 'dark white'} onClick={does}>
+        {name}
+      </button>
+    ))}
+  </p>
+)

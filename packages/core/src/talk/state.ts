@@ -21,7 +21,7 @@ export type Opens = {
     /** How it was said, and the guess at who's angry. */ says?: { how: boolean; angry: boolean }
     /** Yours, as they should hear it. */ name?: string | undefined
   }
-  /** The chosen voice, as a sound. */
+  /** Your words as a sound, in the voice you chose. */
   sound: (words: string) => Promise<Blob>
   /** From one language into another. */
   into: (words: string, from: string, to: string) => Promise<Turned>

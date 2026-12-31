@@ -510,7 +510,6 @@ function About({
           of={VOICES}
           now={voice ?? VOICES[0][0]}
           change={(to) => {
-            talk.otherVoice()
             void setWays(client, { voice: to }).catch(() => {})
           }}
         />
