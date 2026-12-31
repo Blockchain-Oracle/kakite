@@ -2,7 +2,6 @@ import { LOCAL_PRACTICE, inLocalPractice, setLocalPractice } from '@kakite/core/
 import { useEffect, useState, type ReactNode } from 'react'
 import { readLocal, writeLocal } from '../data/local.ts'
 import { AT_NOTCH, takeFromNotch, yesAsked } from '../data/camera-yes.ts'
-import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
 import { PracticeRings } from '../frame/timers.tsx'
@@ -14,10 +13,12 @@ import { Minute } from './minute.tsx'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
 import { useMe } from '../use/me.ts'
+import { useEngine } from '../use/provider.tsx'
 
 // Sign-in still belongs to the real account dialog. The normal camera, jobs,
 // live shortcuts and overlay mount only after practice has released its inputs.
 export function FirstVisit({ path, children }: { path: string; children: ReactNode }) {
+  const engine = useEngine()
   const { data } = useMe()
   const [ready, check] = useState(false)
   const [done, finish] = useState(false)
@@ -42,7 +43,7 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
   }, [])
   const exit = () => {
     // The visit asked for the camera itself.
-    takeFromNotch()
+    takeFromNotch(engine)
     rememberFinish()
     setUp(true)
     finish(true)
@@ -64,7 +65,7 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
       </main>
     )
   const younger = () => {
-    setCamera({ yes: false, waves: false })
+    engine.camera.change({ yes: false, waves: false })
     setLocalPractice(true)
     protect(true)
   }
@@ -89,9 +90,10 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
 
 /** They pressed their key in another app. After the yes this window steps aside, and their picture comes down over there. */
 function FromNotch() {
+  const engine = useEngine()
   useEffect(() => {
     const look = () => {
-      if (!takeFromNotch()) return
+      if (!takeFromNotch(engine)) return
       yesAsked.set({ no: () => undefined, type: () => undefined, yes: () => device().signThere?.() })
     }
     const change = (e: StorageEvent) => {
@@ -100,7 +102,7 @@ function FromNotch() {
     look()
     window.addEventListener('storage', change)
     return () => window.removeEventListener('storage', change)
-  }, [])
+  }, [engine])
   return null
 }
 

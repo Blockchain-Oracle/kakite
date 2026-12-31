@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { offerThings, readLocal, writeLocal } from '../data/local.ts'
-import { cameraNow } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import type { Representative } from './prompts.ts'
+import { useEngine } from '../use/provider.tsx'
 
 export type Step =
   | 'hello'
@@ -59,10 +59,11 @@ function start(): Step {
   return safeStops.find((step) => step === saved) ?? 'hello'
 }
 export function useJourney(exit: () => void, setup = false) {
+  const engine = useEngine()
   const [trail, setTrail] = useState<Step[]>(() => {
     const saved = start()
     if (!setup || ['keys', 'may', 'here'].includes(saved)) return [saved]
-    return [cameraNow().yes ? 'keys' : 'camera']
+    return [engine.camera.now().yes ? 'keys' : 'camera']
   })
   const [skips, setSkips] = useState(false)
   const step = trail.at(-1)!
@@ -75,7 +76,7 @@ export function useJourney(exit: () => void, setup = false) {
   }
   /** Past the practice, but not past the yes to the camera: it's asked here, so nothing in the app has to. */
   const skip = () => {
-    if (cameraNow().yes) return exit()
+    if (engine.camera.now().yes) return exit()
     setSkips(true)
     go('camera')
   }

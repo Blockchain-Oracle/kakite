@@ -2,7 +2,9 @@ import { cameraAllowed, canFilm, inLocalPractice, PHONE_CAMERA } from '@kakite/c
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useSuggestions } from '../data/local.ts'
 import { useCameraNow } from '../data/phone.ts'
-import { isUsedUp, useCamera, useLeft } from '../data/signing.ts'
+import { isUsedUp } from '../engine/signing.ts'
+import { useSecondsLeft } from '../use/signing.ts'
+import { useCamera } from '../use/camera.ts'
 import { device } from '../data/this-device.ts'
 import { showTypingOffer, TYPING, usedTypingOffer } from '../data/typing-offer.ts'
 import { useDesk, useDeskDraft } from '../frame/desk.tsx'
@@ -29,7 +31,7 @@ export function useContinueSigning(ready: boolean) {
   const web = device().app === 'web'
   const phone = useCameraNow() === PHONE_CAMERA
   const { yes } = useCamera(),
-    usedUp = isUsedUp(useLeft())
+    usedUp = isUsedUp(useSecondsLeft())
   const mayOffer = useSuggestions() && web && ready && !onPaper && !active && yes && !usedUp
   const [hint, show] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null),

@@ -5,7 +5,9 @@ import { newHands } from '@kakite/core/talk/your-hands'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { showsThem } from '../data/link-talk.ts'
 import { askForYes } from '../data/camera-yes.ts'
-import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
+import { isUsedUp } from '../engine/signing.ts'
+import { useSecondsLeft } from '../use/signing.ts'
+import { useCamera } from '../use/camera.ts'
 import { useAudience } from '../data/audience.ts'
 import { UsedUp } from './signing/before.tsx'
 import { CameraFrame } from './signing/frame.tsx'
@@ -30,7 +32,7 @@ export function TalkCamera({
   suspended?: boolean
 }) {
   const { yes } = useCamera(),
-    left = useLeft(),
+    left = useSecondsLeft(),
     [offFor, setOff] = useState<Talk>(),
     off = () => setOff(talk),
     types = () => {
@@ -75,21 +77,21 @@ function Watches({
   const engine = useEngine(),
     { sharing } = useAudience()
   const [hands] = useState(() => {
-    const { id, hand } = cameraNow()
+    const { id, hand } = engine.camera.now()
     return newHands({
       talk,
-      server: lineServer(engine),
+      server: engine.signing.lineServer(),
       signer: engine.me.ways().signer,
       camera: id,
       hand,
-      readFilm: (clip) => readFilm(engine, clip, { careful: false }),
+      readFilm: (clip) => engine.signing.readFilm(clip, { careful: false }),
     })
   })
   useEffect(() => {
     hands.begin()
     return () => {
       hands.close()
-      void lookAtLeft(engine)
+      void engine.signing.lookAtLeft()
     }
   }, [engine, hands])
   const { turn, isReading, missed } = useSyncExternalStore(hands.listen, () => hands.now),

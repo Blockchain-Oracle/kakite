@@ -11,7 +11,6 @@ import { theLast } from '../data/last.ts'
 import { heldReviews } from '../data/letter-reviews.ts'
 import { forgetOften } from '../data/often.ts'
 import { forgetComputer } from '../data/phone.ts'
-import { forgetCamera } from '../data/signing.ts'
 import { drafts } from '../data/talk-drafts.ts'
 import { device } from '../data/this-device.ts'
 import { isFor, isOnly, passedOn, waiting, type Held } from '../data/waiting.ts'
@@ -60,7 +59,7 @@ export function newMe(engine: Engine) {
     left.set(left.now() + 1)
     theLast.forget()
     forgetOften()
-    forgetCamera()
+    engine.camera.forget()
     forgetComputer()
   }
   async function forgetOf(whose: string | undefined) {

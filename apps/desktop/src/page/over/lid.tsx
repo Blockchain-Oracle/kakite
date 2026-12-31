@@ -2,7 +2,6 @@
 import { lessonChannel } from '@kakite/core/first-lesson'
 import { useAudience } from '@kakite/ui/audience'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
-import { cameraNow } from '@kakite/ui/signing'
 import {
   useEffect,
   useEffectEvent,
@@ -15,6 +14,7 @@ import {
 } from 'react'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
+import { useEngine } from '@kakite/ui/provider'
 
 /** Without a housing it comes from nowhere, and this much stays free at the top. */
 const pointDelayMs = 90,
@@ -45,6 +45,7 @@ export function Lid({
   /** Their picture and a question at the same time. */ isBeside: boolean
   children: ReactNode
 }) {
+  const engine = useEngine()
   const inside = useRef<HTMLDivElement>(null),
     [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
@@ -107,7 +108,7 @@ export function Lid({
   }, [camera, isAway])
   const enter = () => {
     cancel()
-    if (isAway && cameraNow().yes)
+    if (isAway && engine.camera.now().yes)
       timer.current = setTimeout(() => void mac.ask('fromLine', true), lesson === 'point' ? pointDelayMs : LOOK_MS)
   }
   // For what goes on beside it, too.

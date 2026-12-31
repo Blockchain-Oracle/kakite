@@ -1,7 +1,6 @@
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { lookCloser, whichFrom } from '../data/which.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
@@ -17,12 +16,14 @@ import { PracticeReply, TryAction } from './practice.tsx'
 import { prompts, type Representative } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
 import { Suggestions } from './suggestions.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 const readWordsMs = 3400
 
 type Visit = { setup: boolean; exit: () => void; protect: () => void }
 /** One page at a time, from "Please sign something" to the end. There are three ways through it: you sign, somebody signs for you, or you type. */
 export function Minute({ exit, protect, setup }: Visit) {
+  const engine = useEngine()
   const { step, go, replace, back, skip, skips } = useJourney(exit, setup)
   const [words, say] = useState('')
   const [face, point] = useState(-1)
@@ -53,7 +54,7 @@ export function Minute({ exit, protect, setup }: Visit) {
     else go('words')
   }
   const leaveCamera = () => {
-    setCamera({ yes: false, waves: false })
+    engine.camera.change({ yes: false, waves: false })
     sign(false)
   }
   // Only one of the three ways at a time.

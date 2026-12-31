@@ -17,7 +17,6 @@ import { takesTheEar } from './home-sounds.ts'
 import { into } from './into.ts'
 import { backFrom, earlierOf, lookedAt, newKeeper, type Earlier } from './kept-talks.ts'
 import { shared } from './shared.ts'
-import { myself } from './signing.ts'
 import { chosenVoice, forgetSpoken, makeTalk, withNames } from './talk.ts'
 import { namesNow } from './things.ts'
 import { device } from './this-device.ts'
@@ -53,7 +52,7 @@ export const openLinkTalk = (engine: Engine) =>
 async function open(engine: Engine) {
   // Asked for before the last one is over, it would be the last one once more.
   await ending
-  const as = await myself(engine),
+  const as = await engine.signing.myself(),
     { link } = await ask<{ link: TalkLink }>(ADDRESS, { method: 'POST', as }),
     was = here.now().its
   if (was?.code === link.code && was.talk.now.phase !== 'over') return
@@ -111,7 +110,8 @@ function begin(engine: Engine, { code, address }: TalkLink, { lines, refused, ..
     link = newLink({
       code,
       way: () => ask('/api/live'),
-      ways: async () => (await ask<ComputerWay>('/api/phone', { method: 'POST', as: await myself(engine) })).iceServers,
+      ways: async () =>
+        (await ask<ComputerWay>('/api/phone', { method: 'POST', as: await engine.signing.myself() })).iceServers,
       into: (words, from, to) => into(engine, words, from, to),
       sound: chosenVoice(engine),
       // The Mac listens to one of them at a time.
@@ -195,7 +195,7 @@ export function endsLink(engine: Engine, its: LinkTalk) {
   }
   const mine = (async () => {
     try {
-      await ask(`${ADDRESS}/${its.code}`, { method: 'DELETE', as: await myself(engine), last: true })
+      await ask(`${ADDRESS}/${its.code}`, { method: 'DELETE', as: await engine.signing.myself(), last: true })
       put(undefined)
     } catch (error) {
       put(asFault(error))

@@ -19,7 +19,9 @@ import { flushSync } from 'react-dom'
 import { Reply } from '../parts/reply.tsx'
 import { lesson } from '../data/phrases.ts'
 import { holdPlayed, usePlayed } from '../data/played.ts'
-import { isUsedUp, setCamera, useCamera, useLeft as useLeftToday } from '../data/signing.ts'
+import { isUsedUp } from '../engine/signing.ts'
+import { useSecondsLeft } from '../use/signing.ts'
+import { useCamera } from '../use/camera.ts'
 import { device } from '../data/this-device.ts'
 import { useUnfinished } from '../data/unfinished.ts'
 import { useThings } from '../data/things.ts'
@@ -42,11 +44,13 @@ import type { Signed } from './signing/signed.ts'
 import { TalkCamera, THEY_LEARN, THEY_TRY } from './talk-camera.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 import { useLeft } from '../use/me.ts'
+import { useEngine } from '../use/provider.tsx'
 
 const ONLY_A_NAME = 2
 const ONLY_ME = 'Only I see this. They don’t hear it.'
 
 export function ShapeAround({ path, children }: { path: string; children: ReactNode }) {
+  const engine = useEngine()
   const [ask, setAsk] = useState<Ask>(USUAL)
   const [hint, setHints] = useState<{ says: string; isFirst: boolean }>(),
     setHint = useCallback(
@@ -269,7 +273,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   // They signed, and somebody signs back: they go on with their hands. Whoever typed or pressed doesn't get a camera they didn't ask for.
   const { mayBe, isAt } = useWaitsForHands(signs),
     { yes } = useCamera(),
-    isUsed = isUsedUp(useLeftToday()),
+    isUsed = isUsedUp(useSecondsLeft()),
     mayWait = !onDesk && mayBe && Boolean(yes) && !isUsed && !talk,
     [noCamera, setNoCamera] = useState<number>()
   if (mayWait && isAt && !camera && noCamera !== signs.shown?.id) setSigning({ isQuiet: true, byHands: true })
@@ -278,7 +282,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     setSigning(undefined)
     if (signs.shown) setNoCamera(signs.shown.id)
     if (signing?.byHands) signs.goOn()
-    if (signing?.byWave && startedByMistake()) setAnswer(<WavesTooEasily leave={() => setAnswer(null)} />)
+    if (signing?.byWave && startedByMistake(engine)) setAnswer(<WavesTooEasily leave={() => setAnswer(null)} />)
   }
 
   const [paper, setPaper] = useState<HTMLDivElement | null>(null)
@@ -664,26 +668,29 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
 }
 
 /** Waving is only good while it's you who starts it. */
-const WavesTooEasily = ({ leave }: { leave: () => void }) => (
-  <Reply
-    more={
-      <div className="gap">
-        <button
-          type="button"
-          className="dark white"
-          onClick={() => {
-            setCamera({ waves: false })
-            leave()
-          }}
-        >
-          Stop waiting
-        </button>
-        <button type="button" className="dark" onClick={leave}>
-          Go on
-        </button>
-      </div>
-    }
-  >
-    Three false starts today. Stop waiting for a wave?
-  </Reply>
-)
+const WavesTooEasily = ({ leave }: { leave: () => void }) => {
+  const engine = useEngine()
+  return (
+    <Reply
+      more={
+        <div className="gap">
+          <button
+            type="button"
+            className="dark white"
+            onClick={() => {
+              engine.camera.change({ waves: false })
+              leave()
+            }}
+          >
+            Stop waiting
+          </button>
+          <button type="button" className="dark" onClick={leave}>
+            Go on
+          </button>
+        </div>
+      }
+    >
+      Three false starts today. Stop waiting for a wave?
+    </Reply>
+  )
+}

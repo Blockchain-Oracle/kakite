@@ -17,7 +17,6 @@ import { cannotSay, othersOf } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
 import { hasShare } from '../data/give-out.ts'
 import { asDeleted, asDraft, bringBack, isDraft, makeAgain, withWords, type How, type Made } from '../data/making.ts'
-import { askLeft } from '../data/signing.ts'
 import { asChange, isKind, thingsNow, useSave } from '../data/things.ts'
 import { toldOnce } from '../data/told.ts'
 import { Copy } from '../parts/copy.tsx'
@@ -182,7 +181,7 @@ export function LetterEditor({
   const begin = useEffectEvent(() => {
     if (!signed || !draft || lookedAt.has(signed)) return
     lookedAt.add(signed)
-    void askLeft(engine).then(
+    void engine.signing.askLeft().then(
       ({ left }) => {
         if (left > ENOUGH_TO_LOOK_AGAIN) void lookAgain(signed)
       },

@@ -5,7 +5,9 @@ import { VideoOff } from 'lucide-react'
 import { useState } from 'react'
 import { useAllowed } from '../data/camera-allowed.ts'
 import { askForYes } from '../data/camera-yes.ts'
-import { isUsedUp, useCamera, useLeft } from '../data/signing.ts'
+import { isUsedUp } from '../engine/signing.ts'
+import { useSecondsLeft } from '../use/signing.ts'
+import { useCamera } from '../use/camera.ts'
 import { turnHands, useHands, useHandsNow } from '../data/talk-hands.ts'
 import { device } from '../data/this-device.ts'
 import { whenAgain } from '../parts/when.ts'
@@ -22,7 +24,7 @@ const WHY: Partial<Record<FaultCode, string>> = {
 export function useNoHands(talk: Talk, type: () => void): NoHandsNow | undefined {
   const engine = useEngine(),
     { yes } = useCamera(),
-    left = useLeft(),
+    left = useSecondsLeft(),
     its = useHands(),
     turn = useHandsNow(its?.hands)?.turn,
     { openCameraSwitch } = device(),

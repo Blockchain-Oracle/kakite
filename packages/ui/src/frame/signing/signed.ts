@@ -4,7 +4,6 @@ import type { Turn } from '@kakite/core/signing/turn'
 import type { Said } from '@kakite/core/signing/turn-now'
 import { keepSigned } from '../../data/films.ts'
 import { carefulReading } from '../../data/letter-reviews.ts'
-import { lookAtLeft, readFilm } from '../../data/signing.ts'
 import type { Engine } from '../../engine/engine.ts'
 
 export type Signed = {
@@ -37,7 +36,7 @@ export async function wordsOf(engine: Engine, said: Said) {
   const live = await said.words
   if (live !== undefined) return live
   const parts = await said.rest(),
-    read = parts.map((part) => (typeof part === 'string' ? part : readFilm(engine, part, { careful: false })))
+    read = parts.map((part) => (typeof part === 'string' ? part : engine.signing.readFilm(part, { careful: false })))
   return (await Promise.all(read)).join(' ').trim()
 }
 /** They went somewhere else before their words came. The words then wait on Home, and are never put into something else. */
@@ -77,13 +76,13 @@ export const signedOf = (engine: Engine, words: string, turn: Pick<Turn, 'films'
         parts.map(async (clip) =>
           careful
             ? (await carefulReading(engine, clip, abort.signal)).words
-            : readFilm(engine, { ...clip, id: crypto.randomUUID() }, { careful, gone: abort.signal }),
+            : engine.signing.readFilm({ ...clip, id: crypto.randomUUID() }, { careful, gone: abort.signal }),
         ),
       )
       return stillHere() ? readings.join(' ').trim() : ''
     } finally {
       stop()
-      if (stillHere()) void lookAtLeft(engine)
+      if (stillHere()) void engine.signing.lookAtLeft()
     }
   }
   return { words, clips, lookAgain: () => read(true), makeSure: () => read(false) }

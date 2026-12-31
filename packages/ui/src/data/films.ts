@@ -3,7 +3,6 @@ import { asFault, Fault, type FaultCode } from '@kakite/core/faults'
 import type { Clip } from '@kakite/core/signing/film'
 import { useQuery } from '@tanstack/react-query'
 import { change, forget, read, tellTabs } from './device.ts'
-import { askLeft, readFilm } from './signing.ts'
 import { givenOn, isFor, whoNow, type Held } from './waiting.ts'
 import type { Engine } from '../engine/engine.ts'
 import { useMe } from '../use/me.ts'
@@ -68,9 +67,9 @@ async function readOne(engine: Engine, id: string, asked: boolean, gone: AbortSi
     for (const [i, part] of parts.entries()) {
       if (typeof part === 'string') continue
       // Asked first: sending a whole film just to hear "no more today" would waste their internet.
-      if ((await askLeft(engine)).left < part.seconds) throw new Fault('your-day-used')
+      if ((await engine.signing.askLeft()).left < part.seconds) throw new Fault('your-day-used')
       if (!(await current())) return
-      parts[i] = await readFilm(engine, part, { careful: false, gone })
+      parts[i] = await engine.signing.readFilm(part, { careful: false, gone })
       if (!(await current())) return
       // A concurrent discard can win between reading the list and this write.
       await change<(string | Clip)[] | undefined>(nameOf(id), (previous) =>

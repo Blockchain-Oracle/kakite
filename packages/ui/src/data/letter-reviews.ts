@@ -7,7 +7,6 @@ import type { Clip } from '@kakite/core/signing/film'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { change, read, tellTabs } from './device.ts'
-import { askLeft, lookAtLeft, readClip } from './signing.ts'
 import { givenOn, whoNow, type Held } from './waiting.ts'
 import type { Engine } from '../engine/engine.ts'
 
@@ -72,13 +71,13 @@ export async function queueReview(engine: Engine, card: Card, originals: Promise
   )
 }
 
-const reading = new WeakMap<Clip, Promise<Awaited<ReturnType<typeof readClip>>>>()
+const reading = new WeakMap<Clip, Promise<Awaited<ReturnType<Engine['signing']['readClip']>>>>()
 /** All recipients of the same sign share the same careful reading. Its id
  * survives a page reload, so an interrupted request is still the same job. */
 export function carefulReading(engine: Engine, clip: Clip, gone?: AbortSignal) {
   const before = reading.get(clip)
   if (before) return before
-  const result = readClip(engine, clip, { careful: true, gone })
+  const result = engine.signing.readClip(clip, { careful: true, gone })
   reading.set(clip, result)
   void result.catch(() => reading.delete(clip))
   return result
@@ -91,7 +90,7 @@ async function inspect(engine: Engine, review: Review, gone: AbortSignal, batch:
   // Each card has its own copy after IndexedDB structured cloning.
   // Share the reading by original clip id across that batch of recipients.
   const needed = pending.flatMap((p) => p.clips).filter((c) => !batch.has(c.id))
-  if (needed.length && (await askLeft(engine)).left < needed.reduce((sum, c) => sum + c.seconds, 0)) return []
+  if (needed.length && (await engine.signing.askLeft()).left < needed.reduce((sum, c) => sum + c.seconds, 0)) return []
   const choices: Choice[] = []
   for (const { words, clips } of pending) {
     gone.throwIfAborted()
@@ -183,7 +182,7 @@ export async function resumeReviews(engine: Engine, cards: Record<string, Card>)
     } finally {
       running.delete(row.id)
       stop()
-      if (stillHere()) void lookAtLeft(engine)
+      if (stillHere()) void engine.signing.lookAtLeft()
     }
   }
 }

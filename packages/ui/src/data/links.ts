@@ -3,7 +3,6 @@ import { Fault } from '@kakite/core/faults'
 import type { Shared, ToShare } from '@kakite/core/shared'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { ask } from './ask.ts'
-import { myself } from './signing.ts'
 import type { Engine } from '../engine/engine.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useMe } from '../use/me.ts'
@@ -36,7 +35,7 @@ export function useWithdrawn(owner: string, id?: string) {
 
 async function toShared(engine: Engine, asked: ToShare, owner?: string) {
   const here = engine.me.whileHere(),
-    as = await myself(engine),
+    as = await engine.signing.myself(),
     { queryKey } = sharedOf(as)
   if (!here() || (owner && as !== owner)) throw new Fault('somebody-else')
   const { shared } = await ask<{ shared: Shared[] }>(ADDRESS, { method: 'POST', as, body: asked })

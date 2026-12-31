@@ -8,7 +8,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { thisDevice } from '../parts/device-name.ts'
 import { ask } from './ask.ts'
 import { shared, useInFront } from './shared.ts'
-import { myself, useCamera } from './signing.ts'
+import { useCamera } from '../use/camera.ts'
 import { useEngine } from '../use/provider.tsx'
 
 const ADDRESS = '/api/phone'
@@ -31,7 +31,8 @@ const onTheSquare = shared<string | undefined>(undefined)
 export function useNewSquare() {
   const engine = useEngine(),
     [id] = useState(() => crypto.randomUUID())
-  const make = async () => ask<{ room: string }>(`${ADDRESS}/room`, { method: 'POST', as: await myself(engine) })
+  const make = async () =>
+    ask<{ room: string }>(`${ADDRESS}/room`, { method: 'POST', as: await engine.signing.myself() })
   const { data, error, isFetching, refetch } = useQuery({
       queryKey: ['square', id],
       queryFn: make,
@@ -60,7 +61,7 @@ export function useKeepPhone() {
       return findPhone({
         room,
         computer: thisDevice(),
-        way: async () => ask<ComputerWay>(ADDRESS, { method: 'POST', as: await myself(engine) }),
+        way: async () => ask<ComputerWay>(ADDRESS, { method: 'POST', as: await engine.signing.myself() }),
         changed: found.set,
       })
     }

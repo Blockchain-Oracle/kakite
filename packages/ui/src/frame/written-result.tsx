@@ -9,7 +9,6 @@ import { LetterEditor } from './letter-editor.tsx'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { type Gave } from '../data/give-out.ts'
 import { bringBack, type Made } from '../data/making.ts'
-import { asksHand, setCamera } from '../data/signing.ts'
 import { useSave } from '../data/things.ts'
 import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
@@ -23,6 +22,7 @@ import { Own } from './signer.tsx'
 import type { Signed } from './signing/signed.ts'
 import { Go } from '../parts/which-window.tsx'
 import { useMe } from '../use/me.ts'
+import { useEngine } from '../use/provider.tsx'
 
 export type ResultProps = {
   visible: (note: Change) => void
@@ -49,6 +49,7 @@ export type ResultProps = {
 }
 
 export function WrittenResult(props: ResultProps) {
+  const engine = useEngine()
   const { note, typed, making, signed, person, hadPicture, enter, keep, done } = props
   const [made, setMade] = useState<Made>()
   const tellsLine = useTellsLine(),
@@ -64,7 +65,7 @@ export function WrittenResult(props: ResultProps) {
   const { data: me } = useMe(),
     isGuest = Boolean(person?.guest && me?.person?.guest),
     left = isGuest ? FREE_BEFORE_SIGN_IN - person!.worked : 0
-  const [asks, setAsks] = useState(() => Boolean(signed) && asksHand())
+  const [asks, setAsks] = useState(() => Boolean(signed) && engine.camera.asksHand())
   const is = made?.written?.is,
     isAbout = made && isAboutPicture(made, hadPicture),
     toSignIn = (
@@ -407,7 +408,8 @@ function Learned({
 
 /** Two turns with the left hand, and they never said so. It's asked once on each device: a phone may only be in the way of the other one. */
 function WhichHand({ done }: { done: () => void }) {
-  useEffect(() => setCamera({ asked: true }), [])
+  const engine = useEngine()
+  useEffect(() => engine.camera.change({ asked: true }), [engine])
   return (
     <div className="reply after">
       <p className="fine">Do you sign with your left hand?</p>
@@ -416,7 +418,7 @@ function WhichHand({ done }: { done: () => void }) {
           type="button"
           className="dark white"
           onClick={() => {
-            setCamera({ hand: 'left' })
+            engine.camera.change({ hand: 'left' })
             done()
           }}
         >
@@ -426,7 +428,7 @@ function WhichHand({ done }: { done: () => void }) {
           type="button"
           className="dark"
           onClick={() => {
-            setCamera({ hand: 'right' })
+            engine.camera.change({ hand: 'right' })
             done()
           }}
         >

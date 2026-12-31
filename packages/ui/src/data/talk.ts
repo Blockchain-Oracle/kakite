@@ -12,7 +12,6 @@ import { staysAwake } from './awake.ts'
 import { takesTheEar } from './home-sounds.ts'
 import { getReady, into } from './into.ts'
 import { lookedAt, newKeeper } from './kept-talks.ts'
-import { lineServer } from './signing.ts'
 import { shorten } from './signs.ts'
 import { beginHands } from './talk-hands.ts'
 import { namesNow } from './things.ts'
@@ -108,7 +107,7 @@ export const makeTalk = (
   more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'numbered' | 'ear' | 'call' | 'link'>,
 ) =>
   newTalk({
-    server: lineServer(engine),
+    server: engine.signing.lineServer(),
     ways: () => {
       const { signer, slower, keeps } = engine.me.ways()
       return {

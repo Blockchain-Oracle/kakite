@@ -5,11 +5,11 @@ import type { TurnNow } from '@kakite/core/signing/turn-now'
 import { useEffect, useState } from 'react'
 import { useAudience } from '../../data/audience.ts'
 import { useAllowed } from '../../data/camera-allowed.ts'
-import { cameraNow, setCamera } from '../../data/signing.ts'
 import { device } from '../../data/this-device.ts'
 import { Own } from '../signer.tsx'
 import { UsedUp } from './before.tsx'
 import { CameraFrame, TypeToAsk } from './frame.tsx'
+import { useEngine } from '../../use/provider.tsx'
 
 /** `isResting`: hands that lie still belong to somebody who reads or thinks. That's no trouble. */
 export function troubleIn({ help, blind, lastMinute, weak, instead, words }: TurnNow, isResting: boolean) {
@@ -103,15 +103,18 @@ export function Nothing({ again, type, close }: { again: () => void; type: () =>
 
 /** The next camera in the list, for when another app has this one, or it's gone. */
 function useOtherCamera() {
+  const engine = useEngine()
   const [others, setOthers] = useState<{ id: string; name: string }[]>([])
   useEffect(() => {
     void camerasHere().then((all) => {
-      const at = all.findIndex(({ id }) => id === cameraNow().id)
+      const at = all.findIndex(({ id }) => id === engine.camera.now().id)
       setOthers(
-        all.length > 1 ? [...all.slice(at + 1), ...all.slice(0, at)].filter(({ id }) => id !== cameraNow().id) : [],
+        all.length > 1
+          ? [...all.slice(at + 1), ...all.slice(0, at)].filter(({ id }) => id !== engine.camera.now().id)
+          : [],
       )
     })
-  }, [])
+  }, [engine])
   return others[0]
 }
 
@@ -123,6 +126,7 @@ type NoCameraProps = {
   close: () => void
 }
 export function NoCamera({ now: { fault }, again, type, close }: NoCameraProps) {
+  const engine = useEngine()
   const [shown, setShown] = useState(false),
     { openCameraSwitch: openSwitch } = device(),
     other = useOtherCamera()
@@ -161,7 +165,7 @@ export function NoCamera({ now: { fault }, again, type, close }: NoCameraProps) 
             <button
               type="button"
               onClick={() => {
-                setCamera({ id: other.id })
+                engine.camera.change({ id: other.id })
                 again()
               }}
             >

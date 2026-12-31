@@ -18,7 +18,6 @@ import { staysAwake } from './awake.ts'
 import { takesTheEar } from './home-sounds.ts'
 import { getReady } from './into.ts'
 import { shared } from './shared.ts'
-import { hearFile, lookAtLeft } from './signing.ts'
 import { makeTalk } from './talk.ts'
 import { namesNow } from './things.ts'
 import { device } from './this-device.ts'
@@ -400,8 +399,8 @@ export async function playFile(engine: Engine, file: File, { isAnyway = false, i
       if (talks === false) return fails({ ...nobody, anyway: () => void playFile(engine, file, { isAnyway: true }) })
     }
     put({ comes: { name, is: 'heard' } })
-    const words = await hearFile(engine, id, it, gone.signal)
-    void lookAtLeft(engine)
+    const words = await engine.signing.hearFile(id, it, gone.signal)
+    void engine.signing.lookAtLeft()
     if (words === undefined || !isMine()) return
     const all = partsOf(words)
     if (!all.length) return fails(nobody)

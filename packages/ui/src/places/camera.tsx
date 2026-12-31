@@ -8,7 +8,7 @@ import type { Side } from '@kakite/core/signing/watching'
 import { Check, Smartphone, Video, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useCameraNow, useIsPhone, usePhone } from '../data/phone.ts'
-import { setCamera, useCamera } from '../data/signing.ts'
+import { useCamera } from '../use/camera.ts'
 import { useAudience } from '../data/audience.ts'
 import { Own } from '../frame/signer.tsx'
 import { Shown } from '../frame/signing/frame.tsx'
@@ -17,6 +17,7 @@ import { Go } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { Setting, SwitchSetting } from '../parts/switch.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 const SAYS: Record<Says, string> = {
   hands: 'I can see your hands.',
@@ -32,6 +33,7 @@ const HANDS: readonly (readonly [Side, string])[] = [
 ]
 
 export function CameraPart() {
+  const engine = useEngine()
   const { id, yes, waves = false, phone, hand = 'right' } = useCamera()
   const isPhone = useIsPhone(),
     now = usePhone(),
@@ -99,7 +101,7 @@ export function CameraPart() {
                   aria-checked={mine}
                   className="item bare"
                   onClick={() => {
-                    setCamera({ id: one.id })
+                    engine.camera.change({ id: one.id })
                     setLost(undefined)
                   }}
                 >
@@ -136,13 +138,13 @@ export function CameraPart() {
         </Setting>
       )}
       <Setting name="I sign with">
-        <Choice name="I sign with" of={HANDS} now={hand} change={(to) => setCamera({ hand: to })} />
+        <Choice name="I sign with" of={HANDS} now={hand} change={(to) => engine.camera.change({ hand: to })} />
       </Setting>
       <SwitchSetting
         name="Start with a wave"
         why="The camera stays on for this."
         on={waves}
-        change={(to) => setCamera({ waves: to })}
+        change={(to) => engine.camera.change({ waves: to })}
       />
     </>
   )

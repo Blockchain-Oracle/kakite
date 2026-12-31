@@ -9,7 +9,6 @@ import { changeOf, newThing, nextOf, type Change } from '@kakite/core/things'
 import { useEffect } from 'react'
 import { ask } from './ask.ts'
 import { shared } from './shared.ts'
-import { myself } from './signing.ts'
 import { drafts } from './talk-drafts.ts'
 import { asChange, isKind, ownerOf, saveOf, thingsNow, useThings } from './things.ts'
 import { isFor } from './waiting.ts'
@@ -374,7 +373,7 @@ export async function whatWeAgreed(engine: Engine, talk: KeptTalk) {
       skipped,
       await ask<WhatWasAgreed>('/api/talk/agreed', {
         method: 'POST',
-        as: await myself(engine),
+        as: await engine.signing.myself(),
         body: asked,
         within: AGREED_WITHIN_MS + ON_THE_WAY_MS,
       }),

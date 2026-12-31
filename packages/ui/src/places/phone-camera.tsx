@@ -6,7 +6,6 @@ import { PHONE_CAMERA } from '@kakite/core/signing/camera'
 import { Video } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useIsPhone, useMyComputer, useNewSquare, usePhone, wayToComputer } from '../data/phone.ts'
-import { setCamera } from '../data/signing.ts'
 import { useNote } from '../frame/note.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
 import { useWhere } from '../parts/which-window.tsx'
@@ -14,6 +13,7 @@ import { Button } from '../parts/button.tsx'
 import { thisDevice } from '../parts/device-name.ts'
 import { SquareCode } from '../parts/square-code.tsx'
 import { CloseWhole, Whole, WholeTitle } from '../parts/whole.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 export function PhoneCamera() {
   const isPhone = useIsPhone()
@@ -22,12 +22,13 @@ export function PhoneCamera() {
 }
 
 function OnTheComputer() {
+  const engine = useEngine()
   const { room, why, again } = useNewSquare(),
     now = usePhone(),
     { go } = useWhere(),
     note = useNote()
   const came = useEffectEvent((name: string) => {
-    if (room) setCamera({ id: PHONE_CAMERA, phone: { room, name } })
+    if (room) engine.camera.change({ id: PHONE_CAMERA, phone: { room, name } })
     note({ words: `Your ${name} sees you now` })
     go(addressOf('you', 'camera'))
   })

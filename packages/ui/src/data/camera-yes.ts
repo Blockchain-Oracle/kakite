@@ -2,8 +2,8 @@
 // typed or signed in somewhere new, sees that same page once, over the window. Nothing at the notch and nothing in the app ever asks again.
 import { readLocal, writeLocal } from './local.ts'
 import { shared } from './shared.ts'
-import { cameraNow } from './signing.ts'
 import { device } from './this-device.ts'
+import type { Engine } from '../engine/engine.ts'
 
 type Asked = {
   no: () => void
@@ -26,8 +26,8 @@ export function askAtNotch() {
   writeLocal(AT_NOTCH, String(Date.now()))
   device().askInWindow?.()
 }
-export function takeFromNotch() {
+export function takeFromNotch(engine: Engine) {
   const is = Boolean(readLocal(AT_NOTCH))
   if (is) writeLocal(AT_NOTCH, '')
-  return is && !cameraNow().yes
+  return is && !engine.camera.now().yes
 }

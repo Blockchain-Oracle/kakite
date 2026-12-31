@@ -4,7 +4,8 @@ import { waitForWave } from '@kakite/core/signing/looking'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useCameraNow } from '../data/phone.ts'
 import { shared, useInFront } from '../data/shared.ts'
-import { cameraNow, setCamera, useCamera } from '../data/signing.ts'
+import { useCamera } from '../use/camera.ts'
+import type { Engine } from '../engine/engine.ts'
 
 const TRY_AGAIN_MS = 20_000
 
@@ -50,10 +51,10 @@ export function useWaves(may: boolean, start: () => void): 'off' | 'waiting' | '
 }
 
 /** It started, and nobody signed. True when that's been often enough today to ask whether to stop. */
-export function startedByMistake() {
+export function startedByMistake(engine: Engine) {
   const day = new Date().toDateString(),
-    before = cameraNow().mistakes,
+    before = engine.camera.now().mistakes,
     today = (before?.day === day ? before.count : 0) + 1
-  setCamera({ mistakes: { day, count: today } })
+  engine.camera.change({ mistakes: { day, count: today } })
   return today === WAVE.mistakes
 }

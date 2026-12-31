@@ -3,7 +3,6 @@ import { newTurn } from '@kakite/core/signing/turn'
 import type { Said } from '@kakite/core/signing/turn-now'
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { keepSigned } from '../../data/films.ts'
-import { cameraNow, lineServer, lookAtLeft } from '../../data/signing.ts'
 import { notYet, useNote } from '../note.tsx'
 import { SignsContext } from '../signer.tsx'
 import { finishAway, signedOf, wordsOf, type Desk, type Destination } from './signed.ts'
@@ -27,7 +26,7 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
     const attach = (target: Desk | undefined) => {
       mounted = target
     }
-    const { id, hand } = cameraNow()
+    const { id, hand } = engine.camera.now()
     const receive = async (
       said: Said,
       deliver?: Destination,
@@ -65,7 +64,7 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
         if (mounted) tell(notYet(error))
       } finally {
         settle?.(accepted)
-        void lookAtLeft(engine)
+        void engine.signing.lookAtLeft()
       }
     }
     const each = (said: Said, cancelled: boolean) => {
@@ -93,7 +92,7 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
       else void arrive()
     }
     const session = newTurn({
-      server: lineServer(engine),
+      server: engine.signing.lineServer(),
       signer: engine.me.ways().signer,
       camera: id,
       hand,
@@ -153,7 +152,7 @@ export function useTurn(stays: boolean, isAnswered: boolean, desk: Desk | undefi
     return () => {
       current = false
       leave()
-      void lookAtLeft(engine)
+      void engine.signing.lookAtLeft()
     }
   }, [engine, turn])
   return {

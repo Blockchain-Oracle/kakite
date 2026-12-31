@@ -2,14 +2,16 @@
 import { inLocalPractice } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { useEffect, useState } from 'react'
-import { isUsedUp, useCamera, useLeft } from '../data/signing.ts'
+import { isUsedUp } from '../engine/signing.ts'
+import { useSecondsLeft } from '../use/signing.ts'
+import { useCamera } from '../use/camera.ts'
 import { Reply } from '../parts/reply.tsx'
 import { NoYet, UsedUp } from './signing/before.tsx'
 import { Watching, type SigningProps } from './signing/watching.tsx'
 
 export function Signing(props: SigningProps) {
   const { yes } = useCamera()
-  const left = useLeft()
+  const left = useSecondsLeft()
   const [turns, setTurns] = useState(0)
   // It's big the first time, so it starts on its way while they're still reading or saying yes.
   useEffect(() => {

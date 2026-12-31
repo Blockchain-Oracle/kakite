@@ -2,7 +2,9 @@ import { asFault } from '@kakite/core/faults'
 import { newTurn, type Turn } from '@kakite/core/signing/turn'
 import { X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { cameraNow, isUsedUp, lineServer, lookAtLeft, readFilm, useCamera, useLeft } from '../data/signing.ts'
+import { isUsedUp } from '../engine/signing.ts'
+import { useSecondsLeft } from '../use/signing.ts'
+import { useCamera } from '../use/camera.ts'
 import { useAudience } from '../data/audience.ts'
 import { device } from '../data/this-device.ts'
 import { Shown } from '../frame/signing/frame.tsx'
@@ -31,7 +33,7 @@ export const affirmative = (words: string) =>
 export function Capture(props: CaptureProps) {
   const [attempt, retry] = useState(0)
   const { yes } = useCamera()
-  const left = useLeft()
+  const left = useSecondsLeft()
   const unavailable = !yes || isUsedUp(left)
   if (unavailable)
     return (
@@ -59,8 +61,8 @@ async function finishFilm(turn: Turn, engine: Engine, gone: AbortSignal) {
   const parts = await turn.rest()
   const words: string[] = []
   for (const part of parts) {
-    if (gone.aborted || !cameraNow().yes) return
-    words.push(typeof part === 'string' ? part : await readFilm(engine, part, { careful: false, gone }))
+    if (gone.aborted || !engine.camera.now().yes) return
+    words.push(typeof part === 'string' ? part : await engine.signing.readFilm(part, { careful: false, gone }))
   }
   return words.join(' ').trim()
 }
@@ -80,9 +82,9 @@ function Attempt({
   useTakesCamera()
   const [introducing, introduce] = useState(Boolean(first))
   const [turn] = useState(() => {
-    const { id, hand } = cameraNow()
+    const { id, hand } = engine.camera.now()
     return newTurn({
-      server: lineServer(engine),
+      server: engine.signing.lineServer(),
       signer: engine.me.ways().signer,
       camera: id,
       hand,
@@ -96,7 +98,7 @@ function Attempt({
   const active = useRef(false)
   const reading = useRef<AbortController | undefined>(undefined)
   const given = useEffectEvent((words: string) => {
-    if (!active.current || !cameraNow().yes) return
+    if (!active.current || !engine.camera.now().yes) return
     if (!words.trim()) return show('I didn’t catch that. Please try again.')
     active.current = false
     result(words.trim())
@@ -137,7 +139,7 @@ function Attempt({
       document.removeEventListener('visibilitychange', hide)
       document.removeEventListener('keydown', escape)
       stop()
-      void lookAtLeft(engine)
+      void engine.signing.lookAtLeft()
     }
   }, [engine, turn])
   const { phase, fault, picture, help } = now
@@ -155,8 +157,8 @@ function Attempt({
         // A missing “don't” must not enable automatic suggestions or
         // ask for system access. Check the same signing a second way.
         const clips = await turn.films()
-        if (clips.length !== 1 || !clips[0] || !cameraNow().yes) return cancel()
-        const careful = await readFilm(engine, clips[0], { careful: true, gone: transfer.signal })
+        if (clips.length !== 1 || !clips[0] || !engine.camera.now().yes) return cancel()
+        const careful = await engine.signing.readFilm(clips[0], { careful: true, gone: transfer.signal })
         if (transfer.signal.aborted) return
         if (!affirmative(careful)) return cancel()
       }

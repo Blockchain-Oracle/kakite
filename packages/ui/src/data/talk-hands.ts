@@ -3,7 +3,6 @@ import type { Talk } from '@kakite/core/talk/talk'
 import { newHands, type HandsNow } from '@kakite/core/talk/your-hands'
 import { useSyncExternalStore } from 'react'
 import { shared } from './shared.ts'
-import { cameraNow, lineServer, lookAtLeft, readFilm } from './signing.ts'
 import type { Engine } from '../engine/engine.ts'
 
 export type Hands = ReturnType<typeof newHands>
@@ -25,19 +24,19 @@ export function turnHands(engine: Engine, isOn: boolean) {
   const its = here.now()
   if (!its) return
   its.hands?.close()
-  const { yes, id, hand } = cameraNow()
+  const { yes, id, hand } = engine.camera.now()
   if (!isOn || !yes) {
     here.set({ talk: its.talk, ...(!isOn && { isOff: true }) })
-    if (its.hands) void lookAtLeft(engine)
+    if (its.hands) void engine.signing.lookAtLeft()
     return
   }
   const hands = newHands({
     talk: its.talk,
-    server: lineServer(engine),
+    server: engine.signing.lineServer(),
     signer: engine.me.ways().signer,
     camera: id,
     hand,
-    readFilm: (clip) => readFilm(engine, clip, { careful: false }),
+    readFilm: (clip) => engine.signing.readFilm(clip, { careful: false }),
   })
   here.set({ talk: its.talk, hands })
   hands.begin()
@@ -47,7 +46,7 @@ export function endHands(engine: Engine) {
   if (!its) return
   its.hands?.close()
   here.set(undefined)
-  if (its.hands) void lookAtLeft(engine)
+  if (its.hands) void engine.signing.lookAtLeft()
 }
 /** They sign something that's for Kakite and not for whoever is there. One camera can't do both, so it's lent out for that long. */
 export function lendsCamera() {

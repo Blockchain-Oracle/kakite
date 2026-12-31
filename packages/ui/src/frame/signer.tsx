@@ -23,7 +23,6 @@ import {
 } from 'react'
 import { giveLink } from '../data/links.ts'
 import { bringOwnFilms, isOnFilm, ownFilm } from '../data/own-films.ts'
-import { lineServer } from '../data/signing.ts'
 import { setStands, shorten, useStands } from '../data/signs.ts'
 import { Button } from '../parts/button.tsx'
 import { LinkSheet } from '../parts/link-sheet.tsx'
@@ -161,7 +160,7 @@ export function useSigns() {
       if (!byItself) tell({ words: FAULTS['nothing-to-sign'].says })
       return
     }
-    const server = lineServer(engine)
+    const server = engine.signing.lineServer()
     const start = (what: typeof parts, more: Pick<Shown, 'is' | 'says'>) => {
       if (turn.current === mine)
         put({
@@ -297,12 +296,12 @@ export function useSigns() {
     wants = (all = false) => {
       isAsked.current = true
       wantsAll.current = all
-      getPlace(lineServer(engine), engine.me.ways().signer)
+      getPlace(engine.signing.lineServer(), engine.me.ways().signer)
     }
   /** Something will be answered, and that takes a moment to think about. Until then the line is there. */
   const soon = () => {
     const { signer, answers } = engine.me.ways()
-    if (answers !== 'words') getPlace(lineServer(engine), signer)
+    if (answers !== 'words') getPlace(engine.signing.lineServer(), signer)
   }
 
   const seen = (words: string | undefined) => (cut.current?.of === words ? cut.current?.seen : undefined)

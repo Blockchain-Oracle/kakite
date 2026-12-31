@@ -36,6 +36,9 @@
     "./short-name": "./src/frame/short-name.ts",
     "./focus": "./src/parts/focus.ts",
     "./when": "./src/parts/when.ts",
+    "./use/*": "./src/use/*.ts",
+    "./engine/*": "./src/engine/*.ts",
+    "./data/*": "./src/data/*.ts",
     "./*": "./src/*.tsx"
   },
   "scripts": {

@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from 'react'
 import { useAudience } from '../../data/audience.ts'
-import { signedWith } from '../../data/signing.ts'
 import { AppIdeas } from '../app-ideas.tsx'
 import { useCameraSize } from '../camera-size.ts'
 import { CameraFrame, TypeToAsk } from './frame.tsx'
@@ -59,7 +58,7 @@ export function Watching({
   const { phase } = now
 
   const give = (words: string) => {
-    signedWith(turn.leads)
+    engine.camera.signedWith(turn.leads)
     got(words, signedOf(engine, words, turn))
   }
   const read = useEffectEvent((words: string) => {
@@ -124,10 +123,10 @@ export function Watching({
   }, [now.signing, pin])
   useLayoutEffect(() => {
     if (finished) {
-      signedWith(turn.leads)
+      engine.camera.signedWith(turn.leads)
       shrink()
     }
-  }, [finished, shrink, turn])
+  }, [engine, finished, shrink, turn])
   const { sharing, quiet } = useAudience()
   const isIdleInApps = Boolean(
     !quiet && appIdeas && !hasBegun && !now.signing && !isQuiet && phase === 'watching' && now.picture && !trouble,

@@ -1,37 +1,40 @@
 // The one place where somebody says yes to the camera. It's a moment of the first visit, and it comes back once for whoever got in without it.
-import { setCamera } from '../data/signing.ts'
 import { yesAsked } from '../data/camera-yes.ts'
 import { Whole } from '../parts/whole.tsx'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 const SIGN_SPEAKS = 'https://www.sign-speak.com/legal/customer',
   OURS = 'https://getkakite.xyz/privacy'
 
 type Answers = { yes: () => void; type: () => void; younger: () => void }
 
-export const CameraYes = ({ back, yes, type, younger }: Answers & { back: () => void }) => (
-  <Stage words={prompts.camera} back={back}>
-    <WhereItGoes />
-    <Actions>
-      <button
-        className="fm-go"
-        onClick={() => {
-          setCamera({ yes: true })
-          yes()
-        }}
-      >
-        I agree
-      </button>
-      <button className="fm-or" onClick={type}>
-        I’d rather type
-      </button>
-      <button className="fm-quiet" onClick={younger}>
-        I’m younger than 13
-      </button>
-    </Actions>
-  </Stage>
-)
+export const CameraYes = ({ back, yes, type, younger }: Answers & { back: () => void }) => {
+  const engine = useEngine()
+  return (
+    <Stage words={prompts.camera} back={back}>
+      <WhereItGoes />
+      <Actions>
+        <button
+          className="fm-go"
+          onClick={() => {
+            engine.camera.change({ yes: true })
+            yes()
+          }}
+        >
+          I agree
+        </button>
+        <button className="fm-or" onClick={type}>
+          I’d rather type
+        </button>
+        <button className="fm-quiet" onClick={younger}>
+          I’m younger than 13
+        </button>
+      </Actions>
+    </Stage>
+  )
+}
 
 const WhereItGoes = () => (
   <>

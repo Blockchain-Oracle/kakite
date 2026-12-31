@@ -18,7 +18,6 @@ import type { ToWrite, Written } from '@kakite/core/writing'
 import { answersTo, asLetter, lookUp, othersOf } from '@kakite/ui/answering'
 import { begin } from '@kakite/ui/jobs'
 import { askAtNotch } from '@kakite/ui/camera-yes'
-import { asksHand, cameraNow } from '@kakite/ui/signing'
 import { audienceNow, useAudience } from '@kakite/ui/audience'
 import { namesOf, ToPick } from '@kakite/ui/frame/answers'
 import { InDanger } from '@kakite/ui/frame/danger'
@@ -468,7 +467,8 @@ export function useOver() {
         if (all) meanwhile(all, { stays: 'long' })
         else next()
       }
-    if (signed && asksHand()) return () => line('Do you sign with your left hand?', whichHand(next))
+    if (signed && engine.camera.asksHand())
+      return () => line('Do you sign with your left hand?', whichHand(engine, next))
     return undefined
   }
 
@@ -1181,7 +1181,7 @@ export function useOver() {
     const [{ when, offers }, isAllowed] = await Promise.all([mac.ask('sees'), mac.ask('types')])
     if (when !== 'always' || !isAllowed || offers === false || !isStill()) return
     if (offers === undefined) {
-      if (!cameraNow().yes || !ASKED_TIMES.some((time) => toldOnce(`${OFFERS}${time}`))) return
+      if (!engine.camera.now().yes || !ASKED_TIMES.some((time) => toldOnce(`${OFFERS}${time}`))) return
       mayAsk.current = {
         is: 'line',
         says: 'Shall I offer answers when there’s a message in front of you?',
@@ -1378,7 +1378,7 @@ export function useOver() {
       foldCamera()
       return
     }
-    if (name === 'start' && !cameraNow().yes) return askAtNotch()
+    if (name === 'start' && !engine.camera.now().yes) return askAtNotch()
     if (name === 'start')
       return come(what as Tells['start'], () => {
         const { selected, peek, example } = what as Tells['start']
