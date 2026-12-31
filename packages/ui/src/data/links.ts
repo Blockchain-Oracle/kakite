@@ -16,10 +16,11 @@ const sharedOf = (person: string | undefined) => queryOptions({
   },
 })
 
+const noLinks: Shared[] = []
 /** A guest has none: a link says who it's from. */
 export function useShared() {
   const person = useMe().data?.person, isKnown = Boolean(person && !person.guest)
-  return useQuery({ ...sharedOf(person?.id), enabled: isKnown }).data ?? []
+  return useQuery({ ...sharedOf(person?.id), enabled: isKnown }).data ?? noLinks
 }
 
 // A link may be taken back in a different window. Only a successful

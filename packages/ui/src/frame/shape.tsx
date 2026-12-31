@@ -25,7 +25,7 @@ import { useKeep, WHAT_TO_SAY } from './keep.tsx'
 import { useSigner } from './in-the-way.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
-import { ShapeContext, USUAL, WordsContext, type Ask, type InFront, type SignFor } from './shape-context.ts'
+import { ShapeContext, USUAL, type Ask, type InFront, type SignFor } from './shape-context.ts'
 import { TakesContext, useNote } from './note.tsx'
 import { Own, SignsContext, TheSigner, useMeant, useSigns, useWaitsForHands, CHANGED, type Meant } from './signer.tsx'
 import { Signing, type Signed } from './signing.tsx'
@@ -248,7 +248,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   return (
     <ShapeContext value={{ editing, signingEditor: Boolean(editor && signing?.got === editor.got), inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
       <DeskTools value={{ continuingDraft: Boolean(signing?.continuesDraft), isForKakite, onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: !isWriting && (continuous ? !occupied : preview && signing && !signing.got) ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(occupied || signs.shown || given || isWriting) }}>
-        <WordsContext value={answers ? '' : words}>{children}</WordsContext>
+        {children}
       </DeskTools>
       {given && <Shown key={given.picture} />}
       {showing.isOver && <DropHere />}

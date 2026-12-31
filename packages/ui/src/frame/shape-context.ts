@@ -66,13 +66,3 @@ export function useHint(says: string | undefined, isFirst = false) {
 }
 /** The box shows the sign that sends it, for as long as something waits in front of them. */
 export const useSaysHow = (isOn: boolean) => useHint(isOn ? SIGN_TO_SEND : undefined)
-
-export const WordsContext = createContext('')
-/** What's in the box right now, for a place that searches while you type. */
-export const useWords = () => use(WordsContext)
-
-/** This place looks for things. It goes back to the usual when you leave. */
-export function useFinds(says: string) {
-  const { ask } = useShape()
-  useEffect(() => { ask({ says, finds: true }); return () => ask(USUAL) }, [ask, says])
-}

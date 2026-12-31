@@ -4,6 +4,7 @@ import { asFault } from '@kakite/core/faults'
 import type { Card } from '@kakite/core/cards'
 import { disputes, replayRange, type Dispute } from '@kakite/core/signing/disputes'
 import type { Clip } from '@kakite/core/signing/film'
+import { useMemo } from 'react'
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { change, read, tellTabs } from './device.ts'
 import { personNow, whenLeft, whileHere } from './me.ts'
@@ -20,9 +21,15 @@ const matches = (one: Review, card: Card) => one.id === card.id && one.print ===
 export const refreshReviews = (client: QueryClient) => client.invalidateQueries({ queryKey: LIST })
 export function useReviews(owner?: string) {
   const { data } = useQuery({ queryKey: LIST, queryFn: all, networkMode: 'always', staleTime: Infinity })
-  return (data ?? []).filter(r => r.owner === owner)
+  return useMemo(() => {
+    const index = new Map<string, Review>()
+    for (const row of data ?? []) if (row.owner === owner) index.set(row.id, row)
+    return (card: Card) => {
+      const row = index.get(card.id)
+      return row && matches(row, card) ? row.choices?.[0] : undefined
+    }
+  }, [data, owner])
 }
-export const forCard = (reviews: Review[], card: Card) => reviews.find(r => matches(r, card))
 
 async function edit(client: QueryClient, apply: (rows: Review[]) => Review[]) {
   let result: Review[] = []

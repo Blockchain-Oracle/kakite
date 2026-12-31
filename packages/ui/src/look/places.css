@@ -140,8 +140,6 @@ textarea.exact { field-sizing: content; min-height: 2.6em; outline: 3px solid va
 /* Kakite says what's happening with it */
 .says-so { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; min-height: 64px; padding: 12px 12px 12px 18px; border-radius: 20px; background: var(--black); box-shadow: 0 0 0 1px var(--black-edge); color: var(--on-black); line-height: 1.4; animation: appear 0.2s; }
 .says-so p { flex: 1 1 200px; min-width: 0; color: var(--quiet); }
-.one-row { flex-wrap: nowrap; }
-.one-row p { flex-basis: 0; }
 .says-so b { font-weight: 600; color: var(--on-black); }
 .says-so + .gap { padding-top: 14px; }
 .says-so :focus-visible { outline-color: var(--lit); }

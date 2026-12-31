@@ -16,7 +16,6 @@ const HALF_OF_IT = 320
 const BACK_WITHIN = 70
 
 let over: BrowserWindow | undefined
-export const overWindow = () => over
 /** What it does here is worth nothing before its page is there. */
 let ready: Promise<void> | undefined
 

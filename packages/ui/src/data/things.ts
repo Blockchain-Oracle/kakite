@@ -7,7 +7,8 @@ import { isOpen, isWorking, type Job, type Step } from '@kakite/core/jobs'
 import type { Me, Person } from '@kakite/core/me'
 import { MOST_CHANGES_AT_ONCE, type Body, type Change, type Kind, type News, type Thing } from '@kakite/core/things'
 import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { forCard, useReviews, type Choice } from './letter-reviews.ts'
+import { useMemo } from 'react'
+import { useReviews, type Choice } from './letter-reviews.ts'
 import { usable } from './app-examples.ts'
 import { ask } from './ask.ts'
 import { askAgain, ME, personNow, somebody, THINGS, useMe } from './me.ts'
@@ -65,7 +66,8 @@ export const lookAtWaiting = (client: QueryClient) => client.invalidateQueries({
 
 export function useWaiting() {
   const person = useMe().data?.person?.id
-  return (useQuery({ queryKey: WAITING, queryFn: waiting.all, networkMode: 'always', staleTime: Infinity }).data ?? []).filter(isFor(person))
+  const { data } = useQuery({ queryKey: WAITING, queryFn: waiting.all, networkMode: 'always', staleTime: Infinity })
+  return useMemo(() => (data ?? []).filter(isFor(person)), [data, person])
 }
 
 const asMine = ({ id, mark, kind, words, body, madeAt }: Change | Thing, before: string[] = []) => ({ id, saw: [...before, mark], kind, words, body, madeAt })
@@ -77,10 +79,25 @@ export function useThings() {
   const kept = useQuery({ queryKey: keyOf(person ?? 'nobody'), queryFn: person ? () => catchUp(client, person) : skipToken, refetchInterval: ({ state }) => (Object.values(state.data?.cards ?? {}).some(isGoing) ? LOOK_NOW_MS : Object.values(state.data?.jobs ?? {}).some(isWorking) ? LOOK_SOON_MS : LOOK_ANYWAY_MS) })
   const waits = useWaiting()
   const reviews = useReviews(person)
-  const cards = cardsIn(kept.data, !me.error && !kept.error).map((card): MyCard => {
-    const doubt = forCard(reviews, card)?.choices?.[0]
+  const fresh = !me.error && !kept.error
+  const records = useMemo(() => recordsOf(kept.data, waits, reviews, fresh), [kept.data, waits, reviews, fresh])
+  return { ...records, records, loading: me.isPending || (Boolean(person) && kept.isPending),
+    fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
+    returning: (kept.data?.n ?? 0) > 0,
+    stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
+    retry: async () => {
+      const received = await me.refetch()
+      if (person && received.data?.person?.id === person) await kept.refetch()
+    } }
+}
+
+// A new keystroke is not new history. Keep derived lists and receipt
+// indexes stable until the owner, cached records or local amendments change.
+function recordsOf(snapshot: Kept | undefined, waits: Waiting[], reviews: ReturnType<typeof useReviews>, fresh: boolean) {
+  const cards = cardsIn(snapshot, fresh).map((card): MyCard => {
+    const doubt = reviews(card)
     if (doubt) return { ...card, doubt }
-    const original = card.correctionOf && kept.data?.cards?.[card.correctionOf]
+    const original = card.correctionOf && snapshot?.cards?.[card.correctionOf]
     if (!original || !isWaiting(card)) return card
     const before = original.words.split(/\s+/), after = card.words.split(/\s+/)
     let start = 0, end = 0
@@ -88,22 +105,16 @@ export function useThings() {
     while (end < after.length - start && before.at(-end - 1) === after.at(-end - 1)) end++
     return { ...card, corrected: after.slice(start, after.length - end).join(' ') }
   })
-  const removed = new Map(Object.values(kept.data?.cards ?? {}).filter(one => one.forgotten && one.group).map(one => [one.id, one.group]))
-  const jobs = jobsIn(kept.data, cards)
+  const removed = new Map(Object.values(snapshot?.cards ?? {}).filter(one => one.forgotten && one.group).map(one => [one.id, one.group]))
+  const jobs = jobsIn(snapshot, cards)
+  const index = new Map(jobs.map(job => [job.id, job]))
   const jobOf = (id: string | undefined) => {
-    const is = id && (kept.data?.jobs?.[id]?.movedTo ?? id)
-    return is ? jobs.find(job => job.id === is) : undefined
+    const is = id && (snapshot?.jobs?.[id]?.movedTo ?? id)
+    return is ? index.get(is) : undefined
   }
 
-  const all = laidOver(kept.data, waits), remembered = all.filter(isOfMemory)
-  return { things: all.filter(one => !isOfMemory(one)), remembered, cards, reviewRecords: kept.data?.cards, removed, jobs, jobOf, apps: appsIn(kept.data), files: filesIn(kept.data), loading: me.isPending || (Boolean(person) && kept.isPending),
-    fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
-    returning: (kept.data?.n ?? 0) > 0,
-    stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
-    retry: async () => {
-      const fresh = await me.refetch()
-      if (person && fresh.data?.person?.id === person) await kept.refetch()
-    } }
+  const all = laidOver(snapshot, waits), remembered = all.filter(isOfMemory)
+  return { things: all.filter(one => !isOfMemory(one)), remembered, cards, reviewRecords: snapshot?.cards, removed, jobs, jobOf, apps: appsIn(snapshot), files: filesIn(snapshot) }
 }
 
 // A pending approval must point at the exact connected account. Keep

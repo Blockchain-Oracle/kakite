@@ -166,7 +166,7 @@ function FirstLibrary({ upcoming }: { upcoming: boolean }) {
   </section>
 }
 
-function All({ data, links, root, hasLetter }: Records & { hasLetter: boolean; root: RefObject<HTMLDivElement | null> }) {
+function All({ data, links, root, hasLetter }: Omit<Records, 'data'> & { data: ReturnType<typeof useThings> } & { hasLetter: boolean; root: RefObject<HTMLDivElement | null> }) {
   const { inside: [selected] } = useWhere()
   const { loading, fault, stale, retry } = data
   const { sign, ask, keep } = useShape(), { active, isForKakite } = useDesk()
@@ -176,7 +176,7 @@ function All({ data, links, root, hasLetter }: Records & { hasLetter: boolean; r
   const field = useRef<HTMLInputElement>(null)
   // Keep the index across keystrokes. Only this view owns the query.
   const today = useToday()
-  const { all, timers, people, empty } = useMemo(() => libraryIndex({ data, links }, up, today), [data, links, up, today])
+  const { all, timers, people, empty } = useMemo(() => libraryIndex({ data: data.records, links }, up, today), [data.records, links, up, today])
   const first = !loading && !fault && !stale && empty
   useEffect(() => {
     if (selected || first) return

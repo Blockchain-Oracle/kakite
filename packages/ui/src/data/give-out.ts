@@ -23,8 +23,15 @@ export async function shareText(words: string): Promise<Gave> {
   const { share } = device()
   if (share) { await share(words); return 'perhaps' }
   if (!hasShare()) throw new Error('Sharing isn’t available')
+  return browserShare({ text: words })
+}
+
+/** A file, to any app that takes it. A browser only gives on the kinds it knows, so ask it first. */
+export const giveToApps = (file: File) => browserShare({ files: [file] })
+
+async function browserShare(payload: ShareData): Promise<Gave> {
   try {
-    await navigator.share({ text: words })
+    await navigator.share(payload)
     return saysTooEarly() ? 'perhaps' : 'given'
   } catch (error) {
     const { name } = error as Error
@@ -34,16 +41,4 @@ export async function shareText(words: string): Promise<Gave> {
   }
 }
 
-/** A file, to any app that takes it. A browser only gives on the kinds it knows, so ask it first. */
-export async function giveToApps(file: File): Promise<Gave> {
-  try {
-    await navigator.share({ files: [file] })
-    return saysTooEarly() ? 'perhaps' : 'given'
-  } catch (error) {
-    const { name } = error as Error
-    if (name === 'AbortError') return 'closed'
-    if (name === 'NotAllowedError' && !navigator.userActivation?.isActive) return 'press'
-    throw error
-  }
-}
 export const canGiveToApps = (file: File) => { try { return navigator.canShare?.({ files: [file] }) ?? false } catch { return false } }

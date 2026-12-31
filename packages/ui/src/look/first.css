@@ -73,8 +73,7 @@
 .first-minute .fm-mail header img { width: 22px }
 .first-minute .fm-mail header span { margin-left: auto; color: var(--soft); font-size: 13px }
 .first-minute .fm-mail .fm-p { margin: 14px 0 20px; color: var(--ink); font-size: calc(clamp(17px, 2cqw, 24px) * var(--t)) }
-.first-minute .fm-mine:empty { display: none }
-.first-minute .fm-mine, .first-minute .wrongline { font-size: min(4.6cqw, 9cqh); line-height: 1.1; margin-bottom: 2.6cqh }
+.first-minute .wrongline { font-size: min(4.6cqw, 9cqh); line-height: 1.1; margin-bottom: 2.6cqh }
 .first-minute .wrongline { font-size: min(7cqw, 14cqh); margin-bottom: 4cqh }
 .first-minute .fm-mail .fm-box { min-height: 3.1em; border: 1.5px solid var(--line); border-radius: 15px; padding: 13px 18px; font-size: calc(clamp(18px, 2.2cqw, 27px) * var(--t)); display: flex; align-items: center; cursor: text }
 .first-minute .fm-mail .fm-box.live { border-color: var(--ink) }
@@ -94,7 +93,6 @@
 
 
 /* three people, standing. No boxes */
-.first-minute .fm-more { position: absolute; inset: 0; pointer-events: none }
 .first-minute .trio { position: absolute; inset: auto 3cqw 0; height: 66cqh; display: grid; grid-template-columns: repeat(3, 1fr) }
 .first-minute .trio button { pointer-events: auto; position: relative; padding: 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center }
 .first-minute .trio .fm-fig { position: relative; flex: none; height: min(47cqh, 33cqw); aspect-ratio: 1000 / 768; transform-origin: 50% 100%; transition: transform .4s var(--spring), opacity .25s; animation: first-up .6s calc(.12s + var(--i) * .09s) both var(--slow) }

@@ -24,7 +24,7 @@ type Entry = {
   line: () => ReactNode
   search: () => { people: string[]; words: (string | undefined)[] }
 }
-export type Records = { data: ReturnType<typeof useThings>; links: ReturnType<typeof useShared> }
+export type Records = { data: ReturnType<typeof useThings>['records']; links: ReturnType<typeof useShared> }
 
 const namesOf = (names: (string | undefined)[]) => names.filter((name): name is string => Boolean(name?.trim()))
 function conversation(job: Job) {
