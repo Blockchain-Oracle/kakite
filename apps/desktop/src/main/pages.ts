@@ -4,7 +4,7 @@ import { extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FROM } from '@kakite/core/device'
 import { FOR } from '@kakite/core/me'
-import { app, net, protocol, session, systemPreferences } from 'electron'
+import { app, nativeImage, net, protocol, session, systemPreferences } from 'electron'
 
 declare const KAKITE_SERVER: string
 declare const KAKITE_LIVE: string
@@ -153,4 +153,19 @@ async function file(asked: Request) {
     status: found.status,
     headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': RULES },
   })
+}
+
+/** The picture an app has on this Mac. It's asked for when it's shown, so nothing waits for it. */
+const ICON_SIZE = { width: 128, height: 128 }
+const icons = new Map<string, Promise<string>>()
+/** Empty when the Mac has none. */
+export function iconAt(path: string): Promise<string> {
+  const known = icons.get(path)
+  if (known) return known
+  const icon = nativeImage.createThumbnailFromPath(path, ICON_SIZE).then(
+    (one) => one.toDataURL(),
+    () => '',
+  )
+  icons.set(path, icon)
+  return icon
 }

@@ -8,7 +8,6 @@
   "packages/ui/src/look/first.css": 978,
   "packages/core/src/link/host.ts": 908,
   "packages/core/src/memory.ts": 899,
-  "apps/desktop/src/main/index.ts": 886,
   "apps/web/app/t/[code]/visit.tsx": 873,
   "packages/ui/src/frame/card.tsx": 850,
   "packages/server/test/jobs.test.ts": 846,

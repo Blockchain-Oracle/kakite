@@ -2,7 +2,7 @@
 import { basename } from 'node:path'
 import type { MaySee } from '@kakite/core/device'
 import { dialog, type BrowserWindow } from 'electron'
-import { iconAt } from './icon.ts'
+import { iconAt } from './pages.ts'
 import { keep, kept } from './kept.ts'
 import { appAt } from './mac.ts'
 
