@@ -13,7 +13,7 @@ const SCHEME = 'kakite',
   HOME = `${SCHEME}://app`
 const SIGN_SPEAK = 'https://api.sign-speak.com'
 /** Only these go on to our server. */
-const PASSED_ON = ['content-type', FROM, FOR]
+const PASSED_ON = ['content-type', 'range', FROM, FOR]
 
 export type PageName = 'window' | 'over' | 'glass'
 /** The window has places in it, each with its own address. The shape over the screen is one page, and so is the glass under it. */
@@ -72,7 +72,7 @@ export function openPages() {
   ours.setUserAgent(`Kakite/${app.getVersion()} (Macintosh; Mac OS X) ${ours.getUserAgent()}`)
   protocol.handle(SCHEME, (asked) => {
     const { pathname, search } = new URL(asked.url)
-    return pathname.startsWith('/api/') ? passOn(asked, pathname + search) : file(pathname, search)
+    return pathname.startsWith('/api/') ? passOn(asked, pathname + search) : file(asked)
   })
   // Our own pages, the camera, and the microphone for a talk. Nothing else, for nobody else.
   ours.setPermissionCheckHandler(
@@ -113,6 +113,9 @@ async function passOn(asked: Request, path: string) {
   // It's unpacked by now.
   back.delete('content-encoding')
   back.delete('content-length')
+  const range = asked.headers.get('range'),
+    isFilm = /^(video|audio)\//.test(back.get('content-type') ?? '')
+  if (range && isFilm && answer.status === 200) return partOf(answer, range)
   return new Response(answer.body, { status: answer.status, headers: back })
 }
 
@@ -120,15 +123,32 @@ async function passOn(asked: Request, path: string) {
 const LIVE_PAGES = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 const folder = join(import.meta.dirname, '../renderer')
 
-async function file(path: string, search: string) {
+/** A film asks for a part of its file. Given all of it instead, it believes it's at its end, and stops. */
+async function partOf(whole: Response, range: string) {
+  const all = await whole.blob()
+  const [, from, to] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? []
+  const start = from ? Number(from) : Math.max(0, all.size - Number(to)),
+    end = from && to ? Math.min(Number(to), all.size - 1) : all.size - 1
+  if (!(start <= end)) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${all.size}` } })
+  return new Response(all.slice(start, end + 1, all.type), {
+    status: 206,
+    headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${all.size}` },
+  })
+}
+
+async function file(asked: Request) {
+  const { pathname: path, search } = new URL(asked.url)
+  const range = asked.headers.get('range')
   if (LIVE_PAGES)
-    return fetch(LIVE_PAGES + (extname(path) || /^\/(@|node_modules\/)/.test(path) ? path : '/window.html') + search)
+    return fetch(LIVE_PAGES + (extname(path) || /^\/(@|node_modules\/)/.test(path) ? path : '/window.html') + search, {
+      headers: range ? { range } : {},
+    })
   // "/library/018f…" is a place inside the window, and not a file.
   const isPage = !extname(path) || path.endsWith('.html'),
     wanted = normalize(join(folder, extname(path) ? decodeURIComponent(path) : 'window.html'))
   if (!wanted.startsWith(folder + sep)) return new Response(null, { status: 404 })
   const found = await net.fetch(pathToFileURL(wanted).href).catch(() => new Response(null, { status: 404 }))
-  if (!isPage) return found
+  if (!isPage) return range && found.ok ? partOf(found, range) : found
   return new Response(found.body, {
     status: found.status,
     headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': RULES },

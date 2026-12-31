@@ -86,3 +86,14 @@
   min-height: 38px;
   white-space: nowrap;
 }
+
+/* the first visit: Back stands beside the window's own three buttons, and the page starts under them */
+.first-minute .backto {
+  left: 88px;
+  top: 9px;
+  height: 34px;
+  font-size: 15px;
+}
+.first-minute .fm-talk {
+  top: calc(max(15cqh, 84px) + var(--yield, 0px));
+}

@@ -35,6 +35,10 @@
   "why": "It isn't their own camera, so there is nothing to close. Nobody who doesn't sign is asked to watch it again. And the yes to suggestions waits until they press Yes.",
   "mac": {
     "end": "Press these two keys",
-    "mayDiffer": []
+    "mayDiffer": [
+      "button",
+      "⌥",
+      "space"
+    ]
   }
 }

@@ -27,16 +27,26 @@ const stopPrototype = await openPrototype(),
   chrome = await openChrome()
 const proto = await chrome.page(
   PROTOTYPE + way.prototype.replace('#web', at === 'mac' ? '#mac' : '#web') + (size.dark ? '.dark' : '.light'),
-  size,
+  at === 'mac' ? { ...size, width: 1440, height: 900 } : size,
 )
+await sleep(2500)
+// Its frame takes some of the prototype's place. So both rooms get the same size: on the web its window grows, on the Mac ours is as big as the window it draws.
+let room = size
+if (at === 'mac')
+  room = {
+    ...size,
+    ...(await proto.run(
+      `(({width,height})=>({width:Math.round(width),height:Math.round(height)}))(document.querySelector('.room').getBoundingClientRect())`,
+    )),
+  }
+else await proto.resize(size.height + Math.round(size.height - (await see(proto)).height))
 const app =
-  at === 'mac' ? await macWindow(process.env.KAKITE_LOOK ?? 9555, size) : await chrome.page(at + way.app, size)
+  at === 'mac' ? await macWindow(process.env.KAKITE_LOOK ?? 9555, room) : await chrome.page(at + way.app, size)
 if (at === 'mac') {
   await app.run('localStorage.clear()')
   await app.reload()
 }
-await sleep(2500)
-await proto.resize(size.height + Math.round(size.height - (await see(proto)).height))
+await sleep(1500)
 // Start both again, together, now that everything is loaded.
 await Promise.all([proto.reload(), app.reload()])
 await sleep(900)
@@ -89,6 +99,7 @@ execFileSync(
   ),
 )
 
+const mayDiffer = [...way.mayDiffer, ...(at === 'mac' ? way.mac.mayDiffer : [])]
 let faults = 0
 const tell = (what) => {
   faults++
@@ -102,7 +113,7 @@ for (const moment of have) {
     tell('the prototype never says this')
     continue
   }
-  for (const one of differences(theirs, moment, way.mayDiffer)) tell(one)
+  for (const one of differences(theirs, moment, mayDiffer)) tell(one)
   if (Math.abs(seconds(theirs) - seconds(moment)) > 1.5)
     tell(`in the prototype it stays ${seconds(theirs).toFixed(1)} s`)
 }
