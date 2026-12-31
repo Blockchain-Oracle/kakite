@@ -22,7 +22,7 @@ import { SignIt, SignsContext, SignsItself, TheSigner } from '@kakite/ui/frame/s
 import { Signing } from '@kakite/ui/frame/signing'
 import { Copy } from '@kakite/ui/parts/copy'
 import { hasFirst } from '@kakite/ui/making'
-import { Copy as Copied, Eye, Hand, LockKeyhole, Pencil, X } from 'lucide-react'
+import { Copy as Copied, Eye, Hand, LockKeyhole, X } from 'lucide-react'
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Asks, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
@@ -68,7 +68,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     about,
     notAbout,
     onGlass,
-    drawRound,
     clearGlass,
     away,
     next,
@@ -257,14 +256,9 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                       <InCall call={call} waits={cards.length} isInKakite={isInKakite} open={open} />
                     ))}
                   {desk && !call.now?.talk && (
-                    <div
-                      className="signs mac-camera"
-                      onPointerEnter={() => point(true)}
-                      onPointerLeave={() => point(false)}
-                    >
+                    <div className="mac-camera" onPointerEnter={() => point(true)} onPointerLeave={() => point(false)}>
                       <Phone />
                       <Signing
-                        resizable
                         desk={desk}
                         says={
                           usual ??
@@ -277,16 +271,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                         type={() => type(under)}
                       />
                       {controls}
-                      {!onGlass && (
-                        <button
-                          type="button"
-                          className="over round"
-                          aria-label="Draw round something"
-                          onClick={drawRound}
-                        >
-                          <Pencil size={20} aria-hidden />
-                        </button>
-                      )}
                     </div>
                   )}
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} />}
@@ -301,27 +285,10 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                       job={job}
                       away={away}
                       active={now.is !== 'says'}
-                    >
-                      {now.is === 'says' && (
-                        <div className="to-type">
-                          <button type="button" onClick={() => type(now)}>
-                            {job?.stands === 'asking' ? 'Type an answer' : 'Type something about it'}
-                          </button>
-                        </div>
-                      )}
-                    </Hung>
+                    />
                   )}
                   {now.is === 'signing' && what}
-                  {now.is === 'answer' && (
-                    <>
-                      <Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} />
-                      <div className="to-type">
-                        <button type="button" onClick={() => type(now)}>
-                          Ask me more
-                        </button>
-                      </div>
-                    </>
-                  )}
+                  {now.is === 'answer' && <Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} />}
                   {now.is === 'changes' && (
                     <Changes
                       old={now.made.old ?? ''}
@@ -369,11 +336,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                   {now.is === 'typing' && (
                     <>
                       {now.under && now.under.is !== 'says' && <Under {...now.under} wipe={drawn} />}
-                      <Type
-                        says={now.under?.is === 'answer' ? 'Ask me more' : undefined}
-                        begins={toFront.holdOn}
-                        take={(words) => void take(words, { typed: true })}
-                      />
+                      <Type begins={toFront.holdOn} take={(words) => void take(words, { typed: true })} />
                       {what}
                     </>
                   )}
@@ -439,11 +402,9 @@ function Hung({
   what,
   job,
   away,
-  children,
   active,
 }: {
   active: boolean
-  children: ReactNode
   what: ReactNode
   job: Job | undefined
   away: () => void
@@ -453,7 +414,6 @@ function Hung({
   return (
     <div role="status" {...hold}>
       {what}
-      {children}
     </div>
   )
 }

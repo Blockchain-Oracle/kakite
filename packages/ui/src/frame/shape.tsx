@@ -38,7 +38,8 @@ import { DropHere, Shown, ShowingContext, useShowing } from './showing.tsx'
 import { ShapeContext, USUAL, type Ask, type InFront, type SignFor } from './shape-context.ts'
 import { TakesContext, useNote } from './note.tsx'
 import { Own, SignsContext, TheSigner, useMeant, useSigns, useWaitsForHands, CHANGED, type Meant } from './signer.tsx'
-import { Signing, type Signed } from './signing.tsx'
+import { Signing } from './signing.tsx'
+import type { Signed } from './signing/signed.ts'
 import { TalkCamera } from './talk-camera.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 
@@ -510,7 +511,6 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
                       key={continuous ? 'desk' : 'once'}
                       desk={continuous ? { pin, hands: () => front.current?.hands?.(), busy: setCapturing } : undefined}
                       preview={setPreview}
-                      resizable={!talk && !camera.isQuiet}
                       appIdeas={inApps && !answer && !camera.got && !asks && !given && !selected && !camera.isQuiet}
                       says={camera.says}
                       isQuiet={camera.isQuiet ?? false}

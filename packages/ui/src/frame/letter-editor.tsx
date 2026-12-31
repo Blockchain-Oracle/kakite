@@ -30,7 +30,7 @@ import { useNote } from './note.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from './send-out.tsx'
 import { useSaysHow } from './shape-context.ts'
 import { Own, SignIt } from './signer.tsx'
-import type { Signed } from './signing.tsx'
+import type { Signed } from './signing/signed.ts'
 import { Voiced } from './voiced.tsx'
 import { wordsIn, YourWords, type Doubt } from './your-words.tsx'
 

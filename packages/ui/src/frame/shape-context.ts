@@ -4,7 +4,7 @@ import { SIGN_TO_SEND } from '@kakite/core/cards'
 import type { AppExample } from '@kakite/core/jobs'
 import type { Talk } from '@kakite/core/talk/talk'
 import type { ToWrite } from '@kakite/core/writing'
-import type { Signed } from './signing.tsx'
+import type { Signed } from './signing/signed.ts'
 
 /** What the box says here. Where it `finds`, your words look for something. Everywhere else they're kept and written out. */
 export type Ask = {

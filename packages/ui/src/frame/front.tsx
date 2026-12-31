@@ -33,7 +33,7 @@ import { shortly } from './short-name.ts'
 import { useNote } from './note.tsx'
 import type { InFront, Keep } from './shape-context.ts'
 import { Own } from './signer.tsx'
-import type { Signed } from './signing.tsx'
+import type { Signed } from './signing/signed.ts'
 
 type Show = (answer: ReactNode) => void
 const isAsking = (job: Job | undefined, what: string) => job?.stands === 'asking' && job.question?.says === what

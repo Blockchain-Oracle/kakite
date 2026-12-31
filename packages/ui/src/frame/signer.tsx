@@ -32,7 +32,7 @@ import { linkName } from '@kakite/core/link/message'
 import { Marked } from '../parts/marked.tsx'
 import { useEnter } from './enter.tsx'
 import { useNote } from './note.tsx'
-import type { Signed } from './signing.tsx'
+import type { Signed } from './signing/signed.ts'
 import { LOST_NOT } from './talk-people.tsx'
 
 /** Nobody asked for it, so it doesn't stay for longer than they need to say "again". */

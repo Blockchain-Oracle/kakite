@@ -26,6 +26,13 @@ func canSet(_ element: AXUIElement, _ name: String) -> Bool {
   return AXUIElementIsAttributeSettable(element, name as CFString, &can) == .success && can.boolValue
 }
 
+/// A box on a page, in a browser or in an app that's made of pages.
+func isInPage(_ element: AXUIElement) -> Bool {
+  var names: CFArray?
+  guard AXUIElementCopyAttributeNames(element, &names) == .success else { return false }
+  return (names as? [String])?.contains("AXDOMIdentifier") == true
+}
+
 /// Electron's apps need two seconds after this before they say what's focused. So it's asked for when signing starts.
 private func wake(_ app: pid_t) -> AXUIElement {
   let owner = AXUIElementCreateApplication(app)

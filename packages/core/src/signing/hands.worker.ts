@@ -2,7 +2,7 @@
 import { FaceDetector, FilesetResolver, GestureRecognizer } from '@mediapipe/tasks-vision'
 import type { Face } from './cut.ts'
 import { HAND_FILES } from './hand-files.ts'
-import { TOO_DARK } from './numbers.ts'
+import { COVERED, TOO_DARK } from './numbers.ts'
 import type { Point, Side } from './watching.ts'
 
 /** `turned` is 0 when somebody looks straight at the camera, and about 0.3 with the head half turned. */
@@ -11,7 +11,7 @@ export type Order = { files: string } | { picture: ImageBitmap; find: 'hands' | 
 export type Answer =
   | { now: 'ready' }
   | { now: 'broken'; why: string }
-  | { now: 'hands'; hands: Point[][]; whose: Side[]; dark: boolean }
+  | { now: 'hands'; hands: Point[][]; whose: Side[]; dark: boolean; covered: boolean }
   | { now: 'faces'; faces: SeenFace[] }
 
 type OwnScope = { import?: (url: string) => Promise<unknown>; importScripts?: (...urls: string[]) => void }
@@ -71,13 +71,14 @@ async function makeFaces() {
 
 const small = new OffscreenCanvas(32, 24),
   pen = small.getContext('2d', { willReadFrequently: true })
-function isDark(picture: ImageBitmap) {
-  if (!pen) return false
+function lightIn(picture: ImageBitmap) {
+  if (!pen) return { dark: false, covered: false }
   pen.drawImage(picture, 0, 0, small.width, small.height)
   const { data } = pen.getImageData(0, 0, small.width, small.height)
   let sum = 0
   for (let i = 0; i < data.length; i += 4) sum += data[i]! + data[i + 1]! + data[i + 2]!
-  return sum / (data.length * 0.75) < TOO_DARK
+  const light = sum / (data.length * 0.75)
+  return { dark: light < TOO_DARK, covered: light < COVERED }
 }
 
 function findHands(picture: ImageBitmap) {
@@ -87,7 +88,7 @@ function findHands(picture: ImageBitmap) {
     now: 'hands',
     hands: landmarks.map((points) => points.map(({ x, y }) => ({ x, y }))),
     whose: handedness.map(([side]) => (side?.categoryName === 'Left' ? 'left' : 'right')),
-    dark: isDark(picture),
+    ...lightIn(picture),
   })
 }
 
@@ -122,7 +123,11 @@ addEventListener('message', async ({ data }: MessageEvent<Order>) => {
     if (data.find === 'hands') findHands(data.picture)
     else await findFaces(data.picture)
   } catch (error) {
-    say(data.find === 'hands' ? { now: 'hands', hands: [], whose: [], dark: false } : { now: 'faces', faces: [] })
+    say(
+      data.find === 'hands'
+        ? { now: 'hands', hands: [], whose: [], dark: false, covered: false }
+        : { now: 'faces', faces: [] },
+    )
     console.error('A picture could not be looked at.', error)
   } finally {
     data.picture.close()

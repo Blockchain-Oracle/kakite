@@ -66,12 +66,15 @@ export function OneLine({
   )
 }
 
+const ASKS = 'What do you need?'
+/** Only for when it can't see them. What's typed here is something to do, never something to write. */
 export function Type({
-  says = 'What do you need?',
+  says = ASKS,
   begins,
   take,
 }: {
-  says?: string | undefined
+  /** In a call it's to them, and they hear it. */
+  says?: string
   begins?: () => void
   take: (words: string) => void
 }) {

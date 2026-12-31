@@ -3,7 +3,7 @@ import { asksForAnswers, whichOffered, type Answers, type Offered, type ToAnswer
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
 import { leavePlace } from '@kakite/core/signing/place'
 import { addressOf } from '@kakite/core/places'
-import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
+import { asksForAll, asksToDraw, asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow, withName } from '@kakite/core/talk/phrases'
 import { inDanger } from '@kakite/core/danger'
 import { asFault, Fault as AFault, FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
@@ -30,7 +30,7 @@ import { nameNow, whenLeft, whileHere } from '@kakite/ui/me'
 import { useFront } from '@kakite/ui/frame/front'
 import { ALL_IT_SAYS, CHANGED, useMeant, useSigns, useWaitsForHands, WHAT_IT_SAYS } from '@kakite/ui/frame/signer'
 import type { InFront } from '@kakite/ui/shape'
-import type { Signed } from '@kakite/ui/frame/signing'
+import type { Signed } from '@kakite/ui/signed'
 import { INSERTION_ACTIONS_MS, useInsertions } from './insertions.tsx'
 import { asWent, bringBack, goBack, hasFirst, isDraft, make, makeAgain, withWords, type Made } from '@kakite/ui/making'
 import { asPicture } from '@kakite/ui/parts/drawn'
@@ -170,6 +170,11 @@ export function useOver() {
   const clearGlass = () => {
     if (glass.current) void mac.ask('wipe')
     setGlass(undefined)
+  }
+  const drawRound = () => {
+    next()
+    setGlass({ is: 'pen' })
+    void mac.ask('pen', true)
   }
   /** What "this" is: the words they selected. Until it's done with, or they go. */
   const [about, setAbout] = useState<Selected>()
@@ -727,6 +732,7 @@ export function useOver() {
       return stay()
     if (signed && !wants && !sees && !front.current && !this_ && (await inserted.command(words, target))) return
     if (!wants && !sees && asksToSign(words)) return signIt(words, this_)
+    if (!wants && !sees && asksToDraw(words)) return drawRound()
     const learns = wants || sees ? undefined : asksToShow(words)
     if (learns?.who === 'me') {
       stay()
@@ -1531,10 +1537,6 @@ export function useOver() {
   })
   useEffect(() => whenLeft(() => hasLeft()), [])
 
-  const drawRound = () => {
-    setGlass({ is: 'pen' })
-    void mac.ask('pen', true)
-  }
   const noPlace = now.is === 'waits' && now.why === 'nowhere' ? now : undefined,
     { of } = noPlace ?? {},
     isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
@@ -1557,7 +1559,6 @@ export function useOver() {
     about: readingSelection ? undefined : about,
     notAbout: doneWith,
     onGlass: onGlass?.is,
-    drawRound,
     clearGlass,
     away,
     next,

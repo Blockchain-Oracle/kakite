@@ -1,0 +1,135 @@
+/* Kakite over somebody else's app: the black shape at the top of the screen. Everything in this window that isn't the shape is clear. */
+html,
+body {
+  background: none;
+}
+body {
+  user-select: none;
+}
+.lid {
+  --spring-time: 0.46s;
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: calc(50% + var(--aside, 0px));
+  translate: -50% 0;
+  color: var(--on-black);
+  background: var(--black);
+  border-radius: 0 0 26px 26px;
+  font: 560 17px/1.25 var(--says);
+  transition:
+    width var(--spring-time) var(--spring),
+    height var(--spring-time) var(--spring),
+    border-radius var(--spring-time) var(--spring);
+}
+.lid:is([data-away], :has(> .lid-clip .mac-camera:only-child [data-size='small'])) {
+  border-radius: 0 0 13px 13px;
+}
+.lid:has(.mac-camera:only-child [data-size='big']) {
+  border-radius: 0 0 30px 30px;
+}
+.lid:has(.mac-camera:only-child .inserted) {
+  border-radius: 0 0 26px 26px;
+}
+.lid::before,
+.lid::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 0 100%, transparent 12.5px, var(--black) 13px);
+}
+.lid::before {
+  right: 100%;
+}
+.lid::after {
+  left: 100%;
+  transform: scaleX(-1);
+}
+.lid button {
+  font-family: var(--says);
+}
+.lid :focus-visible {
+  outline-color: var(--marker);
+}
+.lid-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.lid-in {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max-content;
+  max-width: 620px;
+  padding-top: var(--top);
+  translate: -50% 0;
+}
+.lid-in:empty {
+  display: none;
+}
+.lid-in > * {
+  animation: appear 0.2s 0.08s backwards;
+}
+.lid[data-away] .lid-clip {
+  pointer-events: none;
+}
+
+/* Resting, it's the housing of the Mac's camera, with the short lime line under it. */
+.resting-line {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.resting-line::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: 6px;
+  width: 30px;
+  height: 3px;
+  background: var(--marker);
+  border-radius: 9px;
+}
+
+.lesson-tip {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  translate: -50% 0;
+  padding: 9px 15px;
+  border-radius: 16px;
+  background: var(--black);
+  color: var(--on-black);
+  font-size: 16px;
+  font-weight: 570;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* What goes on meanwhile, beside the resting shape. */
+.beside {
+  top: 0;
+  right: auto;
+  left: calc(50% + var(--aside, 0px) + 100px);
+  width: 268px;
+  border-radius: 0 0 18px 18px;
+}
+.beside li > button:first-child {
+  min-height: 44px;
+}
+
+/* A timer that ended has the whole screen. */
+.behind {
+  background: none;
+  place-items: start center;
+  padding-top: 24px;
+}
+/* While somebody signs, nothing else moves. */
+.lid:has([data-size='big']) .spinner {
+  animation-play-state: paused;
+}

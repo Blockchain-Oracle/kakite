@@ -13,6 +13,7 @@
     "film": "node scripts/look/film.mjs",
     "look": "node scripts/look/look.mjs",
     "atlas": "node scripts/look/atlas.mjs",
+    "notch": "node scripts/look/notch.mjs",
     "write": "node scripts/look/write.mjs",
     "db": "scripts/db.sh",
     "db:change": "pnpm --filter @kakite/server exec drizzle-kit generate",

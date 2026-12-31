@@ -168,6 +168,12 @@ const ALL = new RegExp(
 export const asksToSign = (words: string) =>
   SIGN.test(bareName(words)) || (/\bsign\b/.test(bareName(words)) && ALL.test(bareName(words)))
 
+const DRAW = new RegExp(
+  `^${POLITE}(?:let me |i (?:want|need) to |i ?will |ill |can i )(?:draw (?:a (?:line|circle) )?a?round|circle) (?:it|this|that|something|one)${DONE}$`,
+)
+/** "Let me draw round it": then their mouse is the pen, and what's inside the line is "this". */
+export const asksToDraw = (words: string) => DRAW.test(bareName(words))
+
 /** "All of it", and not only what matters most in it. */
 export const asksForAll = (words: string) => ALL.test(bareName(words))
 

@@ -1,4 +1,4 @@
-import type { Signed } from '@kakite/ui/frame/signing'
+import type { Signed } from '@kakite/ui/signed'
 import { Undo2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Insert } from '../../contract.ts'
@@ -177,7 +177,7 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
     return true
   }
   const controls = last && !quiet && (visible || pointing) && (
-    <div className="inserted">
+    <div className="inserted pills">
       <button type="button" aria-label="Undo" title="Undo" onClick={() => void revise(last, true)}>
         <Undo2 size={21} aria-hidden />
       </button>

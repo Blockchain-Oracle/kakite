@@ -10,7 +10,7 @@ import {
   type ToCards,
 } from '@kakite/core/cards'
 import { useLayoutEffect, useState } from 'react'
-import type { Signed } from './signing.tsx'
+import type { Signed } from './signing/signed.ts'
 
 type Revision = Pick<Card, 'id' | 'print' | 'attempt'>
 export const revision = ({ id, print, attempt }: Card): Revision => ({ id, print, attempt })

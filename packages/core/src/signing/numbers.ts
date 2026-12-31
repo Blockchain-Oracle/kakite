@@ -31,6 +31,8 @@ export const LEADS = { looks: 8, share: 0.7 } as const
 export const LEADS_BEFORE_ASKING = 2
 /** Mean brightness, 0 to 255. */
 export const TOO_DARK = 45
+/** Darker than any room at night: something lies on the lens. */
+export const COVERED = 3
 
 /* ---------- looking at the picture, on the device ---------- */
 

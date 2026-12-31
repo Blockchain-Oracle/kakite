@@ -73,7 +73,8 @@ export function lookAt(
         seen = file && (await createImageBitmap(file).catch(() => undefined))
       const found = seen && (await lookOnce(worker, seen))
       if (over) return
-      if (found) hands?.({ at: next.at, hands: found.hands, whose: found.whose, dark: found.dark })
+      if (found)
+        hands?.({ at: next.at, hands: found.hands, whose: found.whose, dark: found.dark, covered: found.covered })
     }
     missed?.stop()
     if (missed?.isAll()) caughtUp?.()
@@ -95,7 +96,7 @@ export function lookAt(
     const heard = ({ data }: MessageEvent<Answer>) => {
       if (data.now === 'hands') {
         asked.hands = false
-        hands?.({ at: last.hands, hands: data.hands, whose: data.whose, dark: data.dark })
+        hands?.({ at: last.hands, hands: data.hands, whose: data.whose, dark: data.dark, covered: data.covered })
       }
       if (data.now === 'faces') {
         asked.faces = false

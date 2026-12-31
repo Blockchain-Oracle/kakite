@@ -21,7 +21,7 @@ import { Told, useTellsLine } from './remembered.tsx'
 import { TimerIn } from './timers.tsx'
 import { type Keep } from './shape-context.ts'
 import { Own } from './signer.tsx'
-import type { Signed } from './signing.tsx'
+import type { Signed } from './signing/signed.ts'
 import { Go } from './where.tsx'
 
 export type ResultProps = {

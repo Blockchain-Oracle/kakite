@@ -907,10 +907,6 @@ article.after .talk-missed {
 .shape .orelse.off {
   padding: 18px 20px 4px;
 }
-.shape.talks .watch {
-  min-height: 56px;
-  padding-block: 8px 2px;
-}
 
 /* ---------- with a link ---------- */
 .talk-ways {
@@ -1214,19 +1210,6 @@ body:has(.door-over li + li) .note {
   .shape.talks .shape-in {
     padding-bottom: 14px;
   }
-  .shape.talks .mirror > * {
-    max-height: 172px;
-  }
-  .shape.talks .you-here {
-    min-height: 172px;
-  }
-  .shape.talks .you-here[data-empty] {
-    width: 229px;
-    margin-inline: auto;
-  }
-  .shape.talks .watch {
-    min-height: 44px;
-  }
   .kakite main:has(> .talk) {
     padding-bottom: calc(var(--shape-height, 0px) + 6px);
   }
@@ -1398,17 +1381,8 @@ body:has(.door-over li + li) .note {
 }
 /* A short phone, or one whose browser takes the top and the bottom. "End" always has its place. */
 @media (max-width: 719px) and (max-height: 640px) {
-  .shape.talks .mirror > * {
-    max-height: 104px;
-  }
   .shape.talks .you-here {
-    min-height: 104px;
-  }
-  .shape.talks .you-here[data-empty] {
-    width: 138px;
-  }
-  .shape.talks .watch {
-    min-height: 36px;
+    height: 104px;
   }
   .talk {
     --least: 84px;

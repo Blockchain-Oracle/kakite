@@ -3,6 +3,7 @@
 // The renderer never gets the surrounding text. Confine state to "line".
 import AppKit
 @preconcurrency import ApplicationServices
+import Carbon.HIToolbox
 
 struct InsertionRequest: Decodable {
   let id: String
@@ -24,17 +25,18 @@ struct Insertion {
   var range: CFRange { CFRange(location: offset, length: inserted.utf16.count) }
 
   func matches(_ value: String?) -> Bool {
-    guard let value, !inserted.isEmpty, offset >= 0, offset <= original.utf16.count,
+    guard let value = value.map(withPlainSpaces), !inserted.isEmpty, offset >= 0, offset <= original.utf16.count,
       value.utf16.count == original.utf16.count + inserted.utf16.count else { return false }
-    let before = original.utf16, actual = value.utf16
+    let before = withPlainSpaces(original).utf16, actual = value.utf16
     return actual.prefix(offset).elementsEqual(before.prefix(offset)) &&
       actual.dropFirst(offset).prefix(inserted.utf16.count).elementsEqual(inserted.utf16) &&
       actual.dropFirst(end).elementsEqual(before.dropFirst(offset))
   }
+  /// The window's name isn't asked: TextEdit adds "Edited" to it at the first letter. Whoever asks this looks at the words in the box as well.
   func inBox(_ now: Place) -> Bool {
     place.window != nil && place.focused != nil && now.cursor == .box &&
       place.app == now.app && isSame(place.window, now.window) &&
-      isSame(place.focused, now.focused) && place.title == now.title && place.label == now.label
+      isSame(place.focused, now.focused) && place.label == now.label
   }
   func unchanged(_ now: Place) -> Bool {
     guard inBox(now), let box = now.focused, let caret = selectedRange(of: box),
@@ -42,6 +44,9 @@ struct Insertion {
     return matches(inside(box).text)
   }
 }
+
+/// A page can keep a space at the end as one that never breaks the line. It's the same space.
+private func withPlainSpaces(_ text: String) -> String { text.replacingOccurrences(of: "\u{a0}", with: " ") }
 
 private let receiptLifetime: TimeInterval = 40
 nonisolated(unsafe) private var recent: Insertion?
@@ -70,7 +75,7 @@ private func retainInsertion(_ entry: Insertion) {
 func rememberInsertion(_ request: InsertionRequest?, at start: CFRange?, in was: Place, before: Inside, added words: String) {
   let previous = recent
   recent = nil
-  guard let request, let start, start.length == 0, let text = before.text,
+  guard let request, let start, start.length == 0, let text = before.text.map(withPlainSpaces),
     let box = was.focused, was.cursor == .box, was.window != nil,
     canSet(box, kAXSelectedTextAttribute), canSet(box, kAXSelectedTextRangeAttribute),
     !isTypingHidden(), leftOut(was, by: request.never) == nil else { return }
@@ -104,6 +109,19 @@ func otherBox(_ question: AnotherBox) -> Bool {
   }
 }
 
+/// What's selected goes, or `text` takes its place. A page only does it for the keys. Only on `line`.
+private func write(_ text: String, over range: CFRange, in box: AXUIElement, of app: pid_t, stillThere: () -> Bool) -> Bool {
+  guard isInPage(box) else { return AXUIElementSetAttributeValue(box, kAXSelectedTextAttribute as CFString, text as CFString) == .success }
+  let was = inside(box)
+  guard stillThere(), text.isEmpty ? press(CGKeyCode(kVK_Delete), with: [], into: app) : paste(Copied(words: text), into: app, stillThere: stillThere) == .whole else { return false }
+  let end = range.location + text.utf16.count
+  for _ in 0..<looks {
+    if inside(box) != was, let caret = selectedRange(of: box), caret.length == 0, caret.location == end { return true }
+    Thread.sleep(forTimeInterval: lookEvery)
+  }
+  return false
+}
+
 enum Reversal: String, Encodable { case removed, replaced, changed, uncertain }
 func reviseInsertion(_ request: InsertionRequest) -> Reversal {
   clipboardLine.sync {
@@ -133,9 +151,9 @@ func reviseInsertion(_ request: InsertionRequest) -> Reversal {
         let range = selectedRange(of: box), range.location == entry.offset, range.length == entry.range.length else { return .changed }
       // Exactly one edit. Never press Undo, delete a guessed span or retry.
       let text = replacement.map { (entry.inserted.hasPrefix(" ") ? " " : "") + $0 } ?? ""
-      let result = AXUIElementSetAttributeValue(box, kAXSelectedTextAttribute as CFString, text as CFString)
+      let wrote = write(text, over: entry.range, in: box, of: pid) { stillHere() && isSame(box, place(in: pid).focused) }
       lastPut = nil
-      guard result == .success, let changed = inside(box).text else { return .uncertain }
+      guard wrote, let changed = inside(box).text.map(withPlainSpaces) else { return .uncertain }
       guard let nextId = request.nextId, replacement != nil else {
         edited = changed.utf16.elementsEqual(entry.original.utf16)
         return edited ? .removed : .uncertain

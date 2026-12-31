@@ -142,7 +142,7 @@ export function InPlay({ play, open }: { play: Playing; open: (path: string) => 
               Not this one
             </button>
           )}
-          <button type="button" className="over type" aria-label="More" title="More" onClick={() => setOpened('more')}>
+          <button type="button" className="dots" aria-label="More" title="More" onClick={() => setOpened('more')}>
             <Ellipsis size={21} aria-hidden />
           </button>
         </span>

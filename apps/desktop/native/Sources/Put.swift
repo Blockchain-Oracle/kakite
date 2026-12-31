@@ -137,8 +137,13 @@ private func needsSpace(before box: AXUIElement?) -> Bool {
   return CharacterSet.alphanumerics.contains(last) || ".,!?;:)…”’".unicodeScalars.contains(last)
 }
 
-/// A paste or a keystroke would go to the new app. Only use the original
-/// element's own insertion method, once, if the app still proves its identity.
+/// Does the box itself take words, without the keys and the clipboard? Every page says it does, and then does nothing: Gmail, Slack and
+/// all of Electron. So there it's always Command and V. Tried on 31 December 2026 with `pnpm write`. Only on `line`.
+private func takesWords(_ box: AXUIElement) -> Bool {
+  !isInPage(box) && canSet(box, kAXSelectedTextAttribute) && canSet(box, kAXSelectedTextRangeAttribute) && inside(box).text != nil
+}
+
+/// Straight into the box, once. It works behind another app too, where a paste would go to the wrong one.
 /// If the result is uncertain, never retry in the foreground.
 private func putDirect(_ wanted: Words, into target: Destination, epoch: UInt, behind: Bool) -> Landed {
   let was = target.place
@@ -181,13 +186,14 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
     if now.cursor == .password { return .password }
     if let pin {
       guard pin.place.cursor != .nowhere else { return .nowhere }
-      guard pin.place.cursor == .box, pin.place.focused != nil else { return .elsewhere }
+      guard pin.place.cursor == .box, let its = pin.place.focused else { return .elsewhere }
+      let isDirect = line.sync { takesWords(its) }
       if pin.place.app != app {
-        guard wanted.over == nil && !wanted.here else { return .elsewhere }
+        guard wanted.over == nil && !wanted.here && isDirect else { return .elsewhere }
         return putDirect(wanted, into: pin, epoch: epoch, behind: true)
       }
       guard now.cursor == .box, isStill(pin.place, now), isSame(pin.place.focused, now.focused) else { return .elsewhere }
-      if wanted.over == nil, wanted.insertion != nil {
+      if wanted.over == nil, wanted.insertion != nil, isDirect {
         return putDirect(wanted, into: pin, epoch: epoch, behind: false)
       }
       if wanted.over == nil, let was = pin.range {

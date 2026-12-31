@@ -174,7 +174,7 @@ function Mine({ camera, off, lost }: { camera: string | undefined; off: () => vo
             Preview hidden while sharing
           </p>
         )}
-        <button type="button" className="over stop" aria-label="Turn the camera off" onClick={off}>
+        <button type="button" className="shut" aria-label="Turn the camera off" onClick={off}>
           <X size={21} aria-hidden />
         </button>
       </div>

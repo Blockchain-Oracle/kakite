@@ -234,7 +234,7 @@ export function InCall({
     more = (
       <button
         type="button"
-        className="over type"
+        className="dots"
         aria-label="More"
         title="More"
         data-news={waits > waited ? '' : undefined}
@@ -284,7 +284,7 @@ export function InCall({
         </p>
       )}
       {now.speaks && !isInKakite ? (
-        <div className="signs">
+        <div className="mac-camera">
           <TalkCamera
             talk={talk}
             type={() => setOpened('type')}

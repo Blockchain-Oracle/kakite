@@ -14,8 +14,8 @@ import {
 export type Point = { x: number; y: number }
 export type Side = 'left' | 'right'
 /** One look at the picture: 21 points for each hand that was found, and whose left or right it is. */
-export type Look = { at: number; hands: Point[][]; whose?: Side[]; dark: boolean }
-export type Help = 'no-hands' | 'dark'
+export type Look = { at: number; hands: Point[][]; whose?: Side[]; dark: boolean; covered?: boolean }
+export type Help = 'no-hands' | 'dark' | 'covered'
 /** `nothing`: it had started, and it was only a hand that passed by. */
 export type Happens = 'starts' | 'pauses' | 'goes on' | 'ends' | 'nothing' | 'nobody'
 export type Seen = {
@@ -92,7 +92,7 @@ export function watchSigning(startedAt: number) {
       if (up || waited < HELP_AFTER_MS) return { moved, up }
       return {
         ...(waited >= NOBODY_THERE_MS && { happens: 'nobody' }),
-        help: now.dark ? 'dark' : 'no-hands',
+        help: now.covered ? 'covered' : now.dark ? 'dark' : 'no-hands',
         moved,
         up,
       }

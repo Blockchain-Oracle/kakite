@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 const openAfterMs = 250,
   shrinkAfterMs = 400
 
+export type CameraSize = ReturnType<typeof useCameraSize>
+
 // Resizing is entirely visual. The same video element, input track and
 // recognition turn stay mounted, including while the user works elsewhere.
 export function useCameraSize(enabled: boolean, smallAtFirst = false) {

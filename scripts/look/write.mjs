@@ -16,7 +16,7 @@ const HERE = resolve(import.meta.dirname, 'boxes'),
   OURS = join(ROOT, '.data/boxes')
 const PORT = 3599
 /** Nobody has touched the keys or the mouse for this long. */
-const AWAY_S = Number(process.env.AWAY ?? 45)
+const AWAY_S = Number(process.env.AWAY ?? 75)
 const KINDS = ['area', 'line', 'rich', 'chat', 'password', 'read']
 const FIRST = 'I can’t come tomorrow.',
   SECOND = 'Can we meet on Thursday? 👋 غدًا'
@@ -79,8 +79,10 @@ const PLACES = {
     is: 'com.apple.TextEdit',
     kinds: ['area'],
     open: (_, has) => {
-      writeFileSync(join(OURS, 'kakite-try.txt'), has)
-      say('open', '-a', 'TextEdit', join(OURS, 'kakite-try.txt'))
+      // A new one each time: a page that's open already keeps what it had.
+      const file = join(OURS, `kakite-try-${Date.now()}.txt`)
+      writeFileSync(file, has)
+      say('open', '-a', 'TextEdit', file)
     },
     close: () => {},
     // It only saves when it's left. Then the file says it.
@@ -93,7 +95,7 @@ async function whenAway() {
   while (idle() < AWAY_S) await sleep(1000)
 }
 
-async function until(is, ms = 6000) {
+async function until(is, ms = 9000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(60)) if (await is()) return true
   return false
 }
@@ -125,7 +127,7 @@ async function tryIn(kakite, name, kind, has = '') {
     await sleep(name === 'electron' ? 2300 : 700)
     const isAlone = () => idle() * 1000 > Date.now() - started && inFront() === place.is
     const holds = async () => (await sleep(250), place.holds?.())
-    if (!isAlone()) return [{ step: 'open', result: 'somebody is back' }]
+    if (!isAlone()) return [{ step: 'open', result: BACK }]
     const one = await turn(kakite, FIRST)
     note(`first words (${one.where?.cursor}, ${one.ms} ms)`, one.landed, await holds())
     if (one.landed !== 'in' || !isAlone()) return steps
@@ -159,9 +161,13 @@ await new Promise((up) => server.listen(PORT, '127.0.0.1', up))
 const kakite = await openSigned()
 await kakite.ask('setTypes', true)
 if (!(await kakite.ask('types'))) throw new Error('The Mac doesn’t let this build write. Is it signed?')
+const BACK = 'somebody is back'
 for (const [name, kind] of wanted) {
-  await whenAway()
-  const steps = await tryIn(kakite, name, kind, process.env.HAS ?? '')
+  let steps
+  do {
+    await whenAway()
+    steps = await tryIn(kakite, name, kind, process.env.HAS ?? '')
+  } while (steps.some(({ result }) => result === BACK))
   console.log(`\n${name}/${kind}`)
   for (const { step, result, holds } of steps)
     console.log(`  ${step}: ${JSON.stringify(result)}${holds === undefined ? '' : `  holds ${JSON.stringify(holds)}`}`)
