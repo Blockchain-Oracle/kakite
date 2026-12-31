@@ -12,7 +12,7 @@ import { Button } from '../parts/button.tsx'
 import { deviceName } from '../parts/device-name.ts'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { Face } from '../parts/face.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 import { agoOf } from '../parts/when.ts'
 import { AnotherAccount } from './another-account.tsx'
 

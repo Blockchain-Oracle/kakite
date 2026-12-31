@@ -5,7 +5,7 @@ import type { Turn } from '@kakite/core/signing/turn'
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useAudience } from '../../data/audience.ts'
-import { Movement } from '../../parts/movement.tsx'
+import { Movement } from '../../parts/moving-line.tsx'
 import type { CameraSize } from '../camera-size.ts'
 
 /** The very picture that's sent, turned round like a mirror. */

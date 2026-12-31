@@ -28,7 +28,7 @@ import { WhyNot } from '../frame/hears.tsx'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { SwitchSetting } from '../parts/settings.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 
 const USUAL: Record<Usual, { name: string; yours: string; make: string }> = {
   knock: { name: 'A knock at the door', yours: 'your door', make: 'Knock on it, the way people do.' },

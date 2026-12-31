@@ -18,7 +18,7 @@ import { setWays, useWays } from '../data/me.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { Setting } from '../parts/settings.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 
 export function LanguagesPart() {
   const client = useQueryClient(),

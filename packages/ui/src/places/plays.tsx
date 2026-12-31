@@ -49,7 +49,7 @@ import { Stands, Words } from '../frame/talk-words.tsx'
 import { Go, useWhere } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { SwitchSetting } from '../parts/settings.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 import { Pick } from './languages.tsx'
 import { Ways } from './link-talk.tsx'
 

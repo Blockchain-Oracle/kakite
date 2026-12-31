@@ -52,7 +52,7 @@ import { Sees } from './sees-them.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
 import { SquareCode } from '../parts/square-code.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { Pick } from './languages.tsx'
 

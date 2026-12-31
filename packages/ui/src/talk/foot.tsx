@@ -9,7 +9,7 @@ import { stopsListening } from '../data/talk.ts'
 import { asksForNames, thatsEverybody } from '../data/who-sits.ts'
 import { useWhere } from '../frame/where.tsx'
 import { addressOf } from '@kakite/core/places'
-import { Drop } from '../parts/drop.tsx'
+import { Drop } from '../parts/menu.tsx'
 import { NoHands, type NoHandsNow } from './no-hands.tsx'
 import { TYPES_HERE } from './type-to-them.tsx'
 

@@ -6,7 +6,7 @@ import { Hand, Plus } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { usePhrases } from '../data/phrases.ts'
 import { Button } from '../parts/button.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 
 export function TalkAsks({
   talk,

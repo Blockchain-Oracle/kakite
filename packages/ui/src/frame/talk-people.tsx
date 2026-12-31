@@ -6,7 +6,7 @@ import { Check, Hand, X } from 'lucide-react'
 import { useId, useState, type CSSProperties } from 'react'
 import { typeHere } from '../parts/focus.ts'
 import { Button } from '../parts/button.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 
 const COLOURS = 8
 export const HOW: Record<How, string> = {

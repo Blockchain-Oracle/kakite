@@ -1,6 +1,6 @@
 import { Ellipsis, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { NoteMark } from '../parts/saved-mark.tsx'
+import { NoteMark } from './saved-mark.tsx'
 
 // The envelope is the same on the desk and when reopened from the Library.
 // A plain draft has no provider. Only an actual connected action gets an app logo.

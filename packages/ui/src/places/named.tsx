@@ -8,7 +8,7 @@ import { notYet, useNote } from '../frame/note.tsx'
 import { Own } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 
 type Named = 'text' | 'voice' | 'trick'
 type Says = {

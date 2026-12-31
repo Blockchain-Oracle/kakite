@@ -8,7 +8,7 @@ import { lookAgain } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { NUMBERS, Six } from '../parts/six.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 
 export function AnotherAccount({ person, email: mine }: { person: string; email: string }) {
   const [open, setOpen] = useState(false)

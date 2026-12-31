@@ -2,7 +2,7 @@
 import { isQuestion, sourcesIn, soundsLikeAFact, type From, type Link } from '@kakite/core/jobs'
 import { ChevronDown, ExternalLink, Eye, Globe } from 'lucide-react'
 import { Fragment, useState } from 'react'
-import { AppMark, AppName } from '../parts/app-mark.tsx'
+import { AppMark, AppName } from './app-mark.tsx'
 
 /** So many by name. The rest are in there. */
 const MOST_NAMED = 2

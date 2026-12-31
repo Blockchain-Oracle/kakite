@@ -9,7 +9,7 @@ import { namesNow } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { PickOne, type OneOf } from '../parts/pick-one.tsx'
+import { PickOne, type OneOf } from '../parts/word.tsx'
 
 const NEXT_TIME = [
   ['ask', 'Ask me'],

@@ -9,7 +9,7 @@ import { Own } from '../frame/signer.tsx'
 import { PhraseFields } from '../frame/talk-asks.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 import { Ways } from './link-talk.tsx'
 
 type Open = { one?: Phrase | undefined; /** What they signed for a new one. */ words: string }

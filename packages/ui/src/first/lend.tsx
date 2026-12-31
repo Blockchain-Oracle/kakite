@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Film } from '../parts/local-film.tsx'
-import { Movement } from '../parts/movement.tsx'
+import { Movement } from '../parts/moving-line.tsx'
 import { Above } from './above.tsx'
 import { levels } from './levels.ts'
 import { lent, people, type Lent, type Representative } from './prompts.ts'

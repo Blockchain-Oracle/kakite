@@ -13,7 +13,7 @@ import { Go } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
-import { Task } from '../parts/task.tsx'
+import { Task } from '../parts/window.tsx'
 
 const WHEN = [
   ['always', 'Always'],
