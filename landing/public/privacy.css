@@ -1,6 +1,6 @@
 /* Privacy: a page by itself, and the same thing as a window over the big page */
 @font-face { font-family: SN; src: url(/app/a/sn.woff2) format("woff2"); font-weight: 200 900 }
-.priv { --ink: #12191a; --soft: #40504e; --marker: #d5f53b; --fs: clamp(18px, 1.55vw, 23px); display: grid; grid-template-columns: 38% 1fr; width: min(1120px, 100vw - 40px); height: min(720px, 100svh - 40px); overflow: hidden; border-radius: 40px; background: #fff; color: var(--ink); font: 450 var(--fs)/1.42 SN, system-ui, sans-serif; text-align: left }
+.priv { --ink: #12191a; --soft: #40504e; --marker: #d5f53b; --fs: clamp(18px, 1.55vw, 23px); display: grid; grid-template-columns: 38% 1fr; width: min(1120px, 100vw - 40px); height: min(840px, 100svh - 40px); overflow: hidden; border-radius: 40px; background: #fff; color: var(--ink); font: 450 var(--fs)/1.42 SN, system-ui, sans-serif; text-align: left }
 .priv * { box-sizing: border-box; margin: 0 }
 .priv .head { padding: clamp(26px, 3.4vw, 48px); background: linear-gradient(165deg, #75808c, #4b5562 45%, #2c333d); color: #f3f7f5; display: flex; flex-direction: column; justify-content: space-between; gap: 14px } .priv .head p { font-size: 1.05em; font-weight: 600 } .priv:focus { outline: 0 } .priv h1 { font-size: clamp(36px, 4.5vw, 66px); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; text-wrap: balance }
 .priv .asks { display: flex; flex-direction: column; padding: 0 clamp(20px, 3.2vw, 46px); overflow: hidden auto; scrollbar-width: thin } .priv .asks::before, .priv .asks::after { content: ""; flex: 1 0 10px }
