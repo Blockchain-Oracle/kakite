@@ -28,8 +28,9 @@ import { Apps } from './places/apps.tsx'
 import { Home } from './places/home.tsx'
 import { WordsWait } from './places/kept-talk.tsx'
 import { Library } from './places/library.tsx'
-import { Talk } from './places/talk.tsx'
 import { You } from './places/you.tsx'
+import { Talk } from './talk/page.tsx'
+import { SmallTalk } from './talk/small.tsx'
 
 const PLACES: Record<Place, { Page: ComponentType; title: string }> = {
   home: { Page: Home, title: 'Home' },
@@ -91,6 +92,7 @@ function Here() {
       </main>
       <Rings />
       <SmallWindow />
+      <SmallTalk />
       <AtTheDoor />
       <WordsWait />
       <Hears />

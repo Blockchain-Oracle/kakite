@@ -384,44 +384,6 @@ h2 + .set {
 .task .field:has([role='combobox']) {
   padding: 12px 0 10px;
 }
-/* As high as it is at first, so the window doesn't jump while you type. */
-.task:has(.picks) {
-  height: min(600px, calc(100dvh - 24px));
-  display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-  align-content: start;
-}
-.picks {
-  margin: 0 -10px -10px;
-  padding: 0 0 10px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scroll-padding-block: 8px;
-}
-.pick {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  cursor: pointer;
-  line-height: 1.35;
-}
-.pick b {
-  font-weight: 600;
-}
-.pick span {
-  text-align: end;
-  color: var(--soft);
-}
-.pick[data-highlighted] {
-  background: var(--fill);
-}
-.none:not(:empty) {
-  padding: 8px 4px 22px;
-  color: var(--soft);
-}
 .task .shut {
   position: absolute;
   right: 16px;
@@ -431,6 +393,7 @@ h2 + .set {
   width: 44px;
   height: 44px;
   border-radius: 14px;
+  background: none;
   color: var(--soft);
 }
 .task .shut:hover {

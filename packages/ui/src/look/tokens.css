@@ -29,7 +29,7 @@
   --field-edge: light-dark(#12191a80, #f0f5f280);
   --lift: 0 0 0 0.5px var(--line), 0 24px 44px -26px var(--shade);
   /* The rest of the window, while something lies over it. */
-  --behind: light-dark(#1b2f2b73, #000a);
+  --behind: light-dark(#0b2a2442, #0008);
 
   /* Kakite is doing something with these words. Never for looks, and never a warning. */
   --marker: #d5f53b;

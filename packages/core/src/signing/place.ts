@@ -11,6 +11,9 @@ export type LineServer = {
   openLine: (signer: Signer) => Promise<LinePass>
   lineNews: (id: string, news: LineNews) => Promise<Left>
 }
+export type SignServer = LineServer & {
+  /** One sentence, signed. */ film: (signs: string, signer: Signer, gone: AbortSignal) => Promise<Blob>
+}
 type User = {
   /** It needs the signer's picture, now or in a moment. */ signs?: boolean
   said: (said: Said) => void

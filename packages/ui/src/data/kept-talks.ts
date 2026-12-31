@@ -111,6 +111,12 @@ export async function keepAgain(client: QueryClient, { talk, id }: After) {
   const there = id && (await inLibrary(client, id))
   if (there) put(talk, { unsafe: await save(client, nextOf(asChange(there), {})) })
 }
+/** They've kept it, and take that back at once. */
+export async function takesOut(client: QueryClient, talk: Talk) {
+  const id = afters.now().find((one) => one.talk === talk)?.id
+  put(talk, undefined)
+  if (id) await outOfLibrary(client, id)
+}
 /** Nobody can bring it back. */
 export function throwAway(client: QueryClient, { talk }: After, everyTime?: (why: unknown) => void) {
   put(talk, undefined)

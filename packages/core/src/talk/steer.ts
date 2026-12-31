@@ -17,9 +17,15 @@ const AGAIN =
 const SLOWER =
   /^(?:(?:please|sorry) )?(?:(?:talk|speak|say it|say that|sign) )?(?:slower|slow|slowly|more slowly)(?: please)?$/
 export const SAY = {
-  hello: 'Hi, I’m Deaf. This voice speaks for me. Just talk, and I’ll see your words.',
+  hello: 'Hi, I’m Deaf. I sign, and this voice speaks for me. Just talk, and I’ll see your words.',
   /** Who keeps every talk says so. */
-  helloKept: 'Hi, I’m Deaf. This voice speaks for me, and I keep the words. Just talk, and I’ll see them.',
+  helloKept: 'Hi, I’m Deaf. I sign, and this voice speaks for me. I keep the words. Just talk, and I’ll see them.',
+  /** The camera is off, or the signing is used up, so "I sign" wouldn't be true. */
+  helloUnseen: 'Hi, I’m Deaf. This voice speaks for me. Just talk, and I’ll see your words.',
+  helloUnseenKept: 'Hi, I’m Deaf. This voice speaks for me. I keep the words. Just talk, and I’ll see them.',
+  /** At a table. They answer one after the other, so who sits where is known as well. */
+  round: 'Hi, I’m Deaf. I sign, and this voice speaks for me. Could each of you say your name, starting on my left?',
+  roundUnseen: 'Hi, I’m Deaf. This voice speaks for me. Could each of you say your name, starting on my left?',
   again: 'Sorry, could you say that again?',
   otherwise: 'Sorry, could you say that in another way?',
   /** When it wasn't in the hello, or there was none. */
@@ -28,6 +34,9 @@ export const SAY = {
   closer: 'Sorry, it’s loud here. Could you come a little closer?',
   oneAtATime: 'Sorry, could you talk one at a time, please? I can only follow one of you.',
 } as const
+export const helloOf = ({ signs, keeps }: { signs: boolean; keeps: boolean }) =>
+  signs ? (keeps ? SAY.helloKept : SAY.hello) : keeps ? SAY.helloUnseenKept : SAY.helloUnseen
+export const saysItKeeps = (words: string) => words === SAY.helloKept || words === SAY.helloUnseenKept
 export function steerOf(words: string): string | undefined {
   const its = plain(words)
   return AGAIN.test(its) ? SAY.again : SLOWER.test(its) ? SAY.slower : undefined

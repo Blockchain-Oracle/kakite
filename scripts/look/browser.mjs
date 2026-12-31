@@ -53,13 +53,14 @@ export async function openChrome({ camera } = {}) {
   const { send } = await connect(address)
   return {
     // Every page in a window of its own: Chrome lets the movement on a tab behind another one stand still.
-    // `isNew`: somebody else at the same computer. Nothing the others left is there.
-    page: async (at, size, { isNew = false } = {}) => {
+    // `isNew`: somebody else at the same computer. Nothing the others left is there. `before`: runs in every page before anything of ours does.
+    page: async (at, size, { isNew = false, before } = {}) => {
       const own = isNew ? await send('Target.createBrowserContext') : {}
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true, ...own })
       const page = await attach(`ws://127.0.0.1:${port}/devtools/page/${targetId}`, size, () =>
         send('Target.closeTarget', { targetId }),
       )
+      if (before) await page.before(before)
       await page.go(at)
       return page
     },
@@ -107,6 +108,11 @@ async function attach(address, { width, height, dark = false }, leave = () => {}
   const { send } = await connect(address, (method, params) => {
     if (method === 'Runtime.exceptionThrown')
       broken.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? 'something')
+    // What React caught and showed as "Something broke" was thrown all the same.
+    if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
+      const thrown = params.args.find(({ subtype }) => subtype === 'error')
+      if (thrown) broken.push(thrown.description.split('\n').slice(0, 3).join(' '))
+    }
     if (method !== 'Page.screencastFrame') return
     frames.push({ at: params.metadata.timestamp, data: params.data })
     void send('Page.screencastFrameAck', { sessionId: params.sessionId })
@@ -137,6 +143,7 @@ async function attach(address, { width, height, dark = false }, leave = () => {}
       })
       return frames
     },
+    before: (source) => send('Page.addScriptToEvaluateOnNewDocument', { source }),
     go: (to) => send('Page.navigate', { url: to }),
     reload: () => send('Page.reload'),
     write: (text) => send('Input.insertText', { text }),

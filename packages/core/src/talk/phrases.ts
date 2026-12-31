@@ -1,4 +1,5 @@
 // What you say often when you're out: "I'm Deaf. Please face me." One press says it, and shows it big.
+import type { Line } from './kinds.ts'
 import { newThing, type Body, type Change } from '../things.ts'
 
 /** There from the start. Changed or thrown out, it's kept what became of it. */
@@ -107,3 +108,7 @@ export function asksToShow(words: string): { who: 'me' | 'them'; words: string }
 }
 /** "My name" is signed as the name. */
 export const withName = (words: string, name: string | undefined) => (name && /^my name$/i.test(words) ? name : words)
+
+/** What you said last, for "keep this as a phrase". */
+export const lastSaid = (lines: readonly Line[]) =>
+  lines.findLast((one) => one.by === 'you' && !one.isHello && !one.loud)?.words

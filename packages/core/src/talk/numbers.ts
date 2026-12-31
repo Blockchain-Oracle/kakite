@@ -4,9 +4,15 @@
 export const SOMEONE = 'Someone'
 
 export const TALK = {
-  /** Nobody talked or signed for this long, and it asks. Then it stops by itself, because listening isn't free and somebody walked away. */
-  asksAfterMs: 5 * 60_000,
-  stopsAfterMs: 30_000,
+  /** So long it can still be taken back before anybody hears it. The voice takes about that long to begin anyway. What was typed they've read already. */
+  holdsMs: { signed: 1_900, typed: 1_300 },
+  /** The microphone went. It's looked for again after each of these, and at once when something is plugged in. */
+  micAgainMs: [0, 1_000, 3_000, 10_000, 30_000],
+  /** "Not said. Sign it again." stands there this long. */
+  takenMs: 9_000,
+  /** Nobody talked or signed for this long, and it stops listening. After this much more it's over. */
+  restsAfterMs: 5 * 60_000,
+  endsAfterMs: 30 * 60_000,
   /** Somebody else could use the live place, and it's back before they've finished their next sentence. */
   placeRestsMs: 60_000,
   /** This much still to be signed, and it says how far behind it is. */

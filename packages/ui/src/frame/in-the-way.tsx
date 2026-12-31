@@ -22,13 +22,14 @@ export type InTheWay = { Icon: LucideIcon; says: ReactNode; acts?: [string, () =
 const about = (seconds: number) => Math.max(5, Math.round(seconds / 5) * 5)
 
 const MISSING: Record<Lost, string> = { not: 'A “not” may be missing', number: 'A number may be wrong' }
-/** `pick`: which language they speak. `isPlayed`: a video, so there's nobody to ask. */
+/** `pick`: which language they speak, and `likely` are the ones it could be. `isPlayed`: a video, so there's nobody to ask. */
 export function inTheWay(
   talk: Talk,
   { lines, hard, behind, shortens, instead, language }: TalkNow,
   signs: OpenSigner['now'] | undefined,
   pick: () => void,
   isPlayed = false,
+  likely: [string, () => void][] = [],
 ): InTheWay | undefined {
   const theirs = lines.findLast((one) => one.by === 'them'),
     which = theirs?.unsure.find((one) => one.or),
@@ -68,7 +69,7 @@ export function inTheWay(
   if (theirs && which)
     return {
       Icon: Ear,
-      says: `${which.word} or ${which.or}? I’m not sure I heard it right.`,
+      says: `${which.word} or ${which.or}? I’m not sure.`,
       acts: isPlayed
         ? [['I see', () => talk.sure(theirs.id)]]
         : [
@@ -88,58 +89,40 @@ export function inTheWay(
   if (hard === 'noise')
     return {
       Icon: Volume2,
-      says: 'It’s loud here. They need to come closer.',
-      acts: [
-        ['Tell them', talk.closer],
-        ['It’s fine', talk.fine],
-      ],
+      says: 'It’s loud here.',
+      acts: isPlayed ? [['It’s fine', talk.fine]] : [['Ask them to come closer', talk.closer]],
     }
   if (hard === 'together')
     return {
       Icon: Users,
-      says: 'They’re all talking at once.',
-      acts: isPlayed
-        ? [['It’s fine', talk.fine]]
-        : [
-            ['Ask for one at a time', talk.oneAtATime],
-            ['It’s fine', talk.fine],
-          ],
+      says: 'Two at once. I can sign only one.',
+      acts: isPlayed ? [['It’s fine', talk.fine]] : [['One at a time?', talk.oneAtATime]],
     }
   if (hard === 'foreign')
     return {
       Icon: Languages,
-      says: 'Is this another language?',
-      acts: [
-        ['Which one', pick],
-        ['No', talk.fine],
-      ],
+      says: 'Which language is this?',
+      acts: [...likely, [likely.length ? 'Another' : 'Pick it', pick]],
     }
   if (signs?.phase === 'words')
     return {
       Icon: Hand,
-      says: `${signs.fault?.says ?? ''} Their words still come at once.`,
+      says: `${signs.fault?.says ?? ''} Only the words for a moment.`.trim(),
       ...(signs.fault?.again && { acts: [['Try again', talk.tryAgain]] }),
     }
   if (behind && shortens && shortens !== 'reading')
     return {
       Icon: Clock,
-      says: `${whyMissed({ why: shortens, isForgetting: false })} Signing is about ${about(behind)} seconds behind.`,
-      acts: [
-        ['Skip to now', talk.skip],
-        ['Try again', talk.shorter],
-      ],
+      says: `${whyMissed({ why: shortens, isForgetting: false })} Signing is ${about(behind)} seconds behind.`,
+      acts: [['Skip to now', talk.skip]],
     }
   if (behind)
     return {
       Icon: Clock,
-      says: `Signing is about ${about(behind)} seconds behind.${shortens ? ' I’m making it shorter.' : ''}`,
-      acts: [
-        ...(shortens ? [] : [['Sign it shorter', talk.shorter] satisfies [string, () => void]]),
-        ['Skip to now', talk.skip],
-      ],
+      says: `Signing is ${about(behind)} seconds behind.${shortens ? ' I’m making it shorter.' : ''}`,
+      acts: [['Skip to now', talk.skip]],
     }
-  if (signs?.isLate && signs.phase !== 'done')
-    return { Icon: Clock, says: 'Signing is a little behind right now. Their words still come at once.' }
+  if (signs?.isLate && signs.phase !== 'done') return { Icon: Clock, says: 'Signing is a little behind right now.' }
   return undefined
 }
 /** Kakite's own line can be signed too, like everything else that's written. Not when it's about the signing itself, or the signer isn't there. */

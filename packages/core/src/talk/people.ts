@@ -6,17 +6,10 @@ import { asSentence } from '../hearing/sentences.ts'
 import { newVoices } from '../hearing/voices.ts'
 import type { SoundName } from '../hearing/sounds.ts'
 import { partsOf } from '../signing/to-sign.ts'
+import type { How, Line, Person, TalkNow, Theirs } from './kinds.ts'
 import { PEOPLE, SOMEONE } from './numbers.ts'
-import type { Line, TalkNow, Theirs } from './talk.ts'
 
-export type Person = {
-  id: number
-  /** The how manieth voice that was heard. It's also their colour. */ n: number
-  name?: string
-  /** It's the one who signs, talking. */ isMe?: boolean
-}
-/** The last two are only a guess. `joking`: somebody else laughed right after it. `angry`: they sound like it, against how they usually do. */
-export type How = 'shouting' | 'crying' | 'laughing' | 'joking' | 'angry'
+export type { How, Person }
 export { SOMEONE }
 export const ME = 'Me'
 export const nameOf = ({ n, name, isMe }: Person) => (isMe ? ME : (name ?? `Person ${n}`))

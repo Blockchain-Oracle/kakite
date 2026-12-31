@@ -21,7 +21,7 @@ import {
   Volume2,
   WifiOff,
 } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { VOICES } from '../data/answering.ts'
 import { LinkSheet } from '../parts/link-sheet.tsx'
 import { useAfters } from '../data/kept-talks.ts'
@@ -48,6 +48,7 @@ import { colourOf, Dot, WhatYouMissed } from '../frame/talk-people.tsx'
 import { Stands, Turn, Words } from '../frame/talk-words.tsx'
 import { Go } from '../frame/where.tsx'
 import { Button } from '../parts/button.tsx'
+import { Sees } from './sees-them.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
 import { SquareCode } from '../parts/square-code.tsx'
@@ -346,23 +347,6 @@ function Faces({
     </ul>
   )
 }
-function Sees({ stream, isOn, hears }: { stream: MediaStream; isOn: boolean; hears: boolean }) {
-  const film = useRef<HTMLVideoElement>(null)
-  useEffect(() => {
-    if (film.current) film.current.muted = !hears
-  }, [hears])
-  useEffect(() => {
-    const it = film.current
-    if (!it) return
-    it.srcObject = stream
-    void it.play().catch(() => {})
-    return () => {
-      it.srcObject = null
-    }
-  }, [stream])
-  return <video ref={film} autoPlay playsInline muted hidden={!isOn} />
-}
-
 /* ---------- what gets in the way, one thing at a time ---------- */
 
 function Notice({
@@ -391,8 +375,12 @@ function Notice({
       theirs = now.lines.findLast((one): one is Theirs => one.by === 'them'),
       late = now.lines.find((one) => one.by === 'you' && one.is === 'late')
     if (broke) return broke
-    if (now.phase === 'asks')
-      return { Icon: Clock, says: 'Nobody has talked for 5 minutes.', acts: [['Go on', talk.goOn]] }
+    if (now.phase === 'rests')
+      return {
+        Icon: Clock,
+        says: 'Nobody has talked for 5 minutes, so I stopped listening.',
+        acts: [['Listen again', talk.goOn]],
+      }
     const dropped = inside.find(({ isThere }) => !isThere),
       deaf = there.find(({ why }) => why)
     if (!there.length)

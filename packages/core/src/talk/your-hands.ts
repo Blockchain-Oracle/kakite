@@ -2,7 +2,8 @@
 import { asFault, Fault } from '../faults.ts'
 import type { Clip } from '../signing/film.ts'
 import type { LineServer } from '../signing/place.ts'
-import { newTurn, type Said, type Turn, type TurnNow } from '../signing/turn.ts'
+import { newTurn, type Turn } from '../signing/turn.ts'
+import type { Said, TurnNow } from '../signing/turn-now.ts'
 import type { Side } from '../signing/watching.ts'
 import type { Signer } from '../ways.ts'
 import { TALK } from './numbers.ts'
@@ -33,6 +34,7 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
       phase: 'opening',
       words: '',
       signing: false,
+      begun: false,
       blind: false,
       busy: false,
       weak: false,
@@ -44,7 +46,7 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
   const hearing = new Set<() => void>()
   const tell = (change: Partial<HandsNow>) => {
     now = { ...now, ...change, isReading: waits > 0 }
-    talk.hands(!isOver && now.turn.signing ? 'up' : waits ? 'read' : 'down')
+    talk.hands(!isOver && now.turn.begun ? 'up' : waits ? 'read' : 'down')
     for (const hear of hearing) hear()
   }
 
@@ -92,9 +94,9 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
     mine.listen(() => {
       if (turn !== mine) return
       const { phase, words } = mine.now
-      if (mine.now.signing) from ??= performance.now()
+      if (mine.now.begun) from ??= performance.now()
       if (phase === 'reading') to ??= performance.now()
-      tell({ turn: mine.now, ...(mine.now.signing && { missed: undefined }) })
+      tell({ turn: mine.now, ...(mine.now.begun && { missed: undefined }) })
       // It ended by itself, or they said so: where nobody can look for hands, that's the only way. So the next one begins.
       if (phase === 'read') {
         take({ from: from ?? to, to, words: Promise.resolve(words), rest: async () => [] })
@@ -130,7 +132,7 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
       return now
     },
     get moves() {
-      return waits && !turn?.now.signing ? moves : (turn?.moves ?? [])
+      return waits && !turn?.now.begun ? moves : (turn?.moves ?? [])
     },
     listen(hear: () => void) {
       hearing.add(hear)
@@ -148,7 +150,7 @@ export function newHands({ talk, readFilm, ...options }: Opens) {
       stopsWaiting?.()
       turn?.close()
       turn = undefined
-      tell({ turn: { ...now.turn, phase: 'opening', signing: false } })
+      tell({ turn: { ...now.turn, phase: 'opening', signing: false, begun: false } })
     },
   }
 }

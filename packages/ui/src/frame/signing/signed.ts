@@ -1,6 +1,7 @@
 // What somebody signed, as it's handed over: the words, and the film they were read from.
 import { cutOut, type Clip } from '@kakite/core/signing/film'
-import type { Said, Turn } from '@kakite/core/signing/turn'
+import type { Turn } from '@kakite/core/signing/turn'
+import type { Said } from '@kakite/core/signing/turn-now'
 import type { QueryClient } from '@tanstack/react-query'
 import { keepSigned } from '../../data/films.ts'
 import { carefulReading } from '../../data/letter-reviews.ts'

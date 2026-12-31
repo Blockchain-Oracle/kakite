@@ -3,7 +3,8 @@ import { FAULTS, Fault, asFault } from '@kakite/core/faults'
 import { saysYes } from '@kakite/core/jobs'
 import { getPlace, leavePlace } from '@kakite/core/signing/place'
 import { looksEnglish } from '@kakite/core/signing/shorter'
-import { forgetSigned, newSigner, type OpenSigner } from '@kakite/core/signing/signer'
+import { forgetSigned } from '@kakite/core/signing/kept-signs'
+import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
 import { isShort, partsOf, saidToSigner, secondsFor, whoGetsIt } from '@kakite/core/signing/to-sign'
 import { languageName } from '@kakite/core/languages'
 import { useQueryClient } from '@tanstack/react-query'
@@ -30,6 +31,7 @@ import { Button } from '../parts/button.tsx'
 import { LinkSheet } from '../parts/link-sheet.tsx'
 import { linkName } from '@kakite/core/link/message'
 import { Marked } from '../parts/marked.tsx'
+import { dragThreshold } from './camera-edge.ts'
 import { useEnter } from './enter.tsx'
 import { useNote } from './note.tsx'
 import type { Signed } from './signing/signed.ts'
@@ -46,8 +48,6 @@ const ANSWERS_WITHIN_MS = 60_000
 /** After everything they're waiting for. */
 const FETCHES_AFTER_MS = 2_000
 const lately = new Map<string, number>()
-/** A hand that shakes isn't dragging. */
-const MOVES_FROM = 5
 
 type Shown = {
   id: number
@@ -841,7 +841,7 @@ export function Stand({
     if (!began || !now) return
     const x = press.clientX - began.x,
       y = press.clientY - began.y
-    if (!began.isMoving && Math.hypot(x, y) < MOVES_FROM) return
+    if (!began.isMoving && Math.hypot(x, y) < dragThreshold) return
     began.isMoving = true
     setMoved({
       right: Math.min(Math.max(0, began.right - x), innerWidth - now.offsetWidth),

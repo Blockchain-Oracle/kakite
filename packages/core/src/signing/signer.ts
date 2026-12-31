@@ -5,15 +5,13 @@ import type { Signer } from '../ways.ts'
 import type { Said } from './call.ts'
 import { TALK } from '../talk/numbers.ts'
 import { isInSight, whenSightChanges } from './in-sight.ts'
+import { keepSign, signedHere, type Signed } from './kept-signs.ts'
 import { SIGNER } from './numbers.ts'
 import { takePlace, type LineServer } from './place.ts'
 import { newPainter } from './see-through.ts'
 import { openReel, openTape, stripOf, type Reel, type Strip, type Tape } from './tape.ts'
 import { secondsFor, type Part } from './to-sign.ts'
 
-export type SignServer = LineServer & {
-  /** One sentence, signed. */ film: (signs: string, signer: Signer, gone: AbortSignal) => Promise<Blob>
-}
 /** `film`: the sentence with this number. Without a line, films are all there is: that's how somebody else sees it, who opened a link. */
 type Opens = {
   line?: LineServer
@@ -47,14 +45,10 @@ type Source = {
 }
 /** Nobody has a place for us, or it broke. A film needs none. */
 const FILMS_HELP: FaultCode[] = ['places-taken', 'sign-speak-down']
-/** What was signed once is played from here the next time: at once, and for nothing. The oldest go first. */
-export type Signed = Map<string, Strip>
-const signedHere: Signed = new Map()
-const MOST_KEPT = 60
-/** Somebody else may sit here next. */
-export const forgetSigned = () => signedHere.clear()
 /** A page that was asleep doesn't jump ahead. */
 const LONGEST_STEP_MS = 100
+/** As far as a sentence can be that nobody knows the end of yet. */
+const ALMOST = 0.94
 
 export type OpenSigner = ReturnType<typeof newSigner>
 export function newSigner({
@@ -92,8 +86,7 @@ export function newSigner({
   const wholeNow = (part: number, strip: Strip) => {
     strip.isWhole = true
     strips[part] = strip
-    kept.set(nameOf(part), strip)
-    if (kept.size > MOST_KEPT) kept.delete(kept.keys().next().value!)
+    keepSign(kept, nameOf(part), strip)
     more()
   }
   const cannot = (fault: Fault) => {
@@ -400,6 +393,17 @@ export function newSigner({
     canvas: painter.canvas,
     get now() {
       return now
+    },
+    /** How far into its sentence it is, from 0 to 1. One that isn't all here yet is measured against how long it should take, and never says it's finished. */
+    get through() {
+      if (now.phase === 'done') return 1
+      const strip = strips[now.at]
+      if (strip?.startsAt === undefined) return 0
+      const lasts = strip.isWhole
+          ? (strip.pictures.at(-1)?.at ?? 0) - strip.startsAt
+          : secondsFor([parts[now.at]!]) * 1_000,
+        is = lasts > 0 ? (moment - strip.startsAt) / lasts : 0
+      return Math.max(0, Math.min(strip.isWhole ? 1 : ALMOST, is))
     },
     listen(hear: () => void) {
       hearing.add(hear)

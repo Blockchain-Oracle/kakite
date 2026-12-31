@@ -21,7 +21,7 @@ import {
   PIECE_BYTES,
   PIECE_TRIES,
 } from '@kakite/core/signing/numbers'
-import type { SignServer } from '@kakite/core/signing/signer'
+import type { SignServer } from '@kakite/core/signing/place'
 import { isSlow, sentAt } from '@kakite/core/signing/speed'
 import type { Side } from '@kakite/core/signing/watching'
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'

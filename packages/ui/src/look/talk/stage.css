@@ -1,0 +1,327 @@
+/* Talk. One place under the camera, and both of you use it in turn. The paper below it is the table. */
+.kakite.kakite-desk main:has(.talk-desk) {
+  padding: 0;
+  overflow: hidden;
+  position: relative;
+  container-type: size;
+}
+.kakite main > .talk-desk {
+  /* whoever signs is this high, and the table begins where they end */
+  --signer: min(49cqh, 384px);
+  --top: 50px;
+  --edge: calc(var(--top) + var(--signer));
+  /* the middle of the window, right under the camera, and not the middle of the page beside the places */
+  --middle: calc(50% - var(--places-width) / 2);
+  --beside: calc(var(--middle) + var(--signer) * 0.52);
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  color: var(--ink);
+  font: 560 17px/1.3 var(--says);
+}
+.talk-tabs {
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+}
+.talk-tabs a {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0 15px;
+  border-radius: 13px;
+  color: var(--soft);
+  font: 600 16px var(--says);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.talk-tabs a:hover {
+  color: var(--ink);
+}
+.talk-tabs [aria-current] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 2px var(--shade);
+}
+
+/* ---------- somebody signs it, standing behind the table ---------- */
+.behind-table {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--edge);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.stand {
+  position: absolute;
+  left: var(--middle);
+  bottom: 0;
+  height: var(--signer);
+  aspect-ratio: 1032 / 768;
+  translate: -50% 103%;
+  visibility: hidden;
+  transition:
+    translate 0.34s cubic-bezier(0.5, 0, 0.9, 0.6),
+    visibility 0s 0.34s;
+}
+.stand[data-up] {
+  translate: -50% 0;
+  visibility: visible;
+  transition:
+    translate 0.55s var(--spring),
+    visibility 0s;
+}
+.stand canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+
+/* ---------- their words, right beside the hands ---------- */
+.said-beside {
+  position: absolute;
+  left: var(--beside);
+  right: 20px;
+  top: calc(var(--top) + 6px);
+  height: calc(var(--signer) - 22px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  z-index: 2;
+  --big: 44px;
+}
+[data-seated] .said-beside {
+  height: calc(var(--signer) - 68px);
+}
+.said-beside > div {
+  display: grid;
+  gap: 14px;
+}
+.said-beside h2 {
+  font: 670 min(calc(var(--signer) * 0.15), 44px)/1.05 var(--says);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.said-beside h2 + p {
+  margin-top: -6px;
+  color: var(--soft);
+  font: 520 18px/1.35 var(--says);
+  text-wrap: pretty;
+}
+.said-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin-bottom: 3px;
+  font: 540 16px/1.3 var(--says);
+  color: var(--soft);
+}
+.said-who b {
+  font-weight: 640;
+  font-size: 17px;
+  color: var(--ink);
+}
+.said-words {
+  font: 400 var(--big) / 1 var(--yours);
+  line-height: calc(1.16em + 7px);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  transform-origin: 0 60%;
+  transition: scale 0.4s var(--spring);
+}
+.said-first {
+  margin-top: 4px;
+  color: var(--soft);
+  font: 400 18px/1.3 var(--yours);
+}
+.said[data-loud] .said-words {
+  scale: 1.14;
+}
+.said[data-unsure] .runs {
+  opacity: 0.5;
+}
+.word {
+  animation: said-word 0.28s;
+}
+@keyframes said-word {
+  from {
+    opacity: 0;
+    filter: blur(7px);
+  }
+}
+.word[data-maybe] {
+  text-decoration: underline dotted 3px;
+  text-underline-offset: 0.13em;
+}
+/* the line under the words goes as far as it's been signed, and then it runs out */
+.runs {
+  padding-bottom: 5px;
+  background: linear-gradient(var(--marker-line), var(--marker-line)) 0 100% / calc(var(--run, 0) * 100%) 4px no-repeat;
+}
+.runs[data-ran] {
+  background-position: 100% 100%;
+  background-size: 0% 4px;
+  transition: background-size 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---------- everything there is to hear moves this line ---------- */
+.room-line {
+  height: 60px;
+  overflow: visible;
+  pointer-events: none;
+}
+.room-line path {
+  fill: none;
+  stroke: var(--marker-line);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.room-line.ears {
+  position: absolute;
+  left: var(--beside);
+  top: calc(var(--top) + var(--signer) * 0.5 - 30px);
+  width: calc(100% - var(--beside) - 40px);
+  animation: said-word 0.4s 0.15s both;
+}
+.opening {
+  position: absolute;
+  inset: calc(var(--top) + 44px) 40px calc(100% - var(--edge)) 32px;
+  display: flex;
+  align-items: center;
+  gap: 34px;
+}
+.opening h1 {
+  font: 670 min(5.4cqw, 11cqh, 66px)/1 var(--says);
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+.opening .room-line {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- one line when something isn't right ---------- */
+.talk-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 60px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 12px 34px -12px var(--shade);
+  font: 580 17px/1.25 var(--says);
+  animation: said-word 0.25s;
+}
+.talk-note:not(:has(.talk-note-acts)) {
+  padding-right: 18px;
+}
+.talk-note-says {
+  min-height: 44px;
+  align-content: center;
+  text-align: start;
+  font: inherit;
+  text-wrap: pretty;
+}
+.talk-note-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.talk-note-acts button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--fill);
+  font: 600 16px var(--says);
+}
+.talk-note-acts button:first-child {
+  background: var(--btn);
+  color: var(--on-btn);
+}
+
+@container (max-height: 700px) {
+  .kakite main > .talk-desk {
+    --signer: min(44cqh, 384px);
+  }
+  .kakite main > .talk-desk[data-opening] {
+    --signer: min(36cqh, 384px);
+  }
+}
+/* a narrow window: the words stand under whoever signs */
+@container (max-width: 760px) {
+  .kakite main > .talk-desk {
+    --signer: min(30cqh, 74cqw);
+    --middle: 50%;
+    /* as much as their words need, and more when something isn't right */
+    --words: min(24cqh, 180px);
+    --edge: calc(var(--top) + var(--signer) + var(--words));
+  }
+  /* The signer stays as large as before: the table makes room. */
+  .kakite main > .talk-desk:has(.talk-note) {
+    --words: min(30cqh, 236px);
+  }
+  /* three answers take a row of their own, and so does a second sentence */
+  .kakite main > .talk-desk:has(.talk-note):has(.talk-note-acts button:nth-child(3), .said + .said) {
+    --words: min(36cqh, 290px);
+  }
+  /* the black hangs in the middle, so the ways to talk stand under it */
+  .talk-tabs {
+    left: 10px;
+    top: 54px;
+  }
+  .kakite main > .talk-desk[data-opening] {
+    --top: 78px;
+    --signer: 20cqh;
+    --edge: calc(var(--top) + var(--signer) + 20px);
+  }
+  .talk-desk .behind-table {
+    height: calc(var(--top) + var(--signer));
+  }
+  .talk-desk .said-beside {
+    left: 20px;
+    right: 20px;
+    top: calc(var(--top) + var(--signer) + 6px);
+    height: calc(var(--words) - 22px);
+    justify-content: flex-start;
+  }
+  .talk-desk .room-line.ears {
+    left: 20px;
+    top: calc(var(--top) + var(--signer) + 40px);
+    width: calc(100% - 40px);
+  }
+  .opening {
+    inset: 64px 20px calc(100% - var(--edge));
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+  }
+  .opening .room-line {
+    flex: none;
+  }
+  .opening h1 {
+    font-size: min(9cqw, 40px);
+  }
+}
+/* on a phone the places are at the bottom, over the page */
+@media (max-width: 719px) {
+  .kakite main > .talk-desk {
+    bottom: var(--phone-navigation);
+  }
+}

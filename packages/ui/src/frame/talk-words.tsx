@@ -255,7 +255,7 @@ const Your = memo(function Your({
           <Volume2 size={20} aria-hidden />
         </button>
       )}
-      {isLast && is !== 'waits' && is !== 'doubt' && !isSaying && (
+      {isLast && is !== 'held' && is !== 'waits' && is !== 'doubt' && !isSaying && (
         <button
           type="button"
           className="bigger"

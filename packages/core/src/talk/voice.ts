@@ -1,7 +1,7 @@
 // The voice that says what you sign. The one you chose first. When it doesn't come in time, or can't speak their language, or there's no internet, the device's own.
 import { baseOf, ENGLISH } from '../languages.ts'
+import type { Lost } from './kinds.ts'
 import { VOICE } from './numbers.ts'
-import type { Lost } from './talk.ts'
 
 export type Spoken =
   | 'said'

@@ -1,0 +1,105 @@
+/* The talk goes on while they look at something else: small, from the top, like your own black. */
+.talk-small {
+  --signer: 189px;
+  --middle: 50%;
+  --wide: 660px;
+  --edge: 214px;
+  position: fixed;
+  left: 50%;
+  top: 0;
+  z-index: 30;
+  width: min(660px, calc(100vw - 20px));
+  height: 214px;
+  translate: -50% -104%;
+  visibility: hidden;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 214px minmax(0, 1fr);
+  gap: 0 20px;
+  padding: 8px 12px 12px;
+  border-radius: 0 0 28px 28px;
+  background: var(--black);
+  box-shadow:
+    0 0 0 1px var(--black-edge),
+    0 24px 60px -20px #0009;
+  color: var(--on-black);
+  transition:
+    translate 0.3s cubic-bezier(0.5, 0, 0.9, 0.6),
+    visibility 0s 0.3s;
+}
+.talk-small[data-down] {
+  translate: -50% 0;
+  visibility: visible;
+  transition:
+    translate var(--spring-time) var(--spring),
+    visibility 0s;
+}
+.talk-small-signer {
+  position: relative;
+  grid-row: 1 / 3;
+  overflow: hidden;
+  border-radius: 20px;
+  background: radial-gradient(80% 90% at 70% 20%, #dfe9e6, #d3e0dc);
+}
+.talk-small .said-beside {
+  position: static;
+  height: auto;
+  min-height: 0;
+  --marker-line: var(--marker);
+}
+.talk-small :is(.said-who, .said-first) {
+  color: var(--quiet);
+}
+.talk-small .said-who b {
+  color: var(--on-black);
+}
+.talk-small .talk-note {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.talk-small button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 13px;
+  background: var(--key);
+  color: #fff;
+  font: 600 16px var(--says);
+}
+.talk-small button:hover {
+  background: var(--key-hover);
+}
+.talk-small button.talk-note-says {
+  padding: 0;
+  background: none;
+  font: 580 17px/1.25 var(--says);
+}
+.talk-small-end {
+  display: flex;
+  justify-content: end;
+  gap: 6px;
+  padding-top: 8px;
+}
+/* your hands go up: the same place, and now it's you */
+.talk-small .yours {
+  --wide: min(660px, calc(100vw - 20px));
+  --high: 214px;
+  --picture: 214px;
+  left: 0;
+  translate: none;
+  visibility: hidden;
+}
+.talk-small .yours[data-down] {
+  visibility: visible;
+}
+@media (max-width: 719px) {
+  .talk-small {
+    --signer: 150px;
+    grid-template-columns: 128px minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  .talk-small button {
+    padding: 0 13px;
+    white-space: nowrap;
+  }
+}

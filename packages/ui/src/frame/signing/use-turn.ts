@@ -1,5 +1,6 @@
 import { SIGNER } from '@kakite/core/signing/numbers'
-import { newTurn, type Said } from '@kakite/core/signing/turn'
+import { newTurn } from '@kakite/core/signing/turn'
+import type { Said } from '@kakite/core/signing/turn-now'
 import { useQueryClient } from '@tanstack/react-query'
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { keepSigned } from '../../data/films.ts'

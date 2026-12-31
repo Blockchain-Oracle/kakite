@@ -1,6 +1,6 @@
 // Kakite itself: the black shape. It asks, it answers, and it grows for what it has to say.
 import { inDanger } from '@kakite/core/danger'
-import { asksToShow, saidPhrase } from '@kakite/core/talk/phrases'
+import { asksToShow, lastSaid, saidPhrase } from '@kakite/core/talk/phrases'
 import type { Talk } from '@kakite/core/talk/talk'
 import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
 import { Hand, ImagePlus } from 'lucide-react'
@@ -40,16 +40,11 @@ import { TakesContext, useNote } from './note.tsx'
 import { Own, SignsContext, TheSigner, useMeant, useSigns, useWaitsForHands, CHANGED, type Meant } from './signer.tsx'
 import { Signing } from './signing.tsx'
 import type { Signed } from './signing/signed.ts'
-import { TalkCamera } from './talk-camera.tsx'
+import { TalkCamera, THEY_LEARN, THEY_TRY } from './talk-camera.tsx'
 import { startedByMistake, useWaves } from './waves.ts'
 
 const ONLY_A_NAME = 2
 const ONLY_ME = 'Only I see this. They don’t hear it.'
-/** Somebody learns a sign: what the camera is for then. */
-const THEY_TRY = { signing: 'Watching', waiting: 'Now you try. I’m watching.' },
-  THEY_LEARN = { signing: 'Watching', waiting: 'Sign what they should learn' }
-
-const lastSaid = (talk: Talk) => talk.now.lines.findLast((one) => one.by === 'you' && !one.isHello && !one.loud)?.words
 
 export function ShapeAround({ path, children }: { path: string; children: ReactNode }) {
   const [ask, setAsk] = useState<Ask>(USUAL)
@@ -236,8 +231,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     // In a talk: "my turn", and "what did I miss?".
     else if (talk?.asked(said)) return
     // "Keep that for when I'm out": what they've just said there.
-    else if (talk && saidPhrase(said) === '' && lastSaid(talk))
-      void keep(`Keep this as a phrase: ${lastSaid(talk)}`, { typed: true })
+    else if (talk && saidPhrase(said) === '' && lastSaid(talk.now.lines))
+      void keep(`Keep this as a phrase: ${lastSaid(talk.now.lines)}`, { typed: true })
     // A place that looks for things: what you signed goes where you'd have typed it.
     else if (finds && !isForKakite(said)) setWords(said.replace(/[.!?]+$/, ''))
     else {
@@ -406,6 +401,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const onMacPaper = device().app === 'mac' && path.startsWith('/home/')
   const inApps = path === '/apps' || path.startsWith('/apps/')
   const inLibrary = path === '/library' || path.startsWith('/library/')
+  // There the black is you, in the talk.
+  const inTalk = path === '/talk' || path === '/talk/write'
   const appReply = inApps && answered && Boolean(viewed)
   useEffect(() => {
     if (!appReply) return
@@ -428,6 +425,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const desk =
     (((inApps || inLibrary || onMacPaper) && !typing && !words) ||
       path.startsWith('/apps/' + CONNECT + '/') ||
+      inTalk ||
       path === '/home' ||
       path === '/' ||
       path === '/window.html') &&

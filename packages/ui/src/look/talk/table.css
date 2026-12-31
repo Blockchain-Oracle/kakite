@@ -1,0 +1,359 @@
+/* The table: people sit along its far edge, and what's been said lies on it. */
+.talk-board {
+  position: absolute;
+  inset: var(--edge) 20px 20px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 1px 2px var(--shade),
+    0 18px 44px -14px var(--shade);
+}
+.hello {
+  flex: 1;
+  min-height: 0;
+  padding: 0 32px;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 9px;
+}
+.hello small {
+  color: var(--soft);
+  font: 560 16px var(--says);
+}
+.hello q {
+  quotes: none;
+  max-width: 24em;
+  border-radius: 8px;
+  font: 400 min(3.1cqw, 5.4cqh, 36px)/1.18 var(--yours);
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+.hello q:focus-visible {
+  outline: 3px solid var(--marker-line);
+  outline-offset: 6px;
+}
+.hello div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
+}
+.hello .btn {
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 16px;
+}
+
+/* ---------- what's been said ---------- */
+.laid {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 16px 30px 26px;
+  mask: linear-gradient(#000 calc(100% - 34px), #0000);
+}
+[data-seated] .laid {
+  margin-top: 74px;
+  padding-top: 4px;
+}
+.laid ol {
+  max-width: 860px;
+  list-style: none;
+}
+.laid li {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  gap: 6px;
+  align-items: baseline;
+  padding: 6px 0;
+  font: 400 21px/1.28 var(--yours);
+  letter-spacing: -0.008em;
+}
+[data-seated] .laid li {
+  grid-template-columns: 82px 1fr;
+}
+.laid ol:not([data-old]) li:first-child {
+  font-size: 25px;
+}
+.laid b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--soft);
+  font: 620 15.5px var(--says);
+  letter-spacing: 0;
+}
+.laid small {
+  display: block;
+  color: var(--soft);
+  font: 400 17px/1.3 var(--yours);
+}
+.laid .laid-words {
+  position: relative;
+  justify-self: start;
+  margin: -6px -44px -6px -10px;
+  padding: 6px 44px 6px 10px;
+  border-radius: 12px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+}
+.laid-words > svg {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--soft);
+  opacity: 0;
+}
+.laid-words:is(:hover, :focus-visible, [data-popup-open]) {
+  background: var(--fill);
+}
+.laid-words:is(:hover, :focus-visible, [data-popup-open]) > svg {
+  opacity: 1;
+}
+.laid-none {
+  padding: 4px 0;
+  color: var(--soft);
+  font: 520 17px/1.35 var(--says);
+}
+.laid h2 {
+  margin: 4px 0 8px;
+  font: 660 20px var(--says);
+  letter-spacing: -0.015em;
+}
+.laid .laid-top {
+  max-width: 860px;
+  margin-bottom: 8px;
+  font: 400 27px/1.2 var(--yours);
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+.laid[data-missed] li {
+  font-size: 19px;
+}
+
+/* ---------- what can be pressed ---------- */
+.talk-below {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 66px;
+  padding: 0 10px;
+  border-top: 1px solid var(--fill);
+}
+.talk-below button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 13px;
+  font: 600 16px var(--says);
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.talk-below button:is(:hover, [aria-pressed='true'], [data-popup-open]) {
+  background: var(--fill);
+}
+.talk-below > span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.talk-below .main {
+  margin-left: 4px;
+  padding: 0 22px;
+}
+.talk-below .main,
+.talk-below .main:is(:hover, [aria-pressed='true']) {
+  background: var(--btn);
+  color: var(--on-btn);
+}
+/* nobody can see you sign: it stands beside Type, because that's what works */
+.talk-below > .no-hands {
+  gap: 9px;
+  margin: 0 8px 0 14px;
+  font: 600 16px/1.25 var(--says);
+}
+.no-hands svg {
+  flex: none;
+}
+.talk-below .no-hands button {
+  min-height: 44px;
+  margin-left: 5px;
+  background: var(--fill);
+}
+.they-type {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 14px 12px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 18px;
+  background: var(--fill);
+}
+.they-type input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  font: 400 21px var(--yours);
+  outline: 0;
+}
+.they-type-shut {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* ---------- who sits there ---------- */
+.seats {
+  position: absolute;
+  inset: var(--edge) 0 auto;
+  z-index: 3;
+}
+.seat {
+  position: absolute;
+  left: calc(var(--middle) + var(--way) * (var(--signer) * 0.47 + 48px + var(--far) * 108px));
+  top: -34px;
+  width: 104px;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  color: var(--ink);
+  touch-action: none;
+  transition: left 0.7s var(--slow);
+  animation: sits 0.45s var(--spring) both;
+}
+@keyframes sits {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.seat .face {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px var(--paper);
+  color: #fff;
+  font: 640 26px var(--says);
+  transform-origin: 50% 100%;
+  transition: scale 0.45s var(--spring);
+}
+.seat .face[data-unknown] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 5px var(--paper),
+    inset 0 0 0 2px var(--soft);
+}
+.seat.free .face {
+  background: var(--paper);
+  border: 2.5px dashed var(--soft);
+}
+.seat[data-on] .face {
+  scale: 1.2;
+}
+[data-many] .seat:not([data-on], .free) .face {
+  scale: 0.86;
+}
+.seat b {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 620 16px/1.2 var(--says);
+}
+[data-many] .seat:not([data-on], :hover) b {
+  color: var(--soft);
+}
+.seat small {
+  position: absolute;
+  top: calc(100% - 1px);
+  color: var(--soft);
+  font: 540 14.5px/1.2 var(--says);
+  white-space: nowrap;
+}
+.seat[data-held] {
+  z-index: 9;
+  cursor: grabbing;
+  transition: none;
+  animation: none;
+}
+.seat:focus-visible {
+  outline: 0;
+}
+.seat:focus-visible .face {
+  box-shadow:
+    0 0 0 5px var(--paper),
+    0 0 0 8px var(--ink);
+}
+.seat[data-how='laughing'] .face {
+  animation: laughs 0.9s cubic-bezier(0.3, 0, 0.5, 1);
+}
+.seat[data-how='shouting'] .face {
+  animation: shouts 0.5s var(--spring);
+}
+@keyframes laughs {
+  12% {
+    transform: translateY(-9px) rotate(-7deg);
+  }
+  27% {
+    transform: rotate(5deg);
+  }
+  42% {
+    transform: translateY(-7px) rotate(-5deg);
+  }
+  57% {
+    transform: rotate(4deg);
+  }
+  72% {
+    transform: translateY(-4px) rotate(-2deg);
+  }
+}
+@keyframes shouts {
+  from {
+    transform: scale(1.35);
+  }
+}
+@container (max-width: 760px) {
+  .talk-board {
+    inset: var(--edge) 10px 10px;
+  }
+  .hello {
+    padding: 0 18px;
+  }
+  .hello q {
+    font-size: min(5.6cqw, 26px);
+  }
+  .laid {
+    padding-inline: 18px;
+  }
+  .talk-below {
+    flex-wrap: wrap;
+    padding: 6px;
+  }
+  .talk-below button {
+    padding: 0 10px;
+  }
+  .talk-below > .no-hands {
+    order: -1;
+    flex: 1 0 100%;
+    margin: 0 0 0 10px;
+  }
+}

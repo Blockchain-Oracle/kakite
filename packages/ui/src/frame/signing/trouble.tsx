@@ -1,9 +1,10 @@
 // What can get in the way while you sign, and what it says then. The words are the ones in context/design/app/step-2/over-your-screen.md.
 import { cameraAllowed, camerasHere } from '@kakite/core/signing/camera'
 import { MISSES_BEFORE_TYPING, TAKE_BACK_MS } from '@kakite/core/signing/numbers'
-import type { TurnNow } from '@kakite/core/signing/turn'
-import { useEffect, useEffectEvent, useState } from 'react'
+import type { TurnNow } from '@kakite/core/signing/turn-now'
+import { useEffect, useState } from 'react'
 import { useAudience } from '../../data/audience.ts'
+import { useAllowed } from '../../data/camera-allowed.ts'
 import { cameraNow, setCamera } from '../../data/signing.ts'
 import { device } from '../../data/this-device.ts'
 import { Own } from '../signer.tsx'
@@ -115,25 +116,6 @@ function useOtherCamera() {
 }
 
 /** They switched it on meanwhile: it carries on by itself. */
-function useAllowed(isWaiting: boolean, then: () => void) {
-  const allowed = useEffectEvent(then)
-  useEffect(() => {
-    if (!isWaiting) return
-    let state: PermissionStatus | undefined
-    const changed = () => {
-      if (state?.state === 'granted') allowed()
-    }
-    navigator.permissions?.query({ name: 'camera' as PermissionName }).then(
-      (found) => {
-        state = found
-        found.addEventListener('change', changed)
-      },
-      () => {},
-    )
-    return () => state?.removeEventListener('change', changed)
-  }, [isWaiting])
-}
-
 type NoCameraProps = {
   now: Pick<TurnNow, 'fault'>
   again: () => void

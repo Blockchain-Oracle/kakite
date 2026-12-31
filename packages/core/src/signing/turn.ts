@@ -25,48 +25,10 @@ import type { LineServer } from './place.ts'
 import { watchForRaised } from './raised.ts'
 import { openSent } from './sent.ts'
 import { isSlow } from './speed.ts'
-import { areUp, watchSigning, type Help, type Look, type Side } from './watching.ts'
+import { USUAL, type Said, type TurnNow } from './turn-now.ts'
+import { areUp, watchSigning, type Look, type Side } from './watching.ts'
 import { watchWhich } from './which-hand.ts'
 
-export type Phase =
-  /** The camera is coming on. */
-  | 'opening'
-  | 'watching'
-  | 'reading'
-  | 'read'
-  /** It was looked at, and there was no signing in it. */
-  | 'nothing'
-  /** They stopped it. It can be taken back for a few seconds. */
-  | 'stopped'
-  /** The line didn't bring all of it. The rest is on film: see `rest`. */
-  | 'film'
-  /** It never started. */
-  | 'failed'
-export type TurnNow = {
-  phase: Phase
-  /** What's been read so far, in the order it was signed. */
-  words: string
-  /** What's sent, as it's sent. When the camera is off it keeps the last picture. With two people it's all the camera sees. */
-  picture?: HTMLCanvasElement | HTMLVideoElement
-  /** The same, for somebody who sees them from somewhere else. It's cut, so nobody beside them is in it. */
-  track?: MediaStreamTrack | undefined
-  help?: Help | 'two'
-  /** Only established locally after a usable person and light were both seen. */
-  framed?: boolean
-  /** Hands are up right now. */
-  signing: boolean
-  /** It isn't looking for hands, or not yet, so they say themselves when they've finished. */
-  blind: boolean
-  /** Both live places are taken by other people. */
-  busy: boolean
-  /** The internet holds the picture back. */
-  weak: boolean
-  /** Only so many seconds are left, and then it has to be read. */
-  lastMinute: boolean
-  /** They picked their phone, and it isn't there. This is another camera. */
-  instead: boolean
-  fault?: Fault
-}
 export type Turn = ReturnType<typeof newTurn>
 
 type Sentence = {
@@ -78,28 +40,9 @@ type Sentence = {
 }
 /** From one time the camera went on until it went off. "I wasn't done" starts another. */
 type Part = { film: Film; sentences: Sentence[] }
-/** One thing somebody said: from their hands coming up until they came down. */
-export type Said = {
-  /** When their hands went up for it, and when they came down. */ from: number
-  to: number
-  /** Nothing, when the line didn't bring all of it. Then `rest` has it. */ words: Promise<string | undefined>
-  film: () => Promise<Clip>
-  rest: () => Promise<(string | Clip)[]>
-  moves: readonly number[]
-}
-
 const OUT_OF_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
 const TRY_LINE_AGAIN_MS = 4_000,
   MOST_LINE_TRIES = 4
-const USUAL = {
-  framed: false,
-  signing: false,
-  blind: false,
-  busy: false,
-  weak: false,
-  lastMinute: false,
-  instead: false,
-}
 const together = (words: (string | undefined)[]) => words.filter(Boolean).join(' ')
 
 /**
@@ -327,7 +270,7 @@ export function newTurn({
       sentence.live?.end(at)
       if (!last() && desk) {
         moves.length = 0
-        set({ signing: false, words: '' })
+        set({ signing: false, begun: false, words: '' })
         releaseAfter(Promise.allSettled([pending, sentence.live?.words]))
       }
     }
@@ -346,7 +289,7 @@ export function newTurn({
       const was = nextFilm(),
         signed = moves.splice(0)
       if (!was.sentences.length) return
-      set({ words: '', signing: false })
+      set({ words: '', signing: false, begun: false })
       const words = Promise.allSettled(was.sentences.map((one) => one.live?.words)).then(() =>
         was.sentences.some((one) => one.words === undefined)
           ? undefined
@@ -404,7 +347,7 @@ export function newTurn({
       raisedAt = seen.at
       drop()
       moves.length = 0
-      set({ signing: false, words: '' })
+      set({ signing: false, begun: false, words: '' })
       means()
       return true
     }
@@ -512,7 +455,8 @@ export function newTurn({
       if (happens === 'nothing') drop()
       if (now.help !== 'two' && now.help !== help) set({ help })
       const signing = up && last()?.to === undefined && Boolean(last())
-      if (signing !== now.signing) set({ signing })
+      const begun = mine.sentences.length > 0
+      if (signing !== now.signing || begun !== now.begun) set({ signing, begun })
       // While it's blind these looks are from a while ago, and there are newer ones to come.
       if (happens === 'ends' && each) handOver()
       else if (happens === 'ends' || (happens === 'nobody' && !now.blind && seen.at - watchedAt >= thinkingMs))
@@ -633,13 +577,14 @@ export function newTurn({
       set({ blind: true })
       open(startedAt)
     }
-    // A slow or unavailable detector is never consent to stream an idle desk.
-    const late = handsOnly ? undefined : setTimeout(blind, FINDER_LATE_MS)
+    // A slow or unavailable detector is never consent to stream an idle desk, or somebody who only sits in a talk.
+    const needsHands = handsOnly || Boolean(each),
+      late = needsHands ? undefined : setTimeout(blind, FINDER_LATE_MS)
     const stopLooking = lookAt(picture, {
       hands,
       faces,
       looking: () => clearTimeout(late),
-      blind: handsOnly ? () => void done(new Fault('cant-film')) : blind,
+      blind: needsHands ? () => void done(new Fault('cant-film')) : blind,
       ...(!firstVisit && { caughtUp }),
     })
 
@@ -691,7 +636,7 @@ export function newTurn({
       return set(
         fault ? { phase: 'failed', fault, picture: undefined } : { phase: 'nothing', ...USUAL, picture: undefined },
       )
-    set({ phase: 'reading', signing: false, help: undefined, fault })
+    set({ phase: 'reading', signing: false, begun: false, help: undefined, fault })
     await Promise.allSettled(all.map((one) => one.live?.words))
     if (isOver()) return
     if (all.some((one) => one.words === undefined)) set({ phase: 'film' })
@@ -747,7 +692,7 @@ export function newTurn({
       if (now.phase !== 'watching' && now.phase !== 'opening' && now.phase !== 'reading') return
       round++
       closeAll?.()
-      set({ phase: 'stopped', signing: false, picture: undefined })
+      set({ phase: 'stopped', signing: false, begun: false, picture: undefined })
     },
     /** The first time, and for "I wasn't done": what was signed before stays in front. */
     begin: () => void begin(),

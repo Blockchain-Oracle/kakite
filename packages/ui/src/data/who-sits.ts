@@ -1,0 +1,98 @@
+// Who sits at the table, from the left to the right. The talk knows the voices. Where somebody sits, only people know.
+import { namesSaid, type Seat } from '@kakite/core/talk/round'
+import { SAY } from '@kakite/core/talk/steer'
+import type { Talk, TalkNow, Theirs } from '@kakite/core/talk/talk'
+import { whenLeft } from './me.ts'
+import { shared } from './shared.ts'
+
+type Table = {
+  talk: Talk
+  /** They're saying their names, one after the other. What was said before that isn't one. */ from?: number | undefined
+  /** Somebody typed it. Nobody knows the voice yet. */ typed: readonly string[]
+  /** What's been put in order, by voice or by name. */ order: readonly (number | string)[]
+}
+const table = shared<Table | undefined>(undefined)
+whenLeft(() => table.set(undefined))
+const tableOf = (talk: Talk): Table => {
+  const now = table.now()
+  return now?.talk === talk ? now : { talk, typed: [], order: [] }
+}
+const change = (talk: Talk, to: Partial<Table>) => table.set({ ...tableOf(talk), ...to })
+
+export const isSeated = ({ name, id }: Seat) => id ?? name!
+/** Everybody, in the order they sit. */
+export function seatsOf({ talk, from, typed, order }: Table): Seat[] {
+  const { people, lines } = talk.now,
+    said = from === undefined ? [] : namesSaid(since(lines, from), people),
+    known = people.length > 1 || said.length || typed.length ? people.filter(({ isMe }) => !isMe) : [],
+    all: Seat[] = [
+      ...said,
+      ...known
+        .filter(({ id }) => !said.some((one) => one.id === id))
+        .map(({ id, name }) => ({ id, ...(name && { name }) })),
+    ]
+  all.push(...typed.filter((name) => !all.some((one) => one.name === name)).map((name) => ({ name })))
+  const at = (one: Seat) => {
+    const is = order.findIndex((it) => it === one.id || it === one.name)
+    return is < 0 ? order.length : is
+  }
+  return all
+    .map((one, i) => ({ one, i }))
+    .toSorted((a, b) => at(a.one) - at(b.one) || a.i - b.i)
+    .map(({ one }) => one)
+}
+const since = (lines: readonly { by: string; at: number }[], from: number) =>
+  lines.filter((one): one is Theirs => one.by === 'them' && one.at >= from)
+
+export function useTable(talk: Talk) {
+  const now = table.useNow(),
+    its = now?.talk === talk ? now : { talk, typed: [], order: [] }
+  return { seats: seatsOf(its), isNaming: its.from !== undefined }
+}
+
+/** The voice asks for everybody's name. */
+export function asksForNames(talk: Talk, signs = true) {
+  change(talk, { from: Date.now() })
+  talk.say(signs ? SAY.round : SAY.roundUnseen)
+}
+/** A voice and the name that was said in it belong together from then on. */
+export function takesNames(talk: Talk, { lines, people }: Pick<TalkNow, 'lines' | 'people'>) {
+  const { from } = tableOf(talk)
+  if (from === undefined) return
+  for (const { name, id } of namesSaid(since(lines, from), people)) {
+    const person = people.find((one) => one.id === id)
+    if (person && !person.name && name) talk.name(person.id, { name })
+  }
+}
+export function thatsEverybody(talk: Talk) {
+  // The order they said it in is the order they sit in, also when somebody talks later whose voice wasn't known then.
+  change(talk, {
+    order: seatsOf(tableOf(talk)).map(isSeated),
+    typed: seatsOf(tableOf(talk))
+      .filter(({ id }) => id === undefined)
+      .map(({ name }) => name!),
+    from: undefined,
+  })
+}
+export const typesName = (talk: Talk, name: string) => {
+  const { typed } = tableOf(talk)
+  if (!typed.includes(name)) change(talk, { typed: [...typed, name] })
+}
+export function isNow(talk: Talk, seat: Seat, name: string) {
+  const { typed, order } = tableOf(talk)
+  // A name that was only typed has found its voice.
+  change(talk, {
+    typed: typed.filter((one) => one !== name && one !== seat.name),
+    order: order.map((one) => (one === seat.name ? name : one)),
+  })
+  if (seat.id === undefined) typesName(talk, name)
+  else talk.name(seat.id, { name })
+}
+/** `by`: so many places to the right. */
+export function sitsFurther(talk: Talk, seat: Seat, by: number) {
+  const order = seatsOf(tableOf(talk)).map(isSeated),
+    was = order.indexOf(isSeated(seat)),
+    to = Math.max(0, Math.min(order.length - 1, was + by))
+  order.splice(to, 0, ...order.splice(was, 1))
+  change(talk, { order })
+}

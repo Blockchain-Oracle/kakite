@@ -2,8 +2,9 @@ import { useLayoutEffect, type RefObject } from 'react'
 
 const positionKey = 'kakite-camera-edge'
 const middle = 0.5,
-  step = 0.05,
-  dragThreshold = 5
+  step = 0.05
+/** A hand that shakes isn't dragging. */
+export const dragThreshold = 5
 
 // Keep a fraction of the space the preview can travel. Folding it, zooming
 // and resizing the window all leave the whole picture and its controls in reach.

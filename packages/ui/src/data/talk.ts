@@ -2,7 +2,8 @@
 import { countryOf } from '@kakite/core/danger'
 import { guessesAnger } from '@kakite/core/hearing/anger'
 import { macEar } from '@kakite/core/hearing/mac'
-import { ENGLISH } from '@kakite/core/languages'
+import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
+import { likelyLanguages } from '@kakite/core/talk/likely-language'
 import { saidBy } from '@kakite/core/talk/people'
 import { newTalk, type Line, type Talk, type TalkNow } from '@kakite/core/talk/talk'
 import type { QueryClient } from '@tanstack/react-query'
@@ -11,10 +12,11 @@ import { sayIt } from './answering.ts'
 import { staysAwake } from './awake.ts'
 import { takesTheEar } from './home-sounds.ts'
 import { getReady, into } from './into.ts'
-import { lookedAt, newKeeper, type Keeper, type SoFar } from './kept-talks.ts'
-import { nameNow, waysNow, whenLeft } from './me.ts'
+import { lookedAt, newKeeper } from './kept-talks.ts'
+import { nameNow, waysNow, whenLeft, useWays } from './me.ts'
 import { lineServer } from './signing.ts'
 import { shorten } from './signs.ts'
+import { beginHands } from './talk-hands.ts'
 import { namesNow } from './things.ts'
 import { device } from './this-device.ts'
 
@@ -25,9 +27,12 @@ type Remembers = {
   /** Before the first words it says who's talking. */ hello: boolean
   /** Laughing, shouting, maybe joking. */ how: boolean
   /** Where the law wants them to ask for it, the guess at who's angry too. */ angry: boolean
+  /** What people have talked in to them, the last one first. */ spoken: string[]
 }
+/** Enough for whoever is around them often. */
+const SPOKEN_KEPT = 4
 const NAME = 'kakite-talk',
-  USUAL: Remembers = { knows: false, hello: true, how: true, angry: false }
+  USUAL: Remembers = { knows: false, hello: true, how: true, angry: false, spoken: [] }
 /** Where a computer may not guess at work or at school who's angry, or where nobody knows which country it is. Kakite can't know if they're at work. */
 export const isAskedFirst = () => !guessesAnger(countryOf())
 let remembers: Remembers | undefined
@@ -54,6 +59,7 @@ export function setTalks(to: Partial<Remembers>) {
 type Here = {
   talk?: Talk
   /** A language that's being fetched, from 0 to 1. */ getting?: { language: string; part: number } | undefined
+  /** They said themselves that it should stop listening. */ isStopped?: boolean
 }
 let here: Here = {}
 const hearing = new Set<() => void>(),
@@ -79,6 +85,20 @@ export const useTalk = () =>
     hear,
     () => here,
     () => NOTHING,
+  )
+
+/** It's over, whoever ended it. */
+export const useIsOver = (talk: Talk | undefined) =>
+  useSyncExternalStore(
+    talk?.listen ?? (() => () => {}),
+    () => talk?.now.phase === 'over',
+    () => false,
+  )
+export const useNow = (talk: Talk) =>
+  useSyncExternalStore(
+    talk.listen,
+    () => talk.now,
+    () => talk.now,
   )
 
 /** Everything a talk needs that isn't about where it happens. */
@@ -123,30 +143,16 @@ export const chosenVoice = (client: QueryClient) => (words: string) => {
   return its
 }
 
-/** They went to another page, and come back to the same talk. */
-let before:
-    | (Pick<TalkNow, 'lines' | 'language'> & {
-        numbered: number
-        /** What of it is written down by now. */ soFar?: SoFar | undefined
-      })
-    | undefined,
-  keeper: Keeper | undefined,
-  ends: (() => void) | undefined,
-  /** The next new voice isn't "Person 1" once more. */ numbered = 0
+let ends: (() => void) | undefined
 
+/** One at a time for the whole app. It goes on when they look at another page, until somebody ends it. */
 export function startTalk(client: QueryClient) {
-  ends?.()
+  if (isTalking()) return
   // Who's around them most likely speaks what they write in.
-  const language = before?.language ?? waysNow(client).languages[0] ?? ENGLISH
+  const language = waysNow(client).languages[0] ?? ENGLISH
   const { ear } = device(),
-    talk = makeTalk(client, {
-      language,
-      ...(before && { lines: before.lines, numbered: before.numbered }),
-      ...(ear && { ear: macEar(ear, () => namesNow(client)) }),
-    })
-  numbered = before?.numbered ?? 0
-  const mine = (keeper = newKeeper(client, talk, { where: 'here', before: before?.soFar }))
-  before = undefined
+    talk = makeTalk(client, { language, ...(ear && { ear: macEar(ear, () => namesNow(client)) }) })
+  const mine = newKeeper(client, talk, { where: 'here' })
   const wake = () => talk.wake(),
     pressed = ['pointerdown', 'keydown'] as const
   for (const what of pressed) document.addEventListener(what, wake, true)
@@ -173,6 +179,7 @@ export function startTalk(client: QueryClient) {
     talk.end()
   }
   put({ talk })
+  beginHands(client, talk)
   talk.open()
 }
 /** Voices are forgotten when they leave, so only the names stay on what was said. Also when there was only one of them: the next one is somebody else. */
@@ -182,26 +189,19 @@ export const withNames = (now: TalkNow) =>
     const its = saidBy(now, one)
     return { ...one, voice: undefined, ...(its && { name: its.name }) }
   })
-/** Nobody listens to a page they aren't on. */
-export function leaveTalk() {
-  const { talk } = here,
-    isOver = !talk || talk.now.phase === 'over',
-    soFar = isOver ? undefined : keeper?.leaves()
-  ends?.()
-  if (talk) lookedAt(talk)
-  // Ended is ended, and what they asked not to be kept isn't kept.
-  if (!isOver && !talk.now.isForgetting && talk.now.lines.length)
-    before = {
-      lines: withNames(talk.now).filter((one) => !one.isUnkept),
-      language: talk.now.language,
-      numbered: Math.max(numbered, ...talk.now.people.map(({ n }) => n)),
-      soFar,
-    }
+/** Somebody has said something, or there's more than one of them. From then on it's a talk, and it goes on when they look at something else. */
+export const isBegun = ({ lines, people }: Pick<TalkNow, 'lines' | 'people'>) => lines.length > 0 || people.length > 0
+/** They look at another page, and nobody has said anything yet. So nobody listens any more. */
+export function leavesUnbegun() {
+  const { talk } = here
+  if (!talk) return
+  if (talk.now.phase === 'over') lookedAt(talk)
+  else if (isBegun(talk.now)) return
+  else ends?.()
   put({})
 }
 export function forgetTalk() {
   ends?.()
-  before = undefined
   remembers = undefined
   forgetSpoken()
   try {
@@ -213,11 +213,24 @@ export function forgetTalk() {
 }
 whenLeft(forgetTalk)
 
+/** "Stop listening", pressed. Nothing is over: one more press, and it listens again. */
+export function stopsListening(talk: Talk) {
+  if (here.talk === talk) put({ ...here, isStopped: true })
+  talk.rest()
+}
+export function listensAgain(client: QueryClient, talk: Talk) {
+  if (here.talk === talk) put({ ...here, isStopped: false })
+  if (talk.now.phase === 'over') startTalk(client)
+  else talk.goOn()
+}
+
 /** They speak this. Called in the middle of the press that says so. */
 export function speaks(language: string) {
   const { talk } = here
   if (!talk) return
   talk.speaks(language)
+  if (baseOf(language) !== ENGLISH)
+    setTalks({ spoken: [...new Set([language, ...remembersNow().spoken])].slice(0, SPOKEN_KEPT) })
   const still = (part?: number) => {
     if (here.talk === talk) put({ talk, ...(part !== undefined && part < 1 && { getting: { language, part } }) })
   }
@@ -225,4 +238,15 @@ export function speaks(language: string) {
     () => still(),
     () => still(),
   )
+}
+/** The ones it could be, ready to press. */
+export function useLikely(not: string): [string, () => void][] {
+  const talks = useTalks(),
+    { languages } = useWays()
+  return likelyLanguages({
+    spoken: talks.spoken,
+    reads: [...languages, ...navigator.languages],
+    zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    not,
+  }).map((one) => [languageName(one), () => speaks(one)])
 }
