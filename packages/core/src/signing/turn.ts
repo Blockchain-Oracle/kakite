@@ -339,13 +339,13 @@ export function newTurn({
       asks: (picks) => {
         pick = picks
         // They see the camera's own picture instead.
-        set({ help: 'two', picture: picture.all })
+        set({ help: 'two', picture: picture.everybody })
       },
       decided: (picked) => {
         pick = undefined
         // Hands that were up before could have been anybody's.
         if (picked) upSince = undefined
-        if (state.now().help === 'two') set({ help: undefined, picture: picture.canvas })
+        if (state.now().help === 'two') set({ help: undefined, picture: picture.you })
       },
     })
     const faces = (seen: Face[]) => {
@@ -418,7 +418,7 @@ export function newTurn({
         sent.close()
       })
     }
-    set({ phase: 'watching', picture: picture.canvas, track: picture.track, instead: camera.instead ?? false })
+    set({ phase: 'watching', picture: picture.you, track: picture.track, instead: camera.instead ?? false })
   }
 
   /** The hands came down, or somebody said so. */

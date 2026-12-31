@@ -1,42 +1,17 @@
 // Somebody signs to you, one sentence at a time. Live first, over the place you just signed on. When there's none, films are made instead.
 // Either way it lands on strips, and there's one hand that plays them: it waits, goes back, and is slower, wherever they came from.
 import { asFault, Fault, type FaultCode } from '../faults.ts'
-import type { Signer } from '../ways.ts'
 import type { Said } from './call.ts'
+import type { Opens, SignerNow } from './signer-now.ts'
 import { TALK } from '../talk/numbers.ts'
 import { isInSight, whenSightChanges } from './in-sight.ts'
-import { keepSign, signedHere, type Signed } from './kept-signs.ts'
+import { keepSign, signedHere } from './kept-signs.ts'
 import { SIGNER } from './numbers.ts'
 import { takePlace, type LineServer } from './place.ts'
 import { newPainter } from './see-through.ts'
 import { openReel, openTape, stripOf, type Reel, type Strip, type Tape } from './tape.ts'
 import { secondsFor, type Part } from './to-sign.ts'
 
-/** `film`: the sentence with this number. Without a line, films are all there is: that's how somebody else sees it, who opened a link. */
-type Opens = {
-  line?: LineServer
-  film: (part: number, gone: AbortSignal) => Promise<Blob>
-  /** A film of this sentence that came with the app. */ own?: (part: number) => (() => Promise<Blob>) | undefined
-  signer: Signer
-  parts: Part[]
-  slower?: boolean
-  /** A talk: more comes, and the place stays this long after the last sentence. */ staysMs?: number
-  /** What somebody else said is only kept as long as the talk itself. */ kept?: Signed
-}
-export type SignerNow = {
-  /** `coming`: the words are there, and the signer isn't yet. `words`: the signer can't come, and `fault` says why. */
-  phase: 'coming' | 'signing' | 'waiting' | 'done' | 'words'
-  /** The sentence it's at. */
-  at: number
-  slower: boolean
-  /** There's something to look at. */
-  isThere: boolean
-  /** How many there are by now. */
-  of: number
-  /** Nobody had a live place for us, so it comes as films, a while later. */
-  isLate: boolean
-  fault?: Fault | undefined
-}
 type Source = {
   /** How much signing comes in a second. */ pace?: number
   sign: (part: number) => void
@@ -390,7 +365,8 @@ export function newSigner({
   more()
   return {
     parts,
-    canvas: painter.canvas,
+    seen: painter.seen,
+    /** This browser can't draw them. Then the words are all there is. */ canBeSeen: painter.isAble,
     get now() {
       return now
     },

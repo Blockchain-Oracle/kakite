@@ -16,6 +16,7 @@ import {
 } from 'react'
 import { big } from '../data/phrases.ts'
 import { useTalks } from '../data/talk.ts'
+import { useShown } from '../use/shown.ts'
 import { Loud } from './in-the-way.tsx'
 import { isGoingOn, SaidBy, type AsksWho } from './talk-people.tsx'
 
@@ -279,10 +280,7 @@ export function Stands({ signer, now }: { signer: OpenSigner; now: TalkNow }) {
       () => signer.now,
       () => signer.now,
     ),
-    room = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    room.current?.replaceChildren(signer.canvas)
-  }, [signer])
+    place = useShown(signer.seen)
   const isHere = isThere && phase !== 'done' && phase !== 'words',
     newest = (lines.findLast((one) => one.by === 'them' && one.signed) as Theirs | undefined)?.signed
   // What's written last isn't what's signed right now, so they say which one it is.
@@ -290,7 +288,9 @@ export function Stands({ signer, now }: { signer: OpenSigner; now: TalkNow }) {
     by = isHere && people.length > 1 ? signedOf(now, at)?.by : undefined
   return (
     <div className="talk-signer" data-there={isHere ? '' : undefined} data-none={phase === 'words' ? '' : undefined}>
-      <div ref={room} aria-hidden />
+      <div aria-hidden>
+        <canvas ref={place} />
+      </div>
       {(isBehind || by) && (
         <p>
           {by && <b>{by.name}</b>}

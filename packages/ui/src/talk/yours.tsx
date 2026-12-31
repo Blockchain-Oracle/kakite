@@ -107,7 +107,7 @@ export function Yours({ its: { inside, isDown, hands, turn, line, reads, isTypin
     >
       {turn?.picture && !sharing && (
         <div className="yours-picture">
-          <Shown key={turn.picture.tagName} picture={turn.picture} />
+          <Shown picture={turn.picture} />
           <span className="yours-who">{isTheirTurn ? 'Them' : 'You'}</span>
           {turn.help === 'two' && hands && (
             <div className="yours-which">

@@ -1,3 +1,5 @@
+import { newSeen } from './seen.ts'
+
 // Draws the signer cut out, so they stand on whatever is behind. What comes in is one picture with two halves: the colours above, and below in
 // grey how much of each point is really the signer.
 const CORNERS = `attribute vec2 corner; varying vec2 at;
@@ -13,7 +15,13 @@ void main() {
 export type Painter = ReturnType<typeof newPainter>
 export function newPainter() {
   const canvas = document.createElement('canvas'),
-    gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false })
+    gl = canvas.getContext('webgl', {
+      alpha: true,
+      premultipliedAlpha: true,
+      antialias: false,
+      preserveDrawingBuffer: true,
+    }),
+    { seen, again } = newSeen(canvas)
   let halfPoint: WebGLUniformLocation | null = null
 
   function ready() {
@@ -52,7 +60,8 @@ export function newPainter() {
   canvas.addEventListener('webglcontextrestored', ready)
 
   return {
-    canvas,
+    seen,
+    isAble: Boolean(gl),
     draw(picture: VideoFrame) {
       if (!gl || gl.isContextLost()) return
       const { displayWidth: width, displayHeight } = picture,
@@ -65,6 +74,7 @@ export function newPainter() {
       }
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, picture)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      again()
     },
   }
 }

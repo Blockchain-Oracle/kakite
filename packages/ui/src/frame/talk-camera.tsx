@@ -95,7 +95,7 @@ function Watches({
   const { turn, isReading, missed } = useSyncExternalStore(hands.listen, () => hands.now),
     { phase, picture, track, help, blind, signing } = turn
   useEffect(() => {
-    showsThem(talk, track, picture instanceof HTMLCanvasElement && picture.dataset.turned !== undefined)
+    showsThem(talk, track, Boolean(picture?.isTurned))
     return () => showsThem(talk, undefined, false)
   }, [talk, track, picture])
   if (phase === 'failed') return <NoCamera now={turn} again={hands.begin} type={type} close={off} />

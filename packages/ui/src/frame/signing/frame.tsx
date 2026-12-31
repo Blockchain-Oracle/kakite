@@ -1,24 +1,27 @@
 // The camera in its black shape: your picture, the line that moves with your hands, and what it has to say. It has a size from the
 // first moment, with or without a picture. So there's one look for all of it: opening, watching, reading, and everything that goes wrong.
+import type { Seen } from '@kakite/core/signing/seen'
 import type { Side } from '@kakite/core/signing/watching'
 import type { Turn } from '@kakite/core/signing/turn'
 import { X } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useAudience } from '../../data/audience.ts'
 import { Movement } from '../../parts/moving-line.tsx'
+import { useShown } from '../../use/shown.ts'
 import type { CameraSize } from '../camera-size.ts'
 
 /** The very picture that's sent, turned round like a mirror. */
-export function Shown({ picture }: { picture: HTMLElement }) {
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    box.current?.replaceChildren(picture)
-  }, [picture])
-  return <div className="mirror" ref={box} aria-hidden />
+export function Shown({ picture }: { picture: Seen }) {
+  const place = useShown(picture)
+  return (
+    <div className="mirror" aria-hidden>
+      <canvas ref={place} data-turned={picture.isTurned ? '' : undefined} />
+    </div>
+  )
 }
 
 type Props = {
-  picture?: HTMLCanvasElement | HTMLVideoElement | undefined
+  picture?: Seen | undefined
   /** Without it there's no line: it can't see you. */
   moves?: Pick<Turn, 'moves'> | undefined
   reads?: boolean
@@ -60,14 +63,14 @@ export function CameraFrame({
       className="watch-panel"
       data-size={small ? 'small' : 'big'}
       data-unseen={moves ? undefined : ''}
-      data-portrait={picture instanceof HTMLCanvasElement && picture.height > picture.width ? '' : undefined}
+      data-portrait={picture?.isTall ? '' : undefined}
       onPointerEnter={size?.enter}
       onPointerLeave={size?.leave}
     >
       <div className="you-here">
         {picture && !sharing && (
           <>
-            <Shown key={picture.tagName} picture={picture} />
+            <Shown picture={picture} />
             <span className="watch-me">You</span>
           </>
         )}

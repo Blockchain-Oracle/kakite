@@ -21,7 +21,7 @@ import { SwitchSetting } from '@kakite/ui/parts/switch'
 import { timeOf } from '@kakite/ui/when'
 import { Pick } from '@kakite/ui/places/languages'
 import { ChevronRight, Ellipsis, X } from 'lucide-react'
-import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { use, useEffect, useEffectEvent, useState } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { AppIcon } from './app-icon.tsx'
@@ -612,8 +612,7 @@ export function CallSigner({
 }) {
   const { how } = useTalks(),
     signer = now?.signer,
-    its = useSigner(signer),
-    room = useRef<HTMLDivElement>(null)
+    its = useSigner(signer)
   const theirs = (now?.lines ?? []).filter((one): one is Theirs => one.by === 'them'),
     newest = theirs.at(-1),
     isThere = Boolean(its?.isThere && its.phase !== 'done' && its.phase !== 'words')
@@ -652,15 +651,12 @@ export function CallSigner({
       setBeside(undefined)
     }
   }, [isHere, size])
-  useLayoutEffect(() => {
-    if (beside && isHere && signer) room.current?.replaceChildren(signer.canvas)
-  }, [beside, isHere, signer])
   if (!isHere || !beside) return null
   return (
     <Stand
       isInCall
       beside={beside === 'nowhere' ? undefined : beside}
-      room={room}
+      signer={signer}
       isComing={!isRead && its?.phase !== 'words'}
       isThere={isThere}
       close={close}

@@ -38,13 +38,15 @@ export function Watch({ code, from, signer: who, parts, of }: Behind & { code: s
         parts,
         kept: new Map(),
       })
-      if (!it.canvas.getContext('webgl')) {
+      if (!it.canBeSeen) {
         it.close()
         failed(true)
         return
       }
       if (requested) it.from(requested)
-      room.replaceChildren(it.canvas)
+      const place = document.createElement('canvas')
+      room.replaceChildren(place)
+      it.seen.shows(place)
       setSigner(it)
       return () => it.close()
     },

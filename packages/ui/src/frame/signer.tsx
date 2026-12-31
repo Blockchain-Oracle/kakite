@@ -36,6 +36,7 @@ import type { Signed } from './signing/signed.ts'
 import { LOST_NOT } from './talk-people.tsx'
 import { useEngine } from '../use/provider.tsx'
 import { useMe, useWays, useWhenLeft } from '../use/me.ts'
+import { useShown } from '../use/shown.ts'
 
 /** Nobody asked for it, so it doesn't stay for longer than they need to say "again". */
 const LEAVES_AFTER_MS = 8_000
@@ -558,11 +559,7 @@ function Standing({
     { phase, at, slower, isThere, fault } = now,
     { parts } = signer
   const engine = useEngine(),
-    { beside, answers } = useWays(),
-    room = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    room.current?.replaceChildren(signer.canvas)
-  }, [signer])
+    { beside, answers } = useWays()
   const leaves = useEffectEvent(close),
     isWritten = phase === 'words',
     isLeaving = byItself && !link && (phase === 'done' || (isWritten && !fault?.again)),
@@ -595,7 +592,7 @@ function Standing({
       isComing={!isWritten}
       isThere={isThere && !isWritten}
       isAlone={byItself && answers === 'signs' && !isWritten}
-      room={room}
+      signer={signer}
       says={
         link ? (
           <Links link={link} hasMore={is === 'short'} make={makeLink} not={noLink} />
@@ -770,7 +767,7 @@ function Links({
 /** Where they stand, and the black part under them. They can be dragged to where nothing is behind them. */
 export function Stand({
   says,
-  room,
+  signer,
   isComing,
   isThere = false,
   isAlone = false,
@@ -779,7 +776,7 @@ export function Stand({
   close,
 }: {
   says: ReactNode
-  room?: React.RefObject<HTMLDivElement | null>
+  signer?: OpenSigner | undefined
   /** Or there already. Without them nothing makes way: what's written is all there is. */ isComing: boolean
   isThere?: boolean
   /** They want signs and not both. What's written waits until this is over. */ isAlone?: boolean
@@ -792,6 +789,7 @@ export function Stand({
   const kept = useStands(),
     place = isInCall ? { ...kept, right: undefined, bottom: undefined, ...(kept.inCall ?? beside) } : kept,
     it = useRef<HTMLElement>(null),
+    shown = useShown(signer?.seen),
     from = useRef<{ x: number; y: number; right: number; bottom: number; isMoving: boolean }>(undefined),
     [moved, setMoved] = useState<{ right: number; bottom: number }>()
   const shut = useEffectEvent((press: KeyboardEvent) => {
@@ -873,7 +871,9 @@ export function Stand({
       onPointerUp={up}
       onPointerCancel={up}
     >
-      <div className="stands" ref={room} aria-hidden />
+      <div className="stands" aria-hidden>
+        {signer && <canvas ref={shown} />}
+      </div>
       <div className="under">
         <button type="button" className="away" aria-label="Stop signing" onClick={close}>
           <X size={19} aria-hidden />

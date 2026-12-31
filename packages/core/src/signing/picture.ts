@@ -3,6 +3,7 @@ import { Fault } from '../faults.ts'
 import type { Cut, Frame, Size } from './cut.ts'
 import { frameFor } from './cut.ts'
 import { PICTURE } from './numbers.ts'
+import { newSeen, type Seen } from './seen.ts'
 
 const HIDDEN = '#6d6f76'
 /** Sizes are rounded to whole dots on the way. */
@@ -16,6 +17,8 @@ export type Picture = {
   /** All of the camera's picture, for asking which of two people is you. It's never turned round. */
   all: HTMLVideoElement
   canvas: HTMLCanvasElement
+  /** For showing it: you alone, and everybody the camera sees. */ you: Seen
+  everybody: Seen
   cut: (cut: Cut) => void
   /** After every picture, with when it was. What comes back stops it. */
   painted: (then: (at: number) => void) => () => void
@@ -44,11 +47,10 @@ export async function openPicture(camera: MediaStreamTrack, { turned = false } =
   // Nothing by itself: a canvas that looks the same as before would send no picture at all, and the first signs would be lost.
   const [track] = canvas.captureStream(0).getVideoTracks() as [CanvasCaptureMediaStreamTrack?]
   if (!pen || !track) throw new Fault('cant-film')
-  if (turned) {
-    pen.setTransform(-1, 0, 0, 1, size.width, 0)
-    // On the screen everybody sees themselves as in a mirror. This one is that already.
-    canvas.dataset.turned = ''
-  }
+  // On the screen everybody sees themselves as in a mirror. This one is that already.
+  if (turned) pen.setTransform(-1, 0, 0, 1, size.width, 0)
+  const you = newSeen(canvas, { isTurned: turned, isTall: size.height > size.width }),
+    everybody = newSeen(all)
 
   // A video that's taken off the page is paused by the browser, and with it everything here would stand still.
   const goOn = () => void all.play().catch(() => {})
@@ -63,6 +65,8 @@ export async function openPicture(camera: MediaStreamTrack, { turned = false } =
     pen.fillStyle = HIDDEN
     for (const one of cut.hide) pen.fillRect(one.x * scale, 0, one.width * scale, size.height)
     track.requestFrame()
+    you.again()
+    everybody.again()
     const now = performance.now()
     for (const then of heard) then(now)
     next = all.requestVideoFrameCallback(paint)
@@ -74,6 +78,8 @@ export async function openPicture(camera: MediaStreamTrack, { turned = false } =
     camera: from,
     all,
     canvas,
+    you: you.seen,
+    everybody: everybody.seen,
     cut: (to) => {
       cut = to
     },

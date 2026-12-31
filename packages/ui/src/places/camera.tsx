@@ -3,13 +3,15 @@ import type { Fault } from '@kakite/core/faults'
 import { cameraAllowed, camerasHere, PHONE_CAMERA } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { checkCamera, type Says } from '@kakite/core/signing/looking'
+import type { Seen } from '@kakite/core/signing/seen'
 import type { Side } from '@kakite/core/signing/watching'
 import { Check, Smartphone, Video, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useCameraNow, useIsPhone, usePhone } from '../data/phone.ts'
 import { setCamera, useCamera } from '../data/signing.ts'
 import { useAudience } from '../data/audience.ts'
 import { Own } from '../frame/signer.tsx'
+import { Shown } from '../frame/signing/frame.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
 import { Go } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
@@ -148,9 +150,8 @@ export function CameraPart() {
 
 /** What I'd send, and whether it's good enough to read. The camera goes off with it. */
 function Mine({ camera, off, lost }: { camera: string | undefined; off: () => void; lost: (why: Fault) => void }) {
-  const box = useRef<HTMLDivElement>(null),
-    [says, setSays] = useState<Says>(),
-    [isShown, setShown] = useState(false)
+  const [says, setSays] = useState<Says>(),
+    [picture, setPicture] = useState<Seen>()
   const [gone] = useState(() => lost)
   const { sharing } = useAudience()
   useTakesCamera()
@@ -158,10 +159,7 @@ function Mine({ camera, off, lost }: { camera: string | undefined; off: () => vo
     void getHandFinder()
     return checkCamera({
       camera,
-      shown: (picture) => {
-        box.current?.replaceChildren(picture)
-        setShown(true)
-      },
+      shown: setPicture,
       says: setSays,
       lost: gone,
     })
@@ -169,7 +167,7 @@ function Mine({ camera, off, lost }: { camera: string | undefined; off: () => vo
   return (
     <>
       <div className="cam-on">
-        <div className="mirror" ref={box} aria-hidden />
+        {picture && <Shown picture={picture} />}
         {sharing && (
           <p className="hidden-preview-note" role="status">
             Preview hidden while sharing
@@ -181,7 +179,7 @@ function Mine({ camera, off, lost }: { camera: string | undefined; off: () => vo
       </div>
       <p className="says" role="status">
         {says === 'hands' && <Check size={20} aria-hidden />}
-        {says ? SAYS[says] : isShown ? 'Looking for your hands' : 'Opening your camera'}
+        {says ? SAYS[says] : picture ? 'Looking for your hands' : 'Opening your camera'}
       </p>
     </>
   )

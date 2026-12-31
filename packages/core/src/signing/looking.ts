@@ -5,6 +5,7 @@ import { lookAt, type Often, type Sees } from './hands.ts'
 import type { SeenFace } from './hands.worker.ts'
 import { CAMERA, FACES_A_SECOND, HANDS_A_SECOND, SAYS_FOR_MS, TOO_CLOSE, WAVE } from './numbers.ts'
 import type { Picture } from './picture.ts'
+import type { Seen } from './seen.ts'
 import { areUp } from './watching.ts'
 import { watchForWave } from './wave.ts'
 import { openYourself } from './yourself.ts'
@@ -63,7 +64,7 @@ export function checkCamera({
   lost,
 }: {
   camera: string | undefined
-  shown: (picture: HTMLCanvasElement) => void
+  shown: (picture: Seen) => void
   says: (what: Says) => void
   lost: (fault: Fault) => void
 }) {
@@ -79,7 +80,7 @@ export function checkCamera({
     size: CAMERA,
     often: { hands: HANDS_A_SECOND, faces: FACES_A_SECOND },
     opened(picture) {
-      shown(picture.canvas)
+      shown(picture.you)
       return {
         hands({ at, hands, dark }) {
           if (areUp(hands)) handsAt = at
