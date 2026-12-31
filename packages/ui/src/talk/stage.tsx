@@ -2,7 +2,7 @@
 // their words with somebody signing them, or the black, which is you. The paper below is the table, and what's been said lies on it.
 import type { Talk } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { lesson } from '../data/phrases.ts'
 import { useHands } from '../data/talk-hands.ts'
 import { speaks, useNow, useTalks } from '../data/talk.ts'
@@ -17,7 +17,7 @@ import { Foot } from './foot.tsx'
 import { useNoHands } from './no-hands.tsx'
 import { Note } from './note.tsx'
 import { Hello, Listening } from './opening.tsx'
-import { RoomLine } from './room-line.tsx'
+import { RoomLine } from '../parts/moving-line.tsx'
 import { Said } from './said.tsx'
 import { Seats } from './seats.tsx'
 import { Stand } from './stand.tsx'
@@ -28,13 +28,11 @@ import { useYours, Yours } from './yours.tsx'
 
 export function Stage({
   talk,
-  tabs,
   isBegun,
   theyWrite = false,
   end,
 }: {
   talk: Talk
-  /** The other ways to talk, as long as this one hasn't begun. */ tabs?: ReactNode
   isBegun: boolean
   /** They were asked to write it down. */ theyWrite?: boolean
   end: () => void
@@ -81,7 +79,6 @@ export function Stage({
       data-opening={isOpening ? '' : undefined}
       data-seated={seats.length || isNaming ? '' : undefined}
     >
-      {isOpening && !isCovered && tabs}
       <div className="behind-table">
         {/* Nothing is signed before it's clear which language it is. */}
         <Stand signer={now.signer} isCovered={isCovered || now.hard === 'foreign'} />

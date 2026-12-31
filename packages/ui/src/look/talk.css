@@ -907,32 +907,6 @@ article.after .talk-missed {
 .shape .orelse.off {
   padding: 18px 20px 4px;
 }
-
-/* ---------- with a link ---------- */
-.talk-ways {
-  font-size: 17px;
-}
-.talk-ways a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 12px;
-  font-size: 17px;
-  font-weight: 560;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  color: var(--soft);
-}
-.talk-ways a:hover {
-  color: var(--ink);
-}
-.talk-ways [aria-current] {
-  background: light-dark(#fff, #47474d);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgb(20 24 50 / 0.22);
-}
 .link-none {
   display: grid;
   justify-items: start;
@@ -1223,16 +1197,6 @@ body:has(.door-over li + li) .note {
   .talk[data-empty] > .head {
     min-height: 56px;
   }
-  .head h1:has(.talk-ways) {
-    flex: 1;
-  }
-  .talk-ways {
-    width: 100%;
-  }
-  .talk-ways a {
-    flex: 1;
-    justify-content: center;
-  }
   .link-invite {
     flex-direction: column;
     gap: 18px;
@@ -1333,12 +1297,6 @@ body:has(.door-over li + li) .note {
   }
   .big-foot .btn {
     flex: 1 1 auto;
-  }
-  .talk-ways a {
-    padding: 0 6px;
-  }
-  .talk-ways svg {
-    display: none;
   }
   .talk-lesson {
     gap: 12px;

@@ -16,8 +16,8 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#ffffff',
     icons: [ICON],
     shortcuts: [
-      { name: 'Talk with somebody', short_name: 'Talk', url: '/talk', icons: [ICON] },
-      { name: 'Your phrases', short_name: 'Phrases', url: '/talk/phrases', icons: [ICON] },
+      { name: 'Talk with somebody in front of you', short_name: 'In person', url: '/in-person', icons: [ICON] },
+      { name: 'Your phrases', short_name: 'Phrases', url: '/in-person/phrases', icons: [ICON] },
     ],
   }
 }

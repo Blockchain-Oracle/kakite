@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { useWays } from '../data/me.ts'
 import { asksForNames } from '../data/who-sits.ts'
 import { Button } from '../parts/button.tsx'
-import { RoomLine } from './room-line.tsx'
+import { RoomLine } from '../parts/moving-line.tsx'
 import type { Trouble } from './trouble.ts'
 import { Note } from './note.tsx'
 

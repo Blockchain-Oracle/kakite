@@ -10,7 +10,6 @@ import { PhraseFields } from '../frame/talk-asks.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { Window } from '../parts/window.tsx'
-import { Ways } from './link-talk.tsx'
 
 type Open = { one?: Phrase | undefined; /** What they signed for a new one. */ words: string }
 export function Phrases() {
@@ -27,9 +26,7 @@ export function Phrases() {
   }
   return (
     <>
-      <PageHead place="talk" name="Talk">
-        <Ways now="phrases" />
-      </PageHead>
+      <PageHead place="in-person" name="Phrases" />
       {loading ? (
         <Loading />
       ) : (

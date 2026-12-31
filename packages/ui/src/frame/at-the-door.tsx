@@ -5,6 +5,7 @@ import { letsIn, useKnocks } from '../data/link-talk.ts'
 import { useAudience } from '../data/audience.ts'
 import { Button } from '../parts/button.tsx'
 import { buzz } from './needs-you.tsx'
+import { addressOf } from '@kakite/core/places'
 import { useWhere } from '../parts/which-window.tsx'
 
 /** More than this many, and the others wait behind a number. */
@@ -54,9 +55,9 @@ export function Door({ knocks, comes }: { knocks: Knocks; /** Somebody was let i
 /** On every other page of Kakite. */
 export function AtTheDoor() {
   const { quiet } = useAudience()
-  const { place, inside, go } = useWhere(),
+  const { place, go } = useWhere(),
     knocks = useKnocks(),
-    isThere = place === 'talk' && inside[0] === 'link',
+    isThere = place === 'meetings',
     first = knocks[0]?.id
   useEffect(() => {
     if (first) buzz()
@@ -64,9 +65,9 @@ export function AtTheDoor() {
   return isThere || !knocks.length ? null : (
     <div className="door-over">
       {quiet ? (
-        <Button onClick={() => go('/talk/link')}>See who’s waiting</Button>
+        <Button onClick={() => go(addressOf('meetings'))}>See who’s waiting</Button>
       ) : (
-        <Door knocks={knocks} comes={() => go('/talk/link')} />
+        <Door knocks={knocks} comes={() => go(addressOf('meetings'))} />
       )}
     </div>
   )

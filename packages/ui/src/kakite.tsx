@@ -28,13 +28,15 @@ import { Apps } from './places/apps.tsx'
 import { Home } from './places/home.tsx'
 import { WordsWait } from './places/kept-talk.tsx'
 import { Library } from './places/library.tsx'
+import { LinkTalk } from './places/link-talk.tsx'
 import { You } from './places/you.tsx'
 import { Talk } from './talk/page.tsx'
 import { SmallTalk } from './talk/small.tsx'
 
 const PLACES: Record<Place, { Page: ComponentType; title: string }> = {
   home: { Page: Home, title: 'Home' },
-  talk: { Page: Talk, title: 'Talk' },
+  'in-person': { Page: Talk, title: 'In person' },
+  meetings: { Page: LinkTalk, title: 'Meetings' },
   library: { Page: Library, title: 'Library' },
   apps: { Page: Apps, title: 'Apps' },
   you: { Page: You, title: 'You' },
@@ -65,8 +67,8 @@ function Here() {
       place,
       inside: [what],
     } = useWhere(),
-    isPlays = place === 'talk' && what === 'plays',
-    isInFront = place === 'talk' && what !== 'link' && what !== 'phrases' && !isPlays
+    isPlays = place === 'in-person' && what === 'plays',
+    isInFront = place === 'in-person' && what !== 'phrases' && !isPlays
   const { Page, title } = PLACES[place]
   useKeepUpToDate()
   useDoesHere()

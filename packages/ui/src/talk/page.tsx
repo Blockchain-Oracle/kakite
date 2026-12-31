@@ -1,4 +1,4 @@
-// Talk. Somebody is in front of you, and nobody presses anything: they talk, and you see it signed. You sign, and they hear it.
+// In person. Somebody is in front of you, and nobody presses anything: they talk, and you see it signed. You sign, and they hear it.
 import { addressOf } from '@kakite/core/places'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -9,13 +9,11 @@ import { isBegun, leavesUnbegun, startTalk, useIsOver, useNow, useTalk, useTalks
 import type { Talk as Talking } from '@kakite/core/talk/talk'
 import { useLeft } from '../data/me.ts'
 import { useWhere } from '../parts/which-window.tsx'
-import { LinkTalk } from '../places/link-talk.tsx'
 import { Phrases } from '../places/phrases.tsx'
 import { Plays } from '../places/plays.tsx'
 import { FirstTime } from './first-time.tsx'
 import { KeepWords } from './keep.tsx'
 import { Stage } from './stage.tsx'
-import { Tabs } from './tabs.tsx'
 
 export function Talk() {
   const { knows } = useTalks(),
@@ -26,18 +24,17 @@ export function Talk() {
   useEffect(() => {
     if (what !== 'show') return
     lesson.set(shows)
-    go(addressOf('talk'))
+    go(addressOf('in-person'))
   }, [what, shows, go])
   if (what === 'phrases') return <Phrases key={left} />
   if (what === 'plays') return <Plays key={left} />
   if (!knows) return <BeforeIt />
-  return what === 'link' ? <LinkTalk /> : <Here theyWrite={what === 'write'} />
+  return <Here theyWrite={what === 'write'} />
 }
 
 /** The page is there already, and nobody listens yet. */
 const BeforeIt = () => (
   <section className="talk-desk" data-opening="">
-    <Tabs now="here" />
     <div className="opening">
       <h1>I’m listening.</h1>
     </div>
@@ -76,7 +73,6 @@ function OnStage({ talk, theyWrite }: { talk: Talking; theyWrite: boolean }) {
   return (
     <Stage
       talk={talk}
-      tabs={<Tabs now="here" />}
       isBegun={isBegun(useNow(talk))}
       theyWrite={theyWrite}
       end={() => {

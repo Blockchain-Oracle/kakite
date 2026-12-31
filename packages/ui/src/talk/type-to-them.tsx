@@ -70,7 +70,7 @@ export function TypeToThem({
               {its}
             </button>
           ))}
-          <Go to={['talk', 'phrases']}>Change these</Go>
+          <Go to={['in-person', 'phrases']}>Change these</Go>
         </div>
       )}
     </form>

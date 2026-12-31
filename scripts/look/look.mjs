@@ -1,5 +1,5 @@
 // Pictures of any page of the app, beside each other, to look at like a person who just came there.
-//   pnpm look /home /talk /library [--dark] [--phone] [--out name] [--app http://localhost:3400]
+//   pnpm look /home /in-person /library [--dark] [--phone] [--out name] [--app http://localhost:3400]
 // It's somebody new who has the first visit behind them. The picture is .data/look/<name>.jpg.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'

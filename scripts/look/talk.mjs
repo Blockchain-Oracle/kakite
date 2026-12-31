@@ -42,7 +42,7 @@ async function play(name) {
   await page.run(`localStorage.setItem('kakite-first-minute', 'done')`)
   await page.run(`localStorage.setItem('kakite-talk', ${JSON.stringify(JSON.stringify(remembers))})`)
   await page.run(`localStorage.setItem('kakite-camera', '${yes ? '{"yes":true}' : '{}'}')`)
-  await page.go(`${APP}/talk`)
+  await page.go(`${APP}/in-person`)
   const shots = [],
     button = (words) =>
       `[...document.querySelectorAll('button, [role=menuitem], a')].findLast((one) => one.checkVisibility() && (one.ariaLabel || one.innerText).split('\\n').some((line) => line.trim().startsWith(${JSON.stringify(words)})))`

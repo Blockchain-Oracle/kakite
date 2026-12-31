@@ -3,18 +3,7 @@ import type { GuestNow, LinkNow } from '@kakite/core/link/host'
 import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  Clock,
-  EarOff,
-  Ellipsis,
-  EraserIcon,
-  Link2,
-  MessageSquareText,
-  SquarePlay,
-  Users,
-  Volume2,
-  WifiOff,
-} from 'lucide-react'
+import { Clock, EarOff, Ellipsis, EraserIcon, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useAfters } from '../data/kept-talks.ts'
 import {
@@ -38,34 +27,11 @@ import { useShape } from '../frame/shape-context.ts'
 import { TalkAsks } from '../frame/talk-asks.tsx'
 import { Dot, WhatYouMissed } from '../frame/talk-people.tsx'
 import { Stands, Turn, Words } from '../frame/talk-words.tsx'
-import { Go } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { Sees } from './sees-them.tsx'
 import { AfterTalk, ItsOver } from './kept-talk.tsx'
 import { About, TheirOwn } from './link-about.tsx'
 import { brokeOf, Invite } from './link-invite.tsx'
-
-/** The ways to talk. */
-export const Ways = ({ now }: { now: 'here' | 'link' | 'phrases' | 'plays' }) => (
-  <nav className="choice talk-ways" aria-label="How you talk">
-    <Go to={['talk']} aria-current={now === 'here' ? 'page' : undefined}>
-      <Users size={19} aria-hidden />
-      Here
-    </Go>
-    <Go to={['talk', 'link']} aria-current={now === 'link' ? 'page' : undefined}>
-      <Link2 size={19} aria-hidden />
-      With a link
-    </Go>
-    <Go to={['talk', 'phrases']} aria-current={now === 'phrases' ? 'page' : undefined}>
-      <MessageSquareText size={19} aria-hidden />
-      Phrases
-    </Go>
-    <Go to={['talk', 'plays']} aria-current={now === 'plays' ? 'page' : undefined}>
-      <SquarePlay size={19} aria-hidden />
-      Videos
-    </Go>
-  </nav>
-)
 
 export function LinkTalk() {
   const client = useQueryClient(),
@@ -76,9 +42,7 @@ export function LinkTalk() {
   if (its) return <Its key={its.code} its={its} />
   return (
     <section className="talk" data-empty="">
-      <PageHead place="talk" name="Talk">
-        <Ways now="link" />
-      </PageHead>
+      <PageHead place="meetings" name="Meetings" />
       {why ? (
         <div className="link-none">
           <p>{why.says}</p>
@@ -123,9 +87,7 @@ function Its({ its }: { its: Talking }) {
   }, [talks, talk, isGoing])
   return (
     <section className="talk" data-over={isOver ? '' : undefined} data-empty={isGoing ? undefined : ''}>
-      <PageHead place="talk" name="Talk">
-        <Ways now="link" />
-      </PageHead>
+      <PageHead place="meetings" name="Meetings" />
       {!isOver && <Door knocks={knocks} />}
       {isOver ? (
         <Over its={its} now={now} again={() => void anotherLink(client)} />

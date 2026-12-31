@@ -25,13 +25,23 @@ const MENU = [
     ),
   },
   {
-    place: 'talk',
-    name: 'Talk',
+    place: 'in-person',
+    name: 'In person',
     drawing: (
       <>
         <path d="M18 21a8 8 0 0 0-16 0" />
         <circle cx="10" cy="8" r="5" />
         <path className="place-other" d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />
+      </>
+    ),
+  },
+  {
+    place: 'meetings',
+    name: 'Meetings',
+    drawing: (
+      <>
+        <path className="place-lens" d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+        <rect x="2" y="6" width="14" height="12" rx="2" />
       </>
     ),
   },

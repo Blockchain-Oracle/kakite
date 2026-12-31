@@ -431,7 +431,7 @@ export function useKeep(
     if (who === 'me') return void signs.signTo(its)
     if (isWithGuests()) return tell({ words: 'That works when they sit in front of you.' })
     if (isTalking()) lesson.set(its)
-    else go(addressOf('talk', 'show', its))
+    else go(addressOf('in-person', 'show', its))
   }
 
   const keep: Keep = async (

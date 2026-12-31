@@ -1,5 +1,5 @@
-// The five places, the same on the computer, the web and the phone. Their addresses are the same everywhere too.
-export const PLACES = ['home', 'talk', 'library', 'apps', 'you'] as const
+// The places, the same on the computer, the web and the phone. Their addresses are the same everywhere too.
+export const PLACES = ['home', 'in-person', 'meetings', 'library', 'apps', 'you'] as const
 export type Place = (typeof PLACES)[number]
 
 export const isPlace = (word: string | undefined): word is Place => PLACES.includes(word as Place)

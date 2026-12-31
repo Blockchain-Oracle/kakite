@@ -47,7 +47,7 @@
   height: 52px;
   border-radius: 13px;
   overflow: hidden;
-  background: url(./room.jpg) center / cover;
+  background: url('/first/room.jpg') center / cover;
   z-index: 1;
 }
 .first-minute .fm-way .fm-shot img {

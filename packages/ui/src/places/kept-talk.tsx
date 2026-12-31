@@ -229,12 +229,12 @@ export const ItsOver = () => (
 export function WordsWait() {
   const { quiet } = useAudience()
   const client = useQueryClient(),
-    { place, inside } = useWhere(),
+    { place } = useWhere(),
     here = useTalk().talk,
     link = useLinkTalk().its?.talk,
     tell = useNote(),
     isAtDoor = useKnocks().length > 0,
-    shown = place === 'talk' ? (inside[0] === 'link' ? link : here) : undefined
+    shown = place === 'meetings' ? link : place === 'in-person' ? here : undefined
   const one = useAfters().find(({ is, talk }) => is === 'asked' && talk !== shown)
   // Somebody at the door goes first: they stand there and wait.
   if (quiet || !one || isAtDoor) return null

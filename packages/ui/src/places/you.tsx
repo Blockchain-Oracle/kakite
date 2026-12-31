@@ -1,6 +1,4 @@
 import {
-  Bell,
-  Bookmark,
   ChevronLeft,
   ChevronRight,
   CircleUser,
@@ -15,7 +13,6 @@ import {
   SunMoon,
   Type,
   User,
-  Users,
   Video,
   Zap,
   type LucideIcon,
@@ -33,7 +30,6 @@ import { MadeWith } from './made-with.tsx'
 import { MaySeePart } from './may-see.tsx'
 import { SavedTexts, Tricks } from './named.tsx'
 import { Names } from './names.tsx'
-import { NotYet } from './not-yet.tsx'
 import { PhoneCamera } from './phone-camera.tsx'
 import { SignerPart } from './signer.tsx'
 import { SoundsPart } from './sounds.tsx'
@@ -47,14 +43,11 @@ type Part = {
   page: ReactNode
   /** Not on every device. */ isHere?: () => boolean
 }
-const later = (id: string, name: string, Icon: LucideIcon): Part => ({ id, name, Icon, page: <NotYet /> })
 
 const GROUPS: [string, Part[]][] = [
   [
     'What I know',
     [
-      later('remembered', 'Remembered', Bookmark),
-      later('people', 'People', Users),
       { id: 'words', name: 'Names and words', Icon: Type, page: <Names /> },
       { id: 'texts', name: 'Saved texts', Icon: Copy, page: <SavedTexts /> },
       { id: 'tricks', name: 'Things you taught me', Icon: Zap, page: <Tricks /> },
@@ -70,7 +63,6 @@ const GROUPS: [string, Part[]][] = [
       { id: 'sounds', name: 'Sounds and calls', Icon: Ear, page: <SoundsPart /> },
       { id: 'languages', name: 'Languages', Icon: Languages, page: <LanguagesPart /> },
       { id: 'look', name: 'How it looks', Icon: SunMoon, page: <Looks /> },
-      later('alerts', 'Alerts', Bell),
     ],
   ],
   [

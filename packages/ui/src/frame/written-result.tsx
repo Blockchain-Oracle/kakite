@@ -208,7 +208,7 @@ export function KeptPhrase({
           <button type="button" className="dark white" onClick={done}>
             Good
           </button>
-          <Go className="dark" to={['talk', 'phrases']} onClick={done}>
+          <Go className="dark" to={['in-person', 'phrases']} onClick={done}>
             All your phrases
           </Go>
           {!was && (

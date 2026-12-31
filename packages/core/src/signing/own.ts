@@ -5,10 +5,12 @@ import type { Place } from '../places.ts'
 import type { Signer } from '../ways.ts'
 import { partsOf } from './to-sign.ts'
 
+const YOU_TWO = 'Here you and a hearing person will talk to each other.'
 /** What each place is for, in a line. It's signed when somebody asks for it: "sign this page to me". */
 export const PLACES_SAY: Record<Place, string> = {
   home: 'What waits for you is here. Sign or type anything, and I’ll do it.',
-  talk: 'Here you and a hearing person will talk to each other.',
+  'in-person': YOU_TWO,
+  meetings: YOU_TWO,
   library: 'Everything you made with me is here. Sign a word, and I’ll look for it.',
   apps: 'Here you connect your apps. Then I can do things in them, and I ask you first.',
   you: 'This is about you: who signs to you, how you write, your camera and your account.',

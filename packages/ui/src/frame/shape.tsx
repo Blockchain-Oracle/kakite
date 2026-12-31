@@ -402,7 +402,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const inApps = path === '/apps' || path.startsWith('/apps/')
   const inLibrary = path === '/library' || path.startsWith('/library/')
   // There the black is you, in the talk.
-  const inTalk = path === '/talk' || path === '/talk/write'
+  const inTalk = path === '/in-person' || path === '/in-person/write'
   const appReply = inApps && answered && Boolean(viewed)
   useEffect(() => {
     if (!appReply) return

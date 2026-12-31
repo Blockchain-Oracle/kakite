@@ -30,7 +30,7 @@ const usePage = () => {
   const { go } = useWhere()
   return (what?: string) => {
     window.focus()
-    go(addressOf('talk', 'plays', ...(what ? [what] : [])))
+    go(addressOf('in-person', 'plays', ...(what ? [what] : [])))
   }
 }
 

@@ -77,7 +77,7 @@ export function useShowing(here: string, given: () => void) {
   /** Somebody talks in it, so it's signed, and that has a place of its own. */
   const signIt = (file: File) => {
     giveSound(file)
-    go(addressOf('talk', 'plays'))
+    go(addressOf('in-person', 'plays'))
   }
   const giveFile = (file: File) => (hasSound(file) ? signIt(file) : void giveFrom(() => fromFile(file)))
   const giveWindow = () => giveFrom(fromWindow)

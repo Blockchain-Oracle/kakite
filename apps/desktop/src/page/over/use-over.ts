@@ -729,7 +729,7 @@ export function useOver() {
       return void signs.signTo(withName(learns.words, nameNow(client)))
     }
     // Somebody in front of them wants to see it too, so it's done on the big page.
-    if (learns) return open(addressOf('talk', 'show', learns.words))
+    if (learns) return open(addressOf('in-person', 'show', learns.words))
     if (!wants && !sees && toOffers(words, target)) return
     if (!wants && asksForAnswers(words)) {
       const last = sees ? undefined : lastPicked()

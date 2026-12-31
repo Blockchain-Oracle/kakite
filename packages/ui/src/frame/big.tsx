@@ -1,4 +1,5 @@
 // Your words, as big as the screen, and said aloud. For somebody in front of you, who has a second and no idea what this is.
+import { addressOf } from '@kakite/core/places'
 import { ENGLISH } from '@kakite/core/languages'
 import { Keyboard, MessagesSquare, Plus, RotateCcw, Volume2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -75,7 +76,7 @@ function Shown({ words, voice, again, writes }: NonNullable<ReturnType<typeof bi
     begins()
     return () => voice.close()
   }, [voice])
-  const isInTalk = place === 'talk' && inside[0] !== 'phrases' && inside[0] !== 'plays'
+  const isInTalk = place === 'in-person' && inside[0] !== 'phrases' && inside[0] !== 'plays'
   return (
     <>
       <div className="big-words" ref={box} data-round={isRound ? '' : undefined}>
@@ -99,7 +100,7 @@ function Shown({ words, voice, again, writes }: NonNullable<ReturnType<typeof bi
               look="plain"
               onClick={() => {
                 shut()
-                go(writes ? '/talk/write' : '/talk')
+                go(addressOf('in-person', ...(writes ? ['write'] : [])))
               }}
             >
               {writes ? (

@@ -1,7 +1,7 @@
 {
   "packages/ui/src/look/places.css": 1722,
-  "packages/ui/src/look/talk.css": 1633,
   "apps/desktop/src/page/over/use-over.ts": 1592,
+  "packages/ui/src/look/talk.css": 1591,
   "packages/ui/src/look/frame.css": 1183,
   "packages/ui/src/look/library.css": 1162,
   "packages/ui/src/frame/card.tsx": 1034,
@@ -37,8 +37,8 @@
   "packages/ui/src/data/played.ts": 556,
   "packages/ui/src/frame/front.tsx": 556,
   "apps/desktop/native/Sources/Press.swift": 550,
-  "packages/ui/src/places/plays.tsx": 538,
   "apps/desktop/native/Sources/Look.swift": 534,
+  "packages/ui/src/places/plays.tsx": 534,
   "packages/ui/src/data/home-sounds.ts": 527,
   "packages/server/test/files.test.ts": 515,
   "packages/server/test/people.test.ts": 505

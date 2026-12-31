@@ -19,34 +19,6 @@
   color: var(--ink);
   font: 560 17px/1.3 var(--says);
 }
-.talk-tabs {
-  position: absolute;
-  left: 18px;
-  top: 14px;
-  z-index: 6;
-  display: flex;
-  gap: 2px;
-}
-.talk-tabs a {
-  display: grid;
-  place-items: center;
-  height: 44px;
-  padding: 0 15px;
-  border-radius: 13px;
-  color: var(--soft);
-  font: 600 16px var(--says);
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-.talk-tabs a:hover {
-  color: var(--ink);
-}
-.talk-tabs [aria-current] {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 1px 2px var(--shade);
-}
 
 /* ---------- somebody signs it, standing behind the table ---------- */
 .behind-table {
@@ -279,11 +251,6 @@
   /* three answers take a row of their own, and so does a second sentence */
   .kakite main > .talk-desk:has(.talk-note):has(.talk-note-acts button:nth-child(3), .said + .said) {
     --words: min(36cqh, 290px);
-  }
-  /* the black hangs in the middle, so the ways to talk stand under it */
-  .talk-tabs {
-    left: 10px;
-    top: 54px;
   }
   .kakite main > .talk-desk[data-opening] {
     --top: 78px;

@@ -1,4 +1,5 @@
 // "Maybe a knock?" A sound they wanted to know about was heard, so the whole screen says so, on every page, until they press.
+import { addressOf } from '@kakite/core/places'
 import { FAULTS } from '@kakite/core/faults'
 import { ENGLISH } from '@kakite/core/languages'
 import { useAudience } from '../data/audience.ts'
@@ -178,7 +179,7 @@ function Maybe({ one, more, isSeen }: { one: Heard; more: readonly Heard[]; isSe
             className="btn"
             onClick={() => {
               known()
-              go('/talk')
+              go(addressOf('in-person'))
             }}
           >
             Talk to them

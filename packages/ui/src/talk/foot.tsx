@@ -168,7 +168,9 @@ function More({
         !isOpening && people.length < 2
           ? { says: 'More people are here now', does: () => asksForNames(talk) }
           : undefined,
-        isOpening ? { says: 'Play a video, and I sign it', does: () => go(addressOf('talk', 'plays')) } : undefined,
+        isOpening
+          ? { says: 'Play a video, and I sign it', does: () => go(addressOf('in-person', 'plays')) }
+          : undefined,
         phase === 'rests' ? undefined : { says: 'Stop listening', does: () => stopsListening(talk) },
       ]}
     />

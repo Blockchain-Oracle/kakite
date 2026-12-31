@@ -51,7 +51,6 @@ import { Button } from '../parts/button.tsx'
 import { SwitchSetting } from '../parts/switch.tsx'
 import { Window } from '../parts/window.tsx'
 import { Pick } from './languages.tsx'
-import { Ways } from './link-talk.tsx'
 
 const SOUNDS = 'audio/*,video/*'
 
@@ -64,12 +63,11 @@ export function Plays() {
   useEffect(() => {
     if (waits && hearsFiles()) void playFile(client, waits)
   }, [client, waits])
-  if (its) return <Playing its={its} opens={place === 'talk' && inside[1] === 'language' ? 'language' : undefined} />
+  if (its)
+    return <Playing its={its} opens={place === 'in-person' && inside[1] === 'language' ? 'language' : undefined} />
   return (
     <section className="talk" data-empty="">
-      <PageHead place="talk" name="Talk">
-        <Ways now="plays" />
-      </PageHead>
+      <PageHead place="in-person" name="Videos" />
       {isInBrowser && <Choose client={client} />}
     </section>
   )
@@ -103,7 +101,7 @@ function Choose({ client }: { client: QueryClient }) {
         <h2>You’re talking with somebody</h2>
         <p>When that’s over, I can sign a video.</p>
         <div className="gap">
-          <Go className="btn" to={['talk', 'link']}>
+          <Go className="btn" to={['meetings']}>
             Go back to them
           </Go>
         </div>
@@ -281,7 +279,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
   const close = () => {
       setIsOpen(false)
       setPicks(false)
-      if (opens) go(addressOf('talk', 'plays'))
+      if (opens) go(addressOf('in-person', 'plays'))
     },
     room = useRef<HTMLDivElement>(null),
     file = useRef<HTMLInputElement>(null)
@@ -291,9 +289,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
       data-film={hasPicture ? '' : undefined}
       data-empty={now.lines.length ? undefined : ''}
     >
-      <PageHead place="talk" name="Talk">
-        <Ways now="plays" />
-      </PageHead>
+      <PageHead place="in-person" name="Videos" />
       <Everybody now={now} ask={setAsked} />
       <div className="plays-stage">
         {film && hasPicture && <Film film={film} room={room} />}

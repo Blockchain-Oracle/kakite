@@ -2,27 +2,17 @@
 import type { Place } from '@kakite/core/places'
 import { PLACES_SAY } from '@kakite/core/signing/own'
 import { Hand } from 'lucide-react'
-import { use, type ReactNode } from 'react'
+import { use } from 'react'
 import { useIsOnFilm } from '../data/own-films.ts'
 import { SignsContext } from './signer.tsx'
 
-export function PageHead({
-  place,
-  name,
-  isPhoneOnly = false,
-  children,
-}: {
-  place: Place
-  name: string
-  isPhoneOnly?: boolean
-  children?: ReactNode
-}) {
+export function PageHead({ place, name, isPhoneOnly = false }: { place: Place; name: string; isPhoneOnly?: boolean }) {
   const { signTo } = use(SignsContext),
     says = PLACES_SAY[place],
     isOnFilm = useIsOnFilm(says)
   return (
     <header className={isPhoneOnly ? 'head phone-only' : 'head'}>
-      <h1>{children ?? name}</h1>
+      <h1>{name}</h1>
       {isOnFilm && (
         <button
           type="button"

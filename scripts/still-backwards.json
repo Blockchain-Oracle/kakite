@@ -36,7 +36,6 @@
   "packages/ui/src/parts/thing.tsx uses ../frame/job.tsx",
   "packages/ui/src/parts/thing.tsx uses ../frame/send-out.tsx",
   "packages/ui/src/places/languages.tsx uses @base-ui/react/combobox",
-  "packages/ui/src/talk/page.tsx uses ../places/link-talk.tsx",
   "packages/ui/src/talk/page.tsx uses ../places/phrases.tsx",
   "packages/ui/src/talk/page.tsx uses ../places/plays.tsx",
   "packages/ui/src/talk/stage.tsx uses ../places/languages.tsx"

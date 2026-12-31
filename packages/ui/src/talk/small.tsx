@@ -22,7 +22,7 @@ export function SmallTalk() {
   const { talk } = useTalk(),
     { place, inside } = useWhere(),
     isOver = useIsOver(talk)
-  if (!talk || isOver || (place === 'talk' && !inside.length)) return null
+  if (!talk || isOver || (place === 'in-person' && !inside.length)) return null
   return <Small talk={talk} />
 }
 
@@ -32,7 +32,7 @@ function Small({ talk }: { talk: Talk }) {
     { go } = useWhere(),
     { hands } = useHands() ?? {},
     signs = useSigner(now.signer),
-    opens = () => go(addressOf('talk')),
+    opens = () => go(addressOf('in-person')),
     trouble = useTrouble(talk, now, { type: opens, pick: opens }),
     yours = useYours({ talk, now, hands }),
     beside = besideOf(now.lines, signs && signs.phase !== 'done' ? signs.at : undefined).slice(-2),
