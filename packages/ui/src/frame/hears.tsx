@@ -24,7 +24,7 @@ import { Button } from '../parts/button.tsx'
 import { timeOf } from '../parts/when.ts'
 import { buzz } from './needs-you.tsx'
 import { useNote } from './note.tsx'
-import { useWhere } from './where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 
 const LIST = {
   knock: 'a knock',

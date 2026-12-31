@@ -10,7 +10,7 @@ import { useHomeNow } from '../data/home-sounds.ts'
 import { useMe } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { Face } from '../parts/face.tsx'
-import { Go, useWhere } from './where.tsx'
+import { Go, useWhere } from '../parts/which-window.tsx'
 
 // The sidebar drawings use the individual moving strokes from the coded prototype.
 const MENU = [

@@ -1,6 +1,7 @@
 // The black shape at the top of the screen. Resting, it's the camera housing. It grows out of it for what's in it, and back into it.
 import { lessonChannel } from '@kakite/core/first-lesson'
 import { useAudience } from '@kakite/ui/audience'
+import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { cameraNow } from '@kakite/ui/signing'
 import {
   useEffect,
@@ -152,11 +153,14 @@ export function Lid({
           {tip}
         </span>
       )}
-      <div className="lid-clip">
-        <div className="lid-in" data-beside={isBeside ? '' : undefined} ref={inside}>
-          {children}
+      {/* What opens stands inside the shape, or a press on it would go to the app underneath. And outside of what's cut off at its edge. */}
+      <WindowProvider>
+        <div className="lid-clip">
+          <div className="lid-in" data-beside={isBeside ? '' : undefined} ref={inside}>
+            {children}
+          </div>
         </div>
-      </div>
+      </WindowProvider>
     </aside>
   )
 }
@@ -168,7 +172,8 @@ function push(
   { target, currentTarget: lid, pointerId, screenX: from, button }: PointerEvent<HTMLElement>,
   setTop: (top: Top) => void,
 ) {
-  if (button || (target as Element).closest('button:not(.fold-camera,.resting-line), input, textarea, a')) return
+  if (button || (target as Element).closest('button:not(.fold-camera,.resting-line), input, textarea, a, .floats'))
+    return
   const handle = target as Element
   handle.setPointerCapture(pointerId)
   let by = 0
@@ -195,7 +200,9 @@ function useTouch() {
     let on = false,
       at: [number, number] = [-1, -1]
     const look = () => {
-      const now = Boolean(document.elementFromPoint(...at)?.closest('.lid, .beside, .rings, .signer'))
+      // While a list is open the whole window is ours: a press beside it closes it, as with the Mac's own menus.
+      const isListed = document.querySelector('.lid .pop[data-open]') !== null,
+        now = isListed || Boolean(document.elementFromPoint(...at)?.closest('.lid, .beside, .rings, .signer'))
       if (now !== on) {
         on = now
         void mac.ask('touch', now)
@@ -213,7 +220,11 @@ function useTouch() {
     document.documentElement.addEventListener('mouseleave', left)
     // It can shrink away from under a mouse that isn't moving.
     document.addEventListener('transitionend', look)
+    // A list that opened or went doesn't move the mouse either.
+    const lists = new MutationObserver(look)
+    lists.observe(document.body, { subtree: true, attributeFilter: ['data-open'] })
     return () => {
+      lists.disconnect()
       document.removeEventListener('mousemove', moved)
       document.documentElement.removeEventListener('mouseleave', left)
       document.removeEventListener('transitionend', look)

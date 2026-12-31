@@ -17,7 +17,7 @@ import {
 import { big } from '../data/phrases.ts'
 import { useTalks } from '../data/talk.ts'
 import { Loud } from './in-the-way.tsx'
-import { colourOf, isGoingOn, SaidBy, type AsksWho } from './talk-people.tsx'
+import { isGoingOn, SaidBy, type AsksWho } from './talk-people.tsx'
 
 /* ---------- whose turn it is ---------- */
 
@@ -293,7 +293,7 @@ export function Stands({ signer, now }: { signer: OpenSigner; now: TalkNow }) {
       <div ref={room} aria-hidden />
       {(isBehind || by) && (
         <p>
-          {by && <b style={colourOf(by.person)}>{by.name}</b>}
+          {by && <b>{by.name}</b>}
           {isBehind && signer.parts[at]?.says}
         </p>
       )}

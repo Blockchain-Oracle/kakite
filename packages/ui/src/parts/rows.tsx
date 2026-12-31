@@ -4,7 +4,7 @@ import type { MadeFile } from '@kakite/core/files'
 import { originOf, type Choice, type Exchange, type Job, type Looked } from '@kakite/core/jobs'
 import { ExternalLink } from 'lucide-react'
 import { Fragment } from 'react'
-import { Go } from '../frame/where.tsx'
+import { Go } from './which-window.tsx'
 import { AppMark, PersonMark } from './app-mark.tsx'
 import { Look } from './made.tsx'
 

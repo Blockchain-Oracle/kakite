@@ -1,29 +1,21 @@
 // Talk with a link. They open it in any browser and just talk. They need no app and no account, and nobody comes in without you.
-import { introduction, linkMessage } from '@kakite/core/link/message'
-import { ENGLISH, languageName } from '@kakite/core/languages'
 import type { GuestNow, LinkNow } from '@kakite/core/link/host'
-import { HERE_MARK } from '@kakite/core/link/says'
 import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  ChevronRight,
   Clock,
-  DoorOpen,
   EarOff,
   Ellipsis,
   EraserIcon,
   Link2,
   MessageSquareText,
-  MonitorSmartphone,
   SquarePlay,
   Users,
   Volume2,
   WifiOff,
 } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { VOICES } from '../data/answering.ts'
-import { LinkSheet } from '../parts/link-sheet.tsx'
 import { useAfters } from '../data/kept-talks.ts'
 import {
   anotherLink,
@@ -35,7 +27,7 @@ import {
   useLinkTalk,
   type LinkTalk as Talking,
 } from '../data/link-talk.ts'
-import { setWays, useMe, useWays } from '../data/me.ts'
+import { useMe } from '../data/me.ts'
 import { stopPlayed } from '../data/played.ts'
 import { useInFront } from '../data/shared.ts'
 import { Door } from '../frame/at-the-door.tsx'
@@ -44,17 +36,14 @@ import { shortly } from '../frame/short-name.ts'
 import { PageHead } from '../frame/page-head.tsx'
 import { useShape } from '../frame/shape-context.ts'
 import { TalkAsks } from '../frame/talk-asks.tsx'
-import { colourOf, Dot, WhatYouMissed } from '../frame/talk-people.tsx'
+import { Dot, WhatYouMissed } from '../frame/talk-people.tsx'
 import { Stands, Turn, Words } from '../frame/talk-words.tsx'
-import { Go } from '../frame/where.tsx'
+import { Go } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { Sees } from './sees-them.tsx'
-import { Copy } from '../parts/copy.tsx'
-import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
-import { SquareCode } from '../parts/square-code.tsx'
-import { Task } from '../parts/window.tsx'
 import { AfterTalk, ItsOver } from './kept-talk.tsx'
-import { Pick } from './languages.tsx'
+import { About, TheirOwn } from './link-about.tsx'
+import { brokeOf, Invite } from './link-invite.tsx'
 
 /** The ways to talk. */
 export const Ways = ({ now }: { now: 'here' | 'link' | 'phrases' | 'plays' }) => (
@@ -147,69 +136,6 @@ function Its({ its }: { its: Talking }) {
       )}
     </section>
   )
-}
-
-/* ---------- nobody is here yet ---------- */
-
-const shownAs = (address: string) => address.replace(/^https?:\/\//, '')
-function Invite({
-  address,
-  room,
-  again,
-  end,
-}: {
-  address: string
-  room: LinkNow
-  again?: () => void
-  end?: () => void
-}) {
-  const [sharing, show] = useState(false),
-    trouble = brokeOf(room, again)
-  if (room.line === 'no') return <p role="status">{trouble?.says}</p>
-  return (
-    <div className="link-invite">
-      <figure>
-        <SquareCode of={`${address}${HERE_MARK}`} label="A square that a phone in the same room can read" />
-        <figcaption>At one table? Everybody opens it on their own phone.</figcaption>
-      </figure>
-      <div>
-        <h2>Send this to whoever you want to talk to.</h2>
-        <p className="invitation">{introduction.talk}</p>
-        <div className="invite-copy">
-          <span className="address">{shownAs(address)}</span>
-          <Copy className="btn plain" words={linkMessage('talk', introduction.talk, address)} />
-          <Button onClick={() => show(true)}>Share</Button>
-        </div>
-        <p className="fine">
-          <DoorOpen size={20} aria-hidden />
-          Nobody comes in without you.
-        </p>
-        {sharing && <LinkSheet kind="talk" end={end} address={address} close={() => show(false)} />}
-        {trouble && (
-          <div className="talk-notice" role="status">
-            <trouble.Icon size={22} aria-hidden />
-            <p>{trouble.says}</p>
-            {trouble.acts?.map(([name, does]) => (
-              <Button key={name} onClick={does}>
-                {name}
-              </Button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-/** What's wrong with our own line. */
-function brokeOf({ line, why }: LinkNow, again: () => void = () => {}): InTheWay | undefined {
-  if (line === 'no')
-    return { Icon: MonitorSmartphone, says: 'Somebody else is signed in now, so this isn’t your link.' }
-  if (line !== 'lost') return undefined
-  if (why && !why.again) return { Icon: WifiOff, says: why.says, acts: [['Try again', again]] }
-  return {
-    Icon: WifiOff,
-    says: navigator.onLine ? 'The line dropped. I’m trying again.' : 'No internet. I’m trying again.',
-  }
 }
 
 /* ---------- they're here ---------- */
@@ -330,7 +256,6 @@ function Faces({
             data-seen={isSeen ? '' : undefined}
             data-signs={isSeen && is?.signs ? '' : undefined}
             data-gone={isThere ? undefined : ''}
-            style={colourOf(personOf(one))}
           >
             <button type="button" title={`About ${name}`} onClick={() => open(id)}>
               {/* Whoever sits at the table with you needs to hear them. */}
@@ -413,126 +338,6 @@ function Notice({
       (now.isForgetting ? { Icon: EraserIcon, says: 'Nothing from this talk is kept.' } : undefined)
     )
   }
-}
-
-/* ---------- one of them ---------- */
-
-function TheirOwn({ link, guest, close }: { link: Talking['link']; guest: GuestNow; close: () => void }) {
-  const { id, name, is, isHere } = guest,
-    [picks, setPicks] = useState(false),
-    language = is?.language ?? ENGLISH
-  if (picks)
-    return (
-      <Task title={`What does ${name} speak?`} open close={close}>
-        <Pick
-          has={[language]}
-          pick={(one) => {
-            link.speaks(id, one)
-            close()
-          }}
-        />
-      </Task>
-    )
-  return (
-    <Task title={name} open close={close}>
-      <button type="button" className="item bare" disabled={!is} onClick={() => setPicks(true)}>
-        <span>
-          <b>Speaks {languageName(language)}</b>
-        </span>
-        <ChevronRight size={20} aria-hidden />
-      </button>
-      <SwitchSetting
-        name="In the same room as you"
-        why="Then your device speaks for you, and not their phone."
-        on={isHere}
-        change={(to) => link.isHere(id, to)}
-      />
-      {is?.forget && (
-        <p className="tip">{name} asked me not to keep what they say. Each sentence goes when the next one comes.</p>
-      )}
-      <div className="end">
-        <Button
-          look="plain"
-          onClick={() => {
-            link.lets(id, 'no')
-            close()
-          }}
-        >
-          Take {name} out
-        </Button>
-      </div>
-    </Task>
-  )
-}
-
-/* ---------- this talk, the way they want it ---------- */
-
-function About({
-  talk,
-  room,
-  now: { isForgetting },
-  address,
-  isOpen,
-  close,
-}: {
-  talk: Talking['talk']
-  room: LinkNow
-  now: TalkNow
-  address: string
-  isOpen: boolean
-  close: () => void
-}) {
-  const client = useQueryClient(),
-    { voice } = useWays(),
-    { keep } = useShape(),
-    [asks, setAsks] = useState(false),
-    shut = () => {
-      setAsks(false)
-      close()
-    }
-  if (asks)
-    return (
-      <Task title="Somebody else" open={isOpen} close={shut}>
-        <Invite address={address} room={room} />
-      </Task>
-    )
-  return (
-    <Task title="This talk" open={isOpen} close={shut}>
-      <button type="button" className="item bare" onClick={() => setAsks(true)}>
-        <span>
-          <b>Bring somebody else in</b>
-        </span>
-        <ChevronRight size={20} aria-hidden />
-      </button>
-      <Setting name="Your voice">
-        <Choice
-          name="Your voice"
-          of={VOICES}
-          now={voice ?? VOICES[0][0]}
-          change={(to) => {
-            void setWays(client, { voice: to }).catch(() => {})
-          }}
-        />
-      </Setting>
-      <SwitchSetting
-        name="Write nothing down"
-        why="Every sentence goes when the next one comes."
-        on={isForgetting}
-        change={talk.forget}
-      />
-      <div className="end">
-        <Button
-          look="plain"
-          onClick={() => {
-            shut()
-            void keep('Emergency', { typed: true })
-          }}
-        >
-          Emergency
-        </Button>
-      </div>
-    </Task>
-  )
 }
 
 /* ---------- it's over ---------- */

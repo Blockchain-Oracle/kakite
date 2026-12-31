@@ -2,6 +2,8 @@
 //   pnpm check              all of it
 //   pnpm check core ui      only what belongs to these packages, for in between
 //   pnpm lint | types | test   only one kind
+//   pnpm check test people  one of the server's test files. With ×5 it runs five times at once, each with a database of its own: for what goes wrong only sometimes
+//   pnpm check builds       the Mac's pages and the web, built as they go out. Not part of the rest: before a commit that touches them
 // The server's tests empty their database, so each group of them has one of its own. Its name has to end in _test.
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
@@ -16,23 +18,32 @@ const ROOT = join(import.meta.dirname, '..'),
   TOO_LONG = 4 * 60_000,
   /** What takes longest in the server's tests, each in a group of its own. The rest is shared out. */
   SLOW = ['apps', 'cards', 'jobs', 'outside', 'people'],
-  KINDS = ['lint', 'types', 'test']
+  KINDS = ['lint', 'types', 'test', 'builds'],
+  /** What each server test file is called: "people". */
+  SERVERS = readdirSync(join(ROOT, 'packages/server/test')).flatMap((file) =>
+    file.endsWith('.test.ts') ? [basename(file, '.test.ts')] : [],
+  )
 
 const asked = process.argv.slice(2),
   kinds = KINDS.filter((kind) => asked.includes(kind)),
-  packages = asked.filter((word) => !KINDS.includes(word)),
+  one = asked.filter((word) => SERVERS.includes(word)),
+  times = Number(asked.find((word) => word.startsWith('×'))?.slice(1) ?? 1),
+  packages = asked.filter((word) => !KINDS.includes(word) && !one.includes(word) && !word.startsWith('×')),
   wants = (kind, name) =>
-    (!kinds.length || kinds.includes(kind)) && (!packages.length || (name && packages.includes(name)))
+    !one.length &&
+    (kinds.length ? kinds.includes(kind) : kind !== 'builds') &&
+    (!packages.length || (name && packages.includes(name)))
 
 const bin = (name) => join('node_modules/.bin', name),
   node = process.execPath,
   jobs = []
 const add = (kind, name, cwd, command, env = {}) => jobs.push({ kind, name, cwd, command, env })
 
+const hasLint = !one.length && (!kinds.length || kinds.includes('lint'))
 for (const script of ['old-look', 'one-way-to-move', 'long-files', 'who-may-use-whom'])
-  if ((!kinds.length || kinds.includes('lint')) && existsSync(join(ROOT, `scripts/${script}.mjs`)))
+  if (hasLint && existsSync(join(ROOT, `scripts/${script}.mjs`)))
     add('lint', script, '.', [node, `scripts/${script}.mjs`])
-if (!kinds.length || kinds.includes('lint')) {
+if (hasLint) {
   add('lint', 'format', '.', [bin('oxfmt'), '--check'])
   add('lint', 'oxlint', '.', [bin('oxlint'), '--deny-warnings'])
 }
@@ -61,18 +72,30 @@ for (const [name, cwd] of Object.entries(PLACES)) {
 if (wants('test', 'core')) add('test', 'core', PLACES.core, [node, '--test', 'test/*.test.ts'])
 if (wants('test', 'ui')) add('test', 'ui', PLACES.ui, [node, '--test', 'test/*.test.mjs'])
 if (wants('test', 'server')) {
-  const files = readdirSync(join(ROOT, PLACES.server, 'test')).filter((file) => file.endsWith('.test.ts')),
-    isSlow = (file) => SLOW.includes(basename(file, '.test.ts')),
-    groups = [...files.filter(isSlow).map((file) => [file]), files.filter((file) => !isSlow(file))]
+  const isSlow = (name) => SLOW.includes(name),
+    groups = [...SERVERS.filter(isSlow).map((name) => [name]), SERVERS.filter((name) => !isSlow(name))]
   for (const [at, group] of groups.entries())
     add(
       'test',
-      `server ${group.length > 1 ? 'the rest' : basename(group[0], '.test.ts')}`,
+      `server ${group.length > 1 ? 'the rest' : group[0]}`,
       PLACES.server,
-      [node, '--test', '--test-concurrency=1', ...group.map((file) => `test/${file}`)],
+      [node, '--test', '--test-concurrency=1', ...group.map((name) => `test/${name}.test.ts`)],
       { DATABASE: `kakite_${at}_test` },
     )
 }
+for (const name of one)
+  for (let at = 0; at < times; at++)
+    add(
+      'test',
+      `server ${name}${times > 1 ? ` ${at + 1}` : ''}`,
+      PLACES.server,
+      [node, '--test', `test/${name}.test.ts`],
+      {
+        DATABASE: `kakite_one_${at}_test`,
+      },
+    )
+if (wants('builds', 'desktop')) add('builds', 'desktop', PLACES.desktop, [bin('electron-vite'), 'build'])
+if (wants('builds', 'web')) add('builds', 'web', PLACES.web, ['pnpm', 'run', 'build'])
 if (wants('test', 'live'))
   add('test', 'live', PLACES.live, [node, '--test', '--test-concurrency=1', 'test/*.test.ts'], {
     DATABASE: 'kakite_live_test',

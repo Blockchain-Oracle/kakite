@@ -7,8 +7,9 @@ import { asChange, useKind, useSave, type Of } from '../data/things.ts'
 import { notYet, useNote } from '../frame/note.tsx'
 import { Own } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
+import { Field } from '../parts/field.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
-import { Task } from '../parts/window.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
 
 type Named = 'text' | 'voice' | 'trick'
 type Says = {
@@ -123,7 +124,7 @@ export function NamedThings({ kind }: { kind: Named }) {
         </p>
       )}
       <p className="gap foot">{add}</p>
-      <Task title={one?.body.name ?? says.title} open={open} close={() => setOpen(false)}>
+      <Window title={one?.body.name ?? says.title} open={open} close={() => setOpen(false)}>
         <Fields
           key={times}
           one={one}
@@ -132,7 +133,7 @@ export function NamedThings({ kind }: { kind: Named }) {
           put={put}
           remove={remove}
         />
-      </Task>
+      </Window>
     </>
   )
 }
@@ -160,39 +161,32 @@ function Fields({
   }
   return (
     <form className="fields" onSubmit={send}>
-      <label className="field">
-        {says.name}
-        <input
-          value={name}
-          placeholder={says.nameLike}
-          maxLength={MOST_NAME}
-          autoComplete="off"
-          aria-invalid={wrong ? true : undefined}
-          onChange={(now) => {
-            setName(now.target.value)
-            setWrong(undefined)
-          }}
-        />
-      </label>
-      {wrong && (
-        <p className="says" role="alert">
-          {wrong}
-        </p>
-      )}
-      <label className="field">
-        {says.words}
-        <textarea
-          value={words}
-          placeholder={says.wordsLike}
-          maxLength={says.most}
-          rows={3}
-          onChange={(now) => setWords(now.target.value)}
-        />
-      </label>
+      <Field
+        name={says.name}
+        value={name}
+        change={(to) => {
+          setName(to)
+          setWrong(undefined)
+        }}
+        wrong={wrong}
+        placeholder={says.nameLike}
+        maxLength={MOST_NAME}
+        autoComplete="off"
+      />
+      <Field
+        name={says.words}
+        value={words}
+        change={setWords}
+        placeholder={says.wordsLike}
+        maxLength={says.most}
+        isLong
+        rows={3}
+      />
       <div className="end">
         <Button type="submit" disabled={!name.trim() || !words.trim()}>
           Save
         </Button>
+        <CloseIt says="Not now" />
         {one && (
           <Button look="round" aria-label={`Delete “${one.body.name}”`} onClick={() => remove(one)}>
             <Trash2 size={20} aria-hidden />

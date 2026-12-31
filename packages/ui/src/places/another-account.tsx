@@ -7,8 +7,9 @@ import { askAgain, inOther, joinOther, sendCode } from '../data/me.ts'
 import { lookAgain } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
+import { Field } from '../parts/field.tsx'
 import { NUMBERS, Six } from '../parts/six.tsx'
-import { Task } from '../parts/window.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
 
 export function AnotherAccount({ person, email: mine }: { person: string; email: string }) {
   const [open, setOpen] = useState(false)
@@ -19,9 +20,9 @@ export function AnotherAccount({ person, email: mine }: { person: string; email:
           I have another account
         </Button>
       </p>
-      <Task title="Your other account" open={open} close={() => setOpen(false)}>
+      <Window title="Your other account" open={open} close={() => setOpen(false)}>
         <Steps person={person} mine={mine} close={() => setOpen(false)} />
-      </Task>
+      </Window>
     </>
   )
 }
@@ -88,23 +89,21 @@ function Steps({ person, mine, close }: { person: string; mine: string; close: (
           void send()
         }}
       >
-        <label className="field">
-          Its email
-          <input
-            type="email"
-            name="email"
-            autoComplete="off"
-            placeholder="you@example.com"
-            required
-            value={email}
-            onChange={(typed) => setEmail(typed.target.value)}
-          />
-        </label>
+        <Field
+          name="Its email"
+          type="email"
+          autoComplete="off"
+          placeholder="you@example.com"
+          required
+          value={email}
+          change={setEmail}
+        />
         {says}
         <div className="end">
           <Button type="submit" busy={busy === 'send'}>
             Send me a code
           </Button>
+          <CloseIt says="Not now" />
         </div>
       </form>
     )
@@ -129,6 +128,7 @@ function Steps({ person, mine, close }: { person: string; mine: string; close: (
           >
             Another address
           </Button>
+          <CloseIt says="Not now" />
         </div>
       </div>
     )

@@ -135,7 +135,6 @@
 }
 .call-says strong {
   font-weight: 660;
-  color: var(--who);
 }
 .call-says p + p {
   color: var(--quiet);

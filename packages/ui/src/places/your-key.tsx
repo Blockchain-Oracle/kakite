@@ -6,7 +6,7 @@ import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { Keys } from '../parts/keys.tsx'
-import { Setting, SwitchSetting } from '../parts/settings.tsx'
+import { Setting, SwitchSetting } from '../parts/switch.tsx'
 
 const SHIFT = '⇧'
 /** The same keys with Shift. That's where the Mac writes it, too: just before the last one. */

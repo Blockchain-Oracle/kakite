@@ -1,0 +1,30 @@
+/* The word you can press: parts/word.tsx */
+.pick-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38em;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 0 0.7em 0 0.8em;
+  border-radius: 12px;
+  background: var(--fill);
+  font: 600 var(--text) / 1.2 var(--says);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pick-word:is(:hover, [data-popup-open]) {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pick-word svg {
+  width: 0.78em;
+  height: 0.78em;
+  opacity: 0.6;
+}
+.pick-word > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick-word:disabled {
+  opacity: 0.65;
+  cursor: default;
+}

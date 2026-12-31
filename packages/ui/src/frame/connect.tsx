@@ -3,17 +3,18 @@ import { FIRST_APPS, type App, type Offered } from '@kakite/core/apps'
 import { asFault } from '@kakite/core/faults'
 import { newJob, type Job } from '@kakite/core/jobs'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, Clock, Hand, X } from 'lucide-react'
+import { Check, Clock, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { goThere, toApps, useCould, useToApps } from '../data/apps.ts'
 import { device } from '../data/this-device.ts'
 import { useThings } from '../data/things.ts'
 import { AppMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
-import { Task } from '../parts/window.tsx'
+import { Field } from '../parts/field.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
 import { useNote } from './note.tsx'
 import { Own } from './signer.tsx'
-import { useWhere } from './where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 
 /** Where it opens: over the Apps page, so it's one address on the web, on a phone and from over the Mac's screen. */
 export const CONNECT = 'new',
@@ -83,7 +84,7 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
 
   if (error && !its)
     return (
-      <Task title="I can’t find that app" open close={close}>
+      <Window title="I can’t find that app" open close={close}>
         <p>
           <Own>{asFault(error).says}</Own>
         </p>
@@ -92,21 +93,12 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
             Back to Apps
           </Button>
         </div>
-      </Task>
+      </Window>
     )
-  const Pair = (
-    <div className="pair" aria-hidden>
-      <span className="mark ours">
-        <Hand size={28} />
-      </span>
-      <s />
-      <AppMark app={app} name={name} />
-    </div>
-  )
+  const picture = <AppMark app={app} name={name} />
   if (away !== undefined) {
     return (
-      <Task title={`Sign in to ${name} there`} open close={close}>
-        {Pair}
+      <Window title={`Sign in to ${name} there`} picture={picture} open close={close}>
         <p>Its page is open in your browser. When you’re done, it’s connected here.</p>
         <div className="end">
           <Button onClick={openAgain}>Open it again</Button>
@@ -114,13 +106,12 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
             Not now
           </Button>
         </div>
-      </Task>
+      </Window>
     )
   }
   if (its?.how === 'not yet') {
     return (
-      <Task title={`${name} doesn’t let me in yet`} open close={close}>
-        {Pair}
+      <Window title={`${name} doesn’t let me in yet`} picture={picture} open close={close}>
         <p>
           It has no door for an app like me. I can still write for you there: you sign, and I put it where you’re
           typing.
@@ -128,14 +119,13 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
         <div className="end">
           <Button onClick={close}>Okay</Button>
         </div>
-      </Task>
+      </Window>
     )
   }
   const { looks = [], changes = [], many = 0 } = data?.can ?? {},
     shown = looks.length + changes.length
   return (
-    <Task title={isAgain ? `Sign in to ${name} again` : `Connect ${name}`} open close={close}>
-      {Pair}
+    <Window title={isAgain ? `Sign in to ${name} again` : `Connect ${name}`} picture={picture} open close={close}>
       <ul className="can">
         <li>
           <Check size={20} aria-hidden />
@@ -207,7 +197,7 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
           Not now
         </Button>
       </div>
-    </Task>
+    </Window>
   )
 }
 
@@ -263,7 +253,7 @@ export function AddOne({ close }: { close: () => void }) {
   if (found && !asksKey) {
     const { name, host, does: all = [] } = found
     return (
-      <Task title={name} open close={close}>
+      <Window title={name} open close={close}>
         {host !== name && <p>{host}</p>}
         {to ? (
           <p className="small">
@@ -305,51 +295,44 @@ export function AddOne({ close }: { close: () => void }) {
             Not now
           </Button>
         </div>
-      </Task>
+      </Window>
     )
   }
   return (
-    <Task title="Add an app" open close={close}>
+    <Window title="Add an app" open close={close}>
       <p>
         {asksKey
           ? `${found?.host ?? 'It'} wants a key. You find it in that app’s own settings, often under “API” or “Developers”.`
           : 'Its address for assistants. It often starts with “mcp”, and its help page has it.'}
       </p>
       <form className="fields" onSubmit={look} noValidate>
-        <label className="field">
-          Address
-          <input
-            value={address}
-            placeholder="mcp.example.com"
-            inputMode="url"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            readOnly={asksKey}
-            onChange={(typed) => {
-              setAddress(typed.target.value)
+        <Field
+          name="Address"
+          value={address}
+          change={(typed) => {
+            setAddress(typed)
+            setWrong('')
+          }}
+          wrong={asksKey ? undefined : wrong}
+          placeholder="mcp.example.com"
+          inputMode="url"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          readOnly={asksKey}
+        />
+        {asksKey && (
+          <Field
+            name="Key"
+            type="password"
+            value={key}
+            change={(typed) => {
+              setKey(typed)
               setWrong('')
             }}
+            wrong={wrong}
+            autoComplete="off"
           />
-        </label>
-        {asksKey && (
-          <label className="field">
-            Key
-            <input
-              type="password"
-              value={key}
-              autoComplete="off"
-              onChange={(typed) => {
-                setKey(typed.target.value)
-                setWrong('')
-              }}
-            />
-          </label>
-        )}
-        {wrong && (
-          <p className="says" role="alert">
-            {wrong}
-          </p>
         )}
         <div className="end">
           <Button type="submit" busy={busy} disabled={!address.trim() || (asksKey && !key.trim())}>
@@ -367,9 +350,10 @@ export function AddOne({ close }: { close: () => void }) {
               Another address
             </Button>
           )}
+          <CloseIt says="Not now" />
         </div>
       </form>
-    </Task>
+    </Window>
   )
 }
 const MOST_SHOWN = 6

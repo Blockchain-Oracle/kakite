@@ -1,46 +1,23 @@
+// Which one? The same tiles wherever you pick: a person, an app, a letter, a call. And a few words beside each other, where all of them fit on one line.
 import { Radio } from '@base-ui/react/radio'
 import { RadioGroup } from '@base-ui/react/radio-group'
-import { Switch } from '@base-ui/react/switch'
 import type { ReactNode } from 'react'
 
-/** One line in the settings: what it is, why, and what you press. */
-export const Setting = ({ name, why, children }: { name: string; why?: string; children?: ReactNode }) => (
-  <div className="set">
-    <span>
-      <b>{name}</b>
-      {why && <small>{why}</small>}
-    </span>
-    {children}
+/** The likeliest comes first and is a little lighter. No date, then there's no small line. */
+export type Tile = { id: string; picture: ReactNode; name: string; when?: string; isLikely?: boolean }
+/** A tile does it at once, so it's a button and not a choice that waits for a second press. */
+export const Tiles = ({ of, pick }: { of: readonly Tile[]; pick: (id: string) => void }) => (
+  <div className="tiles">
+    {of.map(({ id, picture, name, when, isLikely }) => (
+      <button key={id} type="button" data-likely={isLikely ? '' : undefined} onClick={() => pick(id)}>
+        <span className="tile-shows" aria-hidden>
+          {picture}
+        </span>
+        <b dir="auto">{name}</b>
+        {when && <small>{when}</small>}
+      </button>
+    ))}
   </div>
-)
-
-export const SwitchSetting = ({
-  name,
-  why,
-  on,
-  change,
-}: {
-  name: string
-  why?: string
-  on: boolean
-  change: (on: boolean) => void
-}) => (
-  <Setting name={name} {...(why && { why })}>
-    <Switch.Root
-      nativeButton
-      render={(props) => (
-        <button {...props} type="button">
-          {props.children}
-        </button>
-      )}
-      className="switch"
-      aria-label={name}
-      checked={on}
-      onCheckedChange={(to) => change(to)}
-    >
-      <Switch.Thumb />
-    </Switch.Root>
-  </Setting>
 )
 
 /** One of a few, all of them in sight. */

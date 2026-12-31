@@ -17,8 +17,8 @@ import { useState } from 'react'
 import { setWays, useWays } from '../data/me.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
-import { Setting } from '../parts/settings.tsx'
-import { Task } from '../parts/window.tsx'
+import { Setting } from '../parts/switch.tsx'
+import { Window } from '../parts/window.tsx'
 
 export function LanguagesPart() {
   const client = useQueryClient(),
@@ -97,7 +97,7 @@ export function LanguagesPart() {
         {isFull ? `That’s ${MOST_LANGUAGES}, the most I keep here. ` : ''}You can also sign “in Spanish”, or any other,
         any time.
       </p>
-      <Task title="Add a language" open={adding} close={() => setAdding(false)}>
+      <Window title="Add a language" open={adding} close={() => setAdding(false)}>
         <Pick
           has={languages}
           pick={(one) => {
@@ -105,7 +105,7 @@ export function LanguagesPart() {
             change([...languages, one], `${languageName(one)} is a button now`)
           }}
         />
-      </Task>
+      </Window>
     </>
   )
 }

@@ -1,0 +1,85 @@
+/* What you press: parts/button.tsx */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 24px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--on-btn);
+  font: 640 calc(17px * var(--t)) var(--says);
+  white-space: nowrap;
+  transition:
+    transform 0.15s,
+    background 0.15s,
+    opacity 0.15s;
+}
+.btn:hover:not(:disabled) {
+  opacity: 0.88;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.btn.plain {
+  padding: 0 20px;
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: calc(16.5px * var(--t));
+}
+.btn.plain:hover:not(:disabled) {
+  background: var(--line);
+  opacity: 1;
+}
+.btn.bad {
+  color: var(--trouble);
+}
+/* It can't be undone. Only one button has this, and only in the window that asks. */
+.btn.gone {
+  background: #a12543;
+  color: #fff;
+}
+.btn.round {
+  width: 50px;
+  padding: 0;
+}
+.btn.small {
+  min-height: 44px;
+  padding: 0 17px;
+  border-radius: 13px;
+  font: 600 var(--text) var(--says);
+}
+.btn.big {
+  min-height: 56px;
+  padding: 0 28px;
+  border-radius: 18px;
+}
+.link {
+  position: relative;
+  font-weight: 560;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.link:hover {
+  text-decoration-color: currentColor;
+}
+.link::after {
+  content: '';
+  position: absolute;
+  inset: -11px -4px;
+}
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}

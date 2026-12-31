@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { setLook, useLook } from '../data/look.ts'
 import { USUAL_LOOK, type Look } from '../data/look-before.ts'
 import { Button } from '../parts/button.tsx'
-import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
+import { Choice } from '../parts/pick.tsx'
+import { Setting, SwitchSetting } from '../parts/switch.tsx'
 
 const THEMES: [Look['theme'], ReactNode][] = [
   [

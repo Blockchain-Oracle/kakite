@@ -22,7 +22,7 @@ import { TimerIn } from './timers.tsx'
 import { type Keep } from './shape-context.ts'
 import { Own } from './signer.tsx'
 import type { Signed } from './signing/signed.ts'
-import { Go } from './where.tsx'
+import { Go } from '../parts/which-window.tsx'
 
 export type ResultProps = {
   visible: (note: Change) => void

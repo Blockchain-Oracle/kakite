@@ -11,7 +11,7 @@ import { toldOnce } from '../data/told.ts'
 import { asPicture, Drawn } from '../parts/drawn.tsx'
 import { Pad } from '../parts/pad.tsx'
 import { useNote } from './note.tsx'
-import { useWhere } from './where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 
 /** Everything about the picture that's there now. A question that was asked before it changed still finds it as it is. */
 type There = {

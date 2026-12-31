@@ -13,12 +13,12 @@ import { useNote } from '@kakite/ui/frame/note'
 import { Loud, useSigner } from '@kakite/ui/frame/in-the-way'
 import { SignsContext, Stand } from '@kakite/ui/frame/signer'
 import { TalkCamera } from '@kakite/ui/frame/talk-camera'
-import { colourOf, Dot, HOW, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
+import { Dot, HOW, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
 import { useStands, type Size } from '@kakite/ui/signs'
 import { useWays } from '@kakite/ui/me'
 import { useTalks } from '@kakite/ui/talks'
 import { namesNow } from '@kakite/ui/things'
-import { SwitchSetting } from '@kakite/ui/parts/settings'
+import { SwitchSetting } from '@kakite/ui/parts/switch'
 import { timeOf } from '@kakite/ui/when'
 import { Pick } from '@kakite/ui/places/languages'
 import { useQueryClient } from '@tanstack/react-query'
@@ -342,7 +342,7 @@ export function WhoTalks({
               <b className="one-line" dir="auto">
                 {one.words}
               </b>
-              <small style={colourOf(saidBy(now, one)?.person)}>{saidBy(now, one)?.name ?? SOMEONE}</small>
+              <small>{saidBy(now, one)?.name ?? SOMEONE}</small>
             </span>
             <ChevronRight size={20} aria-hidden />
           </button>
@@ -673,7 +673,7 @@ export function CallSigner({
               <p key={one.id} data-draft={one.isDraft ? '' : undefined} dir="auto">
                 {who && (
                   <>
-                    <strong style={colourOf(by?.person)}>
+                    <strong>
                       {who[0]!.toUpperCase()}
                       {who.slice(1)}:
                     </strong>{' '}

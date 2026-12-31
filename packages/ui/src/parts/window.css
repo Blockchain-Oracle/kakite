@@ -1,0 +1,121 @@
+/* The small window in the middle, and what's behind it: parts/window.tsx */
+.window-behind {
+  position: fixed;
+  z-index: 54;
+  inset: 0;
+  background: var(--behind);
+  transition: opacity 0.25s;
+}
+.window-room {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.window {
+  position: relative;
+  width: min(500px, 100%);
+  outline: 0;
+  color: var(--ink);
+  transition:
+    opacity 0.22s,
+    transform 0.22s;
+}
+.window-behind:is([data-starting-style], [data-ending-style]),
+.window:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+.window[data-starting-style] {
+  transform: translateY(8px);
+}
+.window-in {
+  position: relative;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 27px 30px 24px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--lift-list);
+}
+/* Half of it looks out, and the window comes down by as much, so both together are in the middle. */
+.window:has(> .window-picture) {
+  translate: 0 34px;
+}
+.window-picture {
+  position: absolute;
+  left: 50%;
+  top: -84px;
+  width: 104px;
+  height: 104px;
+  margin-left: -52px;
+}
+.window h2 {
+  font: 660 calc(24px * var(--t)) / 1.2 var(--says);
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+}
+.window-in > p {
+  margin-top: 10px;
+  font: 540 calc(17px * var(--t)) / 1.42 var(--says);
+  text-wrap: pretty;
+}
+.window-in > .small {
+  margin-top: 13px;
+  font: 520 calc(15px * var(--t)) / 1.45 var(--says);
+  color: var(--soft);
+}
+.window .end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.window-in > :not(.fields) .field,
+.window-in > .field {
+  margin-top: 15px;
+}
+.window .fields {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+}
+.window .fields .says {
+  margin-top: -6px;
+  color: var(--trouble);
+}
+.window .goes {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  font-weight: 560;
+}
+.window .goes li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+@media (max-width: 719px) {
+  .window-room {
+    place-items: end center;
+    padding: 0;
+  }
+  .window-in {
+    padding: 26px 20px 34px;
+    border-radius: 26px 26px 0 0;
+  }
+  .window .end .btn:not(.round) {
+    flex: 1;
+  }
+}
+/* Where windows and lists come up, on top of the page they belong to. It takes no room itself. */
+.over-page {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}

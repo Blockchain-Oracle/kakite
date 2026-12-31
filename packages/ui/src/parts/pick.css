@@ -1,0 +1,88 @@
+/* Which one? In the black and on paper: parts/pick.tsx */
+.tiles {
+  --tile: #1d2021;
+  --tile-over: #34393a;
+  --tile-likely: #2f3536;
+  --tile-soft: #b3bcba;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 9px;
+  margin-top: 15px;
+}
+.tiles > button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 17px 6px 14px;
+  border-radius: 20px;
+  background: var(--tile);
+  text-align: center;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.tiles > [data-likely] {
+  background: var(--tile-likely);
+}
+.tiles > button:hover {
+  background: var(--tile-over);
+}
+.tiles > button:active {
+  transform: scale(0.95);
+}
+.tiles b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font: 640 calc(16.5px * var(--t)) / 1.25 var(--says);
+}
+.tiles small {
+  font: 480 var(--small) / 1.3 var(--says);
+  color: var(--tile-soft);
+}
+.tile-shows {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  margin-bottom: 9px;
+}
+.on-paper .tiles {
+  --tile: var(--fill);
+  --tile-over: color-mix(in srgb, var(--fill), var(--ink) 9%);
+  --tile-likely: var(--fill);
+  --tile-soft: var(--soft);
+}
+
+/* A few words beside each other. The one that counts has the line under it, like the tabs. */
+.choice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.choice button {
+  position: relative;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  font: 600 var(--text) / 1.3 var(--says);
+  white-space: nowrap;
+  color: var(--soft);
+  transition: color 0.15s;
+}
+.choice button:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+.choice button[data-checked] {
+  color: var(--ink);
+}
+.choice button[data-checked]::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 5px;
+  height: 3px;
+  border-radius: 9px;
+  background: var(--marker-line);
+}

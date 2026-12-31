@@ -1,0 +1,63 @@
+/* On and off, and the line it stands in: parts/switch.tsx */
+.switch {
+  position: relative;
+  width: 56px;
+  height: 32px;
+  flex: none;
+  border-radius: 99px;
+  background: var(--line);
+  transition: background 0.2s;
+}
+/* A finger needs more than what's drawn. */
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.switch span {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: light-dark(var(--paper), #b9c1c2);
+  transition:
+    transform 0.3s var(--spring),
+    background 0.2s;
+}
+.switch[data-checked] {
+  background: light-dark(#20282a, #f0f5f2);
+}
+.switch[data-checked] span {
+  transform: translateX(24px);
+  background: light-dark(var(--marker), #6d8200);
+}
+
+.set {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 62px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.set:first-child,
+h2 + .set {
+  border-top: 0;
+}
+.set > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.set b {
+  display: block;
+  font: 600 var(--text) / 1.35 var(--says);
+}
+.set small {
+  display: block;
+  margin-top: 2px;
+  font: 520 var(--small) / 1.4 var(--says);
+  color: var(--soft);
+  text-wrap: pretty;
+}

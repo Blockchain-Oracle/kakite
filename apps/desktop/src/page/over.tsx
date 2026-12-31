@@ -3,7 +3,7 @@ import '@kakite/ui/look.css'
 import './over.css'
 import { Data } from '@kakite/ui/data/provider'
 import { thisIs } from '@kakite/ui/device'
-import { MovingContext } from '@kakite/ui/frame/where'
+import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { wearSaved } from '@kakite/ui/wear'
 import { createRoot } from 'react-dom/client'
 import { mac, thisMac } from './bridge.ts'
@@ -19,8 +19,8 @@ const elsewhere = { path: '/home', go: (path: string) => void mac.ask('open', pa
 
 createRoot(document.getElementById('page')!).render(
   <Data>
-    <MovingContext value={elsewhere}>
+    <WindowProvider {...elsewhere}>
       <Over />
-    </MovingContext>
+    </WindowProvider>
   </Data>,
 )

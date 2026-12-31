@@ -27,8 +27,9 @@ import { device } from '../data/this-device.ts'
 import { WhyNot } from '../frame/hears.tsx'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
-import { SwitchSetting } from '../parts/settings.tsx'
-import { Task } from '../parts/window.tsx'
+import { Field } from '../parts/field.tsx'
+import { SwitchSetting } from '../parts/switch.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
 
 const USUAL: Record<Usual, { name: string; yours: string; make: string }> = {
   knock: { name: 'A knock at the door', yours: 'your door', make: 'Knock on it, the way people do.' },
@@ -155,9 +156,9 @@ export function HomeSounds() {
           for the Mac I do.
         </p>
       )}
-      <Task title={which === 'new' ? 'Teach me a sound' : nameOf(which)} open={open} close={() => setOpen(false)}>
+      <Window title={which === 'new' ? 'Teach me a sound' : nameOf(which)} open={open} close={() => setOpen(false)}>
         {open && <Teach key={times} which={which} close={() => setOpen(false)} />}
-      </Task>
+      </Window>
     </section>
   )
 }
@@ -175,17 +176,15 @@ function Called({ now }: { now: string }) {
         keep()
       }}
     >
-      <label className="field">
-        What do people call you?
-        <input
-          value={names}
-          placeholder="Kemi, Mum"
-          maxLength={MOST_NAME}
-          autoComplete="off"
-          onChange={({ target }) => setNames(target.value)}
-          onBlur={keep}
-        />
-      </label>
+      <Field
+        name="What do people call you?"
+        value={names}
+        change={setNames}
+        placeholder="Kemi, Mum"
+        maxLength={MOST_NAME}
+        autoComplete="off"
+        onBlur={keep}
+      />
     </form>
   )
 }
@@ -208,23 +207,20 @@ function Teach({ which, close }: { which: HomeSound | 'new'; close: () => void }
           if (name.trim()) setStands('lesson')
         }}
       >
-        <label className="field">
-          What is it?
-          <input
-            value={name}
-            placeholder="The kettle"
-            maxLength={MOST_NAME}
-            autoComplete="off"
-            onChange={({ target }) => setName(target.value)}
-          />
-        </label>
-        <p className="small">
-          It can be anything that sounds the same each time: a kettle, a washing machine, a dog, a phone.
-        </p>
+        <Field
+          name="What is it?"
+          value={name}
+          change={setName}
+          hint="It can be anything that sounds the same each time: a kettle, a washing machine, a dog, a phone."
+          placeholder="The kettle"
+          maxLength={MOST_NAME}
+          autoComplete="off"
+        />
         <div className="end">
           <Button type="submit" disabled={!name.trim()}>
             Go on
           </Button>
+          <CloseIt says="Not now" />
         </div>
       </form>
     )
@@ -257,6 +253,7 @@ function Teach({ which, close }: { which: HomeSound | 'new'; close: () => void }
             Delete
           </Button>
         )}
+        <CloseIt says="Not now" />
       </div>
     </>
   )
@@ -395,6 +392,7 @@ function Lesson({
         </p>
         <div className="end">
           <Button onClick={again}>Try again</Button>
+          <CloseIt says="Not now" />
         </div>
       </>
     )

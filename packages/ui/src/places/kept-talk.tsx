@@ -6,13 +6,10 @@ import {
   isSameTalk,
   KEPT,
   longIn,
-  namedIn,
   nameIn,
-  saidIn,
   saidOf,
   titleIn,
   toDoIn,
-  without,
   wordsIn,
   YOU,
   type KeptLine,
@@ -20,7 +17,7 @@ import {
 } from '@kakite/core/talk/kept'
 import { changeOf, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Hand, Pencil, Trash2, User, X } from 'lucide-react'
+import { ArrowRight, Pencil, Trash2, X } from 'lucide-react'
 import { memo, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAudience } from '../data/audience.ts'
 import { begin } from '../data/jobs.ts'
@@ -43,21 +40,18 @@ import { useKind, useSave, type Of } from '../data/things.ts'
 import { notYet, useNote } from '../frame/note.tsx'
 import { useHint, useInFront, type InFront } from '../frame/shape-context.ts'
 import { SignIt, SignsContext, SignsItself } from '../frame/signer.tsx'
-import { Face } from '../parts/face.tsx'
-import { colourOf, HOW } from '../frame/talk-people.tsx'
+import { HOW } from '../frame/talk-people.tsx'
 import { LOST, Unsure, useNotTaken } from '../frame/talk-words.tsx'
-import { useWhere } from '../frame/where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { Setting, SwitchSetting } from '../parts/settings.tsx'
-import { Task } from '../parts/window.tsx'
+import { Setting, SwitchSetting } from '../parts/switch.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
 import { whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { Back, type From } from './back.tsx'
-
-/** Changes it, from however it stands by then. With words, those are said, and it can be taken back. */
-type Put = (to: (now: KeptTalk) => KeptTalk, says?: string) => void
+import { Whom, Whose, type Put } from './kept-who.tsx'
 
 /* ---------- in the Library ---------- */
 
@@ -521,7 +515,7 @@ function Paper({
       </ol>
 
       {who && <Whose line={who} talk={talk} put={put} close={() => setWho(undefined)} />}
-      <Task title="What should go along?" open={isSending} close={() => setIsSending(false)}>
+      <Window title="What should go along?" open={isSending} close={() => setIsSending(false)}>
         {forOthers && (
           <Takes
             name="What you agreed"
@@ -540,8 +534,11 @@ function Paper({
           words={everything}
           send={everything.length > MOST_WORDS ? undefined : asLetter}
         />
-        <p className="tip">You see the letter first. Nothing goes out by this.</p>
-      </Task>
+        <p className="small">You see the letter first. Nothing goes out by this.</p>
+        <div className="end">
+          <CloseIt says="Not now" />
+        </div>
+      </Window>
     </article>
   )
 }
@@ -597,22 +594,6 @@ function Found({
     </li>
   )
 }
-const Whom = ({ talk: { people }, who }: { talk: KeptTalk; who: number | undefined }) => {
-  const one = people.find(({ id }) => id === who)
-  if (who === YOU)
-    return (
-      <i className="who-face me" aria-hidden>
-        <Hand size={19} />
-      </i>
-    )
-  return one && (one.name || people.length > 1) ? (
-    <Face name={one.name || String(one.id)} />
-  ) : (
-    <i className="who-face none" aria-hidden>
-      <User size={19} />
-    </i>
-  )
-}
 const Said = memo(function Said({
   line,
   talk,
@@ -628,7 +609,6 @@ const Said = memo(function Said({
 }) {
   const { id, who, words, english, theirs, how, unsure, lost, cut, at } = line,
     name = nameIn(talk, who),
-    one = talk.people.find((person) => person.id === who),
     /** Stopped in another language, so the English says more than they heard. */ isHalf = Boolean(cut && theirs)
   return (
     <li id={idOf(id)} data-on={goesOn ? '' : undefined} data-lit={isLit ? '' : undefined}>
@@ -649,7 +629,7 @@ const Said = memo(function Said({
         {goesOn ? (
           <span className="sr">{name}: </span>
         ) : (
-          <span className="said-by" style={one && colourOf({ id: one.id, n: one.id })}>
+          <span className="said-by">
             {!ask || (who === YOU && !talk.people.length) ? (
               <b>{name}</b>
             ) : (
@@ -677,81 +657,3 @@ const Said = memo(function Said({
     </li>
   )
 })
-
-/** Put right once, it's right in the whole talk. */
-function Whose({ line, talk, put, close }: { line: KeptLine; talk: KeptTalk; put: Put; close: () => void }) {
-  const [typed, setTyped] = useState(''),
-    { id, who } = line,
-    name = nameIn(talk, who),
-    one = talk.people.find((person) => person.id === who),
-    others = talk.people.filter((person) => person.id !== who),
-    its = name === 'They' ? 'they' : name
-  const does = (to: (now: KeptTalk) => KeptTalk, says: string) => {
-    put(to, says)
-    close()
-  }
-  return (
-    <Task title={!one ? 'Who said this?' : name === 'They' ? 'Who is this?' : `Who is ${name}?`} open close={close}>
-      {one && (
-        <form
-          className="field who-type"
-          onSubmit={(sent) => {
-            sent.preventDefault()
-            const to = typed.trim()
-            if (to) does((now) => namedIn(now, one.id, to), `${to}, in the whole talk`)
-          }}
-        >
-          <input
-            aria-label="Their name"
-            placeholder="Their name"
-            autoComplete="off"
-            autoCapitalize="words"
-            enterKeyHint="done"
-            maxLength={KEPT.mostName}
-            value={typed}
-            ref={typeHere}
-            onChange={(now) => setTyped(now.target.value)}
-          />
-          <Button type="submit" disabled={!typed.trim()}>
-            Save
-          </Button>
-        </form>
-      )}
-      <p className="who-words" dir="auto">
-        “{line.words}”
-      </p>
-      <div className="who-list">
-        {others.map((person) => (
-          <button
-            key={person.id}
-            type="button"
-            className="item bare"
-            onClick={() => does((now) => saidIn(now, id, person.id), 'Put right')}
-          >
-            <Whom talk={talk} who={person.id} />
-            <span>
-              <b>{nameIn(talk, person.id)} said this one</b>
-            </span>
-          </button>
-        ))}
-        <button type="button" className="item bare" onClick={() => does((now) => saidIn(now, id, YOU), 'Put right')}>
-          <Whom talk={talk} who={YOU} />
-          <span>
-            <b>I said this one</b>
-          </span>
-        </button>
-        {one && (
-          <button type="button" className="item bare" onClick={() => does((now) => without(now, one.id), 'Taken out')}>
-            <i className="who-face none" aria-hidden>
-              <Trash2 size={18} />
-            </i>
-            <span>
-              <b>Take out what {its} said</b>
-              <small>All of it, in this talk.</small>
-            </span>
-          </button>
-        )}
-      </div>
-    </Task>
-  )
-}

@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { LOST_NOT, whyMissed } from '../frame/talk-people.tsx'
 import { useNotTaken } from '../frame/talk-words.tsx'
 import { big } from '../data/phrases.ts'
-import { Drop } from '../parts/menu.tsx'
+import { Menu } from '../parts/menu.tsx'
 import type { Laid } from './beside.ts'
 
 const nameIn = (now: TalkNow, line: Line) => {
@@ -63,10 +63,8 @@ function Paper({
     small = isTheirs ? (line.english ? line.words : undefined) : line.theirs,
     says = isTheirs ? (line.english ?? words) : words
   return (
-    <Drop
-      side="bottom"
-      align="start"
-      trigger={
+    <Menu
+      button={
         <button type="button" className="laid-words" dir="auto">
           <span>
             {says}

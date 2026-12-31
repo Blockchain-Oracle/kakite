@@ -1,7 +1,7 @@
 // The one place where somebody says yes to the camera. It's a moment of the first visit, and it comes back once for whoever got in without it.
-import { Dialog } from '@base-ui/react/dialog'
 import { setCamera } from '../data/signing.ts'
 import { yesAsked } from '../data/camera-yes.ts'
+import { Whole } from '../parts/whole.tsx'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
 
@@ -75,22 +75,18 @@ const close = (then?: () => void) => {
 export function CameraYesOnce({ younger }: { younger: () => void }) {
   const asked = yesAsked.useNow()
   return (
-    <Dialog.Root
+    <Whole
+      className="kakite-desk first-minute over-all"
+      name={prompts.camera}
       open={Boolean(asked)}
-      onOpenChange={(now) => {
-        if (!now) close(asked?.no)
-      }}
+      close={() => close(asked?.no)}
     >
-      <Dialog.Portal>
-        <Dialog.Popup className="kakite-desk first-minute over-all" aria-label={prompts.camera}>
-          <CameraYes
-            back={() => close(asked?.no)}
-            yes={() => close(asked?.yes)}
-            type={() => close(asked?.type)}
-            younger={() => close(younger)}
-          />
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      <CameraYes
+        back={() => close(asked?.no)}
+        yes={() => close(asked?.yes)}
+        type={() => close(asked?.type)}
+        younger={() => close(younger)}
+      />
+    </Whole>
   )
 }

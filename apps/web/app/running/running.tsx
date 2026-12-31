@@ -9,8 +9,8 @@ import { useMe } from '@kakite/ui/me'
 import { NoteAround, useNote } from '@kakite/ui/frame/note'
 import { Button } from '@kakite/ui/parts/button'
 import { Empty, Loading } from '@kakite/ui/parts/empty'
-import { Setting, SwitchSetting } from '@kakite/ui/parts/settings'
-import { Task } from '@kakite/ui/parts/window'
+import { Setting, SwitchSetting } from '@kakite/ui/parts/switch'
+import { CloseIt, Window } from '@kakite/ui/parts/window'
 import { agoOf } from '@kakite/ui/when'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Hand } from 'lucide-react'
@@ -155,7 +155,7 @@ function Page() {
             </Setting>
           ))}
 
-          <Task title="What broke" open={task === 'faults'} close={() => setTask(undefined)}>
+          <Window title="What broke" open={task === 'faults'} close={() => setTask(undefined)}>
             <ul className="faults">
               {now.faults.map(({ service, code, release, times, since }) => (
                 <li key={service + code + release}>
@@ -168,7 +168,10 @@ function Page() {
                 </li>
               ))}
             </ul>
-          </Task>
+            <div className="end">
+              <CloseIt />
+            </div>
+          </Window>
         </>
       )}
     </main>
@@ -226,7 +229,7 @@ function ChangeLimit({ says, counts, value, close, change }: ChangeLimitProps) {
   const [typed, setTyped] = useState(String(value / unit.of))
   const to = Math.round(Number(typed) * unit.of)
   return (
-    <Task title={says} open close={close}>
+    <Window title={says} open close={close}>
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -254,6 +257,6 @@ function ChangeLimit({ says, counts, value, close, change }: ChangeLimitProps) {
           </Button>
         </div>
       </form>
-    </Task>
+    </Window>
   )
 }

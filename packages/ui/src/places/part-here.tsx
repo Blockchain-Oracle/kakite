@@ -1,7 +1,7 @@
 // A part of "You", lying right under an answer about it. "How do I change the signer?" ends with the signers themselves, to pick.
 import { HELP, type HelpId } from '@kakite/core/help'
 import { ChevronRight } from 'lucide-react'
-import { Go } from '../frame/where.tsx'
+import { Go } from '../parts/which-window.tsx'
 import { partOf } from './you.tsx'
 
 export default function PartHere({ id }: { id: HelpId }) {

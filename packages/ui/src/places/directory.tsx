@@ -2,16 +2,7 @@ import { FIRST_APPS, isOwn, type App, type Offered } from '@kakite/core/apps'
 import { addressOf } from '@kakite/core/places'
 import type { KeyNow } from '@kakite/core/device'
 import { Hand, Plus, Search, X } from 'lucide-react'
-import {
-  createContext,
-  use,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type ReactNode,
-  type KeyboardEvent as KeyPress,
-} from 'react'
+import { createContext, use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { exampleFor, onPaper, questionFor, usable } from '../data/app-examples.ts'
 import { nameOf, useAppPages } from '../data/apps.ts'
 import { useNote } from '../frame/note.tsx'
@@ -21,8 +12,10 @@ import { device } from '../data/this-device.ts'
 import { BY_ADDRESS, CONNECT } from '../frame/connect.tsx'
 import { useDesk } from '../frame/desk.tsx'
 import { USUAL, useShape } from '../frame/shape-context.ts'
-import { Accounts, groupOf } from './app-panel.tsx'
-import { Go, useWhere } from '../frame/where.tsx'
+import { Accounts, groupOf } from './apps/about-app.tsx'
+import { moveBetweenApps, pointAt, roomForReply } from './apps/measure.ts'
+import { Tabs } from '../parts/tabs.tsx'
+import { Go, useWhere } from '../parts/which-window.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
 
@@ -284,67 +277,6 @@ function Paper({ item, actionable, beside }: { item: Item; actionable: boolean; 
   )
 }
 
-// The pointer follows the selected tile even when navigation folds or
-// the row wraps. Only the bottom row touches the paper.
-function pointAt(button: HTMLButtonElement | null) {
-  const row = button?.parentElement
-  if (!row || !button) return
-  const align = () => {
-    const last = row.lastElementChild
-    row.style.setProperty('--point', button.offsetLeft + button.offsetWidth / 2 + 'px')
-    row.toggleAttribute('data-tail', !(last instanceof HTMLElement) || last.offsetTop === button.offsetTop)
-  }
-  const watch = new ResizeObserver(align)
-  watch.observe(row)
-  watch.observe(button)
-  align()
-  return () => watch.disconnect()
-}
-
-// Measure the controls, not the result. Text size, a folded sidebar and
-// a second pane can all change the free space without a window resize.
-const minReplyWidth = 350,
-  replyGap = 14
-function roomForReply(tabs: HTMLDivElement | null) {
-  const search = tabs?.lastElementChild,
-    all = search?.previousElementSibling,
-    pane = tabs?.closest('.app-list-pane')
-  if (!tabs || !all || !search || !pane) return
-  const style = document.documentElement.style
-  const align = () => {
-    const left = all.getBoundingClientRect().right,
-      right = search.getBoundingClientRect().left
-    const box = tabs.getBoundingClientRect()
-    // The larger-type preference zooms the whole body, including the reply.
-    const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1
-    const gap = (right - left) / zoom - replyGap * 2
-    const below = gap < minReplyWidth
-    style.setProperty('--answer-x', (below ? box.left + box.width / 2 : (left + right) / 2) / zoom + 'px')
-    style.setProperty('--answer-room', (below ? box.width / zoom : gap) + 'px')
-    style.setProperty('--answer-y', (below ? Math.max(0, box.bottom / zoom + replyGap) : 0) + 'px')
-    style.setProperty('--answer-corner', below ? '24px' : '0px')
-    style.setProperty('--answer-wing', below ? 'none' : 'block')
-  }
-  const watch = new ResizeObserver(align)
-  for (const el of [tabs, ...tabs.children, pane, document.documentElement]) watch.observe(el)
-  align()
-  return () => {
-    watch.disconnect()
-    for (const key of ['x', 'room', 'y', 'corner', 'wing']) style.removeProperty('--answer-' + key)
-  }
-}
-
-function moveBetweenApps(event: KeyPress<HTMLButtonElement>) {
-  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
-  const row = event.currentTarget.parentElement
-  if (!row) return
-  const buttons = Array.from(row.querySelectorAll('button'))
-  const at = buttons.findIndex((button) => button === event.target)
-  if (at < 0) return
-  event.preventDefault()
-  buttons[(at + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]?.focus()
-}
-
 export function AppShelf({
   apps,
   loading,
@@ -412,13 +344,25 @@ export function AppShelf({
   }
   return (
     <section className="app-shelf" aria-label="Apps">
-      <div className="app-tabs" ref={roomForReply}>
-        <button aria-pressed={!showAll} onClick={() => switchTo(false)}>
-          {loading ? 'Connections' : list.length ? 'Connected' : apps.length ? 'Your apps' : 'Nothing connected yet'}
-        </button>
-        <button aria-pressed={showAll} onClick={() => switchTo(true)}>
-          All apps
-        </button>
+      <div className="app-top" ref={roomForReply}>
+        <Tabs
+          name="Apps"
+          on={showAll ? 'all' : 'yours'}
+          go={(to) => switchTo(to === 'all')}
+          tabs={[
+            {
+              id: 'yours',
+              says: loading
+                ? 'Connections'
+                : list.length
+                  ? 'Connected'
+                  : apps.length
+                    ? 'Your apps'
+                    : 'Nothing connected yet',
+            },
+            { id: 'all', says: 'All apps' },
+          ]}
+        />
         <div className="app-search">
           <Search size={20} aria-hidden />
           <input

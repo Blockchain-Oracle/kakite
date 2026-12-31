@@ -2,7 +2,7 @@
 import type { Talk } from '@kakite/core/talk/talk'
 import { useState, type KeyboardEvent } from 'react'
 import { usePhrases } from '../data/phrases.ts'
-import { Go } from '../frame/where.tsx'
+import { Go } from '../parts/which-window.tsx'
 import { typeHere } from '../parts/focus.ts'
 
 /** Somebody who doesn't know Return: the button at the foot says what's typed. */

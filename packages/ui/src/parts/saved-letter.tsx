@@ -8,12 +8,13 @@ import { notYet, useNote } from '../frame/note.tsx'
 import { howItWent } from '../frame/send-out.tsx'
 import { useInFront } from '../frame/shape-context.ts'
 import { SignIt } from '../frame/signer.tsx'
-import { Go, useWhere } from '../frame/where.tsx'
+import { Go, useWhere } from './which-window.tsx'
 import { Button } from './button.tsx'
 import { useBin } from './library-bin.tsx'
 import { dateOf, useToday, weekday } from './library-day.tsx'
 import { timeOf } from './when.ts'
 import { More } from './more.tsx'
+import { Opens } from './opens.tsx'
 import { NoteMark } from './saved-mark.tsx'
 import { whatIsWrong } from './thing.tsx'
 
@@ -148,18 +149,16 @@ export function SavedLetter({ record }: { record: MyCard | Of<'note'> }) {
               {howItWent(note.body.went)}. {whatIsWrong(note)}
             </p>
             {note.body.went.how === 'given' && <p className="delivery">Press Send in that app, if you haven’t yet.</p>}
-            {note.body.english && (
-              <details>
-                <summary>In English</summary>
-                <p dir="auto">{note.body.english}</p>
-              </details>
-            )}
-            {note.body.signed && !note.body.offered && (
-              <details>
-                <summary>Your own words</summary>
-                <p dir="auto">{note.body.signed}</p>
-              </details>
-            )}
+            <Opens
+              rows={[
+                ...(note.body.english
+                  ? [{ id: 'english', says: 'In English', inside: <p dir="auto">{note.body.english}</p> }]
+                  : []),
+                ...(note.body.signed && !note.body.offered
+                  ? [{ id: 'yours', says: 'Your own words', inside: <p dir="auto">{note.body.signed}</p> }]
+                  : []),
+              ]}
+            />
             <button className="link" type="button" disabled={active || note.waiting} onClick={() => void correct(note)}>
               It still waits
             </button>

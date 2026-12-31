@@ -1,34 +1,21 @@
 // Your words, as big as the screen, and said aloud. For somebody in front of you, who has a second and no idea what this is.
 import { ENGLISH } from '@kakite/core/languages'
-import { Dialog } from '@base-ui/react/dialog'
 import { Keyboard, MessagesSquare, Plus, RotateCcw, Volume2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { staysAwake } from '../data/awake.ts'
 import { big, usePhrases } from '../data/phrases.ts'
 import { Button } from '../parts/button.tsx'
-import { useComeBack } from '../parts/focus.ts'
-import { useWhere } from './where.tsx'
+import { CloseWhole, Whole } from '../parts/whole.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 
 const shut = () => big.set(undefined)
 
 export function BigWords() {
-  const it = big.useNow(),
-    comeBack = useComeBack()
+  const it = big.useNow()
   return (
-    <Dialog.Root
-      open={Boolean(it)}
-      onOpenChange={(is) => {
-        if (!is) shut()
-      }}
-    >
-      <Dialog.Portal>
-        {it && (
-          <Dialog.Popup className="big-page" aria-label="Your words, big" {...comeBack}>
-            <Shown key={it.words} {...it} />
-          </Dialog.Popup>
-        )}
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Whole className="big-page" name="Your words, big" open={Boolean(it)} close={shut}>
+      {it && <Shown key={it.words} {...it} />}
+    </Whole>
   )
 }
 
@@ -136,9 +123,9 @@ function Shown({ words, voice, again, writes }: NonNullable<ReturnType<typeof bi
           )}
         </div>
       </div>
-      <Dialog.Close className="shut" aria-label="Close">
+      <CloseWhole className="shut" name="Close">
         <X size={26} aria-hidden />
-      </Dialog.Close>
+      </CloseWhole>
     </>
   )
 }

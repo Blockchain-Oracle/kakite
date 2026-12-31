@@ -21,7 +21,7 @@ import type { Mine, MyCard, Of } from '../data/things.ts'
 import { CardMark, isSend, standsLine, titleOf } from '../frame/card.tsx'
 import { jobLine } from '../frame/job.tsx'
 import { howItWent, toWhom } from '../frame/send-out.tsx'
-import { Go, useWhere } from '../frame/where.tsx'
+import { Go, useWhere } from './which-window.tsx'
 import { JobMark, NoteMark, TalkMark } from './saved-mark.tsx'
 import { timeOf } from './when.ts'
 

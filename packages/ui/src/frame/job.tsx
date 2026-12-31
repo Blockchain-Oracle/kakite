@@ -39,7 +39,7 @@ import { WhereFrom } from '../parts/from.tsx'
 import { useNote } from './note.tsx'
 import { useHint, useInFront, useShape } from './shape-context.ts'
 import { SignIt, SignsItself } from './signer.tsx'
-import { Go, useWhere } from './where.tsx'
+import { Go, useWhere } from '../parts/which-window.tsx'
 
 /** Settings of every kind, and only few answers are about one. So they come when they're needed. */
 const PartHere = lazy(() => import('../places/part-here.tsx'))

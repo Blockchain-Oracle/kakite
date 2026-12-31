@@ -6,8 +6,9 @@ import { nameOf, useToApps } from '../data/apps.ts'
 import { setWays, useWays } from '../data/me.ts'
 import { useThings } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
-import { Go } from '../frame/where.tsx'
 import { dayOf } from '../parts/when.ts'
+import { Go } from '../parts/which-window.tsx'
+import { Word } from '../parts/word.tsx'
 
 const choices: [Allows, string][] = [
   ['always', 'right away'],
@@ -27,13 +28,14 @@ export function AppRules({ app }: { app?: App }) {
   const { apps, stale, fault } = useThings(),
     defaults = permissions(useWays().apps)
   const [all, every] = useState(!app),
-    [saving, save] = useState(false)
+    [saving, save] = useState(false),
+    isOff = saving || stale || Boolean(fault)
   const one = all ? undefined : app
   const custom = one && isOwn(one)
   const now = permissions({ ...defaults, ...one?.may })
   const exceptions = apps.filter((item) => item.stands === 'works' && specific(item))
   const change = async (sort?: Sort, to?: Allows) => {
-    if (saving || stale || fault) return
+    if (isOff) return
     save(true)
     try {
       if (one) {
@@ -47,34 +49,40 @@ export function AppRules({ app }: { app?: App }) {
     }
   }
   return (
-    <fieldset className="app-rules" disabled={saving || stale || !!fault} aria-busy={saving}>
+    <fieldset className="app-rules" aria-busy={saving}>
       <legend className="sr">What I may do</legend>
       {app && (
-        <label className="rule-scope">
+        <div className="rule-scope">
           This counts for
-          <select value={all ? 'all' : 'one'} onChange={(e) => every(e.target.value === 'all')}>
-            <option value="one">{nameOf(app)}</option>
-            <option value="all">Every app</option>
-          </select>
-        </label>
+          <Word
+            name="This counts for"
+            is={all ? 'all' : 'one'}
+            of={[
+              { id: 'one', says: nameOf(app) },
+              { id: 'all', says: 'Every app' },
+            ]}
+            pick={(to) => every(to === 'all')}
+            off={isOff}
+          />
+        </div>
       )}
       {kinds.map((sort) => {
         const manual = sort === 'gone' || (custom && sort !== 'reads')
         const allowed = manual ? choices.slice(1) : choices
         return (
-          <label key={sort}>
+          <div key={sort}>
             {titles[sort]}
-            <select
-              value={manual && now[sort] === 'always' ? 'ask' : now[sort]}
-              onChange={(e) => void change(sort, e.target.value as Allows)}
-            >
-              {allowed.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {sort === 'reads' && value === 'always' ? 'when you ask' : label}
-                </option>
-              ))}
-            </select>
-          </label>
+            <Word
+              name={titles[sort]}
+              is={manual && now[sort] === 'always' ? 'ask' : now[sort]}
+              of={allowed.map(([id, says]) => ({
+                id,
+                says: sort === 'reads' && id === 'always' ? 'when you ask' : says,
+              }))}
+              pick={(to) => void change(sort, to)}
+              off={isOff}
+            />
+          </div>
         )
       })}
       <div>

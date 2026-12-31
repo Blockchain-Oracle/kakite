@@ -7,12 +7,13 @@ import { askAgain, deleteEverything, onlyHere, signOut, useMe } from '../data/me
 import { useEnter } from '../frame/enter.tsx'
 import { useNote } from '../frame/note.tsx'
 import { Own } from '../frame/signer.tsx'
-import { useWhere } from '../frame/where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
+import { Field } from '../parts/field.tsx'
 import { deviceName } from '../parts/device-name.ts'
 import { Empty, Loading } from '../parts/empty.tsx'
 import { Face } from '../parts/face.tsx'
-import { Task } from '../parts/window.tsx'
+import { Window } from '../parts/window.tsx'
 import { agoOf } from '../parts/when.ts'
 import { AnotherAccount } from './another-account.tsx'
 
@@ -176,7 +177,7 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
         </Button>
       </p>
 
-      <Task title="Sign out now?" open={task === 'out'} close={close}>
+      <Window title="Sign out now?" open={task === 'out'} close={close}>
         <p>
           {left === 1 ? 'One thing is' : `${left} things are`} only on this device so far. Signing out deletes{' '}
           {left === 1 ? 'it' : 'them'}.
@@ -189,8 +190,8 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
             Stay signed in
           </Button>
         </div>
-      </Task>
-      <Task title="Delete everything?" open={task === 'delete'} close={close}>
+      </Window>
+      <Window title="Delete everything?" open={task === 'delete'} close={close}>
         <ul className="goes">
           {GOES.map((what) => (
             <li key={what}>
@@ -209,17 +210,9 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
             if (typed.trim().toLowerCase() === TYPE_THIS) void erase()
           }}
         >
-          <label className="field" style={{ paddingTop: 16 }}>
-            Type “{TYPE_THIS}”
-            <input
-              autoComplete="off"
-              autoCapitalize="off"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-            />
-          </label>
+          <Field name={`Type “${TYPE_THIS}”`} value={typed} change={setTyped} autoComplete="off" autoCapitalize="off" />
           <div className="end">
-            <Button type="submit" busy={busy} disabled={typed.trim().toLowerCase() !== TYPE_THIS}>
+            <Button look="gone" type="submit" busy={busy} disabled={typed.trim().toLowerCase() !== TYPE_THIS}>
               Delete everything
             </Button>
             <Button look="plain" onClick={close}>
@@ -227,7 +220,7 @@ function Yours({ person, guest }: { person: string; guest: boolean }) {
             </Button>
           </div>
         </form>
-      </Task>
+      </Window>
     </>
   )
 }

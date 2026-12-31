@@ -11,7 +11,7 @@ import { takesNames, typesName, useTable } from '../data/who-sits.ts'
 import { useSigner } from '../frame/in-the-way.tsx'
 import { Lesson } from '../frame/lesson.tsx'
 import { Pick } from '../places/languages.tsx'
-import { Task } from '../parts/window.tsx'
+import { Window } from '../parts/window.tsx'
 import { besideOf, onTable } from './beside.ts'
 import { Foot } from './foot.tsx'
 import { useNoHands } from './no-hands.tsx'
@@ -133,7 +133,7 @@ export function Stage({
         />
       </div>
       <Yours its={yours} />
-      <Task title="Which language is this?" open={picks} close={() => setPicks(false)}>
+      <Window title="Which language is this?" open={picks} close={() => setPicks(false)}>
         <Pick
           // It may be the one it was all along, and I only thought it wasn't.
           has={now.hard === 'foreign' ? [] : [now.language]}
@@ -142,7 +142,7 @@ export function Stage({
             setPicks(false)
           }}
         />
-      </Task>
+      </Window>
     </section>
   )
 }

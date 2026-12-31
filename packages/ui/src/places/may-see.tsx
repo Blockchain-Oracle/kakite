@@ -9,11 +9,13 @@ import { historyHere, noteOffer } from '../data/offer-history.ts'
 import { offerThings, usePassiveSuggestions, useSuggestions } from '../data/local.ts'
 import { allowTypingOffers, offersTyping } from '../data/typing-offer.ts'
 import { useNote } from '../frame/note.tsx'
-import { Go } from '../frame/where.tsx'
+import { Go } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
+import { Field } from '../parts/field.tsx'
 import { Loading } from '../parts/empty.tsx'
-import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
-import { Task } from '../parts/window.tsx'
+import { Choice } from '../parts/pick.tsx'
+import { Setting, SwitchSetting } from '../parts/switch.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
 
 const WHEN = [
   ['always', 'Always'],
@@ -132,9 +134,9 @@ export function MaySeePart() {
           </ul>
         </>
       )}
-      <Task title="Never look at this website" open={adds} close={() => setAdds(false)}>
+      <Window title="Never look at this website" open={adds} close={() => setAdds(false)}>
         <Site add={addSite} />
-      </Task>
+      </Window>
     </>
   )
 }
@@ -253,30 +255,24 @@ function Site({ add }: { add: (site: string) => void }) {
   }
   return (
     <form className="fields" onSubmit={sent} noValidate>
-      <label className="field">
-        Its address
-        <input
-          value={words}
-          placeholder="example.com"
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={wrong || undefined}
-          onChange={(typed) => {
-            setWords(typed.target.value)
-            setWrong(false)
-          }}
-        />
-      </label>
-      {wrong && (
-        <p className="says" role="alert">
-          That isn’t a web address.
-        </p>
-      )}
+      <Field
+        name="Its address"
+        value={words}
+        change={(to) => {
+          setWords(to)
+          setWrong(false)
+        }}
+        wrong={wrong ? 'That isn’t a web address.' : undefined}
+        placeholder="example.com"
+        inputMode="url"
+        autoComplete="off"
+        spellCheck={false}
+      />
       <div className="end">
         <Button type="submit" disabled={!words.trim()}>
           Add it
         </Button>
+        <CloseIt says="Not now" />
       </div>
     </form>
   )

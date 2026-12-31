@@ -9,7 +9,7 @@ import { useSaysNow } from '../places/plays.tsx'
 import { Button } from '../parts/button.tsx'
 import { Loud } from './in-the-way.tsx'
 import { Stands } from './talk-words.tsx'
-import { useWhere } from './where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 
 /** So many of their sentences. The others are on the page. */
 const LAST = 3

@@ -2,7 +2,7 @@
 import { addressOf, BY_THEM, choicesOf, whatIs, type MadeFile } from '@kakite/core/files'
 import type { Job } from '@kakite/core/jobs'
 import { FileText } from 'lucide-react'
-import { Go } from '../frame/where.tsx'
+import { Go } from './which-window.tsx'
 import { timeOf } from './when.ts'
 
 /** Its first page. A kind that has none is a plain sheet with its letters on it. */

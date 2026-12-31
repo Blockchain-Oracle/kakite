@@ -1,0 +1,128 @@
+/* What opens on the right, and the page that makes room for it. The prototype's beside.css. */
+.with-side,
+.with-side-page {
+  position: absolute;
+  inset: 0;
+}
+.with-side-page {
+  transition: right 0.5s var(--slow);
+}
+.with-side[data-open]:not([data-over]) > .with-side-page {
+  right: 412px;
+}
+.side-room {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+}
+.side-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--behind);
+  pointer-events: auto;
+  transition: opacity 0.2s;
+}
+.side-view {
+  position: absolute;
+  inset: 10px 10px 10px auto;
+  width: min(392px, calc(100% - 20px));
+}
+.side {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: 0;
+  pointer-events: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 14px;
+  box-shadow: var(--lift-side);
+  transform: translateX(var(--drawer-swipe-movement-x, 0px));
+  transition: transform 0.5s var(--slow);
+}
+.side:is([data-starting-style], [data-ending-style]) {
+  transform: translateX(calc(100% + 20px));
+}
+.side[data-ending-style] {
+  transition: transform 0.32s cubic-bezier(0.4, 0, 0.7, 0.2);
+}
+.side[data-swiping] {
+  transition: none;
+  user-select: none;
+}
+.side-dim:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+/* The page is all of it, so what opens on the right has the whole height, and stands at the window's own edge. */
+.kakite.kakite-desk main > .with-side {
+  max-width: none;
+}
+.kakite.kakite-desk main:has(> .with-side) {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+.side header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px 14px 11px 22px;
+}
+.side-name {
+  flex: 1;
+  min-width: 0;
+}
+.side header h2 {
+  display: block;
+  font: 660 var(--head) / 1.2 var(--says);
+  letter-spacing: -0.022em;
+}
+.side header .btn {
+  align-self: flex-start;
+}
+.side header small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 520 var(--small) / 1.3 var(--says);
+  color: var(--soft);
+}
+.side-in {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.side-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.side footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 6px 13px;
+  border-top: 1px solid var(--line);
+}
+.side footer > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font: 580 var(--text) var(--says);
+}
+.side footer > :hover {
+  background: var(--fill);
+}
+.side footer > :last-child {
+  margin-left: auto;
+}
+[data-app='web'] .side {
+  border-radius: 18px;
+}

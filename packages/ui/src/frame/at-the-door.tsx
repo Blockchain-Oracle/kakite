@@ -5,7 +5,7 @@ import { letsIn, useKnocks } from '../data/link-talk.ts'
 import { useAudience } from '../data/audience.ts'
 import { Button } from '../parts/button.tsx'
 import { buzz } from './needs-you.tsx'
-import { useWhere } from './where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 
 /** More than this many, and the others wait behind a number. */
 const SHOWN = 3

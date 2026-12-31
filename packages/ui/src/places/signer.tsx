@@ -9,7 +9,8 @@ import { setStands, useStands, type Side, type Size } from '../data/signs.ts'
 import { useNote } from '../frame/note.tsx'
 import { SignsContext } from '../frame/signer.tsx'
 import { Button } from '../parts/button.tsx'
-import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
+import { Choice } from '../parts/pick.tsx'
+import { Setting, SwitchSetting } from '../parts/switch.tsx'
 
 const NAMES = { two: 'Ada', three: 'Lena', one: 'Tobi' } as const satisfies Record<Signer, string>
 const SIZES: [Size, string][] = [

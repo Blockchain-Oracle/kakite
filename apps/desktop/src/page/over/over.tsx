@@ -11,7 +11,7 @@ import { shortly } from '@kakite/ui/short-name'
 import { NoteContext, type Said } from '@kakite/ui/frame/note'
 import { useSaysWhoThatWas, useTellsLine } from '@kakite/ui/frame/remembered'
 import { Rings } from '@kakite/ui/frame/timers'
-import { MovingContext } from '@kakite/ui/frame/where'
+import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { useDoesHere } from '@kakite/ui/jobs'
 import { Opened } from '@kakite/ui/places/home'
 import { ShapeContext } from '@kakite/ui/shape'
@@ -226,7 +226,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const hanging = now.is === 'says' ? now : last?.is === 'says' ? last : undefined
   const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
   return (
-    <MovingContext value={{ path: '/home', go }}>
+    <WindowProvider path="/home" go={go}>
       <ShapeContext
         value={{
           inFront,
@@ -388,7 +388,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
           </EnterContext>
         </SignsContext>
       </ShapeContext>
-    </MovingContext>
+    </WindowProvider>
   )
 }
 

@@ -1,5 +1,5 @@
 import { ChevronLeft } from 'lucide-react'
-import { Go } from '../frame/where.tsx'
+import { Go } from '../parts/which-window.tsx'
 
 export type From = 'home' | 'library'
 export const Back = ({ to }: { to: From }) => (

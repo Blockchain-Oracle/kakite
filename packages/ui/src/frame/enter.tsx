@@ -1,11 +1,10 @@
 // Coming in. It shows what you made first, because that's what you're signing in for.
-import { Dialog } from '@base-ui/react/dialog'
 import { useQueryClient } from '@tanstack/react-query'
 import { shownOf } from '@kakite/core/files'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { inWords } from '@kakite/core/me'
 import { Globe } from 'lucide-react'
-import { createContext, use, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, use, useEffect, useEffectEvent, useState, type FormEvent, type ReactNode } from 'react'
 import { asFault, Fault } from '@kakite/core/faults'
 import {
   askAgain,
@@ -22,10 +21,10 @@ import { useFilms } from '../data/films.ts'
 import { lookAgain, useThings } from '../data/things.ts'
 import { device } from '../data/this-device.ts'
 import { Button } from '../parts/button.tsx'
-import { useComeBack } from '../parts/focus.ts'
 import { NUMBERS, Six } from '../parts/six.tsx'
 import { AnyLine } from '../parts/thing.tsx'
 import { Apple, Google } from '../parts/logos.tsx'
+import { CloseWhole, Whole, WholeTitle } from '../parts/whole.tsx'
 import { useNote } from './note.tsx'
 
 export const EnterContext = createContext<() => void>(() => {})
@@ -37,21 +36,14 @@ export function EnterAround({ children }: { children: ReactNode }) {
     setOpen(false)
     void device().throughBrowser?.stop()
   }
-  const page = useRef<HTMLDivElement>(null)
-  // Nothing in here is chosen when it opens: you may still be pressing Enter from what you just made.
-  const comeBack = useComeBack(() => page.current)
   useBroughtBack(close)
   return (
     <EnterContext value={() => setOpen(true)}>
       {children}
-      <Dialog.Root open={open} onOpenChange={(is) => (is ? setOpen(true) : close())}>
-        <Dialog.Portal>
-          <Dialog.Popup className="enter" ref={page} {...comeBack}>
-            <Enter close={close} />
-            <Dialog.Close className="skip">Skip</Dialog.Close>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Whole className="enter" isQuiet open={open} close={close}>
+        <Enter close={close} />
+        <CloseWhole className="skip">Skip</CloseWhole>
+      </Whole>
     </EnterContext>
   )
 }
@@ -166,9 +158,7 @@ function Ways({
   return (
     <div className={made ? 'two' : 'two alone'}>
       <section>
-        <Dialog.Title render={(props) => <h1 {...props}>{props.children}</h1>}>
-          {made ? 'These are yours. Take them with you.' : 'Sign in'}
-        </Dialog.Title>
+        <WholeTitle>{made ? 'These are yours. Take them with you.' : 'Sign in'}</WholeTitle>
         {made && (
           <div className="list">
             {things.slice(0, SHOWN).map((thing) => (
@@ -289,9 +279,7 @@ function Code({ email, back, done }: { email: string; back: () => void; done: ()
 
   return (
     <div className="code">
-      <Dialog.Title render={(props) => <h1 {...props}>{props.children}</h1>}>
-        Six numbers are on their way.
-      </Dialog.Title>
+      <WholeTitle>Six numbers are on their way.</WholeTitle>
       <p>To {email}</p>
       <Six code={code} set={(now) => void type(now)} waits={busy === 'in'} />
       <p className={wrong ? 'says bad' : 'soft'} role="alert">

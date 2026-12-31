@@ -48,22 +48,6 @@
 [data-app='mac'] .library-top {
   padding-block: 16px 10px;
 }
-.library-tabs {
-  flex: none;
-  display: flex;
-  gap: 28px;
-}
-.library-tabs button {
-  color: var(--soft);
-  font: 640 var(--heading)/1.2 var(--says);
-  letter-spacing: -0.022em;
-  min-height: 44px;
-  border-bottom: 3px solid transparent;
-}
-.library-tabs button[aria-pressed='true'] {
-  color: var(--ink);
-  border-color: light-dark(#a6c400, var(--marker));
-}
 .library-search {
   display: flex;
   align-items: center;
@@ -207,17 +191,6 @@
 }
 .library-filter svg {
   flex: none;
-}
-.library-filter:focus-within {
-  outline: 2px solid var(--ink);
-}
-.library-filter select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-  font: inherit;
 }
 .library-start {
   margin: 0 0 26px var(--rail);
@@ -779,10 +752,6 @@
   .library-month .library-filter span:nth-child(2) {
     display: inline;
   }
-  .library-tabs {
-    gap: 18px;
-  }
-  .library-tabs button,
   .library-day h2 {
     font-size: 20px;
   }

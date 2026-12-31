@@ -1,6 +1,6 @@
 /* One out of a long list, in a window: parts/word.tsx */
 /* As high as it is at first, so the window doesn't jump while you type. */
-.task:has(.picks) {
+.window:has(.picks) .window-in {
   height: min(600px, calc(100dvh - 24px));
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr);

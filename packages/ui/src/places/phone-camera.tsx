@@ -3,17 +3,17 @@ import type { Fault } from '@kakite/core/faults'
 import { beCamera, type CameraNow } from '@kakite/core/phone/phone'
 import { addressOf } from '@kakite/core/places'
 import { PHONE_CAMERA } from '@kakite/core/signing/camera'
-import { Dialog } from '@base-ui/react/dialog'
 import { Video } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useIsPhone, useMyComputer, useNewSquare, usePhone, wayToComputer } from '../data/phone.ts'
 import { setCamera } from '../data/signing.ts'
 import { useNote } from '../frame/note.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
-import { useWhere } from '../frame/where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { thisDevice } from '../parts/device-name.ts'
 import { SquareCode } from '../parts/square-code.tsx'
+import { CloseWhole, Whole, WholeTitle } from '../parts/whole.tsx'
 
 export function PhoneCamera() {
   const isPhone = useIsPhone()
@@ -125,26 +125,17 @@ function Being({ room, stop, lost }: { room: string; stop: () => void; lost: (wh
     if (shown.current) shown.current.srcObject = picture ?? null
   }, [picture])
   return (
-    <Dialog.Root
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) stop()
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Popup className="being">
-          <video ref={shown} data-off={picture ? undefined : ''} autoPlay muted playsInline aria-hidden />
-          <Dialog.Title role="status">
-            {state === 'looking'
-              ? 'Looking for your computer'
-              : picture
-                ? `Your ${computer ?? 'computer'} sees you`
-                : 'Off until you sign'}
-          </Dialog.Title>
-          {sleeps && <p>Keep this screen on.</p>}
-          <Dialog.Close className="dark">Stop</Dialog.Close>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Whole className="being" open close={stop}>
+      <video ref={shown} data-off={picture ? undefined : ''} autoPlay muted playsInline aria-hidden />
+      <WholeTitle role="status">
+        {state === 'looking'
+          ? 'Looking for your computer'
+          : picture
+            ? `Your ${computer ?? 'computer'} sees you`
+            : 'Off until you sign'}
+      </WholeTitle>
+      {sleeps && <p>Keep this screen on.</p>}
+      <CloseWhole className="dark">Stop</CloseWhole>
+    </Whole>
   )
 }

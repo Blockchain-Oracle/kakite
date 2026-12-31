@@ -27,7 +27,7 @@ export const viewport: Viewport = {
 export default async function Layout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get(NONCE) ?? undefined
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-app="web" suppressHydrationWarning>
       <head>
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: TOO_OLD }} />
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LOOK_BEFORE_DRAWING }} />

@@ -6,7 +6,8 @@ import { Hand, Plus } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { usePhrases } from '../data/phrases.ts'
 import { Button } from '../parts/button.tsx'
-import { Task } from '../parts/window.tsx'
+import { Field } from '../parts/field.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
 
 export function TalkAsks({
   talk,
@@ -57,7 +58,7 @@ export function TalkAsks({
       >
         <Plus size={20} aria-hidden />
       </Button>
-      <Task title="A phrase you say often" open={isOpen} close={() => setIsOpen(false)}>
+      <Window title="A phrase you say often" open={isOpen} close={() => setIsOpen(false)}>
         <PhraseFields
           key={times}
           words=""
@@ -66,7 +67,7 @@ export function TalkAsks({
             setIsOpen(false)
           }}
         />
-      </Task>
+      </Window>
     </div>
   )
 }
@@ -87,20 +88,21 @@ export function PhraseFields({
   }
   return (
     <form className="fields" onSubmit={send}>
-      <label className="field">
-        <span className="sr">What you say</span>
-        <textarea
-          value={words}
-          placeholder="A flat white, please."
-          maxLength={MOST_PHRASE}
-          rows={3}
-          onChange={(now) => setWords(now.target.value)}
-        />
-      </label>
+      <Field
+        name="What you say"
+        isNameShown={false}
+        value={words}
+        change={setWords}
+        placeholder="A flat white, please."
+        maxLength={MOST_PHRASE}
+        isLong
+        rows={3}
+      />
       <div className="end">
         <Button type="submit" disabled={!words.trim()}>
           Save
         </Button>
+        <CloseIt says="Not now" />
         {children}
       </div>
     </form>

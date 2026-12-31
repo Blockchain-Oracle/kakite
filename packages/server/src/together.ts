@@ -15,10 +15,11 @@ export const OtherAsked = z.strictObject({
   join: z.literal(true).optional(),
 })
 type Asked = z.infer<typeof OtherAsked>
+type Asker = Pick<Who, 'id' | 'guest' | 'email'>
 
 const codeOf = (error: unknown) => FROM_SIGN_IN[(error as { body?: { code?: string } }).body?.code ?? '']
 /** The other account, once they've typed the code that went to its address. The library counts wrong tries, five for each code. */
-async function provenOther(auth: Auth, who: Pick<Who, 'id' | 'guest' | 'email'>, email: string, code: string) {
+async function provenOther(auth: Auth, who: Asker, email: string, code: string) {
   if (who.guest) throw new Fault('sign-in-first')
   if (email === who.email.toLowerCase()) throw new Fault('same-account')
   try {
@@ -76,12 +77,20 @@ async function whatsIn(owner: string, person: string): Promise<InOther> {
   }
 }
 
+/** Pressed twice at the same moment, it happens once. While the first one looks at the code, the code isn't there for the second. */
+const joining = new Map<string, Promise<InOther>>()
 /** What's in it. With `join`, it's all in this one from now on, and both addresses open it. */
-export async function otherAccount(
-  auth: Auth,
-  who: Pick<Who, 'id' | 'guest' | 'email'>,
-  { email: typed, code, join }: Asked,
-): Promise<InOther> {
+export function otherAccount(auth: Auth, who: Asker, asked: Asked): Promise<InOther> {
+  if (!asked.join) return lookedInto(auth, who, asked)
+  const same = JSON.stringify([who.id, who.guest, asked.email, asked.code]),
+    now = joining.get(same)
+  if (now) return now
+  const its = lookedInto(auth, who, asked).finally(() => joining.delete(same))
+  joining.set(same, its)
+  return its
+}
+
+async function lookedInto(auth: Auth, who: Asker, { email: typed, code, join }: Asked): Promise<InOther> {
   const email = typed.trim().toLowerCase()
   // The answer got lost, and they press it once more: they are one already.
   const areOne = async () =>

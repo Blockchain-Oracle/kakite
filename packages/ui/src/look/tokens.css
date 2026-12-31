@@ -28,6 +28,9 @@
   --shade: light-dark(#1b2f2b3d, #0006);
   --field-edge: light-dark(#12191a80, #f0f5f280);
   --lift: 0 0 0 0.5px var(--line), 0 24px 44px -26px var(--shade);
+  /* What opens on the right, and a list at a button. Closer to you than paper, so their shadow is deeper. */
+  --lift-side: 0 0 0 0.5px light-dark(#0b2a2433, #000), 0 18px 44px -18px light-dark(#0b2a2480, #000);
+  --lift-list: 0 0 0 0.5px light-dark(#0b2a2433, #000), 0 18px 50px -8px light-dark(#0b2a246b, #000c);
   /* The rest of the window, while something lies over it. */
   --behind: light-dark(#0b2a2442, #0008);
 
@@ -49,16 +52,6 @@
   --quiet: #c5cdcc;
   --black-edge: light-dark(transparent, #f0f5f22b);
 
-  /* People in a talk, each as easy to read as the words. */
-  --who-1: light-dark(#1558c0, #8fbcff);
-  --who-2: light-dark(#a84300, #ffa66b);
-  --who-3: light-dark(#1f7038, #7fd995);
-  --who-4: light-dark(#b0257f, #ff9ad2);
-  --who-5: light-dark(#7a5200, #e6c368);
-  --who-6: light-dark(#6b3fd1, #bfa8ff);
-  --who-7: light-dark(#00697a, #66d6e6);
-  --who-8: light-dark(#b3261e, #ff9d92);
-
   /* Kakite speaks in the first one. The second is only for what a person said. */
   --says: 'SN Pro', system-ui, sans-serif;
   --yours: 'Hedvig Letters Serif', Georgia, serif;
@@ -67,6 +60,11 @@
   --yours-w: 400;
   /* "Letters" in You makes all of them bigger together. */
   --t: 1;
+  /* Four sizes, and nothing is smaller than the last one. The web is one step bigger: you sit in front of a whole page there. */
+  --big: calc(34px * var(--t));
+  --head: calc(22px * var(--t));
+  --text: calc(16px * var(--t));
+  --small: calc(14.5px * var(--t));
 
   --bar: 150px;
   --phone-navigation: 78px;
@@ -156,6 +154,12 @@
   );
 }
 
+[data-app='web'] {
+  --big: calc(40px * var(--t));
+  --head: calc(24px * var(--t));
+  --text: calc(16.5px * var(--t));
+  --small: calc(15px * var(--t));
+}
 [data-theme='light'] {
   color-scheme: light;
 }

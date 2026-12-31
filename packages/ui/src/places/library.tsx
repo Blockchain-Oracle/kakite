@@ -1,8 +1,8 @@
 import { gapsIn, isOver, saidToGap } from '@kakite/core/cards'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
-import { ChevronDown, Hand, Pencil, Send, X } from 'lucide-react'
+import { Hand, Pencil, Send, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { asFault } from '@kakite/core/faults'
 import { ENGLISH, languageName } from '@kakite/core/languages'
 import { useCalendar } from '../data/calendar.ts'
@@ -23,7 +23,9 @@ import { howItWent, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
 import { sendsVoice, Voiced } from '../frame/voiced.tsx'
 import { USUAL, useInFront, useSaysHow, useShape } from '../frame/shape-context.ts'
 import { Own, SignIt } from '../frame/signer.tsx'
-import { MovingContext, useWhere } from '../frame/where.tsx'
+import { Tabs } from '../parts/tabs.tsx'
+import { useWhere, WindowProvider } from '../parts/which-window.tsx'
+import { Word } from '../parts/word.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
@@ -56,9 +58,9 @@ function Visit() {
   const { marked, undo } = useBin()
   const before = useRef(marked)
   const tell = useNote()
-  const { path } = use(MovingContext)
   const {
     inside: [id, shows],
+    path,
     go,
   } = useWhere()
   const data = useThings(),
@@ -139,15 +141,13 @@ function Visit() {
   ) : null
   // A second selection changes the same pane. Back goes to the list.
   return (
-    <MovingContext
-      value={{
-        path,
-        go: (next, replace) =>
-          go(
-            id && next === path ? '/library' : next,
-            replace ?? Boolean(id && (next === '/library' || next.startsWith('/library/'))),
-          ),
-      }}
+    <WindowProvider
+      go={(next, replace) =>
+        go(
+          id && next === path ? '/library' : next,
+          replace ?? Boolean(id && (next === '/library' || next.startsWith('/library/'))),
+        )
+      }
     >
       <div ref={space} className="library-space" data-over={over || undefined}>
         <div className="library-pane" inert={Boolean(id && over)}>
@@ -188,38 +188,13 @@ function Visit() {
           </>
         )}
       </div>
-    </MovingContext>
+    </WindowProvider>
   )
 }
 
 const besideInEm = 50
 const searchHint = 'What are you looking for?'
 const cleanQuery = (words: string) => words.trim().replace(/[.!?]+$/, '')
-function Filter({
-  label,
-  value,
-  choices,
-  choose,
-}: {
-  label: string
-  value: string
-  choices: string[]
-  choose: (next: string) => void
-}) {
-  return (
-    <label className="library-filter">
-      <span>{value || label}</span>
-      <ChevronDown size={14} aria-hidden />
-      <select aria-label={label} value={value} onChange={(e) => choose(e.target.value)}>
-        <option value="">{label}</option>
-        {choices.map((one) => (
-          <option key={one}>{one}</option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
 const recentWeeks = 4
 const daysPerWeek = 7
 function libraryIndex(records: Records, up: boolean, today: Date) {
@@ -337,14 +312,15 @@ function All({
     <>
       <h1 className="sr">Library</h1>
       <div className="library-top">
-        <div className="library-tabs" role="group" aria-label="Library">
-          <button type="button" aria-pressed={!up} onClick={() => change(false)}>
-            So far
-          </button>
-          <button type="button" aria-pressed={up} onClick={() => change(true)}>
-            Coming up
-          </button>
-        </div>
+        <Tabs
+          name="Library"
+          on={up ? 'later' : 'past'}
+          go={(to) => change(to === 'later')}
+          tabs={[
+            { id: 'past', says: 'So far' },
+            { id: 'later', says: 'Coming up' },
+          ]}
+        />
         <div className="library-search" role="search" hidden={first}>
           <button
             type="button"
@@ -407,11 +383,14 @@ function All({
             {(people.length > 0 || person) && (
               <LibraryPeople names={people} selected={person} choose={who} root={root} />
             )}
-            <Filter
-              label="Everything"
-              value={kind}
-              choices={kinds.filter((k) => k === kind || all.some((one) => one.kind === k))}
-              choose={filter}
+            <Word
+              name="What kind"
+              is={kind}
+              of={['', ...kinds.filter((k) => k === kind || all.some((one) => one.kind === k))].map((id) => ({
+                id,
+                says: id || 'Everything',
+              }))}
+              pick={filter}
             />
             {filtered && (
               <button type="button" onClick={clear}>

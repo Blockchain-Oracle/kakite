@@ -46,10 +46,10 @@ import { inTheWay, Loud, Says, useSigner, type InTheWay } from '../frame/in-the-
 import { PageHead } from '../frame/page-head.tsx'
 import { Everybody, WhatYouMissed, WhoIs, type AsksWho } from '../frame/talk-people.tsx'
 import { Stands, Words } from '../frame/talk-words.tsx'
-import { Go, useWhere } from '../frame/where.tsx'
+import { Go, useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
-import { SwitchSetting } from '../parts/settings.tsx'
-import { Task } from '../parts/window.tsx'
+import { SwitchSetting } from '../parts/switch.tsx'
+import { Window } from '../parts/window.tsx'
 import { Pick } from './languages.tsx'
 import { Ways } from './link-talk.tsx'
 
@@ -376,7 +376,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
           }}
         />
       </footer>
-      <Task title={picks || opens ? 'What do they speak?' : 'This one'} open={isShown} close={close}>
+      <Window title={picks || opens ? 'What do they speak?' : 'This one'} open={isShown} close={close}>
         {picks || opens ? (
           <Pick
             has={[now.language]}
@@ -416,7 +416,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
             </button>
           </>
         )}
-      </Task>
+      </Window>
       <WhoIs talk={talk} people={now.people} asked={asked} close={() => setAsked(undefined)} names={namesNow(client)} />
     </section>
   )

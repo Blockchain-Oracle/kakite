@@ -1,5 +1,5 @@
 // The ways to talk to somebody. Once a talk is on, only the talk is there.
-import { Go } from '../frame/where.tsx'
+import { Go } from '../parts/which-window.tsx'
 
 export type Way = 'here' | 'link'
 const WAYS: readonly { way: Way; says: string; to: Parameters<typeof Go>[0]['to'] }[] = [

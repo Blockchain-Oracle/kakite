@@ -6,7 +6,7 @@ import { useToJobs } from '../data/jobs.ts'
 import { useThings } from '../data/things.ts'
 import { Look, madeIn } from '../parts/made.tsx'
 import { jobLine, waitsForYes } from './job.tsx'
-import { Go, useWhere } from './where.tsx'
+import { Go, useWhere } from '../parts/which-window.tsx'
 import { useAudience } from '../data/audience.ts'
 
 const MOST = 3

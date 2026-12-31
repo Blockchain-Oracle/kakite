@@ -11,9 +11,10 @@ import { setCamera, useCamera } from '../data/signing.ts'
 import { useAudience } from '../data/audience.ts'
 import { Own } from '../frame/signer.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
-import { Go } from '../frame/where.tsx'
+import { Go } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
-import { Choice, Setting, SwitchSetting } from '../parts/settings.tsx'
+import { Choice } from '../parts/pick.tsx'
+import { Setting, SwitchSetting } from '../parts/switch.tsx'
 
 const SAYS: Record<Says, string> = {
   hands: 'I can see your hands.',

@@ -1,14 +1,13 @@
-// Who's in a talk, by name and colour: the same with somebody in front of you, and in a call.
+// Who's in a talk, by name: the same with somebody in front of you, and in a call.
 import type { Fault } from '@kakite/core/faults'
 import { nameOf, saidBy, SOMEONE, type How, type Person } from '@kakite/core/talk/people'
 import type { Line, Talk, TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { Check, Hand, X } from 'lucide-react'
-import { useId, useState, type CSSProperties } from 'react'
+import { useId, useState } from 'react'
 import { typeHere } from '../parts/focus.ts'
 import { Button } from '../parts/button.tsx'
-import { Task } from '../parts/window.tsx'
+import { CloseIt, Window } from '../parts/window.tsx'
 
-const COLOURS = 8
 export const HOW: Record<How, string> = {
   shouting: 'shouting',
   crying: 'crying',
@@ -16,11 +15,8 @@ export const HOW: Record<How, string> = {
   joking: 'maybe joking',
   angry: 'maybe angry',
 }
-/** Their colour. It comes again after eight people, and the name doesn't. */
-export const colourOf = (person: Person | undefined) =>
-  person ? ({ '--who': `var(--who-${((person.n - 1) % COLOURS) + 1})` } as CSSProperties) : undefined
 export const Dot = ({ person }: { person: Person }) => (
-  <i className="who-face" style={colourOf(person)} aria-hidden>
+  <i className="who-face" aria-hidden>
     {person.name && !person.isMe ? [...person.name][0]?.toUpperCase() : person.n}
   </i>
 )
@@ -83,7 +79,7 @@ export function SaidBy({
     how = showsHow ? line.how : undefined
   if (!its && !how) return null
   return (
-    <span className="said-by" style={colourOf(its?.person)}>
+    <span className="said-by">
       {its &&
         (ask ? (
           <button
@@ -111,9 +107,12 @@ type Whose = {
 export const whoAsks = (asked: AsksWho) => ('lines' in asked ? 'Who said this?' : `Who is ${nameOf(asked.person)}?`)
 export const WhoIs = ({ asked, ...its }: Omit<Whose, 'asked'> & { asked: AsksWho | undefined }) =>
   asked && (
-    <Task title={whoAsks(asked)} open close={its.close}>
+    <Window title={whoAsks(asked)} open close={its.close}>
       <WhoIsIt asked={asked} {...its} />
-    </Task>
+      <div className="end">
+        <CloseIt />
+      </div>
+    </Window>
   )
 /** The same without a sheet of its own, for beside a call. */
 export function WhoIsIt({ talk, people, asked, close: shut, names }: Whose) {

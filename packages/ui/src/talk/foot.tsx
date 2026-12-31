@@ -7,9 +7,9 @@ import type { ReactNode } from 'react'
 import { lesson } from '../data/phrases.ts'
 import { stopsListening } from '../data/talk.ts'
 import { asksForNames, thatsEverybody } from '../data/who-sits.ts'
-import { useWhere } from '../frame/where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 import { addressOf } from '@kakite/core/places'
-import { Drop } from '../parts/menu.tsx'
+import { Menu } from '../parts/menu.tsx'
 import { NoHands, type NoHandsNow } from './no-hands.tsx'
 import { TYPES_HERE } from './type-to-them.tsx'
 
@@ -141,8 +141,10 @@ function More({
 }) {
   const { go } = useWhere()
   return (
-    <Drop
-      trigger={
+    <Menu
+      side="top"
+      align="end"
+      button={
         <button type="button">
           <Ellipsis size={20} aria-hidden />
           More

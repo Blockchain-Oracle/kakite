@@ -7,7 +7,7 @@ import { thingsNow, useSave } from '../data/things.ts'
 import { useDesk, useDeskDraft, type Letter } from '../frame/desk.tsx'
 import { notYet, useNote } from '../frame/note.tsx'
 import { USUAL, useShape, type SignFor } from '../frame/shape-context.ts'
-import { useWhere } from '../frame/where.tsx'
+import { useWhere } from '../parts/which-window.tsx'
 
 const who = 'Who is it for?'
 

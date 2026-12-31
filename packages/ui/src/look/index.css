@@ -1,8 +1,19 @@
+/* In this order: what every letter and colour is, the frame, the small parts, and then the pages, which may say it differently. */
 @import './tokens.css';
 @import './base.css';
 @import './frame.css';
 @import './parts.css';
+@import '../parts/button.css';
+@import '../parts/field.css';
+@import '../parts/switch.css';
+@import '../parts/pick.css';
 @import './pick-one.css';
+@import '../parts/word.css';
+@import '../parts/pop.css';
+@import '../parts/tabs.css';
+@import '../parts/opens.css';
+@import '../parts/side.css';
+@import '../parts/window.css';
 @import './signing.css';
 @import './camera.css';
 @import './signer.css';

@@ -1,7 +1,13 @@
 import type { ComponentProps } from 'react'
 
-type Look = 'main' | 'plain' | 'bad' | 'round'
-const CLASS: Record<Look, string> = { main: 'btn', plain: 'btn plain', bad: 'btn plain bad', round: 'btn plain round' }
+type Look = 'main' | 'plain' | 'bad' | 'gone' | 'round'
+const CLASS: Record<Look, string> = {
+  main: 'btn',
+  plain: 'btn plain',
+  bad: 'btn plain bad',
+  /** It can't be brought back. Only in the window that asks once more. */ gone: 'btn gone',
+  round: 'btn plain round',
+}
 
 /** `busy` keeps its size and can't be pressed twice. */
 export const Button = ({

@@ -27,7 +27,7 @@ import { Button } from '../parts/button.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { detailOf, More } from '../parts/more.tsx'
 import { SaysSo } from '../parts/says-so.tsx'
-import { Choice } from '../parts/settings.tsx'
+import { Choice } from '../parts/pick.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { revision, selection, useApproval } from './approval.ts'
 import { useNote } from './note.tsx'
@@ -35,7 +35,7 @@ import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
 import { useInFront, useSaysHow, useShape } from './shape-context.ts'
 import { CHANGED, SignIt } from './signer.tsx'
 import { Disagreement, DisputedWords, useWordChange } from './dispute.tsx'
-import { Go, useWhere } from './where.tsx'
+import { Go, useWhere } from '../parts/which-window.tsx'
 
 /** It changed under their finger. For so long nothing is sent, so they press what they've read. */
 const RESTS_MS = 1_200

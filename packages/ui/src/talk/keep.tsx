@@ -1,5 +1,4 @@
 // It's over. They see the words before they say what becomes of them, and while they do, nobody listens.
-import { Dialog } from '@base-ui/react/dialog'
 import { asFault } from '@kakite/core/faults'
 import { namedIn, nameIn, YOU } from '@kakite/core/talk/kept'
 import { useQueryClient } from '@tanstack/react-query'
@@ -9,14 +8,17 @@ import { namesNow } from '../data/things.ts'
 import { useNote } from '../frame/note.tsx'
 import { Button } from '../parts/button.tsx'
 import { typeHere } from '../parts/focus.ts'
-import { PickOne, type OneOf } from '../parts/word.tsx'
+import { Field } from '../parts/field.tsx'
+import { Setting } from '../parts/switch.tsx'
+import { Window } from '../parts/window.tsx'
+import { Word, type OneOf } from '../parts/word.tsx'
 
-const NEXT_TIME = [
-  ['ask', 'Ask me'],
-  ['always', 'Always keep'],
-  ['never', 'Never keep'],
-] as const satisfies readonly OneOf[]
-type Next = (typeof NEXT_TIME)[number][0]
+type Next = 'ask' | 'always' | 'never'
+const NEXT_TIME: readonly OneOf<Next>[] = [
+  { id: 'ask', says: 'Ask me' },
+  { id: 'always', says: 'Always keep' },
+  { id: 'never', says: 'Never keep' },
+]
 const NOBODY = '',
   ANOTHER = '+'
 
@@ -42,31 +44,27 @@ export function KeepWords({ after }: { after: After }) {
     )
   const drops = () => throwAway(client, after, next === 'never' ? wrong : undefined)
   return (
-    <Dialog.Root open onOpenChange={(_, { cancel }) => cancel()}>
-      <Dialog.Portal>
-        <Dialog.Viewport className="talk-veil">
-          <Dialog.Popup className="talk-window">
-            <Dialog.Title>Keep the words?</Dialog.Title>
-            <div className="keep-words" ref={list}>
-              {its.lines.map((one) => (
-                <p key={one.id}>
-                  <b>{one.who === YOU ? 'You' : nameIn(its, one.who)}</b>
-                  <q dir="auto">{one.words}</q>
-                </p>
-              ))}
-            </div>
-            <WhoWasIt after={after} />
-            <div className="talk-window-end">
-              <Button onClick={keeps}>Keep them</Button>
-              <Button look="plain" onClick={drops}>
-                Don’t keep
-              </Button>
-              <PickOne label="Next time" value={next} of={NEXT_TIME} pick={(to) => setNext(to as Next)} />
-            </div>
-          </Dialog.Popup>
-        </Dialog.Viewport>
-      </Dialog.Portal>
-    </Dialog.Root>
+    // Nothing else closes it. What becomes of the words is theirs to say, and Escape doesn't say it.
+    <Window title="Keep the words?" open close={() => {}}>
+      <div className="keep-words" ref={list}>
+        {its.lines.map((one) => (
+          <p key={one.id}>
+            <b>{one.who === YOU ? 'You' : nameIn(its, one.who)}</b>
+            <q dir="auto">{one.words}</q>
+          </p>
+        ))}
+      </div>
+      <WhoWasIt after={after} />
+      <Setting name="Next time">
+        <Word name="Next time" is={next} of={NEXT_TIME} pick={setNext} />
+      </Setting>
+      <div className="end">
+        <Button onClick={keeps}>Keep them</Button>
+        <Button look="plain" onClick={drops}>
+          Don’t keep
+        </Button>
+      </div>
+    </Window>
   )
 }
 
@@ -85,27 +83,31 @@ function WhoWasIt({ after: { its, talk } }: { after: After }) {
     )
   if (isTyping)
     return (
-      <label className="pick-one">
-        Who was it?
-        <input
-          aria-label="Their name"
-          autoComplete="off"
-          autoCapitalize="words"
-          ref={typeHere}
-          value={name}
-          onChange={(typed) => {
-            setName(typed.target.value)
-            is(typed.target.value)
-          }}
-        />
-      </label>
+      <Field
+        name="Who was it?"
+        value={name}
+        change={(to) => {
+          setName(to)
+          is(to)
+        }}
+        placeholder="Their name"
+        autoComplete="off"
+        autoCapitalize="words"
+        ref={typeHere}
+      />
     )
   return (
-    <PickOne
-      label="Who was it?"
-      value={only.name ?? NOBODY}
-      of={[[NOBODY, 'I don’t say'], ...namesNow(client).map((one): OneOf => [one, one]), [ANOTHER, 'Another name']]}
-      pick={(to) => (to === ANOTHER ? setIsTyping(true) : is(to))}
-    />
+    <Setting name="Who was it?">
+      <Word
+        name="Who was it?"
+        is={only.name ?? NOBODY}
+        of={[
+          { id: NOBODY, says: 'I don’t say' },
+          ...namesNow(client).map((one) => ({ id: one, says: one })),
+          { id: ANOTHER, says: 'Another name' },
+        ]}
+        pick={(to) => (to === ANOTHER ? setIsTyping(true) : is(to))}
+      />
+    </Setting>
   )
 }

@@ -1,11 +1,11 @@
 // Everybody at the table, along its far edge, in the order they sit. Whoever talks grows. Press a face to say who it is.
 import type { Seat } from '@kakite/core/talk/round'
 import type { Talk, TalkNow, Theirs } from '@kakite/core/talk/talk'
-import { Menu } from '@base-ui/react/menu'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { isNow, isSeated, sitsFurther } from '../data/who-sits.ts'
 import { HOW } from '../frame/talk-people.tsx'
 import { Face } from '../parts/face.tsx'
+import { Menu } from '../parts/menu.tsx'
 import { slotsFor } from './beside.ts'
 
 const STEP = 108,
@@ -91,10 +91,8 @@ function OneSeat({
   further: Record<'left' | 'right', (() => void) | undefined>
   isMe: (() => void) | undefined
 }) {
-  const [isOpen, setIsOpen] = useState(false),
-    from = useRef<number>(undefined),
-    [far, setFar] = useState(0),
-    [name, setName] = useState('')
+  const from = useRef<number>(undefined),
+    [far, setFar] = useState(0)
   const moves = {
     onPointerDown: (press: PointerEvent<HTMLButtonElement>) => {
       if (press.button) return
@@ -117,81 +115,39 @@ function OneSeat({
       setFar(0)
     },
   }
-  const types = () => {
-    if (name.trim()) say(name.trim())
-    setName('')
-    setIsOpen(false)
-  }
   return (
-    <Menu.Root modal={false} open={isOpen} onOpenChange={(open) => setIsOpen(open && !far)}>
-      <Menu.Trigger
-        render={
-          <button
-            type="button"
-            className="seat"
-            data-on={isOn ? '' : undefined}
-            data-how={how}
-            data-held={far ? '' : undefined}
-            style={{ ...style, ...(far && { transform: `translateX(${far}px)` }) }}
-            {...moves}
-          >
-            {seat.name ? (
-              <Face name={seat.name} />
-            ) : (
-              <span className="face" data-unknown="">
-                ?
-              </span>
-            )}
-            <b dir="auto">{seat.name ?? 'Who’s this?'}</b>
-            {how && <small>{HOW[how]}</small>}
-          </button>
-        }
-      />
-      <Menu.Portal>
-        <Menu.Positioner className="drop-floats" side="bottom" sideOffset={10} collisionPadding={12}>
-          <Menu.Popup className="drop">
-            {offers.slice(0, 4).map((one) => (
-              <Menu.Item key={one} className="drop-item" onClick={() => say(one)}>
-                <Face name={one} />
-                {one}
-              </Menu.Item>
-            ))}
-            <form
-              onSubmit={(sent) => {
-                sent.preventDefault()
-                types()
-              }}
-            >
-              <input
-                aria-label={seat.name ? 'Another name' : 'Their name'}
-                placeholder={seat.name ? 'Another name' : 'Their name'}
-                autoComplete="off"
-                autoCapitalize="words"
-                value={name}
-                // The menu looks for an item with that letter otherwise.
-                onKeyDown={(press) => press.key !== 'Escape' && press.stopPropagation()}
-                onChange={(typed) => setName(typed.target.value)}
-              />
-            </form>
-            {(further.left || further.right || isMe) && <Menu.Separator className="drop-line" />}
-            {further.left && (
-              <Menu.Item className="drop-item" onClick={further.left}>
-                Sits further left
-              </Menu.Item>
-            )}
-            {further.right && (
-              <Menu.Item className="drop-item" onClick={further.right}>
-                Sits further right
-              </Menu.Item>
-            )}
-            {isMe && !seat.name && (
-              <Menu.Item className="drop-item" onClick={isMe}>
-                That’s me
-              </Menu.Item>
-            )}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+    <Menu
+      align="center"
+      // The press at the end of a push opens nothing.
+      opens={() => !far}
+      button={
+        <button
+          type="button"
+          className="seat"
+          data-on={isOn ? '' : undefined}
+          data-how={how}
+          data-held={far ? '' : undefined}
+          style={{ ...style, ...(far && { transform: `translateX(${far}px)` }) }}
+          {...moves}
+        >
+          {seat.name ? (
+            <Face name={seat.name} />
+          ) : (
+            <span className="face" data-unknown="">
+              ?
+            </span>
+          )}
+          <b dir="auto">{seat.name ?? 'Who’s this?'}</b>
+          {how && <small>{HOW[how]}</small>}
+        </button>
+      }
+      items={offers.slice(0, 4).map((one) => ({ says: one, picture: <Face name={one} />, does: () => say(one) }))}
+      types={{ says: seat.name ? 'Another name' : 'Their name', got: say }}
+      more={[
+        further.left && { says: 'Sits further left', does: further.left },
+        further.right && { says: 'Sits further right', does: further.right },
+        isMe && !seat.name ? { says: 'That’s me', does: isMe } : undefined,
+      ]}
+    />
   )
 }
