@@ -18,7 +18,7 @@ import { AboutWords, useAbout } from './about.tsx'
 import { CONNECT } from './connect.tsx'
 import { useCameraEdge } from './camera-edge.ts'
 import { deskPage, useDeskCamera } from './desk-camera.ts'
-import { AnswerOnPaper, DeskTools, useDeskDraft } from './desk.tsx'
+import { AnswerOnPaper, LetterOnPaper, DeskTools, useDeskDraft } from './desk.tsx'
 import { Beside } from './beside.tsx'
 import { Names } from './answers.tsx'
 import { useKeep, WHAT_TO_SAY } from './keep.tsx'
@@ -76,7 +76,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const signs = useSigns(), { means, meant } = useMeant(), tell = useNote()
   /** What stood here when they began to sign. It makes room for them, and "sign this to me" is still about it. */
   const lately = useRef<{ at: string; what: Meant | undefined }>(undefined), makeRoom = () => { lately.current = { at: here, what: meant() }; setAnswer(null) }
-  const { keep, stop, isWriting, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front, { ...signs, meant: () => meant() ?? (lately.current?.at === here ? lately.current.what : undefined) })
+  const { keep, stop, isWriting, currentDraft, offer, saysWhich, toFront: { holdOn, theJob, putJob, showJob } } = useKeep(setAnswer, path, showing, about, front, { ...signs, meant: () => meant() ?? (lately.current?.at === here ? lately.current.what : undefined) })
   /** The job that can be seen in here right now, and the one that asked something. Its question stays while they sign the answer. */
   const [viewed, setViewed] = useState<string>(), { jobs } = useThings(), asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
   const inView = useCallback((job: string) => { putJob(job); setViewed(job); return () => setViewed((now) => (now === job ? undefined : now)) }, [putJob])
@@ -125,7 +125,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       return
     }
     const sheet = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('.sheet-input, .reading-follow input')
-    flushSync(() => { setSigning(undefined); if ((inApps || inLibrary) && !sheet) setTyping(true) })
+    flushSync(() => { setSigning(undefined); if ((inApps || inLibrary || onMacPaper) && !sheet) setTyping(true) })
     if (sheet?.checkVisibility()) sheet.focus()
     else inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus()
   }
@@ -168,7 +168,12 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
 
   const [paper, setPaper] = useState<HTMLDivElement | null>(null)
   const outlet = !talk && !given && !selected ? paper : null
-  const onPaper = Boolean(outlet && viewed && answer)
+  const [letterId, setLetterId] = useState<string>()
+  const showLetter = useCallback((id: string) => {
+    setLetterId(id)
+    return () => setLetterId(now => now === id ? undefined : now)
+  }, [])
+  const onPaper = Boolean(outlet && (viewed || letterId) && answer)
 
   const draft = useDeskDraft()
   const revision = useRef<object>(undefined)
@@ -178,15 +183,16 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   // Decide at hands-up. Moving on while the server is reading must never
   // make a delayed "send" apply to a different card or a newer revision.
   const pin = () => {
-    const version = revision.current, { job, sends, seen } = front.current ?? {}
+    const version = revision.current, letter = currentDraft(), { job, sends, seen } = front.current ?? {}
     const target = ask.literal ? ask.search : signing?.got ? signing : !answer && !given && !selected ? ask.search : undefined
     const field = target?.field?.current, before = field?.value
     const writing = document.activeElement
-    const append = !draft.letter && !target && !given && !selected && writing instanceof HTMLTextAreaElement &&
+    const editingLetter = Boolean(draft.letter && document.querySelector('.writing-sheet.letter-sheet'))
+    const append = !editingLetter && !target && !given && !selected && writing instanceof HTMLTextAreaElement &&
       writing.classList.contains('sheet-input') && draft.value.trim()
     const unchanged = draft.guardEdit()
     return (said: string, signed: Signed) => {
-      if ((draft.letter && !ask.literal) || version !== revision.current || job !== front.current?.job ||
+      if ((editingLetter && !ask.literal) || version !== revision.current || letter !== currentDraft() || job !== front.current?.job ||
           sends !== front.current?.sends || seen !== front.current?.seen ||
           (field && (!field.isConnected || field.value !== before)) ||
           ((append || target?.continuesDraft) && !unchanged())) return false
@@ -226,6 +232,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const isOnlyThat = Boolean(given ?? selected) && !answer && !occupied
   useEffect(() => { if (!isOnlyThat) return; const pressed = (press: KeyboardEvent) => shut(press); document.addEventListener('keydown', pressed); return () => document.removeEventListener('keydown', pressed) }, [isOnlyThat])
 
+  // In Kakite's Mac window the hand and shortcut live on the paper.
+  // Keep the notch available for an explicit question or active signing.
+  const onMacPaper = device().app === 'mac' && path.startsWith('/home/')
   const inApps = path === '/apps' || path.startsWith('/apps/')
   const inLibrary = path === '/library' || path.startsWith('/library/')
   const appReply = inApps && answered && Boolean(viewed)
@@ -244,10 +253,10 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }, [appReply])
   // Library already has its own search field and a follow-up in the reader.
   // Playing a translation alone must not put a second input over either.
-  const desk = (((inApps || inLibrary) && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && (!signs.shown || inLibrary)
+  const desk = (((inApps || inLibrary || onMacPaper) && !typing && !words) || path.startsWith('/apps/' + CONNECT + '/') || path === '/home' || path === '/' || path === '/window.html') && !answer && !camera && !given && !selected && !ask.finds && !talk && !isWriting && (!signs.shown || inLibrary)
   return (
     <ShapeContext value={{ editing, signingEditor: Boolean(editor && signing?.got === editor.got), inFront, hint: setHint, say: setAnswer, ask: setAsk, sign: setSigning, keep, inView, talks: setTalk }}><ShowingContext value={showing}><SignsContext value={{ signTo: async (its, how) => { if (!talk || !how?.byItself) await signs.signTo(its, how) }, close: signs.close, own: (its, lost) => !talk && signs.own(its, lost), means, isSigning: signs.isSigning }}>
-      <DeskTools value={{ continuingDraft: Boolean(signing?.continuesDraft), isForKakite, onPaper: onPaper ? viewed : undefined, paper: setPaper, endPreview: !isWriting && (continuous ? !occupied : preview && signing && !signing.got) ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(occupied || signs.shown || given || isWriting) }}>
+      <DeskTools value={{ continuingDraft: Boolean(signing?.continuesDraft), isForKakite, onPaper: onPaper ? viewed ?? letterId : undefined, paper: setPaper, endPreview: !isWriting && (continuous ? !occupied : preview && signing && !signing.got) ? close : undefined, start: sign, type, hold: holdOn, clear: makeRoom, active: Boolean(occupied || signs.shown || given || isWriting) }}>
         {children}
       </DeskTools>
       {given && <Shown key={given.picture} />}
@@ -262,14 +271,14 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
               onSubmit={(sent) => { sent.preventDefault(); const said = words.trim(); if (talk) { talk.tell(said); setWords(''); return } if (!said || (finds && !isForKakite(said))) return; void keep(said, { typed: true }); setTyping(false); setWords('') }}>
               <button type="button" onMouseDown={e => e.preventDefault()} onBlur={leaveAsk} className="hand" aria-label={talk ? 'Sign to me, and not to them' : 'Sign'} title={talk ? 'Sign to me, and not to them' : camera?.isQuiet ? 'The camera is on. Lift your hands' : undefined} data-waves={camera?.isQuiet ? 'waiting' : waves === 'off' ? undefined : waves} ref={hand} onClick={sign}><Hand size={24} strokeWidth={2} aria-hidden /></button>
               <input onBlur={leaveAsk} onKeyDown={e => {
-                if (e.key === 'Escape' && (inApps || inLibrary) && !e.nativeEvent.isComposing && !answer) { e.preventDefault(); setTyping(false); setWords('') }
+                if (e.key === 'Escape' && (inApps || inLibrary || onMacPaper) && !e.nativeEvent.isComposing && !answer) { e.preventDefault(); setTyping(false); setWords('') }
               }} aria-label={says} placeholder={waves !== 'off' && !finds && !given && !selected && !hint && !answers ? 'Wave, or type anything' : says} value={words} autoComplete="off" enterKeyHint={finds ? 'search' : 'send'} onChange={(typed) => { holdOn(); setWords(typed.target.value) }} />
               {!given && !ask.finds && !talk && <button type="button" onMouseDown={e => e.preventDefault()} onBlur={leaveAsk} className="give" aria-label="Give me a picture" title="Give me a picture" onClick={() => { if (canGiveWindow()) setAnswer(<Reply small="Drop one anywhere, or paste it" done={() => setAnswer(null)} more={<div className="gap"><Give /></div>}><Own>What shall I look at?</Own></Reply>); else file.current?.click() }}><ImagePlus size={22} aria-hidden /></button>}
               <PictureFile file={file} giveFile={showing.giveFile} />
             </form>
             {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
             {canAnswer && <div className="asks"><button type="button" className="dark" onClick={() => void offer()}>{WHAT_TO_SAY}</button></div>}
-            <div role="status" hidden={occupied}><AnswerOnPaper value={outlet}>{answer}</AnswerOnPaper></div>
+            <div role="status" hidden={occupied}><AnswerOnPaper value={outlet}><LetterOnPaper value={showLetter}>{answer}</LetterOnPaper></AnswerOnPaper></div>
           </div>
         </div>
       </aside>

@@ -5,7 +5,7 @@ import type { Lost, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { Clock, Ear, Hand, Languages, MessageCircleQuestion, Undo2, Users, Volume2, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '../parts/button.tsx'
-import { shortly } from './kept.tsx'
+import { shortly } from './short-name.ts'
 import { whyMissed } from './talk-people.tsx'
 
 export type InTheWay = { Icon: LucideIcon; says: ReactNode; acts?: [string, () => void][] }

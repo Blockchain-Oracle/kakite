@@ -2,7 +2,7 @@
 import { MOST_TO_WRITE } from '@kakite/core/writing'
 import { X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
-import { shortly } from './kept.tsx'
+import { shortly } from './short-name.ts'
 
 /** While they're still dragging over it, it changes with every letter. */
 const SETTLES_MS = 250

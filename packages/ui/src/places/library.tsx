@@ -1,6 +1,6 @@
 import { gapsIn, isOver, saidToGap } from '@kakite/core/cards'
 import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
-import { ChevronDown, Hand, Pencil, Send, Trash2, X } from 'lucide-react'
+import { ChevronDown, Hand, Pencil, Send, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { asFault } from '@kakite/core/faults'
@@ -19,7 +19,7 @@ import { notYet, useNote } from '../frame/note.tsx'
 import { AsksGap, saysOpen, WithGaps } from '../frame/gaps.tsx'
 import { useDesk } from '../frame/desk.tsx'
 import { TimerList } from '../frame/timers.tsx'
-import { howItWent, toWhom, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
+import { howItWent, useCanPutIn, useSendOut } from '../frame/send-out.tsx'
 import { sendsVoice, Voiced } from '../frame/voiced.tsx'
 import { USUAL, useInFront, useSaysHow, useShape } from '../frame/shape-context.ts'
 import { Own, SignIt } from '../frame/signer.tsx'
@@ -35,7 +35,7 @@ import { SavedLetter, letterCommand } from '../parts/saved-letter.tsx'
 import { LibraryMonth } from '../parts/library-month.tsx'
 import { LibraryPeople } from '../parts/library-people.tsx'
 import { kinds, savedEntries, type Records } from '../parts/saved.tsx'
-import { NoteMark } from '../parts/saved-mark.tsx'
+import { Envelope, LetterTools } from '../frame/letter-paper.tsx'
 import { whatIsWrong } from '../parts/thing.tsx'
 import { dayOf, timeOf } from '../parts/when.ts'
 import { Back, type From } from './back.tsx'
@@ -286,7 +286,7 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
     setIsFilling(false)
   }
   useSaysHow(draft && isStill && !gap)
-  useInFront(draft && isStill ? { said(what) { if (what === 'hold') return undefined; if (what === 'send' && gap) return saysOpen(gap); if (what === 'send' && !sendsVoice(id)) void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' }, ...(gap && { heard: (said: string) => { const to = saidToGap(english ?? words, gap, said); if (!to?.words) return to?.says; void fill(to.words, to.says); return '' } }) } : undefined)
+  useInFront(draft && isStill ? { seen: JSON.stringify([id, saw]), said(what) { if (what === 'hold') return undefined; if (what === 'send' && gap) return saysOpen(gap); if (what === 'send' && !sendsVoice(id)) void out.send(); if (what === 'drop') remove(); return what === 'back' ? 'Nothing went out. It waits on Home.' : '' }, ...(gap && { heard: (said: string) => { const to = saidToGap(english ?? words, gap, said); if (!to?.words) return to?.says; void fill(to.words, to.says); return '' } }) } : undefined)
   /** Other words, and what they came from. One press brings the last ones back. */
   const swap = (to: string, its: Body<'note'>, says: string) => {
     const now = changeOf({ id, saw, kind, words: to, body: its, madeAt, gone: false })
@@ -313,12 +313,9 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
 
   return (
     <>
-      <Back to={from} />
+      {from === 'library' && <Back to={from} />}
       <article className={draft ? 'one letter' : 'one'} data-lit={draft && isStill ? '' : undefined}>
-        <div className="who">
-          <NoteMark to={body.to} />
-          <span><b>{toWhom(body) ?? 'A note to yourself'}</b><small>{whatIsWrong(thing) ?? (went ? howItWent(went) : draft ? `Not sent yet. Written ${dayOf(madeAt).toLowerCase()} at ${timeOf(madeAt)}` : `${dayOf(madeAt)} at ${timeOf(madeAt)}`)}</small></span>
-        </div>
+        <Envelope to={body.to} status={whatIsWrong(thing) ?? (went ? howItWent(went) : draft ? `Not sent yet. Written ${dayOf(madeAt).toLowerCase()} at ${timeOf(madeAt)}` : `${dayOf(madeAt)} at ${timeOf(madeAt)}`)} />
         {changing === undefined
           ? <h1 className="words" data-long={isLong(words) ? '' : undefined} lang={language} dir="auto"><WithGaps words={words} gaps={draft ? gapsIn({ words }) : []} /></h1>
           : <textarea className="words" data-long={isLong(words) ? '' : undefined} aria-label="Change it" value={changing.words} ref={typeHere} onChange={(typed) => setChanging({ ...changing, words: typed.target.value })} onKeyDown={(press) => { if (press.key === 'Escape') setChanging(undefined); if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) keep() }} />}
@@ -329,7 +326,18 @@ function Opened({ thing, from }: { thing: Of<'note'>; from: From }) {
         {went?.how === 'given' && isStill && <p className="soft asks-you">Press Send in that app, if you haven’t yet.</p>}
         {out.asks && isStill ? <><p className="soft asks-you">{out.asks.says}</p><div className="gap"><Button onClick={out.asks.yes}>Yes</Button><Button look="plain" onClick={out.notYet}>Not yet</Button></div></> : !showsVoice && <div className="gap">
           {changing === undefined
-            ? <>{canPutIn && draft && !gap && <Button onClick={() => void out.putIn()}>Put it in the box</Button>}{draft && !gap && <Button look={canPutIn ? 'plain' : 'main'} onClick={() => void out.send()}><Send size={19} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</Button>}<SignIt words={english ?? words} isOnPage />{draft && !gap && <Button look="plain" onClick={() => setIsVoice(true)}>As a voice message</Button>}{!went && <Button look={draft ? 'plain' : 'main'} onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden />Change it</Button>}{went && body.to !== undefined && <Button look="plain" onClick={() => void send(asDraft(asChange(thing)))}>It still waits</Button>}{!draft && !went && hasShare() && <Button look="plain" onClick={() => void out.send()}>Send</Button>}{!gap && <Copy className="btn plain" words={words} {...(draft && { did: () => out.went('copied') })} />}{!went && !signed && !language && !body.offered && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}<Button look="round" aria-label="Delete" onClick={remove}><Trash2 size={20} aria-hidden /></Button></>
+            ? <LetterTools remove={remove} main={<>
+              {canPutIn && draft && !gap && <Button onClick={() => void out.putIn()}>Put it in the box</Button>}
+              {draft && !gap && <Button look={canPutIn ? 'plain' : 'main'} onClick={() => void out.send()}><Send size={19} aria-hidden />{hasShare() ? 'Send' : 'Email it'}</Button>}
+              {!gap && <Copy className="btn plain" words={words} {...(draft && { did: () => out.went('copied') })} />}
+              {!went && <Button look="plain" aria-label="Change it" onClick={() => setChanging({ words, saw })}><Pencil size={19} aria-hidden /></Button>}
+            </>}>
+              <SignIt words={english ?? words} isOnPage />
+              {draft && !gap && <Button look="plain" onClick={() => setIsVoice(true)}>As a voice message</Button>}
+              {went && body.to !== undefined && <Button look="plain" onClick={() => void send(asDraft(asChange(thing)))}>It still waits</Button>}
+              {!draft && !went && hasShare() && <Button look="plain" onClick={() => void out.send()}>Send</Button>}
+              {!went && !signed && !language && !body.offered && <Button look="plain" busy={tidying} onClick={() => void tidyIt()}>Tidy it</Button>}
+            </LetterTools>
             : <><Button onClick={keep}>Keep this</Button><Button look="plain" onClick={() => setChanging(undefined)}>Cancel</Button></>}
         </div>}
         {english !== undefined && changing === undefined && (

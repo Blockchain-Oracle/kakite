@@ -83,6 +83,9 @@ export function useThings() {
   const records = useMemo(() => recordsOf(kept.data, waits, reviews, fresh), [kept.data, waits, reviews, fresh])
   return { ...records, records, loading: me.isPending || (Boolean(person) && kept.isPending),
     fault: me.error && !me.data ? asFault(me.error) : kept.error && !kept.data ? asFault(kept.error) : undefined,
+    // Hydration can briefly restore an empty guest before the account's
+    // first read. Treat that as a snapshot, not an arrival notification.
+    checked: Boolean(person && kept.data && !me.isFetching && !kept.isFetching),
     returning: (kept.data?.n ?? 0) > 0,
     stale: (me.isRefetchError || kept.isRefetchError) && Boolean(me.data),
     retry: async () => {

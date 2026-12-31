@@ -27,6 +27,7 @@
     "./kept-talks": "./src/data/kept-talks.ts",
     "./told": "./src/data/told.ts",
     "./which": "./src/data/which.ts",
+    "./short-name": "./src/frame/short-name.ts",
     "./focus": "./src/parts/focus.ts",
     "./when": "./src/parts/when.ts",
     "./*": "./src/*.tsx"

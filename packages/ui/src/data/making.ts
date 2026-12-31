@@ -105,7 +105,7 @@ function theRecent(notes: ReturnType<typeof notesIn>) {
   return found && Date.now() - at < STILL_THE_LAST_MS ? found : undefined
 }
 /** The letter that still waits: the one in front of them, or the last thing they made. */
-export const theDraft = (all: Mine[], shown?: string) => { const notes = notesIn(all, ''), one = notes.find(({ id }) => id === shown) ?? theRecent(notes); return one && isDraft(one) ? asChange(one) : undefined }
+export const theDraft = (all: Mine[], shown?: string) => { const notes = notesIn(all, ''), one = shown === undefined ? theRecent(notes) : notes.find(({ id }) => id === shown); return one && isDraft(one) ? asChange(one) : undefined }
 const notesIn = (all: Mine[], but: string) => all.filter(isKind('note')).filter(({ id, words }) => id !== but && words)
 
 /** The same words saved twice are one text. */

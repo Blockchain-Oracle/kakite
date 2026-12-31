@@ -8,7 +8,7 @@ import { CHECKING_AFTER_MS, gapsIn, isGoing, isOld, isOver, isWaiting, LEAVES_AF
 import { Check, ChevronLeft, ExternalLink, Send, Trash2, Undo2, Zap } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
 import { answerReview } from '../data/letter-reviews.ts'
-import { whileHere } from '../data/me.ts'
+import { useLeft, useMe, whileHere } from '../data/me.ts'
 import { useIsElsewhere } from '../data/jobs.ts'
 import { useToCards, type MyCard } from '../data/things.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
@@ -294,10 +294,9 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
 
   return (
     <>
-      <header className="head"><Go className="back" to={[from]}><ChevronLeft size={20} aria-hidden />{from === 'home' ? 'Home' : 'Library'}</Go></header>
-      {(isAsked || counting || dispute) && <h1 className="review-heading">{dispute && stands === 'sent' ? 'One thing needs your answer.' : 'One thing needs your yes.'}</h1>}
+      {from === 'library' && <header className="head"><Go className="back" to={['library']}><ChevronLeft size={20} aria-hidden />Library</Go></header>}
       <article className="letter approval" data-single data-pressed={view.pressed} data-undo={counting || undefined}>
-        <Head card={card} status={status} reading={view.reading} />
+        <Head card={card} status={status ?? (from === 'home' && isAsked && stands === 'waiting' ? 'Waiting since ' + (dayOf(card.madeAt) === 'Today' ? timeOf(card.madeAt) : onDay(card.madeAt)) : undefined)} reading={view.reading} />
         {dispute && stands === 'sent'
           ? <h2 className="about-line">Got “{dispute.first.replace(/\.$/, '')}” at {timeOf(card.stoodAt)}</h2>
           : about && card.to.length > 0 && <h2 className="about-line">{about}</h2>}
@@ -385,7 +384,13 @@ function Undo({ back }: { back: () => void }) {
 
 export function CardsOpen({ cards }: { cards: MyCard[] }) {
   const counting = cards.filter(({ stands }) => stands === 'counting'), now = useNow(cards.some(isGoing))
-  const [off, setOff] = useState<string[]>([]), waits = cards.filter(isWaiting), picked = waits.filter((card) => !off.includes(card.id) && !gapsIn(card).length)
+  // Only exclusions survive opening one member and coming back. Neither
+  // the yes nor its countdown can be reconstructed from this session key.
+  const client = useQueryClient(), group = cards[0]!.group ?? cards[0]!.id
+  const excluded = ['excluded', useLeft(), useMe().data?.person?.id, group] as const
+  const [off, changeOff] = useState(() => client.getQueryData<string[]>(excluded) ?? [])
+  const setOff = (list: string[]) => { client.setQueryData(excluded, list); changeOff(list) }
+  const waits = cards.filter(isWaiting), picked = waits.filter((card) => !off.includes(card.id) && !gapsIn(card).length)
   const key = selection(picked), does = useDoes(cards, key, picked), { view, approval } = does
   const prints = selection(waits), [saw, setSaw] = useState(prints), [rests, setRests] = useState(false)
   if (saw !== prints) { setSaw(prints); setRests(true) }
@@ -422,7 +427,6 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
   })
   return (
     <>
-      <header className="head"><Go className="back" to={['home']}><ChevronLeft size={20} aria-hidden />Home</Go></header>
       <article className="letter approval" data-pressed={view.pressed}>
         <h1>{isGoingOut ? 'On their way' : !waits.length ? 'That’s all of them' : waits.length < cards.length ? `${inWords(waits.length)} still wait${waits.length === 1 ? 's' : ''}` : `${inWords(waits.length)} things go out. All of them?`}</h1>
         <ul className="several">

@@ -209,12 +209,7 @@ textarea.exact { field-sizing: content; min-height: 2.6em; outline: 3px solid va
 .lid .approval .who[data-checking] > span:nth-child(2) small:not(.found) { display: none; }
 .lid .approval .approval-actions .btn.round { color: #c2c8c7; }
 .lid .approval .approval-actions .btn:first-child { background: #f0f5f2; color: #12191a; }
-.review-heading { display: none; }
 @media (min-width: 720px) {
-  .kakite-desk .review-heading {
-    display: block; margin: 12px auto 19px; padding-inline: 2px; width: min(100%, 540px);
-    font: 650 36px/1.14 "SN Pro", system-ui, sans-serif; letter-spacing: -.036em; text-wrap: balance;
-  }
   .kakite-desk .approval.letter[data-single] {
     width: min(100%, 540px); margin: 0 auto 36px; padding: 24px 28px 22px; border-radius: 26px;
     background: var(--card); box-shadow: 0 1px 2px #12242110, 0 14px 30px #12242113, 0 0 0 1px #1224210d;

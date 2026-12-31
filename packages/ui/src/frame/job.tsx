@@ -258,7 +258,7 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
         <header className="reading-title">
           <JobMark job={job} />
           <span><bdi>{label}</bdi><time dateTime={at}>{readingDate(at)}</time></span>
-          <Go to={[from]} replace className="reading-close">{from === 'home' ? 'Home' : 'Close'}</Go>
+          {from === 'library' && <Go to={['library']} replace className="reading-close">Close</Go>}
         </header>
         <div className="reading-body">
           <article className="talked" data-lit={stands === 'asking' ? '' : undefined}>

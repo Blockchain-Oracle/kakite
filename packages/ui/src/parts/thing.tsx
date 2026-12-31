@@ -52,12 +52,6 @@ export function TalkLine({ thing }: { thing: Of<'talk'> }) {
   )
 }
 
-/** On Home: somebody's waiting for it, so that comes first. */
-export function DraftLine({ thing: { id, words, body } }: { thing: Mine }) {
-  const { to = '' } = body as Body<'note'>
-  return <Go className="item" to={['home', id]}><NoteMark to={to} /><span><b>{toWhom({ to })}</b><small className="one-line">{inOneLine(words)}</small></span><ChevronRight size={20} aria-hidden /></Go>
-}
-
 /** Something that was sent, or still waits. `of` is how many go out with it. */
 export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home' | 'library'; of?: number }) {
   if (place === 'library' && card.stands === 'sent' && isSend(card) && card.to.length) return (

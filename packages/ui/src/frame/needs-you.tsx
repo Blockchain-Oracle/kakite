@@ -1,5 +1,5 @@
 // Something needs them, and they may be looking somewhere else: the edge of the page lights up, its name in the tab says how many wait, and a phone buzzes. Never a sound.
-import { isOver } from '@kakite/core/cards'
+import { waitingForYou } from '../data/home-pile.ts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useFilms } from '../data/films.ts'
 import { useHeard } from '../data/home-sounds.ts'
@@ -23,13 +23,12 @@ if (typeof document !== 'undefined') for (const what of ['pointerdown', 'keydown
 
 /** Everything that waits for them, the way Home counts it. Things of one job count as one. */
 export function useWaits() {
-  const { things, cards, jobs, loading } = useThings(), films = useFilms(), wishes = useWishes()
-  const asks = [...jobs.filter(({ stands }) => stands === 'asking' || stands === 'stuck').map(({ id }) => id), ...new Set(cards.filter((card) => card.doubt || !isOver(card)).map(({ id, group }) => group ?? id))]
-  return { /** Kakite asks something, or won't go on without a yes. */ asks, count: asks.length + films.length + wishes.length + things.filter(isKind('note')).filter(isDraft).length, loading }
+  const data = useThings(), films = useFilms(), wishes = useWishes()
+  return { data, loading: data.loading, ...waitingForYou(data.cards, data.jobs, data.things.filter(isKind('note')).filter(isDraft), films, wishes) }
 }
 
 export function NeedsYou({ title }: { title: string }) {
-  const { asks, count: waits, loading } = useWaits(), knocks = useKnocks(), count = waits + knocks.length, known = useRef<string[]>(undefined), [isLit, setIsLit] = useState(false), ids = loading ? undefined : [...asks, ...knocks.map(({ id }) => id)].join()
+  const { asks, count: waits, loading, data } = useWaits(), knocks = useKnocks(), count = waits + knocks.length, known = useRef<string[]>(undefined), [isLit, setIsLit] = useState(false), ids = loading || !data.checked ? undefined : [...asks, ...knocks.map(({ id }) => id)].join()
   const come = (now: string[]) => {
     // What waited already when the page opened is on Home, and it's no news.
     const isNew = known.current !== undefined && now.some((id) => !known.current!.includes(id))

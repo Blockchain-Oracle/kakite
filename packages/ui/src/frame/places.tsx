@@ -57,7 +57,7 @@ export function Places() {
     else { writeLocal(foldedByHand, manual ? 'no' : 'yes'); setManual(!manual) }
   }
   useEffect(() => {
-    if (device().app === 'web' && readLocal(noDownload) !== 'yes') void lookCloser(whichFrom(navigator.userAgent)).then(which => show(which === 'mac'))
+    if (device().app === 'web' && readLocal(noDownload) !== 'yes' && !readLocal('kakite-no-app')) void lookCloser(whichFrom(navigator.userAgent)).then(which => show(which === 'mac'))
   }, [])
   useEffect(() => {
     if (device().app !== 'mac') return
