@@ -1,8 +1,8 @@
-import { lessonChannel } from '@kakite/core/first-lesson'
 import type { KeyNow, NamedKey } from '@kakite/core/device'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useAudience } from '../look/audience.ts'
 import { useCamera } from '../use/camera.ts'
+import { useEngine } from '../use/provider.tsx'
 import { affirmative, Capture } from './capture.tsx'
 import { Keyboard, ShortcutHeard, WritingExample } from './keyboard.tsx'
 import { device } from '../engine/device.ts'
@@ -191,20 +191,19 @@ function NotchLesson({ back, finish, represents, signing }: Pick<Setup, 'back' |
   const yes = useCamera().yes && signing
   const { quiet } = useAudience()
   const learned = useEffectEvent(finish)
+  const engine = useEngine()
   useEffect(() => {
     if (!ready || !yes || quiet) return
-    const lesson = lessonChannel((signal) => {
-      if (signal === 'pinned') learned()
+    engine.lesson.set('point')
+    const stop = engine.lesson.hear(() => {
+      if (engine.lesson.now() === 'learned') learned()
     })
-    const hide = () => lesson.signal('hide')
-    lesson.signal('show')
-    window.addEventListener('pagehide', hide)
     return () => {
-      window.removeEventListener('pagehide', hide)
-      hide()
-      lesson.close()
+      stop()
+      // Learned, the notch says its last word about it and then ends it itself.
+      if (engine.lesson.now() === 'point') engine.lesson.set(undefined)
     }
-  }, [ready, yes, quiet])
+  }, [engine, ready, yes, quiet])
   return (
     <Stage
       words={ready && yes && !quiet ? 'Look, up there.' : prompts.here}

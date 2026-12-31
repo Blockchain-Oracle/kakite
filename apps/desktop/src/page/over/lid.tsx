@@ -1,5 +1,4 @@
 // The black shape at the top of the screen. Resting, it's the camera housing. It grows out of it for what's in it, and back into it.
-import { lessonChannel } from '@kakite/core/first-lesson'
 import { useAudience } from '@kakite/ui/look/audience'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import {
@@ -12,6 +11,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
+import { useStore } from '@kakite/ui/use/store'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { useEngine } from '@kakite/ui/use/provider'
@@ -60,33 +60,19 @@ export function Lid({
   useTouch()
   const lid = useRef<HTMLElement>(null)
   const { quiet } = useAudience()
-  const [lesson, teach] = useState<'point' | 'pinned'>()
-  const channel = useRef<ReturnType<typeof lessonChannel> | undefined>(undefined)
+  const lesson = useStore(engine.lesson)
   useEffect(() => {
-    const bus = lessonChannel((signal) => {
-      if (signal === 'show') teach('point')
-      if (signal === 'hide') teach((at) => (at === 'pinned' ? at : undefined))
-    })
-    channel.current = bus
-    return () => {
-      bus.close()
-      channel.current = undefined
-    }
-  }, [])
-  useEffect(() => {
-    if (lesson !== 'pinned') return
-    const id = setTimeout(() => teach(undefined), pinnedMessageMs)
+    if (lesson !== 'learned') return
+    const id = setTimeout(() => engine.lesson.set(undefined), pinnedMessageMs)
     return () => clearTimeout(id)
-  }, [lesson])
+  }, [engine, lesson])
   const pin = () => {
-    if (lesson !== 'point' || quiet) return
-    teach('pinned')
-    channel.current?.signal('pinned')
+    if (lesson === 'point' && !quiet) engine.lesson.set('learned')
   }
   const tip =
     !lesson || quiet
       ? ''
-      : lesson === 'pinned' && camera
+      : lesson === 'learned' && camera
         ? 'I stay, in every app.'
         : camera?.peek
           ? 'Click, and I stay open.'

@@ -11,6 +11,7 @@ import { newHandsHere } from './hands.ts'
 import { newTalks } from './kept/talks.ts'
 import { newTable } from './table.ts'
 import { newMayI } from './may-i.ts'
+import { newLesson } from './lesson.ts'
 import { newTheSigner } from './signer.ts'
 import { newTurns } from './turns.ts'
 import { newPhoneCamera } from './phone-camera.ts'
@@ -55,6 +56,7 @@ export type Engine = {
   live: ReturnType<typeof newLive>
   presses: ReturnType<typeof newPresses>
   questions: ReturnType<typeof newQuestions>
+  lesson: ReturnType<typeof newLesson>
   /** From here on it's alive. What comes back ends it. */
   begin: () => () => void
 }
@@ -88,6 +90,7 @@ export function newEngine(): Engine {
   engine.live = newLive(engine)
   engine.presses = newPresses(engine)
   engine.questions = newQuestions(engine)
+  engine.lesson = newLesson()
   engine.begin = () => {
     const ends = running.map((runs) => runs())
     return () => {
