@@ -8,10 +8,12 @@
 </style>
 <script type="module">
   // One box, and it says by itself what it holds. `kind`: area, line, rich, password, chat (which is emptied when Enter is pressed) or read.
+  // drops: takes the words from the clipboard and loses them the first time, as Chromium 155 sometimes does. They have to be in there once.
+  // drawn: catches the keys in a hidden box and draws the words beside it, as code editors do. They mustn't be there twice.
   const asked = new URLSearchParams(location.search)
   const kind = asked.get('kind') ?? 'area',
     has = asked.get('has') ?? ''
-  const box = document.createElement({ area: 'textarea', line: 'input', password: 'input', chat: 'textarea' }[kind] ?? 'div')
+  const box = document.createElement({ area: 'textarea', line: 'input', password: 'input', chat: 'textarea', drops: 'textarea', drawn: 'textarea' }[kind] ?? 'div')
   box.className = 'box'
   box.setAttribute('aria-label', 'Message')
   if (kind === 'password') box.type = 'password'
@@ -22,8 +24,23 @@
   else box.textContent = has
   document.body.append(box)
   let sent = 0
-  const tell = () =>
-    fetch('/holds', { method: 'POST', body: JSON.stringify({ kind, holds: isForm ? box.value : box.innerText, sent }) })
+  const drawn = document.createElement('p')
+  if (kind === 'drawn') {
+    box.classList.add('inputarea')
+    box.style.opacity = 0
+    document.body.append(drawn)
+  }
+  const tell = () => {
+    if (kind === 'drawn') drawn.append(box.value), (box.value = '')
+    const holds = kind === 'drawn' ? drawn.textContent : isForm ? box.value : box.innerText
+    return fetch('/holds', { method: 'POST', body: JSON.stringify({ kind, holds, sent }) })
+  }
+  let lost = false
+  box.addEventListener('paste', (pasted) => {
+    if (kind !== 'drops' || lost) return
+    lost = Boolean(pasted.clipboardData.getData('text/plain'))
+    pasted.preventDefault()
+  })
   box.addEventListener('input', tell)
   box.addEventListener('keydown', ({ key }) => {
     if (kind !== 'chat' || key !== 'Enter') return

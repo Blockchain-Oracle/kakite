@@ -17,11 +17,13 @@ const HERE = resolve(import.meta.dirname, 'boxes'),
 const PORT = 3599
 /** Nobody has touched the keys or the mouse for this long. */
 const AWAY_S = Number(process.env.AWAY ?? 75)
-const KINDS = ['area', 'line', 'rich', 'chat', 'password', 'read']
+const KINDS = ['area', 'line', 'rich', 'chat', 'password', 'read', 'drops', 'drawn']
 const FIRST = 'I can’t come tomorrow.',
   SECOND = 'Can we meet on Thursday? 👋 غدًا'
 
 const say = (...words) => execFileSync(words[0], words.slice(1), { encoding: 'utf8' })
+/** Milliseconds, like Date.now(). Kakite's own Command and V count as somebody at the keys, so it's written down when those went out. */
+let ourKeysAt = 0
 const idle = () => Number(/"HIDIdleTime" = (\d+)/.exec(say('ioreg', '-c', 'IOHIDSystem', '-d', '4'))?.[1] ?? 0) / 1e9
 const inFront = () =>
   /bundleID="([^"]+)"/i.exec(
@@ -90,9 +92,12 @@ const PLACES = {
   },
 }
 
+const touchedAt = () => Date.now() - idle() * 1000
+const wasUs = () => touchedAt() < ourKeysAt + 150
 async function whenAway() {
-  if (idle() < AWAY_S) console.log(`Waiting until nobody has touched the computer for ${AWAY_S} seconds.`)
-  while (idle() < AWAY_S) await sleep(1000)
+  const isAway = () => idle() >= AWAY_S || wasUs()
+  if (!isAway()) console.log(`Waiting until nobody has touched the computer for ${AWAY_S} seconds.`)
+  while (!isAway()) await sleep(1000)
 }
 
 async function until(is, ms = 9000) {
@@ -108,6 +113,7 @@ async function turn(kakite, words, after) {
   const id = crypto.randomUUID(),
     from = performance.now()
   const landed = await kakite.ask('put', words, 'there', undefined, where.target, { id, ...(after && { after }) })
+  ourKeysAt = Date.now()
   return { landed, id, ms: Math.round(performance.now() - from), where, receipt: await kakite.ask('receipt', id) }
 }
 
@@ -125,7 +131,12 @@ async function tryIn(kakite, name, kind, has = '') {
     // Electron only tells what has the cursor two seconds after it was first asked.
     await kakite.ask('here', false)
     await sleep(name === 'electron' ? 2300 : 700)
-    const isAlone = () => idle() * 1000 > Date.now() - started && inFront() === place.is
+    const isAlone = () => (wasUs() || touchedAt() < started) && inFront() === place.is
+    const revise = async (...what) => {
+      const became = await kakite.ask('reviseInsertion', ...what)
+      ourKeysAt = Date.now()
+      return became
+    }
     const holds = async () => (await sleep(250), place.holds?.())
     if (!isAlone()) return [{ step: 'open', result: BACK }]
     const one = await turn(kakite, FIRST)
@@ -134,13 +145,13 @@ async function tryIn(kakite, name, kind, has = '') {
     const two = await turn(kakite, SECOND, one.id)
     note(`second words (${two.ms} ms)`, two.landed, await holds())
     if (two.landed !== 'in' || !isAlone()) return steps
-    note('undo', await kakite.ask('reviseInsertion', two.id, crypto.randomUUID()), await holds())
+    note('undo', await revise(two.id, crypto.randomUUID()), await holds())
     if (!isAlone()) return steps
     const three = await turn(kakite, FIRST)
     note('again after undo', three.landed, await holds())
     const next = crypto.randomUUID()
     if (three.landed === 'in' && isAlone())
-      note('as I signed it', await kakite.ask('reviseInsertion', three.id, next, 'Tomorrow, no.'), await holds())
+      note('as I signed it', await revise(three.id, next, 'Tomorrow, no.'), await holds())
     return steps
   } finally {
     await kakite.ask('now', 'away')

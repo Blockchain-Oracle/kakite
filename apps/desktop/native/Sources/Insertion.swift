@@ -76,8 +76,7 @@ func rememberInsertion(_ request: InsertionRequest?, at start: CFRange?, in was:
   let previous = recent
   recent = nil
   guard let request, let start, start.length == 0, let text = before.text.map(withPlainSpaces),
-    let box = was.focused, was.cursor == .box, was.window != nil,
-    canSet(box, kAXSelectedTextAttribute), canSet(box, kAXSelectedTextRangeAttribute),
+    let box = was.focused, was.cursor == .box, was.window != nil, canSet(box, kAXSelectedTextRangeAttribute),
     !isTypingHidden(), leftOut(was, by: request.never) == nil else { return }
   let now = place(in: was.app)
   guard isStill(was, now), isSame(was.focused, now.focused), was.label == now.label else { return }
@@ -109,11 +108,21 @@ func otherBox(_ question: AnotherBox) -> Bool {
   }
 }
 
-/// What's selected goes, or `text` takes its place. A page only does it for the keys. Only on `line`.
+/// What's selected goes, or `text` takes its place. A page only does it for the keys, and WhatsApp's box too. Only on `line`.
 private func write(_ text: String, over range: CFRange, in box: AXUIElement, of app: pid_t, stillThere: () -> Bool) -> Bool {
-  guard isInPage(box) else { return AXUIElementSetAttributeValue(box, kAXSelectedTextAttribute as CFString, text as CFString) == .success }
+  guard isInPage(box) || !canSet(box, kAXSelectedTextAttribute) else { return AXUIElementSetAttributeValue(box, kAXSelectedTextAttribute as CFString, text as CFString) == .success }
   let was = inside(box)
-  guard stillThere(), text.isEmpty ? press(CGKeyCode(kVK_Delete), with: [], into: app) : paste(Copied(words: text), into: app, stillThere: stillThere) == .whole else { return false }
+  guard stillThere() else { return false }
+  if text.isEmpty {
+    guard press(CGKeyCode(kVK_Delete), with: [], into: app) else { return false }
+  } else {
+    func untouched() -> Bool {
+      guard inside(box) == was, let now = selectedRange(of: box) else { return false }
+      return now.location == range.location && now.length == range.length
+    }
+    let taken = paste(Copied(words: text), into: app, stillThere: stillThere, untouched: canPasteAgain(in: box, of: app) ? untouched : nil)
+    guard taken == .whole || taken == .unknown else { return false }
+  }
   let end = range.location + text.utf16.count
   for _ in 0..<looks {
     if inside(box) != was, let caret = selectedRange(of: box), caret.length == 0, caret.location == end { return true }
@@ -136,8 +145,7 @@ func reviseInsertion(_ request: InsertionRequest) -> Reversal {
       let replacement = request.replacement?.trimmingCharacters(in: .whitespacesAndNewlines)
       if replacement != nil && (replacement?.isEmpty == true || request.nextId == nil || request.nextId == entry.id) { return .changed }
       let now = place(in: pid)
-      guard leftOut(now, by: request.never) == nil, entry.unchanged(now),
-        canSet(box, kAXSelectedTextAttribute), stillHere() else { return .changed }
+      guard leftOut(now, by: request.never) == nil, entry.unchanged(now), stillHere() else { return .changed }
       var edited = false
       defer {
         if !edited, !isTypingHidden(), mayType(into: pid, asking: false),

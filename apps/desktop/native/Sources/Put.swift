@@ -49,7 +49,8 @@ private let longestRead = 20_000
 struct Inside: Equatable { let count: Int?; let text: String?; var says: Bool { count != nil || text != nil } }
 
 func inside(_ box: AXUIElement?) -> Inside {
-  guard let box else { return Inside(count: nil, text: nil) }
+  // A letter in Mail is a whole page, and that always says it's empty.
+  guard let box, textOf(box, kAXRoleAttribute) != letterPage else { return Inside(count: nil, text: nil) }
   let count = read(box, kAXNumberOfCharactersAttribute) as? Int
   return Inside(count: count, text: (count ?? 0) > longestRead ? nil : textOf(box, kAXValueAttribute))
 }
@@ -140,7 +141,7 @@ private func needsSpace(before box: AXUIElement?) -> Bool {
 /// Does the box itself take words, without the keys and the clipboard? Every page says it does, and then does nothing: Gmail, Slack and
 /// all of Electron. So there it's always Command and V. Tried on 31 December 2026 with `pnpm write`. Only on `line`.
 private func takesWords(_ box: AXUIElement) -> Bool {
-  !isInPage(box) && canSet(box, kAXSelectedTextAttribute) && canSet(box, kAXSelectedTextRangeAttribute) && inside(box).text != nil
+  !isInPage(box) && !hasNoSize(box) && canSet(box, kAXSelectedTextAttribute) && canSet(box, kAXSelectedTextRangeAttribute) && inside(box).text != nil
 }
 
 /// Straight into the box, once. It works behind another app too, where a paste would go to the wrong one.
@@ -260,15 +261,19 @@ func put(_ wanted: Words, only: AXUIElement? = nil) -> Landed {
       }
       return same && onMain { inFront()?.processIdentifier } == app
     }
-    let taken = paste(Copied(words: words), into: pin == nil ? nil : app, stillThere: unchanged)
+    let (canAgain, isShown) = line.sync { (canPasteAgain(in: now.focused, of: app), now.focused.map(showsItsWords) == true) }
+    func untouched() -> Bool { unchanged() && line.sync { inside(now.focused) == before } }
+    let taken = paste(Copied(words: words), into: pin == nil ? nil : app, stillThere: unchanged, untouched: canAgain && at != nil ? untouched : nil)
     if taken == .moved { return .elsewhere }
-    guard taken != .no else { return .notTaken }
-    guard before.says else { return .unseen }
+    guard before.says else { return taken == .no ? .notTaken : .unseen }
     if let landed = landed() { return landed }
-    // It asked for the words and then did nothing with them. Browsers do that now and then. Typing them could make two, if it was only slow:
+    guard taken != .no else { return .notTaken }
+    // A code editor and Google Docs draw the words somewhere else than in the box that catches them. So it says nothing either way.
+    guard isShown else { return .unseen }
+    // It asked for the words and then did nothing with them, even the third time. Typing them could make two, if it was only slow:
     // so it gets the same time once more, and only where we can read that nothing came, and nothing else is selected by now.
-    // A line break is never typed: it's the key that sends.
-    if before.text != nil, !words.contains(where: \.isNewline) {
+    // A line break is never typed: it's the key that sends. And a page only gets it where words are known to be dropped.
+    if before.text != nil, canAgain || !line.sync(execute: { now.focused.map(isInPage) == true }), !words.contains(where: \.isNewline) {
       if let landed = landed() { return landed }
       let isAsBefore = line.sync { isExactly(now) && inside(now.focused) == before && (old.map { isSelectedAgain($0, in: now) } ?? isBehindSelection(in: now)) }
       if isAsBefore, unchanged(), type(words, into: app), let landed = landed() { return landed }
@@ -288,6 +293,8 @@ private func type(_ text: String, into app: pid_t) -> Bool {
     let piece = Array(units[start..<end])
     for isDown in [true, false] {
       guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: isDown) else { return false }
+      // A key they still hold would make a shortcut of it.
+      event.flags = []
       event.keyboardSetUnicodeString(stringLength: piece.count, unicodeString: piece)
       event.postToPid(app)
     }

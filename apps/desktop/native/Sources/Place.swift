@@ -39,9 +39,16 @@ private func wake(_ app: pid_t) -> AXUIElement {
   AXUIElementSetMessagingTimeout(owner, patience)
   // Chrome only starts answering once it has been asked what it is.
   _ = textOf(owner, kAXRoleAttribute)
-  AXUIElementSetAttributeValue(owner, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+  // Every time it's told, its two seconds begin again, and VS Code asks about a screen reader. So each app hears it once.
+  let since = NSRunningApplication(processIdentifier: app)?.launchDate
+  if awake[app] != .some(since) {
+    awake[app] = .some(since)
+    if read(owner, "AXManualAccessibility") as? Bool != true { AXUIElementSetAttributeValue(owner, "AXManualAccessibility" as CFString, kCFBooleanTrue) }
+  }
   return owner
 }
+/// The apps that have been told, and when they were started: a number is used again. Only touched on `line`.
+nonisolated(unsafe) private var awake: [pid_t: Date?] = [:]
 
 enum Cursor: String, Encodable {
   /// In something you can write in.
@@ -66,6 +73,8 @@ struct Place {
 }
 
 private let writtenIn: Set<String> = [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole]
+/// The body of a letter in Mail: the page itself can be written in. A page you only read can't be changed.
+let letterPage = "AXWebArea"
 
 /// Somebody hides what's typed: a password box, or the Mac's own question for one.
 /// The lock screen often forgets to let go of it when it's unlocked, for days. That one says nothing about where they are.
@@ -80,6 +89,7 @@ func cursor(in focused: AXUIElement?) -> Cursor {
   guard let focused, let role = textOf(focused, kAXRoleAttribute) else { return .unknown }
   if textOf(focused, kAXSubroleAttribute) == kAXSecureTextFieldSubrole { return .password }
   // A terminal lets nobody change its text as a whole, but the cursor can be moved in it.
+  if role == letterPage, canSet(focused, kAXValueAttribute) { return .box }
   let isBox = writtenIn.contains(role) ? canSet(focused, kAXValueAttribute) || canSet(focused, kAXSelectedTextRangeAttribute) : canSet(focused, kAXSelectedTextRangeAttribute)
   return isBox ? .box : .nowhere
 }

@@ -138,18 +138,18 @@ private func carbon(_ flags: NSEvent.ModifierFlags) -> Int {
   return held + [last]
 }
 
-/// What a key writes on the person's own keyboard.
-@MainActor private func written(by code: CGKeyCode) -> String? {
+/// What a key writes on the person's own keyboard. Some keyboards change their letters while Command is down.
+@MainActor private func written(by code: CGKeyCode, holding: Int = 0) -> String? {
   guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(), let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
   let layout = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
   return layout.withUnsafeBytes { bytes in
     guard let keys = bytes.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return nil }
     var dead: UInt32 = 0, length = 0, typed = [UniChar](repeating: 0, count: 4)
-    let status = UCKeyTranslate(keys, code, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, typed.count, &length, &typed)
+    let status = UCKeyTranslate(keys, code, UInt16(kUCKeyActionDisplay), UInt32(holding >> 8) & 0xFF, UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, typed.count, &length, &typed)
     return status == noErr && length > 0 ? String(utf16CodeUnits: typed, count: length) : nil
   }
 }
-@MainActor func keyCode(for letter: String) -> CGKeyCode? { (0..<CGKeyCode(128)).first { written(by: $0) == letter } }
+@MainActor func keyCode(for letter: String) -> CGKeyCode? { (0..<CGKeyCode(128)).first { written(by: $0, holding: cmdKey) == letter } ?? (0..<CGKeyCode(128)).first { written(by: $0) == letter } }
 
 /// ⌘ by itself belongs to every app: copy, save, quit. The Mac's own shortcuts count while they're switched on. Another app's can't be asked.
 @MainActor private func isInUse(_ key: Key) -> Bool {
