@@ -57,7 +57,7 @@
         "apps/desktop/src/page/over/call.tsx",
         "apps/desktop/src/page/over/over.tsx",
         "apps/desktop/src/page/over/use-over.ts",
-        "apps/web/app/t/[code]/visit.tsx",
+        "apps/web/app/t/*/visit.tsx",
         "packages/core/src/language-names.ts",
         "packages/core/src/link/guest.ts",
         "packages/core/src/link/host.ts",
