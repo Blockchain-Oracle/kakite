@@ -15,7 +15,8 @@ export function newSigning(talk: State) {
   const signed: Signed = new Map(),
     /** Where the signer began with one that was wrong. */
     wrongAt = new Map<string, number>()
-  let failedAt = -Infinity,
+  /** Since when nobody can come and sign. -Infinity: that was long ago, or it's worth a try now. */
+  let failedAt: number | undefined,
     isOnlyRead = false,
     /** When the signer is done with this one, it goes on there. */
     skips: { signer: OpenSigner; from: number; to: number } | undefined
@@ -55,7 +56,10 @@ export function newSigning(talk: State) {
       if (talk.hands === 'up') its.wait()
       tell({ signer })
     }
-    if (signer.now.phase === 'words' && performance.now() - failedAt > TALK.signerAgainMs) signer.skipTo(from)
+    if (signer.now.phase === 'words' && failedAt !== undefined && performance.now() - failedAt > TALK.signerAgainMs) {
+      failedAt = undefined
+      signer.skipTo(from)
+    }
     moved()
     return { from, to: from + parts.length }
   }
@@ -69,7 +73,8 @@ export function newSigning(talk: State) {
       if (its === signer && signer.now.at < to) return signer.skipTo(to)
     }
     const { phase, at } = signer.now
-    if (phase === 'words' && !(performance.now() - failedAt < TALK.signerAgainMs)) failedAt = performance.now()
+    if (phase !== 'words') failedAt = undefined
+    else failedAt ??= performance.now()
     const waits = phase === 'done' || phase === 'words' ? 0 : secondsFor(signer.parts.slice(skips?.to ?? at + 1)),
       // One long sentence isn't behind. With something waiting after it, what's left of it counts too.
       left = waits && waits + (1 - signer.through) * secondsFor(signer.parts.slice(Math.max(at, 0), at + 1)),
@@ -109,7 +114,7 @@ export function newSigning(talk: State) {
     },
     /** Whatever went wrong before, now it's worth a try. */
     mayTryAgain() {
-      failedAt = -Infinity
+      if (failedAt !== undefined) failedAt = -Infinity
     },
     /** All they said, from the beginning. It was signed before, so it's still here. */
     allAgain() {
