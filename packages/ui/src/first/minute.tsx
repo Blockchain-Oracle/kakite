@@ -1,149 +1,27 @@
-import { LOCAL_PRACTICE, inLocalPractice, setLocalPractice } from '@kakite/core/signing/camera'
 import { getHandFinder } from '@kakite/core/signing/hands'
 import { Video } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { readLocal, writeLocal } from '../data/local.ts'
-import { useMe } from '../data/me.ts'
+import { useEffect, useState } from 'react'
 import { setCamera } from '../data/signing.ts'
 import { device } from '../data/this-device.ts'
 import { lookCloser, whichFrom } from '../data/which.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
-import { PracticeRings } from '../frame/timers.tsx'
 import { useEnter } from '../frame/enter.tsx'
 import { Capture } from './capture.tsx'
 import { Disclosure, FixWords, TypeWords } from './give-words.tsx'
 import { Faces } from './instruction.tsx'
-import {
-  firstVisit,
-  hasFinished,
-  resumeAt,
-  rememberFinish,
-  rememberVoice,
-  usedBefore,
-  useAdvance,
-  useJourney,
-  voiceForMe,
-} from './journey.ts'
-import { PracticeReply, Suggestions, TryAction } from './practice.tsx'
-import { prompts } from './prompts.ts'
-import { PreviewChoice, Represent } from './represent.tsx'
-import { Actions, Stage } from './stage.tsx'
+import { rememberFinish, rememberVoice, useAdvance, useJourney, voiceForMe } from './journey.ts'
+import { Lend } from './lend.tsx'
 import { MacSetup } from './mac.tsx'
+import { PracticeReply, TryAction } from './practice.tsx'
+import { prompts, type Representative } from './prompts.ts'
+import { Actions, Stage } from './stage.tsx'
+import { Suggestions } from './suggestions.tsx'
 
 const readWordsMs = 3400
 
-// Sign-in still belongs to the real account dialog. The normal camera, jobs,
-// live shortcuts and overlay mount only after practice has released its inputs.
-export function FirstVisit({ path, children }: { path: string; children: ReactNode }) {
-  const { data } = useMe()
-  const [ready, check] = useState(false)
-  const [done, finish] = useState(false)
-  const [setUpHere, setUp] = useState(false)
-  const [child, protect] = useState(false)
-  const draft = useDeskDraft()
-  const account = data?.person && !data.person.guest
-  const home = ['/', '/home', '/window.html'].includes(path)
-  useEffect(() => {
-    const sync = () => {
-      finish(usedBefore())
-      setUp(hasFinished())
-      protect(inLocalPractice())
-      check(true)
-    }
-    sync()
-    const change = (e: StorageEvent) => {
-      if (e.key === firstVisit || e.key === LOCAL_PRACTICE) sync()
-    }
-    window.addEventListener('storage', change)
-    return () => window.removeEventListener('storage', change)
-  }, [])
-  const exit = () => {
-    rememberFinish()
-    setUp(true)
-    finish(true)
-  }
-  useEffect(() => {
-    if (child && draft.value) draft.change('')
-  }, [child, draft])
-  if (!ready) return <div className="kakite-desk first-minute" />
-  if (child)
-    return (
-      <main className="kakite-desk first-minute">
-        <LocalPractice
-          changeUser={() => {
-            setLocalPractice(false)
-            writeLocal(resumeAt, 'hello')
-            protect(false)
-          }}
-        />
-      </main>
-    )
-  const newMac = account && device().app === 'mac' && !setUpHere
-  if (!home || (!newMac && (done || account || (data?.person && !readLocal(resumeAt))))) return children
-  return (
-    <main className="kakite-desk first-minute">
-      <PracticeRings />
-      <Minute
-        key={newMac ? 'setup' : 'practice'}
-        setup={Boolean(newMac)}
-        exit={exit}
-        protect={() => {
-          setCamera({ yes: false, waves: false })
-          setLocalPractice(true)
-          protect(true)
-        }}
-      />
-    </main>
-  )
-}
-
-function LocalPractice({ changeUser }: { changeUser: () => void }) {
-  const [handoff, ask] = useState(false)
-  const [text, say] = useState('')
-  const [typing, type] = useState(false)
-  if (handoff)
-    return (
-      <Stage words="Who’s here now?" back={() => ask(false)}>
-        <Actions>
-          <button className="fm-go" onClick={() => ask(false)}>
-            Keep typing
-          </button>
-          <button className="fm-or" onClick={changeUser}>
-            I’m another person, 13 or older
-          </button>
-        </Actions>
-      </Stage>
-    )
-  if (!typing)
-    return (
-      <Stage words={prompts.young}>
-        <p>When you’re 13, I can. Until then you can type here. Your words stay on this device.</p>
-        <Actions>
-          <button className="fm-go" onClick={() => type(true)}>
-            Type
-          </button>
-          <button className="fm-quiet" onClick={() => ask(true)}>
-            Someone else is using this device
-          </button>
-        </Actions>
-      </Stage>
-    )
-  return text ? (
-    <Stage mine words={text} back={() => say('')}>
-      <Actions>
-        <button className="fm-or" onClick={() => say('')}>
-          Type again
-        </button>
-      </Actions>
-    </Stage>
-  ) : (
-    <Stage page words={prompts.type} back={() => type(false)}>
-      <TypeWords initial="" accept={say} />
-    </Stage>
-  )
-}
-
-function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; protect: () => void }) {
+type Visit = { setup: boolean; exit: () => void; protect: () => void }
+/** One page at a time, from "Please sign something" to the end. There are three ways through it: you sign, somebody signs for you, or you type. */
+export function Minute({ exit, protect, setup }: Visit) {
   const { step, go, replace, back } = useJourney(exit, setup)
   const [words, say] = useState('')
   const [face, point] = useState(-1)
@@ -177,8 +55,15 @@ function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; pr
     setCamera({ yes: false, waves: false })
     sign(false)
   }
+  // Only one of the three ways at a time.
+  const lend = (who: Representative | undefined) => {
+    select(who)
+    rememberVoice(who)
+    if (who) sign(false)
+  }
   const type = () => {
     leaveCamera()
+    lend(undefined)
     replace('type')
   }
   const greeting = /\b(hello|hi|hey|good (morning|evening))\b/i.test(words)
@@ -212,7 +97,13 @@ function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; pr
               <Video aria-hidden />
               Use my camera
             </button>
-            <button className="fm-or" onClick={() => go('type')}>
+            <button
+              className="fm-or"
+              onClick={() => {
+                lend(undefined)
+                go('type')
+              }}
+            >
               Type instead
             </button>
           </Actions>
@@ -229,24 +120,28 @@ function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; pr
           words={prompts.pick}
           ownsCamera
           actions={
-            <>
-              <Faces
-                choose={(who) => {
-                  select(who)
-                  rememberVoice(who)
-                  sign(false)
-                  go('preview')
-                }}
-              />
-              <small className="film-status">Computer-generated signing · Not checked yet</small>
-            </>
+            <Faces
+              choose={(who) => {
+                lend(who)
+                go('lent')
+              }}
+            />
           }
         />
       )
-    case 'preview':
-      return <PreviewChoice who={represents!} next={() => replace('type')} back={back} />
-    case 'represent':
-      return <Represent who={represents!} words={words} next={() => replace('words')} back={back} />
+    case 'lent':
+      return (
+        <Stage centre ownsCamera words="Look, up there.">
+          <Lend
+            who={represents!}
+            says="hello"
+            done={(text) => {
+              say(text)
+              replace('words')
+            }}
+          />
+        </Stage>
+      )
     case 'camera':
       return (
         <Stage words={prompts.camera} back={back}>
@@ -256,13 +151,14 @@ function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; pr
               className="fm-go"
               onClick={() => {
                 setCamera({ yes: true })
+                lend(undefined)
                 sign(true)
                 go('capture')
               }}
             >
               That’s fine
             </button>
-            <button className="fm-or" onClick={() => go('type')}>
+            <button className="fm-or" onClick={type}>
               I’d rather type
             </button>
             <button className="fm-quiet" onClick={protect}>
@@ -285,30 +181,16 @@ function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; pr
       )
     case 'type':
       return (
-        <Stage page words={prompts.type} back={back} represents={represents}>
-          <TypeWords
-            initial={words}
-            represent={!!represents}
-            accept={(text) => {
-              sign(false)
-              if (represents) {
-                say(text)
-                go('represent')
-              } else result(text)
-            }}
-            camera={() => go('camera')}
-          />
+        <Stage page words={prompts.type} back={back}>
+          <TypeWords initial={words} accept={result} camera={() => go('camera')} />
         </Stage>
       )
     case 'words':
       return (
-        <Stage mine words={words} back={back} top={signing && <div className="first-camera resting" />}>
+        <Stage mine words={words} back={back}>
           <Actions>
             <button className="fm-or" onClick={() => go('wrong')}>
               Not quite
-            </button>
-            <button className="fm-quiet" onClick={() => replace('answer')}>
-              That’s right
             </button>
           </Actions>
         </Stage>
@@ -327,7 +209,7 @@ function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; pr
               say(fixed)
               replace('answer')
             }}
-            retry={() => replace(signing ? 'capture' : 'type')}
+            retry={() => replace(represents ? 'pick' : signing ? 'capture' : 'type')}
           />
         </Stage>
       )
@@ -336,17 +218,10 @@ function Minute({ exit, protect, setup }: { setup: boolean; exit: () => void; pr
         <Stage
           key="answer"
           words={greeting ? prompts.nice : prompts.got}
-          back={back}
           represents={represents}
           once
           finish={() => replace('mail')}
-        >
-          <Actions>
-            <button className="fm-quiet" onClick={() => replace('mail')}>
-              Skip
-            </button>
-          </Actions>
-        </Stage>
+        />
       )
     case 'mail':
       return <PracticeReply {...practice} next={() => go('help')} />

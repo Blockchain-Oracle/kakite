@@ -1,13 +1,11 @@
 import { Film } from '../parts/local-film.tsx'
 import { Hand } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
 import { useLook } from '../data/look.ts'
 import { instruction, people, type Representative } from './prompts.ts'
+import { reduced } from './reduced.ts'
 
-const timing = { arrive: 200, rest: 900, between: 1400, plays: 3, faceDelay: 250, fallback: 1500 }
-export const reduced = () =>
-  document.documentElement.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches
-
+const timing = { arrive: 200, rest: 900, between: 1400, plays: 3, faceDelay: 250, fallback: 1500, othersLeave: 450 }
 export function Instruction({
   words,
   represents,
@@ -36,7 +34,7 @@ export function Instruction({
       const id = setTimeout(done, timing.fallback)
       return () => clearTimeout(id)
     }
-    const end = once || still || reduced() || played >= timing.plays
+    const end = once || represents || still || reduced() || played >= timing.plays
     const delay = phase === 'enter' ? timing.arrive : end ? timing.rest : timing.between + played * timing.rest
     const pause = phase === 'wait' && !reduced() ? setTimeout(nextFace, timing.faceDelay) : undefined
     const id = setTimeout(() => {
@@ -49,8 +47,9 @@ export function Instruction({
       clearTimeout(id)
       clearTimeout(pause)
     }
-  }, [phase, ready, played, still, once])
+  }, [phase, ready, played, still, once, represents])
   if (!film || phase === 'error') return null
+  // Somebody who doesn't sign gets each film once, and nothing asks them to watch it again.
   const replay = () => {
     setPlayed(timing.plays)
     setPhase('play')
@@ -74,13 +73,12 @@ export function Instruction({
           failed={() => setPhase('error')}
         />
       </div>
-      {phase === 'away' && (
+      {phase === 'away' && !represents && (
         <button className="once-more" onClick={replay}>
           <Hand aria-hidden />
           Sign it again
         </button>
       )}
-      <small className="film-status">Computer-generated signing · Not checked yet</small>
     </>
   )
 }
@@ -88,14 +86,21 @@ export function Instruction({
 export function Faces({ active, choose }: { active?: number; choose?: (who: Representative) => void }) {
   const [pointed, point] = useState<number>()
   const [next, advance] = useState(-1)
+  const [picked, take] = useState<Representative>()
   const pick = Boolean(choose)
+  const chosen = useEffectEvent((who: Representative) => choose?.(who))
+  useEffect(() => {
+    if (!picked) return
+    const id = setTimeout(() => chosen(picked), timing.othersLeave)
+    return () => clearTimeout(id)
+  }, [picked])
   useEffect(() => {
     if (!pick || reduced() || pointed !== undefined) return
     const id = setTimeout(() => advance(0), timing.rest)
     return () => clearTimeout(id)
   }, [pick, pointed])
   return (
-    <div className={pick ? 'trio' : 'fm-faces'}>
+    <div className={pick ? 'trio' : 'fm-faces'} data-picked={picked && ''}>
       {people.map(({ id, face, clip, example }, i) => {
         const finish = () => {
           if (pointed === undefined) advance(i + 1)
@@ -116,7 +121,8 @@ export function Faces({ active, choose }: { active?: number; choose?: (who: Repr
             key={id}
             onFocus={() => point(i)}
             onPointerEnter={() => point(i)}
-            onClick={() => choose(id)}
+            onClick={() => take(id)}
+            aria-pressed={picked === id}
             style={{ '--i': i } as CSSProperties}
           >
             <b>{example}</b>
@@ -127,56 +133,5 @@ export function Faces({ active, choose }: { active?: number; choose?: (who: Repr
         )
       })}
     </div>
-  )
-}
-
-export function Words({ words, mine = false, duration }: { words: string; mine?: boolean; duration: number }) {
-  const parts = words.split(/\s+/)
-  const line = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (!mine || !line.current || reduced()) return
-    const root = line.current
-    const from = root.closest('.first-minute')?.querySelector('.first-camera')?.getBoundingClientRect()
-    if (!from) return
-    const ease = getComputedStyle(root).getPropertyValue('--slow')
-    const step = Math.min(55, 800 / parts.length)
-    const moves = Array.from(root.querySelectorAll('.fm-w'), (el, i) => {
-      const to = el.getBoundingClientRect()
-      const dx = from.x + from.width / 2 - to.x - to.width / 2
-      const dy = from.bottom - to.y - to.height / 2
-      return el.animate(
-        [
-          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.12)', opacity: 0 },
-          { opacity: 1, offset: 0.25 },
-          { transform: 'none', opacity: 1 },
-        ],
-        { duration: 700, delay: i * step, easing: ease, fill: 'backwards' },
-      )
-    })
-    return () => moves.forEach((move) => move.cancel())
-  }, [mine, parts.length])
-  return (
-    <h1 ref={line} tabIndex={-1} className={'fm-line' + (mine ? ' fm-yours' : '')}>
-      <span className="fm-inked">
-        {parts.map((word, i) => (
-          <span key={i}>
-            {i > 0 && ' '}
-            <span
-              className="fm-w"
-              style={
-                { '--d': (duration ? 0.3 + (i / parts.length) * duration * 0.8 : i * 0.05) + 's' } as CSSProperties
-              }
-            >
-              {word}
-            </span>
-          </span>
-        ))}
-        {mine && (
-          <span className="fm-marker lit" aria-hidden>
-            <span>{words}</span>
-          </span>
-        )}
-      </span>
-    </h1>
   )
 }

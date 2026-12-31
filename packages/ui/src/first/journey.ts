@@ -9,8 +9,7 @@ export type Step =
   | 'capture'
   | 'type'
   | 'pick'
-  | 'preview'
-  | 'represent'
+  | 'lent'
   | 'words'
   | 'wrong'
   | 'answer'
@@ -28,8 +27,7 @@ export const resumeAt = 'kakite-first-place'
 const speaksForMe = 'kakite-speaks-for-me'
 const safeStops: Step[] = ['hello', 'camera', 'type', 'pick', 'mail', 'help', 'offer', 'keys', 'may', 'here', 'apps']
 const after: Partial<Record<Step, Step>> = {
-  preview: 'pick',
-  represent: 'type',
+  lent: 'pick',
   capture: 'camera',
   words: 'type',
   wrong: 'type',
@@ -42,7 +40,7 @@ export const voiceForMe = () => {
   const name = readLocal(speaksForMe)
   return name === 'one' || name === 'two' || name === 'three' ? name : undefined
 }
-export const rememberVoice = (name: Representative) => writeLocal(speaksForMe, name)
+export const rememberVoice = (name: Representative | undefined) => writeLocal(speaksForMe, name ?? '')
 
 export async function allowSuggestions(yes: boolean) {
   if (device().sees) await device().sees?.set({ offers: yes })

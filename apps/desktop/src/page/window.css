@@ -20,7 +20,7 @@
 .places button,
 .shape,
 .enter .skip,
-.first-minute :is(button, input, .first-camera) {
+.first-minute :is(button, input) {
   -webkit-app-region: no-drag;
 }
 .kakite-desk .places {

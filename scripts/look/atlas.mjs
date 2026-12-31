@@ -7,7 +7,7 @@ import { PROTOTYPE, openChrome, openPrototype, sleep } from './browser.mjs'
 import { see } from './see.mjs'
 
 const STEPS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '9b', '10', '11', '12', '13', '14', '15', '16', '17'],
-  AT_ONCE = 5,
+  AT_ONCE = 3,
   SETTLES = 4500
 const BOOK = resolve(import.meta.dirname, '../../context/design/atlas'),
   size = { width: 1280, height: 800 }

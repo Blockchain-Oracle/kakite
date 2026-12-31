@@ -2,7 +2,7 @@
 import { sleep } from './browser.mjs'
 
 function lookAround() {
-  const frame = '.try, .menubar, .browser, .dock, [aria-hidden=true], nextjs-portal'
+  const frame = '.try, .menubar, .browser, .dock, .out, [aria-hidden=true], nextjs-portal'
   const room = document.querySelector('.room, .win, #win') ?? document.body,
     box = room.getBoundingClientRect()
   const tidy = (text) => text.replace(/\s+/g, ' ').replace(/’/g, "'").trim()
@@ -17,6 +17,13 @@ function lookAround() {
       el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
     )
   }
+  // The marker repeats your words for the eye only.
+  const heard = (el) => {
+    if (!el.querySelector('[aria-hidden=true]')) return el.innerText ?? ''
+    const copy = el.cloneNode(true)
+    for (const one of copy.querySelectorAll('[aria-hidden=true]')) one.remove()
+    return copy.textContent
+  }
   const words = {},
     whole = 'h1, h2, button, a'
   for (const el of document.body.querySelectorAll(
@@ -25,7 +32,7 @@ function lookAround() {
     if (!el.matches(whole) && el.closest(whole)) continue
     const own = tidy(
       el.matches(whole)
-        ? (el.innerText ?? '')
+        ? heard(el)
         : [...el.childNodes]
             .filter((node) => node.nodeType === Node.TEXT_NODE)
             .map((node) => node.data)
@@ -35,7 +42,12 @@ function lookAround() {
     const { fontFamily, fontWeight, fontSize, color } = getComputedStyle(el),
       { x, y, width, height } = el.getBoundingClientRect()
     words[own] = {
-      font: fontFamily.split(',')[0].replaceAll('"', ''),
+      // The prototype has shorter names for the same two fonts.
+      font: fontFamily
+        .split(',')[0]
+        .replaceAll('"', '')
+        .replace(/^SN$/, 'SN Pro')
+        .replace('Hedvig Serif', 'Hedvig Letters Serif'),
       weight: fontWeight,
       size: Math.round(Number.parseFloat(fontSize) * 10) / 10,
       colour: color,
@@ -54,7 +66,7 @@ function lookAround() {
         top.closest('button, a, label') === el ||
         (top.closest('label')?.contains(el) ?? false)
       return {
-        name: tidy(el.getAttribute('aria-label') || el.innerText || el.placeholder || el.tagName.toLowerCase()).slice(
+        name: tidy(el.getAttribute('aria-label') || heard(el) || el.placeholder || el.tagName.toLowerCase()).slice(
           0,
           60,
         ),
@@ -65,7 +77,8 @@ function lookAround() {
     })
   return { words, press: buttons, height: box.height }
 }
-export const see = (page) => page.run(`(${lookAround})()`)
+export const LOOK = `(${lookAround})()`
+export const see = (page) => page.run(LOOK)
 
 /** Presses like a person: at the middle of the button, on whatever lies on top there. Says what went wrong, or nothing. */
 export async function press(page, name) {

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { reduced } from './instruction.tsx'
+import { reduced } from './reduced.ts'
 import { useAdvance } from './journey.ts'
 
 // Light up the actual shortcut. Unlabelled keys give the same sense of

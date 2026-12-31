@@ -54,6 +54,18 @@ export const people = [
 ] as const
 export type Representative = (typeof people)[number]['id']
 
+/** What somebody signs for you: hello, and then the two things the first visit asks. */
+const answers = {
+  fine: { words: 'Yes, that’s fine.', one: 'fine1', two: 'fine2', three: 'u9' },
+  bigger: { words: 'Make the letters bigger.', one: 'big1', two: 'big2', three: 'u6' },
+} as const
+export type Lent = 'hello' | keyof typeof answers
+export function lent(who: Representative, says: Lent) {
+  if (says !== 'hello') return { words: answers[says].words, clip: answers[says][who] }
+  const { clip, example } = people.find((one) => one.id === who)!
+  return { words: example, clip }
+}
+
 export function instruction(words: string, represents?: Representative) {
   const other = represents === 'two'
   const clip = films.get(words)?.[other ? 1 : 0]

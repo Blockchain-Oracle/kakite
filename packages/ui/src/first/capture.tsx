@@ -10,6 +10,7 @@ import { Shown } from '../frame/signing.tsx'
 import { useTakesCamera } from '../frame/waves.ts'
 import { Movement } from '../parts/movement.tsx'
 import { whenAgain } from '../parts/when.ts'
+import { Above } from './above.tsx'
 import { prompts } from './prompts.ts'
 import { Actions, Stage } from './stage.tsx'
 
@@ -230,6 +231,7 @@ function Attempt({
   return (
     <Stage
       page={Boolean(children)}
+      centre={!children && !waiting && !seeing && phase !== 'film'}
       words={title}
       key={title}
       back={back}
@@ -238,15 +240,15 @@ function Attempt({
       finish={seeing ? begin : undefined}
       top={
         picture && (
-          <div className="first-camera" data-small={sharing || !ready || seeing}>
+          <Above is={sharing || !ready || seeing ? 'small' : 'down'}>
             {!sharing && (
-              <>
+              <div className="pic">
                 <Shown picture={picture} />
-                <span>You</span>
-              </>
+                <em>You</em>
+              </div>
             )}
-            <Movement turn={turn} />
-          </div>
+            <Movement turn={turn} reads={!ready && !waiting} />
+          </Above>
         )
       }
     >

@@ -40,6 +40,7 @@
 }
 .first-minute .once-more {
   position: absolute;
+  z-index: 3;
   right: 5.2cqw;
   bottom: 5cqh;
   min-height: 44px;
@@ -153,12 +154,18 @@
   pointer-events: none;
 } /* the same words again, on the marker's colour, uncovered from left to right. So they can be read at every moment, in the dark too */
 .first-minute .fm-marker > span {
+  color: transparent;
   background: var(--marker);
   box-shadow:
     0.07em 0 0 var(--marker),
     -0.07em 0 0 var(--marker);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+.first-minute .fm-marker > b {
+  position: absolute;
+  inset: 0;
+  font-weight: inherit;
 }
 .first-minute .fm-marker.lit {
   animation: first-mark 1.9s forwards;
@@ -763,16 +770,6 @@
   height: 44px;
   font-size: 17px;
 }
-.first-minute .film-status {
-  position: absolute;
-  bottom: 1.5cqh;
-  right: 2cqw;
-  font-size: 12px;
-  color: var(--soft);
-  border-radius: 8px;
-  background: var(--wall);
-  padding: 3px 8px;
-}
 .first-minute .fm-big {
   background: transparent;
   max-width: 100%;
@@ -812,10 +809,7 @@
   white-space: normal;
 }
 .first-minute .fm-line.fm-yours {
-  overflow: auto;
-  max-height: 60cqh;
-  padding: 0.08em;
-  font-size: clamp(36px, min(10.4cqw, 21cqh), 144px);
+  font-size: calc(max(30px, min(10.4cqw, 21cqh) * var(--fit, 1)) * var(--big, 1));
 }
 .first-minute .fm-under .fm-acts {
   padding-bottom: 4px;
@@ -948,163 +942,11 @@
   font: 400 26px var(--yours);
   padding: 6px 0;
 }
-.first-camera {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 252px;
-  max-width: 84cqw;
-  height: min(28cqh, 200px);
-  padding: 8px 8px 42px;
-  color: white;
-  background: #000;
-  border-radius: 0 0 30px 30px;
-  transition:
-    width 0.46s var(--spring),
-    height 0.46s var(--spring);
-  z-index: 2;
-  animation: camera-down 0.46s var(--spring);
-}
-@keyframes camera-down {
-  from {
-    translate: 0 -100%;
-  }
-}
-.first-camera .mirror {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 22px;
-}
-.first-camera .mirror > * {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-height: none;
-  object-fit: cover;
-  border-radius: 0;
-}
-.first-camera:not(.example) span {
-  position: absolute;
-  bottom: 50px;
-  left: 17px;
-  font: 560 13px/1.35 var(--says);
-  padding: 2px 9px 3px;
-  border-radius: 12px;
-  background: #000a;
-}
-.first-camera svg {
-  position: absolute;
-  bottom: 9px;
-  left: 18px;
-  width: calc(100% - 36px);
-  height: 26px;
-  fill: none;
-  stroke: var(--marker);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-.first-camera[data-small='true'] {
-  width: 172px;
-  height: 44px;
-  padding: 6px;
-  border-radius: 0 0 18px 18px;
-}
-.first-camera[data-small='true'] .mirror {
-  width: 43px;
-  border-radius: 12px;
-}
-.first-camera[data-small='true'] span {
-  display: none;
-}
-.first-camera[data-small='true'] svg {
-  width: 58%;
-  left: 34%;
-  bottom: 11px;
-}
-:root[data-sharing] .first-camera[data-small='true'] svg {
-  left: 21%;
-}
-.first-camera.resting {
-  width: 104px;
-  height: 15px;
-  padding: 0;
-}
-.first-camera.example {
-  width: 366px;
-  height: auto;
-  padding: 14px 18px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-weight: 620;
-}
-.first-camera.example img {
-  width: 44px;
-}
-.first-camera.example small {
-  display: block;
-  color: #b9c1c0;
-  font-weight: 400;
-}
-.first-minute .minute-room:has(.first-camera[data-small='false']) .fm-talk {
-  top: max(35cqh, 145px);
-}
-.first-minute .minute-room:has(.first-camera.example) .fm-talk {
-  top: max(16cqh, 128px);
-}
-.first-camera.representative {
-  width: 318px;
-  height: min(32cqh, 260px);
-  overflow: hidden;
-  text-align: center;
-}
-.first-camera.representative > .fm-fig,
-.first-camera.representative > div {
-  position: absolute;
-  inset: 8px 12px 35px;
-  background: #232627;
-  border-radius: 19px;
-  overflow: hidden;
-}
-.first-camera.representative canvas {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.first-camera.representative b {
-  position: absolute;
-  inset: auto 12px 6px;
-  font-size: 14px;
-  color: white;
-  background: black;
-  border-radius: 8px;
-}
-.first-minute .minute-room:has(.first-camera.representative) .fm-talk {
-  top: 35cqh;
-  justify-content: flex-start;
-}
-.first-minute .minute-room:has(.first-camera[data-small='false']) .fm-lines {
-  text-align: center;
-}
 .first-minute .fm-talk:has(.fm-under:empty) {
   pointer-events: none;
 }
 .first-minute .fm-mail .fm-box input {
   cursor: text;
-}
-.first-minute .film-status {
-  bottom: auto;
-  top: 1.6cqh;
-  right: 50%;
-  transform: translateX(50%);
-  background: transparent;
-  text-align: center;
-  pointer-events: none;
-}
-.first-minute .minute-room:has(.first-camera) .film-status {
-  display: none;
 }
 /* On a narrow screen the signer gets a row of their own. No absolute
    positioning over a sentence, an input or a privacy disclosure. */
@@ -1115,9 +957,6 @@
     padding: max(76px, 8cqh) 5.2cqw max(16px, env(safe-area-inset-bottom));
     overflow-y: auto;
     gap: 14px;
-  }
-  .first-minute .minute-room:has(.first-camera.example):has(.fm-signer) {
-    padding-top: max(16cqh, 128px);
   }
   .first-minute .minute-room:has(.fm-signer) .fm-talk {
     display: contents;
@@ -1152,15 +991,22 @@
     inset: auto;
     margin: -65px auto 7px;
   }
-  .first-minute .minute-room .film-status {
-    position: static;
-    transform: none;
-    order: 2;
-    align-self: center;
-    font-size: 11px;
-    width: 100%;
-  }
   .first-minute .fm-way {
     width: 100%;
   }
+}
+
+/* the others leave, and the one you picked stays */
+.first-minute .trio[data-picked] button[aria-pressed='false'] .fm-fig,
+.first-minute .trio[data-picked] b {
+  opacity: 0;
+}
+.first-minute .trio[data-picked] b {
+  animation: none;
+}
+/* what you signed, under somebody else's message */
+.first-minute .fm-mine {
+  font-size: min(4.6cqw, 9cqh);
+  line-height: 1.1;
+  margin-bottom: 2.6cqh;
 }

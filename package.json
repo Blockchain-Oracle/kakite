@@ -10,6 +10,7 @@
     "dev": "scripts/dev.sh",
     "app": "scripts/app.sh",
     "walk": "node scripts/look/walk.mjs",
+    "film": "node scripts/look/film.mjs",
     "atlas": "node scripts/look/atlas.mjs",
     "db": "scripts/db.sh",
     "db:change": "pnpm --filter @kakite/server exec drizzle-kit generate",

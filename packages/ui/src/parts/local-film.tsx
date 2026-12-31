@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 
 const loadMs = 8000
 const source = (clip: string) =>
@@ -13,12 +13,15 @@ type Play = Clip & {
   ended: () => void
   failed: () => void
   duration?: (seconds: number) => void
+  /** For whoever has to know where the film is. */
+  video?: RefObject<HTMLVideoElement | null>
 }
 
 /** Keep the still visible until the first decoded frame. Never show an idle
  * stand-in when the film itself is unavailable. */
-export function Film({ face, clip, play, ended, failed, duration, segment }: Play) {
-  const video = useRef<HTMLVideoElement>(null)
+export function Film({ face, clip, play, ended, failed, duration, segment, video: asked }: Play) {
+  const own = useRef<HTMLVideoElement>(null)
+  const video = asked ?? own
   const [moving, setMoving] = useState(false)
   const trouble = useEffectEvent(failed),
     done = useEffectEvent(ended)
@@ -80,7 +83,7 @@ export function Film({ face, clip, play, ended, failed, duration, segment }: Pla
       clearTimeout(timer)
       el.pause()
     }
-  }, [play, segment])
+  }, [play, segment, video])
   return (
     <>
       <img className={!moving || !play ? 'on' : ''} src={'/first/rest' + face + '.webp'} alt="" />

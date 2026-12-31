@@ -5,9 +5,7 @@ export function TypeWords({
   initial,
   accept,
   camera,
-  represent,
 }: {
-  represent?: boolean
   initial: string
   accept: (text: string) => void
   camera?: (() => void) | undefined
@@ -36,10 +34,9 @@ export function TypeWords({
           }
         }}
       />
-      {represent && <p>Sign-Speak receives the words you type to sign them for you.</p>}
       <Actions>
         <button className="fm-go" onClick={submit} disabled={!value.trim()}>
-          {represent ? 'Sign for me' : 'That’s it'}
+          That’s it
         </button>
         {camera && (
           <button className="fm-quiet" onClick={camera}>

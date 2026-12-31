@@ -41,19 +41,21 @@ export async function openChrome() {
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   )
-  const port = await new Promise((done) => {
+  const [, address, port] = await new Promise((done) => {
     chrome.stderr.on('data', (said) => {
-      const found = /127\.0\.0\.1:(\d+)/.exec(said)
-      if (found) done(found[1])
+      const found = /(ws:\/\/127\.0\.0\.1:(\d+)\S+)/.exec(said)
+      if (found) done(found)
     })
   })
+  const { send } = await connect(address)
   return {
-    page: async (address, size) => {
-      const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json()
-      const page = await attach(target.webSocketDebuggerUrl, size, () =>
-        fetch(`http://127.0.0.1:${port}/json/close/${target.id}`),
+    // Every page in a window of its own: Chrome lets the movement on a tab behind another one stand still.
+    page: async (at, size) => {
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true })
+      const page = await attach(`ws://127.0.0.1:${port}/devtools/page/${targetId}`, size, () =>
+        send('Target.closeTarget', { targetId }),
       )
-      await page.go(address)
+      await page.go(at)
       return page
     },
     close: () => {
@@ -73,27 +75,37 @@ export async function macWindow(port, size, which = 'home') {
   return attach(target.webSocketDebuggerUrl, size)
 }
 
-async function attach(address, { width, height, dark = false }, leave = () => {}) {
+async function connect(address, hear = () => {}) {
   const socket = new WebSocket(address),
-    waiting = new Map(),
-    broken = []
+    waiting = new Map()
   let last = 0
   await new Promise((done) => {
     socket.addEventListener('open', done)
   })
   socket.addEventListener('message', ({ data }) => {
     const { id, result, error, method, params } = JSON.parse(data)
-    if (id) {
-      waiting.get(id)?.(result ?? error)
-      waiting.delete(id)
-    } else if (method === 'Runtime.exceptionThrown')
-      broken.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? 'something')
+    if (!id) return hear(method, params)
+    waiting.get(id)?.(result ?? error)
+    waiting.delete(id)
   })
   const send = (method, params = {}) =>
     new Promise((done) => {
       waiting.set(++last, done)
       socket.send(JSON.stringify({ id: last, method, params }))
     })
+  return { send }
+}
+
+async function attach(address, { width, height, dark = false }, leave = () => {}) {
+  const broken = [],
+    frames = []
+  const { send } = await connect(address, (method, params) => {
+    if (method === 'Runtime.exceptionThrown')
+      broken.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? 'something')
+    if (method !== 'Page.screencastFrame') return
+    frames.push({ at: params.metadata.timestamp, data: params.data })
+    void send('Page.screencastFrameAck', { sessionId: params.sessionId })
+  })
   const run = async (code) =>
     (await send('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true })).result?.value
   const resize = (to) =>
@@ -109,6 +121,17 @@ async function attach(address, { width, height, dark = false }, leave = () => {}
     run,
     resize,
     leave,
+    /** Films the page from now on: Chrome sends a picture whenever something moved. */
+    film: async () => {
+      await send('Page.startScreencast', {
+        format: 'jpeg',
+        quality: 70,
+        maxWidth: 900,
+        maxHeight: 900,
+        everyNthFrame: 6,
+      })
+      return frames
+    },
     go: (to) => send('Page.navigate', { url: to }),
     reload: () => send('Page.reload'),
     write: (text) => send('Input.insertText', { text }),

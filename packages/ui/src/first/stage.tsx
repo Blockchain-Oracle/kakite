@@ -1,12 +1,15 @@
 import { ChevronLeft } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Instruction, Words } from './instruction.tsx'
+import { Instruction } from './instruction.tsx'
 import type { Representative } from './prompts.ts'
+import { Words } from './words.tsx'
 
 type StageProps = {
   words: string
   mine?: boolean
   page?: boolean
+  /** The line stands in the middle, though Kakite says it. */
+  centre?: boolean
   once?: boolean
   ownsCamera?: boolean
   represents?: Representative | undefined
@@ -22,6 +25,7 @@ export function Stage({
   words,
   mine,
   page,
+  centre,
   once,
   represents,
   back,
@@ -41,7 +45,7 @@ export function Stage({
   return (
     <div
       className="minute-room"
-      data-turn={mine ? 'you' : page ? 'page' : 'they'}
+      data-turn={mine || centre ? 'you' : page ? 'page' : 'they'}
       style={{ '--after': delay + 's' } as CSSProperties}
     >
       {back && (

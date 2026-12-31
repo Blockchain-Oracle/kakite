@@ -1,0 +1,40 @@
+{
+  "who": "Sam hears and speaks, and knows no sign language. A deaf friend sent them the link. They want to see in half a minute what it does.",
+  "never": [
+    "Sign it again",
+    "broke",
+    "Sign for me",
+    "Type my own"
+  ],
+  "prototype": "/step-1/#web.hello",
+  "app": "/",
+  "presses": [
+    {
+      "on": "Please sign",
+      "press": "I don't know sign language",
+      "wait": 3500
+    },
+    {
+      "on": "Who signs",
+      "press": "I am on my way home."
+    },
+    {
+      "on": "suggestions from me",
+      "press": "Yes",
+      "wait": 5200
+    }
+  ],
+  "end": "all your apps",
+  "mayDiffer": [
+    "Sign in",
+    "Skip",
+    "Your camera",
+    "Close the camera",
+    "Sign it again"
+  ],
+  "why": "It isn't their own camera, so there is nothing to close. Nobody who doesn't sign is asked to watch it again. And the yes to suggestions waits until they press Yes.",
+  "mac": {
+    "end": "Press these two keys",
+    "mayDiffer": []
+  }
+}

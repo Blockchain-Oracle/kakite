@@ -140,18 +140,30 @@ export function MacSetup({ step, back, finish, next, replace, words, represents,
         confirmYes
         prompt={prompts.may}
         back={() => listen(false)}
-        type={() => listen(false)}
+        type={() => {
+          listen(false)
+          tell('Choose one of these.')
+        }}
         result={(answer) => {
           listen(false)
           if (affirmative(answer)) void permit(true)
           else if (/^no(?:,? thanks)?[.!]?$/i.test(answer.trim())) void permit(false)
-          else tell('I didn’t catch that. Try again or choose below.')
+          else tell('I didn’t catch that. Choose one of these.')
         }}
-      />
+      >
+        <WritingExample words={words || 'Hello.'} />
+      </Capture>
     )
   if (step === 'may')
     return (
-      <Stage page words={prompts.may} back={back} represents={represents}>
+      <Stage
+        page
+        words={prompts.may}
+        back={back}
+        represents={represents}
+        once
+        finish={signing && !message ? () => listen(true) : undefined}
+      >
         <WritingExample words={words || 'Hello.'} />
         {message && <p role="status">{message}</p>}
         <Actions>
@@ -161,7 +173,7 @@ export function MacSetup({ step, back, finish, next, replace, words, represents,
           <button className="fm-or" disabled={pending} onClick={() => void permit(false)}>
             No, I’ll copy
           </button>
-          {signing && (
+          {signing && message && (
             <button className="fm-quiet" disabled={pending} onClick={() => listen(true)}>
               Sign my answer
             </button>
@@ -170,15 +182,7 @@ export function MacSetup({ step, back, finish, next, replace, words, represents,
       </Stage>
     )
   if (step === 'thanks')
-    return (
-      <Stage once words={prompts.thanks} represents={represents} finish={() => replace('here')}>
-        <Actions>
-          <button className="fm-quiet" onClick={() => replace('here')}>
-            Skip
-          </button>
-        </Actions>
-      </Stage>
-    )
+    return <Stage once words={prompts.thanks} represents={represents} finish={() => replace('here')} />
   return <NotchLesson signing={signing} back={back} finish={finish} represents={represents} />
 }
 
