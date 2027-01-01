@@ -5,8 +5,12 @@ import { AppMark } from './app-mark.tsx'
 import { DayLeaf } from './day-leaf.tsx'
 import { Face } from './face.tsx'
 
-const at = ({ left, width = 0 }: { left: number; width?: number }) =>
-  ({ '--left': `${left * 100}%`, '--wide': `${width * 100}%` }) as CSSProperties
+const at = ({ left, width = 0, was }: { left: number; width?: number; was?: { left: number } }) =>
+  ({
+    '--left': `${left * 100}%`,
+    '--wide': `${width * 100}%`,
+    ...(was && { '--was': `${was.left * 100}%` }),
+  }) as CSSProperties
 
 export function DayStrip({
   strip: { day, bars, hours, mark },
@@ -15,6 +19,7 @@ export function DayStrip({
   app,
   isFree,
   put,
+  link,
   end,
 }: {
   strip: Strip
@@ -23,14 +28,31 @@ export function DayStrip({
   app?: string | undefined
   /** The time it's about is theirs. */ isFree?: boolean | undefined
   /** Something was just put there. Its name, when there's room for it. */ put?: string | undefined
+  /** Where the thing itself is. The leaf leads there. */ link?: string | undefined
   /** At the end of its line, like the arrow back. */ end?: ReactNode
 }) {
+  const leaf = (
+    <>
+      <DayLeaf when={day} />
+      {app && <AppMark small app={app} name="" />}
+    </>
+  )
   return (
     <div className="day-strip">
-      <span className="day-strip-leaf">
-        <DayLeaf when={day} />
-        {app && <AppMark small app={app} name="" />}
-      </span>
+      {link ? (
+        <a
+          className="day-strip-leaf"
+          href={link}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open “${says}” in your calendar`}
+          title="Open it in your calendar"
+        >
+          {leaf}
+        </a>
+      ) : (
+        <span className="day-strip-leaf">{leaf}</span>
+      )}
       <div>
         <p className="day-strip-says">
           <b>{says}</b>
@@ -46,6 +68,7 @@ export function DayStrip({
               data-light={isLight ? '' : undefined}
               data-face={face ? '' : undefined}
               data-it={isIt ? '' : undefined}
+              data-goes={place.was ? '' : undefined}
             >
               {face ? <Face name={face} /> : !isShort && <span dir="auto">{name}</span>}
             </span>

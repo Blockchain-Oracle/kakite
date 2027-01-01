@@ -7,6 +7,7 @@ import type { HelpId } from '../help/help.ts'
 import { WhichLetter } from '../inbox/thread.ts'
 import { Holds, MOST_WRITTEN } from '../deeds/pressing.ts'
 import { Sees } from '../asking/seeing.ts'
+import type { Moved } from '../day/moved.ts'
 import type { Since } from './changed-since.ts'
 import { bareName, MOST_NAME } from './thing.ts'
 
@@ -60,6 +61,8 @@ export type Step = {
   when?: string
   /** And the moment it's over. */
   until?: string
+  /** It was in their calendar already, and only got another time. */
+  moved?: Moved
   /** The timer, alarm or reminder it set. That's one of their things, and there it's changed and taken back. */
   due?: string
 }

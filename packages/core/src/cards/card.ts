@@ -1,5 +1,6 @@
 // A card: something other people will see, or that can't be undone. It waits for a yes, and says where it stands until the end.
 import { z } from 'zod'
+import type { Moved } from '../day/moved.ts'
 import { Ended, Holds } from '../deeds/pressing.ts'
 import { bareName } from '../kept/thing.ts'
 
@@ -76,6 +77,8 @@ export type Card = {
     /** The words lie in a box right in front of them, so the card only says who gets them. */ inBox?: true
     /** All of it can be read in that window. As long as it's in front of them, no card has to say it again. */ isSeen?: true
   }
+  /** Something in their calendar gets another time, and whoever is in it hears of that. */
+  moved?: Moved
   /** What it takes away can't be put back. */
   forGood?: boolean
   /** Its words can't be changed here: there are none in that app, or they were made from the rest. */

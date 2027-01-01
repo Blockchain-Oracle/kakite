@@ -20,6 +20,7 @@ import {
   waits,
 } from '../outside/inbox.ts'
 import { TOP } from '../outside/mac.ts'
+import { asksFirst, LUNCH, moved, moves, YOGA, YOGA_FRIDAY } from '../outside/moves.ts'
 
 const CHECK = 'Check my Gmail.',
   WEEK_IS = () => ({ events: WEEK }),
@@ -44,6 +45,10 @@ const THREE = has(MAYA, TOLA, SAM),
   }),
   /** It went through this one, so its picture may stand on the card. */
   GMAIL_STEP = { app: 'Gmail', logo: 'gmail', at: MAYA.at }
+
+const MOVE_YOGA = 'Move yoga to seven.',
+  MOVE_LUNCH = 'Move lunch to two.',
+  AT_TWO = 'Lunch at two, not at one.'
 
 const WHO = 'Who’s still waiting for me?',
   NEVER = 'Who never answered me?',
@@ -232,6 +237,48 @@ export default {
   }),
   never: who(waits([PRIYA]), 'the new pictures', undefined, NEVER),
   everybody: who(waits([]), 'Everybody answered', undefined, NEVER),
+
+  // Another time for something that's in there already.
+  own: look(moves({ steps: [moved(YOGA)] }), 'Yoga, 19:00', undefined, MOVE_YOGA),
+  ownback: look(
+    moves({ steps: [moved(YOGA)] }),
+    'Yoga, 19:00',
+    async (it) => {
+      await it.passes(1_500)
+      await it.signs('Undo.')
+      await it.sees('Yoga, 18:00')
+    },
+    MOVE_YOGA,
+  ),
+  ownday: look(moves({ steps: [moved(YOGA_FRIDAY)] }), 'Yoga, 18:00', undefined, 'Move yoga to Friday.'),
+  ownnocal: look(moves({ steps: [moved(YOGA)] }, { server: {}, apps: [] }), 'Yoga', undefined, MOVE_YOGA),
+  move: look(asksFirst(LUNCH, AT_TWO), 'gets the new time', undefined, MOVE_LUNCH),
+  movesent: look(
+    asksFirst(LUNCH, AT_TWO),
+    'gets the new time',
+    async (it) => {
+      await it.press('Send')
+      await it.sees('Maya knows')
+    },
+    MOVE_LUNCH,
+  ),
+  movethree: look(
+    asksFirst({ ...LUNCH, name: 'Team lunch', who: ['Maya Cole', 'Sam Ito', 'Priya Shah'] }, AT_TWO),
+    'get the new time',
+    undefined,
+    'Move the team lunch to two.',
+  ),
+  movenobody: look(
+    asksFirst(LUNCH, AT_TWO, {
+      to: [],
+      about: LUNCH.name,
+      does: 'Do it',
+      more: [{ name: 'Who’s in it', is: 'Maya Cole' }],
+    }),
+    'Do it',
+    undefined,
+    'Move lunch to two, and don’t tell Maya.',
+  ),
 
   // Their own day.
   tomorrow: look(WEEKS, 'Two people tomorrow', undefined, 'What do I have tomorrow?'),

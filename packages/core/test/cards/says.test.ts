@@ -87,3 +87,21 @@ test('what was thrown away says what’s true about it', () => {
   assert.equal(thrownAway(card()), 'Thrown away')
   assert.equal(thrownAway(card({ does: 'Delete', forGood: true })), 'I left it there')
 })
+
+test('another time for something they’re both in: who gets it, and afterwards who knows', () => {
+  const moved = {
+      name: 'Lunch with Maya',
+      from: { at: '2026-12-31T12:00:00.000Z' },
+      to: { at: '2026-12-31T13:00:00.000Z' },
+      who: ['Maya Okafor'],
+    },
+    maya = { name: 'Maya Okafor', address: 'maya@example.com' },
+    its = card({ does: 'Send', app: 'Google Calendar', to: [maya], moved })
+  assert.equal(whereTo(its), 'gets the new time')
+  assert.equal(stateOf({ ...its, stands: 'sent' }), 'Moved. Maya knows')
+  const both = { ...its, to: [maya, { name: 'Sam Ito' }] }
+  assert.equal(whereTo(both), 'get the new time')
+  assert.equal(stateOf({ ...both, stands: 'sent' }), 'Moved. Maya and Sam know')
+  // Nobody was told, so nobody knows.
+  assert.equal(stateOf({ ...its, to: [], does: 'Do it', stands: 'sent' }), 'Moved')
+})

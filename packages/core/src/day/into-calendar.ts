@@ -2,6 +2,7 @@
 // The letter that lies open says when it is, and it's the same time that stands in the strip under it. Whatever isn't certain is found too, but without a time: then somebody has to think, and it's never sent to him as it stands.
 import type { At } from '../deeds/deed.ts'
 import { capital } from '../memory/until.ts'
+import { firstName } from '../memory/who.ts'
 import { A_TIME, A_TIME_BETWEEN } from '../sentence/when/only.ts'
 import { AGAIN_AND_AGAIN } from '../sentence/when/every.ts'
 import { askedIn, type Asked } from './asked.ts'
@@ -109,7 +110,6 @@ function titleOf(thing: string, about: About | undefined): string | undefined {
   if (HIM.test(name)) return about && capital(name.replace(HIM, firstName(about.name)))
   return capital(name)
 }
-const firstName = (name: string) => name.trim().split(/\s+/)[0]!
 /** What they write about, "Lunch with Maya". When it has no name, it's the subject, and else whoever it's with. */
 function thingIn({ words, about, name }: About): string {
   const top = about && !AN_ANSWER.test(about) ? (ENDS_IN_A_TIME.exec(about)?.groups?.title ?? about).trim() : '',

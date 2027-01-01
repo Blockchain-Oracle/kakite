@@ -107,6 +107,7 @@ const entered = () => did.filter(({ name }) => name === 'GOOGLECALENDAR_CREATE_E
     timezone: 'Africa/Lagos',
     send_updates: 'none',
     create_meeting_room: false,
+    exclude_organizer: true,
   }
 
 test('the answer goes on a card, and dinner into the calendar, and only the small one wrote', async () => {

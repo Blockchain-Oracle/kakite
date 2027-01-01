@@ -63,7 +63,7 @@
 }
 .day-track {
   position: relative;
-  container-type: inline-size;
+  container: day-track / inline-size;
   height: 38px;
   margin-top: 6px;
   border-radius: 11px;
@@ -94,6 +94,15 @@
 }
 .day-bar:empty {
   padding: 0;
+}
+/* It stood there, and a moment later it goes to its new hour, over whatever lies between. */
+.day-bar[data-goes] {
+  z-index: 1;
+  animation: day-goes 0.7s 0.7s var(--slow) backwards;
+}
+/* On a card they look at who gets it first. */
+.approval .day-bar[data-goes] {
+  animation-delay: 0.9s;
 }
 /* What's in the way, or what comes next. */
 .day-bar[data-it],
@@ -211,6 +220,10 @@
 .day-beside {
   margin: 16px 0 4px;
 }
+/* It's all there is to see. */
+.job-part .day-beside {
+  margin: 0;
+}
 .day-beside[aria-busy='true'] .day-track {
   animation: day-looks 1.1s ease-in-out infinite alternate;
 }
@@ -226,6 +239,11 @@
     opacity: 0.45;
   }
 }
+@keyframes day-goes {
+  from {
+    left: var(--was);
+  }
+}
 @keyframes day-reaches {
   from {
     width: 0;
@@ -237,6 +255,14 @@
     transform: scale(0.8);
   }
 }
+/* On a phone two hours are as wide as “Yoga”. */
+@container day-track (max-width: 300px) {
+  .day-bar:not([data-face]),
+  .day-slot {
+    padding: 0 1px;
+    justify-content: center;
+  }
+}
 @container day-slot (max-width: 28px) {
   .day-slot > span {
     display: none;
@@ -245,6 +271,7 @@
 @media (prefers-reduced-motion: reduce) {
   .day-slot,
   .day-reach,
+  .day-bar.day-bar,
   .day-beside .day-track.day-track {
     animation: none;
   }

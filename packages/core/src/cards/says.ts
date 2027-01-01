@@ -1,6 +1,7 @@
 // What a card says: who it’s for, where it stands, and why something can’t be done with it now. The same words in a list, on the card and for the signer.
 import { CHECKING_AFTER_MS, SIGN_TO_SEND, type Detail, type Reader } from './card.ts'
 import type { MyCard } from '../kept/kept.ts'
+import { firstName } from '../memory/who.ts'
 import { dayOf, timeOf } from '../when.ts'
 
 /** What a card does when nothing else is said. Only this one has a sign the box can show. */
@@ -8,6 +9,8 @@ export const SENDS = 'Send'
 
 /** Their own word for somebody, or else the name. */
 export const calledOn = ({ called, name }: Reader) => called ?? name
+/** "Maya", once her whole name has been said. */
+const firstOf = ({ called, name }: Reader) => called ?? firstName(name)
 export const names = ({ to }: Pick<MyCard, 'to'>) => to.map(calledOn).join(to.length > 2 ? ', ' : ' and ')
 /** "To Maya", or what it is when it isn't for anybody: "Dinner at Oma's". */
 export const titleOf = (card: Pick<MyCard, 'to' | 'about' | 'app'>) =>
@@ -16,7 +19,9 @@ export const titleOf = (card: Pick<MyCard, 'to' | 'about' | 'app'>) =>
 const wholeName = ({ called, first, name, address }: Reader) =>
   called && first && name !== address && !name.includes('@') ? name : undefined
 /** Where it goes: the address, or else the app. Its logo says already which app the address is for. Which account only when they have two there. */
-export function whereTo({ to, app, account }: Pick<MyCard, 'to' | 'app' | 'account'>) {
+export function whereTo({ to, app, account, moved, does }: Pick<MyCard, 'to' | 'app' | 'account' | 'moved' | 'does'>) {
+  // They're in it already, and the app knows where to write to them.
+  if (moved && to.length && isSend({ does })) return to.length > 1 ? 'get the new time' : 'gets the new time'
   const hasAddress = to.some(({ address, called, name }) => address || (called && name.includes('@'))),
     each = to.map((one) => [wholeName(one), hasAddress && (one.address ?? one.name)].filter(Boolean).join(' · '))
   return [...each, ...(hasAddress ? [] : [app]), account && `from ${account}`].filter(Boolean).join(', ')
@@ -36,6 +41,7 @@ export function standsLine(card: MyCard, now = Date.now()) {
       : goesNow(card)
   if (stands === 'sent' && card.sentThere)
     return `You sent it from ${app}${card.sentThere === true ? '' : ` at ${timeOf(card.sentThere)}`}`
+  if (stands === 'sent' && card.moved) return isMoved(card)
   if (stands === 'sent') return `${isSent ? `Sent${to}` : 'Done'} ${at}`
   if (stands === 'not-sent' && card.draft?.isGone && why) return why
   if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}. ${why ?? `${app} didn’t take it.`}`
@@ -44,7 +50,13 @@ export function standsLine(card: MyCard, now = Date.now()) {
   return `Not ${isSent ? 'sent' : 'done'} yet${card.draft && !card.draft.isTheirs ? `. Saved in your ${app} drafts` : ''}`
 }
 /** It counts down right here, or it's on its way. */
-export const goesNow = (card: Pick<MyCard, 'does'>) => (isSend(card) ? 'Sending' : 'Doing it')
+export const goesNow = ({ does, moved }: Pick<MyCard, 'does' | 'moved'>) =>
+  moved ? 'Moving it' : isSend({ does }) ? 'Sending' : 'Doing it'
+/** "Maya knows", and not when that was: it's the new time that counts. */
+const isMoved = ({ to, does }: Pick<MyCard, 'to' | 'does'>) =>
+  !to.length || !isSend({ does })
+    ? 'Moved'
+    : `Moved. ${to.length > 2 ? 'They all know' : `${to.map(firstOf).join(' and ')} ${to.length > 1 ? 'know' : 'knows'}`}`
 /** The same in two words, at the top of its own card. Nothing while it only waits for them. */
 export function stateOf(card: MyCard, now = Date.now()) {
   const { stands, stoodAt } = card,
@@ -54,6 +66,7 @@ export function stateOf(card: MyCard, now = Date.now()) {
   if (stands === 'sending') return now - (card.since ?? now) > CHECKING_AFTER_MS ? 'Checking' : goesNow(card)
   if (stands === 'sent' && card.sentThere)
     return `You sent it from ${card.app ?? 'there'}${card.sentThere === true ? '' : `, ${timeOf(card.sentThere)}`}`
+  if (stands === 'sent' && card.moved) return isMoved(card)
   if (stands === 'sent')
     return (
       // The message stands right there in front of them, so only the time is news.

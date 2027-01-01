@@ -34,13 +34,13 @@ const ALL: readonly Its[] = [
   { of: /^NOTION_\w*PAGE\w*$/, reads: 'NOTION_RETRIEVE_PAGE', takes: 'NOTION_ARCHIVE_NOTION_PAGE', by: 'page_id' },
 ]
 export type Asked = { name: string; args: Record<string, unknown> }
-/** How to look at it again. `args`: what it was put in with. Nothing for an app where we don't know that. */
+/** How to look at it again. `action`: what it was put in with, and `args` with what. Or only the app. Nothing for an app where we don't know that. */
 export function againIn(
   action: string,
   id: string,
   args: Record<string, unknown>,
 ): { reads: Asked; takes: Asked } | undefined {
-  const its = ALL.find(({ of }) => of.test(action))
+  const its = ALL.find(({ of, reads }) => of.test(action) || reads.startsWith(`${action.toUpperCase()}_`))
   if (!its) return undefined
   const { reads, takes, by, inside, quietly } = its,
     which = { [by]: id, ...(inside && { [inside.name]: args[inside.name] || inside.usual }) }

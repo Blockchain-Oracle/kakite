@@ -40,7 +40,8 @@ const SECOND = 1_000,
   /** They've seen that it's at it, and it goes on beside the notch. */ GOES_ON_MS = 8 * SECOND,
   STOPPED_MS = 6 * SECOND,
   /** Something new to look at. */ MADE_MS = 16 * SECOND,
-  DONE_MS = 10 * SECOND
+  DONE_MS = 10 * SECOND,
+  /** They took it back themselves, so there's nothing more to do. */ UNDONE_MS = 4 * SECOND
 /** How long it stays over whatever they're doing. What they have to do something about stays longest. `made`: what it made, when that's all it did. */
 export const staysMs = (job: Job, made?: MadeNow['is']) =>
   job.stands === 'asking' || job.stands === 'waits' || waitsForYes(job)
@@ -55,4 +56,6 @@ export const staysMs = (job: Job, made?: MadeNow['is']) =>
           ? WAITS_MS
           : job.stands === 'stopped'
             ? STOPPED_MS
-            : DONE_MS
+            : outcome(job).undone
+              ? UNDONE_MS
+              : DONE_MS

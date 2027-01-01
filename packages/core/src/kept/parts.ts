@@ -123,7 +123,7 @@ export function partsOf(job: Pick<Job, 'asked' | 'talked' | 'steps' | 'since' | 
 /* ---------- is there anything left to say ---------- */
 
 const SAYS_NOTHING = new Set(
-  'all both done everything got has have ive put set sent added made now there theres ready wrote written told booked saved created okay ok great was been will be'
+  'all both done everything got has have ive put back where set sent added made now there theres ready wrote written told booked saved created okay ok great was been will be'
     .split(' ')
     .map(stem),
 )

@@ -11,7 +11,7 @@ if (!process.env.DATABASE_URL?.endsWith('_test'))
 await changeDatabase()
 beforeEach(async () => {
   await db().execute(
-    sql`truncate people, codes, asks, used, limits, switches, broke, noted, deleted, given_back cascade`,
+    sql`truncate people, codes, asks, used, limits, switches, broke, noted, deleted, given_back, actions cascade`,
   )
 })
 after(closeDb)

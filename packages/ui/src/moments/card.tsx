@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { selection } from '../engine/leaves.ts'
 import { CardHead, Marked, Undo } from './card-head.tsx'
 import { DayBeside } from './day-beside.tsx'
+import { DayMoved } from './day-moved.tsx'
 import { SignIt } from './sign-it.tsx'
 import { RESTS_MS, useCardClock, useCardKeys, useDoes } from './use-card.tsx'
 import { Button } from '../parts/button.tsx'
@@ -307,7 +308,12 @@ export function CardOpen({ card, from, thread }: Its) {
             {card.asked}
           </p>
         )}
-        {isAsked && <DayBeside isStill={thread !== undefined} thread={thread} job={card.group} />}
+        {isAsked &&
+          (card.moved ? (
+            <DayMoved moved={card.moved} app={card.logo} />
+          ) : (
+            <DayBeside isStill={thread !== undefined} thread={thread} job={card.group} />
+          ))}
         {note && <p className="to-know">{note}</p>}
         {isAsked && answers.length > 1 && (
           <Choice

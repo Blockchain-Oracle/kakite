@@ -2,7 +2,7 @@
 import { partsNow } from '../zones.ts'
 import { wholeDay, type Span } from './asked.ts'
 import { keyOf, type Event } from './event.ts'
-import { eventsIn, isTheirsToDo, isWholeDay, spanIn } from './free.ts'
+import { eventsIn, isTheirsToDo, isWholeDay, meets, spanIn } from './free.ts'
 import { nameOf } from './says.ts'
 
 const HOUR_MS = 3_600_000,
@@ -22,6 +22,7 @@ export type Bar = Place & {
   /** Two at the same time lie under each other. */ lane?: 0 | 1
   /** They said maybe, or nothing yet, or it takes no time. */ isLight?: true
   /** It's the one they're asking about, or what's in the way. */ isIt?: true
+  /** It slides from there to its place. */ was?: Place
 }
 export type Strip = {
   day: string
@@ -35,7 +36,11 @@ export function stripOf(
   day: string,
   events: readonly Event[],
   zone: string,
-  { marks, its: ones = [] }: { marks?: Span | undefined; its?: readonly Event[] } = {},
+  {
+    marks,
+    its: ones = [],
+    moved,
+  }: { marks?: Span | undefined; its?: readonly Event[]; moved?: { event: Event; was: Span } } = {},
   isTwelve = TWELVE(),
 ): Strip {
   const whole = wholeDay(day, zone),
@@ -47,9 +52,10 @@ export function stripOf(
     /** Hours on the wall, and never outside of this day. */
     hourOf = (at: number) =>
       at <= whole.from ? 0 : at >= whole.until ? 24 : (partsNow(new Date(at), zone) % (24 * HOUR_MS)) / HOUR_MS,
-    spans = [...its.map(({ span }) => span), ...(marks ? [marks] : [])],
+    was = moved && meets(moved.was, whole) ? [moved.was] : [],
+    spans = [...its.map(({ span }) => span), ...was, ...(marks ? [marks] : [])],
     from = Math.min(FROM, ...spans.map((span) => Math.floor(hourOf(span.from)))),
-    until = Math.max(UNTIL, ...its.map(({ span }) => Math.ceil(hourOf(span.until)))),
+    until = Math.max(UNTIL, ...[...its.map(({ span }) => span), ...was].map((span) => Math.ceil(hourOf(span.until)))),
     at = (hour: number) => (hour - from) / (until - from),
     place = (span: Span): Place => {
       const [starts, ends] = [hourOf(span.from), Math.min(hourOf(span.until), until)]
@@ -75,6 +81,7 @@ export function stripOf(
         ...(beside >= 0 && { lane: (i % 2) as 0 | 1 }),
         ...((event.isFree || event.says) && { isLight: true as const }),
         ...(ones.includes(event) && { isIt: true as const }),
+        ...(event === moved?.event && was[0] && { was: place(was[0]) }),
       }
     }),
     it = marks && hourOf(marks.from),

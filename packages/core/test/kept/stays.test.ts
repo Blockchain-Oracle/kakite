@@ -13,6 +13,7 @@ test('what needs them stays a minute, what goes on by itself is soon out of thei
   for (const [one, ms] of [
     [job({}), 8_000],
     [job({ stands: 'done', steps: [step({})] }), 10_000],
+    [job({ stands: 'done', steps: [step({ stands: 'undone' })] }), 4_000],
     [job({ stands: 'stopped' }), 6_000],
     [job({ stands: 'asking', question: { says: 'Which flight?', choices: [] } }), MINUTE],
     [job({ stands: 'waits' }), MINUTE],

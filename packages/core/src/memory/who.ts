@@ -3,6 +3,9 @@ import { bareName } from '../kept/thing.ts'
 import { type Person } from './keeping.ts'
 import { capital } from './until.ts'
 
+/** "Maya" of "Maya Okafor". */
+export const firstName = (name: string) => name.trim().split(/\s+/)[0]!
+
 export const KIN =
   'mum|mom|mommy|mummy|mama|mother|dad|daddy|papa|father|grandma|granny|nana|grandmother|grandpa|granddad|grandad|grandfather|aunt(?:ie|y)?|uncle|sister|brother|sis|bro|son|daughter|wife|husband|partner|girlfriend|boyfriend|fianc[eé]e?|cousin|niece|nephew|boss|manager|landlord|landlady|teacher|neighbou?r|roommate|flatmate|interpreter|doctor|dentist|lawyer|accountant|plumber|colleague|coach|babysitter|mother-in-law|father-in-law|best friend'
 /** Called like that by themselves, and never with "your" in front: "Mum". */

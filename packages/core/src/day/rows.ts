@@ -3,6 +3,7 @@ import { spanOf, type Asked } from './asked.ts'
 import { keyOf, type Event } from './event.ts'
 import { eventsIn, isWholeDay, spanIn } from './free.ts'
 import { clockOf, nameOf, thingsIn } from './says.ts'
+import { firstName } from '../memory/who.ts'
 
 export type Row = {
   key: string
@@ -28,13 +29,13 @@ export function rowOf(event: Event, zone: string, { isShort = false, isSaid = fa
     [one, ...others] = who,
     // "Priya, 10:00", and under it what it's about. With more of them it's the thing that has the name.
     people = one && namesOf(who),
-    isAbout = one !== undefined && !others.length && !holds(title, one.name.split(' ')[0]!),
+    isAbout = one !== undefined && !others.length && !holds(title, firstName(one.name)),
     name = isSaid ? (people ?? where ?? '') : (isAbout ? one.name : title) || NO_NAME,
     face = others.length ? undefined : one?.name,
     clock = isWholeDay(event) ? '' : clockOf(spanIn(event, zone).from, zone),
     small = [
       !isSaid && isAbout && title,
-      !isSaid && !isAbout && one && !holds(title, one.name.split(' ')[0]!) && people,
+      !isSaid && !isAbout && one && !holds(title, firstName(one.name)) && people,
       name !== where && where,
       says === 'waits'
         ? from

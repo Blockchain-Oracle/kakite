@@ -250,6 +250,15 @@ function called(others: unknown[]) {
 }
 /** Stands where an app's answer was too long to keep who is in it. */
 export const CUT = '… and more people'
+/** Everybody else in what it changes, as far as the app said so. */
+export const whoElse = ({ changes }: Sorted['inputs'], args: Record<string, unknown>, had: Read) => {
+  const all = changes
+    .flatMap((one) => [args[one]].flat())
+    .filter(isFilled)
+    .flatMap((id) => othersIn([...holders(had.read, id)], had.mine))
+    .flatMap((one) => whoIs(one) ?? [])
+  return [...new Map(all.map((one) => [(one.address ?? one.name).toLowerCase(), one])).values()]
+}
 /** For a card: who else is in what it changes, moves or takes away. They may be told, and the app's own code for it doesn't say that. */
 export function whosInIt(
   { changes }: Sorted['inputs'],

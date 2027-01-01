@@ -1,6 +1,7 @@
 // What a card is where it's saved, and what of it goes to a device. A yes is for exactly what its print stands for.
 import { createHash } from 'node:crypto'
 import { type AnAnswer, type Card, type Detail, type Reader, type Stands } from '@kakite/core/cards/card'
+import type { Moved } from '@kakite/core/day/moved'
 import { sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
@@ -113,6 +114,7 @@ export function asCard(row: Row, now = Date.now()): Card {
     ...(about && { about }),
     ...(stands === 'not-sent' && place.refused === row.tries && { refused: true }),
     ...(typeof place.asked === 'string' && { asked: place.asked }),
+    ...(place.moved !== undefined && { moved: place.moved as Moved }),
     ...(more.length && { more }),
     ...(row.way === HERE && {
       here: {

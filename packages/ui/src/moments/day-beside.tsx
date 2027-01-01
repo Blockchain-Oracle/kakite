@@ -66,7 +66,7 @@ const MISSED: Partial<Record<Step['stands'], string>> = {
   no: 'didn’t get in there',
   unsure: 'may not be in there',
 }
-const Back = ({
+export const Back = ({
   says,
   title,
   does,

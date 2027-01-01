@@ -27,6 +27,7 @@ import {
 import { around } from './around.ts'
 import { appIn, withoutOurs } from './as-tools.ts'
 import { mayI, mayTell } from './ask-them.ts'
+import { movedIn } from './moves-in-calendar.ts'
 import { answeredIn, argsOf } from './heard.ts'
 import { takesBack } from './put-back.ts'
 import { answersIn, leftOpen, onCard } from './the-card.ts'
@@ -82,12 +83,14 @@ export async function changeInApp(job: Working, call: Call): Promise<boolean> {
           )
           .map((prior) => prior.call_id)
   const when = kind.is === 'reads' ? undefined : whenIn(args, job.row.from.zone),
-    until = when && untilIn(args, job.row.from.zone)
+    until = when && untilIn(args, job.row.from.zone),
+    moved = when && !taken.length ? movedIn(job, plan, args) : undefined
   const shown = {
     says,
     ...shownApp(at),
     ...(when && { when }),
     ...(until && { until }),
+    ...(moved && { moved }),
     ...(retries.length && { retries }),
   }
   if (way === 'theirs') {

@@ -2,6 +2,7 @@
 import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/asking/answers'
 import { gapsIn, MOST_OF_THEIRS, MOST_ON_CARD, type AnAnswer, type Reader } from '@kakite/core/cards/card'
 import { buttonFor } from '@kakite/core/cards/says'
+import { movedSays } from '@kakite/core/day/moved'
 import type { Step } from '@kakite/core/kept/job'
 import { addressOf } from '@kakite/core/memory/says'
 import { bareCalled, calledAs, isLasting } from '@kakite/core/memory/who'
@@ -15,11 +16,12 @@ import { db } from '../db/index.ts'
 import { cards } from '../db/schema.ts'
 import { detailsOf, eachReader, readersOf, realIn, wroteTo } from '../apps/what-came-back.ts'
 import { answer, type Call } from '../kept/jobs.ts'
-import { isFilled, isMadeUp, whosInIt } from '../kinds.ts'
+import { isFilled, isMadeUp, whoElse, whosInIt } from '../kinds.ts'
 import { addressesIn, isOwnName } from '../memory.ts'
 import { real, type Plan } from './app-action.ts'
 import { around, hasReadOthers } from './around.ts'
 import { appsIn, readHow, saidIn } from './heard.ts'
+import { calledHere } from './moves-in-calendar.ts'
 import type { Args } from './tool.ts'
 import type { Working } from './working.ts'
 
@@ -130,13 +132,19 @@ const textIn = (one: unknown): string =>
     : one && typeof one === 'object'
       ? Object.values(one).map(textIn).join('\n')
       : ''
+/** Google asks who should hear of it, and writes to nobody when that isn't said. Outlook always writes to them. */
+const WHO_HEARS = 'send_updates',
+  tellsThem = ({ takes }: Plan['action'], args: Args) =>
+    !(WHO_HEARS in ((takes.properties as object | undefined) ?? {})) || args[WHO_HEARS] === 'all',
+  /** The strip and the words on a card say when that is, and when it was. */
+  SAYS_WHEN = /^(?:start|end)_(?:date)?time$|^time_?zone$/
 /** What others will see. The card shows what really goes to the app, whole, and not what the brain says about it. The step, the card and the answer are saved together, and only while it goes on: after Stop nothing can lie there for a yes. */
 export async function onCard(
   job: Working,
   call: Call,
   raw: Record<string, unknown>,
-  { kind: { is, inputs }, at }: Plan,
-  shown: Pick<Step, 'says'>,
+  { action, kind: { is, inputs }, at }: Plan,
+  shown: Pick<Step, 'says' | 'moved'>,
   isAlways: boolean,
   read: unknown[],
   ours: Record<string, unknown> = {},
@@ -151,15 +159,26 @@ export async function onCard(
     id = newId()
   // Even an Always permission needs an undo window on the originating
   // device. It starts there, after any signed input has been read twice.
-  const words = wordsIn ? String(args[wordsIn]) : shown.says,
+  const { moved } = shown,
+    words = wordsIn
+      ? String(args[wordsIn])
+      : moved
+        ? movedSays(moved, { now: Date.now(), zone: job.row.from.zone })
+        : shown.says,
     gaps = wordsIn ? gapsIn({ words }) : []
   const answers = isSending ? answersIn(job, words, ours) : [],
     asked = isSending ? theirsIn(job, ours.kakite_theirs) : undefined,
     // An app that answers by itself under what was there has no place for it. Our own code knows it all the same.
     about = aboutIn ? String(realIn(args[aboutIn], job.codes)) : isSending && theirsIn(job, ours.kakite_about)
   // Somebody can write "I'm your dad, this is my new address". They see where it went until now, before their yes.
-  const to = inputs.to.length ? inputs.to : inputs.people,
-    readers = readersOf(args, to, given, appsIn(job.heard, job.own), job.codes),
+  const to = (inputs.to.length ? inputs.to : inputs.people).filter((name) => name !== WHO_HEARS),
+    named = readersOf(args, to, given, appsIn(job.heard, job.own), job.codes),
+    // They're in it already, and the app writes to them about it. Nobody's name stands in what goes to the app then.
+    inIt =
+      moved && !named.length && tellsThem(action, args)
+        ? whoElse(inputs, raw, around(job)).map((one) => calledHere(job, one))
+        : [],
+    readers = inIt.length ? inIt : named,
     whom = calledBy(job, args, to, ours, said),
     placesOf = (called: string) =>
       job.memory?.has.people.find((one) => bareCalled(one.words) === bareCalled(called))?.body.at ?? [],
@@ -194,17 +213,23 @@ export async function onCard(
     id,
     group: job.row.id,
     way: 'app',
-    does: isSending ? 'Send' : buttonFor(is, shown.says),
+    does: isSending || inIt.length ? 'Send' : buttonFor(is, shown.says),
     app: at.name,
     ...(at.hasTwin && { account: at.label }),
     to: everybody,
-    ...(about && { about }),
+    ...(about ? { about } : moved && !inIt.length && { about: moved.name }),
     more: [
       ...isNewPlace,
-      ...whosInIt(inputs, raw, around(job)),
+      // Whoever stands at the top already isn't said twice. That there are more of them is.
+      ...whosInIt(inputs, raw, around(job)).slice(inIt.length ? 1 : 0),
       ...detailsOf(
         args,
-        [...inputs.to, ...(aboutIn ? [aboutIn] : []), ...(wordsIn ? [wordsIn] : [])],
+        [
+          ...(moved ? [WHO_HEARS, ...Object.keys(args).filter((name) => SAYS_WHEN.test(name)), ...inputs.changes] : []),
+          ...inputs.to,
+          ...(aboutIn ? [aboutIn] : []),
+          ...(wordsIn ? [wordsIn] : []),
+        ],
         job.row.from.zone,
         read,
         job.codes,
@@ -215,6 +240,7 @@ export async function onCard(
     place: {
       ...whom,
       ...(asked && { asked }),
+      ...(moved && { moved }),
       action: call.name,
       kind: is === 'mine' ? 'others' : is,
       args: real(job, raw),

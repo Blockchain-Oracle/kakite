@@ -21,7 +21,8 @@ const isAbout = (about: About, { id, letter }: Job) =>
 export function enteredFor(about: About, jobs: readonly Job[]): Entered | undefined {
   const all = jobs.filter((job) => isAbout(about, job)).toSorted((a, b) => b.madeAt.localeCompare(a.madeAt))
   for (const job of all) {
-    const step = job.steps.findLast((one) => isEntry(one) && one.stands !== 'doing')
+    // What was in there before, and only got another time, has a strip of its own.
+    const step = job.steps.findLast((one) => isEntry(one) && !one.moved && one.stands !== 'doing')
     if (step) return { job: job.id, step }
   }
   return undefined

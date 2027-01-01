@@ -1,0 +1,64 @@
+// What a calendar takes for a new thing, and for another time of one that's in there. Each by the clock on their wall, and the zone beside it.
+// Tried with Google in the test account: context/tools/apps/put-and-move.mjs. Outlook is as Microsoft writes it down.
+import { CALENDARS, type CalendarApp } from '@kakite/core/day/event'
+import { partsNow } from '@kakite/core/zones'
+import type { Asked } from '../apps/as-it-is.ts'
+
+type Times = { start: Date; end: Date; zone: string }
+type Writes = {
+  /** Google would write to everybody in it and add a video call, unless it's told not to. */
+  creates: (its: { title: string; start: string; end: string; zone: string }) => Asked
+  /** `tells`: somebody else is in it, and hears of it. */
+  moves: (its: { id: string; inside: string; start: string; end: string; zone: string; tells: boolean }) => Asked
+}
+const WRITES: Record<CalendarApp, Writes> = {
+  googlecalendar: {
+    creates: ({ title, start, end, zone }) => ({
+      name: 'GOOGLECALENDAR_CREATE_EVENT',
+      args: {
+        calendar_id: 'primary',
+        summary: title,
+        start_datetime: start,
+        end_datetime: end,
+        timezone: zone,
+        send_updates: 'none',
+        create_meeting_room: false,
+        // Otherwise they stand in it as their own guest.
+        exclude_organizer: true,
+      },
+    }),
+    moves: ({ id, inside, start, end, zone, tells }) => ({
+      name: 'GOOGLECALENDAR_PATCH_EVENT',
+      args: {
+        calendar_id: inside,
+        event_id: id,
+        start_time: start,
+        end_time: end,
+        timezone: zone,
+        send_updates: tells ? 'all' : 'none',
+      },
+    }),
+  },
+  outlook: {
+    creates: ({ title, start, end, zone }) => ({
+      name: 'OUTLOOK_CALENDAR_CREATE_EVENT',
+      args: { subject: title, start_datetime: start, end_datetime: end, time_zone: zone },
+    }),
+    moves: ({ id, start, end, zone }) => ({
+      name: 'OUTLOOK_UPDATE_CALENDAR_EVENT',
+      args: { event_id: id, start_datetime: start, end_datetime: end, time_zone: zone },
+    }),
+  },
+}
+export const isCalendar = (app: string): app is CalendarApp => CALENDARS.some((one) => one === app)
+
+const onTheWall = ({ start, end, zone }: Times) => {
+  const [from, until] = [start, end].map((one) => new Date(partsNow(one, zone)).toISOString().slice(0, 19))
+  return { start: from!, end: until!, zone }
+}
+export const createsIn = (app: CalendarApp, { title, ...times }: Times & { title: string }) =>
+  WRITES[app].creates({ title, ...onTheWall(times) })
+export const movesTo = (
+  app: CalendarApp,
+  { id, inside, tells, ...times }: Times & { id: string; inside: string; tells: boolean },
+) => WRITES[app].moves({ id, inside, tells, ...onTheWall(times) })

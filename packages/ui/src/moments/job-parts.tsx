@@ -17,6 +17,7 @@ import { Go } from '../parts/which-window.tsx'
 import { useIsSet, type Routine } from '../use/due.ts'
 import { reduced } from '../use/reduced.ts'
 import { useThings } from '../use/things.ts'
+import { DayMoved } from './day-moved.tsx'
 import { DuePicture } from './due.tsx'
 import { useSignedAnswers } from './signed-answers.ts'
 import type { Does } from './use-job.ts'
@@ -145,12 +146,18 @@ function Became({
   does: Does
   isOver: boolean
 }) {
-  const { id, stands, dropped, link, card, canUndo, due, files } = step,
+  const { id, stands, dropped, link, card, canUndo, due, files, moved, logo } = step,
     set = useIsSet(due),
     isDueGone = Boolean(due) && !set,
     isGone = stands === 'undone' || Boolean(dropped) || isDueGone,
     isMissed = !dropped && (stands === 'no' || stands === 'unsure'),
-    says = titleOf(step)
+    says = titleOf(step),
+    its = {
+      link: !isGone && link?.startsWith('https://') ? link : undefined,
+      undo: isOver && canUndo && stands === 'done' && !does.busy ? () => void does.undo(id) : undefined,
+    }
+  if (moved && !dropped && (stands === 'done' || stands === 'undone'))
+    return <DayMoved moved={moved} isBack={stands === 'undone'} app={logo} {...its} />
   return (
     <Thing
       picture={<Picture step={step} />}
@@ -159,8 +166,7 @@ function Became({
         under ?? (isDueGone ? underOf({ stands: 'undone' }) : set?.kind === 'routine' ? nextOf(set) : underOf(step))
       }
       is={isGone ? 'gone' : isMissed ? 'missed' : undefined}
-      link={!isGone && link?.startsWith('https://') ? link : undefined}
-      undo={isOver && canUndo && stands === 'done' && !does.busy ? () => void does.undo(id) : undefined}
+      {...its}
     >
       {files?.length === 1 && stands === 'done' && (
         <Go className="thing-look" to={['library', files[0]!]}>

@@ -7,6 +7,7 @@ import { againIn, asItIs, type AsItIs, type Asked } from '../apps/as-it-is.ts'
 import { runIn } from '../apps/asking-them.ts'
 import type { Ran } from '../apps/composio.ts'
 import { oneOf, type Connected } from '../apps/connected.ts'
+import { isCalendar, movesTo } from '../day/writes.ts'
 import { ownIn, realIn } from '../apps/what-came-back.ts'
 import { UNDO_CALL } from '../kept/changing-a-job.ts'
 import { endsAs, FREE, isCall, notDone, openCalls, THEY_STOPPED } from '../kept/jobs.ts'
@@ -123,15 +124,33 @@ export async function takeOut(job: Working): Promise<boolean | undefined> {
 const isAgreed = (job: Working, { step }: It) =>
   job.row.steps.some(({ id, stands }) => id === askedAbout(step.id) && stands === 'done')
 
-/** Only what Kakite put in, and only when nobody else is in it: they'd get an email about it. The rest goes the way everything goes that others hear of. */
+/** Only what Kakite put in or moved, and only when nobody else is in it: they'd get an email about it. The rest goes the way everything goes that others hear of. */
 async function out(job: Working, it: It, { who }: Version) {
-  if (!it.isNew || who?.length) return
   const { name } = it.at,
-    ran = await runNow(job, it, it.again.takes).catch((): Ran => ({ worked: false, why: '', certain: false }))
-  if (ran.worked || ran.isNotThere) return settle(job, it, { isOut: true, said: `It’s out of ${name}.` })
+    call = it.isNew ? it.again.takes : movesBack(job, it)
+  if (!call || who?.length) return
+  const ran = await runNow(job, it, call).catch((): Ran => ({ worked: false, why: '', certain: false }))
+  if (ran.worked || ran.isNotThere)
+    return settle(job, it, { isOut: true, said: it.isNew ? `It’s out of ${name}.` : 'It’s back where it was.' })
   await settle(job, it, {
     isOut: false,
-    said: ran.certain ? `${name} didn’t take it out.` : `${name} didn’t answer. Please look if it’s still in there.`,
+    said: ran.certain
+      ? `${name} didn’t ${it.isNew ? 'take it out' : 'move it back'}.`
+      : `${name} didn’t answer. Please look ${it.isNew ? 'if it’s still in there' : 'when it is now'}.`,
+  })
+}
+/** To the time it had before. */
+function movesBack(job: Working, { step: { id: its, moved }, at: { app }, id }: It): Asked | undefined {
+  if (!moved?.from.until || !isCalendar(app)) return undefined
+  const args = argsOf(job.heard.filter(isCall).find(({ call_id: one }) => one === its)!),
+    { at, until } = moved.from
+  return movesTo(app, {
+    id,
+    inside: String(args.calendar_id || 'primary'),
+    start: new Date(at),
+    end: new Date(until),
+    zone: job.row.from.zone,
+    tells: false,
   })
 }
 

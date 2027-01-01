@@ -1,9 +1,8 @@
 // "Put dinner in my calendar." When a rule is sure what goes in and when, our own code asks for that step, and nobody thinks. Everything after it is like any other step: whether it may, the arrow back, and a card when somebody else would hear of it.
-import { CALENDARS, type CalendarApp } from '@kakite/core/day/event'
 import { intoCalendar, type Put } from '@kakite/core/day/into-calendar'
 import { accountOf } from '@kakite/core/sentence/which'
-import { partsNow } from '@kakite/core/zones'
 import type { Connected } from '../apps/connected.ts'
+import { createsIn, isCalendar } from '../day/writes.ts'
 import { endsAs, FREE, isCall, type Call } from '../kept/jobs.ts'
 import type { Item } from '../openai.ts'
 import { lastOf, shownApp } from './app-action.ts'
@@ -14,28 +13,6 @@ import type { Working } from './working.ts'
 /** Our own name for the step, so a job that's picked up again knows how far it was. */
 const PUTS = 'day-puts'
 
-type Create = { name: string; args: Record<string, unknown> }
-/** By the clock on their wall, and the zone beside it. Google would write to everybody in it and add a video call, unless it's told not to. */
-const CREATES: Record<CalendarApp, (its: { title: string; start: string; end: string; zone: string }) => Create> = {
-  googlecalendar: ({ title, start, end, zone }) => ({
-    name: 'GOOGLECALENDAR_CREATE_EVENT',
-    args: {
-      calendar_id: 'primary',
-      summary: title,
-      start_datetime: start,
-      end_datetime: end,
-      timezone: zone,
-      send_updates: 'none',
-      create_meeting_room: false,
-    },
-  }),
-  outlook: ({ title, start, end, zone }) => ({
-    name: 'OUTLOOK_CALENDAR_CREATE_EVENT',
-    args: { subject: title, start_datetime: start, end_datetime: end, time_zone: zone },
-  }),
-}
-const isCalendar = (app: string): app is CalendarApp => CALENDARS.some((one) => one === app)
-
 /** Nothing when they have no calendar it may put something into. Then somebody has to say so. */
 export async function putCall(job: Working, { title, start, end, app }: Put): Promise<Item | undefined> {
   const { zone } = job.row.from,
@@ -44,9 +21,8 @@ export async function putCall(job: Working, { title, start, end, app }: Put): Pr
     ),
     at: Connected | undefined =
       all.length > 1 ? accountOf(all, { said: job.row.asked, last: await lastOf(job.row.owner, all) }) : all[0]
-  if (!at) return undefined
-  const onTheWall = (one: Date) => new Date(partsNow(one, zone)).toISOString().slice(0, 19),
-    its = CREATES[at.app as CalendarApp]({ title, start: onTheWall(start), end: onTheWall(end), zone })
+  if (!at || !isCalendar(at.app)) return undefined
+  const its = createsIn(at.app, { title, start, end, zone })
   return ourCall(PUTS, its, title, at)
 }
 
