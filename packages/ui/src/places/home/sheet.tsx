@@ -6,15 +6,16 @@ import { canGiveWindow, PictureFile } from '../../frame/seen.tsx'
 import { useInFront, useShape } from '../../frame/shape-context.ts'
 import { usePicture } from '../../frame/showing.tsx'
 import { useKeySays } from '../../use/key-says.ts'
+import { useThings } from '../../use/things.ts'
 import { SignsContext } from '../../use/signer.ts'
 import { SignLabel, useContinueSigning } from './continue-signing.tsx'
 
 export function Sheet() {
   const { value, take } = useDeskDraft()
   const { clear, paper, onPaper, continuingDraft } = useDesk()
-  // The visible answer already registered its id in the shared composer.
-  // Continue it until they close the sheet, including after a long pause.
-  useInFront(onPaper?.id ? { talks: true, said: () => undefined } : undefined)
+  // What they asked for lies here, so they go on about it until they close it, also after a long pause. A letter says itself what can be said to it.
+  const { jobOf } = useThings()
+  useInFront(onPaper?.id && jobOf(onPaper.id) ? { talks: true, said: () => undefined } : undefined)
   const { keep } = useShape()
   const { giveWindow, giveFile, isLooking } = usePicture()
   const file = useRef<HTMLInputElement>(null)

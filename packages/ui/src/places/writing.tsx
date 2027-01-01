@@ -3,7 +3,6 @@ import { asFault } from '@kakite/core/faults'
 import type { For, SomeWays, Tidy, Tone } from '@kakite/core/ways'
 import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
-import { VOICES } from '../data/answering.ts'
 import { useNote } from '../use/note.ts'
 import { Choice } from '../parts/pick.tsx'
 import { Setting, SwitchSetting } from '../parts/switch.tsx'
@@ -83,12 +82,6 @@ export function Writing() {
         on={ways.learns}
         change={(to) => change({ learns: to })}
       />
-      <Setting
-        name="Voice messages"
-        why="The voice somebody hears. It’s never yours. Sign-Speak says it, and may keep the words to learn from"
-      >
-        <Choice name="Voice messages" of={VOICES} now={ways.voice ?? ''} change={(to) => change({ voice: to })} />
-      </Setting>
       <h2 className="part">Your own ways</h2>
       <NamedThings kind="voice" />
     </>

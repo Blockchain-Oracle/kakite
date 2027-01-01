@@ -120,6 +120,19 @@ export const SENTENCES: Record<string, Line[]> = {
     ['Remind me at 5 to call Maya at 6', deed('reminder', { what: 'call Maya at 6', at: today('17:00') })],
     ['Remind me to call Mum', ai],
   ],
+  'a note to yourself': [
+    ['Note to self: the blue one.', deed('note', { words: 'The blue one.' })],
+    [
+      'Make a note: two onions, one hour. And no salt, please',
+      deed('note', { words: 'Two onions, one hour. And no salt, please' }),
+    ],
+    [
+      'Please take a note that the key is under the shoes now.',
+      deed('note', { words: 'The key is under the shoes now.' }),
+    ],
+    ['Write a note to Maya that I’ll be late', ai],
+    ['Take a note', ai],
+  ],
   'Kakite itself': [
     ['Open my library', deed('go', { page: 'library' })],
     ['Show me my apps', deed('go', { page: 'apps' })],
@@ -130,6 +143,7 @@ export const SENTENCES: Record<string, Line[]> = {
   ],
   'in a text box': [
     ['Open Discord', deed('open'), box],
+    ['Note to self: the blue one.', ai, box],
     ['Louder', deed('sound'), box],
     ['Make it dark', deed('dark'), box],
     ['Set a timer for 5 minutes', deed('timer', { seconds: 300 }), box],

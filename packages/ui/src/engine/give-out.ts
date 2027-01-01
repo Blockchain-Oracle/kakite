@@ -8,16 +8,6 @@ export const hasShare = () => Boolean(device().share) || 'share' in navigator
 /** Windows says "done" as soon as its list is open, whatever they pick there. */
 const saysTooEarly = () => navigator.userAgent.includes('Windows')
 
-function byEmail(words: string): Gave {
-  location.href = `mailto:?body=${encodeURIComponent(words)}`
-  return 'perhaps'
-}
-
-export async function giveOut(words: string): Promise<Gave> {
-  if (device().share) return shareText(words)
-  return shareText(words).catch(() => byEmail(words))
-}
-
 /** A preview already offers Copy. Never open a different app after a failed share. */
 export async function shareText(words: string): Promise<Gave> {
   const { share } = device()

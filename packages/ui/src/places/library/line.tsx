@@ -23,7 +23,7 @@ import {
 import { CardMark } from '../../moments/card-head.tsx'
 import { calledOn, isSend, standsLine, titleOf } from '@kakite/core/cards/says'
 import { jobLine } from '@kakite/core/kept/job-line'
-import { howItWent, toWhom } from '../../frame/send-out.tsx'
+import { howItWent, toWhom } from '../../data/letter-goes.ts'
 import { JobMark, NoteMark, TalkMark } from '../../parts/saved-mark.tsx'
 import { timeOf } from '@kakite/core/when'
 import { Go, useWhere } from '../../parts/which-window.tsx'

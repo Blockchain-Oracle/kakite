@@ -483,7 +483,7 @@ export function useFront({
    * With a card that only waits there's nothing to stop, so then it's for a job that still goes on.
    */
   const toWhatWaits = (words: string, signed: Signed | undefined, show: Show) => {
-    if (front.current?.choose?.(words)) return true
+    if (front.current?.choose?.(words, signed)) return true
     const { seen: isSeen, counts = false } = front.current ?? {},
       job = jobInFront(),
       isCardFirst = counts || tookBack.current || (isSeen !== undefined && !(saidToJob(words) && job && isOpen(job)))

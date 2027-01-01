@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { asksForAnswers, asksForVoice, toSay, whichOffered } from '../src/asking/answers.ts'
+import { asksForAnswers, toSay, whichOffered } from '../src/asking/answers.ts'
 import { gapsIn, leftOut, saidToGap } from '../src/cards/card.ts'
 import { numbersMadeUp } from '../src/signing/same-numbers.ts'
 
@@ -66,11 +66,6 @@ test('the usual ways to ask, to pick and to say it aloud', () => {
       whichOffered(said, offered),
     ),
     [1, 0, 1, undefined, undefined],
-  )
-  assert.ok(
-    asksForVoice('As a voice message') &&
-      asksForVoice('Send it as a voice note') &&
-      !asksForVoice('Send her a voice message that I’m late'),
   )
   assert.equal(toSay('**Hi** 🎉 Maya!\n- one'), 'Hi Maya!\none')
 })

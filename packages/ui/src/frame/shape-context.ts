@@ -1,5 +1,5 @@
 // What a place can ask of the black shape, and what the shape gives to a place.
-import { createContext, use, useEffect, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { SIGN_TO_SEND } from '@kakite/core/cards/card'
 import type { AppExample } from '@kakite/core/kept/job'
 import type { Talk } from '@kakite/core/talk/talk'
@@ -42,7 +42,7 @@ export type InFront = {
   /** For what really leaves by a yes: exactly what they're looking at. */
   seen?: string
   /** Choices are bound to the exact outgoing message, including a sent receipt. */
-  choose?: (words: string) => boolean
+  choose?: (words: string, signed?: Signed) => boolean
   /** The part of it that "send" is a yes to, and nothing newer. Signed, it's read twice. A calendar or a bin isn't sent, so those aren't in here. */
   sends?: string
   /** One callback per sentence, even when several live transcripts overlap. */
@@ -79,6 +79,8 @@ export type InFront = {
   heard?: (words: string) => string | undefined
   /** The names of what they can pick from here, so they're there to see while they sign which one. */
   which?: string[]
+  /** A letter of theirs that waits for a name. */
+  letter?: string
   /** For a card. A note is found by itself, as the last one they had open. */
   card?: { id: string; words: string; change: (words: string) => Promise<unknown> }
 }
@@ -118,10 +120,30 @@ export const ShapeContext = createContext<Shape>({
 })
 export const useShape = () => use(ShapeContext)
 
+/** What's inside something in front of them belongs to that, and never takes its place. */
+export const PartOf = createContext<Shape['inFront'] | undefined>(undefined)
+
 /** For as long as it's open. It's put there anew each time, so it always knows the newest words. */
 export function useInFront(what: InFront | undefined) {
-  const { inFront } = useShape()
-  useEffect(() => (what ? inFront(what) : undefined))
+  const { inFront } = useShape(),
+    put = use(PartOf) ?? inFront
+  useEffect(() => (what ? put(what) : undefined))
+}
+
+/** For something with buttons of its own in it, like a letter with “Yours” and “Shorter”. `put` goes into `PartOf` around them, and `press` presses the one they signed. */
+export function useParts() {
+  const parts = useRef(new Set<InFront>())
+  const put = useCallback((part: InFront) => {
+    const all = parts.current
+    all.add(part)
+    return () => void all.delete(part)
+  }, [])
+  const press = useCallback((words: string) => {
+    const signed = [...parts.current].flatMap(({ asks }) => asks?.answers ?? []).find(({ hears }) => hears(words))
+    signed?.does()
+    return Boolean(signed)
+  }, [])
+  return { put, press }
 }
 
 /** What the box says for as long as this is open. `isFirst`: also when there's a picture, because it's what they're asked right now. */

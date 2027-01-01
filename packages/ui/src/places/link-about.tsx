@@ -3,16 +3,12 @@ import type { GuestNow, LinkNow } from '@kakite/core/link/host'
 import type { TalkNow } from '@kakite/core/talk/talk'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
-import { VOICES } from '../data/answering.ts'
 import type { LinkTalk as Talking } from '../engine/link.ts'
 import { useShape } from '../frame/shape-context.ts'
 import { Button } from '../parts/button.tsx'
-import { Choice } from '../parts/pick.tsx'
-import { Setting, SwitchSetting } from '../parts/switch.tsx'
+import { SwitchSetting } from '../parts/switch.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
 import { Invite } from './link-invite.tsx'
-import { useEngine } from '../use/provider.tsx'
-import { useWays } from '../use/me.ts'
 
 export function TheirOwn({ link, guest, close }: { link: Talking['link']; guest: GuestNow; close: () => void }) {
   const { id, name, is, isHere } = guest
@@ -58,9 +54,7 @@ export function About({
   isOpen: boolean
   close: () => void
 }) {
-  const engine = useEngine(),
-    { voice } = useWays(),
-    { keep } = useShape(),
+  const { keep } = useShape(),
     [asks, setAsks] = useState(false),
     shut = () => {
       setAsks(false)
@@ -83,16 +77,6 @@ export function About({
         </span>
         <ChevronRight size={20} aria-hidden />
       </button>
-      <Setting name="Your voice">
-        <Choice
-          name="Your voice"
-          of={VOICES}
-          now={voice ?? VOICES[0][0]}
-          change={(to) => {
-            void engine.me.setWays({ voice: to }).catch(() => {})
-          }}
-        />
-      </Setting>
       <SwitchSetting
         name="Write nothing down"
         why="Every sentence goes when the next one comes."

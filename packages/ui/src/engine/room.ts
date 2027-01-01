@@ -68,7 +68,7 @@ export function newRoom(engine: Engine) {
           says: { how: remembers.now().how, angry: remembers.now().angry || !isAskedFirst() },
         }
       },
-      sound: chosenVoice(),
+      sound: theVoice,
       into: (words, from, to) => into(engine, words, from, to),
       again: engine.signing.hearAgain,
       short: (words) => engine.signs.shorten({ words, whole: false }),
@@ -79,15 +79,13 @@ export function newRoom(engine: Engine) {
   const spoken = new Map<string, Promise<Blob>>(),
     MOST_SPOKEN = 24
   const forgetSpoken = () => spoken.clear()
-  const chosenVoice = () => (words: string) => {
-    const voice = engine.me.ways().voice ?? 'woman',
-      name = `${voice} ${words}`,
-      there = spoken.get(name)
+  const theVoice = (words: string) => {
+    const there = spoken.get(words)
     if (there) return there
-    const its = sayIt(engine, words, voice)
-    spoken.set(name, its)
+    const its = sayIt(engine, words)
+    spoken.set(words, its)
     its.catch(() => {
-      if (spoken.get(name) === its) spoken.delete(name)
+      if (spoken.get(words) === its) spoken.delete(words)
     })
     if (spoken.size > MOST_SPOKEN) spoken.delete(spoken.keys().next().value!)
     return its
@@ -167,7 +165,7 @@ export function newRoom(engine: Engine) {
     isTalking,
     make: makeTalk,
     forgetSpoken,
-    chosenVoice,
+    theVoice,
     start: startTalk,
     leavesUnbegun,
     forget: forgetTalk,

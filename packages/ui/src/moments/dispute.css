@@ -1,5 +1,5 @@
 /* A disputed reading stays on the letter, on paper and at the notch. */
-.approval .disagreement {
+:is(.approval, .letter-paper) .disagreement {
   --preview-height: 94px;
   display: flex;
   align-items: center;
@@ -9,7 +9,7 @@
   border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
   animation: unfold-choice 460ms var(--spring, ease-out);
 }
-.approval .disagreement[data-whole] {
+:is(.approval, .letter-paper) .disagreement[data-whole] {
   --preview-height: 128px;
 }
 .disagreement .replay {
@@ -28,20 +28,20 @@
   object-position: 50% 14%;
   transform: scaleX(-1);
 }
-.approval .disagreement .answers {
+:is(.approval, .letter-paper) .disagreement .answers {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   animation: focus-answer 340ms ease-out;
 }
-.approval .disagreement p {
+:is(.approval, .letter-paper) .disagreement p {
   font:
     640 18px/1.25 'SN Pro',
     system-ui,
     sans-serif;
   margin: 0;
 }
-.approval .disagreement small {
+:is(.approval, .letter-paper) .disagreement small {
   display: block;
   font-size: 14.5px;
   color: var(--soft);
@@ -56,26 +56,26 @@
 .disagreement[data-whole] .reading-options {
   grid-template-columns: 1fr;
 }
-.approval .disagreement .reading-options button {
+:is(.approval, .letter-paper) .disagreement .reading-options button {
   min-height: 44px;
   padding: 0 6px 2px;
   border-radius: 14px;
   background: var(--fill);
   color: inherit;
-  font: 400 21px/1.2 var(--yes-copy);
+  font: 400 21px/1.2 var(--yours);
   letter-spacing: -0.01em;
   text-align: center;
   transition:
     background 0.15s,
     transform 0.1s;
 }
-.approval .disagreement .reading-options button:hover {
+:is(.approval, .letter-paper) .disagreement .reading-options button:hover {
   background: var(--line);
 }
-.approval .disagreement .reading-options button:active {
+:is(.approval, .letter-paper) .disagreement .reading-options button:active {
   transform: scale(0.96);
 }
-.lid .approval .disagreement {
+:is(.lid .approval, .letter-paper[data-over]) .disagreement {
   --fill: #292d2e;
   --line: #3a4041;
   --soft: #c2c8c7;
@@ -104,11 +104,11 @@
 .approval .corrected u {
   animation: focus-answer 340ms ease-out;
 }
-.approval .word-change {
+:is(.approval, .letter-paper) .word-change {
   position: relative;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .approval .word-change [data-was]::before {
+  :is(.approval, .letter-paper) .word-change [data-was]::before {
     content: attr(data-was);
     position: absolute;
     inset-inline-start: 0;
@@ -116,7 +116,7 @@
     user-select: none;
     animation: old-reading 260ms both;
   }
-  .approval .word-change .replacement {
+  :is(.approval, .letter-paper) .word-change .replacement {
     animation: new-reading 340ms 140ms backwards;
   }
 }
@@ -181,8 +181,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .approval .disagreement,
-  .approval .disagreement .answers,
+  :is(.approval, .letter-paper) .disagreement,
+  :is(.approval, .letter-paper) .disagreement .answers,
   .approval .corrected u {
     animation: none;
   }

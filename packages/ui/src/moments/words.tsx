@@ -1,6 +1,7 @@
 // Your own words in the black shape: while they're being read, and when there was no box and they're copied.
 import { Copy } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { usePasses } from '../use/passes.ts'
 import { Tells } from './line.tsx'
 
 /** `isRead`: the line runs along under them. Nobody can know how long it takes, so it gets slower, and never begins again. */
@@ -20,6 +21,18 @@ export const YourWords = ({
     {children && <Tells>{children}</Tells>}
   </div>
 )
+
+/** Long enough to see what was kept, and then it lies in the tray. */
+const KEPT_MS = 1_500
+/** "Note to self: the blue one." */
+export function NotedDown({ words, done }: { words: string; done: () => void }) {
+  usePasses(KEPT_MS, done)
+  return (
+    <div data-only>
+      <YourWords words={words} />
+    </div>
+  )
+}
 
 export const Copied = ({ children = 'Copied' }: { children?: string }) => (
   <>

@@ -1,7 +1,7 @@
 import { Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { isDueKind, type DueKind } from '@kakite/core/kept/due'
-import type { Shows } from '../engine/say.ts'
+import { KEPT_NOTE, type Shows } from '../engine/say.ts'
 import { useLook } from '../use/look.ts'
 import { useEngine } from '../use/provider.tsx'
 import { Capture } from './capture.tsx'
@@ -225,7 +225,7 @@ function DoesIt({ said, back, next, cannot }: Doing) {
       // What it says after Undo stands there already.
       tells: (says) => remember((had) => had ?? { says }),
       asks: cannot,
-      kept: (one, undo) => remember({ says: isDueKind(one) ? IS_SET[one.kind] : '', undo }),
+      kept: (one, undo) => remember({ says: isDueKind(one) ? IS_SET[one.kind] : KEPT_NOTE, undo }),
     }
     void engine.say.say(said, { inKakite: true, isPractice: true }, shows).then(({ isTaken }) => {
       if (!isTaken) cannot()

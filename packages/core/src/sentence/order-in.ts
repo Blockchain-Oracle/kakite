@@ -7,7 +7,7 @@ import { when } from './when/read.ts'
 import { saysWhen } from './when/says.ts'
 import { momentThere } from '../zones.ts'
 
-type Slot = 'app' | 'apps' | 'long' | 'alarm' | 'reminder' | 'level' | 'words'
+type Slot = 'app' | 'apps' | 'long' | 'alarm' | 'reminder' | 'level' | 'words' | 'text'
 const SLOT: Record<Slot, string> = {
   app: String.raw`[\p{L}\p{N} .&+-]{1,40}?`,
   apps: String.raw`[\p{L}\p{N} .&+-]{1,60}?`,
@@ -16,6 +16,7 @@ const SLOT: Record<Slot, string> = {
   reminder: A_TIME_BETWEEN,
   level: String.raw`\d{1,3}(?: ?percent)?|half|full`,
   words: String.raw`[\p{L}\p{N} .:/&+-]{1,80}?`,
+  /** All the rest of it, whatever it says. */ text: '.+',
 }
 const FINDS = /\{(\w+):(\w+)\}/g
 /** From a whole sentence with holes to a rule. What's in square brackets may be there, from the inside out. */
@@ -37,6 +38,7 @@ const RULES = DEED_NAMES.flatMap((deed) =>
       noVerb,
       rule: ruleOf(one),
       slots: new Map(slotsIn(one).map(({ key, slot }) => [key, slot])),
+      hasText: slotsIn(one).some(({ slot }) => slot === 'text'),
     })),
   ),
 )
@@ -60,17 +62,33 @@ export function bareOrder(said: string) {
   return one.replace(ASKED, '').trim()
 }
 const bare = (word: string) => word.toLowerCase().replaceAll(/[’']|[.!?,]+$/g, '')
+/** Where these words begin in what they said, as the how manieth word. */
+function beginsAt(words: string, all: string[]) {
+  const its = words.split(' ')
+  return all.findIndex((_, at) => its.every((word, i) => bare(all[at + i] ?? '') === bare(word)))
+}
 /** The same words with the capitals they came with: "call Mum". */
 function asSaid(words: string, said: string) {
   const all = said.split(/\s+/),
-    its = words.split(' ')
-  const from = all.findIndex((_, at) => its.every((word, i) => bare(all[at + i] ?? '') === bare(word)))
+    from = beginsAt(words, all)
   return from < 0
     ? words
     : all
-        .slice(from, from + its.length)
+        .slice(from, from + words.split(' ').length)
         .join(' ')
         .replace(/[.!?,]+$/, '')
+}
+/** From there to the very end, letter for letter, as a sentence of its own. */
+function restOf(words: string, said: string) {
+  const whole = said.trim(),
+    // Between two words there's always what was between them, so lines stay lines.
+    all = whole.split(/(\s+)/),
+    from = beginsAt(
+      words,
+      all.filter((_, i) => i % 2 === 0),
+    ),
+    rest = from < 0 ? words : all.slice(from * 2).join('')
+  return rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
 const letters = (name: string) => name.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '')
@@ -127,17 +145,18 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
 export function orderIn(said: string, here: With): Found | undefined {
   const one = bareOrder(said)
   // A list, two things at once, or a change of mind.
-  if (/[;\n]|,(?! and )/.test(one) || /[.!?] /.test(one)) return undefined
+  const isSeveral = /[;\n]|,(?! and )/.test(one) || /[.!?] /.test(one)
   const found = new Map<string, Found>()
-  for (const { deed, fixed, noVerb, rule, slots } of RULES) {
-    const got = noVerb && here.isInBox ? null : rule.exec(` ${one}`)
+  for (const { deed, fixed, noVerb, rule, slots, hasText } of RULES) {
+    const got = (noVerb && here.isInBox) || (isSeveral && !hasText) ? null : rule.exec(` ${one}`)
     if (!got) continue
     const groups = { ...got.groups }
     let its: Found | undefined = { deed, with: { ...fixed } }
     for (const [key, value] of Object.entries(groups)) {
       if (value === undefined) continue
       const slot = slots.get(key)!
-      if (slot === 'words') {
+      if (slot === 'text') its.with[key] = restOf(value.trim(), said)
+      else if (slot === 'words') {
         its = NOT_A_NAME.test(key === 'name' ? value : value.replace(/\band\b/g, '')) ? undefined : its
         if (its) its.with[key] = asSaid(value.trim(), said)
       } else {

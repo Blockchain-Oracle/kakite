@@ -1,128 +1,198 @@
-/* A letter while you write it: who it is for, its envelope and its few tools. */
-.letter-recipient {
+/* Your words as a letter: who they're for, the words, one line about them, and what can be done. On paper, or in the black shape. */
+.letter-paper {
   display: flex;
-  gap: 10px;
-  align-items: center;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
 }
-.letter-recipient input {
+.letter-paper .to {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+  font: 520 19px/1.3 var(--says);
+  color: var(--soft);
+}
+.letter-paper .to:focus-within {
+  border-color: var(--ink);
+}
+.letter-paper .to input {
   flex: 1;
   min-width: 0;
-  font: 640 22px/1.25 var(--says);
+  border: 0;
+  outline: 0;
   background: none;
-  border: none;
-  border-radius: 6px;
+  font: 640 21px/1.3 var(--says);
+  color: var(--ink);
 }
-.letter-recipient input:focus-visible {
-  outline: 2px solid var(--line);
-  outline-offset: 5px;
-}
-.letter-recipient input::placeholder {
+.letter-paper .to input::placeholder {
+  font-weight: 520;
   color: var(--soft);
+  opacity: 1;
 }
-.letter-recipient button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  background: var(--fill);
-  border-radius: 12px;
-}
-.letter-sheet .sheet-input {
-  font: 400 clamp(21px, 3.4cqw, 30px)/1.32 var(--yours);
-}
-.letter-sheet .sheet-actions button {
-  padding-inline: 14px;
-  min-height: 44px;
-  border-radius: 13px;
-}
-@media (max-width: 380px) {
-  .letter-sheet .sheet-actions {
-    gap: 5px;
-  }
-  .letter-sheet .sheet-actions button {
-    gap: 5px;
-    padding-inline: 8px;
-  }
-}
-.envelope {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 0 0 18px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-  flex-wrap: wrap;
-  font: 540 16px/1.24 var(--says);
-  color: var(--soft);
+.letter-paper .exact {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 clamp(30px, 6cqw, 42px)/1.14 var(--yours);
+  letter-spacing: -0.018em;
+  text-align: start;
+  text-wrap: pretty;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.envelope b {
-  font-size: 20px;
-  font-weight: 630;
-  color: var(--ink);
-  flex: 1 1 7em;
-}
-.envelope .face {
-  width: 48px;
-  height: 48px;
-}
-.current-letter[data-paper='false'] .envelope {
-  margin: 14px 56px 0 18px;
-  color: var(--quiet);
-}
-.current-letter[data-paper='false'] .envelope b {
-  color: inherit;
-}
-.paper-answer .current-letter .envelope {
-  padding-right: 44px;
-}
-.paper-answer .current-letter .reply {
-  position: static;
-}
-.paper-answer .current-letter {
-  position: relative;
-}
-.paper-answer .current-letter .reply .away {
-  right: 0;
-  top: 0;
-}
-.kakite-desk .paper-face .one .words,
-.paper-answer .current-letter .fixes {
-  font: 400 clamp(21px, 3.45cqw, 28px)/1.22 var(--yours);
+.letter-paper .exact[data-long] {
+  font-size: clamp(23px, 4cqw, 28px);
+  line-height: 1.24;
   letter-spacing: -0.012em;
 }
-.letter-tools,
-.letter-extra:not([hidden]) {
+.letter-paper textarea.exact {
+  outline: 0;
+  resize: none;
+  field-sizing: content;
+}
+.letter-paper:has(textarea.exact) .to {
+  border-color: var(--line);
+}
+.letter-paper .exact mark {
+  padding: 0 0.16em 0.04em;
+  border-radius: 7px;
+  background: var(--fill);
+  color: inherit;
+  font-weight: inherit;
+}
+.letter-paper .unsure {
+  padding-bottom: 3px;
+  background: linear-gradient(var(--marker-line), var(--marker-line)) 0 100% / 100% 3px no-repeat;
+  color: var(--ink);
+  text-decoration: none;
+}
+/* While it asks about one word, the others step back. */
+.letter-paper:has(.disagreement) .exact {
+  color: var(--soft);
+  transition: color 0.3s;
+}
+.letter-paper > .in-short {
+  margin-top: 10px;
+  font: 480 16px/1.35 var(--says);
+  color: var(--soft);
+}
+.letter-paper > :is(.tell, .fine, .says-so) {
+  margin-top: 20px;
+}
+.letter-paper > .tell:not(.versions) {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.letter-paper > .acts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: 10px;
+  min-height: 50px;
+  margin-top: 26px;
 }
-.letter-tools {
+.letter-paper > .acts .round,
+.waits-for-net .acts .round {
+  margin-left: auto;
+  background: none;
+  color: var(--soft);
+}
+:is(.letter-paper, .waits-for-net) .acts .round:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--ink);
+}
+.letter-paper[aria-busy] .exact {
+  opacity: 0.6;
+}
+
+/* Opened in Library, under when it was. */
+.when + .letter-paper {
+  margin-top: 18px;
+}
+
+/* In the black shape there's less room. */
+:is(.letter-paper, .waits-for-net)[data-over] {
+  --ink: #f0f5f2;
+  --on-btn: #12191a;
+  --soft: #c5cdcc;
+  --fill: #2a2e2f;
+  --line: #ffffff2b;
+  --marker-line: #d5f53b;
+  box-sizing: border-box;
+  width: 376px;
+  max-width: 100%;
+  padding: 12px 18px 15px;
+}
+.letter-paper[data-over] .to {
+  padding-bottom: 9px;
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+.letter-paper[data-over] .to input {
+  font-size: 17.5px;
+}
+.letter-paper[data-over] .exact {
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-size: 25px;
+  line-height: 1.16;
+  letter-spacing: -0.012em;
+}
+.letter-paper[data-over] > .acts {
+  gap: 7px;
+  min-height: 44px;
+  margin-top: 14px;
+}
+.letter-paper[data-over] .btn {
+  min-height: 44px;
+  padding-inline: 17px;
+  border-radius: 14px;
+  font-size: 16px;
+}
+.letter-paper[data-over] .btn.round {
+  width: 44px;
+  padding: 0;
+}
+.letter-paper[data-over] > .tell {
+  margin-top: 13px;
+  padding: 13px 0 0;
+}
+
+/* No internet: the words stay here, and say when they came. */
+.waits-for-net .exact {
+  margin-bottom: 12px;
+  font: 400 28px/1.24 var(--yours);
+  letter-spacing: -0.012em;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.waits-for-net b {
+  display: block;
+  font: 640 21px/1.3 var(--says);
+  color: var(--ink);
+}
+.waits-for-net small {
+  display: block;
+  font: 500 16.5px/1.4 var(--says);
+  color: var(--soft);
+}
+.waits-for-net .acts {
+  display: flex;
+  align-items: center;
   margin-top: 16px;
 }
-.letter-tools > button:not(.btn, .dark) {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  background: none;
-  border-radius: 13px;
-  color: inherit;
+.waits-for-net[data-over] .exact {
+  font-size: 25px;
+  line-height: 1.16;
 }
-.letter-tools > button:not(.btn, .dark):is(:hover, [aria-expanded='true']) {
-  background: var(--fill);
-}
-.letter-trash {
-  margin-left: auto;
-}
-.letter-extra {
-  order: 1;
-  margin-top: 5px;
-}
-.current-letter .letter-extra:empty {
-  display: none;
+.waits-for-net[data-over] b {
+  font-size: 18px;
 }

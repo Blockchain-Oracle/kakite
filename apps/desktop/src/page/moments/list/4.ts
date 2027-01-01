@@ -36,6 +36,16 @@ export default {
   where: signed(LATE, 'Where do you write to Dad?', WHERE_TO_DAD),
   nobody: signed(LATE, 'Where do you write to Dad?', NOBODY_CALLED_DAD),
   nuts: signed('Remember that I can’t eat nuts.', 'I’ll remember'),
+  offline: {
+    path: '/home',
+    facts: { offline: true },
+    window: async ({ type, press, sees }) => {
+      await type('What can I cook with eggs and rice?')
+      await press('Ask Kakite')
+      await sees('Kept')
+    },
+  },
+  note: signed('Note to self: the blue one.', 'The blue one.'),
   lostnot: signed('Yes, that’s fine.', 'Yes, that’s fine.', becomes([TO_MAYA])),
   many: signed(AT_ONCE, 'I’m on my way.', becomes(forThree())),
   sure: signed(LATE, 'I’ll be late.', becomes([late()]), async ({ signs, sees }) => {

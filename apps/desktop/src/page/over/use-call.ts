@@ -147,7 +147,7 @@ export function useCall() {
       ear: macEar(EARS, () => [...told.current, ...engine.things.namesNow()]),
       call: {
         opens: micOf(EARS.hear),
-        voice: newVoiceInto({ sound: engine.room.chosenVoice(), plays }),
+        voice: newVoiceInto({ sound: engine.room.theVoice, plays }),
         isGreeted: isGreeted.current,
       },
     })

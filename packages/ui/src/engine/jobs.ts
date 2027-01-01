@@ -101,6 +101,19 @@ export async function begin(
   return id
 }
 
+/** As soon as it stands like that. Nothing, when it isn't there any more. */
+export const whenJob = (engine: Engine, id: string, isSo: (job: Job) => boolean) =>
+  new Promise<Job | undefined>((resolve) => {
+    const look = () => {
+        const job = engine.things.jobNow(id)
+        if (job && !isSo(job)) return
+        stop()
+        resolve(job)
+      },
+      stop = engine.asks.getQueryCache().subscribe(look)
+    look()
+  })
+
 const OPENS = new Set<Ability>(['open', 'use'])
 /** Two pages of one device hear of the same job. Our server lets the first one do it. */
 const taken = new Set<string>()

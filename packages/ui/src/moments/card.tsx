@@ -5,13 +5,13 @@ import { gapsIn, isGoing, isOld, isOver, isWaiting, saidToGap } from '@kakite/co
 import type { MyCard } from '@kakite/core/kept/kept'
 import { dayOf, timeOf } from '@kakite/core/when'
 import { Check, ChevronLeft, ExternalLink, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { selection } from '../engine/leaves.ts'
-import { Head, LONG_LETTER, Marked, Undo } from './card-head.tsx'
+import { Head, Marked, Undo } from './card-head.tsx'
 import { SignIt } from './sign-it.tsx'
 import { RESTS_MS, useCardClock, useCardKeys, useDoes } from './use-card.tsx'
 import { Button } from '../parts/button.tsx'
-import { typeHere } from '../parts/focus.ts'
+import { LetterWords } from '../parts/letter-words.tsx'
 import { More } from '../parts/more.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { Go, useIsNotch } from '../parts/which-window.tsx'
@@ -215,6 +215,22 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
     ...(changing === undefined && does.decide(setMine)),
   })
 
+  const its = (marked?: ReactNode) => (
+    <LetterWords
+      words={words}
+      typed={changing}
+      type={(to) => {
+        if (changing === undefined) approval.stop()
+        setChanging(to)
+      }}
+      keep={() => void keep()}
+      enters={() => void pressSend()}
+      isFixed={!isAsked || Boolean(fixed)}
+      isBusy={busy}
+    >
+      {marked}
+    </LetterWords>
+  )
   return (
     <>
       {from === 'library' && (
@@ -259,54 +275,23 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         )}
         {changing === undefined ? (
           <div className="approval-copy">
-            {isAsked && !fixed ? (
-              <button
-                type="button"
-                className="exact"
-                dir="auto"
-                data-long={words.length > LONG_LETTER || undefined}
-                title="Change it"
-                disabled={busy}
-                onClick={() => {
-                  approval.stop()
-                  setChanging(words)
-                }}
-              >
-                <span className="sr">Change it. </span>
-                {dispute || card.correctionOf ? (
+            {its(
+              isAsked && !fixed ? (
+                dispute || card.correctionOf ? (
                   <DisputedWords words={words} choice={dispute} changed={card.corrected} />
                 ) : (
                   (does.swap(card) ?? <WithGaps words={words} gaps={gaps} />)
-                )}
-              </button>
-            ) : (
-              <p className="exact" dir="auto" data-long={words.length > LONG_LETTER || undefined}>
-                {dispute ? (
-                  <DisputedWords words={words} choice={dispute} />
-                ) : (
-                  <Marked card={card} gaps={gaps} now={now} left={view.left} swap={does.swap} />
-                )}
-              </p>
+                )
+              ) : dispute ? (
+                <DisputedWords words={words} choice={dispute} />
+              ) : (
+                <Marked card={card} gaps={gaps} now={now} left={view.left} swap={does.swap} />
+              ),
             )}
             {counting && <Undo back={() => void does.back()} />}
           </div>
         ) : (
-          <textarea
-            className="exact"
-            aria-label="Change it"
-            value={changing}
-            ref={typeHere}
-            onChange={(typed) => setChanging(typed.target.value)}
-            onBlur={() => void keep()}
-            onKeyDown={(press) => {
-              if (press.key === 'Escape') {
-                press.preventDefault()
-                press.stopPropagation()
-                setChanging(undefined)
-              }
-              if (press.key === 'Enter' && (press.metaKey || press.ctrlKey)) void pressSend()
-            }}
-          />
+          its()
         )}
         {changing === undefined && does.ask(card, setMine)}
         {more && <More more={more} />}

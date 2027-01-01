@@ -32,9 +32,9 @@ export const LIMITS = {
     counts: 'seconds',
     says: 'Signing for each person, when hours are running out',
   },
-  'speaking-a-day': { starts: 10 * 60, counts: 'seconds', says: 'Voice messages for each person, a day' },
-  'speaking-a-day-guest': { starts: 2 * 60, counts: 'seconds', says: 'Voice messages for a guest, a day' },
-  'speaking-a-day-guests': { starts: HOUR, counts: 'seconds', says: 'Voice messages for all guests together, a day' },
+  'speaking-a-day': { starts: 10 * 60, counts: 'seconds', says: 'Your voice for each person, a day' },
+  'speaking-a-day-guest': { starts: 2 * 60, counts: 'seconds', says: 'Your voice for a guest, a day' },
+  'speaking-a-day-guests': { starts: HOUR, counts: 'seconds', says: 'Your voice for all guests together, a day' },
   'thinking-a-day': { starts: 5 * MICROS_IN_A_DOLLAR, counts: 'dollars', says: 'Thinking for each person, a day' },
   'thinking-a-day-guest': { starts: MICROS_IN_A_DOLLAR, counts: 'dollars', says: 'Thinking for a guest, a day' },
   'thinking-a-day-guests': {

@@ -1,6 +1,7 @@
 // One sentence from Kakite in the black shape, and the little buttons under it. Nearly everything it says by itself is one of these.
 import { RotateCw, Undo2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
+import { PartOf } from '../frame/shape-context.ts'
 import { Keys } from '../parts/keys.tsx'
 import { usePasses } from '../use/passes.ts'
 import { OwnSays, SignIt } from './sign-it.tsx'
@@ -118,8 +119,12 @@ export function Line({
   isWide,
   gone,
   isQuiet,
+  isBeside = false,
+  children,
 }: OneLine & {
   gone?: (() => void) | undefined
+  /** It stands under something of theirs. “Sign this to me” is about that, and so is what they sign, unless that hands it on. */ isBeside?: boolean
+  /** More buttons. */ children?: ReactNode
   /** Their camera is on, or somebody talks: it's signed when they ask, and not by itself. */ isQuiet?: boolean
 }) {
   const all = again ? [...acts, { says: 'Try again', does: again }] : acts,
@@ -129,7 +134,8 @@ export function Line({
     gone && (lasts ?? Math.max(stays ? HOW_LONG[stays] : READ_IT_MS, words.length * A_LETTER_MS)),
     gone ?? (() => {}),
   )
-  useSignedAnswers(all, says.endsWith('?'))
+  const isPart = Boolean(use(PartOf))
+  useSignedAnswers(isBeside && !isPart ? [] : all, says.endsWith('?'))
   return (
     <div className="tell" data-again={isAlone ? '' : undefined} data-wide={isWide ? '' : undefined} role="status">
       <Tells logo={logo} small={small}>
@@ -140,13 +146,15 @@ export function Line({
           {theirs}
         </p>
       )}
-      {isQuiet ? <SignIt words={words} byRequest /> : <OwnSays words={words} />}
+      {!isBeside && (isQuiet ? <SignIt words={words} byRequest /> : <OwnSays words={words} />)}
       {isAlone ? (
         <button type="button" className="again" aria-label="Try again" title="Try again" onClick={again}>
           <RotateCw size={21} strokeWidth={2.2} aria-hidden />
         </button>
       ) : (
-        <Pills acts={all} isHalf={Boolean(isHalf)} />
+        <Pills acts={all} isHalf={Boolean(isHalf)}>
+          {children}
+        </Pills>
       )}
     </div>
   )

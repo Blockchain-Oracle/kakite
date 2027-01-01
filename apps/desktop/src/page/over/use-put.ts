@@ -3,7 +3,6 @@ import { FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
 import { nextOf } from '@kakite/core/kept/thing'
-import { eitherOf } from '@kakite/core/signing/second-reading'
 import { asWent, bringBack, isDraft, type Made } from '@kakite/ui/data/making'
 import type { Signed } from '@kakite/ui/engine/signed'
 import { useEngine } from '@kakite/ui/use/provider'
@@ -16,12 +15,11 @@ import { useInsertions } from './insertions.tsx'
 import { undoes, type Act } from '@kakite/ui/moments/line'
 import { logoOf } from './app-icon.tsx'
 import type { Take } from './take-how.ts'
-import { IN_SHORT, inEnglish, withoutThose } from './under.ts'
+import { inEnglish, whichWord, withoutThose } from '@kakite/ui/data/written-says'
+import { IN_SHORT } from './under.ts'
 import type { Shape } from './use-shape.ts'
 import { whichHand } from './which-hand.ts'
 
-/** With less signing left than this, in seconds, nothing is read a second time. */
-const ENOUGH_TO_LOOK_AGAIN = 600
 /** Long enough to press ⌘V. */
 const REFUSED_MS = 5_000
 
@@ -191,9 +189,7 @@ export function usePut({
   /** Kakite isn't sure of a word. Then what they signed is read once more, and only if that says something else there are two to pick from. */
   const orWhat = async (film: Signed) => {
     const mine = roundRef.current,
-      { left } = await engine.signing.askLeft(),
-      second = left > ENOUGH_TO_LOOK_AGAIN ? await film.makeSure() : '',
-      two = second && eitherOf(film.words, second, lastInRef.current?.words ?? '')
+      two = await whichWord(engine, film, () => lastInRef.current?.words ?? '')
     if (!two || mine !== roundRef.current) return
     const { was, other } = two
     meanwhile(`${was} or ${other}?`, {

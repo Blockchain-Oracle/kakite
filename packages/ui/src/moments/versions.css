@@ -78,3 +78,44 @@
   background: linear-gradient(var(--marker), var(--marker)) 0 100% / 100% 2.5px no-repeat;
   text-decoration: none;
 }
+
+/* On paper. */
+:is(.paper-answer, .one) .versions {
+  width: auto;
+  max-width: none;
+}
+:is(.paper-answer, .one) .vers {
+  justify-content: flex-start;
+}
+:is(.paper-answer, .one) .vers > [role='group'] {
+  background: var(--fill);
+}
+:is(.paper-answer, .one) .vers button {
+  min-height: 44px;
+  padding: 0 17px;
+  color: var(--ink);
+  font-size: 16.5px;
+}
+:is(.paper-answer, .one) .vers > [role='group'] button:hover {
+  background: var(--line);
+}
+:is(.paper-answer, .one) .vers > [role='group'] [aria-pressed='true'],
+:is(.paper-answer, .one) .vers > [role='group'] [aria-pressed='true']:hover {
+  background: var(--ink);
+  color: var(--on-btn);
+}
+:is(.paper-answer, .one) .vers > button {
+  padding: 0 4px;
+  color: var(--soft);
+}
+:is(.paper-answer, .one) .vers > button:hover,
+:is(.paper-answer, .one) .vers > [aria-expanded='true'] {
+  color: var(--ink);
+}
+:is(.paper-answer, .one) .versions .in-short {
+  text-align: left;
+  color: var(--soft);
+}
+:is(.paper-answer, .one) .diff s {
+  color: var(--soft);
+}

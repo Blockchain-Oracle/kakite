@@ -9,7 +9,6 @@ import { useWordChange } from './dispute.tsx'
 import { WithGaps } from './gaps.tsx'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 
-export const LONG_LETTER = 100
 export function State({ status, reading }: Status) {
   return (
     <small className="approval-state" role="status">

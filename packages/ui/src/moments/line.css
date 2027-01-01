@@ -176,6 +176,67 @@
   margin-right: 7px;
   vertical-align: -0.2em;
 }
+/* On paper there's room: big, at the left, and its buttons like the others there. */
+:is(.paper-answer, .one) .tell {
+  max-width: none;
+  margin-inline: 0;
+  padding: 0;
+  color: var(--ink);
+}
+:is(.paper-answer, .one) .tell + .tell {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+:is(.paper-answer, .one) .tells {
+  font: 640 21px/1.3 var(--says);
+  text-align: left;
+}
+:is(.paper-answer, .one) .tells small {
+  font: 480 16.5px/1.4 var(--says);
+  color: var(--soft);
+}
+:is(.paper-answer, .one) .tell .theirs {
+  max-height: none;
+  margin-top: 12px;
+  font: 400 28px/1.24 var(--yours);
+  letter-spacing: -0.012em;
+  text-align: left;
+}
+:is(.paper-answer, .one) .tell .pills {
+  justify-content: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+:is(.paper-answer, .one) .tell .pills button {
+  min-height: 50px;
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--fill);
+  color: var(--ink);
+  font: 600 16.5px var(--says);
+}
+:is(.paper-answer, .one) .tell .pills button:hover {
+  background: var(--line);
+}
+:is(.paper-answer, .one) .tell .pills .main {
+  background: var(--ink);
+  color: var(--on-btn);
+}
+:is(.paper-answer, .one) .signed {
+  width: auto;
+  padding: 0;
+  color: var(--ink);
+}
+:is(.paper-answer, .one) .signed p:first-child {
+  max-height: none;
+  font-size: clamp(30px, 6cqw, 42px);
+  line-height: 1.14;
+}
+:is(.paper-answer, .one) .signed .tells {
+  font: 500 16.5px/1.4 var(--says);
+  color: var(--soft);
+}
 @keyframes rise {
   from {
     opacity: 0;

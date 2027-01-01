@@ -44,7 +44,7 @@ import { AboutWords, useAbout } from './about.tsx'
 import { Names, WhatToSay } from './answers.tsx'
 import { Beside } from './beside.tsx'
 import { CONNECT } from './connect.tsx'
-import { AnswerOnPaper, DeskTools, LetterOnPaper, useDeskDraft } from './desk.tsx'
+import { AnswerOnPaper, DeskTools, useDeskDraft } from './desk.tsx'
 import { useSigner } from './in-the-way.tsx'
 import { useKeep } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
@@ -122,7 +122,6 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     keep,
     stop,
     isWriting,
-    currentDraft,
     offer,
     saysWhich,
     toFront: { holdOn, theJob, putJob, showJob },
@@ -276,18 +275,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
 
   const [paper, setPaper] = useState<HTMLDivElement | null>(null)
   const outlet = !talk && !given && !selected ? paper : null
-  const [letterId, setLetterId] = useState<string>()
-  const showLetter = useCallback((id: string) => {
-    setLetterId(id)
-    return () => setLetterId((now) => (now === id ? undefined : now))
-  }, [])
   const onPaper = Boolean(outlet && answer),
     /** On Home everything Kakite has to say stands on the paper. */
-    stands = (
-      <AnswerOnPaper value={onPaper}>
-        <LetterOnPaper value={showLetter}>{answer}</LetterOnPaper>
-      </AnswerOnPaper>
-    )
+    stands = <AnswerOnPaper value={onPaper}>{answer}</AnswerOnPaper>
 
   const draft = useDeskDraft()
   const revision = useRef<object>(undefined)
@@ -298,7 +288,6 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   // make a delayed "send" apply to a different card or a newer revision.
   const pin = () => {
     const version = revision.current,
-      letter = currentDraft(),
       { job, sends, seen } = front.current ?? {}
     const target = ask.literal
       ? ask.search
@@ -324,7 +313,6 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       if (
         (editingLetter && !ask.literal) ||
         version !== revision.current ||
-        letter !== currentDraft() ||
         job !== front.current?.job ||
         sends !== front.current?.sends ||
         seen !== front.current?.seen ||
@@ -466,7 +454,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
             value={{
               continuingDraft: Boolean(signing?.continuesDraft),
               isForKakite,
-              onPaper: onPaper ? { id: viewed ?? letterId, hint: hint?.says } : undefined,
+              onPaper: onPaper ? { id: viewed, hint: hint?.says } : undefined,
               paper: setPaper,
               endPreview:
                 !isWriting && (continuous ? !occupied : preview && signing && !signing.got) ? close : undefined,

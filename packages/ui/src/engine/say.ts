@@ -24,7 +24,7 @@ export type Shows = {
   asks: (says: string, choices: { says: string; does: () => void }[]) => void
   /** `to`: a page they can open themselves. */
   tells: (says: string, to?: { says: string; href: string }) => void
-  /** A timer, an alarm or a reminder. It's there already. */
+  /** A timer, an alarm, a reminder or a note. It's there already. */
   kept: (one: Change, undo: () => void) => void
 }
 /** What lies in front of them in this place. */
@@ -42,6 +42,7 @@ const MOST_DONE = 10,
   /** The first sentence waits for them, and never longer than this. */ LOOKS_AT_MOST_MS = 500
 const SIGNER_CAN = ['stop', 'again', 'slower', 'back'] as const
 const DIDNT = 'That didn’t work.'
+export const KEPT_NOTE = 'Kept as a note.'
 
 export function newSay(engine: Engine) {
   const done = newStore<readonly Done[]>([])
@@ -85,7 +86,7 @@ export function newSay(engine: Engine) {
       kept = isDeed(it.deed) ? madeBy(it.deed, it.with, { now: at, zone: zoneHere() }) : undefined
     if (kept) {
       void save(kept, around)
-      return shows.kept(kept, add(`The ${kept.kind} is set.`, { kept })!)
+      return shows.kept(kept, add(kept.kind === 'note' ? KEPT_NOTE : `The ${kept.kind} is set.`, { kept })!)
     }
     const ability = Ability.safeParse(it.deed).data,
       does = ability && engine.deeds.does(ability)

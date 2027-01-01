@@ -125,7 +125,7 @@ export function newLinkTalk(engine: Engine) {
         ways: async () =>
           (await ask<ComputerWay>('/api/phone', { method: 'POST', as: await engine.signing.myself() })).iceServers,
         into: (words, from, to) => into(engine, words, from, to),
-        sound: engine.room.chosenVoice(),
+        sound: engine.room.theVoice,
         // The Mac listens to one of them at a time.
         farEar: ear
           ? { opens: macEar(ear, () => engine.things.namesNow()), most: 1 }

@@ -1,12 +1,9 @@
 // Small rules for what hangs at the notch, and what stands under the camera there.
 import { type Answers } from '@kakite/core/asking/answers'
 import { type FaultCode } from '@kakite/core/faults'
-import { baseOf, isChecked, languageName } from '@kakite/core/languages'
 import { type Mark, type Unseen } from '@kakite/core/asking/seeing'
 import { type Body } from '@kakite/core/kept/thing'
-import type { Written } from '@kakite/core/asking/writing'
 import { type Made } from '@kakite/ui/data/making'
-import { toldOnce } from '@kakite/ui/data/told'
 import type { Line, Now, Says } from './shown.ts'
 
 export const IN_SHORT: Partial<Record<FaultCode, string>> = {
@@ -19,8 +16,6 @@ export const withItsWords = ({ piece: _, ...mark }: Mark, words: string | undefi
   ...mark,
   ...(words && { words }),
 })
-/** What it left out of their words, to put back in. */
-export const withoutThose = (left: string[]) => `Without ${left.map((its) => `“${its}”`).join(' and ')}.`
 /** They're gone, or it isn't about that any more. */
 export const CLOSED: Unseen = { unseen: 'closed' }
 export const NONE: Answers = {
@@ -32,17 +27,6 @@ export const NONE: Answers = {
   offered: [],
   learned: { all: 0, same: 0 },
 }
-
-/** What went in is in another language, so it's said in English too. Once for each language: nobody has checked it. */
-export const inEnglish = ({ language, english }: Pick<Written, 'language' | 'english'>) =>
-  [
-    language && !isChecked(language) && toldOnce(`unchecked:${baseOf(language)}`)
-      ? `Nobody who reads ${languageName(language)} has checked mine yet.`
-      : '',
-    english ? `It says: ${english}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
 
 /** Beside the camera, which goes on. What hangs there already stays. */
 export const withUnder =

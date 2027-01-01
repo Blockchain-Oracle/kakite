@@ -65,7 +65,6 @@ function Session({ children }: { children: ReactNode }) {
 }
 
 /** Whether what's being said stands on Home's paper. Everywhere else it's in the black shape. */
-export const LetterOnPaper = createContext<((id: string) => () => void) | null>(null)
 export const AnswerOnPaper = createContext(false)
 type Composer = {
   continuingDraft: boolean

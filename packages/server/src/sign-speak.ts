@@ -2,7 +2,7 @@
 import { Fault, type FaultCode } from '@kakite/core/faults'
 import { LinePass, Phrases, type SoundType } from '@kakite/core/signing/contract'
 import { FILM_SLACK_S, PASS_LASTS_S, PICTURE } from '@kakite/core/signing/numbers'
-import type { Signer, Voice } from '@kakite/core/ways'
+import type { Signer } from '@kakite/core/ways'
 import { z } from 'zod'
 import { env } from './env.ts'
 
@@ -11,8 +11,8 @@ const ANSWERS_WITHIN_MS = 20_000,
   FILM_SENT_WITHIN_MS = 50_000
 const CHECKED_WITHIN_MS = 25_000,
   LOOK_AGAIN_MS = 400
-/** Its voices, by our names for them. They speak English only: every other language was refused, 29 December 2026. */
-const VOICES: Record<Voice, string> = { woman: 'default-female', man: 'default-male' }
+/** The one voice everybody hears. Nobody picks one. It speaks English only: every other language was refused, 29 December 2026. */
+const VOICE = 'default-female'
 
 /** Its three signers that can be cut out, by our names for them. */
 const SIGNERS: Record<Signer, string> = { one: 'v2-subject-1', two: 'v2-subject-2', three: 'v2-subject-3' }
@@ -247,7 +247,5 @@ export async function secondsLeft() {
 }
 
 /** Says this aloud, as an MP3. */
-export const speak = async (words: string, voice: Voice, within: number) =>
-  (
-    await call('/audio/speech', { ...json({ input: words, voice: VOICES[voice], language: 'en' }), within })
-  ).arrayBuffer()
+export const speak = async (words: string, within: number) =>
+  (await call('/audio/speech', { ...json({ input: words, voice: VOICE, language: 'en' }), within })).arrayBuffer()

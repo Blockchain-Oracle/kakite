@@ -1171,13 +1171,3 @@
   border-color: var(--key);
   border-top-color: var(--marker);
 }
-.says-so.voiced {
-  display: block;
-  padding: 4px 18px 16px;
-}
-.says-so.voiced .fine {
-  padding-top: 12px;
-}
-.says-so.voiced .gap {
-  padding-top: 14px;
-}

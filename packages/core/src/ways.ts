@@ -15,10 +15,6 @@ export type Tone = z.infer<typeof Tone>
 /** How long a way of writing can be, that they gave a name. It goes along with everything they sign. */
 export const MOST_HOW = 600
 
-/** Who says it when they answer with a voice. It's never made to sound like them. */
-export const Voice = z.enum(['woman', 'man'])
-export type Voice = z.infer<typeof Voice>
-
 /** Who signs to you. Sign-Speak has these three. */
 export const Signer = z.enum(['one', 'two', 'three'])
 export type Signer = z.infer<typeof Signer>
@@ -41,8 +37,6 @@ export const Ways = z.strictObject({
   learns: z.boolean(),
   /** New people and new lines about them are remembered. Off, what's known stays. */
   remembers: z.boolean(),
-  /** Asked the first time they want one. */
-  voice: Voice.nullable(),
   signer: Signer,
   answers: AnswersIn,
   /** The signer signs slower, always. */
@@ -61,7 +55,6 @@ export const USUAL_WAYS: Ways = {
   apps: USUAL_MAY,
   learns: true,
   remembers: true,
-  voice: null,
   signer: 'two',
   answers: 'both',
   slower: false,

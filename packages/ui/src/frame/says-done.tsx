@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { Shows } from '../engine/say.ts'
 import { Reply } from '../parts/reply.tsx'
 import type { useNote } from '../use/note.ts'
+import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from './due.tsx'
 
 export function showsInWindow(
@@ -49,6 +50,9 @@ export function showsInWindow(
       close()
       tell({ words: says })
     },
-    kept: (one, undo) => isDueKind(one) && say(<JustSet one={one} undo={undo} done={close} />),
+    kept: (one, undo) =>
+      say(
+        isDueKind(one) ? <JustSet one={one} undo={undo} done={close} /> : <NotedDown words={one.words} done={close} />,
+      ),
   }
 }

@@ -3,7 +3,6 @@ import { z } from 'zod'
 import { saidWhich } from '../kept/file.ts'
 import { Sees } from './seeing.ts'
 import { bareName, MOST_NAME } from '../kept/thing.ts'
-import { Voice } from '../ways.ts'
 import { MOST_TO_WRITE } from './writing.ts'
 
 /** Nobody holds more than three against each other. */
@@ -75,14 +74,10 @@ export const asksForAnswers = (words: string) => ASKS.test(bareName(words))
 
 /** What the voice can say in one go, and the one language it speaks. */
 export const MOST_TO_SAY = 4_096
-export const ToSay = z.strictObject({ words: z.string().trim().min(1).max(MOST_TO_SAY), voice: Voice })
+export const ToSay = z.object({ words: z.string().trim().min(1).max(MOST_TO_SAY) })
 export type ToSay = z.infer<typeof ToSay>
 /** For a whole page. A short one takes about a second and a half. */
 export const SAID_WITHIN_MS = 40_000
-
-const AS_A_VOICE =
-  /^(?:(?:ok|okay|please|now) )*(?:(?:send|say|make|give|do)(?: (?:it|this|that))? )?(?:(?:as|in|with|like) )?(?:a |an |my )?(?:voice(?: ?(?:note|message|mail))?|audio(?: message)?)(?: please)?$/
-export const asksForVoice = (words: string) => AS_A_VOICE.test(bareName(words))
 
 /** A 🎉 would be said aloud, and so would the little marks a letter is laid out with. What's left is what somebody would read out. */
 export const toSay = (words: string) =>

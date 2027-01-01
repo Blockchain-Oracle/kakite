@@ -50,7 +50,7 @@ type Big = {
 export const big = newStore<Big | undefined>(undefined)
 /** In the middle of a press, so that it may speak at once. */
 export function sayBig(engine: Engine, { words, starter }: Pick<Phrase, 'words' | 'starter'>) {
-  const voice = newVoice({ sound: engine.room.chosenVoice() })
+  const voice = newVoice({ sound: engine.room.theVoice })
   voice.wake()
   big.set({ words, voice, writes: starter === 'write' })
 }

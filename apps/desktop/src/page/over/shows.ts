@@ -1,6 +1,6 @@
 // How the notch shows what a plain rule did: one line with its way back, a question with its choices, or the clock that was just set.
 import { isDueKind } from '@kakite/core/kept/due'
-import type { Shows } from '@kakite/ui/engine/say'
+import { KEPT_NOTE, type Shows } from '@kakite/ui/engine/say'
 import { JustSet } from '@kakite/ui/frame/due'
 import { createElement, type ReactNode } from 'react'
 import { undoes, type Act } from '@kakite/ui/moments/line'
@@ -16,5 +16,8 @@ export const showsAtNotch = ({ says, hang, next, instead }: Notch): Shows => ({
   did: (what, undo) => says(what, { stays: 'long', acts: [...(undo ? [undoes(undo)] : []), ...instead] }),
   asks: (what, choices) => says(what, { stays: 'waits', acts: choices }),
   tells: (what) => says(what, { stays: 'long', acts: instead }),
-  kept: (one, undo) => isDueKind(one) && hang(createElement(JustSet, { one, undo, done: next })),
+  kept: (one, undo) =>
+    isDueKind(one)
+      ? hang(createElement(JustSet, { one, undo, done: next }))
+      : says(KEPT_NOTE, { stays: 'long', acts: [undoes(undo), ...instead] }),
 })
