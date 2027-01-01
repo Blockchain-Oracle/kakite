@@ -96,3 +96,19 @@ const withAsksLast = (sentences: readonly string[]) => [
 ]
 const isSame = (one: Asked | 'two', other: Asked) =>
   one !== 'two' && one.day === other.day && one.at === other.at && one.part === other.part
+
+const ONE_OR_ANOTHER = /,|\b(?:or|and)\b/i,
+  /** “Which evening?” names none. */ ASKS_WHEN = /\b(?:which|what|any|some|every)\b/i
+/** Whatever it asks about is over by now: “Can we have lunch tomorrow?”, two days later. When it has to be finished is something else, that's still wanted then. */
+export function isPast({ words, about = '', at }: Written, { now, zone }: At) {
+  const written = new Date(at),
+    ends = [AN_ANSWER.test(about) ? '' : about, ...words.split(SENTENCES)]
+      .filter((one) => one && ![A_DEADLINE, IS_OVER, NOT_ON_IT, ASKS_WHEN].some((is) => is.test(one)))
+      .flatMap((one) => one.split(ONE_OR_ANOTHER))
+      .flatMap((one) => {
+        const its = when(one, { for: 'calendar', now: written, zone }),
+          all = its.is === 'at' || its.is === 'day' ? [its] : its.is === 'unsure' ? its.could : []
+        return all.map((it) => ('day' in it ? spanOf(it, zone).until : it.at.getTime()))
+      })
+  return ends.length > 0 && Math.max(...ends) <= now
+}

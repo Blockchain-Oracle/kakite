@@ -3,6 +3,7 @@ import { type Row, HERE } from './row.ts'
 import { itsTurn } from './turn.ts'
 import { EXPIRES_AFTER_MS, automatic } from './yes.ts'
 import { type Stands } from '@kakite/core/cards/card'
+import { awaitsAnswer } from '@kakite/core/inbox/awaits'
 import { and, eq, isNull, lt, lte, or } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { db } from '../db/index.ts'
@@ -70,10 +71,18 @@ const settle = (
         link: link ?? null,
         ...(draft && { draft }),
         ...((refused || thread) && {
-          place: { ...now.place, ...(refused && { refused: tries }), ...(thread && { thread }) },
+          place: {
+            ...now.place,
+            ...(refused && { refused: tries }),
+            ...(thread && { thread, ...(waitsForIt(now) && { awaits: {} }) }),
+          },
         }),
       })
   })
+
+/** From now on somebody waits for what they say to it. Asked once more already, nobody is asked a third time. */
+const waitsForIt = ({ to, words, does, place }: Row) =>
+  does === 'Send' && place.again !== true && awaitsAnswer({ to, words, logo: place.logo })
 
 async function lookFor(row: Row, ways: Ways): Promise<Ends> {
   const found = await ways[row.way]?.look?.(leaving(row)).catch(() => undefined)

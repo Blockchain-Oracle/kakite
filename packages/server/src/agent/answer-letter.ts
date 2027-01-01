@@ -6,6 +6,7 @@ import { intoCalendar } from '@kakite/core/day/into-calendar'
 import type { WhichLetter } from '@kakite/core/inbox/thread'
 import { askedIn } from '@kakite/core/inbox/what-they-ask'
 import { whomIn, wordsIn } from '@kakite/core/inbox/who-wrote'
+import { calledAs, firstName } from '@kakite/core/memory/who'
 import { partIsForIt, passesOn } from '@kakite/core/sentence/an-order'
 import type { Connected } from '../apps/connected.ts'
 import { READERS } from '../inbox/read.ts'
@@ -62,13 +63,17 @@ async function answers(job: Working, { thread, again }: WhichLetter, at: Connect
     letter = wordsIn({ said }) || last?.words
   if (!to || !letter) return goesFurther(job)
   // Nobody answered them, so what lies there are their own words.
-  const isOwn = last.isMine === true,
-    { asked, from } = job.row,
-    order = intoCalendar(
-      asked,
-      { now: Date.now(), zone: from.zone },
-      isOwn ? undefined : { words: letter, about, at: last.at, isLater: said.length > 1, name: to.name },
-    ),
+  const isOwn = last.isMine === true
+  if (again && !isOwn) return job.stuck(`${calledAs(firstName(to.name))} has answered meanwhile.`)
+  const { asked, from } = job.row,
+    isSame = again === 'same',
+    order = isSame
+      ? undefined
+      : intoCalendar(
+          asked,
+          { now: Date.now(), zone: from.zone },
+          isOwn ? undefined : { words: letter, about, at: last.at, isLater: said.length > 1, name: to.name },
+        ),
     puts = order?.put && (await putCall(job, order.put))
   // Never to them as it stands, when a part of it was for Kakite.
   if (order && !puts) return goesFurther(job)
@@ -76,7 +81,9 @@ async function answers(job: Working, { thread, again }: WhichLetter, at: Connect
     await job.save(job.hear(puts))
     return true
   }
-  const its = await wordsFor(job, order?.rest ?? asked, { letter, isOwn, isAgain: again === true }),
+  const its = isSame
+      ? { words: asked, left: [] }
+      : await wordsFor(job, order?.rest ?? asked, { letter, isOwn, isAgain: again === true }),
     reply = its && reader.reply(thread, its.words, to)
   if (!reply) return goesFurther(job)
   const call = ourCall(

@@ -147,9 +147,10 @@ export function pretendServer(facts: Facts, missing: string[]) {
     if (asked.do === 'look') looks += 1
     /** What lies in the bin only comes back when they want it back. */ const isOut = (one: Card) =>
       one.stands === 'gone' && asked.do !== 'undrop'
-    const changed = (one: Card): Card => ({
+    const changed = ({ awaits, ...one }: Card): Card => ({
       ...one,
       n,
+      ...(awaits && asked.do !== 'told' && { awaits }),
       ...to,
       ...(asked.do === 'yes' && { attempt: one.attempt + 1 }),
       ...(asked.do === 'look' && looks > 1 && now.inDrafts),

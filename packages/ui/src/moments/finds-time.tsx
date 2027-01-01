@@ -124,8 +124,7 @@ export function FindsTime({ its: first, words, begun, done }: Its) {
         name={who.words}
         logo={logo}
         now={begunNow}
-        events={found}
-        here={{ ...here, isSure }}
+        day={{ events: found, here: { ...here, isSure } }}
         again={() => asks(picked)}
         stop={() => {
           leave()

@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import type { Moved } from '../day/moved.ts'
 import { Ended, Holds } from '../deeds/pressing.ts'
+import type { Awaits } from '../inbox/awaits.ts'
 import { bareName } from '../kept/thing.ts'
 
 /** Between the yes and the sending. So long it can be taken back, because nothing has left. */
@@ -79,6 +80,8 @@ export type Card = {
   }
   /** Something in their calendar gets another time, and whoever is in it hears of that. */
   moved?: Moved
+  /** It went out, it asks something, and nobody has answered yet. */
+  awaits?: Awaits
   /** What it takes away can't be put back. */
   forGood?: boolean
   /** Its words can't be changed here: there are none in that app, or they were made from the rest. */
@@ -143,6 +146,8 @@ export const ToCards = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('correct'), id, print, attempt: revision, words }),
   z.strictObject({ do: z.literal('drop'), id, attempt: revision.optional() }),
   z.strictObject({ do: z.literal('undrop'), id }),
+  /** They were asked whether to remind whoever hasn't answered. That's asked once, whatever they say. */
+  z.strictObject({ do: z.literal('told'), id }),
   /** It's in front of them again, and it also lies in that app's drafts. They may have sent it from there meanwhile. */
   z.strictObject({ do: z.literal('look'), id }),
   /** They looked themselves, or don't mind. */

@@ -115,6 +115,8 @@ export function asCard(row: Row, now = Date.now()): Card {
     ...(stands === 'not-sent' && place.refused === row.tries && { refused: true }),
     ...(typeof place.asked === 'string' && { asked: place.asked }),
     ...(place.moved !== undefined && { moved: place.moved as Moved }),
+    ...(typeof place.awaits === 'object' &&
+      stands === 'sent' && { awaits: { ...place.awaits, at: String(place.at), thread: String(place.thread) } }),
     ...(more.length && { more }),
     ...(row.way === HERE && {
       here: {
@@ -183,3 +185,8 @@ export const emptyCard = () => ({
   place: sql`case when ${stillThere} then jsonb_strip_nulls(jsonb_build_object('at', ${cards.place} -> 'at', 'as', ${cards.place} -> 'as')) else '{}'::jsonb end`,
   draft: sql`case when ${stillThere} then ${cards.draft} end`,
 })
+
+/** Nobody has answered it yet. Without `awaits` nobody waits for an answer any more. */
+export function withAwaits({ awaits: _, ...place }: Row['place'], awaits?: { late?: string }): Row['place'] {
+  return { ...place, ...(awaits && { awaits }) }
+}

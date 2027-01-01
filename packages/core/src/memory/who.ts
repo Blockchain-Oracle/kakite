@@ -23,6 +23,8 @@ export function calledAs(called: string) {
       ? `Your ${IS_KIN.test(its) ? its.toLowerCase() : its}`
       : capital(its)
 }
+/** In the middle of a sentence: "when your landlord writes", "Remind Sam?" */
+export const calledInside = (called: string) => called.replace(/^(?:Your|The) /, (one) => one.toLowerCase())
 
 /** What somebody is to them, and no name that could be spelled wrong. */
 export const isKin = (words: string) => /^your /i.test(words) || IS_KIN.test(bareCalled(words))

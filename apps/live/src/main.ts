@@ -9,6 +9,7 @@ import { env } from '@kakite/server/env'
 import { guestOf, isOurRoom, readPass } from '@kakite/server/live-pass'
 import { askAfterLost, landAll, sendDue } from '@kakite/server/cards/out'
 import { keepDrafts } from '@kakite/server/cards/waiting'
+import { lookForAnswers } from '@kakite/server/inbox/answers'
 import { lookOut } from '@kakite/server/inbox/lookout'
 import { forgetHalfway, giveKeysBack, lookForBroken } from '@kakite/server/apps/by-itself'
 import { askAfterStopped } from '@kakite/server/agent/clean-up'
@@ -251,6 +252,7 @@ const clocks = [
   every(KEEP_DRAFTS_EVERY_MS, 'keep a draft', () => keepDrafts()),
   every(ASK_AFTER_LOST_EVERY_MS, 'ask after what was stopped halfway', askAfterStopped),
   every(LOOK_OUT_EVERY_MS, 'look who wrote', () => lookOut(lines.keys())),
+  every(LOOK_OUT_EVERY_MS, 'look who never answered', () => lookForAnswers(lines.keys())),
   every(GIVE_KEYS_BACK_EVERY_MS, 'give keys back', giveKeysBack),
   every(LOOK_FOR_BROKEN_EVERY_MS, 'look which apps signed somebody out', lookForBroken),
   every(LOOK_AT_DOORS_EVERY_MS, 'look who’s at a door', async () => talks.look()),

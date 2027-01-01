@@ -1,5 +1,5 @@
 // The one way to a person's cards: what they said to one, on any device. A yes is for exactly what they saw, and it's used once.
-import { type Row, type NewCard, HERE, WAITS, printOf, asCard, newCard } from './row.ts'
+import { type Row, type NewCard, HERE, WAITS, printOf, asCard, newCard, withAwaits } from './row.ts'
 import { cardInBox } from './here.ts'
 import { inTurn } from './turn.ts'
 import { Fault } from '@kakite/core/faults'
@@ -127,6 +127,7 @@ export const cardsOf = (person: string) => ({
         delete place.always
         delete place.signed
         delete place.automaticAttempt
+        delete place.awaits
         return [
           asCard(
             await add(
@@ -217,6 +218,8 @@ export const cardsOf = (person: string) => ({
         if (!WAITS.includes(row.stands) || !draft?.id || draft.none || lately) return [asCard(row)]
         return [asCard(await write(row.id, { draft: { ...draft, look: true, lookedAt: new Date().toISOString() } }))]
       }
+      if (asked.do === 'told')
+        return [asCard(row.place.awaits ? await write(row.id, { place: withAwaits(row.place) }) : row)]
       // Back to where somebody has to say yes, whatever it was before.
       if (asked.do === 'undrop')
         return [

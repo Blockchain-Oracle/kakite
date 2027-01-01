@@ -4,8 +4,9 @@ import type { Asks, Message, Thread } from './thread.ts'
 import { isMachine } from './machine.ts'
 import { isFromSomebody, lastOf, newFrom, theirsIn, wordsIn } from './who-wrote.ts'
 
-const DAY_MS = 86_400_000,
-  /** People need a day or two. Before that nobody is asked for it. */ GETS_MS = 2 * DAY_MS
+const DAY_MS = 86_400_000
+/** People need a day or two. Before that nobody is asked for it. */
+export const GETS_MS = 2 * DAY_MS
 
 /* ---------- what the last words are ---------- */
 

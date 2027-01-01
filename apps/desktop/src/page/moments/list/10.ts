@@ -27,6 +27,7 @@ import {
   WRITES,
 } from '../outside/orders.ts'
 import { LOOKOUT } from './10/lookout.ts'
+import { REMIND } from './10/remind.ts'
 
 const MINUTE = 60_000,
   SOON = 1_500
@@ -142,6 +143,7 @@ const later = (ms: number) =>
 
 export default {
   ...LOOKOUT,
+  ...REMIND,
   done: then([timer(NOW, SOON, 8)], isThere(false), sees('minutes are over')),
   near: then([], isThere(true), async (it) => {
     // A page only knows it from what they do in it.

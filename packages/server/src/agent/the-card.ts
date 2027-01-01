@@ -251,6 +251,7 @@ export async function onCard(
       ...whom,
       ...(asked && { asked }),
       ...(moved && { moved }),
+      ...(job.row.from.letter?.again && { again: true }),
       action: call.name,
       kind: is === 'mine' ? 'others' : is,
       args: real(job, raw),

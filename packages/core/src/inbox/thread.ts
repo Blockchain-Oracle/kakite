@@ -57,7 +57,8 @@ export type InviteSays = (typeof INVITE_SAYS)[number]
 export const WhichLetter = z.strictObject({
   at: id,
   thread: theirs,
-  /** They asked, and nobody answered. So it's asked once more. */ again: z.literal(true).optional(),
+  /** They asked, and nobody answered. So it's asked once more: in new words, or in the `same` ones. */
+  again: z.union([z.literal(true), z.literal('same')]).optional(),
   /** They're asked to come to something. */
   invite: z
     .strictObject({

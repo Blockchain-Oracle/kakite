@@ -3,6 +3,7 @@
 import { isMail } from '../apps/app.ts'
 import { INBOXES, type Thread } from '../inbox/thread.ts'
 import type { Person } from '../memory/keeping.ts'
+import { calledInside } from '../memory/who.ts'
 import { nextOf, type Body, type Change } from './thing.ts'
 
 export type Lookout = Body<'lookout'>
@@ -122,11 +123,10 @@ export const meetCame = (there: Lookout, late: Lookout): Lookout => {
 export const asDone = (one: Change): Change => (lookoutOf(one).every ? asTold(one) : nextOf(one, { gone: true }))
 
 /** "Your landlord" and "The seller" stand at the beginning like that, and in the middle they don't. */
-const inSentence = (name: string) => name.replace(/^(?:Your|The) /, (one) => one.toLowerCase())
 /** "Your landlord wrote." */
 export const saysWrote = (name: string) => `${name} wrote.`
-export const saysNoMore = (name: string) => `I won’t tell you when ${inSentence(name)} writes.`
+export const saysNoMore = (name: string) => `I won’t tell you when ${calledInside(name)} writes.`
 export const saysWatching = (name: string, every = false) => {
-  const its = inSentence(name)
+  const its = calledInside(name)
   return every ? `I’ll tell you every time ${its} writes.` : `I’ll tell you when ${its} writes.`
 }

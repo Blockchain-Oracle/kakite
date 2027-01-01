@@ -25,15 +25,17 @@ const CARD = 'card',
   /** "Sent" can be read in that. */ SENT_MS = 3_200
 
 type Its = {
-  writes: Writes
+  writes: Pick<Writes, 'words' | 'about' | 'time'>
   name: string
   logo: string | undefined
   now: Begun | undefined
-  /** What's on those days, as it was read a moment ago. */ events: readonly Event[]
-  here: At & { isSure: boolean }
+  /** What's on those days, as it was read a moment ago. */ day?: {
+    events: readonly Event[]
+    here: At & { isSure: boolean }
+  }
   again: () => void
   /** Before it's a card, back to where they picked it. */ stop: () => void
-  /** They mean another one after all. Nothing, when it's about something else. */ other: (
+  /** They mean another one after all. Nothing, when it's about something else. */ other?: (
     said: string,
   ) => '' | undefined
   done: () => void
@@ -49,7 +51,7 @@ export function AsksThem({ now, other, stop, done, ...its }: Its) {
         if (card && !isWaiting(card)) return undefined
         if (!card && !isThrown && saidToJob(said) === 'stop') return (stop(), '')
         if (leavesLetter(said) === 'close') return (done(), '')
-        return other(said)
+        return other?.(said)
       }),
     )
   usePasses(now?.isOver ? SENT_MS : undefined, done)
@@ -79,13 +81,12 @@ function Written({
   writes: { words, about, time },
   name,
   logo,
-  events,
-  here,
+  day,
   why,
   again,
-}: Pick<Its, 'writes' | 'name' | 'logo' | 'events' | 'here' | 'again'> & { why: string | undefined }) {
+}: Pick<Its, 'writes' | 'name' | 'logo' | 'day' | 'again'> & { why: string | undefined }) {
   const span: Span | undefined = time && { from: Date.parse(time.from), until: Date.parse(time.until) },
-    beside = span && besideTime(span, events, here)
+    beside = span && day && besideTime(span, day.events, day.here)
   return (
     <article className="letter approval" data-single>
       <div className="who">
@@ -101,7 +102,7 @@ function Written({
             strip={beside.strip}
             says={beside.about}
             told={beside.told}
-            app={events[0]?.app}
+            app={day?.events[0]?.app}
             isFree={beside.isFree}
           />
         </div>
