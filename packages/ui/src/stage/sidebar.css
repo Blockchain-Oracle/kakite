@@ -4,9 +4,6 @@
 :root:has(.kakite-desk) {
   --places-width: 236px;
 }
-.kakite-desk.kakite {
-  background: radial-gradient(70% 90% at 72% 30%, light-dark(var(--near), var(--wall)), var(--wall));
-}
 .kakite-desk.kakite main {
   transition: margin-left 0.3s ease;
 }

@@ -13,7 +13,13 @@
   max-width: none;
   align-items: center;
   padding: 0 24px;
-  container-type: inline-size;
+  container: home / inline-size;
+  /* As much of each paper in the tray as shows, and as much room as the tray always has: what's in front doesn't move when something comes into it or leaves it. */
+  --up: clamp(98px, 25dvh, 185px);
+  --tray: calc(var(--up) + 24px);
+}
+[data-app='mac'] .kakite-desk .home-desk {
+  --up: clamp(80px, 22dvh, 150px);
 }
 @media (min-width: 720px) {
   /* The paper lies a little above the middle of what's free, and the tray at the lower edge. */
@@ -34,8 +40,14 @@
     flex: 55 0 auto;
     align-content: end;
   }
+  .home-desk .paper-tray {
+    flex-basis: calc(var(--tray) + 38px);
+  }
   .home-desk::after {
-    flex-grow: 55;
+    flex: 55 0 var(--tray);
+  }
+  .home-desk[data-busy='true']::after {
+    flex: 55 0 0;
   }
   /* You or a signer need the room, so the tray goes down. */
   .home-desk[data-busy='true'] :is(.starters, .paper-tray) {

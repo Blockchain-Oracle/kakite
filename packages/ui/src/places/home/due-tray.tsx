@@ -6,6 +6,9 @@ import { useShape } from '../../frame/shape-context.ts'
 import { useLyingDue } from '../../use/due.ts'
 import { useEngine } from '../../use/provider.tsx'
 
+/** With hours in front of the minutes: "1:02:05". */
+const LONG = 5
+
 /** `room`: so many fit beside the sheet. The last one says how many more there are. */
 export function useDueTray(room: number) {
   const { runs, lies, now } = useLyingDue(),
@@ -18,6 +21,10 @@ export function useDueTray(room: number) {
     const name = nameOf(one),
       isOver = lies.includes(one),
       isHeld = dueAt(one) === undefined,
+      left = clockOf(leftOf(one, now)),
+      // The last one that fits also stands for those behind it.
+      isLast = more > 0 && i === shown.length - 1,
+      behind = `and ${more} more`,
       says = isOver ? sinceOf(one) : isHeld ? 'Held' : one.words ? `${name}, until it’s done` : 'Until it’s over'
     return (
       <button
@@ -25,18 +32,24 @@ export function useDueTray(room: number) {
         type="button"
         className="tray-item due-paper"
         data-runs={isOver ? undefined : ''}
-        data-more={more && i === shown.length - 1 ? '' : undefined}
+        data-more={isLast ? '' : undefined}
         style={isOver ? undefined : { ['--left' as string]: shareLeft(one, now) }}
-        onClick={() => (isOver ? due.open(one.id) : say(<AlsoOn isStill done={() => say(null)} />))}
+        onClick={() => (isOver && !isLast ? due.open(one.id) : say(<AlsoOn isStill done={() => say(null)} />))}
       >
-        <b>{more && i === shown.length - 1 ? `${name}, and ${more} more` : says}</b>
+        <b>{isLast ? `${isOver ? says : name}, ${behind}` : says}</b>
         <span className="tray-paper">
           {isOver ? (
-            <span className="due-words">{name}</span>
+            <>
+              <span className="due-words">{name}</span>
+              <small className="due-beside">{isLast ? `${says}, ${behind}` : says}</small>
+            </>
           ) : (
             <>
               <span className="due-name">{name}</span>
-              <span className="due-digits">{clockOf(leftOf(one, now))}</span>
+              {isLast && <small className="due-beside">{behind}</small>}
+              <span className="due-digits" data-long={left.length > LONG || undefined}>
+                {left}
+              </span>
             </>
           )}
         </span>

@@ -38,7 +38,7 @@ function whenOf(at: string) {
 function small(kind: DueKind, at: string) {
   const isMac = device().over !== undefined
   if (kind === 'alarm') return isMac ? 'A closed Mac can’t wake you' : 'A closed tab can’t wake you'
-  if (kind === 'timer') return isMac ? 'It starts now' : 'Leave this tab open. A closed page can’t call you'
+  if (kind === 'timer') return isMac ? 'It starts now' : 'Leave this tab open. A closed tab can’t call you'
   return dayOf(at) === 'Today'
     ? isMac
       ? 'Today, on this Mac'

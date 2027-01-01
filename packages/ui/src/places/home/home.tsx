@@ -162,14 +162,14 @@ export function Home() {
   }, [id, active, loading, stale, fault, quiet, data.cards, stack.length, items, only, go])
   const saved = useMemo(() => savedEntries({ data: records, links }), [records, links])
   const middle = onPaper || stack.length || (id && !count) ? <SheetTab /> : count ? <WaitingTab items={items} /> : null
-  const all = TRAY - Number(Boolean(middle)),
-    due = useDueTray(all),
-    room = all - due.length
+  const all = TRAY - Number(Boolean(middle))
   const other = (entry: { id: string }) => entry.id !== id && entry.id !== onPaper?.id && !occupied.has(entry.id)
-  const working = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job))).slice(0, room)
-  const recent = saved.filter((entry) => entry.recent && other(entry)).slice(0, room - working.length)
+  const going = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job))),
+    // However many timers there are, one that's being made keeps its place.
+    due = useDueTray(all - Math.min(1, going.length)),
+    working = going.slice(0, all - due.length)
+  const recent = saved.filter((entry) => entry.recent && other(entry)).slice(0, all - due.length - working.length)
   const sides = [
-    ...due,
     ...working.map((job) => (
       <Go key={job.id} className="tray-item" data-working={job.stands === 'going'} to={['home', job.id]}>
         <b>{jobLine(job)}</b>
@@ -179,6 +179,7 @@ export function Home() {
         </span>
       </Go>
     )),
+    ...due,
     ...recent.map((entry) => (
       <Go key={entry.id} className="tray-item" to={[entry.place ?? 'library', entry.id]}>
         {entry.preview()}
