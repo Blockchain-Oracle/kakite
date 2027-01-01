@@ -8,7 +8,7 @@ window.film = (el, { leave } = {}) => {
   // ---------- which of the three ----------
   function go(to) {
     at = el.dataset.at = to; ask.inert = to !== 'before'; $('.end').inert = to !== 'after'; $('.bar').inert = to !== 'playing'
-    for (const [name, on] of [['.then', to === 'before'], ['.now', to === 'after']]) { const v = $(`${name} video`); if (!on) { v.pause(); continue } if (!calm.matches) (on && name === '.then' ? Promise.race([flow.first, sleep(3000)]) : Promise.resolve()).then(() => { if (at !== to) return; v.src ||= v.dataset.src; v.play().catch(() => {}) }) } // the film's first pieces go before the picture behind the box
+    for (const [name, on] of [['.then', to === 'before'], ['.now', to === 'after']]) { const v = $(`${name} video`); if (!on) { v.pause(); continue } if (!calm.matches) (on && name === '.then' ? Promise.race([flow.enough, sleep(20_000)]) : Promise.resolve()).then(() => { if (at !== to) return; v.src ||= v.dataset.src; v.play().catch(() => {}) }) } // the film goes before the picture behind the box: both at once, and a slow line runs dry
   }
   function wake() { clearTimeout(hush); el.classList.remove('quiet'); hush = setTimeout(() => el.classList.toggle('quiet', at === 'playing' && !reel.paused && !$('.bar :focus-visible')), 2200) }
 
