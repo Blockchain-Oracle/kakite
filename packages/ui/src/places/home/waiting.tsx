@@ -85,3 +85,19 @@ export function WaitingTab({ items }: { items: Waiting[] }) {
     </Go>
   )
 }
+
+/** What lies in front is this very thing, or the job it's part of. */
+export const isOnIt = (item: Waiting, id: string | undefined) =>
+  item.id === id || (item.kind === 'cards' && (item.group === id || item.cards.some((card) => card.id === id)))
+
+/** While something else is in front. */
+export const WaitsBeside = ({ items }: { items: Waiting[] }) => (
+  <Go className="tray-item" data-stays="" to={['home', items[0]!.id]}>
+    <b>{needs(items)}</b>
+    <span className="tray-paper">
+      {mark(items[0]!)}
+      <span dir="auto">{label(items[0]!)}</span>
+      <small className="tray-beside">{needs(items)}</small>
+    </span>
+  </Go>
+)

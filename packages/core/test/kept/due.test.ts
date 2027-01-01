@@ -72,3 +72,16 @@ test('a length is said the way people say it', () => {
   assert.equal(lengthOf(45_000), '45 seconds')
   assert.equal(lengthOf(90 * MINUTE), '1 hour and 30 minutes')
 })
+
+test('a clock that’s a little behind never shows more than the timer is long', () => {
+  const long = 8 * 60_000,
+    begins = Date.parse('2027-01-01T18:00:00.400Z'),
+    one = {
+      id: 'a',
+      kind: 'timer',
+      words: 'Pasta',
+      body: { ends: new Date(begins + long).toISOString(), long },
+    } as const
+  assert.equal(leftOf(one as never, begins - 400), long)
+  assert.equal(leftOf(one as never, begins + 600), long - 600)
+})

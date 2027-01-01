@@ -18,8 +18,11 @@ export function dueAt(one: Its): number | undefined {
   const { at, done } = one.body as Body<'reminder'>
   return done ? undefined : Date.parse(at)
 }
-/** What's left until then. Held, a timer stands still. */
-export const leftOf = (one: Its, now = Date.now()) => asTimer(one)?.left ?? Math.max(0, (dueAt(one) ?? Infinity) - now)
+/** What's left until then, and never more than it's long: a clock that only counts whole seconds can be a little behind. Held, a timer stands still. */
+export function leftOf(one: Its, now = Date.now()) {
+  const timer = asTimer(one)
+  return timer?.left ?? Math.max(0, Math.min(timer?.long ?? Infinity, (dueAt(one) ?? Infinity) - now))
+}
 export const isDue = (one: Its, now = Date.now()) => leftOf(one, now) === 0
 
 /** When the whole screen gets light, counted from when its card is there (rule 56). */

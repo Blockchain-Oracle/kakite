@@ -31,6 +31,7 @@ export function useDueTray(room: number) {
         key={one.id}
         type="button"
         className="tray-item due-paper"
+        data-stays=""
         data-runs={isOver ? undefined : ''}
         data-more={isLast ? '' : undefined}
         style={isOver ? undefined : { ['--left' as string]: shareLeft(one, now) }}
@@ -41,12 +42,12 @@ export function useDueTray(room: number) {
           {isOver ? (
             <>
               <span className="due-words">{name}</span>
-              <small className="due-beside">{isLast ? `${says}, ${behind}` : says}</small>
+              <small className="tray-beside">{isLast ? `${says}, ${behind}` : says}</small>
             </>
           ) : (
             <>
               <span className="due-name">{name}</span>
-              {isLast && <small className="due-beside">{behind}</small>}
+              {isLast && <small className="tray-beside">{behind}</small>}
               <span className="due-digits" data-long={left.length > LONG || undefined}>
                 {left}
               </span>

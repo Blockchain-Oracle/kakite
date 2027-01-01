@@ -6,15 +6,14 @@ import { dayOf, timeOf } from '@kakite/core/when'
 import { useEffect } from 'react'
 import { device } from '../engine/device.ts'
 import { Thing } from '../parts/thing.tsx'
-import { useClock } from '../use/clock.ts'
+import { SECONDS_MS, useClock } from '../use/clock.ts'
 import { useDue, useKeepsDue, useLyingDue, type One } from '../use/due.ts'
 import { useEngine } from '../use/provider.tsx'
 import { usePasses } from '../use/passes.ts'
 import { useSignedAnswers } from './signed-answers.ts'
 import { DuePicture, nameOf } from './due.tsx'
 
-const TICKS_MS = 250,
-  /** They look at it once, and it goes to where it runs. */ SET_MS = 6_000,
+const /** They look at it once, and it goes to where it runs. */ SET_MS = 6_000,
   LISTED_MS = 20_000
 
 /** 1:05:09, or 12:00, or 0:07. */
@@ -51,7 +50,7 @@ function small(kind: DueKind, at: string) {
 /** It's there already, so all that can be done is take it back. */
 export function JustSet({ one, undo, done }: { one: Change & { kind: DueKind }; undo: () => void; done: () => void }) {
   const its = useDue().find(({ id }) => id === one.id) ?? (one as unknown as One),
-    now = useClock(one.kind === 'timer' ? TICKS_MS : undefined),
+    now = useClock(one.kind === 'timer' ? SECONDS_MS : undefined),
     at = new Date(dueAt(its) ?? now).toISOString(),
     back = () => {
       done()

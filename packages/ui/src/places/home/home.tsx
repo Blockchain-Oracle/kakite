@@ -26,7 +26,7 @@ import { useDueTray } from './due-tray.tsx'
 import { LetterSheet } from './letter-sheet.tsx'
 import { One } from '../library/library.tsx'
 import { Sheet, Starters } from './sheet.tsx'
-import { needs, Pile, WaitingTab, type Waiting } from './waiting.tsx'
+import { isOnIt, needs, Pile, WaitingTab, WaitsBeside, type Waiting } from './waiting.tsx'
 
 const TRAY = 3
 // A late connection must not replace an idle sheet minutes after launch.
@@ -162,7 +162,9 @@ export function Home() {
   }, [id, active, loading, stale, fault, quiet, data.cards, stack.length, items, only, go])
   const saved = useMemo(() => savedEntries({ data: records, links }), [records, links])
   const middle = onPaper || stack.length || (id && !count) ? <SheetTab /> : count ? <WaitingTab items={items} /> : null
-  const all = TRAY - Number(Boolean(middle))
+  /** What needs them never gets lost under something else: it lies beside the blank sheet until they come back to it. */
+  const waits = onPaper && !stack.length ? items.filter((item) => !isOnIt(item, onPaper.id)) : []
+  const all = TRAY - Number(Boolean(middle)) - Number(waits.length > 0)
   const other = (entry: { id: string }) => entry.id !== id && entry.id !== onPaper?.id && !occupied.has(entry.id)
   const going = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job))),
     // However many timers there are, one that's being made keeps its place.
@@ -186,6 +188,7 @@ export function Home() {
       </Go>
     )),
   ]
+  if (waits.length) sides.splice(1, 0, <WaitsBeside key="waits" items={waits} />)
   const firstDay =
     !id && !returning && !count && !sides.length && !jobs.length && !records.things.length && !records.files.length
   return (

@@ -117,7 +117,7 @@ export const USUAL: Facts = {
     thing('note', 'Milk, eggs, rice and the small lemons.', {}, 200),
     thing(
       'talk',
-      '',
+      'Talk with Sam',
       {
         where: 'here',
         ended: ago(240),

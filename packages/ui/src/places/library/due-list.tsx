@@ -5,15 +5,14 @@ import { whenAgain } from '@kakite/core/when'
 import { AlarmClock, Bell, Pause, Play, Timer, X } from 'lucide-react'
 import { clockOf, sinceOf } from '../../moments/due-runs.tsx'
 import { nameOf } from '../../moments/due.tsx'
-import { useClock } from '../../use/clock.ts'
+import { SECONDS_MS, useClock } from '../../use/clock.ts'
 import { useKeepsDue, type One } from '../../use/due.ts'
 
-const TICKS_MS = 250,
-  ICONS = { timer: Timer, alarm: AlarmClock, reminder: Bell } satisfies Record<DueKind, unknown>
+const ICONS = { timer: Timer, alarm: AlarmClock, reminder: Bell } satisfies Record<DueKind, unknown>
 
 export function DueList({ things }: { things: One[] }) {
   const waiting = things.filter((one) => one.kind === 'timer' || dueAt(one) !== undefined),
-    now = useClock(waiting.length ? TICKS_MS : undefined)
+    now = useClock(waiting.length ? SECONDS_MS : undefined)
   if (!waiting.length) return null
   return (
     <ul className="due">

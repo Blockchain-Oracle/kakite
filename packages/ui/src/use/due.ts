@@ -6,7 +6,7 @@ import type { Change } from '@kakite/core/kept/thing'
 import { DUE_FOR_MS, dueId } from '@kakite/core/now/wants'
 import { useEffect, useEffectEvent, useMemo } from 'react'
 import { device } from '../engine/device.ts'
-import { useClock } from './clock.ts'
+import { SECONDS_MS, useClock } from './clock.ts'
 import { useNote } from './note.ts'
 import { useTurns } from './now.ts'
 import { useEngine } from './provider.tsx'
@@ -60,7 +60,6 @@ export function useIsUp(): { one: One; isOpened: boolean } | undefined {
   return one && { one, isOpened: Boolean(pressed) }
 }
 
-const LOOKS_MS = 1_000
 /** What runs, and what rang and still lies there. Not the one whose card is in front. */
 export function useLyingDue() {
   const { first, due } = useEngine(),
@@ -68,7 +67,7 @@ export function useLyingDue() {
     all = useDue(),
     front = useIsUp()?.one.id,
     some = all.some((one) => one.kind === 'timer' || dueAt(one) !== undefined),
-    now = useClock(some ? LOOKS_MS : undefined)
+    now = useClock(some ? SECONDS_MS : undefined)
   const lies = (one: One) => {
     const at = dueAt(one)
     if (at === undefined || !isDue(one, now)) return false

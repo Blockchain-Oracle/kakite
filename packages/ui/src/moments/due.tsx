@@ -13,7 +13,7 @@ import { keepsBuzzing } from '../engine/buzz.ts'
 import { device } from '../engine/device.ts'
 import { PersonMark } from '../parts/app-mark.tsx'
 import { ClockFace } from '../parts/clock-face.tsx'
-import { useClock } from '../use/clock.ts'
+import { SECONDS_MS, useClock } from '../use/clock.ts'
 import { useIsSeen } from '../use/is-seen.ts'
 import { useIsUp, useKeepsDue, type One } from '../use/due.ts'
 import { useNote } from '../use/note.ts'
@@ -25,7 +25,6 @@ import { Question, type Answer } from './question.tsx'
 
 const MINUTE_MS = 60_000,
   BUZZES_MS = 2_000,
-  LOOKS_MS = 1_000,
   /** They may be in the middle of a word when the light comes. */ EARLY_MS = 1_000
 const AGAIN = { timer: 5, alarm: 10, reminder: 10 }
 /** More letters than these, and they're smaller, so it's still one word on the wall. */
@@ -162,7 +161,7 @@ function Up({ one, isOpened }: { one: One; isOpened: boolean }) {
 
 /** The room gets light, and it says what it's about so large that it can be read from the kitchen. Anything they press stops it. */
 function Light({ one, stop }: { one: One; stop: () => void }) {
-  const now = useClock(LOOKS_MS),
+  const now = useClock(SECONDS_MS),
     [since] = useState(() => Date.now()),
     late = Math.floor((now - dueAt(one)!) / MINUTE_MS),
     name = nameOf(one),
