@@ -13,6 +13,7 @@ import { notAgain, wishedAgain } from '../engine/often.ts'
 import { toldHere, undoOf, type InFront, type ToldBack } from '../engine/told-here.ts'
 import { writeIt } from '../engine/writing.ts'
 import { theLast } from './last.ts'
+import { addVersion, turnTo, versionsOf } from './versions.ts'
 
 const isNamed =
   <K extends 'text' | 'trick'>(kind: K, words: string) =>
@@ -117,14 +118,7 @@ export const asDeleted = (note: Change) => nextOf(note, { words: '', gone: true 
 /** It was meant as words after all. */
 export const bringBack = (gone: Change, signed: string) => nextOf(gone, { words: signed, body: {}, gone: false })
 
-/** How a note was before each change, the oldest first. Only while the page is open: "go back to the first one" is about just now. */
-const before = new Map<string, Pick<Change, 'words' | 'body'>[]>()
-
-/** Something else took its place, and it can be brought back. */
-export const remember = ({ id, words, body }: Change) =>
-  void before.set(id, [...(before.get(id) ?? []), { words, body }])
-
-/** The same for a card's words: what stood there before them. Two of them can say the same. */
+/** What stood on a card before its words. Two cards can say the same. */
 const cardBefore = new Map<string, string>(),
   ofThat = ({ id }: { id: string }, words: string) => `${id} ${words}`
 
@@ -151,28 +145,13 @@ const notesIn = (all: Mine[], but: string) => all.filter(isKind('note')).filter(
 const apart = <T extends { words: string }>(all: T[]) =>
   all.filter(({ words }, i) => all.findIndex((one) => one.words === words) === i)
 
-/** How it was: the very first one, or the one before this. Nothing is thrown away, so they can go forward again. */
-export function goBack(note: Change, toTheFirst = false): Made | undefined {
-  const them = before.get(note.id) ?? [],
-    to = toTheFirst ? them[0] : them.at(-1)
-  if (!to) return undefined
-  const next = nextOf(note, to)
-  before.set(note.id, [...them, { words: note.words, body: note.body }])
-  return {
-    note: next,
-    written: {
-      is: 'change',
-      words: to.words,
-      name: toTheFirst ? 'The first one is back' : 'The other one is back',
-      look: [],
-      left: [],
-    },
-    was: note,
-    old: note.words,
-  }
+/** Another version of it, without asking anybody: that one, or the one before this. */
+export function goBack(note: Change, to = (versionsOf(note)?.at ?? 0) - 1): Made | undefined {
+  const next = turnTo(note, to)
+  return (
+    next && { note: next, was: note, old: note.words, written: { is: 'change', words: next.words, look: [], left: [] } }
+  )
 }
-/** More than one change: then "the first one" isn't simply the one before. */
-export const hasFirst = ({ id }: Change) => (before.get(id)?.length ?? 0) > 1
 
 /** Asks, and shows what's on their screen if that's what it's about. Nothing there is read before the first answer says so. */
 async function writeSeeing(
@@ -381,19 +360,19 @@ export async function make({
     if (is === 'change' && selected && selected.words !== lastOne?.words.trim()) {
       const next = withWords(note, words, signed, written)
       if (!(await change(next, { gone: true }))) return stopped()
-      before.set(next.id, [{ words: selected.words, body: {} }])
+      addVersion({ words: selected.words, body: {} }, next, name)
       return { note: next, written, old: selected.words }
     }
     if (is === 'change' && lastOne) {
       const next = withWords(lastOne, words, recent.body.signed ?? recent.words, written)
       await notANote()
       if (!(await change(next, lastOne))) return { note, written, gone }
-      remember(lastOne)
+      addVersion(lastOne, next, name)
       return { note: next, written, was: lastOne, old: lastOne.words, gone, ...again() }
     }
     if (is === 'back' && lastOne) {
       await notANote()
-      const back = isWanted() ? goBack(lastOne, name === 'first') : undefined
+      const back = isWanted() ? goBack(lastOne, name === 'first' ? 0 : undefined) : undefined
       if (back) await keep(back.note)
       return { ...(back ?? { note: lastOne, written }), gone }
     }

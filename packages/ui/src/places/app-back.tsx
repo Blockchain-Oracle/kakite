@@ -100,7 +100,7 @@ export function AppBack() {
           </Go>
         </p>
         <h2 className="part">Does your work have to allow it?</h2>
-        <p className="quote">{TO_WORK}</p>
+        <p className="to-work">{TO_WORK}</p>
         <p className="gap foot">
           <Copy className="btn plain" words={TO_WORK} />
         </p>

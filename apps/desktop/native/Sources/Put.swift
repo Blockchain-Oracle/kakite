@@ -122,7 +122,7 @@ private func remember(_ words: String, in app: pid_t, epoch: UInt, record: () ->
     guard let box = place.focused, let end = selectedRange(of: box), end.length == 0 else { return }
     let length = words.utf16.count, range = CFRange(location: end.location - length, length: length)
     guard range.location >= 0, KakiteMac.words(in: range, of: box) == words else { return }
-    lastPut = (place, Selected(element: box, words: words, range: range, canChange: true, frame: nil, hasLink: false, sides: sides(of: range, in: box)))
+    lastPut = (place, Selected(element: box, words: words, range: range, canChange: true, frame: nil, link: nil, sides: sides(of: range, in: box)))
   }
 }
 

@@ -48,8 +48,8 @@ export type Selected = {
   canChange: boolean
   /** There was more of it than fits in one question. */
   isCut: boolean
-  /** Words go in as plain words, so a link in it would be lost. */
-  hasLink: boolean
+  /** The words of a link in it. Words go in as plain words, so it would be lost. */
+  link?: string
   /** On the screen, from the top left. */
   frame?: { x: number; y: number; width: number; height: number }
 }

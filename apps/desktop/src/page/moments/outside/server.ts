@@ -1,6 +1,7 @@
 // Our server, pretended inside the page. Nothing leaves it. What it doesn't know is said in `missing`, and never made up.
 import type { Card, ToCards } from '@kakite/core/cards/card'
 import type { Job } from '@kakite/core/kept/job'
+import type { Change, Thing } from '@kakite/core/kept/thing'
 import type { Written } from '@kakite/core/asking/writing'
 import { job, type Facts } from './facts.ts'
 
@@ -65,10 +66,18 @@ export function pretendServer(facts: Facts, missing: string[]) {
     }
     return { ...news(), cards: now.cards.filter(({ id }) => ids.includes(id)) }
   }
+  /** What they wrote or changed is kept, as long as the page is open. */
+  const keeps = ({ changes }: { changes: Change[] }) => {
+    const at = new Date().toISOString(),
+      things = changes.map(({ saw: _, ...one }): Thing => ({ ...one, n: ++n, changedAt: at, gone: Boolean(one.gone) })),
+      its = new Set(things.map(({ id }) => id))
+    now = { ...now, things: [...now.things.filter(({ id }) => !its.has(id)), ...things] }
+    return { person: now.person?.id, things }
+  }
   const answers: Record<string, (asked: never) => unknown> = {
     'GET /api/me': () => ({ person: now.person, ways: { google: true, apple: true }, runs: true }),
     'GET /api/things': news,
-    'POST /api/things': news,
+    'POST /api/things': keeps,
     'POST /api/cards': cards,
     'POST /api/jobs': does,
     'POST /api/writing': writes,

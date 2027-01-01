@@ -159,7 +159,7 @@ export function useShape(quiet: boolean) {
     const under =
       now.is === 'signing' || now.is === 'typing'
         ? now.under
-        : now.is === 'answer' || now.is === 'says'
+        : now.is === 'answer' || now.is === 'says' || now.is === 'versions'
           ? now
           : undefined
     if (sessionRef.current) show({ is: 'signing', stays: true, under })

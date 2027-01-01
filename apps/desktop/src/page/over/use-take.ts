@@ -274,8 +274,8 @@ export function useTake({
       return couldNot(
         made.why,
         made,
-        words,
         () => void take(words, { typed, wants, target, about: this_, as: made.notBegun, ...(sees && { sees }) }),
+        selected ? undefined : words,
         target,
       )
     if (made.unseen) return notSeen(made.unseen, words, typed, target)
@@ -372,7 +372,8 @@ export function useTake({
       if (!selected || old?.trim() !== selected.words) return put(final, { target, goes: 'ours', old, of: made, after })
       if (!selected.canChange)
         return void show({ is: 'waits', words: final, why: this_?.isCut ? 'tooLong' : 'readOnly' })
-      if (this_?.hasLink) return void show({ is: 'waits', words: final, why: 'link', old, of: made, after })
+      if (this_?.link !== undefined)
+        return void show({ is: 'waits', words: final, why: 'link', link: this_.link, old, of: made, after })
       return put(final, { target, goes: 'selected', old, of: made, after })
     }
     // Something there tried to give me orders. What I wrote after reading that goes in when they say so.

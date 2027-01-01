@@ -24,8 +24,8 @@ struct Selected {
   let canChange: Bool
   /// On the screen, from the top left. The shape keeps clear of it.
   let frame: CGRect?
-  /// A link in it goes when the words are changed.
-  let hasLink: Bool
+  /// The words of the first link in it. It goes when they're changed.
+  let link: String?
   /// What stands before and after them.
   var sides: Sides?
   /// A page's own way to say where they are. It can only be compared.
@@ -38,7 +38,8 @@ struct Sides { let before, after: String }
 struct Selection: Encodable {
   struct Frame: Encodable { let x, y, width, height: Double }
   let words: String
-  let canChange, isCut, hasLink: Bool
+  let canChange, isCut: Bool
+  let link: String?
   let frame: Frame?
 }
 
@@ -53,7 +54,7 @@ extension Selected {
   var said: Selection {
     let inner = bare, isCut = inner.utf16.count > longestSelected
     return Selection(
-      words: isCut ? firstPart(of: inner) : inner, canChange: canChange && !isCut, isCut: isCut, hasLink: hasLink,
+      words: isCut ? firstPart(of: inner) : inner, canChange: canChange && !isCut, isCut: isCut, link: link,
       frame: frame.map { .init(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) })
   }
 }
@@ -105,28 +106,28 @@ func select(_ range: CFRange, in box: AXUIElement) -> Bool {
 }
 
 /// `answer`: the words with what the app says about each of them. Not every browser says there that it's a link, so its parts are looked through too.
-private func hasLink(_ words: String, in box: AXUIElement, saying answer: CFTypeRef?) -> Bool {
-  if let text = answer as? NSAttributedString, saysLink(text) { return true }
+private func link(in words: String, of box: AXUIElement, saying answer: CFTypeRef?) -> String? {
+  if let text = answer as? NSAttributedString, let its = link(in: text) { return its }
   var parts = [box], at = 0
   let until = Date(timeIntervalSinceNow: longestLinks)
   while at < parts.count, at < mostParts, Date() < until {
     let here = parts[at]
     at += 1
     AXUIElementSetMessagingTimeout(here, patience)
-    if textOf(here, kAXRoleAttribute) == "AXLink", let name = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].lazy.compactMap({ textOf(here, $0) }).first(where: { !isBlank($0) }), words.contains(name.trimmingCharacters(in: .whitespacesAndNewlines)) { return true }
+    if textOf(here, kAXRoleAttribute) == "AXLink", let name = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].lazy.compactMap({ textOf(here, $0) }).first(where: { !isBlank($0) })?.trimmingCharacters(in: .whitespacesAndNewlines), words.contains(name) { return name }
     parts += read(here, kAXChildrenAttribute) as? [AXUIElement] ?? []
   }
-  return false
+  return nil
 }
 
-private func saysLink(_ text: NSAttributedString) -> Bool {
-  var isThere = false
-  text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, _, stop in
+private func link(in text: NSAttributedString) -> String? {
+  var its: String?
+  text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, place, stop in
     guard attributes[.link] != nil || attributes[NSAttributedString.Key(kAXLinkTextAttribute.takeUnretainedValue() as String)] != nil else { return }
-    isThere = true
+    its = text.attributedSubstring(from: place).string.trimmingCharacters(in: .whitespacesAndNewlines)
     stop.pointee = true
   }
-  return isThere
+  return its
 }
 
 /// Only on `line`. Nothing of a password is ever read: whoever calls this has looked.
@@ -139,7 +140,7 @@ func selected(in focused: AXUIElement?, isBox: Bool) -> Selected? {
     return Selected(
       element: focused, words: words, range: range, canChange: canChange,
       frame: range.flatMap(boxed).flatMap { rect(ask(focused, kAXBoundsForRangeParameterizedAttribute, about: $0)) },
-      hasLink: canChange && hasLink(words, in: focused, saying: range.flatMap(boxed).flatMap { ask(focused, kAXAttributedStringForRangeParameterizedAttribute, about: $0) }), sides: canChange ? range.flatMap { sides(of: $0, in: focused) } : nil)
+      link: canChange ? link(in: words, of: focused, saying: range.flatMap(boxed).flatMap { ask(focused, kAXAttributedStringForRangeParameterizedAttribute, about: $0) }) : nil, sides: canChange ? range.flatMap { sides(of: $0, in: focused) } : nil)
   }
   // Browsers say it in their own way, and it's the page that knows, not what has the cursor.
   var element: AXUIElement? = focused
@@ -148,7 +149,7 @@ func selected(in focused: AXUIElement?, isBox: Bool) -> Selected? {
     if let marks = read(now, "AXSelectedTextMarkerRange"), let words = ask(now, "AXStringForTextMarkerRange", about: marks) as? String, !isBlank(words) {
       return Selected(
         element: now, words: words, range: nil, canChange: canChange, frame: rect(ask(now, "AXBoundsForTextMarkerRange", about: marks)),
-        hasLink: canChange && hasLink(words, in: focused, saying: ask(now, "AXAttributedStringForTextMarkerRange", about: marks)), marks: marks)
+        link: canChange ? link(in: words, of: focused, saying: ask(now, "AXAttributedStringForTextMarkerRange", about: marks)) : nil, marks: marks)
     }
     element = part(kAXParentAttribute, of: now)
   }

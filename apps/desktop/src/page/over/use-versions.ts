@@ -1,16 +1,21 @@
-// Other words in the place of the old ones: what changed, the one before, and their own again.
-// What happens over the screen: the key, your words, and where they end up.
+// Other words in the place of the old ones: what there is to say about them first, and then every way it was put, to pick from.
+import { isQuestion } from '@kakite/core/kept/job'
 import { type Body, shortly } from '@kakite/core/kept/thing'
 import { theLast } from '@kakite/ui/data/last'
-import { goBack, hasFirst, type Made } from '@kakite/ui/data/making'
+import { goBack, type Made } from '@kakite/ui/data/making'
+import { versionsOf } from '@kakite/ui/data/versions'
+import type { Act } from '@kakite/ui/moments/line'
 import { useSave } from '@kakite/ui/use/things'
 import type { Selected } from '../../contract.ts'
-import type { Act } from '@kakite/ui/moments/line'
+import type { Versioned } from './shown.ts'
 import type { Take } from './take-how.ts'
 import { inEnglish, withoutThose } from './under.ts'
 import type { Answering } from './use-answers.ts'
 import type { Putting } from './use-put.ts'
 import type { Shape } from './use-shape.ts'
+
+/** What they signed for it, and what they had selected then. Without them they only went back to another one. */
+type Wish = { asked?: string | undefined; about?: Selected | undefined }
 
 export function useVersions({
   shape,
@@ -23,50 +28,91 @@ export function useVersions({
   answers: Answering
   take: Take
 }) {
-  const { show, next, meanwhile } = shape
+  const { show, next, meanwhile, sessionRef } = shape
   const { put, writeInstead, dropped } = putting
   const { askToSend } = answers
   const save = useSave()
-  /** They're in. How it was before is one press away. Without `asked` they went back themselves. `about`: what they had selected. */
-  function changed(made: Made, asked?: string, about_?: Selected) {
+
+  /** They're in. What may be wrong about them is said first. */
+  function changed(made: Made, asked?: string, about?: Selected) {
     const { note, written } = made,
-      { left = [], look: [look] = [] } = written ?? {}
+      { left = [], look: [look] = [], name } = written ?? {},
+      wish = { asked, about }
     if (made.old === note.words)
-      return meanwhile('It’s already like that.', {
-        acts: asked === undefined ? [] : writeInstead(asked),
+      return meanwhile(name === 'Shorter' ? 'That’s as short as it gets.' : 'It’s already like that.', {
+        // With something selected it was surely about that, and not words to write.
+        acts: asked === undefined || about ? [] : writeInstead(asked),
+      })
+    const unsure = look ? `Is “${shortly(look)}” right?` : '',
+      without = left.length ? withoutThose(left) : ''
+    if ((note.body as Body<'note'>).offered)
+      return askToSend(made, [unsure, without].filter(Boolean).join(' ') || `${name || 'Changed'}.`)
+    const fine = () => stand(made, wish)
+    if (unsure)
+      return meanwhile(unsure, {
+        acts: [
+          { says: 'Yes', does: fine },
+          { says: 'Put mine back', does: () => void turn(made, 0, wish) },
+        ],
         stays: 'long',
       })
-    if ((note.body as Body<'note'>).offered)
-      return askToSend(
-        made,
-        `${[look ? `Is “${shortly(look)}” right?` : '', left.length ? withoutThose(left) : ''].filter(Boolean).join(' ') || `${written?.name || 'Changed'}.`}`,
-      )
-    const acts: Act[] = [
-      {
-        says: 'What changed',
-        does: () => {
-          show({ is: 'changes', made, asked: asked ?? '', about: about_ })
-        },
-      },
-    ]
-    if (asked === undefined) acts.push({ says: 'The other one', does: () => void back(note) })
-    else if (hasFirst(note)) acts.push({ says: 'The first one', does: () => void back(note, true) })
-    // "Is this kind?" is easily taken for "make it kinder".
-    else if (about_) acts.push({ says: 'Answer instead', does: () => answerInstead(made, asked, about_) })
-    const says = look
-        ? `Is “${shortly(look)}” right?`
-        : left.length
-          ? withoutThose(left)
-          : `${written?.name || 'Changed'}.`,
-      english = written && inEnglish(written)
-    meanwhile(english ? `${says} ${english}` : says, {
-      acts,
-      stays: 'long',
-    })
+    if (without)
+      return meanwhile(without, {
+        acts: [
+          {
+            says: 'Put it back in',
+            does: () =>
+              void take(`Put ${left.map((its) => `“${its}”`).join(' and ')} back in.`, {
+                typed: true,
+                wants: 'change',
+              }),
+          },
+          { says: 'That’s fine', does: fine },
+        ],
+        stays: 'long',
+      })
+    fine()
   }
-  /** They only asked. Their own words go back first. `gone` is there when it was a note of theirs that changed, and otherwise it was only made for this. */
-  function answerInstead({ note, gone }: Made, asked: string, about_: Selected) {
-    const made = goBack(note)
+
+  /** Every way it was put, and the one that stands there. */
+  function stand(made: Made, { asked, about }: Wish) {
+    const has = versionsOf(made.note)
+    if (!has) return next()
+    const acts: Act[] =
+      asked === undefined
+        ? []
+        : has.at === 0
+          ? writeInstead(asked)
+          : // "Is this kind?" is easily taken for "make it kinder".
+            about && isQuestion(asked)
+            ? [{ says: 'Answer instead', does: () => answerInstead(made, asked, about) }]
+            : []
+    const its: Versioned = {
+      is: 'versions',
+      ...has,
+      small: (made.written && inEnglish(made.written)) || undefined,
+      acts,
+      pick: (at) => void turn(made, at, { asked, about }),
+      next,
+    }
+    show(sessionRef.current ? { is: 'signing', stays: true, under: its } : its)
+  }
+
+  /** Another version of it takes the place of the one that's there. Nobody is asked for it. */
+  async function turn({ note }: Made, at: number, wish: Wish) {
+    const made = goBack(note, at)
+    if (!made) return next()
+    theLast.is(note.id)
+    void save(made.note).catch(() => {})
+    await put(made.note.words, { goes: 'ours', old: made.old, of: made, after: () => stand(made, wish) })
+  }
+
+  /** They only asked. What was there before goes back first. `gone` is there when it was a note of theirs that changed, and otherwise it was only made for this. */
+  function answerInstead({ note, gone, old }: Made, asked: string, about: Selected) {
+    const made = goBack(
+      note,
+      versionsOf(note)?.all.findIndex(({ words }) => words === old),
+    )
     if (made)
       void put(made.note.words, {
         goes: 'ours',
@@ -74,36 +120,11 @@ export function useVersions({
         after: () => {
           if (gone) void save(made.note).catch(() => {})
           else dropped(made.note)
-          void take(asked, { wants: 'answer', about: about_ })
+          void take(asked, { wants: 'answer', about })
         },
       })
   }
-  /** Another version of it, without asking anybody. */
-  async function back(note: Made['note'], toTheFirst = false) {
-    const made = goBack(note, toTheFirst)
-    if (!made) return next()
-    theLast.is(note.id)
-    void save(made.note).catch(() => {})
-    await put(made.note.words, { goes: 'ours', old: made.old, of: made, after: () => changed(made) })
-  }
-  /** Their own words again, however often they were changed since. What they signed can still be written, if that's what it was. */
-  function mineBack({ note }: Made, asked: string) {
-    const made = goBack(note, true)
-    if (!made) return next()
-    theLast.is(note.id)
-    void save(made.note).catch(() => {})
-    void put(made.note.words, {
-      goes: 'ours',
-      old: made.old,
-      after: () => meanwhile('Yours is back.', { acts: writeInstead(asked), stays: 'long' }),
-    })
-  }
 
-  return {
-    changed,
-    answerInstead,
-    back,
-    mineBack,
-  }
+  return { changed }
 }
 export type Versions = ReturnType<typeof useVersions>

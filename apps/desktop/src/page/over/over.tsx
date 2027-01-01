@@ -1,6 +1,5 @@
 import { isOpen, type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
-import { hasFirst } from '@kakite/ui/data/making'
 import { Beside } from '@kakite/ui/frame/beside'
 import { Rings } from '@kakite/ui/frame/due'
 import { EnterContext } from '@kakite/ui/frame/enter'
@@ -21,7 +20,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefOb
 import { mac } from '../bridge.ts'
 import { ExampleLine, useAppOffer } from './app-offer.tsx'
 import { CallSigner } from './call-signer.tsx'
-import { Changes, LetMe } from './changes.tsx'
+import { LetMe } from './let-me.tsx'
 import { Lid } from './lid.tsx'
 import { Type } from './type.tsx'
 import { Waits } from './waits.tsx'
@@ -29,10 +28,11 @@ import { WhoWaits } from './who-waits.tsx'
 import { About, AboutWords } from './about.tsx'
 import { Answered } from './answered.tsx'
 import { Line as ALine, PRESS_IT_MS, UNDO_MS, undoes, WAITS_MS } from '@kakite/ui/moments/line'
+import { Versions } from '@kakite/ui/moments/versions'
 import { YourWords } from '@kakite/ui/moments/words'
 import { OtherApps, useOtherApps } from './other-apps.tsx'
 import { usePasses } from '@kakite/ui/use/passes'
-import type { Answer, Line } from './shown.ts'
+import type { Below, Says } from './shown.ts'
 import { useCall } from './use-call.ts'
 import { useOver } from './use-over.ts'
 
@@ -74,9 +74,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     next,
     putWaiting,
     take,
-    back,
-    mineBack,
-    answerInstead,
     type,
     hang,
     inFront,
@@ -260,16 +257,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                   )}
                   {now.is === 'signing' && what}
                   {now.is === 'answer' && <Answered {...now} wipe={drawn} leaves={() => away(true)} />}
-                  {now.is === 'changes' && (
-                    <Changes
-                      old={now.made.old ?? ''}
-                      words={now.made.note.words}
-                      keep={next}
-                      undo={() => mineBack(now.made, now.asked)}
-                      answer={now.about && (() => answerInstead(now.made, now.asked, now.about!))}
-                      before={hasFirst(now.made.note) ? () => void back(now.made.note) : undefined}
-                    />
-                  )}
+                  {now.is === 'versions' && <Versions key={now.all.length} {...now} gone={now.next} />}
                   {now.is === 'writing' && (
                     <YourWords words={quiet ? 'Writing' : now.words} isRead>
                       {now.looksAt && `Looking at ${now.looksAt}`}
@@ -375,9 +363,15 @@ function Phone() {
 }
 
 /** The last thing, under the camera or the line to type in. Typing ends when it goes, so there it stays. */
-const Under = ({ passes, wipe, ...it }: (Answer | Line) & { wipe: (() => void) | undefined; passes?: () => void }) =>
+const Under = ({
+  passes,
+  wipe,
+  ...it
+}: Exclude<Below, Says> & { wipe: (() => void) | undefined; passes?: () => void }) =>
   it.is === 'answer' ? (
     <Answered {...it} wipe={wipe} />
+  ) : it.is === 'versions' ? (
+    <Versions key={it.all.length} {...it} gone={passes && it.next} />
   ) : (
     <ALine key={it.says} {...it} gone={passes && it.next} isQuiet />
   )

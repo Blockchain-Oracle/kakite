@@ -248,7 +248,13 @@ export function usePut({
   }
 
   /** They asked for something about the words they selected, and I couldn't. "Shorter" isn't what should be there then, so nothing goes in. */
-  function couldNot(why: FaultCode, { note }: Made, signed: string, tryAgain: () => void, target?: string) {
+  function couldNot(
+    why: FaultCode,
+    { note }: Made,
+    tryAgain: () => void,
+    /** What they signed, where it can have been words to write too. */ words?: string,
+    target?: string,
+  ) {
     if (why === 'sign-in-first' || why === 'who-is-this') return signIn('Sign in to keep going.')()
     const isWorthIt = FAULTS[why].again || why === 'not-written'
     line(IN_SHORT[why] ?? 'That didn’t work. Your words are as they were.', {
@@ -258,7 +264,7 @@ export function usePut({
             tryAgain()
           }
         : undefined,
-      acts: writeInstead(signed, note, target),
+      acts: words === undefined ? [] : writeInstead(words, note, target),
       stays: 'long',
     })
   }

@@ -1,4 +1,5 @@
 // Your words are written, and they aren't in the box: there was none, you typed there meanwhile, or it can only be read.
+import { shortly } from '@kakite/core/kept/thing'
 import { useAudience } from '@kakite/ui/look/audience'
 import { Line, WAITS_MS, type Act } from '@kakite/ui/moments/line'
 import { Copied, YourWords } from '@kakite/ui/moments/words'
@@ -23,6 +24,8 @@ export function Waits({
   words,
   why,
   copied,
+  link,
+  of,
   isOnCamera,
   put,
   toOpen,
@@ -36,7 +39,9 @@ export function Waits({
   const { quiet } = useAudience(),
     [isShown, show] = useState(!quiet),
     [isCopied, setIsCopied] = useState(false),
-    { says, goes, words: shows } = WHY[why]
+    { goes, words: shows } = WHY[why],
+    says = link ? `The link on “${shortly(link)}” would go.` : WHY[why].says,
+    name = of?.written?.name
   // They go on signing, and every sentence joins the one before. It lies here as long as the camera is on.
   if (why === 'nowhere' && (copied || isCopied))
     return (
@@ -48,7 +53,7 @@ export function Waits({
     )
   const acts: Act[] = [
     ...(why === 'link' ? [{ says: 'Leave mine', does: away }] : []),
-    ...(goes ? [{ says: goes, does: put, isMain: why !== 'link' }] : []),
+    ...(goes ? [{ says: why === 'link' && name ? `${name} anyway` : goes, does: put, isMain: why !== 'link' }] : []),
     ...(toOpen ? [{ says: toOpen.isReply ? 'Open the reply' : 'Find a place', does: toOpen.open }] : []),
     ...(why === 'link'
       ? []

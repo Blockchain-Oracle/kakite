@@ -24,6 +24,7 @@
 @import './talk/small.css';
 @import './places.css';
 @import '../moments/line.css';
+@import '../moments/versions.css';
 @import '../moments/card.css';
 @import '../moments/several.css';
 @import '../moments/remembered.css';

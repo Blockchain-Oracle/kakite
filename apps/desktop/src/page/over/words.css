@@ -77,25 +77,6 @@
   vertical-align: -3px;
   color: var(--quiet);
 }
-.card .changes {
-  max-height: 300px;
-  overflow-y: auto;
-  padding-top: 4px;
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--quiet);
-}
-.card .changes s {
-  color: var(--quiet);
-  text-decoration-thickness: 1.5px;
-}
-.card .changes ins {
-  color: var(--marker);
-  text-decoration: none;
-}
 .card .gap {
   padding-top: 14px;
 }

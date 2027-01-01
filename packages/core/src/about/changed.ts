@@ -42,5 +42,30 @@ export function whatChanged(old: string, now: string): Part[] {
     } else if (i < from.length && (j >= to.length || at(i + 1, j) >= at(i, j + 1))) add(from[i++]!, 'gone')
     else add(to[j++]!, 'new')
   }
-  return parts
+  return asOne(parts)
+}
+
+/** One word that stayed, between two that changed, goes with them: word by word it can't be read. What went comes first, then what's there instead. */
+function asOne(parts: readonly Part[]): Part[] {
+  const all: Part[] = []
+  let gone = '',
+    fresh = ''
+  const put = () => {
+    if (gone) all.push({ words: gone, is: 'gone' })
+    if (fresh) all.push({ words: fresh, is: 'new' })
+    gone = fresh = ''
+  }
+  parts.forEach(({ words, is }, i) => {
+    if (is === 'gone') gone += words
+    else if (is === 'new') fresh += words
+    else if (i && i < parts.length - 1 && wordsOf(words).length === 1) {
+      gone += words
+      fresh += words
+    } else {
+      put()
+      all.push({ words, is })
+    }
+  })
+  put()
+  return all
 }

@@ -19,7 +19,7 @@ import { createElement } from 'react'
 import { UNDO_MS, undoes } from '@kakite/ui/moments/line'
 import { logoOf } from './app-icon.tsx'
 import { INSERTION_ACTIONS_MS } from './insertions.tsx'
-import type { Answer, Line, Says } from './shown.ts'
+import type { Below } from './shown.ts'
 import type { Take } from './take-how.ts'
 import { OFFERS, useAnswers } from './use-answers.ts'
 import { usePut } from './use-put.ts'
@@ -105,8 +105,8 @@ export function useOver() {
     versions = useVersions({ shape, putting, answers, take }),
     takes = useTake({ shape, putting, screen, answers, versions, signs, toFront, setBegun, meant })
   const { letMe, lastInRef, inserted, put, again } = putting,
-    { offeredRef, mayAskRef, handsInRef, looksItselfRef, beforeRef, stopsLooking, openPlace, byItself } = answers,
-    { answerInstead, back, mineBack } = versions
+    { offeredRef, mayAskRef, handsInRef, looksItselfRef, beforeRef, stopsLooking, openPlace, byItself } = answers
+
   /** Nobody pressed anything, so it says why it's off, and how it comes back. */
   const saysWhyItsOff = async () => {
     away()
@@ -173,7 +173,7 @@ export function useOver() {
   /** Their hands came up, or they're about to type. The words are for wherever they are now. */
   const here = async () => seen(await mac.ask('here'))
   /** The line to type in takes the keyboard, so where they were is looked at first. */
-  const type = async (under?: Answer | Line | Says) => {
+  const type = async (under?: Below) => {
     if (await here()) show({ is: 'typing', under })
   }
 
@@ -235,7 +235,9 @@ export function useOver() {
         return true
       }
       seen(where)
-      await take(words, { signed, target: where.target, about: where.selected })
+      // It can stay selected in the app after it was dealt with. Then this is about what's there now.
+      const isNew = where.selected?.words !== dealtWithRef.current
+      await take(words, { signed, target: where.target, about: isNew ? where.selected : undefined })
       return true
     }
     return { ready, deliver }
@@ -432,11 +434,8 @@ export function useOver() {
     next,
     putWaiting,
     take,
-    back,
-    mineBack,
-    answerInstead,
     show,
-    type: (under?: Answer | Line | Says) => {
+    type: (under?: Below) => {
       signs.holdOn()
       void type(under)
     },

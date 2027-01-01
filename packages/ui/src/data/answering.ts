@@ -20,7 +20,8 @@ import type { Engine } from '../engine/engine.ts'
 import { canGiveToApps, giveToApps, type Gave } from '../engine/give-out.ts'
 import { begin } from '../engine/jobs.ts'
 import { theLast } from './last.ts'
-import { remember, type Made } from './making.ts'
+import type { Made } from './making.ts'
+import { addVersion } from './versions.ts'
 
 /** A little longer than the server gives itself, so its own answer comes first. */
 const ON_THE_WAY_MS = 5_000
@@ -72,14 +73,14 @@ export const othersOf = ({ id }: Pick<Change, 'id'>) => {
 }
 
 /** It becomes a letter of theirs like any other. Another one takes the place of the first, so there are never two. */
-export function asLetter({ words, language, english }: Offered, got: Answers, was?: Change): Made {
+export function asLetter({ says, words, language, english }: Offered, got: Answers, was?: Change): Made {
   const to = got.isGroup ? '' : got.from,
     said = { ...(language && { language }), ...(english !== undefined && { english }), to }
   const body = { ...said, offered: true } satisfies Body<'note'>,
     note = was ? nextOf(was, { words, body }) : { ...newNote(words), body }
   others.set(note.id, got)
   theLast.is(note.id)
-  if (was) remember(was)
+  if (was) addVersion(was, note, says)
   return { note, written: { is: 'write', words, look: [], left: [], ...said }, ...(was && { was, old: was.words }) }
 }
 

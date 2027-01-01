@@ -54,7 +54,7 @@
 .quote {
   font: 400 1.1em/1 var(--yours);
 }
-.tells + .pills {
+.tells ~ .pills {
   margin-top: 11px;
 }
 .pills.half button {
@@ -78,7 +78,7 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-.tell .theirs + .pills {
+.tell .theirs ~ .pills {
   margin-top: 12px;
 }
 /* An answer can be long. Then it reads like a text, and not like a line. */
