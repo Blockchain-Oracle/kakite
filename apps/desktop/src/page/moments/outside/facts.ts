@@ -35,7 +35,7 @@ export type Facts = {
   does?: Partial<Job>
   /** What the main program answers, where that's something else than usual. */
   mac: Partial<Asked>
-  /** The same for our server: "GET /api/apps/calendar". */
+  /** The same for our server: "GET /api/apps/calendar". A function is asked each time, and can take its time. */
   server: Record<string, unknown>
 }
 

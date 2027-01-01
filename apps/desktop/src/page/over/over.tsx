@@ -34,6 +34,7 @@ import { OtherApps, useOtherApps } from './other-apps.tsx'
 import { usePasses } from '@kakite/ui/use/passes'
 import type { Below, Says } from './shown.ts'
 import { useCall } from './use-call.ts'
+import { useHeld } from './use-held.ts'
 import { useOver } from './use-over.ts'
 
 /** They've seen that it's at it. It goes on beside the resting shape, out of their way. */
@@ -121,7 +122,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       )
     else open(path)
   }
-  const { quiet } = useAudience()
+  const { quiet } = useAudience(),
+    still = useHeld(now, about)
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
   const drawn = onGlass === 'drawing' ? clearGlass : undefined
   // Under an answer about it, it's clear already.
@@ -259,7 +261,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                   {now.is === 'versions' && <Versions key={now.all.length} {...now} gone={now.next} />}
                   {now.is === 'writing' && (
                     <YourWords words={quiet ? 'Writing' : now.words} isRead>
-                      {now.looksAt && `Looking at ${now.looksAt}`}
+                      {now.looksAt ? `Looking at ${now.looksAt}` : still}
                     </YourWords>
                   )}
                   {now.is === 'line' && <ALine key={now.says} {...now} gone={now.next} />}

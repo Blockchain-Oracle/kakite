@@ -124,6 +124,7 @@ export function usePut({
       return (after ?? next)()
     }
     if (landed === 'cancelled') return
+    const answers = Boolean(shape.about && !shape.about.canChange)
     if (landed === 'password') return password()
     if (landed === 'nowhere' || landed === 'elsewhere') {
       // Only words begun outside any box follow a later click. A changed
@@ -138,7 +139,7 @@ export function usePut({
           () => false,
         )
         if (mine !== roundRef.current) return
-        return void show({ is: 'waits', words, why: landed, copied: copiedIt, old, of, after })
+        return void show({ is: 'waits', words, why: landed, copied: copiedIt, old, of, after, answers })
       }
       return void show({ is: 'waits', words, why: isInstead ? 'changed' : landed, old, of, after })
     }

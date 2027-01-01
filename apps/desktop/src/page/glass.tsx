@@ -3,6 +3,7 @@ import '@kakite/ui/look.css'
 import './glass.css'
 import { wearSaved } from '@kakite/ui/engine/look'
 import { Drawn } from '@kakite/ui/parts/drawn'
+import { Held } from '@kakite/ui/parts/held'
 import { Pad } from '@kakite/ui/parts/pad'
 import { useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -12,12 +13,18 @@ import { mac } from './bridge.ts'
 wearSaved()
 
 /** What was drawn stays for as long as it takes to go. */
-type Shown = Glass & { isGone: boolean }
-let now: Shown = { width: 0, height: 0, marks: [], isPen: false, isGone: true }
+type Shown = Glass & { isGone: boolean; isHeld: boolean }
+let now: Shown = { width: 0, height: 0, marks: [], isPen: false, isGone: true, isHeld: false }
 const listeners = new Set<() => void>()
 // Heard before anything is on the page: the first one comes the moment this window is there.
 mac.hear('glass', (next) => {
-  now = { ...next, isGone: !next.marks.length, marks: next.marks.length ? next.marks : now.marks }
+  now = {
+    ...next,
+    isGone: !next.marks.length,
+    marks: next.marks.length ? next.marks : now.marks,
+    isHeld: Boolean(next.held),
+    held: next.held ?? now.held,
+  }
   listeners.forEach((heard) => heard())
 })
 const listen = (heard: () => void) => {
@@ -28,7 +35,10 @@ const listen = (heard: () => void) => {
 }
 
 function TheGlass() {
-  const { width, height, looksAt, marks, words, ink, isPen, isGone } = useSyncExternalStore(listen, () => now)
+  const { width, height, looksAt, marks, words, ink, isPen, isGone, held, isHeld } = useSyncExternalStore(
+    listen,
+    () => now,
+  )
   // Their own line was there already, so nobody draws it once more.
   const [mine, setMine] = useState<string>(),
     isMine = marks.length === 1 && marks[0]!.path === mine
@@ -39,6 +49,11 @@ function TheGlass() {
           className="looks-at"
           style={{ left: looksAt[0], top: looksAt[1], width: looksAt[2], height: looksAt[3] }}
         />
+      )}
+      {held && (
+        <div className="ink" data-gone={isHeld ? undefined : ''}>
+          <Held key={held.how} {...held} />
+        </div>
       )}
       {marks.length > 0 && !isPen && (
         <div className="ink" data-gone={isGone ? '' : undefined} data-still={isMine ? '' : undefined}>

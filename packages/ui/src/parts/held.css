@@ -1,0 +1,41 @@
+/* The marker on words somebody selected. It can only lie on top of another app, so it's thin enough to read through. */
+.held {
+  fill: none;
+  stroke: var(--marker);
+  stroke-linecap: round;
+}
+.held .wash {
+  fill: var(--marker);
+  fill-opacity: 0.34;
+  stroke: none;
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+.held[data-how='held'] .wash,
+.held[data-how='new'] .wash {
+  animation: marks var(--for) var(--at) linear backwards;
+}
+.held[data-how='new'] .wash {
+  fill-opacity: 0.5;
+}
+.held .edge {
+  stroke: #000;
+}
+.held .pen {
+  fill: var(--marker);
+  stroke: #000;
+}
+/* One line after the other, at the pace of the waiting. */
+.held .draws,
+.held .pen {
+  animation-timing-function: linear;
+}
+.held g:last-child .draws,
+.held g:last-child .pen {
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+@keyframes marks {
+  from {
+    transform: scaleX(0);
+  }
+}

@@ -50,6 +50,7 @@ export function useVersions({
     const fine = () => stand(made, wish)
     if (unsure)
       return meanwhile(unsure, {
+        marks: look,
         acts: [
           { says: 'Yes', does: fine },
           { says: 'Put mine back', does: () => void turn(made, 0, wish) },

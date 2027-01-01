@@ -7,6 +7,7 @@ import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/asking/seeing
 import { app, nativeImage, screen, shell } from 'electron'
 import type { Kept, LooksHow } from '../contract.ts'
 import * as glass from './glass.ts'
+import { isMarked } from './held.ts'
 import { kept } from './kept.ts'
 import { hearScrolls, isDrawingRight, lookAt, mayType, pictureOf, placesOf, type Seen } from './mac.ts'
 import { allow, theirExclusion, never } from './never.ts'
@@ -25,8 +26,10 @@ export function signedAt(isOnKakite: boolean) {
   refused = undefined
 }
 let ring: Box | undefined
+/** What was drawn has gone. `moved`: what was under it isn't there any more. */
+type WhenGone = (why: 'moved' | null) => void
 /** They drew round it on the glass. Their line stays, so they can see what "this" is. */
-export async function drewRound(path: string, box: Box, whenGone: () => void) {
+export async function drewRound(path: string, box: Box, whenGone: WhenGone) {
   ring = glass.onScreen(box)
   await glass.drewRound(path)
   wiped = whenGone
@@ -186,14 +189,14 @@ const POINT = 12
 /* ---------- what's drawn ---------- */
 
 let fits: ReturnType<typeof setInterval> | undefined,
-  wiped = () => {}
+  wiped: WhenGone = () => {}
 export const isDrawn = () => glass.glassNow().marks.length > 0
 
 /** Every mark goes where its words are at this moment. What has gone meanwhile isn't drawn. Says where they are. `stays`: what's there already belongs to it. */
 export async function draw(
   marks: Mark[],
   stays: boolean,
-  whenGone: () => void,
+  whenGone: WhenGone,
   /** Which look their numbers are from. */ list?: number,
 ): Promise<Placed[]> {
   clearTimeout(looks)
@@ -236,7 +239,7 @@ export async function draw(
     fits = setInterval(
       () =>
         void isDrawingRight().then((isRight) => {
-          if (!isRight && !isTyping) void wipe()
+          if (!isRight && !isTyping) void wipe('moved')
         }),
       FITS_EVERY_MS,
     )
@@ -251,15 +254,15 @@ export const typesNow = (on: boolean) => {
 function stopWatching() {
   clearInterval(fits)
   fits = undefined
-  void hearScrolls(false)
+  void hearScrolls(isMarked())
 }
-export async function wipe() {
+export async function wipe(why: 'moved' | null = null) {
   const was = isDrawn()
   clearTimeout(looks)
   ring = undefined
   stopWatching()
   await glass.wipe()
-  if (was) wiped()
+  if (was) wiped(why)
 }
 
 /* ---------- to keep it ---------- */

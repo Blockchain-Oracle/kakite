@@ -42,6 +42,14 @@ async function theNotch() {
 const notch = is === 'window' ? await theNotch() : undefined
 // In the app the notch's page opens this one. That's how it finds the engine.
 if (notch) window.opener = notch
+if (is === 'app') {
+  const { showApp } = await import('./app.tsx')
+  document.documentElement.dataset.theme = address.light
+  showApp(moment!.behind!)
+  window.bench.stands = true
+  // Nothing of Kakite runs in somebody else's app.
+  await new Promise(() => {})
+}
 const { it, isQuiet, shares } = outside(is, address, moment?.facts ?? {}, notch?.bench.shares)
 window.bench.shares = shares
 // The app reads where it is from its address. When a file is saved, this page has to come up again, and not that address.

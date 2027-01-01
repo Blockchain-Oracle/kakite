@@ -49,7 +49,6 @@ export function useOver() {
   const shape = useShape(quiet)
   const {
     now,
-    setNow,
     top,
     setTop,
     roundRef,
@@ -76,6 +75,7 @@ export function useOver() {
     away,
     next,
     line,
+    meanwhile,
     hang,
     aside,
     off,
@@ -349,9 +349,9 @@ export function useOver() {
     if (name === 'wiped') {
       const wasAsked = glassRef.current?.is === 'drawing' && glassRef.current.isAsked
       setGlass(undefined)
-      if (wasAsked && now.is === 'line') next()
       // The camera goes on: they may be signing already.
-      if (wasAsked && now.is === 'signing' && now.under?.is === 'line') setNow({ ...now, under: undefined })
+      const isSaid = now.is === 'line' || (now.is === 'signing' && now.under?.is === 'line')
+      if (wasAsked && isSaid) return what === 'moved' ? meanwhile('It moved, so I took it away.') : next()
       return
     }
     if (now.is === 'letMe') {
@@ -409,7 +409,9 @@ export function useOver() {
 
   const noPlace = now.is === 'waits' && now.why === 'nowhere' ? now : undefined,
     { of } = noPlace ?? {},
-    isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
+    isReply = Boolean(
+      noPlace?.answers || (of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered)),
+    )
   const controls =
     now.is === 'signing' &&
     (!now.under || (now.under.is === 'line' && !now.under.acts)) &&

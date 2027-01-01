@@ -19,6 +19,7 @@ import { doHere, ITS_NAME } from './does.ts'
 import { factsNow } from './facts.ts'
 import { fileBecame, fileIsTheirs, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
+import { mark, scrolled } from './held.ts'
 import { keep, kept } from './kept.ts'
 import { alsoOpened, freeKeys, keepKey, keyNow, learn, setKey, type KeyName } from './key.ts'
 import { allHere, forgetHere } from './known-here.ts'
@@ -248,7 +249,8 @@ const answers: {
     settle()
     return { isDrawn: marksPlaced.length > 0, ...(top && { top }) }
   },
-  wipe,
+  wipe: () => wipe(),
+  mark,
   async pen(on) {
     if (on) await pen(on, itsDisplay())
     else await wipeGlass()
@@ -414,8 +416,14 @@ export function listen() {
       if (ear) toItsPage(ear.ear, { ear })
       if (loud) toItsPage(loud.ear, { loud })
       if (piece) toItsPage(piece.ear, { piece })
-      // A long answer of ours can be scrolled too.
-      if (scroll) void (its.isOnKakite ? hearScrolls(true) : wipe())
+      if (scroll) {
+        // A long answer of ours can be scrolled too.
+        if (its.isOnKakite) void hearScrolls(true)
+        else {
+          void wipe('moved')
+          scrolled()
+        }
+      }
     },
   )
 }

@@ -14,7 +14,8 @@ const FADES_MS = 300
 let glass: BrowserWindow | undefined,
   ready: Promise<void> | undefined,
   its: Display | undefined,
-  now: Glass = { width: 0, height: 0, marks: [], isPen: false }
+  now: Glass = { width: 0, height: 0, marks: [], isPen: false },
+  /** In the screen's own points: which screen it is can change with what else is drawn. */ held: Glass['held']
 export const glassNow = () => now
 
 /** Made the first time it's needed. Most days nobody asks for a drawing. */
@@ -50,12 +51,17 @@ function made() {
   return it
 }
 
-const isEmpty = ({ looksAt, marks, isPen }: Glass) => !looksAt && !marks.length && !isPen
+const isEmpty = ({ looksAt, marks, isPen, held: words }: Glass) => !looksAt && !marks.length && !isPen && !words
 let going: ReturnType<typeof setTimeout> | undefined
 
 async function show(change: Partial<Glass>) {
   const before = now
-  now = { ...now, ...change, ...(its && { width: its.bounds.width, height: its.bounds.height }) }
+  now = {
+    ...now,
+    ...change,
+    held: held && { ...held, lines: held.lines.map(here) },
+    ...(its && { width: its.bounds.width, height: its.bounds.height }),
+  }
   if (isEmpty(now) && isEmpty(before)) return
   const it = made()
   await ready
@@ -108,6 +114,13 @@ export function draw(marks: Placed[], frame: Box, { words, ink }: { words: Box[]
       })),
     ],
   })
+}
+/** The words they selected, marked where they stand. */
+export function holds(next: Glass['held']) {
+  held = next
+  // What's looked at or drawn on says which screen it is. Without that, they do.
+  if (next?.lines[0] && !now.looksAt && !now.marks.length && !now.isPen) over(next.lines[0])
+  return show({})
 }
 export const wipe = () => show({ marks: [], isPen: false, looksAt: undefined })
 

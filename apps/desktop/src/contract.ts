@@ -19,6 +19,7 @@ import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { KnownHere } from '@kakite/core/device/known-here'
 import type { Facts } from '@kakite/core/now/now'
 import type { Presses } from '@kakite/core/deeds/pressing'
+import type { HeldHow } from '@kakite/core/asking/held'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/asking/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
@@ -76,6 +77,9 @@ export type Glass = {
   marks: Placed[]
   /** Where there are words, so no number lies on one. */ words?: Box[]
   /** On a picture: where something stands. */ ink?: Box[]
+  /** The words they selected, line by line, or the ones that took their place. */ held?:
+    | { how: HeldHow; lines: Box[] }
+    | undefined
   /** They draw round something themselves. */ isPen: boolean
 }
 /** A picture of the window, and what's drawn on it in the picture's own points. `one` of the screen's is this many of those. */
@@ -141,7 +145,7 @@ export type Tells = {
   /** The Mac said yes. */
   allowed: null
   /** What was drawn doesn't fit any more, so it's gone. */
-  wiped: null
+  wiped: 'moved' | null
   /** They drew round something. */
   round: null
   /** A call began, or something about it changed. Nothing: it's over. */
@@ -252,6 +256,8 @@ export type Asked = {
   /** On what was seen last. No marks take away what's there. The shape steps aside for them, as far as what it says next needs. Says if anything could be drawn. */
   draw: (marks: Mark[], next: 'line' | 'card', stays: boolean) => { isDrawn: boolean; top?: Top }
   wipe: () => void
+  /** Marks the words they selected, where they stand. With nothing the marks go. `part`: only these of them. */
+  mark: (how: HeldHow | null, part?: string) => void
   /** They want to draw round something, or don't any more. */
   pen: (on: boolean) => void
   /** They did, here on the glass. */

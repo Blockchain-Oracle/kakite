@@ -8,6 +8,7 @@ import type { Asks } from '../../contract.ts'
 export type Line = OneLine & {
   is: 'line'
   /** Nobody asked for it, so it goes when others look at the screen. */ automatic?: true
+  /** The words of theirs it asks about, marked where they stand. */ marks?: string | undefined
   /** What comes after it, when nobody presses anything. */ next: () => void
 }
 
@@ -58,6 +59,7 @@ export type Now =
       /** The words they'd take the place of. */ old?: string | undefined
       /** Whose words these are. A letter that's in the box isn't waiting any more. */ of?: Made | undefined
       /** What there still is to say, once they're in. */ after?: (() => void) | undefined
+      /** They had a line of somebody else's selected, so it's an answer to that. */ answers?: boolean
     }
   /** The Mac has to be told once that Kakite may write. */
   | {

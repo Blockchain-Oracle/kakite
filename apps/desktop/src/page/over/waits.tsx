@@ -43,7 +43,8 @@ export function Waits({
     says = link ? `The link on “${shortly(link)}” would go.` : WHY[why].says,
     name = of?.written?.name
   // They go on signing, and every sentence joins the one before. It lies here as long as the camera is on.
-  if (why === 'nowhere' && (copied || isCopied))
+  // An answer to a line they selected has a place to go to, and that one is offered.
+  if (why === 'nowhere' && (copied || isCopied) && !toOpen?.isReply)
     return (
       <Lasting away={isOnCamera ? undefined : away}>
         <YourWords words={isShown ? words : ''}>
@@ -54,7 +55,9 @@ export function Waits({
   const acts: Act[] = [
     ...(why === 'link' ? [{ says: 'Leave mine', does: away }] : []),
     ...(goes ? [{ says: why === 'link' && name ? `${name} anyway` : goes, does: put, isMain: why !== 'link' }] : []),
-    ...(toOpen ? [{ says: toOpen.isReply ? 'Open the reply' : 'Find a place', does: toOpen.open }] : []),
+    ...(toOpen
+      ? [{ says: toOpen.isReply ? 'Open the reply' : 'Find a place', does: toOpen.open, isMain: toOpen.isReply }]
+      : []),
     ...(why === 'link'
       ? []
       : [

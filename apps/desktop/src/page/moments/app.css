@@ -1,0 +1,34 @@
+/* Any app at all: a window with words in it, in letters that aren't ours. */
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #fff;
+  color: #1f2328;
+  font:
+    400 17px/1.6 Arial,
+    sans-serif;
+}
+h1 {
+  margin: 0;
+  padding: 14px 24px;
+  border-bottom: 1px solid #d0d7de;
+  font:
+    600 14px/1.4 Arial,
+    sans-serif;
+  color: #57606a;
+}
+main {
+  max-width: 620px;
+  padding: 26px 48px;
+}
+main p {
+  margin: 0 0 18px;
+}
+[data-theme='dark'] body {
+  background: #1a1d21;
+  color: #d1d2d3;
+}
+[data-theme='dark'] h1 {
+  border-color: #33373c;
+  color: #9a9ea3;
+}

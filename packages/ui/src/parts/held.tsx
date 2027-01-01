@@ -1,0 +1,61 @@
+// The words somebody selected, in another app or on a page of ours: the marker lies on them, and a pen runs along under them while Kakite reads, or through them while it changes them.
+import type { HeldHow } from '@kakite/core/asking/held'
+import type { Box } from '@kakite/core/asking/seeing'
+import type { CSSProperties } from 'react'
+
+/** All of it, however many lines there are. */
+const TAKES_S: Record<HeldHow, number> = { held: 0.35, reads: 2.4, changes: 2, new: 1.35, asks: 0.5 }
+/** The thin line under words, and the one through them. With a dark edge, so they're seen on any page. */
+const UNDER = { line: 2.6, edge: 4.5 },
+  THROUGH = { line: 4, edge: 6.5 },
+  TIP = 6.5,
+  TIP_EDGE = 2.4
+/** Where the line runs: this far under the words, or at this part of their height. */
+const BELOW = 2,
+  MIDDLE = 0.56
+/** No hand draws quite straight. It's the same line each time, so nothing jumps when the words move. */
+const WOBBLE = [-0.6, 1.9, 0.4, 0.7, -1.6, -0.3, 0.2, 2.2, -0.7]
+const wobble = (i: number) => WOBBLE[i % WOBBLE.length]!
+
+const along = ([x, y, w, h]: Box, isThrough: boolean, i: number) => {
+  const at = isThrough ? y + h * MIDDLE : y + h + BELOW
+  return `M${x} ${at + wobble(i * 3)}Q${x + w * 0.45} ${at + wobble(i * 3 + 1)} ${x + w} ${at + wobble(i * 3 + 2)}`
+}
+
+export function Held({ how, lines }: { how: HeldHow; lines: Box[] }) {
+  const all = lines.reduce((sum, [, , w]) => sum + w, 0),
+    isThrough = how === 'changes',
+    { line, edge } = isThrough ? THROUGH : UNDER
+  return (
+    <svg className="drawn held" data-how={how} xmlns="http://www.w3.org/2000/svg" aria-hidden>
+      {lines.map((box, i) => {
+        const [x, y, w, h] = box,
+          before = lines.slice(0, i).reduce((sum, [, , wide]) => sum + wide, 0),
+          when = {
+            '--at': `${(before / all) * TAKES_S[how]}s`,
+            '--for': `${(w / all) * TAKES_S[how]}s`,
+          } as CSSProperties,
+          d = along(box, isThrough, i)
+        return (
+          // Only its place says which line it is.
+          <g key={i} style={when}>
+            {how !== 'asks' && <rect className="wash" x={x} y={y} width={w} height={h} />}
+            {(how === 'reads' || how === 'changes' || how === 'asks') && (
+              <>
+                <path className="draws edge" pathLength={1} d={d} strokeWidth={edge} />
+                <path className="draws" pathLength={1} d={d} strokeWidth={line} />
+                <circle
+                  className="pen"
+                  style={{ offsetPath: `path("${d}")` }}
+                  r={TIP}
+                  strokeWidth={TIP_EDGE}
+                  opacity={0}
+                />
+              </>
+            )}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}

@@ -40,6 +40,7 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "look": return try encoder.encode(look(asked(LookAt.self)))
   case "picture": return try encoder.encode(picture(asked(PictureOf.self)))
   case "places": return try encoder.encode(places(of: asked([Spot].self)))
+  case "linesOf": return try encoder.encode(linesOf(asked(ItsLines.self)))
   case "isDrawingRight": return try encoder.encode(isDrawingRight())
   case "beginUsing": return try encoder.encode(beginUsing(asked(Never.self)))
   case "endUsing":

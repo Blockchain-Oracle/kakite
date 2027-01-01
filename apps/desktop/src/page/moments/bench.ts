@@ -63,7 +63,11 @@ async function open() {
   const moment = (await everyMoment())[name],
     /** You're in another app, and only the notch is there. */ isOutside =
       on === 'mac' && moment?.notch && !moment.window && !moment.path
-  const ours = isOutside ? [] : [frame(`/moments/page.html?is=${on === 'mac' ? 'window' : 'web'}#${at}`, 'window')]
+  const ours = isOutside
+    ? moment.behind
+      ? [frame(`/moments/page.html?is=app#${at}`, 'window')]
+      : []
+    : [frame(`/moments/page.html?is=${on === 'mac' ? 'window' : 'web'}#${at}`, 'window')]
   if (on === 'mac') {
     const notch = frame(`/moments/page.html?is=notch#${at}`, 'notch')
     ours.push(notch)

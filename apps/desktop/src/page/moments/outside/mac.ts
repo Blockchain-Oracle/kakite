@@ -5,6 +5,8 @@ export const TOP = { width: 185, height: 32 }
 const KEY = { code: 49, with: 2048, says: ['⌥', 'Space'] }
 const nothing = { apps: [], alternatives: [], ways: { away: [] } }
 
+/** Heard by the pretend app behind the notch. */
+export type AskedOfMac = { name: string; with_: unknown[]; answer: unknown }
 const ok = () => {}
 /** Only told, and nobody waits for an answer. */
 const TOLD: Partial<Asked> = {
@@ -26,6 +28,7 @@ const TOLD: Partial<Asked> = {
   stopPlay: ok,
   stopSaying: ok,
   wipe: ok,
+  mark: ok,
   touch: ok,
   fromLine: ok,
 }
@@ -78,7 +81,11 @@ export function pretendMac(own: Partial<Asked>, missing: string[]) {
     ask: async (name, ...with_) => {
       const answer = answers[name] as ((...all: unknown[]) => never) | undefined
       if (!answer) missing.push(name)
-      return answer?.(...with_) as never
+      const said = await answer?.(...with_)
+      window.parent.dispatchEvent(
+        new CustomEvent<AskedOfMac>('asked-of-mac', { detail: { name, with_, answer: said } }),
+      )
+      return said as never
     },
     hear(name, hears) {
       const all = heard.get(name) ?? new Set()

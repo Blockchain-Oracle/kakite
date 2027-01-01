@@ -13,6 +13,7 @@
 @import '../parts/opens.css';
 @import '../parts/side.css';
 @import '../parts/window.css';
+@import '../parts/held.css';
 @import './signing.css';
 @import './camera.css';
 @import './signer.css';

@@ -27,12 +27,14 @@ export function pretendServer(facts: Facts, missing: string[]) {
     files: now.files,
   })
   /** What the one who writes makes of it. Without anything from the moment: just those words. */
-  const writes = ({ words = '' }: { words?: string }): Written => ({
+  const writes = ({ words = '', sees }: { words?: string; sees?: unknown }): Written => ({
     is: now.does ? 'more' : 'words',
     words,
     look: [],
     left: [],
     ...now.writes,
+    // Nobody can draw on what they haven't seen.
+    ...(now.writes?.marks && !sees && { is: 'look' }),
   })
   /** They asked for something to be done, and it's done: what the moment says comes of it. */
   const does = (asked: { do?: string; id?: string; words?: string }) => {
@@ -100,7 +102,8 @@ export function pretendServer(facts: Facts, missing: string[]) {
       asked = `${how?.method ?? 'GET'} ${pathname}`
     if (!pathname.startsWith('/api/')) return real(to, how)
     if (now.offline) throw new TypeError('Failed to fetch')
-    if (asked in now.server) return json(now.server[asked])
+    const own = now.server[asked]
+    if (asked in now.server) return json(typeof own === 'function' ? await own() : own)
     if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)
     if (asked.startsWith('PUT /api/signing/films/')) return json({})
     if (asked.startsWith('GET /api/signing/readings/')) {

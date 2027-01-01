@@ -65,7 +65,7 @@ export function settle() {
   holdEscape(its.needsEscape || its.hasQuestion || isDrawn() || its.holdsForSigner)
   if (its.now === 'away' && !isDrawn()) void forgetSelected()
 }
-export const gone = () => {
-  tellOver('wiped', null)
+export const gone = (why: 'moved' | null = null) => {
+  tellOver('wiped', why)
   settle()
 }

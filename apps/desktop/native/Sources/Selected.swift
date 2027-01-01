@@ -66,12 +66,12 @@ func ask(_ element: AXUIElement, _ name: String, about what: CFTypeRef) -> CFTyp
   return AXUIElementCopyParameterizedAttributeValue(element, name as CFString, what, &answer) == .success ? answer : nil
 }
 
-private func boxed(_ range: CFRange) -> AXValue? {
+func boxed(_ range: CFRange) -> AXValue? {
   var range = range
   return AXValueCreate(.cfRange, &range)
 }
 
-private func rect(_ answer: CFTypeRef?) -> CGRect? {
+func rect(_ answer: CFTypeRef?) -> CGRect? {
   var rect = CGRect()
   guard let answer, CFGetTypeID(answer) == AXValueGetTypeID(), AXValueGetValue(answer as! AXValue, .cgRect, &rect), rect.width > 0, rect.height > 0 else { return nil }
   return rect

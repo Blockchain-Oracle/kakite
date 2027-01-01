@@ -10,7 +10,7 @@ import type { Running } from '@kakite/core/sentence/here'
 import { leavePlace } from '@kakite/core/signing/place'
 import { asksForAll, asksToDraw, asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow, withName } from '@kakite/core/kept/phrase'
-import { bareName, nameOf, newNote, shortly } from '@kakite/core/kept/thing'
+import { bareName, nameOf, newNote } from '@kakite/core/kept/thing'
 import { make } from '@kakite/ui/data/making'
 import type { Signed } from '@kakite/ui/engine/signed'
 import { InDanger } from '@kakite/ui/frame/danger'
@@ -322,13 +322,10 @@ export function useTake({
     if (is === 'answer' || is === 'which') {
       const acts: Act[] =
         is === 'which'
-          ? marks.slice(0, THE_ONE.length).map((mark, i) => {
-              const its = onIt(mark)
-              return {
-                says: its ? `${i + 1}. ${shortly(its)}` : String(i + 1),
-                does: () => void take(THE_ONE[i]!, { sees: 'yes' }),
-              }
-            })
+          ? // The numbers stand on their screen, beside what each of them is.
+            marks
+              .slice(0, THE_ONE.length)
+              .map((_, i) => ({ says: String(i + 1), does: () => void take(THE_ONE[i]!, { sees: 'yes' }) }))
           : this_?.canChange && !made.sees
             ? [
                 {
