@@ -30,7 +30,7 @@ export function sensesPage(engine: Engine, page: Document) {
     gone = new AbortController(),
     { signal } = gone,
     window = page.defaultView!,
-    isWeb = device().app === 'web',
+    isAlone = !device().over,
     types = goesAway(TYPES_ON_MS, (typing) => put({ typing })),
     there = goesAway(THERE_MS, (is) => put({ there: is })),
     line = () => put({ online: window.navigator.onLine })
@@ -38,7 +38,7 @@ export function sensesPage(engine: Engine, page: Document) {
   window.addEventListener('offline', line, { signal })
   line()
   page.addEventListener('input', ({ target }) => isText(target) && types.again(), { signal, capture: true })
-  if (isWeb) {
+  if (isAlone) {
     // A tab can't know what other apps do, and nothing that's decided here leans on it. What it makes up itself is never shown to others by itself.
     put({ sounds: [], shared: false })
     for (const one of ['pointerdown', 'pointermove', 'keydown'] as const)

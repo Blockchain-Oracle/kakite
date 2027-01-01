@@ -1,6 +1,6 @@
 // Looks for apps they haven't connected.
 import { z } from 'zod'
-import { appsFor } from '../../apps.ts'
+import { appsFor } from '../../apps/which-apps.ts'
 import { strings, tool } from '../tool.ts'
 
 export const findAnApp = tool({

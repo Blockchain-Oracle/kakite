@@ -96,8 +96,7 @@ export const giveSound = (file: File) => {
 /** The browser can hear any sound we give it, or the Mac does. */
 export const hearsFiles = () => Boolean(device().ear) || (browserHears() && hearsAnySound())
 /** In a browser on a computer. Kakite's own app on a Mac hears everything that plays there, with nothing to share. */
-export const canShareTab = () =>
-  device().app === 'web' && hearsFiles() && 'getDisplayMedia' in (navigator.mediaDevices ?? {})
+export const canShareTab = () => !device().plays && hearsFiles() && 'getDisplayMedia' in (navigator.mediaDevices ?? {})
 
 /* ---------- the small window in front ---------- */
 

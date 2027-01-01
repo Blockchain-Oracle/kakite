@@ -162,8 +162,10 @@ export type Device = {
   savePicture?: (picture: ArrayBuffer) => Promise<void>
   /** Writes down what the microphone of this page hears, by itself. */
   ear?: MacHears
-  /** Sounds at home. Another window of this app has its ear open and shows what it hears, over whatever they're doing. `name`: somebody says their name, and only this computer knows. */
-  home?: { isHere: boolean; name?: MacHears }
+  /** Kakite also hangs over their other apps, in a window of its own. It shows what comes up, hears the sounds at home and knows who's there. `isHere`: this page is that one. Without it, this page is all there is of Kakite. */
+  over?: { isHere: boolean }
+  /** This computer hears by itself when somebody says their name, and only it knows the name. */
+  hearsName?: MacHears
   /** Signing and speaking in a call of another app. */
   calls?: {
     ways: () => Promise<CallWays>

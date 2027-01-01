@@ -7,9 +7,9 @@ import { CloseIt, Window } from '../parts/window.tsx'
 import { useEngine } from '../use/provider.tsx'
 
 const HEARS = () =>
-  device().app === 'web'
-    ? [`Your browser’s maker hears the words.`, `Here that’s ${makerHere()}. It writes them down, and I read them.`]
-    : ['I hear the words on this Mac.', 'The sound never leaves it. Only the words do, so somebody can sign them.']
+  device().ear
+    ? ['I hear the words on this Mac.', 'The sound never leaves it. Only the words do, so somebody can sign them.']
+    : [`Your browser’s maker hears the words.`, `Here that’s ${makerHere()}. It writes them down, and I read them.`]
 export function FirstTime() {
   const engine = useEngine()
   const { go } = useWhere()

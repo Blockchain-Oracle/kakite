@@ -171,7 +171,7 @@ export function Starters() {
   const { keep } = useShape()
   const { signTo } = use(SignsContext)
   const { clear } = useDesk()
-  const mac = device().app === 'mac'
+  const mac = Boolean(device().over)
   const [dark, setDark] = useState(false)
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme:dark)')

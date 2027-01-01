@@ -10,7 +10,10 @@ import { useStore } from './store.ts'
 export const useTurns = () => useStore(useEngine().first.turns)
 export const useFacts = () => useStore(useEngine().first.facts)
 
-const itsWindow = () => (device().app === 'web' ? 'page' : device().home?.isHere ? 'notch' : 'window')
+const itsWindow = () => {
+  const { over } = device()
+  return over ? (over.isHere ? 'notch' : 'window') : 'page'
+}
 type Card = Pick<ForCard, 'id' | 'why' | 'asked' | 'app' | 'offer'>
 /** It would like to be the card in front for as long as this part is there. Says how it stands. Without a card it doesn't want to. */
 export function useCard(card: Card | undefined): Stands | undefined {

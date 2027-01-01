@@ -1,8 +1,9 @@
 // How a card gets out: one entry for each kind of way, such as a connected app. A piece that can send something adds its own here, and nothing else about cards changes.
 import type { Reader } from '@kakite/core/cards/card'
 import type { Sort } from '@kakite/core/apps/app'
-import { isStillAs, oneOf, runIn, type As } from './connected.ts'
-import type { Ran } from './apps.ts'
+import { isStillAs, oneOf, type As } from './apps/connected.ts'
+import { runIn } from './apps/asking-them.ts'
+import type { Ran } from './apps/composio.ts'
 import { changedThere, keepDraft, type Draft } from './drafts.ts'
 import { linkIn } from './job-words.ts'
 

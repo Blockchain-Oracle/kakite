@@ -1,5 +1,5 @@
 import { AppName } from '@kakite/core/apps/app'
-import { logoOf } from '@kakite/server/apps'
+import { logoOf } from '@kakite/server/apps/which-apps'
 import { forAnyone } from '@/server/answer.ts'
 
 const DAY_S = 86_400

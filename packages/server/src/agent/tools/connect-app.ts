@@ -1,6 +1,6 @@
 // Offers to connect an app, or to sign in again there.
-import { appOf } from '../../apps.ts'
-import { connectedOf } from '../../connected.ts'
+import { appOf } from '../../apps/which-apps.ts'
+import { connectedOf } from '../../apps/connected.ts'
 import { FREE } from '../../jobs.ts'
 import { theyAnswered } from '../ask-them.ts'
 import { text, tool } from '../tool.ts'

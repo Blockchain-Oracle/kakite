@@ -9,6 +9,7 @@ import { nameOf, useAppPages } from '../use/apps.ts'
 import { useNote } from '../use/note.ts'
 import { useThings } from '../use/things.ts'
 import { device } from '../engine/device.ts'
+import { useNoDoor } from '../use/mac-app.ts'
 import { BY_ADDRESS, CONNECT } from '../frame/connect.tsx'
 import { useDesk } from '../frame/desk.tsx'
 import { USUAL, useShape } from '../frame/shape-context.ts'
@@ -66,12 +67,13 @@ function Tile({ item }: { item: Item }) {
 }
 
 function Tiles({ choices }: { choices: Offered[] }) {
+  const noDoor = useNoDoor()
   return (
     <div className="app-tiles">
       {choices.map((item) => (
         <Go key={item.app} to={['apps', CONNECT, item.app]}>
           <Tile item={item} />
-          {item.how !== 'page' && <small>{item.how === 'key' ? 'Key needed' : 'Unavailable'}</small>}
+          {item.how !== 'page' && <small>{item.how === 'key' ? 'Key needed' : noDoor.says}</small>}
         </Go>
       ))}
     </div>
@@ -139,7 +141,7 @@ function Shortcut({ canTry }: { canTry: boolean }) {
   const [current, update] = useState<KeyNow>()
   const { start, active, type, endPreview } = useDesk()
   const blocked = active && !endPreview
-  const web = device().app === 'web'
+  const web = !device().key
   const mac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
   const windows = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
   useEffect(() => {
@@ -208,7 +210,7 @@ export function AppExamples({ children }: { children: ReactNode }) {
       tell({ words: 'Check the connection and try again.' })
       return
     }
-    if (device().app !== 'web') endPreview?.()
+    if (device().over) endPreview?.()
     clear()
     void keep(words, { typed: true, example: { id, n } })
   }
@@ -437,9 +439,6 @@ export function AppShelf({
             <button onClick={() => switchTo(true)}>All apps</button>
           </div>
           <Tiles choices={more} />
-          {device().app === 'web' && (
-            <p className="app-description">For WhatsApp and Messages, I write it and you paste it there.</p>
-          )}
         </>
       )}
     </section>

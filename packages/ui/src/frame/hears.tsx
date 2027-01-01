@@ -57,7 +57,7 @@ export function Hears({
     all = useHeard(),
     missed = useMissed(),
     tell = useNote(),
-    isHere = device().home?.isHere ?? true
+    isHere = device().over?.isHere ?? true
   const language = useEffectEvent(() => engine.me.ways().languages[0] ?? ENGLISH),
     loud = useEffectEvent(() => isLoud)
   useEffect(
@@ -82,7 +82,7 @@ export function Hears({
   if (first && stands === 'has')
     return <Maybe key={`${first.id} ${first.times}`} one={first} more={all.slice(1)} isSeen={isSeen} />
   // On the Mac it hangs over other apps, so what's wrong is said in Kakite's own window.
-  return isAny && !(device().app === 'mac' && isHere) ? <CantHear /> : null
+  return isAny && !device().over?.isHere ? <CantHear /> : null
 }
 
 function Maybe({ one, more, isSeen }: { one: Heard; more: readonly Heard[]; isSeen: boolean }) {
@@ -111,7 +111,7 @@ function Maybe({ one, more, isSeen }: { one: Heard; more: readonly Heard[]; isSe
   }, [kind])
   useEffect(() => {
     if (
-      device().app !== 'web' ||
+      device().over ||
       (!document.hidden && document.hasFocus()) ||
       typeof Notification === 'undefined' ||
       Notification.permission !== 'granted'
@@ -254,7 +254,7 @@ export function WhyNot() {
         </small>
       </span>
       <div className="gap">
-        {isOff && !seesSwitch && device().app === 'web' && (
+        {isOff && !seesSwitch && !device().openCameraSwitch && (
           <Button look="plain" onClick={() => setSeesSwitch(true)}>
             Show me the switch
           </Button>

@@ -47,7 +47,7 @@ const whyOf = ({ usual, prints, later }: HomeSound) => {
 
 /** Asked once, in the middle of a press. Then a sound is seen when Kakite is behind something else. */
 const mayTell = () => {
-  if (device().app === 'web' && typeof Notification !== 'undefined' && Notification.permission === 'default')
+  if (!device().over && typeof Notification !== 'undefined' && Notification.permission === 'default')
     void Notification.requestPermission().catch(() => {})
 }
 
@@ -55,7 +55,7 @@ export function HomeSounds() {
   const { isLoading, usual, own, called, isCalled, isTalk, isAny } = useHomeSounds(),
     { is } = useHomeNow(),
     tell = useNote(),
-    hasName = Boolean(device().home?.name),
+    hasName = Boolean(device().hearsName),
     { data: me } = useMe(),
     nameless = useNameless(),
     { languages } = useWays()

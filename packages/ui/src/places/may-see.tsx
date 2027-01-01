@@ -145,7 +145,7 @@ function InYourApps() {
   const { offers } = useEngine(),
     usual = useSuggestions(),
     passive = useSaidYesToOffers(),
-    mac = device().app === 'mac'
+    mac = Boolean(device().over)
   const enabled = mac ? passive : usual
   const history = useOfferHistory(),
     muted = history.muted.filter(isExample)
@@ -177,7 +177,7 @@ function InYourApps() {
           ))}
         </>
       )}
-      {enabled && device().app === 'web' && (
+      {enabled && !mac && (
         <SwitchSetting
           name="Offer to go on by signing"
           why="Only while you type on Home in this browser. The suggestion never turns on your camera."

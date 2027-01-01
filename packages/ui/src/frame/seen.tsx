@@ -165,7 +165,7 @@ export function Give() {
     </>
   )
 }
-export const canGiveWindow = () => device().app === 'web' && canShowWindow()
+export const canGiveWindow = () => !device().sees && canShowWindow()
 export const PictureFile = ({
   file,
   giveFile,
@@ -186,7 +186,6 @@ export const PictureFile = ({
   />
 )
 
-const SAVED: Record<string, string> = { mac: 'It’s in your Pictures.', web: 'It’s in your downloads.' }
 function SaveIt() {
   const showing = usePicture(),
     [isSaved, setIsSaved] = useState(false)
@@ -234,7 +233,9 @@ function KeepIt({ done }: { done: () => void }) {
         ? 'Keeping it'
         : is === 'nothing'
           ? 'There’s no picture to keep.'
-          : (SAVED[device().app] ?? 'Kept.')}
+          : device().savePicture
+            ? 'It’s in your Pictures.'
+            : 'It’s in your downloads.'}
     </Reply>
   )
 }

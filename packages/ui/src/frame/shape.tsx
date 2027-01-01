@@ -389,9 +389,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     return () => document.removeEventListener('keydown', pressed)
   }, [isOnlyThat])
 
-  // In Kakite's Mac window the hand and shortcut live on the paper.
+  // Where Kakite also hangs over the other apps, the hand and shortcut live on the paper.
   // Keep the notch available for an explicit question or active signing.
-  const onMacPaper = device().app === 'mac' && path.startsWith('/home/')
+  const onMacPaper = device().over && path.startsWith('/home/')
   const inApps = path === '/apps' || path.startsWith('/apps/')
   const inLibrary = path === '/library' || path.startsWith('/library/')
   // There the black is you, in the talk.

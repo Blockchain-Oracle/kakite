@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
-import type { Action } from './apps.ts'
+import type { Action } from './apps/composio.ts'
 import { db } from './db/index.ts'
 import { actions } from './db/schema.ts'
 import { ask } from './openai.ts'

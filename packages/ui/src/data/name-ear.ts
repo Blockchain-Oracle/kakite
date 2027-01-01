@@ -19,7 +19,7 @@ const namesIn = (called: string) =>
 /** Asked when they switch it on, so nobody waits for their name on a Mac that can't write down what it hears. */
 const ANSWERS_WITHIN_MS = 4_000
 export function canHearNames(language: string): Promise<Fault | undefined> {
-  const mac = device().home?.name
+  const mac = device().hearsName
   if (!mac) return Promise.resolve(undefined)
   const { promise, resolve } = Promise.withResolvers<Fault | undefined>(),
     late = setTimeout(() => resolve(undefined), ANSWERS_WITHIN_MS)
@@ -46,7 +46,7 @@ export function nameEar({
   hears: (words: string) => void
   cannot: (why: Fault | undefined) => void
 }) {
-  const mac = device().home?.name
+  const mac = device().hearsName
   if (!mac) return undefined
   let before: Float32Array[] = [],
     isOpen = false,

@@ -1,7 +1,7 @@
 // One job while somebody works on it: its row, what they have, and everything that's saved, paid and remembered on the way.
 import { MOST_ASKED, type Link, type Step } from '@kakite/core/kept/job'
 import { eq } from 'drizzle-orm'
-import type { Connected } from '../connected.ts'
+import type { Connected } from '../apps/connected.ts'
 import { db } from '../db/index.ts'
 import { jobs } from '../db/schema.ts'
 import type { Codes } from '../job-words.ts'

@@ -1,6 +1,7 @@
 import { CALENDAR, type CalendarReading, type CalendarWindow, type Landmark } from '@kakite/core/apps/calendar'
 import { z } from 'zod'
-import { oneOf, runIn, type Connected } from './connected.ts'
+import { oneOf, type Connected } from './apps/connected.ts'
+import { runIn } from './apps/asking-them.ts'
 
 const listEvents = 'GOOGLECALENDAR_EVENTS_LIST_ALL_CALENDARS'
 const titleLimit = 140

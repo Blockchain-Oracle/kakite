@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { device } from '../engine/device.ts'
-import { lookCloser, whichFrom } from '../engine/which-computer.ts'
+import { noMacApp, saidNoToMac, useMacWould } from '../use/mac-app.ts'
 import { readLocal, writeLocal } from '../engine/local.ts'
 import { useWaits } from './needs-you.tsx'
 import { needsThem } from '@kakite/core/apps/app'
@@ -80,7 +80,6 @@ const MENU = [
 
 const narrow = '(max-width: 899px)'
 const foldedByHand = 'kakite-fold-sidebar'
-const noDownload = 'kakite-hide-download'
 const watch = (changed: () => void) => {
   const query = matchMedia(narrow)
   query.addEventListener('change', changed)
@@ -96,7 +95,8 @@ export function Places() {
     () => false,
   )
   const [opened, setOpened] = useState(false)
-  const [download, show] = useState(false)
+  const macWould = useMacWould(),
+    [hasSaidNo, sayNo] = useState(saidNoToMac)
   const folded = compact ? !opened : manual
   const toggle = () => {
     if (compact) setOpened(!opened)
@@ -106,11 +106,7 @@ export function Places() {
     }
   }
   useEffect(() => {
-    if (device().app === 'web' && readLocal(noDownload) !== 'yes' && !readLocal('kakite-no-app'))
-      void lookCloser(whichFrom(navigator.userAgent)).then((which) => show(which === 'mac'))
-  }, [])
-  useEffect(() => {
-    if (device().app !== 'mac') return
+    if (!device().over) return
     const key = (event: KeyboardEvent) => {
       if (event.metaKey && event.ctrlKey && event.code === 'KeyS') {
         event.preventDefault()
@@ -173,7 +169,7 @@ export function Places() {
           )}
         </Go>
       ))}
-      {download && !folded && (
+      {macWould && !hasSaidNo && !folded && (
         <div className="desk-download">
           <p>On this Mac I can write in all your apps.</p>
           <button className="get-desktop" onClick={() => window.open('/get', '_blank', 'noopener')}>
@@ -182,8 +178,8 @@ export function Places() {
           <button
             aria-label="Dismiss Mac download"
             onClick={() => {
-              writeLocal(noDownload, 'yes')
-              show(false)
+              noMacApp()
+              sayNo(true)
             }}
           >
             <X size={15} aria-hidden />

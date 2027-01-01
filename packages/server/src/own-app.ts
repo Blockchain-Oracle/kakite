@@ -13,8 +13,8 @@ import {
   type StoredOAuthTokens,
 } from '@modelcontextprotocol/client'
 import { Fault } from '@kakite/core/faults'
-import type { Action, Ran } from './apps.ts'
-import { plainly } from './apps.ts'
+import type { Action, Ran } from './apps/composio.ts'
+import { plainly } from './apps/composio.ts'
 import { NotPublic, publicFetch } from './public-fetch.ts'
 
 const OPENS_WITHIN_MS = 20_000,

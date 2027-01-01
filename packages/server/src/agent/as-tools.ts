@@ -1,7 +1,7 @@
 // The way the brain is told about actions that aren't Kakite's own: those in their apps, those on the computer in front of them, and the web.
 import { shapeOf, type Ability } from '@kakite/core/deeds/index'
-import { carriesFiles, filesIn, type Action } from '../apps.ts'
-import type { Connected } from '../connected.ts'
+import { carriesFiles, filesIn, type Action } from '../apps/composio.ts'
+import type { Connected } from '../apps/connected.ts'
 import type { Tool } from '../openai.ts'
 import { HERE, strings, text } from './tool.ts'
 import type { Working } from './working.ts'

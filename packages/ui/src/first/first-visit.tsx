@@ -68,7 +68,7 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
     setLocalPractice(true)
     protect(true)
   }
-  const newMac = account && device().app === 'mac' && !setUpHere
+  const newMac = account && device().types && !setUpHere
   if (!home || (!newMac && (done || account || (data?.person && !readLocal(resumeAt)))))
     return (
       <>

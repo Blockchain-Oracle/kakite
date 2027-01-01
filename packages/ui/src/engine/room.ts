@@ -78,7 +78,7 @@ export function newRoom(engine: Engine) {
       sound: chosenVoice(),
       into: (words, from, to) => into(engine, words, from, to),
       short: (words) => engine.signs.shorten({ words, whole: false }),
-      isHere: device().app !== 'web',
+      isHere: Boolean(device().over),
       ...more,
     })
   /** Said once, it's said again from here: at once, and for nothing. */

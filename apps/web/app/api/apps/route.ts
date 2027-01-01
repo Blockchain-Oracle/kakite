@@ -1,7 +1,7 @@
 import { ToApps } from '@kakite/core/apps/app'
-import { browseApps, offered } from '@kakite/server/apps'
+import { browseApps, offered } from '@kakite/server/apps/which-apps'
 import { askedTooOften } from '@kakite/server/asks'
-import { appsOf } from '@kakite/server/connected'
+import { appsOf } from '@kakite/server/apps/connected'
 import { Fault } from '@kakite/core/faults'
 import { forSomebody } from '@/server/answer.ts'
 

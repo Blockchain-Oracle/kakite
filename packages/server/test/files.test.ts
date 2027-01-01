@@ -5,7 +5,7 @@ import { MOST_FILE_BYTES, MOST_FILES_BYTES, saidWhich, shownOf } from '@kakite/c
 import type { Job, ToJobs } from '@kakite/core/kept/job'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
-import { carriesFiles } from '../src/apps.ts'
+import { carriesFiles } from '../src/apps/composio.ts'
 import { db } from '../src/db/index.ts'
 import { cards, fileBytes, files, jobs } from '../src/db/schema.ts'
 import { workDue } from '../src/agent/queue.ts'

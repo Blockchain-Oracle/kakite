@@ -108,7 +108,7 @@ function Ways({
   const engine = useEngine()
   const { data: me } = useMe()
   // Google and Apple only sign people in on a page in a real browser, so an app sends them there.
-  const ways = device().app === 'web' ? me?.ways : undefined,
+  const ways = device().throughBrowser ? undefined : me?.ways,
     there = device().throughBrowser
   const [isThere, setIsThere] = useState(false)
   // All of it comes along, and a saved address may be somebody else's. So the newest of each kind is shown first.

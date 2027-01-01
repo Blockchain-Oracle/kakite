@@ -108,7 +108,7 @@ export function You() {
               ))}
           </div>
         ))}
-        {device().app === 'web' && (
+        {!device().over && (
           <div>
             <h2>On your computer</h2>
             <a href={GET_IT}>

@@ -2,7 +2,7 @@ import { getHandFinder } from '@kakite/core/signing/hands'
 import { Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { device } from '../engine/device.ts'
-import { lookCloser, whichFrom } from '../engine/which-computer.ts'
+import { useMacWould } from '../use/mac-app.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
 import { useEnter } from '../frame/enter.tsx'
 import { Capture } from './capture.tsx'
@@ -30,13 +30,10 @@ export function Minute({ exit, protect, setup }: Visit) {
   const [signing, sign] = useState(false)
   const [represents, select] = useState(voiceForMe)
   const [pending, keep] = useState('')
-  const [getMac, offerMac] = useState(false)
+  const getMac = useMacWould()
   const enter = useEnter()
   const draft = useDeskDraft()
-  const mac = device().app === 'mac'
-  useEffect(() => {
-    if (!mac) void lookCloser(whichFrom(navigator.userAgent)).then((which) => offerMac(which === 'mac'))
-  }, [mac])
+  const mac = Boolean(device().key)
   useEffect(() => {
     if (step === 'camera') void getHandFinder()
   }, [step])

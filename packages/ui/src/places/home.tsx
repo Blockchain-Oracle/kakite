@@ -116,7 +116,7 @@ function SheetTab() {
   }, [])
   const { value, letter } = useDeskDraft()
   const { start } = useDesk()
-  const mac = device().app === 'mac'
+  const mac = Boolean(device().over)
   const paper = (
     <Go to={['home']} className={mac ? 'new-sheet' : 'tray-middle'}>
       {!mac && <Hand size={22} aria-hidden />}
@@ -188,14 +188,14 @@ export function Home() {
   const entered = useRef(false),
     { quiet } = useAudience()
   useLayoutEffect(() => {
-    if (device().app !== 'mac') return
+    if (!device().over) return
     const timer = setTimeout(() => {
       entered.current = true
     }, OPENING_MS)
     return () => clearTimeout(timer)
   }, [])
   useLayoutEffect(() => {
-    if (device().app !== 'mac' || entered.current) return
+    if (!device().over || entered.current) return
     const choose = () => {
       entered.current = true
     }

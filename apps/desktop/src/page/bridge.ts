@@ -126,15 +126,13 @@ export const thisMac: Device = {
     hear: (news) => mac.hear('pageHeard', news),
     feed: (rate, sound) => void mac.ask('feed', rate, sound),
   },
-  // It's the shape that listens at home: it's always there, and it's over everything.
-  home: {
-    isHere: false,
-    name: {
-      open: (language) => void mac.ask('hearHome', language),
-      close: () => void mac.ask('stopHearingHome'),
-      hear: (news) => mac.hear('homeHeard', news),
-      feed: (rate, sound) => void mac.ask('feed', rate, sound),
-    },
+  // The notch is its own page. It says so itself, and everybody else is Kakite's window.
+  over: { isHere: false },
+  hearsName: {
+    open: (language) => void mac.ask('hearHome', language),
+    close: () => void mac.ask('stopHearingHome'),
+    hear: (news) => mac.hear('homeHeard', news),
+    feed: (rate, sound) => void mac.ask('feed', rate, sound),
   },
   plays: { ways: () => mac.ask('playWays'), setWays: (change) => mac.ask('setPlayWays', change) },
   calls: {

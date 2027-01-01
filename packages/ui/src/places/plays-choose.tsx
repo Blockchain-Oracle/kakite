@@ -129,7 +129,7 @@ export function Choose() {
       </button>
       {picker}
       <p className="tip">{WHO_HEARS()}</p>
-      {device().app === 'mac' ? (
+      {device().plays ? (
         <p className="tip">
           Whatever plays on this Mac I sign by myself, with nothing to press.{' '}
           <Go className="link" to={['you', 'sounds']}>

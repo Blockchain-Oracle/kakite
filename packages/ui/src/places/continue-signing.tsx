@@ -31,11 +31,11 @@ export function useContinueSigning(ready: boolean) {
   const { value, typing, guardEdit, change } = useDeskDraft()
   const { hold, start, active, onPaper } = useDesk()
   const { sign } = useShape()
-  const web = device().app === 'web'
+  const isAlone = !device().over
   const phone = useCameraNow() === PHONE_CAMERA
   const { yes } = useCamera(),
     usedUp = isUsedUp(useSecondsLeft())
-  const mayOffer = useSuggestions() && web && ready && !onPaper && !active && yes && !usedUp
+  const mayOffer = useSuggestions() && isAlone && ready && !onPaper && !active && yes && !usedUp
   /** They've paused after many words, so it would fit now. Which pause it was, or nothing. */
   const [asks, ask] = useState<number>(),
     stands = useCard(
@@ -78,7 +78,7 @@ export function useContinueSigning(ready: boolean) {
       next = field.value,
       native = event.nativeEvent
     change(next)
-    if (!web || !next.trim() || typing.current.seen) return
+    if (!isAlone || !next.trim() || typing.current.seen) return
     const draft = typing.current,
       words = count(next)
     // Count only words added by hand at the end. Never count a restored draft,
@@ -110,7 +110,7 @@ export function useContinueSigning(ready: boolean) {
   const begin = () => {
     stop()
     const field = input.current
-    if (!web || !value.trim() || !field) return start()
+    if (!isAlone || !value.trim() || !field) return start()
     hold()
     const unchanged = guardEdit()
     const focus = () => {

@@ -1,5 +1,5 @@
 // Connecting an app: what I can do there and what I can't, then its own page, then back. The same for every app, wherever it began.
-import { FIRST_APPS, type App, type Offered } from '@kakite/core/apps/app'
+import type { App } from '@kakite/core/apps/app'
 import { asFault } from '@kakite/core/faults'
 import { newJob, type Job } from '@kakite/core/kept/job'
 import { Check, Clock, X } from 'lucide-react'
@@ -15,6 +15,8 @@ import { useNote } from '../use/note.ts'
 import { Own } from '../moments/sign-it.tsx'
 import { useWhere } from '../parts/which-window.tsx'
 import { useEngine } from '../use/provider.tsx'
+import { useNoDoor } from '../use/mac-app.ts'
+import { GET_IT } from '@kakite/core/device/mac-app'
 
 /** Where it opens: over the Apps page, so it's one address on the web, on a phone and from over the Mac's screen. */
 export const CONNECT = 'new',
@@ -61,11 +63,12 @@ function useGoes(app: string) {
 
 export function Connect({ app, close }: { app: string; close: () => void }) {
   const { apps, jobs } = useThings(),
+    { questions } = useEngine(),
     { data, error } = useCould(app),
     { go } = useWhere(),
-    tell = useNote()
-  const known = FIRST_APPS.find((one) => one.app === app),
-    its: Offered | undefined = data?.app ?? known,
+    tell = useNote(),
+    noDoor = useNoDoor()
+  const its = data?.app ?? questions.listed(app),
     name = its?.name ?? 'this app'
   const waits = waitsFor(jobs, app),
     all = apps.filter((one) => one.app === app),
@@ -95,6 +98,8 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
         </div>
       </Window>
     )
+  // They came by an address of their own, and nobody here knows it yet. Nothing is offered before it's sure it can be done.
+  if (!its) return null
   const picture = <AppMark app={app} name={name} />
   if (away !== undefined) {
     return (
@@ -109,15 +114,17 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
       </Window>
     )
   }
-  if (its?.how === 'not yet') {
+  if (its.how === 'not yet') {
     return (
-      <Window title={`${name} doesn’t let me in yet`} picture={picture} open close={close}>
-        <p>
-          It has no door for an app like me. I can still write for you there: you sign, and I put it where you’re
-          typing.
-        </p>
+      <Window title={name} picture={picture} open close={close}>
+        <p>{noDoor.says}</p>
         <div className="end">
-          <Button onClick={close}>Okay</Button>
+          {noDoor.isOffered && (
+            <Button onClick={() => window.open(GET_IT, '_blank', 'noopener')}>Get Kakite for Mac</Button>
+          )}
+          <Button {...(noDoor.isOffered && { look: 'plain' })} onClick={close}>
+            {noDoor.isOffered ? 'Not now' : 'Okay'}
+          </Button>
         </div>
       </Window>
     )
@@ -163,7 +170,7 @@ export function Connect({ app, close }: { app: string; close: () => void }) {
         </li>
       </ul>
       <p className="small">
-        {its?.how === 'key' ? (
+        {its.how === 'key' ? (
           <>
             {name} has no page to sign in on. It asks for a key instead.{' '}
             {its.help && (

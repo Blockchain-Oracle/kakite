@@ -24,11 +24,11 @@ export function useHomeSounds() {
     usual,
     own,
     called: its?.called ?? '',
-    isCalled: Boolean(its?.isCalled && device().home?.name),
+    isCalled: Boolean(its?.isCalled && device().hearsName),
     isTalk: Boolean(its?.isTalk),
     isAny: Boolean(
       its &&
-      (its.isTalk || sounds.some(({ isOn }) => isOn) || (its.isCalled && its.called.trim() && device().home?.name)),
+      (its.isTalk || sounds.some(({ isOn }) => isOn) || (its.isCalled && its.called.trim() && device().hearsName)),
     ),
   }
 }

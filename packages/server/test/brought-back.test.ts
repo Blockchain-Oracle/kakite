@@ -17,7 +17,7 @@ import {
   sharedFilms,
   things,
 } from '../src/db/schema.ts'
-import { appsOf } from '../src/connected.ts'
+import { appsOf } from '../src/apps/connected.ts'
 import { cardsOf } from '../src/cards.ts'
 import { filesOf } from '../src/files.ts'
 import { jobsOf } from '../src/jobs.ts'

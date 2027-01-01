@@ -11,7 +11,7 @@ import { db } from '../src/db/index.ts'
 import { accounts, asks, cards, codes, connected, jobs, people, sessions, talkLinks, used } from '../src/db/schema.ts'
 import { cardsOf, newCard } from '../src/cards.ts'
 import { everythingOf } from '../src/copy-of.ts'
-import { oneOf } from '../src/connected.ts'
+import { oneOf } from '../src/apps/connected.ts'
 import { inTurn, jobsOf } from '../src/jobs.ts'
 import { giveBack, take } from '../src/limits.ts'
 import {

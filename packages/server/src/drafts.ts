@@ -2,8 +2,9 @@
 // Tried for real in Gmail: context/tools/apps/drafts.mjs. No app's name stands here. An app that can't show a draft again and take it away gets none, or old ones would stay behind.
 import { createHash } from 'node:crypto'
 import { gapsIn } from '@kakite/core/cards/card'
-import { findIn, isStillAs, oneOf, runIn, whereIs, type As, type Connected } from './connected.ts'
-import type { Action } from './apps.ts'
+import { isStillAs, oneOf, type As, type Connected } from './apps/connected.ts'
+import { findIn, runIn, whereIs } from './apps/asking-them.ts'
+import type { Action } from './apps/composio.ts'
 import { linkIn } from './job-words.ts'
 import { isFilled, sorted, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take } from './limits.ts'

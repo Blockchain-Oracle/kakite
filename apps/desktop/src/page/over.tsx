@@ -11,7 +11,7 @@ import { mac, thisMac } from './bridge.ts'
 import { makesEngine } from './one-engine.tsx'
 import { Over } from './over/over.tsx'
 
-thisIs({ ...thisMac, askInWindow: () => void mac.ask('open', '/home'), home: { ...thisMac.home, isHere: true } })
+thisIs({ ...thisMac, askInWindow: () => void mac.ask('open', '/home'), over: { isHere: true } })
 wearSaved()
 const engine = makesEngine()
 sensesPage(engine, document)

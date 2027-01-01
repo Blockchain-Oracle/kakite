@@ -1,100 +1,21 @@
+// What may be done in connected apps, in whose account, and who has to say yes.
 import './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { MayDo, permissions, ToApps } from '@kakite/core/apps/app'
 import { eq } from 'drizzle-orm'
-import { v7 as newId } from 'uuid'
-import { appsOf, connectedOf, giveKeysBack } from '../src/connected.ts'
+import { appsOf, connectedOf } from '../src/apps/connected.ts'
 import { db } from '../src/db/index.ts'
 import { asCard, sendDue, cardsOf } from '../src/cards.ts'
 import { setStopped } from '../src/limits.ts'
-import { cards, connected, givenBack, jobs, people } from '../src/db/schema.ts'
-import { workDue } from '../src/agent/queue.ts'
+import { cards, connected } from '../src/db/schema.ts'
 import { jobsOf } from '../src/jobs.ts'
 import { forBrain, readersOf } from '../src/job-words.ts'
 import { may as decides, whosInIt } from '../src/kinds.ts'
-import { atMost, isAllowed, isPublic } from '../src/public-fetch.ts'
-import { seal, unseal } from '../src/seal.ts'
-import { thingsOf } from '../src/things.ts'
 import { call, haveThem, pretend, says } from './pretend.ts'
 import { person } from './setup.ts'
 
-const wait = (ms: number) =>
-  new Promise((next) => {
-    setTimeout(next, ms)
-  })
-async function over(id: string) {
-  for (let i = 0; i < 300; i++) {
-    await workDue()
-    const [now] = await db().select().from(jobs).where(eq(jobs.id, id))
-    if (now && now.stands !== 'going' && !now.heldBy) return now
-    await wait(10)
-  }
-  return assert.fail('it never came')
-}
-const CHAT = {
-  chat_make: { is: 'mine', does: () => ({ id: 'made-1' }) },
-  chat_send: { is: 'others', to: ['to'], words: ['body'], does: () => ({ id: 'sent-1' }) },
-  chat_read: { is: 'reads', does: () => ({ said: 'hello' }) },
-}
-const ask = async (
-  owner: string,
-  words = 'Do it',
-  more: { signed?: boolean; example?: { id: string; n: number } } = {},
-) => {
-  const id = newId()
-  await jobsOf(owner).do({ do: 'ask', id, words, device: 'here', can: [], zone: 'Africa/Lagos', ...more })
-  return id
-}
-const send = () => call('chat_send', { to: 'maya@example.com', body: 'Hi' }, newId())
-const mine = (owner: string) =>
-  db().select().from(connected).where(eq(connected.owner, owner)).orderBy(connected.madeAt)
-/** What the app's page sends them back with. */
-const broughtBy = (to: string) => new URL(new URL(to).searchParams.get('back')!).search
-
-test('only who began it can finish it, and what waited for the app goes on', async () => {
-  const { there, thinks, did } = pretend(CHAT),
-    a = await person(),
-    b = await person()
-  thinks.push(() => [call('connect_app', { app: 'chat' })])
-  const job = await ask(a.id)
-  assert.equal((await over(job)).shows.needs?.app, 'chat')
-  const { to } = await appsOf(a.id).do({ do: 'connect', id: newId(), app: 'chat' }),
-    brought = broughtBy(to!)
-  there.set('ca_0', { ...there.get('ca_0')!, status: 'ACTIVE', who: 'a@example.com' })
-  // Somebody sends their own link to another person, who then signs in with it.
-  await assert.rejects(appsOf(b.id).do({ do: 'came', brought }), { code: 'link-not-yours' })
-  assert.deepEqual([(await mine(b.id)).length, (await mine(a.id))[0]!.stands], [0, 'coming'])
-  thinks.push(
-    () => [call('chat_make', {})],
-    () => [says('Made.')],
-  )
-  await appsOf(a.id).do({ do: 'came', brought })
-  const [its] = await mine(a.id)
-  assert.deepEqual([its!.stands, its!.account, its!.who, its!.link], ['works', 'ca_0', 'a@example.com', null])
-  await over(job)
-  assert.deepEqual(
-    did.map(({ name }) => name),
-    ['chat_make'],
-  )
-  // The way in is used up.
-  await assert.rejects(appsOf(a.id).do({ do: 'came', brought }), { code: 'link-not-yours' })
-})
-
-test('they said no on its page, or it’s somebody else’s connection: nothing changes', async () => {
-  const { there } = pretend(CHAT),
-    a = await person()
-  await haveThem(a.id, { stands: 'broken' })
-  const [had] = await mine(a.id),
-    { to } = await appsOf(a.id).do({ do: 'connect', id: had!.id, app: 'chat' })
-  there.set('ca_0', { ...there.get('ca_0')!, status: 'FAILED' })
-  await assert.rejects(appsOf(a.id).do({ do: 'came', brought: broughtBy(to!) }), { code: 'app-said-no' })
-  const again = await appsOf(a.id).do({ do: 'connect', id: had!.id, app: 'chat' })
-  there.set('ca_1', { ...there.get('ca_1')!, status: 'ACTIVE', user_id: 'somebody-else' })
-  await assert.rejects(appsOf(a.id).do({ do: 'came', brought: broughtBy(again.to!) }), { code: 'app-said-no' })
-  const [now] = await mine(a.id)
-  assert.deepEqual([now!.stands, now!.account, now!.link], ['broken', had!.account, null])
-})
+import { wait, over, CHAT, ask, send, mine, broughtBy } from './in-apps.ts'
 
 test('always, ask me and never are kept', async () => {
   const { thinks, did } = pretend(CHAT),
@@ -153,7 +74,6 @@ test('always, ask me and never are kept', async () => {
     ],
   )
 })
-
 async function beginAutomatic(owner: string) {
   const [card] = await db().select().from(cards).where(eq(cards.owner, owner))
   const [{ stands, leavesIn } = {}] = await cardsOf(owner).do({
@@ -162,7 +82,6 @@ async function beginAutomatic(owner: string) {
   })
   assert.deepEqual([stands, leavesIn], ['counting', undefined])
 }
-
 test('“never” also holds for what was ready before, and what counts down already', async () => {
   const { thinks, did } = pretend(CHAT),
     a = await person(),
@@ -185,7 +104,6 @@ test('“never” also holds for what was ready before, and what counts down alr
   assert.deepEqual([card!.stands, did.length], ['not-sent', 0])
   assert.match(card!.why!, /never/)
 })
-
 test('permanent deletion requires a decision, and inheriting removes every override', async () => {
   const a = await person()
   await haveThem(a.id, { may: { others: 'always', gone: 'never' } })
@@ -198,7 +116,6 @@ test('permanent deletion requires a decision, and inheriting removes every overr
   assert.deepEqual((await mine(a.id))[0]!.may, {})
   assert.equal((await connectedOf(a.id))[0]!.may.gone, 'ask')
 })
-
 test('switching to ask during an automatic countdown stops it until a new yes', async () => {
   const { thinks, did } = pretend(CHAT),
     a = await person()
@@ -221,7 +138,6 @@ test('switching to ask during an automatic countdown stops it until a new yes', 
   assert.deepEqual([card!.stands, did.length], ['not-sent', 0])
   assert.match(card!.why!, /changed what I may do/)
 })
-
 test('an answer they signed was read once, so nothing goes by itself after it', async () => {
   const { thinks } = pretend(CHAT),
     a = await person()
@@ -239,7 +155,6 @@ test('an answer they signed was read once, so nothing goes by itself after it', 
     [['waiting', true]],
   )
 })
-
 const readers = (text: unknown) => readersOf({ to: text }, ['to'], '', []).map(({ name, address }) => [name, address])
 test('who gets it, and who is in what it changes, stands on the card, whoever it is', () => {
   assert.deepEqual(readers('maya@a.com, "Cole, Tom" <tom@b.com>; sam@c.com'), [
@@ -332,7 +247,6 @@ test('who gets it, and who is in what it changes, stands on the card, whoever it
   assert.equal(is, 'card')
   assert.match(who!, /More people|I couldn’t see|more$/, 'too many to keep isn’t nobody')
 })
-
 test('two accounts of one app: it says which, or it isn’t done', async () => {
   const { thinks, did } = pretend(CHAT),
     a = await person()
@@ -348,7 +262,6 @@ test('two accounts of one app: it says which, or it isn’t done', async () => {
   assert.match(JSON.stringify(now.heard), /which_account/)
   assert.equal(now.steps[0]!.at, (await mine(a.id))[1]!.id)
 })
-
 test('matching read descriptions on two accounts retain both labels', async () => {
   const { thinks } = pretend(CHAT),
     a = await person()
@@ -364,7 +277,6 @@ test('matching read descriptions on two accounts retain both labels', async () =
   const now = await over(await ask(a.id))
   assert.deepEqual(now.shows.looked?.map((item) => item.account).toSorted(), ['Home', 'Work'])
 })
-
 test('an app example stays with the selected account, even if a different label is suggested', async () => {
   const { thinks, did } = pretend(CHAT),
     a = await person()
@@ -386,39 +298,6 @@ test('an app example stays with the selected account, even if a different label 
   assert.equal(stale.stands, 'stuck')
   assert.equal(did.length, 1)
 })
-
-test('a key that nothing uses goes back, and one that something uses never does', async () => {
-  const { there, givenBack: back } = pretend(CHAT),
-    a = await person(),
-    its = async () => (await mine(a.id)).filter(({ gone }) => !gone)
-  await haveThem(a.id, { who: 'a@example.com', account: 'ca_old' })
-  // The same account once more: the old key goes, and there's still one app.
-  const { to } = await appsOf(a.id).do({ do: 'connect', id: newId(), app: 'chat' })
-  there.set('ca_0', { ...there.get('ca_0')!, status: 'ACTIVE', who: 'a@example.com' })
-  await appsOf(a.id).do({ do: 'came', brought: broughtBy(to!) })
-  await giveKeysBack()
-  assert.deepEqual([(await its()).map(({ account }) => account), back], [['ca_0'], ['ca_old']])
-  // Disconnected, what they allowed there stays until they connect it again. With "forget" it doesn't.
-  const [one] = await its()
-  await appsOf(a.id).do({ do: 'set', id: one!.id, may: { others: 'never' } })
-  await appsOf(a.id).do({ do: 'off', id: one!.id, forget: false })
-  await giveKeysBack()
-  assert.deepEqual(
-    [(await its())[0]!.may, (await its())[0]!.account, back],
-    [{ others: 'never' }, null, ['ca_old', 'ca_0']],
-  )
-  await appsOf(a.id).do({ do: 'off', id: one!.id, forget: true })
-  assert.deepEqual(
-    (await mine(a.id)).filter(({ id }) => id === one!.id).map(({ gone, may, who }) => [gone, may, who]),
-    [[true, {}, null]],
-  )
-  // Whoever deletes their account leaves no key behind.
-  await haveThem(a.id, { account: 'ca_last' })
-  await db().delete(people).where(eq(people.id, a.id))
-  await giveKeysBack()
-  assert.deepEqual([back.at(-1), (await db().select().from(givenBack)).length], ['ca_last', 0])
-})
-
 const theCard = async () => (await db().select().from(cards))[0]!
 test('Stop for apps holds for what they said yes to as well: nothing goes, the letter stays, and it goes once it may again', async () => {
   const { thinks, did } = pretend(CHAT),
@@ -445,7 +324,6 @@ test('Stop for apps holds for what they said yes to as well: nothing goes, the l
   for (let i = 0; i < 200 && (await theCard()).stands !== 'sent'; i++) await wait(10)
   assert.deepEqual([(await theCard()).stands, did.length], ['sent', 1])
 })
-
 test('a card goes out from the account it was made for, or not at all', async () => {
   const { there, thinks, did } = pretend(CHAT),
     a = await person()
@@ -492,21 +370,6 @@ test('a card goes out from the account it was made for, or not at all', async ()
   await signInAs('work@example.com')
   assert.deepEqual([(await sayYes()).stands, did.length], ['sent', 1])
 })
-
-test('online, a way in without proof of whose browser it was counts for nobody', async () => {
-  const { there } = pretend(CHAT),
-    a = await person(),
-    { to } = await appsOf(a.id).do({ do: 'connect', id: newId(), app: 'chat' })
-  there.set('ca_0', { ...there.get('ca_0')!, status: 'ACTIVE', who: 'b@example.com' })
-  process.env.KAKITE_ADDRESS = 'https://kakite.example'
-  try {
-    await assert.rejects(appsOf(a.id).do({ do: 'came', brought: broughtBy(to!) }), { code: 'link-not-yours' })
-  } finally {
-    delete process.env.KAKITE_ADDRESS
-  }
-  assert.equal((await mine(a.id))[0]!.account, null)
-})
-
 test('a page on the web can’t make something go out by itself', async () => {
   const { thinks } = pretend(CHAT),
     a = await person()
@@ -517,67 +380,4 @@ test('a page on the web can’t make something go out by itself', async () => {
     (await db().select().from(cards)).map(({ stands }) => stands),
     ['waiting'],
   )
-})
-
-const pieces = (many: number) => new Blob([new Uint8Array(many)]).stream().pipeThrough(atMost(100))
-test('an answer that grows on the way is cut off', async () => {
-  assert.equal((await new Response(pieces(100)).arrayBuffer()).byteLength, 100)
-  await assert.rejects(new Response(pieces(101)).arrayBuffer())
-})
-
-test('nobody else’s app can be changed or seen', async () => {
-  pretend(CHAT)
-  const a = await person(),
-    b = await person()
-  await haveThem(a.id)
-  const [{ id }] = (await mine(a.id)) as [{ id: string }]
-  for (const asked of [
-    { do: 'set', id, may: { others: 'always' } },
-    { do: 'off', id, forget: true },
-    { do: 'connect', id, app: 'chat' },
-    { do: 'keep', id },
-  ] satisfies ToApps[])
-    await assert.rejects(appsOf(b.id).do(asked), { code: 'not-yours' })
-  assert.deepEqual([(await connectedOf(b.id)).length, (await thingsOf(b.id).since(0)).apps.length], [0, 0])
-  assert.doesNotMatch(
-    JSON.stringify((await thingsOf(a.id).since(0)).apps),
-    /ca_/,
-    'its number at the service stays on the server',
-  )
-})
-
-test('a key is locked, and only opens for the app it belongs to', () => {
-  const locked = seal('my key', 'one')
-  assert.ok(!locked.includes('my key'))
-  assert.equal(unseal(locked, 'one'), 'my key')
-  assert.throws(() => unseal(locked, 'two'))
-})
-
-test('no address leads into our own house', () => {
-  for (const inside of [
-    '127.0.0.1',
-    '10.0.0.4',
-    '172.18.0.2',
-    '192.168.1.1',
-    '169.254.169.254',
-    '100.64.0.1',
-    '0.0.0.0',
-    '::1',
-    '::',
-    'fd00::1',
-    'fe80::1',
-    '::ffff:10.0.0.4',
-    '64:ff9b::a00:4',
-  ])
-    assert.equal(isPublic(inside), false, inside)
-  for (const outside of ['1.1.1.1', '2606:4700::1111']) assert.equal(isPublic(outside), true, outside)
-  for (const no of [
-    'http://example.com/',
-    'https://user:pass@example.com/',
-    'file:///etc/passwd',
-    'https://127.0.0.1/',
-    'https://[::1]/',
-    'https://2130706433/',
-  ])
-    assert.equal(isAllowed(new URL(no)), false, no)
 })

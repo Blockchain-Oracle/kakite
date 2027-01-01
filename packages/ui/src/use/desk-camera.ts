@@ -5,7 +5,7 @@ export function deskPage(path: string) {
   // Settings that own a preview and a shared conversation have their own
   // consent and lifetime. Never move a private stream into either one.
   return (
-    device().app === 'web' &&
+    !device().over &&
     /^\/(?:$|home(?:\/|$)|apps(?:\/|$)|library(?:\/|$)|you(?:\/|$))/.test(path) &&
     !/^\/you\/camera(?:\/|$)/.test(path)
   )
