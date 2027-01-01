@@ -9,7 +9,8 @@ const json = (what: unknown, status = 200) =>
 /** `live` says "there's something new" on every open line. */
 export function pretendServer(facts: Facts, missing: string[]) {
   let now = facts,
-    n = 1_000
+    n = 1_000,
+    timesRead = 0
   const lines = new Set<EventTarget>()
   const news = () => ({
     person: now.person?.id,
@@ -54,7 +55,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     'POST /api/signing/back': () => ({}),
     'GET /api/me/devices': () => [],
     'GET /api/shared': () => [],
-    'GET /api/signing': () => ({ seconds: 36_000 }),
+    'GET /api/signing': () => ({ left: 36_000 }),
     'GET /api/apps/calendar': () => ({ events: [] }),
     'GET /api/live': () => ({ address: 'ws://pretend', pass: '' }),
     'POST /api/live': () => ({ address: 'ws://pretend', pass: '' }),
@@ -68,7 +69,10 @@ export function pretendServer(facts: Facts, missing: string[]) {
     if (asked in now.server) return json(now.server[asked])
     if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)
     if (asked.startsWith('PUT /api/signing/films/')) return json({})
-    if (asked.startsWith('GET /api/signing/readings/')) return json({ now: 'read', words: now.reads, phrases: [] })
+    if (asked.startsWith('GET /api/signing/readings/')) {
+      const words = (timesRead++ && now.readsAgain) || now.reads
+      return json({ now: 'read', words, phrases: [] })
+    }
     const answer = answers[asked]
     if (answer) return json(answer((typeof how?.body === 'string' ? JSON.parse(how.body) : {}) as never))
     missing.push(asked)

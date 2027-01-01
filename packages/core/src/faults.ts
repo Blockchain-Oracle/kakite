@@ -84,7 +84,7 @@ export const FAULTS = {
   'film-unreadable': { status: 422, says: 'I couldn’t read that. Sign it again, or type it.', again: false },
   'camera-off': { status: 0, says: 'The camera is off for me.', again: true },
   'camera-none': { status: 0, says: 'I can’t find a camera.', again: true },
-  'camera-taken': { status: 0, says: 'Another app is using your camera.', again: true },
+  'camera-taken': { status: 0, says: 'I can’t get to your camera.', again: true },
   'camera-gone': { status: 0, says: 'Your camera went away.', again: true },
   'camera-lost': { status: 0, says: 'Your camera went away. I kept what you signed.', again: true },
   'mic-off': { status: 0, says: 'The microphone is off for me, so I can’t hear them.', again: true },

@@ -319,7 +319,8 @@ export function newTurn({
       }
       if (happens === 'pauses' || happens === 'ends') shut(since)
       if (happens === 'nothing') drop()
-      if (state.now().help !== 'two') set({ help })
+      const isTooClose = !last() && who.isClose && (!help || help === 'no-hands')
+      if (state.now().help !== 'two') set({ help: isTooClose ? 'close' : help })
       const signing = up && last()?.to === undefined && Boolean(last())
       set({ signing, begun: mine.sentences.length > 0 })
       // While it's blind these looks are from a while ago, and there are newer ones to come.
@@ -372,6 +373,7 @@ export function newTurn({
         return
       }
       who.look(seen, people, at)
+      if (who.withOthers !== state.now().withOthers) set({ withOthers: who.withOthers })
     }
     // Nothing they sign while nobody's looking may be missed, so all of it counts.
     // While somebody signs to them they most likely only watch, and then there's nothing to read.

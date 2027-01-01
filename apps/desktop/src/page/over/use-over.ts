@@ -3,6 +3,7 @@ import { type Body } from '@kakite/core/kept/thing'
 import { isDraft } from '@kakite/ui/data/making'
 import { untold } from '@kakite/ui/data/told'
 import type { Signed } from '@kakite/ui/engine/signed'
+import { device } from '@kakite/ui/engine/device'
 import { useFront } from '@kakite/ui/frame/front'
 import { useAudience } from '@kakite/ui/look/audience'
 import { askForYes } from '@kakite/ui/use/may-i'
@@ -13,6 +14,10 @@ import { useKind } from '@kakite/ui/use/things'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { Tells, Where } from '../../contract.ts'
 import { mac } from '../bridge.ts'
+import { Copy } from 'lucide-react'
+import { createElement } from 'react'
+import { UNDO_MS, undoes } from '@kakite/ui/moments/line'
+import { logoOf } from './app-icon.tsx'
 import { INSERTION_ACTIONS_MS } from './insertions.tsx'
 import type { Answer, Line, Says } from './shown.ts'
 import type { Take } from './take-how.ts'
@@ -26,7 +31,8 @@ import { useVersions } from './use-versions.ts'
 
 const SELECTION_END_MS = 6_000,
   SHORT_END_MS = 7_000,
-  COPIED_MS = 2_000
+  COPIED_MS = 2_000,
+  WHY_OFF_MS = 5_200
 
 /** Whether the words could be meant for a box of theirs. */
 const BOX = { box: 'text', password: 'text', nowhere: 'none', unknown: 'unknown' } as const
@@ -101,15 +107,29 @@ export function useOver() {
   const { letMe, lastInRef, inserted, put, again } = putting,
     { offeredRef, mayAskRef, handsInRef, looksItselfRef, beforeRef, stopsLooking, openPlace, byItself } = answers,
     { answerInstead, back, mineBack } = versions
-  const closeCamera = () => {
+  /** Nobody pressed anything, so it says why it's off, and how it comes back. */
+  const saysWhyItsOff = async () => {
+    away()
+    const mine = roundRef.current,
+      its = await device().key?.now()
+    if (mine !== roundRef.current) return
+    line(`No hands for a while, so your camera is off.${its ? ` ${its.says.join(' ')} turns it on.` : ''}`, {
+      keys: its?.says,
+      isWide: true,
+      lasts: WHY_OFF_MS,
+    })
+  }
+  const closeCamera = (isIdle = false) => {
     if (!sessionRef.current) return
     off()
-    if (now.is === 'waits' && now.copied && now.why === 'nowhere') line('Copied', { duration: COPIED_MS })
+    if (isIdle && now.is === 'signing' && !now.under) return void saysWhyItsOff()
+    if (now.is === 'waits' && now.copied && now.why === 'nowhere')
+      line('Copied.', { logo: createElement(Copy, { size: 17 }), lasts: COPIED_MS })
     else if (now.is === 'signing' && now.under) show(now.under)
     else if (now.is === 'signing' || now.is === 'writing' || now.is === 'waits') away()
   }
   const { isAt } = useWaitsForHands(signs)
-  const closes = useEffectEvent(closeCamera)
+  const closes = useEffectEvent(() => closeCamera())
   const short = signs.shown?.is === 'short'
   useEffect(() => {
     if (!readingSelection || isAt) return
@@ -262,7 +282,7 @@ export function useOver() {
         { stays: 'waits', next: cancelBox, acts: [{ says: 'Cancel', does: cancelBox }] },
       )
     }
-    if (name === 'putting' && !sessionRef.current) return line('Writing…')
+    if (name === 'putting' && !sessionRef.current) return line('Writing.')
     if (name === 'boxClosed') {
       if (!sessionRef.current && now.is === 'line') away()
       return
@@ -273,9 +293,9 @@ export function useOver() {
       setTop(at)
       const undo = inserted.placed(id)
       return line(quiet ? 'In the box.' : `In ${destination}.`, {
-        duration: INSERTION_ACTIONS_MS,
-        mark: 'done',
-        acts: [{ says: 'Undo', does: () => void undo() }],
+        logo: quiet ? undefined : logoOf(destination),
+        lasts: INSERTION_ACTIONS_MS,
+        acts: [undoes(() => void undo())],
       })
     }
     if (name === 'again')
@@ -287,6 +307,10 @@ export function useOver() {
     if (name === 'stop') {
       // The pencil goes first. What they were reading stays.
       if (glassRef.current?.is === 'pen' && now.is !== 'signing') return setGlass(undefined)
+      if (now.is === 'writing') {
+        const { words } = now
+        return line('Stopped.', { acts: [undoes(() => void take(words, { typed: true }))], lasts: UNDO_MS })
+      }
       // Something counts down there: Escape takes it back, and it stays.
       if (!press('Escape') || (now.is === 'signing' && !now.under)) return
       return away()
@@ -315,8 +339,7 @@ export function useOver() {
     if (now.is === 'letMe') {
       const { words, goOn } = now
       if (goOn) return goOn()
-      line('Thank you. Go on', {
-        mark: 'done',
+      line('Thank you. Go on.', {
         next: words ? () => show({ is: 'waits', words, why: 'nowhere' }) : away,
       })
     }
@@ -370,7 +393,14 @@ export function useOver() {
     { of } = noPlace ?? {},
     isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
   const controls =
-    now.is === 'signing' && !now.under && !signing && !signs.shown && !about && !onGlass ? inserted.controls : undefined
+    now.is === 'signing' &&
+    (!now.under || (now.under.is === 'line' && !now.under.acts)) &&
+    !signing &&
+    !signs.shown &&
+    !about &&
+    !onGlass
+      ? inserted.controls
+      : undefined
   return {
     /** Something of their own hangs there or is on the screen: an answer, what they selected, a drawing. The camera alone isn't in anybody's way. */
     has:

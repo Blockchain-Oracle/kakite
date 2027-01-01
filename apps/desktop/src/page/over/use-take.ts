@@ -1,5 +1,4 @@
 // A sentence at the notch, signed or typed: who takes it, and what becomes of it in the app they're in.
-// What happens over the screen: the key, your words, and where they end up.
 import { asksForAnswers } from '@kakite/core/asking/answers'
 import { inDanger } from '@kakite/core/help/danger'
 import { asFault } from '@kakite/core/faults'
@@ -24,7 +23,8 @@ import { useSave } from '@kakite/ui/use/things'
 import { createElement } from 'react'
 import type { Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import type { Act, Answer, Line } from './shown.ts'
+import type { Act } from '@kakite/ui/moments/line'
+import type { Answer, Line } from './shown.ts'
 import { showsAtNotch } from './shows.ts'
 import type { TakeHow } from './take-how.ts'
 import { CLOSED, withItsWords } from './under.ts'
@@ -274,10 +274,10 @@ export function useTake({
     if (made.unseen) return notSeen(made.unseen, words, typed, target)
     if (is === 'draw') {
       if (!isDrawn)
-        return line('It moved while I was looking', {
+        return line('It moved while I was looking.', {
           acts: [
-            { says: 'Try again', does: () => void take(words, { typed, sees: 'yes', target }) },
-            writeInstead(words, undefined, target),
+            { says: 'Look again', does: () => void take(words, { typed, sees: 'yes', target }), isMain: true },
+            ...writeInstead(words, undefined, target),
           ],
           stays: 'long',
         })
@@ -285,9 +285,7 @@ export function useTake({
       const drew: Line = {
         is: 'line',
         says: written!.words,
-        mark: 'done',
         acts: [
-          { says: 'Keep it', does: () => void keepIt() },
           {
             says: 'Take it away',
             does: () => {
@@ -295,6 +293,7 @@ export function useTake({
               next()
             },
           },
+          { says: 'Keep it', does: () => void keepIt() },
         ],
         stays: 'long',
         next: written!.tried ? orders : next,
@@ -304,12 +303,12 @@ export function useTake({
     }
     if (is === 'clear') {
       clearGlass()
-      return line('Gone', { mark: 'done' })
+      return line('Gone.')
     }
     if (is === 'keep') return void keepIt()
     if (is === 'back')
-      return line('There’s nothing before this one', {
-        acts: [writeInstead(words, made.gone ? undefined : made.note, target)],
+      return line('It’s still the first one.', {
+        acts: writeInstead(words, made.gone ? undefined : made.note, target),
         stays: 'long',
       })
     if (is === 'save' || is === 'teach') return learned(made, words)
@@ -328,11 +327,12 @@ export function useTake({
                 {
                   says: 'Change the words instead',
                   does: () => void take(words, { typed, wants: 'change', target, about: this_ }),
+                  isMain: true,
                 },
               ]
             : // A question they wanted to ask somebody else is easily taken for one to me.
-              made.sees && cursorRef.current === 'box'
-              ? [writeInstead(words, undefined, target)]
+              made.sees || !this_
+              ? writeInstead(words, undefined, target)
               : []
       const answer: Answer = { is: 'answer', asked: words, made, of: this_?.words, acts }
       answeredRef.current = { asked: words, said: written!.english ?? written!.words }
@@ -351,12 +351,12 @@ export function useTake({
         written!.words,
         bareName(name) === bareName(words)
           ? { target }
-          : { target, after: () => meanwhile(name, { mark: 'done', acts: [writeInstead(words, undefined, target)] }) },
+          : { target, after: () => meanwhile(`${name}.`, { acts: writeInstead(words, undefined, target) }) },
       )
     if (is === 'last')
       return put(theirLast(made.note.id === note.id ? undefined : made.note) ?? final, {
         target,
-        after: () => meanwhile('Your last one', { mark: 'done', acts: [writeInstead(words, undefined, target)] }),
+        after: () => meanwhile('Your last one.', { acts: writeInstead(words, undefined, target) }),
       })
     if (is === 'change') {
       // With something selected they can still have meant the last one: "go back to the first one".
@@ -377,9 +377,9 @@ export function useTake({
         words: final,
         why: 'orders',
         of: made,
-        after: leftToSay({ ...made, written: { ...written, tried: '' } }, who, !typed),
+        after: leftToSay({ ...made, written: { ...written, tried: '' } }, who, !typed, signed),
       })
-    await put(final, { target, signed, of: made, after: leftToSay(made, who, !typed) })
+    await put(final, { target, signed, of: made, after: leftToSay(made, who, !typed, signed) })
   }
   return take
 }

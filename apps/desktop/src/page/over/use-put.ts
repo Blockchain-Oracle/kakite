@@ -1,9 +1,9 @@
 // Your words go into the box you were in: what the Mac says about it, and the one thing there still is to say then.
-// What happens over the screen: the key, your words, and where they end up.
 import { FAULTS, type Fault, type FaultCode } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
-import { nextOf, shortly } from '@kakite/core/kept/thing'
+import { nextOf } from '@kakite/core/kept/thing'
+import { eitherOf } from '@kakite/core/signing/second-reading'
 import { asWent, bringBack, isDraft, type Made } from '@kakite/ui/data/making'
 import type { Signed } from '@kakite/ui/engine/signed'
 import { useEngine } from '@kakite/ui/use/provider'
@@ -13,10 +13,17 @@ import { useEffect, useRef } from 'react'
 import type { Goes } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { useInsertions } from './insertions.tsx'
+import { undoes, type Act } from '@kakite/ui/moments/line'
+import { logoOf } from './app-icon.tsx'
 import type { Take } from './take-how.ts'
-import { IN_SHORT, inEnglish } from './under.ts'
+import { IN_SHORT, inEnglish, withoutThose } from './under.ts'
 import type { Shape } from './use-shape.ts'
 import { whichHand } from './which-hand.ts'
+
+/** With less signing left than this, in seconds, nothing is read a second time. */
+const ENOUGH_TO_LOOK_AGAIN = 600
+/** Long enough to press ⌘V. */
+const REFUSED_MS = 5_000
 
 export function usePut({
   shape,
@@ -36,6 +43,7 @@ export function usePut({
     copiedRef,
     whenOffRef,
     appRef,
+    cursorRef,
     doneWith,
     show,
     away,
@@ -111,7 +119,7 @@ export function usePut({
       copiedRef.current = ''
       doneWith()
       if (result === 'behind')
-        return line(name ? `In ${name}.` : 'In the other window.', { mark: 'done', next: after ?? next })
+        return meanwhile(name ? `In ${name}.` : 'In the other window.', { logo: logoOf(name), next: after ?? next })
       if (insertion && sessionRef.current) foldCamera()
       return (after ?? next)()
     }
@@ -135,13 +143,13 @@ export function usePut({
       return void show({ is: 'waits', words, why: isInstead ? 'changed' : landed, old, of, after })
     }
     if (landed === 'notAllowed')
-      return line('Copied. I may not type here yet', {
-        acts: [{ says: 'Let me', does: () => void letMe(words) }],
+      return line('Copied. I may not type here yet.', {
+        acts: [{ says: 'Let me', does: () => void letMe(words), isMain: true }],
         stays: 'long',
         next: away,
       })
     if (landed === 'unseen')
-      return line('I can’t see if it went in', {
+      return line('I can’t see if it went in.', {
         acts: [
           ...(letter
             ? [
@@ -149,22 +157,22 @@ export function usePut({
                   says: 'It’s there',
                   does: () => {
                     went()
-                    line('Good', { mark: 'done' })
+                    line('Good.')
                   },
                 },
               ]
             : []),
           {
-            says: 'Copy it',
+            says: 'Copy',
             does: () => {
               void mac.ask('copy', words)
-              line('Copied', { mark: 'done' })
+              line('Copied.')
             },
           },
         ],
         stays: 'long',
       })
-    line('It didn’t go in. Press ⌘ and V', { stays: 'long' })
+    line(`${name || 'This window'} won’t let me write here. Press ⌘V.`, { logo: logoOf(name), lasts: REFUSED_MS })
   }
 
   /** A saved text isn't a note, and can still be the last thing that went in. */
@@ -176,18 +184,41 @@ export function usePut({
     const last = lastInRef.current?.words
     if (last && target) await put(last, { target })
     else if (last) line('Click where you type and try again.')
-    else line('There’s nothing to type again yet')
+    else line('There’s nothing to type again yet.')
+  }
+
+  /** Kakite isn't sure of a word. Then what they signed is read once more, and only if that says something else there are two to pick from. */
+  const orWhat = async (film: Signed) => {
+    const mine = roundRef.current,
+      { left } = await engine.signing.askLeft(),
+      second = left > ENOUGH_TO_LOOK_AGAIN ? await film.makeSure() : '',
+      two = second && eitherOf(film.words, second, lastInRef.current?.words ?? '')
+    if (!two || mine !== roundRef.current) return
+    const { was, other } = two
+    meanwhile(`${was} or ${other}?`, {
+      acts: [
+        { says: was, does: next },
+        { says: other, does: () => void inserted.corrects(was, other).then(next) },
+      ],
+      isHalf: true,
+      stays: 'long',
+    })
   }
 
   /** One thing at the most. The rest is in the Library. */
-  function leftToSay({ written, why }: Made, kept: Person | Fault | undefined, signed: boolean) {
+  function leftToSay({ written, why }: Made, kept: Person | Fault | undefined, signed: boolean, film?: Signed) {
     if (kept instanceof Error) {
-      if (kept.code === 'sign-in-first') return signIn('Sign in to keep going')
-    } else if (kept?.guest && kept.worked === FREE_BEFORE_SIGN_IN) return signIn('Sign in, and I’ll keep them for you')
-    if (why) return () => line(`That’s just as you ${signed ? 'signed' : 'typed'} it`)
+      if (kept.code === 'sign-in-first') return signIn('Sign in to keep going.')
+    } else if (kept?.guest && kept.worked === FREE_BEFORE_SIGN_IN) return signIn('Sign in, and I’ll keep them for you.')
+    if (why) return () => meanwhile(`As you ${signed ? 'signed' : 'typed'} it. I couldn’t tidy it.`)
     const { look: [look] = [], left = [], language, tried } = written ?? {},
-      says = look ? `Is “${look}” right?` : left.length ? `I left out: ${left.join(', ')}` : ''
+      says = look ? `Is “${look}” right?` : left.length ? withoutThose(left) : ''
     if (tried) return () => orders()
+    if (look && !language)
+      return () => {
+        meanwhile(says, { acts: [{ says: 'Yes', does: next }], stays: 'long' })
+        if (film) void orWhat(film).catch(() => {})
+      }
     if (says || language)
       return () => {
         const all = [says, written && inEnglish(written)].filter(Boolean).join(' ')
@@ -199,38 +230,35 @@ export function usePut({
     return undefined
   }
 
-  /** It was meant as words after all. `kept` is a note of it that's there already, so it isn't in the Library twice. */
-  const writeInstead = (signed: string, kept?: Made['note'], target?: string) => ({
-    says: `Write “${shortly(signed)}”`,
-    does: () => {
-      dropped(kept)
-      void take(signed, { wants: 'words', target })
-    },
-    aside: true,
-  })
+  /** It was meant as words after all. Only where there's a box to write them in. `kept` is a note of it that's there already, so it isn't in the Library twice. */
+  const writeInstead = (signed: string, kept?: Made['note'], target?: string): Act[] =>
+    cursorRef.current === 'nowhere'
+      ? []
+      : [
+          {
+            says: 'Write it instead',
+            does: () => {
+              dropped(kept)
+              void take(signed, { wants: 'words', target })
+            },
+          },
+        ]
   const dropped = (kept?: Made['note']) => {
     if (kept) void save(nextOf(kept, { gone: true })).catch(() => {})
   }
 
   /** They asked for something about the words they selected, and I couldn't. "Shorter" isn't what should be there then, so nothing goes in. */
   function couldNot(why: FaultCode, { note }: Made, signed: string, tryAgain: () => void, target?: string) {
-    if (why === 'sign-in-first' || why === 'who-is-this') return signIn('Sign in to keep going')()
+    if (why === 'sign-in-first' || why === 'who-is-this') return signIn('Sign in to keep going.')()
     const isWorthIt = FAULTS[why].again || why === 'not-written'
-    line(IN_SHORT[why] ?? 'That didn’t work', {
-      acts: [
-        ...(isWorthIt
-          ? [
-              {
-                says: 'Try again',
-                does: () => {
-                  dropped(note)
-                  tryAgain()
-                },
-              },
-            ]
-          : []),
-        writeInstead(signed, note, target),
-      ],
+    line(IN_SHORT[why] ?? 'That didn’t work. Your words are as they were.', {
+      again: isWorthIt
+        ? () => {
+            dropped(note)
+            tryAgain()
+          }
+        : undefined,
+      acts: writeInstead(signed, note, target),
       stays: 'long',
     })
   }
@@ -238,21 +266,17 @@ export function usePut({
   /** They told Kakite a text or a way of writing to keep. */
   function learned({ note, was, written, gone }: Made, signed: string) {
     const name = written?.name ?? ''
-    if (note.kind === 'note') return line(`Sign what to save, and then “save that as ${name}”`, { stays: 'long' })
+    if (note.kind === 'note') return line(`Sign what to save, and then “save that as ${name}”.`, { stays: 'long' })
     const undo = () => {
       for (const change of [
         was ? nextOf(note, { words: was.words }) : nextOf(note, { gone: true }),
         ...(gone ? [bringBack(gone, signed)] : []),
       ])
         void save(change).catch(() => {})
-      meanwhile('Undone', { acts: [writeInstead(signed)], stays: 'long' })
+      meanwhile('Undone.', { acts: writeInstead(signed), stays: 'long' })
     }
-    meanwhile(`${was ? 'Changed' : 'Saved'}. Sign “${name}” to use it`, {
-      mark: 'done',
-      acts: [
-        { says: 'Good', does: next },
-        { says: 'Undo', does: undo },
-      ],
+    meanwhile(`${was ? 'Changed' : 'Saved'}. Sign “${name}” to use it.`, {
+      acts: [undoes(undo)],
       stays: 'long',
     })
   }

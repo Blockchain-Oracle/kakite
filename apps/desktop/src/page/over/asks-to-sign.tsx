@@ -5,8 +5,9 @@ import { callId, soundId } from '@kakite/core/now/wants'
 import { useCard, useFacts, useTurns } from '@kakite/ui/use/now'
 import { useEngine } from '@kakite/ui/use/provider'
 import { useState } from 'react'
+import { undoes } from '@kakite/ui/moments/line'
 import { AppIcon } from './app-icon.tsx'
-import { Question, undoes } from './question.tsx'
+import { Question } from './question.tsx'
 
 type Asks = {
   /** Of its card. */ id: string

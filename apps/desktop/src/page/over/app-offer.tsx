@@ -9,7 +9,8 @@ import { Hand } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { AppOffer } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { Question, undoes, type Answer } from './question.tsx'
+import { undoes } from '@kakite/ui/moments/line'
+import { Question, type Answer } from './question.tsx'
 
 /** Before that nobody can have read it, so it doesn't count as one they left alone. */
 const SEEN_AFTER_MS = 2_000

@@ -9,17 +9,18 @@ import { type Made } from '@kakite/ui/data/making'
 import { toldOnce } from '@kakite/ui/data/told'
 import type { Line, Now, Says } from './shown.ts'
 
-/** Beside two buttons there's only room for this much. */
 export const IN_SHORT: Partial<Record<FaultCode, string>> = {
-  'no-internet': 'No internet',
-  'your-day-used': 'That’s all for today',
-  stopped: 'Not right now',
+  'no-internet': 'No internet.',
+  'your-day-used': 'That’s all for today.',
+  stopped: 'Not right now.',
 }
 
 export const withItsWords = ({ piece: _, ...mark }: Mark, words: string | undefined): Mark => ({
   ...mark,
   ...(words && { words }),
 })
+/** What it left out of their words, to put back in. */
+export const withoutThose = (left: string[]) => `Without ${left.map((its) => `“${its}”`).join(' and ')}.`
 /** They're gone, or it isn't about that any more. */
 export const CLOSED: Unseen = { unseen: 'closed' }
 export const NONE: Answers = {

@@ -22,8 +22,9 @@ import { use, useEffect, useState } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { Hinders } from './hinders.tsx'
-import { line, OneLine, Type } from './line.tsx'
-import type { Act } from './shown.ts'
+import { Line } from '@kakite/ui/moments/line'
+import { Type } from './type.tsx'
+import type { Act } from '@kakite/ui/moments/line'
 import { lateIn, type useCall } from './use-call.ts'
 
 type Calls = ReturnType<typeof useCall>
@@ -69,13 +70,7 @@ export function InCall({
     talk,
     call: { name },
   } = now
-  if (now.isPuttingIn)
-    return (
-      <p className="strip" role="status">
-        <span className="spinner" aria-hidden />
-        <span className="line">One moment. The sound comes right back.</span>
-      </p>
-    )
+  if (now.isPuttingIn) return <Line says="One moment. The sound comes right back." isQuiet />
   const asks = <Asks call={call} />
   if (!talk || !talkNow) return asks
   if (opened) {
@@ -215,28 +210,26 @@ export function InCall({
         asks
       ) : late ? (
         audience.sharing && (review?.id !== late.id || review.audience !== audience) ? (
-          <OneLine
+          <Line
             key={late.id}
-            is="line"
             says="They can hear you now. A message is waiting."
             acts={[
               { says: 'Show message', does: () => setReview({ id: late.id, audience }) },
               { says: 'No', does: () => call.late(late.id, false) },
             ]}
             stays="waits"
-            next={() => call.late(late.id, false)}
+            gone={() => call.late(late.id, false)}
           />
         ) : (
-          <OneLine
+          <Line
             key={late.id}
-            is="line"
             says={`They can hear you now. Shall I still say “${shortly(late.words)}”?`}
             acts={[
               { says: 'Say it', does: () => call.late(late.id, true) },
               { says: 'No', does: () => call.late(late.id, false) },
             ]}
             stays="waits"
-            next={() => call.late(late.id, false)}
+            gone={() => call.late(late.id, false)}
           />
         )
       ) : (
@@ -421,12 +414,11 @@ function Asks({ call }: { call: Calls }) {
     },
   }
   return (
-    <OneLine
+    <Line
       key={`${asks} ${now.hasFailed}`}
-      is="line"
       {...lines[asks]}
       stays={asks === 'stopped' ? 'long' : 'waits'}
-      next={
+      gone={
         asks === 'password' && !isOver
           ? () => call.quiet(true)
           : asks === 'stopped'
@@ -471,22 +463,19 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
   }
   if (is === 'kept' && unsafe)
     return (
-      <OneLine
+      <Line
         key={`${id} not`}
-        is="line"
         says={unsafe.says}
         acts={[{ says: 'Try again', does: () => void engine.talks.keepAgain(one) }]}
         stays="waits"
-        next={() => engine.talks.lookedAt(talk)}
+        gone={() => engine.talks.lookedAt(talk)}
       />
     )
   if (is === 'kept')
     return (
-      <OneLine
+      <Line
         key={id}
-        is="line"
-        says="It’s in your Library"
-        mark="done"
+        says="It’s in your Library."
         acts={[
           {
             says: 'Open it',
@@ -497,50 +486,49 @@ export function AfterCall({ open }: { open: (path: string) => void }) {
           },
         ]}
         stays="long"
-        next={() => engine.talks.lookedAt(talk)}
+        gone={() => engine.talks.lookedAt(talk)}
       />
     )
   const toDo = toDoIn(its),
     found = agreed && [agreed.short || (toDo.length ? '' : NOTHING_AGREED), ...toDo].filter(Boolean).join(' ')
-  return line(
-    <>
-      Keep the words of {app ? `your call in ${app}` : 'this call'}?
-      <small>
-        {at}
-        {reading === talk
-          ? 'Reading what was said'
+  return (
+    <Line
+      isQuiet
+      says={`Keep the words of ${app ? `your call in ${app}` : 'this call'}?`}
+      small={`${at}${
+        reading === talk
+          ? 'Reading what was said.'
           : wrong?.of === talk
             ? wrong.says
             : (found ??
               (isEvery
                 ? 'You want every one kept, but nobody told them this time, so I ask.'
-                : `If you don’t, they’re gone.${isUntold ? ' Nobody told them that you may keep them.' : ''}`))}
-      </small>
-    </>,
-    [
-      ['Keep them', () => void engine.talks.keepIt(one)],
-      [
-        agreed ? 'Sign it' : 'What did we agree?',
-        () => {
-          if (reading !== talk) void agree()
+                : `If you don’t, they’re gone.${isUntold ? ' Nobody told them that you may keep them.' : ''}`))
+      }`}
+      acts={[
+        { says: 'Keep them', does: () => void engine.talks.keepIt(one), isMain: true },
+        {
+          says: agreed ? 'Sign it' : 'What did we agree?',
+          does: () => {
+            if (reading !== talk) void agree()
+          },
         },
-      ],
-      ...(isEvery || agreed
-        ? []
-        : [
-            ['Every time', () => void engine.talks.keepIt(one, (why) => tell(notEvery(why, open)))] as [
-              string,
-              () => void,
-            ],
-          ]),
-      [
-        'Throw them away',
-        () => {
-          stopSigning()
-          engine.talks.throwAway(one)
+        ...(isEvery || agreed
+          ? []
+          : [
+              {
+                says: 'Every time',
+                does: () => void engine.talks.keepIt(one, (why) => tell(notEvery(why, open))),
+              },
+            ]),
+        {
+          says: 'Throw them away',
+          does: () => {
+            stopSigning()
+            engine.talks.throwAway(one)
+          },
         },
-      ],
-    ],
-    Boolean(agreed),
+      ]}
+    />
   )
 }

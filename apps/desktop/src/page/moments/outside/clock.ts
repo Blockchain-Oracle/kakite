@@ -11,3 +11,8 @@ export function setClock(at: Date) {
   }
   globalThis.Date = Pretend as DateConstructor
 }
+/** So much time goes by at once, for whoever counts how long something has been. */
+export function passes(ms: number) {
+  const now = performance.now.bind(performance)
+  performance.now = () => now() + ms
+}

@@ -67,7 +67,7 @@ import {
   stand,
   tellOver,
 } from './over.ts'
-import { connection, iconAt, isOurs } from './pages.ts'
+import { appNamed, connection, iconAt, isOurs } from './pages.ts'
 import { dragOurselves, letMe, openCameraSwitch, stopAsking } from './permission.ts'
 import { cancelChoice, canType, clicked, isChoosing, nothingPlaced, putInBox, revises } from './placing.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
@@ -213,7 +213,7 @@ const answers: {
   besidePlay: (play) => besidePlay(play, itsDisplay().workArea),
   callWays: () => kept().calls,
   iconOf(id) {
-    const path = pathOf(id)
+    const path = pathOf(id) ?? appNamed(id)
     return path ? iconAt(path) : ''
   },
   setCallWays,

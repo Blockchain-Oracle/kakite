@@ -3,22 +3,18 @@ import { isDueKind } from '@kakite/core/kept/due'
 import type { Shows } from '@kakite/ui/engine/say'
 import { JustSet } from '@kakite/ui/frame/due'
 import { createElement, type ReactNode } from 'react'
-import type { Act, Line } from './shown.ts'
+import { undoes, type Act } from '@kakite/ui/moments/line'
+import type { Line } from './shown.ts'
 
 type Notch = {
   says: (says: string, more?: Partial<Line>) => void
   hang: (what: ReactNode) => void
   next: () => void
-  /** It was meant as words after all. */ instead: Act
+  /** It was meant as words after all. */ instead: Act[]
 }
 export const showsAtNotch = ({ says, hang, next, instead }: Notch): Shows => ({
-  did: (what, undo) =>
-    says(what, {
-      mark: 'done',
-      stays: 'long',
-      acts: [...(undo ? [{ says: 'Undo', does: undo }] : []), instead],
-    }),
+  did: (what, undo) => says(what, { stays: 'long', acts: [...(undo ? [undoes(undo)] : []), ...instead] }),
   asks: (what, choices) => says(what, { stays: 'waits', acts: choices }),
-  tells: (what) => says(what, { stays: 'long', acts: [instead] }),
+  tells: (what) => says(what, { stays: 'long', acts: instead }),
   kept: (one, undo) => isDueKind(one) && hang(createElement(JustSet, { one, undo, done: next })),
 })

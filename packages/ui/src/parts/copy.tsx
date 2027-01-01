@@ -10,7 +10,7 @@ export function Copy({
   did: told,
 }: {
   words: string
-  className: string
+  className?: string
   what?: string
   did?: () => void
 }) {

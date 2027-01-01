@@ -9,6 +9,7 @@
   padding: 8px 8px 42px;
 }
 .watch-panel[data-size='big']:has(.watch) {
+  width: min(306px, 100vw);
   padding-bottom: 15px;
 }
 .you-here {
@@ -42,6 +43,13 @@
 [data-size='big'][data-unseen] > .you-here {
   border-radius: 22px;
   background: #17191a;
+}
+/* No camera at all: then that's what's drawn there. */
+.no-camera {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #aeb7b6;
 }
 [data-unseen] .mirror {
   background: #17191a;
@@ -136,10 +144,6 @@
 .watch {
   padding: 38px 4px 0;
 }
-/* It can't see you, so there's no line, and nothing to leave room for. */
-.you-here:not(:has(.hand-movement)) ~ .watch {
-  padding-top: 13px;
-}
 .say {
   max-height: 5.8em;
   overflow: auto;
@@ -148,9 +152,12 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+/* What you signed until now. Small it's the only thing there, so it's as large as anywhere. */
 .say.got {
   font: 400 22px/1.16 var(--yours);
   letter-spacing: -0.012em;
+  text-align: left;
+  text-wrap: wrap;
 }
 .watch small {
   display: block;
@@ -221,9 +228,15 @@
   top: 10px;
   width: 98px;
 }
-[data-size='small'] :is(.shut, .watch, .watch-me),
-[data-size='small'] ~ .watch {
+[data-size='small'] :is(.shut, .watch:not(:has(.got)), .watch-me) {
   display: none;
+}
+[data-size='small'] .watch {
+  max-width: 400px;
+  padding: 10px 18px 15px;
+}
+[data-size='small'] .got {
+  font-size: 25px;
 }
 
 /* On our own pages the shape round it hangs from the top, and stands on the places on a phone. */

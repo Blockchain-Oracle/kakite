@@ -1,6 +1,7 @@
 // Our pages have an address of their own, kakite://app. Their files are in the app. What they ask our server goes through here,
 // because the main program keeps the sign-in: a page never sees it, and Electron wouldn't keep it for one.
-import { extname, join, normalize, sep } from 'node:path'
+import { existsSync } from 'node:fs'
+import { basename, extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FROM } from '@kakite/core/device/device'
 import { FOR } from '@kakite/core/me'
@@ -169,3 +170,9 @@ export function iconAt(path: string): Promise<string> {
   icons.set(path, icon)
   return icon
 }
+
+/** Where an app's own file lies, by the name the Mac shows for it. */
+export const appNamed = (name: string) =>
+  ['/Applications', '/System/Applications', '/System/Applications/Utilities', join(app.getPath('home'), 'Applications')]
+    .map((place) => join(place, `${basename(name)}.app`))
+    .find((path) => existsSync(path))

@@ -1,6 +1,6 @@
 // Which of the people in front of the camera is you. You're in the middle of the picture, and everybody else is painted over before anything is sent.
 import { frameFor, hideFor, sameAs, type Cut, type Face, type Frame, type Size } from './cut.ts'
-import { LEFT_MS, TWO_PEOPLE_FOR_MS } from './numbers.ts'
+import { LEFT_MS, TOO_CLOSE, TWO_PEOPLE_FOR_MS } from './numbers.ts'
 import type { Side } from './watching.ts'
 
 type Options = {
@@ -68,6 +68,14 @@ export function whoSigns({ picture, isBusy, isAsked, asks, decided }: Options) {
     /** When your face was last there. Nothing before the first time. */
     get seenAt() {
       return youSeenAt
+    },
+    /** So near that your hands don't fit in the picture. */
+    get isClose() {
+      return Boolean(you && you.width > TOO_CLOSE)
+    },
+    /** You're known, and somebody else is there too. */
+    get withOthers() {
+      return Boolean(you && them.length)
     },
     get unclearSince() {
       return twoSince

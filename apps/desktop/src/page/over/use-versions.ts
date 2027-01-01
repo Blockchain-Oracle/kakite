@@ -5,9 +5,9 @@ import { theLast } from '@kakite/ui/data/last'
 import { goBack, hasFirst, type Made } from '@kakite/ui/data/making'
 import { useSave } from '@kakite/ui/use/things'
 import type { Selected } from '../../contract.ts'
-import type { Act } from './shown.ts'
+import type { Act } from '@kakite/ui/moments/line'
 import type { Take } from './take-how.ts'
-import { inEnglish } from './under.ts'
+import { inEnglish, withoutThose } from './under.ts'
 import type { Answering } from './use-answers.ts'
 import type { Putting } from './use-put.ts'
 import type { Shape } from './use-shape.ts'
@@ -32,14 +32,14 @@ export function useVersions({
     const { note, written } = made,
       { left = [], look: [look] = [] } = written ?? {}
     if (made.old === note.words)
-      return meanwhile('It’s already like that', {
-        acts: asked === undefined ? [] : [writeInstead(asked)],
+      return meanwhile('It’s already like that.', {
+        acts: asked === undefined ? [] : writeInstead(asked),
         stays: 'long',
       })
     if ((note.body as Body<'note'>).offered)
       return askToSend(
         made,
-        `${[look ? `Is “${shortly(look)}” right?` : '', left.length ? `I left out: ${left.join(', ')}.` : ''].filter(Boolean).join(' ') || `${written?.name || 'Changed'}.`}`,
+        `${[look ? `Is “${shortly(look)}” right?` : '', left.length ? withoutThose(left) : ''].filter(Boolean).join(' ') || `${written?.name || 'Changed'}.`}`,
       )
     const acts: Act[] = [
       {
@@ -47,21 +47,19 @@ export function useVersions({
         does: () => {
           show({ is: 'changes', made, asked: asked ?? '', about: about_ })
         },
-        aside: true,
       },
     ]
-    if (asked === undefined) acts.push({ says: 'The other one', does: () => void back(note), aside: true })
-    else if (hasFirst(note)) acts.push({ says: 'The first one', does: () => void back(note, true), aside: true })
+    if (asked === undefined) acts.push({ says: 'The other one', does: () => void back(note) })
+    else if (hasFirst(note)) acts.push({ says: 'The first one', does: () => void back(note, true) })
     // "Is this kind?" is easily taken for "make it kinder".
-    else if (about_) acts.push({ says: 'Answer instead', does: () => answerInstead(made, asked, about_), aside: true })
+    else if (about_) acts.push({ says: 'Answer instead', does: () => answerInstead(made, asked, about_) })
     const says = look
         ? `Is “${shortly(look)}” right?`
         : left.length
-          ? `I left out: ${left.join(', ')}`
-          : written?.name || 'Changed',
+          ? withoutThose(left)
+          : `${written?.name || 'Changed'}.`,
       english = written && inEnglish(written)
-    meanwhile(english ? `${says}${look ? '' : '.'} ${english}` : says, {
-      ...(!look && { mark: 'done' }),
+    meanwhile(english ? `${says} ${english}` : says, {
       acts,
       stays: 'long',
     })
@@ -97,7 +95,7 @@ export function useVersions({
     void put(made.note.words, {
       goes: 'ours',
       old: made.old,
-      after: () => meanwhile('Yours is back', { mark: 'done', acts: [writeInstead(asked)], stays: 'long' }),
+      after: () => meanwhile('Yours is back.', { acts: writeInstead(asked), stays: 'long' }),
     })
   }
 

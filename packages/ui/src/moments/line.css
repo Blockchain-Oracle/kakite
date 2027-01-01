@@ -1,0 +1,190 @@
+/* One sentence in the black shape, in the middle, and little buttons under it. */
+.tell {
+  color: #fff;
+  max-width: 356px;
+  margin-inline: auto;
+  padding: 12px 18px 15px;
+  animation: rise 0.32s 0.1s both cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.tell[data-wide] {
+  max-width: 676px;
+  white-space: nowrap;
+}
+.mac-camera ~ .tell {
+  padding-top: 10px;
+}
+.tells {
+  font: 560 17px/1.25 var(--says);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.tells small {
+  display: block;
+  padding-top: 4px;
+  font-size: 15.5px;
+  font-weight: 480;
+  color: #c5cdcc;
+}
+.tells img {
+  display: inline;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  padding: 2px;
+  border-radius: 5px;
+  background: #fff;
+  object-fit: contain;
+  vertical-align: -4px;
+}
+.tells .keys {
+  vertical-align: middle;
+}
+.tells .keys kbd {
+  min-width: 0;
+  height: 25px;
+  padding: 0 8px 1px;
+  border-radius: 7px;
+  background: #2a2e2f;
+  box-shadow: none;
+  color: #fff;
+  font: 560 14px/1 var(--says);
+}
+/* Their own words, in a sentence of Kakite's. */
+.quote {
+  font: 400 1.1em/1 var(--yours);
+}
+.tells + .pills {
+  margin-top: 11px;
+}
+.pills.half button {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+  min-height: 46px;
+  font: 400 22px var(--yours);
+}
+
+/* What's for them to take. */
+.tell .theirs {
+  max-height: 260px;
+  margin-top: 8px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font: 400 21px/1.25 var(--yours);
+  text-align: center;
+  text-wrap: balance;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.tell .theirs + .pills {
+  margin-top: 12px;
+}
+/* An answer can be long. Then it reads like a text, and not like a line. */
+.answer .tells {
+  max-height: 260px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  text-wrap: pretty;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+/* A day: the hour, and what it is. */
+.day {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  font: 480 17px/1.25 var(--says);
+  text-align: left;
+}
+.day dt {
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  color: #c5cdcc;
+}
+.day + .pills,
+.tell + .pills {
+  margin-top: 11px;
+}
+
+/* It didn't work: the words at the left, and once more at the right. */
+.tell[data-again] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.tell[data-again] .tells {
+  flex: 1;
+  text-align: left;
+}
+.again {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f0f5f2;
+  color: #12191a;
+  transition: scale 0.3s var(--spring);
+}
+.again:active {
+  scale: 0.94;
+}
+
+/* What they signed stands there while it's being read, and the line runs along under it. It slows down before the end, and never starts again. */
+.signed {
+  box-sizing: border-box;
+  width: 376px;
+  color: #fff;
+  max-width: 100%;
+  padding: 10px 18px 15px;
+}
+.mac-camera ~ .signed {
+  padding-top: 10px;
+}
+.signed p:first-child {
+  max-height: calc(5.8em + 3px);
+  overflow: hidden auto;
+  scrollbar-width: none;
+  font: 400 25px/1.16 var(--yours);
+  letter-spacing: -0.012em;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.signed[data-reads] p:first-child span {
+  padding-bottom: 3px;
+  box-decoration-break: slice;
+  background: linear-gradient(var(--marker), var(--marker)) 0 100% / 100% 3px no-repeat;
+  animation: reads var(--reads, 1s) cubic-bezier(0.35, 0.1, 0.2, 1) both;
+}
+@keyframes reads {
+  from {
+    background-size: 0 3px;
+  }
+}
+.signed .tells {
+  margin-top: 10px;
+  font-weight: 480;
+  text-align: left;
+  color: #c5cdcc;
+}
+.signed .tells svg {
+  display: inline;
+  margin-right: 7px;
+  vertical-align: -0.2em;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tell,
+  .signed[data-reads] p:first-child span {
+    animation: none;
+  }
+}

@@ -29,6 +29,8 @@ export type TurnNow = {
   /** The same, for somebody who sees them from somewhere else. It's cut, so nobody beside them is in it. */
   track?: MediaStreamTrack | undefined
   help?: Help | 'two'
+  /** Somebody else came into the picture. It knows which one is you, and reads nobody else. */
+  withOthers: boolean
   /** Only established locally after a usable person and light were both seen. */
   framed?: boolean
   /** Hands are up right now. */
@@ -50,6 +52,7 @@ export type TurnNow = {
 
 /** At the beginning of every turn. */
 export const USUAL = {
+  withOthers: false,
   framed: false,
   signing: false,
   begun: false,

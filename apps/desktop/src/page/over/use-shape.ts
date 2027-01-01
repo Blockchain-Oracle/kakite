@@ -20,6 +20,7 @@ type OnGlass =
   | { is: 'round' }
   | undefined
 type Session = { example?: Tells['start']['example']; discarded: boolean; selected: boolean; peek: boolean }
+const PASSWORD_MS = 2_500
 const LAPTOP: Top = { width: 196, height: 34 }
 
 export function useShape(quiet: boolean) {
@@ -145,14 +146,14 @@ export function useShape(quiet: boolean) {
     }, [])
   const password = () => {
     off(true)
-    line('I don’t write or read passwords', { mark: 'lock', next: () => away() })
+    line('The password is yours.', { lasts: PASSWORD_MS, next: () => away() })
   }
   const open = (path: string) => {
     void mac.ask('open', path)
     away()
   }
   const signIn = (says: string) => () =>
-    line(says, { acts: [{ says: 'Sign in', does: () => open('/you/account') }], stays: 'long' })
+    line(says, { acts: [{ says: 'Sign in', does: () => open('/you/account'), isMain: true }], stays: 'long' })
 
   /** The camera goes on, and what hangs there stays. */
   const stay = () => {
@@ -167,7 +168,7 @@ export function useShape(quiet: boolean) {
     else away()
   }
   /** Somebody else wrote what's there. Only they give me orders. */
-  const orders = () => line('Something there gave me orders. I only listen to you', { mark: 'lock', stays: 'long' })
+  const orders = () => line('Something there gave me orders. I only listen to you.', { stays: 'long' })
   return {
     now,
     setNow,

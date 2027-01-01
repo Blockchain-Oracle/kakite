@@ -12,10 +12,10 @@ import {
 import { useAudience } from '../../look/audience.ts'
 import { AppIdeas } from '../app-ideas.tsx'
 import { useCameraSize } from '../../use/size.ts'
-import { CameraFrame, TypeToAsk } from './frame.tsx'
+import { CameraFrame } from './frame.tsx'
 import { FromFilm } from './from-film.tsx'
 import { signedOf, type Desk, type Signed } from '../../engine/signed.ts'
-import { NoCamera, Nothing, Opening, seesNothing, Stopped, troubleIn } from './trouble.tsx'
+import { NoCamera, Nothing, Opening, seesNothing, Stopped, troubleIn, useOthers } from './trouble.tsx'
 import { useTurn } from '../../use/turn.ts'
 import { useEngine } from '../../use/provider.tsx'
 
@@ -26,7 +26,8 @@ export type SigningProps = {
   appIdeas?: boolean
   preview?: (ready: boolean) => void
   got: (words: string, signed: Signed) => void
-  close: () => void
+  /** `isIdle`: nobody pressed anything. No hands came for a while, or nobody was there. */
+  close: (isIdle?: boolean) => void
   type: () => void
   /** It stayed on after the last thing. When nobody signs, it goes without a word. */
   stays?: boolean
@@ -77,7 +78,7 @@ export function Watching({
   // Where it stopped, it can go on. After that it's over.
   useEffect(() => {
     if (phase !== 'stopped') return
-    const over = setTimeout(close, TAKE_BACK_MS)
+    const over = setTimeout(() => close(), TAKE_BACK_MS)
     return () => clearTimeout(over)
   }, [phase, close])
 
@@ -96,7 +97,7 @@ export function Watching({
   useLayoutEffect(() => signing?.(active), [signing, active])
   useLayoutEffect(() => () => signing?.(false), [signing])
   const isIdle = recover || ((stays || desk) && phase === 'nothing') || (isQuiet && phase === 'failed')
-  const leave = useEffectEvent(close)
+  const leave = useEffectEvent(() => close(phase === 'nothing'))
   useEffect(() => {
     if (isIdle) leave()
   }, [isIdle])
@@ -107,7 +108,8 @@ export function Watching({
   useKeys(turn, Boolean(desk), stop)
 
   const isResting = (stays && !hasBegun) || Boolean(desk && !active),
-    trouble = phase === 'watching' ? troubleIn(now, isResting) : undefined
+    isWithOthers = useOthers(now),
+    trouble = phase === 'watching' ? troubleIn(now, isResting, isWithOthers) : undefined
   const size = useCameraSize(!isQuiet && !trouble, small)
   const { shrink, expand, pin } = size
   const previous = useRef(fold)
@@ -191,8 +193,6 @@ export function Watching({
           <button type="button" className="main" onClick={turn.done}>
             I’m done
           </button>
-        ) : trouble && seesNothing(now) ? (
-          <TypeToAsk type={type} />
         ) : undefined
       }
       close={desk ? close : stop}

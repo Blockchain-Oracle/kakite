@@ -3,7 +3,7 @@
 import type { Seen } from '@kakite/core/signing/seen'
 import type { Side } from '@kakite/core/signing/watching'
 import type { Turn } from '@kakite/core/signing/turn'
-import { X } from 'lucide-react'
+import { VideoOff, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useAudience } from '../../look/audience.ts'
 import { Movement } from '../../parts/moving-line.tsx'
@@ -28,6 +28,8 @@ type Props = {
   size?: CameraSize | undefined
   /** What it says needs you, so it's big until it's gone. */
   isTrouble?: boolean
+  /** There's no camera to be had. */
+  hasNone?: boolean
   /** It can be pushed along the top edge. */
   canMove?: boolean
   /** Two people are in the picture. You press yourself. */
@@ -46,6 +48,7 @@ export function CameraFrame({
   reads = false,
   size,
   isTrouble = false,
+  hasNone = false,
   canMove = false,
   pick,
   quietly,
@@ -74,6 +77,11 @@ export function CameraFrame({
             <span className="watch-me">You</span>
           </>
         )}
+        {hasNone && (
+          <span className="no-camera">
+            <VideoOff size={40} strokeWidth={1.8} aria-hidden />
+          </span>
+        )}
         {moves && <Movement turn={moves} reads={reads} />}
         {canMove && (
           <span className="sr" id="move-desk-camera">
@@ -92,8 +100,8 @@ export function CameraFrame({
         )}
         {pick && (
           <div className="pick-you">
-            <button type="button" aria-label="The left one is me" onClick={() => pick('left')} />
-            <button type="button" aria-label="The right one is me" onClick={() => pick('right')} />
+            <button type="button" aria-label="The left one" onClick={() => pick('left')} />
+            <button type="button" aria-label="The right one" onClick={() => pick('right')} />
           </div>
         )}
         <button type="button" className="shut" aria-label={closes} onClick={close}>

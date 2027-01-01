@@ -40,7 +40,7 @@ export function newTurnHere(engine: Engine, { page, desk: first, stays, isAnswer
       const words = await wordsOf(engine, said).catch(() => undefined)
       if (!stillHere() || first?.discard?.()) return
       if (words === '') {
-        if (mounted) tell({ words: 'I couldn’t read that. Sign it again, or type it.' })
+        if (mounted) tell({ words: 'I didn’t see signing.' })
         return
       }
       if (
@@ -78,7 +78,7 @@ export function newTurnHere(engine: Engine, { page, desk: first, stays, isAnswer
     }
     if (cancelled) {
       settle?.()
-      tell({ words: 'Stopped', undo: () => void receive(said, undefined, allowed) })
+      tell({ words: 'Stopped.', undo: () => void receive(said, deliver, allowed) })
       return
     }
     const { pending, finished } = count.now()

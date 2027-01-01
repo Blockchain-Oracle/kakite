@@ -12,6 +12,8 @@ export type Outside = {
   comes: (change: Partial<Facts>) => void
   /** Their hands go up, sign this, and come down again. */
   signs: (words: string) => Promise<void>
+  /** So much time goes by. */
+  passes: (ms: number) => void
   press: (words: string) => Promise<void>
   type: (words: string) => Promise<void>
   /** Waits until these words can be seen. */

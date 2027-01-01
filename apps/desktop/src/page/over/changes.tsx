@@ -4,8 +4,8 @@ import { Hand } from 'lucide-react'
 import { Fragment } from 'react'
 import type { Asks } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { WAITS_MS } from './line.tsx'
-import { usePasses } from './passes.ts'
+import { WAITS_MS } from '@kakite/ui/moments/line'
+import { usePasses } from '@kakite/ui/use/passes'
 
 const CROSSED = { same: 'span', gone: 's', new: 'ins' } as const
 export function Changes({

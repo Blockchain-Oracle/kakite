@@ -1,23 +1,13 @@
 // Everything Kakite can be doing over the screen. One thing at a time.
 import type { Made } from '@kakite/ui/data/making'
+import type { Act, OneLine } from '@kakite/ui/moments/line'
 import type { ReactNode } from 'react'
 import type { Asks, Selected } from '../../contract.ts'
 
-export type Act = { says: ReactNode; does: () => void; /** Only there for who wants it. */ aside?: boolean }
-/** One line, and what can be pressed on it. The first one is what most people want. */
-export type Line = {
+export type Line = OneLine & {
   is: 'line'
-  automatic?: true
-  says: string
-  /** Smaller, under it. */
-  small?: string | undefined
-  mark?: 'done' | 'lock'
-  acts?: Act[]
-  /** What comes after it, when nobody presses anything. */
-  next: () => void
-  /** It has something to press, so it stays longer. `waits`: they're busy with something else, so it waits for them. */
-  stays?: 'long' | 'waits'
-  duration?: number
+  /** Nobody asked for it, so it goes when others look at the screen. */ automatic?: true
+  /** What comes after it, when nobody presses anything. */ next: () => void
 }
 
 /** What they asked about something they selected, or about their screen, and what I said. `acts` are for when it was meant another way, or for picking one of two. */

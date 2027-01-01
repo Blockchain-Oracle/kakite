@@ -36,7 +36,7 @@
 }
 
 /* What went in, and what can still be done about it. */
-.mac-camera:has(.inserted > :nth-child(3)) [data-size='small'] {
+.mac-camera:has(~ .inserted > :nth-child(3)) [data-size='small'] {
   width: max(408px, var(--housing) + 96px);
 }
 .inserted {
@@ -46,6 +46,11 @@
 }
 .inserted:has(> :nth-child(3)) {
   max-width: 372px;
+}
+/* Kakite says something about it first. */
+.tell ~ .inserted {
+  padding-top: 0;
+  margin-top: -4px;
 }
 .inserted [aria-label='Undo'] {
   display: inline-grid;

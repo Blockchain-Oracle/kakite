@@ -119,9 +119,16 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
       if (mine === pending.current) say(outcome(result))
     }
   }
-  async function revise(was: Receipt, undo: boolean) {
-    if (active.current !== was) return
-    const replacement = undo ? undefined : was.words === was.written ? was.original : was.written
+  const revise = (was: Receipt, undo: boolean) =>
+    turnInto(was, undo ? undefined : was.words === was.written ? was.original : was.written)
+  /** One word of it was another one. */
+  async function corrects(from: string, to: string) {
+    const was = active.current
+    if (was) await turnInto({ ...was, written: was.words.replace(from, to) }, was.words.replace(from, to), was)
+  }
+  /** Without `replacement` it's taken out. */
+  async function turnInto(was: Receipt, replacement: string | undefined, now = was) {
+    if (active.current !== now) return
     clear()
     const mine = pending.current
     const nextId = crypto.randomUUID()
@@ -177,7 +184,7 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
     return true
   }
   const controls = last && !quiet && (visible || pointing) && (
-    <div className="inserted pills">
+    <div className="inserted pills" onPointerEnter={() => point(true)} onPointerLeave={() => point(false)}>
       <button type="button" aria-label="Undo" title="Undo" onClick={() => void revise(last, true)}>
         <Undo2 size={21} aria-hidden />
       </button>
@@ -201,5 +208,5 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
       )}
     </div>
   )
-  return { prepare, placed, clicked, clear, controls, command, point, watch: Boolean(last) && !quiet }
+  return { prepare, corrects, placed, clicked, clear, controls, command, point, watch: Boolean(last) && !quiet }
 }

@@ -196,7 +196,7 @@ function Attempt({
       ? help === 'dark'
         ? 'Turn on a light.'
         : help === 'two'
-          ? 'Which one are you?'
+          ? 'Which one is you?'
           : 'A little further back.'
       : seeing
         ? prompts.see
@@ -212,7 +212,7 @@ function Attempt({
       : help === 'no-hands'
         ? 'A little further back.'
         : help === 'two'
-          ? 'Which one are you?'
+          ? 'Which one is you?'
           : now.busy
             ? 'Many people are signing. I’ll read your video when you finish.'
             : now.weak

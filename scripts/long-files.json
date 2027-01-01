@@ -12,11 +12,10 @@
   "packages/core/src/link/guest.ts": 652,
   "packages/ui/src/frame/keep.tsx": 640,
   "apps/web/app/t/[code]/visit.css": 585,
-  "apps/desktop/src/page/over/over.tsx": 562,
   "packages/ui/src/look/apps.css": 558,
-  "apps/desktop/src/page/over/call.tsx": 546,
   "packages/ui/src/frame/front.tsx": 537,
   "packages/ui/src/places/kept-talk.tsx": 535,
+  "apps/desktop/src/page/over/call.tsx": 534,
   "packages/ui/src/data/played.ts": 525,
   "packages/server/test/files.test.ts": 513
 }

@@ -22,7 +22,8 @@ import { useSave } from '@kakite/ui/use/things'
 import { createElement, useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 import type { LooksHow, Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import type { Act, Line } from './shown.ts'
+import type { Act } from '@kakite/ui/moments/line'
+import type { Line } from './shown.ts'
 import { ToFill } from './to-fill.tsx'
 import { CLOSED, IN_SHORT, inEnglish, NONE, toOf, withUnder } from './under.ts'
 import type { Putting } from './use-put.ts'
@@ -126,8 +127,8 @@ export function useAnswers({
       }
     } catch (error) {
       if (mine === roundRef.current)
-        line(IN_SHORT[asFault(error).code] ?? 'That didn’t work', {
-          acts: [{ says: 'Try again', does: () => void look(asked, target) }],
+        line(IN_SHORT[asFault(error).code] ?? 'That didn’t work.', {
+          again: () => void look(asked, target),
           stays: 'long',
         })
     }
@@ -183,8 +184,8 @@ export function useAnswers({
       anew = await makeAgain({ engine, save, note, from: words, signed: its, how: { tidy: 'little', language } })
     if (mine !== roundRef.current) return
     if (anew.why)
-      return line(IN_SHORT[anew.why] ?? 'That didn’t work', {
-        acts: [{ says: 'Try again', does: () => void fill(made, its, words, target) }],
+      return line(IN_SHORT[anew.why] ?? 'That didn’t work.', {
+        again: () => void fill(made, its, words, target),
         stays: 'long',
       })
     land({ ...anew, old }, target)
@@ -195,7 +196,10 @@ export function useAnswers({
     const to = toOf(note),
       all = [says, written && inEnglish(written), `Send it${to ? ` to ${shortly(to)}` : ''}?`].filter(Boolean).join(' ')
     meanwhile(all, {
-      acts: [{ says: 'Press Send', does: () => void ask('Send it.', { typed: note.words, to }) }, ...theOthers(note)],
+      acts: [
+        { says: 'Press Send', does: () => void ask('Send it.', { typed: note.words, to }), isMain: true },
+        ...theOthers(note),
+      ],
       stays: 'long',
     })
   }
@@ -210,7 +214,7 @@ export function useAnswers({
     )
   }
   const theOthers = (note: Made['note']): Act[] =>
-    othersOf(note) ? [{ says: 'The other answers', does: () => showOthers(note), aside: true }] : []
+    othersOf(note) ? [{ says: 'The other answers', does: () => showOthers(note) }] : []
   /** Something for a job of its own, that they pressed. `typed` lies in the box already, and `picked` doesn't. Neither they nor who it's to stand in `words`: a name can say anything. */
   const ask = async (words: string, its: { typed?: string; picked?: string; to?: string | undefined } = {}) => {
     const mine = show({ is: 'writing', words })
@@ -222,10 +226,10 @@ export function useAnswers({
     } catch (error) {
       const { code } = asFault(error)
       if (mine !== roundRef.current) return
-      if (code === 'sign-in-first' || code === 'who-is-this') signIn('Sign in to keep going')()
+      if (code === 'sign-in-first' || code === 'who-is-this') signIn('Sign in to keep going.')()
       else
-        line(IN_SHORT[code] ?? 'That didn’t work', {
-          acts: [{ says: 'Try again', does: () => void ask(words, its) }],
+        line(IN_SHORT[code] ?? 'That didn’t work.', {
+          again: () => void ask(words, its),
           stays: 'long',
         })
     }
@@ -265,12 +269,10 @@ export function useAnswers({
     stopsLooking()
     if (!(got instanceof AFault))
       return hang(hangOffers(got, asked, undefined, false, target), got.is === 'nothing' ? undefined : WHICH)
-    if (got.code === 'sign-in-first' || got.code === 'who-is-this') return signIn('Sign in to keep going')()
-    line(IN_SHORT[got.code] ?? 'That didn’t work', {
-      acts:
-        FAULTS[got.code].again || got.code === 'not-written'
-          ? [{ says: 'Try again', does: () => void offer({ asked, words, target }) }]
-          : [],
+    if (got.code === 'sign-in-first' || got.code === 'who-is-this') return signIn('Sign in to keep going.')()
+    line(IN_SHORT[got.code] ?? 'That didn’t work.', {
+      again:
+        FAULTS[got.code].again || got.code === 'not-written' ? () => void offer({ asked, words, target }) : undefined,
       stays: 'long',
     })
   }
@@ -339,7 +341,7 @@ export function useAnswers({
       if (offers) void byItself()
     })
     if (offers) next()
-    else meanwhile('Okay. Sign “what should I say?” when you want some')
+    else meanwhile('Okay. Sign “what should I say?” when you want some.')
   }
 
   /** Says whether it was about those. Everything else is an answer of their own. */

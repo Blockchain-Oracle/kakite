@@ -1,0 +1,29 @@
+// Your own words in the black shape: while they're being read, and when there was no box and they're copied.
+import { Copy } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Tells } from './line.tsx'
+
+/** `isRead`: the line runs along under them. Nobody can know how long it takes, so it gets slower, and never begins again. */
+export const YourWords = ({
+  words,
+  isRead,
+  children,
+}: {
+  words: string
+  isRead?: boolean
+  /** What Kakite says under them. */ children?: ReactNode
+}) => (
+  <div className="signed" data-reads={isRead ? '' : undefined} role="status">
+    <p dir="auto">
+      <span>{words}</span>
+    </p>
+    {children && <Tells>{children}</Tells>}
+  </div>
+)
+
+export const Copied = ({ children = 'Copied' }: { children?: string }) => (
+  <>
+    <Copy size={17} aria-hidden />
+    {children}
+  </>
+)

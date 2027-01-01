@@ -5,7 +5,8 @@ import { frameFor } from './cut.ts'
 import { PICTURE } from './numbers.ts'
 import { newSeen, type Seen } from './seen.ts'
 
-const HIDDEN = '#6d6f76'
+/** As dark as the shape it's shown in. Nobody can be made out behind it. */
+const HIDDEN = '#141617'
 /** Sizes are rounded to whole dots on the way. */
 const SAME_SHAPE = 0.05
 

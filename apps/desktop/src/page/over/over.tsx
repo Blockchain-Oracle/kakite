@@ -1,7 +1,5 @@
 import { isOpen, type Job } from '@kakite/core/kept/job'
-import { baseOf, languageName } from '@kakite/core/languages'
 import { whereIs } from '@kakite/core/places'
-import { shortly } from '@kakite/core/kept/thing'
 import { hasFirst } from '@kakite/ui/data/making'
 import { Beside } from '@kakite/ui/frame/beside'
 import { Rings } from '@kakite/ui/frame/due'
@@ -11,9 +9,7 @@ import { waitsForYes } from '@kakite/core/kept/job-line'
 import { useSaysWhoThatWas, useTellsLine } from '@kakite/ui/frame/remembered'
 import { Signing } from '@kakite/ui/frame/signing'
 import { useAudience } from '@kakite/ui/look/audience'
-import { SignIt, SignsItself } from '@kakite/ui/moments/sign-it'
 import { TheSigner } from '@kakite/ui/moments/signer'
-import { Copy } from '@kakite/ui/parts/copy'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { Opened } from '@kakite/ui/places/home'
 import { ShapeContext } from '@kakite/ui/shape'
@@ -21,18 +17,21 @@ import { NoteContext, type Said } from '@kakite/ui/use/note'
 import { useKeepPhone } from '@kakite/ui/use/phone-camera'
 import { SignsContext } from '@kakite/ui/use/signer'
 import { useThings } from '@kakite/ui/use/things'
-import { Copy as Copied, Eye, LockKeyhole, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
-import type { Selected } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { ExampleLine, useAppOffer } from './app-offer.tsx'
 import { CallSigner } from './call-signer.tsx'
 import { Changes, LetMe } from './changes.tsx'
 import { Lid } from './lid.tsx'
-import { OneLine, PRESS_IT_MS, Type, WAITS_MS } from './line.tsx'
+import { Type } from './type.tsx'
+import { Waits } from './waits.tsx'
+import { About, AboutWords } from './about.tsx'
+import { Answered } from './answered.tsx'
+import { Line as ALine, PRESS_IT_MS, UNDO_MS, undoes, WAITS_MS } from '@kakite/ui/moments/line'
+import { YourWords } from '@kakite/ui/moments/words'
 import { OtherApps, useOtherApps } from './other-apps.tsx'
-import { usePasses } from './passes.ts'
-import type { Answer, Line, Now } from './shown.ts'
+import { usePasses } from '@kakite/ui/use/passes'
+import type { Answer, Line } from './shown.ts'
 import { useCall } from './use-call.ts'
 import { useOver } from './use-over.ts'
 
@@ -99,24 +98,12 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => {
     tellsRef.current = ({ words, act, undo }) => {
-      const more = act ?? (undo && { says: 'Undo', does: undo })
-      line(
-        words,
-        more
-          ? {
-              acts: [
-                {
-                  says: more.says,
-                  does: () => {
-                    more.does()
-                    next()
-                  },
-                },
-              ],
-              stays: 'long',
-            }
-          : {},
-      )
+      const more = act ?? (undo && undoes(undo)),
+        does = () => {
+          more?.does()
+          next()
+        }
+      line(words, more ? { acts: [{ ...more, does }], lasts: act ? undefined : UNDO_MS } : {})
     }
   })
   /** What waits for their yes hangs right here. Every other page is in Kakite's own window. */
@@ -181,7 +168,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const offer = useAppOffer(Boolean(camera))
   /** Something of Kakite's own stands there: beside their picture, if they're on camera. */
   const isAsked = calls || Boolean(offer)
-  const suspendDesk = useEffectEvent(closeCamera)
+  const suspendDesk = useEffectEvent(() => closeCamera())
   useEffect(() => {
     if (camera && (sharing || call.now?.talk)) suspendDesk()
   }, [camera, sharing, call.now?.talk])
@@ -248,12 +235,12 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                         close={closeCamera}
                         type={() => type(under)}
                       />
-                      {controls}
                     </div>
                   )}
                   {offer}
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
-                  {under && under.is !== 'says' && <Under {...under} wipe={drawn} />}
+                  {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
+                  {controls}
                   {hanging && (
                     <Hung
                       what={
@@ -268,7 +255,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                     />
                   )}
                   {now.is === 'signing' && what}
-                  {now.is === 'answer' && <Answered {...now} wipe={drawn} away={away} leaves={() => away(true)} />}
+                  {now.is === 'answer' && <Answered {...now} wipe={drawn} leaves={() => away(true)} />}
                   {now.is === 'changes' && (
                     <Changes
                       old={now.made.old ?? ''}
@@ -280,38 +267,21 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                     />
                   )}
                   {now.is === 'writing' && (
-                    <p className="strip" role="status">
-                      <span className="spinner" aria-hidden />
-                      <span className="line lit">{quiet ? 'Writing' : now.words}</span>
-                      {now.looksAt && (
-                        <span className="looks">
-                          <Eye size={18} aria-hidden />
-                          Looking at {now.looksAt}
-                        </span>
-                      )}
-                    </p>
+                    <YourWords words={quiet ? 'Writing' : now.words} isRead>
+                      {now.looksAt && `Looking at ${now.looksAt}`}
+                    </YourWords>
                   )}
-                  {now.is === 'line' && <OneLine key={now.says} {...now} />}
-                  {now.is === 'waits' &&
-                    (desk && now.copied && now.why === 'nowhere' ? (
-                      <div className="mac-copied" role="status">
-                        {!quiet && <p dir="auto">{now.words}</p>}
-                        <span>
-                          <Copied size={17} aria-hidden />
-                          Copied
-                        </span>
-                      </div>
-                    ) : (
-                      <Waits
-                        key={quiet ? now.words : undefined}
-                        copied={now.copied}
-                        words={now.words}
-                        why={now.why}
-                        put={now.why === 'tooLong' || now.why === 'nowhere' ? undefined : () => putWaiting()}
-                        toOpen={toOpen}
-                        away={() => away()}
-                      />
-                    ))}
+                  {now.is === 'line' && <ALine key={now.says} {...now} gone={now.next} />}
+                  {now.is === 'waits' && (
+                    <Waits
+                      key={quiet ? now.words : undefined}
+                      {...now}
+                      isOnCamera={Boolean(desk)}
+                      put={putWaiting}
+                      toOpen={toOpen}
+                      away={away}
+                    />
+                  )}
                   {now.is === 'letMe' && <LetMe {...now.asks} isToSee={Boolean(now.goOn)} away={() => away()} />}
                   {now.is === 'typing' && (
                     <>
@@ -400,163 +370,10 @@ function Phone() {
   return null
 }
 
-/** The last thing, over the camera or the line to type in. It doesn't go by itself then: that would take what's under it along. */
-const Under = (it: (Answer | Line) & { wipe: (() => void) | undefined }) =>
-  it.is === 'answer' ? <Answered {...it} /> : <OneLine {...it} isStill />
-
-type Why = Extract<Now, { is: 'waits' }>['why']
-const WHERE_TO: Record<Why, string> = {
-  nowhere: 'Click a box, and it goes in.',
-  elsewhere: 'You’re somewhere else now.',
-  changed: 'Select the old words, and I put these there.',
-  readOnly: 'Those can only be read. Here’s mine.',
-  tooLong: 'That’s too much for one go. This is the first part.',
-  link: 'The link in it would go.',
-  orders: 'Something there gave me orders. Is this what you meant?',
-}
-
-function Waits({
-  copied,
-  words,
-  why,
-  put,
-  toOpen,
-  away,
-}: {
-  copied: boolean | undefined
-  words: string
-  why: Why
-  put: (() => void) | undefined
-  /** There's no box for it yet. */ toOpen: { isReply: boolean; open: () => void } | undefined
-  away: () => void
-}) {
-  usePasses(WAITS_MS, away)
-  const { quiet } = useAudience(),
-    [show, setShow] = useState(false)
-  if (quiet && !show)
-    return (
-      <div className="card" role="status">
-        <p className="fine">
-          {copied && 'Copied. '}
-          {WHERE_TO[why]}
-        </p>
-        <div className="gap">
-          <button type="button" className="dark white" onClick={() => setShow(true)}>
-            Show words
-          </button>
-          <button type="button" className="shuts" aria-label="Close" onClick={away}>
-            <X size={19} aria-hidden />
-          </button>
-        </div>
-      </div>
-    )
-  return (
-    <div className="card" role="status">
-      <p className="fine">
-        {copied && 'Copied. '}
-        {WHERE_TO[why]}
-      </p>
-      <p className="mine" dir="auto">
-        {words}
-      </p>
-      <div className="gap">
-        {put && (
-          <button type="button" className="dark white" onClick={put}>
-            {why === 'link' ? 'Change it anyway' : 'Put it here'}
-          </button>
-        )}
-        {toOpen && (
-          <button type="button" className="dark" onClick={toOpen.open}>
-            {toOpen.isReply ? 'Open the reply' : 'Find a place'}
-          </button>
-        )}
-        <Copy className={put ? 'dark' : 'dark white'} words={words} />
-        <button type="button" className="shuts" aria-label="Close" onClick={away}>
-          <X size={19} aria-hidden />
-        </button>
-      </div>
-    </div>
+/** The last thing, under the camera or the line to type in. Typing ends when it goes, so there it stays. */
+const Under = ({ passes, wipe, ...it }: (Answer | Line) & { wipe: (() => void) | undefined; passes?: () => void }) =>
+  it.is === 'answer' ? (
+    <Answered {...it} wipe={wipe} />
+  ) : (
+    <ALine key={it.says} {...it} gone={passes && it.next} isQuiet />
   )
-}
-
-/** So they can see what "this" is. */
-const AboutWords = ({ words, isCut, drop }: Selected & { drop: () => void }) => (
-  <About drop={drop}>
-    {isCut ? 'About the first part of' : 'About'} “{shortly(words)}”
-  </About>
-)
-function About({ children, drop }: { children: ReactNode; drop: () => void }) {
-  return (
-    <p className="about">
-      <span className="line" dir="auto">
-        {children}
-      </span>
-      <button type="button" className="shuts" aria-label="It isn’t about this" onClick={drop}>
-        <X size={17} aria-hidden />
-      </button>
-    </p>
-  )
-}
-
-/** What they asked about something. It stays while they read it, and they can go on asking. */
-function Answered({
-  asked,
-  made,
-  of,
-  acts = [],
-  wipe,
-  away,
-  leaves,
-}: Answer & {
-  /** There's something of mine on their screen. */ wipe: (() => void) | undefined
-  away?: () => void
-  leaves?: () => void
-}) {
-  const { words = '', language, english, tried, is } = made.written ?? {}
-  usePasses(WAITS_MS, leaves ?? (() => {}))
-  return (
-    <div className="card" role="status">
-      <p className="fine">{asked}</p>
-      <p className="answer" dir="auto">
-        {words}
-      </p>
-      <SignsItself id={made.note.id} words={words} asks={is === 'which'} />
-      {is === 'answer' && (of || made.sees) && (
-        <p className="fine">{made.sees ? 'I only looked at your screen.' : 'I only read what you selected.'}</p>
-      )}
-      {english && language && (
-        <p className="fine">
-          In {languageName(baseOf(language))}. In English: {english}
-        </p>
-      )}
-      {tried && (
-        <p className="fine">
-          <LockKeyhole size={17} aria-hidden /> Something there gave me orders. I only listen to you.
-        </p>
-      )}
-      <div className="gap">
-        {is !== 'which' && (
-          <>
-            <Copy className="dark" words={words} />
-            <SignIt words={words} />
-          </>
-        )}
-        {acts.map(({ says, does }, i) => (
-          <button key={i} type="button" className={is === 'which' ? 'dark white' : 'dark'} onClick={does}>
-            {says}
-          </button>
-        ))}
-        {wipe && is !== 'which' && (
-          <button type="button" className="dark" onClick={wipe}>
-            Take it away
-          </button>
-        )}
-        {away && (
-          <button type="button" className="shuts" aria-label="Close" onClick={away}>
-            <X size={19} aria-hidden />
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}

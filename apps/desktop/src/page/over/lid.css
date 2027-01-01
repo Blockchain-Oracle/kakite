@@ -28,9 +28,6 @@ body {
 .lid:has(.mac-camera:only-child [data-size='big']) {
   border-radius: 0 0 30px 30px;
 }
-.lid:has(.mac-camera:only-child .inserted) {
-  border-radius: 0 0 26px 26px;
-}
 .lid::before,
 .lid::after {
   content: '';

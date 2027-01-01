@@ -27,6 +27,8 @@ export type Facts = {
   hands: HandsAre
   /** What the reader sees in their hands. */
   reads: string
+  /** And what the same film says when it's read a second time. */
+  readsAgain?: string
   /** What's made of their words, where it isn't just those words. */
   writes?: Partial<Written>
   /** They asked for something, and this is what it came to. Its card is in `cards`. */

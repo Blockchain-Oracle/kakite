@@ -5,11 +5,11 @@ import { whoAsks, type AsksWho } from '@kakite/ui/frame/talk-people'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
 import { Ellipsis, X } from 'lucide-react'
 import { useState } from 'react'
-import type { Act } from './shown.ts'
+import type { Act } from '@kakite/ui/moments/line'
 import { mac } from '../bridge.ts'
 import { Row, useKeyboard, WhoTalks } from './call.tsx'
 import { Hinders } from './hinders.tsx'
-import { line, OneLine } from './line.tsx'
+import { Line } from '@kakite/ui/moments/line'
 import type { AsksPlay, usePlays } from './use-plays.ts'
 
 type Playing = ReturnType<typeof usePlays>
@@ -35,16 +35,15 @@ export function InPlay({ play, open }: { play: Playing; open: (path: string) => 
     [opened, setOpened] = useState<Opened>(),
     shut = () => setOpened(undefined)
   useKeyboard(typeof opened === 'object')
-  if (isAsked) return line('The Mac asks if I may hear it. Press Allow.')
+  if (isAsked) return <Line says="The Mac asks if I may hear it. Press Allow." isQuiet />
   if (!now || !talkNow)
     return asks ? (
       <Asks play={play} asks={asks} />
     ) : named ? (
-      <OneLine
+      <Line
         key={`${named.app.id} ${named.what}`}
-        is="line"
-        says={`${SOUNDS[named.what]} in ${named.app.name}`}
-        next={play.passed}
+        says={`${SOUNDS[named.what]} in ${named.app.name}.`}
+        gone={play.passed}
       />
     ) : null
   const {
@@ -185,12 +184,11 @@ function lineOf(asks: AsksPlay, play: Playing): { says: string; small?: string; 
 function Asks({ play, asks }: { play: Playing; asks: AsksPlay }) {
   const { close } = play
   return (
-    <OneLine
+    <Line
       key={asks.is}
-      is="line"
       {...lineOf(asks, play)}
       stays={asks.is === 'never' || asks.is === 'silent' || asks.is === 'nobody' ? 'long' : 'waits'}
-      next={asks.is === 'which' ? () => play.this(asks.apps[0]) : asks.is === 'goOn' ? play.onlyWords : close}
+      gone={asks.is === 'which' ? () => play.this(asks.apps[0]) : asks.is === 'goOn' ? play.onlyWords : close}
     />
   )
 }

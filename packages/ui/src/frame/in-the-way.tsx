@@ -8,7 +8,7 @@ import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type React
 import { Button } from '../parts/button.tsx'
 import { whyMissed } from './talk-people.tsx'
 
-export type InTheWay = { Icon: LucideIcon; says: ReactNode; acts?: [string, () => void][] }
+export type InTheWay = { Icon: LucideIcon; says: string; acts?: [string, () => void][] }
 const about = (seconds: number) => Math.max(5, Math.round(seconds / 5) * 5)
 
 const MISSING: Record<Lost, string> = { not: 'A “not” may be missing', number: 'A number may be wrong' }

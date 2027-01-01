@@ -3,7 +3,7 @@ import { asFault, Fault } from '../faults.ts'
 import type { Clip } from '../signing/film.ts'
 import type { LineServer } from '../signing/place.ts'
 import { newTurn, type Turn } from '../signing/turn.ts'
-import type { Said, TurnNow } from '../signing/turn-now.ts'
+import { USUAL, type Said, type TurnNow } from '../signing/turn-now.ts'
 import type { Side } from '../signing/watching.ts'
 import type { Signer } from '../ways.ts'
 import { TALK } from './numbers.ts'
@@ -32,17 +32,7 @@ export function newHands({ talk, readFilm, page = document, ...options }: Opens)
     isOver = false,
     moves: readonly number[] = []
   let now: HandsNow = {
-    turn: {
-      phase: 'opening',
-      words: '',
-      signing: false,
-      begun: false,
-      blind: false,
-      busy: false,
-      weak: false,
-      lastMinute: false,
-      instead: false,
-    },
+    turn: { phase: 'opening', words: '', ...USUAL },
     isReading: false,
   }
   const hearing = new Set<() => void>()

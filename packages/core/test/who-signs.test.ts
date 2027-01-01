@@ -75,3 +75,23 @@ test('while something is being signed nobody is asked', () => {
   it.see([left, right], TWO_PEOPLE_FOR_MS * 4)
   assert.equal(it.isAsked(), false)
 })
+
+test('somebody comes while it knows you: they’re painted over, and it says so as long as they’re there', () => {
+  const it = begin()
+  it.see([left], 5_000)
+  assert.equal(it.who.withOthers, false)
+  it.see([left, right], 2_000)
+  assert.equal(it.isAsked(), false)
+  assert.ok(it.who.withOthers)
+  assert.ok(it.hides() > 0)
+  it.see([left], LEFT_MS * 2)
+  assert.equal(it.who.withOthers, false)
+})
+
+test('your face fills the picture: your hands don’t fit in it', () => {
+  const it = begin()
+  it.see([left], 1_000)
+  assert.equal(it.who.isClose, false)
+  it.see([{ ...left, width: 0.52 }], 1_000)
+  assert.ok(it.who.isClose)
+})

@@ -1,7 +1,7 @@
 // Everything around Kakite, pretended in one go. Only the edges: whatever is inside the app is the real one.
 import type { Address, Outside } from '../moment.ts'
 import { pretendCamera } from './camera.ts'
-import { setClock } from './clock.ts'
+import { passes, setClock } from './clock.ts'
 import { USUAL, type Facts } from './facts.ts'
 import { pretendHands } from './hands.ts'
 import { pretendMac } from './mac.ts'
@@ -52,6 +52,7 @@ export function outside(
       tell,
       hands,
       comes,
+      passes,
       signs: async (words) => {
         comes({ reads: words }, true)
         await until('the camera', () => document.querySelector('.watch-panel video, .watch-panel canvas'))
