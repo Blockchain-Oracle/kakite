@@ -1,15 +1,9 @@
 // They tell it something that stays true. What others wrote never becomes a line.
-import {
-  isClose,
-  isSecret,
-  isTheirOwn,
-  lineOf,
-  NO_SECRETS,
-  SAYS_REMEMBER,
-  tellFact,
-  tellPerson,
-  untilIn,
-} from '@kakite/core/memory'
+import { tellFact, tellPerson } from '@kakite/core/memory/keeping'
+import { lineOf } from '@kakite/core/memory/says'
+import { isTheirOwn } from '@kakite/core/memory/along'
+import { untilIn } from '@kakite/core/memory/until'
+import { isClose, isSecret, NO_SECRETS, SAYS_REMEMBER } from '@kakite/core/memory/never'
 import { MOST_FACT, MOST_NAME } from '@kakite/core/kept/thing'
 import { momentThere } from '@kakite/core/zones'
 import { text, tool, type Args } from '../tool.ts'

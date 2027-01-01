@@ -1,5 +1,6 @@
 // A password or a code: kept nowhere, sent nowhere. Talking about one is no secret: "I forgot my password" can be written to anybody.
-import { isSecret, refusesMemory } from '../../memory.ts'
+import { refusesMemory } from '../../memory/told.ts'
+import { isSecret } from '../../memory/never.ts'
 import type { Taker } from '../here.ts'
 
 const GIVES =

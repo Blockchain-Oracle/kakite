@@ -1,4 +1,4 @@
-import { isPerson } from '@kakite/core/memory'
+import { isPerson } from '@kakite/core/memory/keeping'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cameraHints } from '../data/app-examples.ts'
 import { useThings } from '../use/things.ts'

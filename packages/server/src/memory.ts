@@ -2,23 +2,11 @@
 // It's kept like their notes, one row for each line, so every device has it and can take it back. Only two things ever put a line there: what they say themselves, and something that worked.
 import { createHmac, hkdfSync, type BinaryLike } from 'node:crypto'
 import type { Reader } from '@kakite/core/cards/card'
-import {
-  addressOf,
-  alongWith,
-  bareCalled,
-  calledAs,
-  isLasting,
-  isNamed,
-  isPerson,
-  isSamePerson,
-  isSecret,
-  kinAsked,
-  lineOf,
-  newFact,
-  SHORT_KEEPS,
-  whereIn,
-  type Along,
-} from '@kakite/core/memory'
+import { isPerson, newFact } from '@kakite/core/memory/keeping'
+import { addressOf, lineOf, SHORT_KEEPS, whereIn } from '@kakite/core/memory/says'
+import { alongWith, type Along } from '@kakite/core/memory/along'
+import { bareCalled, calledAs, isLasting, isNamed, isSamePerson, kinAsked } from '@kakite/core/memory/who'
+import { isSecret } from '@kakite/core/memory/never'
 import {
   bareName,
   MOST_NAME,

@@ -10,7 +10,7 @@ import type { Pay } from '../kinds.ts'
 import { giveBack, take, type Asker } from '../limits.ts'
 import { rememberedFor, type Remembers } from '../memory.ts'
 import { think, type Item, type Tool } from '../openai.ts'
-import type { textsOf } from '../writing.ts'
+import type { textsOf } from '../ai/their-words.ts'
 import { saidIn, type ByName } from './heard.ts'
 
 const BRAIN = 'gpt-6.2-sol'

@@ -67,6 +67,8 @@ const THIS = '(?: (?:this|that|it|her|him|them|(?:this|that|the) (?:message|emai
 const ASKS = new RegExp(
   `^(?:(?:ok|okay|please|so|hey|kakite) )*(?:(?:what|how) (?:should|shall|can|could|do|would|might) (?:i|you) (?:say|answer|reply|respond|write)(?: back)?(?: to)?${THIS}|(?:(?:can|could) you )?help me (?:to )?(?:answer|reply|respond)(?: to)?${THIS}|(?:give|show|offer|suggest)(?: me)?(?: (?:some|a few|two|three|the|other|the other))* (?:answers|replies))(?: please)?$`,
 )
+/** What the button says, and what pressing it is the same as. */
+export const WHAT_TO_SAY = 'What should I say?'
 export const asksForAnswers = (words: string) => ASKS.test(bareName(words))
 
 /* ---------- somebody hears it ---------- */

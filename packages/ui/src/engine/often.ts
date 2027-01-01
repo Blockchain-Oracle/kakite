@@ -1,5 +1,6 @@
 // "Shorter", for the third time in two weeks: that's how they like it. Only this device counts, and only how often. The words aren't there.
-import { OFTEN, OFTEN_WITHIN_MS, tellFact, wishIn } from '@kakite/core/memory'
+import { tellFact } from '@kakite/core/memory/keeping'
+import { OFTEN, OFTEN_WITHIN_MS, wishIn } from '@kakite/core/memory/told'
 import { bareName, type Body, type Change } from '@kakite/core/kept/thing'
 
 const NAME = 'kakite-wishes-often'

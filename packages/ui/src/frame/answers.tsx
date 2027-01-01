@@ -1,5 +1,5 @@
 // Up to three answers to the message in front of them. A press, or "the second one", and it's a letter of theirs. Or they sign their own.
-import type { Answers, Offered } from '@kakite/core/asking/answers'
+import { WHAT_TO_SAY, type Answers, type Offered } from '@kakite/core/asking/answers'
 import { gapsIn } from '@kakite/core/cards/card'
 import { languageName } from '@kakite/core/languages'
 import { useState } from 'react'
@@ -130,6 +130,14 @@ export function ToPick({
   )
 }
 
+/** Under what they selected, or a message in front of them. */
+export const WhatToSay = ({ press }: { press: () => void }) => (
+  <div className="asks">
+    <button type="button" className="dark" onClick={press}>
+      {WHAT_TO_SAY}
+    </button>
+  </div>
+)
 /** Their names, small, while they sign which one. */
 export const Names = ({ of }: { of: string[] }) => (
   <span className="names">

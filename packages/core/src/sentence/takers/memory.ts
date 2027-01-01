@@ -1,5 +1,6 @@
 // "Remember", "forget", "how did you know": what a sentence says about memory all by itself.
-import { calledAs, toldToKeep } from '../../memory.ts'
+import { toldToKeep } from '../../memory/told.ts'
+import { calledAs } from '../../memory/who.ts'
 import type { Taker } from '../here.ts'
 
 export const memory: Taker = ({ words }, { zone, at, knows, card, made, running }) => {

@@ -1,5 +1,5 @@
 // What a job knows, and from whom. Every rule about addresses, and about words that only the memory knew, asks here.
-import { broughtUp } from '@kakite/core/memory'
+import { broughtUp } from '@kakite/core/memory/along'
 import { isGiven, namesASite, pagesIn, type Around } from '../kinds.ts'
 import { addressesIn } from '../memory.ts'
 import { givenIn, readHow } from './heard.ts'

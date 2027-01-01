@@ -1,7 +1,9 @@
 // What Kakite says about what it remembers. Plain for now: how it looks comes from the design (`how-it-thinks.md`, "You see it"). What it says and does comes from `use/memory.ts`.
 import { asFault } from '@kakite/core/faults'
 import { asChange } from '@kakite/core/kept/kept'
-import { asForgotten, isPerson, linesTogether } from '@kakite/core/memory'
+import { isPerson } from '@kakite/core/memory/keeping'
+import { asForgotten } from '@kakite/core/memory/forgetting'
+import { linesTogether } from '@kakite/core/memory/says'
 import type { Change } from '@kakite/core/kept/thing'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { bringBack } from '../data/making.ts'

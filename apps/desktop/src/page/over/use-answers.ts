@@ -1,6 +1,6 @@
 // "What should I say?": a few answers to pick from, into the box, and then the card that sends it. By itself only where they said so.
 // What happens over the screen: the key, your words, and where they end up.
-import { whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/asking/answers'
+import { WHAT_TO_SAY, whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/asking/answers'
 import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards/card'
 import { Fault as AFault, asFault, FAULTS } from '@kakite/core/faults'
 import { saysYes } from '@kakite/core/kept/job'
@@ -32,8 +32,7 @@ import type { Shape } from './use-shape.ts'
 /** Asked so often, and then only You, "What I see", still knows about it. */
 const ASKED_TIMES = [1, 2, 3]
 export const OFFERS = 'offers-'
-const WHAT_TO_SAY = 'What should I say?',
-  WHICH = 'Which one? Or sign your own'
+const WHICH = 'Which one? Or sign your own'
 const lookAt = (how: LooksHow, target?: string) =>
   mac.ask('look', how, target).catch((): Unseen => ({ unseen: 'nothing' }))
 

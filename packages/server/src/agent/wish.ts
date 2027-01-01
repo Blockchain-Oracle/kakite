@@ -1,6 +1,7 @@
 // What the brain can do with what's remembered. It only says what it understood. Whether that's really from them, and may be kept at all, is found out by each tool, and here it's asked and kept.
 // Never tried with the real brain yet: OpenAI's balance is empty since 29 December.
-import { bareCalled, isPerson, isSamePerson } from '@kakite/core/memory'
+import { isPerson } from '@kakite/core/memory/keeping'
+import { bareCalled, isSamePerson } from '@kakite/core/memory/who'
 import { bareName, MOST_FACT, type Change } from '@kakite/core/kept/thing'
 import { db } from '../db/index.ts'
 import type { Call } from '../jobs.ts'

@@ -2,6 +2,7 @@
 import {
   asksForAnswers,
   asksForVoice,
+  WHAT_TO_SAY,
   whichOffered,
   type Answers,
   type Offered,
@@ -13,7 +14,8 @@ import { asFault, Fault, FAULTS } from '@kakite/core/faults'
 import { newJob } from '@kakite/core/kept/job'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
-import { NO_SECRETS, refusesMemory } from '@kakite/core/memory'
+import { refusesMemory } from '@kakite/core/memory/told'
+import { NO_SECRETS } from '@kakite/core/memory/never'
 import { leavePlace } from '@kakite/core/signing/place'
 import { asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow } from '@kakite/core/kept/phrase'
@@ -52,8 +54,6 @@ import { WrittenResult } from './written-result.tsx'
 const SEE_IT_FIRST_MS = 1_600
 /** "Send the message" once came back as nine words about something else. */
 const A_FEW_WORDS = 12
-/** What pressing the button is the same as. */
-export const WHAT_TO_SAY = 'What should I say?'
 
 export function useKeep(
   say: (answer: ReactNode) => void,

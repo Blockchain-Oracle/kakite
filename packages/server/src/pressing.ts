@@ -17,7 +17,7 @@ import { giveBack, take, type Asker } from './limits.ts'
 import { meantIn } from './memory.ts'
 import { ask, atMost } from './openai.ts'
 import { described, quoted } from './seeing.ts'
-import { textsOf } from './writing.ts'
+import { textsOf } from './ai/their-words.ts'
 
 /** 36 of 36 on three websites, 28 December 2026. The writer's model did no better, and costs twice as much. */
 const PICKER = 'gpt-6.1-terra'

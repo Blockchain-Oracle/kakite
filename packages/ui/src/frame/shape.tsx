@@ -39,12 +39,12 @@ import { useThings } from '../use/things.ts'
 import { useUnfinished } from '../use/unfinished.ts'
 import { startedByMistake, useWaves } from '../use/waves.ts'
 import { AboutWords, useAbout } from './about.tsx'
-import { Names } from './answers.tsx'
+import { Names, WhatToSay } from './answers.tsx'
 import { Beside } from './beside.tsx'
 import { CONNECT } from './connect.tsx'
 import { AnswerOnPaper, DeskTools, LetterOnPaper, useDeskDraft } from './desk.tsx'
 import { useSigner } from './in-the-way.tsx'
-import { useKeep, WHAT_TO_SAY } from './keep.tsx'
+import { useKeep } from './keep.tsx'
 import { canGiveWindow, Give, PictureFile } from './seen.tsx'
 import { ShapeContext, USUAL, type Ask, type InFront, type SignFor } from './shape-context.ts'
 import { DropHere, ShowingContext, Shown, useShowing } from './showing.tsx'
@@ -623,13 +623,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
                   <PictureFile file={file} giveFile={showing.giveFile} />
                 </form>
                 {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
-                {canAnswer && (
-                  <div className="asks">
-                    <button type="button" className="dark" onClick={() => void offer()}>
-                      {WHAT_TO_SAY}
-                    </button>
-                  </div>
-                )}
+                {canAnswer && <WhatToSay press={() => void offer()} />}
                 <div role="status" hidden={occupied}>
                   <AnswerOnPaper value={outlet}>
                     <LetterOnPaper value={showLetter}>{answer}</LetterOnPaper>

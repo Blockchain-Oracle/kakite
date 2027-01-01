@@ -16,7 +16,7 @@ import { giveBack, halfADay, take, type Asker } from './limits.ts'
 import { ask, atMost, sizeOf, tokensOf } from './openai.ts'
 import { known } from './people.ts'
 import { described, quoted, wordsOf } from './seeing.ts'
-import { namesIn, textsOf } from './writing.ts'
+import { namesIn, textsOf } from './ai/their-words.ts'
 
 const WRITER = 'gpt-6.2-sol'
 /** For its thinking, and for three answers of half a page in two languages. */

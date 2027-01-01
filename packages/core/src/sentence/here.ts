@@ -2,7 +2,7 @@
 import type { AppRef, DeviceNow } from '../apps/reach.ts'
 import type { Danger } from '../help/danger.ts'
 import type { ToDo } from '../deeds/deed.ts'
-import type { Told } from '../memory.ts'
+import type { Told } from '../memory/told.ts'
 import type { Known, Now } from '../now/now.ts'
 import type { Which } from './order-in.ts'
 

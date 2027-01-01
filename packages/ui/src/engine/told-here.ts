@@ -2,26 +2,12 @@
 import type { Reader } from '@kakite/core/cards/card'
 import type { Job } from '@kakite/core/kept/job'
 import { asChange, type Mine } from '@kakite/core/kept/kept'
-import {
-  addressOf,
-  asForgotten,
-  askToForgetAll,
-  fromOf,
-  inside,
-  isClose,
-  isFact,
-  isPerson,
-  isSamePerson,
-  lineOf,
-  linesToForget,
-  linesTogether,
-  NO_SECRETS,
-  SAYS_REMEMBER,
-  tellFact,
-  tellPerson,
-  tellQuiet,
-  toldToKeep,
-} from '@kakite/core/memory'
+import { isFact, isPerson, tellFact, tellPerson, tellQuiet } from '@kakite/core/memory/keeping'
+import { asForgotten, askToForgetAll, linesToForget } from '@kakite/core/memory/forgetting'
+import { addressOf, fromOf, lineOf, linesTogether } from '@kakite/core/memory/says'
+import { toldToKeep } from '@kakite/core/memory/told'
+import { isSamePerson } from '@kakite/core/memory/who'
+import { inside, isClose, NO_SECRETS, SAYS_REMEMBER } from '@kakite/core/memory/never'
 import { bareName, MOST_FACT, nextOf, type Body, type Change } from '@kakite/core/kept/thing'
 import type { Engine } from './engine.ts'
 

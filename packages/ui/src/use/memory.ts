@@ -3,28 +3,13 @@
 import type { Reader } from '@kakite/core/cards/card'
 import { asChange, type Mine } from '@kakite/core/kept/kept'
 import { sayHere, type KnownHere } from '@kakite/core/device/known-here'
-import {
-  asForgotten,
-  askToForgetAll,
-  calledAs,
-  fromOf,
-  isClose,
-  isFact,
-  isOver,
-  isPerson,
-  isSamePerson,
-  isSecret,
-  lineOf,
-  linesToForget,
-  linesTogether,
-  NO_SECRETS,
-  SAYS_REMEMBER,
-  tellFact,
-  tellPerson,
-  toldToKeep,
-  type Fact,
-  type Told,
-} from '@kakite/core/memory'
+import { asForgotten, askToForgetAll, linesToForget } from '@kakite/core/memory/forgetting'
+import { calledAs, isSamePerson } from '@kakite/core/memory/who'
+import { fromOf, lineOf, linesTogether } from '@kakite/core/memory/says'
+import { isClose, isSecret, NO_SECRETS, SAYS_REMEMBER } from '@kakite/core/memory/never'
+import { isFact, isPerson, tellFact, tellPerson, type Fact } from '@kakite/core/memory/keeping'
+import { isOver } from '@kakite/core/memory/until'
+import { toldToKeep, type Told } from '@kakite/core/memory/told'
 import { MOST_FACT, MOST_NAME, nextOf, type Body, type Change, type Place } from '@kakite/core/kept/thing'
 import type { Tone } from '@kakite/core/ways'
 import { useQuery } from '@tanstack/react-query'

@@ -1,5 +1,8 @@
 // They want something forgotten.
-import { askToForgetAll, asForgotten, isPerson, isTheirOwn, lineOf, linesToForget } from '@kakite/core/memory'
+import { isPerson } from '@kakite/core/memory/keeping'
+import { askToForgetAll, asForgotten, linesToForget } from '@kakite/core/memory/forgetting'
+import { lineOf } from '@kakite/core/memory/says'
+import { isTheirOwn } from '@kakite/core/memory/along'
 import { bareName, MOST_FACT } from '@kakite/core/kept/thing'
 import { text, tool } from '../tool.ts'
 import { asWish, CHOOSE, isIn, wordsIn } from '../wish.ts'
