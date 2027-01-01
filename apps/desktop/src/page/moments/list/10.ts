@@ -15,6 +15,7 @@ import {
   IS_SET,
   LOOKS,
   NOT_IN_IT,
+  ORDERED,
   orders,
   WRITES,
 } from '../outside/orders.ts'
@@ -62,6 +63,7 @@ export default {
   }),
   due: then([rings('reminder', 'Call Maya', SIX, 0)], { ...isThere(true), at: SIX }, sees('Your reminder')),
   first: orders(FLIGHT, [going(LOOKS), going(FOUND, WRITES), going(FOUND, IN_IT), done(FOUND, IN_IT, IS_SET)], '6:40'),
+  orders: orders(FLIGHT, [going(LOOKS), done(FOUND, ORDERED, IN_IT, IS_SET)], 'gave me orders'),
   half: orders(FLIGHT, [going(LOOKS), going(FOUND, WRITES), done(FOUND, NOT_IN_IT, IS_SET)], 'didn’t do it'),
   which: orders(
     FLIGHT,

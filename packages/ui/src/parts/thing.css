@@ -42,6 +42,7 @@
 }
 .thing-says small {
   font: 480 15px/1.3 var(--says);
+  text-wrap: pretty;
   color: var(--quiet);
 }
 .thing-back {

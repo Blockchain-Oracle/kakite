@@ -92,6 +92,8 @@ export const makeFile = tool({
         ),
       ),
       broke = all.filter((one) => one instanceof Fault)
+    // A count that's still being written down would put it back to "making" after it's done.
+    await tells
     // Nobody there made any of them, so it's the same as with a thought: it says so, and "Go on" tries it again.
     if (broke.length === all.length && broke.some(({ code }) => code !== 'not-made' && code !== 'file-too-big'))
       throw broke[0]!

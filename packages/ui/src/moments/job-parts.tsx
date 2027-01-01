@@ -1,10 +1,11 @@
 // Your sentence, and what each part of it turned into. The part it's at is bright and has the line running under it, the next ones are grey, and a part that's done is the thing itself: a day, a clock, a person, a paper.
-import { isOpen, type Job, type Step } from '@kakite/core/kept/job'
+import { ordersIn } from '@kakite/core/kept/gave-orders'
+import { isOpen, newestOf, type Job, type Step } from '@kakite/core/kept/job'
 import { jobLine, waitsForYes } from '@kakite/core/kept/job-line'
 import { pendingIn } from '@kakite/core/kept/outcome'
 import { partsOf, saysMore, type Part } from '@kakite/core/kept/parts'
 import { titleOf, underOf } from '@kakite/core/kept/step-says'
-import { Check, RotateCw } from 'lucide-react'
+import { Check, RotateCw, ShieldCheck } from 'lucide-react'
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { DayLeaf } from '../parts/day-leaf.tsx'
@@ -37,6 +38,10 @@ export function Parts({
 }) {
   const parts = partsOf(job),
     isOver = !isOpen(job),
+    { under, beside } = ordersIn(
+      newestOf(job),
+      parts.flatMap(({ steps }) => steps),
+    ),
     /** It was stopped before they came here, so there's no line that could stand still where it was. */
     [wasStill] = useState(Boolean(job.isBig)),
     ref = useBreaks(job.id, parts.length > 1 && !job.steps.length)
@@ -46,8 +51,24 @@ export function Parts({
         // What came of that one is the answer, and it stands under all of them.
         .filter(({ is }) => is !== 'said')
         .map((part) => (
-          <One key={part.words} part={part} job={job} does={does} isOver={isOver} asks={part.is === 'now' && asks} />
+          <One
+            key={part.words}
+            part={part}
+            job={job}
+            does={does}
+            isOver={isOver}
+            under={under}
+            asks={part.is === 'now' && asks}
+          />
         ))}
+      {beside.map(({ id, from, title, small }) => (
+        <Thing
+          key={id}
+          picture={from ? <AppMark app={from.logo} name={from.app!} /> : <ShieldCheck size={24} aria-hidden />}
+          says={title}
+          small={small}
+        />
+      ))}
     </div>
   )
 }
@@ -57,12 +78,14 @@ function One({
   job,
   does,
   isOver,
+  under,
   asks,
 }: {
   part: Part
   job: Job
   does: Does
   isOver: boolean
+  /** What else has to be known about one of them, by its id. */ under: Map<string, string>
   asks: ReactNode
 }) {
   const [isWhole, setIsWhole] = useState(false),
@@ -91,7 +114,7 @@ function One({
           </p>
         ))}
       {shown.map((step) => (
-        <Became key={step.id} step={step} job={job} does={does} isOver={isOver} />
+        <Became key={step.id} step={step} under={under.get(step.id)} job={job} does={does} isOver={isOver} />
       ))}
       {shown.length < there.length && (
         <button type="button" className="all-of-it" onClick={() => setIsWhole(true)}>
@@ -103,7 +126,19 @@ function One({
 }
 
 /** One thing it did, or couldn't. */
-function Became({ step, job, does, isOver }: { step: Step; job: Job; does: Does; isOver: boolean }) {
+function Became({
+  step,
+  under,
+  job,
+  does,
+  isOver,
+}: {
+  step: Step
+  under: string | undefined
+  job: Job
+  does: Does
+  isOver: boolean
+}) {
   const { id, stands, dropped, link, card, canUndo, due, files } = step,
     isDueGone = useDue().every((one) => one.id !== due) && Boolean(due),
     isGone = stands === 'undone' || Boolean(dropped) || isDueGone,
@@ -113,7 +148,7 @@ function Became({ step, job, does, isOver }: { step: Step; job: Job; does: Does;
     <Thing
       picture={<Picture step={step} />}
       says={says}
-      small={isDueGone ? underOf({ stands: 'undone' }) : underOf(step)}
+      small={under ?? (isDueGone ? underOf({ stands: 'undone' }) : underOf(step))}
       is={isGone ? 'gone' : isMissed ? 'missed' : undefined}
       link={!isGone && link?.startsWith('https://') ? link : undefined}
       undo={isOver && canUndo && stands === 'done' && !does.busy ? () => void does.undo(id) : undefined}
