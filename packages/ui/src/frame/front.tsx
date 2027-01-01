@@ -31,6 +31,7 @@ import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useSave, useThings } from '../use/things.ts'
 import { JobIn, toSign } from '../moments/job.tsx'
+import { NotHeard } from '../moments/not-heard.tsx'
 import type { InFront, Keep } from './shape-context.ts'
 
 type Show = (answer: ReactNode) => void
@@ -223,37 +224,16 @@ export function useFront({
       />,
     )
   /** It never heard them. Their words lie in the Library until it has. */
-  const notThere = (words: string, { says, again }: Fault, go: () => void) => {
+  const notThere = (words: string, why: Fault, go: () => void) => {
     const note = newNote(words),
-      saving = save(note).catch(() => {})
-    aside(
-      <Reply
-        small={words}
-        done={() => aside(null)}
-        more={
-          <>
-            <p className="fine">I kept your words.</p>
-            {again && (
-              <div className="gap">
-                <button
-                  type="button"
-                  className="dark white"
-                  onClick={() => {
-                    void saving.then(() => save(asDeleted(note))).catch(() => {})
-                    aside(null)
-                    go()
-                  }}
-                >
-                  Try again
-                </button>
-              </div>
-            )}
-          </>
-        }
-      >
-        <Own>{says}</Own>
-      </Reply>,
-    )
+      saving = save(note).catch(() => {}),
+      close = () => aside(null),
+      again = () => {
+        void saving.then(() => save(asDeleted(note))).catch(() => {})
+        close()
+        go()
+      }
+    aside(<NotHeard words={words} why={why} close={close} again={again} />)
   }
   /** What it did, and who that went to. */
   const inFrontOf = (job: Job | undefined): MemoryInFront | undefined =>
@@ -486,8 +466,12 @@ export function useFront({
       job = jobInFront(),
       isCardFirst = counts || tookBack.current || (isSeen !== undefined && !(saidToJob(words) && job && isOpen(job)))
     tookBack.current = false
-    const { asks } = front.current ?? {},
-      answer = asks?.answers.find(({ hears }) => hears(words))
+    const { asks, isAnswer } = front.current ?? {},
+      answer = asks?.answers.find(({ hears }) => hears(words)),
+      /** Signing it does what pressing it does. What stands there itself says what comes after, so only something older makes room. */
+      goesOn = () => {
+        if (!isAnswer) show(null)
+      }
     if (asks && answer) {
       const { is, press, does, hears, isLight } = answer
       if (signed && !isLight)
@@ -510,13 +494,14 @@ export function useFront({
         )
       else {
         does()
-        show(null)
+        goesOn()
       }
       return true
     }
     const heard = front.current?.heard?.(words)
     if (heard !== undefined) {
-      show(heard && <Reply done={() => aside(null)}>{heard}</Reply>)
+      if (heard) show(<Reply done={() => aside(null)}>{heard}</Reply>)
+      else goesOn()
       return true
     }
     return isCardFirst

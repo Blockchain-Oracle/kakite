@@ -9,6 +9,7 @@ import { Ear } from '@kakite/ui/moments/ear'
 import { EnterContext } from '@kakite/ui/frame/enter'
 import { Hears } from '@kakite/ui/frame/hears'
 import { staysMs } from '@kakite/core/kept/job-line'
+import { madeNow } from '@kakite/core/kept/made'
 import { useSaysWhoThatWas, useTellsLine } from '@kakite/ui/moments/remembered'
 import { Signing } from '@kakite/ui/moments/signing'
 import { useAudience } from '@kakite/ui/look/audience'
@@ -397,8 +398,10 @@ function Hung({
   job: Job | undefined
   away: () => void
 }) {
-  const itsRef = useRef<HTMLDivElement>(null)
-  usePasses(hasGone ? SENT_MS : isHeld ? undefined : job ? staysMs(job) : WAITS_MS, away, itsRef)
+  const itsRef = useRef<HTMLDivElement>(null),
+    { files } = useThings(),
+    made = job && madeNow(job, files)
+  usePasses(hasGone ? SENT_MS : isHeld ? undefined : job ? staysMs(job, made?.is) : WAITS_MS, away, itsRef)
   return (
     <div ref={itsRef} role="status">
       {what}

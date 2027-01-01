@@ -56,7 +56,7 @@ export const IN_DRIVE = step('drive', 'Look for the video', { app: 'Google Drive
 /** No box, so nothing they sign is meant for one. */
 const IN_FINDER = { cursor: 'nowhere', app: 'Finder', target: 'a window' } as const
 
-const later = (ms: number) =>
+export const later = (ms: number) =>
   new Promise<void>((is) => {
     setTimeout(is, ms)
   })

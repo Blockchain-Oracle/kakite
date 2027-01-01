@@ -37,6 +37,8 @@ export type Facts = {
   writes?: Partial<Written>
   /** They asked for something, and this is what it came to. Its card is in `cards`. */
   does?: Partial<Job>
+  /** And this is what the next thing they ask for comes to. */
+  thenDoes?: Partial<Job>
   /** They take it back, and it was changed in its app since. */
   since?: Since
   /** How it ends after their yes, when it doesn't just go. */

@@ -75,6 +75,7 @@ export const jobs = pgTable(
         example?: AppExample
         /** How things work on the computer they asked from. */ here?: string[]
         /** What was in front of them when they asked. */ about?: string
+        /** And the file of theirs that was. */ file?: string
         /** Signed, and read only once. */ signed?: number
         /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string
         /** The last thing they said to it, by its own name. */ said?: string

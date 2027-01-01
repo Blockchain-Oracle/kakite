@@ -104,6 +104,7 @@ export const jobsOf = (whose: string) => ({
                 ...(signed && { signed: 1 }),
                 ...(its && { typed: its }),
                 ...(saw.length && { saw }),
+                ...(file && { file }),
                 ...(other && { about: other.id, ...(seen !== undefined && { seen }) }),
               },
               heard: [

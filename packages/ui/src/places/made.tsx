@@ -1,19 +1,17 @@
 // Something Kakite made, on a page of its own. What they say here is about this one: "make it blue", "the second one".
 import { addressOf, choicesOf, fileNameOf, saidWhich, type MadeFile } from '@kakite/core/kept/file'
-import { asFault } from '@kakite/core/faults'
 import { ArrowRight, Bookmark, Download, FileText, Hand, Printer, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react'
-import { useState } from 'react'
 import { useItsNow, useSayIfItsTheirs, useToFiles } from '../use/files.ts'
 import { giveFile, goesAs, openFile, opensHere, printFile, prints } from '../engine/files.ts'
 import { begin } from '../engine/jobs.ts'
 import { useThings } from '../use/things.ts'
-import { useNote } from '../use/note.ts'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { fromWhere, Look } from '../parts/made.tsx'
 import { comesOn } from '@kakite/core/when'
 import { Back } from './back.tsx'
+import { useActs } from '../use/acts.ts'
 import { useEngine } from '../use/provider.tsx'
 
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
@@ -36,24 +34,6 @@ export function MadeOpen({
   ) : (
     <Alone file={file} others={choices.length - 1} from={from} />
   )
-}
-
-/** One thing at a time, and what went wrong is said at the bottom. */
-function useActs() {
-  const tell = useNote(),
-    [busy, setBusy] = useState<string>()
-  const act = async (name: string, does: () => Promise<unknown>) => {
-    if (busy) return
-    setBusy(name)
-    try {
-      await does()
-    } catch (error) {
-      tell({ words: asFault(error).says })
-    } finally {
-      setBusy(undefined)
-    }
-  }
-  return { tell, busy, act }
 }
 
 function Alone({ file, others, from }: { file: MadeFile; others: number; from: 'home' | 'library' }) {

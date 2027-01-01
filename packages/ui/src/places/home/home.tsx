@@ -165,7 +165,10 @@ export function Home() {
   /** What needs them never gets lost under something else: it lies beside the blank sheet until they come back to it. */
   const waits = onPaper && !stack.length ? items.filter((item) => !isOnIt(item, onPaper.id)) : []
   const all = TRAY - Number(Boolean(middle)) - Number(waits.length > 0)
-  const other = (entry: { id: string }) => entry.id !== id && entry.id !== onPaper?.id && !occupied.has(entry.id)
+  const lies = onPaper && records.jobs.find((job) => job.id === onPaper.id),
+    /** What it made, or is changing, lies there with it. */
+    onIt = new Set([id, onPaper?.id, lies?.file, ...(lies?.steps.flatMap(({ files = [] }) => files) ?? [])])
+  const other = (entry: { id: string }) => !onIt.has(entry.id) && !occupied.has(entry.id)
   const going = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job))),
     // However many timers there are, one that's being made keeps its place.
     due = useDueTray(all - Math.min(1, going.length)),

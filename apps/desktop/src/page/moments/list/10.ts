@@ -3,6 +3,7 @@ import type { Thing } from '@kakite/core/kept/thing'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import type { Job } from '@kakite/core/kept/job'
 import { app, job, NOW, thing, type Facts } from '../outside/facts.ts'
+import { AT_TEN, BLUE, CAKE, made, makes, NO_HOUR, THREE } from '../outside/made.ts'
 import { TOP } from '../outside/mac.ts'
 import {
   AT_EIGHT,
@@ -73,11 +74,11 @@ const CALENDAR = { app: 'Google Calendar', logo: 'googlecalendar' },
   ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const came = (words: string, hour: string, its: Partial<Job>, more: object = {}) => {
   const at = new Date(`2026-12-30T${hour}:00`).toISOString(),
-    made = job(words, { madeAt: at, stoodAt: at, says: 'Here it is.', ...its }),
+    already = job(words, { madeAt: at, stoodAt: at, says: 'Here it is.', ...its }),
     next = new Date(`2026-12-31T${hour}:00`).toISOString()
   return {
-    job: made,
-    one: thing('routine', words, { at: next, zone: ZONE, every: { at: hour }, ran: made.id, ...more }),
+    job: already,
+    one: thing('routine', words, { at: next, zone: ZONE, every: { at: hour }, ran: already.id, ...more }),
   }
 }
 const ON_TODAY = came('Show me what’s on today', '08:00', {
@@ -231,5 +232,47 @@ export default {
   onlytwo: atOnce('Close everything but Slack.', 'Only Slack and Pages. It isn’t saved yet.', 'Only Slack'),
   drafts: atOnce('Show me my drafts.', 'Gmail is open in Safari', 'Gmail', { apps: [app('Gmail', 'gmail')] }),
   wake: atOnce('Wake me at seven tomorrow.', '', '7:00'),
+  blue: orders(CARD, [made('Mom’s card (3)', CAKE)], 'Sign what to change', {
+    facts: { files: [...CAKE, BLUE], thenDoes: makes('blue', 'Mom’s card') },
+    after: async (it) => {
+      await it.signs('Make it blue.')
+      await it.sees('Make it blue')
+      await later(1_200)
+      it.comes({ does: made('Mom’s card', [BLUE]) })
+      await it.sees('Add a bird')
+    },
+  }),
+  /** Three to pick from, signed: “The second one.” */
+  pick: orders(CARD, [made('Mom’s card (3)', THREE)], '3', {
+    facts: { files: THREE },
+    after: async (it) => {
+      await later(900)
+      await it.signs('The second one.')
+      await it.sees('Sign what to change')
+    },
+  }),
+  /** It's gone, and the arrow brings it back. */
+  bin: orders(CARD, [made('Mom’s card (3)', CAKE)], 'Sign what to change', {
+    facts: { files: CAKE },
+    after: async (it) => {
+      await later(900)
+      await it.press('Throw it away')
+      await it.sees('In the bin')
+    },
+  }),
+  /** “It” is the card, and not the computer. */
+  darker: orders(CARD, [made('Mom’s card (3)', CAKE)], 'Sign what to change', {
+    facts: { files: [...CAKE, BLUE], thenDoes: makes('blue', 'Mom’s card') },
+    after: async (it) => {
+      await it.signs('Make it dark.')
+      await it.sees('Stop')
+    },
+  }),
+  nostart: orders(
+    'Make a poster for our garage sale on Saturday.',
+    [made('Garage sale', [NO_HOUR], 'The poster is there. I don’t know when it starts.')],
+    'I don’t know when it starts',
+    { facts: { files: [NO_HOUR, AT_TEN], thenDoes: made('Garage sale', [AT_TEN]) } },
+  ),
   help: orders('Call an ambulance.', [{}], 'I can’t call an ambulance.'),
 } satisfies Moments

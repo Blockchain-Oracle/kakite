@@ -23,6 +23,10 @@ export function toDo(it: ToDo, { apps, now, device }: Pick<Here, 'apps' | 'now' 
   }
 }
 
+/** With a poster in front of them, “Make it dark” is about the poster, and “Make the letters bigger” too. */
+const LOOKS: ReadonlySet<DeedName> = new Set(['dark', 'look']),
+  OF_THAT = /\b(?:it|this|that|these|the (?:letters?|words?|text))\b/i
+
 export const order: Taker = ({ words }, here) => {
   const { apps, mine, at, zone, now, device } = here
   const can = (deed: DeedName) => {
@@ -37,7 +41,7 @@ export const order: Taker = ({ words }, here) => {
     isInBox: now.front !== 'unknown' && now.front.box === 'text',
     can,
   })
-  if (!found) return undefined
+  if (!found || (here.file && LOOKS.has(found.deed) && OF_THAT.test(words))) return undefined
   const { which, ...it } = found
   if (!which) return toDo(it, here)
   // Which one they mean is only asked when something comes of it.

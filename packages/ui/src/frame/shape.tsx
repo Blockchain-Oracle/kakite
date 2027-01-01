@@ -34,7 +34,7 @@ import { Beside } from '../moments/beside.tsx'
 import { AnswerOnPaper, DeskTools, useDeskDraft } from './desk.tsx'
 import { useSigner } from './in-the-way.tsx'
 import { useKeep } from './keep.tsx'
-import { ShapeContext, USUAL, type Ask, type InFront, type SignFor } from './shape-context.ts'
+import { InAnswer, ShapeContext, useFrontRef, USUAL, type Ask, type SignFor } from './shape-context.ts'
 import { DropHere, ShowingContext, Shown, useShowing } from './showing.tsx'
 import { Signing } from '../moments/signing.tsx'
 import { TalkCamera, THEY_LEARN, THEY_TRY } from './talk-camera.tsx'
@@ -88,13 +88,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     about = useAbout(here, shape),
     selected = given || talk ? undefined : about.now
   useCameraEdge(shape, Boolean(camera) && continuous)
-  const front = useRef<InFront>(undefined)
-  const inFront = (what: InFront) => {
-    front.current = what
-    return () => {
-      if (front.current === what) front.current = undefined
-    }
-  }
+  const { front, inFront } = useFrontRef()
   const signs = useSigns(),
     { means, meant } = useMeant(),
     tell = useNote()
@@ -255,7 +249,11 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const outlet = !talk && !given && !selected ? paper : null
   const onPaper = Boolean(outlet && answer),
     /** On Home everything Kakite has to say stands on the paper. */
-    stands = <AnswerOnPaper value={onPaper}>{answer}</AnswerOnPaper>
+    stands = (
+      <InAnswer value>
+        <AnswerOnPaper value={onPaper}>{answer}</AnswerOnPaper>
+      </InAnswer>
+    )
 
   const draft = useDeskDraft()
   const revision = useRef<object>(undefined)

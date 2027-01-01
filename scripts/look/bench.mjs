@@ -1,9 +1,11 @@
 // The server of the workbench: the real pages of the Mac app, straight from the source, and the prototype beside them.
 import { pathToFileURL } from 'node:url'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
-const DESKTOP = resolve(import.meta.dirname, '../../apps/desktop')
+const DESKTOP = resolve(import.meta.dirname, '../../apps/desktop'),
+  PICTURES = join(DESKTOP, 'src/page/moments/outside/pictures')
 export const BENCH = Number(process.env.KAKITE_BENCH ?? 3403)
 const at = `http://127.0.0.1:${BENCH}`
 const isUp = () =>
@@ -11,6 +13,20 @@ const isUp = () =>
     ({ ok }) => ok,
     () => false,
   )
+
+/** How a file looks that Kakite made. An <img> asks for it by its address, so the server pretended inside the page never hears of it. */
+const pictures = {
+  name: 'pretend-pictures',
+  configureServer: ({ middlewares }) =>
+    void middlewares.use('/api/files/', (asked, answer, next) => {
+      const name = /^\/([\w-]+)(?:\?|$)/.exec(asked.url)?.[1]
+      if (!name) return next()
+      readFile(join(PICTURES, `${name}.svg`)).then(
+        (its) => answer.setHeader('content-type', 'image/svg+xml').end(its),
+        () => next(),
+      )
+    }),
+}
 
 /** Uses the one that's open already, so the second look is quick. */
 export async function openBench() {
@@ -22,6 +38,7 @@ export async function openBench() {
     { build: _, ...pages } = config.renderer
   const server = await createServer({
     ...pages,
+    plugins: [...(pages.plugins ?? []), pictures],
     configFile: false,
     cacheDir: join(DESKTOP, 'node_modules/.vite-bench'),
     // Nothing here may ever reach our server.

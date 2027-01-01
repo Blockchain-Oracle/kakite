@@ -141,6 +141,12 @@
 .tell[data-done] .pills button {
   background: none;
 }
+.on-paper .tell[data-done]:not(:has(> .tile)) {
+  max-width: none;
+}
+.on-paper .tell[data-done] .pills button {
+  background: none;
+}
 
 /* It didn't work: the words at the left, and once more at the right. */
 .tell[data-again] {

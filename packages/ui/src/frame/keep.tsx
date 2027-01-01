@@ -45,7 +45,7 @@ import { useEnter } from './enter.tsx'
 import { useFront } from './front.tsx'
 import { showsInWindow } from './says-done.tsx'
 import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
-import type { InFront, Keep } from './shape-context.ts'
+import { aroundFront, type InFront, type Keep } from './shape-context.ts'
 import type { Showing } from './showing.tsx'
 import { useSignsTo } from './signs-to.tsx'
 
@@ -353,7 +353,7 @@ export function useKeep(
     signs.saidBy(Boolean(signed))
     // A plain order is done at once, and nobody has to think about it. What they began by pressing, or what's about something they gave, was no order.
     if (!wants && !showing.forQuestion() && !about.now) {
-      const around = { inKakite: true, hears: Boolean(front.current ?? signs.shown) } as const
+      const around = { inKakite: true, ...aroundFront(front.current, signs.shown) } as const
       if ((await engine.say.say(words, around, showsInWindow(words, say, tell))).isTaken) return
       if (!active.current) return
     }

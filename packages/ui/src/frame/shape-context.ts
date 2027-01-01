@@ -36,6 +36,8 @@ export type Keep = (
 ) => Promise<void>
 /** What's open in front of them and waits for a yes. "Send", signed or typed, is for this one, and so is "shorter". */
 export type InFront = {
+  /** It stands in what Kakite says right now, and not on a page of its own. */
+  isAnswer?: boolean
   /** `hold`: they've begun to sign or type while it counts, so it waits for what they have to say. What it gives back is said, and `undefined` means it isn't for this one. */
   said: (what: 'send' | 'back' | 'drop' | 'hold') => string | undefined
   /** "Yes, that's fine" isn't a yes that sends. It says there what is. */
@@ -121,14 +123,37 @@ export const ShapeContext = createContext<Shape>({
 })
 export const useShape = () => use(ShapeContext)
 
+/** Around what Kakite says right now. */
+export const InAnswer = createContext(false)
+
 /** What's inside something in front of them belongs to that, and never takes its place. */
 export const PartOf = createContext<Shape['inFront'] | undefined>(undefined)
 
 /** For as long as it's open. It's put there anew each time, so it always knows the newest words. */
 export function useInFront(what: InFront | undefined) {
   const { inFront } = useShape(),
-    put = use(PartOf) ?? inFront
-  useEffect(() => (what ? put(what) : undefined))
+    put = use(PartOf) ?? inFront,
+    isAnswer = use(InAnswer)
+  useEffect(() => (what ? put(isAnswer ? { ...what, isAnswer } : what) : undefined))
+}
+
+/** Where that's kept. A talk about something lies under what stands on it: that one is heard first, and the rest still goes to the talk. What Kakite made is changed by an order of its own, so there it doesn't. */
+export function useFrontRef() {
+  const front = useRef<InFront>(undefined),
+    its = useRef<{ talk?: InFront | undefined; on?: InFront | undefined }>({})
+  const inFront = useCallback((what: InFront) => {
+    const where = what.talks ? 'talk' : 'on',
+      put = (one: InFront | undefined) => {
+        its.current[where] = one
+        const { talk, on } = its.current
+        front.current = on ? { ...(!on.file && talk), ...on } : talk
+      }
+    put(what)
+    return () => {
+      if (its.current[where] === what) put(undefined)
+    }
+  }, [])
+  return { front, inFront }
 }
 
 /** For something with buttons of its own in it, like a letter with “Yours” and “Shorter”. `put` goes into `PartOf` around them, and `press` presses the one they signed. */
@@ -166,3 +191,9 @@ export function useSaysHow(isOn: boolean) {
     return () => first.put({ toSend: false })
   }, [first, isOn])
 }
+
+/** What a plain order has to know about what lies there: somebody who signs hears “again”, and “it” is what was made. */
+export const aroundFront = (front: InFront | undefined, signer: unknown) => ({
+  hears: Boolean(front ?? signer),
+  file: front?.file?.id,
+})

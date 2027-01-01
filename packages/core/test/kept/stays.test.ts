@@ -23,6 +23,10 @@ test('what needs them stays a minute, what goes on by itself is soon out of thei
     [job({ stands: 'stuck' }), MINUTE],
   ] as const)
     assert.equal(staysMs(one), ms, `${one.stands} ${one.steps[0]?.stands ?? ''}`)
+  // Something new to look at, or to pick from.
+  const made = job({ stands: 'done', steps: [step({ files: ['a'] })] })
+  assert.equal(staysMs(made, 'there'), 16_000)
+  for (const is of ['pick', 'missing'] as const) assert.equal(staysMs(made, is), MINUTE)
 })
 
 test('while it’s at it, it says where, and not the name of what isn’t there yet', () => {

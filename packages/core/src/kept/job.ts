@@ -121,6 +121,8 @@ export type Job = {
   isUnkept?: boolean
   /** They asked where it's from, so that lies open. */
   opensFrom?: boolean
+  /** A file of theirs was in front of them when they asked, and it's about that one: "Make it blue." */
+  file?: string
   /** A part of Kakite itself that the answer is about, with its switches. */
   part?: HelpId
   /** Everything they said to it, once that's more than one thing. The last one is what's being answered now. */

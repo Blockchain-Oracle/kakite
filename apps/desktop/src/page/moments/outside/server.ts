@@ -2,6 +2,7 @@
 import { anyway, asksAnyway, LEAVE_IT } from '@kakite/core/kept/changed-since'
 import { keyCalled } from '@kakite/core/apps/app'
 import type { Card, ToCards } from '@kakite/core/cards/card'
+import type { MadeFile, ToFiles } from '@kakite/core/kept/file'
 import type { Job } from '@kakite/core/kept/job'
 import type { Change, Thing } from '@kakite/core/kept/thing'
 import type { Written } from '@kakite/core/asking/writing'
@@ -42,7 +43,14 @@ export function pretendServer(facts: Facts, missing: string[]) {
     ...(now.writes?.marks && !sees && { is: 'look' }),
   })
   /** They asked for something to be done, and it's done: what the moment says comes of it. */
-  const does = (asked: { do?: string; id?: string; words?: string; step?: string; routine?: string }) => {
+  const does = (asked: {
+    do?: string
+    id?: string
+    words?: string
+    step?: string
+    routine?: string
+    file?: string
+  }) => {
     const { since } = now,
       // They were asked if it still goes, and this is their answer.
       isOut = asked.do === 'say' && since && asked.words === anyway(since)
@@ -70,12 +78,17 @@ export function pretendServer(facts: Facts, missing: string[]) {
                 step.id === asked.step || !asked.step ? { ...step, stands: 'undone', canUndo: false } : step,
               ),
             }
-      now = { ...now, jobs: now.jobs.map((one) => (one.id === asked.id ? back(one) : one)) }
+      const undone = new Set(now.jobs.find(({ id }) => id === asked.id)?.steps.flatMap(({ files: its }) => its ?? []))
+      now = {
+        ...now,
+        jobs: now.jobs.map((one) => (one.id === asked.id ? back(one) : one)),
+        files: now.files.map((one) => (asked.do === 'undo' && undone.has(one.id) ? { ...one, n, gone: true } : one)),
+      }
       return { ...news(), jobs: now.jobs.filter(({ id }) => id === asked.id) }
     }
     if (asked.do !== 'ask' || !now.does) return news()
     notYet = new Set()
-    const made: Job = { ...job(asked.words ?? ''), ...now.does, id: asked.id! }
+    const made: Job = { ...job(asked.words ?? ''), ...now.does, id: asked.id!, ...(asked.file && { file: asked.file }) }
     // It comes again and again, and that's the one it says so about.
     if (asked.routine)
       made.steps = made.steps.map((one) => (one.id.startsWith('again:') ? { ...one, due: asked.routine! } : one))
@@ -84,6 +97,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     now = {
       ...now,
       jobs: [...now.jobs, { ...made, n }],
+      does: now.thenDoes ?? now.does,
       cards: now.cards.map((one) => (its.has(one.id) ? { ...one, n, group: made.id } : one)),
     }
     return { ...news(), jobs: now.jobs.slice(-1) }
@@ -133,6 +147,14 @@ export function pretendServer(facts: Facts, missing: string[]) {
     }
     return { ...news(), cards: now.cards.filter(({ id }) => ids.includes(id)) }
   }
+  /** They pick one, throw one away, or want it back. */
+  const files = (asked: ToFiles) => {
+    n += 1
+    const to: Partial<MadeFile> =
+      asked.do === 'pick' ? { picked: true } : asked.do === 'bring back' ? { gone: false } : { gone: true }
+    now = { ...now, files: now.files.map((one) => (one.id === asked.id ? { ...one, n, ...to } : one)) }
+    return { ...news(), files: now.files.filter(({ id }) => id === asked.id) }
+  }
   /** What they wrote or changed is kept, as long as the page is open. */
   const keeps = ({ changes }: { changes: Change[] }) => {
     const at = new Date().toISOString(),
@@ -147,6 +169,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     'POST /api/things': keeps,
     'POST /api/cards': cards,
     'POST /api/jobs': does,
+    'POST /api/files': files,
     'POST /api/writing': writes,
     // The live line is refused, so every sentence is read from its film, and those words come from the moment.
     'POST /api/signing/readings': ({ id }: { id: string }) => {

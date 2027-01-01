@@ -2,6 +2,7 @@
 import { comesOn } from '../when.ts'
 import { failedIn, isOpen, newestOf, type Job } from './job.ts'
 import { makesLine, makingOf } from './how-far.ts'
+import type { MadeNow } from './made.ts'
 import { outcome, pendingIn } from './outcome.ts'
 
 /** It has set itself a time, and goes on then with everything closed. */
@@ -35,15 +36,20 @@ const SECOND = 1_000,
   /** They've walked away by then. It lies in Library. */ WAITS_MS = 60 * SECOND,
   /** They've seen that it's at it, and it goes on beside the notch. */ GOES_ON_MS = 8 * SECOND,
   STOPPED_MS = 6 * SECOND,
+  /** Something new to look at. */ MADE_MS = 16 * SECOND,
   DONE_MS = 10 * SECOND
-/** How long it stays over whatever they're doing. What they have to do something about stays longest. */
-export const staysMs = (job: Job) =>
+/** How long it stays over whatever they're doing. What they have to do something about stays longest. `made`: what it made, when that's all it did. */
+export const staysMs = (job: Job, made?: MadeNow['is']) =>
   job.stands === 'asking' || job.stands === 'waits' || waitsForYes(job)
     ? WAITS_MS
-    : isOpen(job)
-      ? GOES_ON_MS
-      : wentWrong(job)
-        ? WAITS_MS
-        : job.stands === 'stopped'
-          ? STOPPED_MS
-          : DONE_MS
+    : made
+      ? made === 'there'
+        ? MADE_MS
+        : WAITS_MS
+      : isOpen(job)
+        ? GOES_ON_MS
+        : wentWrong(job)
+          ? WAITS_MS
+          : job.stands === 'stopped'
+            ? STOPPED_MS
+            : DONE_MS

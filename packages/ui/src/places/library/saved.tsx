@@ -1,6 +1,6 @@
 import { isOver } from '@kakite/core/cards/card'
 import { didOf, represented, type Job } from '@kakite/core/kept/job'
-import { shownOf, whatIs } from '@kakite/core/kept/file'
+import { shownOf, whatIs, wholeOf } from '@kakite/core/kept/file'
 import type { ReactNode } from 'react'
 import type { useShared } from '../../use/links.ts'
 import { isDraft } from '../../data/making.ts'
@@ -10,6 +10,8 @@ import type { useThings } from '../../use/things.ts'
 import { CardMark } from '../../moments/card-head.tsx'
 import { isSend, titleOf } from '@kakite/core/cards/says'
 import { goesOnLater } from '@kakite/core/kept/job-line'
+import { madeNow } from '@kakite/core/kept/made'
+import { saysMore } from '@kakite/core/kept/parts'
 import { SharedLine } from '../shared.tsx'
 import { Look, MadeLine } from '../../parts/made.tsx'
 import { JobMark, NoteMark, TalkMark } from '../../parts/saved-mark.tsx'
@@ -155,17 +157,20 @@ export function savedEntries({ data: { things, files, jobs, cards, removed }, li
         </>
       ),
     })
-  const visible = new Set(shown.map((file) => file.id))
+  // Changed since, or picked among three: it's still the one thing, so what it began as doesn't come back beside it.
+  const visible = new Set(shown.flatMap((file) => wholeOf(file, files)).map(({ id }) => id))
   const sent = new Map(receipts.filter((card) => card.stands === 'sent').map((card) => [card.id, card.group]))
   for (const [id, group] of removed) sent.set(id, group)
   for (const job of jobs) {
-    if (represented(job, visible, sent)) continue
+    // All it did was make these, and they're here themselves.
+    const isThere = madeNow(job, files)?.of.every(({ id }) => visible.has(id)) ?? false
+    if (represented(job, visible, sent) || (isThere && !saysMore(job))) continue
     const later = goesOnLater(job)
     entries.push({
       id: job.id,
       later,
       inProgress: job.stands === 'going',
-      recent: job.stands === 'done',
+      recent: job.stands === 'done' && !isThere,
       at: later && job.wakesAt ? job.wakesAt : job.stoodAt,
       kind: savedAction(job) ? 'Things I did' : 'Answers',
       search: () => conversation(job),

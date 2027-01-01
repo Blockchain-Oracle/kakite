@@ -12,7 +12,7 @@ import { cards, fileBytes, files, jobs } from '../src/db/schema.ts'
 import { workDue } from '../src/agent/queue.ts'
 import { asFile, filesOf, forgetFiles, keepFiles } from '../src/files.ts'
 import { jobsOf } from '../src/kept/changing-a-job.ts'
-import { inTurn } from '../src/kept/jobs.ts'
+import { asJob, inTurn } from '../src/kept/jobs.ts'
 import { person } from './setup.ts'
 
 const A_FILE = { type: 'object', properties: { name: {}, mimetype: {}, s3key: {} } }
@@ -174,6 +174,8 @@ test('a new version takes the place of the old one, and Undo brings that back', 
     blue = all.find(({ before }) => before)!
   assert.match(JSON.stringify(its.heard.at(-2)!.input), new RegExp(red!.id))
   assert.match(JSON.stringify(given), /Poster\.pdf/)
+  // Every device knows which one it's about, so the old one stays there while the new one is made.
+  assert.equal(asJob(now).file, red!.id)
   assert.deepEqual(
     [blue.before, blue.asked, shownOf(all).map(({ id: one }) => one)],
     [red!.id, 'Make it blue', [blue.id]],

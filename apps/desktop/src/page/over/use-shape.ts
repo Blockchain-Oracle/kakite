@@ -2,8 +2,8 @@
 // What happens over the screen: the key, your words, and where they end up.
 import { type Mark } from '@kakite/core/asking/seeing'
 import type { ToWrite } from '@kakite/core/asking/writing'
-import type { InFront } from '@kakite/ui/shape'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useFrontRef } from '@kakite/ui/shape'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Cursor, Selected, Tells, Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import type { Line, Now, Says } from './shown.ts'
@@ -142,13 +142,7 @@ export function useShape(quiet: boolean) {
     show(sessionRef.current ? { is: 'signing', stays: true, under: what } : what)
   }
   /** The card or the job that hangs there, or a page of ours they went on to from there. */
-  const frontRef = useRef<InFront>(undefined),
-    inFront = useCallback((what: InFront) => {
-      frontRef.current = what
-      return () => {
-        if (frontRef.current === what) frontRef.current = undefined
-      }
-    }, [])
+  const { front: frontRef, inFront } = useFrontRef()
   /** Nobody signs into one. The camera goes, and it's there again once they've left that box: they never said stop. */
   const password = () => {
     const was = sessionRef.current,

@@ -78,6 +78,7 @@ const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Goo
   free: Partial<Here> = { question: { id: 'gap', wants: 'words' } },
   card: Partial<Here> = { card: { id: 'c', to: ['Dad'] } },
   made: Partial<Here> = { ...box, made: { id: 'm' }, running: [run('m', 'text', 3, ['undo'])] },
+  poster: Partial<Here> = { file: 'poster' },
   finds: Partial<Here> = { finds: { id: 'library' }, running: [signer] }
 
 /** The kind, and what has to be in it. */
@@ -214,6 +215,13 @@ export const SENTENCES: Record<string, Line[]> = {
     ['Make Kakite dark', deed('look', { theme: 'dark' })],
     ['What time is it?', deed('clock', { asks: 'time' })],
     ['Open Home', deed('open', { what: 'Home' })],
+  ],
+  'about what Kakite made': [
+    ['Make it dark', ai, poster],
+    ['Make the letters bigger', ai, poster],
+    ['Make Kakite dark', deed('look', { theme: 'dark' }), poster],
+    ['Turn on dark mode', deed('dark', { on: true }), poster],
+    ['Open Discord', deed('open'), poster],
   ],
   'in a text box': [
     ['Open Discord', deed('open'), box],

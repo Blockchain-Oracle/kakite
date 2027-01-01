@@ -16,6 +16,7 @@ import { make } from '@kakite/ui/data/making'
 import type { Signed } from '@kakite/ui/engine/signed'
 import { WhomToCall } from '@kakite/ui/moments/answer'
 import { useFront } from '@kakite/ui/frame/front'
+import { aroundFront } from '@kakite/ui/shape'
 import { Told, useTellsLine } from '@kakite/ui/moments/remembered'
 import { KeptPhrase } from '@kakite/ui/moments/kept'
 import { useEngine } from '@kakite/ui/use/provider'
@@ -116,7 +117,11 @@ export function useTake({
       /** Or the words that lie in the app in front of them. */ lies = engine.box.lies.now() !== undefined,
       box =
         frontRef.current?.seen || (cursorRef.current === 'nowhere' && !lies) ? undefined : { isOurs: isOurs || lies },
-      around = { running, hears: Boolean(frontRef.current ?? signs.shown), ...(box && { box }) },
+      around = {
+        running,
+        ...aroundFront(frontRef.current, signs.shown),
+        ...(box && { box }),
+      },
       shows = showsAtNotch({ says: meanwhile, hang, next, instead: writeInstead(words, undefined, target) }),
       { isTaken, way } = await engine.say.say(words, around, shows)
     if (way.is === 'box')

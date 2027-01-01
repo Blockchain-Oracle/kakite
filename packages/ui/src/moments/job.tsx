@@ -13,15 +13,18 @@ import {
   type Job,
 } from '@kakite/core/kept/job'
 import { bothOf } from '@kakite/core/kept/changed-since'
+import type { MadeFile } from '@kakite/core/kept/file'
 import { goesOnLater, jobLine, waitsForYes } from '@kakite/core/kept/job-line'
+import { changingNow, madeNow, saysMissing } from '@kakite/core/kept/made'
 import { answerApp } from '@kakite/core/kept/outcome'
 import { X } from 'lucide-react'
-import { lazy, Suspense, use, useEffect, useEffectEvent, type ReactNode } from 'react'
+import { lazy, Suspense, use, useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { CanOpen, itCanOpen } from './answer.tsx'
 import { ChangedSince } from './changed-since.tsx'
 import { MOST_BEFORE } from './job-page.tsx'
 import { Foot, Parts, sayAfter } from './job-parts.tsx'
 import { Choices, Presses, Steps } from './job-steps.tsx'
+import { Changing, InTheBin, Made } from './made.tsx'
 import { NotConnected } from './not-connected.tsx'
 import { SignIt, SignsItself } from './sign-it.tsx'
 import { useJobDoes } from './use-job.ts'
@@ -32,6 +35,7 @@ import { madeIn, Thumbs } from '../parts/made.tsx'
 import { More } from '../parts/more.tsx'
 import { Rows } from '../parts/rows.tsx'
 import { Go, useIsNotch, useWhere } from '../parts/which-window.tsx'
+import { begin } from '../engine/jobs.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useThings } from '../use/things.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
@@ -136,13 +140,14 @@ function JobAnswer({
 }) {
   const { jobOf, cards, files } = useThings(),
     onPaper = use(AnswerOnPaper),
-    { inView } = useShape(),
+    { inView, say } = useShape(),
     { go, place } = useWhere(),
     isNotch = useIsNotch(),
     engine = useEngine(),
     job = jobOf(id),
     is = job?.id ?? id,
-    does = useJobDoes({ id: is })
+    does = useJobDoes({ id: is }),
+    [binned, setBinned] = useState<MadeFile>()
   useEffect(() => inView(is), [is, inView])
   const tiles = useTiles(job ?? {}),
     putAway = () => {
@@ -200,6 +205,25 @@ function JobAnswer({
         <NotConnected needs={job.needs} message={job.needs.for} busy={does.busy} drop={putAway} />
       </div>
     )
+  if (binned) return <InTheBin file={binned} back={() => setBinned(undefined)} over={done} />
+  const isMade = madeNow(job, files),
+    isChanging = changingNow(job, files)
+  if (isMade)
+    return (
+      <>
+        {isMade.is === 'missing' && signs(saysMissing(isMade.of[0]!.open, job.says))}
+        <Made
+          job={job}
+          now={isMade}
+          does={does}
+          binned={setBinned}
+          begins={async (words, file) =>
+            say(<JobIn id={await begin(engine, words, { file, about: job.id })} done={done} />)
+          }
+        />
+      </>
+    )
+  if (isChanging) return <Changing file={isChanging} asked={askedNow(job)} does={does} />
   const opens = itCanOpen(job)
   if (opens && !saidBefore(job).length) return <CanOpen says={job.says!} its={opens} />
   const isDone = isDeed(job),

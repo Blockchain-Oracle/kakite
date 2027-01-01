@@ -40,6 +40,9 @@ export type Here = {
   /** They're in a box in another app, and something may be written in it. `isOurs`: Kakite wrote there a moment ago. */
   box?: { isOurs: boolean } | undefined
   /** The last text Kakite wrote, while it still lies there. */ made?: { id: string } | undefined
+  /** A picture, a letter or a table Kakite made lies in front of them, so that's what “it” is. */ file?:
+    | string
+    | undefined
   taught: { id: string; name: string }[]
   /** Whom it remembers, by what they're called. */ knows: string[]
   /** A box that looks for something as they type. */ finds?: { id: string } | undefined
