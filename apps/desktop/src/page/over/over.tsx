@@ -1,10 +1,9 @@
 import { isOver } from '@kakite/core/cards/card'
 import { type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
-import { useGoesOn } from '@kakite/ui/moments/beside'
 import { CameAgain } from '@kakite/ui/moments/again'
 import { TimeIsUp } from '@kakite/ui/moments/due'
-import { AlsoOn } from '@kakite/ui/moments/due-runs'
+import { AlsoOn } from '@kakite/ui/moments/also-on'
 import { Ear } from '@kakite/ui/moments/ear'
 import { EnterContext } from '@kakite/ui/frame/enter'
 import { Hears } from '@kakite/ui/frame/hears'
@@ -17,6 +16,7 @@ import { TheSigner } from '@kakite/ui/moments/signer'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { Opened } from '@kakite/ui/places/home/home'
 import { ShapeContext } from '@kakite/ui/shape'
+import { useBeside } from '@kakite/ui/use/beside'
 import { useIsUp } from '@kakite/ui/use/due'
 import { NoteContext, type Said } from '@kakite/ui/use/note'
 import { useKeepPhone } from '@kakite/ui/use/phone-camera'
@@ -35,7 +35,7 @@ import { DidBesides, LiesBehind, useDidToo, WhoWaits } from './who-waits.tsx'
 import { About, AboutWords } from './about.tsx'
 import { Answered } from './answered.tsx'
 import { Trash2 } from 'lucide-react'
-import { Line as ALine, PRESS_IT_MS, UNDO_MS, undoes, WAITS_MS } from '@kakite/ui/moments/line'
+import { Line as ALine, UNDO_MS, undoes, WAITS_MS } from '@kakite/ui/moments/line'
 import { Versions } from '@kakite/ui/moments/versions'
 import { YourWords } from '@kakite/ui/moments/words'
 import { OtherApps, useOtherApps } from './other-apps.tsx'
@@ -141,11 +141,15 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   /** Nothing of theirs stands here. The camera alone doesn't count. */
   const isFree = isAway || (now.is === 'signing' && !now.under)
   const lying = useLies(),
-    goesOn = useGoesOn({
+    goesOn = useBeside({
+      begun,
+      isThere: (id) => id === lying?.group && jobOf(id)?.stands !== 'asking',
       // The camera alone hides nothing: what moved aside under it goes on beside the notch.
-      inFront: hanging && job?.id,
-      of: begun.filter((id) => !lying || jobOf(id)?.id !== lying.group || jobOf(id)?.stands === 'asking'),
-      passes: PRESS_IT_MS,
+      front: hanging && job?.id,
+      isFree,
+      // Kakite's own window says it there.
+      isBusy: isInKakite,
+      show: toFront.showJob,
     })
   const { quiet } = useAudience(),
     still = useHeld(now, about)
@@ -333,11 +337,11 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
               )}
             </Lid>
             <Ear
-              jobs={goesOn.its}
-              isNarrow={!isAway || isAsked}
+              jobs={goesOn}
+              isNarrow={!isFree || isAsked}
               shows={beside}
               look={toFront.showJob}
-              list={() => hang(<AlsoOn done={next} />)}
+              list={() => hang(<AlsoOn look={toFront.showJob} also={goesOn.map(({ id }) => id)} done={next} />)}
             />
             <Hears isSeen={isInCall} isLoud={isInCall || Boolean(play.now)} />
             {call.now?.talk && (

@@ -1,3 +1,4 @@
+import { isWorking } from '@kakite/core/kept/job'
 import { Hand, ArrowUp, FileImage, PictureInPicture2, Plus } from 'lucide-react'
 import { use, useEffect, useRef, useState } from 'react'
 import { device } from '../../engine/device.ts'
@@ -14,8 +15,10 @@ export function Sheet() {
   const { value, take } = useDeskDraft()
   const { clear, paper, onPaper, continuingDraft } = useDesk()
   // What they asked for lies here, so they go on about it until they close it, also after a long pause. A letter says itself what can be said to it.
-  const { jobOf } = useThings()
-  useInFront(onPaper?.id && jobOf(onPaper.id) ? { talks: true, said: () => undefined } : undefined)
+  const { jobOf } = useThings(),
+    lies = onPaper?.id === undefined ? undefined : jobOf(onPaper.id)
+  // While it's still at it, the next thing they say may be something else, so it gets a paper of its own and both go on.
+  useInFront(lies && !isWorking(lies) ? { talks: true, said: () => undefined } : undefined)
   const { keep } = useShape()
   const { giveWindow, giveFile, isLooking } = usePicture()
   const file = useRef<HTMLInputElement>(null)

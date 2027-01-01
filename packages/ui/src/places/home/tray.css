@@ -319,3 +319,18 @@
   font-size: 22px;
   line-height: 1.18;
 }
+
+/* It got ready while something else lay in front: it hops, with its name. */
+.tray-item[data-news] {
+  animation: tray-hops 0.58s ease-out;
+}
+@keyframes tray-hops {
+  50% {
+    translate: 0 -26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tray-item[data-news] {
+    animation: none;
+  }
+}

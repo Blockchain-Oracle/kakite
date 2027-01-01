@@ -122,7 +122,13 @@ export function useTake({
         ...aroundFront(frontRef.current, signs.shown),
         ...(box && { box }),
       },
-      shows = showsAtNotch({ says: meanwhile, hang, next, instead: writeInstead(words, undefined, target) }),
+      shows = showsAtNotch({
+        says: meanwhile,
+        hang,
+        next,
+        look: toFront.showJob,
+        instead: writeInstead(words, undefined, target),
+      }),
       { isTaken, way } = await engine.say.say(words, around, shows)
     if (way.is === 'box')
       return sendsBox(words, {

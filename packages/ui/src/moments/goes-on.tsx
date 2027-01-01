@@ -4,10 +4,11 @@ import { goesOnLater, jobLine } from '@kakite/core/kept/job-line'
 import type { Job } from '@kakite/core/kept/job'
 import { shortly } from '@kakite/core/kept/thing'
 import type { ReactNode } from 'react'
+import type { GoesOnWhy } from '../engine/say.ts'
 import { JobMark } from '../parts/saved-mark.tsx'
 import { usePasses } from '../use/passes.ts'
 import { useThings } from '../use/things.ts'
-import { AlsoOn } from './due-runs.tsx'
+import { AlsoOn } from './also-on.tsx'
 import { JobIn } from './job.tsx'
 
 /** It stands beside the notch, or in the tray, and goes on there. */
@@ -15,9 +16,16 @@ const SAID_MS = 7_000
 /** More than these wouldn't fit beside the words. */
 const MOST_SQUARES = 4
 
-export function GoesOn({ id, why, done }: { id: string; why: 'how far' | 'twice' | 'first'; done: () => void }) {
+type Its = {
+  id: string
+  why: GoesOnWhy
+  /** One of several comes in front. */ look: (job: string) => void
+  done: () => void
+}
+export function GoesOn({ id, why, look, done }: Its) {
   const job = useThings().jobOf(id),
     making = job && makingIn(job)
+  if (why === 'all') return <AlsoOn look={look} done={done} />
   // It's no job, so it's something with a time.
   if (!job) return <AlsoOn done={done} />
   // It waits for them, or is at something that one line doesn't say.

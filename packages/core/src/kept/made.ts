@@ -1,6 +1,10 @@
 // Something Kakite made, right after it's there: there are a few to pick from, something is missing in it, or it's only to look at and to change. Read from the file itself, so nobody has to think about it.
 import { choicesOf, type MadeFile } from './file.ts'
+import { makingIn } from './how-far.ts'
 import { didOf, failedIn, newestOf, type Job } from './job.ts'
+import { wentWrong } from './job-line.ts'
+import { cutOf } from './parts.ts'
+import { shortly } from './thing.ts'
 
 export type MadeNow = {
   /** `pick`: they haven't said which one yet. `missing`: something stands open in it. */ is:
@@ -37,6 +41,19 @@ export const changingNow = (job: Its, all: MadeFile[]) =>
   job.stands === 'going' && job.file && !didOf({ steps: newestOf(job) }).length
     ? all.find(({ id, gone }) => !gone && id === job.file)
     : undefined
+
+/** In a list, or beside the notch: the thing itself has a name, once it's there or being made. Until then it's the first thing they asked for. */
+export const nameOfJob = (job: Job, all: MadeFile[]) =>
+  makingIn(job)?.name ?? madeNow(job, all)?.of[0]?.name ?? shortly(cutOf(job.asked)[0]!.replace(/,$/, ''))
+
+/** It lies there and is ready: what it's called, and what they'd do with it. */
+export function readyAs(job: Job, all: MadeFile[]) {
+  const name = nameOfJob(job, all),
+    made = madeNow(job, all)?.is
+  if (made === 'pick') return `${name}: pick one`
+  if (made === 'missing') return `${name}: something is missing`
+  return `${name}: ${job.stands === 'stuck' ? 'it didn’t work' : wentWrong(job) ? 'it didn’t all work' : 'done'}`
+}
 
 /* ---------- what's missing in it ---------- */
 

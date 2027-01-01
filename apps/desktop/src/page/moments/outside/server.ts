@@ -7,6 +7,7 @@ import type { Job } from '@kakite/core/kept/job'
 import type { Change, Thing } from '@kakite/core/kept/thing'
 import type { Written } from '@kakite/core/asking/writing'
 import { card as aCard, job, type Facts } from './facts.ts'
+import signs from './pictures/signs.mp4?url'
 
 const json = (what: unknown, status = 200) =>
   new Response(JSON.stringify(what), { status, headers: { 'content-type': 'application/json' } })
@@ -177,7 +178,6 @@ export function pretendServer(facts: Facts, missing: string[]) {
       isReadAgain = true
       return {}
     },
-    'POST /api/signing/back': () => ({}),
     'GET /api/me/devices': () => [],
     'GET /api/shared': () => [],
     'GET /api/signing': () => ({ left: 36_000 }),
@@ -194,6 +194,8 @@ export function pretendServer(facts: Facts, missing: string[]) {
     const own = now.server[asked]
     if (asked in now.server) return json(typeof own === 'function' ? await own() : own)
     if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)
+    // Whoever signs is the one from our website, and always signs the same.
+    if (asked === 'POST /api/signing/back') return real(signs)
     if (asked.startsWith('PUT /api/signing/films/')) return json({})
     if (asked.startsWith('GET /api/signing/readings/')) {
       const { first = now.reads, isAgain = false } = films.get(pathname.split('/').at(-1)!) ?? {}

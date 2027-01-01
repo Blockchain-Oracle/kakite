@@ -54,8 +54,8 @@ export type Taken =
   /** Nobody can hear it. It stands there to show or copy, and it's never an order. */
   | { is: 'stands'; words: string }
   | { is: 'running'; id: string; does: Running['can'][number] }
-  /** They ask how far it is, or want the same once more while it's still at it. */
-  | { is: 'goes-on'; id: string; why: 'how far' | 'twice' }
+  /** They ask how far it is, or want the same once more while it's still at it. `all`: several go on, and they asked about all of them. */
+  | { is: 'goes-on'; id: string; why: 'how far' | 'twice' | 'all' }
   /** There was nothing to stop, to undo or to tell about. */
   | { is: 'nothing-runs'; wanted: 'stop' | 'undo' | 'how far' }
   /** `with`: yes or no, which of the choices, or their words. */

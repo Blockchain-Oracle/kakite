@@ -25,6 +25,8 @@ import { begin } from './jobs.ts'
 import { zoneHere } from './told-here.ts'
 
 /** How the place they're in shows it. Each of these takes the place of the one before. */
+/** `first`: a job has just begun. `all`: several go on, and they want to see each. */
+export type GoesOnWhy = 'how far' | 'twice' | 'first' | 'all'
 export type Shows = {
   /** It's done. Without `undo` there's no way back, or nothing to go back to. */
   did: (says: string, undo?: () => void) => void
@@ -34,7 +36,7 @@ export type Shows = {
   /** A timer, an alarm, a reminder or a note. It's there already. */
   kept: (one: Change, undo: () => void) => void
   /** It's still at it: how far it is, or that the same isn't begun twice. `first`: it has just begun, for the first of many times. */
-  goesOn: (id: string, why: 'how far' | 'twice' | 'first') => void
+  goesOn: (id: string, why: GoesOnWhy) => void
 }
 /** What lies in front of them in this place. */
 export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'file' | 'running'>> & {
@@ -49,6 +51,8 @@ const MOST_DONE = 10,
   STILL_THERE_MS = 10 * 60_000,
   /** Somebody can have put a new app on their computer meanwhile. */ APPS_ARE_OLD_MS = 60_000,
   /** The first sentence waits for them, and never longer than this. */ LOOKS_AT_MOST_MS = 500
+/** Done at once, and about something else than what's being signed to them. */
+const IS_NEW: readonly Taken['is'][] = ['deed', 'asks', 'not-here', 'answered', 'goes-on', 'nothing-runs']
 const SIGNER_CAN = ['stop', 'again', 'slower', 'back'] as const
 const DIDNT = 'That didn’t work.'
 export const KEPT_NOTE = 'Kept as a note.'
@@ -224,6 +228,7 @@ export function newSay(engine: Engine) {
     // Anything else they want first is what they want.
     const was = asked
     if (way.is !== 'ai') asked = undefined
+    if (IS_NEW.includes(way.is)) engine.signer.somethingElse()
     if (way.is === 'deed' || way.is === 'not-here') {
       await does(way)
       return taken

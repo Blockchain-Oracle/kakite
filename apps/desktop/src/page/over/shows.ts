@@ -12,9 +12,10 @@ type Notch = {
   says: (says: string, more?: Partial<Line>) => void
   hang: (what: ReactNode) => void
   next: () => void
+  /** A job comes in front. */ look: (job: string) => void
   /** It was meant as words after all. */ instead: Act[]
 }
-export const showsAtNotch = ({ says, hang, next, instead }: Notch): Shows => ({
+export const showsAtNotch = ({ says, hang, next, look, instead }: Notch): Shows => ({
   did: (what, undo) =>
     says(what, {
       stays: 'long',
@@ -27,5 +28,5 @@ export const showsAtNotch = ({ says, hang, next, instead }: Notch): Shows => ({
     isDueKind(one) || isRoutine(one)
       ? hang(createElement(JustSet, { one, undo, done: next }))
       : says(KEPT_NOTE, { stays: 'long', acts: [undoes(undo), ...instead] }),
-  goesOn: (id, why) => hang(createElement(GoesOn, { key: `${id} ${why}`, id, why, done: next })),
+  goesOn: (id, why) => hang(createElement(GoesOn, { key: `${id} ${why}`, id, why, look, done: next })),
 })

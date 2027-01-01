@@ -356,6 +356,12 @@ export function newTheSigner(engine: Engine) {
     if (it?.signer?.now.phase === 'waiting' && !it.link) it.signer.goOn()
   }
 
+  /** They began something else, and a rule did it at once. What was signed to them by itself is about the thing before, and that's out of the way now. */
+  const somethingElse = () => {
+    const it = now()
+    if (it?.byItself && !it.link) close()
+  }
+
   /** The same for one page. It takes away only what's seen there. */
   function on(place: () => Here) {
     const isMine = () => now()?.page === place().page
@@ -386,6 +392,6 @@ export function newTheSigner(engine: Engine) {
       },
     }
   }
-  return { shown, on, said }
+  return { shown, on, said, somethingElse }
 }
 export type Signs = ReturnType<ReturnType<typeof newTheSigner>['on']> & { shown: Shown | undefined }

@@ -8,6 +8,7 @@ import { device } from '../../engine/device.ts'
 import { useKeySays } from '../../use/key-says.ts'
 import { useThings, useToCards } from '../../use/things.ts'
 import { isWaiting } from '@kakite/core/cards/card'
+import type { Job } from '@kakite/core/kept/job'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { CardOpen } from '../../moments/card.tsx'
 import { ThrownAway } from '../../moments/thrown-away.tsx'
@@ -23,12 +24,14 @@ import { Go, useWhere } from '../../parts/which-window.tsx'
 import { savedEntries } from '../library/saved.tsx'
 import { JobMark } from '../../parts/saved-mark.tsx'
 import { useDueTray } from './due-tray.tsx'
+import { Ready, useReady } from './ready.tsx'
 import { LetterSheet } from './letter-sheet.tsx'
 import { One } from '../library/library.tsx'
 import { Sheet, Starters } from './sheet.tsx'
 import { isOnIt, needs, Pile, WaitingTab, WaitsBeside, type Waiting } from './waiting.tsx'
 
 const TRAY = 3
+const madeBy = (job: Job) => job.steps.flatMap(({ files = [] }) => files)
 // A late connection must not replace an idle sheet minutes after launch.
 const OPENING_MS = 5_000
 
@@ -167,23 +170,31 @@ export function Home() {
   const all = TRAY - Number(Boolean(middle)) - Number(waits.length > 0)
   const lies = onPaper && records.jobs.find((job) => job.id === onPaper.id),
     /** What it made, or is changing, lies there with it. */
-    onIt = new Set([id, onPaper?.id, lies?.file, ...(lies?.steps.flatMap(({ files = [] }) => files) ?? [])])
+    onIt = new Set([id, onPaper?.id, lies?.file, ...(lies ? madeBy(lies) : [])]),
+    ready = useReady(onPaper?.id ?? id, !(id || onPaper || active || letter || value.trim())),
+    isReady = new Set(ready.flatMap((job) => [job.id, ...madeBy(job)]))
   const other = (entry: { id: string }) => !onIt.has(entry.id) && !occupied.has(entry.id)
-  const going = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job))),
+  const going = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job) || isReady.has(job.id))),
     // However many timers there are, one that's being made keeps its place.
     due = useDueTray(all - Math.min(1, going.length)),
     working = going.slice(0, all - due.length)
-  const recent = saved.filter((entry) => entry.recent && other(entry)).slice(0, all - due.length - working.length)
+  const recent = saved
+    .filter((entry) => entry.recent && other(entry) && !isReady.has(entry.id))
+    .slice(0, all - due.length - working.length)
   const sides = [
-    ...working.map((job) => (
-      <Go key={job.id} className="tray-item" data-working={job.stands === 'going'} to={['home', job.id]}>
-        <b>{jobLine(job)}</b>
-        <span className="tray-paper">
-          <JobMark job={job} />
-          <span>{job.asked}</span>
-        </span>
-      </Go>
-    )),
+    ...working.map((job) =>
+      isReady.has(job.id) ? (
+        <Ready key={job.id} job={job} />
+      ) : (
+        <Go key={job.id} className="tray-item" data-working={job.stands === 'going'} to={['home', job.id]}>
+          <b>{jobLine(job)}</b>
+          <span className="tray-paper">
+            <JobMark job={job} />
+            <span>{job.asked}</span>
+          </span>
+        </Go>
+      ),
+    ),
     ...due,
     ...recent.map((entry) => (
       <Go key={entry.id} className="tray-item" to={[entry.place ?? 'library', entry.id]}>

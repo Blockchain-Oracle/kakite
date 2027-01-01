@@ -8,6 +8,7 @@ import type { useNote } from '../use/note.ts'
 import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from '../moments/due-runs.tsx'
 import { GoesOn } from '../moments/goes-on.tsx'
+import { JobIn } from '../moments/job.tsx'
 
 export function showsInWindow(
   words: string,
@@ -60,6 +61,15 @@ export function showsInWindow(
           <NotedDown words={one.words} done={close} />
         ),
       ),
-    goesOn: (id, why) => say(<GoesOn key={`${id} ${why}`} id={id} why={why} done={close} />),
+    goesOn: (id, why) =>
+      say(
+        <GoesOn
+          key={`${id} ${why}`}
+          id={id}
+          why={why}
+          look={(job) => say(<JobIn key={job} id={job} done={close} />)}
+          done={close}
+        />,
+      ),
   }
 }

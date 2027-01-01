@@ -1,22 +1,21 @@
-// Just set, and what runs or lies there meanwhile: the line that says it's set, and the list of all of them with their Stop.
-import { asOver, dueAt, everyOf, heldOrOn, isDue, leftOf, type DueKind } from '@kakite/core/kept/due'
+// Just set: the line that says so, and how the time that's left is written.
+import { dueAt, everyOf, leftOf, type DueKind } from '@kakite/core/kept/due'
 import { saysEvery, saysNext } from '@kakite/core/kept/every'
 import { routineOf } from '@kakite/core/kept/routine'
-import { asChange } from '@kakite/core/kept/kept'
 import type { Body, Change } from '@kakite/core/kept/thing'
 import { dayOf, timeOf } from '@kakite/core/when'
 import { useEffect } from 'react'
 import { device } from '../engine/device.ts'
 import { Thing } from '../parts/thing.tsx'
 import { SECONDS_MS, useClock } from '../use/clock.ts'
-import { useIsSet, useKeepsDue, useLyingDue, type One, type Timed } from '../use/due.ts'
+import { useIsSet, type One, type Timed } from '../use/due.ts'
 import { useEngine } from '../use/provider.tsx'
 import { usePasses } from '../use/passes.ts'
 import { useSignedAnswers } from './signed-answers.ts'
 import { DuePicture, nameOf } from './due.tsx'
 
-const /** They look at it once, and it goes to where it runs. */ SET_MS = 6_000,
-  LISTED_MS = 20_000
+/** They look at it once, and it goes to where it runs. */
+const SET_MS = 6_000
 
 /** 1:05:09, or 12:00, or 0:07. */
 export function clockOf(ms: number) {
@@ -97,59 +96,6 @@ export function JustSet({
   )
 }
 
-/** All that run and all that rang, each with its own Stop. */
-export function AlsoOn({
-  done,
-  isStill,
-}: {
-  done: () => void
-  /** It stands on a page, and nothing takes it away. */ isStill?: boolean
-}) {
-  const { runs, lies, now } = useLyingDue(),
-    { due } = useEngine(),
-    keep = useKeepsDue(),
-    all = [...lies, ...runs]
-  usePasses(all.length ? (isStill ? undefined : LISTED_MS) : 0, done)
-  return (
-    <div className="also-on">
-      {all.map((one) => {
-        const name = nameOf(one),
-          isOver = isDue(one, now),
-          isHeld = dueAt(one) === undefined,
-          isLast = all.length === 1
-        return (
-          <Thing
-            key={one.id}
-            picture={<DuePicture one={one} />}
-            says={name}
-            small={isOver ? sinceOf(one) : `${clockOf(leftOf(one, now))}${isHeld ? ', held' : ''}`}
-          >
-            {!isOver && (
-              <button
-                type="button"
-                aria-label={isHeld ? `Go on with “${name}”` : `Hold “${name}”`}
-                onClick={() => keep(heldOrOn(asChange(one)))}
-              >
-                {isHeld ? 'Go on' : 'Hold'}
-              </button>
-            )}
-            <button
-              type="button"
-              aria-label={`${isOver ? 'Open' : 'Stop'} “${name}”`}
-              onClick={() => {
-                if (isOver) due.open(one.id)
-                else keep(asOver(asChange(one)))
-                if (isOver || isLast) done()
-              }}
-            >
-              {isOver ? 'Open' : 'Stop'}
-            </button>
-          </Thing>
-        )
-      })}
-    </div>
-  )
-}
 /** "It was done at 17:56", or since when a reminder waits. */
 export function sinceOf(one: One) {
   const at = new Date(dueAt(one) ?? 0).toISOString(),

@@ -1,6 +1,7 @@
 // A timer that runs lies in the tray with its time, and so does what rang while nobody was there. Pressed, all that run can be stopped, and what rang comes back.
 import { dueAt, leftOf } from '@kakite/core/kept/due'
-import { clockOf, AlsoOn, shareLeft, sinceOf } from '../../moments/due-runs.tsx'
+import { AlsoOn } from '../../moments/also-on.tsx'
+import { clockOf, shareLeft, sinceOf } from '../../moments/due-runs.tsx'
 import { nameOf } from '../../moments/due.tsx'
 import { useShape } from '../../frame/shape-context.ts'
 import { useLyingDue } from '../../use/due.ts'

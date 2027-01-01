@@ -178,6 +178,17 @@ export default {
       await it.sees('going on already')
     },
   }),
+  many: orders(CARD, [going(drawing(0))], 'Make a', {
+    facts: { things: [timer(NOW, 6.2 * MINUTE, 8)], thenDoes: going(LOOKS) },
+    after: async (it) => {
+      await later(1_200)
+      await it.signs(FLIGHT)
+      await it.sees('Looking in Gmail')
+      it.tell('stop', null)
+      await it.sees('Pasta')
+      await later(800)
+    },
+  }),
   howfar: orders(CARD, [going(drawing(0)), going(drawing(2))], 'Make a', {
     after: async (it) => {
       await later(1_500)

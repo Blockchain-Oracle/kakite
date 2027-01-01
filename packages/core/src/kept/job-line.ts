@@ -10,8 +10,11 @@ export const goesOnLater = ({ stands, wakesAt }: Job) => stands === 'waits' && B
 /** One of its cards still lies there. */
 export const waitsForYes = ({ steps }: Job) => steps.some(({ card, stands }) => card && stands === 'waits')
 
-export function jobLine(job: Job) {
+/** `made`: what it made, when that's all it did. */
+export function jobLine(job: Job, made?: MadeNow['is']) {
   const { stands, question, needs, says, wakesAt } = job
+  if (made === 'pick') return 'Pick one'
+  if (made === 'missing') return 'Something is missing'
   if (stands === 'waits' && wakesAt) return `I go on ${comesOn(wakesAt)}`
   if (stands === 'going') {
     const step = pendingIn(job),

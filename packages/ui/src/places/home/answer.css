@@ -6,7 +6,9 @@
   flex-direction: column;
   gap: inherit;
 }
-.paper-answer:empty,
+.paper-answer:empty {
+  display: none;
+}
 /* What they can sign next stays at the lower edge, however short the answer is. */
 .paper-answer:not(:empty) + form {
   flex: none;

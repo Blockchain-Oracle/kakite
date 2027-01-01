@@ -3,10 +3,10 @@ import { asChange, type Mine } from '@kakite/core/kept/kept'
 import { newsNow, type News } from '@kakite/core/kept/missed'
 import { asSeen, isRoutine, routineOf } from '@kakite/core/kept/routine'
 import { dueAt, isDueKind } from '@kakite/core/kept/due'
-import { dueId, hasCall } from '@kakite/core/now/wants'
+import { dueId } from '@kakite/core/now/wants'
 import { useEffect, useEffectEvent, useState } from 'react'
-import { device } from '../engine/device.ts'
 import { useClock } from './clock.ts'
+import { useMayTell } from './may-tell.ts'
 import { useCard, useFacts, useTurns } from './now.ts'
 import { useEngine } from './provider.tsx'
 import { useSave, useThings } from './things.ts'
@@ -32,8 +32,7 @@ export function useCameAgain(isBusy: boolean, tells: (news: Came) => void) {
           isAside: (one) => !along.includes(nameOf(one)) && first.stands(nameOf(one)) === 'gone',
         })
       : undefined,
-    // On a Mac that's the notch, which is over everything.
-    mayTell = device().over?.isHere !== false && !isBusy && facts.there !== false && !facts.talk && !hasCall(facts),
+    mayTell = useMayTell(isBusy),
     id =
       news &&
       `again:${(news.is === 'missed' ? news.all : [news]).map(({ job }) => job.id).join()}:${news.is === 'missed'}`,

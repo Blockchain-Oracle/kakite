@@ -25,7 +25,8 @@ const asks = (all: string[]) => all.map((one) => new RegExp(`^${one}$`)),
   far = asks(FAR),
   until = asks(UNTIL)
 /** Nothing is named, so it's whatever goes on. */
-const ANY = new Set(['you', 'it', 'that', 'this', 'i', 'we', 'they', 'everything', 'all of it'])
+const ANY = new Set(['you', 'it', 'that', 'this', 'i', 'we', 'they', 'everything', 'all of it']),
+  /** And these mean all of it. */ ALL = new Set(['you', 'they', 'everything', 'all of it'])
 
 /** "Mom’s", "moms" and "mom" are the same here. */
 const wordsOf = (said: string) =>
@@ -59,7 +60,7 @@ export const goingOn: Taker = ({ words }, here) => {
   const ofThem = isFar ? on : on.filter(({ is }) => is === 'due'),
     isAny = ANY.has(its.name),
     meant = ofThem.find((one) => isAny || isMeant(its.name, one))
-  if (meant) return { is: 'goes-on', id: meant.id, why: 'how far' }
+  if (meant) return { is: 'goes-on', id: meant.id, why: ofThem.length > 1 && ALL.has(its.name) ? 'all' : 'how far' }
   // "How far is it?" can be about a town. "How far are you?" can't.
   return its.name === 'you' ? { is: 'nothing-runs', wanted: 'how far' } : undefined
 }
