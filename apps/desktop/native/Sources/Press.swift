@@ -19,7 +19,7 @@ let mostHeld = 5
 private let staysAwake: TimeInterval = 5 * 60
 
 /// `list`: which look the number is from. `name`: what's pressed has to be called exactly this.
-struct Spots: Decodable { let list: Int; let piece: Int; let words: String?; var isFind: Bool?; var name: String? }
+struct Spots: Decodable { let list: Int; let piece: Int; let words: String?; var isFind: Bool?; var isFirst: Bool?; var name: String? }
 
 enum Acted: String, Encodable {
   case did
@@ -135,13 +135,16 @@ func onlyLetters(_ words: String) -> String { let only = String(String.UnicodeSc
 
 func fill(_ spot: Spots) -> Acted {
   guard let words = spot.words else { return .notIn }
+  // Their signature, for example. It stays, and the words go in front of it.
+  var theirs: String?
   let (why, box, stood) = line.sync { () -> (Acted?, AXUIElement?, [String]) in
     guard spot.list == seenList else { return (.gone, nil, []) }
     guard let was = seenIn, isInFront(was.app), isStillThere(was) else { return (.another, nil, []) }
     guard seen.indices.contains(spot.piece), let box = seen[spot.piece].parts.first?.element, let its = textOf(box, kAXRoleAttribute) else { return (.gone, nil, []) }
     guard textOf(box, kAXSubroleAttribute) != kAXSecureTextFieldSubrole, its != "AXButton", !isTypingHidden() else { return (.password, nil, []) }
     // An older search is in the way. Anything else that's written there is theirs, and stays.
-    if let old = inside(box).text, !onlyLetters(old).isEmpty {
+    let old = inside(box).text ?? "", hasWords = !onlyLetters(old).isEmpty
+    if hasWords, spot.isFirst == true { theirs = old } else if hasWords {
       guard spot.isFind == true, seen[spot.piece].kind == "search box" || isOurs(box, old) else { return (.full, nil, []) }
       AXUIElementSetAttributeValue(box, kAXValueAttribute as CFString, "" as CFString)
       // A browser does that a moment later.
@@ -150,14 +153,16 @@ func fill(_ spot: Spots) -> Acted {
       guard onlyLetters(inside(box).text ?? "").isEmpty else { return (.full, nil, []) }
     }
     guard focus(box, in: was.app) else { return (.gone, nil, []) }
+    if theirs != nil, !select(CFRange(location: 0, length: 0), in: box) { return (.full, nil, []) }
     held = place(in: was.app)
     return (nil, box, beside(box, among: seen))
   }
   if let why { return why }
-  switch put(Words(words: words, here: true, over: nil, old: nil), only: box) {
+  let apart = theirs.map { $0.first?.isNewline == true ? "" : "\n\n" } ?? ""
+  switch put(Words(words: words + apart, here: true, over: nil, old: nil), only: box) {
   case .isIn:
     // Only what we can read there ourselves can be pressed afterwards.
-    if let box { line.sync { if spot.isFind == true { looked = looked.suffix(mostHeld) + [(box, words)] } else { filled.append((box, words, stood)) } } }
+    if let box { line.sync { if spot.isFind == true { looked = looked.suffix(mostHeld) + [(box, words)] } else { filled.append((box, theirs == nil ? words : inside(box).text?.trimmed ?? words, stood)) } } }
     return .did
   case .password: return .password
   default:

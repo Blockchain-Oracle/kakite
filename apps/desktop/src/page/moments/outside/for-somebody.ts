@@ -3,6 +3,7 @@ import type { Card } from '@kakite/core/cards/card'
 import type { Place, Thing } from '@kakite/core/kept/thing'
 import type { Job } from '@kakite/core/kept/job'
 import { app, card, job, thing, type Facts } from './facts.ts'
+import { inABox } from './in-a-box.ts'
 import { THIS_MAC } from './mac.ts'
 
 /** The ones they have connected, so their logos may stand on a card. */
@@ -95,6 +96,23 @@ export const NOT_CONNECTED: Partial<Facts> = {
     stands: 'asking',
     needs: { app: 'gmail', name: 'Gmail', for: { to: 'Dad', words: 'I’ll be late.' } },
   },
+}
+/** They're signed in to it in the browser. So his words lie in a new email there, and only wait for "send". */
+const IN_GMAIL = late({
+  to: [{ name: 'dad@example.com', called: 'Dad' }],
+  about: 'Late today',
+  app: 'Gmail',
+  logo: 'gmail',
+  here: { device: THIS_MAC, holds: 'held', isSeen: true },
+})
+export const LIES_IN_GMAIL: Partial<Facts> = {
+  apps: [],
+  cards: [IN_GMAIL],
+  does: {
+    stands: 'waits',
+    steps: [{ id: 's-there', says: 'Write it in Gmail', stands: 'waits', card: IN_GMAIL.id }],
+  },
+  mac: { presses: inABox({ app: 'Gmail', to: 'Dad', words: IN_GMAIL.words }) },
 }
 export const ONLY_BY_HAND: Partial<Facts> = {
   does: {

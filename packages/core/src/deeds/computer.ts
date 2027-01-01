@@ -203,6 +203,24 @@ export const COMPUTER = {
     reads: true,
     within: 120_000,
   },
+  // Rule 22: an app that isn't connected, and they may be signed in there. `connect_app` asks for it before it offers to connect anything.
+  write_there: {
+    by: 'computer',
+    says: 'Write it in {app}',
+    tells: 'Write a message to somebody in an app that isn’t connected, on the screen in front of them.',
+    byRule: true,
+    takes: z.strictObject({
+      /** What it's called at the service that connects apps, and what people call it. */
+      key: z.string().trim().min(1).max(100),
+      app: what,
+      /** As they call them. */ to: z.string().trim().min(1).max(200),
+      address: z.string().trim().min(1).max(320).optional(),
+      about: z.string().trim().min(1).max(300).optional(),
+      words: z.string().trim().min(1).max(MOST_WRITTEN),
+    }),
+    reads: true,
+    within: 120_000,
+  },
   as_before: {
     by: 'computer',
     says: 'Put the windows back',

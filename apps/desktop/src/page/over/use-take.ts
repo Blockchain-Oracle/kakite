@@ -113,14 +113,16 @@ export function useTake({
       running: Running[] = last && signed ? [{ id: LAST_WORDS, is: 'text', at: last.at, can: ['undo'] }] : [],
       /** A card that hangs there is what "send" is for. */
       isOurs = Boolean(last && Date.now() - last.at < STILL_THERE_MS),
-      box = frontRef.current?.seen || cursorRef.current === 'nowhere' ? undefined : { isOurs },
+      /** Or the words that lie in the app in front of them. */ lies = engine.box.lies.now() !== undefined,
+      box =
+        frontRef.current?.seen || (cursorRef.current === 'nowhere' && !lies) ? undefined : { isOurs: isOurs || lies },
       around = { running, hears: Boolean(frontRef.current ?? signs.shown), ...(box && { box }) },
       shows = showsAtNotch({ says: meanwhile, hang, next, instead: writeInstead(words, undefined, target) }),
       { isTaken, way } = await engine.say.say(words, around, shows)
     if (way.is === 'box')
       return sendsBox(words, {
         ours: isOurs ? last?.words : undefined,
-        ...(signed && { check: async () => saidToCard(await signed.makeSure(), isOurs) === 'send' }),
+        ...(signed && { check: async () => saidToCard(await signed.makeSure(), isOurs || lies) === 'send' }),
       })
     return isTaken || (way.is === 'running' && way.id === LAST_WORDS && inserted.command('undo that', target))
   }

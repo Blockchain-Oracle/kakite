@@ -43,6 +43,8 @@ function howIsIt({ site, pieces }: PageSeen): KnownHere['is'] {
       ? 'out'
       : 'opens'
 }
+/** Somebody has to sign in on this page first. */
+export const isSignIn = (page: PageSeen) => howIsIt({ ...page, site: bare(page.site) }) === 'out'
 const LONGEST_SITE_NAME = 24,
   BROWSERS = /\b(?:browser|chrome|firefox|safari|edge|zen|arc|brave|opera|vivaldi)\b/i
 const lettersIn = (words: string) => words.toLowerCase().replaceAll(/[^\p{L}]/gu, ''),

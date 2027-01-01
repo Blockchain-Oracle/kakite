@@ -1,6 +1,6 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
 import type { OnComputer } from '@kakite/core/deeds/computer'
-import type { DidHere } from '@kakite/core/deeds/index'
+import type { DidHere, InAWindow } from '@kakite/core/deeds/index'
 import type {
   CallWays,
   InHand,
@@ -311,7 +311,7 @@ export type Asked = {
   itsName: () => string
   /** Something they asked for that happens on this Mac. */
   doHere: (
-    name: Exclude<OnComputer, 'use'>,
+    name: Exclude<OnComputer, InAWindow>,
     what: Record<string, unknown>,
     job: string,
   ) => { did: DidHere } | { cannot: string }

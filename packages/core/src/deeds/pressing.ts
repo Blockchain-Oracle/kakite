@@ -194,6 +194,10 @@ export const Holds = z.strictObject({
   more: z.array(Detail).max(MOST_ON_CARD).optional(),
   /** What the button is called there. Nothing: it's the Return key. A button without a name is never held. */
   button: z.string().max(200),
+  /** Whoever looks at that window sees who gets it, and every word of it. So nothing has to say it a second time. */
+  isSeen: z.literal(true).optional(),
+  /** Something of theirs stands in the same box, like their signature. So the words are changed there and not on a card. */
+  isFixed: z.literal(true).optional(),
 })
 export type Holds = z.infer<typeof Holds>
 /** How it ended. `there`: out of the box, and the words stand in the window. `changed`: only a press, and something happened. `no`: nothing was pressed, for certain. */
@@ -212,18 +216,26 @@ export const NOT_IN_A_PAGE =
   'That’s a browser, and these words aren’t theirs. Nothing was written. Do it again, and they’re asked first.'
 /** What a computer can do for this. Each answers with why it couldn't, in words a person can read. `run`: which one it's a part of. One that's over can't touch the next. */
 export type Presses = {
-  /** Brings that app to the front, or takes the one that's there. From then on it's this app and no other. */
+  /** Brings that app to the front, opens that page in the browser they're using, or takes what's there. From then on it's this app and no other. */
   begin: (
-    app?: string,
+    what?: string | { page: string },
   ) => Promise<
     | { app: string; run: string; /** It opens pages, and whose they are nobody knows. */ isBrowser?: boolean }
-    | { cannot: string }
+    | { cannot: string; /** There's no such app on this computer. */ isMissing?: true }
   >
   /** Waits until it's still. `menus`: with what's in the menu at the top. `changed`: not the same as the last time. */
   look: (
     run: string,
     menus: boolean,
-  ) => Promise<{ app: string; sees: Extract<Sees, { pieces: unknown }>; changed: boolean } | { cannot: string }>
+  ) => Promise<
+    | {
+        app: string
+        sees: Extract<Sees, { pieces: unknown }>
+        changed: boolean
+        /** A page to sign in on. */ isOut?: true
+      }
+    | { cannot: string }
+  >
   /** Nothing: it can't be pressed, or isn't there any more. */
   whole: (run: string, spot: { piece: number; words?: string }) => Promise<Whole | undefined>
   /** `missed`: that piece isn't there any more, or can't be used. `stop`: nothing more should be done. `name`: what's pressed has to be called exactly this. */
@@ -232,7 +244,13 @@ export type Presses = {
     step:
       | { does: 'press'; piece: number; words?: string; name: string }
       | { does: 'show' | 'enter'; piece: number }
-      | { does: 'write'; piece: number; words: string; isFind: boolean },
+      | {
+          does: 'write'
+          piece: number
+          words: string
+          isFind: boolean
+          /** Something may stand there already, like their signature. Then the words go in front of it. */ isFirst?: true
+        },
   ) => Promise<{ is: 'did' } | { is: 'missed' } | { is: 'stop'; why: string }>
   /** Lit up, with numbers when they have to choose. */
   light: (run: string, pieces: number[]) => Promise<void>
@@ -253,7 +271,9 @@ export type Presses = {
   forget: (id: string) => Promise<void>
 }
 /** `joined`: nothing else changed there, and these people get it now too. It's for the eyes in front of this computer, and goes nowhere else. */
-export type HowItIs = { is: 'ready' | 'there' | 'another' | 'else' } | { is: 'changed'; joined: string[] }
+export type HowItIs = ({ is: 'ready' | 'there' | 'another' | 'else' } | { is: 'changed'; joined: string[] }) & {
+  /** That app is the one in front of them. */ isInFront?: boolean
+}
 export type Held = {
   id: string
   /** Whose chat it is, as it stands on top of it. Only this is looked at again before it's pressed. */

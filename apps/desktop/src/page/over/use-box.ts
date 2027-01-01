@@ -2,10 +2,19 @@
 import type { ToSendThere } from '@kakite/ui/engine/box'
 import { InTheBox } from '@kakite/ui/moments/in-the-box'
 import { useEngine } from '@kakite/ui/use/provider'
+import { useStore } from '@kakite/ui/use/store'
+import { useThings } from '@kakite/ui/use/things'
 import { createElement } from 'react'
 import type { Shape } from './use-shape.ts'
 
 const SAYS_WHAT_MS = 2_400
+
+/** The card for words that lie in the app in front of them, and only wait for "send". The box itself shows it. */
+export function useLies() {
+  const id = useStore(useEngine().box.lies),
+    { cards } = useThings()
+  return cards.find((card) => card.id === id && card.stands === 'waiting')
+}
 
 export function useBox({ show, roundRef, hang, next, line }: Shape) {
   const { box } = useEngine()

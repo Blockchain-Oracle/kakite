@@ -1,6 +1,6 @@
 // What the brain is told before every thought: the rules, what's true for this person right now, and everything it can ask for.
 // Nothing in here may move for no reason. OpenAI reads what's the same as last time for a twentieth of the price.
-import { Ability } from '@kakite/core/deeds/index'
+import { Ability, deedOf } from '@kakite/core/deeds/index'
 import { DUE_KINDS, dueAt, isDueKind, leftOf } from '@kakite/core/kept/due'
 import type { Body, Kind } from '@kakite/core/kept/thing'
 import { and, eq, inArray } from 'drizzle-orm'
@@ -92,7 +92,10 @@ export async function toolsFor(job: Working): Promise<Tool[]> {
     ...ALWAYS.filter((one) => one !== goOnIn || !job.isTalk).map(({ schema }) => schema),
     readAFile.schema,
     ...(from.about && !job.isTalk ? [forTheOtherOne.schema] : []),
-    ...from.can.flatMap((name) => Ability.safeParse(name).data ?? []).map(ofDevice),
+    ...from.can
+      .flatMap((name) => Ability.safeParse(name).data ?? [])
+      .filter((name) => !deedOf(name).byRule)
+      .map(ofDevice),
     ...(job.apps.length
       ? [
           {

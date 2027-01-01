@@ -26,7 +26,8 @@ import { WhereFrom } from '../parts/from.tsx'
 import { madeIn, Thumbs } from '../parts/made.tsx'
 import { More } from '../parts/more.tsx'
 import { Rows } from '../parts/rows.tsx'
-import { Go, useWhere } from '../parts/which-window.tsx'
+import { Go, useIsNotch, useWhere } from '../parts/which-window.tsx'
+import { useEngine } from '../use/provider.tsx'
 import { useThings } from '../use/things.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
 import { useShape } from '../frame/shape-context.ts'
@@ -126,6 +127,8 @@ function JobAnswer({
     onPaper = use(AnswerOnPaper),
     { inView } = useShape(),
     { go, place } = useWhere(),
+    isNotch = useIsNotch(),
+    engine = useEngine(),
     job = jobOf(id),
     is = job?.id ?? id,
     does = useDoes({ id: is })
@@ -137,18 +140,28 @@ function JobAnswer({
     }
   // It's ready for their yes. That's something to look at, so it opens by itself, once.
   const made = job ? besideRows(job, files) : [],
-    ready =
-      job && job.stands !== 'going'
-        ? cards.find((card) => card.group === is && (isWaiting(card) || card.stands === 'unsure'))?.id
-        : undefined,
-    open = useEffectEvent((card: string) => {
-      if (opened.has(card)) return
-      opened.add(card)
-      go(`/home/${card}`)
+    waiting = job && cards.find((card) => card.group === is && (isWaiting(card) || card.stands === 'unsure')),
+    ready = job?.stands === 'going' ? undefined : waiting?.id,
+    open = useEffectEvent(() => {
+      if (!waiting || opened.has(waiting.id)) return
+      opened.add(waiting.id)
+      go(`/home/${waiting.id}`)
+    })
+  /** The words lie in a box right in front of them, and say all of it. So the shape is only the shape again, and "send" presses it there. */
+  const isSeenThere = isNotch && Boolean(waiting?.here?.isSeen),
+    look = useEffectEvent(async () => waiting && (await engine.box.liesThere(waiting))),
+    goesOn = useEffectEvent((isThere: boolean | undefined) => {
+      if (isThere) done()
+      else if (ready) open()
     })
   useEffect(() => {
-    if (ready) open(ready)
-  }, [ready])
+    let isOn = true
+    if (isSeenThere) void look().then((isThere) => isOn && goesOn(isThere))
+    else if (ready) open()
+    return () => {
+      isOn = false
+    }
+  }, [ready, isSeenThere])
   if (!job)
     return (
       <div className="reply job" data-place={place}>

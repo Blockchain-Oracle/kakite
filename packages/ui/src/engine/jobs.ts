@@ -1,6 +1,6 @@
 // What they asked Kakite to do. It is done on our server, so it goes on with everything here closed. Only what has to happen on this very device is done here.
 import { Cannot } from '@kakite/core/deeds/deed'
-import type { Ability, DidHere, With } from '@kakite/core/deeds/index'
+import { isInAWindow, type Ability, type DidHere, type InAWindow } from '@kakite/core/deeds/index'
 import { asFault, Fault } from '@kakite/core/faults'
 import { newJob, type AppExample, type Job, type ToJobs } from '@kakite/core/kept/job'
 import type { MyCard } from '@kakite/core/kept/kept'
@@ -10,7 +10,8 @@ import { asTheyHaveIt } from './files.ts'
 import { ask } from './ask.ts'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
-import { workInApp } from './pressing.ts'
+import { workInApp, type Asks } from './pressing.ts'
+import { writeThere } from './write-there.ts'
 
 /** A browser's page is a device of its own, for as long as it's open. */
 let page: string | undefined
@@ -121,10 +122,11 @@ export async function doHere(engine: Engine, { id, wants }: Job) {
   if (!wants || taken.has(`${id} ${wants.call}`) || wants.device !== (await thisDevice())) return
   taken.add(`${id} ${wants.call}`)
   const { presses } = device(),
+    { does: name } = wants,
     does = (
-      wants.does === 'use'
-        ? presses && ((what: With<'use'>) => doInApp(engine, presses, id, what))
-        : engine.deeds.does(wants.does)
+      isInAWindow(name)
+        ? presses && ((what: never) => doInAWindow(engine, presses, { job: id, name }, what))
+        : engine.deeds.does(name)
     ) as ((what: unknown, job: string) => Promise<DidHere>) | undefined
   if (
     !does ||
@@ -150,16 +152,22 @@ export async function doHere(engine: Engine, { id, wants }: Job) {
   )
   await toJobs(engine, { do: 'did', id, call: wants.call, ...did }).catch(() => {})
 }
-async function doInApp(engine: Engine, presses: Presses, job: string, what: With<'use'> & { wrote?: string[] }) {
+async function doInAWindow(
+  engine: Engine,
+  presses: Presses,
+  { job, name }: { job: string; name: InAWindow },
+  what: never,
+) {
   const person = await engine.me.somebody()
   if (!person) throw new Fault('who-is-this')
-  return workInApp(presses, what, {
+  const asks: Asks = {
     next: (asked) =>
       ask<Next>('/api/pressing', { method: 'POST', as: person.id, body: asked }).catch((error) => {
         throw new Cannot(asFault(error).says)
       }),
     isStopped: () => stopped.has(job),
-  })
+  }
+  return { use: workInApp, write_there: writeThere }[name](presses, what, asks)
 }
 export const stopped = new Set<string>()
 
@@ -191,11 +199,15 @@ export async function pressHere(engine: Engine, { id, here, words, fixed, stoodA
     .catch(() => {})
 }
 /** They may have pressed it themselves meanwhile. Then the card says so. */
-export async function seeHere(engine: Engine, { id, here }: MyCard) {
-  const { presses } = device(),
+export async function seeHere(engine: Engine, card: MyCard) {
+  const { id, here } = card,
+    { presses } = device(),
     person = await engine.me.somebody(),
     mine = await thisDevice()
-  if (!presses || !here || !person || here.device !== mine || (await presses.how(here.holds)).is !== 'there') return
+  if (!presses || !here || !person || here.device !== mine) return
+  const how = await presses.how(here.holds)
+  engine.box.looked(card, how)
+  if (how.is !== 'there') return
   await engine.things.toCards(person.id, { do: 'ended', id, device: mine, how: { is: 'there' } }).catch(() => {})
 }
 export const LOOKS_EVERY_MS = 3_000,

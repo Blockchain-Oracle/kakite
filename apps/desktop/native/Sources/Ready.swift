@@ -176,7 +176,7 @@ enum Stands: String, Encodable {
 
 /// What came into another box since then, or beside it: "Maya" at "Cc". What that means is decided in core/deeds/joined.ts.
 struct Came: Encodable { let box: String, words: [String] }
-struct HowItIs: Encodable { let how: Stands; var came: [Came] = []; enum CodingKeys: String, CodingKey { case how = "is", came } }
+struct HowItIs: Encodable { let how: Stands; var came: [Came] = []; var isInFront = false; enum CodingKeys: String, CodingKey { case how = "is", came, isInFront } }
 /// Only on `line`.
 private func came(_ it: Ready, by never: Never) -> [Came] {
   let all = KakiteMac.words(in: it.window, by: never) ?? []
@@ -222,7 +222,7 @@ func howIsIt(_ asked: Which) -> HowItIs {
   line.sync {
     guard let it = ready.first(where: { $0.id == asked.id })?.it else { return HowItIs(how: .gone) }
     let how = stands(it, by: asked.never)
-    return HowItIs(how: how, came: how == .changed ? came(it, by: asked.never) : [])
+    return HowItIs(how: how, came: how == .changed ? came(it, by: asked.never) : [], isInFront: isInFront(it.app))
   }
 }
 

@@ -1,6 +1,6 @@
 // Everything that's done on this very device: what the computer does by itself, and what Kakite does with itself. A button, a signed order and our server all come in here, and none of them asks what kind of device it is.
 import type { DeviceNow } from '@kakite/core/apps/reach'
-import { Ability, type DidHere, type With } from '@kakite/core/deeds/index'
+import { Ability, isInAWindow, type DidHere, type With } from '@kakite/core/deeds/index'
 import type { OnKakite } from '@kakite/core/deeds/kakite'
 import { addressOf } from '@kakite/core/places'
 import { lookNow, setLook } from './look.ts'
@@ -63,7 +63,9 @@ export function newDeeds() {
     now(): DeviceNow {
       const { app, presses } = device()
       return {
-        does: Ability.options.filter((name) => (name === 'use' ? Boolean(presses) : name === 'go' ? goes : does(name))),
+        does: Ability.options.filter((name) =>
+          isInAWindow(name) ? Boolean(presses) : name === 'go' ? goes : does(name),
+        ),
         presses: Boolean(presses),
         macWould: app === 'web' && whichFrom(navigator.userAgent) === 'mac' && navigator.maxTouchPoints <= 1,
       }

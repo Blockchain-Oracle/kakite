@@ -21,6 +21,6 @@ export function inABox({ app, to, words }: { app: string; to: string; words: str
   return (name: keyof Presses) => {
     if (name !== 'how') return answers[name]
     looked += 1
-    return becomes && looked > after ? becomes : { is: 'ready' }
+    return becomes && looked > after ? becomes : { is: 'ready', isInFront: true }
   }
 }

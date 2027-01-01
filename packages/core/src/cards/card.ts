@@ -74,6 +74,7 @@ export type Card = {
     holds: string
     begun?: boolean
     /** The words lie in a box right in front of them, so the card only says who gets them. */ inBox?: true
+    /** All of it can be read in that window. As long as it's in front of them, no card has to say it again. */ isSeen?: true
   }
   /** What it takes away can't be put back. */
   forGood?: boolean

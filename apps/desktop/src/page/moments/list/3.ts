@@ -13,6 +13,7 @@ import {
   LAST_MESSAGE,
   LATE,
   LATE_FIRST,
+  LIES_IN_GMAIL,
   late,
   NOBODY_CALLED_DAD,
   NOT_CONNECTED,
@@ -101,6 +102,16 @@ export default {
       await small(it)
       await it.press('Dad waits for your yes')
       await it.sees('yesterday')
+    },
+  },
+  // Nothing says it a second time: the email is right there, with his words in it.
+  open: {
+    behind: { name: 'Gmail', says: ['To: Dad', 'Late today'], box: LIES_IN_GMAIL.cards![0]!.words },
+    facts: LIES_IN_GMAIL,
+    notch: async ({ tell, signs, sees }) => {
+      tell('start', { cursor: 'box', app: 'Gmail', target: 'a box', top: TOP })
+      await signs(LATE)
+      await sees('Expand camera')
     },
   },
   con: { facts: NOT_CONNECTED, notch: signed(LATE, 'Connect') },

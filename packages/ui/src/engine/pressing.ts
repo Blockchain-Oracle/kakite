@@ -32,7 +32,9 @@ const short = (words: string, most = LONGEST_NAME) => {
   const one = words.trim().replaceAll(/\s+/g, ' ')
   return one.length > most ? `${one.slice(0, most - 1)}…` : one
 }
-const STOPPED = 'They stopped it.'
+export const STOPPED = 'They stopped it.'
+/** There's no way in: this computer doesn't have the app, or nobody is signed in there. */
+export class Shut extends Cannot {}
 const YOURS = 'That one is theirs to press: money, a password or a permission. It’s lit up.'
 
 const A_CODE = 'I don’t write passwords or codes. That box is yours.'
@@ -40,17 +42,24 @@ const A_CODE = 'I don’t write passwords or codes. That box is yours.'
 const NO_NAME =
   'That button has no name, so I can’t say what it does. It’s lit up. If it’s the right one, it’s theirs to press.'
 
-type Asks = { next: (asked: ToPress) => Promise<Next>; isStopped: () => boolean }
+export type Asks = { next: (asked: ToPress) => Promise<Next>; isStopped: () => boolean }
 type Seen = { app: string; sees: { title?: string | undefined; pieces: Piece[] } }
 
-/** `wrote`: what the same request had written before, in another go. `notInPages`: the words come from what was read in their apps, and nobody has asked them yet. */
+/** `page`: where it is in a browser, when this computer doesn't have the app. `wrote`: what the same request had written before, in another go. `notInPages`: the words come from what was read in their apps, and nobody has asked them yet. */
 export async function workInApp(
   presses: Presses,
-  { app: wanted, wrote, notInPages, ...task }: With<'use'> & { wrote?: string[]; notInPages?: boolean },
+  {
+    app: wanted,
+    page,
+    wrote,
+    notInPages,
+    ...task
+  }: With<'use'> & { page?: string; wrote?: string[]; notInPages?: boolean },
   { next, isStopped }: Asks,
 ): Promise<DidHere> {
-  const began = await presses.begin(wanted)
-  if ('cannot' in began) throw new Cannot(began.cannot)
+  let began = await presses.begin(wanted)
+  if ('cannot' in began && began.isMissing && page) began = await presses.begin({ page })
+  if ('cannot' in began) throw began.isMissing ? new Shut(began.cannot) : new Cannot(began.cannot)
   const { run } = began
   let isLit = false
   try {
@@ -62,6 +71,7 @@ export async function workInApp(
     for (let step = 0; step < MOST_STEPS; step += 1) {
       const seen = await presses.look(run, menus)
       if ('cannot' in seen) throw new Cannot(seen.cannot)
+      if (page && seen.isOut) throw new Shut('Nobody is signed in there.')
       if (done.length) done[done.length - 1]!.changed = seen.changed
       if (isStopped()) throw new Cannot(STOPPED)
       // Every name that leaves here comes from what may leave, and that has no card numbers in it.
@@ -245,6 +255,7 @@ async function ready(
     id,
     app,
     button: isPress ? short(withoutCard(whole!.name)) : '',
+    ...(to && words && !more.length && { isSeen: true }),
     ...(to && { to }),
     ...(words && { words }),
     ...(more.length && { more }),

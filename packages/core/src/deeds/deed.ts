@@ -14,6 +14,7 @@ export type At = { now: number; zone: string }
 export type Deed = {
   /** On the button. {what} is filled in: "Open Discord". */ says: string
   /** What the AI has to know, and nobody reads. */ tells: string
+  /** Only our own code asks for it, by a rule. The AI never hears of it. */ byRule?: true
   takes: z.ZodObject
   said?: Said[]
   /** Who carries it out: this computer, Kakite's own pages, or it's one more of your things. */
@@ -33,6 +34,7 @@ export type Did<Name extends string = string> = {
   said: string
   undo?: { does: Name; with: Record<string, unknown> }
   /** All that's left is one press, and that needs their yes. */ holds?: Holds
+  /** It can't be written there: nobody is signed in, or the page looks different. */ isShut?: true
 }
 /** It couldn't, and why, in words a person can read. */
 export class Cannot extends Error {}

@@ -1,5 +1,5 @@
 // The one way to a person's jobs. What they do with one is saved here, and whoever works on it finds it there. Nothing is thought about here.
-import { deedOf } from '@kakite/core/deeds/index'
+import { deedOf, isInAWindow } from '@kakite/core/deeds/index'
 import type { Holds } from '@kakite/core/deeds/pressing'
 import { Fault } from '@kakite/core/faults'
 import { BY_THEM, fileNameOf } from '@kakite/core/kept/file'
@@ -17,7 +17,7 @@ import {
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NOT_AN_ORDER, whatItWrote, whatTheyGave, whatTheySee, whatWasBefore } from './agent/what-comes-along.ts'
-import { cardHere } from './cards/here.ts'
+import { onePressLeft } from './cards/one-press-left.ts'
 import { emptyCard, newCard } from './cards/row.ts'
 import { db, type Tx } from './db/index.ts'
 import { cards, fileBytes, files, jobs, people, things } from './db/schema.ts'
@@ -551,14 +551,25 @@ export const jobsOf = (whose: string) => ({
         ]
       }
       // It tells how it went, also when they've pressed Stop meanwhile.
-      const { call, said, worked, undo, holds } = asked,
+      const { call, said, worked, undo, holds, isShut } = asked,
         taken = call.startsWith(UNDO_CALL) ? call.slice(UNDO_CALL.length) : undefined
       if (taken !== undefined) return [asJob(await write(row.id, putBackThere(row, taken, worked, said)))]
       const does = wants.does,
         reads = deedOf(does).reads ? { readOthers: true } : {}
       // All that's left there is one press, and that waits for a yes like everything else others will see. After Stop nothing may lie there for one.
-      if (worked && holds && does === 'use' && row.stands === 'going')
+      if (worked && holds && isInAWindow(does) && row.stands === 'going')
         return [asJob(await itWaitsThere(turn, row, holds, call))]
+      // Nobody has answered the call yet. So whoever asked the computer looks at it once more, and knows another way.
+      if (isShut && does === 'write_there' && row.stands === 'going')
+        return [
+          asJob(
+            await write(row.id, {
+              shows: without(row.shows, 'wants'),
+              ...FREE,
+              steps: its({ stands: 'no', dropped: true }),
+            }),
+          ),
+        ]
       const isDone = worked && !holds,
         steps = its({ stands: isDone ? 'done' : 'no', ...(undo && { canUndo: true }) })
       return [
@@ -585,31 +596,12 @@ export const jobsOf = (whose: string) => ({
 })
 
 async function itWaitsThere({ tx, next, write }: Turn, row: Row, holds: Holds, call: string) {
-  const { wants } = row.shows,
-    asked = wants?.does === 'use' && Array.isArray(wants.with.find) ? wants.with.find.map(String) : [],
-    { app, to } = holds
-  const [card] = await tx
-    .insert(cards)
-    .values(newCard(row.owner, next(), { group: row.id, ...cardHere(holds, { device: row.from.device, asked }) }))
-    .returning({ id: cards.id })
-  return write(row.id, {
-    shows: without(row.shows, 'wants'),
-    ...FREE,
-    readOthers: true,
-    steps: row.steps.map((step) => (step.id === call ? { ...step, stands: 'waits' as const, card: card!.id } : step)),
-    heard: [
-      ...row.heard,
-      {
-        type: 'function_call_output',
-        call_id: call,
-        output: JSON.stringify({
-          waiting_for_their_yes: true,
-          ready: `${app}${to ? `, ${to}` : ''}`,
-          note: `It has NOT happened. They see it on a card. ${NOT_AN_ORDER}.`,
-        }),
-      },
-    ],
-  })
+  const { card, after } = onePressLeft(row, holds, call),
+    [made] = await tx
+      .insert(cards)
+      .values(newCard(row.owner, next(), card))
+      .returning({ id: cards.id })
+  return write(row.id, { shows: without(row.shows, 'wants'), ...FREE, ...after(made!.id) })
 }
 
 /** Nothing more is begun, and what it had ready for a yes goes with it. All in one step, so nothing can be made ready in between. What's halfway still says how it ended. */

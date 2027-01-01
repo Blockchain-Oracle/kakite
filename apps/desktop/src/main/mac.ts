@@ -205,8 +205,8 @@ export const wholeOf = (spot: Spot) => call<{ name: string; is?: string; isRow: 
 /** Only if it's still called exactly that. */
 export const pressPiece = (spot: Spot & { name: string }) => call<Acted>('press', spot)
 export const showPiece = (spot: Spot) => call<Acted>('showPiece', spot)
-/** `isFind`: something older that's in there may go. */
-export const fillPiece = (spot: Spot & { isFind: boolean }) => call<Acted>('fill', spot)
+/** `isFind`: something older that's in there may go. `isFirst`: what's in there stays, and the words go in front of it. */
+export const fillPiece = (spot: Spot & { isFind: boolean; isFirst?: boolean }) => call<Acted>('fill', spot)
 export const enterIn = (spot: Spot) => call<Acted>('enter', spot)
 /** Which button it is, what it's called, what's in the boxes and whose chat it is, until they've said yes. */
 export const holdReady = (ready: Spot & { id: string; name?: string; to?: number; isKey: boolean; never: Never }) =>
@@ -218,7 +218,8 @@ export const holdReady = (ready: Spot & { id: string; name?: string; to?: number
     hasMore: boolean
   }>('hold', ready)
 export type HowReady = 'ready' | 'there' | 'gone' | 'another' | 'changed' | 'off' | 'never'
-export const howIsIt = (id: string, never: Never) => call<{ is: HowReady; came: Came[] }>('howIsIt', { id, never })
+export const howIsIt = (id: string, never: Never) =>
+  call<{ is: HowReady; came: Came[]; isInFront: boolean }>('howIsIt', { id, never })
 /** Looks once more, presses it once, and looks what came of it. */
 export const pressReady = (asked: { id: string; never: Never; old?: string | undefined; words?: string | undefined }) =>
   call<{ is: 'there' | 'changed' | 'unsure' | 'no'; why?: HowReady }>('pressReady', asked)

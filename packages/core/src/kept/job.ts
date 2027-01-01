@@ -219,6 +219,7 @@ export const ToJobs = z.discriminatedUnion('do', [
     worked: z.boolean(),
     undo: z.strictObject({ does: Ability, with: z.record(z.string(), z.unknown()) }).optional(),
     holds: Holds.optional(),
+    /** It can't be written there, so nothing was. */ isShut: z.literal(true).optional(),
   }),
 ])
 export type ToJobs = z.infer<typeof ToJobs>

@@ -1,6 +1,6 @@
 import { COMPUTER, type OnComputer } from '@kakite/core/deeds/computer'
 import { Cannot } from '@kakite/core/deeds/deed'
-import type { DoesHere } from '@kakite/core/deeds/index'
+import { isInAWindow, type DoesHere } from '@kakite/core/deeds/index'
 import { type Device } from '@kakite/core/device/device'
 import type { Presses } from '@kakite/core/deeds/pressing'
 import { suspendCameras } from '@kakite/core/signing/camera'
@@ -33,7 +33,7 @@ void mac
 /** All of them happen in the main program. Why one couldn't comes back in words. */
 const does = Object.fromEntries(
   (Object.keys(COMPUTER) as OnComputer[])
-    .filter((name) => name !== 'use')
+    .filter((name) => !isInAWindow(name))
     .map((name) => [
       name,
       async (what: Record<string, unknown>, job: string) => {

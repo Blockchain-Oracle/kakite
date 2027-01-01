@@ -1,8 +1,10 @@
 // "Send", with the words already in a box in another app. The box itself is the card: Kakite finds its button, holds it, and it goes after the same five seconds as everything else. Nobody has to think about it, so no AI is asked. Where no rule is sure, this says so, and the sentence goes on to whoever can think.
 import { knownIn } from '@kakite/core/apps/app'
 import { withoutCard } from '@kakite/core/asking/seeing'
-import { isSameText, type Presses } from '@kakite/core/deeds/pressing'
+import { isSameText, type HowItIs, type Presses } from '@kakite/core/deeds/pressing'
 import { canSend, isNothingThere, rowOf, sendOf, type SendThere } from '@kakite/core/deeds/send-box'
+import type { MyCard } from '@kakite/core/kept/kept'
+import { newStore } from '@kakite/core/store'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
 import { thisDevice } from './jobs.ts'
@@ -23,13 +25,34 @@ const LONGEST_TO = 200,
 export function newBox(engine: Engine) {
   /** The yes came with the sentence that made the card. Whoever shows it takes it from here. */
   const said = new Map<string, Check | 'pressed'>(),
-    shown = new Set<string>()
-  engine.me.whenLeft(() => said.clear())
+    shown = new Set<string>(),
+    /** The card for words that Kakite wrote into a box, as long as that window is the one in front of them. They read all of it there, so nothing else shows it. */
+    lies = newStore<string | undefined>(undefined)
+  engine.me.whenLeft(() => {
+    said.clear()
+    lies.set(undefined)
+  })
+  /** Somebody just looked how it stands there. */
+  function looked({ id, here, stands }: MyCard, { is, isInFront }: HowItIs): boolean {
+    const isThere = Boolean(here?.isSeen && isInFront) && stands === 'waiting' && is === 'ready'
+    if (isThere) lies.set(id)
+    else if (lies.now() === id) lies.set(undefined)
+    return isThere
+  }
+  async function liesThere(card: MyCard): Promise<boolean> {
+    const { presses } = device()
+    return Boolean(presses && card.here?.isSeen) && looked(card, await presses!.how(card.here!.holds))
+  }
 
   async function ready({ ours, check }: ToSendThere): Promise<Found> {
     const { presses } = device(),
       person = presses && (await engine.me.somebody())
     if (!presses || !person) return undefined
+    const lying = engine.things.cardNow(lies.now() ?? '')
+    if (lying && (await liesThere(lying))) {
+      said.set(lying.id, check ?? 'pressed')
+      return { card: lying.id }
+    }
     const began = await presses.begin()
     if ('cannot' in began) return undefined
     const { run } = began
@@ -71,8 +94,9 @@ export function newBox(engine: Engine) {
   function leave(id: string) {
     said.delete(id)
     const card = engine.things.cardNow(id)
-    if (card?.stands !== 'waiting') return
-    if (card.here) void device().presses?.forget(card.here.holds)
+    // One that came from a job of theirs goes on waiting, also when nobody looks at it.
+    if (card?.stands !== 'waiting' || !card.here?.inBox) return
+    void device().presses?.forget(card.here.holds)
     void engine.me
       .somebody()
       .then((person) => person && engine.things.toCards(person.id, { do: 'drop', id, attempt: card.attempt }))
@@ -80,6 +104,9 @@ export function newBox(engine: Engine) {
   }
   return {
     ready,
+    lies,
+    looked,
+    liesThere,
     back,
     leave,
     yesFor: (id: string) => said.get(id),

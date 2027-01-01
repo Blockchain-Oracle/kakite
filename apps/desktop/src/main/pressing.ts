@@ -1,13 +1,14 @@
 // Uses another app for them, by its own boxes and buttons. Only while they're there, and only until they touch the mouse or the keyboard: from then on it's theirs.
 import { joinedIn } from '@kakite/core/deeds/joined'
 import type { Presses } from '@kakite/core/deeds/pressing'
+import { isSignIn } from '@kakite/core/device/known-here'
 import type { Unseen } from '@kakite/core/asking/seeing'
 import { app, powerMonitor } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { leaves } from './held.ts'
 import { kept } from './kept.ts'
-import { sawPage } from './known-here.ts'
+import { openedPage, sawPage } from './known-here.ts'
 import { draw, lookToPress, stopLooking, wipe } from './look.ts'
 import {
   beginUsing,
@@ -28,6 +29,7 @@ import {
   type HowReady,
 } from './mac.ts'
 import { neverPressed } from './never.ts'
+import { openInTheirs } from './their-browser.ts'
 
 /** They touched the mouse or a key, or signed, so long ago at the most. Guess. */
 const THERE_WITHIN_S = 120
@@ -108,14 +110,23 @@ const saysAll = (pieces: { words: string; is?: string | undefined; now?: string 
 const held = new Map<string, string | undefined>()
 
 export const presses: Presses = {
-  async begin(name) {
+  async begin(what) {
     if (now || isPressing) return { cannot: BUSY }
     if (!isThere()) return { cannot: NOT_THERE }
     if (!kept().types || !(await mayType(process.pid))) return { cannot: UNSEEN.notAllowed }
-    if (name) {
+    if (what) {
+      const isPage = typeof what !== 'string'
+      if (isPage) openedPage(what.page)
       // A page or a file isn't an app. There's another way to open those.
-      const { opened, app: wanted } = /^[a-z]+:|^[/~]/i.test(name) ? {} : await openThis(name)
-      if (!opened) return { cannot: `I didn’t find “${name}” on this Mac.` }
+      const { opened, app: wanted } = isPage
+        ? ((await openInTheirs(what.page)) ?? {})
+        : /^[a-z]+:|^[/~]/i.test(what)
+          ? {}
+          : await openThis(what)
+      if (!opened)
+        return isPage
+          ? { cannot: 'I couldn’t open that page in your browser.' }
+          : { cannot: `I didn’t find “${what}” on this Mac.`, isMissing: true }
       const until = Date.now() + COMES_WITHIN_MS
       while (Date.now() < until && (await whereTheyAre(null)).app !== wanted) await wait(STILL_AFTER_MS)
       // Whatever else is in front by now isn't what they meant.
@@ -160,7 +171,8 @@ export const presses: Presses = {
       sawPage({ site: seen.site, title: seen.sees.title, browser: mine.app, pieces: seen.sees.pieces })
     mine.saw = saw
     mine.list = seen.list
-    return { app: mine.app, sees: seen.sees, changed }
+    const isOut = seen.site && isSignIn({ site: seen.site, pieces: seen.sees.pieces })
+    return { app: mine.app, sees: seen.sees, changed, ...(isOut && { isOut: true as const }) }
   },
   async whole(run, spot) {
     const mine = runOf(run)
@@ -252,9 +264,9 @@ export const presses: Presses = {
   },
   async how(id) {
     if (!held.has(id)) return { is: 'else' }
-    const { is, came } = await howIsIt(id, neverHere())
-    if (is === 'changed') return { is, joined: joinedIn(came) }
-    return { is: is === 'ready' || is === 'there' || is === 'another' ? is : 'else' }
+    const { is, came, isInFront } = await howIsIt(id, neverHere())
+    if (is === 'changed') return { is, joined: joinedIn(came), isInFront }
+    return { is: is === 'ready' || is === 'there' || is === 'another' ? is : 'else', isInFront }
   },
   leaves,
   async forget(id) {

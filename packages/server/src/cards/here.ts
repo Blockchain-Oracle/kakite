@@ -18,7 +18,7 @@ export const cardInBox = (holds: Holds, device: string): NewCard => {
 
 /** What a button is called is somebody else's word. The card says it, and says "Send" only when that's what it's called, or when it's the Return key after words of ours. One that takes something away for good is called what it does. */
 export function cardHere(
-  { id: holds, app, to, words, more = [], button }: Holds,
+  { id: holds, app, to, words, more = [], button, isSeen, isFixed }: Holds,
   { device, asked }: { device: string; asked: string[] },
 ): NewCard {
   const isLetter = words && (!button || isSending(button)),
@@ -37,7 +37,8 @@ export function cardHere(
       ...(logo && { logo }),
       ...(gone && { kind: 'gone' }),
       ...(to && asked.length && { asked }),
-      ...(!words && { fixed: true }),
+      ...((!words || isFixed) && { fixed: true }),
+      ...(isSeen && { isSeen }),
     },
   }
 }

@@ -35,6 +35,7 @@ import { YourWords } from '@kakite/ui/moments/words'
 import { OtherApps, useOtherApps } from './other-apps.tsx'
 import { usePasses } from '@kakite/ui/use/passes'
 import type { Below, Says } from './shown.ts'
+import { useLies } from './use-box.ts'
 import { useCall } from './use-call.ts'
 import { useHeld } from './use-held.ts'
 import { useOver } from './use-over.ts'
@@ -128,6 +129,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       )
     else open(path)
   }
+  const lying = useLies()
   const { quiet } = useAudience(),
     still = useHeld(now, about)
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
@@ -263,7 +265,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                     </div>
                   )}
                   {desk && !isAsked && !isInKakite && !itsCard && !quiet && (
-                    <WhoWaits not={[hanging?.of, hanging && theJob]} open={go} />
+                    <WhoWaits not={[hanging?.of, hanging && theJob, lying?.id]} open={go} />
                   )}
                   {offer}
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
@@ -316,7 +318,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
             <Beside
               inFront={isAway ? undefined : job?.id}
               isListed={!isAway || isInCall}
-              of={begun}
+              of={begun.filter((id) => !lying || jobOf(id)?.id !== lying.group || jobOf(id)?.stands === 'asking')}
               passes={PRESS_IT_MS}
               shows={beside}
               look={toFront.showJob}

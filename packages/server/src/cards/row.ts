@@ -120,6 +120,7 @@ export function asCard(row: Row, now = Date.now()): Card {
         holds: String(place.holds),
         ...(place.began === row.tries && { begun: true }),
         ...(place.inBox === true && { inBox: true }),
+        ...(place.isSeen === true && { isSeen: true }),
       },
     }),
     ...(place.fixed === true && { fixed: true }),
