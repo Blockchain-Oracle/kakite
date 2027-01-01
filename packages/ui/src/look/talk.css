@@ -18,9 +18,6 @@
 .talk > .talk-words {
   flex: 1 1 0;
 }
-.talk:has(.talk-facing) {
-  --room: clamp(120px, 28dvh, 300px);
-}
 .talk:has(.talk-people) {
   --room: clamp(150px, 36dvh, 360px);
 }
@@ -636,27 +633,6 @@
   opacity: 0.35;
 }
 
-.talk-facing {
-  rotate: 180deg;
-  padding: 14px 18px 16px;
-  border-radius: 24px;
-  background: var(--black);
-  color: var(--on-black);
-}
-.talk-facing p {
-  font-size: 29px;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  overflow-wrap: anywhere;
-}
-.talk-facing small {
-  display: block;
-  padding-top: 6px;
-  font-size: 18px;
-  color: var(--quiet);
-}
-
 .talk-over {
   display: grid;
   gap: 14px;
@@ -1269,9 +1245,6 @@ body:has(.door-over li + li) .note {
   .talk:not([data-over]) {
     padding-top: 12px;
   }
-  .talk:not([data-over]):has(.talk-facing) {
-    --room: clamp(90px, 18dvh, 170px);
-  }
   .talk:not([data-over]):has(.talk-people) {
     --room: clamp(90px, 20dvh, 190px);
   }
@@ -1329,9 +1302,6 @@ body:has(.door-over li + li) .note {
   .talk-turn {
     font-size: 18px;
     gap: 10px;
-  }
-  .talk-facing p {
-    font-size: 25px;
   }
   .before-talk h2 {
     font-size: 26px;

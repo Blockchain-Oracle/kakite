@@ -1,8 +1,8 @@
 {
-  "packages/ui/src/look/talk.css": 1591,
-  "packages/ui/src/look/frame.css": 1173,
-  "packages/ui/src/look/places.css": 1168,
+  "packages/ui/src/look/talk.css": 1561,
+  "packages/ui/src/look/places.css": 1166,
   "packages/ui/src/look/library.css": 1162,
+  "packages/ui/src/look/frame.css": 1037,
   "packages/ui/src/look/first.css": 978,
   "packages/core/src/link/host.ts": 905,
   "apps/web/app/t/[code]/visit.tsx": 868,

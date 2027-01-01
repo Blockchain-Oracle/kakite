@@ -1,14 +1,14 @@
 // The words come from the film, when the line didn't bring them.
 import type { Turn } from '@kakite/core/signing/turn'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useAudience } from '../../look/audience.ts'
-import type { KeptFilm } from '../../engine/kept/films.ts'
-import { useFilms } from '../../use/films.ts'
-import { KeptUnread } from '../kept-films.tsx'
-import { notYet, useNote } from '../../use/note.ts'
-import { CameraFrame } from './frame.tsx'
-import { Nothing } from './trouble.tsx'
-import { useEngine } from '../../use/provider.tsx'
+import { useAudience } from '../look/audience.ts'
+import type { KeptFilm } from '../engine/kept/films.ts'
+import { useFilms } from '../use/films.ts'
+import { KeptUnread } from '../frame/kept-films.tsx'
+import { notYet, useNote } from '../use/note.ts'
+import { CameraFrame } from './lid.tsx'
+import { Nothing } from './camera-trouble.tsx'
+import { useEngine } from '../use/provider.tsx'
 
 /** This device couldn't film it, or has no room left for it. */
 const NOT_KEPT: KeptFilm = { id: 'none', at: '', why: 'film-unreadable', stuck: true }

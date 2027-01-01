@@ -1,0 +1,35 @@
+/* a part of the settings under an answer about it: a piece of the page, with the page's own colours */
+.part-here {
+  container: pane / inline-size;
+  margin: 0 10px 12px;
+  padding: 6px 12px 14px;
+  border-radius: 22px;
+  background: var(--wall);
+  color: var(--ink);
+  font-size: 17px;
+  animation: appear 0.25s;
+}
+.part-here .its-page {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 6px;
+  font-size: 18px;
+  font-weight: 620;
+}
+.letter .part-here {
+  margin: 14px 0 0;
+  padding: 4px 0 0;
+}
+.part-here :focus-visible {
+  outline-color: var(--ink);
+}
+.part-here .cast {
+  gap: 8px;
+  padding-inline: 0;
+}
+.part-here .cast .stage {
+  height: 116px;
+  border-radius: 20px;
+}

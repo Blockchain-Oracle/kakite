@@ -14,9 +14,14 @@
 @import '../parts/side.css';
 @import '../parts/window.css';
 @import '../parts/held.css';
-@import './signing.css';
-@import './camera.css';
-@import './signer.css';
+@import '../parts/square-code.css';
+@import '../parts/from.css';
+@import '../places/camera.css';
+@import '../places/part-here.css';
+@import '../moments/beside.css';
+@import '../moments/signing.css';
+@import '../moments/lid.css';
+@import '../moments/signer.css';
 @import './talk.css';
 @import './talk/stage.css';
 @import './talk/table.css';

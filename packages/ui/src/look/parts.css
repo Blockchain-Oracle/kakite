@@ -297,3 +297,10 @@ button.item:hover {
     transform: rotate(90deg);
   }
 }
+.says {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 24px;
+  color: var(--soft);
+}

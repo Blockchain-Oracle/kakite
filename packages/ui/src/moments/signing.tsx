@@ -6,8 +6,8 @@ import { isUsedUp } from '../engine/signing.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
 import { Reply } from '../parts/reply.tsx'
-import { NoYet, UsedUp } from './signing/before.tsx'
-import { Watching, type SigningProps } from './signing/watching.tsx'
+import { NoYet, UsedUp } from './before-signing.tsx'
+import { Watching, type SigningProps } from './watching.tsx'
 
 export function Signing(props: SigningProps) {
   const { yes } = useCamera()

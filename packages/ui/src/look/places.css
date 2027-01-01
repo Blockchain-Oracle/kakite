@@ -135,8 +135,7 @@ textarea.words {
   text-wrap: balance;
 }
 .pane > .gap,
-.pane > .who,
-.not-yet {
+.pane > .who {
   padding-inline: 6px;
 }
 /* No room beside Kakite: the page starts under it. */
@@ -613,8 +612,7 @@ textarea.exact {
   outline: 3px solid var(--marker);
   outline-offset: 6px;
 }
-.letter > .soft,
-.asks-you {
+.letter > .soft {
   padding-bottom: 14px;
 }
 

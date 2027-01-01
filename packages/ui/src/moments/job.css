@@ -157,3 +157,17 @@
 .job .from li small {
   overflow-wrap: anywhere;
 }
+.talked > h2 {
+  padding: 26px 0 10px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* a talk: each question, and what was answered */
+/* Room for the question over it. */
+.talked > h2 + .says-so {
+  scroll-margin-top: 70px;
+}

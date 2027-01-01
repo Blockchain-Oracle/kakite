@@ -1,0 +1,107 @@
+/* your camera, in You */
+.cam {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 4px 6px 14px;
+}
+.cam-off,
+.cam-on {
+  width: 262px;
+  aspect-ratio: 4 / 3;
+  border-radius: 22px;
+  background: var(--fill);
+}
+.cam-off {
+  display: grid;
+  place-items: center;
+}
+.cam-on {
+  position: relative;
+}
+.cam-on canvas {
+  max-height: none;
+}
+/* your phone as the camera */
+.gap.or-phone {
+  padding: 4px 6px 18px;
+}
+.phonecam {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 34px;
+  padding: 6px 6px 18px;
+}
+.how3 {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 14px;
+  padding: 6px;
+  font-size: 19px;
+  list-style: none;
+  counter-reset: how;
+}
+.how3 li {
+  display: flex;
+  gap: 14px;
+  counter-increment: how;
+}
+.how3 li::before {
+  content: counter(how);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--ink);
+  color: var(--wall);
+  font-size: 16px;
+  font-weight: 620;
+}
+.be-it {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  padding: 4px 6px;
+  font-size: 21px;
+  font-weight: 540;
+}
+.being {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  grid-template-rows: 1fr auto auto auto;
+  justify-items: center;
+  gap: 14px;
+  padding: 14px 14px max(26px, env(safe-area-inset-bottom));
+  background: var(--black);
+  color: var(--on-black);
+  grid-template-columns: 100%;
+  text-align: center;
+}
+.being video {
+  place-self: center;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 24px;
+  transform: scaleX(-1);
+}
+.being video[data-off] {
+  visibility: hidden;
+}
+.being h2 {
+  font-size: 22px;
+  font-weight: 540;
+}
+.being p {
+  color: var(--quiet);
+}
+.being .dark {
+  min-height: 54px;
+  padding: 0 34px;
+  font-size: 18px;
+}

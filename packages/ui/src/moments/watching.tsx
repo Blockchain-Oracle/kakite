@@ -9,15 +9,15 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { useAudience } from '../../look/audience.ts'
-import { AppIdeas } from '../app-ideas.tsx'
-import { useCameraSize } from '../../use/size.ts'
-import { CameraFrame } from './frame.tsx'
+import { useAudience } from '../look/audience.ts'
+import { AppIdeas } from '../frame/app-ideas.tsx'
+import { useCameraSize } from '../use/size.ts'
+import { CameraFrame } from './lid.tsx'
 import { FromFilm } from './from-film.tsx'
-import { signedOf, type Desk, type Signed } from '../../engine/signed.ts'
-import { NoCamera, Nothing, Opening, seesNothing, Stopped, troubleIn, useOthers } from './trouble.tsx'
-import { useTurn } from '../../use/turn.ts'
-import { useEngine } from '../../use/provider.tsx'
+import { signedOf, type Desk, type Signed } from '../engine/signed.ts'
+import { NoCamera, Nothing, Opening, seesNothing, Stopped, troubleIn, useOthers } from './camera-trouble.tsx'
+import { useTurn } from '../use/turn.ts'
+import { useEngine } from '../use/provider.tsx'
 
 export type SigningProps = {
   desk?: Desk | undefined

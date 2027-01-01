@@ -86,3 +86,20 @@
   border-radius: 9px;
   background: var(--marker-line);
 }
+/* one of a few, inside the black shape */
+.shape .choice:not(.part-here .choice) {
+  margin-top: 16px;
+  background: var(--raised);
+}
+.shape .choice:not(.part-here .choice) button {
+  min-height: 38px;
+  color: var(--quiet);
+}
+.shape .choice:not(.part-here .choice) button:hover {
+  color: var(--on-black);
+}
+.shape .choice:not(.part-here .choice) button[data-checked] {
+  background: var(--key-hover);
+  color: var(--on-black);
+  box-shadow: none;
+}

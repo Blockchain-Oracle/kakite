@@ -1,0 +1,129 @@
+/* a second, smaller black shape: what goes on meanwhile */
+.beside {
+  position: fixed;
+  z-index: 6;
+  right: calc(var(--shape-from-edge) + var(--shape-width) + 22px);
+  top: 0;
+  width: 290px;
+  padding: 6px;
+  color: var(--on-black);
+  background: var(--black);
+  border-radius: 0 0 22px 22px;
+  box-shadow:
+    0 0 0 1px var(--black-edge),
+    0 24px 40px -26px light-dark(rgb(24 28 66 / 0.55), #000);
+  animation: appear 0.25s;
+}
+.beside li {
+  display: flex;
+  align-items: center;
+}
+.beside li > button:first-child,
+.beside li > a {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 5px 8px 5px 12px;
+  border-radius: 16px;
+  text-align: left;
+}
+.beside li > a:not(.made) {
+  min-height: 40px;
+  gap: 4px;
+  font-size: 15.5px;
+  color: var(--quiet);
+}
+.beside .fan {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.beside .fan :is(.look, .sheet) {
+  width: 30px;
+  height: 40px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.beside .fan .sheet b,
+.beside .fan .sheet svg {
+  display: none;
+}
+.beside .made {
+  color: var(--on-black);
+}
+.beside button:hover,
+.beside a:hover {
+  background: var(--key);
+}
+.beside .spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-color: var(--key);
+  border-top-color: var(--marker);
+}
+.beside span {
+  min-width: 0;
+}
+.beside b,
+.beside small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+.beside b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.beside small {
+  font-size: 15px;
+  color: var(--quiet);
+}
+.beside [data-stands='asking'] small,
+.beside [data-stands='stuck'] small {
+  color: var(--marker);
+}
+.beside .shuts {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 13px;
+  color: var(--quiet);
+}
+.beside :focus-visible {
+  outline-color: var(--marker);
+}
+
+@media (max-width: 1160px) {
+  .beside {
+    width: 220px;
+    right: calc(var(--shape-from-edge) + var(--shape-width) + 18px);
+  }
+}
+@media (max-width: 719px) {
+  .beside {
+    top: auto;
+    right: 12px;
+    left: 12px;
+    bottom: calc(var(--shape-height, 150px) + 10px);
+    width: auto;
+    border-radius: 22px;
+  }
+  .beside li:nth-child(n + 3) {
+    display: none;
+  }
+  /* The end of the page can still be brought above it. */
+  .kakite:has(.beside) main {
+    padding-bottom: calc(var(--under) + 130px);
+    scroll-padding-bottom: calc(var(--under) + 130px);
+  }
+}

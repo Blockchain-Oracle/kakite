@@ -1,11 +1,11 @@
 // Before there's a camera: did they say yes to it, and is there any signing left.
 import { USED_UP_SAYS } from '@kakite/core/signing/own'
 import { useEffect, useEffectEvent } from 'react'
-import { askForYes } from '../../use/may-i.ts'
-import { Reply } from '../../parts/reply.tsx'
+import { askForYes } from '../use/may-i.ts'
+import { Reply } from '../parts/reply.tsx'
 import { whenAgain } from '@kakite/core/when'
-import { useEngine } from '../../use/provider.tsx'
-import { OwnSays } from '../../moments/sign-it.tsx'
+import { useEngine } from '../use/provider.tsx'
+import { OwnSays } from './sign-it.tsx'
 
 /** Before there's a camera, Escape goes back too. */
 function useEscape(back: () => void) {

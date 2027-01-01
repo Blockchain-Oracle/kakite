@@ -7,9 +7,9 @@ import { isUsedUp } from '../engine/signing.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
 import { useAudience } from '../look/audience.ts'
-import { UsedUp } from './signing/before.tsx'
-import { CameraFrame } from './signing/frame.tsx'
-import { NoCamera, Opening, seesNothing, troubleIn } from './signing/trouble.tsx'
+import { UsedUp } from '../moments/before-signing.tsx'
+import { CameraFrame } from '../moments/lid.tsx'
+import { NoCamera, Opening, seesNothing, troubleIn } from '../moments/camera-trouble.tsx'
 import { useEngine } from '../use/provider.tsx'
 
 /** Somebody learns a sign: what the camera is for then. */

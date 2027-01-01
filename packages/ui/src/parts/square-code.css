@@ -1,0 +1,19 @@
+/* A code you point your phone at. */
+.square-code {
+  width: 220px;
+  flex: none;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: var(--lift);
+}
+.square-code[data-empty] {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  aspect-ratio: 1;
+  padding: 16px;
+  background: var(--fill);
+  box-shadow: none;
+  text-align: center;
+}

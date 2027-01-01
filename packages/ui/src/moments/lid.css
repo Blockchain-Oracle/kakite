@@ -39,11 +39,13 @@
   object-position: 50% 20%;
   transform: scaleX(-1);
 }
+
 /* It can't see you. A black picture on a black shape would be nothing at all, so its place stays grey. */
 [data-size='big'][data-unseen] > .you-here {
   border-radius: 22px;
   background: #17191a;
 }
+
 /* No camera at all: then that's what's drawn there. */
 .no-camera {
   display: grid;
@@ -60,14 +62,17 @@
 [data-unseen] .watch-me {
   display: none;
 }
+
 /* A left-hander's picture is turned round before it's sent, so it's a mirror already. */
 .mirror > [data-turned] {
   transform: none;
 }
+
 /* A phone that stands upright sees your hands at the very bottom. */
 [data-portrait] .mirror > * {
   object-fit: contain;
 }
+
 /* Covers the first moment, another camera and the test, even if a picture comes while the view is changing. Signers stay. */
 :root[data-sharing] .mirror {
   visibility: hidden;
@@ -118,12 +123,14 @@
 .shut:hover {
   background: #000;
 }
+
 /* A finger needs more than what's drawn. */
 .shut::after {
   content: '';
   position: absolute;
   inset: -8px;
 }
+
 /* Two people: you press yourself. */
 .pick-you {
   position: absolute;
@@ -152,6 +159,7 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+
 /* What you signed until now. Small it's the only thing there, so it's as large as anywhere. */
 .say.got {
   font: 400 22px/1.16 var(--yours);
@@ -365,4 +373,29 @@
   content: '';
   position: absolute;
   inset: -11px -5px;
+}
+
+/* waiting for your wave, or for your hands while somebody signs to you: the camera is on, and you can always see that it is */
+.hand[data-waves]::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 15px;
+  height: 15px;
+  border: 3px solid var(--black);
+  border-radius: 50%;
+  background: #34c759;
+}
+.hand[data-waves='seen'] svg {
+  animation: waves 0.5s ease-in-out infinite alternate;
+  transform-origin: 50% 85%;
+}
+@keyframes waves {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
 }
