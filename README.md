@@ -793,14 +793,14 @@ Sign-Speak’s IRIS 5 Hackathon asks for something that uses the [Sign-Speak API
 **All of it, in one command.** Lint, types and every test, side by side, with a database of its own for each group:
 
 ```bash
-pnpm install && OPENAI_API_KEY=unused pnpm check
+pnpm install && pnpm check
 ```
 
 ```text
 27 of 27 fine in 104 s.
 ```
 
-That’s from a fresh clone with an empty home folder on 1 January 2027, on a busy Mac. It needs PostgreSQL 16 or newer, and no key: the word behind `OPENAI_API_KEY` is never used. It ends with exit code 0, and with 1 and the reason when something doesn’t hold. Only the rules, without a database, are 293 tests in 14 seconds: `node --test "packages/core/test/**/*.test.ts"`.
+That’s from a fresh clone with an empty home folder on 1 January 2027, on a busy Mac. It needs PostgreSQL 16 or newer, and no key. It ends with exit code 0, and with 1 and the reason when something doesn’t hold. Only the rules, without a database, are 293 tests in 14 seconds: `node --test "packages/core/test/**/*.test.ts"`.
 
 **What they hold on to:**
 

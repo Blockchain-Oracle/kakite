@@ -1,4 +1,5 @@
-name: checks
+# Only tests. Nothing is put online from here. GitHub shows each job as “Tests / its name (why it ran)”.
+name: Tests
 on:
   push:
     branches: [main]
@@ -9,7 +10,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  web:
+  check:
+    name: Lint, types and tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -27,4 +29,14 @@ jobs:
         with: { node-version-file: .node-version, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+  build:
+    name: It builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .node-version, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build

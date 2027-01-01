@@ -122,11 +122,12 @@ if (databases.length) {
     if (!rows.some(({ datname }) => datname === name)) await client.query(`create database ${name}`)
   await client.end()
 }
-/** Which keys the tests seal things with. They're nobody's. */
+/** Which keys the tests seal things with. They're nobody's. No test reaches OpenAI, and with this one none could, whatever key is on this computer. */
 const KEYS = {
   AUTH_SECRET: 'only-for-the-checks-and-nowhere-else',
   LIVE_SECRET: 'only-for-the-checks',
   KEY_SECRET: 'only-for-the-checks-too',
+  OPENAI_API_KEY: 'only-for-the-checks',
 }
 
 function run({ kind, name, cwd, command: [first, ...rest], env: { DATABASE, ...env } }) {
