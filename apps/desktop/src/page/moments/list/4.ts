@@ -20,7 +20,7 @@ import {
   TO_MAYA,
   waitSince,
   WAITS_AT_THE_MAC,
-  WHERE_TO_DAD,
+  WHERE_FROM_A_PAGE,
   WHICH_DAD,
 } from '../outside/for-somebody.ts'
 
@@ -64,7 +64,7 @@ export default {
     await sees('I remembered')
   }),
   two: signed(LATE, 'Which Dad?', WHICH_DAD),
-  where: signed(LATE, 'Where do you write to Dad?', WHERE_TO_DAD),
+  where: signed(LATE, 'Where do you write to Dad?', WHERE_FROM_A_PAGE),
   nobody: signed(LATE, 'Where do you write to Dad?', NOBODY_CALLED_DAD),
   nuts: signed('Remember that I can’t eat nuts.', 'I’ll remember'),
   offline: {

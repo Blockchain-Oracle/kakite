@@ -8,6 +8,24 @@
   font: 640 17.5px/1.3 var(--says);
   text-wrap: balance;
 }
+.which-one header:has(.card-recipient) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  column-gap: 14px;
+}
+.which-one header .card-recipient {
+  grid-row: span 2;
+  align-self: center;
+}
+.which-one header h2:only-of-type:last-child {
+  grid-row: span 2;
+  align-self: center;
+}
+.which-one header p {
+  font: 500 15.5px/1.35 var(--says);
+  color: var(--quiet);
+}
 .which-one .asked-for {
   margin-top: 10px;
   font: 400 26px/1.2 var(--yours);
@@ -78,15 +96,22 @@
   margin: -5px;
 }
 
+/* Three answers side by side need more room than a page's shape has by itself. */
+.shape:has(.which-one) {
+  --shape-width: min(430px, 100vw - 16px);
+  --quiet: #b3bcba;
+}
+.shape .which-one {
+  min-width: 0;
+  padding: 18px 20px 14px;
+}
+
 /* On Home's paper. What they'd sign instead stands in the box under it. */
 .on-paper .which-one {
   min-width: 0;
   padding: 0;
 }
 .on-paper .which-one h2 {
-  display: flex;
-  align-items: center;
-  gap: 15px;
   font-size: 19px;
   line-height: 1.25;
 }

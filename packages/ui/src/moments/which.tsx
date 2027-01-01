@@ -1,10 +1,11 @@
 // "Which Dad?" "Where do you write to him?" One question with a few things to pick from, each with its face or its icon. Nothing is chosen until you press one, or sign it.
-import { FIRST_APPS } from '@kakite/core/apps/app'
+import { FIRST_APPS, TO_PEOPLE, usable } from '@kakite/core/apps/app'
 import { askedNow, type Job } from '@kakite/core/kept/job'
 import { knownAs, namedIn, type Shown } from '@kakite/core/sentence/known-as'
 import { lastTime } from '@kakite/core/when'
 import { Trash2 } from 'lucide-react'
 import { use } from 'react'
+import { device } from '../engine/device.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
 import { useHint } from '../frame/shape-context.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
@@ -30,6 +31,8 @@ export function useTiles({ question }: Pick<Job, 'question'>): Shown[] | undefin
     : undefined
 }
 
+/** In a browser, with none of their apps connected yet: whichever they pick, its own page to sign in comes next, so that's said before. */
+const SIGN_IN_FIRST = 'Nothing’s connected yet, so you sign in there first.'
 /** Where it knows nobody of that name, the name they have there is an answer too. */
 const OR_THE_NAME = 'Or sign the name they have there'
 
@@ -46,19 +49,23 @@ export function Which({
   pick: (says: string) => void
   drop: () => void
 }) {
-  const isWhere = of.every(({ is }) => is === 'app'),
-    isNew = isWhere && !of.some(({ last }) => last),
+  const { apps } = useThings(),
+    isWhere = of.every(({ is }) => is === 'app'),
+    isFirst = isWhere && !device().presses && !apps.some((one) => TO_PEOPLE.includes(one.app) && usable(one)),
+    // Somebody is looked for by the name they have there, so there has to be a place to look in.
+    isNew = isWhere && !isFirst && !of.some(({ last }) => last),
     onPaper = use(AnswerOnPaper),
     { things: people } = useKind('person'),
-    whose = onPaper && isWhere ? namedIn(job.question?.says ?? '', people) : undefined
+    whose = isWhere && (onPaper || isFirst) ? namedIn(job.question?.says ?? '', people) : undefined
   // On paper that's what stands in the box under it.
   useHint(onPaper && isNew ? OR_THE_NAME : undefined)
   return (
     <section className="which-one" aria-busy={busy} data-new={isNew || undefined}>
-      <h2 dir="auto">
+      <header>
         {whose && <PersonMark name={whose.words} />}
-        {job.question?.says}
-      </h2>
+        <h2 dir="auto">{job.question?.says}</h2>
+        {isFirst && <p>{SIGN_IN_FIRST}</p>}
+      </header>
       <p className="asked-for" dir="auto">
         {askedNow(job)}
       </p>

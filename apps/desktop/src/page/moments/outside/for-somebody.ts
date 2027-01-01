@@ -80,6 +80,22 @@ export const WHERE_TO_DAD = asks(
     ),
   ],
 )
+/** In a browser only what works from there is asked about, so WhatsApp isn't. */
+export const WHERE_FROM_A_PAGE: Partial<Facts> = {
+  ...asks(
+    'Where do you write to Dad?',
+    ['Gmail', 'Slack'],
+    [
+      person(
+        'Dad',
+        wrote('Gmail', 'gmail', '2026-12-28T10:00:00Z'),
+        wrote('Slack', 'slack', '2026-12-12T10:00:00Z'),
+        wrote('WhatsApp', 'whatsapp', '2026-12-30T17:12:00+01:00'),
+      ),
+    ],
+  ),
+  apps: [GMAIL, SLACK],
+}
 export const NOBODY_CALLED_DAD = asks('Where do you write to Dad?', ['Gmail', 'Outlook', 'Slack'])
 /** It wrote to him before, and that's how it knows who "my dad" is. */
 export const KNOWS_DAD: Thing[] = [
