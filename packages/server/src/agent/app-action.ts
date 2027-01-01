@@ -44,7 +44,7 @@ export const signedOut = ({ app, name }: Connected) => ({
 
 const LOOKED_THROUGH = 30
 /** Which of these accounts something was done in the last time. */
-async function lastOf(owner: string, among: Connected[]): Promise<string | undefined> {
+export async function lastOf(owner: string, among: Connected[]): Promise<string | undefined> {
   const before = await db()
     .select({ steps: jobs.steps })
     .from(jobs)

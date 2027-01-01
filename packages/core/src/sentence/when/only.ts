@@ -13,8 +13,8 @@ const any = (words: string) =>
       .join('|'),
   /** "7", "7:30", "7pm", "3rd", "24/12" */
   NUMBER = String.raw`\d{1,4}(?:[:./]\d{1,2})?(?:am|pm|st|nd|rd|th|h|m|min|s)?`,
-  /** "At one", and never "the second one". */
-  ONE = '(?<=(?:^| )(?:at|past|to|by|around|about|in|for) )one|one(?= (?:hour|minute|second|week|day))',
+  /** "At one", "from one", and never "the second one". */
+  ONE = '(?<=(?:^| )(?:at|past|to|by|around|about|in|for|from|between) )one|one(?= (?:hour|minute|second|week|day))',
   MORE = `(?:[ -](?:${any(WORDS)}|${NUMBER}|${ONE})(?![\\p{L}\\p{N}]))*`
 export const A_TIME = `(?:${any(WORDS)}|${NUMBER}|${ONE})(?![\\p{L}\\p{N}])${MORE}`
 /** In the middle of other words: "call Mum AT FIVE". A lonely "two" there counts something else. */

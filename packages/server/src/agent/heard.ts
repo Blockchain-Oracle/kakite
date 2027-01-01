@@ -26,6 +26,11 @@ export const readIn = (heard: Item[]) =>
       return []
     }
   })
+/** What came of one step. */
+export const cameOf = (heard: Item[], id: string): unknown => {
+  const its = heard.find((one) => one.type === 'function_call_output' && one.call_id === id)
+  return its && readIn([its])[0]
+}
 /** Asked for some fields only. This list only makes it more careful. */
 const ONLY_SOME =
   /^(?:(?:response|return|include)_?)?(?:fields?|select|projection|mask|columns|properties|attributes)$/i

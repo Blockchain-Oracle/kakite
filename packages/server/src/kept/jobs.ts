@@ -64,6 +64,7 @@ export const asJob = ({
   ...(wakesAt && stands === 'waits' && { wakesAt: wakesAt.toISOString() }),
   ...(from.unkept && !gone && { isUnkept: true }),
   ...(from.file && !gone && { file: from.file }),
+  ...(from.letter && !gone && { letter: { at: from.letter.at, thread: from.letter.thread } }),
   ...(gone && { gone }),
 })
 /** It has read something others may have written. */

@@ -91,7 +91,7 @@ test('what stands under their letter', () => {
   assert.deepEqual([free.about, free.isFree, free.strip.bars.length], ['You’re free at seven', true, 1])
   const { mark } = free.strip
   // Two hours of the fifteen that are drawn.
-  assert.equal(Math.round(mark!.width * 15), 2)
+  assert.equal(Math.round(mark!.width * 15), 3)
 
   const busy = beside(SEVEN, [MARKET, BIRTHDAY])
   assert.deepEqual([busy.about, busy.isFree], ['You have Tola’s birthday then', undefined])

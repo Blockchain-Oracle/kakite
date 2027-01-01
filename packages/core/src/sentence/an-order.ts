@@ -22,5 +22,10 @@ export const canBeForIt = (said: string) => MEANT_FOR_IT.test(said.trim())
 /** The same for a part of it: "Yes, and put it in my calendar." */
 export const partIsForIt = (said: string) =>
   said.split(/[.!?;]\s+|,?\s+(?:and|then)\s+|,\s+/).some((part) => canBeForIt(part))
+/** "Tell him I'll come" is an answer to him, and not in these words. Whether "Ask Tola, he knows" is one, somebody has to read. */
+export const passesOn = (said: string) =>
+  /^(?:[Pp]lease )?(?:[Tt]ell|[Aa]sk|[Ll]et|[Aa]nswer|(?:[Ss]ay|[Rr]eply|[Ww]rite)(?: back)? to|[Ww]rite) (?:him|her|them|\p{Lu}\p{L}*)\b/u.test(
+    said.trim(),
+  )
 /** "Open my calendar" and "Call Mum" are orders. "He looks away" isn't. */
 export const beginsOrder = (said: string) => BEGINS.test(said.charAt(0).toLowerCase() + said.slice(1))

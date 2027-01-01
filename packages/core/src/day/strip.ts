@@ -11,6 +11,8 @@ const HOUR_MS = 3_600_000,
   /** An hour stands below every so many. */ EVERY = 4,
   /** How wide a letter and the room around a name are, in hours. */ A_LETTER = 0.33,
   ROOM = 0.6
+/** A name that's cut off is worse than none, and it stands above the strip as well. */
+export const fitsIn = (name: string, ms: number) => name.length * A_LETTER + ROOM <= ms / HOUR_MS
 type Place = { left: number; width: number }
 export type Bar = Place & {
   key: string
@@ -60,7 +62,6 @@ export function stripOf(
     },
     bars = its.map(({ event, span }, i): Bar => {
       const beside = its.findIndex((one, j) => j !== i && one.span.from < span.until && one.span.until > span.from),
-        long = hourOf(span.until) - hourOf(span.from),
         name = nameOf(event),
         [who, ...more] = event.who ?? [],
         face = who && !more.length ? who.name : undefined
@@ -69,7 +70,7 @@ export function stripOf(
         name,
         ...place(span),
         ...(face && beside < 0 && { face }),
-        ...((beside >= 0 || name.length * A_LETTER + ROOM > long) &&
+        ...((beside >= 0 || !fitsIn(name, (hourOf(span.until) - hourOf(span.from)) * HOUR_MS)) &&
           !(face && beside < 0) && { isShort: true as const }),
         ...(beside >= 0 && { lane: (i % 2) as 0 | 1 }),
         ...((event.isFree || event.says) && { isLight: true as const }),

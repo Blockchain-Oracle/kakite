@@ -8,6 +8,7 @@ import { use, useEffect, useEffectEvent, type ReactNode } from 'react'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
+import { useEntered } from '../use/entered.ts'
 import { toRead } from '../use/passes.ts'
 import { useAnswers, type Answer } from './answers.ts'
 import { DayBeside } from './day-beside.tsx'
@@ -35,7 +36,8 @@ export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, 
     answer = answers.of(thread),
     // Ready, it's still here for the moment until the card takes its place.
     isBusy = answer !== undefined && !answer.why,
-    isReady = isBusy && !answer.isBusy
+    isReady = isBusy && !answer.isBusy,
+    entered = useEntered({ thread })
   const opened = useEffectEvent(() => wasRead(thread)),
     shows = useEffectEvent(() => {
       if (answer?.its) look(answer.its.id)
@@ -61,6 +63,7 @@ export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, 
         stop()
         return ''
       }
+      if (entered?.heard(said) === '') return ''
       const other = letterCalled(said, others, true),
         leaves = leavesLetter(said)
       if (other !== undefined) pick(other)
@@ -106,7 +109,8 @@ export function Letter({
 }) {
   const onPaper = use(AnswerOnPaper),
     words = openIn(thread),
-    name = whoIn(thread)
+    name = whoIn(thread),
+    doing = answer?.its?.steps.findLast(({ stands, looks }) => stands === 'doing' && !looks)
   return (
     <article className="letter approval inbox" data-reads-ms={toRead(words)}>
       <div className="who">
@@ -122,7 +126,9 @@ export function Letter({
       <DayBeside thread={thread} />
       <SignIt byRequest words={words} />
       {answer && <YourWords words={answer.words} isRead={isBusy} />}
-      {isBusy && onPaper && <AtIt app={thread.app} says={`Your answer to ${name}`} stop={stop} />}
+      {isBusy && onPaper && (
+        <AtIt app={doing?.logo ?? thread.app} says={doing?.says ?? `Your answer to ${name}`} stop={stop} />
+      )}
       {answer?.why ? <Line isBeside says={answer.why} again={answer.again} /> : !isBusy && children}
     </article>
   )

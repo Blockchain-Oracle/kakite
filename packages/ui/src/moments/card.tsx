@@ -2,11 +2,13 @@
 import { whichOffered } from '@kakite/core/asking/answers'
 import { gapsIn, isGoing, isOld, isOver, isWaiting, saidToGap } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
+import type { Thread } from '@kakite/core/inbox/thread'
 import { timeOf } from '@kakite/core/when'
 import { Check, ChevronLeft, ExternalLink, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { selection } from '../engine/leaves.ts'
 import { CardHead, Marked, Undo } from './card-head.tsx'
+import { DayBeside } from './day-beside.tsx'
 import { SignIt } from './sign-it.tsx'
 import { RESTS_MS, useCardClock, useCardKeys, useDoes } from './use-card.tsx'
 import { Button } from '../parts/button.tsx'
@@ -15,6 +17,7 @@ import { LetterWords } from '../parts/letter-words.tsx'
 import { More } from '../parts/more.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { Go, useIsNotch } from '../parts/which-window.tsx'
+import { useEntered } from '../use/entered.ts'
 import { useIsElsewhere } from '../use/jobs.ts'
 import { useNote } from '../use/note.ts'
 import { useFacts } from '../use/now.ts'
@@ -46,9 +49,9 @@ const WAITS_THERE = 'This one is waiting on your Mac'
 type Its = {
   card: MyCard
   from: 'home' | 'library'
-  /** What belongs to their words, like the day they asked about. */ beside?: ReactNode
+  /** What it answers, when that's open here. */ thread?: Thread
 }
-export function CardOpen({ card, from, beside }: Its) {
+export function CardOpen({ card, from, thread }: Its) {
   const { id, print, words, about, app, link, stands, more, fixed, forGood, answers = [] } = card
   const [changing, setChanging] = useState<string>()
   const key = changing === undefined ? selection([card]) : ''
@@ -57,7 +60,8 @@ export function CardOpen({ card, from, beside }: Its) {
     now = useCardClock(isGoing(card)),
     tell = useNote(),
     isNotch = useIsNotch()
-  const isElsewhere = useIsElsewhere(card.here?.device)
+  const isElsewhere = useIsElsewhere(card.here?.device),
+    entered = useEntered(thread ? { thread } : card.group ? { job: card.group } : undefined)
   /** What they've seen, and whether other words came from another device since. */
   const [saw, setSaw] = useState({ print, words, isOther: false }),
     [rests, setRests] = useState(false)
@@ -228,8 +232,9 @@ export function CardOpen({ card, from, beside }: Its) {
       return ''
     },
     ...(isAsked &&
-      (gap || answers.length > 1) && {
+      (gap || entered || answers.length > 1) && {
         heard(said: string) {
+          if (entered?.heard(said) === '') return ''
           const at = whichOne(said),
             to = at === undefined && gap ? saidToGap(words, gap, said) : undefined
           if (to && !to.words) return to.says
@@ -302,7 +307,7 @@ export function CardOpen({ card, from, beside }: Its) {
             {card.asked}
           </p>
         )}
-        {isAsked && beside}
+        {isAsked && <DayBeside isStill={thread !== undefined} thread={thread} job={card.group} />}
         {note && <p className="to-know">{note}</p>}
         {isAsked && answers.length > 1 && (
           <Choice

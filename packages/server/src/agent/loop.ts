@@ -13,6 +13,7 @@ import { allowed, lookInApp, planOf } from './app-action.ts'
 import { asTool, withoutOurs, withOurs } from './as-tools.ts'
 import { ASKED } from './ask-them.ts'
 import { changeInApp } from './change-in-app.ts'
+import { putsInCalendar } from './into-calendar.ts'
 import { argsOf } from './heard.ts'
 import { onDevice } from './on-device.ts'
 import { rightNow, rulesFor, toolsFor } from './prompt.ts'
@@ -34,7 +35,7 @@ export async function next(job: Working): Promise<boolean> {
   const calls = openCalls(job.heard)
   if (calls.length) return act(job, calls)
   // What our own code can do comes before anybody thinks.
-  const ours = await answersLetter(job)
+  const ours = (await answersLetter(job)) ?? (await putsInCalendar(job))
   if (ours !== undefined) return ours
   const { rounds } = job.row,
     tookMs = job.row.tookMs + job.unsaved.ms,

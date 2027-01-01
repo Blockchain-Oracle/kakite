@@ -2,7 +2,7 @@
 import { shapeOf, type Ability } from '@kakite/core/deeds/index'
 import { carriesFiles, filesIn, type Action } from '../apps/composio.ts'
 import type { Connected } from '../apps/connected.ts'
-import type { Tool } from '../openai.ts'
+import type { Item, Tool } from '../openai.ts'
 import { HERE, strings, text } from './tool.ts'
 import type { Working } from './working.ts'
 
@@ -48,6 +48,18 @@ const ANSWERS = {
   },
 }
 /** What of it is ours, and never goes to the app. */
+/** A step our own code asks for, written down like one of the brain's. */
+export const ourCall = (
+  id: string,
+  { name, args }: { name: string; args: Item },
+  says: string,
+  { label }: Connected,
+): Item => ({
+  type: 'function_call',
+  call_id: id,
+  name,
+  arguments: JSON.stringify({ kakite_says: says, kakite_account: label, ...args }),
+})
 export const withoutOurs = (args: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(args).filter(([name]) => !name.startsWith('kakite_')))
 /** Our own abilities keep to their shape. Other people's actions are described by others, and OpenAI is strict only with some shapes. */

@@ -7,6 +7,7 @@ import { saidToJob } from '@kakite/core/kept/job'
 import { useRef, useState } from 'react'
 import type { InboxLooks } from '../engine/inbox.ts'
 import { useHint } from '../frame/shape-context.ts'
+import { useEntered } from '../use/entered.ts'
 import { useStore } from '../use/store.ts'
 import { useAnswers } from './answers.ts'
 import { joined, useJoined } from './joined.ts'
@@ -45,7 +46,8 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
     answer = front && answers.of(front),
     /** It's only theirs to answer, or to put away, as long as they haven't. */
     isOpen = front !== undefined && (!answer || Boolean(answer.why)),
-    isLooking = places.some(({ is }) => is === 'looks')
+    isLooking = places.some(({ is }) => is === 'looks'),
+    entered = useEntered(front && { thread: front })
   // Whoever comes to light meanwhile never takes the place of who's being read.
   if (returns !== undefined && queue.some((thread) => keyOf(thread) === returns)) {
     setReturns(undefined)
@@ -79,6 +81,8 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
   const heard = (said: string) => {
     const going = [...leaving.map(keyOf), ...finished.map((one) => one.key)],
       last = going.at(-1)
+    // What was put into the calendar just now is in front of them, and whoever is leaving isn't.
+    if (entered?.heard(said) === '') return ''
     if (last !== undefined && takesBack(said)) {
       for (const one of saidToJob(said) === 'undo' ? [last] : going) moves.back(one)
       return ''

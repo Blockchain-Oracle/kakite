@@ -58,6 +58,8 @@ export type Step = {
   source?: string
   /** The day it's on, "2027-01-02", or the moment. */
   when?: string
+  /** And the moment it's over. */
+  until?: string
   /** The timer, alarm or reminder it set. That's one of their things, and there it's changed and taken back. */
   due?: string
 }
@@ -124,6 +126,8 @@ export type Job = {
   opensFrom?: boolean
   /** A file of theirs was in front of them when they asked, and it's about that one: "Make it blue." */
   file?: string
+  /** Somebody's letter lay open, and it's about that one. */
+  letter?: Pick<WhichLetter, 'at' | 'thread'>
   /** A part of Kakite itself that the answer is about, with its switches. */
   part?: HelpId
   /** Everything they said to it, once that's more than one thing. The last one is what's being answered now. */

@@ -4,13 +4,18 @@ import { capital } from '../memory/until.ts'
 import type { Answer } from './answer.ts'
 import { spanOf, type Asked } from './asked.ts'
 import type { Event } from './event.ts'
+import { maybeMs } from './how-long.ts'
 import { rowOf } from './rows.ts'
 import { freeSays, hourInWords, thingsIn, thingsSay } from './says.ts'
 import { stripOf } from './strip.ts'
+import { partsNow } from '../zones.ts'
 
 const HOUR_MS = 3_600_000,
-  /** How much of the day it takes, as far as anybody can tell before it's agreed. */ USUALLY_MS = 2 * HOUR_MS
-export type Beside = Pick<Answer, 'about' | 'strip' | 'isFree' | 'told'>
+  DAY_MS = 24 * HOUR_MS
+export type Beside = Pick<Answer, 'about' | 'strip' | 'isFree' | 'told'> & {
+  /** It's in their calendar now. Its name, when the box has room for it. */ put?: string
+}
+const hourOf = (at: number, zone: string) => (partsNow(new Date(at), zone) % DAY_MS) / HOUR_MS
 
 export function besideLetter(asked: Asked, events: readonly Event[], here: At & { isSure: boolean }): Beside {
   const { zone, isSure } = here,
@@ -23,7 +28,10 @@ export function besideLetter(asked: Asked, events: readonly Event[], here: At & 
   if (!at && !part && !meal) return { about: thingsSay(asked, events, here), strip: stripOf(day, events, zone), told }
   const { says, is, marks, by } = freeSays(asked, events, here),
     isFree = is === 'free' || is === 'partly',
-    free = marks && { from: marks.from, until: Math.min(marks.until, at ? marks.from + USUALLY_MS : Infinity) },
+    free = marks && {
+      from: marks.from,
+      until: Math.min(marks.until, at ? marks.from + maybeMs(hourOf(marks.from, zone)) : Infinity),
+    },
     about =
       at && is === 'free' && isSure
         ? `You’re free at ${hourInWords(Date.parse(at), zone)}`

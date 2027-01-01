@@ -101,8 +101,8 @@ test('what they signed is put into sentences by the small one, with her letter b
 
 test('with something to do besides, somebody thinks, and knows what lay open', async () => {
   heard.length = 0
-  thinks.push(writes({ is: 'more' }), () => [says('It’s in your calendar.')])
-  const { id } = await answer('Yes, and put it in my calendar'),
+  thinks.push(writes({ is: 'more' }), () => [says('It’s ten minutes by bus.')])
+  const { id } = await answer('Yes, and schedule a bus for me'),
     job = await over(id)
   assert.equal(job.stands, 'done')
   assert.equal(heard.length, 2)

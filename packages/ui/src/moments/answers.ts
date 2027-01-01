@@ -1,5 +1,6 @@
 // Their answers to what people wrote, one for each conversation. Each is a job of its own, so several can be on their way at once.
 import { isGoing, isOver, isWaiting } from '@kakite/core/cards/card'
+import { isOnlyEntered } from '@kakite/core/day/entered'
 import { asFault } from '@kakite/core/faults'
 import { keyOf, type Thread } from '@kakite/core/inbox/thread'
 import { isWorking, type Job } from '@kakite/core/kept/job'
@@ -39,6 +40,8 @@ export function useAnswers(begun: ((job: string) => void) | undefined) {
     // They stopped it, so the letter is open again.
     if (!given || its?.stands === 'stopped') return undefined
     const made = its ? cards.filter(({ group }) => group === its.id) : []
+    // That was only for their calendar, and it stands in the strip there. Nobody was answered yet.
+    if (its && !made.length && isOnlyEntered(its)) return undefined
     return {
       ...given,
       its,

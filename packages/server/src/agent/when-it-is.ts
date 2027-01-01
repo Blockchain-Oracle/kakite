@@ -7,6 +7,7 @@ const A_DAY = /^\d{4}-\d{2}-\d{2}$/,
   /** What apps call the time something is at. Until when it goes isn't that. */ IS_IT =
     /start|begin|due|when|date|time/i,
   ISNT_IT = /end|until|finish|created|updated|min|max/i,
+  /** And this is. */ IS_ITS_END = /end|until|finish/i,
   A_ZONE = /zone/i,
   /** "start": {"dateTime": …}, and no deeper. */ DEEPEST = 2
 
@@ -41,5 +42,13 @@ export function whenIn(args: Record<string, unknown>, zone: string): string | un
     ),
     [one] = its
   if (!one || its.some(({ is }) => is !== one.is)) return undefined
+  return momentIn(one.is, all.find(({ name, is }) => A_ZONE.test(name) && isZone(is))?.is ?? zone)
+}
+/** The moment it's over, when it says one. A whole day has none. */
+export function untilIn(args: Record<string, unknown>, zone: string): string | undefined {
+  const all = textsIn(args),
+    its = all.filter(({ name, is }) => IS_ITS_END.test(name) && A_MOMENT.test(is)),
+    [one] = its
+  if (!one || its.length > 1) return undefined
   return momentIn(one.is, all.find(({ name, is }) => A_ZONE.test(name) && isZone(is))?.is ?? zone)
 }

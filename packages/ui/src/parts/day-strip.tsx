@@ -14,6 +14,7 @@ export function DayStrip({
   told,
   app,
   isFree,
+  put,
   end,
 }: {
   strip: Strip
@@ -21,6 +22,7 @@ export function DayStrip({
   /** All of it, for somebody who hears the page. */ told: string
   app?: string | undefined
   /** The time it's about is theirs. */ isFree?: boolean | undefined
+  /** Something was just put there. Its name, when there's room for it. */ put?: string | undefined
   /** At the end of its line, like the arrow back. */ end?: ReactNode
 }) {
   return (
@@ -48,9 +50,9 @@ export function DayStrip({
               {face ? <Face name={face} /> : !isShort && <span dir="auto">{name}</span>}
             </span>
           ))}
-          {mark && isFree && (
-            <span className="day-slot" style={at(mark)}>
-              <span>Free</span>
+          {mark && (isFree || put !== undefined) && (
+            <span className="day-slot" data-in={put === undefined ? undefined : ''} style={at(mark)}>
+              <span dir="auto">{put ?? 'Free'}</span>
             </span>
           )}
           {mark && <i className="day-reach" style={at({ left: 0, width: mark.left })} />}

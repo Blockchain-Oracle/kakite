@@ -1,5 +1,6 @@
 // Somebody waits for your answer: who wrote, one of them open, and your words under it.
 import { Fault } from '@kakite/core/faults'
+import type { Step } from '@kakite/core/kept/job'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import { CALENDAR, days, FREE, FULL, OUTSIDE, WEEK } from '../outside/days.ts'
 import { card, type Facts } from '../outside/facts.ts'
@@ -64,6 +65,39 @@ const WHO = 'Who’s still waiting for me?',
       ],
     },
   },
+  /** And this was for his own calendar. */
+  DINNER: Step = {
+    id: 'day-puts',
+    says: 'Dinner',
+    stands: 'done',
+    app: 'Google Calendar',
+    logo: 'googlecalendar',
+    at: CALENDAR.id,
+    when: new Date('2027-01-02T19:00').toISOString(),
+    until: new Date('2027-01-02T22:00').toISOString(),
+    canUndo: true,
+  },
+  CAME = card('I’ll come.', {
+    to: [{ name: 'Daniel Weber', address: 'daniel@example.com' }],
+    about: 'Saturday',
+    asked: 'My brother cooks on Saturday at seven. Are you coming?',
+  }),
+  ANSWERS_HIM: Step = {
+    ...GMAIL_STEP,
+    id: 'letter-answers',
+    says: 'Answer Daniel Weber',
+    stands: 'waits',
+    card: CAME.id,
+  },
+  both = (steps: Step[]): Partial<Facts> => ({ cards: [CAME], does: { steps } }),
+  puts = async (it: Outside) => {
+    await it.signs('Tell him I’ll come, and put dinner in my calendar.')
+    await it.sees('Dinner, 19:00')
+  },
+  putsOnly = async (it: Outside) => {
+    await it.signs('Put dinner in my calendar.')
+    await it.sees('Dinner, 19:00')
+  },
   answers = async (it: Outside) => {
     await it.signs(COMING)
     await it.sees('Send')
@@ -121,6 +155,57 @@ export default {
   nocal: who(waits(ALL), 'Are you coming?'),
   silentcal: who(waits(ALL, { day: () => new Fault('apps-down') }), 'Are you coming?'),
   freeyours: who(waits(ALL, { ...withCard, day: EVENING_FREE }), 'You’re free at seven', answers),
+  put: who(waits(ALL, { ...both([DINNER, ANSWERS_HIM]), day: EVENING_FREE }), 'You’re free at seven', puts),
+  putonly: who(waits(ALL, { does: { steps: [DINNER] }, day: EVENING_FREE }), 'You’re free at seven', putsOnly),
+  putback: who(
+    waits(ALL, { ...both([DINNER, ANSWERS_HIM]), day: EVENING_FREE }),
+    'You’re free at seven',
+    async (it) => {
+      await puts(it)
+      await it.signs('Undo.')
+      await it.sees('You’re free at seven')
+    },
+  ),
+  putfails: who(
+    waits(ALL, { ...both([{ ...DINNER, stands: 'no', canUndo: false }, ANSWERS_HIM]), day: EVENING_FREE }),
+    'You’re free at seven',
+    async (it) => {
+      await it.signs('Tell him I’ll come, and put dinner in my calendar.')
+      await it.sees('didn’t get in there')
+    },
+  ),
+  /** Nobody asked for the day, and it went in there all the same. */
+  putbacks: look(
+    {
+      ...has(DANIEL),
+      ...both([DINNER, ANSWERS_HIM]),
+      apps: [GMAIL, CALENDAR],
+      server: { ...has(DANIEL).server, ...days(EVENING_FREE).server },
+    },
+    'You’re free at seven',
+    async (it) => {
+      await puts(it)
+      await it.signs('Undo.')
+      // The card stays, and only the day under it goes.
+      await it.passes(1_500)
+      await it.sees('I’ll come')
+    },
+  ),
+  /** It may be written into, and not be read. */
+  putnocal: who(waits(ALL, both([DINNER, ANSWERS_HIM])), 'Are you coming?', async (it) => {
+    await it.signs('Tell him I’ll come, and put dinner in my calendar.')
+    await it.sees('Dinner')
+  }),
+  putletter: look(
+    {
+      ...has(DANIEL),
+      ...both([DINNER, ANSWERS_HIM]),
+      apps: [GMAIL, CALENDAR],
+      server: { ...has(DANIEL).server, ...days(EVENING_FREE).server },
+    },
+    'You’re free at seven',
+    puts,
+  ),
   /** A letter that's open alone. */
   freeletter: look(
     { ...has(MAYA_ASKS), apps: [GMAIL, CALENDAR], server: { ...has(MAYA_ASKS).server, ...days(WEEK_IS).server } },

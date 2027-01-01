@@ -4,7 +4,7 @@ import test from 'node:test'
 import type { ToDo } from '../../src/deeds/deed.ts'
 import { DEED_NAMES, DEEDS, deedOf, madeBy, shapeOf } from '../../src/deeds/index.ts'
 import { holesIn, slotsIn } from '../../src/sentence/order-in.ts'
-import { canBeForIt } from '../../src/sentence/an-order.ts'
+import { canBeForIt, passesOn } from '../../src/sentence/an-order.ts'
 import { canBeName } from '../../src/sentence/name-for.ts'
 import { path } from '../../src/sentence/path.ts'
 import { AT, mac, SENTENCES } from './sentences.ts'
@@ -110,4 +110,11 @@ test('written into a chat, it can still have been for Kakite: then “Do it inst
     [],
   )
   assert.deepEqual(forThem.filter(canBeForIt), [])
+})
+
+test('“Tell him I’ll come” never goes to him in these words', () => {
+  for (const said of ['Tell him I’ll come', 'tell them yes', 'Ask Tola, he knows', 'Let her know I’m late'])
+    assert.ok(passesOn(said), said)
+  for (const said of ['Tell me more', 'Ask away!', 'Thank you', 'Let’s meet', 'Yes, tell him hi from me'])
+    assert.ok(!passesOn(said), said)
 })

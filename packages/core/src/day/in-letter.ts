@@ -16,7 +16,6 @@ const SENTENCES = /(?<=[.!?])\s+|\n+/,
   ASKS = /\?["”’)]*$/,
   DAY =
     '(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day|today|tonight|tomorrow|weekend|(?:jan|febr)uary|march|april|may(?= \\d)|(?<=\\d )may|june|july|august|(?:sept|nov|dec)ember|october)',
-  HAS_A_DAY = new RegExp(`\\b${DAY}\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{1,2}[./]\\d{1,2}\\b`, 'i'),
   /** "By Friday", "until five": that's when something has to be finished. */
   A_DEADLINE = new RegExp(
     `\\b(?:by|before|until|till|since)\\s+(?:the |next |this |end of |around |about )*(?:${DAY}|\\d|noon|midnight)`,
@@ -37,6 +36,7 @@ const SENTENCES = /(?<=[.!?])\s+|\n+/,
   MEETS =
     /\b(?:free|time|around|there|here|busy|plans?|join|(?:com|meet|see|visit|walk|talk|call|work)(?:e|ing)?|breakfast|lunch|dinner|coffee|tea|drinks?|party)\b/i,
   AN_ANSWER = /^(?:re|fwd?|aw|wg)\s*:/i
+export const HAS_A_DAY = new RegExp(`\\b${DAY}\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{1,2}[./]\\d{1,2}\\b`, 'i')
 
 /** What one piece of it says. `two`: there's more than one time in it. */
 function read(said: string, written: Date, { now, zone }: At): Asked | 'two' | undefined {

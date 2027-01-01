@@ -38,6 +38,9 @@
   --marker: #d5f53b;
   --under-marker: #12191a;
   --marker-line: light-dark(#a6c400, #d5f53b);
+  /* Filled with it, it can be seen on paper too, where a line of it would be ink. */
+  --marker-field: #d5f53b;
+  --on-marker-field: #12191a;
 
   /* Only on the one button that can't be undone. In words it needs a lighter one in the dark. */
   --danger: #a12543;

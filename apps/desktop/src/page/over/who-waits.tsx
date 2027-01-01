@@ -7,6 +7,7 @@ import { Line, UNDO_MS, undoes } from '@kakite/ui/moments/line'
 import { CardMark } from '@kakite/ui/moments/card-head'
 import { AppMark } from '@kakite/ui/parts/app-mark'
 import { Face } from '@kakite/ui/parts/face'
+import { useEntered } from '@kakite/ui/use/entered'
 import { useToJobs } from '@kakite/ui/use/jobs'
 import { usePasses } from '@kakite/ui/use/passes'
 import { useThings } from '@kakite/ui/use/things'
@@ -52,6 +53,13 @@ export function WhoWaits({ not, open }: { not: (string | undefined)[]; open: (pa
   )
 }
 
+/** What stands in the card itself: an entry in their calendar. Several cards at once show none of it. */
+function useInCard(card: string) {
+  const { cards } = useThings(),
+    group = cards.find(({ id }) => id === card)?.group,
+    isAlone = cards.filter((one) => one.group === group).length === 1
+  return useEntered(group && isAlone ? { job: group } : undefined)?.step.id
+}
 /** What the same sentence did already, without needing a yes. Without `undo` it can't be taken back, or not right now. */
 type DidToo = { step: Step; undo: (() => Promise<unknown>) | undefined }
 export function useDidToo(card: string | undefined): DidToo[] {
@@ -111,7 +119,8 @@ function Besides({ done, ...its }: DidToo & { done: () => void }) {
 
 export function LiesBehind({ card, open }: { card: string; open: (path: string) => void }) {
   const others = useOthers([card]),
-    didToo = useDidToo(card),
+    inCard = useInCard(card),
+    didToo = useDidToo(card).filter(({ step }) => step.id !== inCard),
     [isAll, setIsAll] = useState(false)
   const all = [
     ...didToo.map((its) => <Did key={its.step.id} {...its} />),

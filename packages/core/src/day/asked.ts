@@ -41,6 +41,7 @@ const NIGHT_ENDS = 6
 const FOR_A_MEAL = / (?:for|to have) (?:a )?(breakfast|lunch|dinner)$/,
   BETWEEN =
     /^(?:(?<before>.+?) )?(?:between|from) (?<from>.+?) (?:and|to|till|until) (?<until>.+?)(?: (?<after>(?:on|this|next|today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday).*))?$/
+const SAYS_WHICH_HALF = /\d ?[ap]m\b|\b[ap]m\b|\bin the (?:morning|afternoon|evening)\b/
 const asAsked = (at: Date, zone: string): Asked => ({ day: dayThere(at, zone), at: at.toISOString() })
 /** Everything it could mean: one is certain, several are a question, none is for somebody who thinks. */
 export function askedIn(said: string, { now, zone }: At): Asked[] {
@@ -55,7 +56,8 @@ export function askedIn(said: string, { now, zone }: At): Asked[] {
       part = /\b(?:in the (?:morning|afternoon|evening)|[ap]m)$/.exec(span.until ?? '')?.[0] ?? '',
       [from, until] = [`${span.from} ${part}`, span.until!].map((one) => read(`${day} at ${one.replace(/^at /, '')}`))
     const starts = momentsOf(from!),
-      ends = momentsOf(until!)
+      // "From six to ten" in the evening: ten alone would be in the morning.
+      ends = momentsOf(until!).flatMap((at) => (SAYS_WHICH_HALF.test(words) ? [at] : [at, new Date(+at + DAY_MS / 2)]))
     return starts.flatMap((at) => {
       const to = ends.toSorted((a, b) => +a - +b).find((one) => +one > +at && +one - +at <= DAY_MS / 2)
       return to ? [{ ...asAsked(at, zone), until: to.toISOString() }] : []

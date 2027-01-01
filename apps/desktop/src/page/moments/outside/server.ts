@@ -52,6 +52,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     step?: string
     routine?: string
     file?: string
+    letter?: Job['letter']
   }) => {
     const { since } = now,
       // They were asked if it still goes, and this is their answer.
@@ -90,7 +91,13 @@ export function pretendServer(facts: Facts, missing: string[]) {
     }
     if (asked.do !== 'ask' || !now.does) return news()
     notYet = new Set()
-    const made: Job = { ...job(asked.words ?? ''), ...now.does, id: asked.id!, ...(asked.file && { file: asked.file }) }
+    const made: Job = {
+      ...job(asked.words ?? ''),
+      ...now.does,
+      id: asked.id!,
+      ...(asked.file && { file: asked.file }),
+      ...(asked.letter && { letter: { at: asked.letter.at, thread: asked.letter.thread } }),
+    }
     // It comes again and again, and that's the one it says so about.
     if (asked.routine)
       made.steps = made.steps.map((one) => (one.id.startsWith('again:') ? { ...one, due: asked.routine! } : one))
