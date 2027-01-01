@@ -1,5 +1,8 @@
 // What goes to the brain beside their own words: what they selected, what is on their screen, what was written or done just before. Others may have written it, so none of it is an order.
+import { saysEvery } from '@kakite/core/kept/every'
 import { askedNow, type ToJobs } from '@kakite/core/kept/job'
+import type { Routine } from '@kakite/core/kept/routine'
+import { nowThere } from '../apps/what-came-back.ts'
 import type { Row } from '../kept/jobs.ts'
 import type { Item } from '../openai.ts'
 import { described } from '../seeing.ts'
@@ -73,3 +76,19 @@ const whatAJobDid = ({ asked, talked, steps, shows, stands }: Row): Item[] => [
 /** Whichever was last: a job of theirs, or what a plain rule did. */
 export const whatWasBefore = (other: Row | undefined, asked: Extract<ToJobs, { do: 'ask' }>) =>
   other ? whatAJobDid(other) : whatARuleDid(asked)
+
+/** Something they want again and again. Kakite begins each time by itself, and `isFirst` is the one right after they've asked for it. */
+export function onceOf({ words, its, isFirst }: { words: string; its: Routine; isFirst: boolean }): Item[] {
+  const often = saysEvery(its.every),
+    alone = 'Kakite begins it each time by itself, so set nothing, and don’t use come_back_later.',
+    there = (at: number) => nowThere(new Date(at), its.zone)
+  return [
+    {
+      role: 'developer',
+      content: isFirst
+        ? `They want this again and again: ${often}. ${alone} The next time is ${there(Date.parse(its.at))}. Do it once now, the way it would be that next time, so they see what they'll get. Whatever changes something or goes to somebody, don't do now: say in one short sentence what you'll do then.`
+        : `They asked for this again and again: ${often}. It's ${there(Date.now())} there now, so do it once, for now. ${alone} They may not be looking.`,
+    },
+    { role: 'user', content: words },
+  ]
+}

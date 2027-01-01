@@ -23,7 +23,7 @@ export type When =
   /** A day, perhaps with "in the morning", and no clock time. Whoever asked decides when on that day. */
   | { is: 'day'; day: string; part?: Part }
   | { is: 'unsure'; why: Why; could: Could[] }
-  /** Every Monday. We can't do that yet, and say so. */
+  /** Every Monday: that's no moment. What comes again, `every.ts` reads. */
   | { is: 'again' }
   | { is: 'none' }
 

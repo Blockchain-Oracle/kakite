@@ -12,15 +12,17 @@ import { FirstVisit } from './first/first-visit.tsx'
 import { AtTheDoor } from './frame/at-the-door.tsx'
 import { BigWords } from './frame/big.tsx'
 import { useConnectedBack } from './frame/connect.tsx'
-import { DeskDraft } from './frame/desk.tsx'
+import { DeskDraft, useDesk, useDeskDraft } from './frame/desk.tsx'
 import { EnterAround } from './frame/enter.tsx'
 import { Hears } from './frame/hears.tsx'
 import { NeedsYou } from './frame/needs-you.tsx'
 import { NoteAround } from './frame/note.tsx'
 import { useSaysWhoThatWas, useTellsLine } from './moments/remembered.tsx'
 import { Places } from './frame/places.tsx'
+import { useShape } from './frame/shape-context.ts'
 import { ShapeAround } from './frame/shape.tsx'
 import { SmallWindow } from './frame/small-window.tsx'
+import { CameAgain } from './moments/again.tsx'
 import { TimeIsUpHere } from './moments/due.tsx'
 import { EngineProvider, useEngine } from './use/provider.tsx'
 import { useWhere, WindowProvider } from './parts/which-window.tsx'
@@ -96,6 +98,7 @@ function Here() {
         <Page />
       </main>
       <TimeIsUpHere />
+      <CameAgainHere />
       <SmallWindow />
       <SmallTalk />
       <AtTheDoor />
@@ -104,5 +107,18 @@ function Here() {
       <BigWords />
       <NeedsYou title={title} />
     </div>
+  )
+}
+
+/** On a page it comes where the answers stand, and never over something they're writing or reading. */
+function CameAgainHere() {
+  const { say } = useShape(),
+    { onPaper, active, continuingDraft } = useDesk(),
+    { value, letter } = useDeskDraft()
+  return (
+    <CameAgain
+      isBusy={Boolean(onPaper || active || continuingDraft || value.trim() || letter)}
+      close={() => say(null)}
+    />
   )
 }

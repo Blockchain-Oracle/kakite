@@ -176,6 +176,8 @@ export const ToJobs = z.discriminatedUnion('do', [
     example: AppExample.optional(),
     /** The note it began as. */
     note: z.uuid().optional(),
+    /** It's wanted again and again, and lies with their things already. This is the first time. */
+    routine: z.uuid().optional(),
     /** Which device this is, for as long as it's open, and what it can do. */
     device: z.string().min(1).max(80),
     can: z.array(Ability).max(50),

@@ -1,0 +1,52 @@
+/* What's set and still to come, one line each. */
+.due {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 6px 14px;
+}
+.due li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 10px 8px 18px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+.due li > span {
+  flex: 1;
+  min-width: 0;
+}
+.due small {
+  color: var(--soft);
+  font-size: 15px;
+}
+.due b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.due time::first-letter {
+  text-transform: uppercase;
+}
+.due time {
+  display: inline-block;
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+@media (max-width: 700px) {
+  .due li {
+    gap: 9px;
+    padding-left: 14px;
+  }
+  .due time {
+    font-size: 18px;
+    text-align: right;
+  }
+}

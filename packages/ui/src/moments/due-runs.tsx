@@ -1,5 +1,7 @@
 // Just set, and what runs or lies there meanwhile: the line that says it's set, and the list of all of them with their Stop.
-import { asOver, dueAt, heldOrOn, isDue, leftOf, type DueKind } from '@kakite/core/kept/due'
+import { asOver, dueAt, everyOf, heldOrOn, isDue, leftOf, type DueKind } from '@kakite/core/kept/due'
+import { saysEvery, saysNext } from '@kakite/core/kept/every'
+import { routineOf } from '@kakite/core/kept/routine'
 import { asChange } from '@kakite/core/kept/kept'
 import type { Body, Change } from '@kakite/core/kept/thing'
 import { dayOf, timeOf } from '@kakite/core/when'
@@ -7,7 +9,7 @@ import { useEffect } from 'react'
 import { device } from '../engine/device.ts'
 import { Thing } from '../parts/thing.tsx'
 import { SECONDS_MS, useClock } from '../use/clock.ts'
-import { useDue, useKeepsDue, useLyingDue, type One } from '../use/due.ts'
+import { useIsSet, useKeepsDue, useLyingDue, type One, type Timed } from '../use/due.ts'
 import { useEngine } from '../use/provider.tsx'
 import { usePasses } from '../use/passes.ts'
 import { useSignedAnswers } from './signed-answers.ts'
@@ -47,11 +49,35 @@ function small(kind: DueKind, at: string) {
       : 'Leave this tab open then'
 }
 
+/** What's set, and the one thing about it that they'd want to know. */
+function saysSet(one: Timed, now: number) {
+  if (one.kind === 'routine') {
+    const { every, at: next } = routineOf(one)
+    return { says: saysEvery(every), small: saysNext(next) }
+  }
+  const at = new Date(dueAt(one) ?? now).toISOString(),
+    every = everyOf(one)
+  if (!every)
+    return {
+      says: `${nameOf(one)}, ${one.kind === 'timer' ? clockOf(leftOf(one, now)) : whenOf(at)}`,
+      small: small(one.kind, at),
+    }
+  return one.words
+    ? { says: nameOf(one), small: saysEvery(every) }
+    : { says: saysEvery(every), small: small(one.kind, at) }
+}
 /** It's there already, so all that can be done is take it back. */
-export function JustSet({ one, undo, done }: { one: Change & { kind: DueKind }; undo: () => void; done: () => void }) {
-  const its = useDue().find(({ id }) => id === one.id) ?? (one as unknown as One),
+export function JustSet({
+  one,
+  undo,
+  done,
+}: {
+  one: Change & { kind: Timed['kind'] }
+  undo: () => void
+  done: () => void
+}) {
+  const its = useIsSet(one.id) ?? (one as unknown as Timed),
     now = useClock(one.kind === 'timer' ? SECONDS_MS : undefined),
-    at = new Date(dueAt(its) ?? now).toISOString(),
     back = () => {
       done()
       undo()
@@ -66,12 +92,7 @@ export function JustSet({ one, undo, done }: { one: Change & { kind: DueKind }; 
   useSignedAnswers([{ says: 'Undo', does: back }], false)
   return (
     <div className="just-set" role="status">
-      <Thing
-        picture={<DuePicture one={its} />}
-        says={`${nameOf(its)}, ${one.kind === 'timer' ? clockOf(leftOf(its, now)) : whenOf(at)}`}
-        small={small(one.kind, at)}
-        undo={back}
-      />
+      <Thing picture={<DuePicture one={its} />} {...saysSet(its, now)} undo={back} />
     </div>
   )
 }

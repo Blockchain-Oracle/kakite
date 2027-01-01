@@ -15,13 +15,13 @@ const SAID_MS = 7_000
 /** More than these wouldn't fit beside the words. */
 const MOST_SQUARES = 4
 
-export function GoesOn({ id, why, done }: { id: string; why: 'how far' | 'twice'; done: () => void }) {
+export function GoesOn({ id, why, done }: { id: string; why: 'how far' | 'twice' | 'first'; done: () => void }) {
   const job = useThings().jobOf(id),
     making = job && makingIn(job)
   // It's no job, so it's something with a time.
   if (!job) return <AlsoOn done={done} />
   // It waits for them, or is at something that one line doesn't say.
-  if (job.stands !== 'going' && !goesOnLater(job)) return <JobIn id={id} done={done} />
+  if (why === 'first' || (job.stands !== 'going' && !goesOnLater(job))) return <JobIn id={id} done={done} />
   if (why === 'twice')
     return (
       <Line done={done} picture={making ? <Squares {...making} /> : <JobMark job={job} />} small={lineOf(job, making)}>

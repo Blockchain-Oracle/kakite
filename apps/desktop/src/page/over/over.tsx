@@ -2,6 +2,7 @@ import { isOver } from '@kakite/core/cards/card'
 import { type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
 import { useGoesOn } from '@kakite/ui/moments/beside'
+import { CameAgain } from '@kakite/ui/moments/again'
 import { TimeIsUp } from '@kakite/ui/moments/due'
 import { AlsoOn } from '@kakite/ui/moments/due-runs'
 import { Ear } from '@kakite/ui/moments/ear'
@@ -136,6 +137,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   // Keep the same card mounted through hands-up, typing and folding the camera.
   // Moving it to another branch would discard the review and its undo clock.
   const hanging = now.is === 'says' ? now : last?.is === 'says' ? last : undefined
+  /** Nothing of theirs stands here. The camera alone doesn't count. */
+  const isFree = isAway || (now.is === 'signing' && !now.under)
   const lying = useLies(),
     goesOn = useGoesOn({
       // The camera alone hides nothing: what moved aside under it goes on beside the notch.
@@ -280,6 +283,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                   )}
                   {offer}
                   <TimeIsUp />
+                  <CameAgain isBusy={!isFree} close={next} />
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
                   {controls}

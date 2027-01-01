@@ -1,7 +1,8 @@
 // Their timers, alarms and reminders, and the ones from the first minute, which belong to this device and need no account.
 import { asFault } from '@kakite/core/faults'
-import { dueAt, isDue, isDueKind, leftOf, type DueKind } from '@kakite/core/kept/due'
+import { dueAt, everyOf, isDue, isDueKind, leftOf, type DueKind } from '@kakite/core/kept/due'
 import type { Mine } from '@kakite/core/kept/kept'
+import { isRoutine } from '@kakite/core/kept/routine'
 import type { Change } from '@kakite/core/kept/thing'
 import { DUE_FOR_MS, dueId } from '@kakite/core/now/wants'
 import { useEffect, useEffectEvent, useMemo } from 'react'
@@ -14,11 +15,21 @@ import { useStore } from './store.ts'
 import { useSave, useThings } from './things.ts'
 
 export type One = Mine & { kind: DueKind }
+/** What Kakite does for them at its time lies with the clocks, and never rings. */
+export type Routine = Mine & { kind: 'routine' }
+export type Timed = One | Routine
+export const isTimed = (one: Mine): one is Timed => isDueKind(one) || isRoutine(one)
 
 export function useDue() {
   const { things } = useThings(),
     practice = useStore(useEngine().practice.all)
   return useMemo(() => [...practice, ...things].filter(isDueKind), [practice, things])
+}
+/** One that's set, by its name. Nothing, once it's taken away. */
+export function useIsSet(id: string | undefined): Timed | undefined {
+  const { things } = useThings(),
+    due = useDue()
+  return [...due, ...things.filter(isRoutine)].find((one) => one.id === id)
 }
 /** Changed, and kept where it was. */
 export function useKeepsDue() {
@@ -33,13 +44,16 @@ export function useKeepsDue() {
 /** When each of them comes, for whoever decides what comes up. */
 export function useSaysWhatsDue() {
   const { first } = useEngine(),
+    all = useDue(),
+    // Yesterday's nobody stopped: today it comes again, and nothing but the clock says so.
+    now = useClock(all.some((one) => everyOf(one) && isDue(one)) ? SECONDS_MS : undefined),
     due = JSON.stringify(
-      useDue().flatMap((one) => {
-        const at = dueAt(one)
+      all.flatMap((one) => {
+        const at = dueAt(one, now)
         return at === undefined ? [] : [{ id: one.id, at, is: one.kind }]
       }),
     ),
-    says = useEffectEvent((all: string) => first.put({ due: JSON.parse(all) }))
+    says = useEffectEvent((them: string) => first.put({ due: JSON.parse(them) }))
   useEffect(() => says(due), [due])
 }
 

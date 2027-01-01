@@ -39,7 +39,13 @@ export const things = pgTable(
       .notNull()
       .default(sql`'{}'::uuid[]`),
   },
-  (t) => [uniqueIndex('things_owner_n').on(t.owner, t.n)],
+  (t) => [
+    uniqueIndex('things_owner_n').on(t.owner, t.n),
+    // Our server looks twice a second whose hour has come.
+    index('things_again')
+      .on(sql`(${t.body} ->> 'at')`)
+      .where(sql`${t.kind} = 'routine' and not ${t.gone}`),
+  ],
 )
 
 /** What they made Kakite forget about their people, so it isn't learned from the same place again. Made with our key: nobody can read out of it who or what that was. `memory.ts` */

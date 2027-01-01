@@ -11,6 +11,7 @@ import { db } from '../db/index.ts'
 import { connected, givenBack, jobs, people } from '../db/schema.ts'
 import { env } from '../env.ts'
 import { goOn, inTurn, type Turn } from '../kept/jobs.ts'
+import { goOnAgain } from '../kept/routines.ts'
 import { cameBack, goTo, type Keys } from '../own-app.ts'
 import { seal } from '../seal.ts'
 import { nowOf } from '../turn.ts'
@@ -422,5 +423,9 @@ export async function works(turn: Turn, row: Row, to: To): Promise<Row> {
     .from(jobs)
     .where(and(eq(jobs.owner, person), eq(jobs.stands, 'asking'), sql`${jobs.shows} #>> '{needs,app}' = ${row.app}`))
   for (const job of waits) await write(job.id, goOn(job))
+  await goOnAgain(
+    turn,
+    waits.flatMap(({ from }) => from.routine ?? []),
+  )
   return its
 }

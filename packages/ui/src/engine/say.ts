@@ -4,7 +4,11 @@ import { WITH_A_PAGE } from '@kakite/core/apps/sites'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
 import { Ability, isDeed, madeBy, type DidHere } from '@kakite/core/deeds/index'
 import { askedNow, canUndo, isOpen } from '@kakite/core/kept/job'
-import { asOver, isDue, isDueKind } from '@kakite/core/kept/due'
+import { routineName } from '@kakite/core/deeds/again'
+import { isDue, isDueKind } from '@kakite/core/kept/due'
+import { saysEvery } from '@kakite/core/kept/every'
+import { off } from '@kakite/core/kept/off'
+import { isRoutine, routineOf } from '@kakite/core/kept/routine'
 import { asChange } from '@kakite/core/kept/kept'
 import type { Known } from '@kakite/core/now/now'
 import { hearers } from '@kakite/core/now/wants'
@@ -15,6 +19,7 @@ import { newStore } from '@kakite/core/store'
 import { asWritten, nextOf, type Change } from '@kakite/core/kept/thing'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
+import { begin } from './jobs.ts'
 import { zoneHere } from './told-here.ts'
 
 /** How the place they're in shows it. Each of these takes the place of the one before. */
@@ -26,8 +31,8 @@ export type Shows = {
   tells: (says: string, to?: { says: string; href: string }) => void
   /** A timer, an alarm, a reminder or a note. It's there already. */
   kept: (one: Change, undo: () => void) => void
-  /** It's still at it: how far it is, or that the same isn't begun twice. */
-  goesOn: (id: string, why: 'how far' | 'twice') => void
+  /** It's still at it: how far it is, or that the same isn't begun twice. `first`: it has just begun, for the first of many times. */
+  goesOn: (id: string, why: 'how far' | 'twice' | 'first') => void
 }
 /** What lies in front of them in this place. */
 export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'running'>> & {
@@ -86,6 +91,16 @@ export function newSay(engine: Engine) {
         return back && (() => void takeBack(id, around, shows))
       },
       kept = isDeed(it.deed) ? madeBy(it.deed, it.with, { now: at, zone: zoneHere() }) : undefined
+    if (kept && isRoutine(kept)) {
+      if (around.isPractice) return shows.tells('That begins once you’re in.')
+      const back = add(`It comes ${saysEvery(routineOf(kept).every)}.`, { kept })!
+      // Our server begins it each time, so it has to be there first.
+      const job = await engine.things
+        .save(kept)
+        .then(() => begin(engine, words, { routine: kept.id }))
+        .catch(() => undefined)
+      return job ? shows.goesOn(job, 'first') : shows.kept(kept, back)
+    }
     if (kept) {
       void save(kept, around)
       return shows.kept(kept, add(kept.kind === 'note' ? KEPT_NOTE : `The ${kept.kind} is set.`, { kept })!)
@@ -125,7 +140,7 @@ export function newSay(engine: Engine) {
 
   async function dueNow() {
     const all = [...engine.practice.all.now(), ...(await engine.things.now().catch(() => []))]
-    return all.filter(isDueKind)
+    return all.filter((one) => isDueKind(one) || isRoutine(one))
   }
   const runningNow = (due: Awaited<ReturnType<typeof dueNow>>, at: number): Running[] => [
     ...done
@@ -136,9 +151,13 @@ export function newSay(engine: Engine) {
     ...due.map((one) => ({
       id: one.id,
       is: 'due' as const,
-      at: isDue(one, at) ? at : Date.parse(one.madeAt),
-      called: [one.kind, ...(one.words ? [one.words, `${one.words} ${one.kind}`] : [])],
-      can: isDue(one, at) ? ['stop' as const] : one.kind === 'timer' ? ['tell' as const] : [],
+      ...(isRoutine(one)
+        ? { at: Date.parse(one.madeAt), called: [one.words, routineName(one.words)], can: [] }
+        : {
+            at: isDue(one, at) ? at : Date.parse(one.madeAt),
+            called: [one.kind, ...(one.words ? [one.words, `${one.words} ${one.kind}`] : [])],
+            can: isDue(one, at) ? ['stop' as const] : one.kind === 'timer' ? ['tell' as const] : [],
+          }),
     })),
     ...engine.things.recentJobs(STILL_THERE_MS).map((job) => ({
       id: job.id,
@@ -224,8 +243,9 @@ export function newSay(engine: Engine) {
       }
       const one = due.find(({ id }) => id === way.id)
       if (one) {
-        void save(asOver(asChange(one)), around)
-        shows.tells(one.kind === 'reminder' ? 'I won’t remind you of it.' : `The ${one.kind} is off.`)
+        const { change, says } = off(asChange(one), at)
+        void save(change, around)
+        shows.tells(says)
         return taken
       }
     }

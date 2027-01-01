@@ -2,6 +2,8 @@
 // Nothing in here may move for no reason. OpenAI reads what's the same as last time for a twentieth of the price.
 import { Ability, deedOf } from '@kakite/core/deeds/index'
 import { DUE_KINDS, dueAt, isDueKind, leftOf } from '@kakite/core/kept/due'
+import { saysEvery } from '@kakite/core/kept/every'
+import { isRoutine, routineOf } from '@kakite/core/kept/routine'
 import type { Body, Kind } from '@kakite/core/kept/thing'
 import { and, eq, inArray } from 'drizzle-orm'
 import { type Connected } from '../apps/connected.ts'
@@ -57,7 +59,14 @@ export async function rulesFor(job: Working): Promise<string> {
 
 /** What's different in every round comes behind all that was said. Before it, everything after it would be read anew each time. */
 export async function rightNow(job: Working): Promise<Item[]> {
-  const all = (await kept(job, ...DUE_KINDS)).filter(isDueKind).flatMap((one) => {
+  const all = (await kept(job, ...DUE_KINDS, 'routine')).flatMap((one) => {
+    if (isRoutine(one)) {
+      const { every, paused } = routineOf(one)
+      return [
+        `- you do this again and again${paused ? ', paused now' : ''}: "${one.words}" (id ${one.id}): ${saysEvery(every)}`,
+      ]
+    }
+    if (!isDueKind(one)) return []
     const { id, kind, words } = one,
       at = dueAt(one)
     if (kind === 'timer')

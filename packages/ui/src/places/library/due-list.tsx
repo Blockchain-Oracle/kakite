@@ -1,50 +1,82 @@
-// What's set and still to come, the next one on top: a timer with its time, an alarm and a reminder with theirs.
-import { asOver, dueAt, heldOrOn, isDue, leftOf, type DueKind } from '@kakite/core/kept/due'
+// What's set and still to come, the next one on top: a timer with its time, an alarm and a reminder with theirs, and what Kakite does again and again.
+import { routineName } from '@kakite/core/deeds/again'
+import { dueAt, everyOf, heldOrOn, isDue, leftOf } from '@kakite/core/kept/due'
+import { saysEvery } from '@kakite/core/kept/every'
+import { off } from '@kakite/core/kept/off'
+import { pausedOrOn, routineOf } from '@kakite/core/kept/routine'
 import { asChange } from '@kakite/core/kept/kept'
-import { whenAgain } from '@kakite/core/when'
-import { AlarmClock, Bell, Pause, Play, Timer, X } from 'lucide-react'
+import { whenAgain, whichDay } from '@kakite/core/when'
+import { AlarmClock, Bell, Pause, Play, Repeat, Timer, X } from 'lucide-react'
 import { clockOf, sinceOf } from '../../moments/due-runs.tsx'
 import { nameOf } from '../../moments/due.tsx'
 import { SECONDS_MS, useClock } from '../../use/clock.ts'
-import { useKeepsDue, type One } from '../../use/due.ts'
+import { useKeepsDue, type Timed } from '../../use/due.ts'
+import { useNote } from '../../use/note.ts'
 
-const ICONS = { timer: Timer, alarm: AlarmClock, reminder: Bell } satisfies Record<DueKind, unknown>
+const ICONS = { timer: Timer, alarm: AlarmClock, reminder: Bell, routine: Repeat } satisfies Record<
+  Timed['kind'],
+  unknown
+>
+/** What's paused comes last: nobody knows when it comes. */
+const waitsFor = (one: Timed, now: number) => {
+  if (one.kind !== 'routine') return leftOf(one, now)
+  const { at, paused } = routineOf(one)
+  return paused ? Infinity : Date.parse(at) - now
+}
 
-export function DueList({ things }: { things: One[] }) {
-  const waiting = things.filter((one) => one.kind === 'timer' || dueAt(one) !== undefined),
+export function DueList({ things }: { things: Timed[] }) {
+  const waiting = things.filter((one) => ['timer', 'routine'].includes(one.kind) || dueAt(one) !== undefined),
     now = useClock(waiting.length ? SECONDS_MS : undefined)
   if (!waiting.length) return null
   return (
     <ul className="due">
       {waiting
-        .toSorted((a, b) => leftOf(a, now) - leftOf(b, now))
+        .toSorted((a, b) => waitsFor(a, now) - waitsFor(b, now))
         .map((one) => (
           <Line key={one.id} one={one} now={now} />
         ))}
     </ul>
   )
 }
-function Line({ one, now }: { one: One; now: number }) {
+function Line({ one, now }: { one: Timed; now: number }) {
   const keep = useKeepsDue(),
-    name = nameOf(one),
-    at = dueAt(one),
-    isHeld = at === undefined,
-    isOver = isDue(one, now),
-    isTimer = one.kind === 'timer',
+    tell = useNote(),
+    isRoutine = one.kind === 'routine',
+    name = isRoutine ? routineName(one.words) : nameOf(one),
+    every = isRoutine ? routineOf(one).every : everyOf(one),
+    at = isRoutine ? Date.parse(routineOf(one).at) : dueAt(one, now),
+    isHeld = isRoutine ? Boolean(routineOf(one).paused) : at === undefined,
+    isOver = !isRoutine && isDue(one, now),
     Icon = ICONS[one.kind]
+  const drops = () => {
+    const { change, says } = off(asChange(one), now)
+    keep(change)
+    // It would have come for weeks, so one wrong press doesn't end it for good.
+    if (every) tell({ words: says, undo: () => keep({ ...asChange(one), madeAt: new Date().toISOString() }) })
+  }
+  const time =
+    isOver && !isRoutine
+      ? sinceOf(one)
+      : one.kind === 'timer'
+        ? clockOf(leftOf(one, now))
+        : isHeld
+          ? 'Paused'
+          : // Its hour stands under its name already.
+            (every ? whichDay : whenAgain)(new Date(at ?? now).toISOString())
   return (
     <li>
       <Icon size={21} aria-hidden />
-      <b>{name}</b>
-      <time>
-        {isOver ? sinceOf(one) : isTimer ? clockOf(leftOf(one, now)) : whenAgain(new Date(at ?? now).toISOString())}
-      </time>
-      {isTimer && !isOver && (
+      <span>
+        <b dir="auto">{name}</b>
+        {every && <small>{saysEvery(every)}</small>}
+      </span>
+      <time>{time}</time>
+      {(isRoutine || (one.kind === 'timer' && !isOver)) && (
         <button
           type="button"
           className="btn plain round"
           aria-label={isHeld ? `Go on with “${name}”` : `Hold “${name}”`}
-          onClick={() => keep(heldOrOn(asChange(one)))}
+          onClick={() => keep((isRoutine ? pausedOrOn : heldOrOn)(asChange(one)))}
         >
           {isHeld ? <Play size={19} aria-hidden /> : <Pause size={19} aria-hidden />}
         </button>
@@ -52,8 +84,8 @@ function Line({ one, now }: { one: One; now: number }) {
       <button
         type="button"
         className="btn plain round"
-        aria-label={`${one.kind === 'reminder' ? 'Done' : 'Stop'} “${name}”`}
-        onClick={() => keep(asOver(asChange(one)))}
+        aria-label={`${one.kind === 'reminder' && !every ? 'Done' : 'Stop'} “${name}”`}
+        onClick={drops}
       >
         <X size={20} aria-hidden />
       </button>

@@ -1,9 +1,11 @@
 // Your sentence, and what each part of it turned into. The part it's at is bright and has the line running under it, the next ones are grey, and a part that's done is the thing itself: a day, a clock, a person, a paper.
+import { saysNext } from '@kakite/core/kept/every'
 import { ordersIn } from '@kakite/core/kept/gave-orders'
 import { isOpen, newestOf, type Job, type Step } from '@kakite/core/kept/job'
 import { jobLine, waitsForYes } from '@kakite/core/kept/job-line'
 import { pendingIn } from '@kakite/core/kept/outcome'
 import { partsOf, saysMore, type Part } from '@kakite/core/kept/parts'
+import { routineOf } from '@kakite/core/kept/routine'
 import { titleOf, underOf } from '@kakite/core/kept/step-says'
 import { Check, RotateCw, ShieldCheck } from 'lucide-react'
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -12,7 +14,7 @@ import { DayLeaf } from '../parts/day-leaf.tsx'
 import { Look } from '../parts/made.tsx'
 import { Thing } from '../parts/thing.tsx'
 import { Go } from '../parts/which-window.tsx'
-import { useDue } from '../use/due.ts'
+import { useIsSet, type Routine } from '../use/due.ts'
 import { reduced } from '../use/reduced.ts'
 import { useThings } from '../use/things.ts'
 import { DuePicture } from './due.tsx'
@@ -125,6 +127,10 @@ function One({
   )
 }
 
+const nextOf = (one: Routine) => {
+  const { paused, at } = routineOf(one)
+  return paused ? 'Paused' : saysNext(at)
+}
 /** One thing it did, or couldn't. */
 function Became({
   step,
@@ -140,7 +146,8 @@ function Became({
   isOver: boolean
 }) {
   const { id, stands, dropped, link, card, canUndo, due, files } = step,
-    isDueGone = useDue().every((one) => one.id !== due) && Boolean(due),
+    set = useIsSet(due),
+    isDueGone = Boolean(due) && !set,
     isGone = stands === 'undone' || Boolean(dropped) || isDueGone,
     isMissed = !dropped && (stands === 'no' || stands === 'unsure'),
     says = titleOf(step)
@@ -148,7 +155,9 @@ function Became({
     <Thing
       picture={<Picture step={step} />}
       says={says}
-      small={under ?? (isDueGone ? underOf({ stands: 'undone' }) : underOf(step))}
+      small={
+        under ?? (isDueGone ? underOf({ stands: 'undone' }) : set?.kind === 'routine' ? nextOf(set) : underOf(step))
+      }
       is={isGone ? 'gone' : isMissed ? 'missed' : undefined}
       link={!isGone && link?.startsWith('https://') ? link : undefined}
       undo={isOver && canUndo && stands === 'done' && !does.busy ? () => void does.undo(id) : undefined}
@@ -183,7 +192,7 @@ function Became({
 /** The thing itself, each with the app it lives in. */
 function Picture({ step: { due, card, files: made, when, app, logo, stands } }: { step: Step }) {
   const { cards, files } = useThings(),
-    set = useDue().find(({ id }) => id === due),
+    set = useIsSet(due),
     to = cards.find(({ id }) => id === card)?.to[0],
     paper = files.find(({ id }) => made?.includes(id)),
     badge = app && logo && <AppMark small app={logo} name={app} />

@@ -31,6 +31,16 @@ export function whenAgain(iso: string, now = new Date()) {
     : `${timeOf(iso)} on ${when.toLocaleDateString(undefined, { weekday: 'long' })}`
 }
 
+/** "today", "tomorrow", "Friday", "1 February": the day alone, of something still to come. */
+export function whichDay(iso: string, now = new Date()) {
+  const when = new Date(iso),
+    days = Math.round((day(when) - day(now)) / DAY_MS)
+  if (days <= 0) return 'today'
+  if (days === 1) return 'tomorrow'
+  return days <= THIS_WEEK
+    ? when.toLocaleDateString(undefined, { weekday: 'long' })
+    : when.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+}
 /** "today at 17:30", "tomorrow at 9:00", or "on Friday 3 January at 9:00": for something still to come. */
 export function comesOn(iso: string, now = new Date()) {
   const when = new Date(iso),

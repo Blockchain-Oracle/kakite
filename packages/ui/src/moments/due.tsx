@@ -2,6 +2,7 @@
 // Rules 53 to 56. When the light comes is in core/kept/due.ts.
 import { againIn, ASIDE_MS, asOver, dueAt, lengthOf, lightsAfter, LIGHT } from '@kakite/core/kept/due'
 import { asChange } from '@kakite/core/kept/kept'
+import { routineOf } from '@kakite/core/kept/routine'
 import { asWritten, type Body } from '@kakite/core/kept/thing'
 import { dueId } from '@kakite/core/now/wants'
 import { namedIn } from '@kakite/core/sentence/known-as'
@@ -15,7 +16,7 @@ import { PersonMark } from '../parts/app-mark.tsx'
 import { ClockFace } from '../parts/clock-face.tsx'
 import { SECONDS_MS, useClock } from '../use/clock.ts'
 import { useIsSeen } from '../use/is-seen.ts'
-import { useIsUp, useKeepsDue, type One } from '../use/due.ts'
+import { useIsUp, useKeepsDue, type One, type Timed } from '../use/due.ts'
 import { useNote } from '../use/note.ts'
 import { useFacts } from '../use/now.ts'
 import { usePasses } from '../use/passes.ts'
@@ -30,7 +31,7 @@ const AGAIN = { timer: 5, alarm: 10, reminder: 10 }
 /** More letters than these, and they're smaller, so it's still one word on the wall. */
 const LONG = 6
 
-const longOf = ({ body }: One) => (body as Body<'timer'>).long
+const longOf = ({ body }: Timed) => (body as Body<'timer'>).long
 /** What it's called. A timer without a name is called by how long it was. */
 export const nameOf = (one: Pick<One, 'words' | 'kind'> & One) =>
   one.words
@@ -45,12 +46,18 @@ export const clockOfDue = (one: One) => {
   return timeOf(at.toISOString())
 }
 
+/** "08:30", for the two hands. */
+const handsOf = (at: string) => {
+  const [hours, minutes] = at.split(':').map(Number)
+  return { hours: hours! % 12, minutes: minutes! }
+}
 /** Its picture: a clock that shows its own time, or the person it's about. */
-export function DuePicture({ one }: { one: One }) {
+export function DuePicture({ one }: { one: Timed }) {
   const { things: people } = useKind('person'),
     who = one.kind === 'reminder' ? namedIn(one.words, people) : undefined
   if (who) return <PersonMark name={who.words} />
   if (one.kind === 'reminder') return <Bell size={23} aria-hidden />
+  if (one.kind === 'routine') return <ClockFace {...handsOf(routineOf(one).every.at)} />
   if (one.kind === 'timer') return <ClockFace hours={12} minutes={Math.round(longOf(one) / MINUTE_MS) % 60} />
   const at = new Date(dueAt(one) ?? 0)
   return <ClockFace hours={at.getHours() % 12} minutes={at.getMinutes()} />

@@ -41,6 +41,7 @@ export async function begin(
   {
     id: previous,
     note,
+    routine,
     example,
     sees,
     selected,
@@ -55,6 +56,7 @@ export async function begin(
   }: {
     id?: string
     note?: string
+    /** They want it again and again, and it's kept there by now. This is the first time. */ routine?: string
     example?: AppExample
     sees?: Sees | undefined
     selected?: string | undefined
@@ -77,6 +79,7 @@ export async function begin(
       id,
       words,
       ...(note && { note }),
+      ...(routine && { routine }),
       ...(example && { example }),
       device: await thisDevice(),
       can: engine.deeds.forJobs(),

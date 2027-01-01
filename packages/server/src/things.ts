@@ -3,6 +3,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { and, asc, desc, eq, gt, inArray, isNull, notInArray, sql } from 'drizzle-orm'
 import { Fault } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
+import { isDueKind } from '@kakite/core/kept/due'
+import { isRoutine, meet, routineOf } from '@kakite/core/kept/routine'
 import { MOST_MARKS, type Change, type Kind, type News, type Thing } from '@kakite/core/kept/thing'
 import { db, type Tx } from './db/index.ts'
 import { asCard, printOf } from './cards/row.ts'
@@ -222,9 +224,11 @@ export function thingsOf(whose: string) {
             does = whatNow(change, there.get(id))
           if (does === 'write') await write(id, since.has(id) ? { ...change, gone: true } : change)
           // Changed in two places: the late one goes beside it, under its own name, so sending it again can't make a third.
-          // Of what's remembered there's never a second one: the newer word is the true one, and what was forgotten stays that.
-          if (does === 'keep both' && isRemembered(change.kind)) {
-            if (!there.get(id)?.gone) await write(id, change)
+          // Of what's remembered there's never a second one: the newer word is the true one, and what was forgotten stays that. And nobody wants to be woken twice at seven.
+          if (does === 'keep both' && (isRemembered(change.kind) || isDueKind(change) || isRoutine(change))) {
+            const row = there.get(id)
+            if (row && !row.gone)
+              await write(id, isRoutine(change) ? { ...change, body: meet(routineOf(row), routineOf(change)) } : change)
           } else if (does === 'keep both' && !there.has(mark)) await write(mark, change)
           for (const one of [id, mark]) {
             const row = there.get(one)

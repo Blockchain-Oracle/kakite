@@ -1,12 +1,18 @@
 // A timer is a length, an alarm is a clock time, a reminder is something to do (rule 53). Kakite keeps all three itself (rule 54), so they begin at once and are the same on every device.
 import { z } from 'zod'
+import { Every, nextAfter } from '../kept/every.ts'
 import { MOST_NAME, newThing } from '../kept/thing.ts'
 import type { At, Deed } from './deed.ts'
 
 export const LONGEST_TIMER_MS = 24 * 3_600_000
 const name = z.string().trim().max(MOST_NAME).optional(),
-  at = z.iso.datetime({ offset: true })
-const moment = (its: string) => new Date(its).toISOString()
+  /** One moment, or the same hour again and again. */ at = z.union([z.iso.datetime({ offset: true }), Every])
+type When = z.infer<typeof at>
+/** When it comes, or comes first. */
+export const comes = (its: When, { now, zone }: At) =>
+  typeof its === 'string'
+    ? { at: new Date(its).toISOString(), zone }
+    : { at: new Date(nextAfter(its, now, zone)).toISOString(), zone, every: its }
 const CALLED = '[(for|called|named) [the|my] {name:words}]'
 
 export const newTimer = (ms: number, called: string, now = Date.now()) =>
@@ -51,12 +57,13 @@ export const TIME = {
           '(set|make) [an] alarm [for|at] {at:alarm}',
           `(set|make) [a|an|the|my] {at:alarm} alarm ${CALLED}`,
           'wake me [up] {at:alarm}',
+          '{at:alarm} wake me [up]',
         ],
       },
       { words: ['alarm [for|at] {at:alarm}'], noVerb: true },
     ],
-    makes: ({ at: when, name: called = '' }: { at: string; name?: string }, { zone }: At) =>
-      newThing('alarm', called, { at: moment(when), zone }),
+    makes: ({ at: when, name: called = '' }: { at: When; name?: string }, here: At) =>
+      newThing('alarm', called, comes(when, here)),
   },
   reminder: {
     by: 'kept',
@@ -75,8 +82,7 @@ export const TIME = {
         ],
       },
     ],
-    makes: ({ what, at: when }: { what: string; at: string }, { zone }: At) =>
-      newThing('reminder', what, { at: moment(when), zone }),
+    makes: ({ what, at: when }: { what: string; at: When }, here: At) => newThing('reminder', what, comes(when, here)),
   },
 } as const satisfies Record<string, Deed>
 export type OverTime = keyof typeof TIME

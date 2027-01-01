@@ -123,7 +123,7 @@ export const SAID: Row[] = [
   row('Set an alarm tomorrow.', 'alarm', 'unsure'),
   row('Dinner at Easter', 'calendar', 'unsure'),
 
-  // Again and again: not possible yet
+  // Again and again isn't one moment. What can be read of it, `when/every.ts` reads.
   row('Remind me every Monday to put the bins out.', 'reminder', 'again'),
   row('Wake me every day at 7.', 'alarm', 'again'),
   row('Remind me daily at noon.', 'reminder', 'again'),

@@ -1,5 +1,6 @@
 // How the window shows what a plain rule did: a short line with its Undo, a question with its choices, or the clock that was just set.
 import { isDueKind } from '@kakite/core/kept/due'
+import { isRoutine } from '@kakite/core/kept/routine'
 import type { ReactNode } from 'react'
 import type { Shows } from '../engine/say.ts'
 import { Reply } from '../parts/reply.tsx'
@@ -53,7 +54,11 @@ export function showsInWindow(
     },
     kept: (one, undo) =>
       say(
-        isDueKind(one) ? <JustSet one={one} undo={undo} done={close} /> : <NotedDown words={one.words} done={close} />,
+        isDueKind(one) || isRoutine(one) ? (
+          <JustSet one={one} undo={undo} done={close} />
+        ) : (
+          <NotedDown words={one.words} done={close} />
+        ),
       ),
     goesOn: (id, why) => say(<GoesOn key={`${id} ${why}`} id={id} why={why} done={close} />),
   }

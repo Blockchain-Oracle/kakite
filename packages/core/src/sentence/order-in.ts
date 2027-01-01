@@ -1,19 +1,22 @@
 // Does a whole sentence mean exactly one thing Kakite can do? Never a word inside one: "Open to ideas" opens nothing.
 import { DEED_NAMES, deedOf, type DeedName } from '../deeds/index.ts'
 import type { At } from '../deeds/deed.ts'
+import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
 import { PART_AT, type For } from './when/likely.ts'
 import { A_TIME, A_TIME_BETWEEN } from './when/only.ts'
 import { when } from './when/read.ts'
 import { saysWhen } from './when/says.ts'
 import { momentThere } from '../zones.ts'
+import { saysEvery } from '../kept/every.ts'
 
-type Slot = 'app' | 'apps' | 'long' | 'alarm' | 'reminder' | 'level' | 'words' | 'text'
+type Slot = 'app' | 'apps' | 'long' | 'alarm' | 'reminder' | 'every' | 'level' | 'words' | 'text'
 const SLOT: Record<Slot, string> = {
   app: String.raw`[\p{L}\p{N} .&+-]{1,40}?`,
   apps: String.raw`[\p{L}\p{N} .&+-]{1,60}?`,
   long: A_TIME,
-  alarm: A_TIME,
-  reminder: A_TIME_BETWEEN,
+  alarm: `(?:${AGAIN_AND_AGAIN}|${A_TIME})`,
+  reminder: `(?:${AGAIN_AND_AGAIN}|${A_TIME_BETWEEN})`,
+  every: AGAIN_AND_AGAIN,
   level: String.raw`\d{1,3}(?: ?percent)?|half|full`,
   words: String.raw`[\p{L}\p{N} .:/&+-]{1,80}?`,
   /** All the rest of it, whatever it says. */ text: '.+',
@@ -39,6 +42,7 @@ const RULES = DEED_NAMES.flatMap((deed) =>
       rule: ruleOf(one),
       slots: new Map(slotsIn(one).map(({ key, slot }) => [key, slot])),
       hasText: slotsIn(one).some(({ slot }) => slot === 'text'),
+      /** All that's left belongs to it, a "please" too. */ endsInText: /\{\w+:text\}$/.test(one),
     })),
   ),
 )
@@ -78,8 +82,8 @@ function asSaid(words: string, said: string) {
         .join(' ')
         .replace(/[.!?,]+$/, '')
 }
-/** From there to the very end, letter for letter, as a sentence of its own. */
-function restOf(words: string, said: string) {
+/** As they said it, letter for letter, as a sentence of its own. `toEnd`: everything from there on. */
+function restOf(words: string, said: string, toEnd: boolean) {
   const whole = said.trim(),
     // Between two words there's always what was between them, so lines stay lines.
     all = whole.split(/(\s+)/),
@@ -87,7 +91,8 @@ function restOf(words: string, said: string) {
       words,
       all.filter((_, i) => i % 2 === 0),
     ),
-    rest = from < 0 ? words : all.slice(from * 2).join('')
+    ends = from + words.split(' ').length,
+    rest = from < 0 ? words : all.slice(from * 2, toEnd ? undefined : ends * 2 - 1).join('')
   return rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
@@ -121,6 +126,17 @@ function momentIn(kind: For, whole: string, { now, zone }: At): Fits {
   const at = momentThere(`${its.day}T${String(PART_AT[its.part ?? 'morning']).padStart(2, '0')}:00`, zone)
   return at && at.getTime() > now ? { is: at.toISOString() } : undefined
 }
+/** The same hour again and again, or one moment. */
+const timeIn = (kind: For, said: string, whole: string, here: At): Fits =>
+  COMES_AGAIN.test(said)
+    ? oneOf(
+        everyIn(said, { for: kind, now: new Date(here.now), zone: here.zone }).map((is) => ({
+          says: saysEvery(is),
+          is,
+        })),
+      )
+    : momentIn(kind, whole, here)
+const COMES_AGAIN = new RegExp(`^${AGAIN_AND_AGAIN}$`, 'u')
 /** Somebody has to read these: a condition, a second order, a change of mind. */
 const NOT_A_NAME = /\b(?:if|when|then|after|before|unless|until|and|tell|ask)\b|^(?:(?:a|an|the|my|me|another|new) ?)+$/
 
@@ -135,19 +151,20 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
     const long = when(`timer for ${said}`, { for: 'timer', now: new Date(here.now), zone: here.zone })
     return long.is === 'long' ? { is: long.ms / 1_000 } : undefined
   }
-  if (slot === 'alarm') return momentIn('alarm', `${/\bwake\b/.test(whole) ? 'wake ' : ''}alarm ${said}`, here)
-  if (slot === 'reminder') return momentIn('reminder', `remind me ${said} to ${its.what ?? ''}`, here)
+  if (slot === 'alarm') return timeIn('alarm', said, `${/\bwake\b/.test(whole) ? 'wake ' : ''}alarm ${said}`, here)
+  if (slot === 'reminder') return timeIn('reminder', said, `remind me ${said} to ${its.what ?? ''}`, here)
+  if (slot === 'every') return timeIn('reminder', said, '', here)
   if (slot === 'level') return { is: said === 'half' ? 50 : said === 'full' ? 100 : Number.parseInt(said) }
   return undefined
 }
 
 /** `apps`: what's on this computer, handed in. Without it no app is found, and nothing is guessed. `can`: what can be done from here. */
 export function orderIn(said: string, here: With): Found | undefined {
-  const one = bareOrder(said)
+  const one = withoutBreath(bareOrder(said))
   // A list, two things at once, or a change of mind.
   const isSeveral = /[;\n]|,(?! and )/.test(one) || /[.!?] /.test(one)
   const found = new Map<string, Found>()
-  for (const { deed, fixed, noVerb, rule, slots, hasText } of RULES) {
+  for (const { deed, fixed, noVerb, rule, slots, hasText, endsInText } of RULES) {
     const got = (noVerb && here.isInBox) || (isSeveral && !hasText) ? null : rule.exec(` ${one}`)
     if (!got) continue
     const groups = { ...got.groups }
@@ -155,7 +172,7 @@ export function orderIn(said: string, here: With): Found | undefined {
     for (const [key, value] of Object.entries(groups)) {
       if (value === undefined) continue
       const slot = slots.get(key)!
-      if (slot === 'text') its.with[key] = restOf(value.trim(), said)
+      if (slot === 'text') its.with[key] = restOf(value.trim(), said, endsInText)
       else if (slot === 'words') {
         its = NOT_A_NAME.test(key === 'name' ? value : value.replace(/\band\b/g, '')) ? undefined : its
         if (its) its.with[key] = asSaid(value.trim(), said)

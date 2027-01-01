@@ -41,7 +41,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     ...(now.writes?.marks && !sees && { is: 'look' }),
   })
   /** They asked for something to be done, and it's done: what the moment says comes of it. */
-  const does = (asked: { do?: string; id?: string; words?: string; step?: string }) => {
+  const does = (asked: { do?: string; id?: string; words?: string; step?: string; routine?: string }) => {
     if (asked.do === 'undo') {
       n += 1
       const back = (one: Job): Job => ({
@@ -57,6 +57,9 @@ export function pretendServer(facts: Facts, missing: string[]) {
     if (asked.do !== 'ask' || !now.does) return news()
     notYet = new Set()
     const made: Job = { ...job(asked.words ?? ''), ...now.does, id: asked.id! }
+    // It comes again and again, and that's the one it says so about.
+    if (asked.routine)
+      made.steps = made.steps.map((one) => (one.id.startsWith('again:') ? { ...one, due: asked.routine! } : one))
     n += 1
     const its = new Set(made.steps.map(({ card }) => card))
     now = {

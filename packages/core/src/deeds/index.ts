@@ -1,12 +1,13 @@
 // Everything Kakite can do, in one list (rule 69): for the buttons, for what you sign, and for the AI. Nothing else in the code knows a deed by its name.
 import { z } from 'zod'
+import { AGAIN } from './again.ts'
 import { COMPUTER, type OnComputer } from './computer.ts'
 import type { At, Deed, Did } from './deed.ts'
 import { KAKITE, type OnKakite } from './kakite.ts'
 import { NOTES } from './notes.ts'
 import { TIME } from './time.ts'
 
-export const DEEDS = { ...COMPUTER, ...TIME, ...NOTES, ...KAKITE }
+export const DEEDS = { ...COMPUTER, ...TIME, ...AGAIN, ...NOTES, ...KAKITE }
 export type DeedName = keyof typeof DEEDS
 const all: Record<DeedName, Deed> = DEEDS
 export const DEED_NAMES = Object.keys(DEEDS) as DeedName[]

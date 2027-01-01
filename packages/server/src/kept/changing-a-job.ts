@@ -4,9 +4,18 @@ import type { Holds } from '@kakite/core/deeds/pressing'
 import { Fault } from '@kakite/core/faults'
 import { BY_THEM, fileNameOf } from '@kakite/core/kept/file'
 import { DEVICE_ANSWERS_WITHIN_MS, isOpen, MOST_DOING, type Job, type ToJobs } from '@kakite/core/kept/job'
+import { saysEvery } from '@kakite/core/kept/every'
+import { routineOf } from '@kakite/core/kept/routine'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { and, eq, inArray, sql } from 'drizzle-orm'
-import { NOT_AN_ORDER, whatItWrote, whatTheyGave, whatTheySee, whatWasBefore } from '../agent/what-comes-along.ts'
+import {
+  NOT_AN_ORDER,
+  onceOf,
+  whatItWrote,
+  whatTheyGave,
+  whatTheySee,
+  whatWasBefore,
+} from '../agent/what-comes-along.ts'
 import { onePressLeft } from '../cards/one-press-left.ts'
 import { emptyCard, newCard } from '../cards/row.ts'
 import { db, type Tx } from '../db/index.ts'
@@ -31,6 +40,7 @@ import {
   endsAs,
   stoppedSays,
 } from './jobs.ts'
+import { routineIn } from './routines.ts'
 
 export const jobsOf = (whose: string) => ({
   /** What they do with a job, on any device. It says how it stands now. */
@@ -70,6 +80,7 @@ export const jobsOf = (whose: string) => ({
         const { id, words, device, can, zone, about, signed, file, typed, picked, seen, unkept } = asked,
           its = typed ?? picked,
           saw = whatTheyGave(asked),
+          routine = asked.routine ? await routineIn(turn, asked.routine) : undefined,
           [other] = about
             ? await tx
                 .select()
@@ -87,6 +98,7 @@ export const jobsOf = (whose: string) => ({
                 zone,
                 known: [],
                 ...(isCounted && { note }),
+                ...(routine && { routine: routine.id }),
                 ...(asked.example && { example: asked.example }),
                 ...(unkept && { unkept }),
                 ...(signed && { signed: 1 }),
@@ -99,8 +111,21 @@ export const jobsOf = (whose: string) => ({
                 ...(file ? await theFile(tx, person, file) : []),
                 ...whatTheySee(asked),
                 ...whatItWrote(asked),
-                { role: 'user', content: words },
+                ...(routine
+                  ? onceOf({ words: routine.words, its: routineOf(routine), isFirst: true })
+                  : [{ role: 'user', content: words }]),
               ],
+              ...(routine && {
+                steps: [
+                  {
+                    id: `again:${routine.id}`,
+                    says: saysEvery(routineOf(routine).every),
+                    stands: 'done',
+                    due: routine.id,
+                    canUndo: true,
+                  },
+                ],
+              }),
               readOthers: Boolean(its || asked.sees || asked.selected || file || (other && hasRead(other))),
             }),
           ),
@@ -210,7 +235,7 @@ async function itWaitsThere({ tx, next, write }: Turn, row: Row, holds: Holds, c
 }
 
 /** Nothing more is begun, and what it had ready for a yes goes with it. All in one step, so nothing can be made ready in between. What's halfway still says how it ended. */
-async function stop({ tx, next, write }: Turn, row: Row, person: string) {
+export async function stop({ tx, next, write }: Turn, row: Row, person: string) {
   const waits = await tx
     .select({ id: cards.id })
     .from(cards)

@@ -1,7 +1,8 @@
 // Step 10 of the prototype: what Kakite does. First what has a time: a timer, an alarm, a reminder.
 import type { Thing } from '@kakite/core/kept/thing'
 import type { Moment, Moments, Outside } from '../moment.ts'
-import { NOW, thing, type Facts } from '../outside/facts.ts'
+import type { Job } from '@kakite/core/kept/job'
+import { job, NOW, thing, type Facts } from '../outside/facts.ts'
 import {
   CARD,
   done,
@@ -41,6 +42,47 @@ const then = (things: Thing[], facts: Partial<Facts>, does: (it: Outside) => Pro
   notch: does,
 })
 const sees = (words: string) => async (it: Outside) => it.sees(words)
+/** It came at that hour this morning, and this is what came of it. */
+const CALENDAR = { app: 'Google Calendar', logo: 'googlecalendar' },
+  LATE = new Date('2026-12-30T11:00:00'),
+  ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+const came = (words: string, hour: string, its: Partial<Job>, more: object = {}) => {
+  const at = new Date(`2026-12-30T${hour}:00`).toISOString(),
+    made = job(words, { madeAt: at, stoodAt: at, says: 'Here it is.', ...its }),
+    next = new Date(`2026-12-31T${hour}:00`).toISOString()
+  return {
+    job: made,
+    one: thing('routine', words, { at: next, zone: ZONE, every: { at: hour }, ran: made.id, ...more }),
+  }
+}
+const ON_TODAY = came('Show me what’s on today', '08:00', {
+    steps: [{ id: 'looks', says: 'Look at your day', stands: 'done', looks: true, ...CALENDAR }],
+    looked: [{ says: 'Your calendar', ...CALENDAR }],
+    rows: [
+      { what: 'Priya', when: '10:00', ...CALENDAR },
+      { what: 'Lunch with Maya', when: '13:00', ...CALENDAR },
+    ],
+  }),
+  LETTERS = came('Show me new letters from people', '09:00', {
+    steps: [{ id: 'looks', says: 'Look for new letters', stands: 'done', looks: true, app: 'Gmail', logo: 'gmail' }],
+    looked: [{ says: 'Your inbox', app: 'Gmail', logo: 'gmail' }],
+    rows: [
+      { what: 'Photos from Sunday', who: 'Tola', app: 'Gmail', logo: 'gmail' },
+      { what: 'Lunch on Friday', who: 'Maya', app: 'Gmail', logo: 'gmail' },
+    ],
+  }),
+  TWICE = came(
+    'Show me what’s on today',
+    '08:00',
+    {
+      stands: 'asking',
+      says: undefined as never,
+      needs: { app: 'googlecalendar', name: 'Google Calendar', id: 'calendar' },
+    },
+    { paused: true, failed: 2 },
+  )
+const missed = (all: { job: Job; one: Thing }[], more: Thing[], does: (it: Outside) => Promise<void>): Moment =>
+  then([...all.map(({ one }) => one), ...more], { ...isThere(true), at: LATE, jobs: all.map((one) => one.job) }, does)
 /** The light comes a little after the card. */
 const later = (ms: number) =>
   new Promise<void>((over) => {
@@ -117,5 +159,40 @@ export default {
       await it.sees('The first two')
     },
   }),
+  morning: orders(
+    'Every morning at eight, show me what’s on.',
+    [
+      {
+        stands: 'done',
+        steps: [
+          {
+            id: `again:${ON_TODAY.one.id}`,
+            says: 'Every morning, 8:00',
+            stands: 'done',
+            due: ON_TODAY.one.id,
+            canUndo: true,
+          },
+          {
+            id: 'looks',
+            says: 'Look at that day',
+            stands: 'done',
+            looks: true,
+            source: 'Priya at 10:00',
+            when: '2026-12-31',
+            ...CALENDAR,
+          },
+        ],
+        says: 'It’s done.',
+      },
+    ],
+    'Priya at 10:00',
+  ),
+  missed: missed([ON_TODAY], [], sees('You missed one')),
+  three: missed(
+    [ON_TODAY, LETTERS],
+    [rings('reminder', 'Call Maya', new Date('2026-12-30T10:30:00'), 0)],
+    sees('You missed three'),
+  ),
+  fails: missed([TWICE], [], sees('come twice')),
   help: orders('Call an ambulance.', [{}], 'I can’t call an ambulance.'),
 } satisfies Moments

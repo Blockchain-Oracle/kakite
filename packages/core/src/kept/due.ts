@@ -1,6 +1,7 @@
 // A timer, an alarm and a reminder, once they're kept: when it's time, and what can be done with one then. The same for all three, so nobody has to ask which it is.
 import type { Now } from '../now/now.ts'
 import { hasCall } from '../now/wants.ts'
+import { cameLast, nextAfter } from './every.ts'
 import { nextOf, type Body, type Change, type Kind } from './thing.ts'
 
 export const DUE_KINDS = ['timer', 'alarm', 'reminder'] as const satisfies Kind[]
@@ -11,17 +12,18 @@ export const isDueKind = <T extends Pick<Its, 'kind'>>(one: T): one is T & { kin
   DUE_KINDS.includes(one.kind as DueKind)
 const asTimer = ({ kind, body }: Its) => (kind === 'timer' ? (body as Body<'timer'>) : undefined)
 
-/** Nothing while a timer is held, and nothing for a reminder that's done. */
-export function dueAt(one: Its): number | undefined {
+/** Nothing while a timer is held, and nothing for a reminder that's done. One that comes again is due since the last time it came. */
+export function dueAt(one: Its, now = Date.now()): number | undefined {
   const timer = asTimer(one)
   if (timer) return timer.left === undefined ? Date.parse(timer.ends) : undefined
-  const { at, done } = one.body as Body<'reminder'>
-  return done ? undefined : Date.parse(at)
+  const its = one.body as Body<'reminder'>
+  return its.done ? undefined : cameLast(its, now)
 }
+export const everyOf = ({ kind, body }: Its) => (kind === 'timer' ? undefined : (body as Body<'alarm'>).every)
 /** What's left until then, and never more than it's long: a clock that only counts whole seconds can be a little behind. Held, a timer stands still. */
 export function leftOf(one: Its, now = Date.now()) {
   const timer = asTimer(one)
-  return timer?.left ?? Math.max(0, Math.min(timer?.long ?? Infinity, (dueAt(one) ?? Infinity) - now))
+  return timer?.left ?? Math.max(0, Math.min(timer?.long ?? Infinity, (dueAt(one, now) ?? Infinity) - now))
 }
 export const isDue = (one: Its, now = Date.now()) => leftOf(one, now) === 0
 
@@ -71,6 +73,12 @@ export function heldOrOn(one: Change, now = Date.now()): Change {
         : { ends: new Date(now + left).toISOString(), long },
   })
 }
-/** A reminder that's done was something they did, so it's kept. A timer and an alarm have nothing to say afterwards. */
-export const asOver = (one: Change): Change =>
-  nextOf(one, one.kind === 'reminder' ? { body: { ...one.body, done: true } } : { gone: true })
+/** A reminder that's done was something they did, so it's kept. A timer and an alarm have nothing to say afterwards. One that comes again is over for this time. */
+export function asOver(one: Change, now = Date.now()): Change {
+  const every = everyOf(one)
+  if (every) return nextOf(one, { body: { ...one.body, at: isoAfter(one.body as Body<'alarm'>, now) } })
+  return nextOf(one, one.kind === 'reminder' ? { body: { ...one.body, done: true } } : { gone: true })
+}
+/** It doesn't come any more. */
+export const asGone = (one: Change): Change => nextOf(one, { gone: true })
+const isoAfter = ({ every, zone }: Body<'alarm'>, now: number) => new Date(nextAfter(every!, now, zone)).toISOString()

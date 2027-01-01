@@ -1,0 +1,1 @@
+CREATE INDEX "things_again" ON "things" USING btree (("body" ->> 'at')) WHERE "things"."kind" = 'routine' and not "things"."gone";

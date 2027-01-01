@@ -1,5 +1,4 @@
 import { isOver } from '@kakite/core/cards/card'
-import { isDueKind } from '@kakite/core/kept/due'
 import { isKind } from '@kakite/core/kept/kept'
 import { Hand, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -16,6 +15,7 @@ import { Tabs } from '../../parts/tabs.tsx'
 import { useWhere, WindowProvider } from '../../parts/which-window.tsx'
 import { Word } from '../../parts/word.tsx'
 import { useCalendar } from '../../use/calendar.ts'
+import { isTimed } from '../../use/due.ts'
 import { useShared } from '../../use/links.ts'
 import { useMe } from '../../use/me.ts'
 import { useNote } from '../../use/note.ts'
@@ -188,7 +188,7 @@ function libraryIndex(records: Records, up: boolean, today: Date) {
   const entries = savedEntries(records)
   const all = entries.filter((entry) => Boolean(entry.later) === up).map((entry) => ({ ...entry, ...entry.search() }))
   if (up) all.reverse()
-  const clocks = records.data.things.filter(isDueKind),
+  const clocks = records.data.things.filter(isTimed),
     timers = up ? clocks : []
   // People are search terms. Only the server can associate two receipts.
   const since = localDay(today, -recentWeeks * daysPerWeek)
@@ -293,7 +293,7 @@ function All({
   }
   const filtered = Boolean(text || kind || person)
   const running = timers.filter(
-    (item) => !person && words.every((word) => ('timer ' + item.words).toLocaleLowerCase().includes(word)),
+    (item) => !person && words.every((word) => `${item.kind} ${item.words}`.toLocaleLowerCase().includes(word)),
   )
   return (
     <>

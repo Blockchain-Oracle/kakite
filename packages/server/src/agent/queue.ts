@@ -13,6 +13,7 @@ import { FREE, inTurn, LATER, startsAnew, type Row } from '../kept/jobs.ts'
 import { rememberedFor } from '../memory.ts'
 import type { Item } from '../openai.ts'
 import { textsOf } from '../ai/their-words.ts'
+import { afterIt, beginAgain } from './again.ts'
 import { MOST_KNOWN } from './change-in-app.ts'
 import { saidIn } from './heard.ts'
 import { next } from './loop.ts'
@@ -108,6 +109,8 @@ async function workOn(id: string) {
         await write(id, { stands: 'stuck', shows: { says: fault.says, again: fault.again }, ...FREE })
     }).catch(() => {})
     throw fault // for whoever runs Kakite
+  } finally {
+    if (first.from.routine) await afterIt(first.owner, id, first.from.routine)
   }
 }
 
@@ -169,6 +172,7 @@ export async function workDue() {
   if (landing.now) return
   // What waited for a yes goes on once none of its cards waits any more.
   await wake()
+  await beginAgain()
   await db()
     .update(jobs)
     .set({

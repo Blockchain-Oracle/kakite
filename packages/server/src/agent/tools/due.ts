@@ -1,7 +1,8 @@
 // Sets a timer, an alarm or a reminder, changes one, or takes it away. A plain sentence never comes this far: `core/sentence` has read it already. This is for "an hour before my flight" and "ten minutes more".
 import { madeBy } from '@kakite/core/deeds/index'
 import { LONGEST_TIMER_MS } from '@kakite/core/deeds/time'
-import { DUE_KINDS } from '@kakite/core/kept/due'
+import { DUE_KINDS, everyOf, isDueKind } from '@kakite/core/kept/due'
+import { atHourOf } from '@kakite/core/kept/every'
 import { MOST_NAME, nextOf } from '@kakite/core/kept/thing'
 import { momentThere } from '@kakite/core/zones'
 import { z } from 'zod'
@@ -11,7 +12,7 @@ import { answer } from '../../kept/jobs.ts'
 import { asChange, thingsOf } from '../../things.ts'
 import { text, tool } from '../tool.ts'
 
-const NAMED = { timer: 'Timer', alarm: 'Alarm', reminder: 'Reminder' }
+const NAMED = { timer: 'Timer', alarm: 'Alarm', reminder: 'Reminder', routine: 'What came again' }
 const Takes = z.object({
   is: z.enum(DUE_KINDS).catch('timer'),
   id: z.string().catch(''),
@@ -52,7 +53,10 @@ export const due = tool({
         return true
       }
     }
-    const kind = had?.kind ?? is,
+    if (had && !isDueKind(had))
+      return job.back(call, { did_not_work: 'This can only be taken away. Then they can ask for it anew.' })
+    const every = had && everyOf(had),
+      kind = had?.kind ?? is,
       moment = kind === 'timer' ? undefined : momentThere(at, zone),
       called = (name.trim() || had?.words || '').slice(0, MOST_NAME)
     if (kind === 'timer' ? seconds <= 0 || seconds * 1_000 > LONGEST_TIMER_MS : !moment || moment.getTime() <= now)
@@ -64,7 +68,10 @@ export const due = tool({
       kind,
       kind === 'timer'
         ? { seconds, name: called }
-        : { at: moment!.toISOString(), ...(kind === 'alarm' ? { name: called } : { what: called }) },
+        : {
+            at: every ? atHourOf(every, moment!, zone) : moment!.toISOString(),
+            ...(kind === 'alarm' ? { name: called } : { what: called }),
+          },
       { now, zone },
     )!
     const change = had ? nextOf(asChange(had), { words: fresh.words, body: fresh.body }) : fresh

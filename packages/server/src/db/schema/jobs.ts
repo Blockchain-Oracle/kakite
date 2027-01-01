@@ -79,6 +79,7 @@ export const jobs = pgTable(
         /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string
         /** The last thing they said to it, by its own name. */ said?: string
         /** The note it began as. That one was counted already. */ note?: string
+        /** Something they want again and again, and this is one time of it. */ routine?: string
         /** They don't want this one kept. Nothing is learned from it, and it goes once it's over. */ unkept?: true
         /** Since when it holds what it read, once older things went out of it. */ heardSince?: string
         /** What they gave along when they asked, for where an answer is from. */ saw?: string[]

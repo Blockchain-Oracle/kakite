@@ -1,5 +1,6 @@
-// Their timers, alarms and reminders, where the server has to touch one.
+// What they've set for a time, where the server has to touch one.
 import { DUE_KINDS, isDueKind } from '@kakite/core/kept/due'
+import { isRoutine } from '@kakite/core/kept/routine'
 import { nextOf } from '@kakite/core/kept/thing'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from './db/index.ts'
@@ -10,10 +11,10 @@ export async function dueOf(owner: string, id: string) {
   const [had] = await db()
     .select()
     .from(things)
-    .where(and(eq(things.owner, owner), inArray(things.kind, [...DUE_KINDS]), eq(things.id, id)))
+    .where(and(eq(things.owner, owner), inArray(things.kind, [...DUE_KINDS, 'routine']), eq(things.id, id)))
     // What the brain calls it may be no id at all.
     .catch(() => [])
-  return had && isDueKind(had) ? had : undefined
+  return had && (isDueKind(had) || isRoutine(had)) ? had : undefined
 }
 /** It won't ring any more. Nothing, when they've stopped it themselves meanwhile. */
 export async function takeAway(owner: string, id: string) {

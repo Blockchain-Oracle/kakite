@@ -270,6 +270,31 @@ export const SENTENCES: Record<string, Line[]> = {
     ['Set a timer for 3 minutes', deed('timer'), web],
     ['Make it dark', deed('look', { theme: 'dark' }), web],
   ],
+  'the same again and again': [
+    [
+      'Every morning at eight, show me what’s on.',
+      deed('routine', { what: 'Show me what’s on.', at: { at: '08:00' } }),
+    ],
+    ['Can you show me what’s on every morning at 8?', deed('routine', { what: 'Show me what’s on' })],
+    ['Every morning, what’s on today?', deed('routine', { what: 'What’s on today?', at: { at: '09:00' } })],
+    ['Every Monday, Wednesday and Friday at 9, send Maya my notes.', deed('routine', { at: { at: '09:00' } })],
+    ['Every evening at 7, make it dark', deed('routine', { what: 'Make it dark', at: { at: '19:00' } })],
+    ['Open Slack every morning at nine.', deed('routine', { what: 'Open Slack' })],
+    ['Wake me at seven every weekday.', deed('alarm', { at: { at: '07:00' } })],
+    ['Every morning at 6:30, wake me up.', deed('alarm', { at: { at: '06:30' } })],
+    ['Set an alarm for 7 every day', deed('alarm', { at: { at: '07:00' } })],
+    ['Remind me every Monday to put the bins out.', deed('reminder', { what: 'put the bins out' })],
+    ['Remind me to take my pills every morning at 8.', deed('reminder', { what: 'take my pills' })],
+    ['On the first of every month, remind me to pay the rent.', deed('reminder', { at: { at: '09:00', date: 1 } })],
+    // Which seven, and at what hour at all, is asked.
+    ['Every day at 7, check my email.', ['asks', { it: { deed: 'routine' } }]],
+    ['Wake me up every morning.', ['asks', { it: { deed: 'alarm' } }]],
+    // In a text box it's a sentence for somebody.
+    ['Every morning at eight, show me what’s on.', ai, box],
+    ...'Every other week, send me the news|Every ten minutes, check my mail|Check my mail twice a day|I go running every morning|Every morning I feel tired|See you every Monday|What do people eat every morning?|Tell me why I’m tired every morning|Do people shower every day?|Every year on 5 May, tell me it’s Mom’s birthday'
+      .split('|')
+      .map((says): Line => [says, ai]),
+  ],
   'sounds like an order, and isn’t':
     `Open to ideas|I closed the deal on Friday|Open the door please|Close to the station|We open at seven|Open Discord and tell Sam I’m late|Open Discord, no, Slack|He said open Discord|Don’t open Discord|Open Slack when you get a chance|Close the Spotify account|Close your eyes|Start without me|Start the music at eight|Go to sleep|Go to the bank before noon|Dark chocolate please|It’s getting dark|Make it shorter|The volume was too loud|Turn it over|Turn left at the lights|Louder than last time|Ten minutes|Ten minutes for the bus|Wake me up when Maya comes|Set an alarm|I set an alarm for seven|Did you set a timer?|Set the table for seven|Set an alarm for the house|Put Maya and Ben next to each other|Stop calling me|Stop by at six|Undo the top button|Mute him|Slower than I thought|Open Slack if Maya writes|Books and music|Home at seven|Notes from yesterday|Open the books|My library card is in the car|What time is it in Lagos when you land?`
       .split('|')

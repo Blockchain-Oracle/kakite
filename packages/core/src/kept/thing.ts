@@ -3,6 +3,7 @@
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { Language } from '../languages.ts'
+import { Every } from './every.ts'
 import { KeptTalk } from './talk.ts'
 import { MOST_HOW, Tone } from '../ways.ts'
 import type { App } from '../apps/app.ts'
@@ -80,10 +81,28 @@ const BODIES = {
   voice: z.strictObject({ name: shortText.min(1) }),
   /** It ends at the same moment on every device. Its words are its name. `left`: it's held, with so much still to go. */
   timer: z.strictObject({ ends: z.iso.datetime(), long: z.int().positive(), left: z.int().positive().optional() }),
-  /** A clock time. `zone`: where they set it, so that "seven" stays what they said. Its words are its name. */
-  alarm: z.strictObject({ at: z.iso.datetime(), zone: shortText.min(1) }),
+  /** A clock time. `zone`: where they set it, so that "seven" stays what they said. Its words are its name. `every`: it comes again, and `at` is the next time. */
+  alarm: z.strictObject({ at: z.iso.datetime(), zone: shortText.min(1), every: Every.optional() }),
   /** Something to do, which is what its words say. `done`: then it's over. */
-  reminder: z.strictObject({ at: z.iso.datetime(), zone: shortText.min(1), done: z.literal(true).optional() }),
+  reminder: z.strictObject({
+    at: z.iso.datetime(),
+    zone: shortText.min(1),
+    every: Every.optional(),
+    done: z.literal(true).optional(),
+  }),
+  /** Something Kakite does for them again and again, which is what its words say. Our server begins it each time, so it comes with every computer of theirs off. */
+  routine: z.strictObject({
+    at: z.iso.datetime(),
+    zone: shortText.min(1),
+    every: Every,
+    /** What came of it the last time, as a job. */
+    ran: z.uuid().optional(),
+    /** The last one they've looked at, or put away. */
+    seen: z.uuid().optional(),
+    /** So many times in a row nothing came of it, before the last one. */
+    failed: z.int().positive().optional(),
+    paused: z.literal(true).optional(),
+  }),
   /** Something they taught it: signing this name does what the words say. */
   trick: z.strictObject({ name: shortText.min(1) }),
   /** A talk or a call whose words they kept. Its words are what it's called, and all that was said is inside. */
@@ -134,6 +153,7 @@ const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = {
   timer: MOST_NAME,
   alarm: MOST_NAME,
   reminder: MOST_NAME,
+  routine: MOST_HOW,
   trick: MOST_HOW,
   talk: MOST_IN_A_TITLE,
   phrase: MOST_PHRASE,

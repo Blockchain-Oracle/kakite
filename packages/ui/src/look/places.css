@@ -700,36 +700,6 @@ textarea.exact {
   padding-bottom: 16px;
 }
 
-.due {
-  display: grid;
-  gap: 8px;
-  padding: 0 6px 14px;
-}
-.due li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  padding: 0 10px 0 18px;
-  border-radius: 20px;
-  background: var(--paper);
-  box-shadow: var(--lift);
-}
-.due b {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.due time {
-  font-size: 24px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
 /* ---------- Apps ---------- */
 /* Logos are drawn for white. */
 .mark.app {
