@@ -1,10 +1,14 @@
 // An action in one of their apps: what it is, whether they've allowed it, and doing it. It's our own code that decides, and never the brain.
 import type { Allows } from '@kakite/core/apps/app'
 import { fileNameOf } from '@kakite/core/kept/file'
+import { accountOf } from '@kakite/core/sentence/which'
+import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { filesIn, type Action, type Ran } from '../apps/composio.ts'
 import { oneOf, type Connected } from '../apps/connected.ts'
 import { isTrusted, runIn, whereIs } from '../apps/asking-them.ts'
+import { db } from '../db/index.ts'
+import { jobs } from '../db/schema.ts'
 import { filesOf, keepFiles, type ToKeep } from '../files.ts'
 import { forBrain, plainName, realIn } from '../job-words.ts'
 import type { Call } from '../jobs.ts'
@@ -38,24 +42,40 @@ export const signedOut = ({ app, name }: Connected) => ({
   signed_out: `They were signed out of ${name}, so it has NOT happened. Use connect_app with "${app}", and then do it again.`,
 })
 
-/** `which`: they have two accounts there, and it didn't say in which of them. Nothing at all when there's no such action in their apps. */
-export async function planOf(job: Working, call: Call): Promise<Plan | { which: string[] } | undefined> {
+const LOOKED_THROUGH = 30
+/** Which of these accounts something was done in the last time. */
+async function lastOf(owner: string, among: Connected[]): Promise<string | undefined> {
+  const before = await db()
+    .select({ steps: jobs.steps })
+    .from(jobs)
+    .where(eq(jobs.owner, owner))
+    .orderBy(desc(jobs.madeAt))
+    .limit(LOOKED_THROUGH)
+  for (const { steps } of before) {
+    const step = steps.findLast(({ at, stands }) => stands === 'done' && among.some(({ id }) => id === at))
+    if (step) return step.at
+  }
+  return undefined
+}
+
+/** Nothing at all when there's no such action in their apps. With two accounts there, a rule says which one, and the card shows it. */
+export async function planOf(job: Working, call: Call): Promise<Plan | undefined> {
   const found = await whereIs(job.apps, call.name),
-    { kakite_account: which } = argsOf(call)
+    { kakite_account: thinks } = argsOf(call)
   if (!found) return undefined
   const { action, at: all } = found,
     example = job.row.from.example
   const at = example
     ? await oneOf(job.row.owner, example.id)
     : all.length > 1
-      ? all.find(({ label }) => label === which)
+      ? accountOf(all, { said: job.saidAll, thinks, last: await lastOf(job.row.owner, all) })
       : all[0]
   if (
     example &&
     (!at?.works || at.n !== example.n || at.may.reads === 'never' || !all.some((one) => one.id === example.id))
   )
     return undefined
-  if (!at) return { which: all.map(({ label }) => label) }
+  if (!at) return undefined
   const kind = await sorted(action, at.isOwn, job.row.owner, job.pay),
     isKnown = at.isOwn && kind.is === 'mine' && isTrusted(at, action)
   return { action, at, kind: isKnown ? { ...kind, is: 'reads' } : kind, isStrange: at.isOwn && !isKnown }
@@ -122,7 +142,7 @@ export async function lookInApp(job: Working, call: Call): Promise<{ output: unk
     says = all.kakite_says,
     args = withoutOurs(all)
   const plan = await planOf(job, call)
-  if (!plan || !('at' in plan)) return { output: { did_not_work: 'That app isn’t connected any more.' } }
+  if (!plan) return { output: { did_not_work: 'That app isn’t connected any more.' } }
   // A simultaneous permission change can invalidate the earlier check.
   // A read that now needs permission must go back through the question.
   if (plan.kind.is !== 'reads' || allowed(job, plan, 'go') !== 'always')

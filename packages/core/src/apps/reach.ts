@@ -49,6 +49,6 @@ export function reachOf(
   if (presses && front !== 'unknown' && front.app === app.name) return { how: 'does', way: 'in-front' }
   if (online && app.connected?.can.includes(what)) return { how: 'does', way: 'connected' }
   if (presses && app.installed) return { how: 'does', way: 'on-screen' }
-  if (!app.connected && app.connectable?.can.includes(what)) return { how: 'connect' }
+  if (online && !app.connected && app.connectable?.can.includes(what)) return { how: 'connect' }
   return { how: what === 'write' ? 'copies' : 'no', ...mac }
 }

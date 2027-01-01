@@ -16,6 +16,7 @@ import {
   type Kind,
   type Place,
 } from '@kakite/core/kept/thing'
+import type { WhereTo } from '@kakite/core/sentence/which'
 import { USUAL_WAYS } from '@kakite/core/ways'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
@@ -331,15 +332,29 @@ export const addressesIn = ({ people: them }: Pick<Along, 'people'>) =>
     .filter(({ isNearly }) => !isNearly)
     .flatMap(({ body }) => (body.at ?? []).flatMap(({ address }) => address ?? []))
 
+type Where = (at?: readonly Place[]) => WhereTo
 const HOW_SOUND = { warm: 'warmly', plain: 'plainly', formal: 'formally' } as const
-const told = ({ words, body: { name, at = [], how }, isNearly }: Along['people'][number]) =>
-  `- ${isNearly ? 'Perhaps misread, so ask before you take it: ' : ''}"${words}"${name ? ` is ${name}` : ''}${at.length ? `: ${at.map(whereIn).join('; ')}` : ''}${how ? `. They write ${HOW_SOUND[how]} to them` : ''}`
+function told({ words, body: { name, at = [], how }, isNearly }: Along['people'][number], where: Where) {
+  const to = where(at),
+    place = 'is' in to ? to.place : undefined,
+    others = at.filter((one) => one !== place)
+  return [
+    `- ${isNearly ? 'Perhaps misread, so ask before you take it: ' : ''}"${words}"${name ? ` is ${name}` : ''}`,
+    place
+      ? `. Write to them here: ${whereIn(place)}`
+      : 'asks' in to
+        ? `. Nobody knows where they write to them from here, so ask that once: ${to.asks.map((app) => app.name).join(', ')}`
+        : '',
+    others.length ? `. Only when they name that app: ${others.map(whereIn).join('; ')}` : '',
+    how ? `. They write ${HOW_SOUND[how]} to them` : '',
+  ].join('')
+}
 /** The same for whoever thinks. Never tried with the real one yet: OpenAI's balance is empty since 29 December. */
-export function toldAlong({ people: them, how, facts }: Along): string {
+export function toldAlong({ people: them, how, facts }: Along, where: Where): string {
   if (!them.length && !how.length && !facts.length) return ''
   return [
     'What you remember. They gave you each of these themselves. What they say now, and what is in front of them, goes before it. Use it without a word about it. Never put one of these into words that somebody else will read, unless they say it for this.',
-    them.length ? `Their people. The first place is the one they use now:\n${them.map(told).join('\n')}` : '',
+    them.length ? `Their people:\n${them.map((one) => told(one, where)).join('\n')}` : '',
     how.length ? `How they like it. ${SHORT_KEEPS}\n${how.map(({ words }) => `- ${words}`).join('\n')}` : '',
     facts.length ? `About them:\n${facts.map(({ words }) => `- ${words}`).join('\n')}` : '',
   ]

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { MayDo, permissions, ToApps } from '@kakite/core/apps/app'
 import { eq } from 'drizzle-orm'
+import { v7 as newId } from 'uuid'
 import { appsOf, connectedOf } from '../src/apps/connected.ts'
 import { db } from '../src/db/index.ts'
 import { asCard, sendDue, cardsOf } from '../src/cards.ts'
@@ -247,20 +248,23 @@ test('who gets it, and who is in what it changes, stands on the card, whoever it
   assert.equal(is, 'card')
   assert.match(who!, /More people|I couldn’t see|more$/, 'too many to keep isn’t nobody')
 })
-test('two accounts of one app: it says which, or it isn’t done', async () => {
+test('rule 23: two accounts of one app, and nobody is asked which: the one it was done in the last time, unless they name it', async () => {
   const { thinks, did } = pretend(CHAT),
     a = await person()
   await haveThem(a.id, { called: 'Work' })
   await haveThem(a.id, { called: 'Home', account: 'ca_home' })
-  thinks.push(
-    () => [call('chat_make', {})],
-    () => [call('chat_make', { kakite_account: 'Home' }, 'again')],
-    () => [says('Done.')],
-  )
-  const now = await over(await ask(a.id))
-  assert.equal(did.length, 1)
-  assert.match(JSON.stringify(now.heard), /which_account/)
-  assert.equal(now.steps[0]!.at, (await mine(a.id))[1]!.id)
+  const [work, home] = await mine(a.id)
+  const once = async (words: string) => {
+    thinks.push(
+      () => [call('chat_make', {}, newId())],
+      () => [says('Done.')],
+    )
+    return (await over(await ask(a.id, words))).steps[0]!
+  }
+  assert.equal((await once('Make a list')).at, work!.id)
+  assert.equal((await once('Make a list at home')).at, home!.id)
+  assert.equal((await once('Make one more')).at, home!.id)
+  assert.equal(did.length, 3)
 })
 test('matching read descriptions on two accounts retain both labels', async () => {
   const { thinks } = pretend(CHAT),

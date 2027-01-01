@@ -140,7 +140,7 @@ async function onlyLooks(job: Working, call: Call) {
   if (call.type === 'tool_search_call' || own?.looks) return true
   if (own || call.name.startsWith(HERE)) return false
   const plan = await planOf(job, call).catch(() => undefined)
-  return plan !== undefined && 'at' in plan && plan.kind.is === 'reads' && allowed(job, plan, 'go') === 'always'
+  return plan !== undefined && plan.kind.is === 'reads' && allowed(job, plan, 'go') === 'always'
 }
 
 async function look(

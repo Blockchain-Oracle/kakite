@@ -60,11 +60,6 @@ export async function changeInApp(job: Working, call: Call): Promise<boolean> {
   }
   const plan = await planOf(job, call)
   if (!plan) return job.back(call, { did_not_work: 'There is no such action, or that app isn’t connected.' })
-  if ('which' in plan)
-    return job.back(call, {
-      which_account: plan.which,
-      note: 'It has NOT happened. Say which one with kakite_account. If nothing tells you, ask them once, and then use remember_which.',
-    })
   const { at, kind } = plan,
     taken = takesBack(job, plan, args),
     way = taken.length ? 'go' : may(kind, args, around(job))

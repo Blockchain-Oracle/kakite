@@ -17,6 +17,7 @@ import { forTheOtherOne, goOnIn } from './tools/go-on-in.ts'
 import { ALWAYS } from './tools/index.ts'
 import { lookOnTheWeb } from './tools/look-on-the-web.ts'
 import { readAFile } from './tools/read-a-file.ts'
+import { whereFor } from './where-to.ts'
 import type { Working } from './working.ts'
 
 /** Everything it has to know that isn't said in the job itself. It stays the same for as long as it can, so it's only paid for once. */
@@ -47,7 +48,7 @@ export async function rulesFor(job: Working): Promise<string> {
           .join(', ')}.`
       : '',
     taught.length ? `What they taught you. When they sign the name, do all of it:\n${taught.join('\n')}` : '',
-    job.texts.hide(toldAlong(has)),
+    job.texts.hide(toldAlong(has, whereFor(job.apps, from.can))),
   ]
     .filter(Boolean)
     .join('\n')

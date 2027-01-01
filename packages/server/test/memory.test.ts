@@ -98,7 +98,10 @@ test('whoever a letter went to as “Dad” is Dad from then on, somebody with a
   assert.match(fromOf(dad!), /^You wrote to Dad today/)
   // The next time it goes along, and where it was learned stays the same.
   await writes('Tell my dad I’m here', 'dad@example.com', 'my dad')
-  assert.match(JSON.stringify(heard.at(-1)!.input), /\\"Dad\\" is Peter Weber: dad@example\.com in mail/)
+  assert.match(
+    JSON.stringify(heard.at(-1)!.input),
+    /\\"Dad\\" is Peter Weber\. Write to them here: dad@example\.com in mail/,
+  )
   const [again] = await linesOf(db(), owner)
   assert.deepEqual([(again!.body as Body<'person'>).at![0]!.times, again!.mark], [2, dad!.mark])
   await writes('Tell Kemi I’m late', 'Kemi Bello <kemi@example.com>', 'Kemi')

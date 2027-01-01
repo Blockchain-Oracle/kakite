@@ -89,6 +89,8 @@ const id = z.uuid(),
       .trim()
       .max(most)
       .refine((said) => !said.includes('\0'))
+/** It sends emails. "Dad, by email" is any of these. */
+export const isMail = (app: string) => /mail|outlook/i.test(app)
 /** What an app is called at the service that carries it. */
 export const AppName = z.string().regex(/^[a-z\d][\w-]{0,99}$/i)
 export const ToApps = z.discriminatedUnion('do', [
@@ -133,6 +135,9 @@ export const FIRST_APPS: Offered[] = [
   ['microsoft_teams', 'Microsoft Teams'],
   ['youtube', 'YouTube'],
 ].map(([app, name]) => ({ app: app!, name: name!, how: 'page' }))
+
+/** Of the ones anybody can connect, these are for writing to a person. Only these are offered under "Where do you write to Dad?". */
+export const TO_PEOPLE = ['gmail', 'outlook', 'slack', 'microsoft_teams']
 
 /** It can be asked something now. The note that it ends comes two weeks before it really does. */
 export const usable = (app: Pick<App, 'stands' | 'ends'>) =>

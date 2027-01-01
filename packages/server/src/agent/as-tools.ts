@@ -51,7 +51,14 @@ export const asTool = ({ name, description, takes }: Action, apps: Connected[]):
     twins = apps.filter(({ app, hasTwin }) => hasTwin && app === appIn(name, apps)?.app).map(({ label }) => label)
   const which =
     twins.length > 1
-      ? { kakite_account: { type: 'string', enum: twins, description: 'Which of their accounts there.' } }
+      ? {
+          kakite_account: {
+            type: 'string',
+            enum: twins,
+            description:
+              'Which of their accounts there, when what they said or what it is for tells you. Otherwise leave it out: then it goes where they did this the last time, and they see which one it is.',
+          },
+        }
       : {}
   return {
     type: 'function',
@@ -62,7 +69,7 @@ export const asTool = ({ name, description, takes }: Action, apps: Connected[]):
       ...rest,
       type: 'object',
       properties: { ...SAYS, ...OPEN, ...CALLED, ...ANSWERS, ...which, ...properties },
-      required: ['kakite_says', ...Object.keys(which), ...required],
+      required: ['kakite_says', ...required],
     },
   }
 }
