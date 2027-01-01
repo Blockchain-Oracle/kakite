@@ -114,7 +114,7 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
 }
 
 await list.open()
-const server = createServer((request, response) => {
+createServer((request, response) => {
   answer(request, response).catch((error: unknown) => {
     console.error('page:', error instanceof Error ? error.message : error)
     if (response.headersSent) response.destroy()
@@ -123,11 +123,12 @@ const server = createServer((request, response) => {
 }).listen(settings.port, () => console.log(`open on ${settings.port}, welcome emails ${welcome.isOn ? 'on' : 'off'}`))
 welcome.start()
 
+/** What's being answered when the new one takes over gets this long. */
+const LAST_ANSWERS_MS = 1000
+// It answers until the end, and then it's gone at once. One that only stops listening still gets half of the visitors
+// from the proxy for as long as somebody watches a film from it, and they'd see “Bad Gateway”.
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
   process.once(signal, () => {
     welcome.stop()
-    server.close(() => {
-      void list.close().then(() => process.exit(0))
-    })
-    server.closeIdleConnections()
+    setTimeout(() => void list.close().finally(() => process.exit(0)), LAST_ANSWERS_MS)
   })

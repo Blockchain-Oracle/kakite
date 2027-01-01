@@ -45,10 +45,10 @@ The checks run the built server against a real Postgres (`DATABASE_URL`, on this
 pnpm ship
 ```
 
-It checks, builds this commit on the server, switches over and waits until the new one answers. `ship.sh` says what it needs.
+It checks, has the server get this commit from GitHub (so push it first) and build it, switches over and waits until the new one answers. `ship.sh` says what it needs.
 
 The film itself isn't in git, because it's long. Put it in `public/film/` as `<name>.mp4` (1080p) and `<name>-small.mp4` (720p), write the name in `demo.html` as `data-film`, and run `./film.sh`. A new film gets a new name, because browsers keep the old one.
 
-`film.sh` cuts it into pieces in five sizes, from 270p to the film itself, and puts them on Cloudflare Pages (`kakite-film`, needs `wrangler login`). `pnpm ship` stops when they aren't there. The two whole files go to our own server too: they play when somebody can't reach Cloudflare.
+`film.sh` cuts it into pieces twice: light (AV1, four sizes, a quarter of the data, for every browser that can) and as it was (H.264, five sizes up to the film itself, for Safari and older browsers), and puts them on Cloudflare Pages (`kakite-film`, needs `wrangler login`). `pnpm ship` stops when they aren't there. The two whole files go to our own server too: they play when somebody can't reach Cloudflare.
 
 **Why not only from our own server:** it stands in one place. On 1 January 2027 somebody far away got 20 to 460 KB a second from it, up and down, and the film needs 390 all the time, so it stayed black. From Cloudflare the same line got 1,300 to 4,200.
