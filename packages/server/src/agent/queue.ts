@@ -1,6 +1,6 @@
 // All jobs, and who works on which. The live program looks twice a second, and whenever something changed.
 // All a job knows is in its row, and it's saved after every step. So it goes on after a wait of two days or a program that was stopped, and nothing is ever done twice.
-import { UNDROP_WITHIN_MS } from '@kakite/core/cards'
+import { UNDROP_WITHIN_MS } from '@kakite/core/cards/card'
 import { asFault, whoseIs, type Fault } from '@kakite/core/faults'
 import { and, asc, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'

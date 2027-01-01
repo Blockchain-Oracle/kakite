@@ -1,5 +1,5 @@
 // The talk that's going on. There's one at a time on a page. Nothing of it leaves this page: whoever sits here next sees none of it.
-import { countryOf } from '@kakite/core/danger'
+import { countryOf } from '@kakite/core/help/danger'
 import { guessesAnger } from '@kakite/core/hearing/anger'
 import { macEar } from '@kakite/core/hearing/mac'
 import { baseOf, ENGLISH } from '@kakite/core/languages'

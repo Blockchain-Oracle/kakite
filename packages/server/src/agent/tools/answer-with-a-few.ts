@@ -1,6 +1,6 @@
 // The answer with a few things under it that they can pick from.
-import { MOST_NEXT, MOST_ROWS, type Choice } from '@kakite/core/jobs'
-import { bareName } from '@kakite/core/things'
+import { MOST_NEXT, MOST_ROWS, type Choice } from '@kakite/core/kept/job'
+import { bareName } from '@kakite/core/kept/thing'
 import { z } from 'zod'
 import { filesOf } from '../../files.ts'
 import { answer } from '../../jobs.ts'

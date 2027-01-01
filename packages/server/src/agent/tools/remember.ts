@@ -10,7 +10,7 @@ import {
   tellPerson,
   untilIn,
 } from '@kakite/core/memory'
-import { MOST_FACT, MOST_NAME } from '@kakite/core/things'
+import { MOST_FACT, MOST_NAME } from '@kakite/core/kept/thing'
 import { momentThere } from '@kakite/core/zones'
 import { text, tool, type Args } from '../tool.ts'
 import { asWish, CHOOSE, isIn, wordsIn, type About, type Wish } from '../wish.ts'

@@ -2,9 +2,17 @@
 // We keep this list ourselves. The service that carries them forgets one that broke, and then nobody could say so.
 import { createHash, randomBytes } from 'node:crypto'
 import { setTimeout as after } from 'node:timers/promises'
-import { CAME_BACK, MOST_USES, permissions, type Answered, type App, type MayDo, type ToApps } from '@kakite/core/apps'
+import {
+  CAME_BACK,
+  MOST_USES,
+  permissions,
+  type Answered,
+  type App,
+  type MayDo,
+  type ToApps,
+} from '@kakite/core/apps/app'
 import { asFault, Fault } from '@kakite/core/faults'
-import { fileNameOf, typeOf } from '@kakite/core/files'
+import { fileNameOf, typeOf } from '@kakite/core/kept/file'
 import { USUAL_WAYS } from '@kakite/core/ways'
 import { and, eq, inArray, isNotNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import {

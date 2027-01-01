@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { numbersMadeUp, numberWordsMadeUp } from '../signing/same-numbers.ts'
 import { hasNot, namesChanged, factsChanged, turnedInShort } from '../signing/same-words.ts'
-import { KEPT, nameIn, saidOf, YOU, type Agreed, type KeptTalk } from './kept.ts'
+import { KEPT, nameIn, saidOf, YOU, type Agreed, type KeptTalk } from '../kept/talk.ts'
 
 /** As much as somebody says in four hours. */
 export const MOST_READ = 200_000

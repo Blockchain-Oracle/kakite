@@ -1,4 +1,4 @@
-import { CALENDAR, type CalendarReading, type CalendarWindow, type Landmark } from '@kakite/core/calendar'
+import { CALENDAR, type CalendarReading, type CalendarWindow, type Landmark } from '@kakite/core/apps/calendar'
 import { z } from 'zod'
 import { oneOf, runIn, type Connected } from './connected.ts'
 

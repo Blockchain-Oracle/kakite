@@ -1,8 +1,8 @@
 // What Kakite remembers, on the device: what they tell it is done at once and without internet, every line can be taken back, and "How did you know that?" has an answer.
 // Whoever draws it takes everything from here: the words, the lines, and what a press does.
-import type { Reader } from '@kakite/core/cards'
+import type { Reader } from '@kakite/core/cards/card'
 import { asChange, type Mine } from '@kakite/core/kept/kept'
-import { sayHere, type KnownHere } from '@kakite/core/known-here'
+import { sayHere, type KnownHere } from '@kakite/core/device/known-here'
 import {
   asForgotten,
   askToForgetAll,
@@ -25,7 +25,7 @@ import {
   type Fact,
   type Told,
 } from '@kakite/core/memory'
-import { MOST_FACT, MOST_NAME, nextOf, type Body, type Change, type Place } from '@kakite/core/things'
+import { MOST_FACT, MOST_NAME, nextOf, type Body, type Change, type Place } from '@kakite/core/kept/thing'
 import type { Tone } from '@kakite/core/ways'
 import { useQuery } from '@tanstack/react-query'
 import { device } from '../engine/device.ts'

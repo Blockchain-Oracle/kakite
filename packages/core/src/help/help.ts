@@ -1,5 +1,5 @@
 // What Kakite knows about itself. One place, for the answer to "How do I change the signer?" and for the pages with help. Only what's really built stands in here.
-import { SIGN_TO_SEND } from './cards.ts'
+import { SIGN_TO_SEND } from '../cards/card.ts'
 
 /** Parts of "You" that can lie right under an answer, with their switches. */
 export const HELP_PARTS = [

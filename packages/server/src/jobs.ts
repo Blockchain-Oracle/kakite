@@ -12,10 +12,10 @@ import {
   type Job,
   type Looked,
   type ToJobs,
-} from '@kakite/core/jobs'
-import { BY_THEM, fileNameOf } from '@kakite/core/files'
+} from '@kakite/core/kept/job'
+import { BY_THEM, fileNameOf } from '@kakite/core/kept/file'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
-import { isSending, type Holds } from '@kakite/core/pressing'
+import { isSending, type Holds } from '@kakite/core/deeds/pressing'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { db, type Tx } from './db/index.ts'
 import { emptyCard, HERE, newCard } from './cards.ts'

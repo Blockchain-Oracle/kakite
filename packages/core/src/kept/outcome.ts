@@ -1,4 +1,4 @@
-import { becameOf, didOf, failedIn, fromOf, newestOf, sourcesIn, type From, type Job, type Step } from '../jobs.ts'
+import { becameOf, didOf, failedIn, fromOf, newestOf, sourcesIn, type From, type Job, type Step } from './job.ts'
 
 export const pendingIn = (job: Job) => newestOf(job).findLast((step) => step.stands === 'doing')
 export const readFailed = (step: Step) => step.looks && step.app && (step.stands === 'no' || step.stands === 'unsure')

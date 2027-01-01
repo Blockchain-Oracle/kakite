@@ -1,5 +1,5 @@
 // What happens over the screen: the key, your words, and where they end up.
-import { type Body } from '@kakite/core/things'
+import { type Body } from '@kakite/core/kept/thing'
 import { isDraft } from '@kakite/ui/data/making'
 import { untold } from '@kakite/ui/data/told'
 import type { Signed } from '@kakite/ui/engine/signed'

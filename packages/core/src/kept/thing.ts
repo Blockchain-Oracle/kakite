@@ -2,13 +2,13 @@
 // A piece that needs a new kind adds it to BODIES, with what's inside it.
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
-import { Language } from './languages.ts'
-import { KeptTalk } from './talk/kept.ts'
-import { MOST_HOW, Tone } from './ways.ts'
-import type { App } from './apps.ts'
-import type { Card } from './cards.ts'
-import type { MadeFile } from './files.ts'
-import type { Job } from './jobs.ts'
+import { Language } from '../languages.ts'
+import { KeptTalk } from './talk.ts'
+import { MOST_HOW, Tone } from '../ways.ts'
+import type { App } from '../apps/app.ts'
+import type { Card } from '../cards/card.ts'
+import type { MadeFile } from './file.ts'
+import type { Job } from './job.ts'
 
 export const MOST_WORDS = 100_000
 /** The database can't hold this one. Nobody types it, but pasting can bring it along. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Job } from '../../src/jobs.ts'
+import type { Job } from '../../src/kept/job.ts'
 import type { MyCard, Of } from '../../src/kept/kept.ts'
 import { stackFrom, waitingForYou } from '../../src/now/waiting.ts'
 

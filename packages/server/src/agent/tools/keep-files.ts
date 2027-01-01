@@ -1,5 +1,5 @@
 // Puts what came out of an app into their Library.
-import { MOST_FILES_AT_ONCE } from '@kakite/core/files'
+import { MOST_FILES_AT_ONCE } from '@kakite/core/kept/file'
 import { z } from 'zod'
 import { filesOf } from '../../files.ts'
 import { strings, tool } from '../tool.ts'

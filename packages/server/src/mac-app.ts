@@ -1,5 +1,5 @@
 // Which Mac app is given out. Its files lie with our live program, and can move to another place without anybody noticing: this is the only thing that knows where.
-import { fileOf, MAC_DOWNLOAD, NEWEST, VERSION, type MacApp } from '@kakite/core/mac-app'
+import { fileOf, MAC_DOWNLOAD, NEWEST, VERSION, type MacApp } from '@kakite/core/device/mac-app'
 import { z } from 'zod'
 import { env } from './env.ts'
 

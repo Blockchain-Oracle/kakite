@@ -2,7 +2,7 @@
 import { COMPUTER, type OnComputer } from '@kakite/core/deeds/computer'
 import { Cannot } from '@kakite/core/deeds/deed'
 import type { DidHere, With } from '@kakite/core/deeds/index'
-import { pageForms } from '@kakite/core/page'
+import { pageForms } from '@kakite/core/deeds/page'
 import { randomUUID } from 'node:crypto'
 import { keep, kept } from './kept.ts'
 import { browserOf, openedPage } from './known-here.ts'

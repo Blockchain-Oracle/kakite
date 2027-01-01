@@ -1,6 +1,6 @@
 // Uses another app for them, by its own boxes and buttons. Only while they're there, and only until they touch the mouse or the keyboard: from then on it's theirs.
-import type { Presses } from '@kakite/core/pressing'
-import type { Unseen } from '@kakite/core/seeing'
+import type { Presses } from '@kakite/core/deeds/pressing'
+import type { Unseen } from '@kakite/core/asking/seeing'
 import { app, powerMonitor } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'

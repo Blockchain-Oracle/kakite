@@ -1,5 +1,5 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
-import { whichOffered } from '@kakite/core/answering'
+import { whichOffered } from '@kakite/core/asking/answers'
 import {
   CHECKING_AFTER_MS,
   gapsIn,
@@ -11,7 +11,7 @@ import {
   saidToCard,
   saidToGap,
   type ToCards,
-} from '@kakite/core/cards'
+} from '@kakite/core/cards/card'
 import { asFault, type FaultCode } from '@kakite/core/faults'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { addressOf } from '@kakite/core/places'

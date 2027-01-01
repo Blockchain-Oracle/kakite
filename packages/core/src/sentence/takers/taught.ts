@@ -1,5 +1,5 @@
 // Something they taught it or saved, by its name and nothing more.
-import { bareName } from '../../things.ts'
+import { bareName } from '../../kept/thing.ts'
 import type { Taker } from '../here.ts'
 
 export const taught: Taker = ({ words }, { taught: all }) => {

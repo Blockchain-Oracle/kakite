@@ -1,6 +1,6 @@
 // What somebody wrote before, so that an answer sounds like them. Only the words that went out or into a box, as they were in the end, and never to anybody but the one who's asked to write.
-import { withoutCard } from '@kakite/core/seeing'
-import { bareName, type Body } from '@kakite/core/things'
+import { withoutCard } from '@kakite/core/asking/seeing'
+import { bareName, type Body } from '@kakite/core/kept/thing'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from './db/index.ts'
 import { cards, things } from './db/schema.ts'

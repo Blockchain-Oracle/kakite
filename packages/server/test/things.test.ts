@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Change, newNote, nextOf } from '@kakite/core/things'
+import { Change, newNote, nextOf } from '@kakite/core/kept/thing'
 import { eq } from 'drizzle-orm'
 import { db } from '../src/db/index.ts'
 import { people } from '../src/db/schema.ts'

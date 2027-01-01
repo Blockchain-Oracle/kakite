@@ -1,7 +1,7 @@
 // Connecting an app: what I can do there and what I can't, then its own page, then back. The same for every app, wherever it began.
-import { FIRST_APPS, type App, type Offered } from '@kakite/core/apps'
+import { FIRST_APPS, type App, type Offered } from '@kakite/core/apps/app'
 import { asFault } from '@kakite/core/faults'
-import { newJob, type Job } from '@kakite/core/jobs'
+import { newJob, type Job } from '@kakite/core/kept/job'
 import { Check, Clock, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { goThere, toApps, useCould, useToApps } from '../use/apps.ts'

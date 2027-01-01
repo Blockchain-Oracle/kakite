@@ -1,7 +1,15 @@
 // The files Kakite made for them: given to another app, opened, printed, and taken as they lie there after somebody changed them.
 import { Fault } from '@kakite/core/faults'
-import { addressOf, canPrint, fileNameOf, isPicture, typeOf, type MadeFile, type PartOfAFile } from '@kakite/core/files'
-import { newJob } from '@kakite/core/jobs'
+import {
+  addressOf,
+  canPrint,
+  fileNameOf,
+  isPicture,
+  typeOf,
+  type MadeFile,
+  type PartOfAFile,
+} from '@kakite/core/kept/file'
+import { newJob } from '@kakite/core/kept/job'
 import { ask, take } from './ask.ts'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'

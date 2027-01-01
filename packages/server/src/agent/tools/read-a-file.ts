@@ -1,6 +1,6 @@
 // Whoever reads a file has no hands: what's written in there can't make it do anything.
 import { asFault } from '@kakite/core/faults'
-import { fileNameOf } from '@kakite/core/files'
+import { fileNameOf } from '@kakite/core/kept/file'
 import { filesOf } from '../../files.ts'
 import { answerIn } from '../../job-words.ts'
 import { toRead } from '../../taken-out.ts'

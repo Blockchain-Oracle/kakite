@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pressedBy } from '../src/answers.ts'
+import { pressedBy } from '../src/sentence/pressed-by.ts'
 
 const call = { buttons: ['Yes', 'Not now'], isAsked: true },
   never = { buttons: ['Never in Discord', 'Never offer anything'], isAsked: false }

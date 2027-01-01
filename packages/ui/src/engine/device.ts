@@ -1,4 +1,4 @@
-import type { Device } from '@kakite/core/device'
+import type { Device } from '@kakite/core/device/device'
 
 /** A browser, until an app says otherwise. It's said once, before anything is drawn. */
 let here: Device = { app: 'web' }

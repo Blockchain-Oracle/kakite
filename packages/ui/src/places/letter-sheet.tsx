@@ -1,4 +1,4 @@
-import { MOST_NAME, MOST_WORDS, newThing } from '@kakite/core/things'
+import { MOST_NAME, MOST_WORDS, newThing } from '@kakite/core/kept/thing'
 import { Hand } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDesk, useDeskDraft, type Letter } from '../frame/desk.tsx'

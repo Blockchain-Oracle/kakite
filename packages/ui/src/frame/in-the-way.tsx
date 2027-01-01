@@ -2,7 +2,7 @@
 import { baseOf, languageName } from '@kakite/core/languages'
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Lost, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
-import { shortly } from '@kakite/core/things'
+import { shortly } from '@kakite/core/kept/thing'
 import {
   Clock,
   Ear,

@@ -1,6 +1,6 @@
 // What the brain is told about a job, and what's made of what comes back from their apps. The rules were tried on pretend apps and real ones: context/tools/brain/jobs.mjs and real.mjs. Change them only with those.
-import type { Detail, Reader } from '@kakite/core/cards'
-import type { Link } from '@kakite/core/jobs'
+import type { Detail, Reader } from '@kakite/core/cards/card'
+import type { Link } from '@kakite/core/kept/job'
 import { randomBytes } from 'node:crypto'
 import { CUT, isFilled, OTHERS_IN_IT } from './kinds.ts'
 

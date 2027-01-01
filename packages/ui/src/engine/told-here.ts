@@ -1,6 +1,6 @@
 // Something they said about what Kakite remembers, that nobody has to think about: keep this, forget that, how do you know. It is done here at once, and says what it did.
-import type { Reader } from '@kakite/core/cards'
-import type { Job } from '@kakite/core/jobs'
+import type { Reader } from '@kakite/core/cards/card'
+import type { Job } from '@kakite/core/kept/job'
 import { asChange, type Mine } from '@kakite/core/kept/kept'
 import {
   addressOf,
@@ -22,7 +22,7 @@ import {
   tellQuiet,
   toldToKeep,
 } from '@kakite/core/memory'
-import { bareName, MOST_FACT, nextOf, type Body, type Change } from '@kakite/core/things'
+import { bareName, MOST_FACT, nextOf, type Body, type Change } from '@kakite/core/kept/thing'
 import type { Engine } from './engine.ts'
 
 export const zoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone

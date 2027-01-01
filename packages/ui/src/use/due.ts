@@ -1,7 +1,7 @@
 // Their timers, alarms and reminders, and the ones from the first minute, which belong to this device and need no account.
 import { asFault } from '@kakite/core/faults'
 import { dueAt, isDueKind } from '@kakite/core/kept/due'
-import type { Change } from '@kakite/core/things'
+import type { Change } from '@kakite/core/kept/thing'
 import { useEffect, useEffectEvent, useMemo } from 'react'
 import { useNote } from './note.ts'
 import { useEngine } from './provider.tsx'

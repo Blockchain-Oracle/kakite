@@ -1,6 +1,6 @@
 // Up to three answers to the message in front of them. A press, or "the second one", and it's a letter of theirs. Or they sign their own.
-import type { Answers, Offered } from '@kakite/core/answering'
-import { gapsIn } from '@kakite/core/cards'
+import type { Answers, Offered } from '@kakite/core/asking/answers'
+import { gapsIn } from '@kakite/core/cards/card'
 import { languageName } from '@kakite/core/languages'
 import { useState } from 'react'
 import { useThings } from '../use/things.ts'

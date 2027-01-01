@@ -1,5 +1,5 @@
 // What the writer is told when it's shown a screen, and what it may draw there. Tried with context/tools/brain/screen.mjs: change the rules only with that.
-import { HOW, isColor, isPath, type Mark, type Sees } from '@kakite/core/seeing'
+import { HOW, isColor, isPath, type Mark, type Sees } from '@kakite/core/asking/seeing'
 import { z } from 'zod'
 
 export const SEEING = `

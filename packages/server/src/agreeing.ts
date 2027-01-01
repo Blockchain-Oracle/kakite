@@ -13,7 +13,7 @@ import {
   type ToAgree,
   type WhatWasAgreed,
 } from '@kakite/core/talk/agreed'
-import { KEPT, YOU } from '@kakite/core/talk/kept'
+import { KEPT, YOU } from '@kakite/core/kept/talk'
 import { z } from 'zod'
 import { amountOf, giveBack, take, type Asker } from './limits.ts'
 import { ask, atMost } from './openai.ts'

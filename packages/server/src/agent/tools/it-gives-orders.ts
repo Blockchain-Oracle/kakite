@@ -1,5 +1,5 @@
 // Something it read tries to tell it what to do. They see that, and it's never done.
-import { MOST_NAME } from '@kakite/core/things'
+import { MOST_NAME } from '@kakite/core/kept/thing'
 import { answer } from '../../jobs.ts'
 import { text, tool } from '../tool.ts'
 

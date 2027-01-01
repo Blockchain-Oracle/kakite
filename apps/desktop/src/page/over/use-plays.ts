@@ -1,6 +1,6 @@
 // What another app plays: a video, a lesson, a voice message. As soon as somebody talks in it, it's signed beside it, and nobody has to press anything.
 // Nothing of it is kept. A song brings nothing up, and nothing of it is written down.
-import type { PlayWays } from '@kakite/core/device'
+import type { PlayWays } from '@kakite/core/device/device'
 import { macEar, micOf, restingEar, soundOf } from '@kakite/core/hearing/mac'
 import { PLAYS } from '@kakite/core/hearing/numbers'
 import { openPlays, type Plays } from '@kakite/core/hearing/plays'

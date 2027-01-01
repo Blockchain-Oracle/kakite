@@ -1,6 +1,6 @@
 // Goes on with a job. The brain thinks and asks for steps, and our own code decides which of them may just be done, does them, and tells it what came of it.
 import type { Ability } from '@kakite/core/deeds/index'
-import { THE_WEB } from '@kakite/core/jobs'
+import { THE_WEB } from '@kakite/core/kept/job'
 import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'

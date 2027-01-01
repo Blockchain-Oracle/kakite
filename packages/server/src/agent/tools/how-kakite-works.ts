@@ -1,5 +1,5 @@
 // What Kakite itself can do, and where something in it is changed.
-import { HELP_PARTS, helpFor } from '@kakite/core/help'
+import { HELP_PARTS, helpFor } from '@kakite/core/help/help'
 import { tool } from '../tool.ts'
 
 export const howKakiteWorks = tool({

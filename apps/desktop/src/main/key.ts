@@ -1,5 +1,5 @@
 // The keys. One starts Kakite, the same one with Shift puts the last thing in again, and Escape is only ours while Kakite is there.
-import type { Key, KeyNow } from '@kakite/core/device'
+import type { Key, KeyNow } from '@kakite/core/device/device'
 import { keep, kept } from './kept.ts'
 import { learnKey, listenForKeys, nameKeys } from './mac.ts'
 import { tell } from './tell.ts'

@@ -1,6 +1,6 @@
 // Makes a file for them, or several.
 import { asFault, Fault } from '@kakite/core/faults'
-import { fileNameOf, MOST_FILES_AT_ONCE, MOST_GIVEN, runsWhenOpened } from '@kakite/core/files'
+import { fileNameOf, MOST_FILES_AT_ONCE, MOST_GIVEN, runsWhenOpened } from '@kakite/core/kept/file'
 import { z } from 'zod'
 import { A_BOX_MICROS } from '../../box.ts'
 import { filesOf, keepFiles, newFile, type ToKeep } from '../../files.ts'

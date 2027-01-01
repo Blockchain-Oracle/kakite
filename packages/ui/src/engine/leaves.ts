@@ -8,7 +8,7 @@ import {
   saidToCard,
   type Card,
   type ToCards,
-} from '@kakite/core/cards'
+} from '@kakite/core/cards/card'
 import type { Signed } from './signed.ts'
 
 type Revision = Pick<Card, 'id' | 'print' | 'attempt'>

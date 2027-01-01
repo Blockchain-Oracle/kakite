@@ -2,7 +2,7 @@
 import { asFault, FAULTS, type FaultCode } from '@kakite/core/faults'
 import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
 import { namesChanged } from '@kakite/core/signing/same-words'
-import type { Body, Change } from '@kakite/core/things'
+import type { Body, Change } from '@kakite/core/kept/thing'
 import type { Voice } from '@kakite/core/ways'
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'

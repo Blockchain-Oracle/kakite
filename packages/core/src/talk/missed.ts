@@ -1,6 +1,6 @@
 // "What did I miss?": the last minutes, made short and signed at once. Or the last of it the way it was.
 import { asFault } from '../faults.ts'
-import { MOST_TO_WRITE } from '../writing.ts'
+import { MOST_TO_WRITE } from '../asking/writing.ts'
 import type { Theirs, Yours } from './kinds.ts'
 import { toSign, written } from './lines.ts'
 import { TALK } from './numbers.ts'

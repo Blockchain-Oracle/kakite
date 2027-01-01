@@ -11,7 +11,7 @@
   "packages/server/test/jobs.test.ts": 846,
   "packages/ui/src/frame/card.tsx": 844,
   "packages/server/test/cards.test.ts": 834,
-  "packages/server/src/connected.ts": 802,
+  "packages/server/src/connected.ts": 810,
   "packages/ui/src/frame/job.tsx": 760,
   "packages/server/src/jobs.ts": 758,
   "packages/server/src/cards.ts": 744,

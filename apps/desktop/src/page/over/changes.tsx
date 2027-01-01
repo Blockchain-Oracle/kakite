@@ -1,5 +1,5 @@
 // What it changed in your own text, before it stands there.
-import { whatChanged } from '@kakite/core/changed'
+import { whatChanged } from '@kakite/core/about/changed'
 import { Hand } from 'lucide-react'
 import { Fragment } from 'react'
 import type { Asks } from '../../contract.ts'

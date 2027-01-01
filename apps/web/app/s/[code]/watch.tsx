@@ -1,5 +1,5 @@
 'use client'
-import { filmAt, type Behind } from '@kakite/core/shared'
+import { filmAt, type Behind } from '@kakite/core/kept/shared'
 import { newSigner, type OpenSigner } from '@kakite/core/signing/signer'
 import { ask, take } from '@kakite/ui/engine/ask'
 import { Face } from '@kakite/ui/parts/face'

@@ -1,6 +1,6 @@
 // What they selected in Kakite's own page, so they can sign about it: "What does this mean?"
-import { shortly } from '@kakite/core/things'
-import { MOST_TO_WRITE } from '@kakite/core/writing'
+import { shortly } from '@kakite/core/kept/thing'
+import { MOST_TO_WRITE } from '@kakite/core/asking/writing'
 import { X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 

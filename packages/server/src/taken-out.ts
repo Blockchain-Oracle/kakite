@@ -1,6 +1,6 @@
 // What's attached to something in one of their apps, taken out: a paper from an email, a photo from a chat. It's a file of theirs from then on, for a day, or for as long as they want it.
 // The service that carries the apps gives an address for it that only works for a moment. So it's fetched at once, and the brain only ever gets our own id for it.
-import { A_KIND, fileNameOf, isPicture, MOST_FILES_AT_ONCE, typeOf, type MadeFile } from '@kakite/core/files'
+import { A_KIND, fileNameOf, isPicture, MOST_FILES_AT_ONCE, typeOf, type MadeFile } from '@kakite/core/kept/file'
 import { newFile, type ToKeep } from './files.ts'
 import { looksOf } from './making.ts'
 import { FOR_FILES, publicFetch } from './public-fetch.ts'

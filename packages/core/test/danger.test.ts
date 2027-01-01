@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { countryOf, inDanger, numbersIn } from '../src/danger.ts'
+import { countryOf, inDanger, numbersIn } from '../src/help/danger.ts'
 
 test('somebody who needs help gets it, however they say it', () => {
   const all: Record<string, string | undefined> = {

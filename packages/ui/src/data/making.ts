@@ -1,13 +1,13 @@
 // What becomes of what you signed: it's kept, written out, and then whatever you meant by it happens. The same in the window and over the screen.
 // It can be wrong about what you meant, so nothing is only deleted: `gone` brings your own words back.
 import { asFault, type FaultCode } from '@kakite/core/faults'
-import { newJob } from '@kakite/core/jobs'
+import { newJob } from '@kakite/core/kept/job'
 import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
-import { toSend, type Sees, type Unseen } from '@kakite/core/seeing'
-import { isSamePhrase, newPhrase, phrasesOf, saidPhrase } from '@kakite/core/talk/phrases'
-import { bareName, MOST_PHRASE, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
+import { toSend, type Sees, type Unseen } from '@kakite/core/asking/seeing'
+import { isSamePhrase, newPhrase, phrasesOf, saidPhrase } from '@kakite/core/kept/phrase'
+import { bareName, MOST_PHRASE, newThing, nextOf, type Body, type Change } from '@kakite/core/kept/thing'
 import { MOST_HOW } from '@kakite/core/ways'
-import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
+import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/asking/writing'
 import type { Engine } from '../engine/engine.ts'
 import { notAgain, wishedAgain } from '../engine/often.ts'
 import { toldHere, undoOf, type InFront, type ToldBack } from '../engine/told-here.ts'

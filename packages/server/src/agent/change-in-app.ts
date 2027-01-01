@@ -1,10 +1,10 @@
 // Changes something in one of their apps, or puts it on a card for their yes.
 // The order of the checks is what keeps them safe: was it begun already, is there such an action, does it only put something back, may it be done at all, is something left open in it, what do they say. Only then it's done.
 import { isDeepStrictEqual } from 'node:util'
-import type { Allows } from '@kakite/core/apps'
+import type { Allows } from '@kakite/core/apps/app'
 import { asFault } from '@kakite/core/faults'
-import type { Step } from '@kakite/core/jobs'
-import { bareName } from '@kakite/core/things'
+import type { Step } from '@kakite/core/kept/job'
+import { bareName } from '@kakite/core/kept/thing'
 import type { Ran } from '../apps.ts'
 import { keepFiles } from '../files.ts'
 import { detailsOf, forBrain, linkIn, nameOf, plainName } from '../job-words.ts'

@@ -1,4 +1,4 @@
-import type { Detail } from '@kakite/core/cards'
+import type { Detail } from '@kakite/core/cards/card'
 
 /** Everything else that goes along, so nothing leaves that they haven't seen. */
 export const More = ({ more }: { more: Detail[] }) => (

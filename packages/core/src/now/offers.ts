@@ -1,5 +1,5 @@
 // What Kakite offers by itself, how often, and what became of the ones before. Whether now is a good moment for one is decided in `first.ts`.
-import { FIRST_APPS } from '../apps.ts'
+import { FIRST_APPS } from '../apps/app.ts'
 
 export type Hint = 'finished' | 'screen' | 'app' | 'typing'
 export type Offer = { kind: Hint; app?: string }

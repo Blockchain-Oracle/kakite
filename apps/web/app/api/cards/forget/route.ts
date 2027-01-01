@@ -1,4 +1,4 @@
-import { ForgetReceipt } from '@kakite/core/cards'
+import { ForgetReceipt } from '@kakite/core/cards/card'
 import { forgetReceipt } from '@kakite/server/receipts'
 import { forSomebody } from '@/server/answer.ts'
 

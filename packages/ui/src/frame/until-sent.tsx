@@ -1,6 +1,6 @@
 // It couldn't reach us, so it waits on this device and goes by itself. This says so, and goes on with what they wanted as soon as it's there.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
-import type { Change } from '@kakite/core/things'
+import type { Change } from '@kakite/core/kept/thing'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { Own } from '../moments/sign-it.tsx'
 import { Reply } from '../parts/reply.tsx'

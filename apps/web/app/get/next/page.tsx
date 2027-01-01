@@ -1,7 +1,7 @@
 import { newestMac } from '@kakite/server/mac-app'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { MAC_DOWNLOAD } from '@kakite/core/mac-app'
+import { MAC_DOWNLOAD } from '@kakite/core/device/mac-app'
 import { ArrowRight } from 'lucide-react'
 import { Out } from '../../out.tsx'
 

@@ -1,5 +1,5 @@
 // What they asked Kakite to do. It's done on our server, so it goes on with this page closed. Only what has to happen on this very device is done here.
-import { type ToJobs } from '@kakite/core/jobs'
+import { type ToJobs } from '@kakite/core/kept/job'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { device } from '../engine/device.ts'
 import { doHere, LOOKS_EVERY_MS, pressHere, seeHere, stopped, thisDevice, toJobs } from '../engine/jobs.ts'

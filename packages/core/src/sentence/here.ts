@@ -1,6 +1,6 @@
 // What a sentence can be about: everything that lies there at the moment the hands go up. It's handed in whole, so the path looks nothing up.
 import type { AppRef, DeviceNow } from '../apps/reach.ts'
-import type { Danger } from '../danger.ts'
+import type { Danger } from '../help/danger.ts'
 import type { ToDo } from '../deeds/deed.ts'
 import type { Told } from '../memory.ts'
 import type { Known, Now } from '../now/now.ts'

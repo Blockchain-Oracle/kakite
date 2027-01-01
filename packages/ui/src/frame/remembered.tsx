@@ -2,7 +2,7 @@
 import { asFault } from '@kakite/core/faults'
 import { asChange } from '@kakite/core/kept/kept'
 import { asForgotten, isPerson, linesTogether } from '@kakite/core/memory'
-import type { Change } from '@kakite/core/things'
+import type { Change } from '@kakite/core/kept/thing'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { bringBack } from '../data/making.ts'
 import { I_FORGOT, I_REMEMBER, type ToldBack } from '../engine/told-here.ts'

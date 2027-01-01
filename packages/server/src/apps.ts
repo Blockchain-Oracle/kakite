@@ -1,7 +1,7 @@
 // The service that carries people's apps. Everything we ask Composio goes through this one file: look for an app, sign in to it, find an action, do it, give the key back. Change it for another service, and nothing else changes.
 // Whose apps are whose is in connected.ts. Keys to people's apps stay there, and what comes back is never written down here.
 import { createHash } from 'node:crypto'
-import { AppName, FIRST_APPS, type AppPage, type Could, type Offered } from '@kakite/core/apps'
+import { AppName, FIRST_APPS, type AppPage, type Could, type Offered } from '@kakite/core/apps/app'
 import { Fault } from '@kakite/core/faults'
 import { z } from 'zod'
 import { env } from './env.ts'

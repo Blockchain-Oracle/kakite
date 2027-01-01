@@ -1,10 +1,10 @@
 // Everything a person made: what the server has, with what's still waiting to be sent laid over it.
-import { type Card, type ToCards } from '@kakite/core/cards'
+import { type Card, type ToCards } from '@kakite/core/cards/card'
 import { asFault, Fault } from '@kakite/core/faults'
-import { isOpen, type Job } from '@kakite/core/jobs'
+import { isOpen, type Job } from '@kakite/core/kept/job'
 import { laidOver, together, type Kept, type Waiting } from '@kakite/core/kept/kept'
 import type { Me, Person } from '@kakite/core/me'
-import { MOST_CHANGES_AT_ONCE, type Change, type News, type Thing } from '@kakite/core/things'
+import { MOST_CHANGES_AT_ONCE, type Change, type News, type Thing } from '@kakite/core/kept/thing'
 import { queryOptions, skipToken } from '@tanstack/react-query'
 import { ask } from '../ask.ts'
 import { ME, THINGS } from '../copy.ts'

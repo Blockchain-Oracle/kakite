@@ -1,6 +1,6 @@
 // An action in one of their apps: what it is, whether they've allowed it, and doing it. It's our own code that decides, and never the brain.
-import type { Allows } from '@kakite/core/apps'
-import { fileNameOf } from '@kakite/core/files'
+import type { Allows } from '@kakite/core/apps/app'
+import { fileNameOf } from '@kakite/core/kept/file'
 import { z } from 'zod'
 import { filesIn, type Action, type Ran } from '../apps.ts'
 import { isTrusted, oneOf, runIn, whereIs, type Connected } from '../connected.ts'

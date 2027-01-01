@@ -1,7 +1,7 @@
 import { Popover } from '@base-ui/react/popover'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { CALENDAR } from '@kakite/core/calendar'
+import { CALENDAR } from '@kakite/core/apps/calendar'
 import { monthOf, type useCalendar } from '../../use/calendar.ts'
 import { AppMark } from '../../parts/app-mark.tsx'
 import { Face } from '../../parts/face.tsx'

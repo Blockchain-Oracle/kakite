@@ -1,5 +1,5 @@
 // They're back from an app's own page. Only who began it can finish it, so a link that somebody sent them connects nothing.
-import { CAME_BACK_APP, type App } from '@kakite/core/apps'
+import { CAME_BACK_APP, type App } from '@kakite/core/apps/app'
 import { asFault, Fault, type FaultCode } from '@kakite/core/faults'
 import { useEffect, useRef, useState } from 'react'
 import { toApps, wentTo } from '../use/apps.ts'

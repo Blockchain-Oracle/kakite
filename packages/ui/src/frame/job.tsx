@@ -17,7 +17,7 @@ import {
   type Job,
   type Step,
   type ToJobs,
-} from '@kakite/core/jobs'
+} from '@kakite/core/kept/job'
 import { ArrowUp, Check, CircleHelp, Clock, ExternalLink, Hand, ShieldCheck, Trash2, Undo2, X } from 'lucide-react'
 import { Fragment, lazy, Suspense, use, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'

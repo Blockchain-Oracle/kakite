@@ -1,6 +1,6 @@
 // Asking an address that a person typed. It has to be a public one: never this computer, our own network, or the place that hands out the server's own keys.
 // It's looked at when the line is opened and not before, so a name that points somewhere else a moment later doesn't get through either.
-import { MOST_FILE_BYTES } from '@kakite/core/files'
+import { MOST_FILE_BYTES } from '@kakite/core/kept/file'
 import { lookup, type LookupAddress } from 'node:dns'
 import { BlockList, isIP, type LookupFunction } from 'node:net'
 import { Agent, fetch as askThere, type RequestInit as Asking } from 'undici'

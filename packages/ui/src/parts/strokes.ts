@@ -1,6 +1,6 @@
 // How each mark is drawn, as lines a pen could make. Everything's measured in the screen's own points. `one` is how many of the picture's units make a point,
 // so a line on a big photo that's shown small is just as thick as one on the screen.
-import type { Box, Placed } from '@kakite/core/seeing'
+import type { Box, Placed } from '@kakite/core/asking/seeing'
 
 export type Stroke = {
   d: string

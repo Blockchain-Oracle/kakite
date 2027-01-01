@@ -1,7 +1,7 @@
 import './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MayDo, permissions, ToApps } from '@kakite/core/apps'
+import { MayDo, permissions, ToApps } from '@kakite/core/apps/app'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { appsOf, connectedOf, giveKeysBack } from '../src/connected.ts'

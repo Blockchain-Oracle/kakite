@@ -1,4 +1,4 @@
-import { isOwn, needsThem, type App } from '@kakite/core/apps'
+import { isOwn, needsThem, type App } from '@kakite/core/apps/app'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { nameOf } from '../use/apps.ts'
 import { useThings } from '../use/things.ts'

@@ -1,4 +1,4 @@
-import { isOver } from '@kakite/core/cards'
+import { isOver } from '@kakite/core/cards/card'
 import { isDueKind } from '@kakite/core/kept/due'
 import { isKind } from '@kakite/core/kept/kept'
 import { Hand, X } from 'lucide-react'

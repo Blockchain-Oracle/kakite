@@ -1,6 +1,6 @@
 // A link they gave out to something signed: what's in it, the link itself, and taking it back.
 import { asFault } from '@kakite/core/faults'
-import type { Shared } from '@kakite/core/shared'
+import type { Shared } from '@kakite/core/kept/shared'
 import { Link2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTakeBack } from '../use/links.ts'

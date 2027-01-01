@@ -1,5 +1,5 @@
 'use client'
-import { MAC_DOWNLOAD, OLDEST_MAC } from '@kakite/core/mac-app'
+import { MAC_DOWNLOAD, OLDEST_MAC } from '@kakite/core/device/mac-app'
 import { ChevronRight, Download } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'

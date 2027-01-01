@@ -1,5 +1,5 @@
 // What nobody told Kakite stays open in a letter, as a question. Until it's answered, or left out, the letter doesn't go.
-import { filledIn, gapSays, leftOut } from '@kakite/core/cards'
+import { filledIn, gapSays, leftOut } from '@kakite/core/cards/card'
 import type { ReactNode } from 'react'
 import { SaysSo } from '../parts/says-so.tsx'
 import { useHint, useShape } from './shape-context.ts'

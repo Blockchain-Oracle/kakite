@@ -1,7 +1,7 @@
 // What Kakite remembers: somebody they write to, and plain sentences about them. Here is what may never become one, what a sentence says by itself, and the words people see.
 // It only ever holds what's true, never what to do. What's in front of them always goes first.
-import type { Reader } from './cards.ts'
-import { cardsIn } from './seeing.ts'
+import type { Reader } from './cards/card.ts'
+import { cardsIn } from './asking/seeing.ts'
 import { factsChanged, factsIn, hasNot, namesChanged } from './signing/same-words.ts'
 import {
   bareName,
@@ -15,7 +15,7 @@ import {
   type From,
   type Place,
   type Thing,
-} from './things.ts'
+} from './kept/thing.ts'
 import { dayThere, momentThere } from './zones.ts'
 
 export type Person = { id: string; words: string; body: Body<'person'> }

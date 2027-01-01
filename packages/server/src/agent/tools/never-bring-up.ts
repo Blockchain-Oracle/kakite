@@ -1,6 +1,6 @@
 // They never want to hear of somebody, unless they begin.
 import { calledAs, inside, tellQuiet } from '@kakite/core/memory'
-import { MOST_NAME } from '@kakite/core/things'
+import { MOST_NAME } from '@kakite/core/kept/thing'
 import { text, tool } from '../tool.ts'
 import { asWish, CHOOSE, isIn, wordsIn } from '../wish.ts'
 

@@ -1,8 +1,8 @@
 // "Get a copy of everything": one .zip with all we have about somebody in plain words, and their files as they are.
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
-import { permissions } from '@kakite/core/apps'
+import { permissions } from '@kakite/core/apps/app'
 import { Fault } from '@kakite/core/faults'
-import { cleanName, fileNameOf } from '@kakite/core/files'
+import { cleanName, fileNameOf } from '@kakite/core/kept/file'
 import { MICROS_IN_A_DOLLAR } from '@kakite/core/limits'
 import { USUAL_WAYS } from '@kakite/core/ways'
 import { db } from './db/index.ts'

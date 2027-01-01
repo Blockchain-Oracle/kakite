@@ -1,4 +1,4 @@
-import type { Kind } from './things.ts'
+import type { Kind } from './kept/thing.ts'
 import type { Ways } from './ways.ts'
 
 /** Who's here, and which ways in there are. Nobody is `null`: nothing was made yet, so nobody was asked. */

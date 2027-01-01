@@ -1,6 +1,6 @@
 // What's on their screen: keeping the picture with the drawing, and what there is to say when it couldn't be looked at.
 // What happens over the screen: the key, your words, and where they end up.
-import { type Unseen } from '@kakite/core/seeing'
+import { type Unseen } from '@kakite/core/asking/seeing'
 import { asPicture } from '@kakite/ui/parts/drawn'
 import { mac } from '../bridge.ts'
 import type { Act } from './shown.ts'

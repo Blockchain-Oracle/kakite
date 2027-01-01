@@ -1,7 +1,7 @@
 // A card: something other people will see, or that can't be undone. It waits for a yes, and says where it stands until the end.
 import { z } from 'zod'
-import { Ended } from './pressing.ts'
-import { bareName } from './things.ts'
+import { Ended } from '../deeds/pressing.ts'
+import { bareName } from '../kept/thing.ts'
 
 /** Between the yes and the sending. So long it can be taken back, because nothing has left. */
 export const LEAVES_AFTER_MS = 5_000

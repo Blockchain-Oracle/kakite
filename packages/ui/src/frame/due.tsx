@@ -1,8 +1,8 @@
 // Timers, alarms and reminders. They're the same on every device. A timer and an alarm light up the whole screen at the end, because a sound is no use here. A reminder only says what there is to do.
 import { againIn, asOver, dueAt, heldOrOn, isDue, leftOf, type DueKind } from '@kakite/core/kept/due'
 import { asChange, type Mine } from '@kakite/core/kept/kept'
-import type { Change } from '@kakite/core/things'
-import { asWritten } from '@kakite/core/things'
+import type { Change } from '@kakite/core/kept/thing'
+import { asWritten } from '@kakite/core/kept/thing'
 import { AlarmClock, Bell, Pause, Play, Timer, X } from 'lucide-react'
 import { useEffect, useRef, type RefObject } from 'react'
 import { keepsBuzzing } from '../engine/buzz.ts'

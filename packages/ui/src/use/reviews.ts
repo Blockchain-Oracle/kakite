@@ -1,4 +1,4 @@
-import type { Card } from '@kakite/core/cards'
+import type { Card } from '@kakite/core/cards/card'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { matches, type Review } from '../engine/kept/reviews.ts'

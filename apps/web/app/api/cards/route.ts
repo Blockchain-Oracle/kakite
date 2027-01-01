@@ -1,4 +1,4 @@
-import { ToCards } from '@kakite/core/cards'
+import { ToCards } from '@kakite/core/cards/card'
 import { cardsOf } from '@kakite/server/cards'
 import { forSomebody } from '@/server/answer.ts'
 

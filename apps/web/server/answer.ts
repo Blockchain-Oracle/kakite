@@ -1,5 +1,5 @@
 // Every request from every app goes through here: who's asking, then the work, then an answer or a fault with its code.
-import { FROM, isUnderstood, TOO_OLD } from '@kakite/core/device'
+import { FROM, isUnderstood, TOO_OLD } from '@kakite/core/device/device'
 import { Fault, whoseIs } from '@kakite/core/faults'
 import { FOR } from '@kakite/core/me'
 import { env } from '@kakite/server/env'

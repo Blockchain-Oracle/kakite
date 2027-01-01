@@ -1,7 +1,7 @@
 // Using an app by its own boxes and buttons, for somebody who isn't at its keyboard. A device goes one step at a time: it looks, asks which piece comes next, does that, and looks again.
 // What's written only ever comes from what they asked for. A window can't say anything about that, only which piece it's for.
 import { z } from 'zod'
-import { Sees } from './seeing.ts'
+import { Sees } from '../asking/seeing.ts'
 
 /** So many times it looks and asks what comes next. */
 export const MOST_STEPS = 10

@@ -14,7 +14,7 @@ import {
   type Reader,
   type Stands,
   type ToCards,
-} from '@kakite/core/cards'
+} from '@kakite/core/cards/card'
 import { and, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { v5 as linkedId, v7 as newId } from 'uuid'

@@ -1,12 +1,12 @@
 // A job: something they asked for that isn't writing. It has its own name, its own Stop, and says what it's doing until it's done.
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
-import { Ability } from './deeds/index.ts'
-import type { Detail } from './cards.ts'
-import type { HelpId } from './help.ts'
-import { Holds, MOST_WRITTEN } from './pressing.ts'
-import { Sees } from './seeing.ts'
-import { bareName, MOST_NAME } from './things.ts'
+import { Ability } from '../deeds/index.ts'
+import type { Detail } from '../cards/card.ts'
+import type { HelpId } from '../help/help.ts'
+import { Holds, MOST_WRITTEN } from '../deeds/pressing.ts'
+import { Sees } from '../asking/seeing.ts'
+import { bareName, MOST_NAME } from './thing.ts'
 
 export const MOST_ASKED = 4_000,
   MOST_TOLD = 40_000

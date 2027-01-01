@@ -1,4 +1,4 @@
-import { ToAnswer } from '@kakite/core/answering'
+import { ToAnswer } from '@kakite/core/asking/answers'
 import { answersFor } from '@kakite/server/answering'
 import { forSomebody } from '@/server/answer.ts'
 

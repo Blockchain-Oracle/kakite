@@ -1,7 +1,7 @@
 // A numbered row in a current answer can be chosen. An older exchange
 // keeps the same evidence but must never send a choice to a newer question.
-import type { MadeFile } from '@kakite/core/files'
-import { originOf, type Choice, type Exchange, type Job, type Looked } from '@kakite/core/jobs'
+import type { MadeFile } from '@kakite/core/kept/file'
+import { originOf, type Choice, type Exchange, type Job, type Looked } from '@kakite/core/kept/job'
 import { ExternalLink } from 'lucide-react'
 import { Fragment } from 'react'
 import { Go } from './which-window.tsx'

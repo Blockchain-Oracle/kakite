@@ -1,5 +1,5 @@
-import { isOwn, usable, type App } from '@kakite/core/apps'
-import { CALENDAR, type CalendarReading } from '@kakite/core/calendar'
+import { isOwn, usable, type App } from '@kakite/core/apps/app'
+import { CALENDAR, type CalendarReading } from '@kakite/core/apps/calendar'
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useMe } from './me.ts'

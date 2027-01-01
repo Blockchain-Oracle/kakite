@@ -1,5 +1,5 @@
-import { newestOf, type Job } from '@kakite/core/jobs'
-import type { KeptTalk } from '@kakite/core/talk/kept'
+import { newestOf, type Job } from '@kakite/core/kept/job'
+import type { KeptTalk } from '@kakite/core/kept/talk'
 import { Check, CircleAlert, Clock, Globe, Hand, MessageCircleQuestion, Send, Undo2, Users } from 'lucide-react'
 import { outcome, savedSources } from '@kakite/core/kept/outcome'
 import { AppMark } from './app-mark.tsx'

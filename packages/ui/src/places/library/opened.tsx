@@ -1,9 +1,9 @@
 // One thing of the Library, opened.
-import { gapsIn, saidToGap } from '@kakite/core/cards'
+import { gapsIn, saidToGap } from '@kakite/core/cards/card'
 import { asFault } from '@kakite/core/faults'
 import { asChange, type Of } from '@kakite/core/kept/kept'
 import { ENGLISH, languageName } from '@kakite/core/languages'
-import { changeOf, nextOf, type Body, type Change } from '@kakite/core/things'
+import { changeOf, nextOf, type Body, type Change } from '@kakite/core/kept/thing'
 import { Pencil, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cannotSay } from '../../data/answering.ts'

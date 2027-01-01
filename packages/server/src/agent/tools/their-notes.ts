@@ -1,7 +1,7 @@
 // Looks through what they keep in Kakite: notes, files, talks, and what's remembered about them.
-import { fileNameOf } from '@kakite/core/files'
+import { fileNameOf } from '@kakite/core/kept/file'
 import { lineOf } from '@kakite/core/memory'
-import { bareName } from '@kakite/core/things'
+import { bareName } from '@kakite/core/kept/thing'
 import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm'
 import { db } from '../../db/index.ts'
 import { jobs, things } from '../../db/schema.ts'

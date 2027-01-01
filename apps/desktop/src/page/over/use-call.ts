@@ -1,6 +1,6 @@
 // A call in another app, with Kakite beside it. What they say there is signed, and what you sign is said there.
 // It begins and ends with the call. Its words are only kept when they say so, and nothing of Kakite's own talk with you gets in.
-import type { CallWays } from '@kakite/core/device'
+import type { CallWays } from '@kakite/core/device/device'
 import { macEar, micOf, type MacHears } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
 import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'

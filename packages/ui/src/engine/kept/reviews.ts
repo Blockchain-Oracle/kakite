@@ -1,6 +1,6 @@
 // Only on the device that saw the signing. A closed tab can come back to a
 // question. It can never come back to a running yes or a running countdown.
-import type { Card } from '@kakite/core/cards'
+import type { Card } from '@kakite/core/cards/card'
 import { asFault } from '@kakite/core/faults'
 import { disputes, replayRange, type Choice, type Dispute } from '@kakite/core/signing/disputes'
 import type { Clip } from '@kakite/core/signing/film'

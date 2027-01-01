@@ -1,5 +1,5 @@
 // A talk that's kept every time is written down while it goes on. Only on this device, and only for whoever it belongs to.
-import type { Change } from '@kakite/core/things'
+import type { Change } from '@kakite/core/kept/thing'
 import { change, read } from '../on-device.ts'
 import { givenOn, whoNow, type Owned } from './waiting.ts'
 

@@ -1,5 +1,5 @@
 // "Call an ambulance." It comes at once, without the internet and without a question. Kakite never speaks there itself: it opens the phone's own way, or shows the number and the words for somebody nearby.
-import { countryOf, nameOf, numbersIn, TEXTS, toShow, toText, type Danger, type Helper } from '@kakite/core/danger'
+import { countryOf, nameOf, numbersIn, TEXTS, toShow, toText, type Danger, type Helper } from '@kakite/core/help/danger'
 import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
 

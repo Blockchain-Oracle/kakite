@@ -1,10 +1,10 @@
 // Which Kakite this is, and what it can do where it runs. Screens ask what's possible here, never what kind of computer it is.
-import type { DoesHere } from './deeds/index.ts'
-import type { FaultCode } from './faults.ts'
+import type { DoesHere } from '../deeds/index.ts'
+import type { FaultCode } from '../faults.ts'
 import type { Pass } from './hand-over.ts'
-import type { MacHears } from './hearing/mac.ts'
+import type { MacHears } from '../hearing/mac.ts'
 import type { KnownHere } from './known-here.ts'
-import type { Presses } from './pressing.ts'
+import type { Presses } from '../deeds/pressing.ts'
 
 export type App = 'web' | 'mac' | 'windows' | 'iphone' | 'android'
 

@@ -5,7 +5,7 @@ import type { SoundLook } from '@kakite/core/hearing/known-sounds'
 import { whyNot } from '@kakite/core/hearing/mac'
 import { withNames, wordsOfNames } from '@kakite/core/hearing/names'
 import { HEARS } from '@kakite/core/hearing/numbers'
-import { bareName } from '@kakite/core/things'
+import { bareName } from '@kakite/core/kept/thing'
 import { device } from '../engine/device.ts'
 
 const MOST_WORDS = 14

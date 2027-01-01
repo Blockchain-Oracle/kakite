@@ -2,7 +2,7 @@
 // because the main program keeps the sign-in: a page never sees it, and Electron wouldn't keep it for one.
 import { extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { FROM } from '@kakite/core/device'
+import { FROM } from '@kakite/core/device/device'
 import { FOR } from '@kakite/core/me'
 import { app, nativeImage, net, protocol, session, systemPreferences } from 'electron'
 

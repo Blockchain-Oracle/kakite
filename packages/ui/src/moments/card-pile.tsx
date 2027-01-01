@@ -1,5 +1,5 @@
 // Several cards that wait for you at once.
-import { gapsIn, isGoing, isOld, isOver, isWaiting } from '@kakite/core/cards'
+import { gapsIn, isGoing, isOld, isOver, isWaiting } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'

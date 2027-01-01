@@ -1,6 +1,6 @@
 // Names and words that have to be spelled this way. Fixing one in your words puts it here too.
 import { asChange, type Of } from '@kakite/core/kept/kept'
-import { MOST_NAME, newThing, nextOf, type Change } from '@kakite/core/things'
+import { MOST_NAME, newThing, nextOf, type Change } from '@kakite/core/kept/thing'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useShape } from '../frame/shape-context.ts'

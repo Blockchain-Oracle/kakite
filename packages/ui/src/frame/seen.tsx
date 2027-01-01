@@ -1,7 +1,7 @@
 // What Kakite says about the picture you gave it, and how you give it one.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
-import type { Mark } from '@kakite/core/seeing'
-import { nextOf, shortly } from '@kakite/core/things'
+import type { Mark } from '@kakite/core/asking/seeing'
+import { nextOf, shortly } from '@kakite/core/kept/thing'
 import { ImagePlus, PictureInPicture2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Made } from '../data/making.ts'

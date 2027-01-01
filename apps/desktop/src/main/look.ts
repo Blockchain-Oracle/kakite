@@ -1,9 +1,9 @@
 // Looks at the window in front when somebody signs about it, draws on it, and takes the drawing away when it doesn't fit any more.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { NeverLooked } from '@kakite/core/device'
-import { INK_WIDE, inkOf } from '@kakite/core/ink'
-import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
+import type { NeverLooked } from '@kakite/core/device/device'
+import { INK_WIDE, inkOf } from '@kakite/core/asking/ink'
+import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/asking/seeing'
 import { app, nativeImage, screen, shell } from 'electron'
 import type { Kept, LooksHow } from '../contract.ts'
 import * as glass from './glass.ts'

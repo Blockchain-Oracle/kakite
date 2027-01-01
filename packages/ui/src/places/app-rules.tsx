@@ -1,4 +1,4 @@
-import { isOwn, permissions, type Allows, type App, type Sort } from '@kakite/core/apps'
+import { isOwn, permissions, type Allows, type App, type Sort } from '@kakite/core/apps/app'
 import { asFault } from '@kakite/core/faults'
 import { useState } from 'react'
 import { nameOf, useToApps } from '../use/apps.ts'

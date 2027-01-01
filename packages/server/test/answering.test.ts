@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
-import { newNote } from '@kakite/core/things'
+import { newNote } from '@kakite/core/kept/thing'
 import { db } from '../src/db/index.ts'
 import { things } from '../src/db/schema.ts'
 import { setLimit, take } from '../src/limits.ts'

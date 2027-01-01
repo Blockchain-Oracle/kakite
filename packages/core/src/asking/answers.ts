@@ -1,9 +1,9 @@
 // A few answers to a message in front of them: what's asked for, what comes back, and the voice that can say one.
 import { z } from 'zod'
-import { saidWhich } from './files.ts'
+import { saidWhich } from '../kept/file.ts'
 import { Sees } from './seeing.ts'
-import { bareName, MOST_NAME } from './things.ts'
-import { Voice } from './ways.ts'
+import { bareName, MOST_NAME } from '../kept/thing.ts'
+import { Voice } from '../ways.ts'
 import { MOST_TO_WRITE } from './writing.ts'
 
 /** Nobody holds more than three against each other. */

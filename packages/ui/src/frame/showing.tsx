@@ -1,7 +1,7 @@
 // The picture you gave Kakite, big enough to read, with what it draws on it. You draw on it too, to say what "this" is.
 import { addressOf } from '@kakite/core/places'
-import { inList, type Box, type Mark, type Placed, type Sees } from '@kakite/core/seeing'
-import type { ToWrite, Written } from '@kakite/core/writing'
+import { inList, type Box, type Mark, type Placed, type Sees } from '@kakite/core/asking/seeing'
+import type { ToWrite, Written } from '@kakite/core/asking/writing'
 import { X } from 'lucide-react'
 import { createContext, use, useEffect, useEffectEvent, useRef, useState, type TouchEvent } from 'react'
 import { fromFile, fromWindow, hasSound, pictureIn, soundIn, type Given } from '../data/picture.ts'

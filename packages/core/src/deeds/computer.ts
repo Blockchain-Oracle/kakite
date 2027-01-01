@@ -1,7 +1,7 @@
 // What a computer does by itself. Each device says which of these it has, and the AI mixes them with everything else.
 // A new one is one more entry here, and one function on the device that can do it. No request is named anywhere.
 import { z } from 'zod'
-import { MOST_FIND, MOST_WRITES, MOST_WRITTEN } from '../pressing.ts'
+import { MOST_FIND, MOST_WRITES, MOST_WRITTEN } from './pressing.ts'
 import type { Deed } from './deed.ts'
 
 /** About ten sheets. A longer one is a file. */

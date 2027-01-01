@@ -1,6 +1,6 @@
 // What gets signed: a text, one sentence at a time. Under the signer always stand the words exactly as they were written.
-import { toSay } from '../answering.ts'
-import { bareName } from '../things.ts'
+import { toSay } from '../asking/answers.ts'
+import { bareName } from '../kept/thing.ts'
 import { SIGNER } from './numbers.ts'
 
 export type Part = {

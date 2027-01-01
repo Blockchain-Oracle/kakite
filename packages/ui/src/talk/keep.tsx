@@ -1,6 +1,6 @@
 // It's over. They see the words before they say what becomes of them, and while they do, nobody listens.
 import { asFault } from '@kakite/core/faults'
-import { namedIn, nameIn, YOU } from '@kakite/core/talk/kept'
+import { namedIn, nameIn, YOU } from '@kakite/core/kept/talk'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { After } from '../engine/kept/talks.ts'
 import { useNote } from '../use/note.ts'

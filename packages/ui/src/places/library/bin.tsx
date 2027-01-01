@@ -1,6 +1,6 @@
-import type { ForgetReceipt } from '@kakite/core/cards'
+import type { ForgetReceipt } from '@kakite/core/cards/card'
 import type { Of } from '@kakite/core/kept/kept'
-import { changeOf, type News } from '@kakite/core/things'
+import { changeOf, type News } from '@kakite/core/kept/thing'
 import { Undo2 } from 'lucide-react'
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ask } from '../../engine/ask.ts'

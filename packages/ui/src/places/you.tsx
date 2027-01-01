@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { GET_IT } from '@kakite/core/mac-app'
+import { GET_IT } from '@kakite/core/device/mac-app'
 import { device } from '../engine/device.ts'
 import { PageHead } from '../frame/page-head.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'

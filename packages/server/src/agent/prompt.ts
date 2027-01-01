@@ -2,7 +2,7 @@
 // Nothing in here may move for no reason. OpenAI reads what's the same as last time for a twentieth of the price.
 import { Ability } from '@kakite/core/deeds/index'
 import { DUE_KINDS, dueAt, isDueKind, leftOf } from '@kakite/core/kept/due'
-import type { Body, Kind } from '@kakite/core/things'
+import type { Body, Kind } from '@kakite/core/kept/thing'
 import { and, eq, inArray } from 'drizzle-orm'
 import { whereIs, type Connected } from '../connected.ts'
 import { db } from '../db/index.ts'

@@ -1,6 +1,6 @@
 // A talk whose words somebody kept: who said what, and what they agreed on. Nothing is kept without a yes, and nothing of somebody who said no.
 import { z } from 'zod'
-import { SOMEONE } from './numbers.ts'
+import { SOMEONE } from '../talk/numbers.ts'
 
 /** Six hours of talking, without a break. */
 export const KEPT = {

@@ -1,7 +1,7 @@
 // What Kakite remembers about somebody, on the server: what a letter that really went teaches it, what goes along with a request, and what they made it forget.
 // It's kept like their notes, one row for each line, so every device has it and can take it back. Only two things ever put a line there: what they say themselves, and something that worked.
 import { createHmac, hkdfSync, type BinaryLike } from 'node:crypto'
-import type { Reader } from '@kakite/core/cards'
+import type { Reader } from '@kakite/core/cards/card'
 import {
   addressOf,
   alongWith,
@@ -19,7 +19,15 @@ import {
   whereIn,
   type Along,
 } from '@kakite/core/memory'
-import { bareName, MOST_NAME, MOST_PLACES, type Body, type Change, type Kind, type Place } from '@kakite/core/things'
+import {
+  bareName,
+  MOST_NAME,
+  MOST_PLACES,
+  type Body,
+  type Change,
+  type Kind,
+  type Place,
+} from '@kakite/core/kept/thing'
 import { USUAL_WAYS } from '@kakite/core/ways'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'

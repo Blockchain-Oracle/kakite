@@ -2,7 +2,7 @@
 import { madeBy } from '@kakite/core/deeds/index'
 import { LONGEST_TIMER_MS } from '@kakite/core/deeds/time'
 import { DUE_KINDS, isDueKind } from '@kakite/core/kept/due'
-import { MOST_NAME, nextOf } from '@kakite/core/things'
+import { MOST_NAME, nextOf } from '@kakite/core/kept/thing'
 import { momentThere } from '@kakite/core/zones'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'

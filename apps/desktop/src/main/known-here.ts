@@ -1,5 +1,5 @@
 // What this Mac learned about itself while it did something for them: "Gmail is signed in, in Zen." It lies in this Mac's own file and goes when they sign out.
-import { browserFor, seenHere, stillKnown, type KnownHere, type PageSeen } from '@kakite/core/known-here'
+import { browserFor, seenHere, stillKnown, type KnownHere, type PageSeen } from '@kakite/core/device/known-here'
 import { keep, kept } from './kept.ts'
 
 /** Opened so long ago at the most, a page to sign in on is about that one. */

@@ -1,4 +1,4 @@
-import { ToFiles } from '@kakite/core/files'
+import { ToFiles } from '@kakite/core/kept/file'
 import { filesOf } from '@kakite/server/files'
 import { forSomebody } from '@/server/answer.ts'
 

@@ -2,7 +2,7 @@
 import { addressOf, whereIs } from '@kakite/core/places'
 import { PLACES_SAY } from '@kakite/core/signing/own'
 import { asksForAll } from '@kakite/core/signing/to-sign'
-import { asksToShow, withName } from '@kakite/core/talk/phrases'
+import { asksToShow, withName } from '@kakite/core/kept/phrase'
 import { type ReactNode } from 'react'
 import { type Signs } from '../engine/signer.ts'
 import { Own } from '../moments/sign-it.tsx'

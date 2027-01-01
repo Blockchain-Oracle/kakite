@@ -1,5 +1,5 @@
 // Your words, and a way to put each one right without doing the rest again.
-import { gapsIn } from '@kakite/core/cards'
+import { gapsIn } from '@kakite/core/cards/card'
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Reply } from '../parts/reply.tsx'
 import { useShape } from './shape-context.ts'

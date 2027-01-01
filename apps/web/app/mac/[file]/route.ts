@@ -1,4 +1,4 @@
-import { GET_IT, MAC_DOWNLOAD, MAC_NEWS } from '@kakite/core/mac-app'
+import { GET_IT, MAC_DOWNLOAD, MAC_NEWS } from '@kakite/core/device/mac-app'
 import { env } from '@kakite/server/env'
 import { downloadOf, newestMac, toldToMacs } from '@kakite/server/mac-app'
 

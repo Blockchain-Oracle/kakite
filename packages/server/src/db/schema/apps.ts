@@ -1,5 +1,5 @@
 // The apps they connected, and what an action there does to the world.
-import type { AppStands, MayDo } from '@kakite/core/apps'
+import type { AppStands, MayDo } from '@kakite/core/apps/app'
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { now, when } from './kinds.ts'

@@ -9,7 +9,7 @@ import {
   type MadeFile,
   type PartOfAFile,
   type ToFiles,
-} from '@kakite/core/files'
+} from '@kakite/core/kept/file'
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'

@@ -1,5 +1,5 @@
 // Something Kakite made, on a page of its own. What they say here is about this one: "make it blue", "the second one".
-import { addressOf, choicesOf, fileNameOf, saidWhich, type MadeFile } from '@kakite/core/files'
+import { addressOf, choicesOf, fileNameOf, saidWhich, type MadeFile } from '@kakite/core/kept/file'
 import { asFault } from '@kakite/core/faults'
 import { ArrowRight, Bookmark, Download, FileText, Hand, Printer, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'

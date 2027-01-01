@@ -5,7 +5,7 @@ import { stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { NEWEST } from '@kakite/core/mac-app'
+import { NEWEST } from '@kakite/core/device/mac-app'
 
 const GIVEN = /^\/mac\/((?:Kakite-\d+\.\d+\.\d+\.(dmg|zip))|newest\.json)$/
 const TYPES: Record<string, string> = { dmg: 'application/x-apple-diskimage', zip: 'application/zip' }

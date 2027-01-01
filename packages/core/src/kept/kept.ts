@@ -1,10 +1,10 @@
 // How everything a person made is laid together: what the server has, and what still waits here laid over it. Nothing is asked in here.
-import { isOwn, usable, type App } from '../apps.ts'
-import { isGoing, isWaiting, type Card } from '../cards.ts'
+import { isOwn, usable, type App } from '../apps/app.ts'
+import { isGoing, isWaiting, type Card } from '../cards/card.ts'
 import { type FaultCode } from '../faults.ts'
-import type { MadeFile } from '../files.ts'
-import { type Job, type Step } from '../jobs.ts'
-import { type Body, type Change, type Kind, type News, type Thing } from '../things.ts'
+import type { MadeFile } from './file.ts'
+import { type Job, type Step } from './job.ts'
+import { type Body, type Change, type Kind, type News, type Thing } from './thing.ts'
 import type { Choice } from '../signing/disputes.ts'
 
 /** What hasn't reached the server yet. `owner` is who was signed in when it was made: nobody else sees it, and it's never sent as somebody else's. `stuck` is why the server won't take it. */

@@ -1,5 +1,5 @@
 // Draw round something, with a mouse or a finger, to say what "this" is. A press on one spot means what's there.
-import type { Box } from '@kakite/core/seeing'
+import type { Box } from '@kakite/core/asking/seeing'
 import { useRef, useState, type PointerEvent } from 'react'
 import { Drawn } from './drawn.tsx'
 

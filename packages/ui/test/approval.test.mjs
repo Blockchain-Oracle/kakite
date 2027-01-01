@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HOLD_UP_TO_MS, LEAVES_AFTER_MS, REREAD_WITHIN_MS } from '@kakite/core/cards'
+import { HOLD_UP_TO_MS, LEAVES_AFTER_MS, REREAD_WITHIN_MS } from '@kakite/core/cards/card'
 import { approval, selection } from '../src/engine/leaves.ts'
 
 // No browser, provider or camera. Drive the *same* clock as the two renderers.

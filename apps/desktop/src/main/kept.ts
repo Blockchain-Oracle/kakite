@@ -1,8 +1,8 @@
 // The little this Mac remembers about itself. What belongs to a person is on our server, and in the pages' own store.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { CallWays, Key, PlayWays } from '@kakite/core/device'
-import type { KnownHere } from '@kakite/core/known-here'
+import type { CallWays, Key, PlayWays } from '@kakite/core/device/device'
+import type { KnownHere } from '@kakite/core/device/known-here'
 import { app } from 'electron'
 import { USUAL_SEES, type Sees } from './never.ts'
 

@@ -1,6 +1,6 @@
-import type { ForgetReceipt } from '@kakite/core/cards'
+import type { ForgetReceipt } from '@kakite/core/cards/card'
 import { Fault } from '@kakite/core/faults'
-import { represented, type Job } from '@kakite/core/jobs'
+import { represented, type Job } from '@kakite/core/kept/job'
 import { and, eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { asCard } from './cards.ts'

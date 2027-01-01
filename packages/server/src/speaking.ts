@@ -1,5 +1,5 @@
 // Somebody hears it: the words of a letter, said by a voice. The sound is kept nowhere. It's made again when it's asked for.
-import { SAID_WITHIN_MS, toSay, type ToSay } from '@kakite/core/answering'
+import { SAID_WITHIN_MS, toSay, type ToSay } from '@kakite/core/asking/answers'
 import { Fault } from '@kakite/core/faults'
 import { giveBack, take, type Asker } from './limits.ts'
 import { saidNo, speak } from './sign-speak.ts'

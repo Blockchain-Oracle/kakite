@@ -1,5 +1,5 @@
 import { Fault } from '@kakite/core/faults'
-import { fileNameOf, MOST_FILE_BYTES, PARTS_OF_A_FILE, typeOf } from '@kakite/core/files'
+import { fileNameOf, MOST_FILE_BYTES, PARTS_OF_A_FILE, typeOf } from '@kakite/core/kept/file'
 import { filesOf } from '@kakite/server/files'
 import { z } from 'zod'
 import { forSomebody } from '@/server/answer.ts'

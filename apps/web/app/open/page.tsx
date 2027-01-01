@@ -1,4 +1,4 @@
-import { LOCK, LOOKS_LIKE_A_LOCK } from '@kakite/core/hand-over'
+import { LOCK, LOOKS_LIKE_A_LOCK } from '@kakite/core/device/hand-over'
 import type { Metadata } from 'next'
 import { Open } from './open.tsx'
 

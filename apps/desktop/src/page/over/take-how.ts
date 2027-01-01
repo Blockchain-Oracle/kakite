@@ -1,5 +1,5 @@
 // What goes along with a sentence at the notch.
-import type { ToWrite } from '@kakite/core/writing'
+import type { ToWrite } from '@kakite/core/asking/writing'
 import type { Signed } from '@kakite/ui/engine/signed'
 import type { Selected } from '../../contract.ts'
 

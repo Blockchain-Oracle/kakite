@@ -1,6 +1,6 @@
 // About the card in front: send, back, throw away, somebody else, or in other words.
-import { saidToCard } from '../../cards.ts'
-import { bareName } from '../../things.ts'
+import { saidToCard } from '../../cards/card.ts'
+import { bareName } from '../../kept/thing.ts'
 import type { Taker } from '../here.ts'
 import { isAChange } from './changes.ts'
 

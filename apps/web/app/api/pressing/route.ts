@@ -1,4 +1,4 @@
-import { ToPress } from '@kakite/core/pressing'
+import { ToPress } from '@kakite/core/deeds/pressing'
 import { nextPress } from '@kakite/server/pressing'
 import { forSomebody } from '@/server/answer.ts'
 

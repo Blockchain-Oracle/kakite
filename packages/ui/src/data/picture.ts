@@ -1,6 +1,6 @@
 // A picture they give Kakite, where it can't look by itself: on the web, on a phone, and in its own window. It stays on this page, and goes along with a question about it.
-import { INK_WIDE, inkOf, type Ink } from '@kakite/core/ink'
-import { LONGEST_SIDE, MOST_PICTURE } from '@kakite/core/seeing'
+import { INK_WIDE, inkOf, type Ink } from '@kakite/core/asking/ink'
+import { LONGEST_SIDE, MOST_PICTURE } from '@kakite/core/asking/seeing'
 
 export type Given = { picture: string; width: number; height: number; /** Where something stands on it. */ ink: Ink }
 

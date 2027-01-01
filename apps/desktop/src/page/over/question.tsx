@@ -1,6 +1,6 @@
 // Everything Kakite asks or offers by itself: whose it is, why it's there, what it would do, and what can be answered.
 // It's only words and answers, so it knows nothing about where it stands: alone, beside your small picture, or under the big one.
-import { pressedBy } from '@kakite/core/answers'
+import { pressedBy } from '@kakite/core/sentence/pressed-by'
 import { useInFront } from '@kakite/ui/shape'
 import { Undo2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'

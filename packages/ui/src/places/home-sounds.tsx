@@ -5,7 +5,7 @@ import { openHomeEar, type HomeEar } from '@kakite/core/hearing/home-ear'
 import { isIt, newLesson, type LessonNow, type SoundLook, type Usual } from '@kakite/core/hearing/known-sounds'
 import { LESSON, LEVEL } from '@kakite/core/hearing/numbers'
 import { ENGLISH } from '@kakite/core/languages'
-import { MOST_NAME } from '@kakite/core/things'
+import { MOST_NAME } from '@kakite/core/kept/thing'
 import { Check, Plus } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import {

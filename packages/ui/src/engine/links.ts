@@ -1,6 +1,6 @@
 // The links somebody gave out to something signed: making one, and taking it back.
 import { Fault } from '@kakite/core/faults'
-import type { Shared, ToShare } from '@kakite/core/shared'
+import type { Shared, ToShare } from '@kakite/core/kept/shared'
 import { ask } from './ask.ts'
 import type { Engine } from './engine.ts'
 import { LINKS } from './questions.ts'

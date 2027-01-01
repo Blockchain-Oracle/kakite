@@ -1,6 +1,6 @@
 // What you say often when you're out: "I'm Deaf. Please face me." One press says it, and shows it big.
-import type { Line } from './kinds.ts'
-import { newThing, type Body, type Change } from '../things.ts'
+import type { Line } from '../talk/kinds.ts'
+import { newThing, type Body, type Change } from './thing.ts'
 
 /** There from the start. Changed or thrown out, it's kept what became of it. */
 export const STARTERS = { face: 'I’m Deaf. Please face me.', write: 'Could you write it down?' } as const

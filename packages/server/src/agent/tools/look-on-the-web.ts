@@ -1,6 +1,6 @@
 // Instead of the web itself, once it has read something private. Whoever wrote that can't make it carry anything out then: the one who looks has seen none of it.
 import { asFault } from '@kakite/core/faults'
-import { THE_WEB } from '@kakite/core/jobs'
+import { THE_WEB } from '@kakite/core/kept/job'
 import { z } from 'zod'
 import { answerIn } from '../../job-words.ts'
 import { isGiven, namesASite, pagesIn } from '../../kinds.ts'

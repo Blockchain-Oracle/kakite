@@ -1,5 +1,5 @@
 // What goes on while they do something else. A second, smaller black shape: each job with its own name and its own Stop.
-import { isOpen, type Job } from '@kakite/core/jobs'
+import { isOpen, type Job } from '@kakite/core/kept/job'
 import { ChevronRight, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useToJobs } from '../use/jobs.ts'

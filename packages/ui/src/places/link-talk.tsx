@@ -2,7 +2,7 @@
 import type { GuestNow, LinkNow } from '@kakite/core/link/host'
 import type { Person } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
-import { shortly } from '@kakite/core/things'
+import { shortly } from '@kakite/core/kept/thing'
 import { Clock, EarOff, Ellipsis, EraserIcon, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { stopPlayed } from '../data/played.ts'

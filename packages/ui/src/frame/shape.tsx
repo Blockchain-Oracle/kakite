@@ -1,7 +1,7 @@
 // Kakite itself: the black shape. It asks, it answers, and it grows for what it has to say.
-import { inDanger } from '@kakite/core/danger'
+import { inDanger } from '@kakite/core/help/danger'
 import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
-import { asksToShow, lastSaid, saidPhrase } from '@kakite/core/talk/phrases'
+import { asksToShow, lastSaid, saidPhrase } from '@kakite/core/kept/phrase'
 import type { Talk } from '@kakite/core/talk/talk'
 import { Hand, ImagePlus } from 'lucide-react'
 import {

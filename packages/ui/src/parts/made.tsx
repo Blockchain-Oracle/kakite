@@ -1,6 +1,6 @@
 // How something Kakite made looks: big on its page, small in a list, and in a row where there are several.
-import { addressOf, BY_THEM, choicesOf, whatIs, type MadeFile } from '@kakite/core/files'
-import type { Job } from '@kakite/core/jobs'
+import { addressOf, BY_THEM, choicesOf, whatIs, type MadeFile } from '@kakite/core/kept/file'
+import type { Job } from '@kakite/core/kept/job'
 import { FileText } from 'lucide-react'
 import { Go } from './which-window.tsx'
 import { timeOf } from './when.ts'

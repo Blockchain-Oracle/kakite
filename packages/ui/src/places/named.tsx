@@ -1,6 +1,6 @@
 // What stands behind a name you sign: a text that's written out whole, or a way of writing.
 import { asChange, type Of } from '@kakite/core/kept/kept'
-import { bareName, MOST_NAME, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
+import { bareName, MOST_NAME, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/kept/thing'
 import { MOST_HOW } from '@kakite/core/ways'
 import { ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'

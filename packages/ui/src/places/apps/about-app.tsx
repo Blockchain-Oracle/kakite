@@ -1,9 +1,9 @@
 // What there is to say about a connected app, wherever it stands: its name, how it is, and which of two sign-ins is meant.
-import { isOwn, needsThem, type App } from '@kakite/core/apps'
+import { isOwn, needsThem, type App } from '@kakite/core/apps/app'
 import { asFault } from '@kakite/core/faults'
 import { addressOf } from '@kakite/core/places'
 import { useState } from 'react'
-import { usable } from '@kakite/core/apps'
+import { usable } from '@kakite/core/apps/app'
 import { goThere, useToApps } from '../../use/apps.ts'
 import { useNote } from '../../use/note.ts'
 import { CONNECT } from '../../frame/connect.tsx'

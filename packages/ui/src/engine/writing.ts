@@ -1,6 +1,6 @@
 // From what you signed to the English you meant. Our server asks, and hands it back.
 import { Fault } from '@kakite/core/faults'
-import { MOST_TO_WRITE, WRITTEN_WITHIN_MS, type ToWrite, type Written } from '@kakite/core/writing'
+import { MOST_TO_WRITE, WRITTEN_WITHIN_MS, type ToWrite, type Written } from '@kakite/core/asking/writing'
 import { ask } from './ask.ts'
 import type { Engine } from './engine.ts'
 

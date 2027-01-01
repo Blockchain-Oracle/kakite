@@ -1,7 +1,7 @@
 // "Stop", "again", "slower", "undo": for what goes on or was just done, the newest first.
-import { saidToJob } from '../../jobs.ts'
+import { saidToJob } from '../../kept/job.ts'
 import { saidToSigner } from '../../signing/to-sign.ts'
-import { bareName } from '../../things.ts'
+import { bareName } from '../../kept/thing.ts'
 import type { Here, Running, Taker } from '../here.ts'
 
 const TO_SIGNER = { stop: 'stop', again: 'again', slower: 'slower', back: 'back' } as const

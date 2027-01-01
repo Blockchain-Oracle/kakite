@@ -9,9 +9,9 @@ import {
   type Next,
   type Text,
   type ToPress,
-} from '@kakite/core/pressing'
-import type { Sees } from '@kakite/core/seeing'
-import { bareName } from '@kakite/core/things'
+} from '@kakite/core/deeds/pressing'
+import type { Sees } from '@kakite/core/asking/seeing'
+import { bareName } from '@kakite/core/kept/thing'
 import { z } from 'zod'
 import { giveBack, take, type Asker } from './limits.ts'
 import { meantIn } from './memory.ts'

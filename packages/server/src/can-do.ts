@@ -1,5 +1,5 @@
 // What I could do in an app, in words that people use, shown before they connect it. The app's own list says "Get board by list id".
-import type { Could } from '@kakite/core/apps'
+import type { Could } from '@kakite/core/apps/app'
 import { z } from 'zod'
 import { could } from './apps.ts'
 import { giveBack, take, type Asker } from './limits.ts'

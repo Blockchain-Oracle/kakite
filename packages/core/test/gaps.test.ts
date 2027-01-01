@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { asksForAnswers, asksForVoice, toSay, whichOffered } from '../src/answering.ts'
-import { gapsIn, leftOut, saidToGap } from '../src/cards.ts'
+import { asksForAnswers, asksForVoice, toSay, whichOffered } from '../src/asking/answers.ts'
+import { gapsIn, leftOut, saidToGap } from '../src/cards/card.ts'
 import { numbersMadeUp } from '../src/signing/same-numbers.ts'
 
 const LETTER = 'Hi Maya! You’ll have it [when?]. See you.'

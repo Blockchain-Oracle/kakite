@@ -12,8 +12,8 @@ import {
   wordsIn,
   type KeptLine,
   type KeptTalk,
-} from '@kakite/core/talk/kept'
-import { changeOf, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
+} from '@kakite/core/kept/talk'
+import { changeOf, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/kept/thing'
 import { Pencil, Trash2, X } from 'lucide-react'
 import { use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { begin } from '../engine/jobs.ts'

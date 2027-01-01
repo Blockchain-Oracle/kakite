@@ -1,5 +1,5 @@
 // About what Kakite just wrote for them.
-import { bareName } from '../../things.ts'
+import { bareName } from '../../kept/thing.ts'
 import type { Taker } from '../here.ts'
 import { isAChange } from './changes.ts'
 

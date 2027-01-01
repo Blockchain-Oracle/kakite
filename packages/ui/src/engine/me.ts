@@ -1,6 +1,6 @@
 // Who's here, and coming in and going out. Everybody's things hang on this, so it's asked in one place, however many windows are open.
 import { asFault, Fault } from '@kakite/core/faults'
-import type { Pass } from '@kakite/core/hand-over'
+import type { Pass } from '@kakite/core/device/hand-over'
 import type { InOther, Me, MeNow, Person } from '@kakite/core/me'
 import { newStore } from '@kakite/core/store'
 import { USUAL_WAYS, type SomeWays } from '@kakite/core/ways'

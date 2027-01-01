@@ -1,7 +1,7 @@
 // The shape at the notch itself: the one thing it shows, what hangs there, what "this" is, and how it goes away. It knows nothing of what is said.
 // What happens over the screen: the key, your words, and where they end up.
-import { type Mark } from '@kakite/core/seeing'
-import type { ToWrite } from '@kakite/core/writing'
+import { type Mark } from '@kakite/core/asking/seeing'
+import type { ToWrite } from '@kakite/core/asking/writing'
 import type { InFront } from '@kakite/ui/shape'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Cursor, Selected, Tells, Top } from '../../contract.ts'

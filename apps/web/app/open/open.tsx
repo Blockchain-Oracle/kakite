@@ -1,7 +1,7 @@
 'use client'
 // The app sent them here to sign in, because Google and Apple only do that in a real browser. One press takes them back, signed in.
 import { asFault } from '@kakite/core/faults'
-import { COMES_BACK, LOCK, PASS } from '@kakite/core/hand-over'
+import { COMES_BACK, LOCK, PASS } from '@kakite/core/device/hand-over'
 import { ask } from '@kakite/ui/engine/ask'
 import { EngineProvider } from '@kakite/ui/use/provider'
 import { EnterAround, useEnter } from '@kakite/ui/frame/enter'

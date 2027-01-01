@@ -1,5 +1,5 @@
 // What somebody asked for, and how far it is.
-import type { AppExample, Exchange, JobStands, Job, Step } from '@kakite/core/jobs'
+import type { AppExample, Exchange, JobStands, Job, Step } from '@kakite/core/kept/job'
 import type { Ability } from '@kakite/core/deeds/index'
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'

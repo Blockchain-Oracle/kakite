@@ -1,5 +1,5 @@
 // A clear window over the whole screen that never catches the mouse, except while they draw round something. On it: a thin line round what Kakite is looking at, and what it draws.
-import type { Box, Placed } from '@kakite/core/seeing'
+import type { Box, Placed } from '@kakite/core/asking/seeing'
 import { BrowserWindow, screen, type Display } from 'electron'
 import type { Glass } from '../contract.ts'
 import { keepInBackground } from './mac.ts'

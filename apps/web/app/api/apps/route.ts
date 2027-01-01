@@ -1,4 +1,4 @@
-import { ToApps } from '@kakite/core/apps'
+import { ToApps } from '@kakite/core/apps/app'
 import { browseApps, offered } from '@kakite/server/apps'
 import { askedTooOften } from '@kakite/server/asks'
 import { appsOf } from '@kakite/server/connected'

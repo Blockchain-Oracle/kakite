@@ -1,6 +1,6 @@
 // What makes a sound on this Mac, and what of it is a meeting or a phone call. It only notices, from what the Mac says about its sound anyway: nothing is heard here, and no call is joined, left or muted.
 // What counts as a call is decided in core/now/call.ts.
-import type { CallWays, PlayWays } from '@kakite/core/device'
+import type { CallWays, PlayWays } from '@kakite/core/device/device'
 import { COUNTS_AFTER_MS, isItACall, type OpenPage, type Place } from '@kakite/core/now/call'
 import type { Known, Sound } from '@kakite/core/now/now'
 import type { Call } from '../../contract.ts'

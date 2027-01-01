@@ -1,5 +1,5 @@
 // What Kakite found in a talk that is over, and what was said in it.
-import { nameIn, saidOf, YOU, type KeptLine, type KeptTalk } from '@kakite/core/talk/kept'
+import { nameIn, saidOf, YOU, type KeptLine, type KeptTalk } from '@kakite/core/kept/talk'
 import { ArrowRight } from 'lucide-react'
 import { memo } from 'react'
 import { HOW } from '../../frame/talk-people.tsx'

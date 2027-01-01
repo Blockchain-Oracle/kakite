@@ -1,6 +1,6 @@
 // Where Kakite never looks. What somebody adds is theirs, and only on this Mac: a list of banks and password apps says a lot about a person.
 import { basename } from 'node:path'
-import type { MaySee } from '@kakite/core/device'
+import type { MaySee } from '@kakite/core/device/device'
 import { dialog, type BrowserWindow } from 'electron'
 import { iconAt } from './pages.ts'
 import { keep, kept } from './kept.ts'

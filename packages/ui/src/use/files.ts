@@ -1,6 +1,6 @@
 // The files Kakite made for them, in their own hands: opened, saved, printed, or given to another app on this device.
 import { asFault, Fault } from '@kakite/core/faults'
-import { type MadeFile, type ToFiles } from '@kakite/core/files'
+import { type MadeFile, type ToFiles } from '@kakite/core/kept/file'
 import { useQuery } from '@tanstack/react-query'
 import { ask } from '../engine/ask.ts'
 import { device } from '../engine/device.ts'

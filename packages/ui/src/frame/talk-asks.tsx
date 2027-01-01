@@ -1,7 +1,7 @@
 // The row right above whose turn it is: your turn, what you missed, and what you say often. One press, and they hear it.
-import type { Starter } from '@kakite/core/talk/phrases'
+import type { Starter } from '@kakite/core/kept/phrase'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
-import { MOST_PHRASE } from '@kakite/core/things'
+import { MOST_PHRASE } from '@kakite/core/kept/thing'
 import { Hand, Plus } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '../parts/button.tsx'

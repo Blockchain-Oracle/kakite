@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { becameOf, failedIn, originOf, placesIn, saysFrom, sourcesIn, undoTargets, type Step } from '../src/jobs.ts'
+import { becameOf, failedIn, originOf, placesIn, saysFrom, sourcesIn, undoTargets, type Step } from '../src/kept/job.ts'
 
 const step = (says: string, stands: Step['stands'], more: Partial<Step> = {}): Step => ({
   id: `${says} ${stands}`,

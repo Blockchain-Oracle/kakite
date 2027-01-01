@@ -1,5 +1,5 @@
 // The links somebody gave out to something signed.
-import type { Shared } from '@kakite/core/shared'
+import type { Shared } from '@kakite/core/kept/shared'
 import { useQuery } from '@tanstack/react-query'
 import { toShared } from '../engine/links.ts'
 import { useMe } from './me.ts'

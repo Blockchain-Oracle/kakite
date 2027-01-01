@@ -12,7 +12,7 @@ import {
   without,
   wordsIn,
   type KeptTalk,
-} from '../src/talk/kept.ts'
+} from '../src/kept/talk.ts'
 import type { Line, TalkNow } from '../src/talk/talk.ts'
 
 const them = (id: string, words: string, voice?: number | 'someone', more = {}): Line => ({

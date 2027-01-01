@@ -1,5 +1,5 @@
 // They teach it something under a name.
-import { bareName, MOST_NAME, newThing, nextOf, type Body } from '@kakite/core/things'
+import { bareName, MOST_NAME, newThing, nextOf, type Body } from '@kakite/core/kept/thing'
 import { MOST_HOW } from '@kakite/core/ways'
 import { and, eq } from 'drizzle-orm'
 import { db } from '../../db/index.ts'

@@ -1,4 +1,4 @@
-import { CalendarWindow } from '@kakite/core/calendar'
+import { CalendarWindow } from '@kakite/core/apps/calendar'
 import { Fault } from '@kakite/core/faults'
 import { askedTooOften } from '@kakite/server/asks'
 import { calendarFor } from '@kakite/server/calendar'

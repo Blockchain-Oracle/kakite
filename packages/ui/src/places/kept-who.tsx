@@ -1,5 +1,5 @@
 // Who said it, in a talk that's kept, and putting it right.
-import { KEPT, namedIn, nameIn, saidIn, without, YOU, type KeptLine, type KeptTalk } from '@kakite/core/talk/kept'
+import { KEPT, namedIn, nameIn, saidIn, without, YOU, type KeptLine, type KeptTalk } from '@kakite/core/kept/talk'
 import { Hand, Trash2, User } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../parts/button.tsx'

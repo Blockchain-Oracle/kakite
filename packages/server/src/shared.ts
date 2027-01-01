@@ -10,7 +10,7 @@ import {
   type Behind,
   type Shared,
   type ToShare,
-} from '@kakite/core/shared'
+} from '@kakite/core/kept/shared'
 import { partsOf, secondsFor } from '@kakite/core/signing/to-sign'
 import { db } from './db/index.ts'
 import { people, shared, sharedFilms } from './db/schema.ts'

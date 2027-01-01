@@ -1,4 +1,4 @@
-import { Changes } from '@kakite/core/things'
+import { Changes } from '@kakite/core/kept/thing'
 import { thingsOf } from '@kakite/server/things'
 import { z } from 'zod'
 import { forSomebody } from '@/server/answer.ts'

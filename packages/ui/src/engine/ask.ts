@@ -1,5 +1,5 @@
 // The one way the app asks our server for anything. It gives back what it asked for, or a Fault with words a person can read.
-import { FROM, fromApp } from '@kakite/core/device'
+import { FROM, fromApp } from '@kakite/core/device/device'
 import { Fault, FROM_SIGN_IN, isFaultCode, type FaultCode } from '@kakite/core/faults'
 import { FOR, WAITS_FOR } from '@kakite/core/me'
 import { device } from './device.ts'

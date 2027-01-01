@@ -1,9 +1,9 @@
 // What a place can ask of the black shape, and what the shape gives to a place.
 import { createContext, use, useEffect, type ReactNode } from 'react'
-import { SIGN_TO_SEND } from '@kakite/core/cards'
-import type { AppExample } from '@kakite/core/jobs'
+import { SIGN_TO_SEND } from '@kakite/core/cards/card'
+import type { AppExample } from '@kakite/core/kept/job'
 import type { Talk } from '@kakite/core/talk/talk'
-import type { ToWrite } from '@kakite/core/writing'
+import type { ToWrite } from '@kakite/core/asking/writing'
 import type { Signed } from '../engine/signed.ts'
 
 /** What the box says here. Where it `finds`, your words look for something. Everywhere else they're kept and written out. */

@@ -1,9 +1,9 @@
 // What you just signed or typed. It's kept already, and here it becomes what you meant. Your own words are always one press away.
-import type { Answers } from '@kakite/core/answering'
+import type { Answers } from '@kakite/core/asking/answers'
 import { asFault, FAULTS } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
-import { bareName, nameOf, nextOf, shortly, type Body, type Change } from '@kakite/core/things'
+import { bareName, nameOf, nextOf, shortly, type Body, type Change } from '@kakite/core/kept/thing'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { bringBack, type Made } from '../data/making.ts'
 import { type Gave } from '../engine/give-out.ts'

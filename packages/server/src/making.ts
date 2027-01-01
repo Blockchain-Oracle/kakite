@@ -1,6 +1,6 @@
 // Makes a file: a budget, a letter, a poster, any kind. The clever part writes a small program for it, which runs in a locked box at OpenAI and never here.
 // It only knows what it's told in the wish. So whatever somebody wrote in an email that was read for this can't get in by itself.
-import { A_KIND, isPicture, MOST_FILE_BYTES } from '@kakite/core/files'
+import { A_KIND, isPicture, MOST_FILE_BYTES } from '@kakite/core/kept/file'
 import { Fault } from '@kakite/core/faults'
 import { z } from 'zod'
 import { A_BOX_MICROS, openBox, type Box, type InTheBox } from './box.ts'

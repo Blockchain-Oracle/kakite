@@ -1,4 +1,4 @@
-import { ToShare } from '@kakite/core/shared'
+import { ToShare } from '@kakite/core/kept/shared'
 import { share, sharedBy } from '@kakite/server/shared'
 import { forSomebody } from '@/server/answer.ts'
 

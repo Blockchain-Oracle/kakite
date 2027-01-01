@@ -1,6 +1,6 @@
 // A long text, or one in another language, before it's signed: short and in plain English, or all of it.
 import { z } from 'zod'
-import { MOST_TO_WRITE } from '../writing.ts'
+import { MOST_TO_WRITE } from '../asking/writing.ts'
 
 export const ToShorten = z.strictObject({
   words: z.string().trim().min(1).max(MOST_TO_WRITE),

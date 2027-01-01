@@ -1,4 +1,4 @@
-import { FIRST_APPS, isOwn, usable, type App, type MayDo } from '@kakite/core/apps'
+import { FIRST_APPS, isOwn, usable, type App, type MayDo } from '@kakite/core/apps/app'
 
 // A logo belongs to one explicit app reference. The plain question goes to
 // the same handler as signing. Neither route interprets markup in a message.

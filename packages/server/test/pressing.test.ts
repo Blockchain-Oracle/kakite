@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { careful, isSecret, isSending, kindOf, type ToPress } from '@kakite/core/pressing'
+import { careful, isSecret, isSending, kindOf, type ToPress } from '@kakite/core/deeds/pressing'
 import { isAddress } from '../src/kinds.ts'
 import { checked } from '../src/pressing.ts'
 

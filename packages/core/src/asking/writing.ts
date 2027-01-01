@@ -1,8 +1,8 @@
 // Turning what you signed into the English you meant: what's asked for, what comes back, and the numbers for it.
 import { z } from 'zod'
-import { Language } from './languages.ts'
+import { Language } from '../languages.ts'
 import { LONGEST_IN_LIST, MOST_IN_LIST, Sees, type Mark } from './seeing.ts'
-import { Tidy, Tone } from './ways.ts'
+import { Tidy, Tone } from '../ways.ts'
 
 /** About four pages. Nobody signs that at once, but somebody can paste it. */
 export const MOST_TO_WRITE = 12_000

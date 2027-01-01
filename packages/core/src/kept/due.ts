@@ -1,5 +1,5 @@
 // A timer, an alarm and a reminder, once they're kept: when it's time, and what can be done with one then. The same for all three, so nobody has to ask which it is.
-import { nextOf, type Body, type Change, type Kind } from '../things.ts'
+import { nextOf, type Body, type Change, type Kind } from './thing.ts'
 
 export const DUE_KINDS = ['timer', 'alarm', 'reminder'] as const satisfies Kind[]
 export type DueKind = (typeof DUE_KINDS)[number]

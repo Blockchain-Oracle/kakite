@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { asksToShow, isSamePhrase, phrasesOf, saidPhrase } from '../src/talk/phrases.ts'
+import { asksToShow, isSamePhrase, phrasesOf, saidPhrase } from '../src/kept/phrase.ts'
 import { howClose } from '../src/signing/tries.ts'
 
 test('what they want to have ready when they’re out', () => {

@@ -1,5 +1,5 @@
 // The talk on the page, turned into the one that's kept. By itself, because our server and the Library only need what comes out of it.
-import { KEPT, lettersIn, YOU, type KeptLine, type KeptPerson, type KeptTalk } from './kept.ts'
+import { KEPT, lettersIn, YOU, type KeptLine, type KeptPerson, type KeptTalk } from '../kept/talk.ts'
 import { ME, nameOf, saidBy, SOMEONE } from './people.ts'
 import { saidUpTo } from './steer.ts'
 import type { Line, TalkNow, Yours } from './talk.ts'

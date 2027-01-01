@@ -1,7 +1,7 @@
 // One thing Kakite can do. The same entry makes the button, the rule for a sentence, and the tool for the AI.
 import type { z } from 'zod'
-import type { Holds } from '../pressing.ts'
-import type { Change } from '../things.ts'
+import type { Holds } from './pressing.ts'
+import type { Change } from '../kept/thing.ts'
 
 /** Whole sentences that mean exactly this. (a|b) is one of them, [a] may be there, {what:app} is something that has to be found. `with`: what they say without a word for it: "louder" is 15 more. */
 export type Said = {

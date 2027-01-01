@@ -1,5 +1,5 @@
 // What's left of a talk, everywhere. And calls in other apps: whether Kakite signs them by itself, whether it speaks for you there, and where it stays out. That's kept on this computer only.
-import type { CallWays, OurMicrophone, PlayWays, PutIn } from '@kakite/core/device'
+import type { CallWays, OurMicrophone, PlayWays, PutIn } from '@kakite/core/device/device'
 import { asFault } from '@kakite/core/faults'
 import { useEffect, useState } from 'react'
 import { device } from '../engine/device.ts'

@@ -1,5 +1,5 @@
 // The five seconds before something goes out, for the card that shows them.
-import { type Card } from '@kakite/core/cards'
+import { type Card } from '@kakite/core/cards/card'
 import { useLayoutEffect, useState } from 'react'
 import { approval, type View } from '../engine/leaves.ts'
 

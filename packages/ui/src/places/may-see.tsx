@@ -1,5 +1,5 @@
 // When Kakite may look at what's in front of you, and where it never does. Kept on this computer only: which banks and apps you have is nobody's business.
-import type { MaySee, NeverLooked } from '@kakite/core/device'
+import type { MaySee, NeverLooked } from '@kakite/core/device/device'
 import { EyeOff, Globe, Landmark, Lock, Plus, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { device } from '../engine/device.ts'

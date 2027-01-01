@@ -1,6 +1,6 @@
 // Other words in the place of the old ones: what changed, the one before, and their own again.
 // What happens over the screen: the key, your words, and where they end up.
-import { type Body, shortly } from '@kakite/core/things'
+import { type Body, shortly } from '@kakite/core/kept/thing'
 import { theLast } from '@kakite/ui/data/last'
 import { goBack, hasFirst, type Made } from '@kakite/ui/data/making'
 import { useSave } from '@kakite/ui/use/things'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MOST_SHARED_SECONDS } from '@kakite/core/shared'
+import { MOST_SHARED_SECONDS } from '@kakite/core/kept/shared'
 import { and, eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { db } from '../src/db/index.ts'

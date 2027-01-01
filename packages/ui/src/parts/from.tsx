@@ -1,5 +1,5 @@
 // Where an answer is from, right under it: the pages, their apps, what they gave along. Or that nobody looked it up, said just as plainly.
-import { isQuestion, sourcesIn, soundsLikeAFact, type From, type Link } from '@kakite/core/jobs'
+import { isQuestion, sourcesIn, soundsLikeAFact, type From, type Link } from '@kakite/core/kept/job'
 import { ChevronDown, ExternalLink, Eye, Globe } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { AppMark, AppName } from './app-mark.tsx'

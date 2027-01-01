@@ -1,6 +1,6 @@
 // A timer is a length, an alarm is a clock time, a reminder is something to do (rule 53). Kakite keeps all three itself (rule 54), so they begin at once and are the same on every device.
 import { z } from 'zod'
-import { MOST_NAME, newThing } from '../things.ts'
+import { MOST_NAME, newThing } from '../kept/thing.ts'
 import type { At, Deed } from './deed.ts'
 
 export const LONGEST_TIMER_MS = 24 * 3_600_000

@@ -1,5 +1,5 @@
 // Looks into a finished file before it's kept, once something was read that others wrote. Whoever wrote that could have asked for a file that carries their words out when it's opened.
-import { runsWhenOpened } from '@kakite/core/files'
+import { runsWhenOpened } from '@kakite/core/kept/file'
 import { inflateRawSync } from 'node:zlib'
 import { pagesIn } from './kinds.ts'
 

@@ -1,7 +1,7 @@
 // A letter that waits for their yes also lies in that app's own drafts, when it keeps any. It's there for them alone, and nothing about the yes depends on it.
 // Tried for real in Gmail: context/tools/apps/drafts.mjs. No app's name stands here. An app that can't show a draft again and take it away gets none, or old ones would stay behind.
 import { createHash } from 'node:crypto'
-import { gapsIn } from '@kakite/core/cards'
+import { gapsIn } from '@kakite/core/cards/card'
 import { findIn, isStillAs, oneOf, runIn, whereIs, type As, type Connected } from './connected.ts'
 import type { Action } from './apps.ts'
 import { linkIn } from './job-words.ts'

@@ -13,13 +13,13 @@ import type {
   PlayWays,
   Pressed,
   PutIn,
-} from '@kakite/core/device'
-import type { Pass } from '@kakite/core/hand-over'
+} from '@kakite/core/device/device'
+import type { Pass } from '@kakite/core/device/hand-over'
 import type { MacHeard } from '@kakite/core/hearing/mac'
-import type { KnownHere } from '@kakite/core/known-here'
+import type { KnownHere } from '@kakite/core/device/known-here'
 import type { Facts } from '@kakite/core/now/now'
-import type { Presses } from '@kakite/core/pressing'
-import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
+import type { Presses } from '@kakite/core/deeds/pressing'
+import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/asking/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
 export type Insert = { id: string; after?: string }

@@ -1,4 +1,4 @@
-import { ToWrite } from '@kakite/core/writing'
+import { ToWrite } from '@kakite/core/asking/writing'
 import { write } from '@kakite/server/writing'
 import { forSomebody } from '@/server/answer.ts'
 

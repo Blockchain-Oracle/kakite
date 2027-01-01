@@ -1,5 +1,5 @@
 // Keeps a text for them in Kakite.
-import { newNote } from '@kakite/core/things'
+import { newNote } from '@kakite/core/kept/thing'
 import { thingsOf } from '../../things.ts'
 import { isStrange } from '../around.ts'
 import { text, tool } from '../tool.ts'

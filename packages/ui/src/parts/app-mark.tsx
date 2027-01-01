@@ -1,4 +1,4 @@
-import { FIRST_APPS } from '@kakite/core/apps'
+import { FIRST_APPS } from '@kakite/core/apps/app'
 import { useState } from 'react'
 import type { Sentence } from '../data/app-examples.ts'
 import { Face } from './face.tsx'

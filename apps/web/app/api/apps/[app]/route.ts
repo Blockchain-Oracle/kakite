@@ -1,4 +1,4 @@
-import { AppName } from '@kakite/core/apps'
+import { AppName } from '@kakite/core/apps/app'
 import { appOf } from '@kakite/server/apps'
 import { canDo } from '@kakite/server/can-do'
 import { forSomebody } from '@/server/answer.ts'

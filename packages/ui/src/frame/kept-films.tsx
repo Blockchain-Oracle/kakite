@@ -2,7 +2,7 @@
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
 import { asChange, type Of } from '@kakite/core/kept/kept'
 import { KEPT_SAYS } from '@kakite/core/signing/own'
-import { newNote } from '@kakite/core/things'
+import { newNote } from '@kakite/core/kept/thing'
 import { Hand } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { asDeleted } from '../data/making.ts'

@@ -1,5 +1,5 @@
 // The apps they connected, and connecting another one. The page to sign in on is the app's own: we never see a password.
-import type { Answered, App, ToApps } from '@kakite/core/apps'
+import type { Answered, App, ToApps } from '@kakite/core/apps/app'
 import { asFault, Fault } from '@kakite/core/faults'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { ask } from '../engine/ask.ts'

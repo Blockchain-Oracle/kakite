@@ -1,7 +1,7 @@
 // What waits for them, in order, and how many that is. Home, the badge and the notch count the same way.
 // A stuck job and the cards it made are one decision, and a receipt nobody is sure about is never a second one.
-import { isOver } from '../cards.ts'
-import type { Job } from '../jobs.ts'
+import { isOver } from '../cards/card.ts'
+import type { Job } from '../kept/job.ts'
 import type { MyCard, Of } from '../kept/kept.ts'
 
 type One = { id: string }

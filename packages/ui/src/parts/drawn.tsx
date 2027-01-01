@@ -1,7 +1,7 @@
 // What Kakite draws on your screen, or on a picture you gave it. A pen you can see goes along each line. It's lime with a dark edge, so it shows on every colour.
 // Everything that matters is written on the lines themselves, so the same drawing can be kept as a picture.
-import type { Ink } from '@kakite/core/ink'
-import type { Box, Placed } from '@kakite/core/seeing'
+import type { Ink } from '@kakite/core/asking/ink'
+import type { Box, Placed } from '@kakite/core/asking/seeing'
 import type { CSSProperties, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'

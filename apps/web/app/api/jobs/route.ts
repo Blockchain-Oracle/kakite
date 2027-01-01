@@ -1,4 +1,4 @@
-import { ToJobs } from '@kakite/core/jobs'
+import { ToJobs } from '@kakite/core/kept/job'
 import { jobsOf } from '@kakite/server/jobs'
 import { forSomebody } from '@/server/answer.ts'
 

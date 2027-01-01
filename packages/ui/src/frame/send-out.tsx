@@ -1,5 +1,5 @@
 // A letter goes to whoever it's for, through any app on this device. They press Send there, so Kakite never says that it was sent.
-import type { Body, Change } from '@kakite/core/things'
+import type { Body, Change } from '@kakite/core/kept/thing'
 import { useEffect, useRef, useState } from 'react'
 import { giveSound } from '../data/answering.ts'
 import { asWent } from '../data/making.ts'

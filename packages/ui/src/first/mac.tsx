@@ -1,4 +1,4 @@
-import type { KeyNow, NamedKey } from '@kakite/core/device'
+import type { KeyNow, NamedKey } from '@kakite/core/device/device'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useAudience } from '../look/audience.ts'
 import { useCamera } from '../use/camera.ts'

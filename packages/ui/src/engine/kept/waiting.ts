@@ -1,7 +1,7 @@
 // What hasn't reached the server yet. It's on the device the moment it's made, so closing the page or losing the internet loses nothing.
 import type { FaultCode } from '@kakite/core/faults'
 import type { Waiting } from '@kakite/core/kept/kept'
-import type { Change } from '@kakite/core/things'
+import type { Change } from '@kakite/core/kept/thing'
 import { change as changeOnDevice, read, tellTabs } from '../on-device.ts'
 
 const NAME = 'waiting'

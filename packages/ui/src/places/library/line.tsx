@@ -1,10 +1,10 @@
 import { FAULTS } from '@kakite/core/faults'
-import { askedNow, type Job } from '@kakite/core/jobs'
+import { askedNow, type Job } from '@kakite/core/kept/job'
 import type { Mine, MyCard, Of } from '@kakite/core/kept/kept'
 import { savedAction } from '@kakite/core/kept/outcome'
 import { question } from '@kakite/core/signing/disputes'
-import { beganWith, longIn } from '@kakite/core/talk/kept'
-import type { Body, Kind } from '@kakite/core/things'
+import { beganWith, longIn } from '@kakite/core/kept/talk'
+import type { Body, Kind } from '@kakite/core/kept/thing'
 import {
   AlarmClock,
   AtSign,

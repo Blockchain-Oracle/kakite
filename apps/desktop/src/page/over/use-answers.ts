@@ -1,12 +1,12 @@
 // "What should I say?": a few answers to pick from, into the box, and then the card that sends it. By itself only where they said so.
 // What happens over the screen: the key, your words, and where they end up.
-import { whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/answering'
-import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards'
+import { whichOffered, type Answers, type Offered, type ToAnswer } from '@kakite/core/asking/answers'
+import { gapsIn, saidToCard, saidToGap } from '@kakite/core/cards/card'
 import { Fault as AFault, asFault, FAULTS } from '@kakite/core/faults'
-import { saysYes } from '@kakite/core/jobs'
+import { saysYes } from '@kakite/core/kept/job'
 import { asChange, type Of } from '@kakite/core/kept/kept'
-import { type Unseen } from '@kakite/core/seeing'
-import { shortly, type Body } from '@kakite/core/things'
+import { type Unseen } from '@kakite/core/asking/seeing'
+import { shortly, type Body } from '@kakite/core/kept/thing'
 import { answersTo, asLetter, lookUp, othersOf } from '@kakite/ui/data/answering'
 import { theLast } from '@kakite/ui/data/last'
 import { makeAgain, withWords, type Made } from '@kakite/ui/data/making'

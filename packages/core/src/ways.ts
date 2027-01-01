@@ -1,6 +1,6 @@
 // How somebody likes Kakite to be. It's theirs and not the device's: the same on their phone and their computer.
 import { z } from 'zod'
-import { MayDo, USUAL_MAY } from './apps.ts'
+import { MayDo, USUAL_MAY } from './apps/app.ts'
 import { Language, MOST_LANGUAGES } from './languages.ts'
 
 /** How much it tidies. With "nothing", your words stay as they were read. */

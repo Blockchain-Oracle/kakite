@@ -1,6 +1,6 @@
 // What's in front of them, and the few words that are about that: "send", "stop", "undo", or the answer to a question.
 // The same in the black shape and in the one over the Mac's screen, so a signed yes is read twice in both.
-import { couldBeSend, REREAD_WITHIN_MS, saidToCard } from '@kakite/core/cards'
+import { couldBeSend, REREAD_WITHIN_MS, saidToCard } from '@kakite/core/cards/card'
 import { asFault, type Fault } from '@kakite/core/faults'
 import {
   askedNow,
@@ -15,10 +15,10 @@ import {
   undoTargets,
   type Job,
   type ToJobs,
-} from '@kakite/core/jobs'
+} from '@kakite/core/kept/job'
 import { agrees } from '@kakite/core/signing/agree'
-import { newNote, shortly } from '@kakite/core/things'
-import { STILL_THE_LAST_MS } from '@kakite/core/writing'
+import { newNote, shortly } from '@kakite/core/kept/thing'
+import { STILL_THE_LAST_MS } from '@kakite/core/asking/writing'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { asDeleted, isKnownHere, type Making } from '../data/making.ts'
 import { begin, toJobs } from '../engine/jobs.ts'

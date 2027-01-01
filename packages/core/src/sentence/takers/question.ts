@@ -1,7 +1,7 @@
 // The answer to a question that's open, when it surely is one.
-import { whichOffered } from '../../answering.ts'
-import { saysYes } from '../../jobs.ts'
-import { bareName } from '../../things.ts'
+import { whichOffered } from '../../asking/answers.ts'
+import { saysYes } from '../../kept/job.ts'
+import { bareName } from '../../kept/thing.ts'
 import type { Taker } from '../here.ts'
 
 const A_NO = new Set(['no', 'no thanks', 'no thank you', 'dont', 'do not', 'not now'])

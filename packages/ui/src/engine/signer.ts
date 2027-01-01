@@ -1,6 +1,6 @@
 // Whoever signs to you. There's one, wherever you are: at the notch or in the window. What it's about can be anything with words in it.
 import { asFault, Fault, FAULTS } from '@kakite/core/faults'
-import { saysYes } from '@kakite/core/jobs'
+import { saysYes } from '@kakite/core/kept/job'
 import { languageName } from '@kakite/core/languages'
 import { forgetSigned } from '@kakite/core/signing/kept-signs'
 import { getPlace, leavePlace } from '@kakite/core/signing/place'

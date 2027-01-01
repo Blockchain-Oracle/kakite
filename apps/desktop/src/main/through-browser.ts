@@ -1,7 +1,7 @@
 // Signing in happens in their own browser: Google and Apple only do it there, and often they're signed in there already.
 import { createHash, randomBytes } from 'node:crypto'
-import { CAME_BACK_APP } from '@kakite/core/apps'
-import { COMES_BACK, LOCK, OPEN_APP, PASS, SECRET_LASTS_MIN, type Pass } from '@kakite/core/hand-over'
+import { CAME_BACK_APP } from '@kakite/core/apps/app'
+import { COMES_BACK, LOCK, OPEN_APP, PASS, SECRET_LASTS_MIN, type Pass } from '@kakite/core/device/hand-over'
 import { app } from 'electron'
 import { tell } from './tell.ts'
 import { openInTheirs } from './their-browser.ts'

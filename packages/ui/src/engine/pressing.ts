@@ -20,9 +20,9 @@ import {
   type Task,
   type ToPress,
   type Whole,
-} from '@kakite/core/pressing'
-import { toSend, withoutCard, withoutCards, type Piece } from '@kakite/core/seeing'
-import { bareName } from '@kakite/core/things'
+} from '@kakite/core/deeds/pressing'
+import { toSend, withoutCard, withoutCards, type Piece } from '@kakite/core/asking/seeing'
+import { bareName } from '@kakite/core/kept/thing'
 
 /** A row to choose from often has the last message in it, and that's nobody's business here. */
 const LONGEST_NAME = 120,

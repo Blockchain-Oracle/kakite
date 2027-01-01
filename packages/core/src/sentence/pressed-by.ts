@@ -1,6 +1,6 @@
 // Whatever can be pressed can be signed. This says which button somebody's words are for, without asking anybody.
-import { bareName } from './things.ts'
-import { saysYes } from './jobs.ts'
+import { bareName } from '../kept/thing.ts'
+import { saysYes } from '../kept/job.ts'
 
 const A_NO = ['no', 'no thanks', 'no thank you', 'not now', 'not yet', 'later', 'maybe later']
 

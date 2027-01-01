@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
-import { CALENDAR } from '@kakite/core/calendar'
+import { CALENDAR } from '@kakite/core/apps/calendar'
 import type { Slip } from '../../use/calendar.ts'
 import { LibraryRow } from './bin.tsx'
 import { AppMark } from '../../parts/app-mark.tsx'

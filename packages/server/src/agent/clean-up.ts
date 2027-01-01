@@ -1,5 +1,5 @@
 // What a job read goes away after a day. And one that was stopped in the middle of something is told that nobody knows how it ended.
-import type { Step } from '@kakite/core/jobs'
+import type { Step } from '@kakite/core/kept/job'
 import { and, eq, lt, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/index.ts'
 import { jobs } from '../db/schema.ts'

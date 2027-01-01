@@ -7,13 +7,13 @@ import {
   type Answers,
   type Offered,
   type ToAnswer,
-} from '@kakite/core/answering'
+} from '@kakite/core/asking/answers'
 import { Fault } from '@kakite/core/faults'
 import { baseOf, ENGLISH } from '@kakite/core/languages'
-import { toSend } from '@kakite/core/seeing'
-import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
+import { toSend } from '@kakite/core/asking/seeing'
+import { newNote, nextOf, type Body, type Change } from '@kakite/core/kept/thing'
 import type { Voice } from '@kakite/core/ways'
-import { WRITTEN_WITHIN_MS } from '@kakite/core/writing'
+import { WRITTEN_WITHIN_MS } from '@kakite/core/asking/writing'
 import { ask, take } from '../engine/ask.ts'
 import { device } from '../engine/device.ts'
 import type { Engine } from '../engine/engine.ts'

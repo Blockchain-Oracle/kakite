@@ -1,7 +1,7 @@
 import './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CalendarWindow } from '@kakite/core/calendar'
+import { CalendarWindow } from '@kakite/core/apps/calendar'
 import { eq } from 'drizzle-orm'
 import { calendarFor, calendarReading } from '../src/calendar.ts'
 import { connectedOf } from '../src/connected.ts'

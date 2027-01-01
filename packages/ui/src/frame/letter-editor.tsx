@@ -1,5 +1,5 @@
 // What you just signed or typed. It's kept already, and here it becomes what you meant. Your own words are always one press away.
-import { gapsIn } from '@kakite/core/cards'
+import { gapsIn } from '@kakite/core/cards/card'
 import { asFault, FAULTS } from '@kakite/core/faults'
 import { asChange, isKind } from '@kakite/core/kept/kept'
 import { baseOf, ENGLISH, isChecked, languageName } from '@kakite/core/languages'
@@ -13,9 +13,9 @@ import {
   withoutEnd,
   type Body,
   type Change,
-} from '@kakite/core/things'
+} from '@kakite/core/kept/thing'
 import type { Tone } from '@kakite/core/ways'
-import type { Written } from '@kakite/core/writing'
+import type { Written } from '@kakite/core/asking/writing'
 import { Send } from 'lucide-react'
 import { use, useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'

@@ -1,9 +1,9 @@
 // What only a page shows, and nothing else in here needs: the apps there are, their links, their devices, their calendar.
 // It's asked in here all the same. A window that asked it itself could be shut before the answer, and then nobody would ever get one.
-import type { AppPage, Could, Offered } from '@kakite/core/apps'
-import type { CalendarReading } from '@kakite/core/calendar'
+import type { AppPage, Could, Offered } from '@kakite/core/apps/app'
+import type { CalendarReading } from '@kakite/core/apps/calendar'
 import { Fault } from '@kakite/core/faults'
-import type { Shared } from '@kakite/core/shared'
+import type { Shared } from '@kakite/core/kept/shared'
 import { infiniteQueryOptions, queryOptions, skipToken } from '@tanstack/react-query'
 import { ask } from './ask.ts'
 import { device } from './device.ts'

@@ -1,4 +1,4 @@
-import { ToSay } from '@kakite/core/answering'
+import { ToSay } from '@kakite/core/asking/answers'
 import { sayIt } from '@kakite/server/speaking'
 import { forSomebody } from '@/server/answer.ts'
 

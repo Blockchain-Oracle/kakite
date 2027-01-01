@@ -1,5 +1,5 @@
 // What somebody is reading this on. The app is only for some computers, and nobody should find that out after the download.
-import { OLDEST_MAC } from '@kakite/core/mac-app'
+import { OLDEST_MAC } from '@kakite/core/device/mac-app'
 
 /** `mac-intel` and `mac-old` can't open the app. */
 export type Which = 'mac' | 'mac-intel' | 'mac-old' | 'windows' | 'phone' | 'other'

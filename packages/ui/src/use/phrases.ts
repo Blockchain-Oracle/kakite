@@ -1,9 +1,9 @@
 // What you say often when you're out. Kept with your other things, and said by this device itself when there's no internet.
 import { asChange, type Of } from '@kakite/core/kept/kept'
 import { newStore } from '@kakite/core/store'
-import { isSamePhrase, newPhrase, phrasesOf, type Phrase as Of_ } from '@kakite/core/talk/phrases'
+import { isSamePhrase, newPhrase, phrasesOf, type Phrase as Of_ } from '@kakite/core/kept/phrase'
 import { newVoice, type Voice } from '@kakite/core/talk/voice'
-import { nextOf, type Change } from '@kakite/core/things'
+import { nextOf, type Change } from '@kakite/core/kept/thing'
 import type { Engine } from '../engine/engine.ts'
 import { whenLeft } from '../engine/leaving.ts'
 import { notYet, useNote } from './note.ts'

@@ -1,5 +1,5 @@
 // The keys that start Kakite in any app, and whether it may write there. Only where there's an app that can hear a key.
-import type { KeyNow, NamedKey } from '@kakite/core/device'
+import type { KeyNow, NamedKey } from '@kakite/core/device/device'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { device } from '../engine/device.ts'
 import { useNote } from '../use/note.ts'

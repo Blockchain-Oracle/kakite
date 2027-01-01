@@ -1,6 +1,6 @@
 // Remembers which of their apps, or of two accounts, something belongs in.
-import { MOST_USE } from '@kakite/core/apps'
-import { bareName } from '@kakite/core/things'
+import { MOST_USE } from '@kakite/core/apps/app'
+import { bareName } from '@kakite/core/kept/thing'
 import { useItFor } from '../../connected.ts'
 import { hasReadOthers } from '../around.ts'
 import { mayI } from '../ask-them.ts'

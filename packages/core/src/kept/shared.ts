@@ -1,8 +1,8 @@
 // Something signed, behind a link, for somebody else who signs. Whoever has the link can watch it, and needs no account.
 import { z } from 'zod'
-import type { Part } from './signing/to-sign.ts'
-import { MOST_TO_WRITE } from './writing.ts'
-import type { Signer } from './ways.ts'
+import type { Part } from '../signing/to-sign.ts'
+import { MOST_TO_WRITE } from '../asking/writing.ts'
+import type { Signer } from '../ways.ts'
 
 /** Longer than this nobody watches it through, and it eats up most of a day's signing. */
 export const MOST_SHARED_SECONDS = 180

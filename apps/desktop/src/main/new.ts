@@ -1,5 +1,5 @@
 // Keeps the app new. A newer one is fetched quietly, and goes in when nobody is using Kakite. The Mac itself checks that it's from us first.
-import { MAC_NEWS, WHATS_NEW } from '@kakite/core/mac-app'
+import { MAC_NEWS, WHATS_NEW } from '@kakite/core/device/mac-app'
 import { app, autoUpdater, dialog, powerMonitor } from 'electron'
 import { keep, kept } from './kept.ts'
 import { isOnlyLookedAt, quiet } from './window.ts'

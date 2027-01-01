@@ -6,7 +6,7 @@ import { setSessionCookie } from 'better-auth/cookies'
 import { generateRandomString } from 'better-auth/crypto'
 import { z } from 'zod'
 import type { FaultCode } from '@kakite/core/faults'
-import { LOOKS_LIKE_A_LOCK, PASS_LASTS_MIN } from '@kakite/core/hand-over'
+import { LOOKS_LIKE_A_LOCK, PASS_LASTS_MIN } from '@kakite/core/device/hand-over'
 
 export const MAKE_PASS = '/app/pass'
 /** The library moves a guest's things along for every address that begins with "/sign-in". */

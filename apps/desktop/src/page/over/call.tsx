@@ -2,10 +2,10 @@
 // At the top of the screen there's only as much as is needed right now. What's private stays away: others may see this screen too.
 import { asFault } from '@kakite/core/faults'
 import { baseOf, languageName } from '@kakite/core/languages'
-import { agreedToSign, toDoIn } from '@kakite/core/talk/kept'
+import { agreedToSign, toDoIn } from '@kakite/core/kept/talk'
 import { nameOf, saidBy, SOMEONE } from '@kakite/core/talk/people'
 import type { Talk, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
-import { shortly } from '@kakite/core/things'
+import { shortly } from '@kakite/core/kept/thing'
 import { Loud } from '@kakite/ui/frame/in-the-way'
 import { TalkCamera } from '@kakite/ui/frame/talk-camera'
 import { Dot, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
