@@ -30,7 +30,8 @@ export async function asks(words: string, more: Partial<Extract<ToJobs, { do: 'a
   const { id: owner } = await who,
     mine = jobsOf(owner),
     id = newId()
-  if (!more.about) await haveThem(owner)
+  // They have them already, or there's something from before.
+  if (!more.about && !more.letter) await haveThem(owner)
   await mine.do({ do: 'ask', id, words, device: 'here', can: ['open', 'dark', 'quit'], zone: 'Africa/Lagos', ...more })
   return { owner, mine, id }
 }

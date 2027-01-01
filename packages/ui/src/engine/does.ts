@@ -1,4 +1,5 @@
 // Carries out what a rule found: one order, several in one sentence, or a name they teach it. Each says what came of it, and can be taken back.
+import { FIRST_APPS } from '@kakite/core/apps/app'
 import { appAt } from '@kakite/core/apps/pages'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
 import { Ability, deedOf, isDeed, madeBy, type DidHere, type With } from '@kakite/core/deeds/index'
@@ -69,7 +70,12 @@ const rowOf = ({ words, way }: Orders[number]): Row =>
 const canTry = ({ way }: Orders[number]) => {
   if (way.is === 'not-here') return true
   const { deed } = way.it
-  return isDeed(deed) && deedOf(deed).by !== 'kept' && !deedOf(deed).asks
+  return isDeed(deed) && !['kept', 'apps'].includes(deedOf(deed).by) && !deedOf(deed).asks
+}
+/** What it finds stands there itself, so it's never one row among others. */
+const looksIn = (all: Orders | undefined) => {
+  const [only, ...more] = all ?? []
+  return only?.way.is === 'deed' && only.way.it.deed === 'inbox' && !more.length ? only.way.it : undefined
 }
 
 export function newDoes(engine: Engine) {
@@ -122,7 +128,17 @@ export function newDoes(engine: Engine) {
     return true
   }
 
+  const inbox = ({ asks: what, in: where }: With<'inbox'>, words: string, { around, shows }: Place) =>
+    around.isPractice
+      ? shows.tells(ONCE_IN)
+      : typeof where === 'string'
+        ? shows.connects(
+            'I can’t read your email yet.',
+            FIRST_APPS.find(({ app }) => app === where)!,
+          )
+        : shows.inbox(engine.inbox.look(what, where), words)
   async function one(it: ToDo, words: string, { front, around, shows }: Place) {
+    if (it.deed === 'inbox') return inbox(it.with as With<'inbox'>, words, { around, shows })
     const kept = it.deed === 'routine' && madeBy(it.deed, it.with, { now: Date.now(), zone: zoneHere() })
     if (kept && isRoutine(kept)) return again(kept, words, { around, shows })
     const came = await come(it, around)
@@ -196,8 +212,10 @@ export function newDoes(engine: Engine) {
       (error) => shows.tells(asFault(error).says),
     )
   /** What stands behind a name. */
-  const named = (all: Orders | undefined, words: string, place: Place) =>
-    !all ? asks(words, place) : several(all, words, place)
+  const named = (all: Orders | undefined, words: string, place: Place) => {
+    const looks = looksIn(all)
+    return looks ? one(looks, words, place) : all ? several(all, words, place) : asks(words, place)
+  }
 
   /** From now on that name does it. What can be shown without leaving anything behind is done once, so they see what they'll get. */
   async function teach({ name, does }: With<'teach'>, words: string, all: Orders | undefined, place: Place) {
@@ -217,7 +235,7 @@ export function newDoes(engine: Engine) {
         ...(!isShown && {
           tries: () => {
             its.set({ ...its.now(), tries: undefined })
-            void (all ? carryOut(all, does, its, around) : asks(does, place))
+            void (all && !looksIn(all) ? carryOut(all, does, its, around) : named(all, does, place))
           },
         }),
       })

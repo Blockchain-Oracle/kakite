@@ -13,6 +13,7 @@ import { newTalks } from './kept/talks.ts'
 import { newTable } from './table.ts'
 import { newTalking } from './talking.ts'
 import { newFirst } from './first.ts'
+import { newInbox } from './inbox.ts'
 import { newMayI } from './may-i.ts'
 import { newLesson } from './lesson.ts'
 import { newTheSigner } from './signer.ts'
@@ -53,6 +54,7 @@ export type Engine = {
   signer: ReturnType<typeof newTheSigner>
   reviews: ReturnType<typeof newReviews>
   things: ReturnType<typeof newThings>
+  /** What people wrote to them. */ inbox: ReturnType<typeof newInbox>
   practice: ReturnType<typeof newPractice>
   /** What's done on this very device. */ deeds: ReturnType<typeof newDeeds>
   /** What rang and still lies there. */ due: ReturnType<typeof newDue>
@@ -95,6 +97,7 @@ export function newEngine(): Engine {
   engine.signer = newTheSigner(engine)
   engine.reviews = newReviews(engine)
   engine.things = newThings(engine)
+  engine.inbox = newInbox(engine)
   engine.practice = newPractice(engine)
   engine.deeds = newDeeds()
   engine.due = newDue(engine)

@@ -4,6 +4,7 @@ import { asFault, type FaultCode } from '@kakite/core/faults'
 import { newJob } from '@kakite/core/kept/job'
 import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
 import { toSend, type Sees, type Unseen } from '@kakite/core/asking/seeing'
+import type { WhichLetter } from '@kakite/core/inbox/thread'
 import { isSamePhrase, newPhrase, phrasesOf, saidPhrase } from '@kakite/core/kept/phrase'
 import { bareName, MOST_PHRASE, newThing, nextOf, type Body, type Change } from '@kakite/core/kept/thing'
 import { MOST_HOW } from '@kakite/core/ways'
@@ -62,7 +63,10 @@ export type Making = {
   first?: Promise<unknown>
   look?: Look
   /** Something else than writing: it's asked for, and gets a name. */
-  begin: (words: string, with_: { sees?: Sees; selected?: string; id: string; note: string }) => Promise<string>
+  begin: (
+    words: string,
+    with_: { sees?: Sees; selected?: string; id?: string; note: string; letter?: WhichLetter },
+  ) => Promise<string>
   /** What it's called if it becomes a job. Tried again with the same name, it's never there twice. */
   as?: string | undefined
   /** They haven't stopped it meanwhile. */

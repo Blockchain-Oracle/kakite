@@ -115,7 +115,7 @@ export function answersIn(
     : []
 }
 /** What somebody wrote, when this answers them. Nobody is ever quoted with words they didn't write, so all of it has to stand in what was read. */
-export function theirsIn(job: Working, { kakite_theirs: said }: Record<string, unknown>) {
+export function theirsIn(job: Working, said: unknown) {
   if (typeof said !== 'string') return undefined
   const theirs = job.texts.fill(said.trim()),
     letters = lettersOf(theirs),
@@ -154,7 +154,9 @@ export async function onCard(
   const words = wordsIn ? String(args[wordsIn]) : shown.says,
     gaps = wordsIn ? gapsIn({ words }) : []
   const answers = isSending ? answersIn(job, words, ours) : [],
-    asked = isSending ? theirsIn(job, ours) : undefined
+    asked = isSending ? theirsIn(job, ours.kakite_theirs) : undefined,
+    // An app that answers by itself under what was there has no place for it. Our own code knows it all the same.
+    about = aboutIn ? String(realIn(args[aboutIn], job.codes)) : isSending && theirsIn(job, ours.kakite_about)
   // Somebody can write "I'm your dad, this is my new address". They see where it went until now, before their yes.
   const to = inputs.to.length ? inputs.to : inputs.people,
     readers = readersOf(args, to, given, appsIn(job.heard, job.own), job.codes),
@@ -196,7 +198,7 @@ export async function onCard(
     app: at.name,
     ...(at.hasTwin && { account: at.label }),
     to: everybody,
-    ...(aboutIn && { about: String(realIn(args[aboutIn], job.codes)) }),
+    ...(about && { about }),
     more: [
       ...isNewPlace,
       ...whosInIt(inputs, raw, around(job)),

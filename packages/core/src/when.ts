@@ -62,6 +62,17 @@ export function lastTime(iso: string, now = new Date()) {
   return `In ${when.toLocaleDateString(undefined, { month: 'long', ...(!isThisYear && { year: 'numeric' }) })}`
 }
 
+/** When somebody wrote, at the end of a row: "17:31", "Yesterday", "Tue", "28 Dec". */
+export function shortWhen(iso: string, now = new Date()) {
+  const when = new Date(iso),
+    days = Math.round((day(now) - day(when)) / DAY_MS)
+  if (days <= 0) return timeOf(iso)
+  if (days === 1) return 'Yesterday'
+  return days <= THIS_WEEK
+    ? when.toLocaleDateString(undefined, { weekday: 'short' })
+    : when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}
+
 const A_DAY = /^\d{4}-\d{2}-\d{2}$/
 /** What a calendar leaf shows. "2027-01-02" is that day wherever they are, and has no time. */
 export const momentOf = (when: string) => new Date(A_DAY.test(when) ? `${when}T00:00` : when)

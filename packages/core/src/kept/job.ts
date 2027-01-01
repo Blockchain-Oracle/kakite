@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { Ability } from '../deeds/index.ts'
 import type { Detail } from '../cards/card.ts'
 import type { HelpId } from '../help/help.ts'
+import { WhichLetter } from '../inbox/thread.ts'
 import { Holds, MOST_WRITTEN } from '../deeds/pressing.ts'
 import { Sees } from '../asking/seeing.ts'
 import type { Since } from './changed-since.ts'
@@ -205,6 +206,8 @@ export const ToJobs = z.discriminatedUnion('do', [
       .optional(),
     /** They were looking at this file, so "make it blue" is about it. */
     file: id.optional(),
+    /** Somebody's letter lay open, and this is their answer to it. Only which one: our server reads it there itself. */
+    letter: WhichLetter.optional(),
     /** "Don't keep this." */
     unkept: z.literal(true).optional(),
     seen: Seen,

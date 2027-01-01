@@ -1,6 +1,6 @@
 // The one door for a sentence to Kakite: signed, typed or pressed, at the notch, in the window or in the first minute. What a plain rule can take is done here at once. The rest goes on to whoever can think.
 import type { AppRef } from '@kakite/core/apps/reach'
-import { usable } from '@kakite/core/apps/app'
+import { permissions, usable, type App, type Offered } from '@kakite/core/apps/app'
 import { appAt } from '@kakite/core/apps/pages'
 import { WITH_A_PAGE } from '@kakite/core/apps/sites'
 import type { ToDo } from '@kakite/core/deeds/deed'
@@ -24,6 +24,7 @@ import { asWritten, type Change } from '@kakite/core/kept/thing'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
 import { newDoes, STILL_THERE_MS, type Orders, type SeveralNow } from './does.ts'
+import type { Looks } from './inbox.ts'
 import { zoneHere } from './told-here.ts'
 
 /** How the place they're in shows it. Each of these takes the place of the one before. */
@@ -41,9 +42,13 @@ export type Shows = {
   goesOn: (id: string, why: GoesOnWhy) => void
   /** Several orders in one sentence, or what a name they taught does. Each turns into what came of it. */
   several: (its: Store<SeveralNow>) => void
+  /** What people wrote to them. `words`: how they asked for it. */
+  inbox: (its: Looks, words: string) => void
+  /** It needs an app they haven't connected. */
+  connects: (says: string, app: Pick<Offered, 'app' | 'name'>) => void
 }
 /** What lies in front of them in this place. */
-export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'file' | 'running'>> & {
+export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'file' | 'running' | 'answers'>> & {
   /** They sign in Kakite itself, and not over another app. */ inKakite?: true
   /** It was written in the box they're in, and they said that it wasn't meant to be. */ isOrder?: true
   /** Somebody signs here, or something waits for them. It hears "stop" and "again" by itself. */ hears?: boolean
@@ -74,6 +79,7 @@ const onlyWords = (here: Here): Here => ({
   card: undefined,
   box: undefined,
   file: undefined,
+  answers: undefined,
   taught: [],
 })
 
@@ -97,6 +103,12 @@ export function newSay(engine: Engine) {
   }
   /** With nothing installed to look at, an app is a page of its own. */
   const apps = (): Known<AppRef[]> => (device().does?.with.apps ? installed : WITH_A_PAGE)
+
+  /** A rule only looks where they always may. Where they want to be asked first, a job asks. */
+  const mine = (app: App) => ({
+    ...app,
+    mayRead: !app.host && permissions({ ...engine.me.ways().apps, ...app.may }).reads === 'always',
+  })
 
   const dueOf = (all: readonly Mine[]) =>
     [...engine.practice.all.now(), ...all].filter((one) => isDueKind(one) || isRoutine(one))
@@ -150,7 +162,7 @@ export function newSay(engine: Engine) {
       isHeard: heardBy === 'unknown' || heardBy.length > 0,
       device: engine.deeds.now(),
       apps: apps(),
-      mine: engine.things.appsNow().filter(usable),
+      mine: engine.things.appsNow().filter(usable).map(mine),
       at,
       zone: zoneHere(),
       running: [
@@ -162,6 +174,7 @@ export function newSay(engine: Engine) {
       card: around.card,
       box: around.box,
       file: around.file,
+      answers: around.answers,
       taught: tricks.map(({ id, body: { name } }) => ({ id, name })),
       knows: [],
     }
@@ -223,11 +236,11 @@ export function newSay(engine: Engine) {
     if (way.is === 'asks') {
       const { it, which } = way,
         question: Question = { id: crypto.randomUUID(), wants: 'one', choices: which.of.map(({ says }) => says) },
-        mine = { question, it, key: which.key, of: which.of.map(({ is }) => is) }
-      asked = mine
+        now = { question, it, key: which.key, of: which.of.map(({ is }) => is) }
+      asked = now
       shows.asks(
         'Which one?',
-        which.of.map(({ says, is }) => ({ says: asWritten(says), does: () => void pick(mine, is) })),
+        which.of.map(({ says, is }) => ({ says: asWritten(says), does: () => void pick(now, is) })),
       )
       return taken
     }

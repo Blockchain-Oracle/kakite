@@ -8,6 +8,7 @@ import { findIn } from '../apps/asking-them.ts'
 import { answerIn } from '../apps/what-came-back.ts'
 import { answer, endsAs, FREE, isCall, notDone, openCalls, type Call } from '../kept/jobs.ts'
 import type { Item } from '../openai.ts'
+import { answersLetter } from './answer-letter.ts'
 import { allowed, lookInApp, planOf } from './app-action.ts'
 import { asTool, withoutOurs, withOurs } from './as-tools.ts'
 import { ASKED } from './ask-them.ts'
@@ -32,6 +33,9 @@ export async function next(job: Working): Promise<boolean> {
   if (job.row.undoing.length && !(await putBack(job))) return false
   const calls = openCalls(job.heard)
   if (calls.length) return act(job, calls)
+  // What our own code can do comes before anybody thinks.
+  const ours = await answersLetter(job)
+  if (ours !== undefined) return ours
   const { rounds } = job.row,
     tookMs = job.row.tookMs + job.unsaved.ms,
     micros = job.row.micros + job.unsaved.micros

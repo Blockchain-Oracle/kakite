@@ -24,6 +24,7 @@ import { asDeleted, isKnownHere, type Making } from '../data/making.ts'
 import { begin, toJobs } from '../engine/jobs.ts'
 import type { Signed } from '../engine/signed.ts'
 import { toldHere, type InFront as MemoryInFront } from '../engine/told-here.ts'
+import { DidYouSign } from '../moments/did-you-sign.tsx'
 import { Own } from '../moments/sign-it.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { useWhenLeft } from '../use/me.ts'
@@ -137,30 +138,16 @@ export function useFront({
     }
     const ask = (isLooking: boolean) =>
       show(
-        <Reply
-          small={words}
-          done={close}
-          more={
-            <>
-              {isLooking && <p className="fine">I’m making sure. About 15 seconds.</p>}
-              <div className="gap">
-                <button type="button" className="dark white" onClick={yes}>
-                  {of.press}
-                </button>
-                <button type="button" className="dark" onClick={no}>
-                  No
-                </button>
-                {!of.isAnswer && (
-                  <button type="button" className="dark" onClick={kept}>
-                    Keep these words
-                  </button>
-                )}
-              </div>
-            </>
-          }
-        >
-          Did you sign “{of.is}”?
-        </Reply>,
+        <DidYouSign
+          words={words}
+          is={of.is}
+          press={of.press}
+          isLooking={isLooking}
+          yes={yes}
+          no={no}
+          keep={of.isAnswer ? undefined : kept}
+          close={close}
+        />,
       )
     ask(true)
     const start = Date.now(),
@@ -502,6 +489,11 @@ export function useFront({
     if (heard !== undefined) {
       if (heard) show(<Reply done={() => aside(null)}>{heard}</Reply>)
       else goesOn()
+      return true
+    }
+    // Before any card or job from before: what they see is the letter.
+    if (front.current?.answers) {
+      front.current.answers(words, forJob(signed, undefined, true).begin)
       return true
     }
     return isCardFirst

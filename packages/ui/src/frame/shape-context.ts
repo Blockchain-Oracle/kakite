@@ -4,6 +4,7 @@ import { SIGN_TO_SEND } from '@kakite/core/cards/card'
 import type { AppExample } from '@kakite/core/kept/job'
 import type { Talk } from '@kakite/core/talk/talk'
 import type { ToWrite } from '@kakite/core/asking/writing'
+import type { Making } from '../data/making.ts'
 import type { Signed } from '../engine/signed.ts'
 import { useEngine } from '../use/provider.tsx'
 
@@ -81,6 +82,8 @@ export type InFront = {
   }
   /** What only this page understands, such as "the second one". What it gives back is said, and `undefined` means it isn't for this one. */
   heard?: (words: string) => string | undefined
+  /** Somebody's letter lies open. What no rule took is their answer to it, and `begin` begins it like everything they sign. */
+  answers?: (words: string, begin: Making['begin']) => void
   /** The names of what they can pick from here, so they're there to see while they sign which one. */
   which?: string[]
   /** A letter of theirs that waits for a name. */
@@ -197,4 +200,5 @@ export function useSaysHow(isOn: boolean) {
 export const aroundFront = (front: InFront | undefined, signer: unknown) => ({
   hears: Boolean(front ?? signer),
   file: front?.file?.id,
+  answers: Boolean(front?.answers),
 })

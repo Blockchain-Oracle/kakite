@@ -1,6 +1,7 @@
 // Something Kakite made, right after it's there: there are a few to pick from, something is missing in it, or it's only to look at and to change. Read from the file itself, so nobody has to think about it.
 import { choicesOf, type MadeFile } from './file.ts'
 import { makingIn } from './how-far.ts'
+import { listed } from '../listed.ts'
 import { didOf, failedIn, newestOf, type Job } from './job.ts'
 import { wentWrong } from './job-line.ts'
 import { cutOf } from './parts.ts'
@@ -72,9 +73,8 @@ const missing = (called: string) => MISSING.find(([is]) => is.test(called))
 export const asksFor = (called: string) => missing(called)?.[1] ?? 'Type it'
 export const likeThat = (called: string) => missing(called)?.[2]
 
-const listed = (all: string[]) => [all.slice(0, -1).join(', '), all.at(-1)].filter(Boolean).join(' and '),
-  /** Its own sentence about it says it best, when there is one: "I don't know when it starts." */
-  OWN = /(?:^|[.!?]\s+)(I don[’']t know [^.!?]{3,60}\.)/
+/** Its own sentence about it says it best, when there is one: "I don't know when it starts." */
+const OWN = /(?:^|[.!?]\s+)(I don[’']t know [^.!?]{3,60}\.)/
 export const saysMissing = (open: string[], says = '') =>
   OWN.exec(says)?.[1]?.replace("'", '’') ?? `I don’t know ${listed(open)}.`
 

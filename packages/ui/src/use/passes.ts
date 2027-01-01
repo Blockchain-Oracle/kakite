@@ -1,4 +1,4 @@
-// Something passes by itself, but never from under their mouse, never while their hands are up, because what they sign may be the answer, and never while they write in it.
+// Something passes by itself, but never from under their mouse, never while their hands are up, because what they sign may be the answer, never while they write in it, and not before they could have read it.
 import { useFacts } from './now.ts'
 import { useEffect, useEffectEvent, type RefObject } from 'react'
 
@@ -9,16 +9,28 @@ const writesIn = (its: Element | null | undefined) =>
     its?.contains(document.activeElement) && document.activeElement?.matches('textarea, input, [contenteditable]'),
   )
 
+/** Nobody is hurried: that's about seventy words a minute. */
+const A_LETTER_MS = 150
+/** Goes on whatever holds more than a line or two: `data-reads-ms={toRead(words)}`. */
+export const toRead = (words: string) => words.length * A_LETTER_MS
+const readsFor = (its: Element | null | undefined) =>
+  Number(its?.querySelector('[data-reads-ms]')?.getAttribute('data-reads-ms') ?? 0)
+
 export function usePasses(ms: number | undefined, then: () => void, itsRef?: RefObject<Element | null>) {
   const { hands, pointed } = useFacts(),
     isHeld = pointed || hands === 'up',
     pass = useEffectEvent(then),
-    isWriting = useEffectEvent(() => writesIn(itsRef?.current))
+    isBusy = useEffectEvent((since: number) => {
+      const its = itsRef?.current,
+        more = readsFor(its)
+      return writesIn(its) || (more > 0 && performance.now() - since < (ms ?? 0) + more)
+    })
   useEffect(() => {
     if (isHeld || ms === undefined) return
+    const since = performance.now()
     let timer = setTimeout(goes, ms)
     function goes() {
-      if (isWriting()) timer = setTimeout(goes, LOOKS_AGAIN_MS)
+      if (isBusy(since)) timer = setTimeout(goes, LOOKS_AGAIN_MS)
       else pass()
     }
     return () => clearTimeout(timer)

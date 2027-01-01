@@ -1,6 +1,7 @@
 // What somebody asked for, and how far it is.
 import type { AppExample, Exchange, JobStands, Job, Step } from '@kakite/core/kept/job'
 import type { Ability } from '@kakite/core/deeds/index'
+import type { WhichLetter } from '@kakite/core/inbox/thread'
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { count, now, when } from './kinds.ts'
@@ -76,6 +77,7 @@ export const jobs = pgTable(
         /** How things work on the computer they asked from. */ here?: string[]
         /** What was in front of them when they asked. */ about?: string
         /** And the file of theirs that was. */ file?: string
+        /** Somebody's letter that lay open, and this is their answer to it. */ letter?: WhichLetter
         /** Signed, and read only once. */ signed?: number
         /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string
         /** The last thing they said to it, by its own name. */ said?: string

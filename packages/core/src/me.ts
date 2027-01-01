@@ -1,4 +1,5 @@
 import type { Kind } from './kept/thing.ts'
+import { listed } from './listed.ts'
 import type { Ways } from './ways.ts'
 
 /** Who's here, and which ways in there are. Nobody is `null`: nothing was made yet, so nobody was asked. */
@@ -37,5 +38,5 @@ export function inWords({ kinds, files, apps, jobs, links = 0 }: InOther) {
       ...some(links, 'link'),
     ],
     all = [...parts, ...some(rest, parts.length ? 'other thing' : 'thing')]
-  return new Intl.ListFormat('en', { type: 'conjunction' }).format(all).replace(/, and /, ' and ')
+  return listed(all)
 }

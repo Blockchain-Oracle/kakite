@@ -15,7 +15,7 @@
   margin-top: auto;
 }
 /* What they most likely want stands in the answer, so that's the one black button. */
-.paper-answer:has(.dark.white, .told-card .btn, .made-pick, .made-one) + form > .primary {
+.paper-answer:has(.dark.white, .told-card .btn, .made-pick, .made-one, .tell .pills .main) + form > .primary {
   background: var(--fill);
   color: var(--ink);
 }

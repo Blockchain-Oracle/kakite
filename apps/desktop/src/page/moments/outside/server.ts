@@ -5,6 +5,7 @@ import type { Card, ToCards } from '@kakite/core/cards/card'
 import type { MadeFile, ToFiles } from '@kakite/core/kept/file'
 import type { Job } from '@kakite/core/kept/job'
 import type { Change, Thing } from '@kakite/core/kept/thing'
+import { Fault } from '@kakite/core/faults'
 import type { Written } from '@kakite/core/asking/writing'
 import { card as aCard, job, type Facts } from './facts.ts'
 import signs from './pictures/signs.mp4?url'
@@ -191,8 +192,12 @@ export function pretendServer(facts: Facts, missing: string[]) {
       asked = `${how?.method ?? 'GET'} ${pathname}`
     if (!pathname.startsWith('/api/')) return real(to, how)
     if (now.offline) throw new TypeError('Failed to fetch')
-    const own = now.server[asked]
-    if (asked in now.server) return json(typeof own === 'function' ? await own() : own)
+    const own = now.server[asked],
+      body: unknown = typeof how?.body === 'string' ? JSON.parse(how.body) : {}
+    if (asked in now.server) {
+      const its: unknown = typeof own === 'function' ? await own(body) : own
+      return its instanceof Fault ? json({ code: its.code }, 503) : json(its)
+    }
     if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)
     // Whoever signs is the one from our website, and always signs the same.
     if (asked === 'POST /api/signing/back') return real(signs)
@@ -204,7 +209,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
       return json({ now: 'read', words, phrases: [] })
     }
     const answer = answers[asked]
-    if (answer) return json(answer((typeof how?.body === 'string' ? JSON.parse(how.body) : {}) as never))
+    if (answer) return json(answer(body as never))
     missing.push(asked)
     return json({ code: 'unknown' }, 503)
   }

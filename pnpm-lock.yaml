@@ -33,6 +33,9 @@ catalogs:
     '@tanstack/react-query-persist-client':
       specifier: 5.109.0
       version: 5.109.0
+    '@types/html-to-text':
+      specifier: 9.0.4
+      version: 9.0.4
     '@types/node':
       specifier: 24.19.5
       version: 24.19.5
@@ -78,6 +81,9 @@ catalogs:
     esbuild:
       specifier: 0.28.2
       version: 0.28.2
+    html-to-text:
+      specifier: 10.0.1
+      version: 10.0.1
     idb-keyval:
       specifier: 6.3.0
       version: 6.3.0
@@ -370,6 +376,9 @@ importers:
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1)
+      html-to-text:
+        specifier: 'catalog:'
+        version: 10.0.1
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -383,6 +392,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@types/html-to-text':
+        specifier: 'catalog:'
+        version: 9.0.4
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -2168,6 +2180,9 @@ packages:
 
   '@types/gensync@1.0.5':
     resolution: {integrity: sha512-MbsRCT7mTikHwKZ0X+LVUTLRrZZRLipTuXEO9qOYO+zmjMVk81axyClMROf6uoPD9MRVu46bx8zoR0Ad9q3NAg==}
+
+  '@types/html-to-text@9.0.4':
+    resolution: {integrity: sha512-pUY3cKH/Nm2yYrEmDlPR1mR7yszjGx4DrwPjQ702C4/D5CwHuZTgZdIdwPkRbcuhs7BAh2L5rg3CL5cbRiGTCQ==}
 
   '@types/http-cache-semantics@4.2.0':
     resolution: {integrity: sha512-L3LgimLHXtGkWikKnsPg0/VFx9OGZaC+eN1u4r+OB1XRqH3meBIAVC2zr1WdMH+RHmnRkqliQAOHNJ/E0j/e0Q==}
@@ -5503,6 +5518,8 @@ snapshots:
       '@types/node': 26.6.12
 
   '@types/gensync@1.0.5': {}
+
+  '@types/html-to-text@9.0.4': {}
 
   '@types/http-cache-semantics@4.2.0': {}
 

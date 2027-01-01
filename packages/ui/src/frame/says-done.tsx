@@ -8,8 +8,10 @@ import type { useNote } from '../use/note.ts'
 import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from '../moments/due-runs.tsx'
 import { GoesOn } from '../moments/goes-on.tsx'
+import { Inbox } from '../moments/inbox.tsx'
 import { JobIn } from '../moments/job.tsx'
 import { Several } from '../moments/several.tsx'
+import { ToConnect } from '../moments/to-connect.tsx'
 
 export function showsInWindow(
   words: string,
@@ -17,6 +19,7 @@ export function showsInWindow(
   tell: ReturnType<typeof useNote>,
 ): Shows {
   const close = () => say(null),
+    look = (job: string) => say(<JobIn key={job} id={job} done={close} />),
     asks = (says: string, choices: { says: string; does: () => void }[]) =>
       say(
         <Reply
@@ -45,6 +48,8 @@ export function showsInWindow(
       )
   return {
     several: (its) => say(<Several its={its} done={close} />),
+    inbox: (its, asked) => say(<Inbox its={its} words={asked} look={look} done={close} />),
+    connects: (says, app) => say(<ToConnect says={says} app={app} done={close} />),
     asks,
     did: (says, undo) => {
       close()
@@ -63,15 +68,6 @@ export function showsInWindow(
           <NotedDown words={one.words} done={close} />
         ),
       ),
-    goesOn: (id, why) =>
-      say(
-        <GoesOn
-          key={`${id} ${why}`}
-          id={id}
-          why={why}
-          look={(job) => say(<JobIn key={job} id={job} done={close} />)}
-          done={close}
-        />,
-      ),
+    goesOn: (id, why) => say(<GoesOn key={`${id} ${why}`} id={id} why={why} look={look} done={close} />),
   }
 }

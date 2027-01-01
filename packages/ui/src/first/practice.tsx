@@ -228,6 +228,8 @@ function DoesIt({ said, back, next, cannot }: Doing) {
       asks: cannot,
       goesOn: cannot,
       several: cannot,
+      inbox: cannot,
+      connects: cannot,
       kept: (one, undo) => remember({ says: isDueKind(one) ? IS_SET[one.kind] : KEPT_NOTE, undo }),
     }
     void engine.say.say(said, { inKakite: true, isPractice: true }, shows).then(({ isTaken }) => {

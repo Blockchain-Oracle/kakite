@@ -19,5 +19,8 @@ export const AN_ORDER = `(?:(?:please|also|then|just) )*(?:(?:${ORDERS})\\b|(?:$
 const MEANT_FOR_IT =
   /^(?:please )?(?:(?:make|create|draw|design) (?:me )?(?:an?|one|two|three|some|my)\b|(?:find|look up|search for|schedule|translate|summari[sz]e) (?!me\b|us\b|out\b)\S|remind me\b|(?:add|put) .+ (?:to|in|into|on) my\b)/i
 export const canBeForIt = (said: string) => MEANT_FOR_IT.test(said.trim())
+/** The same for a part of it: "Yes, and put it in my calendar." */
+export const partIsForIt = (said: string) =>
+  said.split(/[.!?;]\s+|,?\s+(?:and|then)\s+|,\s+/).some((part) => canBeForIt(part))
 /** "Open my calendar" and "Call Mum" are orders. "He looks away" isn't. */
 export const beginsOrder = (said: string) => BEGINS.test(said.charAt(0).toLowerCase() + said.slice(1))

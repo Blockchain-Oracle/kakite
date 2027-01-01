@@ -43,6 +43,7 @@ export type Here = {
   /** A picture, a letter or a table Kakite made lies in front of them, so that's what “it” is. */ file?:
     | string
     | undefined
+  /** Somebody's letter lies open, and what they sign is their answer to it. */ answers?: boolean | undefined
   taught: { id: string; name: string }[]
   /** Whom it remembers, by what they're called. */ knows: string[]
   /** A box that looks for something as they type. */ finds?: { id: string } | undefined
@@ -83,4 +84,5 @@ export type Taken =
   | { is: 'ai'; words: string }
 export type Taker = (sentence: Sentence, here: Here) => Taken | undefined
 /** What they say may be for somebody. */
-export const isInBox = ({ now: { front } }: Pick<Here, 'now'>) => front !== 'unknown' && front.box === 'text'
+export const isInBox = ({ now: { front }, answers }: Pick<Here, 'now' | 'answers'>) =>
+  answers === true || (front !== 'unknown' && front.box === 'text')

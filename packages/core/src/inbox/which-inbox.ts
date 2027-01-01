@@ -1,0 +1,56 @@
+// "My email", "Gmail", "the work inbox": which of their accounts they mean by it. Only what a rule of ours can read. Anything else is for somebody who thinks.
+import { FIRST_APPS, isMail, TO_PEOPLE } from '../apps/app.ts'
+import type { Mine } from '../apps/pages.ts'
+import { INBOXES, type InboxApp } from './thread.ts'
+
+/** Said before it, and it changes nothing. */
+const AROUND = /^(?:(?:my|our|the|all|any|some|new|newest|latest|unread|recent|incoming) )+/,
+  EMAIL = String.raw`(?:e-?mails?|mails?|(?:e?-?mail )?inbox(?:es)?|mailbox(?:es)?)`,
+  IS_EMAIL = new RegExp(`^${EMAIL}$`),
+  /** "Gmail", "Gmail inbox", "emails in Gmail". */
+  isCalled = (said: string, name: string) =>
+    new RegExp(`^(?:${EMAIL} (?:in|on|from) )?${name}(?: (?:${EMAIL}|messages?))?$`).test(said)
+/** "Did anybody write to me?" is about every place where people write to them. */
+const ANYWHERE = 'me'
+
+const isReadable = (app: string): app is InboxApp => (INBOXES as readonly string[]).includes(app)
+const nameOf = (app: string) => (FIRST_APPS.find((one) => one.app === app)?.name ?? app).toLowerCase()
+
+/** All of them, if a rule may look into every one. */
+function of(all: readonly Mine[], orElse: string) {
+  if (!all.length) return isReadable(orElse) ? orElse : undefined
+  const ids = all.flatMap(({ id, app, mayRead }) => (id && mayRead && isReadable(app) ? [id] : []))
+  return ids.length === all.length ? ids : undefined
+}
+
+/** All the accounts that are meant. None: what they'd have to connect first. Nothing at all: a rule can't tell, or may not look. */
+export function inboxCalled(said: string, mine: readonly Mine[]): string[] | InboxApp | undefined {
+  const its = said.replace(AROUND, '')
+  if (said === ANYWHERE)
+    return of(
+      mine.filter(({ app }) => TO_PEOPLE.includes(app)),
+      INBOXES[0],
+    )
+  if (IS_EMAIL.test(its))
+    return of(
+      mine.filter(({ app }) => isMail(app)),
+      INBOXES[0],
+    )
+  const [named] = TO_PEOPLE.filter((app) => isCalled(its, nameOf(app)))
+  if (named)
+    return of(
+      mine.filter(({ app }) => app === named),
+      named,
+    )
+  const own = mine.filter(({ app, called = '' }) => {
+    const name = called.toLowerCase()
+    return (
+      name &&
+      its.startsWith(`${name} `) &&
+      (isMail(app) && IS_EMAIL.test(its.slice(name.length + 1))
+        ? true
+        : isCalled(its.slice(name.length + 1), nameOf(app)))
+    )
+  })
+  return own.length ? of(own, '') : undefined
+}

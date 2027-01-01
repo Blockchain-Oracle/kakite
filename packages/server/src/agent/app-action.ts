@@ -64,11 +64,13 @@ export async function planOf(job: Working, call: Call): Promise<Plan | undefined
     { kakite_account: thinks } = argsOf(call)
   if (!found) return undefined
   const { action, at: all } = found,
-    example = job.row.from.example
+    { example, letter } = job.row.from
   const at = example
     ? await oneOf(job.row.owner, example.id)
     : all.length > 1
-      ? accountOf(all, { said: job.saidAll, thinks, last: await lastOf(job.row.owner, all) })
+      ? // Somebody is answered from where they wrote to.
+        (all.find(({ id }) => id === letter?.at) ??
+        accountOf(all, { said: job.saidAll, thinks, last: await lastOf(job.row.owner, all) }))
       : all[0]
   if (
     example &&

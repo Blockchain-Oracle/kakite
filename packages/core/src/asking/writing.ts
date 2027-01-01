@@ -42,8 +42,8 @@ export const ToWrite = z.strictObject({
   doing: z
     .strictObject({ asked: z.string().trim().min(1).max(MOST_TO_WRITE), said: z.string().trim().max(MOST_TO_WRITE) })
     .optional(),
-  /** It was taken for something else, and they pressed what it really is. */
-  wants: z.enum(['change', 'answer', 'words']).optional(),
+  /** It was taken for something else, and they pressed what it really is. `reply`: somebody's letter lies open, and it's their answer to that. */
+  wants: z.enum(['change', 'answer', 'words', 'reply']).optional(),
   /** The name of the app they're in. Only a hint of who it's for. */
   app: z.string().trim().max(80).optional(),
 })

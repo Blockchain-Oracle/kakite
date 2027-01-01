@@ -5,6 +5,7 @@ import { asFault, Fault } from '@kakite/core/faults'
 import { newJob, type AppExample, type Job, type ToJobs } from '@kakite/core/kept/job'
 import type { MyCard } from '@kakite/core/kept/kept'
 import type { Ended, Next, Presses } from '@kakite/core/deeds/pressing'
+import type { WhichLetter } from '@kakite/core/inbox/thread'
 import type { Sees } from '@kakite/core/asking/seeing'
 import { asTheyHaveIt } from './files.ts'
 import { ask } from './ask.ts'
@@ -52,6 +53,7 @@ export async function begin(
     typed,
     picked,
     to,
+    letter,
     seen,
   }: {
     id?: string
@@ -67,6 +69,7 @@ export async function begin(
     /** What's in the box in front of them by now, because Kakite put it there. */ typed?: string | undefined
     /** An answer they picked, that has to be written there first, and who it's to. */ picked?: string | undefined
     to?: string | undefined
+    /** Somebody's letter that lay open, and this is their answer to it. */ letter?: WhichLetter | undefined
     /** How much of the last answer they'd seen signed, when they stopped that. */ seen?: number | undefined
   } = {},
   attempt?: { id: string; owner: string },
@@ -93,6 +96,7 @@ export async function begin(
       ...(typed && { typed }),
       ...(picked && { picked }),
       ...(to && { to }),
+      ...(letter && { letter }),
       ...(seen !== undefined && { seen }),
     }
   await device()

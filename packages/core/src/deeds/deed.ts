@@ -17,8 +17,8 @@ export type Deed = {
   /** Only our own code asks for it, by a rule. The AI never hears of it. */ byRule?: true
   takes: z.ZodObject
   said?: Said[]
-  /** Who carries it out: this computer, Kakite's own pages, or it's one more of your things. */
-  by: 'computer' | 'kakite' | 'kept'
+  /** Who carries it out: this computer, Kakite's own pages, the apps you connected, or it's one more of your things. */
+  by: 'computer' | 'kakite' | 'apps' | 'kept'
   /** With `kept`: the thing it becomes. */ makes?: (what: never, at: At) => Change
   /** It can lose something. Done at once when they named it themselves, and asked about otherwise. What others will see never goes by this: that always waits for a yes (`server/src/kinds.ts`). */
   asks?: true

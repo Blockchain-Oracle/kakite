@@ -2,8 +2,8 @@
 import { sites } from '../now/offers.ts'
 import { FIRST_APPS, type App } from './app.ts'
 
-/** One of their apps, and who they are there. */
-export type Mine = Pick<App, 'app' | 'who' | 'called'>
+/** One of their apps, and who they are there. `mayRead`: they let Kakite look into it without asking each time. */
+export type Mine = Pick<App, 'app' | 'who' | 'called'> & { id?: string; mayRead?: boolean }
 type Page = {
   called: string[]
   at: (who: string) => string

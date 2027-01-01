@@ -12,7 +12,7 @@ import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 export function State({ status, reading }: Status) {
   return (
     <small className="approval-state" role="status">
-      <span data-reading={reading}>{status}</span>
+      <span data-reading={reading || undefined}>{status}</span>
     </small>
   )
 }

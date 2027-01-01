@@ -2,6 +2,7 @@
 import { pagesCalled, pagesOf, type Mine } from '../apps/pages.ts'
 import { DEED_NAMES, deedOf, type DeedName } from '../deeds/index.ts'
 import type { At } from '../deeds/deed.ts'
+import { inboxCalled } from '../inbox/which-inbox.ts'
 import { AN_ORDER } from './an-order.ts'
 import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
 import { PART_AT, type For } from './when/likely.ts'
@@ -11,11 +12,24 @@ import { saysWhen } from './when/says.ts'
 import { momentThere } from '../zones.ts'
 import { saysEvery } from '../kept/every.ts'
 
-type Slot = 'app' | 'apps' | 'page' | 'long' | 'alarm' | 'reminder' | 'every' | 'level' | 'words' | 'text' | 'order'
+type Slot =
+  | 'app'
+  | 'apps'
+  | 'page'
+  | 'inbox'
+  | 'long'
+  | 'alarm'
+  | 'reminder'
+  | 'every'
+  | 'level'
+  | 'words'
+  | 'text'
+  | 'order'
 const SLOT: Record<Slot, string> = {
   app: String.raw`[\p{L}\p{N} .&+-]{1,40}?`,
   apps: String.raw`[\p{L}\p{N} .&+-]{1,60}?`,
   /** A place inside an app. */ page: String.raw`[\p{L}\p{N} ]{1,40}?`,
+  /** Where people write to them. */ inbox: String.raw`[\p{L}\p{N} -]{1,40}?`,
   long: A_TIME,
   alarm: `(?:${AGAIN_AND_AGAIN}|${A_TIME})`,
   reminder: `(?:${AGAIN_AND_AGAIN}|${A_TIME_BETWEEN})`,
@@ -169,6 +183,10 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
           ? (here.apps ?? []).find((app) => letters(app) === letters(said))
           : undefined
     return theirs.length || !own ? oneOf(pagesCalled(said, here.mine ?? [], how)) : { is: own }
+  }
+  if (slot === 'inbox') {
+    const all = inboxCalled(said, here.mine ?? [])
+    return all && { is: all }
   }
   if (slot === 'long') {
     const long = when(`timer for ${said}`, { for: 'timer', now: new Date(here.now), zone: here.zone })

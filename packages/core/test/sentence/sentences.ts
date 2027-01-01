@@ -57,19 +57,24 @@ const signer = run('signer', 'signer', 2, ['stop', 'again', 'slower', 'back']),
   house: Running = { ...run('house', 'job', 20, ['stop', 'tell']), asked: 'Where is the video about my house?' },
   opened = run('opened Discord', 'deed', 10, ['undo']),
   wrote = run('the text', 'text', 3, ['undo'])
-const DRAFTS = 'https://mail.google.com/mail/u/?authuser=me%40example.com#drafts',
+const GMAIL = '01942a6c-0000-7000-8000-000000000001',
+  AT_WORK = '01942a6c-0000-7000-8000-000000000002',
+  DRAFTS = 'https://mail.google.com/mail/u/?authuser=me%40example.com#drafts',
   mail: Partial<Here> = {
     mine: [
-      { app: 'gmail', who: 'me@example.com' },
-      { app: 'googlecalendar', who: 'me@example.com' },
+      { id: GMAIL, app: 'gmail', who: 'me@example.com', mayRead: true },
+      { app: 'googlecalendar', who: 'me@example.com', mayRead: true },
     ],
   },
   two: Partial<Here> = {
     mine: [
-      { app: 'gmail', who: 'me@work.example.com', called: 'Work' },
-      { app: 'gmail', who: 'me@example.com' },
+      { id: AT_WORK, app: 'gmail', who: 'me@work.example.com', called: 'Work', mayRead: true },
+      { id: GMAIL, app: 'gmail', who: 'me@example.com', mayRead: true },
     ],
-  }
+  },
+  /** One of them can't be read by a rule yet, or they want to be asked first. */
+  andOutlook: Partial<Here> = { mine: [...mail.mine!, { id: AT_WORK, app: 'outlook', mayRead: true }] },
+  asksFirst: Partial<Here> = { mine: [{ id: GMAIL, app: 'gmail', mayRead: false }] }
 const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Google Chrome', 'Google Drive'] } },
   closes: Partial<Here> = { question: { id: 'close', wants: 'yes' } },
   fromAi: Partial<Here> = {
@@ -79,6 +84,7 @@ const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Goo
   card: Partial<Here> = { card: { id: 'c', to: ['Dad'] } },
   made: Partial<Here> = { ...box, made: { id: 'm' }, running: [run('m', 'text', 3, ['undo'])] },
   poster: Partial<Here> = { file: 'poster' },
+  letter: Partial<Here> = { answers: true },
   finds: Partial<Here> = { finds: { id: 'library' }, running: [signer] }
 
 /** The kind, and what has to be in it. */
@@ -172,9 +178,8 @@ export const SENTENCES: Record<string, Line[]> = {
       two,
     ],
     ['Show me my drafts.', ['asks', { which: { of: { 0: { says: 'Gmail' }, 1: { says: 'Outlook' } } } }]],
-    // What's in there, Kakite says itself.
+    // What's in there, Kakite says itself. “Show me my inbox” stands below.
     ['Show me my calendar', ai, mail],
-    ['Show me my inbox', ai, mail],
     ['Show me my drafts of the letter to Dad', ai, mail],
     ['Show me my friends', ai, mail],
   ],
@@ -398,6 +403,40 @@ export const SENTENCES: Record<string, Line[]> = {
       .map((says): Line => [says, ai]),
     ['Open Slack and make it louder', ai, web],
     ['Make it dark and make the letters bigger', ai, poster],
+  ],
+  'what people wrote to them': [
+    ...'Check my Gmail.|Check my email|Can you check my inbox, please?|Look in my inbox|Show me my inbox.|Show me what’s in my inbox|Do I have any new emails?|Did I get any mail?|Any new mail?|Anything new in my inbox?|What’s new in Gmail?|Who wrote to me?|Did anybody email me?|Has anyone written to me?|Read me my new emails|Check if I have any new mail|Check the emails in Gmail'
+      .split('|')
+      .map((says): Line => [says, deed('inbox', { asks: 'new', in: { 0: GMAIL } }), mail]),
+    ['Check my email', deed('inbox', { in: { 0: AT_WORK, 1: GMAIL } }), two],
+    ['Check my work email', deed('inbox', { in: { 0: AT_WORK, length: 1 } }), two],
+    ['Check my Gmail', deed('inbox', { in: { 0: GMAIL, length: 1 } }), andOutlook],
+    // With nothing connected it says so, and what could be.
+    ['Check my Gmail', deed('inbox', { in: 'gmail' })],
+    ['Do I have any new emails?', deed('inbox', { in: 'gmail' }), web],
+    // No rule can look there yet, they want to be asked, or it's about more than what's new.
+    ['Check my email', ai, andOutlook],
+    ['Who wrote to me?', ai, andOutlook],
+    ['Check my Outlook', ai, mail],
+    ['Check my Gmail', ai, asksFirst],
+    ...'Check my Gmail for the invoice|Check the email from Maya|Check my email and open Slack|Check my bank|Who wrote to Maya?|Who wrote Hamlet?|Did I get the job?|Is there any milk?|Check my email every morning, or twice'
+      .split('|')
+      .map((says): Line => [says, ai, mail]),
+    // In a text box a question is for somebody, and an order isn't.
+    ['Did I get any mail?', ai, { ...box, ...mail }],
+    ['Check the mail', ai, { ...box, ...mail }],
+    ['Check my Gmail', deed('inbox'), { ...box, ...mail }],
+    ['Open my inbox', deed('open'), mail],
+  ],
+  // It's for whoever wrote it. Only an order that can't be meant for a person is still one.
+  'somebody’s letter lies open': [
+    ...'Yes, Friday is good.|No.|No, Tuesday is better.|Yes|Good morning!|Call me at five.|Find me there.|Did you get any mail?|What time?|How far is it?|I’ll remind Sam.|Put it on the table.|Remember to bring the cake.|Thank you, I’ll be there.'
+      .split('|')
+      .map((says): Line => [says, ai, { ...letter, ...mail, taught: [{ id: 't', name: 'Good morning' }] }]),
+    ['Open Slack.', deed('open', { what: 'Slack' }), letter],
+    ['Check my Gmail.', deed('inbox'), { ...letter, ...mail }],
+    ['Set a timer for five minutes.', deed('timer'), letter],
+    ['Undo', ['running', { id: 'opened Discord', does: 'undo' }], { ...letter, running: [opened] }],
   ],
   'a name of their own': [
     [

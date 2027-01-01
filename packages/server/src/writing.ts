@@ -118,6 +118,10 @@ const WANTED: Record<NonNullable<ToWrite['wants']>, { says: string; is: [Is, ...
   },
   answer: { says: '"answer", about what they selected', is: ['answer'] },
   words: { says: '"words" or "write", for somebody else to read, and nothing to do for you', is: ['words', 'write'] },
+  reply: {
+    says: '"words" or "write": their answer to whoever wrote what they selected. Only when they want something done besides that, like looking something up first or putting it in a calendar too, it\'s "more". Whoever gets it reads the language they wrote in, so write it in that one, unless the sentence names another',
+    is: ['words', 'write', 'more'],
+  },
 }
 
 const Answer = z.strictObject({
