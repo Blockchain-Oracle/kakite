@@ -11,6 +11,11 @@
     transform: translateY(8px);
   }
 }
+/* Beside two buttons it's only a hint. A letter that's open alone has it where the answer will stand. */
+.waits-person .inbox-foot p {
+  font: 480 15.5px/1.3 var(--says);
+  color: var(--soft);
+}
 .waits-ends {
   display: flex;
   align-items: center;

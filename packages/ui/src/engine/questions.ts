@@ -13,6 +13,7 @@ import type { Engine } from './engine.ts'
 const STILL_TRUE_MS = 3_600_000,
   /** They're still going through the months. */ SETTLE_MS = 280,
   /** The other side sets up a session first, and then has a minute for it. */ CALENDAR_WITHIN_MS = 90_000
+const /** Somebody may put something in there meanwhile. */ A_DAY_HOLDS_MS = 60_000
 export const LINKS = '/api/shared',
   DEVICES = ['devices'],
   KNOWN_HERE = ['known-here']
@@ -84,6 +85,15 @@ export function newQuestions(engine: Engine) {
         retry: false,
         gcTime: 0,
         staleTime: Infinity,
+        refetchOnWindowFocus: false,
+      }),
+    /** What's on a day, in one of their calendars. It stands under every letter that names that day, so it's only asked once in a while. */
+    day: (person: string, n: number, at: string, day: string) =>
+      queryOptions({
+        queryKey: ['calendar-day', person, n, at, day],
+        queryFn: ({ signal }) => engine.days.of(at, day, signal),
+        retry: false,
+        staleTime: A_DAY_HOLDS_MS,
         refetchOnWindowFocus: false,
       }),
     devices: (person: string) =>

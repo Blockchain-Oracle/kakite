@@ -13,6 +13,7 @@ import { useToCards } from '../use/things.ts'
 import type { Answer } from './answers.ts'
 import { CardOpen } from './card.tsx'
 import { CardsOpen } from './card-pile.tsx'
+import { DayBeside } from './day-beside.tsx'
 import { JobIn } from './job.tsx'
 import { Line, undoes } from './line.tsx'
 import { useSignedAnswers } from './signed-answers.ts'
@@ -76,7 +77,7 @@ function Its({ thread, answer, stop, forget, moves }: Omit<Its, 'isFront' | 'put
     [last, setLast] = useState<MyCard>()
   if (card && card !== last) setLast(card)
   if (cards.length > 1) return <CardsOpen cards={cards} />
-  if (card) return <CardOpen card={card} from="home" />
+  if (card) return <CardOpen card={card} from="home" beside={<DayBeside thread={thread} />} />
   if (last && isWaiting(last))
     return (
       <ThrownAway

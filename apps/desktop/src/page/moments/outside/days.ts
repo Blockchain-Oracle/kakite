@@ -3,8 +3,8 @@ import type { Days, Event, ToDays } from '@kakite/core/day/event'
 import type { Fault } from '@kakite/core/faults'
 import { app, type Facts } from './facts.ts'
 
-const CALENDAR = app('Google Calendar', 'googlecalendar'),
-  LOOKS_MS = 1_300
+export const CALENDAR = app('Google Calendar', 'googlecalendar')
+const LOOKS_MS = 1_300
 let many = 0
 const on = (day: string, title: string, from: string, until: string, more: Partial<Event> = {}): Event => ({
     id: `event-${++many}`,
@@ -34,6 +34,11 @@ export const WEEK = [
     on(SAT, 'Market', '10:00', '13:00'),
     on(SAT, 'Tola’s birthday', '18:30', '23:00', { who: [{ name: 'Tola Ade' }], where: 'Her place' }),
   ],
+  /** The same week, and on Saturday evening there's nothing. */
+  FREE = [
+    ...WEEK.filter(({ title }) => title !== 'Tola’s birthday'),
+    on(SAT, 'Coffee with Tola', '14:00', '15:30', { who: [{ name: 'Tola Ade' }] }),
+  ],
   /** Everything that's hard to draw: early, late, two at once, short, without a name, and not sure. */
   FULL = [
     on(THU, 'Flight to Abuja', '05:40', '07:00', { where: 'Terminal 2' }),
@@ -46,7 +51,9 @@ export const WEEK = [
   ]
 
 export const OUTSIDE: Facts['mac'] = { here: () => ({ cursor: 'nowhere' as const, app: 'Slack', target: 'Slack' }) }
-export const days = (answer: () => Days | Fault, more: Partial<Facts> = {}): Partial<Facts> => ({
+/** What a calendar says, as soon as it says something. */
+export type Says = () => Days | Fault | Promise<Days>
+export const days = (answer: Says, more: Partial<Facts> = {}): Partial<Facts> => ({
   apps: [CALENDAR],
   // In somebody's chat the same question would be for them.
   mac: OUTSIDE,
@@ -56,7 +63,7 @@ export const days = (answer: () => Days | Fault, more: Partial<Facts> = {}): Par
       await new Promise((next) => {
         setTimeout(next, LOOKS_MS)
       })
-      const its = answer()
+      const its = await answer()
       if (!('events' in its)) return its
       const isThen = ({ start, end }: Event) =>
         Date.parse(start) < Date.parse(until) && Date.parse(end) > Date.parse(from)

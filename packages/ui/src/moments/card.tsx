@@ -43,7 +43,12 @@ const WAITS_THERE = 'This one is waiting on your Mac'
 
 /* ---------- one ---------- */
 
-export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library' }) {
+type Its = {
+  card: MyCard
+  from: 'home' | 'library'
+  /** What belongs to their words, like the day they asked about. */ beside?: ReactNode
+}
+export function CardOpen({ card, from, beside }: Its) {
   const { id, print, words, about, app, link, stands, more, fixed, forGood, answers = [] } = card
   const [changing, setChanging] = useState<string>()
   const key = changing === undefined ? selection([card]) : ''
@@ -297,6 +302,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             {card.asked}
           </p>
         )}
+        {isAsked && beside}
         {note && <p className="to-know">{note}</p>}
         {isAsked && answers.length > 1 && (
           <Choice

@@ -1,11 +1,12 @@
 // Somebody waits for your answer: who wrote, one of them open, and your words under it.
 import { Fault } from '@kakite/core/faults'
 import type { Moment, Moments, Outside } from '../moment.ts'
-import { days, FULL, OUTSIDE, WEEK } from '../outside/days.ts'
+import { CALENDAR, days, FREE, FULL, OUTSIDE, WEEK } from '../outside/days.ts'
 import { card, type Facts } from '../outside/facts.ts'
 import {
   DANIEL,
   FIFTEEN,
+  GMAIL,
   has,
   inbox,
   LONG,
@@ -20,7 +21,9 @@ import {
 import { TOP } from '../outside/mac.ts'
 
 const CHECK = 'Check my Gmail.',
-  WEEKS = days(() => ({ events: WEEK }))
+  WEEK_IS = () => ({ events: WEEK }),
+  EVENING_FREE = () => ({ events: FREE }),
+  WEEKS = days(WEEK_IS)
 const look = (facts: Partial<Facts>, sees: string, after?: (it: Outside) => Promise<void>, says = CHECK): Moment => ({
   facts,
   async notch(it) {
@@ -110,6 +113,19 @@ export default {
   who: who(waits(ALL), 'Are you coming?'),
   many: who(waits(FIFTEEN), 'Are you coming?'),
   none: who(waits([]), 'Nobody’s waiting'),
+  // Under a time somebody names lies their own day.
+  free: who(waits(ALL, { day: EVENING_FREE }), 'You’re free at seven'),
+  busy: who(waits(ALL, { day: WEEK_IS }), 'You have Tola’s birthday then'),
+  looksfree: who(waits(ALL, { day: () => new Promise(() => {}) }), 'Saturday at seven'),
+  /** Without a calendar nothing is said about it, and it never says they're free. */
+  nocal: who(waits(ALL), 'Are you coming?'),
+  silentcal: who(waits(ALL, { day: () => new Fault('apps-down') }), 'Are you coming?'),
+  freeyours: who(waits(ALL, { ...withCard, day: EVENING_FREE }), 'You’re free at seven', answers),
+  /** A letter that's open alone. */
+  freeletter: look(
+    { ...has(MAYA_ASKS), apps: [GMAIL, CALENDAR], server: { ...has(MAYA_ASKS).server, ...days(WEEK_IS).server } },
+    'You’re free at one',
+  ),
   fails: who(waits(ALL, { slack: () => new Fault('apps-down') }), 'Slack doesn’t answer'),
   next: who(waits(ALL), 'Are you coming?', async (it) => {
     await it.signs('Next.')

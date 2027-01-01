@@ -1,10 +1,11 @@
 // What lies in their Gmail that evening, for “Check my Gmail.”
 import type { Fault } from '@kakite/core/faults'
 import type { Inbox, Thread } from '@kakite/core/inbox/thread'
+import { CALENDAR, days, type Says } from './days.ts'
 import { ago, app, type Facts } from './facts.ts'
 
-const GMAIL = app('Gmail', 'gmail'),
-  SLACK = app('Slack', 'slack')
+export const GMAIL = app('Gmail', 'gmail')
+const SLACK = app('Slack', 'slack')
 const wrote = (
   name: string,
   about: string | undefined,
@@ -89,13 +90,18 @@ PRIYA.said = PRIYA.said.map((one) => ({ ...one, isMine: true as const, by: { nam
 /** What each place answers, for who waits there and for who never answered. */
 export const waits = (
   all: readonly Thread[],
-  { slack, ...more }: Partial<Facts> & { slack?: () => Inbox | Fault } = {},
+  {
+    slack,
+    day,
+    ...more
+  }: Partial<Facts> & { slack?: () => Inbox | Fault; /** With a calendar, and what it says. */ day?: Says } = {},
 ): Partial<Facts> => ({
-  apps: [GMAIL, SLACK],
+  apps: [GMAIL, SLACK, ...(day ? [CALENDAR] : [])],
   // In a box in Slack it would be a question to somebody there.
   mac: { here: () => ({ cursor: 'nowhere', app: 'Slack', target: 'Slack' }) },
   ...more,
   server: {
+    ...(day && days(day).server),
     'POST /api/apps/inbox': async ({ do: what, at }: { do: string; at: string }) => {
       if (what === 'read') return { threads: [] }
       await new Promise((next) => {

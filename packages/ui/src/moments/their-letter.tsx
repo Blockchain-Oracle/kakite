@@ -10,6 +10,7 @@ import { AnswerOnPaper } from '../frame/desk.tsx'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { toRead } from '../use/passes.ts'
 import { useAnswers, type Answer } from './answers.ts'
+import { DayBeside } from './day-beside.tsx'
 import { Line } from './line.tsx'
 import { SignIt } from './sign-it.tsx'
 import { useAsks } from './signed-answers.ts'
@@ -118,6 +119,7 @@ export function Letter({
       <p className="theirs" dir="auto">
         {words}
       </p>
+      <DayBeside thread={thread} />
       <SignIt byRequest words={words} />
       {answer && <YourWords words={answer.words} isRead={isBusy} />}
       {isBusy && onPaper && <AtIt app={thread.app} says={`Your answer to ${name}`} stop={stop} />}

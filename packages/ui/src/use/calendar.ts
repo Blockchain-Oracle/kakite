@@ -1,5 +1,6 @@
 import { isOwn, usable, type App } from '@kakite/core/apps/app'
 import { CALENDARS, type Days } from '@kakite/core/day/event'
+import type { Person } from '@kakite/core/me'
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useMe } from './me.ts'
@@ -53,22 +54,23 @@ function slipsFor(days: number[], readings: { source: string; app: string; data:
   return slips
 }
 
+/** Every calendar of theirs that may be looked into without asking. */
+export const calendarsOf = (apps: readonly App[], person: Person) =>
+  apps.filter(
+    (app) =>
+      (CALENDARS as readonly string[]).includes(app.app) &&
+      !isOwn(app) &&
+      usable(app) &&
+      (app.may.reads ?? person.ways.apps.reads) === 'always',
+  )
+
 export function useCalendar(apps: App[], days: Map<number, unknown>, fresh: boolean) {
   const engine = useEngine(),
     me = useMe()
   const person = me.data?.person
   const [month, showMonth] = useState<number>()
   const visible = month === undefined ? [] : [...days.keys()].filter((day) => monthOf(day) === month)
-  const calendars =
-    person && fresh && !me.error && visible.length
-      ? apps.filter(
-          (app) =>
-            (CALENDARS as readonly string[]).includes(app.app) &&
-            !isOwn(app) &&
-            usable(app) &&
-            (app.may.reads ?? person.ways.apps.reads) === 'always',
-        )
-      : []
+  const calendars = person && fresh && !me.error && visible.length ? calendarsOf(apps, person) : []
   const read = useQueries({
     queries: calendars.map(({ id, n }) =>
       engine.questions.month(person!.id, n, {

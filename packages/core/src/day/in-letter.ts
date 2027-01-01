@@ -1,0 +1,98 @@
+// "My brother cooks on Saturday at seven. Are you coming?": the time somebody writes about, so their own day can stand under it.
+// Nobody asked for it, so it has to be certain. A deadline, something that's over, two times to choose from or another time zone: then there's none.
+import type { At } from '../deeds/deed.ts'
+import { when } from '../sentence/when/read.ts'
+import { dayThere, partsNow } from '../zones.ts'
+import { spanOf, wholeDay, type Asked } from './asked.ts'
+
+export type Written = {
+  words: string
+  /** Its subject. */ about?: string | undefined
+  /** When it was written. Their "tomorrow" counts from there. */ at: string
+  /** Something was said before it. "Does one o'clock work?" is then about a day nobody sees here. */ isLater?: boolean
+}
+
+const SENTENCES = /(?<=[.!?])\s+|\n+/,
+  ASKS = /\?["”’)]*$/,
+  DAY =
+    '(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day|today|tonight|tomorrow|weekend|(?:jan|febr)uary|march|april|may(?= \\d)|(?<=\\d )may|june|july|august|(?:sept|nov|dec)ember|october)',
+  HAS_A_DAY = new RegExp(`\\b${DAY}\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{1,2}[./]\\d{1,2}\\b`, 'i'),
+  /** "By Friday", "until five": that's when something has to be finished. */
+  A_DEADLINE = new RegExp(
+    `\\b(?:by|before|until|till|since)\\s+(?:the |next |this |end of |around |about )*(?:${DAY}|\\d|noon|midnight)`,
+    'i',
+  ),
+  /** "The pictures from Friday" are about Friday, and nobody meets then. */
+  NOT_ON_IT = new RegExp(`\\b(?:from|of|after)\\s+(?:last |this )?${DAY}`, 'i'),
+  IS_OVER =
+    /\b(?:was|were|wasn[’']t|weren[’']t|went|came|met|saw|did|didn[’']t|been|sent|wrote|had(?! to)|yesterday|ago|last)\b/i,
+  /** Theirs isn't ours, and nobody wants to work that out wrong. */
+  A_ZONE =
+    /\b(?:[ECMP][SD]T|GMT|UTC|CES?T|WES?T|EES?T|BST|IST|JST|KST|SGT|AE[SD]T|WAT|CAT|EAT|SAST)\b|\d\s*(?:[AaPp]\.?[Mm]\.?)?\s*(?:ET|CT|MT|PT)\b|\b(?:my|our|their|eastern|central|pacific|mountain|local) time\b|(?<=\S )[A-Z][a-z]+ time\b/,
+  /** At seven somebody cooks in the evening. The train and the school may be in the morning. */
+  MAYBE_EARLY =
+    /\b(?:morning|breakfast|school|class|gym|run|train|bus|flight|plane|airport|work|office|call|meeting|stand-?up|doctor|dentist|appointment|clinic|hospital)\b/i,
+  A_MEAL = /\b(breakfast|lunch|dinner)\b/i,
+  /** With only a day it's about being somewhere, and not about "three pictures on Friday". */
+  MEETS =
+    /\b(?:free|time|around|there|here|busy|plans?|join|(?:com|meet|see|visit|walk|talk|call|work)(?:e|ing)?|breakfast|lunch|dinner|coffee|tea|drinks?|party)\b/i,
+  AN_ANSWER = /^(?:re|fwd?|aw|wg)\s*:/i
+
+/** What one piece of it says. `two`: there's more than one time in it. */
+function read(said: string, written: Date, { now, zone }: At): Asked | 'two' | undefined {
+  const its = when(said, { for: 'calendar', now: written, zone })
+  if (its.is === 'day') {
+    const meal = A_MEAL.exec(said)?.[1]?.toLowerCase() as Asked['meal']
+    // "See you on Friday!" asks for nothing, and with no hour there's nothing to look up either.
+    if (!ASKS.test(said.trim()) || NOT_ON_IT.test(said) || !MEETS.test(said)) return undefined
+    return stillComes({ day: its.day, ...(its.part && { part: its.part }), ...(meal && !its.part && { meal }) })
+  }
+  if (its.is === 'unsure' && its.why === 'more-than-one') return 'two'
+  const all =
+      its.is === 'at'
+        ? [its.at]
+        : its.is === 'unsure' && its.why === 'which-time' && !MAYBE_EARLY.test(said)
+          ? its.could.flatMap((one) => ('at' in one ? [one.at] : []))
+          : [],
+    at = all.toSorted((a, b) => partsNow(a, zone) - partsNow(b, zone)).at(-1)
+  return at && stillComes({ day: dayThere(at, zone), at: at.toISOString() })
+
+  function stillComes(asked: Asked) {
+    const { until } = asked.at || asked.part || asked.meal ? spanOf(asked, zone) : wholeDay(asked.day, zone)
+    return until > now ? asked : undefined
+  }
+}
+
+export function timeIn({ words, about, at, isLater }: Written, here: At): Asked | undefined {
+  if (A_ZONE.test(words)) return undefined
+  const written = new Date(at),
+    all = words
+      .split(SENTENCES)
+      .map((one) => one.trim())
+      .filter((one) => one && !A_DEADLINE.test(one) && !IS_OVER.test(one)),
+    // "Lunch on Friday" stands at the top, and under it only "Does one o'clock work?" But not the subject of an old letter.
+    top =
+      about && !AN_ANSWER.test(about) && HAS_A_DAY.test(about) && !all.some((one) => HAS_A_DAY.test(one)) ? about : '',
+    sentences = top ? [/[.!?]$/.test(top) ? top : `${top}.`, ...all] : all,
+    isOnlyAnHour = (isLater || (about && AN_ANSWER.test(about))) && !sentences.some((one) => HAS_A_DAY.test(one)),
+    look = (said: readonly string[]) => read(said.join(' '), written, here),
+    whole = look(sentences.length && ASKS.test(sentences.at(-1)!) ? sentences : withAsksLast(sentences))
+  if (isOnlyAnHour) return undefined
+  if (whole !== 'two') return whole
+  // There's more than one time in it. Then it's the one they ask about, if it's only one.
+  const asked = sentences.flatMap((one, i) => {
+    if (!ASKS.test(one)) return []
+    const before = sentences[i - 1],
+      its = HAS_A_DAY.test(one) || !before ? look([one]) : look([before, one])
+    return its ? [its] : []
+  })
+  const [one] = asked
+  return one && one !== 'two' && asked.every((other) => isSame(other, one)) ? one : undefined
+}
+/** "Coffee tomorrow? I'd love to see you." asks as well, and only the order is another one. */
+const withAsksLast = (sentences: readonly string[]) => [
+  ...sentences.filter((one) => !ASKS.test(one)),
+  ...sentences.filter((one) => ASKS.test(one)),
+]
+const isSame = (one: Asked | 'two', other: Asked) =>
+  one !== 'two' && one.day === other.day && one.at === other.at && one.part === other.part

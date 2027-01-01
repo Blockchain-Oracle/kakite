@@ -1,6 +1,6 @@
 // What's in their calendar, for “What do I have tomorrow?”
 import type { DayAsks } from '@kakite/core/day/answer'
-import { wholeDay, type Asked } from '@kakite/core/day/asked'
+import { wholeDay, type Asked, type Span } from '@kakite/core/day/asked'
 import type { Days, Event } from '@kakite/core/day/event'
 import { namedFrom } from '@kakite/core/day/named'
 import { isKind } from '@kakite/core/kept/kept'
@@ -19,27 +19,32 @@ export type DayLooks = Looks<Event> & {
 
 export function newDays(engine: Engine) {
   const { lookIn, whoAsks } = newLooks<Event>(engine)
-  return {
-    look(asks: DayAsks, when: Asked | undefined, where: readonly string[]): DayLooks {
-      const now = Date.now(),
-        { from, until } = when ? wholeDay(when.day, zoneHere()) : { from: now, until: now + NEXT_MS },
+  /** One calendar of theirs, with the names of whoever they know. */
+  async function read(at: string, { from, until }: Span, gone?: AbortSignal): Promise<Days> {
+    const body = { at, from: new Date(from).toISOString(), until: new Date(until).toISOString() },
+      as = await whoAsks(),
+      [its, named] = await Promise.all([
+        ask<Days>('/api/apps/calendar', { method: 'POST', as, body, within: WITHIN_MS, ...(gone && { gone }) }),
         // Without them it's their address that stands there.
-        names = engine.things
+        engine.things
           .now()
           .then((all) => namedFrom(all.filter(isKind('person'))))
-          .catch(() => namedFrom([]))
+          .catch(() => namedFrom([])),
+      ])
+    return { ...its, events: its.events.map(named) }
+  }
+  return {
+    /** A day in one of their calendars. */
+    of: (at: string, day: string, gone?: AbortSignal) => read(at, wholeDay(day, zoneHere()), gone),
+    look(asks: DayAsks, when: Asked | undefined, where: readonly string[]): DayLooks {
+      const now = Date.now(),
+        span = when ? wholeDay(when.day, zoneHere()) : { from: now, until: now + NEXT_MS }
       return {
         ...lookIn(
           where,
           async (at) => {
-            const body = { at, from: new Date(from).toISOString(), until: new Date(until).toISOString() },
-              [{ events, partial }, named] = await Promise.all([
-                whoAsks().then((as) =>
-                  ask<Days>('/api/apps/calendar', { method: 'POST', as, body, within: WITHIN_MS }),
-                ),
-                names,
-              ])
-            return { found: events.map(named), partial }
+            const { events: found, partial } = await read(at, span)
+            return { found, partial }
           },
           (all) => all,
         ),
