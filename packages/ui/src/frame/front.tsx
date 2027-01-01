@@ -1,6 +1,6 @@
 // What's in front of them, and the few words that are about that: "send", "stop", "undo", or the answer to a question.
 // The same in the black shape and in the one over the Mac's screen, so a signed yes is read twice in both.
-import { couldBeSend, REREAD_WITHIN_MS, saidToCard } from '@kakite/core/cards/card'
+import { couldBeSend, isANod, REREAD_WITHIN_MS, saidAbout, saidToCard } from '@kakite/core/cards/card'
 import { asFault, type Fault } from '@kakite/core/faults'
 import {
   asksWhere,
@@ -39,12 +39,6 @@ const isAsking = (job: Job | undefined, what: string) => job?.stands === 'asking
 /** What was said last counts most, when all of it is too much. */
 const endOf = (words: string) =>
   words.length > MOST_TOLD ? words.slice(words.indexOf('\n', words.length - MOST_TOLD) + 1) : words
-
-/** What they mean by it, if it's about something that waits. Read from signing it may be a little different from the exact words. */
-export const saidAbout = (words: string, signed: Signed | undefined, isOver: boolean) => {
-  const exactly = saidToCard(words)
-  return { what: exactly ?? (signed && !isOver ? saidToCard(words, true) : undefined), exactly: Boolean(exactly) }
-}
 
 /** `at`: where they are. A yes only counts there. `say`: puts something on the shape, or takes it away. `aside`: the same about what's in front of them, and that stays where it is. `seen`: how much of these words they'd seen signed when they stopped them. */
 export function useFront({
@@ -187,7 +181,11 @@ export function useFront({
         return true
       }
     }
-    const { what, exactly } = saidAbout(words, signed, over),
+    if (front.current?.nods && isANod(words)) {
+      front.current.nods(Boolean(signed))
+      return true
+    }
+    const { what, exactly } = saidAbout(words, Boolean(signed), over),
       says = what && front.current?.said(what)
     if (says === undefined) return false
     show(says && orKeep(says, words, exactly ? undefined : signed))

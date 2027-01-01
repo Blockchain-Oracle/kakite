@@ -5,6 +5,7 @@ import { createContext, use, type RefObject } from 'react'
 export type Said = {
   words: string
   undo?: () => void
+  /** It lies in the bin now, and that's drawn beside it. */ isBin?: boolean
   act?: { says: string; does: () => void }
   /** It's safe here and goes later by itself, so an Undo that still stands there isn't pushed away. */ isLater?: boolean
 }

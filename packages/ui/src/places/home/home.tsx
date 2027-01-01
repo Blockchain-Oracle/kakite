@@ -6,8 +6,11 @@ import { useAudience } from '../../look/audience.ts'
 import { useShared } from '../../use/links.ts'
 import { device } from '../../engine/device.ts'
 import { useKeySays } from '../../use/key-says.ts'
-import { useThings } from '../../use/things.ts'
+import { useThings, useToCards } from '../../use/things.ts'
+import { isWaiting } from '@kakite/core/cards/card'
+import type { MyCard } from '@kakite/core/kept/kept'
 import { CardOpen } from '../../moments/card.tsx'
+import { ThrownAway } from '../../moments/thrown-away.tsx'
 import { CardsOpen } from '../../moments/card-pile.tsx'
 import { useDesk, useDeskDraft } from '../../frame/desk.tsx'
 import { JobOpen } from '../../moments/job-page.tsx'
@@ -33,11 +36,24 @@ const OPENING_MS = 5_000
 // The same renderer is used over a Mac app, outside the Home desk.
 export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
   const { cards, jobOf } = useThings(),
+    toCards = useToCards(),
+    { go } = useWhere(),
     job = jobOf(id),
     card = cards.find((one) => one.id === id)
   const together = card?.group && !isAlone ? cards.filter((one) => one.group === card.group).toReversed() : []
-  const [was, setWas] = useState<string>()
+  const [was, setWas] = useState<string>(),
+    [last, setLast] = useState<MyCard>()
+  if (card && card !== last) setLast(card)
   if (card?.group && card.group !== was) setWas(card.group)
+  // Thrown away, it stands there a moment longer, before anything it was part of.
+  if (!card && last && isWaiting(last))
+    return (
+      <ThrownAway
+        card={last}
+        back={() => void toCards({ do: 'undrop', id }).catch(() => {})}
+        over={() => go('/home', true)}
+      />
+    )
   const current = job ?? (!card && was ? jobOf(was) : undefined)
   if (current) return <JobOpen key={current.id} job={current} from="home" />
   if (!card) return <One id={id} from="home" />

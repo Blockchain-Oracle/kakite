@@ -94,6 +94,8 @@ export type OneLine = {
   /** The keys that are named in it. */ keys?: string[] | undefined
   /** Smaller, under it. */ small?: string | undefined
   logo?: ReactNode
+  /** It's done, and this is the picture of it: on a tile at the left, with the arrow that takes it back at the right. */
+  done?: ReactNode
   /** Words that are for them to take, under it. */ words?: string | undefined
   acts?: Act[] | undefined
   isHalf?: boolean | undefined
@@ -110,6 +112,7 @@ export function Line({
   keys,
   small,
   logo,
+  done,
   words: theirs,
   acts = [],
   isHalf,
@@ -137,7 +140,14 @@ export function Line({
   const isPart = Boolean(use(PartOf))
   useSignedAnswers(isBeside && !isPart ? [] : all, says.endsWith('?'))
   return (
-    <div className="tell" data-again={isAlone ? '' : undefined} data-wide={isWide ? '' : undefined} role="status">
+    <div
+      className="tell"
+      data-again={isAlone ? '' : undefined}
+      data-wide={isWide ? '' : undefined}
+      data-done={done ? '' : undefined}
+      role="status"
+    >
+      {done && <span className="tile">{done}</span>}
       <Tells logo={logo} small={small}>
         {keys ? withKeys(says, keys) : withTheirs(says)}
       </Tells>

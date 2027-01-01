@@ -45,6 +45,29 @@ test('only who began it can finish it, and what waited for the app goes on', asy
   // The way in is used up.
   await assert.rejects(appsOf(a.id).do({ do: 'came', brought }), { code: 'link-not-yours' })
 })
+test('rules 75 and 80: a message for an app nobody can connect comes back as words to take there, and on a Mac it’s written there', async () => {
+  const { id } = await person(),
+    late = { app: 'whatsapp', to: 'Dad', words: 'I’ll be late.' }
+  const { thinks } = pretend(CHAT)
+  thinks.push(() => [call('connect_app', late)])
+  const inAPage = await over(await ask(id))
+  assert.equal(inAPage.stands, 'asking')
+  assert.deepEqual(inAPage.shows.needs, {
+    app: 'whatsapp',
+    name: 'whatsapp',
+    for: { to: 'Dad', words: 'I’ll be late.' },
+    byHand: true,
+  })
+  thinks.push(
+    () => [call('connect_app', late)],
+    () => [says('I can’t get in there.')],
+  )
+  const onAMac = await over(await ask(id, 'Do it', { can: ['use'] }))
+  assert.equal(onAMac.shows.needs, undefined)
+  thinks.push(() => [call('connect_app', { ...late, app: 'gmail' })])
+  const canBe = await over(await ask(id))
+  assert.deepEqual(canBe.shows.needs, { app: 'gmail', name: 'gmail', for: { to: 'Dad', words: 'I’ll be late.' } })
+})
 test('they said no on its page, or it’s somebody else’s connection: nothing changes', async () => {
   const { there } = pretend(CHAT),
     a = await person()

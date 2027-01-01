@@ -82,6 +82,53 @@ export const KNOWS_DAD: Thing[] = [
     at: [{ ...wrote('Gmail', 'gmail', '2026-12-28T10:00:00Z'), address: 'dad@example.com' }],
   }),
 ]
+/** Gmail isn't connected, so his words lie there and wait for that. */
+export const NOT_CONNECTED: Partial<Facts> = {
+  apps: [],
+  does: {
+    stands: 'asking',
+    needs: { app: 'gmail', name: 'Gmail', for: { to: 'Dad', words: 'I’ll be late.' } },
+  },
+}
+export const ONLY_BY_HAND: Partial<Facts> = {
+  does: {
+    stands: 'asking',
+    needs: {
+      app: 'whatsapp',
+      name: 'WhatsApp',
+      byHand: true,
+      for: { to: 'Dad', words: 'I’ll be late.' },
+    },
+  },
+}
+/** Signed at the Mac, and looked at in a browser. */
+export const WAITS_AT_THE_MAC = late({
+  app: 'WhatsApp',
+  logo: 'whatsapp',
+  to: [{ name: 'Dad' }],
+  here: { device: 'their-mac', holds: 'I’ll be late.' },
+})
+const YESTERDAY = '2026-12-29T19:10:00'
+export const FROM_YESTERDAY = late({ madeAt: YESTERDAY, changedAt: YESTERDAY, stoodAt: YESTERDAY })
+export const TO_LAUNCH = card('I need one more day.', { to: [{ name: '#launch' }], app: 'Slack', logo: 'slack' })
+export const REFUSED: Partial<Card> = { stands: 'not-sent', why: 'Only Daniel can write there.', refused: true }
+/** Two things in one sentence: the answer waits, and the dinner is in the calendar already. */
+export const TO_DANIEL = card('I’ll come.', {
+  to: [{ name: 'Daniel', address: 'daniel@example.com' }],
+  about: 'Saturday at 7',
+  asked: 'My brother is cooking.',
+})
+export const BOTH: Partial<Facts> = {
+  apps: [GMAIL],
+  cards: [TO_DANIEL],
+  does: {
+    stands: 'waits',
+    steps: [
+      { id: 's-dinner', says: 'Dinner, Saturday 19:00', stands: 'done', app: 'Calendar', canUndo: true },
+      { id: 's-daniel', says: TO_DANIEL.words, stands: 'waits', card: TO_DANIEL.id, app: 'Gmail', at: GMAIL.id },
+    ],
+  },
+}
 export const AT_ONCE = 'Tell Maya, Daniel and Tola that I’m on my way.'
 /** Three people with one sentence, each on a card of their own, and one yes for all of them. */
 export const forThree = (group = '00000000-0000-4000-9000-000000000003') =>

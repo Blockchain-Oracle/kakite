@@ -3,7 +3,7 @@ import { WITH_A_PAGE } from '@kakite/core/apps/sites'
 import { whichOffered } from '@kakite/core/asking/answers'
 import { gapsIn, isGoing, isOld, isOver, isWaiting, saidToGap } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
-import { dayOf, timeOf } from '@kakite/core/when'
+import { timeOf } from '@kakite/core/when'
 import { Check, ChevronLeft, ExternalLink, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { selection } from '../engine/leaves.ts'
@@ -11,6 +11,7 @@ import { Head, Marked, Undo } from './card-head.tsx'
 import { SignIt } from './sign-it.tsx'
 import { RESTS_MS, useCardClock, useCardKeys, useDoes } from './use-card.tsx'
 import { Button } from '../parts/button.tsx'
+import { Copy } from '../parts/copy.tsx'
 import { LetterWords } from '../parts/letter-words.tsx'
 import { More } from '../parts/more.tsx'
 import { Choice } from '../parts/pick.tsx'
@@ -18,10 +19,23 @@ import { Go, useIsNotch } from '../parts/which-window.tsx'
 import { useIsElsewhere } from '../use/jobs.ts'
 import { useNote } from '../use/note.ts'
 import { CHANGED } from '../use/signer.ts'
-import { asCard, isOnlyPressed, isSend, noteOf, onDay, SENDS, stateOf, whyNot } from '@kakite/core/cards/says'
+import {
+  asCard,
+  howItGoes,
+  isOnlyPressed,
+  isSend,
+  noteOf,
+  onDay,
+  SENDS,
+  stateOf,
+  whyNot,
+} from '@kakite/core/cards/says'
 import { DisputedWords } from './dispute.tsx'
 import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
 import { useInFront, useSaysHow } from '../frame/shape-context.ts'
+
+/** Only the computer it was signed at can press there. */
+const WAITS_THERE = 'This one is waiting on your Mac'
 
 /* ---------- one ---------- */
 
@@ -106,7 +120,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       ? undefined
       : whichOffered(said, answers)
   const counting = stands === 'counting' && !view.finishing && (card.until === undefined || card.until > now)
-  const canSend = waits && !busy && !rests && !gap
+  const canSend = waits && !busy && !rests && !gap && !isElsewhere
   /** What they're typing goes out as it stands there. Nobody has to keep it first. */
   const pressSend = async () => {
     if (!canSend) return
@@ -118,10 +132,10 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
     })
   }
   const dispute = changing === undefined ? does.question : undefined
-  /** One line at the top says where it stands. While it only waits, that's where it goes, and in the window since when. */
+  /** One line at the top says where it stands. While it only waits, that's where it goes. */
   const status = view.paused
       ? (view.status ?? 'Waiting for you')
-      : ((isAsked ? view.status : undefined) ?? stateOf(card, now) ?? waitingSince(card)),
+      : ((isAsked ? view.status : undefined) ?? stateOf(card, now)),
     note =
       changing !== undefined
         ? undefined
@@ -129,20 +143,24 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
           (saw.isOther && waits
             ? 'This changed a moment ago. It’s the new one.'
             : isAsked && old
-              ? `You wrote this ${onDay(card.changedAt)}. Still ${isSend(card) ? 'send' : 'do'} it?`
+              ? `You ${isSend(card) ? 'wrote' : 'asked for'} this ${onDay(card.changedAt)}.`
               : undefined))
   useCardKeys(
     counting || Boolean(view.reading || view.paused || view.pressed),
     () => void does.back(),
     canSend && isAsked ? () => void pressSend() : undefined,
   )
-  useSaysHow(isAsked && !gap && card.does === SENDS)
+  useSaysHow(isAsked && !gap && !isElsewhere && !card.refused && card.does === SENDS)
   useInFront({
     hands: does.hands,
     ...(isAsked && {
       confirm(intent, signed) {
         if (busy || rests) {
           tell({ words: CHANGED })
+          return
+        }
+        if (intent === 'send' && isElsewhere) {
+          approval.stop(WAITS_THERE)
           return
         }
         if (intent === 'send' && gap) {
@@ -163,6 +181,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         return true
       },
     }),
+    ...(isAsked && !gap && { nods: (isSigned: boolean) => approval.stop(howItGoes(card, isSigned)) }),
     said(what) {
       if (what === 'hold') {
         does.hold()
@@ -180,6 +199,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       }
       // “Delete” could mean the message or this card, so for this one nobody guesses.
       if (forGood || (what === 'send' && !isSend(card))) return isOnlyPressed(card)
+      if (what === 'send' && isElsewhere) return WAITS_THERE
       if (what === 'send' && gap) return saysOpen(gap)
       if (what === 'send' && rests) return CHANGED
       if (what === 'send') yes()
@@ -313,9 +333,6 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             )}
           </p>
         )}
-        {isAsked && isElsewhere && (
-          <p className="soft">This one is waiting on your computer. It’s pressed there, so be at it.</p>
-        )}
         {gap && <AsksGap words={words} gaps={gaps} busy={busy} put={(to, says) => void put(to, says)} />}
         {waits && (
           // A press here doesn't end the typing first, so the button never moves away under it.
@@ -323,10 +340,20 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             className="gap approval-actions"
             onPointerDown={(press) => changing !== undefined && press.preventDefault()}
           >
-            <Button busy={busy} disabled={rests || Boolean(gap)} onClick={() => void pressSend()}>
-              {!isSend(card) && !forGood && <Check size={19} aria-hidden />}
-              {card.correctionOf ? 'Send it again' : stands === 'not-sent' ? `${card.does} again` : card.does}
-            </Button>
+            {/* They don't want it there. So it's for taking along, until they change something in it. */}
+            {isElsewhere ? (
+              <>
+                <b className="waits-there">{WAITS_THERE}</b>
+                <Copy className="btn plain" words={words} isDrawn />
+              </>
+            ) : card.refused && isSend(card) && changing === undefined ? (
+              <Copy className="btn" words={words} />
+            ) : (
+              <Button busy={busy} disabled={rests || Boolean(gap)} onClick={() => void pressSend()}>
+                {!isSend(card) && !forGood && <Check size={19} aria-hidden />}
+                {card.correctionOf ? 'Send it again' : stands === 'not-sent' ? `${card.does} again` : card.does}
+              </Button>
+            )}
             <SignIt
               words={asCard(card)}
               isOnPage
@@ -367,10 +394,6 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
 }
 
 export type Status = { status?: string | undefined; reading?: boolean | undefined }
-/** One from today was made a moment ago, and they know that. */
-const waitingSince = ({ madeAt, stands }: MyCard) =>
-  isWaiting({ stands }) && dayOf(madeAt) !== 'Today' ? `Waiting since ${onDay(madeAt).replace('on ', '')}` : undefined
-
 /** Nobody knows if it went, and it's never sent twice by itself. So they look there first, and then say what they found. */
 function Looks({
   card: { app, logo, link },

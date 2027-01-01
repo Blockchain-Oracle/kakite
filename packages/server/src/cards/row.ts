@@ -111,6 +111,7 @@ export function asCard(row: Row, now = Date.now()): Card {
     ...(place.always === true && stands === 'waiting' && row.tries === 0 && { always: Number(place.signed ?? 0) }),
     ...(account && { account }),
     ...(about && { about }),
+    ...(stands === 'not-sent' && place.refused === row.tries && { refused: true }),
     ...(typeof place.asked === 'string' && { asked: place.asked }),
     ...(more.length && { more }),
     ...(row.way === HERE && {

@@ -1,5 +1,5 @@
 // What a card says: who it’s for, where it stands, and why something can’t be done with it now. The same words in a list, on the card and for the signer.
-import { CHECKING_AFTER_MS, type Detail, type Reader } from './card.ts'
+import { CHECKING_AFTER_MS, SIGN_TO_SEND, type Detail, type Reader } from './card.ts'
 import type { MyCard } from '../kept/kept.ts'
 import { dayOf, timeOf } from '../when.ts'
 
@@ -108,6 +108,13 @@ export const isOnlyPressed = ({ does, forGood }: Pick<MyCard, 'does' | 'forGood'
   forGood
     ? `That can’t be undone, so press “${does}”, or “Keep it”.`
     : `“Send” is only for messages. For this one, press “${does}”.`
+/** They nodded at it. Nothing goes out on that, so this says what does it. */
+export const howItGoes = (card: Pick<MyCard, 'does' | 'forGood'>, isSigned: boolean) =>
+  card.forGood
+    ? isOnlyPressed(card)
+    : isSend(card) && isSigned
+      ? `${SIGN_TO_SEND}, and it goes.`
+      : `Press “${card.does}”, and it ${isSend(card) ? 'goes' : 'happens'}.`
 /** "Delete", when that's what it's called. */
 export const takesAway = (says: string) => {
   const [, verb] = /^(delete|remove|empty)\b/i.exec(says.trim()) ?? []
@@ -129,3 +136,7 @@ export const onDay = (iso: string) => {
   const day = dayOf(iso)
   return day === 'Today' ? `at ${timeOf(iso)}` : day === 'Yesterday' ? 'yesterday' : `on ${day}`
 }
+
+/** What became of it, beside the arrow that brings it back. */
+export const thrownAway = ({ app, here, fixed, forGood }: MyCard) =>
+  here && !fixed ? `Not sent. The words are still in the box in ${app}` : forGood ? 'I left it there' : 'Thrown away'

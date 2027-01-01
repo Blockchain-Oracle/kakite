@@ -384,8 +384,10 @@ export async function carry(file: ToCarry, action: Pick<Action, 'app' | 'name'>)
 
 /* ---------- doing it ---------- */
 
-/** `certain`: the app itself turned it down, so nothing happened. Without that, nobody knows. `broken`: they aren't signed in there any more, so it wasn't even begun. */
-export type Ran = { worked: true; data: unknown } | { worked: false; why: string; certain: boolean; broken?: boolean }
+/** `certain`: the app itself turned it down, so nothing happened. Without that, nobody knows. `broken`: they aren't signed in there any more, so it wasn't even begun. `later`: it wasn't asked at all, and can be the next time. */
+export type Ran =
+  | { worked: true; data: unknown }
+  | { worked: false; why: string; certain: boolean; broken?: boolean; later?: boolean }
 const Run = z.object({ data: z.unknown(), error: z.string().nullish() })
 const TURNED_DOWN = /^4(?!08|29)\d\d$/,
   INVALID = /invalid request data|missing required/i
@@ -400,6 +402,7 @@ export async function run(one: Account, name: string, args: Record<string, unkno
       worked: false,
       why: 'I can’t use your apps right now, so nothing went out. Try it again later.',
       certain: true,
+      later: true,
     }
   const place = await placeOf([one])
   const got = await ask(Run, `tool_router/session/${place}/execute`, {

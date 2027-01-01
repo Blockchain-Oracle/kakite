@@ -7,7 +7,7 @@ import { and, eq, isNull, lt, lte, or } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { db } from '../db/index.ts'
 import { cards } from '../db/schema.ts'
-import { SaidNo, WAYS_OUT, type Leaving, type Ways } from '../ways-out.ts'
+import { Refused, SaidNo, WAYS_OUT, type Leaving, type Ways } from '../ways-out.ts'
 
 /** Not longer than this holds up what they said yes to. After that it asks them. */
 const LOOKS_FOR_MS = 15_000
@@ -24,7 +24,7 @@ const TOO_LATE_MS = 60_000
 
 const MOST_AT_ONCE = 20
 
-type Ends = { stands: 'sent' | 'not-sent' | 'unsure'; why?: string; link?: string }
+type Ends = { stands: 'sent' | 'not-sent' | 'unsure'; why?: string; link?: string; refused?: boolean }
 
 export const leaving = ({ id, tries, owner, to, about, words, account, place, print, draft }: Row): Leaving => ({
   automatic: automatic(place, tries),
@@ -54,12 +54,17 @@ const claim = (id: string) =>
   })
 
 /** An answer from the app itself counts late too, as long as it wasn't let out again meanwhile. Without one, it only counts while we're still waiting. */
-const settle = ({ id, tries }: Row, { stands, why = undefined, link = undefined }: Ends) =>
+const settle = ({ id, tries }: Row, { stands, why = undefined, link = undefined, refused = false }: Ends) =>
   itsTurn(id, async ({ of, write }) => {
     const now = await of(id),
       from: Stands[] = stands === 'sent' ? ['sending', 'unsure', 'left', 'waiting', 'not-sent'] : ['sending']
     if (now.tries === tries && from.includes(now.stands))
-      await write(id, { stands, why: why ?? null, link: link ?? null })
+      await write(id, {
+        stands,
+        why: why ?? null,
+        link: link ?? null,
+        ...(refused && { place: { ...now.place, refused: tries } }),
+      })
   })
 
 async function lookFor(row: Row, ways: Ways): Promise<Ends> {
@@ -109,7 +114,10 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
     .then(() => way.go(leaving(row)))
     .then(
       (found): Ends => ({ stands: 'sent', ...found }),
-      (error): Ends | undefined => (error instanceof SaidNo ? { stands: 'not-sent', why: error.message } : undefined),
+      (error): Ends | undefined =>
+        error instanceof SaidNo
+          ? { stands: 'not-sent', why: error.message, refused: error instanceof Refused }
+          : undefined,
     )
   const enough = new AbortController()
   const said = await Promise.race([

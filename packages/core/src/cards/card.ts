@@ -87,6 +87,8 @@ export type Card = {
   sendingFor?: number
   /** What the app said, when it didn't take it. */
   why?: string
+  /** The app itself turned it down as it stands. The same press would end the same, so the words are there to take along. */
+  refused?: true
   /** The thing itself, to open. */
   link?: string
   madeAt: string
@@ -258,6 +260,14 @@ export function couldBeSend(said: string) {
   return what === 'send' || (!what && isAboutSending(bareName(said)))
 }
 
+/** "Yes, that's fine" in front of a card. It sounds like a yes, and nothing ever goes out on it: it says how it does go. */
+const A_NOD =
+  /^(?:yes|yeah|yep|ok|okay|perfect|great|good|fine|right|correct)?(?: ?(?:yes|ok|okay|thats|that is|its|it is|looks|all|very|so|just|perfect|great|good|fine|right|correct))*$/
+export const isANod = (said: string) => {
+  const bare = bareName(said)
+  return bare !== '' && A_NOD.test(bare)
+}
+
 /** `inFront`: it was signed, and with that card open. Any "not" beside "send" is a no then, however the rest came out: a no costs nothing. */
 export function saidToCard(said: string, inFront = false): 'send' | 'back' | 'drop' | undefined {
   const bare = bareName(said)
@@ -269,4 +279,9 @@ export function saidToCard(said: string, inFront = false): 'send' | 'back' | 'dr
   )
     return 'back'
   return DROP.test(bare) && bare !== 'throw' ? 'drop' : undefined
+}
+/** What they mean by it, if it's about something that waits. Read from signing it may be a little different from the exact words. */
+export const saidAbout = (said: string, isSigned: boolean, wentOut: boolean) => {
+  const exactly = saidToCard(said)
+  return { what: exactly ?? (isSigned && !wentOut ? saidToCard(said, true) : undefined), exactly: Boolean(exactly) }
 }

@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { MyCard } from '../../src/kept/kept.ts'
-import { buttonFor, isOnlyPressed, names, noteOf, stateOf, whereTo } from '../../src/cards/says.ts'
+import {
+  buttonFor,
+  howItGoes,
+  isOnlyPressed,
+  names,
+  noteOf,
+  stateOf,
+  thrownAway,
+  whereTo,
+} from '../../src/cards/says.ts'
 
 const AT = new Date()
 AT.setHours(17, 49, 0, 0)
@@ -66,4 +75,15 @@ test('30: when nobody knows if it went, they look first, and it never goes twice
     'Only Daniel can write there.',
   )
   assert.equal(noteOf(card()), undefined)
+})
+test('30: a nod doesn’t send, it says how it goes', () => {
+  assert.equal(howItGoes(card(), true), 'Sign “send the message”, and it goes.')
+  assert.equal(howItGoes(card(), false), 'Press “Send”, and it goes.')
+  assert.equal(howItGoes(card({ does: 'Do it' }), true), 'Press “Do it”, and it happens.')
+  // What's gone for good is only pressed, so it never says to sign it.
+  assert.match(howItGoes(card({ does: 'Delete', forGood: true }), true), /“Keep it”/)
+})
+test('what was thrown away says what’s true about it', () => {
+  assert.equal(thrownAway(card()), 'Thrown away')
+  assert.equal(thrownAway(card({ does: 'Delete', forGood: true })), 'I left it there')
 })

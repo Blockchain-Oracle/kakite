@@ -54,7 +54,14 @@ export function pretendServer(facts: Facts, missing: string[]) {
   }
   /** Their yes, and taking it back. Nothing goes anywhere. */
   const cards = (asked: ToCards) => {
-    const stands = { yes: 'counting', release: 'sent', stop: 'waiting', back: 'waiting' } as const,
+    const stands = {
+        yes: 'counting',
+        release: 'sent',
+        stop: 'waiting',
+        back: 'waiting',
+        drop: 'gone',
+        undrop: 'waiting',
+      } as const,
       ids = 'cards' in asked ? asked.cards.map(({ id }) => id) : 'ids' in asked ? asked.ids : [asked.id],
       to = asked.do in stands ? { stands: stands[asked.do as keyof typeof stands] } : undefined
     n += 1
@@ -63,13 +70,12 @@ export function pretendServer(facts: Facts, missing: string[]) {
       n,
       ...to,
       ...(asked.do === 'yes' && { attempt: one.attempt + 1 }),
+      ...(asked.do === 'release' && now.goes),
       ...(asked.do === 'change' && { words: asked.words, print: `${one.print}+` }),
     })
     now = {
       ...now,
-      cards: now.cards
-        .filter(({ id }) => asked.do !== 'drop' || !ids.includes(id))
-        .map((one) => (ids.includes(one.id) ? changed(one) : one)),
+      cards: now.cards.map((one) => (ids.includes(one.id) ? changed(one) : one)),
     }
     return { ...news(), cards: now.cards.filter(({ id }) => ids.includes(id)) }
   }

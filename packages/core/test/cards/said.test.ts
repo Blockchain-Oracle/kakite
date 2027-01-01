@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { couldBeSend, saidToCard } from '../../src/cards/card.ts'
+import { couldBeSend, isANod, saidToCard } from '../../src/cards/card.ts'
 
 test('only “send” is a yes', () => {
   for (const said of [
@@ -83,3 +83,18 @@ test('only “send” is a yes', () => {
 })
 
 /* ---------- in the app's own drafts ---------- */
+
+test('30: a nod is no yes, and everything with a wish in it is no nod', () => {
+  for (const said of ['Yes.', 'OK', 'Yes, that’s fine.', 'Looks good!', 'Perfect', 'That is right.', 'It’s all good'])
+    assert.ok(isANod(said) && saidToCard(said, true) !== 'send', said)
+  for (const said of [
+    '',
+    'Send it',
+    'Not good',
+    'Yes, but shorter',
+    'That’s not fine.',
+    'Good morning',
+    'Make it good',
+  ])
+    assert.ok(!isANod(said), said)
+})

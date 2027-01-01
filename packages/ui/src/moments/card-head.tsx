@@ -29,7 +29,8 @@ export const Head = ({ card, ...status }: { card: MyCard } & Status) => (
 export function ForWhom({ card }: { card: MyCard }) {
   const found = card.to.filter((one) => one.found),
     // Before something is gone for good, that stands there. Its logo says already which app it's in.
-    where = (card.forGood && card.about) || whereTo(card)
+    // An answer says what it's about. Anything else has that over its words.
+    where = (card.forGood && card.about) || [card.asked && card.about, whereTo(card)].filter(Boolean).join(' · ')
   return (
     <>
       <b>{card.to.length ? names(card) : titleOf(card)}</b>

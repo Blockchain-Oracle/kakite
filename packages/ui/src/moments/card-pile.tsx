@@ -15,6 +15,7 @@ import {
   standsLine,
   titleOf,
   whyNot,
+  howItGoes,
 } from '@kakite/core/cards/says'
 import { DisputedWords } from './dispute.tsx'
 import { useInFront, useSaysHow } from '../frame/shape-context.ts'
@@ -90,6 +91,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
         if (!rests && !does.busy && letters.length) approval.check(key, intent, signed, () => yes(letters))
       },
     }),
+    ...(isAsked && first && { nods: (isSigned: boolean) => approval.stop(howItGoes(first, isSigned)) }),
     said(what) {
       if (what === 'hold') {
         does.hold()

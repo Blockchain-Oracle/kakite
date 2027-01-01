@@ -109,6 +109,35 @@
   margin-top: 11px;
 }
 
+/* Something that's done: what, and the way back. */
+.tell[data-done] {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 270px;
+}
+.tell[data-done] .tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: #fff;
+  color: #12191a;
+}
+.tell[data-done] .tells {
+  flex: 1;
+  font-weight: 640;
+  text-align: left;
+}
+.tell[data-done] .pills {
+  margin: 0 -8px 0 0;
+}
+.tell[data-done] .pills button {
+  background: none;
+}
+
 /* It didn't work: the words at the left, and once more at the right. */
 .tell[data-again] {
   display: flex;

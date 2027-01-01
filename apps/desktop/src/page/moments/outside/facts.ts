@@ -33,6 +33,8 @@ export type Facts = {
   writes?: Partial<Written>
   /** They asked for something, and this is what it came to. Its card is in `cards`. */
   does?: Partial<Job>
+  /** How it ends after their yes, when it doesn't just go. */
+  goes?: Partial<Card>
   /** What the main program answers, where that's something else than usual. */
   mac: Partial<Asked>
   /** The same for our server: "GET /api/apps/calendar". A function is asked each time, and can take its time. */

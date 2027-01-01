@@ -10,7 +10,7 @@ import { cards } from '../src/db/schema.ts'
 import { inTurn } from '../src/jobs.ts'
 import { forgetReceipt } from '../src/receipts.ts'
 import { bringTogether, thingsOf } from '../src/things.ts'
-import { SaidNo } from '../src/ways-out.ts'
+import { Refused, SaidNo } from '../src/ways-out.ts'
 import { person } from './setup.ts'
 import { fault, letter, app, now, over, until, yes, waiting, exact, elapsed } from './card-ready.ts'
 
@@ -325,6 +325,23 @@ test('the app says no: nothing left, and it says why', async () => {
   await sendDue({ ways })
   await until(async () => (await now(card.id)).stands === 'not-sent')
   assert.equal((await now(card.id)).why, 'There’s no such address.')
+  // That can have been a slip, so they may send it again as it is.
+  assert.equal(asCard(await now(card.id)).refused, undefined)
+})
+
+test('the app doesn’t want it as it is: the card knows, until it’s let out again', async () => {
+  const { mine, card } = await waiting(),
+    { ways } = app(async () => {
+      throw new Refused('Only Daniel can write there.')
+    })
+  await mine.do(yes(card))
+  await over(card.id)
+  await sendDue({ ways })
+  await until(async () => (await now(card.id)).stands === 'not-sent')
+  const its = asCard(await now(card.id))
+  assert.deepEqual([its.refused, its.why], [true, 'Only Daniel can write there.'])
+  const [again] = await mine.do(yes(its))
+  assert.deepEqual([again!.stands, again!.refused], ['counting', undefined])
 })
 
 test('the program stopped halfway: it’s looked for, and never sent again', async () => {

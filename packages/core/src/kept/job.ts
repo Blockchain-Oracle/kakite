@@ -124,7 +124,15 @@ export type Job = {
   /** What they could ask for now, as they'd say it. */
   next?: string[]
   /** An app it needs that they haven't connected, or were signed out of. `id`: that one of theirs. */
-  needs?: { app: string; name: string; id?: string }
+  needs?: {
+    app: string
+    name: string
+    id?: string
+    /** What would go out there, and to whom. It's theirs already, so it stays in sight. */
+    for?: { to: string; words: string }
+    /** Nobody can connect it, like WhatsApp. So the words are taken there by hand. */
+    byHand?: true
+  }
   wants?: Wanted
   /** It goes on by itself then. */
   wakesAt?: string

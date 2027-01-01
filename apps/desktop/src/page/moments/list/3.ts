@@ -3,7 +3,9 @@ import type { Moment, Moments, Outside } from '../moment.ts'
 import {
   AT_ONCE,
   becomes,
+  BOTH,
   forThree,
+  FROM_YESTERDAY,
   GMAIL,
   KNOWS_DAD,
   LAST_MESSAGE,
@@ -11,7 +13,11 @@ import {
   LATE_FIRST,
   late,
   NOBODY_CALLED_DAD,
+  NOT_CONNECTED,
   THREE_WAIT,
+  REFUSED,
+  TO_DANIEL,
+  TO_LAUNCH,
   TO_MAYA,
   WHERE_TO_DAD,
   WHICH_DAD,
@@ -26,6 +32,13 @@ const signed = (says: string, then: string, after?: Moment['notch']) => async (i
   await sees(then)
   await after?.(it)
 }
+/** The camera is there, and small. */
+const small = async ({ tell, press, sees }: Outside) => {
+  if (document.documentElement.dataset.over === undefined) await press('Sign')
+  else tell('start', { cursor: 'box', app: 'Slack', target: 'a box', top: TOP })
+  await sees('You')
+  await press('Shrink camera')
+}
 const asked = (says: string, cards: Parameters<typeof becomes>[0], after?: Moment['notch']): Moment => ({
   facts: becomes(cards),
   notch: signed(says, cards[0]!.words, after),
@@ -36,14 +49,43 @@ export default {
   where: { facts: WHERE_TO_DAD, notch: signed(LATE, 'Where do you write to Dad?') },
   nobody: { facts: NOBODY_CALLED_DAD, notch: signed(LATE, 'Where do you write to Dad?') },
   many: asked(AT_ONCE, forThree()),
-  pile: {
-    facts: { apps: [GMAIL], cards: THREE_WAIT },
-    notch: async ({ tell, press, sees }) => {
-      if (document.documentElement.dataset.over === undefined) await press('Sign')
-      else tell('start', { cursor: 'box', app: 'Slack', target: 'a box', top: TOP })
-      await sees('You')
-      await press('Shrink camera')
+  pile: { facts: { apps: [GMAIL], cards: THREE_WAIT }, notch: small },
+  old: {
+    facts: { apps: [GMAIL], cards: [FROM_YESTERDAY] },
+    notch: async (it) => {
+      await small(it)
+      await it.press('Dad waits for your yes')
+      await it.sees('yesterday')
     },
+  },
+  con: { facts: NOT_CONNECTED, notch: signed(LATE, 'Connect') },
+  things: {
+    facts: BOTH,
+    notch: signed('Tell him I’ll come, and put dinner in my calendar.', TO_DANIEL.words),
+  },
+  nod: asked(LATE, [late()], async ({ signs, sees }) => {
+    await signs('Yes, that’s fine.')
+    await sees('and it goes')
+  }),
+  back: asked(LATE, [late()], async ({ press, sees }) => {
+    await press('Send')
+    await sees('Undo')
+  }),
+  away: asked(LATE, [late()], async ({ press, sees }) => {
+    await press('Throw it away')
+    await sees('Thrown away')
+  }),
+  no: {
+    facts: {
+      ...becomes([TO_LAUNCH]),
+      goes: REFUSED,
+    },
+    notch: signed('Tell launch I need one more day.', TO_LAUNCH.words, async ({ press, passes, sees }) => {
+      await press('Send')
+      await sees('Undo')
+      passes(6_000)
+      await sees('Only Daniel')
+    }),
   },
   conn: asked(LATE, [late()]),
   nuts: { notch: signed('Remember that I can’t eat nuts.', 'You can’t eat nuts.') },

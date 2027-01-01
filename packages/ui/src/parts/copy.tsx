@@ -1,3 +1,4 @@
+import { Copy as Icon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 const SAYS_SO_MS = 2_000
@@ -7,11 +8,13 @@ export function Copy({
   words,
   className,
   what = 'Copy',
+  isDrawn,
   did: told,
 }: {
   words: string
   className?: string
   what?: string
+  /** With the two sheets beside the word. */ isDrawn?: boolean
   did?: () => void
 }) {
   const [did, setDid] = useState<'copied' | 'not'>()
@@ -32,6 +35,7 @@ export function Copy({
   }
   return (
     <button type="button" className={className} onClick={() => void copy()}>
+      {isDrawn && <Icon size={20} aria-hidden />}
       <span role="status">{did ? { copied: 'Copied', not: 'I can’t copy here' }[did] : what}</span>
     </button>
   )

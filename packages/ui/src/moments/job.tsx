@@ -18,6 +18,7 @@ import { X } from 'lucide-react'
 import { lazy, Suspense, use, useEffect, useEffectEvent, type ReactNode } from 'react'
 import { MOST_BEFORE } from './job-page.tsx'
 import { Presses, Steps, useDoes } from './job-steps.tsx'
+import { NotConnected } from './not-connected.tsx'
 import { SignIt, SignsItself } from './sign-it.tsx'
 import { useTiles, Which } from './which.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
@@ -129,7 +130,11 @@ function JobAnswer({
     is = job?.id ?? id,
     does = useDoes({ id: is })
   useEffect(() => inView(is), [is, inView])
-  const tiles = useTiles(job ?? {})
+  const tiles = useTiles(job ?? {}),
+    putAway = () => {
+      void does.stop()
+      done()
+    }
   // It's ready for their yes. That's something to look at, so it opens by itself, once.
   const made = job ? besideRows(job, files) : [],
     ready =
@@ -160,17 +165,14 @@ function JobAnswer({
       <>
         {/* A question in pictures, and what waits for their yes, aren't signed by themselves: one they can see, and the other they said themselves. */}
         {job.question && <SignIt byRequest words={job.question.says} />}
-        <Which
-          job={job}
-          of={tiles}
-          busy={does.busy}
-          pick={(one) => void does.say(one)}
-          drop={() => {
-            void does.stop()
-            done()
-          }}
-        />
+        <Which job={job} of={tiles} busy={does.busy} pick={(one) => void does.say(one)} drop={putAway} />
       </>
+    )
+  if (job.needs?.for && job.stands === 'asking')
+    return (
+      <div className={onPaper ? undefined : 'reply hangs'}>
+        <NotConnected needs={job.needs} message={job.needs.for} busy={does.busy} drop={putAway} />
+      </div>
     )
   const says = headOf(job),
     from = fromHere(job),

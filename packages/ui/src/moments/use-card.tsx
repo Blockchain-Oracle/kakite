@@ -6,13 +6,13 @@ import { addressOf } from '@kakite/core/places'
 import { answerTo, replaceChoice } from '@kakite/core/signing/disputes'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { revision } from '../engine/leaves.ts'
-import { useWhere } from '../parts/which-window.tsx'
+import { useIsNotch, useWhere } from '../parts/which-window.tsx'
 import { useClock } from '../use/clock.ts'
 import { useApproval } from '../use/leaves.ts'
 import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useToCards } from '../use/things.ts'
-import { isSend, names } from '@kakite/core/cards/says'
+import { isSend, names, thrownAway } from '@kakite/core/cards/says'
 import { Disagreement, useWordChange } from './dispute.tsx'
 import { useShape } from '../frame/shape-context.ts'
 
@@ -28,7 +28,9 @@ export const useCardClock = (isMoving: boolean) => useClock(isMoving ? TICKS_MS 
 /** Everything that can be done with one or more cards. What goes wrong is said at the bottom, and the card shows how it is now. */
 export function useDoes(cards: MyCard[], key: string, selected = cards) {
   const engine = useEngine(),
-    { go } = useWhere()
+    { go, place } = useWhere(),
+    isNotch = useIsNotch(),
+    staysInSight = place === 'home' && cards.length === 1 && !isNotch
   const wordChange = useWordChange()
   const [nudge, hop] = useState(0),
     [deferred, defer] = useState(0)
@@ -214,14 +216,11 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
     const went: MyCard[] = []
     for (const card of which) if (await act({ do: 'drop', id: card.id, attempt: card.attempt })) went.push(card)
     const [first] = went
-    if (!first) return
+    // On Home's paper it stands there itself a moment longer, with the same arrow.
+    if (!first || staysInSight) return
     tell({
-      words:
-        went.length === 1 && first.here && !first.fixed
-          ? `Not sent. The words are still in the box in ${first.app}`
-          : first.forGood
-            ? 'I left it there'
-            : 'Thrown away',
+      words: went.length === 1 || first.forGood ? thrownAway(first) : 'Thrown away',
+      isBin: !first.forGood,
       undo: () => {
         for (const { id } of went) void act({ do: 'undrop', id })
       },

@@ -5,7 +5,6 @@ import { goesOnLater, jobLine } from '@kakite/core/kept/job-line'
 import { readFailed } from '@kakite/core/kept/outcome'
 import { Check, CircleHelp, Clock, ExternalLink, ShieldCheck, Undo2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { CONNECT } from '../frame/connect.tsx'
 import { besideRows, needsThem, toSign } from './job.tsx'
 import { AppName } from '../parts/app-mark.tsx'
 import { Copy } from '../parts/copy.tsx'
@@ -13,6 +12,7 @@ import { Go } from '../parts/which-window.tsx'
 import { useToJobs } from '../use/jobs.ts'
 import { useNote } from '../use/note.ts'
 import { useThings } from '../use/things.ts'
+import { logoOf, toConnect } from './not-connected.tsx'
 import { SignIt } from './sign-it.tsx'
 import { Tiles } from '../parts/pick.tsx'
 import { tileOf, useTiles } from './which.tsx'
@@ -216,12 +216,9 @@ export function Presses({
       ))}
       {needs && (
         <>
-          <Go
-            className="dark white"
-            to={['apps', ...(needs.app.startsWith('own_') && needs.id ? [needs.id] : [CONNECT, needs.app])]}
-          >
+          <Go className="dark white" to={toConnect(needs)}>
             {needs.id ? 'Sign in to ' : 'Connect '}
-            <AppName name={needs.name} logo={needs.app.startsWith('own_') ? undefined : needs.app} />
+            <AppName name={needs.name} logo={logoOf(needs)} />
           </Go>
           <button type="button" className="dark" disabled={busy} onClick={() => void say(WITHOUT)}>
             Without it

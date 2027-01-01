@@ -30,7 +30,7 @@ export const CHAT = {
 export const ask = async (
   owner: string,
   words = 'Do it',
-  more: { signed?: boolean; example?: { id: string; n: number } } = {},
+  more: { signed?: boolean; example?: { id: string; n: number }; can?: 'use'[] } = {},
 ) => {
   const id = newId()
   await jobsOf(owner).do({ do: 'ask', id, words, device: 'here', can: [], zone: 'Africa/Lagos', ...more })

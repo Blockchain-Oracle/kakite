@@ -27,6 +27,7 @@ import { Waits } from './waits.tsx'
 import { WhoWaits } from './who-waits.tsx'
 import { About, AboutWords } from './about.tsx'
 import { Answered } from './answered.tsx'
+import { Trash2 } from 'lucide-react'
 import { Line as ALine, PRESS_IT_MS, UNDO_MS, undoes, WAITS_MS } from '@kakite/ui/moments/line'
 import { Versions } from '@kakite/ui/moments/versions'
 import { YourWords } from '@kakite/ui/moments/words'
@@ -97,13 +98,16 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => {
-    tellsRef.current = ({ words, act, undo }) => {
+    tellsRef.current = ({ words, act, undo, isBin }) => {
       const more = act ?? (undo && undoes(undo)),
         does = () => {
           more?.does()
           next()
         }
-      line(words, more ? { acts: [{ ...more, does }], lasts: act ? undefined : UNDO_MS } : {})
+      line(words, {
+        ...(more && { acts: [{ ...more, does }], lasts: act ? undefined : UNDO_MS }),
+        ...(isBin && { done: <Trash2 size={22} aria-hidden /> }),
+      })
     }
   })
   /** What waits for their yes hangs right here. Every other page is in Kakite's own window. */

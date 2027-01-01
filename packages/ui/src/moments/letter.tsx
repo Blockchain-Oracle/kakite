@@ -89,7 +89,7 @@ export function Letter({
             Next
           </Button>
         )}
-        {!gaps.length && <Copy className="btn plain" words={words} did={letter.copied} />}
+        {!gaps.length && <Copy className="btn plain" words={words} did={letter.copied} isDrawn />}
         {letter.putIn && (
           <Button look="plain" disabled={busy} onClick={letter.putIn}>
             Put it in a box

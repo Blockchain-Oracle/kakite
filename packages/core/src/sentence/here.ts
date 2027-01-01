@@ -49,7 +49,8 @@ export type Taken =
   | { is: 'nothing-runs'; wanted: 'stop' | 'undo' }
   /** `with`: yes or no, which of the choices, or their words. */
   | { is: 'answered'; id: string; with: string | number | boolean }
-  | { is: 'card'; id: string; does: 'send' | 'back' | 'drop' }
+  /** `nod`: it sounds like a yes and isn't one, so it says how it goes. */
+  | { is: 'card'; id: string; does: 'send' | 'back' | 'drop' | 'nod' }
   | { is: 'card'; id: string; does: 'to'; not: string; but: string }
   | { is: 'made'; id: string; does: 'back' }
   /** It's about this, but somebody has to write: one call. */

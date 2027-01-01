@@ -39,6 +39,8 @@ export type Keep = (
 export type InFront = {
   /** `hold`: they've begun to sign or type while it counts, so it waits for what they have to say. What it gives back is said, and `undefined` means it isn't for this one. */
   said: (what: 'send' | 'back' | 'drop' | 'hold') => string | undefined
+  /** "Yes, that's fine" isn't a yes that sends. It says there what is. */
+  nods?: (isSigned: boolean) => void
   /** For what really leaves by a yes: exactly what they're looking at. */
   seen?: string
   /** Choices are bound to the exact outgoing message, including a sent receipt. */

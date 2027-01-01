@@ -36,6 +36,8 @@ export type WayOut = {
 
 /** The app didn't take it, and said why in words a person can read. Nothing left. */
 export class SaidNo extends Error {}
+/** It looked at it and doesn't want it. Everything else that stops it is over after a while, or after they did something. */
+export class Refused extends SaidNo {}
 
 export type Ways = Record<string, WayOut>
 export const WAYS_OUT: Ways = {
@@ -78,7 +80,7 @@ export const WAYS_OUT: Ways = {
         return { ...(link && { link }) }
       }
       if (ran.broken) throw new SaidNo(`${app.name} signed you out. Sign in again under Apps, then press it once more.`)
-      if (ran.certain) throw new SaidNo(ran.why)
+      if (ran.certain) throw new (ran.later ? SaidNo : Refused)(ran.why)
       throw new Error('nobody knows')
     },
   },
