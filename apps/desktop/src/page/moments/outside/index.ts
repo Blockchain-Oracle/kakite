@@ -46,6 +46,10 @@ export function outside(
   const facts = { ...USUAL, ...own },
     { missing } = window.bench
   setClock(facts.at)
+  Object.defineProperty(navigator, 'connection', {
+    configurable: true,
+    value: { effectiveType: facts.isSlow ? '3g' : '4g' },
+  })
   pretendCamera(facts.camera)
   const hands = shared?.hands ?? pretendHands(facts.hands),
     comes = shared?.comes ?? pretendServer(facts, missing),

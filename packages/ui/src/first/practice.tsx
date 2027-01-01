@@ -225,6 +225,7 @@ function DoesIt({ said, back, next, cannot }: Doing) {
       // What it says after Undo stands there already.
       tells: (says) => remember((had) => had ?? { says }),
       asks: cannot,
+      goesOn: cannot,
       kept: (one, undo) => remember({ says: isDueKind(one) ? IS_SET[one.kind] : KEPT_NOTE, undo }),
     }
     void engine.say.say(said, { inKakite: true, isPractice: true }, shows).then(({ isTaken }) => {

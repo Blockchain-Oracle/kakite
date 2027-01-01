@@ -86,14 +86,13 @@ export function useOver() {
     stay,
   } = shape
   const toFront = useFront({
-      front: frontRef,
-      at: 'over',
-      say: hang,
-      aside,
-      keep: (words, how = {}) => take(words, how),
-      seen: (words) => signs.seen(words),
-    }),
-    { theJob } = toFront
+    front: frontRef,
+    at: 'over',
+    say: hang,
+    aside,
+    keep: (words, how = {}) => take(words, how),
+    seen: (words) => signs.seen(words),
+  })
   /** Those that were asked for in here. They go on beside the resting shape. */
   const [begun, setBegun] = useState<string[]>([])
   /** Somebody who signs to them. They stay when the shape goes up. */
@@ -466,7 +465,6 @@ export function useOver() {
     hang,
     inFront,
     toFront,
-    theJob,
     begun,
     line,
     open,

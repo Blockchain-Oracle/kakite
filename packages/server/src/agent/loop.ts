@@ -38,7 +38,7 @@ export async function next(job: Working): Promise<boolean> {
   if (rounds >= MOST_ROUNDS || tookMs >= MOST_MS || micros >= MOST_MICROS) {
     await job.save(() => ({
       stands: 'stuck',
-      shows: { says: 'That took longer than I should go on by myself. This much is done.', again: true },
+      shows: { says: 'That’s getting big. Go on?', again: true, isBig: true },
       undoing: [],
       ...FREE,
     }))

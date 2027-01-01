@@ -3,7 +3,7 @@ import type { AppRef } from '@kakite/core/apps/reach'
 import { WITH_A_PAGE } from '@kakite/core/apps/sites'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
 import { Ability, isDeed, madeBy, type DidHere } from '@kakite/core/deeds/index'
-import { canUndo, isOpen } from '@kakite/core/kept/job'
+import { askedNow, canUndo, isOpen } from '@kakite/core/kept/job'
 import { asOver, isDue, isDueKind } from '@kakite/core/kept/due'
 import { asChange } from '@kakite/core/kept/kept'
 import type { Known } from '@kakite/core/now/now'
@@ -26,6 +26,8 @@ export type Shows = {
   tells: (says: string, to?: { says: string; href: string }) => void
   /** A timer, an alarm, a reminder or a note. It's there already. */
   kept: (one: Change, undo: () => void) => void
+  /** It's still at it: how far it is, or that the same isn't begun twice. */
+  goesOn: (id: string, why: 'how far' | 'twice') => void
 }
 /** What lies in front of them in this place. */
 export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'running'>> & {
@@ -136,13 +138,17 @@ export function newSay(engine: Engine) {
       is: 'due' as const,
       at: isDue(one, at) ? at : Date.parse(one.madeAt),
       called: [one.kind, ...(one.words ? [one.words, `${one.words} ${one.kind}`] : [])],
-      can: isDue(one, at) ? ['stop' as const] : [],
+      can: isDue(one, at) ? ['stop' as const] : one.kind === 'timer' ? ['tell' as const] : [],
     })),
     ...engine.things.recentJobs(STILL_THERE_MS).map((job) => ({
       id: job.id,
       is: 'job' as const,
       at: Date.parse(job.stoodAt),
-      can: [...(isOpen(job) ? ['stop' as const] : []), ...(canUndo(job) ? ['undo' as const] : [])],
+      asked: askedNow(job),
+      can: [
+        ...(isOpen(job) ? ['stop' as const, 'tell' as const] : job.isBig ? ['stop' as const] : []),
+        ...(canUndo(job) ? ['undo' as const] : []),
+      ],
     })),
   ]
 
@@ -223,8 +229,12 @@ export function newSay(engine: Engine) {
         return taken
       }
     }
+    if (way.is === 'goes-on') {
+      shows.goesOn(way.id, way.why)
+      return taken
+    }
     if (way.is === 'nothing-runs') {
-      shows.tells(way.wanted === 'stop' ? 'Nothing is running.' : 'There’s nothing to undo.')
+      shows.tells(way.wanted === 'undo' ? 'There’s nothing to undo.' : 'Nothing is running.')
       return taken
     }
     return { isTaken: false, way }

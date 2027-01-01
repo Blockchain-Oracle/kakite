@@ -115,7 +115,9 @@ export function Watching({
     isNotch = useIsNotch(),
     // On a page the card itself says whose it is to send.
     means = !isWithOthers ? undefined : !toSend ? 'read' : isNotch ? 'send' : undefined,
-    trouble = phase === 'watching' ? troubleIn(now, isResting, means) : undefined
+    // Slow internet is said before the first sentence. Said afterwards too, the big picture would never step aside.
+    isWeak = now.weak && !hasBegun,
+    trouble = phase === 'watching' ? troubleIn({ ...now, weak: isWeak }, isResting, means) : undefined
   useEffect(() => {
     if (!isWithOthers) return
     engine.first.put({ another: true })

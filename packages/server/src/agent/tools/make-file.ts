@@ -63,8 +63,12 @@ export const makeFile = tool({
       give = (await Promise.all(wanted.map((one) => given(job, one)))).filter((one) => one !== undefined)
     if (give.length < wanted.length)
       return job.back(call, { did_not_work: 'One of those files isn’t there. Find its id with their_notes.' })
-    const shown = { says: several.length > 1 ? `${name} (${several.length})` : name }
-    await job.step(call.call_id, { ...shown, stands: 'doing', looks: true, makes: each.length })
+    const shown = { says: several.length > 1 ? `${name} (${several.length})` : name },
+      isAt = (made: number) =>
+        job.step(call.call_id, { ...shown, stands: 'doing', looks: true, makes: each.length, made })
+    let made = 0,
+      tells = isAt(made)
+    await tells
     const all = await job.whileOurs((signal) =>
         job.paid(A_FILE_MICROS * each.length, (cost) =>
           Promise.all(
@@ -72,7 +76,17 @@ export const makeFile = tool({
               make(
                 { what: job.texts.fill(what), how: job.texts.fill(how), give },
                 { person: owner, cost, signal },
-              ).catch((error): Fault => asFault(error)),
+              ).then(
+                (one) => {
+                  made += 1
+                  // Only so they can ask how far it is. What's made doesn't hang on it.
+                  const isAll = made === each.length,
+                    n = made
+                  if (!isAll) tells = tells.then(() => isAt(n)).catch(() => {})
+                  return one
+                },
+                (error): Fault => asFault(error),
+              ),
             ),
           ),
         ),

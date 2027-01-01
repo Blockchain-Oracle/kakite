@@ -521,7 +521,7 @@ export const jobsOf = (whose: string) => ({
       if (asked.do === 'drop') return [asJob(isOpen(row) ? row : await dropNow(turn, row))]
       if (asked.do === 'unkept')
         return [asJob(row.from.unkept ? row : await write(row.id, { from: { ...row.from, unkept: true } }))]
-      if (asked.do === 'stop') return [asJob(isOpen(row) ? await stop(turn, row, person) : row)]
+      if (asked.do === 'stop') return [asJob(isOpen(row) || row.shows.isBig ? await stop(turn, row, person) : row)]
       if (asked.do === 'undo') {
         const which = row.steps
           .filter(({ id, canUndo, stands }) => canUndo && stands === 'done' && (!asked.step || id === asked.step))

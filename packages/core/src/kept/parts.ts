@@ -86,7 +86,7 @@ const changesIn = (steps: Step[]) => {
 }
 
 /** So many sentences of it, each with what was done for it. Always at least one. */
-export function partsOf(job: Pick<Job, 'asked' | 'talked' | 'steps' | 'since' | 'stands'>): Part[] {
+export function partsOf(job: Pick<Job, 'asked' | 'talked' | 'steps' | 'since' | 'stands' | 'isBig'>): Part[] {
   const said = cutOf(askedNow(job)),
     words = said.map(wordsIn),
     its: Step[][] = said.map(() => []),
@@ -113,7 +113,7 @@ export function partsOf(job: Pick<Job, 'asked' | 'talked' | 'steps' | 'since' | 
         found = reads.toSorted((a, b) => inCommon(b, words[i]!) - inCommon(a, words[i]!))[0]
       if (found) its[i] = [found]
     }
-  const isNow = job.stands === 'going' || job.stands === 'asking',
+  const isNow = job.stands === 'going' || job.stands === 'asking' || job.isBig,
     busy = its.findIndex((all) => all.some(({ stands }) => stands === 'doing')),
     now = isNow ? (busy >= 0 ? busy : its.findIndex((all) => !all.length)) : -1
   return said.map((one, i) => ({
@@ -124,7 +124,7 @@ export function partsOf(job: Pick<Job, 'asked' | 'talked' | 'steps' | 'since' | 
         ? 'now'
         : its[i]!.length
           ? 'did'
-          : isOpen(job)
+          : isOpen(job) || job.isBig
             ? 'waits'
             : job.stands === 'done'
               ? ('said' as const)

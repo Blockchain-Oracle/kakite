@@ -21,6 +21,7 @@ export type Facts = {
   apps: App[]
   files: MadeFile[]
   offline: boolean
+  /** Otherwise it's good, whatever the real one is like just now. */ isSlow?: boolean
   /** They've been through the first minute, and said yes to the camera there. */
   isNew: boolean
   camera: CameraIs

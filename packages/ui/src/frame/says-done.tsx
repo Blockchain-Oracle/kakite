@@ -6,6 +6,7 @@ import { Reply } from '../parts/reply.tsx'
 import type { useNote } from '../use/note.ts'
 import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from '../moments/due-runs.tsx'
+import { GoesOn } from '../moments/goes-on.tsx'
 
 export function showsInWindow(
   words: string,
@@ -54,5 +55,6 @@ export function showsInWindow(
       say(
         isDueKind(one) ? <JustSet one={one} undo={undo} done={close} /> : <NotedDown words={one.words} done={close} />,
       ),
+    goesOn: (id, why) => say(<GoesOn key={`${id} ${why}`} id={id} why={why} done={close} />),
   }
 }

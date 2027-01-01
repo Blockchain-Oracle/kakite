@@ -4,6 +4,7 @@ import { box } from './takers/box.ts'
 import { card } from './takers/card.ts'
 import { danger } from './takers/danger.ts'
 import { finds } from './takers/finds.ts'
+import { goingOn } from './takers/going-on.ts'
 import { made } from './takers/made.ts'
 import { memory } from './takers/memory.ts'
 import { order } from './takers/order.ts'
@@ -19,6 +20,7 @@ const STEPS = {
   danger,
   secret,
   running,
+  'going on': goingOn,
   question,
   card,
   box,

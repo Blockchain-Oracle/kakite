@@ -20,6 +20,7 @@ import { NoteContext, type Said } from '@kakite/ui/use/note'
 import { useKeepPhone } from '@kakite/ui/use/phone-camera'
 import { SignsContext } from '@kakite/ui/use/signer'
 import { useThings } from '@kakite/ui/use/things'
+import { useViewed } from '@kakite/ui/use/viewed'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { mac } from '../bridge.ts'
 import { ExampleLine, useAppOffer } from './app-offer.tsx'
@@ -86,7 +87,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     hang,
     inFront,
     toFront,
-    theJob,
     begun,
     line,
     open,
@@ -98,7 +98,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     reviewLink,
   } = useOver()
   const { jobOf, cards } = useThings(),
-    job = jobOf(theJob),
+    { viewed, inView } = useViewed(toFront.putJob),
+    job = jobOf(viewed),
     [hint, setHint] = useState<string>(),
     isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
@@ -227,7 +228,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
           ask: () => {},
           sign: () => {},
           keep: (words, how = {}) => take(words, how),
-          inView: () => () => {},
+          inView,
           talks: () => {},
         }}
       >
@@ -275,7 +276,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                     </div>
                   )}
                   {desk && !isAsked && !isInKakite && !itsCard && !quiet && (
-                    <WhoWaits not={[hanging?.of, hanging && theJob, lying?.id]} open={go} />
+                    <WhoWaits not={[hanging?.of, hanging && viewed, lying?.id]} open={go} />
                   )}
                   {offer}
                   <TimeIsUp />

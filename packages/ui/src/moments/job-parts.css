@@ -55,6 +55,14 @@
     background-size: 0 3px;
   }
 }
+/* It stops where it is, until they say that it should go on. */
+[data-still] .part-says > span {
+  animation-play-state: paused;
+}
+[data-still='was'] .part-says > span {
+  animation: none;
+  background-size: 62% 3px;
+}
 /* It never came to that one. */
 [data-is='left'] .part-says {
   opacity: 0.38;
@@ -154,6 +162,31 @@
 .job-foot[data-over] {
   min-height: 0;
   margin-top: 10px;
+}
+.job-foot[data-asks] {
+  gap: 4px;
+  color: inherit;
+  font-weight: 560;
+}
+.job-foot[data-asks] > span {
+  flex: 1;
+}
+.job-foot[data-asks] button {
+  margin: 0;
+}
+.job-foot button.main {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+  background: #f0f5f2;
+  color: #12191a;
+}
+.paper-answer .job-foot[data-asks] {
+  gap: 10px;
+}
+.paper-answer .job-foot button.main {
+  background: var(--ink);
+  color: var(--paper);
 }
 .job.does .part-asks h2 {
   margin: 6px 0 10px;

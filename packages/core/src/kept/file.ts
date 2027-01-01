@@ -239,7 +239,7 @@ export function wholeOf(file: MadeFile, all: MadeFile[]): MadeFile[] {
   return [...found.values()]
 }
 
-const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
+export const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
   PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']
 const WHICH =
   /^(?:(?:ok|okay|yes|please|i (?:want|like|take|pick|choose|will take)|ill take|take|pick|use|choose|its|it is) )*(?:the )?(?:number )?(\p{L}+|\d+)(?: one)?(?: please)?$/u

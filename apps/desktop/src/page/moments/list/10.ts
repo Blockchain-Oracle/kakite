@@ -2,7 +2,22 @@
 import type { Thing } from '@kakite/core/kept/thing'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import { NOW, thing, type Facts } from '../outside/facts.ts'
-import { done, FLIGHT, FOUND, going, IN_IT, IS_SET, LOOKS, NOT_IN_IT, orders, WRITES } from '../outside/orders.ts'
+import {
+  CARD,
+  done,
+  drawing,
+  FLIGHT,
+  FOUND,
+  going,
+  HOUSE,
+  IN_DRIVE,
+  IN_IT,
+  IS_SET,
+  LOOKS,
+  NOT_IN_IT,
+  orders,
+  WRITES,
+} from '../outside/orders.ts'
 
 const MINUTE = 60_000,
   SOON = 1_500
@@ -78,5 +93,27 @@ export default {
     ],
     'I can open Uber.',
   ),
+  big: orders(
+    HOUSE,
+    [
+      going({ ...IN_DRIVE, stands: 'doing' }),
+      { stands: 'stuck', steps: [IN_DRIVE], says: 'That’s getting big. Go on?', again: true, isBig: true },
+    ],
+    'Go on',
+  ),
+  twice: orders(CARD, [going(drawing(0))], 'Make a', {
+    after: async (it) => {
+      await later(1_500)
+      await it.signs(CARD)
+      await it.sees('going on already')
+    },
+  }),
+  howfar: orders(CARD, [going(drawing(0)), going(drawing(2))], 'Make a', {
+    after: async (it) => {
+      await later(1_500)
+      await it.signs('How far is the card?')
+      await it.sees('The first two')
+    },
+  }),
   help: orders('Call an ambulance.', [{}], 'I can’t call an ambulance.'),
 } satisfies Moments

@@ -29,6 +29,7 @@ export const jobs = pgTable(
           | 'looked'
           | 'remembered'
           | 'isUnchecked'
+          | 'isBig'
           | 'opensFrom'
           | 'part'
           | 'rows'

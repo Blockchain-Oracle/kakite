@@ -1,6 +1,7 @@
 // What goes on while they do something else, in a small shape of its own beside the notch: a timer with its time, a job with what it's at, what waits for them.
 // Two with their names, and the rest as a number. Pressing one brings it under the notch. Nothing of it while somebody else sees this screen.
 import { dueAt, leftOf } from '@kakite/core/kept/due'
+import { makingIn } from '@kakite/core/kept/how-far'
 import { isOpen, type Job } from '@kakite/core/kept/job'
 import { useEffect, type ReactNode } from 'react'
 import { useLyingDue } from '../use/due.ts'
@@ -59,7 +60,8 @@ export function Ear({
         ...jobs.map((job) => ({
           id: job.id,
           picture: <JobMark job={job} />,
-          name: job.asked,
+          // There's only room for a few words, and what's being made has a name already.
+          name: makingIn(job)?.name ?? job.asked,
           isResting: !isOpen(job) || job.stands !== 'going',
           opens: () => look(job.id),
         })),

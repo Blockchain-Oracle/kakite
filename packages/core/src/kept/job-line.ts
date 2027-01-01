@@ -1,6 +1,7 @@
 // How a job stands, in a few words: the same in a list, beside the shape and in it.
 import { comesOn } from '../when.ts'
 import { failedIn, isOpen, newestOf, type Job } from './job.ts'
+import { makesLine, makingOf } from './how-far.ts'
 import { outcome, pendingIn } from './outcome.ts'
 
 /** It has set itself a time, and goes on then with everything closed. */
@@ -12,7 +13,9 @@ export function jobLine(job: Job) {
   const { stands, question, needs, says, wakesAt } = job
   if (stands === 'waits' && wakesAt) return `I go on ${comesOn(wakesAt)}`
   if (stands === 'going') {
-    const step = pendingIn(job)
+    const step = pendingIn(job),
+      making = step && makingOf(step)
+    if (making) return makesLine(making)
     // What it's called comes when it's there. Before, that would read as if it were.
     return step?.app ? `${step.looks ? 'Looking' : 'Doing it'} in ${step.app}` : (step?.says ?? 'Thinking')
   }

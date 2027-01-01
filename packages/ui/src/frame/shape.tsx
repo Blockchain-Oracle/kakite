@@ -25,6 +25,7 @@ import { useSigningHere, useTakesFromNotch } from '../use/signing-here.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useStore } from '../use/store.ts'
 import { useThings } from '../use/things.ts'
+import { useViewed } from '../use/viewed.ts'
 import { useUnfinished } from '../use/unfinished.ts'
 import { startedByMistake, useWaves } from '../use/waves.ts'
 import { AboutWords, useAbout } from './about.tsx'
@@ -115,17 +116,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     meant: () => meant() ?? (lately.current?.at === here ? lately.current.what : undefined),
   })
   /** The job that can be seen in here right now, and the one that asked something. Its question stays while they sign the answer. */
-  const [viewed, setViewed] = useState<string>(),
+  const { viewed, inView } = useViewed(putJob),
     { jobs } = useThings(),
     asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
-  const inView = useCallback(
-    (job: string) => {
-      putJob(job)
-      setViewed(job)
-      return () => setViewed((now) => (now === job ? undefined : now))
-    },
-    [putJob],
-  )
   // With a picture there or something selected, your words are about that.
   const isAbout = Boolean(given ?? selected),
     answers = Boolean(asks) && viewed === theJob && !isAbout,

@@ -15,7 +15,9 @@ export type Running = {
   is: 'signer' | 'job' | 'deed' | 'text' | 'due'
   at: number
   /** Words that mean this one: "pasta", "timer". */ called?: string[]
-  can: ('stop' | 'undo' | 'again' | 'slower' | 'back')[]
+  /** What they said to begin it. */ asked?: string
+  /** `tell`: it's still at it, and can say how far it is. */
+  can: ('stop' | 'undo' | 'again' | 'slower' | 'back' | 'tell')[]
 }
 export type Question = {
   id: string
@@ -47,8 +49,10 @@ export type Taken =
   /** Nobody can hear it. It stands there to show or copy, and it's never an order. */
   | { is: 'stands'; words: string }
   | { is: 'running'; id: string; does: Running['can'][number] }
-  /** There was nothing to stop, or to undo. */
-  | { is: 'nothing-runs'; wanted: 'stop' | 'undo' }
+  /** They ask how far it is, or want the same once more while it's still at it. */
+  | { is: 'goes-on'; id: string; why: 'how far' | 'twice' }
+  /** There was nothing to stop, to undo or to tell about. */
+  | { is: 'nothing-runs'; wanted: 'stop' | 'undo' | 'how far' }
   /** `with`: yes or no, which of the choices, or their words. */
   | { is: 'answered'; id: string; with: string | number | boolean }
   /** `nod`: it sounds like a yes and isn't one, so it says how it goes. */

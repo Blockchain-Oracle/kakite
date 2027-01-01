@@ -48,6 +48,8 @@ export type Step = {
   files?: string[]
   /** How many it's making right now. */
   makes?: number
+  /** How many of those are there already. */
+  made?: number
   /** Something it read tried to give it orders, in these very words. It didn't do it. */
   warns?: string
   /** It looked there for its answer. What that is, in a few words: "Emails from Daniel". */
@@ -144,6 +146,8 @@ export type Job = {
   wakesAt?: string
   /** "Go on" or "Try again" can help. */
   again?: boolean
+  /** It got far more than one order should be. It waits where it is, and only goes on when they say so. */
+  isBig?: boolean
   madeAt: string
   stoodAt: string
   gone?: boolean

@@ -15,6 +15,7 @@ import { useDue } from '../use/due.ts'
 import { reduced } from '../use/reduced.ts'
 import { useThings } from '../use/things.ts'
 import { DuePicture } from './due.tsx'
+import { useSignedAnswers } from './signed-answers.ts'
 import type { Does } from './use-job.ts'
 
 /** Of a long one only so many at first, so Stop never leaves the screen. */
@@ -36,9 +37,11 @@ export function Parts({
 }) {
   const parts = partsOf(job),
     isOver = !isOpen(job),
+    /** It was stopped before they came here, so there's no line that could stand still where it was. */
+    [wasStill] = useState(Boolean(job.isBig)),
     ref = useBreaks(job.id, parts.length > 1 && !job.steps.length)
   return (
-    <div className="job-parts" ref={ref}>
+    <div className="job-parts" data-still={job.isBig ? (wasStill ? 'was' : 'now') : undefined} ref={ref}>
       {parts
         // What came of that one is the answer, and it stands under all of them.
         .filter(({ is }) => is !== 'said')
@@ -170,6 +173,7 @@ export function Foot({ job, does }: { job: Job; does: Does }) {
     line = job.stands === 'asking' || isWaiting ? '' : isOpen(job) ? jobLine(job) : sayAfter(job)
   // Its card has its own yes and its own bin.
   if (isWaiting || (!isOpen(job) && !line)) return null
+  if (job.isBig) return <MayGoOn says={line!} does={does} />
   return (
     <div className="job-foot" role={isOpen(job) ? 'status' : undefined} data-over={isOpen(job) ? undefined : ''}>
       <span dir="auto">
@@ -181,6 +185,27 @@ export function Foot({ job, does }: { job: Job; does: Does }) {
           Stop
         </button>
       )}
+    </div>
+  )
+}
+/** It got far more than one order should be. Without an answer it stays where it is, and what's done is kept. */
+function MayGoOn({ says, does: { busy, goOn, stop } }: { says: string; does: Does }) {
+  useSignedAnswers(
+    [
+      { says: 'Go on', does: () => void goOn() },
+      { says: 'Stop', does: () => void stop() },
+    ],
+    true,
+  )
+  return (
+    <div className="job-foot" data-asks role="status">
+      <span>{says}</span>
+      <button type="button" disabled={busy} onClick={() => void stop()}>
+        Stop
+      </button>
+      <button type="button" className="main" disabled={busy} onClick={() => void goOn()}>
+        Go on
+      </button>
     </div>
   )
 }

@@ -52,7 +52,9 @@ const run = (id: string, is: Running['is'], ago: number, can: Running['can'], ca
 })
 const signer = run('signer', 'signer', 2, ['stop', 'again', 'slower', 'back']),
   job = run('job', 'job', 60, ['stop']),
-  egg = run('egg', 'due', 5, [], ['timer', 'egg timer', 'egg']),
+  egg = run('egg', 'due', 5, ['tell'], ['timer', 'egg timer', 'egg']),
+  moms: Running = { ...run('moms', 'job', 60, ['stop', 'tell']), asked: 'Make a birthday card for my mom.' },
+  house: Running = { ...run('house', 'job', 20, ['stop', 'tell']), asked: 'Where is the video about my house?' },
   opened = run('opened Discord', 'deed', 10, ['undo']),
   wrote = run('the text', 'text', 3, ['undo'])
 const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Google Chrome', 'Google Drive'] } },
@@ -74,6 +76,29 @@ const deed = (name: DeedName, what: Record<string, unknown> = {}): Want => ['dee
   tomorrow = (time: string) => `2027-01-01T${time}:00.000Z`
 
 export const SENTENCES: Record<string, Line[]> = {
+  'what still goes on': [
+    ['Make a birthday card for my mom.', ['goes-on', { id: 'moms', why: 'twice' }], { running: [moms, egg] }],
+    ['make a birthday card for my mom', ['goes-on', { why: 'twice' }], { ...box, running: [moms] }],
+    ['Make a birthday card for my dad.', ai, { running: [moms] }],
+    ['Make a birthday card for my mom.', ai, { running: [{ ...moms, can: ['undo'] }] }],
+    ['How far is the card?', ['goes-on', { id: 'moms', why: 'how far' }], { running: [moms, house] }],
+    ['Is Mom’s card ready yet?', ['goes-on', { id: 'moms' }], { running: [moms, house] }],
+    ['How far are you with the card?', ['goes-on', { id: 'moms' }], { running: [moms, house] }],
+    ['How far are you?', ['goes-on', { id: 'house' }], { running: [moms, house] }],
+    ['What are you doing?', ['goes-on', { id: 'house' }], { running: [moms, house] }],
+    ['How far are you?', ['nothing-runs', { wanted: 'how far' }]],
+    ['How long does the egg need?', ['goes-on', { id: 'egg', why: 'how far' }], { running: [egg, house] }],
+    ['How much time is left?', ['goes-on', { id: 'egg' }], { running: [egg, house] }],
+    ['When is the egg done?', ['goes-on', { id: 'egg' }], { running: [egg] }],
+    ['Is the egg ready?', ['goes-on', { id: 'egg' }], { running: [egg] }],
+    // About the world, or to somebody else.
+    ['How far is Lisbon?', ai, { running: [moms, egg] }],
+    ['How far is it?', ai],
+    ['How long is the film?', ai, { running: [egg] }],
+    ['Is the shop ready?', ai, { running: [moms] }],
+    ['How far are you?', ai, { ...box, running: [moms] }],
+    ['How far are you?', ['said'], { ...meeting, running: [moms] }, 'people'],
+  ],
   'plain orders': [
     ['Open Discord', deed('open', { what: 'Discord' })],
     ['Can you open Slack, please?', deed('open', { what: 'Slack' })],

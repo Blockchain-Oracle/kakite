@@ -1,0 +1,79 @@
+/* One line about something that's still going on, with its picture before it. */
+.goes-on {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 356px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 18px 15px;
+  text-align: left;
+}
+.goes-on[data-says-it] {
+  width: 426px;
+}
+.goes-on p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 600 17px/1.3 var(--says);
+  text-wrap: balance;
+}
+.goes-on small {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--quiet);
+  font: 480 15px/1.35 var(--says);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.squares {
+  --made: #d5f53b;
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.squares i {
+  box-sizing: border-box;
+  width: 22px;
+  height: 28px;
+  border: 2px solid var(--made);
+  border-radius: 5px;
+}
+.squares [data-is='there'] {
+  background: var(--made);
+}
+.paper-answer .goes-on {
+  gap: 16px;
+  width: auto;
+  padding: 0;
+}
+.paper-answer .goes-on p {
+  font: 640 21px/1.25 var(--says);
+}
+.paper-answer .goes-on small {
+  font-size: 16.5px;
+}
+.paper-answer .goes-on[data-says-it] p {
+  font: 660 34px/1.15 var(--says);
+  letter-spacing: -0.02em;
+}
+.paper-answer .squares {
+  gap: 6px;
+  --made: light-dark(#a6c400, #d5f53b);
+}
+.paper-answer .squares i {
+  width: 32px;
+  height: 42px;
+  border-radius: 7px;
+}
+@media (max-width: 719px) {
+  .paper-answer .goes-on[data-says-it] {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .paper-answer .goes-on[data-says-it] p {
+    font-size: 27px;
+  }
+}

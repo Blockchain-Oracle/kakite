@@ -2,6 +2,7 @@
 import { isDueKind } from '@kakite/core/kept/due'
 import { KEPT_NOTE, type Shows } from '@kakite/ui/engine/say'
 import { JustSet } from '@kakite/ui/moments/due-runs'
+import { GoesOn } from '@kakite/ui/moments/goes-on'
 import { createElement, type ReactNode } from 'react'
 import { undoes, type Act } from '@kakite/ui/moments/line'
 import type { Line } from './shown.ts'
@@ -20,4 +21,5 @@ export const showsAtNotch = ({ says, hang, next, instead }: Notch): Shows => ({
     isDueKind(one)
       ? hang(createElement(JustSet, { one, undo, done: next }))
       : says(KEPT_NOTE, { stays: 'long', acts: [undoes(undo), ...instead] }),
+  goesOn: (id, why) => hang(createElement(GoesOn, { key: `${id} ${why}`, id, why, done: next })),
 })

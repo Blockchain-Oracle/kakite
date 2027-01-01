@@ -23,6 +23,17 @@ export const LOOKS = step('looks', 'Look for your flight', { ...GMAIL, looks: tr
 export const going = (...steps: Step[]): Partial<Job> => ({ stands: 'going', steps })
 export const done = (...steps: Step[]): Partial<Job> => ({ stands: 'done', steps, says: 'It’s done.' })
 
+/** Three to pick from, and so many of them are there. */
+export const CARD = 'Make a birthday card for my mom.'
+export const drawing = (made: number) =>
+  step('card', 'Mom’s card (3)', { looks: true, stands: 'doing', makes: 3, made })
+/** It looked everywhere, and far too long. */
+export const HOUSE = 'Where is the video about my house?'
+export const IN_DRIVE = step('drive', 'Look for the video', { app: 'Google Drive', logo: 'googledrive', looks: true })
+
+/** No box, so nothing they sign is meant for one. */
+const IN_FINDER = { cursor: 'nowhere', app: 'Finder', target: 'a window' } as const
+
 const later = (ms: number) =>
   new Promise<void>((is) => {
     setTimeout(is, ms)
@@ -34,10 +45,10 @@ export const orders = (
   ends: string,
   more: { facts?: Partial<Facts>; after?: (it: Outside) => Promise<void> } = {},
 ): Moment => ({
-  facts: { things: [ALARM], ...more.facts, does: first! },
+  facts: { things: [ALARM], mac: { here: () => IN_FINDER }, ...more.facts, does: first! },
   notch: async (it) => {
     if (document.documentElement.dataset.over === undefined) await it.press('Sign')
-    else it.tell('start', { cursor: 'nowhere', app: 'Finder', target: '', top: TOP })
+    else it.tell('start', { ...IN_FINDER, top: TOP })
     await it.signs(says)
     if (then.length) await it.sees(says.split(' ', 2).join(' '))
     for (const does of then) {

@@ -236,7 +236,7 @@ export function Presses({
           {made.length === 1 ? 'See it' : 'See them'}
         </Go>
       )}
-      {again && (
+      {again && !job.isBig && (
         <button type="button" className="dark white" disabled={busy} onClick={() => void goOn()}>
           {stands === 'stuck' && didOf(job).length ? 'Go on' : 'Try again'}
         </button>
