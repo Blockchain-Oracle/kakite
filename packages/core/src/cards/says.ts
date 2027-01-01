@@ -1,21 +1,26 @@
 // What a card says: who it’s for, where it stands, and why something can’t be done with it now. The same words in a list, on the card and for the signer.
-import { CHECKING_AFTER_MS, type Detail } from './card.ts'
+import { CHECKING_AFTER_MS, type Detail, type Reader } from './card.ts'
 import type { MyCard } from '../kept/kept.ts'
 import { dayOf, timeOf } from '../when.ts'
 
 /** What a card does when nothing else is said. Only this one has a sign the box can show. */
 export const SENDS = 'Send'
 
-export const names = ({ to }: Pick<MyCard, 'to'>) => to.map(({ name }) => name).join(to.length > 2 ? ', ' : ' and ')
+/** Their own word for somebody, or else the name. */
+export const calledOn = ({ called, name }: Reader) => called ?? name
+export const names = ({ to }: Pick<MyCard, 'to'>) => to.map(calledOn).join(to.length > 2 ? ', ' : ' and ')
 /** "To Maya", or what it is when it isn't for anybody: "Dinner at Oma's". */
 export const titleOf = (card: Pick<MyCard, 'to' | 'about' | 'app'>) =>
   card.to.length ? `To ${names(card)}` : (card.about ?? card.app ?? 'A message')
+/** The whole name of somebody they have a word for, as long as nothing went there. */
+const wholeName = ({ called, first, name, address }: Reader) =>
+  called && first && name !== address && !name.includes('@') ? name : undefined
 /** Where it goes: the address, or else the app. Its logo says already which app the address is for. Which account only when they have two there. */
-export const whereTo = ({ to, app, account }: Pick<MyCard, 'to' | 'app' | 'account'>) =>
-  [to.some(({ address }) => address) ? to.map(({ address, name }) => address ?? name).join(', ') : app]
-    .concat(account ? `from ${account}` : [])
-    .filter(Boolean)
-    .join(', ')
+export function whereTo({ to, app, account }: Pick<MyCard, 'to' | 'app' | 'account'>) {
+  const hasAddress = to.some(({ address, called, name }) => address || (called && name.includes('@'))),
+    each = to.map((one) => [wholeName(one), hasAddress && (one.address ?? one.name)].filter(Boolean).join(' · '))
+  return [...each, ...(hasAddress ? [] : [app]), account && `from ${account}`].filter(Boolean).join(', ')
+}
 /** Where it stands, in one line. The same words in a list and on the card. */
 export function standsLine(card: MyCard, now = Date.now()) {
   const there = card.here && standsThere(card)
@@ -62,6 +67,8 @@ export function noteOf(card: MyCard) {
   const { stands, app = 'the app', why, here } = card,
     isSent = isSend(card)
   if (stands === 'not-sent') return why ?? `${card.app ?? 'The app'} didn’t take it.`
+  if (stands === 'waiting' && card.to.length === 1 && card.to[0]?.first === 'wrote')
+    return 'You’ve written to them there.'
   if (stands !== 'unsure') return undefined
   if (here)
     return `${why ? `${why.replace(/\.$/, '')}. ` : ''}I pressed it once, and won’t do it twice. Look in ${app} if it’s still in the box.`
@@ -97,8 +104,17 @@ export const asCard = ({ to, about, words, more = [] }: MyCard) =>
 /** A letter is sent. An event is made, and a task is given away. */
 export const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
 /** "Send" is a yes to a letter, and to nothing else. Whatever this one does is only done by its own button. */
-export const isOnlyPressed = ({ does }: Pick<MyCard, 'does'>) =>
-  `“Send” is only for messages. For this one, press “${does}”.`
+export const isOnlyPressed = ({ does, forGood }: Pick<MyCard, 'does' | 'forGood'>) =>
+  forGood
+    ? `That can’t be undone, so press “${does}”, or “Keep it”.`
+    : `“Send” is only for messages. For this one, press “${does}”.`
+/** "Delete", when that's what it's called. */
+export const takesAway = (says: string) => {
+  const [, verb] = /^(delete|remove|empty)\b/i.exec(says.trim()) ?? []
+  return verb && verb.charAt(0).toUpperCase() + verb.slice(1).toLowerCase()
+}
+/** What its button says. Something that's gone for good is named, so nobody presses "Do it" and wonders. */
+export const buttonFor = (kind: string, says: string) => (kind === 'gone' && takesAway(says)) || 'Do it'
 
 /** They said something to it that can't be done now. This is why. */
 export function whyNot(cards: MyCard[]) {

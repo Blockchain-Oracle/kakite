@@ -1,6 +1,6 @@
 // The one way to a person's jobs. What they do with one is saved here, and whoever works on it finds it there. Nothing is thought about here.
 import { deedOf } from '@kakite/core/deeds/index'
-import { isSending, type Holds } from '@kakite/core/deeds/pressing'
+import type { Holds } from '@kakite/core/deeds/pressing'
 import { Fault } from '@kakite/core/faults'
 import { BY_THEM, fileNameOf } from '@kakite/core/kept/file'
 import {
@@ -17,7 +17,8 @@ import {
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NOT_AN_ORDER, whatItWrote, whatTheyGave, whatTheySee, whatWasBefore } from './agent/what-comes-along.ts'
-import { emptyCard, HERE, newCard } from './cards/row.ts'
+import { cardHere } from './cards/here.ts'
+import { emptyCard, newCard } from './cards/row.ts'
 import { db, type Tx } from './db/index.ts'
 import { cards, fileBytes, files, jobs, people, things } from './db/schema.ts'
 import type { Item } from './openai.ts'
@@ -583,29 +584,13 @@ export const jobsOf = (whose: string) => ({
   },
 })
 
-/** What a button is called is somebody else's word. The card says it, and says "Send" only when that's what it's called, or when it's the Return key after words of ours. */
-async function itWaitsThere(
-  { tx, next, write }: Turn,
-  row: Row,
-  { id: holds, app, to, words, more = [], button }: Holds,
-  call: string,
-) {
+async function itWaitsThere({ tx, next, write }: Turn, row: Row, holds: Holds, call: string) {
   const { wants } = row.shows,
-    asked = wants?.does === 'use' && Array.isArray(wants.with.find) ? wants.with.find.map(String) : []
+    asked = wants?.does === 'use' && Array.isArray(wants.with.find) ? wants.with.find.map(String) : [],
+    { app, to } = holds
   const [card] = await tx
     .insert(cards)
-    .values(
-      newCard(row.owner, next(), {
-        group: row.id,
-        way: HERE,
-        does: words && (!button || isSending(button)) ? 'Send' : 'Press it',
-        app,
-        to: to ? [{ name: to }] : [],
-        words: words ?? (button ? `Press “${button}”` : 'Press Return'),
-        more: [...(words && button ? [{ name: 'Button', is: button }] : []), ...more],
-        place: { device: row.from.device, holds, ...(to && asked.length && { asked }), ...(!words && { fixed: true }) },
-      }),
-    )
+    .values(newCard(row.owner, next(), { group: row.id, ...cardHere(holds, { device: row.from.device, asked }) }))
     .returning({ id: cards.id })
   return write(row.id, {
     shows: without(row.shows, 'wants'),

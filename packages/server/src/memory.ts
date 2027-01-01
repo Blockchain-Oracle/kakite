@@ -169,7 +169,7 @@ const isAt = (
 const nameOf = ({ name, address }: Reader) =>
   sameAddress(name, address) || name.includes('@') ? undefined : name.slice(0, MOST_NAME)
 /** By their own name, as everybody calls them: "Kemi" for Kemi Bello. */
-const isOwnName = (called: string, name: string | undefined) =>
+export const isOwnName = (called: string, name: string | undefined) =>
   name !== undefined && isNamed({ words: name, body: { from: { at: '', by: 'sent' } } }, called)
 
 /** Which word of theirs this one was meant by. What the brain says it was only counts when they really used it. */

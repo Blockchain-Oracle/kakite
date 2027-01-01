@@ -21,7 +21,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { CardMark } from '../../moments/card-head.tsx'
-import { isSend, standsLine, titleOf } from '@kakite/core/cards/says'
+import { calledOn, isSend, standsLine, titleOf } from '@kakite/core/cards/says'
 import { jobLine } from '@kakite/core/kept/job-line'
 import { howItWent, toWhom } from '../../frame/send-out.tsx'
 import { JobMark, NoteMark, TalkMark } from '../../parts/saved-mark.tsx'
@@ -94,7 +94,7 @@ export function CardLine({ card, in: place, of = 1 }: { card: MyCard; in: 'home'
         <CardMark card={card} />
         <span>
           <b className="one-line" dir="auto">
-            {card.to.map((reader) => reader.name).join(', ')}
+            {card.to.map(calledOn).join(', ')}
           </b>
           <small className="one-line" dir="auto">
             {inOneLine(card.words)}

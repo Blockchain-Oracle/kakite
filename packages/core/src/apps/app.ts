@@ -136,6 +136,29 @@ export const FIRST_APPS: Offered[] = [
   ['youtube', 'YouTube'],
 ].map(([app, name]) => ({ app: app!, name: name!, how: 'page' }))
 
+/** Nobody can connect these, and still they're where people talk. Their pictures come with Kakite too. */
+const NOT_CONNECTED = [
+  ['discord', 'Discord'],
+  ['googlemeet', 'Google Meet'],
+  ['whatsapp', 'WhatsApp'],
+  ['telegram', 'Telegram'],
+  ['instagram', 'Instagram'],
+  ['facebook', 'Facebook'],
+  ['messages', 'Messages'],
+  ['facetime', 'FaceTime'],
+  ['notes', 'Notes'],
+] as const
+/** Every app whose picture comes with Kakite, by what it's called. */
+const BY_NAME = new Map(
+  [...FIRST_APPS.map(({ app, name }) => [app, name] as const), ...NOT_CONNECTED].map(([app, name]) => [
+    name.toLowerCase(),
+    app,
+  ]),
+)
+export const WITH_A_PICTURE: ReadonlySet<string> = new Set(BY_NAME.values())
+/** "WhatsApp" is "whatsapp", and an app we have no picture of is nothing. */
+export const keyCalled = (name: string) => BY_NAME.get(name.trim().toLowerCase())
+
 /** Of the ones anybody can connect, these are for writing to a person. Only these are offered under "Where do you write to Dad?". */
 export const TO_PEOPLE = ['gmail', 'outlook', 'slack', 'microsoft_teams']
 

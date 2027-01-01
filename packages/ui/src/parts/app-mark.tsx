@@ -1,23 +1,14 @@
-import { FIRST_APPS } from '@kakite/core/apps/app'
+import { WITH_A_PICTURE } from '@kakite/core/apps/app'
 import { useState } from 'react'
 import type { Sentence } from '../data/app-examples.ts'
 import { Face } from './face.tsx'
 
 /** They come with Kakite, so they're there without a connection too. `webp`: a picture of a Mac's own app, as large as its tile. */
-const DRAWN = new Set([
-    ...FIRST_APPS.map(({ app }) => app),
-    'discord',
-    'googlemeet',
-    'whatsapp',
-    'telegram',
-    'instagram',
-    'facebook',
-  ]),
-  ITS_OWN = new Set(['notes', 'messages', 'facetime'])
+const ITS_OWN = new Set(['notes', 'messages', 'facetime'])
 const picture = (app: string) =>
   ITS_OWN.has(app)
     ? '/desk/apps/' + app + '.webp'
-    : DRAWN.has(app)
+    : WITH_A_PICTURE.has(app)
       ? '/desk/apps/' + app + '.svg'
       : '/api/apps/logo/' + encodeURIComponent(app)
 const badge = 18,

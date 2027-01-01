@@ -81,12 +81,13 @@ export function outside(
       hands,
       comes,
       passes: goesBy,
-      signs: async (words) => {
-        comes({ reads: words }, true)
+      signs: async (words, again) => {
         await until('the camera', () => [document, atNotch].some((one) => one?.querySelector(CAMERA)))
         await later(BEFORE_MS)
         hands('up')
         await later(SENTENCE_MS)
+        // Only now: the film of the sentence before may just be read a second time.
+        comes({ reads: words, ...(again && { readsAgain: again }) }, true)
         hands('down')
       },
       press: async (words) => {

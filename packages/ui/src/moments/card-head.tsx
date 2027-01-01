@@ -3,7 +3,7 @@ import { LEAVES_AFTER_MS } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { Send, Undo2, Zap } from 'lucide-react'
 import { type CSSProperties } from 'react'
-import { isSend, names, titleOf, whereTo } from '@kakite/core/cards/says'
+import { calledOn, isSend, names, titleOf, whereTo } from '@kakite/core/cards/says'
 import { type Status } from './card.tsx'
 import { useWordChange } from './dispute.tsx'
 import { WithGaps } from './gaps.tsx'
@@ -29,7 +29,8 @@ export const Head = ({ card, ...status }: { card: MyCard } & Status) => (
 /** Who it's for and where it goes, the same wherever a yes can be given. An address that didn't come from them says so. */
 export function ForWhom({ card }: { card: MyCard }) {
   const found = card.to.filter((one) => one.found),
-    where = whereTo(card)
+    // Before something is gone for good, that stands there. Its logo says already which app it's in.
+    where = (card.forGood && card.about) || whereTo(card)
   return (
     <>
       <b>{card.to.length ? names(card) : titleOf(card)}</b>
@@ -45,7 +46,7 @@ export function ForWhom({ card }: { card: MyCard }) {
 }
 export const CardMark = ({ card }: { card: MyCard }) =>
   card.to[0] ? (
-    <PersonMark name={card.to[0].name} logo={card.logo} />
+    <PersonMark name={calledOn(card.to[0])} logo={card.logo} />
   ) : card.logo ? (
     <AppMark app={card.logo} name={card.app ?? ''} />
   ) : (

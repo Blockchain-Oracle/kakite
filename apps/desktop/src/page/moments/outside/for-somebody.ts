@@ -2,6 +2,7 @@
 import type { Card } from '@kakite/core/cards/card'
 import type { Place, Thing } from '@kakite/core/kept/thing'
 import { app, card, thing, type Facts } from './facts.ts'
+import { THIS_MAC } from './mac.ts'
 
 /** The ones they have connected, so their logos may stand on a card. */
 export const GMAIL = app('Gmail', 'gmail'),
@@ -9,6 +10,22 @@ export const GMAIL = app('Gmail', 'gmail'),
 export const LATE = 'Tell my dad I will be late.'
 const DAD = [{ name: 'Dad', address: 'dad@example.com' }]
 export const late = (more: Partial<Card> = {}) => card('I’ll be late.', { to: DAD, ...more })
+
+/** Nothing went to him from here yet, so who that is stands there too. */
+export const LATE_FIRST = late({
+  to: [{ name: 'Peter Weber', address: 'dad@example.com', called: 'Dad', first: 'wrote' }],
+})
+/** It can't be brought back, so it's named on the button. */
+export const LAST_MESSAGE = card('Yes, rice and eggs', {
+  to: [{ name: 'Mom' }],
+  app: 'WhatsApp',
+  logo: 'whatsapp',
+  about: 'Delete it for everyone',
+  does: 'Delete',
+  forGood: true,
+  fixed: true,
+  here: { device: THIS_MAC, holds: 'the message' },
+})
 
 /** What they sign becomes these cards, and each waits for their yes. */
 export const becomes = (cards: Card[]): Partial<Facts> => ({

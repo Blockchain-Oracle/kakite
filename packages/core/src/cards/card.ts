@@ -30,6 +30,9 @@ export type Reader = {
   name: string
   /** Small, under the name. */ address?: string
   /** It was found in an email or on a page, and doesn't come from them. */ found?: boolean
+  /** Their own word for them: "Dad". It stands big on the card. */ called?: string
+  /** Nothing went there from here yet, so the whole name stands there too, and a wrong one is seen. `wrote`: they wrote there themselves before, and that's how it was found. */
+  first?: 'new' | 'wrote'
 }
 
 /** One of a few answers they can pick from. The one that goes is the one whose words are on the card. */
@@ -67,6 +70,8 @@ export type Card = {
   more?: Detail[]
   /** It's one press away in a window on this one computer of theirs, and only that one can do it. `begun`: it's at it. */
   here?: { device: string; holds: string; begun?: boolean }
+  /** What it takes away can't be put back. */
+  forGood?: boolean
   /** Its words can't be changed here: there are none in that app, or they were made from the rest. */
   fixed?: boolean
   words: string

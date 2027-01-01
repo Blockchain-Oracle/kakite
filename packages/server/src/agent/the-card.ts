@@ -1,6 +1,7 @@
 // What others will see waits on a card for their yes. What's on it is what really goes out.
 import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/asking/answers'
-import { gapsIn, MOST_OF_THEIRS, MOST_ON_CARD, type AnAnswer } from '@kakite/core/cards/card'
+import { gapsIn, MOST_OF_THEIRS, MOST_ON_CARD, type AnAnswer, type Reader } from '@kakite/core/cards/card'
+import { buttonFor } from '@kakite/core/cards/says'
 import type { Step } from '@kakite/core/kept/job'
 import { addressOf } from '@kakite/core/memory/says'
 import { bareCalled, calledAs, isLasting } from '@kakite/core/memory/who'
@@ -12,10 +13,10 @@ import { z } from 'zod'
 import { newCard } from '../cards/row.ts'
 import { db } from '../db/index.ts'
 import { cards } from '../db/schema.ts'
-import { detailsOf, eachReader, readersOf, realIn } from '../apps/what-came-back.ts'
+import { detailsOf, eachReader, readersOf, realIn, wroteTo } from '../apps/what-came-back.ts'
 import { answer, type Call } from '../jobs.ts'
 import { isFilled, isMadeUp, whosInIt } from '../kinds.ts'
-import { addressesIn } from '../memory.ts'
+import { addressesIn, isOwnName } from '../memory.ts'
 import { real, type Plan } from './app-action.ts'
 import { around, hasReadOthers } from './around.ts'
 import { appsIn, readHow, saidIn } from './heard.ts'
@@ -158,22 +159,43 @@ export async function onCard(
   const to = inputs.to.length ? inputs.to : inputs.people,
     readers = readersOf(args, to, given, appsIn(job.heard, job.own), job.codes),
     whom = calledBy(job, args, to, ours, said),
+    placesOf = (called: string) =>
+      job.memory?.has.people.find((one) => bareCalled(one.words) === bareCalled(called))?.body.at ?? [],
     isNewPlace = (whom.called ?? []).flatMap(({ called, i }) => {
-      const hadIt = (
-          job.memory?.has.people.find((one) => bareCalled(one.words) === bareCalled(called))?.body.at ?? []
-        ).flatMap(({ app, address }) => (app === at.name && address ? [address.toLowerCase()] : [])),
+      const hadIt = placesOf(called).flatMap(({ app, address }) =>
+          app === at.name && address ? [address.toLowerCase()] : [],
+        ),
         now = readers[i] && addressOf(readers[i])?.toLowerCase()
       return now && hadIt[0] && !hadIt.includes(now) ? [{ name: `${calledAs(called)} until now`, is: hadIt[0] }] : []
     })
+  // "Dad" stands big. Who that really is stands under it until something went there once.
+  const everybody = readers.map((one, i): Reader => {
+    const called = whom.called?.find((its) => its.i === i)?.called
+    if (!called || isOwnName(called, one.name)) return one
+    const address = addressOf(one),
+      wentThere = placesOf(called).some(
+        (place) =>
+          place.app === at.name &&
+          (address ? place.address?.toLowerCase() === address.toLowerCase() : place.called === one.name),
+      )
+    return {
+      ...one,
+      called: calledAs(called),
+      ...(!wentThere && {
+        first:
+          address && wroteTo(address, at.as.who, appsIn(job.heard, job.own)) ? ('wrote' as const) : ('new' as const),
+      }),
+    }
+  })
   const goes = isAlways && !gaps.length && !isNewPlace.length && !hasReadOthers(job) && !isMadeUp(raw, around(job))
   const card = newCard(job.row.owner, 0, {
     id,
     group: job.row.id,
     way: 'app',
-    does: isSending ? 'Send' : 'Do it',
+    does: isSending ? 'Send' : buttonFor(is, shown.says),
     app: at.name,
     ...(at.hasTwin && { account: at.label }),
-    to: readers,
+    to: everybody,
     ...(aboutIn && { about: String(realIn(args[aboutIn], job.codes)) }),
     more: [
       ...isNewPlace,

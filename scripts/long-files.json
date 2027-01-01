@@ -6,7 +6,7 @@
   "packages/ui/src/look/first.css": 978,
   "packages/core/src/link/host.ts": 905,
   "apps/web/app/t/[code]/visit.tsx": 868,
-  "packages/server/src/jobs.ts": 701,
+  "packages/server/src/jobs.ts": 686,
   "packages/ui/src/frame/shape.tsx": 656,
   "packages/core/src/link/guest.ts": 652,
   "packages/ui/src/frame/keep.tsx": 640,

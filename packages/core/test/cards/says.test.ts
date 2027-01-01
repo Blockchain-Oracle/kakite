@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { MyCard } from '../../src/kept/kept.ts'
-import { noteOf, stateOf, whereTo } from '../../src/cards/says.ts'
+import { buttonFor, isOnlyPressed, names, noteOf, stateOf, whereTo } from '../../src/cards/says.ts'
 
 const AT = new Date()
 AT.setHours(17, 49, 0, 0)
@@ -26,6 +26,27 @@ test('23: a card says where it goes, and which account only when they have two t
   assert.equal(whereTo(card()), 'dad@example.com')
   assert.equal(whereTo(card({ account: 'work' })), 'dad@example.com, from work')
   assert.equal(whereTo(card({ to: [{ name: 'Maya' }], app: 'WhatsApp' })), 'WhatsApp')
+})
+test('73: the first time the whole name stands there too, so a wrong one is seen', () => {
+  const dad = { name: 'Peter Weber', address: 'dad@example.com', called: 'Dad' }
+  const first = card({ to: [{ ...dad, first: 'wrote' }] })
+  assert.equal(names(first), 'Dad')
+  assert.equal(whereTo(first), 'Peter Weber · dad@example.com')
+  assert.equal(noteOf(first), 'You’ve written to them there.')
+  assert.equal(noteOf(card({ to: [{ ...dad, first: 'new' }] })), undefined)
+  assert.equal(whereTo(card({ to: [dad] })), 'dad@example.com')
+  assert.equal(
+    whereTo(card({ to: [{ name: 'Peter Weber', called: 'Dad', first: 'new' }], app: 'Slack' })),
+    'Peter Weber, Slack',
+  )
+  assert.equal(whereTo(card({ to: [{ name: 'dad@example.com', called: 'Dad', first: 'new' }] })), 'dad@example.com')
+})
+test('30: what’s gone for good is named on its button, and “send” or “delete” signed isn’t enough', () => {
+  assert.equal(buttonFor('gone', 'Delete your last message'), 'Delete')
+  assert.equal(buttonFor('gone', 'Remove Tola from the group'), 'Remove')
+  assert.equal(buttonFor('gone', 'Cancel the dinner'), 'Do it')
+  assert.equal(buttonFor('others', 'Delete your last message'), 'Do it')
+  assert.match(isOnlyPressed({ does: 'Delete', forGood: true }), /“Keep it”/)
 })
 const stands = (is: MyCard['stands'], more: Partial<MyCard> = {}) => stateOf(card({ stands: is, ...more }))
 test('the top of a card says where it stands, and nothing while it only waits for them', () => {

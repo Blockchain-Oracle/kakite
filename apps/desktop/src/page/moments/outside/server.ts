@@ -12,7 +12,9 @@ const json = (what: unknown, status = 200) =>
 export function pretendServer(facts: Facts, missing: string[]) {
   let now = facts,
     n = facts.things.length + facts.cards.length ? 1_000 : 0,
-    timesRead = 0,
+    isReadAgain = false,
+    /** What each film says. That's settled when it's sent, so a slow one doesn't get the words of the next. */
+    films = new Map<string, string>(),
     /** What comes of something they ask for isn't there before they've asked. */
     notYet = new Set(facts.does?.steps?.map(({ card }) => card))
   const lines = new Set<EventTarget>()
@@ -87,7 +89,11 @@ export function pretendServer(facts: Facts, missing: string[]) {
     'POST /api/jobs': does,
     'POST /api/writing': writes,
     // The live line is refused, so every sentence is read from its film, and those words come from the moment.
-    'POST /api/signing/readings': () => ({}),
+    'POST /api/signing/readings': ({ id }: { id: string }) => {
+      films.set(id, (isReadAgain && now.readsAgain) || now.reads)
+      isReadAgain = true
+      return {}
+    },
     'POST /api/signing/back': () => ({}),
     'GET /api/me/devices': () => [],
     'GET /api/shared': () => [],
@@ -107,7 +113,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)
     if (asked.startsWith('PUT /api/signing/films/')) return json({})
     if (asked.startsWith('GET /api/signing/readings/')) {
-      const words = (timesRead++ && now.readsAgain) || now.reads
+      const words = films.get(pathname.split('/').at(-1)!) ?? now.reads
       return json({ now: 'read', words, phrases: [] })
     }
     const answer = answers[asked]
@@ -136,6 +142,8 @@ export function pretendServer(facts: Facts, missing: string[]) {
   })
   /** `quietly`: nobody hears of it until they ask. */
   return (change: Partial<Facts>, quietly = false) => {
+    // A new sentence, and its own film is read for the first time.
+    if (change.reads !== undefined) isReadAgain = false
     now = { ...now, ...change }
     if (quietly) return
     n += 1

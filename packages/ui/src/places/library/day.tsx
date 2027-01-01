@@ -8,6 +8,7 @@ import type { MyCard } from '@kakite/core/kept/kept'
 import { Go } from '../../parts/which-window.tsx'
 import type { savedEntries } from './saved.tsx'
 import { inOneLine } from './line.tsx'
+import { calledOn } from '@kakite/core/cards/says'
 import { timeOf } from '@kakite/core/when'
 
 const pileSize = 3
@@ -92,7 +93,7 @@ function Pile({ entry, rest, selected }: { entry: Entry; rest: MyCard[]; selecte
           className="pile"
           aria-controls={panel}
           aria-expanded={open}
-          aria-label={(open ? 'Fewer' : rest.length + ' more') + ' messages to ' + rest[0]!.to[0]!.name}
+          aria-label={(open ? 'Fewer' : rest.length + ' more') + ' messages to ' + calledOn(rest[0]!.to[0]!)}
           onClick={() => expand(!open)}
         >
           {open ? 'Fewer' : rest.length + ' more'}
@@ -107,7 +108,7 @@ function Pile({ entry, rest, selected }: { entry: Entry; rest: MyCard[]; selecte
                 <Go className="item" to={['library', card.id]} aria-current={card.id === selected || undefined}>
                   <span className="one-line" dir="auto">
                     <span className="sr">
-                      {card.to[0]?.name}, {timeOf(card.stoodAt)}.{' '}
+                      {card.to[0] && calledOn(card.to[0])}, {timeOf(card.stoodAt)}.{' '}
                     </span>
                     {inOneLine(card.words)}
                   </span>

@@ -121,6 +121,7 @@ export function asCard(row: Row, now = Date.now()): Card {
       },
     }),
     ...(place.fixed === true && { fixed: true }),
+    ...(place.kind === 'gone' && { forGood: true }),
     ...(why && { why }),
     ...(link && { link }),
     ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),

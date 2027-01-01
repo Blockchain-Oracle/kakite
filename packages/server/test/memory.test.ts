@@ -56,6 +56,12 @@ const APPS = {
     }),
   },
   list_add: { is: 'mine', place: ['project_id'], words: ['content'], does: () => ({ id: 'task-1' }) },
+  mail_sent: {
+    is: 'reads',
+    does: () => ({
+      mails: [{ sender: 'Me <me@example.com>', to: 'Peter Weber <dad@example.com>', labelIds: ['SENT'], text: 'Hi' }],
+    }),
+  },
   mail_read: {
     is: 'reads',
     does: () => ({
@@ -76,6 +82,29 @@ async function asks(owner: string, words: string, more: Partial<Extract<ToJobs, 
 }
 const letter = (to: string, called: string, words = 'I’m late.', more = {}) =>
   call('mail_send', { to, body: words, kakite_people: [{ called, is: to }], ...more }, `call_${newId()}`)
+
+test('73: the first time the card says who “Dad” really is, and how that was found', async () => {
+  const { thinks } = pretend(APPS),
+    { id: owner } = await person()
+  await haveThem(owner)
+  const readerOf = async (to: string, ...before: string[]) => {
+    const id = await asks(owner, 'Tell my dad I’m late')
+    thinks.push(
+      ...before.map((name) => () => [call(name, {}, `call_${newId()}`)]),
+      () => [letter(to, 'my dad')],
+      () => [says('It’s ready.')],
+    )
+    await over(id)
+    const card = await cardIn(id)
+    return { to: card.to, sent: () => sends(owner, card.id) }
+  }
+  const dad = { name: 'Peter Weber', address: 'dad@example.com', called: 'Dad' }
+  assert.deepEqual((await readerOf('Peter Weber <dad@example.com>', 'mail_read')).to, [{ ...dad, first: 'new' }])
+  const found = await readerOf('Peter Weber <dad@example.com>', 'mail_sent')
+  assert.deepEqual(found.to, [{ ...dad, first: 'wrote' }])
+  await found.sent()
+  assert.deepEqual((await readerOf('Peter Weber <dad@example.com>')).to, [dad])
+})
 
 test('whoever a letter went to as “Dad” is Dad from then on, somebody with a name the second time, and what they took back isn’t learned again', async () => {
   const { thinks, heard } = pretend(APPS),
@@ -118,7 +147,8 @@ test('whoever a letter went to as “Dad” is Dad from then on, somebody with a
   await writes('Tell Dad I’m late', 'Peter Weber <dad@example.com>', 'Dad')
   assert.deepEqual(await lines(owner), ['Kemi Bello, by email.'])
   // It only says that there was something. Nobody can read out of it what.
-  assert.ok(!JSON.stringify(await db().select().from(unlearned)).includes('dad'))
+  // The codes there are random letters, and “dad” alone can stand in them by chance.
+  assert.doesNotMatch(JSON.stringify(await db().select().from(unlearned)), /dad@|peter|weber/i)
   // They say it themselves, and then it's theirs again.
   await thingsOf(owner).save([
     newPerson('Dad', {

@@ -219,7 +219,9 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
       words:
         went.length === 1 && first.here && !first.fixed
           ? `Not sent. The words are still in the box in ${first.app}`
-          : 'Thrown away',
+          : first.forGood
+            ? 'I left it there'
+            : 'Thrown away',
       undo: () => {
         for (const { id } of went) void act({ do: 'undrop', id })
       },

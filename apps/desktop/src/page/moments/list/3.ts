@@ -6,7 +6,9 @@ import {
   forThree,
   GMAIL,
   KNOWS_DAD,
+  LAST_MESSAGE,
   LATE,
+  LATE_FIRST,
   late,
   NOBODY_CALLED_DAD,
   THREE_WAIT,
@@ -56,6 +58,16 @@ export default {
     void signs('Send.')
     await sees('Making sure you said send')
   }),
+  maybe: asked(LATE, [late()], async ({ signs, sees }) => {
+    void signs('Send.', 'Spend it.')
+    await sees('I’m not sure you said “send”.')
+  }),
+  not: asked(LATE, [late()], async ({ signs, sees }) => {
+    void signs('Send.', 'Don’t send it.')
+    await sees('It wasn’t “send”. Nothing went.')
+  }),
+  learn: asked(LATE, [LATE_FIRST]),
+  gone: asked('Delete my last message.', [LAST_MESSAGE]),
   unsure: asked(LATE, [late({ stands: 'unsure' })]),
   lostnot: asked('Yes, that’s fine.', [TO_MAYA]),
 } satisfies Moments

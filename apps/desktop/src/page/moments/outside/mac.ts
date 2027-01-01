@@ -1,6 +1,8 @@
 // The Mac's main program, pretended. It answers what the pages ask, and says what a moment needs.
 import type { Asked, Kakite, Told } from '../../../contract.ts'
 
+/** What this pretend computer is called, for whatever is pressed on it. */
+export const THIS_MAC = 'this-mac'
 export const TOP = { width: 185, height: 32 }
 const KEY = { code: 49, with: 2048, says: ['⌥', 'Space'] }
 const nothing = { apps: [], alternatives: [], ways: { away: [] } }
@@ -59,7 +61,7 @@ const USUAL: Partial<Asked> = {
   sees: () => ({ when: 'ask', apps: [], allowed: [] }),
   knownHere: () => [],
   microphone: () => ({ is: 'out', using: 'MacBook Pro Microphone' }),
-  itsName: () => 'this-mac',
+  itsName: () => THIS_MAC,
   letMe: () => ({ list: 'Device Control and Data Access', how: 'drag' }),
   newKakite: () => null,
   whatsNew: () => null,

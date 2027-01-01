@@ -26,7 +26,7 @@ import { useInFront, useSaysHow } from '../frame/shape-context.ts'
 /* ---------- one ---------- */
 
 export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library' }) {
-  const { id, print, words, about, app, link, stands, more, fixed, answers = [] } = card
+  const { id, print, words, about, app, link, stands, more, fixed, forGood, answers = [] } = card
   const [changing, setChanging] = useState<string>()
   const key = changing === undefined ? selection([card]) : ''
   const does = useDoes([card], key),
@@ -149,6 +149,10 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
           tell({ words: saysOpen(gap) })
           return
         }
+        if (intent === 'drop' && forGood) {
+          tell({ words: isOnlyPressed(card) })
+          return
+        }
         if (dispute && intent === 'send') does.nudge()
         approval.check(key, intent, signed, intent === 'send' ? yes : () => void does.drop(card))
       },
@@ -174,7 +178,8 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         void pressSend()
         return ''
       }
-      if (what === 'send' && !isSend(card)) return isOnlyPressed(card)
+      // “Delete” could mean the message or this card, so for this one nobody guesses.
+      if (forGood || (what === 'send' && !isSend(card))) return isOnlyPressed(card)
       if (what === 'send' && gap) return saysOpen(gap)
       if (what === 'send' && rests) return CHANGED
       if (what === 'send') yes()
@@ -227,7 +232,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             Got “{dispute.first.replace(/\.$/, '')}” at {timeOf(card.stoodAt)}
           </h2>
         ) : (
-          about && card.to.length > 0 && !card.asked && <h2 className="about-line">{about}</h2>
+          about && card.to.length > 0 && !card.asked && !forGood && <h2 className="about-line">{about}</h2>
         )}
         {card.asked && stands !== 'sent' && (
           <p className="theirs" dir="auto">
@@ -334,7 +339,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             onPointerDown={(press) => changing !== undefined && press.preventDefault()}
           >
             <Button busy={busy} disabled={rests || Boolean(gap)} onClick={() => void pressSend()}>
-              {!isSend(card) && <Check size={19} aria-hidden />}
+              {!isSend(card) && !forGood && <Check size={19} aria-hidden />}
               {card.correctionOf ? 'Send it again' : stands === 'not-sent' ? `${card.does} again` : card.does}
             </Button>
             <SignIt
@@ -343,15 +348,21 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
               byRequest
               mine={{ id: `${id} ${print}`, sends: isSend(card) && !gap, isFixed: fixed }}
             />
-            <Button
-              look="round"
-              aria-label="Throw it away"
-              title="Throw it away"
-              disabled={busy}
-              onClick={() => void does.drop(card)}
-            >
-              <Trash2 size={20} aria-hidden />
-            </Button>
+            {forGood ? (
+              <Button look="plain" disabled={busy} onClick={() => void does.drop(card)}>
+                Keep it
+              </Button>
+            ) : (
+              <Button
+                look="round"
+                aria-label="Throw it away"
+                title="Throw it away"
+                disabled={busy}
+                onClick={() => void does.drop(card)}
+              >
+                <Trash2 size={20} aria-hidden />
+              </Button>
+            )}
           </div>
         )}
         {stands === 'unsure' && (

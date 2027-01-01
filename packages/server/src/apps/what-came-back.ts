@@ -290,6 +290,26 @@ export function readersOf(
   })
 }
 
+const TO_THEM = /^(?:to|recipients?|to_?recipients)$/i,
+  FROM_HERE = /^(?:from|sender)$/i,
+  LABELS = /^label/i,
+  addressesOf = (one: Record<string, unknown>, key: RegExp) =>
+    Object.entries(one)
+      .filter(([name]) => key.test(name))
+      .flatMap(([, is]) => flat(is))
+      .flatMap((text) => text.toLowerCase().match(ALL_EMAILS) ?? [])
+/** A message of theirs to this address lies in what was read: it's under "Sent", or it's from the address they're signed in with. */
+export function wroteTo(address: string, mine: string | null, read: unknown[]) {
+  for (const one of objects(read))
+    if (
+      addressesOf(one, TO_THEM).includes(address.toLowerCase()) &&
+      (Object.entries(one).some(([key, is]) => LABELS.test(key) && flat(is).includes('SENT')) ||
+        (mine !== null && addressesOf(one, FROM_HERE).includes(mine.toLowerCase())))
+    )
+      return true
+  return false
+}
+
 const A_TIME = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/
 /** "2027-01-02T19:00:00+01:00" is "Saturday, 2 January, 19:00". Without a zone it's the time where they are, so it stays as it stands. */
 function inWords(value: string, zone: string) {

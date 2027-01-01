@@ -116,7 +116,7 @@ export function savedEntries({ data: { things, files, jobs, cards, removed }, li
       at: card.stoodAt,
       kind: isSend(card) ? 'Letters and messages' : 'Things I did',
       search: () => ({
-        people: namesOf(card.to.map((reader) => reader.name)),
+        people: namesOf(card.to.flatMap(({ called, name }) => (called ? [called, name] : [name]))),
         words: [
           card.words,
           titleOf(card),

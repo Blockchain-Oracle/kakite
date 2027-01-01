@@ -122,10 +122,11 @@ export function recordsOf(
   }
 }
 
-// A pending approval must point at the exact connected account. Keep
+// A pending approval must point at the exact connected account, or at the
+// app in front of them on their own computer. Keep
 // delivered receipts unchanged even when that connection is later removed.
 function cardMark(card: MyCard, kept: Kept | undefined, fresh: boolean): MyCard {
-  if (!card.logo || (!isWaiting(card) && !isGoing(card))) return card
+  if (!card.logo || card.here || (!isWaiting(card) && !isGoing(card))) return card
   const source = card.correctionOf ? kept?.cards?.[card.correctionOf] : card
   const job = source?.group && kept?.jobs?.[source.group]
   const id = job && !job.gone && job.steps.find((step) => step.card === source.id)?.at

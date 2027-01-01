@@ -1,6 +1,6 @@
 // Who waits for your yes, as small faces at the right of the shape: what you've put aside, and what you made earlier. A press brings that one back.
 import type { MyCard } from '@kakite/core/kept/kept'
-import { names, titleOf } from '@kakite/core/cards/says'
+import { calledOn, names, titleOf } from '@kakite/core/cards/says'
 import { AppMark } from '@kakite/ui/parts/app-mark'
 import { Face } from '@kakite/ui/parts/face'
 import { useWaits } from '@kakite/ui/frame/needs-you'
@@ -35,4 +35,4 @@ export function WhoWaits({ not, open }: { not: (string | undefined)[]; open: (pa
   )
 }
 const Who = ({ card }: { card: MyCard }) =>
-  card.to[0] ? <Face name={card.to[0].name} /> : <AppMark small app={card.logo} name={card.app ?? ''} />
+  card.to[0] ? <Face name={calledOn(card.to[0])} /> : <AppMark small app={card.logo} name={card.app ?? ''} />
