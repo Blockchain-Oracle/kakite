@@ -8,7 +8,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '../../db/index.ts'
 import { things } from '../../db/schema.ts'
-import { nowThere } from '../../job-words.ts'
+import { nowThere } from '../../apps/what-came-back.ts'
 import { asChange, thingsOf } from '../../things.ts'
 import { text, tool } from '../tool.ts'
 

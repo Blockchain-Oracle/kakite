@@ -1,6 +1,6 @@
 // Stops for now, and goes on by itself later.
 import { momentThere } from '@kakite/core/zones'
-import { nowThere } from '../../job-words.ts'
+import { nowThere } from '../../apps/what-came-back.ts'
 import { answer, FREE, LATER } from '../../jobs.ts'
 import { isStrange } from '../around.ts'
 import { text, tool } from '../tool.ts'

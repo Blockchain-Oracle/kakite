@@ -5,7 +5,7 @@ import { isStillAs, oneOf, type As } from './apps/connected.ts'
 import { runIn } from './apps/asking-them.ts'
 import type { Ran } from './apps/composio.ts'
 import { changedThere, keepDraft, type Draft } from './drafts.ts'
-import { linkIn } from './job-words.ts'
+import { linkIn } from './apps/what-came-back.ts'
 
 /** Exactly what was on the card when they said yes. `id` is new for each time it's let out, so an app that takes a name for a request can tell two of them apart. */
 export type Leaving = {
