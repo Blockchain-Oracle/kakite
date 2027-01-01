@@ -1,12 +1,19 @@
 // One real page of Kakite, with everything outside of it pretended: the Mac, the server, the camera, the microphone, the clock.
 // The outside has to stand before a line of the app runs, so the app itself is only fetched at the end.
 import { everyMoment, readAddress } from './moment.ts'
-import { outside } from './outside/index.ts'
+import { outside, type Shared } from './outside/index.ts'
 
 declare global {
   interface Window {
     /** For `pnpm moments`: `stands` once the moment is there. `missing`: what the app asked and nobody here knows. */
-    bench: { stands: boolean; wrong: string[]; missing: string[]; hasIt: boolean; onlyShape: boolean }
+    bench: {
+      stands: boolean
+      wrong: string[]
+      missing: string[]
+      hasIt: boolean
+      onlyShape: boolean
+      shares?: Shared
+    }
   }
 }
 const is = new URLSearchParams(location.search).get('is') ?? 'window',
@@ -20,7 +27,21 @@ const moment = (await everyMoment())[address.name]
 window.bench.hasIt = !address.name || Boolean(moment)
 // What's on the page behind it is a matter of its own moments.
 window.bench.onlyShape = Boolean(moment?.notch && !moment.window)
-const { it, isQuiet } = outside(is, address, moment?.facts ?? {})
+
+const LOOKS_EVERY_MS = 20
+/** The notch's page is the one that has the engine, as in the app, and it's there first. */
+async function theNotch() {
+  for (;;) {
+    const notch = window.parent.document.querySelector<HTMLIFrameElement>('iframe.notch')?.contentWindow
+    if (notch?.kakite && notch.bench.shares) return notch
+    await new Promise((later) => {
+      setTimeout(later, LOOKS_EVERY_MS)
+    })
+  }
+}
+const notch = is === 'window' ? await theNotch() : undefined,
+  { it, isQuiet, shares } = outside(is, address, moment?.facts ?? {}, notch?.bench.shares)
+window.bench.shares = shares
 // The app reads where it is from its address. When a file is saved, this page has to come up again, and not that address.
 history.replaceState(null, '', moment?.path ?? `/${address.place}`)
 import.meta.hot?.on('vite:beforeFullReload', () => history.replaceState(null, '', here))
@@ -30,14 +51,8 @@ if (is === 'notch') {
   document.documentElement.dataset.over = ''
   await import('../over.tsx')
 } else if (is === 'window') {
-  // Nothing opened this one, so it stands on an engine of its own.
-  const [{ thisIs }, { thisMac }, { makesEngine }] = await Promise.all([
-    import('@kakite/ui/engine/device'),
-    import('../bridge.ts'),
-    import('../one-engine.tsx'),
-  ])
-  thisIs(thisMac)
-  makesEngine()
+  // In the app the notch's page opens this one. That's how it finds the engine.
+  window.opener = notch
   await import('../window.tsx')
 } else await import('./web.tsx')
 await isQuiet()

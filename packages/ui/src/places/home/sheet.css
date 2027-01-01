@@ -1,0 +1,165 @@
+/* The blank sheet, where you sign or type, and what you can add to it. */
+.writing-sheet {
+  width: min(100%, 640px);
+  min-height: clamp(230px, 37.5dvh, 264px);
+  padding: clamp(22px, 4cqw, 34px) clamp(22px, 4cqw, 38px) 28px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 5px 12px -8px var(--shade),
+    0 24px 40px -14px var(--shade);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  z-index: 2;
+}
+/* A browser's page is larger than a window. */
+[data-app='web'] .writing-sheet {
+  width: min(100%, 717px);
+  min-height: clamp(230px, 37.5dvh, 300px);
+}
+.sheet-input {
+  border: 0;
+  width: 100%;
+  resize: none;
+  flex: 1;
+  min-height: 108px;
+  max-height: 40dvh;
+  field-sizing: content;
+  color: var(--ink);
+  font: 400 clamp(28px, 4.2cqw, 40px)/1.18 var(--yours);
+  background: transparent;
+  letter-spacing: -0.018em;
+}
+.sheet-input::placeholder {
+  color: var(--ink);
+  opacity: 0.57;
+  font: 660 clamp(26px, 4.65cqw, 44px)/1.1 var(--says);
+  letter-spacing: -0.032em;
+}
+.sheet-input:focus-visible {
+  outline-color: var(--line);
+  outline-width: 2px;
+  outline-offset: 8px;
+}
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sheet-actions button,
+.refresh-desk button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 620;
+  border-radius: 16px;
+  background: var(--fill);
+  min-height: 50px;
+  padding: 0 21px;
+  transition:
+    background 0.15s,
+    transform 0.35s var(--spring);
+}
+.sheet-actions .primary {
+  background: var(--btn);
+  color: var(--on-btn);
+}
+.sheet-actions button:hover {
+  background: var(--line);
+}
+.sheet-actions .primary:hover {
+  background: color-mix(in oklab, var(--btn), var(--wall) 15%);
+}
+.sheet-actions button:active {
+  transform: scale(0.96);
+}
+.sheet-actions .sheet-send {
+  margin-left: auto;
+  padding: 0 15px;
+}
+.sheet-actions > kbd {
+  align-self: center;
+  margin-left: 6px;
+  font: 560 15px var(--says);
+  color: var(--soft);
+}
+@container (max-width: 545px) {
+  .sheet-actions:has(.sheet-send) .pick-source > button > span {
+    display: none;
+  }
+  .sheet-actions:has(.sheet-send) :is(.pick-source > button, .sheet-send) {
+    width: 44px;
+    padding-inline: 0;
+  }
+  .sheet-actions:has(.sheet-send) .pick-source {
+    margin-left: auto;
+  }
+  .sheet-actions .sheet-send {
+    margin-left: 0;
+  }
+  .sheet-actions:has(.sheet-send) .pick-source .source-list {
+    left: auto;
+    right: -51px;
+    max-width: calc(100cqw - 32px);
+  }
+}
+@container (max-width: 338px) {
+  .sheet-compose .sheet-actions > .primary:has(.sheet-sign-label) {
+    font-size: 14px;
+    padding-inline: 7px;
+    gap: 4px;
+  }
+}
+.sheet-sign-label {
+  display: inline-grid;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sheet-sign-label > span {
+  grid-area: 1 / 1;
+  width: max-content;
+  justify-self: start;
+}
+.sheet-sign-label > [aria-hidden='true'] {
+  visibility: hidden;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-sign-label {
+    transition: width 0.46s var(--spring);
+  }
+  .sheet-sign-label > span {
+    transition:
+      opacity 0.2s,
+      visibility 0.2s;
+  }
+}
+.pick-source {
+  position: relative;
+}
+.source-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(286px, 75cqw);
+  background: var(--paper);
+  border-radius: 18px;
+  padding: 7px;
+  box-shadow:
+    0 1px 2px var(--line),
+    0 8px 30px var(--shade);
+  z-index: 5;
+}
+.source-list button {
+  width: 100%;
+  font-size: 16px;
+  justify-content: start;
+  text-align: left;
+  background: none;
+  padding: 8px 12px;
+}

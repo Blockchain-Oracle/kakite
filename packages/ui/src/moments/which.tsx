@@ -1,9 +1,12 @@
 // "Which Dad?" "Where do you write to him?" One question with a few things to pick from, each with its face or its icon. Nothing is chosen until you press one, or sign it.
 import { FIRST_APPS } from '@kakite/core/apps/app'
 import { askedNow, type Job } from '@kakite/core/kept/job'
-import { knownAs, type Shown } from '@kakite/core/sentence/known-as'
+import { knownAs, namedIn, type Shown } from '@kakite/core/sentence/known-as'
 import { lastTime } from '@kakite/core/when'
 import { Trash2 } from 'lucide-react'
+import { use } from 'react'
+import { AnswerOnPaper } from '../frame/desk.tsx'
+import { useHint } from '../frame/shape-context.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
 import { Tiles, type Tile } from '../parts/pick.tsx'
@@ -27,6 +30,9 @@ export function useTiles({ question }: Pick<Job, 'question'>): Shown[] | undefin
     : undefined
 }
 
+/** Where it knows nobody of that name, the name they have there is an answer too. */
+const OR_THE_NAME = 'Or sign the name they have there'
+
 export function Which({
   job,
   of,
@@ -41,21 +47,24 @@ export function Which({
   drop: () => void
 }) {
   const isWhere = of.every(({ is }) => is === 'app'),
-    isNew = isWhere && !of.some(({ last }) => last)
+    isNew = isWhere && !of.some(({ last }) => last),
+    onPaper = use(AnswerOnPaper),
+    { things: people } = useKind('person'),
+    whose = onPaper && isWhere ? namedIn(job.question?.says ?? '', people) : undefined
+  // On paper that's what stands in the box under it.
+  useHint(onPaper && isNew ? OR_THE_NAME : undefined)
   return (
-    <section className="which-one" aria-busy={busy}>
-      <h2 dir="auto">{job.question?.says}</h2>
+    <section className="which-one" aria-busy={busy} data-new={isNew || undefined}>
+      <h2 dir="auto">
+        {whose && <PersonMark name={whose.words} />}
+        {job.question?.says}
+      </h2>
       <p className="asked-for" dir="auto">
         {askedNow(job)}
       </p>
       <Tiles of={of.map(tileOf)} pick={(says) => !busy && pick(says)} />
       <div className="ends">
-        {/* Where it knows nobody of that name, the name they have there is an answer too. */}
-        {isNew ? (
-          <span className="or-sign">Or sign the name they have there</span>
-        ) : (
-          <small>{isWhere && 'I ask this only once.'}</small>
-        )}
+        {isNew ? <span className="or-sign">{OR_THE_NAME}</span> : <small>{isWhere && 'I ask this only once.'}</small>}
         <Button look="round" aria-label="Throw it away" title="Throw it away" disabled={busy} onClick={drop}>
           <Trash2 size={21} aria-hidden />
         </Button>

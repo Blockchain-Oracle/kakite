@@ -1,0 +1,156 @@
+/* What needs you, in front: how many, the paper itself, and the next ones peeking out behind it. */
+.front-paper {
+  width: min(100%, 540px);
+  z-index: 1;
+  isolation: isolate;
+  overflow-wrap: anywhere;
+}
+/* What's long or a page is as wide as a letter, and a list as wide as the blank sheet. */
+.front-paper:has([data-long], .reading-paper) {
+  width: min(100%, 620px);
+}
+.front-paper:has(.several) {
+  width: min(100%, 640px);
+}
+[data-app='web'] .front-paper {
+  width: min(100%, 605px);
+}
+[data-app='web'] .front-paper:has([data-long], .reading-paper) {
+  width: min(100%, 694px);
+}
+[data-app='web'] .front-paper:has(.several) {
+  width: min(100%, 717px);
+}
+.front-paper > h2 {
+  margin: 0 0 20px 2px;
+  font: 660 38px/1.1 var(--says);
+  letter-spacing: -0.034em;
+}
+[data-app='web'] .front-paper > h2 {
+  margin-bottom: 14px;
+  font-size: 44px;
+}
+.paper-edges {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.paper-edge,
+.another-pile {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  width: 95.5%;
+  height: 13px;
+  position: relative;
+  padding: 0 32px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.paper-edge:not(:last-child) {
+  width: 91%;
+}
+.paper-edge::before,
+.tray-middle[data-pile='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -36px;
+  background: var(--paper);
+  border-radius: 26px 26px 0 0;
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 -3px 16px -6px var(--shade);
+  z-index: -1;
+}
+.paper-edge {
+  isolation: isolate;
+}
+.paper-edge > * {
+  visibility: hidden;
+  opacity: 0;
+}
+.paper-edge b,
+.tray-item b,
+.tray-middle b {
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.paper-edge:is(:hover, :focus-visible)::before {
+  background: var(--near);
+}
+.another-pile {
+  height: 0;
+  justify-content: center;
+  opacity: 0;
+  overflow: hidden;
+  font-weight: 620;
+}
+.paper-edges:is(:hover, :focus-within) .another-pile {
+  height: 44px;
+  opacity: 1;
+}
+.paper-edges:is(:hover, :focus-within) .paper-edge {
+  height: 80px;
+}
+.paper-edges:is(:hover, :focus-within) .paper-edge > * {
+  visibility: visible;
+  opacity: 1;
+}
+@media (hover: none) {
+  .paper-edge,
+  .paper-edges:focus-within .paper-edge {
+    height: 60px;
+    padding-inline: 16px;
+  }
+  .another-pile {
+    height: 44px;
+    opacity: 1;
+  }
+  .paper-edge > * {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+.paper-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+.paper-face .reading-paper[data-from='home'] {
+  margin: 0;
+  width: 100%;
+  flex: auto;
+  max-height: max(340px, 66dvh);
+  border-radius: 14px;
+}
+.offline-paper {
+  width: 100%;
+  margin: 0;
+  padding: 26px 32px 24px;
+  background: var(--paper);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 5px 12px -8px var(--shade),
+    0 24px 40px -14px var(--shade);
+}
+/* A draft has one envelope and a short row of actions, whether it just
+   arrived on the sheet or came back from Library. */
+.paper-face .one {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  border-radius: 14px;
+  padding: clamp(18px, 4cqw, 30px);
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 5px 12px -8px var(--shade),
+    0 24px 40px -14px var(--shade);
+}

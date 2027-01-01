@@ -154,6 +154,17 @@
 .paper-answer:empty {
   display: none;
 }
+/* Something else already lies there, so it's a small paper of its own under it. */
+.paper-answer.under-it {
+  position: relative;
+  margin-top: 12px;
+  padding: 18px 28px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 12px 30px -14px var(--shade);
+}
 :is(.paper-answer, .reading-paper, .library-other) {
   --on-black: var(--ink);
   --quiet: var(--soft);

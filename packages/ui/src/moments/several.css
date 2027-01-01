@@ -74,13 +74,33 @@
   padding: 4px 0 8px;
   font-size: 16px;
 }
-/* On a page of its own there's room. */
+/* On paper there's room, and a line between them. */
 @media (min-width: 720px) {
+  .kakite-desk .approval.letter:has(.several) {
+    padding-top: 18px;
+  }
   .on-paper .several li {
-    gap: 18px;
+    gap: 16px;
     padding: 13px 0;
   }
-  .on-paper .several .exact {
-    font-size: 32px;
+  .on-paper .several li + li {
+    border-top: 1px solid var(--line);
+  }
+  .on-paper .several .face {
+    width: 48px;
+    height: 48px;
+    font-size: 20px;
+  }
+  .on-paper .several .whose b {
+    font: 640 17px/1.25 var(--says);
+    color: inherit;
+  }
+  .on-paper .several .exact.exact {
+    font-size: 27px;
+    line-height: 1.24;
+  }
+  .on-paper .several input {
+    width: 28px;
+    height: 28px;
   }
 }

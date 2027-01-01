@@ -20,6 +20,12 @@ const isCalled = (said: string, { words, body }: Known) => {
 const isAt = (said: string, { body }: Known) =>
   body.at?.some(({ address }) => address && said.toLowerCase().includes(address.toLowerCase())) ?? false
 
+/** Whoever of theirs a question names: "Where do you write to Dad?" */
+export const namedIn = <One extends Known>(about: string, people: readonly One[]) => {
+  const asked = ` ${bareName(about)} `
+  return people.find(({ words }) => asked.includes(` ${bareName(words)} `))
+}
+
 /**
  * All of them, or nothing: one plain word beside two faces would look like something else than it is.
  * `about`: the question they stand under. "Where do you write to Dad?" says whose chats the times are from.
@@ -28,8 +34,7 @@ export function knownAs(
   choices: readonly string[],
   { about, people, apps }: { about: string; people: readonly Known[]; apps: readonly AnApp[] },
 ): Shown[] | undefined {
-  const asked = ` ${bareName(about)} `,
-    whose = people.find(({ words }) => asked.includes(` ${bareName(words)} `))
+  const whose = namedIn(about, people)
   const all = choices.flatMap((says): Shown[] => {
     const person = people.find((one) => isAt(says, one)) ?? people.find((one) => isCalled(says, one))
     if (person) {

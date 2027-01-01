@@ -26,18 +26,41 @@ const nameOf = (one: Element) =>
   (one.getAttribute('aria-label') ?? (one as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim()
 const isSeen = (one: Element) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })
 
+/** What there's only one of, however many pages look at it: the server, your hands, and the time that goes by. */
+export type Shared = {
+  comes: ReturnType<typeof pretendServer>
+  hands: ReturnType<typeof pretendHands>
+  tell: Outside['tell']
+  passes: Outside['passes']
+  fetch: typeof window.fetch
+  WebSocket: typeof window.WebSocket
+}
+/** `shared`: the notch's page is there already, and this is Kakite's window beside it. */
 export function outside(
   is: string,
   address: Address,
   own: Partial<Facts>,
-): { it: Outside; isQuiet: () => Promise<void> } {
+  shared?: Shared,
+): { it: Outside; isQuiet: () => Promise<void>; shares: Shared } {
   const facts = { ...USUAL, ...own },
     { missing } = window.bench
   setClock(facts.at)
   pretendCamera(facts.camera)
-  const hands = pretendHands(facts.hands),
-    comes = pretendServer(facts, missing),
-    tell = is === 'web' ? () => {} : pretendMac(facts.mac, missing)
+  const hands = shared?.hands ?? pretendHands(facts.hands),
+    comes = shared?.comes ?? pretendServer(facts, missing),
+    tellsHere = is === 'web' ? () => {} : pretendMac(facts.mac, missing)
+  if (shared) {
+    window.fetch = shared.fetch
+    window.WebSocket = shared.WebSocket
+  }
+  const tell: Outside['tell'] = (name, what) => {
+      shared?.tell(name, what)
+      tellsHere(name, what)
+    },
+    goesBy: Outside['passes'] = (ms) => {
+      shared?.passes(ms)
+      passes(ms)
+    }
   if (!facts.isNew) {
     localStorage.setItem('kakite-first-minute', 'done')
     localStorage.setItem('kakite-suggestions', 'yes')
@@ -48,11 +71,12 @@ export function outside(
     changed = performance.now()
   }).observe(document.documentElement, { subtree: true, childList: true, characterData: true })
   return {
+    shares: { comes, hands, tell, passes: goesBy, fetch: window.fetch, WebSocket: window.WebSocket },
     it: {
       tell,
       hands,
       comes,
-      passes,
+      passes: goesBy,
       signs: async (words) => {
         comes({ reads: words }, true)
         await until('the camera', () => document.querySelector('.watch-panel video, .watch-panel canvas'))

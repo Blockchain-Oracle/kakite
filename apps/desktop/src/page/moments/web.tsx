@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 wearSaved()
+document.documentElement.dataset.app = 'web'
 function Web() {
   const [path, setPath] = useState(location.pathname)
   return (

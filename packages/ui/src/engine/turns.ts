@@ -77,13 +77,23 @@ export function newTurns(engine: Engine) {
     takes,
     reading,
     opens(page: Document, options: Omit<TurnOptions, Mine>) {
-      const turn = newTurn({ ...options, ...yours(), page, uses: () => takes({ page }) }),
-        stop = follows(turn.listen, () => ({ isUp: turn.now.begun, isReading: turn.now.phase === 'reading' })),
+      let stop: (() => void) | undefined
+      const turn = newTurn({
+          ...options,
+          ...yours(),
+          page,
+          // The same turn can be put away and opened again. Then somebody has to hear from it again, too.
+          uses: () => {
+            stop ??= follows(turn.listen, () => ({ isUp: turn.now.begun, isReading: turn.now.phase === 'reading' }))
+            return takes({ page })
+          },
+        }),
         { discard } = turn
       // Nobody hears from it any more after that.
       turn.discard = () => {
         discard()
-        stop()
+        stop?.()
+        stop = undefined
       }
       return turn
     },

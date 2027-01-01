@@ -64,13 +64,14 @@ function Session({ children }: { children: ReactNode }) {
   return <DraftContext value={{ value, change, take, typing, guardEdit, letter, editLetter }}>{children}</DraftContext>
 }
 
-// The answer stays mounted once. Only Home supplies a sheet to put it on.
+/** Whether what's being said stands on Home's paper. Everywhere else it's in the black shape. */
 export const LetterOnPaper = createContext<((id: string) => () => void) | null>(null)
-export const AnswerOnPaper = createContext<HTMLDivElement | null>(null)
+export const AnswerOnPaper = createContext(false)
 type Composer = {
   continuingDraft: boolean
   isForKakite: (words: string) => boolean
-  onPaper: string | undefined
+  /** What lies on Home's paper. `id`: the job or the letter it is, when it's one you can go on about. `hint`: what the box under it says. */
+  onPaper: { id: string | undefined; hint: string | undefined } | undefined
   paper: (node: HTMLDivElement | null) => void
   endPreview?: (() => void) | undefined
   type: () => void

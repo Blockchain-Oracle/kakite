@@ -1,0 +1,178 @@
+/* Home: one paper in front, a little above the middle, and what else there is in the tray at the lower edge. */
+.kakite-desk.kakite main:has(.home-desk) {
+  padding: 0;
+  overflow: auto;
+  position: relative;
+}
+.kakite-desk .home-desk {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 100%;
+  max-width: none;
+  align-items: center;
+  padding: 0 24px;
+  container-type: inline-size;
+}
+@media (min-width: 720px) {
+  body:has(.home-desk) .shape {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  body:has(.shape:not([hidden])) .kakite.kakite-desk main:has(.home-desk) {
+    margin-right: 0;
+  }
+  /* The paper lies a little above the middle of what's free, and the tray at the lower edge. */
+  .kakite-desk .home-desk {
+    --desk-top: 28px;
+    padding-top: var(--desk-top);
+  }
+  [data-app='web'] .kakite-desk .home-desk {
+    --desk-top: 44px;
+  }
+  .home-desk::before,
+  .home-desk[data-busy='true']::after,
+  .home-desk:not(:has(> :is(.starters, .desk-loading, .paper-tray)))::after {
+    content: '';
+    flex: 45 0 0;
+  }
+  .home-desk :is(.starters, .desk-loading, .paper-tray) {
+    flex: 55 0 auto;
+    align-content: end;
+  }
+  .home-desk::after {
+    flex-grow: 55;
+  }
+  /* You or a signer need the room, so the tray goes down. */
+  .home-desk[data-busy='true'] :is(.starters, .paper-tray) {
+    position: absolute;
+    inset: auto 24px 0;
+    margin-inline: auto;
+  }
+  body:has(.shape.signing:not([hidden]) .watch-panel[data-size='big']) .kakite-desk .home-desk {
+    padding-top: max(var(--desk-top), var(--shape-height, 0px) + 24px);
+  }
+}
+.starters,
+.desk-loading,
+.paper-tray {
+  margin-top: auto;
+  width: min(100%, 765px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(10px, 3.4cqw, 56px);
+  padding-top: 36px;
+  transition:
+    opacity 0.25s,
+    transform 0.45s var(--slow);
+}
+.home-desk[data-busy='true'] :is(.starters, .paper-tray) {
+  visibility: hidden;
+  transform: translateY(18px);
+  opacity: 0;
+}
+/* Three things of Kakite's own, as long as there are none of yours. Each runs on below the edge. */
+.starters,
+.desk-loading {
+  gap: 14px;
+}
+.starters .starter,
+.desk-loading i {
+  flex: 0 1 246px;
+  min-width: 0;
+  height: 176px;
+  overflow: hidden;
+  display: block;
+  padding: 0;
+  border-radius: 6px 6px 0 0;
+  box-shadow:
+    0 0 0 0.6px var(--line),
+    0 6px 20px -6px var(--shade);
+  text-align: left;
+  font: 400 19px/1.14 var(--yours);
+  letter-spacing: -0.012em;
+  transition: translate 0.4s var(--spring);
+}
+.starter span {
+  display: block;
+  min-height: 67px;
+  padding: 14px 16px 0;
+}
+.starter img {
+  display: block;
+  width: 100%;
+}
+.starter:is(:hover, :focus-visible) {
+  translate: 0 -15px;
+  border-radius: 6px;
+}
+.starter[data-kind='egg'] {
+  color: #1f2b14;
+  background: #c6d8a9;
+}
+.starter[data-kind='moon'] {
+  background: #232627;
+  color: #f0f5f2;
+}
+.starter[data-kind='bubble'] {
+  color: white;
+  background: #2f6b4f;
+}
+.starter[data-kind='letter'],
+.starter[data-kind='sun'] {
+  color: #12191a;
+  background: #fcfdfb;
+}
+.desk-loading i {
+  background: var(--paper);
+  animation: appear 0.25s 0.3s both;
+}
+.refresh-desk {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--soft);
+}
+@media (max-width: 719px) {
+  .kakite-desk .front-paper > h2 {
+    margin-bottom: 14px;
+    font-size: 28px;
+  }
+  .kakite.kakite-desk .places a:not([aria-current]) {
+    color: var(--quiet);
+  }
+  .kakite-desk .home-desk {
+    padding: 40px 14px max(95px, var(--shape-height, 0px) + 20px);
+  }
+  .kakite-desk .writing-sheet {
+    padding: 22px 16px;
+  }
+  .kakite-desk .sheet-actions {
+    gap: 7px;
+  }
+  .sheet-actions button {
+    padding: 0 12px;
+    min-height: 46px;
+    font-size: 15px;
+  }
+  .starter span {
+    padding: 0 0.45em;
+  }
+  .starters .starter {
+    width: 31%;
+    font-size: 14px;
+  }
+  .starters {
+    gap: 8px;
+  }
+  .source-list {
+    left: auto;
+    right: 0;
+  }
+  .need-count {
+    display: none;
+  }
+}

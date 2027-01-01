@@ -18,7 +18,6 @@ import type { Tone } from '@kakite/core/ways'
 import type { Written } from '@kakite/core/asking/writing'
 import { Send } from 'lucide-react'
 import { use, useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { cannotSay, othersOf } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
 import { asDeleted, asDraft, bringBack, isDraft, makeAgain, withWords, type How, type Made } from '../data/making.ts'
@@ -65,7 +64,7 @@ export function LetterEditor({
   asVoice = false,
   others: showOthers,
 }: ResultProps & { made: Made; after: ReactNode }) {
-  const outlet = use(AnswerOnPaper),
+  const onPaper = use(AnswerOnPaper),
     display = use(LetterOnPaper)
   const engine = useEngine()
   const save = useSave()
@@ -76,9 +75,9 @@ export function LetterEditor({
     reflect(now.note)
   }, [now.note])
   useLayoutEffect(() => {
-    if (!outlet || !display) return
+    if (!onPaper || !display) return
     return display(now.note.id)
-  }, [display, outlet, now.note.id])
+  }, [display, onPaper, now.note.id])
   const remove = () => {
     const previous = now.note,
       gone = asDeleted(previous)
@@ -229,8 +228,8 @@ export function LetterEditor({
   const canSound =
     !busy && !isAsSigned && !isOpen && !offered && (written?.is === 'write' || written?.is === 'change') && written.tone
   const status = headline(busy, written, isAsSigned, body, gone !== undefined)
-  const result = (
-    <article className="current-letter" data-paper={Boolean(outlet)}>
+  return (
+    <article className="current-letter" data-paper={onPaper}>
       {draft && (
         <Envelope to={body.to} status={busy ? 'Writing it' : language ? languageName(language) : 'Not sent yet'} />
       )}
@@ -413,7 +412,6 @@ export function LetterEditor({
       {after}
     </article>
   )
-  return outlet ? createPortal(result, outlet) : result
 }
 
 /** Said once for each language, on each device. */

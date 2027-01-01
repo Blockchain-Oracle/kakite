@@ -15,13 +15,14 @@ import {
   type FocusEvent,
   type ReactNode,
 } from 'react'
-import { flushSync } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { holdPlayed } from '../data/played.ts'
 import { device } from '../engine/device.ts'
 import type { Signed } from '../engine/signed.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { Own } from '../moments/sign-it.tsx'
 import { TheSigner } from '../moments/signer.tsx'
+import { WavesTooEasily } from '../moments/trouble.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { useCamera } from '../use/camera.ts'
 import { deskPage, useDeskCamera } from '../use/desk-camera.ts'
@@ -281,7 +282,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     setLetterId(id)
     return () => setLetterId((now) => (now === id ? undefined : now))
   }, [])
-  const onPaper = Boolean(outlet && (viewed || letterId) && answer)
+  const onPaper = Boolean(outlet && answer),
+    /** On Home everything Kakite has to say stands on the paper. */
+    stands = (
+      <AnswerOnPaper value={onPaper}>
+        <LetterOnPaper value={showLetter}>{answer}</LetterOnPaper>
+      </AnswerOnPaper>
+    )
 
   const draft = useDeskDraft()
   const revision = useRef<object>(undefined)
@@ -461,7 +468,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
             value={{
               continuingDraft: Boolean(signing?.continuesDraft),
               isForKakite,
-              onPaper: onPaper ? (viewed ?? letterId) : undefined,
+              onPaper: onPaper ? { id: viewed ?? letterId, hint: hint?.says } : undefined,
               paper: setPaper,
               endPreview:
                 !isWriting && (continuous ? !occupied : preview && signing && !signing.got) ? close : undefined,
@@ -625,9 +632,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
                 {selected && !signing?.got && <AboutWords {...selected} drop={about.drop} />}
                 {canAnswer && <WhatToSay press={() => void offer()} />}
                 <div role="status" hidden={occupied}>
-                  <AnswerOnPaper value={outlet}>
-                    <LetterOnPaper value={showLetter}>{answer}</LetterOnPaper>
-                  </AnswerOnPaper>
+                  {outlet && onPaper ? createPortal(stands, outlet) : stands}
                 </div>
               </div>
             </div>
@@ -647,33 +652,5 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
         </SignsContext>
       </ShowingContext>
     </ShapeContext>
-  )
-}
-
-/** Waving is only good while it's you who starts it. */
-const WavesTooEasily = ({ leave }: { leave: () => void }) => {
-  const engine = useEngine()
-  return (
-    <Reply
-      more={
-        <div className="gap">
-          <button
-            type="button"
-            className="dark white"
-            onClick={() => {
-              engine.camera.change({ waves: false })
-              leave()
-            }}
-          >
-            Stop waiting
-          </button>
-          <button type="button" className="dark" onClick={leave}>
-            Go on
-          </button>
-        </div>
-      }
-    >
-      Three false starts today. Stop waiting for a wave?
-    </Reply>
   )
 }

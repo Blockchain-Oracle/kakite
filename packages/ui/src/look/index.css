@@ -34,7 +34,12 @@
 @import './first.css';
 @import './first-camera.css';
 @import './above.css';
-@import './home.css';
+@import '../stage/sidebar.css';
+@import '../places/home/home.css';
+@import '../places/home/sheet.css';
+@import '../places/home/waiting.css';
+@import '../places/home/tray.css';
+@import '../moments/letter.css';
 @import './apps.css';
 @import './results.css';
 @import './library.css';

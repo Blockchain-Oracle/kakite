@@ -1,0 +1,128 @@
+/* A letter while you write it: who it is for, its envelope and its few tools. */
+.letter-recipient {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.letter-recipient input {
+  flex: 1;
+  min-width: 0;
+  font: 640 22px/1.25 var(--says);
+  background: none;
+  border: none;
+  border-radius: 6px;
+}
+.letter-recipient input:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 5px;
+}
+.letter-recipient input::placeholder {
+  color: var(--soft);
+}
+.letter-recipient button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--fill);
+  border-radius: 12px;
+}
+.letter-sheet .sheet-input {
+  font: 400 clamp(21px, 3.4cqw, 30px)/1.32 var(--yours);
+}
+.letter-sheet .sheet-actions button {
+  padding-inline: 14px;
+  min-height: 44px;
+  border-radius: 13px;
+}
+@media (max-width: 380px) {
+  .letter-sheet .sheet-actions {
+    gap: 5px;
+  }
+  .letter-sheet .sheet-actions button {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+}
+.envelope {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 0 0 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  font: 540 16px/1.24 var(--says);
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.envelope b {
+  font-size: 20px;
+  font-weight: 630;
+  color: var(--ink);
+  flex: 1 1 7em;
+}
+.envelope .face {
+  width: 48px;
+  height: 48px;
+}
+.current-letter[data-paper='false'] .envelope {
+  margin: 14px 56px 0 18px;
+  color: var(--quiet);
+}
+.current-letter[data-paper='false'] .envelope b {
+  color: inherit;
+}
+.paper-answer .current-letter .envelope {
+  padding-right: 44px;
+}
+.paper-answer .current-letter .reply {
+  position: static;
+}
+.paper-answer .current-letter {
+  position: relative;
+}
+.paper-answer .current-letter .reply .away {
+  right: 0;
+  top: 0;
+}
+.kakite-desk .paper-face .one .words,
+.paper-answer .current-letter .fixes {
+  font: 400 clamp(21px, 3.45cqw, 28px)/1.22 var(--yours);
+  letter-spacing: -0.012em;
+}
+.letter-tools,
+.letter-extra:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.letter-tools {
+  margin-top: 16px;
+}
+.letter-tools > button:not(.btn, .dark) {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border-radius: 13px;
+  color: inherit;
+}
+.letter-tools > button:not(.btn, .dark):is(:hover, [aria-expanded='true']) {
+  background: var(--fill);
+}
+.letter-trash {
+  margin-left: auto;
+}
+.letter-extra {
+  order: 1;
+  margin-top: 5px;
+}
+.current-letter .letter-extra:empty {
+  display: none;
+}

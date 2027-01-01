@@ -121,9 +121,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
   /** One line at the top says where it stands. While it only waits, that's where it goes, and in the window since when. */
   const status = view.paused
       ? (view.status ?? 'Waiting for you')
-      : ((isAsked ? view.status : undefined) ??
-        stateOf(card, now) ??
-        (isNotch || from === 'library' ? undefined : waitingSince(card))),
+      : ((isAsked ? view.status : undefined) ?? stateOf(card, now) ?? waitingSince(card)),
     note =
       changing !== undefined
         ? undefined
@@ -373,8 +371,9 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
 }
 
 export type Status = { status?: string | undefined; reading?: boolean | undefined }
-const waitingSince = ({ madeAt }: MyCard) =>
-  `Waiting since ${dayOf(madeAt) === 'Today' ? timeOf(madeAt) : onDay(madeAt).replace('on ', '')}`
+/** One from today was made a moment ago, and they know that. */
+const waitingSince = ({ madeAt, stands }: MyCard) =>
+  isWaiting({ stands }) && dayOf(madeAt) !== 'Today' ? `Waiting since ${onDay(madeAt).replace('on ', '')}` : undefined
 
 /** Nobody knows if it went, and it's never sent twice by itself. So they look there first, and then say what they found. */
 function Looks({

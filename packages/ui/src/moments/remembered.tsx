@@ -5,13 +5,12 @@ import { isPerson } from '@kakite/core/memory/keeping'
 import { asForgotten } from '@kakite/core/memory/forgetting'
 import { linesTogether } from '@kakite/core/memory/says'
 import type { Change } from '@kakite/core/kept/thing'
-import { Undo2, X } from 'lucide-react'
+import { Undo2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { bringBack } from '../data/making.ts'
 import { I_FORGOT, I_REMEMBER, type ToldBack } from '../engine/told-here.ts'
 import { Own } from './sign-it.tsx'
 import { Button } from '../parts/button.tsx'
-import { useIsNotch } from '../parts/which-window.tsx'
 import { usePasses } from '../use/passes.ts'
 import { UNDO_MS } from './line.tsx'
 import { asBefore, forgetThisComputer, newlyLearned, saidUntil } from '../use/memory.ts'
@@ -48,9 +47,9 @@ export function Told({
     isDone = now !== undefined,
     isLine = !isDone && line !== undefined,
     wasRemembered = isLine && undo !== undefined,
-    isNotch = useIsNotch()
-  // Over their work it's read and gone. A question stays until they say something.
-  usePasses(!isNotch || asks ? undefined : isDone ? UNDO_MS : READ_MS, done)
+    isAsking = !isDone && asks
+  // It's read and gone. A question stays until they say something.
+  usePasses(isAsking ? undefined : isDone ? UNDO_MS : READ_MS, done)
   const { undo: last } = its,
     back = last && (() => doIt(last, { says: wasRemembered ? I_FORGOT : 'It’s back.' }))
   return (
@@ -67,7 +66,7 @@ export function Told({
       )}
       <div className="since">
         {isLine && from && <small>{from}</small>}
-        {!isDone && asks && (
+        {isAsking && (
           <>
             <Button
               look="bad"
@@ -91,11 +90,6 @@ export function Told({
         {back && (
           <button type="button" className="round" aria-label="Undo" title="Undo" onClick={back}>
             <Undo2 size={23} aria-hidden />
-          </button>
-        )}
-        {!isNotch && !asks && (
-          <button type="button" className="round" aria-label="Close" onClick={done}>
-            <X size={21} aria-hidden />
           </button>
         )}
       </div>

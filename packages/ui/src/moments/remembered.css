@@ -58,3 +58,48 @@
   inset: 0 18px auto;
   border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
 }
+
+/* On Home's paper it's the whole paper, and the blank one waits in the tray. */
+.on-paper .remembers {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+}
+.on-paper .remembers > small {
+  grid-column: 1;
+  font-size: 16px;
+}
+.on-paper .remembers p {
+  grid-column: 1;
+  font-size: 28px;
+  letter-spacing: -0.012em;
+}
+.on-paper .remembers p.told {
+  font-size: 19px;
+}
+.on-paper .remembers .since {
+  grid-area: 1 / 2 / 3;
+  margin: 0;
+}
+.on-paper .remembers .since:has(> small) {
+  grid-area: 3 / 1 / 4 / 3;
+}
+.on-paper .remembers .since > button.round {
+  width: 50px;
+  min-height: 50px;
+  border-radius: 16px;
+  background: var(--fill);
+}
+.on-paper .writing-sheet:has(.remembers) {
+  width: min(100%, 520px);
+  min-height: 0;
+  padding: 26px 32px 24px;
+}
+.on-paper .writing-sheet:has(.remembers) > form {
+  display: none;
+}
+[data-app='web'] .on-paper .writing-sheet:has(.remembers) {
+  width: min(100%, 582px);
+}

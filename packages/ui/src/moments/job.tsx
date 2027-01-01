@@ -16,10 +16,9 @@ import { goesOnLater, jobLine, waitsForYes } from '@kakite/core/kept/job-line'
 import { answerApp } from '@kakite/core/kept/outcome'
 import { X } from 'lucide-react'
 import { lazy, Suspense, use, useEffect, useEffectEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { MOST_BEFORE } from './job-page.tsx'
 import { Presses, Steps, useDoes } from './job-steps.tsx'
-import { SignsItself } from './sign-it.tsx'
+import { SignIt, SignsItself } from './sign-it.tsx'
 import { useTiles, Which } from './which.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
 import { WhereFrom } from '../parts/from.tsx'
@@ -105,28 +104,25 @@ export function JobIn({
   asksFrom?: boolean
   done: () => void
 }) {
-  const paper = use(AnswerOnPaper)
-  const result = (
+  return (
     <>
-      <JobAnswer {...props} onPaper={Boolean(paper)} />
+      <JobAnswer {...props} />
       {children}
     </>
   )
-  return paper ? createPortal(result, paper) : result
 }
 
 function JobAnswer({
   id,
   asksFrom = false,
   done,
-  onPaper,
 }: {
-  onPaper: boolean
   id: string
   /** "How do you know?" */ asksFrom?: boolean
   done: () => void
 }) {
   const { jobOf, cards, files } = useThings(),
+    onPaper = use(AnswerOnPaper),
     { inView } = useShape(),
     { go, place } = useWhere(),
     job = jobOf(id),
@@ -159,10 +155,11 @@ function JobAnswer({
   const signs = (words: string) => (
     <SignsItself id={turnOf(job)} words={words} asks={needsThem(job) ? 'now' : true} isExact={needsThem(job)} />
   )
-  if (tiles && job.stands === 'asking' && !onPaper)
+  if (tiles && job.stands === 'asking')
     return (
       <>
-        {job.question && signs(job.question.says)}
+        {/* A question in pictures, and what waits for their yes, aren't signed by themselves: one they can see, and the other they said themselves. */}
+        {job.question && <SignIt byRequest words={job.question.says} />}
         <Which
           job={job}
           of={tiles}
@@ -178,15 +175,17 @@ function JobAnswer({
   const says = headOf(job),
     from = fromHere(job),
     isAsked = asksFrom || Boolean(job.opensFrom),
-    itsWords = asksFrom && from ? saysFrom(from) : toSign(job),
+    itsWords = ready || (job && waitsForYes(job)) ? undefined : asksFrom && from ? saysFrom(from) : toSign(job),
     before = saidBefore(job).length
   return (
     <>
       <div className="reply job" data-place={place}>
         {itsWords && signs(itsWords)}
-        <button type="button" className="away" aria-label="Close" onClick={done}>
-          <X size={19} aria-hidden />
-        </button>
+        {!onPaper && (
+          <button type="button" className="away" aria-label="Close" onClick={done}>
+            <X size={19} aria-hidden />
+          </button>
+        )}
         {onPaper && before > 0 && (
           <div className="paper-before">
             {saidBefore(job)

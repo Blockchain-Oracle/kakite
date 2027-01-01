@@ -6,6 +6,20 @@
   --yes-copy: 'Hedvig Letters Serif', Georgia, serif;
   font-family: 'SN Pro', system-ui, sans-serif;
 }
+.card-recipient {
+  display: inline-grid;
+  position: relative;
+  flex-shrink: 0;
+}
+.card-recipient .app-small {
+  position: absolute;
+  bottom: -4px;
+  right: -5px;
+  border: 2px solid var(--paper);
+  background: white;
+  border-radius: 6px;
+  box-sizing: content-box;
+}
 .approval .card-recipient {
   align-self: start;
   width: max-content;
@@ -251,62 +265,91 @@
   background: #f0f5f2;
   color: #12191a;
 }
+/* On paper: larger, and as round as a message. */
 @media (min-width: 720px) {
-  .kakite-desk .approval.letter[data-single] {
+  .kakite-desk .approval.letter {
     width: min(100%, 540px);
     margin: 0 auto 36px;
     padding: 24px 28px 22px;
     border-radius: 26px;
     background: var(--paper);
     box-shadow:
-      0 1px 2px #12242110,
-      0 14px 30px #12242113,
-      0 0 0 1px #1224210d;
+      0 0 0 0.5px var(--line),
+      0 1px 2px var(--shade),
+      0 18px 44px -14px var(--shade);
+  }
+  .front-paper .approval.letter.letter {
+    width: 100%;
+    margin: 0;
   }
   .kakite-desk .approval .who {
-    gap: 10px 16px;
+    gap: 10px 15px;
+    min-height: 48px;
   }
   .kakite-desk .approval .who > span:nth-child(2) {
     flex: 1 1 8em;
   }
   .kakite-desk .approval .who b {
-    font-size: 18px;
+    font-size: 19px;
+  }
+  .kakite-desk .approval .who small {
+    font: 480 15px/1.3 var(--says);
   }
   .kakite-desk .approval .who .face {
     width: 48px;
     height: 48px;
-    font-size: 20px;
+    font: 640 20px/1 var(--says);
   }
   .kakite-desk .approval .who .card-recipient .app-small {
-    width: 24px;
-    height: 24px;
-    padding: 3px;
+    width: 23px;
+    height: 23px;
+    padding: 3.5px;
     border-radius: 7px;
-    right: -4px;
   }
-  .kakite-desk .approval-state {
-    font-size: 16px;
+  .kakite-desk .approval .who .approval-state {
+    font-weight: 520;
   }
-  .kakite-desk .approval .approval-copy .exact {
+  .kakite-desk .approval .theirs {
+    margin-top: 18px;
+    font-size: 21px;
+  }
+  .kakite-desk .approval .to-know {
+    margin-top: 16px;
+    font-size: 16.5px;
+  }
+  .kakite-desk .approval .approval-copy .exact,
+  .kakite-desk .approval textarea.exact {
     max-height: 40dvh;
-    font-size: 38px;
-    line-height: 1.16;
-    letter-spacing: -0.018em;
     margin-top: 20px;
-    padding-bottom: 7px;
+    padding-bottom: 4px;
+    font-size: 38px;
+    line-height: 1.24;
+  }
+  .kakite-desk .approval :is(.theirs, .to-know) + .approval-copy .exact,
+  .kakite-desk .approval .theirs ~ textarea.exact {
+    margin-top: 8px;
   }
   .kakite-desk .approval .approval-copy .exact[data-long] {
     font-size: 28px;
-    line-height: 1.22;
   }
   .kakite-desk .approval .approval-actions {
+    gap: 10px;
     margin-top: 20px;
   }
   .kakite-desk .approval .approval-actions > .btn:not(.round) {
     min-height: 50px;
-    padding: 0 25px;
-    font-size: 17px;
+    padding: 0 26px;
+    font: 640 17.5px var(--says);
     border-radius: 16px;
+  }
+  .kakite-desk .approval .approval-actions > .btn.round {
+    width: 50px;
+    height: 50px;
+  }
+  /* A letter has more words in it, so it's a sheet of paper. */
+  .kakite-desk .approval.letter:has(.exact[data-long]) {
+    padding: 26px 32px 24px;
+    border-radius: 12px;
   }
 }
 

@@ -1,12 +1,12 @@
 import { MOST_NAME, MOST_WORDS, newThing } from '@kakite/core/kept/thing'
 import { Hand } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useDesk, useDeskDraft, type Letter } from '../frame/desk.tsx'
-import { USUAL, useShape, type SignFor } from '../frame/shape-context.ts'
-import { useWhere } from '../parts/which-window.tsx'
-import { notYet, useNote } from '../use/note.ts'
-import { useEngine } from '../use/provider.tsx'
-import { useSave } from '../use/things.ts'
+import { useDesk, useDeskDraft, type Letter } from '../../frame/desk.tsx'
+import { USUAL, useShape, type SignFor } from '../../frame/shape-context.ts'
+import { useWhere } from '../../parts/which-window.tsx'
+import { notYet, useNote } from '../../use/note.ts'
+import { useEngine } from '../../use/provider.tsx'
+import { useSave } from '../../use/things.ts'
 
 const who = 'Who is it for?'
 

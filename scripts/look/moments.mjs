@@ -26,6 +26,8 @@ const AT_ONCE = 3,
     '3-lostnot': 5_200,
     '3-unsure': 24_000,
     '3-stop': 8_000,
+    '4-how': 9_000,
+    '4-unsure': 24_000,
     '9-next': 10_500,
     '9-flip': 9_000,
     '9-only': 9_000,
@@ -91,6 +93,8 @@ async function lookAt({ at }) {
     await ours.leave()
     return { have }
   }
+  // Some things pass by themselves, so ours is photographed the moment it's there.
+  const its = flags.has('--pictures') && (await ours.picture())
   const page = await chrome.page(
     `${PROTOTYPE}/whole/#${at}`,
     { ...SCREEN, height: SCREEN.height + ITS_BAR, dark },
@@ -100,14 +104,12 @@ async function lookAt({ at }) {
   await sleep(COMES_AFTER_MS[at.split('.').at(-1)] ?? BEGINS_AFTER_MS)
   await page.stands(SIGNS_FOR_MS, NOBODY_SIGNS)
   const want = await see(page)
-  if (flags.has('--pictures')) {
-    const files = await Promise.all(
-      [page, ours].map(async (one, i) => {
-        const file = join(OUT, `${at}.${i ? 'ours' : 'prototype'}.jpg`)
-        writeFileSync(file, await one.picture())
-        return file
-      }),
-    )
+  if (its) {
+    const files = [await page.picture(), its].map((picture, i) => {
+      const file = join(OUT, `${at}.${i ? 'ours' : 'prototype'}.jpg`)
+      writeFileSync(file, picture)
+      return file
+    })
     execFileSync('magick', [...files, '-gravity', 'north', '-background', '#111', '+append', join(OUT, `${at}.jpg`)])
     for (const file of files) rmSync(file)
   }

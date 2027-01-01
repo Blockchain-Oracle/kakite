@@ -1,11 +1,12 @@
-import { Hand, ArrowUp, FileImage, ImagePlus, PictureInPicture2 } from 'lucide-react'
+import { Hand, ArrowUp, FileImage, ImagePlus, PictureInPicture2, Plus } from 'lucide-react'
 import { use, useEffect, useRef, useState } from 'react'
-import { device } from '../engine/device.ts'
-import { useDesk, useDeskDraft } from '../frame/desk.tsx'
-import { canGiveWindow, PictureFile } from '../frame/seen.tsx'
-import { useInFront, useShape } from '../frame/shape-context.ts'
-import { usePicture } from '../frame/showing.tsx'
-import { SignsContext } from '../use/signer.ts'
+import { device } from '../../engine/device.ts'
+import { useDesk, useDeskDraft } from '../../frame/desk.tsx'
+import { canGiveWindow, PictureFile } from '../../frame/seen.tsx'
+import { useInFront, useShape } from '../../frame/shape-context.ts'
+import { usePicture } from '../../frame/showing.tsx'
+import { useKeySays } from '../../use/key-says.ts'
+import { SignsContext } from '../../use/signer.ts'
 import { SignLabel, useContinueSigning } from './continue-signing.tsx'
 
 export function Sheet() {
@@ -13,7 +14,7 @@ export function Sheet() {
   const { clear, paper, onPaper, continuingDraft } = useDesk()
   // The visible answer already registered its id in the shared composer.
   // Continue it until they close the sheet, including after a long pause.
-  useInFront(onPaper ? { talks: true, said: () => undefined } : undefined)
+  useInFront(onPaper?.id ? { talks: true, said: () => undefined } : undefined)
   const { keep } = useShape()
   const { giveWindow, giveFile, isLooking } = usePicture()
   const file = useRef<HTMLInputElement>(null)
@@ -60,9 +61,10 @@ export function Sheet() {
     const recover = take()
     void keep(words, { typed: true, recover }).catch(recover)
   }
-  const canShare = canGiveWindow()
+  const canShare = canGiveWindow(),
+    key = useKeySays()
   const attach = canShare ? 'Add a file or a tab' : 'Add a picture'
-  const prompt = onPaper ? 'Sign or type more' : 'Sign or type anything'
+  const prompt = onPaper ? (onPaper.hint ?? 'Sign or type more') : 'Sign or type anything'
   const sign = online && (
     <button
       ref={writing.button}
@@ -126,7 +128,7 @@ export function Sheet() {
                 <ImagePlus size={21} aria-hidden />
               ) : (
                 <>
-                  <ImagePlus className="compact-attach" size={21} aria-hidden />
+                  <Plus size={21} aria-hidden />
                   <span>{attach}</span>
                 </>
               )}
@@ -155,6 +157,7 @@ export function Sheet() {
             )}
             <PictureFile file={file} giveFile={giveFile} />
           </div>
+          {!onPaper && !value.trim() && key && <kbd>{key}, in any app</kbd>}
           {value.trim() && (
             <button className="primary sheet-send" aria-label="Ask Kakite" disabled={continuingDraft}>
               <ArrowUp size={20} aria-hidden />
@@ -205,7 +208,7 @@ export function Starters() {
   return (
     <section className="starters" aria-label="Try one">
       {items.map(({ kind, words }) => (
-        <button key={kind} className={'starter ' + kind} onClick={() => tryIt(kind, words)}>
+        <button key={kind} className="starter" data-kind={kind} onClick={() => tryIt(kind, words)}>
           <span>{words}</span>
           <img src={'/desk/' + kind + '.svg'} alt="" />
         </button>

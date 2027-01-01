@@ -11,15 +11,17 @@ const json = (what: unknown, status = 200) =>
 /** `live` says "there's something new" on every open line. */
 export function pretendServer(facts: Facts, missing: string[]) {
   let now = facts,
-    n = 1_000,
-    timesRead = 0
+    n = facts.things.length + facts.cards.length ? 1_000 : 0,
+    timesRead = 0,
+    /** What comes of something they ask for isn't there before they've asked. */
+    notYet = new Set(facts.does?.steps?.map(({ card }) => card))
   const lines = new Set<EventTarget>()
   const news = () => ({
     person: now.person?.id,
     n,
     more: false,
     things: now.things,
-    cards: now.cards,
+    cards: now.cards.filter(({ id }) => !notYet.has(id)),
     jobs: now.jobs,
     apps: now.apps,
     files: now.files,
@@ -35,6 +37,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
   /** They asked for something to be done, and it's done: what the moment says comes of it. */
   const does = (asked: { do?: string; id?: string; words?: string }) => {
     if (asked.do !== 'ask' || !now.does) return news()
+    notYet = new Set()
     const made: Job = { ...job(asked.words ?? ''), ...now.does, id: asked.id! }
     n += 1
     const its = new Set(made.steps.map(({ card }) => card))
