@@ -6,7 +6,6 @@
     "./look.css": "./src/look/index.css",
     "./shape": "./src/frame/shape-context.ts",
     "./focus": "./src/parts/focus.ts",
-    "./when": "./src/parts/when.ts",
     "./use/provider": "./src/use/provider.tsx",
     "./use/*": "./src/use/*.ts",
     "./look/*": "./src/look/*.ts",

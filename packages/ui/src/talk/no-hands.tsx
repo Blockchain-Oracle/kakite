@@ -10,7 +10,7 @@ import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
 import { useHands, useHandsNow } from '../use/hands.ts'
 import { device } from '../engine/device.ts'
-import { whenAgain } from '../parts/when.ts'
+import { whenAgain } from '@kakite/core/when'
 import { useEngine } from '../use/provider.tsx'
 
 export type NoHandsNow = { says: string; act?: [string, () => void] }

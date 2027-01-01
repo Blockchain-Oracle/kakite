@@ -24,7 +24,8 @@ import { createPortal } from 'react-dom'
 import { AnswerOnPaper, useDesk } from './desk.tsx'
 import { useToJobs } from '../use/jobs.ts'
 import { JobMark } from '../parts/saved-mark.tsx'
-import { answerApp, outcome, pendingIn, readFailed, savedAction } from '@kakite/core/kept/outcome'
+import { goesOnLater, jobLine, waitsForYes } from '@kakite/core/kept/job-line'
+import { answerApp, readFailed, savedAction } from '@kakite/core/kept/outcome'
 import { useThings } from '../use/things.ts'
 import { AppMark, AppName } from '../parts/app-mark.tsx'
 import { Button } from '../parts/button.tsx'
@@ -33,7 +34,6 @@ import { typeHere } from '../parts/focus.ts'
 import { detailOf, More } from '../parts/more.tsx'
 import { Look, madeIn, Thumbs } from '../parts/made.tsx'
 import { EarlierRows, Rows } from '../parts/rows.tsx'
-import { comesOn } from '../parts/when.ts'
 import { CONNECT } from './connect.tsx'
 import { WhereFrom } from '../parts/from.tsx'
 import { useNote } from '../use/note.ts'
@@ -46,25 +46,6 @@ const PartHere = lazy(() => import('../places/part-here.tsx'))
 
 /** Of a long one only so many at first, so Stop never leaves the screen. */
 const MOST_SHOWN = 4
-
-/** How it stands, in a few words. The same in a list, beside the shape and in it. */
-export function jobLine(job: Job) {
-  const { stands, question, needs, says, wakesAt } = job
-  if (stands === 'waits' && wakesAt) return `I go on ${comesOn(wakesAt)}`
-  if (stands === 'going') {
-    const step = pendingIn(job)
-    return step?.looks && step.app ? 'Looking in ' + step.app : (step?.says ?? 'Thinking')
-  }
-  if (stands === 'asking') return question?.says ?? (needs ? `It needs ${needs.name}` : 'It has a question')
-  if (stands === 'waits' || waitsForYes(job)) return 'It waits for your yes'
-  if (stands === 'done') return outcome(job).words || says || 'Done'
-  return says ?? 'Stopped'
-}
-
-/** One of its cards still lies there. */
-/** It has set itself a time, and goes on then with everything closed. */
-export const goesOnLater = ({ stands, wakesAt }: Job) => stands === 'waits' && Boolean(wakesAt)
-export const waitsForYes = ({ steps }: Job) => steps.some(({ card, stands }) => card && stands === 'waits')
 
 /** Everything that can be done with one. What goes wrong is said at the bottom. */
 function useDoes({ id }: Pick<Job, 'id'>) {

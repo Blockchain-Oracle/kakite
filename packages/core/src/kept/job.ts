@@ -175,6 +175,10 @@ export const ToJobs = z.discriminatedUnion('do', [
     signed: z.boolean().optional(),
     /** They were looking at this one, so "the other one" can be about it. */
     about: id.optional(),
+    /** What a plain rule did for them just before, so "no, the other one" can be about that. */
+    did: z
+      .strictObject({ asked: z.string().trim().min(1).max(MOST_TOLD), said: z.string().trim().max(MOST_TOLD) })
+      .optional(),
     /** They were looking at this file, so "make it blue" is about it. */
     file: id.optional(),
     /** "Don't keep this." */

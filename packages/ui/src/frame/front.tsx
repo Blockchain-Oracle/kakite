@@ -3,7 +3,6 @@
 import { couldBeSend, REREAD_WITHIN_MS, saidToCard } from '@kakite/core/cards/card'
 import { asFault, type Fault } from '@kakite/core/faults'
 import {
-  askedNow,
   asksWhere,
   canUndo,
   fromOf,
@@ -17,6 +16,7 @@ import {
   type ToJobs,
 } from '@kakite/core/kept/job'
 import { agrees } from '@kakite/core/signing/agree'
+import { doingNow, newerJob } from '@kakite/core/kept/doing'
 import { newNote, shortly } from '@kakite/core/kept/thing'
 import { STILL_THE_LAST_MS } from '@kakite/core/asking/writing'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -30,7 +30,7 @@ import { useWhenLeft } from '../use/me.ts'
 import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useSave, useThings } from '../use/things.ts'
-import { JobIn, jobLine, toSign } from './job.tsx'
+import { JobIn, toSign } from './job.tsx'
 import type { InFront, Keep } from './shape-context.ts'
 
 type Show = (answer: ReactNode) => void
@@ -453,7 +453,8 @@ export function useFront({
   })
   /** For the writer: what Kakite is doing, and how something new is begun. "No, the other one" is about the one in front. */
   const forJob = (signed?: Signed, typed?: string, fresh = false) => {
-    const job = fresh ? undefined : jobInFront(),
+    const did = fresh ? undefined : engine.say.justDid(),
+      job = newerJob({ job: fresh ? undefined : jobInFront(), did }),
       saw = job && seen(toSign(job)),
       file = fresh ? undefined : front.current?.file,
       reads = fresh ? undefined : front.current?.reads,
@@ -463,6 +464,7 @@ export function useFront({
           ...(typeof reads === 'object' && !with_.selected && { selected: endOf(reads.words()) }),
           ...with_,
           about: job?.id,
+          did: job ? undefined : did && { asked: did.asked, said: did.said },
           file: file?.id,
           typed,
           seen: saw,
@@ -473,22 +475,7 @@ export function useFront({
         if (signed) filmed(id, asked, signed)
         return id
       }
-    const doing = file
-      ? {
-          asked: file.asked,
-          said: `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.`,
-        }
-      : reads === 'not-kept'
-        ? {
-            asked: 'What did they say?',
-            said: 'A talk of theirs has just ended. They haven’t said yet if its words are kept, so you can’t read them. If they ask about it, tell them: press “Keep them” first, then ask me.',
-          }
-        : reads
-          ? {
-              asked: 'What did they say?',
-              said: `They’re reading a talk they kept: “${reads.name}”. It’s in front of them now, and they can ask about it.`,
-            }
-          : job && { asked: askedNow(job), said: jobLine(job) }
+    const doing = doingNow({ file, reads, job, did })
     return { doing: doing && { doing }, begin: begins, front: inFrontOf(job) }
   }
   /**

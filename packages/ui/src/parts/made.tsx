@@ -3,7 +3,7 @@ import { addressOf, BY_THEM, choicesOf, whatIs, type MadeFile } from '@kakite/co
 import type { Job } from '@kakite/core/kept/job'
 import { FileText } from 'lucide-react'
 import { Go } from './which-window.tsx'
-import { timeOf } from './when.ts'
+import { timeOf } from '@kakite/core/when'
 
 /** Its first page. A kind that has none is a plain sheet with its letters on it. */
 export function Look({

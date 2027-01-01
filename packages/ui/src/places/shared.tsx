@@ -9,7 +9,7 @@ import { Go, useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { LinkSheet } from '../frame/link-sheet.tsx'
 import { inOneLine } from './library/line.tsx'
-import { dayOf, timeOf } from '../parts/when.ts'
+import { dayOf, timeOf } from '@kakite/core/when'
 import { useEngine } from '../use/provider.tsx'
 
 export const SharedLine = ({ shared: { id, words, madeAt } }: { shared: Shared }) => (

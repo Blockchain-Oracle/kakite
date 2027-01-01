@@ -1,0 +1,37 @@
+// "No, the other one": what that can be about, in the writer's words. The newest thing in front of them, whoever did it.
+import { jobLine } from './job-line.ts'
+import { askedNow, type Job } from './job.ts'
+
+type Before = { asked: string; said: string }
+type InFront = {
+  file?: { name: string; asked: string } | undefined
+  /** A talk they read, by its name. */ reads?: { name: string } | 'not-kept' | undefined
+  job?: Job | undefined
+  /** What a plain rule did, and when. It's over at once, so nothing of it lies there. */ did?:
+    | (Before & { at: number })
+    | undefined
+}
+/** Whichever was last. */
+export const newerJob = ({ job, did }: Pick<InFront, 'job' | 'did'>) =>
+  job && (!did || Date.parse(job.stoodAt) > did.at) ? job : undefined
+
+export function doingNow({ file, reads, job, did }: InFront): Before | undefined {
+  if (file)
+    return {
+      asked: file.asked,
+      said: `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.`,
+    }
+  if (reads === 'not-kept')
+    return {
+      asked: 'What did they say?',
+      said: 'A talk of theirs has just ended. They haven’t said yet if its words are kept, so you can’t read them. If they ask about it, tell them: press “Keep them” first, then ask me.',
+    }
+  if (reads)
+    return {
+      asked: 'What did they say?',
+      said: `They’re reading a talk they kept: “${reads.name}”. It’s in front of them now, and they can ask about it.`,
+    }
+  const last = newerJob({ job, did })
+  if (last) return { asked: askedNow(last), said: jobLine(last) }
+  return did && { asked: did.asked, said: did.said }
+}

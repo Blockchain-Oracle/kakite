@@ -7,7 +7,7 @@ import { again, answered, listens, mayAsk, missedSeen, TALKING, THEIR_NAME, type
 import { useHeard, useHomeNow, useHomeSounds, useMissed } from '../use/home-sounds.ts'
 import { device } from '../engine/device.ts'
 import { Button } from '../parts/button.tsx'
-import { timeOf } from '../parts/when.ts'
+import { timeOf } from '@kakite/core/when'
 import { keepsBuzzing } from '../engine/buzz.ts'
 import { useNote } from '../use/note.ts'
 import { useCard } from '../use/now.ts'

@@ -21,10 +21,10 @@ import {
   Zap,
 } from 'lucide-react'
 import { CardMark, isSend, standsLine, titleOf } from '../../frame/card.tsx'
-import { jobLine } from '../../frame/job.tsx'
+import { jobLine } from '@kakite/core/kept/job-line'
 import { howItWent, toWhom } from '../../frame/send-out.tsx'
 import { JobMark, NoteMark, TalkMark } from '../../parts/saved-mark.tsx'
-import { timeOf } from '../../parts/when.ts'
+import { timeOf } from '@kakite/core/when'
 import { Go, useWhere } from '../../parts/which-window.tsx'
 
 /** Only when it isn't where it should be. */

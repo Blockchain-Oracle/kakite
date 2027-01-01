@@ -7,7 +7,7 @@ import { LOST, Unsure } from '../../frame/talk-words.tsx'
 import { Button } from '../../parts/button.tsx'
 import { Copy } from '../../parts/copy.tsx'
 import { Setting } from '../../parts/switch.tsx'
-import { timeOf } from '../../parts/when.ts'
+import { timeOf } from '@kakite/core/when'
 import { idOf } from '../kept-talk.tsx'
 import { Whom } from '../kept-who.tsx'
 

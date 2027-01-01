@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useToJobs } from '../use/jobs.ts'
 import { useThings } from '../use/things.ts'
 import { Look, madeIn } from '../parts/made.tsx'
-import { jobLine, waitsForYes } from './job.tsx'
+import { jobLine, waitsForYes } from '@kakite/core/kept/job-line'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { useAudience } from '../look/audience.ts'
 

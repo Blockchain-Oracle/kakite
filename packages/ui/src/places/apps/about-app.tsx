@@ -7,7 +7,7 @@ import { usable } from '@kakite/core/apps/app'
 import { goThere, useToApps } from '../../use/apps.ts'
 import { useNote } from '../../use/note.ts'
 import { CONNECT } from '../../frame/connect.tsx'
-import { dayOf } from '../../parts/when.ts'
+import { dayOf } from '@kakite/core/when'
 import { useWhere } from '../../parts/which-window.tsx'
 import { Word } from '../../parts/word.tsx'
 

@@ -5,7 +5,7 @@ import { giveSound } from '../data/answering.ts'
 import { asWent } from '../data/making.ts'
 import { device } from '../engine/device.ts'
 import { giveOut, type Gave } from '../engine/give-out.ts'
-import { dayOf, timeOf } from '../parts/when.ts'
+import { dayOf, timeOf } from '@kakite/core/when'
 import { useEngine } from '../use/provider.tsx'
 
 type Went = NonNullable<Body<'note'>['went']>

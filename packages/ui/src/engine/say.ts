@@ -33,8 +33,8 @@ export type Around = Partial<Pick<Here, 'question' | 'card' | 'running'>> & {
   /** Somebody signs here, or something waits for them. It hears "stop" and "again" by itself. */ hears?: boolean
   /** The first minute: nobody has an account yet, and nothing of it is kept. */ isPractice?: true
 }
-/** What a rule did, as plain data, so any window can take it back. */
-type Done = { id: string; at: number; back: DidHere['undo'] | { kept: Change } }
+/** What a rule did, as plain data, so any window can take it back. `asked` and `said` are for whoever thinks: "No, the other one" is about that. */
+type Done = { id: string; at: number; asked: string; said: string; back?: DidHere['undo'] | { kept: Change } }
 
 const MOST_DONE = 10,
   STILL_THERE_MS = 10 * 60_000,
@@ -75,17 +75,17 @@ export function newSay(engine: Engine) {
           () => {},
         )
 
-  async function carryOut(it: ToDo, front: string | undefined, around: Around, shows: Shows) {
+  async function carryOut(it: ToDo, words: string, front: string | undefined, around: Around, shows: Shows) {
     const at = Date.now(),
       id = crypto.randomUUID()
-    const add = (back: Done['back']) => {
-        done.set([...done.now().slice(1 - MOST_DONE), { id, at, back }])
-        return () => void takeBack(id, around, shows)
+    const add = (said: string, back?: Done['back']) => {
+        done.set([...done.now().slice(1 - MOST_DONE), { id, at, asked: words, said, ...(back && { back }) }])
+        return back && (() => void takeBack(id, around, shows))
       },
       kept = isDeed(it.deed) ? madeBy(it.deed, it.with, { now: at, zone: zoneHere() }) : undefined
     if (kept) {
       void save(kept, around)
-      return shows.kept(kept, add({ kept }))
+      return shows.kept(kept, add(`The ${kept.kind} is set.`, { kept })!)
     }
     const ability = Ability.safeParse(it.deed).data,
       does = ability && engine.deeds.does(ability)
@@ -98,7 +98,7 @@ export function newSay(engine: Engine) {
           (ability === 'open' && front && front !== it.with.what
             ? { does: 'open' as const, with: { what: front } }
             : undefined)
-      shows.did(said, back && add(back))
+      shows.did(said, add(said, back))
     } catch (error) {
       shows.tells(error instanceof Cannot ? error.message : DIDNT)
     }
@@ -127,7 +127,7 @@ export function newSay(engine: Engine) {
   const runningNow = (due: Awaited<ReturnType<typeof dueNow>>, at: number): Running[] => [
     ...done
       .now()
-      .filter((one) => at - one.at < STILL_THERE_MS)
+      .filter((one) => one.back && at - one.at < STILL_THERE_MS)
       .map(({ id, at: then }) => ({ id, is: 'deed' as const, at: then, can: ['undo' as const] })),
     // One that runs quietly is only meant by its name.
     ...due.map((one) => ({
@@ -174,7 +174,7 @@ export function newSay(engine: Engine) {
     const way = path({ words, to: 'kakite' }, here),
       front = now.front === 'unknown' || now.front.app === 'Kakite' ? undefined : now.front.app
     const does = (taken: Taken): Promise<void> | void => {
-      if (taken.is === 'deed') return carryOut(taken.it, front, around, shows)
+      if (taken.is === 'deed') return carryOut(taken.it, words, front, around, shows)
       if (taken.is !== 'not-here') return
       if (taken.to) {
         const { what } = taken.it.with
@@ -227,5 +227,10 @@ export function newSay(engine: Engine) {
     }
     return { isTaken: false, way }
   }
-  return { say, lookAtApps, /** They closed the question. */ letsGo: () => void (asked = undefined) }
+  /** What a rule did last, while it can still be what they mean. */
+  const justDid = () => {
+    const last = done.now().at(-1)
+    return last && Date.now() - last.at < STILL_THERE_MS ? last : undefined
+  }
+  return { say, justDid, lookAtApps, /** They closed the question. */ letsGo: () => void (asked = undefined) }
 }

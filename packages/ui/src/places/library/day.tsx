@@ -8,7 +8,7 @@ import type { MyCard } from '@kakite/core/kept/kept'
 import { Go } from '../../parts/which-window.tsx'
 import type { savedEntries } from './saved.tsx'
 import { inOneLine } from './line.tsx'
-import { timeOf } from '../../parts/when.ts'
+import { timeOf } from '@kakite/core/when'
 
 const pileSize = 3
 export const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })

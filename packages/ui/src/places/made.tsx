@@ -12,7 +12,7 @@ import { useHint, useInFront } from '../frame/shape-context.ts'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { Button } from '../parts/button.tsx'
 import { fromWhere, Look } from '../parts/made.tsx'
-import { comesOn } from '../parts/when.ts'
+import { comesOn } from '@kakite/core/when'
 import { Back } from './back.tsx'
 import { useEngine } from '../use/provider.tsx'
 

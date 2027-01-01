@@ -44,6 +44,7 @@ export async function begin(
     sees,
     selected,
     about,
+    did,
     file,
     signed,
     typed,
@@ -57,6 +58,7 @@ export async function begin(
     sees?: Sees | undefined
     selected?: string | undefined
     about?: string | undefined
+    /** What a plain rule did just before. */ did?: { asked: string; said: string } | undefined
     /** The one in front of them. */ file?: string | undefined
     signed?: boolean
     /** What's in the box in front of them by now, because Kakite put it there. */ typed?: string | undefined
@@ -81,6 +83,7 @@ export async function begin(
       ...(sees && { sees }),
       ...(selected && { selected }),
       ...(about && { about }),
+      ...(did && { did }),
       ...(its && { file: its }),
       ...(signed && { signed }),
       ...(typed && { typed }),
