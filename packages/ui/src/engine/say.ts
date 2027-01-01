@@ -1,0 +1,231 @@
+// The one door for a sentence to Kakite: signed, typed or pressed, at the notch, in the window or in the first minute. What a plain rule can take is done here at once. The rest goes on to whoever can think.
+import type { AppRef } from '@kakite/core/apps/reach'
+import { WITH_A_PAGE } from '@kakite/core/apps/sites'
+import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
+import { Ability, isDeed, madeBy, type DidHere } from '@kakite/core/deeds/index'
+import { canUndo, isOpen } from '@kakite/core/jobs'
+import { asOver, isDue, isDueKind } from '@kakite/core/kept/due'
+import { asChange } from '@kakite/core/kept/kept'
+import type { Known } from '@kakite/core/now/now'
+import { hearers } from '@kakite/core/now/wants'
+import type { Here, Question, Running, Taken } from '@kakite/core/sentence/here'
+import { path } from '@kakite/core/sentence/path'
+import { toDo } from '@kakite/core/sentence/takers/order'
+import { newStore } from '@kakite/core/store'
+import { asWritten, nextOf, type Change } from '@kakite/core/things'
+import { device } from './device.ts'
+import type { Engine } from './engine.ts'
+import { zoneHere } from './told-here.ts'
+
+/** How the place they're in shows it. Each of these takes the place of the one before. */
+export type Shows = {
+  /** It's done. Without `undo` there's no way back, or nothing to go back to. */
+  did: (says: string, undo?: () => void) => void
+  asks: (says: string, choices: { says: string; does: () => void }[]) => void
+  /** `to`: a page they can open themselves. */
+  tells: (says: string, to?: { says: string; href: string }) => void
+  /** A timer, an alarm or a reminder. It's there already. */
+  kept: (one: Change, undo: () => void) => void
+}
+/** What lies in front of them in this place. */
+export type Around = Partial<Pick<Here, 'question' | 'card' | 'running'>> & {
+  /** They sign in Kakite itself, and not over another app. */ inKakite?: true
+  /** Somebody signs here, or something waits for them. It hears "stop" and "again" by itself. */ hears?: boolean
+  /** The first minute: nobody has an account yet, and nothing of it is kept. */ isPractice?: true
+}
+/** What a rule did, as plain data, so any window can take it back. */
+type Done = { id: string; at: number; back: DidHere['undo'] | { kept: Change } }
+
+const MOST_DONE = 10,
+  STILL_THERE_MS = 10 * 60_000,
+  /** Somebody can have put a new app on their computer meanwhile. */ APPS_ARE_OLD_MS = 60_000,
+  /** The first sentence waits for them, and never longer than this. */ LOOKS_AT_MOST_MS = 500
+const SIGNER_CAN = ['stop', 'again', 'slower', 'back'] as const
+const DIDNT = 'That didn’t work.'
+
+export function newSay(engine: Engine) {
+  const done = newStore<readonly Done[]>([])
+  let asked: { question: Question; it: ToDo; key: string; of: unknown[] } | undefined,
+    installed: Known<AppRef[]> = 'unknown',
+    lookedAt = 0
+  engine.me.whenLeft(() => {
+    done.set([])
+    asked = undefined
+  })
+
+  /** Which apps are on this computer. Asked when the camera opens, so that almost no sentence waits for it. */
+  async function lookAtApps() {
+    const list = device().does?.with.apps as ((what: object, job: string) => Promise<DidHere>) | undefined
+    if (!list || Date.now() - lookedAt < APPS_ARE_OLD_MS) return
+    lookedAt = Date.now()
+    const all = await list({}, 'looks').catch(() => undefined)
+    if (!all) return
+    const { installed: names } = JSON.parse(all.said) as { installed: string[] }
+    installed = names.map((name) => ({ id: name, name, installed: true }))
+  }
+  /** With nothing installed to look at, an app is a page of its own. */
+  const apps = (): Known<AppRef[]> => (device().does?.with.apps ? installed : WITH_A_PAGE)
+
+  const save = (one: Change, { isPractice }: Around) =>
+    isPractice || engine.practice.has(one.id)
+      ? Promise.resolve(engine.practice.save(one))
+      : engine.things.save(one).then(
+          () => {},
+          // It's safe on this device, and goes on its way by itself.
+          () => {},
+        )
+
+  async function carryOut(it: ToDo, front: string | undefined, around: Around, shows: Shows) {
+    const at = Date.now(),
+      id = crypto.randomUUID()
+    const add = (back: Done['back']) => {
+        done.set([...done.now().slice(1 - MOST_DONE), { id, at, back }])
+        return () => void takeBack(id, around, shows)
+      },
+      kept = isDeed(it.deed) ? madeBy(it.deed, it.with, { now: at, zone: zoneHere() }) : undefined
+    if (kept) {
+      void save(kept, around)
+      return shows.kept(kept, add({ kept }))
+    }
+    const ability = Ability.safeParse(it.deed).data,
+      does = ability && engine.deeds.does(ability)
+    if (!does) return shows.tells('That can’t be done here.')
+    try {
+      const { said, undo } = await does(it.with, id),
+        // Opening something has no way back of its own. The app they were in is it.
+        back =
+          undo ??
+          (ability === 'open' && front && front !== it.with.what
+            ? { does: 'open' as const, with: { what: front } }
+            : undefined)
+      shows.did(said, back && add(back))
+    } catch (error) {
+      shows.tells(error instanceof Cannot ? error.message : DIDNT)
+    }
+  }
+  async function takeBack(id: string, around: Around, shows: Shows) {
+    const one = done.now().find((its) => its.id === id)
+    if (!one?.back) return
+    done.set(done.now().filter((its) => its !== one))
+    if ('kept' in one.back) await save(nextOf(one.back.kept, { gone: true }), around)
+    else {
+      const worked = await engine.deeds
+        .does(one.back.does)?.(one.back.with, id)
+        .then(
+          () => true,
+          () => false,
+        )
+      if (!worked) return shows.tells(DIDNT)
+    }
+    shows.tells('It’s as it was.')
+  }
+
+  async function dueNow() {
+    const all = [...engine.practice.all.now(), ...(await engine.things.now().catch(() => []))]
+    return all.filter(isDueKind)
+  }
+  const runningNow = (due: Awaited<ReturnType<typeof dueNow>>, at: number): Running[] => [
+    ...done
+      .now()
+      .filter((one) => at - one.at < STILL_THERE_MS)
+      .map(({ id, at: then }) => ({ id, is: 'deed' as const, at: then, can: ['undo' as const] })),
+    // One that runs quietly is only meant by its name.
+    ...due.map((one) => ({
+      id: one.id,
+      is: 'due' as const,
+      at: isDue(one, at) ? at : Date.parse(one.madeAt),
+      called: [one.kind, ...(one.words ? [one.words, `${one.words} ${one.kind}`] : [])],
+      can: isDue(one, at) ? ['stop' as const] : [],
+    })),
+    ...engine.things.recentJobs(STILL_THERE_MS).map((job) => ({
+      id: job.id,
+      is: 'job' as const,
+      at: Date.parse(job.stoodAt),
+      can: [...(isOpen(job) ? ['stop' as const] : []), ...(canUndo(job) ? ['undo' as const] : [])],
+    })),
+  ]
+
+  /** Says whether a rule took it. Otherwise nothing has happened yet, and whoever stands behind this goes on with it. `way`: what it is, as far as a rule can tell. */
+  async function say(words: string, around: Around, shows: Shows): Promise<{ isTaken: boolean; way: Taken }> {
+    const looks = lookAtApps()
+    if (apps() === 'unknown') await Promise.race([looks, new Promise((go) => setTimeout(go, LOOKS_AT_MOST_MS))])
+    const at = Date.now(),
+      due = await dueNow(),
+      facts = engine.first.facts.now(),
+      now = around.inKakite ? { ...facts, front: { app: 'Kakite', box: 'none' as const } } : facts,
+      heardBy = hearers(facts)
+    const here: Here = {
+      now,
+      isHeard: heardBy === 'unknown' || heardBy.length > 0,
+      device: engine.deeds.now(),
+      apps: apps(),
+      at,
+      zone: zoneHere(),
+      running: [
+        ...(around.hears ? [{ id: 'here', is: 'signer' as const, at, can: [...SIGNER_CAN] }] : []),
+        ...(around.running ?? []),
+        ...runningNow(due, at),
+      ],
+      question: asked?.question ?? around.question,
+      card: around.card,
+      taught: [],
+      knows: [],
+    }
+    const way = path({ words, to: 'kakite' }, here),
+      front = now.front === 'unknown' || now.front.app === 'Kakite' ? undefined : now.front.app
+    const does = (taken: Taken): Promise<void> | void => {
+      if (taken.is === 'deed') return carryOut(taken.it, front, around, shows)
+      if (taken.is !== 'not-here') return
+      if (taken.to) {
+        const { what } = taken.it.with
+        return shows.tells('I can’t open it from here. You can.', { says: `Open ${String(what)}`, href: taken.to })
+      }
+      shows.tells(taken.onTheMac ? 'That works in Kakite for Mac.' : 'That can’t be done here.')
+    }
+    const pick = (its: NonNullable<typeof asked>, value: unknown) => {
+      asked = undefined
+      return does(toDo({ ...its.it, with: { ...its.it.with, [its.key]: value } }, { ...here, now }))
+    }
+    const taken = { isTaken: true, way }
+    // Anything else they want first is what they want.
+    const was = asked
+    if (way.is !== 'ai') asked = undefined
+    if (way.is === 'deed' || way.is === 'not-here') {
+      await does(way)
+      return taken
+    }
+    if (way.is === 'asks') {
+      const { it, which } = way,
+        question: Question = { id: crypto.randomUUID(), wants: 'one', choices: which.of.map(({ says }) => says) },
+        mine = { question, it, key: which.key, of: which.of.map(({ is }) => is) }
+      asked = mine
+      shows.asks(
+        'Which one?',
+        which.of.map(({ says, is }) => ({ says: asWritten(says), does: () => void pick(mine, is) })),
+      )
+      return taken
+    }
+    if (way.is === 'answered' && was && way.id === was.question.id && typeof way.with === 'number') {
+      await pick(was, was.of[way.with])
+      return taken
+    }
+    if (way.is === 'running') {
+      if (way.does === 'undo' && done.now().some(({ id }) => id === way.id)) {
+        await takeBack(way.id, around, shows)
+        return taken
+      }
+      const one = due.find(({ id }) => id === way.id)
+      if (one) {
+        void save(asOver(asChange(one)), around)
+        shows.tells(one.kind === 'reminder' ? 'I won’t remind you of it.' : `The ${one.kind} is off.`)
+        return taken
+      }
+    }
+    if (way.is === 'nothing-runs') {
+      shows.tells(way.wanted === 'stop' ? 'Nothing is running.' : 'There’s nothing to undo.')
+      return taken
+    }
+    return { isTaken: false, way }
+  }
+  return { say, lookAtApps, /** They closed the question. */ letsGo: () => void (asked = undefined) }
+}

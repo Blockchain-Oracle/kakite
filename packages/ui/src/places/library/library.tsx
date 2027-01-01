@@ -1,4 +1,5 @@
 import { isOver } from '@kakite/core/cards'
+import { isDueKind } from '@kakite/core/kept/due'
 import { isKind } from '@kakite/core/kept/kept'
 import { Hand, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -6,7 +7,7 @@ import { CardOpen, isSend } from '../../frame/card.tsx'
 import { useDesk } from '../../frame/desk.tsx'
 import { JobOpen } from '../../frame/job.tsx'
 import { useShape, USUAL } from '../../frame/shape-context.ts'
-import { TimerList } from '../../frame/timers.tsx'
+import { DueList } from '../../frame/due.tsx'
 import { Own } from '../../moments/sign-it.tsx'
 import { Empty, Loading } from '../../parts/empty.tsx'
 import { Tabs } from '../../parts/tabs.tsx'
@@ -185,7 +186,7 @@ function libraryIndex(records: Records, up: boolean, today: Date) {
   const entries = savedEntries(records)
   const all = entries.filter((entry) => Boolean(entry.later) === up).map((entry) => ({ ...entry, ...entry.search() }))
   if (up) all.reverse()
-  const clocks = records.data.things.filter(isKind('timer')),
+  const clocks = records.data.things.filter(isDueKind),
     timers = up ? clocks : []
   // People are search terms. Only the server can associate two receipts.
   const since = localDay(today, -recentWeeks * daysPerWeek)
@@ -390,7 +391,7 @@ function All({
             <button onClick={() => void retry()}>Try again</button>
           </div>
         )}
-        {running.length > 0 && <TimerList things={running} />}
+        {running.length > 0 && <DueList things={running} />}
         {first && <FirstLibrary upcoming={up} />}
         {!first && !loading && !fault && !found.length && !running.length && (
           <Empty

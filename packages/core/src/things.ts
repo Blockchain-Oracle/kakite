@@ -80,6 +80,10 @@ const BODIES = {
   voice: z.strictObject({ name: shortText.min(1) }),
   /** It ends at the same moment on every device. Its words are its name. `left`: it's held, with so much still to go. */
   timer: z.strictObject({ ends: z.iso.datetime(), long: z.int().positive(), left: z.int().positive().optional() }),
+  /** A clock time. `zone`: where they set it, so that "seven" stays what they said. Its words are its name. */
+  alarm: z.strictObject({ at: z.iso.datetime(), zone: shortText.min(1) }),
+  /** Something to do, which is what its words say. `done`: then it's over. */
+  reminder: z.strictObject({ at: z.iso.datetime(), zone: shortText.min(1), done: z.literal(true).optional() }),
   /** Something they taught it: signing this name does what the words say. */
   trick: z.strictObject({ name: shortText.min(1) }),
   /** A talk or a call whose words they kept. Its words are what it's called, and all that was said is inside. */
@@ -128,6 +132,8 @@ const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = {
   word: MOST_NAME,
   voice: MOST_HOW,
   timer: MOST_NAME,
+  alarm: MOST_NAME,
+  reminder: MOST_NAME,
   trick: MOST_HOW,
   talk: MOST_IN_A_TITLE,
   phrase: MOST_PHRASE,
@@ -217,3 +223,19 @@ export const newNote = (words: string) => newThing('note', words, {})
 /** The same thing again, changed by somebody who can see `before`. */
 export const nextOf = (before: Change, to: Partial<Pick<Change, 'words' | 'body' | 'gone'>>) =>
   changeOf({ ...before, ...to, saw: [...before.saw, before.mark] })
+
+/* ---------- what it's called, on a button or in a line ---------- */
+
+export const asWritten = (fact: string) => fact.charAt(0).toUpperCase() + fact.slice(1)
+export const withoutEnd = (words: string) => words.trim().replace(/[.!?]+$/, '')
+/** Enough to know which one it is. A word is only cut when it's all there is. */
+const SHORTLY = 22
+export function shortly(words: string) {
+  const line = withoutEnd(words).replaceAll(/\s+/g, ' ')
+  if (line.length <= SHORTLY) return line
+  const end = line.lastIndexOf(' ', SHORTLY)
+  return `${line.slice(0, end > 0 ? end : SHORTLY).replace(/[,;:]$/, '')}…`
+}
+/** Two texts can have the same name. Then it's how they begin. */
+export const nameOf = ({ name, words }: { name: string; words: string }, among: { name: string }[]) =>
+  among.filter((one) => bareName(one.name) === bareName(name)).length > 1 ? shortly(words) : name

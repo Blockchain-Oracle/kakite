@@ -1,5 +1,6 @@
 // What they asked Kakite to do. It is done on our server, so it goes on with everything here closed. Only what has to happen on this very device is done here.
-import { Cannot, type Ability, type Did, type With } from '@kakite/core/abilities'
+import { Cannot } from '@kakite/core/deeds/deed'
+import type { Ability, DidHere, With } from '@kakite/core/deeds/index'
 import { asFault, Fault } from '@kakite/core/faults'
 import { newJob, type AppExample, type Job, type ToJobs } from '@kakite/core/jobs'
 import type { MyCard } from '@kakite/core/kept/kept'
@@ -14,11 +15,6 @@ import { workInApp } from './pressing.ts'
 /** A browser's page is a device of its own, for as long as it's open. */
 let page: string | undefined
 export const thisDevice = async () => (await device().does?.id()) ?? (page ??= crypto.randomUUID())
-
-const canDo = (): Ability[] => {
-  const { does, presses } = device()
-  return [...(Object.keys(does?.with ?? {}) as Ability[]), ...(presses ? ['use' as const] : [])]
-}
 
 /** What they do with a job, and how it stands then. */
 export async function toJobs(engine: Engine, asked: ToJobs, owner?: string): Promise<Job | undefined> {
@@ -80,7 +76,7 @@ export async function begin(
       ...(note && { note }),
       ...(example && { example }),
       device: await thisDevice(),
-      can: canDo(),
+      can: engine.deeds.forJobs(),
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       ...(sees && { sees }),
       ...(selected && { selected }),
@@ -112,8 +108,8 @@ export async function doHere(engine: Engine, { id, wants }: Job) {
     does = (
       wants.does === 'use'
         ? presses && ((what: With<'use'>) => doInApp(engine, presses, id, what))
-        : device().does?.with[wants.does]
-    ) as ((what: unknown, job: string) => Promise<Did>) | undefined
+        : engine.deeds.does(wants.does)
+    ) as ((what: unknown, job: string) => Promise<DidHere>) | undefined
   if (
     !does ||
     !(await toJobs(engine, { do: 'begin', id, call: wants.call }).then(

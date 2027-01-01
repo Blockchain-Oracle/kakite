@@ -18,6 +18,7 @@ export function makesEngine() {
   const engine = newEngine()
   engine.begin()
   window.kakite = engine
+  engine.deeds.goesBy((address) => void mac.ask('open', address))
   mac.hear('facts', (news) => engine.first.put(news))
   // What the Mac knew before this page was there. Anything newer that came meanwhile stays.
   const askedAt = Date.now()

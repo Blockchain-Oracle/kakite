@@ -1,5 +1,6 @@
 // What our pages and the main program say to each other. Both sides are held to this list.
-import type { Ability, Did } from '@kakite/core/abilities'
+import type { OnComputer } from '@kakite/core/deeds/computer'
+import type { DidHere } from '@kakite/core/deeds/index'
 import type {
   CallWays,
   InHand,
@@ -301,10 +302,10 @@ export type Asked = {
   itsName: () => string
   /** Something they asked for that happens on this Mac. */
   doHere: (
-    name: Exclude<Ability, 'use'>,
+    name: Exclude<OnComputer, 'use'>,
     what: Record<string, unknown>,
     job: string,
-  ) => { did: Did } | { cannot: string }
+  ) => { did: DidHere } | { cannot: string }
   /** Where they were when they started asking for this, or with `now` where the cursor is by now. What belongs in their document goes there. */
   keepPlace: (job: string, now?: boolean) => void
   /** A file that was made for them. */

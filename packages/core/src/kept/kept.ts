@@ -65,7 +65,7 @@ export function together(
   }
 }
 
-const asMine = ({ id, mark, kind, words, body, madeAt }: Change | Thing, before: string[] = []) => ({
+export const asMine = ({ id, mark, kind, words, body, madeAt }: Change | Thing, before: string[] = []) => ({
   id,
   saw: [...before, mark],
   kind,

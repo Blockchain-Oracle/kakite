@@ -1,0 +1,54 @@
+// How the window shows what a plain rule did: a short line with its Undo, a question with its choices, or the clock that was just set.
+import { isDueKind } from '@kakite/core/kept/due'
+import type { ReactNode } from 'react'
+import type { Shows } from '../engine/say.ts'
+import { Reply } from '../parts/reply.tsx'
+import type { useNote } from '../use/note.ts'
+import { JustSet } from './due.tsx'
+
+export function showsInWindow(
+  words: string,
+  say: (answer: ReactNode) => void,
+  tell: ReturnType<typeof useNote>,
+): Shows {
+  const close = () => say(null),
+    asks = (says: string, choices: { says: string; does: () => void }[]) =>
+      say(
+        <Reply
+          small={words}
+          done={close}
+          more={
+            <div className="gap">
+              {choices.map(({ says: its, does }) => (
+                <button
+                  key={its}
+                  type="button"
+                  className="dark white"
+                  onClick={() => {
+                    close()
+                    does()
+                  }}
+                >
+                  {its}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          {says}
+        </Reply>,
+      )
+  return {
+    asks,
+    did: (says, undo) => {
+      close()
+      tell({ words: says, ...(undo && { undo }) })
+    },
+    tells: (says, to) => {
+      if (to) return asks(says, [{ says: to.says, does: () => void window.open(to.href, '_blank', 'noopener') }])
+      close()
+      tell({ words: says })
+    },
+    kept: (one, undo) => isDueKind(one) && say(<JustSet one={one} undo={undo} done={close} />),
+  }
+}

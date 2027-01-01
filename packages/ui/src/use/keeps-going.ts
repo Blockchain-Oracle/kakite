@@ -9,7 +9,7 @@ import { useMe, useWays } from './me.ts'
 import { useEngine } from './provider.tsx'
 import { useFindsLost } from './talks.ts'
 import { useWaiting } from './things.ts'
-import { useSaysWhatsDue } from './timers.ts'
+import { useSaysWhatsDue } from './due.ts'
 
 export function KeepsGoing() {
   useKeepUpToDate()

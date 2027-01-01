@@ -1,8 +1,8 @@
 // What they selected in Kakite's own page, so they can sign about it: "What does this mean?"
+import { shortly } from '@kakite/core/things'
 import { MOST_TO_WRITE } from '@kakite/core/writing'
 import { X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
-import { shortly } from './short-name.ts'
 
 /** While they're still dragging over it, it changes with every letter. */
 const SETTLES_MS = 250

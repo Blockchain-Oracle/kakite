@@ -1,7 +1,7 @@
 import { Film } from '../parts/local-film.tsx'
 import { Hand } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
-import { useLook } from '../look/look.ts'
+import { useLook } from '../use/look.ts'
 import { instruction, people, type Representative } from './prompts.ts'
 import { reduced } from './reduced.ts'
 

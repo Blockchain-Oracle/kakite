@@ -14,11 +14,9 @@ import { newJob } from '@kakite/core/jobs'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
 import { NO_SECRETS, refusesMemory } from '@kakite/core/memory'
-import { addressOf, whereIs } from '@kakite/core/places'
-import { PLACES_SAY } from '@kakite/core/signing/own'
 import { leavePlace } from '@kakite/core/signing/place'
-import { asksForAll, asksToSign } from '@kakite/core/signing/to-sign'
-import { asksToShow, withName } from '@kakite/core/talk/phrases'
+import { asksToSign } from '@kakite/core/signing/to-sign'
+import { asksToShow } from '@kakite/core/talk/phrases'
 import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
@@ -30,12 +28,10 @@ import type { Signed } from '../engine/signed.ts'
 import { type Signs } from '../engine/signer.ts'
 import { Own } from '../moments/sign-it.tsx'
 import { Reply } from '../parts/reply.tsx'
-import { useWhere } from '../parts/which-window.tsx'
 import { useNote } from '../use/note.ts'
 import { usePaperRef } from '../use/paper-ref.ts'
-import { lesson } from '../use/phrases.ts'
 import { useEngine } from '../use/provider.tsx'
-import { ALL_IT_SAYS, WHAT_IT_SAYS, type Meant } from '../use/signer.ts'
+import { type Meant } from '../use/signer.ts'
 import { useSave } from '../use/things.ts'
 import type { Selecting } from './about.tsx'
 import { Names, namesOf, ToPick } from './answers.tsx'
@@ -43,9 +39,11 @@ import { InDanger, openPhone } from './danger.tsx'
 import { useEnter } from './enter.tsx'
 import { saidAbout, useFront } from './front.tsx'
 import { saysOpen } from './gaps.tsx'
+import { showsInWindow } from './says-done.tsx'
 import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
 import type { InFront, Keep } from './shape-context.ts'
 import type { Showing } from './showing.tsx'
+import { useSignsTo } from './signs-to.tsx'
 import { SentLate, UntilSent } from './until-sent.tsx'
 import { sendsVoice } from './voiced.tsx'
 import { WrittenResult } from './written-result.tsx'
@@ -56,9 +54,6 @@ const SEE_IT_FIRST_MS = 1_600
 const A_FEW_WORDS = 12
 /** What pressing the button is the same as. */
 export const WHAT_TO_SAY = 'What should I say?'
-
-/** With nothing on it that could be meant, it's what the page is for. */
-const THE_PAGE = /\b(?:page|place|screen)\b/i
 
 export function useKeep(
   say: (answer: ReactNode) => void,
@@ -71,8 +66,7 @@ export function useKeep(
   const engine = useEngine()
   const save = useSave()
   const enter = useEnter()
-  const tell = useNote(),
-    { go } = useWhere()
+  const tell = useNote()
   /** Only the last one speaks, and only while they're still here. */
   const turn = useRef(0),
     here = useRef(path)
@@ -381,49 +375,15 @@ export function useKeep(
     return true
   }
 
-  /* ---------- "sign this to me" ---------- */
-
-  /** What they selected, or else what lies there: an answer, a letter, a card. A picture is read first, and what it says is signed. */
-  const signIt = (words: string) => {
-    const picture = showing.forQuestion(),
-      selected = about.now?.words,
-      it = picture ? undefined : selected ? { words: selected } : signs.meant()
-    if (picture) {
-      const isAll = asksForAll(words)
-      signs.wants(isAll)
-      return void keep(isAll ? ALL_IT_SAYS : WHAT_IT_SAYS, { typed: true })
-    }
-    if (it) return void signs.signTo(it.words, it.how)
-    if (THE_PAGE.test(words)) return void signs.signTo(PLACES_SAY[whereIs(path)?.place ?? 'home'])
-    const { show } = speaks()
-    showing.stopWaiting()
-    show(
-      <Reply
-        small={words}
-        done={() => {
-          showing.stopWaiting()
-          say(null)
-        }}
-        more={
-          <div className="gap">
-            <Give />
-          </div>
-        }
-      >
-        <Own>Show me what, and I’ll sign it.</Own>
-      </Reply>,
-    )
-    showing.waitFor(() => signIt(words))
-  }
-
-  /** "Show me how to sign library", and "show them how to sign thank you". */
-  const showThem = ({ who, words }: NonNullable<ReturnType<typeof asksToShow>>) => {
-    const its = withName(words, engine.me.name())
-    if (who === 'me') return void signs.signTo(its)
-    if (engine.link.isWithGuests()) return tell({ words: 'That works when they sit in front of you.' })
-    if (engine.room.isTalking()) lesson.set(its)
-    else go(addressOf('in-person', 'show', its))
-  }
+  const { signIt, showThem } = useSignsTo({
+    path,
+    showing,
+    about,
+    signs,
+    say,
+    show: (answer) => speaks().show(answer),
+    keep: (...with_) => keep(...with_),
+  })
 
   const keep: Keep = async (
     words,
@@ -469,6 +429,12 @@ export function useKeep(
       return
     }
     signs.saidBy(Boolean(signed))
+    // A plain order is done at once, and nobody has to think about it. What they began by pressing, or what's about something they gave, was no order.
+    if (!wants && !isSafe && !showing.forQuestion() && !about.now) {
+      const around = { inKakite: true, hears: Boolean(front.current ?? signs.shown) } as const
+      if ((await engine.say.say(words, around, showsInWindow(words, say, tell))).isTaken) return
+      if (!active.current) return
+    }
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
     if (
       !example &&

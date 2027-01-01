@@ -1,12 +1,12 @@
 // "Show them how to sign thank you." The signer does it, and they try it in front of the same camera.
-import { howClose } from '@kakite/core/signing/tries'
-import { saidToSigner } from '@kakite/core/signing/to-sign'
 import type { OpenSigner } from '@kakite/core/signing/signer'
+import { saidToSigner } from '@kakite/core/signing/to-sign'
+import { howClose } from '@kakite/core/signing/tries'
 import type { Talk } from '@kakite/core/talk/talk'
 import { MOST_PHRASE } from '@kakite/core/things'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
-import { lesson } from '../use/phrases.ts'
 import { Button } from '../parts/button.tsx'
+import { lesson } from '../use/phrases.ts'
 
 /** What people want to be able to say first. Anything else is signed or typed. */
 const FIRST = ['Thank you', 'Nice to meet you', 'How are you?', 'Good morning', 'See you soon', 'Do you want a coffee?']

@@ -1,5 +1,6 @@
 // Does something in another app, one step at a time: looks at its window, asks which box or button comes next, does that, and looks again. The last press, the one that others see, is only made ready here.
-import { Cannot, type Did, type With } from '@kakite/core/abilities'
+import { Cannot } from '@kakite/core/deeds/deed'
+import type { DidHere, With } from '@kakite/core/deeds/index'
 import {
   isBox,
   isSameText,
@@ -47,7 +48,7 @@ export async function workInApp(
   presses: Presses,
   { app: wanted, wrote, notInPages, ...task }: With<'use'> & { wrote?: string[]; notInPages?: boolean },
   { next, isStopped }: Asks,
-): Promise<Did> {
+): Promise<DidHere> {
   const began = await presses.begin(wanted)
   if ('cannot' in began) throw new Cannot(began.cannot)
   const { run } = began

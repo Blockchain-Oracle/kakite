@@ -15,12 +15,12 @@ import { newNote, nextOf, type Body, type Change } from '@kakite/core/things'
 import type { Voice } from '@kakite/core/ways'
 import { WRITTEN_WITHIN_MS } from '@kakite/core/writing'
 import { ask, take } from '../engine/ask.ts'
-import { canGiveToApps, giveToApps, type Gave } from '../engine/give-out.ts'
-import { theLast } from './last.ts'
-import { begin } from '../engine/jobs.ts'
-import { remember, type Made } from './making.ts'
 import { device } from '../engine/device.ts'
 import type { Engine } from '../engine/engine.ts'
+import { canGiveToApps, giveToApps, type Gave } from '../engine/give-out.ts'
+import { begin } from '../engine/jobs.ts'
+import { theLast } from './last.ts'
+import { remember, type Made } from './making.ts'
 
 /** A little longer than the server gives itself, so its own answer comes first. */
 const ON_THE_WAY_MS = 5_000

@@ -1,5 +1,5 @@
 import '@kakite/ui/look.css'
-import { HOLD_WHAT_COMES_EARLY, LOOK_BEFORE_DRAWING } from '@kakite/ui/look/before'
+import { HOLD_WHAT_COMES_EARLY, LOOK_BEFORE_DRAWING } from '@kakite/ui/engine/before'
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import type { ReactNode } from 'react'

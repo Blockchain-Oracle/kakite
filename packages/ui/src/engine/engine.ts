@@ -21,7 +21,9 @@ import { newOwnFilms } from './own-films.ts'
 import { newWishes } from './kept/wishes.ts'
 import { newFilms } from './kept/films.ts'
 import { newThings } from './kept/things.ts'
-import { newPracticeTimers } from './practice-timers.ts'
+import { newPractice } from './practice.ts'
+import { newDeeds } from './deeds.ts'
+import { newSay } from './say.ts'
 import { newReviews } from './kept/reviews.ts'
 import { newSigns } from './signs.ts'
 import { newSigning } from './signing.ts'
@@ -47,7 +49,9 @@ export type Engine = {
   signer: ReturnType<typeof newTheSigner>
   reviews: ReturnType<typeof newReviews>
   things: ReturnType<typeof newThings>
-  practiceTimers: ReturnType<typeof newPracticeTimers>
+  practice: ReturnType<typeof newPractice>
+  /** What's done on this very device. */ deeds: ReturnType<typeof newDeeds>
+  /** Every sentence to Kakite comes in here first. */ say: ReturnType<typeof newSay>
   films: ReturnType<typeof newFilms>
   wishes: ReturnType<typeof newWishes>
   ownFilms: ReturnType<typeof newOwnFilms>
@@ -84,7 +88,9 @@ export function newEngine(): Engine {
   engine.signer = newTheSigner(engine)
   engine.reviews = newReviews(engine)
   engine.things = newThings(engine)
-  engine.practiceTimers = newPracticeTimers(engine)
+  engine.practice = newPractice(engine)
+  engine.deeds = newDeeds()
+  engine.say = newSay(engine)
   engine.films = newFilms(engine)
   engine.wishes = newWishes(engine)
   engine.ownFilms = newOwnFilms()

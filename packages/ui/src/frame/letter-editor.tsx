@@ -1,38 +1,46 @@
 // What you just signed or typed. It's kept already, and here it becomes what you meant. Your own words are always one press away.
+import { gapsIn } from '@kakite/core/cards'
 import { asFault, FAULTS } from '@kakite/core/faults'
+import { asChange, isKind } from '@kakite/core/kept/kept'
 import { baseOf, ENGLISH, isChecked, languageName } from '@kakite/core/languages'
 import { compareReadings, namesChanged } from '@kakite/core/signing/same-words'
-import { gapsIn } from '@kakite/core/cards'
-import { MOST_READ, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
+import {
+  asWritten,
+  MOST_READ,
+  newThing,
+  nextOf,
+  shortly,
+  withoutEnd,
+  type Body,
+  type Change,
+} from '@kakite/core/things'
 import type { Tone } from '@kakite/core/ways'
 import type { Written } from '@kakite/core/writing'
 import { Send } from 'lucide-react'
-import { use, useEffect, useLayoutEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { use, useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AnswerOnPaper, LetterOnPaper } from './desk.tsx'
-import { Envelope, LetterTools } from '../parts/paper.tsx'
-import { asWritten, shortly, withoutEnd } from './short-name.ts'
-import type { ResultProps } from './written-result.tsx'
 import { cannotSay, othersOf } from '../data/answering.ts'
 import { theLast } from '../data/last.ts'
-import { hasShare } from '../engine/give-out.ts'
 import { asDeleted, asDraft, bringBack, isDraft, makeAgain, withWords, type How, type Made } from '../data/making.ts'
-import { asChange, isKind } from '@kakite/core/kept/kept'
-import { useSave } from '../use/things.ts'
 import { toldOnce } from '../data/told.ts'
+import { hasShare } from '../engine/give-out.ts'
+import type { Signed } from '../engine/signed.ts'
+import { Own, SignIt } from '../moments/sign-it.tsx'
 import { Copy } from '../parts/copy.tsx'
+import { Envelope, LetterTools } from '../parts/paper.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { TONES } from '../parts/tones.ts'
-import { AsksGap } from './gaps.tsx'
+import { useWays } from '../use/me.ts'
 import { useNote } from '../use/note.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useSave } from '../use/things.ts'
+import { AnswerOnPaper, LetterOnPaper } from './desk.tsx'
+import { AsksGap } from './gaps.tsx'
 import { howItWent, toWhom, useCanPutIn, useSendOut } from './send-out.tsx'
 import { useSaysHow } from './shape-context.ts'
-import { Own, SignIt } from '../moments/sign-it.tsx'
-import type { Signed } from '../engine/signed.ts'
 import { Voiced } from './voiced.tsx'
+import type { ResultProps } from './written-result.tsx'
 import { wordsIn, YourWords, type Doubt } from './your-words.tsx'
-import { useEngine } from '../use/provider.tsx'
-import { useWays } from '../use/me.ts'
 
 /** With less signing left today than this, it's kept for them to sign with. */
 const ENOUGH_TO_LOOK_AGAIN = 600

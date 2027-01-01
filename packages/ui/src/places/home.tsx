@@ -16,7 +16,7 @@ import { WaitingFilm, WaitingWish } from '../frame/kept-films.tsx'
 import { KeepsNew } from '../frame/keeps-new.tsx'
 import { useWaits } from '../frame/needs-you.tsx'
 import { useShape } from '../frame/shape-context.ts'
-import { Timers } from '../frame/timers.tsx'
+import { AllDue } from '../frame/due.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { savedEntries } from './library/saved.tsx'
 import { JobMark, NoteMark } from '../parts/saved-mark.tsx'
@@ -260,7 +260,7 @@ export function Home() {
     <section className="home-desk" aria-label="Home" data-busy={active} data-front={id ? 'work' : 'sheet'}>
       <h1 className="sr">Home</h1>
       <KeepsNew />
-      <Timers />
+      <AllDue />
       {id ? (
         <div className="front-paper" data-waiting={stack.length || undefined}>
           {!!stack.length && (

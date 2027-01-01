@@ -1,5 +1,5 @@
 // Something is done on the computer in front of them. It does it, and we wait to hear how it went.
-import { abilityOf, type Ability } from '@kakite/core/abilities'
+import { deedOf, type Ability } from '@kakite/core/deeds/index'
 import type { Detail } from '@kakite/core/cards'
 import { DEVICE_ANSWERS_WITHIN_MS, type Wanted } from '@kakite/core/jobs'
 import { leadsTo } from '@kakite/core/page'
@@ -40,8 +40,8 @@ const textsToWrite = (writes: unknown) =>
     : []
 
 export async function onDevice(job: Working, call: Call, name: Ability, args: Args, said: string): Promise<boolean> {
-  const its = job.row.from.can.includes(name) ? abilityOf(name) : undefined,
-    given = its?.with.safeParse(args)
+  const its = job.row.from.can.includes(name) ? deedOf(name) : undefined,
+    given = its?.takes.safeParse(args)
   const says = said || (its ? plainName(name, '') : name)
   const [had] = job.row.steps.filter(({ id }) => id === call.call_id)
   // It had its time. Nobody answered.
@@ -151,7 +151,7 @@ function asksFirst(job: Working, name: Ability, args: Args): Asks | undefined {
     const site = URL.canParse(what) ? new URL(what).host : what
     return { says: `Shall I open ${site}? I found that address, it isn’t from you.`, yes: 'Open it' }
   }
-  if (abilityOf(name).asks && !bareName(said).includes(bareName(what)))
+  if (deedOf(name).asks && !bareName(said).includes(bareName(what)))
     return { says: `Shall I close ${what}?`, yes: 'Close it' }
   return undefined
 }

@@ -1,21 +1,21 @@
 // What you signed and couldn't be read yet, what came back while you were somewhere else, and what you asked for without internet.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
-import { newNote } from '@kakite/core/things'
+import { asChange, type Of } from '@kakite/core/kept/kept'
 import { KEPT_SAYS } from '@kakite/core/signing/own'
+import { newNote } from '@kakite/core/things'
 import { Hand } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import type { KeptFilm } from '../engine/kept/films.ts'
-import { asChange, type Of } from '@kakite/core/kept/kept'
-import { useSave } from '../use/things.ts'
-import { notYet, useNote } from '../use/note.ts'
 import { asDeleted } from '../data/making.ts'
+import type { KeptFilm } from '../engine/kept/films.ts'
 import type { Wish } from '../engine/kept/wishes.ts'
+import { Own, OwnSays } from '../moments/sign-it.tsx'
 import { Button } from '../parts/button.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { timeOf } from '../parts/when.ts'
-import type { Keep } from './shape-context.ts'
-import { Own, OwnSays } from '../moments/sign-it.tsx'
+import { notYet, useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
+import { useSave } from '../use/things.ts'
+import type { Keep } from './shape-context.ts'
 
 const NO_HOURS: FaultCode[] = ['your-day-used', 'hours-used', 'stopped']
 

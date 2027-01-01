@@ -1,9 +1,10 @@
-// How Kakite looks on this device. It stays on the device, because a phone in bed and a computer at work aren't the same.
-import { useSyncExternalStore } from 'react'
+// How Kakite looks on this device. It stays on the device, because a phone in bed and a computer at work aren't the same. Every page of Kakite wears it, and hears when another one changed it.
+import { newState } from '@kakite/core/store'
 import { LOOK_NAME, USUAL_LOOK, type Look } from './before.ts'
 
-let now: Look | undefined
-const hearing = new Set<() => void>()
+export const look = newState<Look>(USUAL_LOOK)
+/** Nothing is read before it's needed: our server draws pages too, and has no such device. */
+let isRead = false
 
 function saved(): Look {
   try {
@@ -11,6 +12,13 @@ function saved(): Look {
   } catch {
     return USUAL_LOOK
   }
+}
+export function lookNow() {
+  if (!isRead && typeof window !== 'undefined') {
+    isRead = true
+    look.change(saved())
+  }
+  return look.now()
 }
 
 function wear({ theme, letters, still }: Look) {
@@ -23,37 +31,24 @@ function wear({ theme, letters, still }: Look) {
 }
 
 export function setLook(change: Partial<Look>) {
-  now = { ...(now ?? saved()), ...change }
-  wear(now)
+  const next = { ...lookNow(), ...change }
+  wear(next)
   try {
-    localStorage.setItem(LOOK_NAME, JSON.stringify(now))
+    localStorage.setItem(LOOK_NAME, JSON.stringify(next))
   } catch {
     /* a private window: it holds until the page closes */
   }
-  hearing.forEach((tell) => tell())
+  look.change(next)
 }
 
 /** Before the first drawing, for an app that has no page of its own to do it in. */
-export const wearSaved = () => wear((now ??= saved()))
+export const wearSaved = () => wear(lookNow())
 
 /** Changed in another tab, or in the app's other window. */
 const changedElsewhere = ({ key }: StorageEvent) => {
-  if (key === LOOK_NAME || key === null) {
-    wear((now = saved()))
-    hearing.forEach((tell) => tell())
-  }
+  if (key !== LOOK_NAME && key !== null) return
+  const next = saved()
+  wear(next)
+  look.change(next)
 }
 if (typeof window !== 'undefined') window.addEventListener('storage', changedElsewhere)
-
-const hear = (tell: () => void) => {
-  hearing.add(tell)
-  return () => {
-    hearing.delete(tell)
-  }
-}
-export const useLook = () =>
-  useSyncExternalStore(
-    hear,
-    () => (now ??= saved()),
-    () => USUAL_LOOK,
-  )

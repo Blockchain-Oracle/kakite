@@ -1,5 +1,7 @@
 // What they asked for that happens on this very Mac. Each says what's different now, and what puts it back.
-import { ABILITIES, Cannot, type Ability, type Did, type With } from '@kakite/core/abilities'
+import { COMPUTER, type OnComputer } from '@kakite/core/deeds/computer'
+import { Cannot } from '@kakite/core/deeds/deed'
+import type { DidHere, With } from '@kakite/core/deeds/index'
 import { pageForms } from '@kakite/core/page'
 import { randomUUID } from 'node:crypto'
 import { keep, kept } from './kept.ts'
@@ -31,8 +33,8 @@ const none = (names: string[]) => {
 }
 
 /** Using another app goes step by step, and has a file of its own. */
-type Own = Exclude<Ability, 'use'>
-const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<Did> } = {
+type Own = Exclude<OnComputer, 'use'>
+const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<DidHere> } = {
   async sound(to) {
     const it = await sound(to)
     if (!it) throw new Cannot('What plays the sound here has its own knob, so I can’t change it.')
@@ -188,11 +190,11 @@ export async function doHere(
   name: Own,
   what: Record<string, unknown>,
   job: string,
-): Promise<{ did: Did } | { cannot: string }> {
-  const takes = Object.hasOwn(ABILITIES, name) ? ABILITIES[name].with.safeParse(what) : undefined
+): Promise<{ did: DidHere } | { cannot: string }> {
+  const takes = Object.hasOwn(COMPUTER, name) ? COMPUTER[name].takes.safeParse(what) : undefined
   if (!takes?.success) return { cannot: 'I didn’t understand how.' }
   try {
-    return { did: await (DOES[name] as (what: unknown, job: string) => Promise<Did>)(takes.data, String(job)) }
+    return { did: await (DOES[name] as (what: unknown, job: string) => Promise<DidHere>)(takes.data, String(job)) }
   } catch (error) {
     return { cannot: error instanceof Cannot ? error.message : 'It didn’t work on this Mac.' }
   }

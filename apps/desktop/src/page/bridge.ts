@@ -1,4 +1,6 @@
-import { Ability, Cannot, type DoesHere } from '@kakite/core/abilities'
+import { COMPUTER, type OnComputer } from '@kakite/core/deeds/computer'
+import { Cannot } from '@kakite/core/deeds/deed'
+import type { DoesHere } from '@kakite/core/deeds/index'
 import { type Device } from '@kakite/core/device'
 import type { Presses } from '@kakite/core/pressing'
 import { suspendCameras } from '@kakite/core/signing/camera'
@@ -30,7 +32,7 @@ void mac
 
 /** All of them happen in the main program. Why one couldn't comes back in words. */
 const does = Object.fromEntries(
-  Ability.options
+  (Object.keys(COMPUTER) as OnComputer[])
     .filter((name) => name !== 'use')
     .map((name) => [
       name,

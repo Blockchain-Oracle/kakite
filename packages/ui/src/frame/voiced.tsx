@@ -1,17 +1,17 @@
 // A letter the way somebody hears it. They chose the voice, and nothing ever says that it's theirs. The sound is kept nowhere.
 import { asFault, FAULTS, type FaultCode } from '@kakite/core/faults'
+import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
 import { namesChanged } from '@kakite/core/signing/same-words'
 import type { Body, Change } from '@kakite/core/things'
 import type { Voice } from '@kakite/core/ways'
-import { baseOf, ENGLISH, languageName } from '@kakite/core/languages'
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cannotSay, sayIt, VOICES } from '../data/answering.ts'
-import { useNote } from '../use/note.ts'
-import type { useSendOut } from './send-out.tsx'
 import { Own } from '../moments/sign-it.tsx'
-import { useEngine } from '../use/provider.tsx'
 import { useWays } from '../use/me.ts'
+import { useNote } from '../use/note.ts'
+import { useEngine } from '../use/provider.tsx'
+import type { useSendOut } from './send-out.tsx'
 
 /** The last one that was made. Going back to it costs them nothing, and a browser only hands it on right after a press. */
 let lately: { of: string; sound: Promise<Blob> } | undefined

@@ -1,0 +1,222 @@
+// What people sign, what lies there at that moment, and what has to come of it. The apps and the people are made up.
+import type { AppRef } from '../../src/apps/reach.ts'
+import type { DeedName } from '../../src/deeds/index.ts'
+import type { Here, Running, Sentence, Taken } from '../../src/sentence/here.ts'
+
+/** Thursday, three in the afternoon, in Lisbon. */
+export const AT = Date.parse('2026-12-31T15:00:00Z')
+const APPS =
+  'Discord,Slack,Spotify,Google Chrome,Google Drive,Safari,Microsoft Word,Notes,Calendar,Mail,WhatsApp,Zoom,Figma,Reminders,Clock,Messages,Photos,Maps,Music,Books,Home,Preview,Contacts,Numbers,Pages'.split(
+    ',',
+  )
+const onMac: AppRef[] = APPS.map((name) => ({ id: name, name, installed: true }))
+const quiet = { password: false, online: true } as const
+export const mac: Here = {
+  now: { front: { app: 'Safari', box: 'none' }, ...quiet },
+  isHeard: false,
+  device: {
+    does: ['open', 'quit', 'sound', 'dark', 'beside', 'hide', 'show', 'as_before', 'go', 'look', 'clock'],
+    presses: true,
+    macWould: false,
+  },
+  apps: onMac,
+  at: AT,
+  zone: 'Europe/Lisbon',
+  running: [],
+  taught: [],
+  knows: ['Dad', 'Ben'],
+}
+const at = (front: Here['now']['front'], more: Partial<Here> = {}): Partial<Here> => ({
+  now: { front, ...quiet },
+  ...more,
+})
+const box = at({ app: 'Notes', box: 'text' }),
+  meeting = at({ app: 'Zoom', box: 'none' }, { isHeard: true }),
+  web = at('unknown', {
+    device: { does: ['go', 'look', 'clock'], presses: false, macWould: true },
+    apps: [
+      { id: 'slack', name: 'Slack', connected: { can: ['write', 'look up'] }, site: 'https://slack.com' },
+      { id: 'discord', name: 'Discord', connectable: { can: ['look up'] }, site: 'https://discord.com' },
+    ],
+  }),
+  phone: Partial<Here> = { ...web, device: { does: ['go', 'look', 'clock'], presses: false, macWould: false } }
+const run = (id: string, is: Running['is'], ago: number, can: Running['can'], called?: string[]): Running => ({
+  id,
+  is,
+  at: AT - ago * 1_000,
+  can,
+  ...(called && { called }),
+})
+const signer = run('signer', 'signer', 2, ['stop', 'again', 'slower', 'back']),
+  job = run('job', 'job', 60, ['stop']),
+  egg = run('egg', 'due', 5, [], ['timer', 'egg timer', 'egg']),
+  opened = run('opened Discord', 'deed', 10, ['undo']),
+  wrote = run('the text', 'text', 3, ['undo'])
+const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Google Chrome', 'Google Drive'] } },
+  closes: Partial<Here> = { question: { id: 'close', wants: 'yes' } },
+  fromAi: Partial<Here> = {
+    question: { id: 'job', wants: 'one', choices: ['Maya Lin', 'Maya Ortiz'], isFromAi: true },
+  },
+  free: Partial<Here> = { question: { id: 'gap', wants: 'words' } },
+  card: Partial<Here> = { card: { id: 'c', to: ['Dad'] } },
+  made: Partial<Here> = { ...box, made: { id: 'm' }, running: [run('m', 'text', 3, ['undo'])] },
+  finds: Partial<Here> = { finds: { id: 'library' }, running: [signer] }
+
+/** The kind, and what has to be in it. */
+type Want = [Taken['is'], Record<string, unknown>?]
+type Line = [says: string, want: Want, here?: Partial<Here>, to?: Sentence['to']]
+const deed = (name: DeedName, what: Record<string, unknown> = {}): Want => ['deed', { it: { deed: name, with: what } }],
+  ai: Want = ['ai'],
+  today = (time: string) => `2026-12-31T${time}:00.000Z`,
+  tomorrow = (time: string) => `2027-01-01T${time}:00.000Z`
+
+export const SENTENCES: Record<string, Line[]> = {
+  'plain orders': [
+    ['Open Discord', deed('open', { what: 'Discord' })],
+    ['Can you open Slack, please?', deed('open', { what: 'Slack' })],
+    ['Kakite, open Word', deed('open', { what: 'Microsoft Word' })],
+    ['Go to Notes', deed('open', { what: 'Notes' })],
+    [
+      'Open Google',
+      [
+        'asks',
+        { it: { deed: 'open' }, which: { key: 'what', of: { 0: { is: 'Google Chrome' }, 1: { is: 'Google Drive' } } } },
+      ],
+    ],
+    ['Close Spotify', deed('quit', { what: 'Spotify' })],
+    ['Louder', deed('sound', { by: 15 })],
+    ['Turn it down', deed('sound', { by: -15 })],
+    ['Set the volume to 40', deed('sound', { to: 40 })],
+    ['Mute', deed('sound', { off: true })],
+    ['Make it dark', deed('dark', { on: true })],
+    ['Turn off dark mode', deed('dark', { on: false })],
+    ['Put Slack and Notes side by side', deed('beside', { left: 'Slack', right: 'Notes' })],
+    ['Hide Slack and Notes', deed('hide', { these: { 0: 'Slack', 1: 'Notes' } })],
+  ],
+  'a timer, an alarm, a reminder': [
+    ['Set a timer for 3 minutes', deed('timer', { seconds: 180 })],
+    ['Set a timer for half an hour', deed('timer', { seconds: 1_800 })],
+    ['Set a timer for ten minutes for the pasta', deed('timer', { seconds: 600, name: 'pasta' })],
+    ['Set a pasta timer for 9 minutes', deed('timer', { seconds: 540, name: 'pasta' })],
+    ['Set an alarm in 3 minutes', deed('alarm', { at: today('15:03') })],
+    ['Set an alarm for seven tomorrow', deed('alarm', { at: tomorrow('07:00') })],
+    ['Set an alarm for 4:30 pm', deed('alarm', { at: today('16:30') })],
+    [
+      'Wake me up at half past six',
+      [
+        'asks',
+        {
+          it: { deed: 'alarm' },
+          which: { key: 'at', of: { 0: { is: today('18:30') }, 1: { is: tomorrow('06:30') } } },
+        },
+      ],
+    ],
+    ['Remind me to call Mum at five', deed('reminder', { what: 'call Mum', at: today('17:00') })],
+    [
+      'Remind me in ten minutes to take the pasta off',
+      deed('reminder', { what: 'take the pasta off', at: today('15:10') }),
+    ],
+    ['Remind me tomorrow to buy two tickets', deed('reminder', { what: 'buy two tickets', at: tomorrow('09:00') })],
+    ['Remind me at 5 to call Maya at 6', deed('reminder', { what: 'call Maya at 6', at: today('17:00') })],
+    ['Remind me to call Mum', ai],
+  ],
+  'Kakite itself': [
+    ['Open my library', deed('go', { page: 'library' })],
+    ['Show me my apps', deed('go', { page: 'apps' })],
+    ['Make the letters bigger', deed('look', { letters: 'bigger' })],
+    ['Make Kakite dark', deed('look', { theme: 'dark' })],
+    ['What time is it?', deed('clock', { asks: 'time' })],
+    ['Open Home', deed('open', { what: 'Home' })],
+  ],
+  'in a text box': [
+    ['Open Discord', deed('open'), box],
+    ['Louder', deed('sound'), box],
+    ['Make it dark', deed('dark'), box],
+    ['Set a timer for 5 minutes', deed('timer', { seconds: 300 }), box],
+    ['Volume 2', ai, box],
+    ['Volume 2', deed('sound', { to: 2 })],
+    ['Alarm at seven tomorrow', ai, box],
+    ['See you at seven', ai, box],
+    ['I’ll open Discord later', ai, box],
+    ['Undo', ['running', { id: 'the text' }], { ...box, running: [opened, wrote] }],
+    ['Stop', ai, box],
+  ],
+  'to people': [
+    ['Open Discord', ['said'], meeting, 'people'],
+    ['Louder', ['said'], meeting, 'people'],
+    ['Stop', ['said'], { ...meeting, running: [signer, job] }, 'people'],
+    ['Undo', ['said'], { ...meeting, running: [opened] }, 'people'],
+    ['Set a timer for 3 minutes', ['said'], meeting, 'people'],
+    ['The second one', ['said'], { ...meeting, ...which }, 'people'],
+    ['Send it', ['said'], { ...meeting, ...card }, 'people'],
+    ['The password is sunflower', ['said'], meeting, 'people'],
+    ['Open Discord', ['stands'], web, 'people'],
+    ['Stop', ['stands'], { ...web, running: [signer] }, 'people'],
+  ],
+  'a private question in a meeting': [
+    ['What did she mean by runway?', ai, meeting],
+    ['Open Slack', deed('open', { what: 'Slack' }), meeting],
+    ['Stop', ['running', { id: 'signer', does: 'stop' }], { ...meeting, running: [signer] }],
+    ['What’s my wifi password?', ['refused'], meeting],
+  ],
+  'stop, again, slower, undo': [
+    ['Stop', ['running', { id: 'signer', does: 'stop' }], { running: [job, signer] }],
+    ['Stop', ['running', { id: 'job', does: 'stop' }], { running: [job, egg] }],
+    ['Stop', ['nothing-runs', { wanted: 'stop' }], { running: [egg] }],
+    ['Stop the timer', ['running', { id: 'egg', does: 'stop' }], { running: [egg] }],
+    ['Stop', ['nothing-runs', { wanted: 'stop' }]],
+    ['Again', ['running', { id: 'signer', does: 'again' }], { running: [signer, job] }],
+    ['Slower', ['running', { id: 'signer', does: 'slower' }], { running: [signer] }],
+    ['Undo', ['running', { id: 'opened Discord', does: 'undo' }], { running: [opened] }],
+    ['Undo that', ['running', { id: 'the text' }], { running: [wrote, opened] }],
+    ['Undo', ['nothing-runs', { wanted: 'undo' }]],
+  ],
+  'an open question': [
+    ['The second one', ['answered', { with: 1 }], which],
+    ['Google Drive', ['answered', { with: 1 }], which],
+    ['The second one', ai],
+    ['Yes', ['answered', { with: true }], closes],
+    ['No', ['answered', { with: false }], closes],
+    ['Open Slack', deed('open', { what: 'Slack' }), which],
+    ['Neither, the one from work', ['answered', { with: 'Neither, the one from work' }], fromAi],
+    ['Open at seven', ['answered', { with: 'Open at seven' }], free],
+    ['Stop', ['running', { id: 'signer' }], { ...free, running: [signer] }],
+  ],
+  'a password': [
+    ['My password is hunter2', ['refused']],
+    ['Remember that my PIN is 4471', ['refused']],
+    ['The code for the front door is 4471', ['refused']],
+    ['Save this as my door code reminder: ring twice', ai],
+    ['I forgot my password, can you reset it?', ai, box],
+    ['sunflower seven', ['refused'], { now: { ...mac.now, password: true } }],
+    ['sunflower seven', ai, { now: { ...mac.now, password: 'unknown' } }],
+  ],
+  'a card, a text, memory': [
+    ['Send it', ['card', { does: 'send' }], card],
+    ['Not Dad, Ben', ['card', { does: 'to', not: 'Dad', but: 'Ben' }], card],
+    ['Shorter', ['rewrite', { id: 'c' }], card],
+    ['A bit warmer', ['rewrite', { id: 'm' }], made],
+    ['Make it softer', ['rewrite', { id: 'm' }], made],
+    ['Make it louder', deed('sound'), made],
+    ['Back', ['made', { does: 'back' }], made],
+    ['Work mode', ['taught', { id: 't' }], { taught: [{ id: 't', name: 'work mode' }] }],
+    ['Remember that I’m vegetarian', ['memory']],
+  ],
+  'danger, a search, a page in a browser, a phone': [
+    ['Call an ambulance', ['danger']],
+    ['Call an ambulance', ['danger'], finds],
+    ['The ambulance came late', ai, box],
+    ['Letters to Dad', ['finds', { words: 'Letters to Dad' }], finds],
+    ['Slower', ['running', { id: 'signer' }], finds],
+    ['Open Slack', deed('open', { what: 'Slack' }), finds],
+    ['Louder', ['not-here', { onTheMac: true }], web],
+    ['Louder', ['not-here', { onTheMac: undefined }], phone],
+    ['Open Discord', ['not-here', { to: 'https://discord.com' }], web],
+    ['Set a timer for 3 minutes', deed('timer'), web],
+    ['Make it dark', deed('look', { theme: 'dark' }), web],
+  ],
+  'sounds like an order, and isn’t':
+    `Open to ideas|I closed the deal on Friday|Open the door please|Close to the station|We open at seven|Open Discord and tell Sam I’m late|Open Discord, no, Slack|He said open Discord|Don’t open Discord|Open Slack when you get a chance|Close the Spotify account|Close your eyes|Start without me|Start the music at eight|Go to sleep|Go to the bank before noon|Dark chocolate please|It’s getting dark|Make it shorter|The volume was too loud|Turn it over|Turn left at the lights|Louder than last time|Ten minutes|Ten minutes for the bus|Wake me up when Maya comes|Set an alarm|I set an alarm for seven|Did you set a timer?|Set the table for seven|Set an alarm for the house|Put Maya and Ben next to each other|Stop calling me|Stop by at six|Undo the top button|Mute him|Slower than I thought|Open Slack if Maya writes|Books and music|Home at seven|Notes from yesterday|Open the books|My library card is in the car|What time is it in Lagos when you land?`
+      .split('|')
+      .map((says): Line => [says, ai, box]),
+}

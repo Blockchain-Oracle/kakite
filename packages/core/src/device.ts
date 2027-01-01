@@ -1,5 +1,5 @@
 // Which Kakite this is, and what it can do where it runs. Screens ask what's possible here, never what kind of computer it is.
-import type { DoesHere } from './abilities.ts'
+import type { DoesHere } from './deeds/index.ts'
 import type { FaultCode } from './faults.ts'
 import type { Pass } from './hand-over.ts'
 import type { MacHears } from './hearing/mac.ts'

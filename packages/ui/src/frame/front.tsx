@@ -3,8 +3,8 @@
 import { couldBeSend, REREAD_WITHIN_MS, saidToCard } from '@kakite/core/cards'
 import { asFault, type Fault } from '@kakite/core/faults'
 import {
-  asksWhere,
   askedNow,
+  asksWhere,
   canUndo,
   fromOf,
   isOpen,
@@ -17,22 +17,21 @@ import {
   type ToJobs,
 } from '@kakite/core/jobs'
 import { agrees } from '@kakite/core/signing/agree'
-import { newNote } from '@kakite/core/things'
+import { newNote, shortly } from '@kakite/core/things'
 import { STILL_THE_LAST_MS } from '@kakite/core/writing'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { begin, toJobs } from '../engine/jobs.ts'
 import { asDeleted, isKnownHere, type Making } from '../data/making.ts'
-import { toldHere, type InFront as MemoryInFront } from '../engine/told-here.ts'
-import { useSave, useThings } from '../use/things.ts'
-import { Reply } from '../parts/reply.tsx'
-import { JobIn, jobLine, toSign } from './job.tsx'
-import { shortly } from './short-name.ts'
-import { useNote } from '../use/note.ts'
-import type { InFront, Keep } from './shape-context.ts'
-import { Own } from '../moments/sign-it.tsx'
+import { begin, toJobs } from '../engine/jobs.ts'
 import type { Signed } from '../engine/signed.ts'
-import { useEngine } from '../use/provider.tsx'
+import { toldHere, type InFront as MemoryInFront } from '../engine/told-here.ts'
+import { Own } from '../moments/sign-it.tsx'
+import { Reply } from '../parts/reply.tsx'
 import { useWhenLeft } from '../use/me.ts'
+import { useNote } from '../use/note.ts'
+import { useEngine } from '../use/provider.tsx'
+import { useSave, useThings } from '../use/things.ts'
+import { JobIn, jobLine, toSign } from './job.tsx'
+import type { InFront, Keep } from './shape-context.ts'
 
 type Show = (answer: ReactNode) => void
 const isAsking = (job: Job | undefined, what: string) => job?.stands === 'asking' && job.question?.says === what

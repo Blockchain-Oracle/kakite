@@ -5,6 +5,7 @@ import { askThePerson } from './ask-the-person.ts'
 import { carryOnAfterYes } from './carry-on-after-yes.ts'
 import { comeBackLater } from './come-back-later.ts'
 import { connectApp } from './connect-app.ts'
+import { due } from './due.ts'
 import { findAnApp } from './find-an-app.ts'
 import { forget } from './forget.ts'
 import { forTheOtherOne, goOnIn } from './go-on-in.ts'
@@ -22,7 +23,6 @@ import { remember } from './remember.ts'
 import { rememberHow } from './remember-how.ts'
 import { rememberWhich } from './remember-which.ts'
 import { theirNotes } from './their-notes.ts'
-import { timer } from './timer.ts'
 import { whereItsFrom } from './where-from.ts'
 
 /** Those it has in every job. The brain reads them in this order, and another one would be paid for as if it were all new. */
@@ -32,7 +32,7 @@ export const ALWAYS: OwnTool[] = [
   findAnApp,
   connectApp,
   rememberWhich,
-  timer,
+  due,
   theirNotes,
   howTheyWrite,
   makeFile,

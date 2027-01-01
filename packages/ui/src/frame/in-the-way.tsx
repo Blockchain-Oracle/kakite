@@ -1,7 +1,8 @@
 // What gets in the way of a talk, one thing at a time: the same with somebody in front of you, and in a call.
-import type { OpenSigner } from '@kakite/core/signing/signer'
 import { baseOf, languageName } from '@kakite/core/languages'
+import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Lost, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
+import { shortly } from '@kakite/core/things'
 import {
   Clock,
   Ear,
@@ -15,7 +16,6 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '../parts/button.tsx'
-import { shortly } from './short-name.ts'
 import { whyMissed } from './talk-people.tsx'
 
 export type InTheWay = { Icon: LucideIcon; says: ReactNode; acts?: [string, () => void][] }

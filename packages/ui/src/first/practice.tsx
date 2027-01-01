@@ -1,7 +1,8 @@
 import { Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { firstAction } from '../data/first-action.ts'
-import { useLook } from '../look/look.ts'
+import { isDueKind, type DueKind } from '@kakite/core/kept/due'
+import type { Shows } from '../engine/say.ts'
+import { useLook } from '../use/look.ts'
 import { useEngine } from '../use/provider.tsx'
 import { Capture } from './capture.tsx'
 import { useAdvance } from './journey.ts'
@@ -15,6 +16,11 @@ export type Practice = {
   next: () => void
   signing: boolean
   represents: Representative | undefined
+}
+const IS_SET: Record<DueKind, string> = {
+  timer: 'Your timer is running.',
+  alarm: 'Your alarm is set.',
+  reminder: 'I’ll remind you.',
 }
 const readReplyMs = 2600
 const readYoursMs = 1500
@@ -209,14 +215,21 @@ export function TryAction({ back, next, signing, represents, later }: Practice &
 type Doing = { said: string; back: () => void; next: () => void; cannot: () => void }
 /** First your words, long enough to read. Then it happens, and you see that it did. */
 function DoesIt({ said, back, next, cannot }: Doing) {
-  const engine = useEngine(),
-    look = useLook()
-  const [change, remember] = useState<ReturnType<typeof firstAction>>()
-  const [undone, undo] = useState(false)
+  const engine = useEngine()
+  const [change, remember] = useState<{ says: string; undo?: (() => void) | undefined }>()
+  const [undone, setUndone] = useState(false)
   useAdvance(change ? undefined : readYoursMs, () => {
-    const applied = firstAction(engine, said, look)
-    if (applied) remember(applied)
-    else cannot()
+    // Anything a plain rule can't do goes to a draft, never straight to a connected app.
+    const shows: Shows = {
+      did: (says, undo) => remember({ says, undo }),
+      // What it says after Undo stands there already.
+      tells: (says) => remember((had) => had ?? { says }),
+      asks: cannot,
+      kept: (one, undo) => remember({ says: isDueKind(one) ? IS_SET[one.kind] : '', undo }),
+    }
+    void engine.say.say(said, { inKakite: true, isPractice: true }, shows).then(({ isTaken }) => {
+      if (!isTaken) cannot()
+    })
   })
   useAdvance(!change ? undefined : undone ? showUndoneMs : showUndoMs, next)
   return (
@@ -228,7 +241,7 @@ function DoesIt({ said, back, next, cannot }: Doing) {
             className="fm-or"
             onClick={() => {
               change.undo?.()
-              undo(true)
+              setUndone(true)
             }}
           >
             <Undo2 aria-hidden />

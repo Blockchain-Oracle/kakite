@@ -1,7 +1,7 @@
 // What somebody does in the first moment, before the page can do anything with it: they type, press Enter, or press a button. On a slow phone that's seconds.
 // It's held, and done as soon as the page is awake. Without this, Enter would load the page anew and their words would be gone.
 import { useLayoutEffect } from 'react'
-import { HELD } from '../look/before.ts'
+import { HELD } from '../engine/before.ts'
 
 type Box = HTMLInputElement | HTMLTextAreaElement
 /** What they pressed, and for a form what stood in it then. */

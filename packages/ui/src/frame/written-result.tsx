@@ -1,28 +1,26 @@
 // What you just signed or typed. It's kept already, and here it becomes what you meant. Your own words are always one press away.
-import { asFault, FAULTS } from '@kakite/core/faults'
-import type { Person } from '@kakite/core/me'
-import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Answers } from '@kakite/core/answering'
-import { bareName, nextOf, type Body, type Change } from '@kakite/core/things'
-import { asWritten, nameOf, shortly } from './short-name.ts'
-import { LetterEditor } from './letter-editor.tsx'
+import { asFault, FAULTS } from '@kakite/core/faults'
+import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
+import type { Person } from '@kakite/core/me'
+import { bareName, nameOf, nextOf, shortly, type Body, type Change } from '@kakite/core/things'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
-import { type Gave } from '../engine/give-out.ts'
 import { bringBack, type Made } from '../data/making.ts'
-import { useSave } from '../use/things.ts'
+import { type Gave } from '../engine/give-out.ts'
+import type { Signed } from '../engine/signed.ts'
+import { Own } from '../moments/sign-it.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
-import { JobIn } from './job.tsx'
-import { useNote } from '../use/note.ts'
-import { isAboutPicture, Seen } from './seen.tsx'
-import { Told, useTellsLine } from './remembered.tsx'
-import { TimerIn } from './timers.tsx'
-import { type Keep } from './shape-context.ts'
-import { Own } from '../moments/sign-it.tsx'
-import type { Signed } from '../engine/signed.ts'
 import { Go } from '../parts/which-window.tsx'
 import { useMe } from '../use/me.ts'
+import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
+import { useSave } from '../use/things.ts'
+import { JobIn } from './job.tsx'
+import { LetterEditor } from './letter-editor.tsx'
+import { Told, useTellsLine } from './remembered.tsx'
+import { isAboutPicture, Seen } from './seen.tsx'
+import { type Keep } from './shape-context.ts'
 
 export type ResultProps = {
   visible: (note: Change) => void
@@ -104,7 +102,6 @@ export function WrittenResult(props: ResultProps) {
   if (
     made &&
     !made.told &&
-    made.note.kind !== 'timer' &&
     made.note.kind !== 'phrase' &&
     !made.notBegun &&
     !made.ofCard &&
@@ -125,8 +122,6 @@ export function WrittenResult(props: ResultProps) {
       {made &&
         (made.told ? (
           <Told told={made.told} words={note.words} gone={made.gone} done={done} />
-        ) : made.note.kind === 'timer' ? (
-          <Started timer={made.note} signed={note.words} gone={made.gone} done={done} />
         ) : made.note.kind === 'phrase' ? (
           <KeptPhrase made={made} signed={note.words} done={done} />
         ) : made.notBegun ? (
@@ -142,44 +137,6 @@ export function WrittenResult(props: ResultProps) {
         ))}
       {after}
     </>
-  )
-}
-
-export function Started({
-  timer,
-  signed,
-  gone,
-  done,
-}: {
-  timer: Change
-  signed: string
-  gone: Change | undefined
-  done: () => void
-}) {
-  const save = useSave(),
-    tell = useNote()
-  const undo = () => {
-    for (const change of [nextOf(timer, { gone: true }), ...(gone ? [bringBack(gone, signed)] : [])])
-      void save(change).catch((error) => tell({ words: asFault(error).says }))
-    done()
-  }
-  return (
-    <Reply
-      small={timer.words ? asWritten(timer.words) : 'Your timer'}
-      done={done}
-      more={
-        <div className="gap">
-          <button type="button" className="dark white" onClick={done}>
-            Good
-          </button>
-          <button type="button" className="dark" onClick={undo}>
-            Not a timer
-          </button>
-        </div>
-      }
-    >
-      <TimerIn id={timer.id} />
-    </Reply>
   )
 }
 

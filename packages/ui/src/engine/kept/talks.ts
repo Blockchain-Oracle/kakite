@@ -9,10 +9,10 @@ import { titleIn, withMore, type KeptTalk } from '@kakite/core/talk/kept'
 import type { Line, Talk } from '@kakite/core/talk/talk'
 import { changeOf, newThing, nextOf, type Change } from '@kakite/core/things'
 import { ask } from '../ask.ts'
-import { drafts } from './talk-drafts.ts'
-import { isFor } from './waiting.ts'
 import type { Engine } from '../engine.ts'
+import { drafts } from './talk-drafts.ts'
 import { ownerOf } from './things.ts'
+import { isFor } from './waiting.ts'
 
 /** Often enough that a lost window costs a sentence, and not at every word. */
 const WRITES_EVERY_MS = 2_000

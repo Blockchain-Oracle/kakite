@@ -1,13 +1,13 @@
 // What you say often when you're out. Kept with your other things, and said by this device itself when there's no internet.
-import { nextOf, type Change } from '@kakite/core/things'
+import { asChange, type Of } from '@kakite/core/kept/kept'
+import { newStore } from '@kakite/core/store'
 import { isSamePhrase, newPhrase, phrasesOf, type Phrase as Of_ } from '@kakite/core/talk/phrases'
 import { newVoice, type Voice } from '@kakite/core/talk/voice'
-import { notYet, useNote } from './note.ts'
-import { newStore } from '@kakite/core/store'
-import { asChange, type Of } from '@kakite/core/kept/kept'
-import { useKind, useSave } from './things.ts'
+import { nextOf, type Change } from '@kakite/core/things'
 import type { Engine } from '../engine/engine.ts'
 import { whenLeft } from '../engine/leaving.ts'
+import { notYet, useNote } from './note.ts'
+import { useKind, useSave } from './things.ts'
 
 export type Phrase = Of_<Of<'phrase'>>
 

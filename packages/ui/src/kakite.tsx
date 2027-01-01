@@ -21,8 +21,8 @@ import { useSaysWhoThatWas, useTellsLine } from './frame/remembered.tsx'
 import { Places } from './frame/places.tsx'
 import { ShapeAround } from './frame/shape.tsx'
 import { SmallWindow } from './frame/small-window.tsx'
-import { Rings } from './frame/timers.tsx'
-import { EngineProvider } from './use/provider.tsx'
+import { Rings } from './frame/due.tsx'
+import { EngineProvider, useEngine } from './use/provider.tsx'
 import { useWhere, WindowProvider } from './parts/which-window.tsx'
 import { Apps } from './places/apps.tsx'
 import { Home } from './places/home.tsx'
@@ -69,13 +69,16 @@ function Here() {
   const {
       place,
       inside: [what],
+      go,
     } = useWhere(),
+    { deeds } = useEngine(),
     isPlays = place === 'in-person' && what === 'plays',
     isInFront = place === 'in-person' && what !== 'phrases' && !isPlays
   const { Page, title } = PLACES[place]
   useSaysWhoThatWas(useTellsLine())
   useKeepPhone()
   useConnectedBack()
+  useEffect(() => deeds.goesBy(go), [deeds, go])
   // Somebody was being shown a sign. In another place nobody is in front of you any more, and over a link their hands would speak.
   useEffect(() => {
     if (!isInFront) lesson.set(undefined)

@@ -1,5 +1,5 @@
 // The one way to a person's jobs. What they do with one is saved here, and whoever works on it finds it there. Nothing is thought about here.
-import { abilityOf } from '@kakite/core/abilities'
+import { deedOf } from '@kakite/core/deeds/index'
 import { Fault } from '@kakite/core/faults'
 import {
   askedNow,
@@ -601,7 +601,7 @@ export const jobsOf = (whose: string) => ({
           asJob(
             await write(row.id, {
               steps: its({ stands: 'doing' }),
-              heldUntil: new Date(Date.now() + DEVICE_ANSWERS_WITHIN_MS + (abilityOf(wants.does).takes ?? 0)),
+              heldUntil: new Date(Date.now() + DEVICE_ANSWERS_WITHIN_MS + (deedOf(wants.does).within ?? 0)),
             }),
           ),
         ]
@@ -611,7 +611,7 @@ export const jobsOf = (whose: string) => ({
         taken = call.startsWith(UNDO_CALL) ? call.slice(UNDO_CALL.length) : undefined
       if (taken !== undefined) return [asJob(await write(row.id, putBackThere(row, taken, worked, said)))]
       const does = wants.does,
-        reads = abilityOf(does).reads ? { readOthers: true } : {}
+        reads = deedOf(does).reads ? { readOthers: true } : {}
       // All that's left there is one press, and that waits for a yes like everything else others will see. After Stop nothing may lie there for one.
       if (worked && holds && does === 'use' && row.stands === 'going')
         return [asJob(await itWaitsThere(turn, row, holds, call))]

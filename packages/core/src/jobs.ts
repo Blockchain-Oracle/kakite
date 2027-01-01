@@ -1,7 +1,7 @@
 // A job: something they asked for that isn't writing. It has its own name, its own Stop, and says what it's doing until it's done.
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
-import { Ability } from './abilities.ts'
+import { Ability } from './deeds/index.ts'
 import type { Detail } from './cards.ts'
 import type { HelpId } from './help.ts'
 import { Holds, MOST_WRITTEN } from './pressing.ts'

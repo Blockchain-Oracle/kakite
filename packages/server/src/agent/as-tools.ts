@@ -1,6 +1,5 @@
 // The way the brain is told about actions that aren't Kakite's own: those in their apps, those on the computer in front of them, and the web.
-import { abilityOf, type Ability } from '@kakite/core/abilities'
-import { z } from 'zod'
+import { shapeOf, type Ability } from '@kakite/core/deeds/index'
 import { carriesFiles, filesIn, type Action } from '../apps.ts'
 import type { Connected } from '../connected.ts'
 import type { Tool } from '../openai.ts'
@@ -72,15 +71,11 @@ export const appIn = (action: string, apps: Connected[]) =>
     .filter(({ app }) => action.toLowerCase().startsWith(`${app}_`))
     .toSorted((a, b) => b.app.length - a.app.length)[0]
 export function ofDevice(name: Ability): Tool {
-  const { $schema: _, ...takes } = z.toJSONSchema(abilityOf(name).with) as {
-    $schema?: string
-    properties?: object
-    required?: string[]
-  }
+  const { tells, ...takes } = shapeOf(name)
   return {
     type: 'function',
     name: `${HERE}${name}`,
-    description: abilityOf(name).says,
+    description: tells,
     strict: false,
     parameters: {
       ...takes,

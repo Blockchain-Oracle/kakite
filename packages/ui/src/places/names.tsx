@@ -1,14 +1,14 @@
 // Names and words that have to be spelled this way. Fixing one in your words puts it here too.
+import { asChange, type Of } from '@kakite/core/kept/kept'
 import { MOST_NAME, newThing, nextOf, type Change } from '@kakite/core/things'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { asChange, type Of } from '@kakite/core/kept/kept'
-import { useKind, useSave } from '../use/things.ts'
-import { notYet, useNote } from '../use/note.ts'
 import { useShape } from '../frame/shape-context.ts'
 import { Own } from '../moments/sign-it.tsx'
 import { Button } from '../parts/button.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
+import { notYet, useNote } from '../use/note.ts'
+import { useKind, useSave } from '../use/things.ts'
 
 /** Several at once are fine: "Siobhán, Kemi, Riverside". */
 const apart = (typed: string) =>

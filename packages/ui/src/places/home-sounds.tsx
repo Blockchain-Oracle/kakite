@@ -1,8 +1,8 @@
 // Which sounds they want to know about, and teaching it theirs. All of it stays on this device.
 import { asFault, type Fault } from '@kakite/core/faults'
+import { isPhone } from '@kakite/core/hearing/ear'
 import { openHomeEar, type HomeEar } from '@kakite/core/hearing/home-ear'
 import { isIt, newLesson, type LessonNow, type SoundLook, type Usual } from '@kakite/core/hearing/known-sounds'
-import { isPhone } from '@kakite/core/hearing/ear'
 import { LESSON, LEVEL } from '@kakite/core/hearing/numbers'
 import { ENGLISH } from '@kakite/core/languages'
 import { MOST_NAME } from '@kakite/core/things'
@@ -19,15 +19,15 @@ import {
   turnName,
   type HomeSound,
 } from '../data/home-sounds.ts'
-import { useHomeNow, useHomeSounds, useNameless } from '../use/home-sounds.ts'
 import { device } from '../engine/device.ts'
 import { WhyNot } from '../frame/hears.tsx'
-import { useNote } from '../use/note.ts'
 import { Button } from '../parts/button.tsx'
 import { Field } from '../parts/field.tsx'
 import { SwitchSetting } from '../parts/switch.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
+import { useHomeNow, useHomeSounds, useNameless } from '../use/home-sounds.ts'
 import { useMe, useWays } from '../use/me.ts'
+import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 
 const USUAL: Record<Usual, { name: string; yours: string; make: string }> = {

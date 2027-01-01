@@ -1,27 +1,26 @@
 // What becomes of what you signed: it's kept, written out, and then whatever you meant by it happens. The same in the window and over the screen.
 // It can be wrong about what you meant, so nothing is only deleted: `gone` brings your own words back.
-import { newJob } from '@kakite/core/jobs'
 import { asFault, type FaultCode } from '@kakite/core/faults'
+import { newJob } from '@kakite/core/jobs'
+import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
 import { toSend, type Sees, type Unseen } from '@kakite/core/seeing'
 import { isSamePhrase, newPhrase, phrasesOf, saidPhrase } from '@kakite/core/talk/phrases'
 import { bareName, MOST_PHRASE, newThing, nextOf, type Body, type Change } from '@kakite/core/things'
-import { newTimer, saidTimer } from '@kakite/core/timers'
 import { MOST_HOW } from '@kakite/core/ways'
 import { MOST_TO_WRITE, STILL_THE_LAST_MS, type ToWrite, type Written } from '@kakite/core/writing'
-import { theLast } from './last.ts'
+import type { Engine } from '../engine/engine.ts'
 import { notAgain, wishedAgain } from '../engine/often.ts'
 import { toldHere, undoOf, type InFront, type ToldBack } from '../engine/told-here.ts'
-import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
 import { writeIt } from '../engine/writing.ts'
-import type { Engine } from '../engine/engine.ts'
+import { theLast } from './last.ts'
 
 const isNamed =
   <K extends 'text' | 'trick'>(kind: K, words: string) =>
   (thing: Mine): thing is Mine & { kind: K; body: Body<K> } =>
     isKind(kind)(thing) && bareName((thing.body as Body<K>).name) === bareName(words)
-/** What needs no thinking, and is done at once wherever they are: a saved text or something they taught it, by its name, and a timer. */
+/** What needs no thinking, and is done at once wherever they are: a saved text or something they taught it, by its name. */
 export const isKnownHere = (all: Mine[], words: string) =>
-  Boolean(saidTimer(words)) || all.some((thing) => isNamed('text', words)(thing) || isNamed('trick', words)(thing))
+  all.some((thing) => isNamed('text', words)(thing) || isNamed('trick', words)(thing))
 
 export type Made = {
   /** The note as it is now, or the text or way of writing they saved. */
@@ -280,15 +279,8 @@ export async function make({
     return { note, gone, told: told.told }
   }
 
-  // Nobody has to think about these two either: something they taught it, by its name, and a timer that can't be anything else.
-  const trick = how?.wants ? undefined : all.find(isNamed('trick', signed)),
-    timer = how?.wants || selected || isAboutScreen ? undefined : saidTimer(signed)
-  if (timer) {
-    const started = newTimer(timer.ms, timer.name)
-    adds(started)
-    void keep(gone)
-    return { note: started, gone }
-  }
+  // Nobody has to think about this one either: something they taught it, by its name.
+  const trick = how?.wants ? undefined : all.find(isNamed('trick', signed))
   // What they want to have ready when they're out. "This" is what's selected, or what they wrote last.
   const wanted = how?.wants || isAboutScreen ? undefined : saidPhrase(signed),
     phrase = wanted === '' ? (selected?.words.trim() ?? recent?.words) : wanted

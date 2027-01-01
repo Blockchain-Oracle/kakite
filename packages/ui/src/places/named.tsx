@@ -1,16 +1,16 @@
 // What stands behind a name you sign: a text that's written out whole, or a way of writing.
+import { asChange, type Of } from '@kakite/core/kept/kept'
 import { bareName, MOST_NAME, MOST_WORDS, newThing, nextOf, type Change } from '@kakite/core/things'
 import { MOST_HOW } from '@kakite/core/ways'
 import { ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { asChange, type Of } from '@kakite/core/kept/kept'
-import { useKind, useSave } from '../use/things.ts'
-import { notYet, useNote } from '../use/note.ts'
 import { Own } from '../moments/sign-it.tsx'
 import { Button } from '../parts/button.tsx'
-import { Field } from '../parts/field.tsx'
 import { Empty, Loading } from '../parts/empty.tsx'
+import { Field } from '../parts/field.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
+import { notYet, useNote } from '../use/note.ts'
+import { useKind, useSave } from '../use/things.ts'
 
 type Named = 'text' | 'voice' | 'trick'
 type Says = {

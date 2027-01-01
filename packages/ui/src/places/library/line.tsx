@@ -1,29 +1,31 @@
+import { FAULTS } from '@kakite/core/faults'
+import { askedNow, type Job } from '@kakite/core/jobs'
+import type { Mine, MyCard, Of } from '@kakite/core/kept/kept'
+import { savedAction } from '@kakite/core/kept/outcome'
 import { question } from '@kakite/core/signing/disputes'
+import { beganWith, longIn } from '@kakite/core/talk/kept'
+import type { Body, Kind } from '@kakite/core/things'
 import {
+  AlarmClock,
   AtSign,
+  Bell,
   ChevronRight,
-  Lightbulb,
-  UserRound,
   Feather,
+  Lightbulb,
   MessageSquareText,
   Signature,
   StickyNote,
   Timer,
+  UserRound,
   Users,
   Zap,
 } from 'lucide-react'
-import { savedAction } from '@kakite/core/kept/outcome'
-import { askedNow, type Job } from '@kakite/core/jobs'
-import { FAULTS } from '@kakite/core/faults'
-import { beganWith, longIn } from '@kakite/core/talk/kept'
-import type { Body, Kind } from '@kakite/core/things'
-import type { Mine, MyCard, Of } from '@kakite/core/kept/kept'
 import { CardMark, isSend, standsLine, titleOf } from '../../frame/card.tsx'
 import { jobLine } from '../../frame/job.tsx'
 import { howItWent, toWhom } from '../../frame/send-out.tsx'
-import { Go, useWhere } from '../../parts/which-window.tsx'
 import { JobMark, NoteMark, TalkMark } from '../../parts/saved-mark.tsx'
 import { timeOf } from '../../parts/when.ts'
+import { Go, useWhere } from '../../parts/which-window.tsx'
 
 /** Only when it isn't where it should be. */
 export const whatIsWrong = ({ waiting, stuck }: Mine) => {
@@ -156,6 +158,8 @@ const MARKS: Record<Kind, typeof StickyNote> = {
   word: AtSign,
   voice: Feather,
   timer: Timer,
+  alarm: AlarmClock,
+  reminder: Bell,
   trick: Zap,
   talk: Users,
   phrase: MessageSquareText,

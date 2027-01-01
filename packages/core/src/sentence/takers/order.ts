@@ -1,0 +1,45 @@
+// A plain order. The rule only says what it is. If it can be done from here, `reachOf` knows.
+import { reachOf } from '../../apps/reach.ts'
+import type { ToDo } from '../../deeds/deed.ts'
+import { Ability, type DeedName } from '../../deeds/index.ts'
+import type { Here, Taken, Taker } from '../here.ts'
+import { orderIn } from '../order-in.ts'
+
+/** Something this device does. What's only kept, like a timer, can be done anywhere. */
+const onDevice = (deed: string) => Ability.safeParse(deed).data
+
+/** It's clear what they want. Also looked at once more when they've picked which one. */
+export function toDo(it: ToDo, { apps, now, device }: Pick<Here, 'apps' | 'now' | 'device'>): Taken {
+  const ability = onDevice(it.deed),
+    app = apps === 'unknown' ? undefined : apps.find(({ name }) => Object.values(it.with).includes(name)),
+    reach = ability && reachOf(app, ability, now, device)
+  if (!reach || reach.how === 'does') return { is: 'deed', it }
+  return {
+    is: 'not-here',
+    it,
+    ...(reach.how === 'link' && { to: reach.to }),
+    ...('onTheMac' in reach && { onTheMac: true }),
+  }
+}
+
+export const order: Taker = ({ words }, here) => {
+  const { apps, at, zone, now, device } = here
+  const can = (deed: DeedName) => {
+    const ability = onDevice(deed)
+    return !ability || device.does.includes(ability)
+  }
+  const found = orderIn(words, {
+    apps: apps === 'unknown' ? [] : apps.map(({ name }) => name),
+    now: at,
+    zone,
+    isInBox: now.front !== 'unknown' && now.front.box === 'text',
+    can,
+  })
+  if (!found) return undefined
+  const { which, ...it } = found
+  if (!which) return toDo(it, here)
+  // Which one they mean is only asked when something comes of it.
+  const [one] = which.of,
+    then = toDo({ ...it, with: { ...it.with, [which.key]: one!.is } }, here)
+  return then.is === 'deed' || ('to' in then && then.to) ? { is: 'asks', it, which } : { ...then, it }
+}

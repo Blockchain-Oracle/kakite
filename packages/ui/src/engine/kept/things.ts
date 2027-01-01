@@ -7,9 +7,9 @@ import type { Me, Person } from '@kakite/core/me'
 import { MOST_CHANGES_AT_ONCE, type Change, type News, type Thing } from '@kakite/core/things'
 import { queryOptions, skipToken } from '@tanstack/react-query'
 import { ask } from '../ask.ts'
-import { isFor, waiting } from './waiting.ts'
 import { ME, THINGS } from '../copy.ts'
 import type { Engine } from '../engine.ts'
+import { isFor, waiting } from './waiting.ts'
 
 const WAITING = ['waiting']
 const keyOf = (person: string) => [...THINGS, person]
@@ -67,6 +67,11 @@ export function newThings(engine: Engine) {
     return person ? engine.asks.getQueryData<Kept>(keyOf(person))?.jobs : undefined
   }
   const openNow = (): Job[] => Object.values(jobsNow() ?? {}).filter((job) => !job.gone && isOpen(job))
+  /** Those that still go on, and those that were over just now. */
+  const recentJobs = (within: number): Job[] =>
+    Object.values(jobsNow() ?? {}).filter(
+      (job) => !job.gone && !job.movedTo && (isOpen(job) || Date.now() - Date.parse(job.stoodAt) < within),
+    )
   /** What was said for it, and for those whose words were passed on to it. */
   const partsOf = (id: string): string[] => [
     id,
@@ -169,6 +174,7 @@ export function newThings(engine: Engine) {
     waits,
     theirs,
     openJobs: openNow,
+    recentJobs,
     partsOf,
     jobNow,
     toCards: toCardsOf,

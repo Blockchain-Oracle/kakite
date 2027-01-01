@@ -1067,12 +1067,12 @@ textarea.exact {
   padding-bottom: 16px;
 }
 
-.timers {
+.due {
   display: grid;
   gap: 8px;
   padding: 0 6px 14px;
 }
-.timers li {
+.due li {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1082,7 +1082,7 @@ textarea.exact {
   background: var(--paper);
   box-shadow: var(--lift);
 }
-.timers b {
+.due b {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1090,7 +1090,7 @@ textarea.exact {
   white-space: nowrap;
   font-weight: 600;
 }
-.timers time {
+.due time {
   font-size: 24px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

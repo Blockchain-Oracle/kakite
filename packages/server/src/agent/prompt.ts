@@ -1,13 +1,13 @@
 // What the brain is told before every thought: the rules, what's true for this person right now, and everything it can ask for.
 // Nothing in here may move for no reason. OpenAI reads what's the same as last time for a twentieth of the price.
-import { ABILITIES, type Ability } from '@kakite/core/abilities'
-import type { Body } from '@kakite/core/things'
-import { leftOf } from '@kakite/core/timers'
-import { and, eq } from 'drizzle-orm'
+import { Ability } from '@kakite/core/deeds/index'
+import { DUE_KINDS, dueAt, isDueKind, leftOf } from '@kakite/core/kept/due'
+import type { Body, Kind } from '@kakite/core/things'
+import { and, eq, inArray } from 'drizzle-orm'
 import { whereIs, type Connected } from '../connected.ts'
 import { db } from '../db/index.ts'
 import { things } from '../db/schema.ts'
-import { HOW } from '../job-words.ts'
+import { HOW, nowThere } from '../job-words.ts'
 import { toldAlong } from '../memory.ts'
 import type { Item, Tool } from '../openai.ts'
 import { asTool, ofDevice, web, withOurs } from './as-tools.ts'
@@ -54,19 +54,22 @@ export async function rulesFor(job: Working): Promise<string> {
 
 /** What's different in every round comes behind all that was said. Before it, everything after it would be read anew each time. */
 export async function rightNow(job: Working): Promise<Item[]> {
-  const timers = await kept(job, 'timer')
-  if (!timers.length) return []
-  const all = timers.map(
-    ({ id, words, body }) =>
-      `- ${words || 'a timer'} (id ${id}): ${Math.round(leftOf(body as Body<'timer'>) / 1_000)} seconds left`,
-  )
-  return [{ role: 'developer', content: `Their timers right now:\n${all.join('\n')}` }]
+  const all = (await kept(job, ...DUE_KINDS)).filter(isDueKind).flatMap((one) => {
+    const { id, kind, words } = one,
+      at = dueAt(one)
+    if (kind === 'timer')
+      return [`- timer${words && ` "${words}"`} (id ${id}): ${Math.round(leftOf(one) / 1_000)} seconds left`]
+    return at ? [`- ${kind}${words && ` "${words}"`} (id ${id}): ${nowThere(new Date(at), job.row.from.zone)}`] : []
+  })
+  return all.length
+    ? [{ role: 'developer', content: `Their timers, alarms and reminders right now:\n${all.join('\n')}` }]
+    : []
 }
-const kept = (job: Working, kind: 'timer' | 'trick') =>
+const kept = (job: Working, ...kinds: Kind[]) =>
   db()
     .select()
     .from(things)
-    .where(and(eq(things.owner, job.row.owner), eq(things.kind, kind), eq(things.gone, false)))
+    .where(and(eq(things.owner, job.row.owner), inArray(things.kind, kinds), eq(things.gone, false)))
 
 export async function toolsFor(job: Working): Promise<Tool[]> {
   const { from } = job.row,
@@ -86,7 +89,7 @@ export async function toolsFor(job: Working): Promise<Tool[]> {
     ...ALWAYS.filter((one) => one !== goOnIn || !job.isTalk).map(({ schema }) => schema),
     readAFile.schema,
     ...(from.about && !job.isTalk ? [forTheOtherOne.schema] : []),
-    ...from.can.filter((name): name is Ability => name in ABILITIES).map(ofDevice),
+    ...from.can.flatMap((name) => Ability.safeParse(name).data ?? []).map(ofDevice),
     ...(job.apps.length
       ? [
           {

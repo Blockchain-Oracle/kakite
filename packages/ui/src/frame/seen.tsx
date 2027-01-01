@@ -1,18 +1,17 @@
 // What Kakite says about the picture you gave it, and how you give it one.
 import { FAULTS, type FaultCode } from '@kakite/core/faults'
 import type { Mark } from '@kakite/core/seeing'
-import { nextOf } from '@kakite/core/things'
+import { nextOf, shortly } from '@kakite/core/things'
 import { ImagePlus, PictureInPicture2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Made } from '../data/making.ts'
-import { useSave } from '../use/things.ts'
 import { canShowWindow } from '../data/picture.ts'
 import { device } from '../engine/device.ts'
+import { Own, SignIt, SignsItself } from '../moments/sign-it.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Reply } from '../parts/reply.tsx'
-import { shortly } from './short-name.ts'
+import { useSave } from '../use/things.ts'
 import type { Keep } from './shape-context.ts'
-import { Own, SignIt, SignsItself } from '../moments/sign-it.tsx'
 import { savePicture, usePicture, type Showing } from './showing.tsx'
 
 /** They press the number, and it's as if they had signed this. */
