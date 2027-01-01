@@ -7,7 +7,7 @@ import { momentThere } from '@kakite/core/zones'
 import { z } from 'zod'
 import { nowThere } from '../../apps/what-came-back.ts'
 import { dueOf, takeAway } from '../../due.ts'
-import { answer } from '../../jobs.ts'
+import { answer } from '../../kept/jobs.ts'
 import { asChange, thingsOf } from '../../things.ts'
 import { text, tool } from '../tool.ts'
 

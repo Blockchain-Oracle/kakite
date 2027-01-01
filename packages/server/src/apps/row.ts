@@ -5,7 +5,7 @@ import { and, eq, isNotNull, ne, or } from 'drizzle-orm'
 import { db } from '../db/index.ts'
 import { connected, givenBack } from '../db/schema.ts'
 import { env } from '../env.ts'
-import { inTurn, type Turn } from '../jobs.ts'
+import { inTurn, type Turn } from '../kept/jobs.ts'
 import { look, SignedOut, type Keys, type Met } from '../own-app.ts'
 import { seal, unseal } from '../seal.ts'
 

@@ -1,5 +1,5 @@
 import { ToJobs } from '@kakite/core/kept/job'
-import { jobsOf } from '@kakite/server/jobs'
+import { jobsOf } from '@kakite/server/kept/changing-a-job'
 import { forSomebody } from '@/server/answer.ts'
 
 /** Asking for something, answering its question, stopping it, taking it back. It answers how that job stands now. */

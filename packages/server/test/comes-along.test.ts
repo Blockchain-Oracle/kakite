@@ -5,7 +5,7 @@ import { newJob, type ToJobs } from '@kakite/core/kept/job'
 import { eq } from 'drizzle-orm'
 import { db } from '../src/db/index.ts'
 import { jobs } from '../src/db/schema.ts'
-import { jobsOf } from '../src/jobs.ts'
+import { jobsOf } from '../src/kept/changing-a-job.ts'
 import { person } from './setup.ts'
 
 const heardIn = async (id: string) => {

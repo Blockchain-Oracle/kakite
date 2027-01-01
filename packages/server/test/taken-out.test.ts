@@ -13,7 +13,7 @@ import { forgetWhatWasRead } from '../src/agent/clean-up.ts'
 import { workDue } from '../src/agent/queue.ts'
 import { asFile, filesOf, forgetFiles } from '../src/files.ts'
 import { forBrain, realIn } from '../src/apps/what-came-back.ts'
-import { jobsOf } from '../src/jobs.ts'
+import { jobsOf } from '../src/kept/changing-a-job.ts'
 import { looksOf } from '../src/making.ts'
 import { person } from './setup.ts'
 

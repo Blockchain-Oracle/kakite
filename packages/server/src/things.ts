@@ -25,7 +25,7 @@ import {
   used,
 } from './db/schema.ts'
 import { asFile } from './files.ts'
-import { asJob } from './jobs.ts'
+import { asJob } from './kept/jobs.ts'
 import { bringForgotten, isRemembered, mayStay } from './memory.ts'
 import { hold, nowOf, TALK_CHANNEL, tellDevices } from './turn.ts'
 

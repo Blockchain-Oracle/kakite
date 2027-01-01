@@ -1,6 +1,6 @@
 // Asks them one short question, and waits for the answer.
 import { z } from 'zod'
-import { FREE } from '../../jobs.ts'
+import { FREE } from '../../kept/jobs.ts'
 import { makesUp } from '../around.ts'
 import { theyAnswered } from '../ask-them.ts'
 import { strings, text, tool } from '../tool.ts'

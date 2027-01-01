@@ -5,7 +5,7 @@ import { and, eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { asCard } from './cards/row.ts'
 import { cards, jobs } from './db/schema.ts'
-import { asJob, erasedJob, inTurn } from './jobs.ts'
+import { asJob, erasedJob, inTurn } from './kept/jobs.ts'
 
 // A sent letter is history. Discarding a waiting approval would make it
 // possible to restore and send it again. Never contact the provider here.

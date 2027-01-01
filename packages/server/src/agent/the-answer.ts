@@ -1,7 +1,7 @@
 // The last words of a job: what stands under them, and where they're from.
 import { HELP, type HelpId } from '@kakite/core/help/help'
 import { THE_WEB, type Job, type Link } from '@kakite/core/kept/job'
-import { answer, endsAs, FREE, isCall, lookedAt, type Call, type Row } from '../jobs.ts'
+import { answer, endsAs, FREE, isCall, lookedAt, type Call, type Row } from '../kept/jobs.ts'
 import type { Item } from '../openai.ts'
 import { onlyRemembered } from './around.ts'
 import { argsOf } from './heard.ts'

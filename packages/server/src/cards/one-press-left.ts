@@ -2,7 +2,7 @@
 import type { Holds } from '@kakite/core/deeds/pressing'
 import { calledAs } from '@kakite/core/memory/who'
 import { NOT_AN_ORDER } from '../agent/what-comes-along.ts'
-import type { Change, Row } from '../jobs.ts'
+import type { Change, Row } from '../kept/jobs.ts'
 import { isOwnName } from '../memory.ts'
 import { cardHere } from './here.ts'
 import type { NewCard } from './row.ts'

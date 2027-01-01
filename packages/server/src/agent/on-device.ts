@@ -7,7 +7,7 @@ import { lettersOf, MOST_WRITES, NOT_IN_A_PAGE } from '@kakite/core/deeds/pressi
 import { bareName } from '@kakite/core/kept/thing'
 import { z } from 'zod'
 import { plainName } from '../apps/what-came-back.ts'
-import { answer, inTurn, isCall, type Call } from '../jobs.ts'
+import { answer, inTurn, isCall, type Call } from '../kept/jobs.ts'
 import { isAddress, isGiven, isMadeUp } from '../kinds.ts'
 import { around, hasReadOthers } from './around.ts'
 import { mayI, mayTell } from './ask-them.ts'

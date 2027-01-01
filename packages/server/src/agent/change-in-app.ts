@@ -8,7 +8,7 @@ import { bareName } from '@kakite/core/kept/thing'
 import type { Ran } from '../apps/composio.ts'
 import { keepFiles } from '../files.ts'
 import { detailsOf, forBrain, linkIn, nameOf, plainName } from '../apps/what-came-back.ts'
-import { answer, isCall, type Call } from '../jobs.ts'
+import { answer, isCall, type Call } from '../kept/jobs.ts'
 import { isFilled, may, whosInIt } from '../kinds.ts'
 import { learnWhere } from '../memory.ts'
 import {

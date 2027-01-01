@@ -15,7 +15,7 @@ import { v7 as newId } from 'uuid'
 import { z } from 'zod'
 import { db } from './db/index.ts'
 import { fileBytes, files } from './db/schema.ts'
-import { inTurn, type Turn } from './jobs.ts'
+import { inTurn, type Turn } from './kept/jobs.ts'
 import { nowOf } from './turn.ts'
 import { looksOf, type Made } from './making.ts'
 

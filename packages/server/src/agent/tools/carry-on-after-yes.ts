@@ -2,7 +2,7 @@
 import { eq } from 'drizzle-orm'
 import { db } from '../../db/index.ts'
 import { cards } from '../../db/schema.ts'
-import { FREE } from '../../jobs.ts'
+import { FREE } from '../../kept/jobs.ts'
 import { BECAME } from '../the-card.ts'
 import { text, tool } from '../tool.ts'
 

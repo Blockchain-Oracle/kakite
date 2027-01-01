@@ -6,7 +6,6 @@
   "packages/ui/src/look/first.css": 978,
   "packages/core/src/link/host.ts": 905,
   "apps/web/app/t/[code]/visit.tsx": 868,
-  "packages/server/src/jobs.ts": 678,
   "packages/core/src/link/guest.ts": 652,
   "apps/web/app/t/[code]/visit.css": 585,
   "packages/ui/src/frame/keep.tsx": 559,
@@ -15,6 +14,5 @@
   "packages/ui/src/frame/front.tsx": 535,
   "packages/ui/src/places/kept-talk.tsx": 535,
   "apps/desktop/src/page/over/call.tsx": 534,
-  "packages/ui/src/data/played.ts": 525,
-  "packages/server/test/files.test.ts": 513
+  "packages/ui/src/data/played.ts": 525
 }

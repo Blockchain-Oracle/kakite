@@ -6,7 +6,7 @@ import { v7 as newId } from 'uuid'
 import { db } from '../src/db/index.ts'
 import { connected, jobs } from '../src/db/schema.ts'
 import { workDue } from '../src/agent/queue.ts'
-import { jobsOf } from '../src/jobs.ts'
+import { jobsOf } from '../src/kept/changing-a-job.ts'
 import { call } from './pretend.ts'
 
 export const wait = (ms: number) =>

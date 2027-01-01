@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '../../db/index.ts'
 import { jobs } from '../../db/schema.ts'
-import { FREE, saidMore, withoutWords, type Call } from '../../jobs.ts'
+import { FREE, saidMore, withoutWords, type Call } from '../../kept/jobs.ts'
 import { text, tool } from '../tool.ts'
 import type { Working } from '../working.ts'
 

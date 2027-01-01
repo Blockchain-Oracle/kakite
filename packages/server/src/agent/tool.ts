@@ -1,5 +1,5 @@
 // What one of Kakite's own tools is. Each has a file in `tools/`, where its name, the words the brain reads, what it takes and what it does stand together.
-import type { Call } from '../jobs.ts'
+import type { Call } from '../kept/jobs.ts'
 import type { Tool } from '../openai.ts'
 import type { Working } from './working.ts'
 

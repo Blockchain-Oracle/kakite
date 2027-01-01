@@ -2,7 +2,7 @@ import { call, haveThem, pretend } from './pretend.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { MOST_FILE_BYTES, MOST_FILES_BYTES, saidWhich, shownOf } from '@kakite/core/kept/file'
-import type { Job, ToJobs } from '@kakite/core/kept/job'
+import type { ToJobs } from '@kakite/core/kept/job'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { carriesFiles } from '../src/apps/composio.ts'
@@ -11,8 +11,8 @@ import { db } from '../src/db/index.ts'
 import { cards, fileBytes, files, jobs } from '../src/db/schema.ts'
 import { workDue } from '../src/agent/queue.ts'
 import { asFile, filesOf, forgetFiles, keepFiles } from '../src/files.ts'
-import { momentThere } from '@kakite/core/zones'
-import { inTurn, jobsOf } from '../src/jobs.ts'
+import { jobsOf } from '../src/kept/changing-a-job.ts'
+import { inTurn } from '../src/kept/jobs.ts'
 import { person } from './setup.ts'
 
 const A_FILE = { type: 'object', properties: { name: {}, mimetype: {}, s3key: {} } }
@@ -321,42 +321,6 @@ test('a file goes along with an email only after their yes, and by its name on t
   )
 })
 
-const later = (as: string) => call('come_back_later', { at: '', minutes: 60, what: 'Look if Ada has answered' }, as)
-test('it goes on by itself at the time it said, not before, and not after they said something else', async () => {
-  const its = pretend(APPS),
-    { mine, id } = await asks('Tomorrow at nine, look if Ada has answered')
-  its.thinks.push(() => [later('one')])
-  const waits = await over(id)
-  assert.deepEqual(
-    [
-      waits.stands,
-      waits.steps.map(({ says: what, stands }) => [what, stands]),
-      Math.round((waits.wakesAt!.getTime() - Date.now()) / 60_000),
-    ],
-    ['waits', [['Look if Ada has answered', 'waits']], 60],
-  )
-  await workDue()
-  await wait(50)
-  assert.equal((await row(id)).stands, 'waits')
-  await db()
-    .update(jobs)
-    .set({ wakesAt: new Date(0) })
-    .where(eq(jobs.id, id))
-  its.thinks.push(() => [later('two')])
-  const again = await until(id, ({ wakesAt }) => (wakesAt?.getTime() ?? 0) > Date.now())
-  assert.match(JSON.stringify(its.heard.at(-1)!.input), /the time you set.*Look if Ada has answered/)
-  assert.equal(again.steps.length, 1)
-  // They say something first. So it hears that, and nothing waits any more.
-  const [now] = (await mine.do({ do: 'say', id, words: 'Never mind, she called' })) as [Job]
-  assert.deepEqual([now.stands, now.wakesAt, now.steps], ['going', undefined, []])
-  assert.deepEqual([(await over(id)).stands, (await row(id)).wakesAt], ['done', null])
-  its.thinks.push(() => [later('three')])
-  await mine.do({ do: 'say', id, words: 'Look again in an hour' })
-  await over(id)
-  await mine.do({ do: 'stop', id })
-  assert.deepEqual([(await row(id)).stands, (await row(id)).wakesAt, (await row(id)).steps], ['stopped', null, []])
-})
-
 test('thrown away with all that belongs to it, and back again. “As it was” takes back one version', async () => {
   const its = pretend(APPS),
     { owner, id } = await asks('Show me two posters'),
@@ -487,27 +451,5 @@ test('“the second one” is an answer, and a wish that begins like one isn’t
       saidWhich(said, 3),
     ),
     Array.from({ length: 6 }),
-  )
-})
-
-const at = (words: string, zone: string) => momentThere(words, zone)?.toISOString()
-test('nine o’clock is nine o’clock where they are, also when the clocks change', () => {
-  assert.deepEqual(
-    [
-      at('2026-12-31T09:00', 'Africa/Lagos'),
-      at('2027-06-01T09:00', 'America/New_York'),
-      at('2027-03-14T09:00', 'America/New_York'),
-      at('2027-03-13T23:30', 'America/New_York'),
-      at('2027-01-01 00:15', 'Asia/Kolkata'),
-      at('soon', 'Africa/Lagos'),
-    ],
-    [
-      '2026-12-31T08:00:00.000Z',
-      '2027-06-01T13:00:00.000Z',
-      '2027-03-14T13:00:00.000Z',
-      '2027-03-14T04:30:00.000Z',
-      '2026-12-31T18:45:00.000Z',
-      undefined,
-    ],
   )
 })

@@ -3,7 +3,7 @@ import type { Step } from '@kakite/core/kept/job'
 import { and, eq, lt, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/index.ts'
 import { jobs } from '../db/schema.ts'
-import { answer, FREE, inTurn, KEPT_FOR_MS, onlySeen, openCalls, stoppedSays } from '../jobs.ts'
+import { answer, FREE, inTurn, KEPT_FOR_MS, onlySeen, openCalls, stoppedSays } from '../kept/jobs.ts'
 import { ASKED } from './ask-them.ts'
 import { MOST_AT_ONCE } from './working.ts'
 

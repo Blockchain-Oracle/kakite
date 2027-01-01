@@ -1,7 +1,7 @@
 // Something it read tries to tell it what to do. They see that, and it's never done.
 import { gaveOrders } from '@kakite/core/kept/gave-orders'
 import { MOST_NAME } from '@kakite/core/kept/thing'
-import { answer } from '../../jobs.ts'
+import { answer } from '../../kept/jobs.ts'
 import { text, tool } from '../tool.ts'
 
 /** Of what somebody else wrote. */

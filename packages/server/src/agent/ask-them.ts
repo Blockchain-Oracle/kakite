@@ -1,7 +1,7 @@
 // Asking them something before it goes on. It's asked once, and what they say is only taken for an answer when it really is one.
 import type { Detail } from '@kakite/core/cards/card'
 import { saysYes } from '@kakite/core/kept/job'
-import { answer, FREE, type Call, type Row } from '../jobs.ts'
+import { answer, FREE, type Call, type Row } from '../kept/jobs.ts'
 import { onlyRemembered } from './around.ts'
 import type { Working } from './working.ts'
 

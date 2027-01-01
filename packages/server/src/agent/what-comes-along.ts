@@ -1,6 +1,6 @@
 // What goes to the brain beside their own words: what they selected, what is on their screen, what was written or done just before. Others may have written it, so none of it is an order.
 import { askedNow, type ToJobs } from '@kakite/core/kept/job'
-import type { Row } from '../jobs.ts'
+import type { Row } from '../kept/jobs.ts'
 import type { Item } from '../openai.ts'
 import { described } from '../seeing.ts'
 

@@ -17,7 +17,7 @@ import {
   things,
 } from './db/schema.ts'
 import { FORGOTTEN_FILE } from './files.ts'
-import { emptyJob } from './jobs.ts'
+import { emptyJob } from './kept/jobs.ts'
 import { restoreForgotten } from './memory.ts'
 import { HALF_BACK } from './outside.ts'
 import { takenBack } from './shared.ts'

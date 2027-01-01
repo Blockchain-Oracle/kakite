@@ -20,7 +20,7 @@ import {
 import { appsOf } from '../src/apps/connected.ts'
 import { cardsOf } from '../src/cards/yes.ts'
 import { filesOf } from '../src/files.ts'
-import { jobsOf } from '../src/jobs.ts'
+import { jobsOf } from '../src/kept/changing-a-job.ts'
 import { keepOutside, makeCopy } from '../src/outside.ts'
 import { share } from '../src/shared.ts'
 import { deleteEverything } from '../src/people.ts'

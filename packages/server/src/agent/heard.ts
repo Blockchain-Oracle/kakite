@@ -1,6 +1,6 @@
 // Reading back what was said, asked and found out in a job. Who wrote something decides what it may lead to: only their own words are an order, and an address counts only when somebody gave it.
 import { citedIn } from '../apps/what-came-back.ts'
-import { isCall, type Call } from '../jobs.ts'
+import { isCall, type Call } from '../kept/jobs.ts'
 import { NOT_AN_ORDER } from './what-comes-along.ts'
 import { isFilled } from '../kinds.ts'
 import type { Item } from '../openai.ts'
