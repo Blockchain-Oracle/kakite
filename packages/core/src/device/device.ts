@@ -178,6 +178,8 @@ export type Device = {
   plays?: { ways: () => Promise<PlayWays>; setWays: (change: Partial<PlayWays>) => Promise<PlayWays> }
   /** The key was pressed while they were in here. */
   hearSign?: (sign: () => void) => () => void
+  /** The camera for Kakite's own window comes on at the notch, and stays there. */
+  signsAtNotch?: () => void
   /** Only for the shape over the screen: it has no room for a page, so the window opens and asks for the yes to the camera. */
   askInWindow?: () => void
   /** The yes is there. The window steps aside, and their picture comes down in the app they were in. */

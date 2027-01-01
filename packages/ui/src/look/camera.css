@@ -260,6 +260,9 @@
 .shape.signing:not([data-with-answer]):has([data-size='big']) {
   width: min(252px, 100vw);
 }
+.shape.signing:not([data-with-answer]):has([data-size='big'] .watch) {
+  width: min(306px, 100vw);
+}
 .shape.signing:has([data-size='big'] .app-idea) {
   width: min(300px, 100vw);
 }

@@ -23,6 +23,7 @@ engine.turns.holders.hear(
       engine.turns.holders.now().some(({ page }) => page !== document),
     ),
 )
+mac.hear('inKakite', engine.inWindow.isFront.set)
 // Kakite's window is opened from here and not by the main program. Only then may it read what's in this page.
 mac.hear('opens', (address) => void window.open(address, 'kakite'))
 // It hangs over other people's colours, so it's always the black one, with the edge that shows on black.

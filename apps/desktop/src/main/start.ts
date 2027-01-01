@@ -42,6 +42,18 @@ export async function start(what: 'start' | 'again', fromLine?: boolean) {
   else tellOver(what, { ...where, top })
 }
 
+/** In Kakite's own window there's no other app to look at. The camera is the same one, at the notch. */
+export async function startInKakite() {
+  if (locked() || its.now === 'signing') return
+  offers.clear()
+  const mine = ++its.asks
+  isHere()
+  stopLooking()
+  const top = await comeDown()
+  if (mine !== its.asks || locked()) return
+  tellOver('start', { cursor: 'nowhere', app: 'Kakite', top, inKakite: true })
+}
+
 export async function here(pin = false): Promise<Where> {
   const request = ++its.lookup
   its.lastTarget = undefined

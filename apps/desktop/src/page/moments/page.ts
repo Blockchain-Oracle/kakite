@@ -39,8 +39,10 @@ async function theNotch() {
     })
   }
 }
-const notch = is === 'window' ? await theNotch() : undefined,
-  { it, isQuiet, shares } = outside(is, address, moment?.facts ?? {}, notch?.bench.shares)
+const notch = is === 'window' ? await theNotch() : undefined
+// In the app the notch's page opens this one. That's how it finds the engine.
+if (notch) window.opener = notch
+const { it, isQuiet, shares } = outside(is, address, moment?.facts ?? {}, notch?.bench.shares)
 window.bench.shares = shares
 // The app reads where it is from its address. When a file is saved, this page has to come up again, and not that address.
 history.replaceState(null, '', moment?.path ?? `/${address.place}`)
@@ -51,8 +53,8 @@ if (is === 'notch') {
   document.documentElement.dataset.over = ''
   await import('../over.tsx')
 } else if (is === 'window') {
-  // In the app the notch's page opens this one. That's how it finds the engine.
-  window.opener = notch
+  // They're in it, so what they sign is for what stands there.
+  if (moment?.window) shares.tell('inKakite', true)
   await import('../window.tsx')
 } else await import('./web.tsx')
 await isQuiet()

@@ -119,7 +119,8 @@ export type Tells = {
   /** What goes on here, as far as the Mac knows. Only what's new. */ facts: Partial<Facts>
   appOffer: AppOffer | null
   /** The key went down, or it was pressed in the menu. */
-  start: Where & { top: Top; example?: AppOffer['app']; peek?: boolean }
+  /** `inKakite`: nothing is known about a box, and what they sign is for Kakite's own window. */
+  start: Where & { top: Top; example?: AppOffer['app']; peek?: boolean; inKakite?: true }
   secure: null
   fold: null
   power: boolean
@@ -243,6 +244,7 @@ export type Asked = {
   fromLine: (peek: boolean) => void
   restAt: () => Top
   windowCamera: (active: boolean) => void
+  /** They pressed Sign in Kakite's own window. The camera comes on at the notch. */ signInKakite: () => void
   /** The mouse is on the shape. Everywhere else it goes through to the app underneath. */
   touch: (on: boolean) => void
   /** Looks at the window they signed about. By itself only with `itself`. */

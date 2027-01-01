@@ -1,17 +1,15 @@
 import { useEffect, useEffectEvent } from 'react'
-import { device } from '../engine/device.ts'
 
 export function deskPage(path: string) {
   // Settings that own a preview and a shared conversation have their own
   // consent and lifetime. Never move a private stream into either one.
   return (
-    !device().over &&
-    /^\/(?:$|home(?:\/|$)|apps(?:\/|$)|library(?:\/|$)|you(?:\/|$))/.test(path) &&
-    !/^\/you\/camera(?:\/|$)/.test(path)
+    /^\/(?:$|home(?:\/|$)|apps(?:\/|$)|library(?:\/|$)|you(?:\/|$))/.test(path) && !/^\/you\/camera(?:\/|$)/.test(path)
   )
 }
 
-function secret(field: EventTarget | null) {
+/** A password or a code. Nobody signs into one, and nothing that's signed while it's open goes anywhere. */
+export function isSecret(field: EventTarget | null) {
   return (
     field instanceof HTMLInputElement &&
     (field.type === 'password' || ['current-password', 'new-password', 'one-time-code'].includes(field.autocomplete))
@@ -32,7 +30,7 @@ export function useDeskCamera(enabled: boolean, open: boolean, start: () => void
       !event.altKey ||
       event.code !== key ||
       document.hidden ||
-      secret(event.target)
+      isSecret(event.target)
     )
       return
     if (!open && document.querySelector('dialog[open], [role="dialog"]')) return
@@ -50,7 +48,7 @@ export function useDeskCamera(enabled: boolean, open: boolean, start: () => void
     if (!open) return
     const away = () => stop()
     const check = () => {
-      if (document.hidden || secret(document.activeElement)) away()
+      if (document.hidden || isSecret(document.activeElement)) away()
     }
     window.addEventListener('pagehide', away)
     document.addEventListener('visibilitychange', check)

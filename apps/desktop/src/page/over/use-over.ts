@@ -24,6 +24,7 @@ import type { Take } from './take-how.ts'
 import { OFFERS, useAnswers } from './use-answers.ts'
 import { usePut } from './use-put.ts'
 import { useScreen } from './use-screen.ts'
+import { useInKakite } from './use-in-kakite.ts'
 import { useShape } from './use-shape.ts'
 import { useTake } from './use-take.ts'
 import { useTellsMac } from './use-tells-mac.ts'
@@ -129,6 +130,7 @@ export function useOver() {
     else if (now.is === 'signing' || now.is === 'writing' || now.is === 'waits') away()
   }
   const { isAt } = useWaitsForHands(signs)
+  const inKakite = useInKakite(Boolean(camera), () => closeCamera())
   const closes = useEffectEvent(() => closeCamera())
   const short = signs.shown?.is === 'short'
   useEffect(() => {
@@ -174,6 +176,11 @@ export function useOver() {
   const here = async () => seen(await mac.ask('here'))
   /** The line to type in takes the keyboard, so where they were is looked at first. */
   const type = async (under?: Below) => {
+    const window = inKakite.takes()
+    if (window) {
+      closeCamera()
+      return window.type()
+    }
     if (await here()) show({ is: 'typing', under })
   }
 
@@ -192,6 +199,11 @@ export function useOver() {
     const isHere = engine.me.whileHere()
     handsInRef.current = roundRef.current
     stayOpen()
+    const window = inKakite.takes()
+    if (window) {
+      signs.holdOn()
+      return window.pin()
+    }
     if (looksItselfRef.current) stopsLooking()
     toFront.holdOn(true)
     if (readingSelection) {
@@ -245,8 +257,9 @@ export function useOver() {
   const desk = camera && {
     inOrder: true,
     pin,
-    hands: () => frontRef.current?.hands?.(),
+    hands: () => (inKakite.takes() ?? frontRef.current)?.hands?.(),
     signing: setSigning,
+    busy: inKakite.busy,
     fold,
     small: camera.selected,
     expand: camera.selected && !readingSelection,
@@ -263,8 +276,9 @@ export function useOver() {
     void engine.say.lookAtApps()
     if (name === 'start')
       return come(what as Tells['start'], () => {
-        const { selected, peek, example } = what as Tells['start']
+        const { selected, peek, example, inKakite: isInside } = what as Tells['start']
         const read = Boolean(selected && !peek)
+        if (isInside) engine.inWindow.isFront.set(true)
         inserted.clear()
         sessionRef.current = { discarded: false, selected: read, peek: Boolean(peek), example }
         setSession(sessionRef.current)
@@ -273,7 +287,7 @@ export function useOver() {
         // A question or a card hangs there: it stays in sight, and what they sign may be for that.
         const under = now.is === 'says' ? now : now.is === 'signing' && now.under?.is === 'says' ? now.under : undefined
         show(under ? { is: 'signing', stays: true, under } : { is: 'signing', stays: false })
-        if (!under && !selected && !peek && !example && cursorRef.current !== 'password') void byItself()
+        if (!under && !selected && !peek && !example && !isInside && cursorRef.current !== 'password') void byItself()
       })
     if (name === 'chooseBox') {
       if (sessionRef.current || now.is === 'says') return void mac.ask('cancelBox')
@@ -424,6 +438,7 @@ export function useOver() {
     setTop,
     desk,
     camera,
+    isInKakite: inKakite.isFront,
     stayOpen,
     closeCamera,
     about: readingSelection ? undefined : about,

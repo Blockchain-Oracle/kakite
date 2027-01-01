@@ -210,7 +210,6 @@ export function AppExamples({ children }: { children: ReactNode }) {
       tell({ words: 'Check the connection and try again.' })
       return
     }
-    if (device().over) endPreview?.()
     clear()
     void keep(words, { typed: true, example: { id, n } })
   }

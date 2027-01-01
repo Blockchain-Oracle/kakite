@@ -72,7 +72,7 @@ import { dragOurselves, letMe, openCameraSwitch, stopAsking } from './permission
 import { cancelChoice, canType, clicked, isChoosing, nothingPlaced, putInBox, revises } from './placing.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
 import { forgetSounds, heardSounds, isInACall, pathOf, playWays, setCallWays, setPlayWays } from './signals/sounds.ts'
-import { here, offers, pressed, start } from './start.ts'
+import { here, offers, pressed, start, startInKakite } from './start.ts'
 import { gone, secure, settle, tellAudience, watch } from './stops.ts'
 import { tell } from './tell.ts'
 import { openBrowser, openPage, stopBrowser, takeApp, takePass } from './through-browser.ts'
@@ -150,6 +150,7 @@ const answers: {
     settle()
   },
   fromLine: (peek) => start('start', peek),
+  signInKakite: () => startInKakite(),
   restAt: () => comeDown(),
   windowCamera(active) {
     its.windowCamera = active

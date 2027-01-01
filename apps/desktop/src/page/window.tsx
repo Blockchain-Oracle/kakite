@@ -11,7 +11,7 @@ import { createRoot } from 'react-dom/client'
 import { mac, thisMac } from './bridge.ts'
 import { itsEngine } from './one-engine.tsx'
 
-thisIs(thisMac)
+thisIs({ ...thisMac, signsAtNotch: () => void mac.ask('signInKakite') })
 wearSaved()
 
 const RETRY_MS = 12_000,

@@ -64,6 +64,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     setTop,
     desk,
     camera,
+    isInKakite,
     stayOpen,
     closeCamera,
     about,
@@ -153,9 +154,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     })
   useEffect(() => stand(stands), [stands])
   const { isThere: calls, isLit, play } = apps,
-    isInCall = Boolean(call.now && !call.now.isOver),
-    [isInKakite, setIsInKakite] = useState(false)
-  useEffect(() => mac.hear('inKakite', setIsInKakite), [])
+    isInCall = Boolean(call.now && !call.now.isOver)
   useEffect(
     () =>
       void mac.ask('calling', calls).then((at) => {
@@ -237,7 +236,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                       />
                     </div>
                   )}
-                  {desk && !isAsked && <WhoWaits not={[hanging?.of, hanging && theJob]} open={go} />}
+                  {desk && !isAsked && !isInKakite && <WhoWaits not={[hanging?.of, hanging && theJob]} open={go} />}
                   {offer}
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}

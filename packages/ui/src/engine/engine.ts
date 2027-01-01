@@ -8,6 +8,7 @@ import { newLinkTalk } from './link.ts'
 import { newLive } from './live.ts'
 import { newRoom } from './room.ts'
 import { newHandsHere } from './hands.ts'
+import { newInWindow } from './in-window.ts'
 import { newTalks } from './kept/talks.ts'
 import { newTable } from './table.ts'
 import { newTalking } from './talking.ts'
@@ -44,6 +45,7 @@ export type Engine = {
   camera: ReturnType<typeof newCamera>
   mayI: ReturnType<typeof newMayI>
   turns: ReturnType<typeof newTurns>
+  /** Who takes what's signed while Kakite's own window is in front. */ inWindow: ReturnType<typeof newInWindow>
   signing: ReturnType<typeof newSigning>
   signs: ReturnType<typeof newSigns>
   signer: ReturnType<typeof newTheSigner>
@@ -83,6 +85,7 @@ export function newEngine(): Engine {
   engine.camera = newCamera(engine)
   engine.mayI = newMayI()
   engine.turns = newTurns(engine)
+  engine.inWindow = newInWindow()
   engine.signing = newSigning(engine)
   engine.signs = newSigns(engine)
   engine.signer = newTheSigner(engine)

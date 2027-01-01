@@ -4,7 +4,7 @@ import { pretendCamera } from './camera.ts'
 import { passes, setClock } from './clock.ts'
 import { USUAL, type Facts } from './facts.ts'
 import { pretendHands } from './hands.ts'
-import { pretendMac } from './mac.ts'
+import { pretendMac, TOP } from './mac.ts'
 import { pretendServer } from './server.ts'
 
 const LOOKS_EVERY_MS = 50,
@@ -13,6 +13,7 @@ const LOOKS_EVERY_MS = 50,
   /** A short sentence, and how long the camera is there before it. */ SENTENCE_MS = 1_800,
   BEFORE_MS = 600
 
+const CAMERA = '.watch-panel video, .watch-panel canvas'
 const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 async function until<T>(what: string, look: () => T | undefined | false) {
   for (let waited = 0; waited < AT_MOST_MS; waited += LOOKS_EVERY_MS) {
@@ -48,7 +49,9 @@ export function outside(
   pretendCamera(facts.camera)
   const hands = shared?.hands ?? pretendHands(facts.hands),
     comes = shared?.comes ?? pretendServer(facts, missing),
-    tellsHere = is === 'web' ? () => {} : pretendMac(facts.mac, missing)
+    /** Sign, in the window: the camera comes on at the notch. */
+    signInKakite = () => shared?.tell('start', { cursor: 'nowhere', app: 'Kakite', top: TOP, inKakite: true }),
+    tellsHere = is === 'web' ? () => {} : pretendMac({ signInKakite, ...facts.mac }, missing)
   if (shared) {
     window.fetch = shared.fetch
     window.WebSocket = shared.WebSocket
@@ -66,6 +69,7 @@ export function outside(
     localStorage.setItem('kakite-suggestions', 'yes')
     localStorage.setItem('kakite-camera', JSON.stringify({ yes: true }))
   }
+  const atNotch = shared && (window.opener as Window).document
   let changed = performance.now()
   new MutationObserver(() => {
     changed = performance.now()
@@ -79,7 +83,7 @@ export function outside(
       passes: goesBy,
       signs: async (words) => {
         comes({ reads: words }, true)
-        await until('the camera', () => document.querySelector('.watch-panel video, .watch-panel canvas'))
+        await until('the camera', () => [document, atNotch].some((one) => one?.querySelector(CAMERA)))
         await later(BEFORE_MS)
         hands('up')
         await later(SENTENCE_MS)

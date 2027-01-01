@@ -34,6 +34,7 @@ import { usePlayed } from '../use/played.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useShapeHeight } from '../use/shape-height.ts'
 import { CHANGED, SignsContext, useMeant, useSigns, useWaitsForHands, type Meant } from '../use/signer.ts'
+import { useSigningHere, useTakesFromNotch } from '../use/signing-here.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useStore } from '../use/store.ts'
 import { useThings } from '../use/things.ts'
@@ -69,21 +70,19 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const leaveAsk = (event: FocusEvent<HTMLElement>) => {
     if (!words && !event.currentTarget.closest('form')?.contains(event.relatedTarget)) setTyping(false)
   }
-  /** `isQuiet`: somebody signs to them, and the camera only waits for their hands. Everything stands as if it wasn't there. */
   const [preview, setPreview] = useState(false)
-  const [camera, setSigning] = useState<
-      Partial<SignFor> & { byWave?: boolean; byHands?: boolean; isQuiet?: boolean }
-    >(),
-    signing = camera?.isQuiet ? undefined : camera
   /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
   const [talk, setTalk] = useState<Talk>(),
     teaches = useStore(lesson)
+  const { camera, signing, setSigning, setWhat, isAtNotch, isBusyThere } = useSigningHere<
+    SignFor & { byWave: boolean; byHands: boolean; isQuiet: boolean }
+  >(path, Boolean(talk))
   const [editor, editing] = useState<SignFor>()
   const [capturing, setCapturing] = useState(false)
   const onDesk = deskPage(path)
-  const atDesk = onDesk && !talk && !editor
+  const atDesk = onDesk && !talk && (isAtNotch || !editor)
   const continuous = atDesk && Boolean(signing && !signing.byHands)
-  const occupied = Boolean(signing && (!continuous || capturing))
+  const occupied = Boolean(signing && (!continuous || (isAtNotch ? isBusyThere : capturing)))
   const here = `${path} ${useLeft()}`,
     [at, setAt] = useState({ here, path })
   // DeskDraft remounts us on an account change. Between pages only the
@@ -93,7 +92,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     setTyping(false)
     setAnswer(null)
     setWords('')
-    setSigning(continuous && deskPage(at.path) ? {} : undefined)
+    setWhat(continuous && deskPage(at.path) ? {} : undefined)
   }
 
   const showing = useShowing(here, () => setAnswer(null)),
@@ -102,7 +101,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const shape = useRef<HTMLElement>(null),
     about = useAbout(here, shape),
     selected = given || talk ? undefined : about.now
-  useCameraEdge(shape, continuous)
+  useCameraEdge(shape, Boolean(camera) && continuous)
   const front = useRef<InFront>(undefined)
   const inFront = (what: InFront) => {
     front.current = what
@@ -207,7 +206,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     const sheet = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('.sheet-input, .reading-follow input')
     flushSync(() => {
       setSigning(undefined)
-      if ((inApps || inLibrary || onMacPaper) && !sheet) setTyping(true)
+      if ((inApps || inLibrary || isAtNotch) && !sheet) setTyping(true)
     })
     if (sheet?.checkVisibility()) sheet.focus()
     else inside.current?.querySelector<HTMLInputElement>('.ask input')?.focus()
@@ -220,7 +219,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     Boolean(asksToShow(said)) ||
     Boolean(signs.shown && saidToSigner(said))
   const got = (said: string, signed: Signed, target = signing) => {
-    setSigning(continuous ? {} : undefined)
+    setSigning(continuous ? (editor ? target : {}) : undefined)
     if (target?.got && !(target.finds && (isForKakite(said) || target.command?.(said)))) target.got(said)
     // In a talk: "my turn", and "what did I miss?".
     else if (talk?.asked(said)) return
@@ -253,10 +252,10 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }, [takesRef])
 
   useEffect(() => {
-    if (editor) return () => setSigning((now) => (now?.got === editor.got ? undefined : now))
-  }, [editor])
+    if (editor) return () => setWhat((now) => (now?.got === editor.got ? undefined : now))
+  }, [editor, setWhat])
   const literal = editor ?? (ask.literal && !talk ? ask.search : undefined)
-  const waves = useWaves(!camera && !talk, () => {
+  const waves = useWaves(!camera && !signing && !talk, () => {
     makeRoom()
     setSigning({ ...literal, byWave: true })
   })
@@ -354,7 +353,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
             }),
     )
   }
-  useDeskCamera(atDesk, continuous, sign, close)
+  useDeskCamera(atDesk && !isAtNotch, continuous, sign, close)
+  useTakesFromNotch(isAtNotch, { pin, hands: () => front.current?.hands?.(), type })
   const byKey = useEffectEvent(() => {
     if (signing) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     else sign()
@@ -396,9 +396,6 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     return () => document.removeEventListener('keydown', pressed)
   }, [isOnlyThat])
 
-  // Where Kakite also hangs over the other apps, the hand and shortcut live on the paper.
-  // Keep the notch available for an explicit question or active signing.
-  const onMacPaper = device().over && path.startsWith('/home/')
   const inApps = path === '/apps' || path.startsWith('/apps/')
   const inLibrary = path === '/library' || path.startsWith('/library/')
   // There the black is you, in the talk.
@@ -423,7 +420,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   // Library already has its own search field and a follow-up in the reader.
   // Playing a translation alone must not put a second input over either.
   const desk =
-    (((inApps || inLibrary || onMacPaper) && !typing && !words) ||
+    // On the Mac you sign and type at the notch. Here only answers stand, and what they're about.
+    (((inApps || inLibrary || isAtNotch) && !typing && !words) ||
       path.startsWith('/apps/' + CONNECT + '/') ||
       inTalk ||
       path === '/home' ||
@@ -493,11 +491,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
           />
           <aside
             ref={shape}
-            data-desk-camera={continuous || undefined}
-            data-with-answer={continuous && !occupied && ((answer && !onPaper) || given || selected) ? '' : undefined}
+            data-desk-camera={(camera && continuous) || undefined}
+            data-with-answer={
+              camera && continuous && !occupied && ((answer && !onPaper) || given || selected) ? '' : undefined
+            }
             hidden={desk || (onPaper && !camera && !signs.shown)}
             data-on-paper={(onPaper && !camera) || undefined}
-            className={signing ? 'shape signing' : talk ? 'shape talks' : 'shape'}
+            className={signing && camera ? 'shape signing' : talk ? 'shape talks' : 'shape'}
             aria-label="Kakite"
             style={height ? { height } : undefined}
           >
@@ -536,7 +536,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
                 )}
                 <form
                   className="ask"
-                  hidden={Boolean(signing)}
+                  hidden={Boolean(signing && camera)}
                   onSubmit={(sent) => {
                     sent.preventDefault()
                     const said = words.trim()
@@ -575,7 +575,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
                     onKeyDown={(e) => {
                       if (
                         e.key === 'Escape' &&
-                        (inApps || inLibrary || onMacPaper) &&
+                        (inApps || inLibrary || isAtNotch) &&
                         !e.nativeEvent.isComposing &&
                         !answer
                       ) {
