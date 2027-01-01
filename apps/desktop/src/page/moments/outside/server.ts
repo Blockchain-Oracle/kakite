@@ -187,6 +187,11 @@ export function pretendServer(facts: Facts, missing: string[]) {
     now = { ...now, ...change }
     if (quietly) return
     n += 1
+    // It's a step further with what they asked for.
+    const last = now.jobs.at(-1)
+    if (change.does && last) {
+      now = { ...now, jobs: [...now.jobs.slice(0, -1), { ...last, ...change.does, n }] }
+    }
     for (const line of lines) line.dispatchEvent(new MessageEvent('message', { data: 'new' }))
   }
 }

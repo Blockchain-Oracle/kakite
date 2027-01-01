@@ -11,7 +11,6 @@ export type TakeHow = {
   wants?: ToWrite['wants'] | undefined
   about?: Selected | undefined
   /** They said I may look, or they show it to me. */ sees?: 'yes' | 'pick'
-  /** They said it's no emergency. */ isSafe?: boolean
   /** Tried again: what the job was called the first time. */ as?: string | undefined
 }
 export type Take = (words: string, how?: TakeHow) => Promise<void>

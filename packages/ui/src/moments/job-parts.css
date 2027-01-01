@@ -1,0 +1,235 @@
+/* Your sentence, and what each part of it turned into. At the notch, in a page’s black shape and on paper. */
+.job.does {
+  --part-faint: #8b9492;
+  --part-line: #d5f53b;
+  box-sizing: border-box;
+  width: 436px;
+  max-width: 100%;
+  padding: 10px 18px 15px;
+  color: #fff;
+}
+.paper-answer .job.does {
+  --part-faint: color-mix(in oklab, var(--ink), var(--paper) 38%);
+  --part-line: light-dark(#a6c400, #d5f53b);
+  width: auto;
+  padding: 0;
+  color: var(--ink);
+}
+.job-parts {
+  position: relative;
+}
+.job-part {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 54px;
+}
+.job-part + .job-part {
+  margin-top: 4px;
+}
+.job.does .part-says {
+  margin: 0;
+  font: 400 25px/1.2 var(--yours);
+  letter-spacing: -0.012em;
+  color: var(--part-faint);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  transition: color 0.2s;
+}
+.part-word {
+  display: inline-block;
+  font-style: normal;
+}
+.job.does [data-is='now'] .part-says {
+  color: inherit;
+}
+/* Nobody knows how long it takes. So the line gets slower, and never reaches the end before the thing is there. */
+[data-is='now'] .part-says > span {
+  padding-bottom: 4px;
+  box-decoration-break: slice;
+  background: linear-gradient(var(--part-line), var(--part-line)) 0 100% / 92% 3px no-repeat;
+  animation: part-runs 12s cubic-bezier(0.1, 0.55, 0.25, 1) both;
+}
+@keyframes part-runs {
+  from {
+    background-size: 0 3px;
+  }
+}
+/* It never came to that one. */
+[data-is='left'] .part-says {
+  opacity: 0.38;
+  transition: opacity 0.5s;
+}
+.part-whole {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+}
+/* The thing lands where its words stood. */
+.job-part .thing-picture {
+  animation: part-lands 0.42s var(--spring) both;
+}
+.job-part .thing-says {
+  animation: part-comes 0.24s 0.06s both;
+}
+@keyframes part-lands {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+@keyframes part-comes {
+  from {
+    opacity: 0;
+  }
+}
+.part-says + .thing {
+  margin-top: 6px;
+}
+.all-of-it {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-left: -12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font: 600 15.5px var(--says);
+}
+.all-of-it:hover,
+.thing-look:hover,
+.job-foot button:hover {
+  background: var(--key);
+}
+.thing-look {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 14px;
+  color: inherit;
+  font: 600 15.5px var(--says);
+  text-decoration: none;
+}
+.thing-back[data-spins] svg {
+  animation: part-spins 0.9s linear infinite;
+}
+@keyframes part-spins {
+  to {
+    rotate: 360deg;
+  }
+}
+.job-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  margin-top: 8px;
+  color: #b3bcba;
+  font: 480 15.5px/1.35 var(--says);
+}
+.job-foot > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.job-foot .app-small {
+  width: 20px;
+  height: 20px;
+  margin: 0 9px 0 0;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: #fff;
+  vertical-align: -5px;
+}
+.job-foot button {
+  flex: none;
+  min-height: 38px;
+  margin-right: -12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: #fff;
+  font: 600 15.5px var(--says);
+}
+.job-foot[data-over] {
+  min-height: 0;
+  margin-top: 10px;
+}
+.job.does .part-asks h2 {
+  margin: 6px 0 10px;
+  font: 640 18px/1.25 var(--says);
+  letter-spacing: 0;
+}
+.job.does .gap:empty {
+  display: none;
+}
+.job.does > .gap {
+  padding-top: 12px;
+}
+.job.does:has(> .away) > .job-parts {
+  padding-right: 40px;
+}
+.paper-answer .job-part {
+  min-height: 64px;
+}
+.paper-answer .job-part + .job-part {
+  margin-top: 6px;
+}
+.paper-answer .part-says {
+  font-size: 34px;
+  line-height: 1.18;
+}
+.paper-answer .job-foot {
+  min-height: 50px;
+  margin-top: 14px;
+  color: var(--soft);
+  font-size: 16.5px;
+}
+.paper-answer .job-foot[data-over] {
+  min-height: 0;
+}
+.paper-answer .job-foot button {
+  min-height: 50px;
+  margin: 0;
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 16.5px;
+}
+.paper-answer .job.does .part-asks h2 {
+  font-size: 21px;
+}
+@media (max-width: 719px) {
+  .paper-answer .part-says {
+    font-size: 28px;
+  }
+  .job-foot button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-part :is(.thing-picture, .thing-says),
+  [data-is='now'] .part-says > span,
+  .thing-back[data-spins] svg {
+    animation: none;
+  }
+}
+/* One sentence, and nothing else. */
+.job.does.says-big h2 {
+  margin: 0;
+  font: 660 23px/1.15 var(--says);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.paper-answer .job.does.says-big h2 {
+  font-size: 34px;
+}
+/* The things it found stand beside each other over the whole width. */
+.part-asks .gap:has(> .tiles) {
+  display: block;
+  padding-top: 2px;
+}
+.part-asks .tiles {
+  width: 100%;
+}

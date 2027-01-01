@@ -1,4 +1,4 @@
-// Somebody needs help now. It must never fail, so nothing here waits for a brain or for the internet, and nothing is called by itself: their own phone does that, after their own press.
+// Somebody needs help now. It must never fail, so nothing here waits for a brain or for the internet. Kakite can't call there, and says so at once, with the number.
 import { ONE_NUMBER, THREE_NUMBERS } from './danger-numbers.ts'
 
 export type Helper = 'ambulance' | 'police' | 'fire'
@@ -75,30 +75,23 @@ export function countryOf(zone = new Intl.DateTimeFormat().resolvedOptions().tim
     }
   })
 }
-export const nameOf = (country: string) => {
-  try {
-    return new Intl.DisplayNames('en', { type: 'region' }).of(country)
-  } catch {
-    return undefined
-  }
-}
 
-/**
- * Where a text reaches them, from their own pages, read 29 December 2026. `first`: only a phone that was signed up before.
- * US: fcc.gov/consumers/guides/what-you-need-know-about-text-911 · FR: info.urgence114.fr · GB: relayuk.bt.com · IE: 112.ie · NZ: police.govt.nz/111-txt
- */
-export const TEXTS: Record<string, { to: string; says: string; first?: true }> = {
-  US: { to: '911', says: 'A text doesn’t work everywhere. If it can’t get there, a message comes back at once.' },
-  FR: { to: '114', says: '114 is for everyone who can’t phone. Some of the people who answer are deaf.' },
-  GB: { to: '999', says: 'A text only works if this phone was signed up before: text “register” to 999.', first: true },
-  IE: { to: '112', says: 'A text only works if this phone was signed up before: text “register” to 112.', first: true },
-  NZ: { to: '111', says: 'A text only works if this phone was signed up before, with the police.', first: true },
-}
-
+/** Where everybody can text them, without signing up for it before: fcc.gov/consumers/guides/what-you-need-know-about-text-911, info.urgence114.fr. Read 29 December 2026. */
+const TEXTS: Record<string, string> = { US: '911', FR: '114' }
+/** What a mobile phone knows in most places, whatever country it's from. */
+const ANYWHERE = '112'
 const WANTS: Record<Helper, string> = { ambulance: 'an ambulance', police: 'the police', fire: 'the fire brigade' }
-/** To show, or to hear, for somebody nearby. */
-export const toShow = ({ needs }: Danger) =>
-  `Please call ${needs ? WANTS[needs] : 'for help'}. I can’t talk on the phone.`
-/** To text. Where they are comes last, so they only have to type that. */
-export const toText = ({ needs }: Danger) =>
-  `I need ${needs ? WANTS[needs] : 'help'}. I can’t talk on the phone. I am at: `
+
+/** One line, with the number for where they are. No screen and no button for it, on purpose. */
+export function whomToCall({ needs }: Danger, country = countryOf()): string {
+  const numbers = country ? numbersIn(country) : undefined,
+    text = country && TEXTS[country],
+    cant = `I can’t call ${needs ? WANTS[needs] : 'for help'}.`
+  if (!numbers) return `${cant} Call ${ANYWHERE} from your phone. It works in most countries.`
+  const { ambulance, police, fire } = numbers,
+    number = needs ? numbers[needs] : ambulance
+  if (!needs && new Set([ambulance, police, fire]).size > 1)
+    return `${cant} From your phone, call ${ambulance} for an ambulance, ${police} for the police, ${fire} for a fire.`
+  const how = text === number ? `Call or text ${number}` : text ? `Call ${number} or text ${text}` : `Call ${number}`
+  return `${cant} ${how} from your phone.`
+}

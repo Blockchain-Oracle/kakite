@@ -284,7 +284,7 @@ test('stopped while their computer is at it: how it ended is still told, also wh
   })) as [Job]
   assert.deepEqual(
     [now.stands, now.says, now.steps[0]!.stands, now.steps[0]!.canUndo, now.wants],
-    ['stopped', 'Stopped. This much is done already.', 'done', true, undefined],
+    ['stopped', 'Stopped. What’s done stays.', 'done', true, undefined],
   )
   // The same, and then the computer was closed.
   thinks.push(() => [call('here_dark', { on: false }, 'second')])

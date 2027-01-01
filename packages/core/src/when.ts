@@ -52,6 +52,22 @@ export function lastTime(iso: string, now = new Date()) {
   return `In ${when.toLocaleDateString(undefined, { month: 'long', ...(!isThisYear && { year: 'numeric' }) })}`
 }
 
+const A_DAY = /^\d{4}-\d{2}-\d{2}$/
+/** What a calendar leaf shows. "2027-01-02" is that day wherever they are, and has no time. */
+export const momentOf = (when: string) => new Date(A_DAY.test(when) ? `${when}T00:00` : when)
+/** When something is, under its name: "Today, 19:00", "Saturday, 19:00", "Saturday 16 January". */
+export function dayAndTime(when: string, now = new Date()) {
+  const at = momentOf(when),
+    days = Math.round((day(at) - day(now)) / DAY_MS),
+    name =
+      days === 1
+        ? 'Tomorrow'
+        : days > 1 && days <= THIS_WEEK
+          ? at.toLocaleDateString(undefined, { weekday: 'long' })
+          : dayOf(at.toISOString(), now)
+  return A_DAY.test(when) ? name : `${name}, ${timeOf(at.toISOString())}`
+}
+
 const MINUTE_MS = 60_000,
   HOUR_MS = 60 * MINUTE_MS
 export function agoOf(iso: string, now = Date.now()) {

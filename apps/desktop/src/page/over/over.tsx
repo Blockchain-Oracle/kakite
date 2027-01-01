@@ -1,5 +1,5 @@
 import { isOver } from '@kakite/core/cards/card'
-import { isOpen, type Job } from '@kakite/core/kept/job'
+import { type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
 import { useGoesOn } from '@kakite/ui/moments/beside'
 import { TimeIsUp } from '@kakite/ui/moments/due'
@@ -7,7 +7,7 @@ import { AlsoOn } from '@kakite/ui/moments/due-runs'
 import { Ear } from '@kakite/ui/moments/ear'
 import { EnterContext } from '@kakite/ui/frame/enter'
 import { Hears } from '@kakite/ui/frame/hears'
-import { waitsForYes } from '@kakite/core/kept/job-line'
+import { staysMs } from '@kakite/core/kept/job-line'
 import { useSaysWhoThatWas, useTellsLine } from '@kakite/ui/moments/remembered'
 import { Signing } from '@kakite/ui/moments/signing'
 import { useAudience } from '@kakite/ui/look/audience'
@@ -43,9 +43,8 @@ import { useCall } from './use-call.ts'
 import { useHeld } from './use-held.ts'
 import { useOver } from './use-over.ts'
 
-/** They've seen that it's at it. It goes on beside the resting shape, out of their way. */
-const GOES_ON_MS = 7_000,
-  /** "Sent, 17:49" can be read in that time. */ SENT_MS = 3_200
+/** "Sent, 17:49" can be read in that time. */
+const SENT_MS = 3_200
 const beside = (is: boolean) => void mac.ask('beside', is)
 
 export function Over() {
@@ -132,9 +131,14 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       )
     else open(path)
   }
+  const last = now.is === 'signing' || now.is === 'typing' ? now.under : undefined
+  // Keep the same card mounted through hands-up, typing and folding the camera.
+  // Moving it to another branch would discard the review and its undo clock.
+  const hanging = now.is === 'says' ? now : last?.is === 'says' ? last : undefined
   const lying = useLies(),
     goesOn = useGoesOn({
-      inFront: isAway ? undefined : job?.id,
+      // The camera alone hides nothing: what moved aside under it goes on beside the notch.
+      inFront: hanging && job?.id,
       of: begun.filter((id) => !lying || jobOf(id)?.id !== lying.group || jobOf(id)?.stands === 'asking'),
       passes: PRESS_IT_MS,
     })
@@ -143,8 +147,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
   const drawn = onGlass === 'drawing' ? clearGlass : undefined
   // Under an answer about it, it's clear already.
-  const last = now.is === 'signing' || now.is === 'typing' ? now.under : undefined,
-    isClear = last?.is === 'answer' && last.of === about?.words
+  const isClear = last?.is === 'answer' && last.of === about?.words
   const what =
     onGlass === 'round' ? (
       <About drop={clearGlass}>About what you drew round</About>
@@ -201,9 +204,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     [],
   )
   const under = now.is === 'signing' ? now.under : undefined
-  // Keep the same card mounted through hands-up, typing and folding the camera.
-  // Moving it to another branch would discard the review and its undo clock.
-  const hanging = now.is === 'says' ? now : last?.is === 'says' ? last : undefined
   const itsCard = hanging?.of ? cards.find(({ id }) => id === hanging.of) : undefined,
     /** One yes can be for several people. It has gone when all of theirs have. */
     hasGone = Boolean(
@@ -213,8 +213,9 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
         .every((one) => isOver(one) && !one.doubt),
     ),
     hasDoneMore = useDidToo(hanging?.of).some(({ step }) => step.stands === 'done')
+  /** By itself, so the camera and what they've marked meanwhile stay. */
   const leave = () =>
-    itsCard && hasGone && hasDoneMore ? hang(<DidBesides key={itsCard.id} card={itsCard.id} done={away} />) : away()
+    itsCard && hasGone && hasDoneMore ? hang(<DidBesides key={itsCard.id} card={itsCard.id} done={next} />) : next()
   const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
   return (
     <WindowProvider path="/home" go={go} isNotch>
@@ -291,7 +292,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                       }
                       job={job}
                       away={leave}
-                      active={now.is !== 'says'}
+                      isHeld={now.is === 'typing'}
                       hasGone={hasGone && !hanging.more}
                     />
                   )}
@@ -382,21 +383,22 @@ function Hung({
   what,
   job,
   away,
-  active,
+  isHeld,
   hasGone,
 }: {
-  active: boolean
+  /** They're typing what it waits for. The camera alone is no reason: it's always on. */ isHeld: boolean
   /** It went, and it says so. */ hasGone: boolean
   what: ReactNode
   job: Job | undefined
   away: () => void
 }) {
-  const needsThem = !job || job.stands === 'asking' || job.stands === 'waits' || waitsForYes(job)
-  usePasses(
-    hasGone ? SENT_MS : active ? undefined : needsThem ? WAITS_MS : isOpen(job) ? GOES_ON_MS : PRESS_IT_MS,
-    away,
+  const itsRef = useRef<HTMLDivElement>(null)
+  usePasses(hasGone ? SENT_MS : isHeld ? undefined : job ? staysMs(job) : WAITS_MS, away, itsRef)
+  return (
+    <div ref={itsRef} role="status">
+      {what}
+    </div>
   )
-  return <div role="status">{what}</div>
 }
 
 /** The way to a phone that's this computer's camera is only open while it's needed. */

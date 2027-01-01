@@ -1,6 +1,7 @@
 // Undo. What it did is put back exactly, and nothing else.
 import { dropFiles } from '../files.ts'
 import { ownIn } from '../apps/what-came-back.ts'
+import { takeAway } from '../due.ts'
 import { endsAs, FREE, IS_BACK, notDone, openCalls, THEY_STOPPED, UNDO_CALL } from '../jobs.ts'
 import { isFilled, isMadeUp } from '../kinds.ts'
 import type { Item } from '../openai.ts'
@@ -50,8 +51,9 @@ export async function putBack(job: Working): Promise<boolean> {
     return !isAll
   }
   // What we made and keep ourselves goes away by our own hand. What it took the place of is there again. What an app gave along with something it did isn't ours: there the app has to put it back.
-  const made = steps.filter(({ id, files, at }) => undoing.includes(id) && files?.length && !at)
+  const made = steps.filter(({ id, files, at, due }) => undoing.includes(id) && (due || (files?.length && !at)))
   if (made.length) {
+    for (const { due } of made) if (due) await takeAway(job.row.owner, due)
     const ids = made.map(({ id }) => id),
       isAll = undoing.every((id) => ids.includes(id))
     await job.save(
@@ -62,7 +64,7 @@ export async function putBack(job: Working): Promise<boolean> {
         undoing: now.undoing.filter((id) => !ids.includes(id)),
         ...job.hear(...(isAll ? notDone(openCalls(now.heard), THEY_STOPPED) : []), {
           role: 'developer',
-          content: `They pressed Undo, and these files are gone again: ${made.map(({ says }) => `"${says}"`).join(', ')}.`,
+          content: `They pressed Undo, and ${made.some(({ due }) => due) ? 'these' : 'these files'} are gone again: ${made.map(({ says }) => `"${says}"`).join(', ')}.`,
         })(now),
         ...(isAll && !now.saidSince.length && { stands: endsAs(now), shows: { says: IS_BACK }, ...FREE }),
       }),

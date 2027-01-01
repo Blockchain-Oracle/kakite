@@ -40,7 +40,7 @@ import { type Meant } from '../use/signer.ts'
 import { useSave } from '../use/things.ts'
 import type { Selecting } from './about.tsx'
 import { Names, namesOf, ToPick } from './answers.tsx'
-import { InDanger, openPhone } from './danger.tsx'
+import { WhomToCall } from '../moments/answer.tsx'
 import { useEnter } from './enter.tsx'
 import { useFront } from './front.tsx'
 import { showsInWindow } from './says-done.tsx'
@@ -319,10 +319,7 @@ export function useKeep(
     keep: (...with_) => keep(...with_),
   })
 
-  const keep: Keep = async (
-    words,
-    { signed, typed = false, wants, isSafe = false, recover, example = false, as = newJob() } = {},
-  ) => {
+  const keep: Keep = async (words, { signed, typed = false, wants, recover, example = false, as = newJob() } = {}) => {
     // A pressed, read-only example is already a complete request. Never run
     // the writer, a matching shortcut or a retry without the account stamp.
     if (typeof example === 'object') {
@@ -343,19 +340,10 @@ export function useKeep(
       return
     }
     // Before anything else. It needs no internet, and it's kept nowhere.
-    const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
+    const danger = wants ? undefined : inDanger(words, toFront.hasAsked())
     if (danger) {
       speaks()
-      say(
-        <InDanger
-          key={turn.current}
-          danger={danger}
-          isPhone={engine.phone.isPhone()}
-          notIt={() => void keep(words, { signed, typed, isSafe: true, as })}
-          done={() => say(null)}
-        />,
-      )
-      if (engine.phone.isPhone()) openPhone(danger)
+      say(<WhomToCall key={turn.current} danger={danger} done={() => say(null)} />)
       return
     }
     if (refusesMemory(words)) {
@@ -364,7 +352,7 @@ export function useKeep(
     }
     signs.saidBy(Boolean(signed))
     // A plain order is done at once, and nobody has to think about it. What they began by pressing, or what's about something they gave, was no order.
-    if (!wants && !isSafe && !showing.forQuestion() && !about.now) {
+    if (!wants && !showing.forQuestion() && !about.now) {
       const around = { inKakite: true, hears: Boolean(front.current ?? signs.shown) } as const
       if ((await engine.say.say(words, around, showsInWindow(words, say, tell))).isTaken) return
       if (!active.current) return

@@ -1,49 +1,22 @@
 // What a job did and what it’s doing, step by step, and what they can press for it: Stop, Undo, Go on, its answers.
-import { asFault } from '@kakite/core/faults'
-import { didOf, failedIn, isOpen, newestOf, undoTargets, type Job, type Step, type ToJobs } from '@kakite/core/kept/job'
+import { didOf, failedIn, isOpen, newestOf, undoTargets, type Job, type Step } from '@kakite/core/kept/job'
 import { goesOnLater, jobLine } from '@kakite/core/kept/job-line'
 import { readFailed } from '@kakite/core/kept/outcome'
 import { Check, CircleHelp, Clock, ExternalLink, ShieldCheck, Undo2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { besideRows, needsThem, toSign } from './job.tsx'
-import { AppName } from '../parts/app-mark.tsx'
+import { AppMark, AppName } from '../parts/app-mark.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { Go } from '../parts/which-window.tsx'
-import { useToJobs } from '../use/jobs.ts'
-import { useNote } from '../use/note.ts'
 import { useThings } from '../use/things.ts'
 import { logoOf, toConnect } from './not-connected.tsx'
 import { SignIt } from './sign-it.tsx'
-import { Tiles } from '../parts/pick.tsx'
+import { Tiles, type Tile } from '../parts/pick.tsx'
+import { useJobDoes } from './use-job.ts'
 import { tilesOf, useTiles } from './which.tsx'
 
 /** Of a long one only so many at first, so Stop never leaves the screen. */
 const MOST_SHOWN = 4
-
-/** Everything that can be done with one. What goes wrong is said at the bottom. */
-export function useDoes({ id }: Pick<Job, 'id'>) {
-  const toJobs = useToJobs(),
-    tell = useNote(),
-    [busy, setBusy] = useState(false)
-  const act = async (asked: ToJobs) => {
-    setBusy(true)
-    try {
-      await toJobs(asked)
-    } catch (error) {
-      tell({ words: asFault(error).says })
-    } finally {
-      setBusy(false)
-    }
-  }
-  return {
-    busy,
-    say: (words: string) => act({ do: 'say', id, words }),
-    stop: () => act({ do: 'stop', id }),
-    goOn: () => act({ do: 'go on', id }),
-    drop: () => act({ do: 'drop', id }),
-    undo: (step?: string) => act({ do: 'undo', id, ...(step && { step }) }),
-  }
-}
 
 const MARKS: Record<Step['stands'], ReactNode> = {
   doing: <span className="spinner" aria-label="Doing it" />,
@@ -182,27 +155,30 @@ function Warned({ says, words }: { says: string; words: string }) {
 
 const WITHOUT = 'Do it without that app.',
   MORE = 'Tell me more'
-/** What can be pressed. The first one is what most people want then. */
-export function Presses({
-  job,
-  stays,
-  isPage,
-}: {
-  job: Job
-  isPage?: boolean
-  /** What else there is, where it's shown. */ stays?: ReactNode
-}) {
-  const { stands, question, needs, again, next = [], says } = job,
-    { busy, say, stop, undo, goOn } = useDoes(job),
-    { cards, files } = useThings(),
-    made = besideRows(job, files)
-  const tiles = useTiles(job)
-  const showAll = isPage && !isOpen(job) && undoTargets({ steps: job.steps }).length > 1
-  const itsWords = toSign(job),
-    its = cards.filter(({ group, stands: how }) => group === job.id && (how === 'waiting' || how === 'not-sent'))
+/** "Lisbon, Monday 9:40", "Porto, Sunday 18:20": things it found somewhere, each with what tells it apart. */
+const A_THING = /^([^,]{1,28}), ([^,]{1,28})$/,
+  MOST_BESIDE = 4
+const found = ({ question, steps }: Job): Tile[] | undefined => {
+  const where = steps.findLast(({ looks, app }) => looks && app),
+    all = question?.choices.map((one) => A_THING.exec(one)) ?? []
+  if (!where || all.length < 2 || all.length > MOST_BESIDE || all.includes(null)) return undefined
+  return all.map((one, i) => ({
+    id: one![0],
+    name: one![1]!,
+    when: one![2]!,
+    picture: <AppMark app={where.logo} name={where.app!} />,
+    isLikely: i === 0,
+  }))
+}
+/** What its question can be answered with: pictures, words, or the app it needs. */
+export function Choices({ job }: { job: Job }) {
+  const { question, needs } = job,
+    { busy, say } = useJobDoes(job),
+    shown = useTiles(job),
+    tiles = shown ? tilesOf(shown) : found(job)
   return (
-    <div className="gap">
-      {tiles && <Tiles of={tilesOf(tiles)} pick={(one) => !busy && void say(one)} />}
+    <>
+      {tiles && <Tiles of={tiles} pick={(one) => !busy && void say(one)} />}
       {(tiles ? [] : question?.choices)?.map((one, i) => (
         <button
           key={one}
@@ -225,12 +201,37 @@ export function Presses({
           </button>
         </>
       )}
-      {its[0] && stands !== 'going' && (
+    </>
+  )
+}
+/** What can be pressed. The first one is what most people want then. */
+export function Presses({
+  job,
+  stays,
+  isPage,
+  hasParts,
+}: {
+  job: Job
+  isPage?: boolean
+  /** Its parts stand there, with their own Undo, Look and Stop. */ hasParts?: boolean
+  /** What else there is, where it's shown. */ stays?: ReactNode
+}) {
+  const { stands, again, next = [], says } = job,
+    { busy, say, stop, undo, goOn } = useJobDoes(job),
+    { cards, files } = useThings(),
+    made = besideRows(job, files)
+  const showAll = isPage && !isOpen(job) && undoTargets({ steps: job.steps }).length > 1
+  const itsWords = toSign(job),
+    its = cards.filter(({ group, stands: how }) => group === job.id && (how === 'waiting' || how === 'not-sent'))
+  return (
+    <div className="gap">
+      {!hasParts && <Choices job={job} />}
+      {its[0] && stands !== 'going' && !hasParts && (
         <Go className="dark white" to={['home', its[0].id]}>
           {its.length > 1 ? `Look at the ${its.length}` : 'Look at it'}
         </Go>
       )}
-      {made[0] && (
+      {made[0] && !hasParts && (
         <Go className="dark white" to={['library', made[0].id]}>
           {made.length === 1 ? 'See it' : 'See them'}
         </Go>
@@ -251,7 +252,7 @@ export function Presses({
           {one}
         </button>
       ))}
-      {isOpen(job) && (
+      {isOpen(job) && !hasParts && (
         <button type="button" className="dark" disabled={busy} onClick={() => void stop()}>
           Stop
         </button>
@@ -270,7 +271,7 @@ export function Presses({
       {stands === 'done' && says && !job.rows && !didOf({ steps: newestOf(job) }).length && (
         <Copy className="dark" words={jobLine(job)} />
       )}
-      {!isPage && itsWords && <SignIt words={itsWords} isExact={needsThem(job)} />}
+      {!isPage && !hasParts && itsWords && <SignIt words={itsWords} isExact={needsThem(job)} />}
       {stays}
     </div>
   )

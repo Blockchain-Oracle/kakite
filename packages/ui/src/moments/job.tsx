@@ -16,10 +16,13 @@ import { goesOnLater, jobLine, waitsForYes } from '@kakite/core/kept/job-line'
 import { answerApp } from '@kakite/core/kept/outcome'
 import { X } from 'lucide-react'
 import { lazy, Suspense, use, useEffect, useEffectEvent, type ReactNode } from 'react'
+import { CanOpen, itCanOpen } from './answer.tsx'
 import { MOST_BEFORE } from './job-page.tsx'
-import { Presses, Steps, useDoes } from './job-steps.tsx'
+import { Foot, Parts, sayAfter } from './job-parts.tsx'
+import { Choices, Presses, Steps } from './job-steps.tsx'
 import { NotConnected } from './not-connected.tsx'
 import { SignIt, SignsItself } from './sign-it.tsx'
+import { useJobDoes } from './use-job.ts'
 import { useTiles, Which } from './which.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
 import { WhereFrom } from '../parts/from.tsx'
@@ -131,7 +134,7 @@ function JobAnswer({
     engine = useEngine(),
     job = jobOf(id),
     is = job?.id ?? id,
-    does = useDoes({ id: is })
+    does = useJobDoes({ id: is })
   useEffect(() => inView(is), [is, inView])
   const tiles = useTiles(job ?? {}),
     putAway = () => {
@@ -162,14 +165,8 @@ function JobAnswer({
       isOn = false
     }
   }, [ready, isSeenThere])
-  if (!job)
-    return (
-      <div className="reply job" data-place={place}>
-        <p>
-          <span className="spinner" aria-hidden /> Thinking
-        </p>
-      </div>
-    )
+  // It was asked for a moment ago, and the list doesn't have it yet.
+  if (!job) return null
   const signs = (words: string) => (
     <SignsItself id={turnOf(job)} words={words} asks={needsThem(job) ? 'now' : true} isExact={needsThem(job)} />
   )
@@ -187,48 +184,49 @@ function JobAnswer({
         <NotConnected needs={job.needs} message={job.needs.for} busy={does.busy} drop={putAway} />
       </div>
     )
-  const says = headOf(job),
+  const opens = itCanOpen(job)
+  if (opens && !saidBefore(job).length) return <CanOpen says={job.says!} its={opens} />
+  const isDone = isDeed(job),
+    // While it goes on there's nothing to say yet.
+    says = !isDone ? headOf(job) : isOpen(job) ? undefined : sayAfter(job),
     from = fromHere(job),
     isAsked = asksFrom || Boolean(job.opensFrom),
-    itsWords = ready || (job && waitsForYes(job)) ? undefined : asksFrom && from ? saysFrom(from) : toSign(job),
-    before = saidBefore(job).length
+    isReady = Boolean(ready) || waitsForYes(job),
+    itsWords = isReady ? undefined : asksFrom && from ? saysFrom(from) : needsThem(job) || !isDone ? toSign(job) : says,
+    before = saidBefore(job)
   return (
     <>
-      <div className="reply job" data-place={place}>
+      <div
+        className={isDone ? 'reply job does' : 'reply job'}
+        data-place={place}
+        data-goes={job.stands === 'going' ? '' : undefined}
+      >
         {itsWords && signs(itsWords)}
-        {!onPaper && (
+        {/* At the notch it goes by itself. */}
+        {!onPaper && !(isDone && (isNotch || isOpen(job))) && (
           <button type="button" className="away" aria-label="Close" onClick={done}>
             <X size={19} aria-hidden />
           </button>
         )}
-        {onPaper && before > 0 && (
-          <div className="paper-before">
-            {saidBefore(job)
-              .slice(-MOST_BEFORE)
-              .map((one) => (
-                <div key={one.at}>
-                  <p dir="auto">{one.asked}</p>
-                  <p dir="auto">{one.says ?? 'I didn’t answer that.'}</p>
-                </div>
-              ))}
-          </div>
-        )}
-        {onPaper ? (
-          <header className="asked" dir="auto">
-            {askedNow(job)}
-          </header>
+        {onPaper && before.length > 0 && <Before of={before} />}
+        {isDone ? (
+          <Parts job={job} does={does} asks={job.stands === 'asking' && !isReady && <Asks job={job} />} />
         ) : (
-          <AnswerHeading job={job} from={from} />
+          <>
+            {onPaper ? (
+              <header className="asked" dir="auto">
+                {askedNow(job)}
+              </header>
+            ) : (
+              <AnswerHeading job={job} from={from} />
+            )}
+            {says && <p dir="auto">{says}</p>}
+            <Steps job={job} undo={does.busy ? undefined : (step) => void does.undo(step)} />
+          </>
         )}
-        {says && (
-          <p dir="auto">
-            {job.stands === 'going' && <span className="spinner" aria-hidden />} {says}
-          </p>
-        )}
-        <Steps job={job} undo={does.busy ? undefined : (step) => void does.undo(step)} />
         <Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />
-        {made.length > 0 && <Thumbs files={made} />}
-        {job.question?.more && <More more={job.question.more} />}
+        {made.length > (isDone ? 1 : 0) && <Thumbs files={made} />}
+        {isDone && <Foot job={job} does={does} />}
         <WhereFrom
           key={turnOf(job)}
           from={from}
@@ -240,8 +238,9 @@ function JobAnswer({
         />
         <Presses
           job={job}
+          hasParts={isDone}
           stays={
-            before > 0 && (
+            before.length > 0 && (
               <Go className="dark" to={['library', job.id]}>
                 All of it
               </Go>
@@ -253,3 +252,27 @@ function JobAnswer({
     </>
   )
 }
+
+/** Something is done for it, or was. A question that only had to be looked up has an answer, and nothing else. */
+const isDeed = (job: Job) => job.stands !== 'done' || newestOf(job).some(({ looks }) => !looks)
+
+/** It asks about the part it's at, so its question stands there. */
+const Asks = ({ job }: { job: Job }) => (
+  <div className="part-asks">
+    <h2 dir="auto">{jobLine(job)}</h2>
+    {job.question?.more && <More more={job.question.more} />}
+    <div className="gap">
+      <Choices job={job} />
+    </div>
+  </div>
+)
+const Before = ({ of }: { of: readonly Exchange[] }) => (
+  <div className="paper-before">
+    {of.slice(-MOST_BEFORE).map((one) => (
+      <div key={one.at}>
+        <p dir="auto">{one.asked}</p>
+        <p dir="auto">{one.says ?? 'I didn’t answer that.'}</p>
+      </div>
+    ))}
+  </div>
+)

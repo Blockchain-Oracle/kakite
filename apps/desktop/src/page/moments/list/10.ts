@@ -2,6 +2,7 @@
 import type { Thing } from '@kakite/core/kept/thing'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import { NOW, thing, type Facts } from '../outside/facts.ts'
+import { done, FLIGHT, FOUND, going, IN_IT, IS_SET, LOOKS, NOT_IN_IT, orders, WRITES } from '../outside/orders.ts'
 
 const MINUTE = 60_000,
   SOON = 1_500
@@ -45,4 +46,37 @@ export default {
     await later(1_200)
   }),
   due: then([rings('reminder', 'Call Maya', SIX, 0)], { ...isThere(true), at: SIX }, sees('Your reminder')),
+  first: orders(FLIGHT, [going(LOOKS), going(FOUND, WRITES), going(FOUND, IN_IT), done(FOUND, IN_IT, IS_SET)], '6:40'),
+  half: orders(FLIGHT, [going(LOOKS), going(FOUND, WRITES), done(FOUND, NOT_IN_IT, IS_SET)], 'didn’t do it'),
+  which: orders(
+    FLIGHT,
+    [
+      going(LOOKS),
+      {
+        stands: 'asking',
+        steps: [{ ...FOUND, source: undefined }],
+        question: { says: 'Which flight?', choices: ['Lisbon, Monday 9:40', 'Porto, Sunday 18:20'] },
+      },
+    ],
+    'Which flight?',
+  ),
+  stop: orders(
+    FLIGHT,
+    [going(LOOKS), going(FOUND, WRITES), { stands: 'stopped', steps: [FOUND], says: 'Stopped. What’s done stays.' }],
+    'Stopped.',
+  ),
+  slow: orders(FLIGHT, [going(LOOKS), going(FOUND, WRITES)], 'Google Calendar'),
+  taxi: orders(
+    'Order me a taxi.',
+    [
+      {
+        stands: 'done',
+        steps: [],
+        says: 'I can’t order a taxi. I can open Uber.',
+        links: [{ says: 'Uber', to: 'https://m.uber.com/' }],
+      },
+    ],
+    'I can open Uber.',
+  ),
+  help: orders('Call an ambulance.', [{}], 'I can’t call an ambulance.'),
 } satisfies Moments

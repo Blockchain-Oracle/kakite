@@ -30,7 +30,6 @@ export type Keep = (
     typed?: boolean
     /** An example starts its own request. */ example?: true | AppExample
     /** It was taken for something else. */ wants?: ToWrite['wants']
-    /** They said it's no emergency. */ isSafe?: boolean
     /** The writing sheet can take this back if saving fails. */ recover?: () => void
     /** Tried again: what the job was called the first time. */ as?: string | undefined
   },

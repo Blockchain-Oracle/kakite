@@ -26,7 +26,8 @@ import { EarlierRows, Rows } from '../parts/rows.tsx'
 import { JobMark } from '../parts/saved-mark.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { useThings } from '../use/things.ts'
-import { Presses, Steps, useDoes } from './job-steps.tsx'
+import { Presses, Steps } from './job-steps.tsx'
+import { useJobDoes } from './use-job.ts'
 import { SignIt, SignsItself } from './sign-it.tsx'
 
 /** Of a long talk the newest are what they came for. */
@@ -110,7 +111,7 @@ export function JobOpen({ job, from }: { job: Job; from: 'home' | 'library' }) {
     requestAnimationFrame(() => ask.current?.focus({ preventScroll: true }))
   }
   const { go } = useWhere(),
-    does = useDoes(job),
+    does = useJobDoes(job),
     says = headOf(job),
     { asked, madeAt, stands } = job,
     { files } = useThings(),

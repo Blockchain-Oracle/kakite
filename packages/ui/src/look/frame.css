@@ -308,47 +308,6 @@
 .reply .gap {
   padding-top: 14px;
 }
-/* An emergency: the number is the biggest thing there is, to read out or to press. */
-.reply .away + p:has(.sos) {
-  padding-right: 0;
-}
-.sos {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 8px 22px;
-  text-align: start;
-  padding-top: 2px;
-  font-size: 46px;
-  font-weight: 640;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.sos small {
-  padding: 0;
-  letter-spacing: 0;
-}
-.sos a {
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  height: auto;
-  padding: 12px 18px 10px;
-  border-radius: 18px;
-  font: inherit;
-  font-size: 38px;
-}
-.sos a.white small {
-  color: #55575f;
-}
-.reply .aloud {
-  margin-top: 14px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--key);
-}
 .reply .fine {
   padding-top: 14px;
   font-size: 16px;

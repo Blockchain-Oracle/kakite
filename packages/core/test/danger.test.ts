@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { countryOf, inDanger, numbersIn } from '../src/help/danger.ts'
+import { countryOf, inDanger, numbersIn, whomToCall } from '../src/help/danger.ts'
 
 test('somebody who needs help gets it, however they say it', () => {
   const all: Record<string, string | undefined> = {
@@ -66,4 +66,22 @@ test('the right number, in the right country', () => {
   ] as const)
     assert.equal(countryOf(zone), country, zone)
   assert.equal(countryOf('Etc/UTC'), undefined)
+})
+
+test('one line says it, with the number for where they are', () => {
+  const ambulance = { needs: 'ambulance' } as const
+  for (const [danger, country, says] of [
+    [ambulance, 'NG', 'I can’t call an ambulance. Call 112 from your phone.'],
+    // A text is what somebody who can't phone needs, so it's named wherever it surely gets there.
+    [ambulance, 'US', 'I can’t call an ambulance. Call or text 911 from your phone.'],
+    [ambulance, 'FR', 'I can’t call an ambulance. Call 112 or text 114 from your phone.'],
+    [{ needs: 'police' }, 'GH', 'I can’t call the police. Call 191 from your phone.'],
+    [
+      {},
+      'GH',
+      'I can’t call for help. From your phone, call 193 for an ambulance, 191 for the police, 192 for a fire.',
+    ],
+    [{}, 'XX', 'I can’t call for help. Call 112 from your phone. It works in most countries.'],
+  ] as const)
+    assert.equal(whomToCall(danger, country), says)
 })

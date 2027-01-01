@@ -1,0 +1,42 @@
+// Which day it's on, for the small calendar leaf beside it. It's read from what really went to the app. What the brain says about it, "Saturday at 7", could be another Saturday.
+import { momentThere } from '@kakite/core/zones'
+
+const A_DAY = /^\d{4}-\d{2}-\d{2}$/,
+  A_MOMENT = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/,
+  HAS_ITS_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/,
+  /** What apps call the time something is at. Until when it goes isn't that. */ IS_IT =
+    /start|begin|due|when|date|time/i,
+  ISNT_IT = /end|until|finish|created|updated|min|max/i,
+  A_ZONE = /zone/i,
+  /** "start": {"dateTime": …}, and no deeper. */ DEEPEST = 2
+
+type Named = { name: string; is: string }
+const textsIn = (args: Record<string, unknown>, before = '', deep = 0): Named[] =>
+  Object.entries(args).flatMap(([name, is]) =>
+    typeof is === 'string'
+      ? [{ name: `${before}${name}`, is: is.trim() }]
+      : is && typeof is === 'object' && !Array.isArray(is) && deep < DEEPEST
+        ? textsIn(is as Record<string, unknown>, `${before}${name} `, deep + 1)
+        : [],
+  )
+const isZone = (name: string) => {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone: name }))
+  } catch {
+    return false
+  }
+}
+
+/** A day, "2027-01-02", or a moment. Nothing when it says none, or several and not which. */
+export function whenIn(args: Record<string, unknown>, zone: string): string | undefined {
+  const all = textsIn(args),
+    its = all.filter(
+      ({ name, is }) => IS_IT.test(name) && !ISNT_IT.test(name) && (A_DAY.test(is) || A_MOMENT.test(is)),
+    ),
+    [one] = its
+  if (!one || its.some(({ is }) => is !== one.is)) return undefined
+  if (A_DAY.test(one.is)) return one.is
+  const said = all.find(({ name, is }) => A_ZONE.test(name) && isZone(is))?.is ?? zone,
+    at = HAS_ITS_ZONE.test(one.is) ? new Date(one.is) : momentThere(one.is, said)
+  return at && !Number.isNaN(at.getTime()) ? at.toISOString() : undefined
+}

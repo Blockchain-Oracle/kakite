@@ -381,7 +381,7 @@ export function stoppedSays(steps: Row['steps']) {
   return did.some(({ stands }) => stands === 'doing')
     ? 'Stopped. I was in the middle of one thing, so I’m looking how that ended.'
     : did.some(({ stands }) => stands === 'done')
-      ? 'Stopped. This much is done already.'
+      ? 'Stopped. What’s done stays.'
       : did.some(({ stands }) => stands === 'unsure')
         ? 'Stopped. I’m not sure about one thing, so please look.'
         : 'Stopped. Nothing was changed.'

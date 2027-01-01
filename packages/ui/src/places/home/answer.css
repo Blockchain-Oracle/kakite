@@ -7,8 +7,20 @@
   gap: inherit;
 }
 .paper-answer:empty,
+/* What they can sign next stays at the lower edge, however short the answer is. */
+.paper-answer:not(:empty) + form {
+  flex: none;
+  margin-top: auto;
+}
+/* What they most likely want stands in the answer, so that's the one black button. */
+.paper-answer:has(.dark.white) + form > .primary {
+  background: var(--fill);
+  color: var(--ink);
+}
 /* There's nothing more to say about this one. */
-.paper-answer:has(> [data-only]) + form {
+.paper-answer:has(> [data-only]) + form,
+/* It's at it, and Stop is all there is to press. */
+.paper-answer:has(> [data-goes]) + form {
   display: none;
 }
 /* Something else already lies there, so it's a small paper of its own under it. */

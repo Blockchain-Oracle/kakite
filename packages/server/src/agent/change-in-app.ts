@@ -31,6 +31,7 @@ import { answeredIn, argsOf } from './heard.ts'
 import { takesBack } from './put-back.ts'
 import { answersIn, leftOpen, onCard } from './the-card.ts'
 import type { Args } from './tool.ts'
+import { whenIn } from './when-it-is.ts'
 import type { Working } from './working.ts'
 
 /** Actions that worked for them before come along from the start, so nobody looks for the same one every day. */
@@ -80,7 +81,8 @@ export async function changeInApp(job: Working, call: Call): Promise<boolean> {
               isDeepStrictEqual(withoutOurs(argsOf(prior)), args),
           )
           .map((prior) => prior.call_id)
-  const shown = { says, ...shownApp(at), ...(retries.length && { retries }) }
+  const when = kind.is === 'reads' ? undefined : whenIn(args, job.row.from.zone)
+  const shown = { says, ...shownApp(at), ...(when && { when }), ...(retries.length && { retries }) }
   if (way === 'theirs') {
     await job.save(
       job.hear(

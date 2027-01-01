@@ -1,6 +1,6 @@
 // How a job stands, in a few words: the same in a list, beside the shape and in it.
 import { comesOn } from '../when.ts'
-import type { Job } from './job.ts'
+import { failedIn, isOpen, newestOf, type Job } from './job.ts'
 import { outcome, pendingIn } from './outcome.ts'
 
 /** It has set itself a time, and goes on then with everything closed. */
@@ -13,10 +13,34 @@ export function jobLine(job: Job) {
   if (stands === 'waits' && wakesAt) return `I go on ${comesOn(wakesAt)}`
   if (stands === 'going') {
     const step = pendingIn(job)
-    return step?.looks && step.app ? `Looking in ${step.app}` : (step?.says ?? 'Thinking')
+    // What it's called comes when it's there. Before, that would read as if it were.
+    return step?.app ? `${step.looks ? 'Looking' : 'Doing it'} in ${step.app}` : (step?.says ?? 'Thinking')
   }
   if (stands === 'asking') return question?.says ?? (needs ? `It needs ${needs.name}` : 'It has a question')
   if (stands === 'waits' || waitsForYes(job)) return 'It waits for your yes'
   if (stands === 'done') return outcome(job).words || says || 'Done'
   return says ?? 'Stopped'
 }
+
+/** It didn't go the way they wanted. */
+export const wentWrong = (job: Job) =>
+  job.stands === 'stuck' ||
+  failedIn({ steps: newestOf(job) }).length > 0 ||
+  newestOf(job).some(({ stands }) => stands === 'unsure')
+
+const SECOND = 1_000,
+  /** They've walked away by then. It lies in Library. */ WAITS_MS = 60 * SECOND,
+  /** They've seen that it's at it, and it goes on beside the notch. */ GOES_ON_MS = 8 * SECOND,
+  STOPPED_MS = 6 * SECOND,
+  DONE_MS = 10 * SECOND
+/** How long it stays over whatever they're doing. What they have to do something about stays longest. */
+export const staysMs = (job: Job) =>
+  job.stands === 'asking' || job.stands === 'waits' || waitsForYes(job)
+    ? WAITS_MS
+    : isOpen(job)
+      ? GOES_ON_MS
+      : wentWrong(job)
+        ? WAITS_MS
+        : job.stands === 'stopped'
+          ? STOPPED_MS
+          : DONE_MS

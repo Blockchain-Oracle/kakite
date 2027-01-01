@@ -61,3 +61,113 @@
   background: #fff;
   box-shadow: 0 0 0 1.5px var(--line);
 }
+/* Its name leads to the thing itself. */
+a.thing-says {
+  color: inherit;
+  text-decoration: none;
+}
+a.thing-says svg {
+  display: inline;
+  margin-left: 6px;
+  vertical-align: -0.1em;
+  opacity: 0.6;
+}
+a.thing-says:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.thing-picture:is(:has(.mark.app), :has(.look), :has(.sheet)) {
+  position: relative;
+}
+.thing-picture .mark.app {
+  width: 46px;
+  height: 46px;
+  background: none;
+  box-shadow: none;
+}
+.thing-picture .mark.app img {
+  width: 28px;
+  height: 28px;
+}
+.thing-picture :is(.look, .sheet) {
+  width: 36px;
+  height: 46px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 6px;
+}
+/* The app it lives in, at its corner. */
+.thing-picture > .app-small {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 0 0 2.5px var(--black);
+}
+.thing-picture:has(> .app-small) {
+  position: relative;
+}
+.day-leaf {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: 46px;
+  height: 46px;
+  color: #12191a;
+}
+.day-leaf i {
+  width: 100%;
+  height: 15px;
+  border-radius: 12px 12px 0 0;
+  background: #b3324f;
+  color: #fff;
+  font: 700 9.5px/15px var(--says);
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.day-leaf b {
+  font: 680 23px/29px var(--says);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+/* It didn't come: the same line, and its picture hasn't landed. */
+.thing[data-is='missed'] .thing-picture {
+  border-radius: 13px;
+  background: none;
+  color: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--key);
+}
+.thing[data-is='missed'] .thing-picture > * {
+  scale: 0.9;
+  opacity: 0.62;
+}
+.thing[data-is='missed'] .thing-picture > .app-small {
+  display: none;
+}
+.thing[data-is='gone'] > :is(.thing-picture, .thing-says) {
+  opacity: 0.38;
+}
+.paper-answer .thing {
+  gap: 20px;
+  min-height: 64px;
+}
+.paper-answer .thing + .thing {
+  margin-top: 6px;
+}
+.paper-answer .thing:not([data-is='missed']) .thing-picture:not(:has(.card-recipient)) {
+  box-shadow: 0 0 0 1px var(--line);
+}
+.paper-answer .thing-says b {
+  font-size: 21px;
+}
+.paper-answer .thing-says small {
+  font-size: 16.5px;
+}

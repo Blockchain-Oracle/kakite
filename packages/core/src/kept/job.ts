@@ -52,6 +52,10 @@ export type Step = {
   warns?: string
   /** It looked there for its answer. What that is, in a few words: "Emails from Daniel". */
   source?: string
+  /** The day it's on, "2027-01-02", or the moment. */
+  when?: string
+  /** The timer, alarm or reminder it set. That's one of their things, and there it's changed and taken back. */
+  due?: string
 }
 /** One of a few they can pick from: who wants something, a paper, a time that's free. */
 export type Choice = {

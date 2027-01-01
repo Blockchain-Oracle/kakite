@@ -14,7 +14,7 @@ import { asksToShow, withName } from '@kakite/core/kept/phrase'
 import { bareName, nameOf, newNote } from '@kakite/core/kept/thing'
 import { make } from '@kakite/ui/data/making'
 import type { Signed } from '@kakite/ui/engine/signed'
-import { InDanger } from '@kakite/ui/frame/danger'
+import { WhomToCall } from '@kakite/ui/moments/answer'
 import { useFront } from '@kakite/ui/frame/front'
 import { Told, useTellsLine } from '@kakite/ui/moments/remembered'
 import { KeptPhrase } from '@kakite/ui/moments/kept'
@@ -129,31 +129,14 @@ export function useTake({
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */
   const take = async (
     words: string,
-    {
-      typed = false,
-      signed,
-      wants,
-      target,
-      about: this_ = target ? undefined : about,
-      sees,
-      isSafe = false,
-      as,
-    }: TakeHow = {},
+    { typed = false, signed, wants, target, about: this_ = target ? undefined : about, sees, as }: TakeHow = {},
   ) => {
     toFront.notYet()
     // Before anything else. It needs no internet, and it's kept nowhere.
-    const danger = wants || isSafe ? undefined : inDanger(words, toFront.hasAsked())
-    if (danger)
-      return hang(
-        createElement(InDanger, {
-          danger,
-          isPhone: false,
-          notIt: () => void take(words, { typed, signed, sees, target, about: this_, isSafe: true }),
-          done: next,
-        }),
-      )
+    const danger = wants ? undefined : inDanger(words, toFront.hasAsked())
+    if (danger) return hang(createElement(WhomToCall, { danger, done: next }))
     if (refusesMemory(words)) return line(NO_SECRETS)
-    if (!wants && !sees && !isSafe && !as && !this_ && (await isPlain(words, signed, target))) return
+    if (!wants && !sees && !as && !this_ && (await isPlain(words, signed, target))) return
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
     if (
       !wants &&
