@@ -8,7 +8,7 @@ import { isDraft } from '../data/making.ts'
 import { isKind } from '@kakite/core/kept/kept'
 import { useThings } from '../use/things.ts'
 import { useWishes } from '../use/wishes.ts'
-import { buzz } from './buzz.ts'
+import { buzz } from '../engine/buzz.ts'
 import { maybe } from './hears.tsx'
 import { useAudience } from '../look/audience.ts'
 

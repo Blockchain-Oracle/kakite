@@ -281,15 +281,11 @@ function begin(engine: Engine, { sound, hears, closes, ...its }: Begins) {
     })
     film.addEventListener('play', () => talk.now.signer?.goOn())
   }
+  const isOn = engine.talking.begins(talk, { with: 'sound' })
+  const stops = [isOn.ends, stopsLooking, letsSleep, givesBack, sieve?.close, talk.end, mic?.close, closes]
   ends = () => {
     clearInterval(beat)
-    stopsLooking?.()
-    letsSleep()
-    givesBack?.()
-    sieve?.close()
-    talk.end()
-    mic?.close()
-    closes?.()
+    for (const stop of stops) stop?.()
   }
   anyway = sieve?.all
   put({ its: { ...its, talk, isWhole: !sound, isOver: !sound, isRead: false, asks: false } })

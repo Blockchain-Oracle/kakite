@@ -9,7 +9,7 @@ import { useHeard, useHomeNow, useHomeSounds, useMissed } from '../use/home-soun
 import { device } from '../engine/device.ts'
 import { Button } from '../parts/button.tsx'
 import { timeOf } from '../parts/when.ts'
-import { keepsBuzzing } from './buzz.ts'
+import { keepsBuzzing } from '../engine/buzz.ts'
 import { useNote } from '../use/note.ts'
 import { useCard } from '../use/now.ts'
 import { useWhere } from '../parts/which-window.tsx'

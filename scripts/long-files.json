@@ -28,7 +28,7 @@
   "apps/desktop/src/page/over/call.tsx": 564,
   "packages/ui/src/look/apps.css": 558,
   "packages/ui/src/frame/front.tsx": 551,
-  "packages/ui/src/data/played.ts": 548,
+  "packages/ui/src/data/played.ts": 544,
   "packages/ui/src/places/kept-talk.tsx": 535,
   "packages/server/test/files.test.ts": 515,
   "packages/server/test/people.test.ts": 505
