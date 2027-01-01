@@ -1,12 +1,16 @@
 /* You, at the top of the screen. Big it has its one size. Small, the housing of the Mac's camera stands between you and your line. */
 .mac-camera {
   position: relative;
-  width: max-content;
+  min-width: max-content;
   margin-inline: auto;
 }
-.mac-camera [data-size='small'] {
-  width: calc(max(196px, var(--housing)) + 96px);
+.mac-camera > [data-size='big'] {
   margin-inline: auto;
+}
+/* Under it may hang something wider. You stay at its left edge then, and your line at its right. */
+.mac-camera [data-size='small'] {
+  min-width: calc(max(196px, var(--housing)) + 96px);
+  width: 100%;
 }
 .lid-in:has(.mac-camera [data-size='small']) {
   padding-top: 0;

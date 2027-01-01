@@ -3,6 +3,8 @@ const missing = (from, to) => from.filter((one) => !to.includes(one))
 /** Points on the screen. Under that nobody sees it. */
 const AWAY = 12
 
+/** Only a name for somebody who can't see it. The prototype's own small picture has none. */
+const KNOWN = ['Expand camera']
 const onlyIn = (where, { words, press }) => ({
   words: Object.fromEntries(Object.entries(words).filter(([, one]) => one.in === where)),
   press: press.filter((one) => one.in === where),
@@ -15,7 +17,7 @@ export function differences(prototype, ours) {
   const lines = ({ words, press }) => Object.keys(words).filter((one) => !press.some((button) => button.name === one))
   for (const [what, list] of [
     ['missing to press', missing(names(want), names(have))],
-    ['to press, but not in the prototype', missing(names(have), names(want))],
+    ['to press, but not in the prototype', missing(names(have), [...names(want), ...KNOWN])],
     ['missing words', missing(lines(want), lines(have))],
     ['words that aren’t in the prototype', missing(lines(have), lines(want))],
   ])

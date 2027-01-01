@@ -18,7 +18,7 @@ const ROOT = join(import.meta.dirname, '..'),
   TOO_LONG = 4 * 60_000,
   /** What takes longest in the server's tests, each in a group of its own. The rest is shared out between so many. */
   SLOW = ['brought-back', 'brought-back-late', 'outside', 'apps', 'cards', 'jobs', 'people'],
-  RESTS = 3,
+  RESTS = 4,
   KINDS = ['lint', 'types', 'test', 'builds'],
   /** What each server test file is called: "people". */
   SERVERS = readdirSync(join(ROOT, 'packages/server/test')).flatMap((file) =>

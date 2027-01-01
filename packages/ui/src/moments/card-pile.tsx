@@ -3,25 +3,10 @@ import { gapsIn, isGoing, isOld, isOver, isWaiting } from '@kakite/core/cards/ca
 import type { MyCard } from '@kakite/core/kept/kept'
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import {
-  asCard,
-  CardMark,
-  ForWhom,
-  isOnlyPressed,
-  isSend,
-  Marked,
-  onDay,
-  RESTS_MS,
-  SENDS,
-  standsLine,
-  State,
-  Undo,
-  useCardKeys,
-  useDoes,
-  useCardClock,
-  whyNot,
-} from '../frame/card.tsx'
-import { DisputedWords } from '../frame/dispute.tsx'
+import { CardMark, ForWhom, Marked, State, Undo } from './card-head.tsx'
+import { RESTS_MS, useCardKeys, useDoes, useCardClock } from './use-card.tsx'
+import { asCard, isOnlyPressed, isSend, onDay, SENDS, standsLine, whyNot } from '@kakite/core/cards/says'
+import { DisputedWords } from './dispute.tsx'
 import { useInFront, useSaysHow } from '../frame/shape-context.ts'
 import { Button } from '../parts/button.tsx'
 import { More } from '../parts/more.tsx'

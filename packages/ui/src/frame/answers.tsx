@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useThings } from '../use/things.ts'
 import { toldOnce } from '../data/told.ts'
 import { Reply } from '../parts/reply.tsx'
-import { WithGaps } from './gaps.tsx'
+import { WithGaps } from '../moments/gaps.tsx'
 import { Own, SignIt, SignsItself } from '../moments/sign-it.tsx'
 import { useWays } from '../use/me.ts'
 

@@ -1,5 +1,5 @@
 // An answer they picked, with something in it that nobody told Kakite. It goes into the box as soon as that's in, or left out.
-import { AsksGap, WithGaps } from '@kakite/ui/frame/gaps'
+import { AsksGap, WithGaps } from '@kakite/ui/moments/gaps'
 import { Reply } from '@kakite/ui/parts/reply'
 
 export const ToFill = ({

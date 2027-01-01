@@ -5,21 +5,30 @@ import { createContext, use, useState, type ComponentProps, type MouseEvent, typ
 
 type Moves = { path: string; go: (path: string, replace?: boolean) => void }
 /** `opensIn` is `null` while the place for it isn't drawn yet, and Base UI waits for it. `undefined` would mean document.body. */
-type Its = Moves & { opensIn: HTMLElement | null | undefined }
-const WindowContext = createContext<Its>({ path: '/', go: () => {}, opensIn: undefined })
+type Its = Moves & { opensIn: HTMLElement | null | undefined; isNotch: boolean }
+const WindowContext = createContext<Its>({ path: '/', go: () => {}, opensIn: undefined, isNotch: false })
 
 /** Once for each window, around all of it. The web, the Mac and the notch each move in their own way, so they hand that in. */
-export function WindowProvider({ path, go, children }: Partial<Moves> & { children: ReactNode }) {
+export function WindowProvider({
+  path,
+  go,
+  isNotch,
+  children,
+}: Partial<Moves> & {
+  /** The black shape at the top. There's only room for what counts right now. */ isNotch?: boolean
+  children: ReactNode
+}) {
   const above = use(WindowContext),
     [opensIn, setOpensIn] = useState<HTMLElement | null>(null)
   return (
-    <WindowContext value={{ path: path ?? above.path, go: go ?? above.go, opensIn }}>
+    <WindowContext value={{ path: path ?? above.path, go: go ?? above.go, opensIn, isNotch: isNotch ?? above.isNotch }}>
       {children}
       <div className="over-page" ref={setOpensIn} />
     </WindowContext>
   )
 }
 export const useOpensIn = () => use(WindowContext).opensIn
+export const useIsNotch = () => use(WindowContext).isNotch
 
 const HOME: Where = { place: 'home', inside: [] }
 export function useWhere() {

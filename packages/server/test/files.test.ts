@@ -6,6 +6,7 @@ import type { Job, ToJobs } from '@kakite/core/kept/job'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { carriesFiles } from '../src/apps/composio.ts'
+import { leaving } from '../src/cards/out.ts'
 import { db } from '../src/db/index.ts'
 import { cards, fileBytes, files, jobs } from '../src/db/schema.ts'
 import { workDue } from '../src/agent/queue.ts'
@@ -288,7 +289,7 @@ test('a file goes along with an email only after their yes, and by its name on t
   const [card] = await db().select().from(cards).where(eq(cards.group, id))
   assert.deepEqual([card!.more, its.carried], [[{ name: 'Attachment', is: 'January’s money.xlsx' }], []])
   const { go } = (await import('../src/ways-out.ts')).WAYS_OUT.app!
-  await go({ id: newId(), owner, to: card!.to, about: null, words: card!.words, account: null, place: card!.place })
+  await go(leaving(card!))
   assert.deepEqual(its.carried, [{ name: 'January’s money.xlsx', bytes: 'the sheet' }])
   assert.deepEqual(its.did.at(-1)!.args.attachment, [
     {
@@ -300,10 +301,7 @@ test('a file goes along with an email only after their yes, and by its name on t
   // Thrown away since: it certainly didn't go.
   const [file] = await theirs(owner)
   await filesOf(owner).do({ do: 'drop', id: file!.id })
-  await assert.rejects(
-    () => go({ id: newId(), owner, to: card!.to, about: null, words: card!.words, account: null, place: card!.place }),
-    /isn’t there any more/,
-  )
+  await assert.rejects(() => go(leaving(card!)), /isn’t there any more/)
   assert.equal(its.did.length, 1)
   // Made in another job, it still has its name there. One that isn't theirs never gets onto a card.
   its.thinks.push(() => [makes({ name: 'Poster' })])

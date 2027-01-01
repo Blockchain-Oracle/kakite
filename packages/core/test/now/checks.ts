@@ -136,12 +136,12 @@ export function broken(
       must(['pressed', 'rings', 'due', 'goes on'].includes(card.why), 'a card pops up on a shared screen')
   }
   // From the top: nobody further up stands there and waits.
-  const ready = (one: ForCard) =>
+  const ready = (one: ForCard): boolean =>
     one.why === 'pressed' ||
     (rested &&
       (['rings', 'due', 'goes on'].includes(one.why) ||
         (!isWatching &&
-          (now.shared === false || (now.shared === 'unknown' && one.asked)) &&
+          (now.shared === false || (now.shared === 'unknown' && Boolean(one.asked))) &&
           one.why !== 'offer' &&
           (one.why !== 'question' || !now.talk))))
   const cards = all.filter((one): one is ForCard => one.needs === 'card' && !turns.gone.includes(one.id) && ready(one)),

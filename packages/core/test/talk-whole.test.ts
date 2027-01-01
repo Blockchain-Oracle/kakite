@@ -141,8 +141,7 @@ test('“what did I miss?” is the last of it, short, and signed at once', asyn
   assert.equal(talk.now.missed!.is, 'reading')
   await passes(5)
   assert.deepEqual(asksShort, ['They: Can we meet on Friday?\nMe: Friday is good.'])
-  const { missed } = talk.now
-  assert.equal(missed?.is === 'here' && missed.words, 'They want to meet on Friday.')
+  assert.partialDeepStrictEqual(talk.now.missed, { is: 'here', words: 'They want to meet on Friday.' })
   assert.equal(signs().at(-1), 'They want to meet on Friday.')
   assert.equal(talk.now.signer!.now.at, signs().length - 1)
   talk.lastWords()

@@ -6,6 +6,7 @@ import type { Job } from '@kakite/core/kept/job'
 import type { Person } from '@kakite/core/me'
 import type { Body, Kind, Thing } from '@kakite/core/kept/thing'
 import { USUAL_WAYS } from '@kakite/core/ways'
+import type { Written } from '@kakite/core/asking/writing'
 import type { Asked } from '../../../contract.ts'
 import type { HandsAre } from './hands.ts'
 
@@ -24,6 +25,12 @@ export type Facts = {
   isNew: boolean
   camera: CameraIs
   hands: HandsAre
+  /** What the reader sees in their hands. */
+  reads: string
+  /** What's made of their words, where it isn't just those words. */
+  writes?: Partial<Written>
+  /** They asked for something, and this is what it came to. Its card is in `cards`. */
+  does?: Partial<Job>
   /** What the main program answers, where that's something else than usual. */
   mac: Partial<Asked>
   /** The same for our server: "GET /api/apps/calendar". */
@@ -131,6 +138,7 @@ export const USUAL: Facts = {
   isNew: false,
   camera: 'there',
   hands: 'down',
+  reads: '',
   mac: {},
   server: {},
 }

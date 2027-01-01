@@ -181,7 +181,7 @@ test('a copy has something from every table, and deleting leaves only a bare num
   // It's one folder, and any computer can open it.
   const folder = await mkdtemp(join(tmpdir(), 'kakite-zip-')),
     zip = join(folder, 'kakite.zip')
-  await writeFile(zip, Buffer.concat(await Array.fromAsync(await copyOf(kemi.id))))
+  await writeFile(zip, await copyOf(kemi.id))
   assert.match(execFileSync('unzip', ['-t', zip]).toString(), /No errors detected/)
   const inIt = (name: string) => execFileSync('unzip', ['-p', zip, name]).toString()
   assert.deepEqual(
@@ -202,9 +202,7 @@ test('a copy has something from every table, and deleting leaves only a bare num
   // A file that can't be read isn't the same as one that's gone. A copy with a hole in it would look fine.
   await db().execute(sql`alter table file_bytes rename to file_bytes_away`)
   try {
-    await assert.rejects(async () => {
-      await Array.fromAsync(await copyOf(kemi.id))
-    })
+    await assert.rejects(async () => new Response(await copyOf(kemi.id)).arrayBuffer())
   } finally {
     await db().execute(sql`alter table file_bytes_away rename to file_bytes`)
   }

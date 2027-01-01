@@ -1,0 +1,115 @@
+// What a card says: who it’s for, where it stands, and why something can’t be done with it now. The same words in a list, on the card and for the signer.
+import { CHECKING_AFTER_MS, type Detail } from './card.ts'
+import type { MyCard } from '../kept/kept.ts'
+import { dayOf, timeOf } from '../when.ts'
+
+/** What a card does when nothing else is said. Only this one has a sign the box can show. */
+export const SENDS = 'Send'
+
+export const names = ({ to }: Pick<MyCard, 'to'>) => to.map(({ name }) => name).join(to.length > 2 ? ', ' : ' and ')
+/** "To Maya", or what it is when it isn't for anybody: "Dinner at Oma's". */
+export const titleOf = (card: Pick<MyCard, 'to' | 'about' | 'app'>) =>
+  card.to.length ? `To ${names(card)}` : (card.about ?? card.app ?? 'A message')
+/** Where it goes: the address, or else the app. Its logo says already which app the address is for. Which account only when they have two there. */
+export const whereTo = ({ to, app, account }: Pick<MyCard, 'to' | 'app' | 'account'>) =>
+  [to.some(({ address }) => address) ? to.map(({ address, name }) => address ?? name).join(', ') : app]
+    .concat(account ? `from ${account}` : [])
+    .filter(Boolean)
+    .join(', ')
+/** Where it stands, in one line. The same words in a list and on the card. */
+export function standsLine(card: MyCard, now = Date.now()) {
+  const there = card.here && standsThere(card)
+  if (there) return there
+  const { stands, app = 'The app', why } = card,
+    to = card.to.length ? ` to ${names(card)}` : '',
+    at = `${dayOf(card.stoodAt) === 'Today' ? '' : `${dayOf(card.stoodAt)} `}at ${timeOf(card.stoodAt)}`
+  const isSent = isSend(card)
+  if (stands === 'counting')
+    return card.until === undefined ? 'Waiting for confirmation' : isSent ? 'Sending' : 'Doing it'
+  if (stands === 'sending')
+    return now - (card.since ?? now) > CHECKING_AFTER_MS
+      ? `Checking if it ${isSent ? 'went' : 'worked'}`
+      : isSent
+        ? 'Sending'
+        : 'Doing it'
+  if (stands === 'sent') return `${isSent ? `Sent${to}` : 'Done'} ${at}`
+  if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}. ${why ?? `${app} didn’t take it.`}`
+  if (stands === 'unsure') return `I’m not sure it ${isSent ? 'went' : 'worked'}`
+  if (stands === 'left') return `Nobody knows if it ${isSent ? 'went' : 'worked'}`
+  return `Not ${isSent ? 'sent' : 'done'} yet${card.draft && !card.draft.isTheirs ? `. Saved in your ${app} drafts` : ''}`
+}
+/** The same in two words, at the top of its own card. Nothing while it only waits for them. */
+export function stateOf(card: MyCard, now = Date.now()) {
+  const { stands, stoodAt } = card,
+    isSent = isSend(card),
+    day = dayOf(stoodAt)
+  if (stands === 'counting')
+    return card.until === undefined ? 'Waiting for confirmation' : isSent ? 'Sending' : 'Doing it'
+  if (stands === 'sending') {
+    if (now - (card.since ?? now) > CHECKING_AFTER_MS) return 'Checking'
+    return isSent ? 'Sending' : 'Doing it'
+  }
+  if (stands === 'sent')
+    return (
+      (card.here && standsThere(card)) ||
+      `${isSent ? 'Sent' : 'Done'}${day === 'Today' ? '' : ` ${day === 'Yesterday' ? 'yesterday' : day}`}, ${timeOf(stoodAt)}`
+    )
+  if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}`
+  return stands === 'unsure' || stands === 'left' ? 'Not sure' : undefined
+}
+/** What they have to know before they press anything. It stands above the words. */
+export function noteOf(card: MyCard) {
+  const { stands, app = 'the app', why, here } = card,
+    isSent = isSend(card)
+  if (stands === 'not-sent') return why ?? `${card.app ?? 'The app'} didn’t take it.`
+  if (stands !== 'unsure') return undefined
+  if (here)
+    return `${why ? `${why.replace(/\.$/, '')}. ` : ''}I pressed it once, and won’t do it twice. Look in ${app} if it’s still in the box.`
+  return `I’m not sure this was ${isSent ? 'sent' : 'done'}. Look before you ${isSent ? 'send it' : 'do it'} again.`
+}
+/** In an app without a connection nobody gives us a receipt. So it says what was seen in that window, and never "sent". */
+function standsThere({ stands, to, app = 'that app', does, stoodAt, why }: MyCard) {
+  if (stands === 'sent')
+    return does !== SENDS
+      ? `Pressed in ${app} at ${timeOf(stoodAt)}`
+      : to.length
+        ? `It’s in the chat with ${names({ to })}`
+        : `It’s in ${app}`
+  if (stands === 'sending') return `Pressing it in ${app}`
+  return stands === 'unsure' ? (why ?? undefined) : undefined
+}
+
+/** One thing more on it, in words. */
+export const detailOf = ({ name, is }: Detail) => `${name}: ${is}`
+
+/** Before a yes, all of it: who it's for, what it's about, every word, and everything that goes along. */
+export const asCard = ({ to, about, words, more = [] }: MyCard) =>
+  [
+    to.length ? `To ${names({ to })}` : '',
+    to.some(({ found }) => found) ? 'This address came from something I read, not from you' : '',
+    about,
+    words,
+    ...more.map(detailOf),
+  ]
+    .filter(Boolean)
+    .map((one) => (/[.!?]$/.test(one!) ? one : `${one}.`))
+    .join('\n')
+/** A letter is sent. An event is made, and a task is given away. */
+export const isSend = ({ does }: Pick<MyCard, 'does'>) => does === SENDS
+/** "Send" is a yes to a letter, and to nothing else. Whatever this one does is only done by its own button. */
+export const isOnlyPressed = ({ does }: Pick<MyCard, 'does'>) =>
+  `“Send” is only for messages. For this one, press “${does}”.`
+
+/** They said something to it that can't be done now. This is why. */
+export function whyNot(cards: MyCard[]) {
+  const has = (stands: MyCard['stands']) => cards.some((card) => card.stands === stands)
+  if (has('sending')) return 'It’s on its way already.'
+  // Beginning to say something takes it back, and they were quicker than our server.
+  if (has('counting')) return 'I stopped it while you said that. Say it once more.'
+  if (has('unsure')) return 'Look first if it’s there. I won’t send it twice.'
+  return cards.length > 1 ? 'That’s all of them.' : `${standsLine(cards[0]!)}.`
+}
+export const onDay = (iso: string) => {
+  const day = dayOf(iso)
+  return day === 'Today' ? `at ${timeOf(iso)}` : day === 'Yesterday' ? 'yesterday' : `on ${day}`
+}

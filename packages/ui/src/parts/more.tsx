@@ -10,5 +10,3 @@ export const More = ({ more }: { more: Detail[] }) => (
     ))}
   </span>
 )
-/** The same as words. */
-export const detailOf = ({ name, is }: Detail) => `${name}: ${is}`

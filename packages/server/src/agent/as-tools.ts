@@ -31,6 +31,11 @@ const CALLED = {
 }
 /** Answering somebody is a choice. All of them lie on the card, and one press changes it from one to another. */
 const ANSWERS = {
+  kakite_theirs: {
+    ...text,
+    description:
+      'Only when this answers something somebody wrote: what they said or asked there, one to three sentences, word for word as it stands in what you read. Without the greeting, the signature, or anything older.',
+  },
   kakite_answer: {
     ...text,
     description: 'Only when this answers somebody: the name of this answer, in one to five words: "Yes, Friday".',

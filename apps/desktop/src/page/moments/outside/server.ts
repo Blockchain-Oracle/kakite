@@ -1,5 +1,7 @@
 // Our server, pretended inside the page. Nothing leaves it. What it doesn't know is said in `missing`, and never made up.
-import type { Facts } from './facts.ts'
+import type { Job } from '@kakite/core/kept/job'
+import type { Written } from '@kakite/core/asking/writing'
+import { job, type Facts } from './facts.ts'
 
 const json = (what: unknown, status = 200) =>
   new Response(JSON.stringify(what), { status, headers: { 'content-type': 'application/json' } })
@@ -19,12 +21,37 @@ export function pretendServer(facts: Facts, missing: string[]) {
     apps: now.apps,
     files: now.files,
   })
-  const answers: Record<string, () => unknown> = {
+  /** What the one who writes makes of it. Without anything from the moment: just those words. */
+  const writes = ({ words = '' }: { words?: string }): Written => ({
+    is: now.does ? 'more' : 'words',
+    words,
+    look: [],
+    left: [],
+    ...now.writes,
+  })
+  /** They asked for something to be done, and it's done: what the moment says comes of it. */
+  const does = (asked: { do?: string; id?: string; words?: string }) => {
+    if (asked.do !== 'ask' || !now.does) return news()
+    const made: Job = { ...job(asked.words ?? ''), ...now.does, id: asked.id! }
+    n += 1
+    const its = new Set(made.steps.map(({ card }) => card))
+    now = {
+      ...now,
+      jobs: [...now.jobs, { ...made, n }],
+      cards: now.cards.map((one) => (its.has(one.id) ? { ...one, n, group: made.id } : one)),
+    }
+    return { ...news(), jobs: now.jobs.slice(-1) }
+  }
+  const answers: Record<string, (asked: never) => unknown> = {
     'GET /api/me': () => ({ person: now.person, ways: { google: true, apple: true }, runs: true }),
     'GET /api/things': news,
     'POST /api/things': news,
     'POST /api/cards': news,
-    'POST /api/jobs': news,
+    'POST /api/jobs': does,
+    'POST /api/writing': writes,
+    // The live line is refused, so every sentence is read from its film, and those words come from the moment.
+    'POST /api/signing/readings': () => ({}),
+    'POST /api/signing/back': () => ({}),
     'GET /api/me/devices': () => [],
     'GET /api/shared': () => [],
     'GET /api/signing': () => ({ seconds: 36_000 }),
@@ -39,8 +66,11 @@ export function pretendServer(facts: Facts, missing: string[]) {
     if (!pathname.startsWith('/api/')) return real(to, how)
     if (now.offline) throw new TypeError('Failed to fetch')
     if (asked in now.server) return json(now.server[asked])
+    if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)
+    if (asked.startsWith('PUT /api/signing/films/')) return json({})
+    if (asked.startsWith('GET /api/signing/readings/')) return json({ now: 'read', words: now.reads, phrases: [] })
     const answer = answers[asked]
-    if (answer) return json(answer())
+    if (answer) return json(answer((typeof how?.body === 'string' ? JSON.parse(how.body) : {}) as never))
     missing.push(asked)
     return json({ code: 'unknown' }, 503)
   }
@@ -63,8 +93,10 @@ export function pretendServer(facts: Facts, missing: string[]) {
     construct: (_, [address, how]: [string, string?]) =>
       String(address).includes('pretend') ? (new Line() as unknown as WebSocket) : new Real(address, how),
   })
-  return (change: Partial<Facts>) => {
+  /** `quietly`: nobody hears of it until they ask. */
+  return (change: Partial<Facts>, quietly = false) => {
     now = { ...now, ...change }
+    if (quietly) return
     n += 1
     for (const line of lines) line.dispatchEvent(new MessageEvent('message', { data: 'new' }))
   }

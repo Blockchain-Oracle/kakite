@@ -113,7 +113,7 @@ test('nobody else’s app can be changed or seen', async () => {
   const a = await person(),
     b = await person()
   await haveThem(a.id)
-  const [{ id }] = (await mine(a.id)) as [{ id: string }]
+  const [{ id }] = (await mine(a.id)) as unknown as [{ id: string }]
   for (const asked of [
     { do: 'set', id, may: { others: 'always' } },
     { do: 'off', id, forget: true },

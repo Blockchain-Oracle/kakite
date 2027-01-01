@@ -3,7 +3,7 @@ import { Fault } from '@kakite/core/faults'
 import { represented, type Job } from '@kakite/core/kept/job'
 import { and, eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
-import { asCard } from './cards.ts'
+import { asCard } from './cards/row.ts'
 import { cards, jobs } from './db/schema.ts'
 import { asJob, erasedJob, inTurn } from './jobs.ts'
 

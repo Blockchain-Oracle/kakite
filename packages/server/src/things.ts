@@ -5,7 +5,7 @@ import { Fault } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { MOST_MARKS, type Change, type Kind, type News, type Thing } from '@kakite/core/kept/thing'
 import { db, type Tx } from './db/index.ts'
-import { asCard, printOf } from './cards.ts'
+import { asCard, printOf } from './cards/row.ts'
 import { FORGOTTEN } from './apps/connected.ts'
 import { asApp } from './apps/row.ts'
 import {

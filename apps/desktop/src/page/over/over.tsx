@@ -128,9 +128,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     if (place === 'home' && cards.some((card) => card.id === id))
       hang(
         <div className="reply hangs">
-          <button type="button" className="away" aria-label="Close" onClick={() => away()}>
-            <X size={19} aria-hidden />
-          </button>
           <Opened key={path} id={id!} isAlone={only !== undefined} />
         </div>,
       )
@@ -204,7 +201,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const hanging = now.is === 'says' ? now : last?.is === 'says' ? last : undefined
   const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
   return (
-    <WindowProvider path="/home" go={go}>
+    <WindowProvider path="/home" go={go} isNotch>
       <ShapeContext
         value={{
           inFront,

@@ -7,11 +7,16 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { openBench } from './bench.mjs'
-import { openChrome, openPrototype, PROTOTYPE } from './browser.mjs'
+import { openChrome, openPrototype, PROTOTYPE, sleep } from './browser.mjs'
 import { differences } from './differences.mjs'
 import { see } from './see.mjs'
 
-const AT_ONCE = 8,
+const AT_ONCE = 3,
+  BEGINS_AFTER_MS = 2_200,
+  /** What a film of the prototype is about can come only at its end. */
+  COMES_AFTER_MS = { '3-lostnot': 5_200, '3-unsure': 24_000, '3-stop': 8_000 },
+  SIGNS_FOR_MS = 14_000,
+  NOBODY_SIGNS = `[...document.querySelectorAll('iframe')].every((one) => { try { return one.contentWindow.eval('!signing && mode !== "words"') } catch { return true } })`,
   SCREEN = { width: 1400, height: 814 },
   /** The prototype has a bar of its own under the screen. */ ITS_BAR = 86,
   OUT = resolve(import.meta.dirname, '../../.data/moments')
@@ -73,7 +78,9 @@ async function lookAt({ at }) {
     { ...SCREEN, height: SCREEN.height + ITS_BAR, dark },
     { isNew: true },
   )
-  await page.stands()
+  // Its person is filmed while they sign, and nothing that can be read changes meanwhile.
+  await sleep(COMES_AFTER_MS[at.split('.').at(-1)] ?? BEGINS_AFTER_MS)
+  await page.stands(SIGNS_FOR_MS, NOBODY_SIGNS)
   const want = await see(page)
   if (flags.has('--pictures')) {
     const files = await Promise.all(

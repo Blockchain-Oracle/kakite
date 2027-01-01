@@ -1,0 +1,227 @@
+// Something they asked for, from 'Thinking' to done: what it's doing now, what's done, its question, and Stop. The same in the black shape and as a page of its own.
+import { isWaiting } from '@kakite/core/cards/card'
+import { detailOf } from '@kakite/core/cards/says'
+import {
+  askedNow,
+  fromOf,
+  isOpen,
+  newestOf,
+  originOf,
+  saidBefore,
+  saysFrom,
+  type Exchange,
+  type Job,
+} from '@kakite/core/kept/job'
+import { goesOnLater, jobLine, waitsForYes } from '@kakite/core/kept/job-line'
+import { answerApp } from '@kakite/core/kept/outcome'
+import { X } from 'lucide-react'
+import { lazy, Suspense, use, useEffect, useEffectEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { MOST_BEFORE } from './job-page.tsx'
+import { Presses, Steps, useDoes } from './job-steps.tsx'
+import { SignsItself } from './sign-it.tsx'
+import { AppMark } from '../parts/app-mark.tsx'
+import { WhereFrom } from '../parts/from.tsx'
+import { madeIn, Thumbs } from '../parts/made.tsx'
+import { More } from '../parts/more.tsx'
+import { Rows } from '../parts/rows.tsx'
+import { Go, useWhere } from '../parts/which-window.tsx'
+import { useThings } from '../use/things.ts'
+import { AnswerOnPaper } from '../frame/desk.tsx'
+import { useShape } from '../frame/shape-context.ts'
+
+/** Settings of every kind, and only few answers are about one. So they come when they're needed. */
+const PartHere = lazy(() => import('../places/part-here.tsx'))
+/** What it made or got out, when that isn't shown in its rows already. */
+export const besideRows = (job: Job, all: Parameters<typeof madeIn>[1]) =>
+  job.stands === 'going' || job.rows?.some(({ file }) => file) ? [] : madeIn(job, all)
+
+/** What there's to say about it, big. While it goes on that's the step it's at. */
+export const headOf = (job: Job) =>
+  job.stands === 'going'
+    ? newestOf(job).some((step) => !step.dropped)
+      ? undefined
+      : 'Thinking'
+    : goesOnLater(job)
+      ? jobLine(job)
+      : job.stands === 'waits' || waitsForYes(job)
+        ? (job.says ?? 'It waits for your yes')
+        : jobLine(job)
+
+/** The same to be signed: with every line of a list, and everything its question stands on. While it goes on there's nothing to sign. */
+export const inLines = ({ rows = [], looked }: Pick<Exchange, 'rows' | 'looked'>) =>
+  rows.map((row) => {
+    const source = originOf(row, looked)
+    return [row.what, row.who, source?.app, source?.account, row.when].filter(Boolean).join(', ')
+  })
+export const toSign = (job: Job) =>
+  job.stands === 'going'
+    ? undefined
+    : [headOf(job), ...(job.question?.more ?? []).map(detailOf), ...inLines(job)].filter(Boolean).join('\n') ||
+      undefined
+/** Nothing goes on before they've said something. */
+export const needsThem = (job: Job) => job.stands === 'asking' || waitsForYes(job)
+
+/** So many answers it has given. The same words said twice are signed twice. */
+export const turnOf = (job: Job) => `${job.id} ${job.talked?.length ?? 1}`
+/** What's next to an answer: where it's from, and the part of Kakite it's about. */
+export const fromHere = (job: Job) => (job.stands === 'done' ? fromOf(job, saidBefore(job)) : undefined)
+export const ThePart = ({ job }: { job: Job }) =>
+  job.part &&
+  !isOpen(job) && (
+    <Suspense>
+      <PartHere id={job.part} />
+    </Suspense>
+  )
+
+/** Cards that have opened by themselves. After that it's up to them. */
+const opened = new Set<string>()
+
+function AnswerHeading({ job, from }: { job: Job; from: ReturnType<typeof fromHere> }) {
+  const one = answerApp(job, from)
+  return one?.app ? (
+    <header className="answer-head">
+      <AppMark app={one.logo} name={one.app} />
+      <span>
+        <b dir="auto">{one.app}</b>
+        <small dir="auto">{askedNow(job)}</small>
+      </span>
+    </header>
+  ) : (
+    <header className="asked" dir="auto">
+      {askedNow(job)}
+    </header>
+  )
+}
+
+/** In the black shape. What they say next can be about this one. */
+export function JobIn({
+  children,
+  ...props
+}: {
+  children?: ReactNode
+  id: string
+  asksFrom?: boolean
+  done: () => void
+}) {
+  const paper = use(AnswerOnPaper)
+  const result = (
+    <>
+      <JobAnswer {...props} onPaper={Boolean(paper)} />
+      {children}
+    </>
+  )
+  return paper ? createPortal(result, paper) : result
+}
+
+function JobAnswer({
+  id,
+  asksFrom = false,
+  done,
+  onPaper,
+}: {
+  onPaper: boolean
+  id: string
+  /** "How do you know?" */ asksFrom?: boolean
+  done: () => void
+}) {
+  const { jobOf, cards, files } = useThings(),
+    { inView } = useShape(),
+    { go, place } = useWhere(),
+    job = jobOf(id),
+    is = job?.id ?? id,
+    does = useDoes({ id: is })
+  useEffect(() => inView(is), [is, inView])
+  // It's ready for their yes. That's something to look at, so it opens by itself, once.
+  const made = job ? besideRows(job, files) : [],
+    ready =
+      job && job.stands !== 'going'
+        ? cards.find((card) => card.group === is && (isWaiting(card) || card.stands === 'unsure'))?.id
+        : undefined,
+    open = useEffectEvent((card: string) => {
+      if (opened.has(card)) return
+      opened.add(card)
+      go(`/home/${card}`)
+    })
+  useEffect(() => {
+    if (ready) open(ready)
+  }, [ready])
+  if (!job)
+    return (
+      <div className="reply job" data-place={place}>
+        <p>
+          <span className="spinner" aria-hidden /> Thinking
+        </p>
+      </div>
+    )
+  const says = headOf(job),
+    from = fromHere(job),
+    isAsked = asksFrom || Boolean(job.opensFrom),
+    itsWords = asksFrom && from ? saysFrom(from) : toSign(job),
+    before = saidBefore(job).length
+  return (
+    <>
+      <div className="reply job" data-place={place}>
+        {itsWords && (
+          <SignsItself
+            id={turnOf(job)}
+            words={itsWords}
+            asks={needsThem(job) ? 'now' : true}
+            isExact={needsThem(job)}
+          />
+        )}
+        <button type="button" className="away" aria-label="Close" onClick={done}>
+          <X size={19} aria-hidden />
+        </button>
+        {onPaper && before > 0 && (
+          <div className="paper-before">
+            {saidBefore(job)
+              .slice(-MOST_BEFORE)
+              .map((one) => (
+                <div key={one.at}>
+                  <p dir="auto">{one.asked}</p>
+                  <p dir="auto">{one.says ?? 'I didn’t answer that.'}</p>
+                </div>
+              ))}
+          </div>
+        )}
+        {onPaper ? (
+          <header className="asked" dir="auto">
+            {askedNow(job)}
+          </header>
+        ) : (
+          <AnswerHeading job={job} from={from} />
+        )}
+        {says && (
+          <p dir="auto">
+            {job.stands === 'going' && <span className="spinner" aria-hidden />} {says}
+          </p>
+        )}
+        <Steps job={job} undo={does.busy ? undefined : (step) => void does.undo(step)} />
+        <Rows job={job} files={files} busy={does.busy} say={(words) => void does.say(words)} />
+        {made.length > 0 && <Thumbs files={made} />}
+        {job.question?.more && <More more={job.question.more} />}
+        <WhereFrom
+          key={turnOf(job)}
+          from={from}
+          asked={askedNow(job)}
+          says={job.says}
+          isAsked={isAsked}
+          busy={does.busy}
+          ask={(words) => void does.say(words)}
+        />
+        <Presses
+          job={job}
+          stays={
+            before > 0 && (
+              <Go className="dark" to={['library', job.id]}>
+                All of it
+              </Go>
+            )
+          }
+        />
+      </div>
+      <ThePart job={job} />
+    </>
+  )
+}

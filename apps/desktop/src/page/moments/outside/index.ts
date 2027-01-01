@@ -9,7 +9,9 @@ import { pretendServer } from './server.ts'
 
 const LOOKS_EVERY_MS = 50,
   /** Then it isn't coming. */ AT_MOST_MS = 8_000,
-  /** Nothing changed for so long, so it stands. */ QUIET_MS = 350
+  /** Nothing changed for so long, so it stands. */ QUIET_MS = 350,
+  /** A short sentence, and how long the camera is there before it. */ SENTENCE_MS = 1_800,
+  BEFORE_MS = 600
 
 const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 async function until<T>(what: string, look: () => T | undefined | false) {
@@ -50,6 +52,14 @@ export function outside(
       tell,
       hands,
       comes,
+      signs: async (words) => {
+        comes({ reads: words }, true)
+        await until('the camera', () => document.querySelector('.watch-panel video, .watch-panel canvas'))
+        await later(BEFORE_MS)
+        hands('up')
+        await later(SENTENCE_MS)
+        hands('down')
+      },
       press: async (words) => {
         const button = await until(`“${words}” to press`, () =>
           [...document.querySelectorAll<HTMLElement>('button, a, [role=button], [role=tab], [role=switch]')].find(

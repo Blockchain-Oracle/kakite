@@ -2,7 +2,7 @@
 import { and, eq, gt, isNull, lt, ne, notInArray, or } from 'drizzle-orm'
 import { GUEST_STAYS_DAYS } from '@kakite/core/limits'
 import { db } from './db/index.ts'
-import { forgetThrownAway, forgetWhatStoodThere } from './cards.ts'
+import { forgetThrownAway, forgetWhatStoodThere } from './cards/waiting.ts'
 import { forgetWhatWasRead } from './agent/clean-up.ts'
 import { forgetFiles } from './files.ts'
 import { dropUnkept } from './jobs.ts'

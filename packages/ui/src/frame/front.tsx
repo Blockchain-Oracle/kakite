@@ -30,7 +30,7 @@ import { useWhenLeft } from '../use/me.ts'
 import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useSave, useThings } from '../use/things.ts'
-import { JobIn, toSign } from './job.tsx'
+import { JobIn, toSign } from '../moments/job.tsx'
 import type { InFront, Keep } from './shape-context.ts'
 
 type Show = (answer: ReactNode) => void

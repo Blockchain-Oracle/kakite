@@ -1,0 +1,420 @@
+/* Something for somebody, until it’s gone: who gets it, the words, your yes, and the five seconds you can still take it back. */
+/* A signed yes. The first line has no known length. The second follows
+   the message itself, across soft wraps and explicit paragraph breaks. */
+.approval {
+  --yes-line: var(--marker, #d5f53b);
+  --yes-copy: 'Hedvig Letters Serif', Georgia, serif;
+  font-family: 'SN Pro', system-ui, sans-serif;
+}
+.approval .card-recipient {
+  align-self: start;
+  width: max-content;
+  height: max-content;
+}
+.approval .card-recipient .app-small {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  bottom: -4px;
+  right: -6px;
+}
+.approval .who .card-recipient {
+  align-self: center;
+}
+.approval .who {
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.approval .who > span:nth-child(2) {
+  flex: 1 1 12em;
+}
+.approval .who b {
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 640;
+}
+.approval .approval-state {
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.approval-state:has(span:empty) {
+  display: none;
+}
+.approval-state [data-reading] {
+  padding-bottom: 5px;
+  background: linear-gradient(var(--yes-line), var(--yes-line)) 0 100% / 0% 2.5px no-repeat;
+  animation: rereading 2s cubic-bezier(0.45, 0.05, 0.4, 1) infinite;
+}
+@keyframes rereading {
+  0% {
+    background-size: 0% 2.5px;
+    background-position: 0 100%;
+  }
+  48% {
+    background-size: 100% 2.5px;
+    background-position: 0 100%;
+  }
+  48.01% {
+    background-size: 100% 2.5px;
+    background-position: 100% 100%;
+  }
+  96%,
+  100% {
+    background-size: 0% 2.5px;
+    background-position: 100% 100%;
+  }
+}
+/* What they wrote stands over your answer, quieter. */
+.approval .theirs {
+  margin: 14px 0 0;
+  font: 400 19px/1.3 var(--yes-copy);
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.approval .theirs + .approval-copy .exact {
+  margin-top: 12px;
+}
+/* What to know before you press anything. */
+.approval .to-know {
+  margin: 13px 0 0;
+  font-weight: 520;
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+.approval .to-know + .approval-copy .exact {
+  margin-top: 8px;
+}
+.approval .exact {
+  font: 400 25px/1.2 var(--yes-copy);
+  letter-spacing: -0.012em;
+}
+.approval-copy {
+  display: flex;
+  align-items: flex-end;
+  justify-content: end;
+  gap: 14px;
+}
+.approval-copy .exact {
+  flex: 1;
+  min-width: 0;
+  margin: 14px 0 0;
+  padding-bottom: 5px;
+}
+.approval-copy + :not(.approval-actions) {
+  margin-top: 16px;
+}
+.approval .approval-copy button.exact {
+  cursor: text;
+  text-align: start;
+  color: inherit;
+  padding-inline: 0;
+}
+/* Typing in it changes nothing about how it looks. */
+.approval textarea.exact {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  max-height: 9.8em;
+  margin: 14px 0 0;
+  padding: 0 0 5px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  field-sizing: content;
+}
+.approval .theirs ~ textarea.exact {
+  margin-top: 12px;
+}
+.approval .approval-copy button.exact:hover {
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+.approval .approval-copy .exact {
+  max-height: 9.8em;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.approval .approval-actions .btn.round {
+  color: var(--soft);
+}
+.approval-line {
+  padding-bottom: 1px;
+  box-decoration-break: slice;
+  background: linear-gradient(var(--yes-line), var(--yes-line)) 100% 100% / var(--remaining) 3px no-repeat;
+}
+.approval-line:dir(rtl) {
+  background-position: 0 100%;
+}
+.approval .approval-actions {
+  margin-top: 16px;
+  padding-top: 0;
+}
+.approval .approval-actions > .btn:not(.round) {
+  min-height: 44px;
+  padding: 0 22px;
+  font-size: 16px;
+  font-weight: 560;
+  border-radius: 14px;
+}
+.approval .approval-actions > .btn.round {
+  margin-left: auto;
+}
+.approval[data-pressed] .approval-actions > :first-child {
+  transform: scale(0.9);
+  filter: brightness(0.86);
+}
+.approval-undo,
+.approval-actions .btn.round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 14px;
+  padding: 0;
+  color: inherit;
+  background: none;
+}
+.approval-undo:hover,
+.approval-actions .btn.round:hover {
+  background: var(--fill);
+}
+.approval-undo {
+  flex: none;
+  animation: undo-in 460ms var(--spring, ease-out);
+}
+@keyframes undo-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .approval-state [data-reading] {
+    animation: none;
+    background-size: 100% 2.5px;
+  }
+  .approval-undo {
+    animation: none;
+  }
+  .approval[data-pressed] .approval-actions > :first-child {
+    transform: none;
+  }
+}
+.lid .approval {
+  --soft: #b3bcba;
+}
+.lid .approval .exact,
+.lid .approval .to-know {
+  color: #fff;
+}
+.lid .reply:has(> .approval) {
+  padding: 6px 18px 18px;
+}
+.lid .approval .who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 13px;
+  min-height: 44px;
+}
+.lid .approval .who > :first-child {
+  grid-area: 1 / 1 / 3;
+}
+.lid .approval .who b {
+  font-size: 18px;
+  color: #fff;
+}
+.lid .approval .who small {
+  font-size: 14.5px;
+  color: var(--quiet, #c2c8c7);
+}
+.lid .approval .who .face {
+  width: 44px;
+  height: 44px;
+  font-size: 19px;
+}
+.lid .approval .approval-actions {
+  gap: 8px;
+}
+.lid .approval .who[data-checking] > span:nth-child(2) small:not(.found) {
+  display: none;
+}
+.lid .approval .approval-actions .btn.round {
+  color: #c2c8c7;
+}
+.lid .approval .approval-actions .btn:first-child {
+  background: #f0f5f2;
+  color: #12191a;
+}
+@media (min-width: 720px) {
+  .kakite-desk .approval.letter[data-single] {
+    width: min(100%, 540px);
+    margin: 0 auto 36px;
+    padding: 24px 28px 22px;
+    border-radius: 26px;
+    background: var(--paper);
+    box-shadow:
+      0 1px 2px #12242110,
+      0 14px 30px #12242113,
+      0 0 0 1px #1224210d;
+  }
+  .kakite-desk .approval .who {
+    gap: 10px 16px;
+  }
+  .kakite-desk .approval .who > span:nth-child(2) {
+    flex: 1 1 8em;
+  }
+  .kakite-desk .approval .who b {
+    font-size: 18px;
+  }
+  .kakite-desk .approval .who .face {
+    width: 48px;
+    height: 48px;
+    font-size: 20px;
+  }
+  .kakite-desk .approval .who .card-recipient .app-small {
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 7px;
+    right: -4px;
+  }
+  .kakite-desk .approval-state {
+    font-size: 16px;
+  }
+  .kakite-desk .approval .approval-copy .exact {
+    max-height: 40dvh;
+    font-size: 38px;
+    line-height: 1.16;
+    letter-spacing: -0.018em;
+    margin-top: 20px;
+    padding-bottom: 7px;
+  }
+  .kakite-desk .approval .approval-copy .exact[data-long] {
+    font-size: 28px;
+    line-height: 1.22;
+  }
+  .kakite-desk .approval .approval-actions {
+    margin-top: 20px;
+  }
+  .kakite-desk .approval .approval-actions > .btn:not(.round) {
+    min-height: 50px;
+    padding: 0 25px;
+    font-size: 17px;
+    border-radius: 16px;
+  }
+}
+
+/* several things, each with its own tick */
+.several {
+  margin: 0 0 16px;
+}
+@media (max-width: 719px) {
+  .kakite-desk .approval.letter {
+    padding: 12px 6px 36px;
+    margin: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .approval .several label {
+    gap: 10px;
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+  }
+  .approval .several li {
+    padding: 2px 0 8px;
+  }
+  .approval .several .link {
+    margin-left: 56px;
+  }
+  .approval .several small {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .approval .approval-actions > .btn {
+    padding-inline: 12px;
+  }
+}
+.several li {
+  display: grid;
+  padding: 6px 8px 12px;
+}
+.several li + li {
+  border-top: 1px solid var(--line);
+}
+.several label {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 14px;
+  padding-top: 10px;
+  cursor: pointer;
+}
+.several b {
+  display: block;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.several small {
+  display: block;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.several .about {
+  margin-top: 10px;
+}
+.several .exact {
+  margin: 6px 0 4px;
+  font-size: 18px;
+}
+.several .link {
+  justify-self: start;
+  margin-left: 62px;
+  font-size: 16px;
+}
+.several input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 2px var(--field-edge);
+  cursor: pointer;
+}
+.several input:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.several input:checked {
+  background: var(--marker)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314151a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+  box-shadow: inset 0 0 0 1px rgb(20 21 26 / 0.35);
+}
+
+/* everything else that goes along with a card */
+.more {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 18px;
+}
+.more > span {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) 1fr;
+  gap: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.more small {
+  font-size: 16px;
+  color: var(--soft);
+}
+.several .more {
+  padding: 4px 0 8px;
+  font-size: 16px;
+}

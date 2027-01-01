@@ -1,0 +1,189 @@
+/* A disputed reading stays on the letter, on paper and at the notch. */
+.approval .disagreement {
+  --preview-height: 94px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 15px 0 0;
+  padding: 15px 0 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  animation: unfold-choice 460ms var(--spring, ease-out);
+}
+.approval .disagreement[data-whole] {
+  --preview-height: 128px;
+}
+.disagreement .replay {
+  overflow: hidden;
+  flex: none;
+  width: min(112px, 32%);
+  height: var(--preview-height);
+  border-radius: 16px;
+  background: var(--fill);
+}
+.disagreement .replay video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 14%;
+  transform: scaleX(-1);
+}
+.approval .disagreement .answers {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  animation: focus-answer 340ms ease-out;
+}
+.approval .disagreement p {
+  font:
+    640 18px/1.25 'SN Pro',
+    system-ui,
+    sans-serif;
+  margin: 0;
+}
+.approval .disagreement small {
+  display: block;
+  font-size: 14.5px;
+  color: var(--soft);
+  margin-bottom: 1px;
+}
+.disagreement .reading-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 9px;
+}
+.disagreement[data-whole] .reading-options {
+  grid-template-columns: 1fr;
+}
+.approval .disagreement .reading-options button {
+  min-height: 44px;
+  padding: 0 6px 2px;
+  border-radius: 14px;
+  background: var(--fill);
+  color: inherit;
+  font: 400 21px/1.2 var(--yes-copy);
+  letter-spacing: -0.01em;
+  text-align: center;
+  transition:
+    background 0.15s,
+    transform 0.1s;
+}
+.approval .disagreement .reading-options button:hover {
+  background: var(--line);
+}
+.approval .disagreement .reading-options button:active {
+  transform: scale(0.96);
+}
+.lid .approval .disagreement {
+  --fill: #292d2e;
+  --line: #3a4041;
+  --soft: #c2c8c7;
+}
+.approval .disputed {
+  color: var(--soft);
+  transition: color 0.3s;
+}
+.approval :is(.disputed, .corrected) u {
+  color: var(--ink, #12191a);
+  text-decoration: none;
+  padding-bottom: 3px;
+  background: linear-gradient(#a6c400, #a6c400) 0 100% / 100% 3px no-repeat;
+}
+.lid .approval :is(.disputed, .corrected) u,
+[data-theme='dark'] .approval :is(.disputed, .corrected) u {
+  color: #f0f5f2;
+  background-image: linear-gradient(var(--yes-line), var(--yes-line));
+}
+.approval:has(.disagreement[data-whole]) > .approval-copy .exact {
+  display: none;
+}
+.approval:has(.disagreement[data-whole]) > .approval-copy:not(:has(.approval-undo)) {
+  display: none;
+}
+.approval .corrected u {
+  animation: focus-answer 340ms ease-out;
+}
+.approval .word-change {
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .approval .word-change [data-was]::before {
+    content: attr(data-was);
+    position: absolute;
+    inset-inline-start: 0;
+    pointer-events: none;
+    user-select: none;
+    animation: old-reading 260ms both;
+  }
+  .approval .word-change .replacement {
+    animation: new-reading 340ms 140ms backwards;
+  }
+}
+@keyframes old-reading {
+  to {
+    opacity: 0;
+    filter: blur(9px);
+  }
+}
+@keyframes new-reading {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+@keyframes unfold-choice {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes focus-answer {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
+@media (min-width: 700px) {
+  .kakite-desk .disagreement {
+    --preview-height: 118px;
+    gap: 20px;
+    margin-top: 20px;
+    padding-top: 20px;
+  }
+  .kakite-desk .disagreement[data-whole] {
+    --preview-height: 146px;
+  }
+  .kakite-desk .disagreement .replay {
+    width: 148px;
+    border-radius: 18px;
+  }
+  .kakite-desk .disagreement p {
+    font-size: 21px;
+  }
+  .kakite-desk .disagreement small {
+    font-size: 16px;
+  }
+  .kakite-desk .disagreement .reading-options {
+    gap: 9px;
+    margin-top: 11px;
+  }
+  .kakite-desk .disagreement .reading-options button {
+    min-height: 50px;
+    padding-inline: 8px;
+    border-radius: 16px;
+    font-size: 24px;
+  }
+}
+@media (max-width: 370px) {
+  .disagreement .reading-options {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .approval .disagreement,
+  .approval .disagreement .answers,
+  .approval .corrected u {
+    animation: none;
+  }
+}

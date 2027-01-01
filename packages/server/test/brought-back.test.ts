@@ -18,7 +18,7 @@ import {
   things,
 } from '../src/db/schema.ts'
 import { appsOf } from '../src/apps/connected.ts'
-import { cardsOf } from '../src/cards.ts'
+import { cardsOf } from '../src/cards/yes.ts'
 import { filesOf } from '../src/files.ts'
 import { jobsOf } from '../src/jobs.ts'
 import { keepOutside, makeCopy } from '../src/outside.ts'

@@ -10,7 +10,7 @@ import { untilIn } from '@kakite/core/memory/until'
 import { newNote, nextOf, type Body } from '@kakite/core/kept/thing'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
-import { cardsOf } from '../src/cards.ts'
+import { cardsOf } from '../src/cards/yes.ts'
 import { db } from '../src/db/index.ts'
 import { cards, jobs, people, unlearned } from '../src/db/schema.ts'
 import { workDue } from '../src/agent/queue.ts'
@@ -38,7 +38,7 @@ const cardIn = async (job: string) => (await db().select().from(cards).where(eq(
 /** It really went, and they looked there. */
 async function sends(owner: string, id: string) {
   await db().update(cards).set({ stands: 'unsure' }).where(eq(cards.id, id))
-  await cardsOf(owner).do({ do: 'found', id, found: 'there' })
+  await cardsOf(owner).do({ do: 'looked', id, found: 'there' })
 }
 const lines = async (owner: string) => (await linesOf(db(), owner)).map(lineOf).toSorted()
 const said = (by: 'signed' | 'typed' | 'often' = 'typed') => ({ at: new Date().toISOString(), by })

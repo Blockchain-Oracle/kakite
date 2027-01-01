@@ -1,7 +1,7 @@
 // After a copy of the database was brought back: nothing from the past happens again, and nothing that was deleted since comes back. Run by `scripts/bring-back.sh`, once, before anybody comes in.
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { emptyCard } from './cards.ts'
 import { DISCONNECTED, FORGOTTEN } from './apps/connected.ts'
+import { emptyCard } from './cards/row.ts'
 import { db } from './db/index.ts'
 import {
   cards,

@@ -17,6 +17,7 @@ export const STILL_FRESH_MS = 12 * 3_600_000
 /** Things of one job, on one card together. */
 export const MOST_TOGETHER = 20
 export const MOST_ABOUT = 300,
+  MOST_OF_THEIRS = 400,
   MOST_ON_CARD = 50_000
 
 /**
@@ -61,6 +62,8 @@ export type Card = {
   always?: number
   to: Reader[]
   about?: string
+  /** What they wrote, when this answers them. Word for word, or it isn't there. */
+  asked?: string
   more?: Detail[]
   /** It's one press away in a window on this one computer of theirs, and only that one can do it. `begun`: it's at it. */
   here?: { device: string; holds: string; begun?: boolean }

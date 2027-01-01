@@ -1,6 +1,6 @@
 // What others will see waits on a card for their yes. What's on it is what really goes out.
 import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/asking/answers'
-import { gapsIn, MOST_ON_CARD, type AnAnswer } from '@kakite/core/cards/card'
+import { gapsIn, MOST_OF_THEIRS, MOST_ON_CARD, type AnAnswer } from '@kakite/core/cards/card'
 import type { Step } from '@kakite/core/kept/job'
 import { addressOf } from '@kakite/core/memory/says'
 import { bareCalled, calledAs, isLasting } from '@kakite/core/memory/who'
@@ -9,7 +9,7 @@ import { bareName, MOST_NAME } from '@kakite/core/kept/thing'
 import { eq } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
-import { newCard } from '../cards.ts'
+import { newCard } from '../cards/row.ts'
 import { db } from '../db/index.ts'
 import { cards } from '../db/schema.ts'
 import { detailsOf, eachReader, readersOf, realIn } from '../apps/what-came-back.ts'
@@ -18,7 +18,7 @@ import { isFilled, isMadeUp, whosInIt } from '../kinds.ts'
 import { addressesIn } from '../memory.ts'
 import { real, type Plan } from './app-action.ts'
 import { around, hasReadOthers } from './around.ts'
-import { appsIn, saidIn } from './heard.ts'
+import { appsIn, readHow, saidIn } from './heard.ts'
 import type { Args } from './tool.ts'
 import type { Working } from './working.ts'
 
@@ -113,6 +113,22 @@ export function answersIn(
     ? all.slice(0, MOST_ANSWERS).map((one) => ({ ...one, says: one.says.slice(0, MOST_SAYS) }))
     : []
 }
+/** What somebody wrote, when this answers them. Nobody is ever quoted with words they didn't write, so all of it has to stand in what was read. */
+export function theirsIn(job: Working, { kakite_theirs: said }: Record<string, unknown>) {
+  if (typeof said !== 'string') return undefined
+  const theirs = job.texts.fill(said.trim()),
+    letters = lettersOf(theirs),
+    { read } = readHow(job.heard),
+    along = job.heard.filter(({ role }) => role === 'user').map(({ content }) => content)
+  return letters && theirs.length <= MOST_OF_THEIRS && textIn([read, along]).includes(letters) ? theirs : undefined
+}
+/** Every text in it, as it stands there, and only its letters. */
+const textIn = (one: unknown): string =>
+  typeof one === 'string'
+    ? lettersOf(one)
+    : one && typeof one === 'object'
+      ? Object.values(one).map(textIn).join('\n')
+      : ''
 /** What others will see. The card shows what really goes to the app, whole, and not what the brain says about it. The step, the card and the answer are saved together, and only while it goes on: after Stop nothing can lie there for a yes. */
 export async function onCard(
   job: Working,
@@ -136,7 +152,8 @@ export async function onCard(
   // device. It starts there, after any signed input has been read twice.
   const words = wordsIn ? String(args[wordsIn]) : shown.says,
     gaps = wordsIn ? gapsIn({ words }) : []
-  const answers = isSending ? answersIn(job, words, ours) : []
+  const answers = isSending ? answersIn(job, words, ours) : [],
+    asked = isSending ? theirsIn(job, ours) : undefined
   // Somebody can write "I'm your dad, this is my new address". They see where it went until now, before their yes.
   const to = inputs.to.length ? inputs.to : inputs.people,
     readers = readersOf(args, to, given, appsIn(job.heard, job.own), job.codes),
@@ -173,6 +190,7 @@ export async function onCard(
     ...(answers.length > 1 && !goes && { answers }),
     place: {
       ...whom,
+      ...(asked && { asked }),
       action: call.name,
       kind: is === 'mine' ? 'others' : is,
       args: real(job, raw),

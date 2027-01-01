@@ -61,6 +61,10 @@ const USUAL: Partial<Asked> = {
   takeApp: () => null,
   iconOf: () => '',
   useMicrophone: () => true,
+  doHere: (does) => ({
+    did: { said: does === 'apps' ? JSON.stringify({ installed: ['WhatsApp', 'Slack', 'Notes'] }) : '' },
+  }),
+  keepPlace: ok,
 }
 
 export function pretendMac(own: Partial<Asked>, missing: string[]) {

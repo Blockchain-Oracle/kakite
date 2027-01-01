@@ -17,7 +17,7 @@ import {
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NOT_AN_ORDER, whatItWrote, whatTheyGave, whatTheySee, whatWasBefore } from './agent/what-comes-along.ts'
-import { emptyCard, HERE, newCard } from './cards.ts'
+import { emptyCard, HERE, newCard } from './cards/row.ts'
 import { db, type Tx } from './db/index.ts'
 import { cards, fileBytes, files, jobs, people, things } from './db/schema.ts'
 import type { Item } from './openai.ts'

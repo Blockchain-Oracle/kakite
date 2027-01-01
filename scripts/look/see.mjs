@@ -22,7 +22,10 @@ function lookAround() {
   const words = {},
     press = [],
     broken = [],
-    WHOLE = 'h1, h2, button, a'
+    /** Read as one sentence, also where every word has its own box so that it can fly. */
+    WHOLE = 'h1, h2, button, a, .text, .said-by-you, .theirs, .exact',
+    /** Only said to somebody who can't see the screen. */
+    UNSEEN = '[aria-hidden=true], .sr'
   let missing = [],
     hasIt = true,
     onlyShape = false
@@ -64,9 +67,9 @@ function lookAround() {
     }
     // The marker repeats your words for the eye only.
     const heard = (el) => {
-      if (!el.querySelector('[aria-hidden=true]')) return el.innerText ?? ''
+      if (!el.querySelector(UNSEEN)) return el.innerText ?? ''
       const copy = el.cloneNode(true)
-      for (const one of copy.querySelectorAll('[aria-hidden=true]')) one.remove()
+      for (const one of copy.querySelectorAll(UNSEEN)) one.remove()
       return copy.textContent
     }
     for (const el of doc.body.querySelectorAll(
@@ -85,7 +88,11 @@ function lookAround() {
       const { fontFamily, fontWeight, fontSize, color } = view.getComputedStyle(el)
       words[own] = {
         // The prototype has a shorter name for the same letters.
-        font: fontFamily.split(',')[0].replaceAll(/["']/g, '').replace(/^SN$/, 'SN Pro'),
+        font: fontFamily
+          .split(',')[0]
+          .replaceAll(/["']/g, '')
+          .replace(/^SN$/, 'SN Pro')
+          .replace('Hedvig Serif', 'Hedvig Letters Serif'),
         weight: fontWeight,
         size: Math.round(Number.parseFloat(fontSize) * 10) / 10,
         colour: color,
@@ -98,6 +105,7 @@ function lookAround() {
         top = doc.elementFromPoint(x + width / 2, y + height / 2)
       const reaches =
         !top || el.contains(top) || top.closest('button, a, label') === el || top.closest('label')?.contains(el)
+      if (el.matches('.exact, .text')) continue
       press.push({
         name: tidy(el.getAttribute('aria-label') || heard(el) || el.placeholder || el.tagName.toLowerCase()).slice(
           0,

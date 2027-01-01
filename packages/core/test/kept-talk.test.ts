@@ -188,7 +188,7 @@ test('a talk that goes on later keeps a name put right meanwhile, and says nothi
           { id: 1, n: 1, name: 'Ade' },
           { id: 2, n: 2 },
         ] as TalkNow['people'],
-        who: {},
+        who: '',
       },
       its,
     )

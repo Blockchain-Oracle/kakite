@@ -2,7 +2,7 @@
 import { filledIn, gapSays, leftOut } from '@kakite/core/cards/card'
 import type { ReactNode } from 'react'
 import { SaysSo } from '../parts/says-so.tsx'
-import { useHint, useShape } from './shape-context.ts'
+import { useHint, useShape } from '../frame/shape-context.ts'
 
 /** What's still open stands out. */
 export const WithGaps = ({ words, gaps }: { words: string; gaps: string[] }): ReactNode =>

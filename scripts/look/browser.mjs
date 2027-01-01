@@ -138,13 +138,13 @@ async function attach(address, { width, height, dark = false }, leave = () => {}
     }
     throw new Error(`It never came: ${code}`)
   }
-  /** Nothing that can be read changes any more, in any of its frames. What only moves isn't waited for. */
-  const stands = async (atMost = 9_000) => {
+  /** Nothing that can be read changes any more, in any of its frames. What only moves isn't waited for. `also`: something else that has to be so all that time. */
+  const stands = async (atMost = 9_000, also = 'true') => {
     let before,
       since = 0
     for (let waited = 0; waited < atMost && since < STILL_MS; waited += LOOKS_EVERY_MS) {
-      const now = await run(WHAT_IT_SAYS)
-      since = now === before ? since + LOOKS_EVERY_MS : 0
+      const [now, isSo] = await Promise.all([run(WHAT_IT_SAYS), run(`Boolean(${also})`)])
+      since = isSo && now === before ? since + LOOKS_EVERY_MS : 0
       before = now
       await sleep(LOOKS_EVERY_MS)
     }

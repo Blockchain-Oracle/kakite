@@ -10,6 +10,8 @@ export type Outside = {
   hands: (are: HandsAre) => void
   /** Something of theirs changed at the server, and every open page hears of it. */
   comes: (change: Partial<Facts>) => void
+  /** Their hands go up, sign this, and come down again. */
+  signs: (words: string) => Promise<void>
   press: (words: string) => Promise<void>
   type: (words: string) => Promise<void>
   /** Waits until these words can be seen. */

@@ -20,7 +20,8 @@ import {
   Users,
   Zap,
 } from 'lucide-react'
-import { CardMark, isSend, standsLine, titleOf } from '../../frame/card.tsx'
+import { CardMark } from '../../moments/card-head.tsx'
+import { isSend, standsLine, titleOf } from '@kakite/core/cards/says'
 import { jobLine } from '@kakite/core/kept/job-line'
 import { howItWent, toWhom } from '../../frame/send-out.tsx'
 import { JobMark, NoteMark, TalkMark } from '../../parts/saved-mark.tsx'
