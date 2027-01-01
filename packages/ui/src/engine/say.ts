@@ -3,25 +3,27 @@ import type { AppRef } from '@kakite/core/apps/reach'
 import { usable } from '@kakite/core/apps/app'
 import { appAt } from '@kakite/core/apps/pages'
 import { WITH_A_PAGE } from '@kakite/core/apps/sites'
-import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
-import { Ability, isDeed, madeBy, type DidHere } from '@kakite/core/deeds/index'
+import type { ToDo } from '@kakite/core/deeds/deed'
+import type { DidHere, With } from '@kakite/core/deeds/index'
 import { askedNow, canUndo, isOpen } from '@kakite/core/kept/job'
 import { routineName } from '@kakite/core/deeds/again'
 import { isDue, isDueKind } from '@kakite/core/kept/due'
-import { saysEvery } from '@kakite/core/kept/every'
 import { off } from '@kakite/core/kept/off'
-import { isRoutine, routineOf } from '@kakite/core/kept/routine'
-import { asChange } from '@kakite/core/kept/kept'
+import { isRoutine } from '@kakite/core/kept/routine'
+import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
 import type { Known } from '@kakite/core/now/now'
 import { hearers } from '@kakite/core/now/wants'
-import type { Here, Question, Running, Taken } from '@kakite/core/sentence/here'
+import type { Here, Order, Question, Running, Taken } from '@kakite/core/sentence/here'
+import { canBeForIt } from '@kakite/core/sentence/an-order'
+import { canBeName } from '@kakite/core/sentence/name-for'
 import { path } from '@kakite/core/sentence/path'
 import { toDo } from '@kakite/core/sentence/takers/order'
-import { newStore } from '@kakite/core/store'
-import { asWritten, nextOf, type Change } from '@kakite/core/kept/thing'
+import type { Store } from '@kakite/core/store'
+import { asName } from '@kakite/core/deeds/teach'
+import { asWritten, type Change } from '@kakite/core/kept/thing'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
-import { begin } from './jobs.ts'
+import { newDoes, STILL_THERE_MS, type Orders, type SeveralNow } from './does.ts'
 import { zoneHere } from './told-here.ts'
 
 /** How the place they're in shows it. Each of these takes the place of the one before. */
@@ -37,35 +39,51 @@ export type Shows = {
   kept: (one: Change, undo: () => void) => void
   /** It's still at it: how far it is, or that the same isn't begun twice. `first`: it has just begun, for the first of many times. */
   goesOn: (id: string, why: GoesOnWhy) => void
+  /** Several orders in one sentence, or what a name they taught does. Each turns into what came of it. */
+  several: (its: Store<SeveralNow>) => void
 }
 /** What lies in front of them in this place. */
 export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'file' | 'running'>> & {
   /** They sign in Kakite itself, and not over another app. */ inKakite?: true
+  /** It was written in the box they're in, and they said that it wasn't meant to be. */ isOrder?: true
   /** Somebody signs here, or something waits for them. It hears "stop" and "again" by itself. */ hears?: boolean
   /** The first minute: nobody has an account yet, and nothing of it is kept. */ isPractice?: true
 }
-/** What a rule did, as plain data, so any window can take it back. `asked` and `said` are for whoever thinks: "No, the other one" is about that. */
-type Done = { id: string; at: number; asked: string; said: string; back?: DidHere['undo'] | { kept: Change } }
-
-const MOST_DONE = 10,
-  STILL_THERE_MS = 10 * 60_000,
-  /** Somebody can have put a new app on their computer meanwhile. */ APPS_ARE_OLD_MS = 60_000,
+const /** Somebody can have put a new app on their computer meanwhile. */ APPS_ARE_OLD_MS = 60_000,
   /** The first sentence waits for them, and never longer than this. */ LOOKS_AT_MOST_MS = 500
 /** Done at once, and about something else than what's being signed to them. */
-const IS_NEW: readonly Taken['is'][] = ['deed', 'asks', 'not-here', 'answered', 'goes-on', 'nothing-runs']
+const IS_NEW: readonly Taken['is'][] = [
+  'deed',
+  'several',
+  'taught',
+  'asks',
+  'not-here',
+  'answered',
+  'goes-on',
+  'nothing-runs',
+]
+const CAN_DO: readonly Taken['is'][] = ['deed', 'several', 'taught', 'asks']
 const SIGNER_CAN = ['stop', 'again', 'slower', 'back'] as const
-const DIDNT = 'That didn’t work.'
-export const KEPT_NOTE = 'Kept as a note.'
+
+/** Nothing of what lies in front of them is meant by it. */
+const onlyWords = (here: Here): Here => ({
+  ...here,
+  now: { ...here.now, front: { app: 'Kakite', box: 'none' } },
+  running: [],
+  question: undefined,
+  card: undefined,
+  box: undefined,
+  file: undefined,
+  taught: [],
+})
 
 export function newSay(engine: Engine) {
-  const done = newStore<readonly Done[]>([])
+  const does = newDoes(engine),
+    { done } = does
   let asked: { question: Question; it: ToDo; key: string; of: unknown[] } | undefined,
     installed: Known<AppRef[]> = 'unknown',
     lookedAt = 0
-  engine.me.whenLeft(() => {
-    done.set([])
-    asked = undefined
-  })
+  engine.me.whenLeft(() => void (asked = undefined))
 
   /** Which apps are on this computer. Asked when the camera opens, so that almost no sentence waits for it. */
   async function lookAtApps() {
@@ -80,78 +98,12 @@ export function newSay(engine: Engine) {
   /** With nothing installed to look at, an app is a page of its own. */
   const apps = (): Known<AppRef[]> => (device().does?.with.apps ? installed : WITH_A_PAGE)
 
-  const save = (one: Change, { isPractice }: Around) =>
-    isPractice || engine.practice.has(one.id)
-      ? Promise.resolve(engine.practice.save(one))
-      : engine.things.save(one).then(
-          () => {},
-          // It's safe on this device, and goes on its way by itself.
-          () => {},
-        )
-
-  async function carryOut(it: ToDo, words: string, front: string | undefined, around: Around, shows: Shows) {
-    const at = Date.now(),
-      id = crypto.randomUUID()
-    const add = (said: string, back?: Done['back']) => {
-        done.set([...done.now().slice(1 - MOST_DONE), { id, at, asked: words, said, ...(back && { back }) }])
-        return back && (() => void takeBack(id, around, shows))
-      },
-      kept = isDeed(it.deed) ? madeBy(it.deed, it.with, { now: at, zone: zoneHere() }) : undefined
-    if (kept && isRoutine(kept)) {
-      if (around.isPractice) return shows.tells('That begins once you’re in.')
-      const back = add(`It comes ${saysEvery(routineOf(kept).every)}.`, { kept })!
-      // Our server begins it each time, so it has to be there first.
-      const job = await engine.things
-        .save(kept)
-        .then(() => begin(engine, words, { routine: kept.id }))
-        .catch(() => undefined)
-      return job ? shows.goesOn(job, 'first') : shows.kept(kept, back)
-    }
-    if (kept) {
-      void save(kept, around)
-      return shows.kept(kept, add(kept.kind === 'note' ? KEPT_NOTE : `The ${kept.kind} is set.`, { kept })!)
-    }
-    const ability = Ability.safeParse(it.deed).data,
-      does = ability && engine.deeds.does(ability)
-    if (!does) return shows.tells('That can’t be done here.')
-    try {
-      const { said, undo } = await does(it.with, id),
-        // Opening something has no way back of its own. The app they were in is it.
-        back =
-          undo ??
-          (ability === 'open' && front && front !== it.with.what
-            ? { does: 'open' as const, with: { what: front } }
-            : undefined)
-      shows.did(said, add(said, back))
-    } catch (error) {
-      shows.tells(error instanceof Cannot ? error.message : DIDNT)
-    }
-  }
-  async function takeBack(id: string, around: Around, shows: Shows) {
-    const one = done.now().find((its) => its.id === id)
-    if (!one?.back) return
-    done.set(done.now().filter((its) => its !== one))
-    if ('kept' in one.back) await save(nextOf(one.back.kept, { gone: true }), around)
-    else {
-      const worked = await engine.deeds
-        .does(one.back.does)?.(one.back.with, id)
-        .then(
-          () => true,
-          () => false,
-        )
-      if (!worked) return shows.tells(DIDNT)
-    }
-    shows.tells('It’s as it was.')
-  }
-
-  async function dueNow() {
-    const all = [...engine.practice.all.now(), ...(await engine.things.now().catch(() => []))]
-    return all.filter((one) => isDueKind(one) || isRoutine(one))
-  }
-  const runningNow = (due: Awaited<ReturnType<typeof dueNow>>, at: number): Running[] => [
+  const dueOf = (all: readonly Mine[]) =>
+    [...engine.practice.all.now(), ...all].filter((one) => isDueKind(one) || isRoutine(one))
+  const runningNow = (due: ReturnType<typeof dueOf>, at: number): Running[] => [
     ...done
       .now()
-      .filter((one) => one.back && at - one.at < STILL_THERE_MS)
+      .filter((one) => one.backs.length && at - one.at < STILL_THERE_MS)
       .map(({ id, at: then }) => ({ id, is: 'deed' as const, at: then, can: ['undo' as const] })),
     // One that runs quietly is only meant by its name.
     ...due.map((one) => ({
@@ -177,14 +129,21 @@ export function newSay(engine: Engine) {
     })),
   ]
 
-  /** Says whether a rule took it. Otherwise nothing has happened yet, and whoever stands behind this goes on with it. `way`: what it is, as far as a rule can tell. */
-  async function say(words: string, around: Around, shows: Shows): Promise<{ isTaken: boolean; way: Taken }> {
+  /** What lies there right now, and what this sentence is then. */
+  async function look(words: string, around: Around) {
     const looks = lookAtApps()
     if (apps() === 'unknown') await Promise.race([looks, new Promise((go) => setTimeout(go, LOOKS_AT_MOST_MS))])
     const at = Date.now(),
-      due = await dueNow(),
+      all = await engine.things.now().catch((): Mine[] => []),
+      due = dueOf(all),
+      tricks = all.filter(isKind('trick')),
       facts = engine.first.facts.now(),
-      now = around.inKakite ? { ...facts, front: { app: 'Kakite', box: 'none' as const } } : facts,
+      { front: theirs } = facts,
+      front = theirs === 'unknown' || theirs.app === 'Kakite' || around.inKakite ? undefined : theirs.app,
+      now =
+        around.inKakite || (around.isOrder && theirs !== 'unknown')
+          ? { ...facts, front: { app: front ?? 'Kakite', box: 'none' as const } }
+          : facts,
       heardBy = hearers(facts)
     const here: Here = {
       now,
@@ -203,14 +162,31 @@ export function newSay(engine: Engine) {
       card: around.card,
       box: around.box,
       file: around.file,
-      taught: [],
+      taught: tricks.map(({ id, body: { name } }) => ({ id, name })),
       knows: [],
     }
-    const way = path({ words, to: 'kakite' }, here),
-      front = now.front === 'unknown' || now.front.app === 'Kakite' ? undefined : now.front.app
-    const does = (taken: Taken): Promise<void> | void => {
-      if (taken.is === 'deed') return carryOut(taken.it, words, front, around, shows)
-      if (taken.is !== 'not-here') return
+    return { here, front, due, tricks, way: path({ words, to: 'kakite' }, here) }
+  }
+  /** They wrote it somewhere, and it could have been for Kakite. */
+  const couldBeOrder = async (words: string) =>
+    canBeForIt(words) || CAN_DO.includes((await look(words, { isOrder: true })).way.is)
+
+  /** Says whether a rule took it. Otherwise nothing has happened yet, and whoever stands behind this goes on with it. `way`: what it is, as far as a rule can tell. */
+  async function say(words: string, around: Around, shows: Shows): Promise<{ isTaken: boolean; way: Taken }> {
+    const { here, front, due, tricks, way } = await look(words, around),
+      place = { front, around, shows }
+    /** What stands behind a name: each order in it, when a rule is sure of all of them. */
+    const ordersOf = (said: string): Orders | undefined => {
+      const its = path({ words: said, to: 'kakite' }, onlyWords(here))
+      return its.is === 'several' ? its.all : its.is === 'deed' ? [{ words: said, way: its }] : undefined
+    }
+    const teach = (its: With<'teach'>) =>
+      canBeName(its.name, here)
+        ? does.teach(its, words, ordersOf(its.does), place)
+        : shows.tells(`“${asName(its.name)}” already means something. Pick another name.`)
+    const carryOut = (taken: Order): Promise<void> | void => {
+      if (taken.is === 'deed')
+        return taken.it.deed === 'teach' ? teach(taken.it.with as With<'teach'>) : does.one(taken.it, words, place)
       if (taken.to) {
         const { what } = taken.it.with
         return shows.tells('I can’t open it from here. You can.', {
@@ -222,7 +198,7 @@ export function newSay(engine: Engine) {
     }
     const pick = (its: NonNullable<typeof asked>, value: unknown) => {
       asked = undefined
-      return does(toDo({ ...its.it, with: { ...its.it.with, [its.key]: value } }, { ...here, now }))
+      return carryOut(toDo({ ...its.it, with: { ...its.it.with, [its.key]: value } }, here))
     }
     const taken = { isTaken: true, way }
     // Anything else they want first is what they want.
@@ -230,7 +206,18 @@ export function newSay(engine: Engine) {
     if (way.is !== 'ai') asked = undefined
     if (IS_NEW.includes(way.is)) engine.signer.somethingElse()
     if (way.is === 'deed' || way.is === 'not-here') {
-      await does(way)
+      await carryOut(way)
+      return taken
+    }
+    // The first minute shows one thing at a time.
+    if ((way.is === 'several' || way.is === 'taught') && around.isPractice) return { isTaken: false, way }
+    if (way.is === 'several') {
+      await does.several(way.all, words, place)
+      return taken
+    }
+    if (way.is === 'taught') {
+      const { words: behind } = tricks.find(({ id }) => id === way.id)!
+      await does.named(ordersOf(behind), behind, place)
       return taken
     }
     if (way.is === 'asks') {
@@ -250,13 +237,13 @@ export function newSay(engine: Engine) {
     }
     if (way.is === 'running') {
       if (way.does === 'undo' && done.now().some(({ id }) => id === way.id)) {
-        await takeBack(way.id, around, shows)
+        await does.takeBack(way.id, around, shows)
         return taken
       }
       const one = due.find(({ id }) => id === way.id)
       if (one) {
-        const { change, says } = off(asChange(one), at)
-        void save(change, around)
+        const { change, says } = off(asChange(one), here.at)
+        void does.save(change, around)
         shows.tells(says)
         return taken
       }
@@ -271,10 +258,22 @@ export function newSay(engine: Engine) {
     }
     return { isTaken: false, way }
   }
+  /** It was written, and they wanted it done. */
+  async function doIt(words: string, shows: Shows) {
+    const around = { isOrder: true } as const
+    if (!(await say(words, around, shows)).isTaken) await does.asks(words, { around, shows })
+  }
   /** What a rule did last, while it can still be what they mean. */
   const justDid = () => {
     const last = done.now().at(-1)
     return last && Date.now() - last.at < STILL_THERE_MS ? last : undefined
   }
-  return { say, justDid, lookAtApps, /** They closed the question. */ letsGo: () => void (asked = undefined) }
+  return {
+    say,
+    couldBeOrder,
+    doIt,
+    justDid,
+    lookAtApps,
+    /** They closed the question. */ letsGo: () => void (asked = undefined),
+  }
 }

@@ -49,7 +49,7 @@ function small(kind: DueKind, at: string) {
 }
 
 /** What's set, and the one thing about it that they'd want to know. */
-function saysSet(one: Timed, now: number) {
+export function saysSet(one: Timed, now: number) {
   if (one.kind === 'routine') {
     const { every, at: next } = routineOf(one)
     return { says: saysEvery(every), small: saysNext(next) }

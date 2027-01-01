@@ -108,6 +108,15 @@ export function useTake({
     signs.wants(isAll)
     void take(isAll ? ALL_IT_SAYS : WHAT_IT_SAYS, { typed: true })
   }
+  const showsOf = (words: string, target?: string) =>
+    showsAtNotch({
+      says: meanwhile,
+      hang,
+      next,
+      look: toFront.showJob,
+      begun: (job) => setBegun((all) => [...all, job]),
+      instead: writeInstead(words, undefined, target),
+    })
   /** A plain order is done at once, and nobody has to think about it. */
   const isPlain = async (words: string, signed: Signed | undefined, target: string | undefined) => {
     const last = lastInRef.current,
@@ -122,14 +131,7 @@ export function useTake({
         ...aroundFront(frontRef.current, signs.shown),
         ...(box && { box }),
       },
-      shows = showsAtNotch({
-        says: meanwhile,
-        hang,
-        next,
-        look: toFront.showJob,
-        instead: writeInstead(words, undefined, target),
-      }),
-      { isTaken, way } = await engine.say.say(words, around, shows)
+      { isTaken, way } = await engine.say.say(words, around, showsOf(words, target))
     if (way.is === 'box')
       return sendsBox(words, {
         ours: isOurs ? last?.words : undefined,
@@ -389,7 +391,15 @@ export function useTake({
         of: made,
         after: leftToSay({ ...made, written: { ...written, tried: '' } }, who, !typed, signed),
       })
-    await put(final, { target, signed, of: made, after: leftToSay(made, who, !typed, signed) })
+    const instead =
+      wants || sees || !(await engine.say.couldBeOrder(words))
+        ? undefined
+        : () => {
+            putting.dropped(made.note)
+            void engine.say.doIt(words, showsOf(words, target))
+          }
+    if (mine !== roundRef.current) return
+    await put(final, { target, signed, instead, of: made, after: leftToSay(made, who, !typed, signed) })
   }
   return take
 }

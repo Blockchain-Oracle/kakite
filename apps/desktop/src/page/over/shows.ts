@@ -1,9 +1,11 @@
 // How the notch shows what a plain rule did: one line with its way back, a question with its choices, or the clock that was just set.
 import { isDueKind } from '@kakite/core/kept/due'
 import { isRoutine } from '@kakite/core/kept/routine'
-import { KEPT_NOTE, type Shows } from '@kakite/ui/engine/say'
+import { KEPT_NOTE } from '@kakite/ui/engine/does'
+import type { Shows } from '@kakite/ui/engine/say'
 import { JustSet } from '@kakite/ui/moments/due-runs'
 import { GoesOn } from '@kakite/ui/moments/goes-on'
+import { Several } from '@kakite/ui/moments/several'
 import { createElement, type ReactNode } from 'react'
 import { undoes, type Act } from '@kakite/ui/moments/line'
 import type { Line } from './shown.ts'
@@ -13,9 +15,10 @@ type Notch = {
   hang: (what: ReactNode) => void
   next: () => void
   /** A job comes in front. */ look: (job: string) => void
+  /** One was begun here, so it comes back here when it's done. */ begun: (job: string) => void
   /** It was meant as words after all. */ instead: Act[]
 }
-export const showsAtNotch = ({ says, hang, next, look, instead }: Notch): Shows => ({
+export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch): Shows => ({
   did: (what, undo) =>
     says(what, {
       stays: 'long',
@@ -28,5 +31,9 @@ export const showsAtNotch = ({ says, hang, next, look, instead }: Notch): Shows 
     isDueKind(one) || isRoutine(one)
       ? hang(createElement(JustSet, { one, undo, done: next }))
       : says(KEPT_NOTE, { stays: 'long', acts: [undoes(undo), ...instead] }),
-  goesOn: (id, why) => hang(createElement(GoesOn, { key: `${id} ${why}`, id, why, look, done: next })),
+  goesOn: (id, why) => {
+    if (why === 'first') begun(id)
+    hang(createElement(GoesOn, { key: `${id} ${why}`, id, why, look, done: next }))
+  },
+  several: (its) => hang(createElement(Several, { its, done: next })),
 })

@@ -1,7 +1,8 @@
 // Your words are written, and they aren't in the box: there was none, you typed there meanwhile, or it can only be read.
 import { shortly } from '@kakite/core/kept/thing'
 import { useAudience } from '@kakite/ui/look/audience'
-import { Line, WAITS_MS, type Act } from '@kakite/ui/moments/line'
+import { Line, Pills, WAITS_MS, type Act } from '@kakite/ui/moments/line'
+import { useSignedAnswers } from '@kakite/ui/moments/signed-answers'
 import { Copied, YourWords } from '@kakite/ui/moments/words'
 import { usePasses } from '@kakite/ui/use/passes'
 import { useState } from 'react'
@@ -26,6 +27,7 @@ export function Waits({
   copied,
   link,
   of,
+  instead,
   isOnCamera,
   put,
   toOpen,
@@ -47,7 +49,7 @@ export function Waits({
   if (why === 'nowhere' && (copied || isCopied) && !toOpen?.isReply)
     return (
       <Lasting away={isOnCamera ? undefined : away}>
-        <YourWords words={isShown ? words : ''}>
+        <YourWords words={isShown ? words : ''} more={instead && <Instead does={instead} />}>
           <Copied />
         </YourWords>
       </Lasting>
@@ -81,6 +83,11 @@ export function Waits({
   )
 }
 
+function Instead({ does }: { does: () => void }) {
+  const acts: Act[] = [{ says: 'Do it instead', does, isMain: true }]
+  useSignedAnswers(acts, false)
+  return <Pills acts={acts} />
+}
 function Lasting({ away, children }: { away: (() => void) | undefined; children: React.ReactNode }) {
   usePasses(away && WAITS_MS, away ?? (() => {}))
   return children

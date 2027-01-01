@@ -215,6 +215,9 @@
   margin-right: 7px;
   vertical-align: -0.2em;
 }
+.signed .pills {
+  justify-content: flex-start;
+}
 /* On paper there's room: big, at the left, and its buttons like the others there. */
 :is(.paper-answer, .one) .tell {
   max-width: none;

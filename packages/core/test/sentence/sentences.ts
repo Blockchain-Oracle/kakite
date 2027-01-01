@@ -85,6 +85,14 @@ const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Goo
 type Want = [Taken['is'], Record<string, unknown>?]
 type Line = [says: string, want: Want, here?: Partial<Here>, to?: Sentence['to']]
 const deed = (name: DeedName, what: Record<string, unknown> = {}): Want => ['deed', { it: { deed: name, with: what } }],
+  several = (...all: [words?: string, it?: Record<string, unknown>][]): Want => [
+    'several',
+    {
+      all: Object.fromEntries(
+        all.map(([words, it], i) => [i, { ...(words && { words }), ...(it && { way: { is: 'deed', it } }) }]),
+      ),
+    },
+  ],
   ai: Want = ['ai'],
   today = (time: string) => `2026-12-31T${time}:00.000Z`,
   tomorrow = (time: string) => `2027-01-01T${time}:00.000Z`
@@ -348,6 +356,72 @@ export const SENTENCES: Record<string, Line[]> = {
     // In a text box it's a sentence for somebody.
     ['Every morning at eight, show me what’s on.', ai, box],
     ...'Every other week, send me the news|Every ten minutes, check my mail|Check my mail twice a day|I go running every morning|Every morning I feel tired|See you every Monday|What do people eat every morning?|Tell me why I’m tired every morning|Do people shower every day?|Every year on 5 May, tell me it’s Mom’s birthday'
+      .split('|')
+      .map((says): Line => [says, ai]),
+  ],
+  'several orders in one sentence': [
+    [
+      'Open my calendar and Slack.',
+      several(
+        ['Open my calendar', { deed: 'open', with: { what: 'Calendar' } }],
+        ['and Slack', { with: { what: 'Slack' } }],
+      ),
+    ],
+    [
+      'Open my calendar and Slack.',
+      several(
+        [undefined, { with: { what: 'https://calendar.google.com/calendar/r/day?authuser=me%40example.com' } }],
+        [],
+      ),
+      mail,
+    ],
+    [
+      'Can you open Slack, Notes and Spotify, please?',
+      several([undefined, { with: { what: 'Slack' } }], ['Notes'], ['and Spotify', { with: { what: 'Spotify' } }]),
+    ],
+    [
+      'Open Slack and make it dark',
+      several(['Open Slack', { deed: 'open' }], ['and make it dark', { deed: 'dark', with: { on: true } }]),
+    ],
+    [
+      'Set a timer for ten minutes for the pasta, and remind me to call Mum at five.',
+      several(
+        [undefined, { deed: 'timer', with: { name: 'pasta' } }],
+        [undefined, { deed: 'reminder', with: { what: 'call Mum' } }],
+      ),
+    ],
+    ['Open Slack and Discord.', ['several', { all: { 0: { way: { is: 'not-here', to: 'https://slack.com' } } } }], web],
+    ['Open Slack and Notes side by side', deed('beside', { left: 'Slack', right: 'Notes' })],
+    // One of them needs somebody who reads it, or can't be done here. Then all of it does.
+    ...'Open Slack and the door|Open Slack and tell me what’s new|Open Google and Slack|Open Slack and don’t make it dark|Close Slack and the deal|Open Slack, no, Notes|Open Slack and wake me up when Maya comes'
+      .split('|')
+      .map((says): Line => [says, ai]),
+    ['Open Slack and make it louder', ai, web],
+    ['Make it dark and make the letters bigger', ai, poster],
+  ],
+  'a name of their own': [
+    [
+      'When I sign good morning, open my calendar and Slack.',
+      deed('teach', { name: 'good morning', does: 'Open my calendar and Slack.' }),
+    ],
+    [
+      'From now on, when I say “Pasta”, set a timer for eight minutes.',
+      deed('teach', { does: 'Set a timer for eight minutes.' }),
+    ],
+    [
+      'whenever I sign good night close everything but Spotify',
+      deed('teach', { name: 'good night', does: 'Close everything but Spotify' }),
+    ],
+    [
+      'When I say good morning, tell me the weather and my day.',
+      deed('teach', { name: 'good morning', does: 'Tell me the weather and my day.' }),
+    ],
+    ['Good morning!', ['taught', { id: 't' }], { taught: [{ id: 't', name: 'Good morning' }] }],
+    // In a text box it may be for somebody.
+    ['Good morning!', ai, { ...box, taught: [{ id: 't', name: 'Good morning' }] }],
+    ['When I sign good morning, open my calendar and Slack.', ai, box],
+    ['Good morning Dad', ai, { taught: [{ id: 't', name: 'Good morning' }] }],
+    ...'When I sign the contract, send it to Dad|When I sign in, open Slack|When I say hello, he looks away|When I get home, remind me to eat|When I sign my letters, remind me to scan them|When I said good morning, she opened the door'
       .split('|')
       .map((says): Line => [says, ai]),
   ],

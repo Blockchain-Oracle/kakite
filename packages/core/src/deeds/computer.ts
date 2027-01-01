@@ -180,7 +180,7 @@ export const COMPUTER = {
     said: [
       {
         words: [
-          `put {left:app} and {right:app} ${BESIDE}`,
+          `(put|open|show me) {left:app} and {right:app} ${BESIDE}`,
           '[put|show me] {left:app} (next to|beside) {right:app}',
           'put {left:app} [on the] left and {right:app} [on the] right',
         ],

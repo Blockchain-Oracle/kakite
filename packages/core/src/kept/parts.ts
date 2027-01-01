@@ -1,4 +1,5 @@
 // "Tell him I’ll come, and put dinner in my calendar." Which parts a sentence has, and what became of each. Plain rules: whoever does it never says which part a step is for, and where it isn't sure the sentence stays whole.
+import { BEGINS } from '../sentence/an-order.ts'
 import { askedNow, didOf, failedIn, isOpen, newestOf, type Job, type Step } from './job.ts'
 
 /** `left`: it never came to that one. `said`: nothing was done for it, so the answer is what came of it. */
@@ -11,19 +12,6 @@ export type Part = {
 
 /* ---------- where one order ends and the next begins ---------- */
 
-/** These are orders wherever they stand. */
-const ORDERS =
-    'put|tell|send|find|write|open|make|add|remind|ask|move|cancel|look|search|buy|turn|draw|create|delete|remove|take|save|share|reply|invite|schedule|let|get|give|read|close|pause|start|stop|pick|choose|rename|copy|translate|sort|clean|wake|pay|bring|keep|forget|remember|help|do|say|see|sign',
-  /** These are things too: "a book", "the order". So they only count with something after them that an order has. */
-  THINGS_TOO =
-    'set|book|call|text|email|mail|message|note|order|plan|print|show|answer|check|change|play|post|mark|watch|file|list|track|name|pin',
-  AFTER_IT =
-    'a|an|the|my|me|him|her|them|it|this|that|these|us|our|your|his|their|all|every|everyone|everybody|up|for|to|if|when|what|where|who|how'
-/** An order begins here. A name has a capital: "call Mum". */
-const BEGINS = new RegExp(
-  String.raw`^(?:(?:please|also|then|just) )*(?:(?:${ORDERS})\b|(?:${THINGS_TOO}) (?:(?:${AFTER_IT})\b|\p{Lu}))`,
-  'u',
-)
 /** Between two orders. What's in the group goes with the next one. */
 const BETWEEN = /([,;.!?]?)\s+((?:and then|and also|and|then|also)\s+)?/g
 /** What they want somebody to know can have an "and" of its own: "Tell Maya to buy bread and call me." */

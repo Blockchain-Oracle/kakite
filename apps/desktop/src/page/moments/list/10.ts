@@ -1,4 +1,5 @@
 // Step 10 of the prototype: what Kakite does. First what has a time: a timer, an alarm, a reminder.
+import { appAt } from '@kakite/core/apps/pages'
 import type { Thing } from '@kakite/core/kept/thing'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import type { Job } from '@kakite/core/kept/job'
@@ -67,6 +68,29 @@ const atOnce = (words: string, said: string, sees: string, facts: Partial<Facts>
     await it.sees(sees)
   },
 })
+/** This Mac opens whatever it's told to. */
+const opens: Partial<Facts> = {
+  mac: {
+    here: () => ({ cursor: 'nowhere', app: 'Mail', target: 'Mail' }),
+    doHere: (name, { what }) => ({
+      did: {
+        said:
+          name === 'apps'
+            ? JSON.stringify({ installed: ['Slack', 'Notes', 'Calendar'] })
+            : name === 'open'
+              ? `${appAt(String(what)) ?? String(what)} is open`
+              : 'Everything is dark',
+      },
+    }),
+  },
+}
+const told = (words: string, its: string, facts: Partial<Facts> = {}): Moment => ({
+  ...atOnce(words, '', its),
+  facts: { ...opens, ...facts },
+})
+/** What they said once, for always. */
+const TEACH = 'When I sign good morning, open my calendar and Slack.',
+  GOOD_MORNING = thing('trick', 'open my calendar and Slack', { name: 'Good morning' })
 const sees = (words: string) => async (it: Outside) => it.sees(words)
 /** It came at that hour this morning, and this is what came of it. */
 const CALENDAR = { app: 'Google Calendar', logo: 'googlecalendar' },
@@ -285,5 +309,10 @@ export default {
     'I don’t know when it starts',
     { facts: { files: [NO_HOUR, AT_TEN], thenDoes: made('Garage sale', [AT_TEN]) } },
   ),
+  teach: told(TEACH, 'You sign it'),
+  /** And the next day they sign it. */
+  taught: told('Good morning.', 'Slack is open', { things: [GOOD_MORNING] }),
+  /** Two orders in one sentence, without teaching it anything. */
+  several: told('Open Slack, make it dark, and set a timer for five minutes.', 'Everything is dark'),
   help: orders('Call an ambulance.', [{}], 'I can’t call an ambulance.'),
 } satisfies Moments

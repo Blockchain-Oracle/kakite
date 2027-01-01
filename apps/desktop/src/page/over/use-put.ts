@@ -11,7 +11,7 @@ import { useSave } from '@kakite/ui/use/things'
 import { useEffect, useRef } from 'react'
 import type { Goes } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { useInsertions } from './insertions.tsx'
+import { usePutIn } from './put-in.ts'
 import { undoes, type Act } from '@kakite/ui/moments/line'
 import { logoOf } from './app-icon.tsx'
 import type { Take } from './take-how.ts'
@@ -62,7 +62,7 @@ export function usePut({
 
   /** `old` is what they take the place of. `after` is what there still is to say about them, once they're in. */
   const lastInRef = useRef<{ words: string; at: number }>(undefined)
-  const inserted = useInsertions(quiet, {
+  const inserted = usePutIn(quiet, {
     say: (message) => line(message),
     sign: (words) => {
       stay()
@@ -85,8 +85,10 @@ export function usePut({
       after,
       target,
       signed,
+      instead,
     }: {
       signed?: Signed | undefined
+      /** It could have been for Kakite, and this does it. */ instead?: (() => void) | undefined
       target?: string | undefined
       goes?: Goes
       old?: string | undefined
@@ -98,7 +100,7 @@ export function usePut({
       isHere = engine.me.whileHere(),
       isInstead = goes === 'selected' || goes === 'ours' || goes === 'these'
     const name = appRef.current
-    const insertion = target && !isInstead ? inserted.prepare(words, signed) : undefined
+    const insertion = target && !isInstead ? inserted.prepare(words, signed, instead) : undefined
     const result = await mac.ask('put', words, goes, old, target, insertion?.request).catch(() => 'unseen' as const)
     const confirmed = result === 'in' || result === 'behind'
     const landed = !confirmed ? result : insertion && !(await insertion.confirm()) ? 'unseen' : 'in'
@@ -137,7 +139,7 @@ export function usePut({
           () => false,
         )
         if (mine !== roundRef.current) return
-        return void show({ is: 'waits', words, why: landed, copied: copiedIt, old, of, after, answers })
+        return void show({ is: 'waits', words, why: landed, copied: copiedIt, old, of, after, answers, instead })
       }
       return void show({ is: 'waits', words, why: isInstead ? 'changed' : landed, old, of, after })
     }

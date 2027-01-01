@@ -4,6 +4,8 @@ import test from 'node:test'
 import type { ToDo } from '../../src/deeds/deed.ts'
 import { DEED_NAMES, DEEDS, deedOf, madeBy, shapeOf } from '../../src/deeds/index.ts'
 import { slotsIn } from '../../src/sentence/order-in.ts'
+import { canBeForIt } from '../../src/sentence/an-order.ts'
+import { canBeName } from '../../src/sentence/name-for.ts'
 import { path } from '../../src/sentence/path.ts'
 import { AT, mac, SENTENCES } from './sentences.ts'
 
@@ -60,4 +62,49 @@ test('rule 54: a timer, an alarm and a reminder become things of yours, and noth
   )
   assert.deepEqual(structuredClone(timer), timer)
   assert.equal(make({ deed: 'open', with: { what: 'Discord' } }), undefined)
+})
+test('rule 14: a name they teach it means nothing else yet, so “Stop” and “Yes” stay what they are', () => {
+  for (const name of ['Good morning', 'Pasta', 'Work', 'Running late', 'Movie night'])
+    assert.ok(canBeName(name, mac), name)
+  for (const name of [
+    'Stop',
+    'Yes',
+    'No',
+    'Send',
+    'Undo',
+    'Again',
+
+    'Open Slack',
+    'Louder',
+    'Shorter',
+    'Call an ambulance',
+  ])
+    assert.ok(!canBeName(name, mac), name)
+})
+test('what they taught is kept with its name, as they said it', () => {
+  const its = madeBy('teach', { name: '“good morning”', does: 'Open Slack.' }, { now: AT, zone: mac.zone })
+  assert.deepEqual([its?.kind, its?.words, its?.body], ['trick', 'Open Slack.', { name: 'Good morning' }])
+})
+
+test('written into a chat, it can still have been for Kakite: then “Do it instead” stands beside it', () => {
+  const forIt = [
+      'Make a birthday card for my mom.',
+      'Find my flight.',
+      'Remind me to call Maya.',
+      'Put dinner in my calendar.',
+      'Translate this letter.',
+    ],
+    forThem = [
+      'Find me there.',
+      'Call me later.',
+      'Make sure you eat.',
+      'I made a cake.',
+      'Put it on the table.',
+      'Find out when it starts.',
+    ]
+  assert.deepEqual(
+    forIt.filter((said) => !canBeForIt(said)),
+    [],
+  )
+  assert.deepEqual(forThem.filter(canBeForIt), [])
 })

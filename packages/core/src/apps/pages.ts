@@ -57,11 +57,19 @@ const isCalled = (said: string, called: string, name: string) =>
   [called, `${name} ${called}`, `${called} in ${name}`, `${called} on ${name}`].includes(said)
 
 /** `mine`: what they connected. With none of those it can be any we know, and they say which. `isOpened`: they said “open”, and not “show me”. */
-export function pagesCalled(
-  said: string,
-  mine: readonly Mine[],
-  { isOpened }: { isOpened: boolean },
-): { says: string; is: string }[] {
+export function pagesCalled(said: string, mine: readonly Mine[], how: { isOpened: boolean }): Place[] {
+  const theirs = pagesOf(said, mine, how)
+  return theirs.length
+    ? theirs
+    : pagesOf(
+        said,
+        Object.keys(PAGES).map((app) => ({ app })),
+        how,
+      )
+}
+type Place = { says: string; is: string }
+/** Only in what they connected. */
+export function pagesOf(said: string, mine: readonly Mine[], { isOpened }: { isOpened: boolean }): Place[] {
   const of = ({ app, who = '', called }: Mine, isOne: boolean) => {
     const name = nameOf(app),
       page = PAGES[app]?.find(
@@ -69,8 +77,7 @@ export function pagesCalled(
       )
     return page ? [{ says: isOne ? name : `${name}, ${called ?? who}`, is: page.at(who) }] : []
   }
-  const ours = mine.flatMap((one) => of(one, mine.filter(({ app }) => app === one.app).length === 1))
-  return ours.length ? ours : Object.keys(PAGES).flatMap((app) => of({ app }, true))
+  return mine.flatMap((one) => of(one, mine.filter(({ app }) => app === one.app).length === 1))
 }
 
 /** What people call the app a page belongs to: “Gmail”, and not “mail.google.com”. */

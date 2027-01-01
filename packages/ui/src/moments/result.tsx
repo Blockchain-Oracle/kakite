@@ -2,8 +2,9 @@
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
 import { nextOf, type Body, type Change } from '@kakite/core/kept/thing'
+import { canBeForIt } from '@kakite/core/sentence/an-order'
 import { useEffect, useEffectEvent, useState } from 'react'
-import { type Made } from '../data/making.ts'
+import { asDeleted, type Made } from '../data/making.ts'
 import { isAboutPicture, Seen } from '../frame/seen.tsx'
 import { type Keep } from '../frame/shape-context.ts'
 import { useMe } from '../use/me.ts'
@@ -28,7 +29,7 @@ type Props = Pick<LetterProps, 'goes' | 'done' | 'signed'> & {
   /** It was about the card in front of them, and that gets these words now. */ changeCard: (
     to: string,
   ) => Promise<void>
-  /** When these words were meant another way. */ more?: readonly Act[]
+  /** Something waited for a yes, and this could have been one that was read wrong. */ couldBeYes?: boolean
 }
 
 export function Result(props: Props) {
@@ -48,7 +49,7 @@ export function Result(props: Props) {
 const NOT_A_LETTER = new Set(['saved', 'save', 'teach'])
 
 function Its({ made, ...props }: Props & { made: Made }) {
-  const { note, typed, signed, hadPicture, keep, done, goes, more } = props,
+  const { note, typed, signed, hadPicture, keep, done, goes, couldBeYes } = props,
     save = useSave(),
     { words } = note,
     is = made.written?.is,
@@ -92,8 +93,17 @@ function Its({ made, ...props }: Props & { made: Made }) {
     )
   // After “shorter” it's what the last one began as.
   const first = made.note.id === note.id ? words : ((made.note.body as Body<'note'>).signed ?? made.note.words)
+  /** These words were meant another way, so they're no letter. */
+  const meant = (now: string, how: Parameters<Keep>[1]) => () => {
+    void save(asDeleted(note)).catch(() => {})
+    void keep(now, how)
+  }
+  const more: Act[] = [
+    ...(couldBeYes ? [{ says: 'I meant “send”', does: meant('Send', { typed: true }) }] : []),
+    ...(canBeForIt(words) ? [{ says: 'Do it instead', does: meant(words, { typed, isOrder: true }) }] : []),
+  ]
   return (
-    <Letter made={made} first={first} signed={signed} goes={goes} done={done} {...(more && { more })}>
+    <Letter made={made} first={first} signed={signed} goes={goes} done={done} more={more}>
       {beside}
     </Letter>
   )

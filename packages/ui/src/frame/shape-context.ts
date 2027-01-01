@@ -32,6 +32,7 @@ export type Keep = (
     /** It was taken for something else. */ wants?: ToWrite['wants']
     /** The writing sheet can take this back if saving fails. */ recover?: () => void
     /** Tried again: what the job was called the first time. */ as?: string | undefined
+    /** It was written down, and they wanted it done. */ isOrder?: true
   },
 ) => Promise<void>
 /** What's open in front of them and waits for a yes. "Send", signed or typed, is for this one, and so is "shorter". */

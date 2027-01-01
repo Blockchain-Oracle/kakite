@@ -1,7 +1,8 @@
 // Does a whole sentence mean exactly one thing Kakite can do? Never a word inside one: "Open to ideas" opens nothing.
-import { pagesCalled, type Mine } from '../apps/pages.ts'
+import { pagesCalled, pagesOf, type Mine } from '../apps/pages.ts'
 import { DEED_NAMES, deedOf, type DeedName } from '../deeds/index.ts'
 import type { At } from '../deeds/deed.ts'
+import { AN_ORDER } from './an-order.ts'
 import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
 import { PART_AT, type For } from './when/likely.ts'
 import { A_TIME, A_TIME_BETWEEN } from './when/only.ts'
@@ -10,7 +11,7 @@ import { saysWhen } from './when/says.ts'
 import { momentThere } from '../zones.ts'
 import { saysEvery } from '../kept/every.ts'
 
-type Slot = 'app' | 'apps' | 'page' | 'long' | 'alarm' | 'reminder' | 'every' | 'level' | 'words' | 'text'
+type Slot = 'app' | 'apps' | 'page' | 'long' | 'alarm' | 'reminder' | 'every' | 'level' | 'words' | 'text' | 'order'
 const SLOT: Record<Slot, string> = {
   app: String.raw`[\p{L}\p{N} .&+-]{1,40}?`,
   apps: String.raw`[\p{L}\p{N} .&+-]{1,60}?`,
@@ -22,7 +23,10 @@ const SLOT: Record<Slot, string> = {
   level: String.raw`\d{1,3}(?: ?percent)?|half|full`,
   words: String.raw`[\p{L}\p{N} .:/&+-]{1,80}?`,
   /** All the rest of it, whatever it says. */ text: '.+',
+  /** The same, and it's an order of its own. */ order: `${AN_ORDER}.*`,
 }
+/** It stays as they said it, word for word. */
+const isTheirs = (slot: Slot | undefined) => slot === 'text' || slot === 'order'
 const FINDS = /\{(\w+):(\w+)\}/g
 /** From a whole sentence with holes to a rule. What's in square brackets may be there, from the inside out. */
 function ruleOf(words: string) {
@@ -43,8 +47,8 @@ const RULES = DEED_NAMES.flatMap((deed) =>
       noVerb,
       rule: ruleOf(one),
       slots: new Map(slotsIn(one).map(({ key, slot }) => [key, slot])),
-      hasText: slotsIn(one).some(({ slot }) => slot === 'text'),
-      /** All that's left belongs to it, a "please" too. */ endsInText: /\{\w+:text\}$/.test(one),
+      hasText: slotsIn(one).some(({ slot }) => isTheirs(slot)),
+      /** All that's left belongs to it, a "please" too. */ endsInText: /\{\w+:(?:text|order)\}$/.test(one),
     })),
   ),
 )
@@ -56,7 +60,7 @@ const CALLED = /^(?:(?:hey|ok|okay) )?kakite,? /,
 export function bareOrder(said: string) {
   let one = said
     .toLowerCase()
-    .replaceAll(/[’']/g, '')
+    .replaceAll(/[’'"“”]/g, '')
     .replaceAll(/\s+/g, ' ')
     .replace(/[.!?\s]+$/, '')
     .trim()
@@ -67,7 +71,7 @@ export function bareOrder(said: string) {
   }
   return one.replace(ASKED, '').trim()
 }
-const bare = (word: string) => word.toLowerCase().replaceAll(/[’']|[.!?,]+$/g, '')
+const bare = (word: string) => word.toLowerCase().replaceAll(/[’'"“”]|[.!?,]+$/g, '')
 /** Where these words begin in what they said, as the how manieth word. */
 function beginsAt(words: string, all: string[]) {
   const its = words.split(' ')
@@ -144,7 +148,7 @@ const SHOWS = /^(?:show|let) me\b/
 /** Somebody has to read these: a condition, a second order, a change of mind. */
 const NOT_A_NAME = /\b(?:if|when|then|after|before|unless|until|and|tell|ask)\b|^(?:(?:a|an|the|my|me|another|new) ?)+$/
 
-type With = {
+export type With = {
   apps?: readonly string[] | undefined
   mine?: readonly Mine[] | undefined
   isInBox?: boolean
@@ -156,7 +160,16 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
     const all = said.split(/,? and |, /).map((name) => appsCalled(name.trim(), here.apps ?? []))
     return all.every((one) => one.length === 1) ? { is: all.flat() } : undefined
   }
-  if (slot === 'page') return oneOf(pagesCalled(said, here.mine ?? [], { isOpened: !SHOWS.test(whole) }))
+  if (slot === 'page') {
+    const how = { isOpened: !SHOWS.test(whole) },
+      theirs = pagesOf(said, here.mine ?? [], how),
+      // "Open my calendar": with none connected it's the one on this computer.
+      own =
+        how.isOpened && /\bmy\b/.test(whole)
+          ? (here.apps ?? []).find((app) => letters(app) === letters(said))
+          : undefined
+    return theirs.length || !own ? oneOf(pagesCalled(said, here.mine ?? [], how)) : { is: own }
+  }
   if (slot === 'long') {
     const long = when(`timer for ${said}`, { for: 'timer', now: new Date(here.now), zone: here.zone })
     return long.is === 'long' ? { is: long.ms / 1_000 } : undefined
@@ -182,7 +195,7 @@ export function orderIn(said: string, here: With): Found | undefined {
     for (const [key, value] of Object.entries(groups)) {
       if (value === undefined) continue
       const slot = slots.get(key)!
-      if (slot === 'text') its.with[key] = restOf(value.trim(), said, endsInText)
+      if (isTheirs(slot)) its.with[key] = restOf(value.trim(), said, endsInText)
       else if (slot === 'words') {
         its = NOT_A_NAME.test(key === 'name' ? value : value.replace(/\band\b/g, '')) ? undefined : its
         if (its) its.with[key] = asSaid(value.trim(), said)

@@ -2,14 +2,15 @@
 import { reachOf } from '../../apps/reach.ts'
 import type { ToDo } from '../../deeds/deed.ts'
 import { Ability, type DeedName } from '../../deeds/index.ts'
-import type { Here, Taken, Taker } from '../here.ts'
+import { isInBox, type Here, type Order, type Taker } from '../here.ts'
 import { orderIn } from '../order-in.ts'
+import { severalIn } from '../several-in.ts'
 
 /** Something this device does. What's only kept, like a timer, can be done anywhere. */
 const onDevice = (deed: string) => Ability.safeParse(deed).data
 
 /** It's clear what they want. Also looked at once more when they've picked which one. */
-export function toDo(it: ToDo, { apps, now, device }: Pick<Here, 'apps' | 'now' | 'device'>): Taken {
+export function toDo(it: ToDo, { apps, now, device }: Pick<Here, 'apps' | 'now' | 'device'>): Order {
   const ability = onDevice(it.deed),
     app = apps === 'unknown' ? undefined : apps.find(({ name }) => Object.values(it.with).includes(name)),
     reach = ability && reachOf(app, ability, now, device)
@@ -28,24 +29,36 @@ const LOOKS: ReadonlySet<DeedName> = new Set(['dark', 'look']),
   OF_THAT = /\b(?:it|this|that|these|the (?:letters?|words?|text))\b/i
 
 export const order: Taker = ({ words }, here) => {
-  const { apps, mine, at, zone, now, device } = here
+  const { apps, mine, at, zone, device } = here
   const can = (deed: DeedName) => {
     const ability = onDevice(deed)
     return !ability || device.does.includes(ability)
   }
-  const found = orderIn(words, {
-    apps: apps === 'unknown' ? [] : apps.map(({ name }) => name),
-    mine,
-    now: at,
-    zone,
-    isInBox: now.front !== 'unknown' && now.front.box === 'text',
-    can,
-  })
-  if (!found || (here.file && LOOKS.has(found.deed) && OF_THAT.test(words))) return undefined
+  const its = {
+      apps: apps === 'unknown' ? [] : apps.map(({ name }) => name),
+      mine,
+      now: at,
+      zone,
+      isInBox: isInBox(here),
+      can,
+    },
+    isAboutThat = (deed: DeedName) => Boolean(here.file) && LOOKS.has(deed) && OF_THAT.test(words)
+  const found = orderIn(words, its)
+  if (!found) {
+    const all = severalIn(words, its) ?? [],
+      ways = all.map((one) => ({ words: one.words, way: toDo(one.found, here) }))
+    // All of it, or somebody reads all of it.
+    return all.length &&
+      !all.some((one) => isAboutThat(one.found.deed)) &&
+      ways.every(({ way }) => way.is === 'deed' || way.to)
+      ? { is: 'several', all: ways }
+      : undefined
+  }
+  if (isAboutThat(found.deed)) return undefined
   const { which, ...it } = found
   if (!which) return toDo(it, here)
   // Which one they mean is only asked when something comes of it.
   const [one] = which.of,
     then = toDo({ ...it, with: { ...it.with, [which.key]: one!.is } }, here)
-  return then.is === 'deed' || ('to' in then && then.to) ? { is: 'asks', it, which } : { ...then, it }
+  return then.is === 'deed' || then.to ? { is: 'asks', it, which } : { ...then, it }
 }

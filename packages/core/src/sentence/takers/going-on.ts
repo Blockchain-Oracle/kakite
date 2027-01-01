@@ -1,6 +1,6 @@
 // "How far is the card?", and the same order once more while it's still at it. What goes on answers both, so nobody has to think about it, and nothing is done twice.
 import { bareName } from '../../kept/thing.ts'
-import type { Here, Running, Taker } from '../here.ts'
+import { isInBox, type Running, type Taker } from '../here.ts'
 
 /** Said around it, and it changes nothing. */
 const AROUND = /^(?:(?:so|and|ok|okay|hey|kakite) )+|(?: (?:now|yet|already|so far|please))+$/g
@@ -45,7 +45,6 @@ const heard = (all: RegExp[], said: string) => {
   return undefined
 }
 /** In a text box that's a sentence to somebody else. */
-const isInBox = ({ now: { front } }: Here) => front !== 'unknown' && front.box === 'text'
 
 export const goingOn: Taker = ({ words }, here) => {
   const on = here.running.filter(({ can }) => can.includes('tell')).toSorted((a, b) => b.at - a.at),

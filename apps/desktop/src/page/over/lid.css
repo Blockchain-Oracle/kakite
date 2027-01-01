@@ -128,6 +128,10 @@ body {
   min-width: calc(max(196px, var(--housing)) + 96px + var(--faces) * 60px);
   width: 100%;
 }
+/* Three buttons under it. */
+.mac-camera:has(~ .put-in .pills > :nth-child(3)) [data-size='small'] {
+  width: max(408px, var(--housing) + 96px);
+}
 .lid-in:has(.mac-camera [data-size='small']) {
   padding-top: 0;
 }

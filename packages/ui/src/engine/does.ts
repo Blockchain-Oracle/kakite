@@ -1,0 +1,240 @@
+// Carries out what a rule found: one order, several in one sentence, or a name they teach it. Each says what came of it, and can be taken back.
+import { appAt } from '@kakite/core/apps/pages'
+import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
+import { Ability, deedOf, isDeed, madeBy, type DidHere, type With } from '@kakite/core/deeds/index'
+import { asName } from '@kakite/core/deeds/teach'
+import { saysEvery } from '@kakite/core/kept/every'
+import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
+import { cutOf } from '@kakite/core/kept/parts'
+import { isRoutine, routineOf } from '@kakite/core/kept/routine'
+import { bareName, nextOf, type Change } from '@kakite/core/kept/thing'
+import type { Order } from '@kakite/core/sentence/here'
+import { newStore, type Store } from '@kakite/core/store'
+import { asFault } from '@kakite/core/faults'
+import type { Engine } from './engine.ts'
+import { begin } from './jobs.ts'
+import type { Around, Shows } from './say.ts'
+import { zoneHere } from './told-here.ts'
+
+/** One order of several, and what came of it. */
+export type Row = {
+  /** What they said for it. */ words: string
+  /** `gone`: it was done, and was taken back. */ is: 'waits' | 'now' | 'did' | 'missed' | 'gone'
+  /** What came of it, or why nothing did. */ says?: string
+  /** The app it's about. */ app?: string | undefined
+  /** It can't be opened from here, and they can. */ link?: string
+  kept?: Change | undefined
+  undo?: (() => void) | undefined
+}
+export type SeveralNow = {
+  rows: readonly Row[]
+  /** They've just taught it this name, and below is what it does. */ taught?: { name: string; undo: () => void }
+  /** Nothing of it is done yet. */ tries?: (() => void) | undefined
+}
+
+/** What puts it back: the same or another deed, or the thing itself. `was`: how that thing was before. */
+type Back = NonNullable<DidHere['undo']> | { kept: Change; was?: Change }
+/** What a rule did, as plain data, so any window can take it back. `asked` and `said` are for whoever thinks: "No, the other one" is about that. */
+type Done = {
+  id: string
+  at: number
+  asked: string
+  said: string
+  backs: readonly Back[]
+  /** What stands there about it has to know. */ whenBack?: () => void
+}
+/** Where they said it, and how it's shown there. */
+type Place = { front?: string | undefined; around: Around; shows: Shows }
+type Came = { said: string; kept?: Change; back?: Back | undefined } | { why: string }
+export type Orders = { words: string; way: Order }[]
+
+const MOST_DONE = 10
+export const STILL_THERE_MS = 10 * 60_000
+const DIDNT = 'That didn’t work.',
+  NOT_HERE = 'That can’t be done here.',
+  ONCE_IN = 'That begins once you’re in.'
+export const KEPT_NOTE = 'Kept as a note.'
+
+/** The app a row is about, so its picture stands beside it. */
+function appOf({ it, ...way }: Order): string | undefined {
+  const { what, left, these, all_but } = it.with as Partial<Record<string, string | string[]>>,
+    one = [what, left, these, all_but].flat().find((its) => typeof its === 'string')
+  return it.deed === 'timer' || one === undefined ? undefined : (appAt('to' in way && way.to ? way.to : one) ?? one)
+}
+const rowOf = ({ words, way }: Orders[number]): Row =>
+  way.is === 'not-here' && way.to
+    ? { words, is: 'did', says: appOf(way) ?? words, app: appOf(way), link: way.to }
+    : { words, is: 'waits', app: appOf(way) }
+/** Something they'd have to put away again isn't done only to show it. */
+const canTry = ({ way }: Orders[number]) => {
+  if (way.is === 'not-here') return true
+  const { deed } = way.it
+  return isDeed(deed) && deedOf(deed).by !== 'kept' && !deedOf(deed).asks
+}
+
+export function newDoes(engine: Engine) {
+  const done = newStore<readonly Done[]>([])
+  engine.me.whenLeft(() => done.set([]))
+
+  const save = (kept: Change, { isPractice }: Around) =>
+      isPractice || engine.practice.has(kept.id)
+        ? Promise.resolve(engine.practice.save(kept))
+        : engine.things.save(kept).then(
+            () => {},
+            // It's safe on this device, and goes on its way by itself.
+            () => {},
+          ),
+    remember = (asked: string, said: string, backs: readonly Back[], whenBack?: () => void) => {
+      const id = crypto.randomUUID()
+      done.set([
+        ...done.now().slice(1 - MOST_DONE),
+        { id, at: Date.now(), asked, said, backs, ...(whenBack && { whenBack }) },
+      ])
+      return id
+    }
+
+  async function come(it: ToDo, around: Around): Promise<Came> {
+    const kept = isDeed(it.deed) ? madeBy(it.deed, it.with, { now: Date.now(), zone: zoneHere() }) : undefined
+    if (kept) {
+      void save(kept, around)
+      return { said: kept.kind === 'note' ? KEPT_NOTE : `The ${kept.kind} is set.`, kept, back: { kept } }
+    }
+    const ability = Ability.safeParse(it.deed).data,
+      does = ability && engine.deeds.does(ability)
+    if (!does) return { why: NOT_HERE }
+    try {
+      const { said, undo } = await does(it.with, crypto.randomUUID())
+      return { said, back: undo }
+    } catch (error) {
+      return { why: error instanceof Cannot ? error.message : DIDNT }
+    }
+  }
+  async function goBack(back: Back, around: Around) {
+    if (!('kept' in back))
+      return engine.deeds
+        .does(back.does)?.(back.with, crypto.randomUUID())
+        .then(
+          () => true,
+          () => false,
+        )
+    const { kept, was } = back
+    await save(nextOf(kept, was ? { words: was.words, body: was.body } : { gone: true }), around)
+    return true
+  }
+
+  async function one(it: ToDo, words: string, { front, around, shows }: Place) {
+    const kept = it.deed === 'routine' && madeBy(it.deed, it.with, { now: Date.now(), zone: zoneHere() })
+    if (kept && isRoutine(kept)) return again(kept, words, { around, shows })
+    const came = await come(it, around)
+    if ('why' in came) return shows.tells(came.why)
+    const back: Back | undefined =
+        came.back ??
+        // Opening something has no way back of its own. The app they were in is it.
+        (it.deed === 'open' && front && front !== it.with.what ? { does: 'open', with: { what: front } } : undefined),
+      id = remember(words, came.said, back ? [back] : []),
+      undo = back && (() => void takeBack(id, around, shows))
+    if (came.kept) shows.kept(came.kept, undo!)
+    else shows.did(came.said, undo)
+  }
+  /** Our server begins it each time, so it has to be there first. */
+  async function again(kept: Change, words: string, { around, shows }: Place) {
+    if (around.isPractice) return shows.tells(ONCE_IN)
+    const id = remember(words, `It comes ${saysEvery(routineOf(kept).every)}.`, [{ kept }]),
+      job = await engine.things
+        .save(kept)
+        .then(() => begin(engine, words, { routine: kept.id }))
+        .catch(() => undefined)
+    return job ? shows.goesOn(job, 'first') : shows.kept(kept, () => void takeBack(id, around, shows))
+  }
+
+  /** One after the other, as they said them, and each stands there as soon as it's done. */
+  async function carryOut(all: Orders, words: string, its: Store<SeveralNow>, around: Around) {
+    const backs: (Back | undefined)[] = [],
+      put = (at: number, row: Partial<Row>) =>
+        its.set({ ...its.now(), rows: its.now().rows.map((was, i) => (i === at ? { ...was, ...row } : was)) }),
+      goesBack = async (at: number) => {
+        const back = backs[at]
+        if (!back) return
+        backs[at] = undefined
+        put(at, { is: 'gone', undo: undefined })
+        if (!(await goBack(back, around))) put(at, { is: 'missed', says: DIDNT })
+      },
+      said: string[] = []
+    for (const [at, { way }] of all.entries()) {
+      if (way.is === 'not-here') continue
+      put(at, { is: 'now' })
+      const came = await come(way.it, around)
+      if ('why' in came) put(at, { is: 'missed', says: came.why })
+      else {
+        backs[at] = came.back
+        said.push(came.said)
+        put(at, {
+          is: 'did',
+          says: came.said,
+          kept: came.kept,
+          undo: came.back && (() => void goesBack(at)),
+        })
+      }
+    }
+    // "Undo" is about the sentence, so all of it goes back. What they took back one by one is gone already.
+    const left = backs.filter((back) => back !== undefined)
+    if (said.length)
+      remember(words, said.join('. '), left, () => {
+        for (const at of backs.keys()) if (backs[at]) put(at, { is: 'gone', undo: undefined })
+        backs.fill(undefined)
+      })
+  }
+  const several = (all: Orders, words: string, { around, shows }: Place) => {
+    const its = newStore<SeveralNow>({ rows: all.map(rowOf) })
+    shows.several(its)
+    return carryOut(all, words, its, around)
+  }
+  /** Somebody has to read it, so it's a request like any other. */
+  const asks = (words: string, { shows }: Place) =>
+    begin(engine, words).then(
+      (job) => shows.goesOn(job, 'first'),
+      (error) => shows.tells(asFault(error).says),
+    )
+  /** What stands behind a name. */
+  const named = (all: Orders | undefined, words: string, place: Place) =>
+    !all ? asks(words, place) : several(all, words, place)
+
+  /** From now on that name does it. What can be shown without leaving anything behind is done once, so they see what they'll get. */
+  async function teach({ name, does }: With<'teach'>, words: string, all: Orders | undefined, place: Place) {
+    const { around, shows } = place
+    if (around.isPractice) return shows.tells(ONCE_IN)
+    const had = (await tricks()).find((its) => bareName(its.body.name) === bareName(name)),
+      fresh = madeBy('teach', { name, does }, { now: Date.now(), zone: zoneHere() })!,
+      kept = had ? nextOf(asChange(had), { words: fresh.words, body: fresh.body }) : fresh
+    void save(kept, around)
+    const id = remember(words, `“${asName(name)}” is a name for it now.`, [
+        { kept, ...(had && { was: asChange(had) }) },
+      ]),
+      isShown = all?.every(canTry),
+      its: Store<SeveralNow> = newStore<SeveralNow>({
+        rows: all?.map(rowOf) ?? cutOf(does).map((part) => ({ words: part, is: 'waits' })),
+        taught: { name: asName(name), undo: () => void takeBack(id, around, shows) },
+        ...(!isShown && {
+          tries: () => {
+            its.set({ ...its.now(), tries: undefined })
+            void (all ? carryOut(all, does, its, around) : asks(does, place))
+          },
+        }),
+      })
+    shows.several(its)
+    if (all && isShown) await carryOut(all, does, its, around)
+  }
+  /** What they taught it, each with its name. */
+  const tricks = async () => (await engine.things.now().catch((): Mine[] => [])).filter(isKind('trick'))
+
+  async function takeBack(id: string, around: Around, shows: Shows) {
+    const its = done.now().find((was) => was.id === id)
+    if (!its?.backs.length) return
+    done.set(done.now().filter((was) => was !== its))
+    its.whenBack?.()
+    const all = []
+    for (const back of its.backs.toReversed()) all.push(await goBack(back, around))
+    shows.tells(all.every(Boolean) ? 'It’s as it was.' : DIDNT)
+  }
+  return { done, save, one, several, asks, named, teach, takeBack }
+}

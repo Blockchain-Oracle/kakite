@@ -1,11 +1,14 @@
+// Words that went into a box of another app, and what can still be done with them there.
 import type { Signed } from '@kakite/ui/engine/signed'
-import { Undo2 } from 'lucide-react'
+import { PRESS_IT_MS } from '@kakite/ui/moments/line'
+import { PUT_IN_MS, type PutInDoes } from '@kakite/ui/moments/put-in'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Insert } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 
 const joinWithinMs = 4_000
-export const INSERTION_ACTIONS_MS = 6_000
+/** They wanted it done, and it was written. `before`: what was there from the sentence before, and stays. */
+type Instead = { does: () => void; before?: string | undefined }
 type Receipt = {
   id: string
   words: string
@@ -14,6 +17,7 @@ type Receipt = {
   lifetimeMs: number
   until: number
   other?: string
+  instead?: Instead | undefined
 }
 
 function outcome(result: string) {
@@ -30,7 +34,7 @@ type Actions = {
 
 /** Only macOS holds the surrounding text. A token cannot be used to
  * change a different field, even when it happens to contain these words. */
-export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: Actions) {
+export function usePutIn(quiet: boolean, { say, sign, repeat, corrected }: Actions) {
   const active = useRef<Receipt>(undefined)
   const [last, setLast] = useState<Receipt>()
   const [pointing, point] = useState(false)
@@ -52,7 +56,7 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
   }, [quiet])
   useEffect(() => {
     if (!last) return
-    const fold = setTimeout(() => show(false), INSERTION_ACTIONS_MS)
+    const fold = setTimeout(() => show(false), last.instead ? PRESS_IT_MS : PUT_IN_MS)
     const expire = setTimeout(
       () => {
         if (active.current?.id === last.id) expireReceipt()
@@ -71,7 +75,7 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
     show(true)
   }
   const end = useRef<number>(undefined)
-  function prepare(words: string, signed?: Signed) {
+  function prepare(words: string, signed?: Signed, instead?: () => void) {
     const prior = active.current,
       timing = signed?.interval
     const gap = timing && end.current !== undefined ? timing.from - end.current : Infinity
@@ -93,6 +97,7 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
         original: joined ? joined.original + ' ' + (signed?.words ?? words) : (signed?.words ?? words),
         lifetimeMs: state.lifetimeMs,
         until: performance.now() + state.lifetimeMs,
+        instead: instead && { does: instead, before: joined?.words },
       })
       corrected(written)
       return true
@@ -105,7 +110,7 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
     const mine = ++pending.current
     const other = target && (await mac.ask('otherBox', was.id, target).catch(() => false))
     if (mine !== pending.current || active.current !== was) return
-    const { other: before, ...same } = was
+    const { other: before, instead: _, ...same } = was
     if (other) publish({ ...same, other: target! })
     else if (before) publish(same)
   }
@@ -126,8 +131,8 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
     const was = active.current
     if (was) await turnInto({ ...was, written: was.words.replace(from, to) }, was.words.replace(from, to), was)
   }
-  /** Without `replacement` it's taken out. */
-  async function turnInto(was: Receipt, replacement: string | undefined, now = was) {
+  /** Without `replacement` it's taken out. `then`: what comes of it, instead of saying so. */
+  async function turnInto(was: Receipt, replacement: string | undefined, now = was, then?: () => void) {
     if (active.current !== now) return
     clear()
     const mine = pending.current
@@ -136,17 +141,26 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
     if (mine !== pending.current) return
     if (result === 'removed') {
       corrected()
-      say('Undone.')
+      if (then) then()
+      else say('Undone.')
       return
     }
     if (result === 'replaced' && replacement) {
       corrected(replacement)
-      publish({ ...was, id: nextId, words: replacement, until: performance.now() + was.lifetimeMs })
+      publish({
+        ...was,
+        id: nextId,
+        words: replacement,
+        until: performance.now() + was.lifetimeMs,
+        instead: undefined,
+      })
+      then?.()
       return
     }
     corrected()
     say(outcome(result))
   }
+  const doIt = (was: Receipt, { does, before }: Instead) => turnInto(was, before, was, does)
   async function here(was: Receipt, target = was.other) {
     if (active.current !== was) return
     if (!target || !(await mac.ask('otherBox', was.id, target).catch(() => false))) {
@@ -166,6 +180,10 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
         .replace(/[.?!]+$/, '')
         .toLowerCase()
     ) {
+      case 'do it instead':
+        if (!was.instead) return false
+        await doIt(was, was.instead)
+        break
       case 'undo that':
         await revise(was, true)
         break
@@ -183,30 +201,21 @@ export function useInsertions(quiet: boolean, { say, sign, repeat, corrected }: 
     }
     return true
   }
-  const controls = last && !quiet && (visible || pointing) && (
-    <div className="inserted pills" onPointerEnter={() => point(true)} onPointerLeave={() => point(false)}>
-      <button type="button" aria-label="Undo" title="Undo" onClick={() => void revise(last, true)}>
-        <Undo2 size={21} aria-hidden />
-      </button>
-      {last.other && (
-        <button type="button" onClick={() => void here(last)}>
-          Here too
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={() => {
-          if (active.current === last) sign(last.words)
-        }}
-      >
-        Sign it to me
-      </button>
-      {last.original !== last.written && (
-        <button type="button" aria-pressed={last.words === last.original} onClick={() => void revise(last, false)}>
-          As I signed it
-        </button>
-      )}
-    </div>
-  )
+  const { instead, other, original, written } = last ?? {},
+    controls: PutInDoes | undefined =
+      last && !quiet && (visible || pointing)
+        ? {
+            undo: () => void revise(last, true),
+            instead: instead && (() => void doIt(last, instead)),
+            here: other ? () => void here(last) : undefined,
+            sign: () => {
+              if (active.current === last) sign(last.words)
+            },
+            asSigned:
+              original === written
+                ? undefined
+                : { does: () => void revise(last, false), isOn: last.words === original },
+          }
+        : undefined
   return { prepare, corrects, placed, clicked, clear, controls, command, point, watch: Boolean(last) && !quiet }
 }

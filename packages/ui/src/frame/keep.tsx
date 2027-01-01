@@ -22,7 +22,7 @@ import { newNote, type Change } from '@kakite/core/kept/thing'
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
 import { letterGoes } from '../data/letter-goes.ts'
-import { asDeleted, make, theDraft, type Made } from '../data/making.ts'
+import { make, theDraft, type Made } from '../data/making.ts'
 import { begin } from '../engine/jobs.ts'
 import { ownerOf } from '../engine/kept/things.ts'
 import type { Signed } from '../engine/signed.ts'
@@ -319,7 +319,10 @@ export function useKeep(
     keep: (...with_) => keep(...with_),
   })
 
-  const keep: Keep = async (words, { signed, typed = false, wants, recover, example = false, as = newJob() } = {}) => {
+  const keep: Keep = async (
+    words,
+    { signed, typed = false, wants, recover, example = false, isOrder, as = newJob() } = {},
+  ) => {
     // A pressed, read-only example is already a complete request. Never run
     // the writer, a matching shortcut or a retry without the account stamp.
     if (typeof example === 'object') {
@@ -351,6 +354,7 @@ export function useKeep(
       return
     }
     signs.saidBy(Boolean(signed))
+    if (isOrder) return engine.say.doIt(words, showsInWindow(words, say, tell))
     // A plain order is done at once, and nobody has to think about it. What they began by pressing, or what's about something they gave, was no order.
     if (!wants && !showing.forQuestion() && !about.now) {
       const around = { inKakite: true, ...aroundFront(front.current, signs.shown) } as const
@@ -435,10 +439,6 @@ export function useKeep(
       else tell({ words: 'That one isn’t waiting any more.' })
       say(null)
     }
-    const meantSend = () => {
-      void save(asDeleted(note)).catch(() => {})
-      void keep('Send', { typed: true })
-    }
     const settled = ({ written, unseen, job: began, why }: Made) => {
       if (!active.current) return
       if (began) toFront.putJob(began)
@@ -472,7 +472,7 @@ export function useKeep(
           keep={keep}
           changeCard={changeCard}
           goes={goesWith(signed)}
-          {...(couldBeYes && { more: [{ says: 'I meant “send”', does: meantSend }] })}
+          couldBeYes={couldBeYes}
           done={() => {
             stop()
             say(null)

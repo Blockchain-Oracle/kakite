@@ -50,6 +50,7 @@ export default {
   both: over('What do I have tomorrow?', '10:00', {
     writes: { is: 'answer', words: '10:00 Meeting with Daniel\n13:00 Lunch with Maya' },
   }),
+  do: over('Make a birthday card for my mom.', 'Do it instead'),
   nobox: over('I’m on my way home.', 'Copied', {
     app: 'Finder',
     cursor: 'nowhere',

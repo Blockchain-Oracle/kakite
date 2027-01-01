@@ -2,7 +2,7 @@
 import { saidToJob } from '../../kept/job.ts'
 import { saidToSigner } from '../../signing/to-sign.ts'
 import { bareName } from '../../kept/thing.ts'
-import type { Here, Running, Taker } from '../here.ts'
+import { isInBox, type Running, type Taker } from '../here.ts'
 
 const TO_SIGNER = { stop: 'stop', again: 'again', slower: 'slower', back: 'back' } as const
 const meansTo = (words: string, { is }: Running): Running['can'][number] | undefined => {
@@ -11,7 +11,6 @@ const meansTo = (words: string, { is }: Running): Running['can'][number] | undef
   return said && said in TO_SIGNER ? TO_SIGNER[said as keyof typeof TO_SIGNER] : undefined
 }
 const NAMED = /^(?:please )?(?:stop|cancel|end|turn off) (?:the |my )?(.+?)(?: please)?$/
-const isInBox = ({ now: { front } }: Here) => front !== 'unknown' && front.box === 'text'
 
 export const running: Taker = ({ words }, here) => {
   const newest = here.running.toSorted((a, b) => b.at - a.at)

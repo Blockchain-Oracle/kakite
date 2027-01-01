@@ -36,6 +36,7 @@ import { About, AboutWords } from './about.tsx'
 import { Answered } from './answered.tsx'
 import { Trash2 } from 'lucide-react'
 import { Line as ALine, UNDO_MS, undoes, WAITS_MS } from '@kakite/ui/moments/line'
+import { PutIn } from '@kakite/ui/moments/put-in'
 import { Versions } from '@kakite/ui/moments/versions'
 import { YourWords } from '@kakite/ui/moments/words'
 import { OtherApps, useOtherApps } from './other-apps.tsx'
@@ -291,7 +292,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                   <CameAgain isBusy={!isFree} close={next} />
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
-                  {controls}
+                  {controls && <PutIn does={controls} point={point} />}
                   {hanging && (
                     <Hung
                       what={

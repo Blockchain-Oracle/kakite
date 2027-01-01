@@ -16,12 +16,11 @@ import { theLast } from './last.ts'
 import { addVersion, turnTo, versionsOf } from './versions.ts'
 
 const isNamed =
-  <K extends 'text' | 'trick'>(kind: K, words: string) =>
-  (thing: Mine): thing is Mine & { kind: K; body: Body<K> } =>
-    isKind(kind)(thing) && bareName((thing.body as Body<K>).name) === bareName(words)
-/** What needs no thinking, and is done at once wherever they are: a saved text or something they taught it, by its name. */
-export const isKnownHere = (all: Mine[], words: string) =>
-  all.some((thing) => isNamed('text', words)(thing) || isNamed('trick', words)(thing))
+  (words: string) =>
+  (thing: Mine): thing is Mine & { kind: 'text'; body: Body<'text'> } =>
+    isKind('text')(thing) && bareName((thing.body as Body<'text'>).name) === bareName(words)
+/** What needs no thinking, and is done at once wherever they are: a saved text, by its name. */
+export const isKnownHere = (all: Mine[], words: string) => all.some(isNamed(words))
 
 export type Made = {
   /** The note as it is now, or the text or way of writing they saved. */
@@ -234,7 +233,7 @@ export async function make({
   }
   const gone = nextOf(note, { gone: true })
   // Only the name of a saved text: it's on this device, so it's there at once, and without internet too.
-  const texts = apart(all.filter(isNamed('text', signed))),
+  const texts = apart(all.filter(isNamed(signed))),
     [text] = texts
   if (text) {
     void keep(gone)
@@ -258,8 +257,6 @@ export async function make({
     return { note, gone, told: told.told }
   }
 
-  // Nobody has to think about this one either: something they taught it, by its name.
-  const trick = how?.wants ? undefined : all.find(isNamed('trick', signed))
   // What they want to have ready when they're out. "This" is what's selected, or what they wrote last.
   const wanted = how?.wants || isAboutScreen ? undefined : saidPhrase(signed),
     phrase = wanted === '' ? (selected?.words.trim() ?? recent?.words) : wanted
@@ -282,7 +279,6 @@ export async function make({
       return { note, why: asFault(error).code, notBegun: as }
     }
   }
-  if (trick) return does(trick.words)
 
   /** The third time in two weeks. It's said beside what they asked for, and one press takes it back. */
   const again = () => {

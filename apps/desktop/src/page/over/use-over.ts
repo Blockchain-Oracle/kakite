@@ -18,7 +18,7 @@ import { Copy } from 'lucide-react'
 import { createElement } from 'react'
 import { UNDO_MS, undoes } from '@kakite/ui/moments/line'
 import { logoOf } from './app-icon.tsx'
-import { INSERTION_ACTIONS_MS } from './insertions.tsx'
+import { PUT_IN_MS } from '@kakite/ui/moments/put-in'
 import type { Below } from './shown.ts'
 import type { Take } from './take-how.ts'
 import { OFFERS, useAnswers } from './use-answers.ts'
@@ -310,7 +310,7 @@ export function useOver() {
       const undo = inserted.placed(id)
       return line(quiet ? 'In the box.' : `In ${destination}.`, {
         logo: quiet ? undefined : logoOf(destination),
-        lasts: INSERTION_ACTIONS_MS,
+        lasts: PUT_IN_MS,
         acts: [undoes(() => void undo())],
       })
     }

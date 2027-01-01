@@ -8,17 +8,20 @@ import { Tells } from './line.tsx'
 export const YourWords = ({
   words,
   isRead,
+  more,
   children,
 }: {
   words: string
   isRead?: boolean
   /** What Kakite says under them. */ children?: ReactNode
+  /** And what can be done with them, beside that. */ more?: ReactNode
 }) => (
   <div className="signed" data-reads={isRead ? '' : undefined} role="status">
     <p dir="auto">
       <span>{words}</span>
     </p>
     {children && <Tells>{children}</Tells>}
+    {more}
   </div>
 )
 

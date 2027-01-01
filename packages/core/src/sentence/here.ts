@@ -47,6 +47,9 @@ export type Here = {
   /** Whom it remembers, by what they're called. */ knows: string[]
   /** A box that looks for something as they type. */ finds?: { id: string } | undefined
 }
+/** It's an order, and it can't be done from here. `to`: a page they can open themselves. */
+type NotHere = { is: 'not-here'; it: ToDo; to?: string; onTheMac?: true }
+export type Order = { is: 'deed'; it: ToDo } | NotHere
 export type Taken =
   | { is: 'danger'; danger: Danger }
   | { is: 'refused' }
@@ -70,11 +73,14 @@ export type Taken =
   | { is: 'taught'; id: string }
   | { is: 'memory'; told: Told }
   | { is: 'deed'; it: ToDo }
+  /** Several orders in one sentence, and a rule is sure of each. `words`: what they said for it. */
+  | { is: 'several'; all: { words: string; way: Order }[] }
   /** It's an order, and two things could be meant. */
   | { is: 'asks'; it: ToDo; which: Which }
-  /** It's an order, and it can't be done from here. */
-  | { is: 'not-here'; it: ToDo; to?: string; onTheMac?: true }
+  | NotHere
   | { is: 'finds'; id: string; words: string }
   /** No rule is sure. */
   | { is: 'ai'; words: string }
 export type Taker = (sentence: Sentence, here: Here) => Taken | undefined
+/** What they say may be for somebody. */
+export const isInBox = ({ now: { front } }: Pick<Here, 'now'>) => front !== 'unknown' && front.box === 'text'

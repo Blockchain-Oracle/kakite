@@ -1,0 +1,20 @@
+/* It's in the box. What can still be done with it, under the small camera. */
+.put-in {
+  max-width: 256px;
+  margin: 0 auto;
+  padding: 21px 0 15px;
+}
+.put-in:has(.pills > :nth-child(3)) {
+  max-width: 372px;
+}
+/* Kakite says something about it first. */
+.tell ~ .put-in {
+  padding-top: 0;
+  margin-top: -4px;
+}
+.put-in [aria-label='Undo'] {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}

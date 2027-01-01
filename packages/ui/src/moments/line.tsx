@@ -12,6 +12,7 @@ export type Act = {
   does: () => void
   /** What's drawn, if it's something else than the words. */ shows?: ReactNode
   /** The way on. Of two that are worth the same neither is. */ isMain?: boolean
+  /** It's one that's on or off. */ isOn?: boolean
 }
 
 export const undoes = (does: () => void): Act => ({ says: 'Undo', does, shows: <Undo2 size={21} aria-hidden /> })
@@ -72,13 +73,14 @@ export function Pills({
   if (!acts.length && !children) return null
   return (
     <div className={isHalf ? 'pills half' : 'pills'}>
-      {acts.map(({ says, does, shows, isMain }) => (
+      {acts.map(({ says, does, shows, isMain, isOn }) => (
         <button
           key={says}
           type="button"
           className={isMain ? 'main' : undefined}
           aria-label={shows ? says : undefined}
           title={shows ? says : undefined}
+          aria-pressed={isOn}
           onClick={does}
         >
           {shows ?? says}

@@ -9,6 +9,7 @@ import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from '../moments/due-runs.tsx'
 import { GoesOn } from '../moments/goes-on.tsx'
 import { JobIn } from '../moments/job.tsx'
+import { Several } from '../moments/several.tsx'
 
 export function showsInWindow(
   words: string,
@@ -43,6 +44,7 @@ export function showsInWindow(
         </Reply>,
       )
   return {
+    several: (its) => say(<Several its={its} done={close} />),
     asks,
     did: (says, undo) => {
       close()

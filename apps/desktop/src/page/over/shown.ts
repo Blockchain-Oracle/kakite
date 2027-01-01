@@ -60,6 +60,7 @@ export type Now =
       /** Whose words these are. A letter that's in the box isn't waiting any more. */ of?: Made | undefined
       /** What there still is to say, once they're in. */ after?: (() => void) | undefined
       /** They had a line of somebody else's selected, so it's an answer to that. */ answers?: boolean
+      /** It could have been for Kakite, and this does it. */ instead?: (() => void) | undefined
     }
   /** The Mac has to be told once that Kakite may write. */
   | {
