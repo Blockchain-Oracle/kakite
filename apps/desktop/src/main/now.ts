@@ -1,5 +1,5 @@
 // What goes on here, as far as the main program knows. One place, so nothing has to be handed round.
-import { callNow } from './calls.ts'
+import { callNow } from './signals/sounds.ts'
 
 /** What goes on here, as far as the main program knows. */
 export const its: {

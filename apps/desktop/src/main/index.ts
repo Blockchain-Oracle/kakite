@@ -2,17 +2,19 @@
 import { app, powerMonitor } from 'electron'
 import type { Call } from '../contract.ts'
 import { listen } from './answers.ts'
-import { callNow, isHoldingMicrophone, itIsACall, letGoOfCalls, maybeCall, watchCalls } from './calls.ts'
+import { lookAtPlays, stopHearingCall, watchPlays } from './acts/listens.ts'
+import { givesBackSoon, givesMicrophoneBack, isHoldingMicrophone } from './acts/microphone.ts'
+import { tellFacts, watchFacts } from './facts.ts'
 import { keep, kept } from './kept.ts'
 import { startKeys } from './key.ts'
 import { isDrawn } from './look.ts'
 import { watchMirroring } from './mac.ts'
 import { makeAppMenu, showMenu } from './menu.ts'
 import { hasStarted, keepNew, movesIn, startAgain } from './new.ts'
-import { audience, isSeen, its, locked } from './now.ts'
-import { comeDown, makeOver, setShown, tellOver } from './over.ts'
+import { its, locked } from './now.ts'
+import { makeOver, setShown, tellOver } from './over.ts'
 import { nameScheme, openPages } from './pages.ts'
-import { lookAtPlays, watchPlays } from './plays.ts'
+import { callNow, itIsACall, maybeCall, playingNow, watchSoundsHere } from './signals/sounds.ts'
 import { start } from './start.ts'
 import { power, tellAudience } from './stops.ts'
 import { tell } from './tell.ts'
@@ -41,7 +43,7 @@ else {
   app.on('before-quit', (quits) => {
     if (!isHoldingMicrophone()) return
     quits.preventDefault()
-    void letGoOfCalls().finally(() => app.exit())
+    void givesBackSoon().finally(() => app.exit())
   })
   void app.whenReady().then(async () => {
     if (await movesIn()) return
@@ -116,35 +118,41 @@ else {
           }
       drawMenu()
     }
-    let callRevision = 0
-    await watchCalls(
-      async (call) => {
-        const revision = ++callRevision
+    // Everything that follows from what sounds on this Mac, in one place.
+    let was = 'null',
+      playsInMenu: string | undefined
+    const sounds = () => {
+      const call = callNow(),
+        now = JSON.stringify(call),
+        [newest] = playingNow()
+      if (now !== was) {
+        was = now
+        // Nothing of it goes on, whatever the page does.
+        if (!call) {
+          void stopHearingCall()
+          void givesMicrophoneBack()
+        }
         tellAudience()
-        callInMenu(call)
-        lookAtPlays()
-        const top = call && !isSeen() ? await comeDown() : undefined
-        if (revision !== callRevision || (call && locked())) return
-        tellOver('call', { call, ways: kept().calls, ...(top && { top }) })
+        if (!call || !locked()) tellOver('call', { call, ways: kept().calls })
         if (call && call.id === askedFor) tellOver('signCall', null)
         askedFor = undefined
-      },
-      () => callInMenu(callNow()),
-    ).catch((error) => {
-      console.error('can’t notice calls:', error)
-    })
-    watchPlays({
-      plays: (now_) => tellOver('plays', now_),
-      offers: (app_) => {
-        if (audience().quiet) return false
-        tellOver('offerPlay', app_)
-        return true
-      },
-      newest: (app_) => {
-        menu.play = app_ && { name: app_.name, sign: () => tellOver('signPlay', app_) }
-        drawMenu()
-      },
-    })
+      }
+      tellFacts()
+      lookAtPlays()
+      if (newest?.id !== playsInMenu) {
+        playsInMenu = newest?.id
+        menu.play = newest && {
+          name: newest.name,
+          sign: () => tellOver('signPlay', { id: newest.id, name: newest.name }),
+        }
+      }
+      callInMenu(call)
+    }
+    // It broke in the middle of a call, or the Mac was switched off.
+    await givesMicrophoneBack()
+    await watchSoundsHere(sounds).catch((error) => console.error('can’t notice what sounds:', error))
+    watchPlays((now) => tellOver('plays', now))
+    watchFacts()
     if (!opensQuietly) openWindow()
   })
 }

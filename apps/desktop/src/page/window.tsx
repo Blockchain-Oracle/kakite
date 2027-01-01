@@ -4,6 +4,7 @@ import './window.css'
 import type { Engine } from '@kakite/ui/engine/engine'
 import { Kakite } from '@kakite/ui/kakite'
 import { thisIs } from '@kakite/ui/engine/device'
+import { sensesPage } from '@kakite/ui/engine/senses/page'
 import { wearSaved } from '@kakite/ui/look/look'
 import { StrictMode, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -93,13 +94,16 @@ root.render(
     <Window engine={engine} />
   </StrictMode>,
 )
-const noPress = engine.presses.from(document)
+const noPress = engine.presses.from(document),
+  noSenses = sensesPage(engine, document)
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) engine.live.isBackInFront()
 })
 // The engine goes on without this window. What it still held of it would never go away again.
 window.addEventListener('pagehide', () => {
   noPress()
+  noSenses()
   root.unmount()
+  engine.first.closes('window')
   engine.mayI.forget()
 })

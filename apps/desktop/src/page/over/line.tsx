@@ -4,7 +4,7 @@ import { Own } from '@kakite/ui/moments/sign-it'
 import { typeHere } from '@kakite/ui/focus'
 import { Check, Hand, LockKeyhole, X } from 'lucide-react'
 import { isValidElement, use, useState, type ReactNode } from 'react'
-import type { Line } from './now.ts'
+import type { Line } from './shown.ts'
 import { usePasses } from './passes.ts'
 import { useSignedAnswers } from './question.tsx'
 
@@ -29,19 +29,18 @@ export function OneLine({
   duration,
   isStill,
 }: Line & { isStill?: boolean }) {
-  const { hold } = usePasses(
-      duration ??
-        (stays === 'waits' ? WAITS_MS : Math.max(stays ? PRESS_IT_MS : READ_IT_MS, says.length * A_LETTER_MS)),
-      isStill ? () => {} : next,
-    ),
-    Mark = mark && MARKS[mark],
+  usePasses(
+    duration ?? (stays === 'waits' ? WAITS_MS : Math.max(stays ? PRESS_IT_MS : READ_IT_MS, says.length * A_LETTER_MS)),
+    isStill ? () => {} : next,
+  )
+  const Mark = mark && MARKS[mark],
     isTall = Boolean(small) || [says, ...acts.map((act) => act.says)].join('').length > IN_A_ROW
   useSignedAnswers(
     acts.flatMap(({ says: name, does }) => (typeof name === 'string' ? [{ says: name, does }] : [])),
     says.endsWith('?'),
   )
   return (
-    <p className={isTall ? 'strip tall' : 'strip'} role="status" {...hold}>
+    <p className={isTall ? 'strip tall' : 'strip'} role="status">
       {Mark && <Mark className={mark} size={20} aria-hidden />}
       <span className="line">
         {isStill ? says : <Own>{says}</Own>}

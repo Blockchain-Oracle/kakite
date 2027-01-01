@@ -70,7 +70,7 @@ for (const [name, cwd] of Object.entries(PLACES)) {
         : [bin('tsc'), '--noEmit'],
     )
 }
-if (wants('test', 'core')) add('test', 'core', PLACES.core, [node, '--test', 'test/*.test.ts'])
+if (wants('test', 'core')) add('test', 'core', PLACES.core, [node, '--test', 'test/**/*.test.ts'])
 if (wants('test', 'ui')) add('test', 'ui', PLACES.ui, [node, '--test', 'test/*.test.mjs'])
 if (wants('test', 'server')) {
   const isSlow = (name) => SLOW.includes(name),

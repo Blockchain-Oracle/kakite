@@ -7,7 +7,7 @@ import { type Body } from '@kakite/core/things'
 import type { Written } from '@kakite/core/writing'
 import { type Made } from '@kakite/ui/data/making'
 import { toldOnce } from '@kakite/ui/data/told'
-import type { Line, Now, Says } from './now.ts'
+import type { Line, Now, Says } from './shown.ts'
 
 /** Beside two buttons there's only room for this much. */
 export const IN_SHORT: Partial<Record<FaultCode, string>> = {

@@ -142,7 +142,9 @@ export function newLinkTalk(engine: Engine) {
     link.with(talk)
     const keeper = engine.talks.newKeeper(talk, { where: 'link', code, refused: link.refused, before })
     let isHandedOver = false
-    const wakes = engine.presses.hear(() => talk.wake())
+    const wakes = engine.presses.hear(() => talk.wake()),
+      isOn = engine.talking.begins(talk, { with: 'link' })
+    isOn.isWith(false)
     let withThem: (() => void) | undefined,
       isElsewhere = false
     const stops = [
@@ -151,6 +153,7 @@ export function newLinkTalk(engine: Engine) {
       // A screen that nobody is on the other side of may go dark, and until then it listens for the door at home.
       link.listen(() => {
         const isAnybody = link.now.guests.some((one) => one.stands === 'in' && one.isThere)
+        isOn.isWith(isAnybody)
         if (isAnybody) withThem ??= besideThem()
         else {
           withThem?.()
@@ -173,6 +176,7 @@ export function newLinkTalk(engine: Engine) {
     ]
     const over = () => {
       for (const stop of stops) stop()
+      isOn.ends()
       wakes()
       withThem?.()
       engine.room.forgetSpoken()

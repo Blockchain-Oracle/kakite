@@ -1,4 +1,6 @@
 // What ends by itself: the Mac is locked, a password box, another app, somebody who watches along.
+import { acceptPlay } from './acts/listens.ts'
+import { tellFacts } from './facts.ts'
 import { kept } from './kept.ts'
 import { holdEscape } from './key.ts'
 import { isDrawn } from './look.ts'
@@ -6,7 +8,6 @@ import { focusNow, forgetSelected, releaseTargets } from './mac.ts'
 import { audience, its, locked } from './now.ts'
 import { tellOver } from './over.ts'
 import { nothingPlaced } from './placing.ts'
-import { acceptPlay } from './plays.ts'
 import { offers } from './start.ts'
 import { tell } from './tell.ts'
 import { kakiteWindow } from './window.ts'
@@ -22,12 +23,14 @@ export function tellAudience() {
   const next = audience()
   tell(kakiteWindow(), 'audience', next)
   tellOver('audience', next)
+  tellFacts()
 }
 export const power = () => {
   const paused = locked()
   if (paused) secure()
   tell(kakiteWindow(), 'power', paused)
   tellOver('power', paused)
+  tellFacts()
 }
 export function secure() {
   offers.clear()

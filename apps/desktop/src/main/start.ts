@@ -2,13 +2,13 @@
 import type { Where } from '../contract.ts'
 import { kept } from './kept.ts'
 import { type KeyName } from './key.ts'
-import { isDrawn, signedAt, stopLooking, wipe } from './look.ts'
+import { signedAt, stopLooking, wipe } from './look.ts'
 import { focusNow, whereTheyAre } from './mac.ts'
 import { audience, its, locked } from './now.ts'
-import { appOffers } from './offers.ts'
 import { comeDown, tellOver } from './over.ts'
 import { mayRead } from './placing.ts'
 import { isHere, takeOver } from './pressing.ts'
+import { appOffers } from './signals/front.ts'
 import { tell } from './tell.ts'
 import { kakiteWindow } from './window.ts'
 
@@ -63,16 +63,7 @@ export function pressed(name: KeyName, isDown: boolean) {
   void start('start')
 }
 export const offers = appOffers({
-  free: () =>
-    !locked() &&
-    !audience().quiet &&
-    // An open camera isn't in its way. If their hands are down is known in the page.
-    its.now !== 'there' &&
-    !its.isBeside &&
-    !its.isStanding &&
-    !its.isCalling &&
-    !isDrawn() &&
-    !(kakiteWindow() && (kakiteWindow()?.isFocused() || its.windowCamera || its.isWindowBusy)),
+  free: () => !locked() && !audience().quiet,
   tell: (offer) => tellOver('appOffer', offer),
   async begin(place, valid) {
     const mine = ++its.asks

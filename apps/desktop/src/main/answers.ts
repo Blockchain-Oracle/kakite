@@ -3,21 +3,20 @@ import type { MacHeard } from '@kakite/core/hearing/mac'
 import { ipcMain, ShareMenu } from 'electron'
 import type { Asked } from '../contract.ts'
 import {
+  acceptPlay,
   besideCall,
-  forgetCalls,
+  besidePlay,
   hearCall,
-  heardSounds,
-  isInACall,
+  isPlayHeard,
   openHearingSwitch,
-  ourMicrophone,
-  pathOf,
-  putMicrophoneIn,
-  setCallWays,
+  playingNow,
   stopHearingCall,
-  takeMicrophoneOut,
-  useMicrophone,
-} from './calls.ts'
+  stopPlay,
+  writePlay,
+} from './acts/listens.ts'
+import { ourMicrophone, putMicrophoneIn, takeMicrophoneOut, useMicrophone } from './acts/microphone.ts'
 import { doHere, ITS_NAME } from './does.ts'
+import { factsNow } from './facts.ts'
 import { fileBecame, fileIsTheirs, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { keep, kept } from './kept.ts'
@@ -71,19 +70,8 @@ import {
 import { connection, iconAt, isOurs } from './pages.ts'
 import { dragOurselves, letMe, openCameraSwitch, stopAsking } from './permission.ts'
 import { cancelChoice, canType, clicked, isChoosing, nothingPlaced, putInBox, revises } from './placing.ts'
-import {
-  acceptPlay,
-  besidePlay,
-  forgetPlays,
-  heardPlays,
-  isPlayHeard,
-  playingNow,
-  playWays,
-  setPlayWays,
-  stopPlay,
-  writePlay,
-} from './plays.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
+import { forgetSounds, heardSounds, isInACall, pathOf, playWays, setCallWays, setPlayWays } from './signals/sounds.ts'
 import { here, offers, pressed, start } from './start.ts'
 import { gone, secure, settle, tellAudience, watch } from './stops.ts'
 import { tell } from './tell.ts'
@@ -98,6 +86,7 @@ const answers: {
     ...with_: Parameters<Asked[Name]>
   ) => ReturnType<Asked[Name]> | Promise<ReturnType<Asked[Name]>>
 } = {
+  facts: factsNow,
   otherBox: (id, target) => !locked() && kept().types && otherBox(id, target, never()),
   receipt: (id) => (locked() || !kept().types ? null : checkInsertion(id, never())),
   reviseInsertion: revises,
@@ -133,8 +122,8 @@ const answers: {
     secure()
     await forgetAll()
     await offers.enable(false)
-    forgetCalls()
-    forgetPlays()
+    forgetSounds()
+    acceptPlay(null)
     forgetHere()
   },
   async copy(words) {
@@ -411,15 +400,12 @@ export function listen() {
       if (click) void clicked()
       // Kakite's own shape is theirs to touch: "Stop" is on it.
       if (hands && !its.isOnKakite) takeOver()
-      // A call first: while there's one, nothing else is heard.
       if (sounds) {
-        // An app can be excluded from call signing and still have an audience.
-        // Only use the activity already reported by the Mac. Never start listening here.
-        const was = its.twoWayAudio
-        its.twoWayAudio = isInACall(sounds.apps)
-        if (was !== its.twoWayAudio) tellAudience()
         heardSounds(sounds.apps)
-        heardPlays(sounds.apps)
+        // Somebody may be listening from the first moment, also in an app where Kakite never signs.
+        const was = its.twoWayAudio
+        its.twoWayAudio = isInACall()
+        if (was !== its.twoWayAudio) tellAudience()
       }
       if (plays) tellOver('playing', plays)
       if (voice) tellOver('voiced', voice)

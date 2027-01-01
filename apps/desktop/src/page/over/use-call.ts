@@ -3,12 +3,11 @@
 import type { CallWays } from '@kakite/core/device'
 import { macEar, micOf, type MacHears } from '@kakite/core/hearing/mac'
 import { ENGLISH } from '@kakite/core/languages'
-import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { newVoiceInto, type Plays } from '@kakite/core/talk/voice'
 import { withNames } from '@kakite/ui/engine/room'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
-import type { Call, Tells, Top } from '../../contract.ts'
+import type { Call, Tells } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import type { Engine } from '@kakite/ui/engine/engine'
 import { useEngine } from '@kakite/ui/use/provider'
@@ -35,7 +34,7 @@ export type CallNow = {
   /** They hear a voice when you sign. */
   speaks: boolean
   /** One question at a time. `password`: Kakite's microphone isn't in this Mac yet. `stopped`: they sent the signer away. `same`: the call was gone for a moment, and it may be another one now. */
-  asks?: 'signs' | 'speaks' | 'password' | 'stopped' | 'same' | undefined
+  asks?: 'speaks' | 'password' | 'stopped' | 'same' | undefined
   /** The Mac wants a password, or its sound comes back. */
   isPuttingIn?: boolean
   hasFailed?: boolean
@@ -62,36 +61,16 @@ const isMissing = (it: CallNow | undefined): boolean =>
 
 const never = () => () => {},
   NOTHING = () => undefined
-/** The signer waits as long as this is so, also for what's added to it meanwhile. */
-export function useWaits(signer: OpenSigner | undefined, is: boolean) {
-  useEffect(() => {
-    if (!is || !signer) return
-    const waits = () => {
-        const { phase } = signer.now
-        if (phase === 'coming' || phase === 'signing') signer.wait()
-      },
-      stop = signer.listen(waits)
-    waits()
-    return () => {
-      stop()
-      if (signer.now.phase === 'waiting') signer.goOn()
-    }
-  }, [is, signer])
-}
 export const useTalkNow = (talk: Talk | undefined): TalkNow | undefined =>
   useSyncExternalStore(talk?.listen ?? never, talk ? () => talk.now : NOTHING, NOTHING)
 
-export function useCall({
-  setTop,
-  isSigned,
-}: {
-  setTop: (top: Top) => void
-  /** Kakite signs something of its own to them. The call's signer waits meanwhile. */ isSigned: boolean
-}) {
+export function useCall() {
   const engine = useEngine(),
     [now, setNow] = useState<CallNow>(),
     latest = useRef(now),
     told = useRef<string[]>([]),
+    /** As long as it's on, everybody else knows that they're in a call. */ isOn =
+      useRef<ReturnType<Engine['talking']['begins']>>(undefined),
     /** The talk they've been asked in if Kakite may speak. */ asked = useRef<Talk>(undefined)
   /** Every change goes through here. So the moment nobody can hear it, or somebody else can, it stops in the middle of the word. */
   const put = (next: CallNow | undefined) => {
@@ -174,6 +153,7 @@ export function useCall({
         isGreeted: isGreeted.current,
       },
     })
+    isOn.current = engine.talking.begins(talk, { with: 'app', app: it.call.id })
     const before = said.current?.keeper.leaves()
     said.current = {
       keeper: engine.talks.newKeeper(talk, { where: 'call', app: it.call.name, before }),
@@ -188,6 +168,8 @@ export function useCall({
     const talk = latest.current?.talk
     isGreeted.current ||= Boolean(talk?.now.lines.some((one) => one.by === 'you' && one.isHello && one.is === 'said'))
     talk?.end()
+    isOn.current?.ends()
+    isOn.current = undefined
     if (talk && said.current)
       said.current = {
         ...said.current,
@@ -217,11 +199,6 @@ export function useCall({
     else put(undefined)
   }
 
-  const starts = (call: Call, ways: CallWays) => {
-    // If their hands are up or something else hangs there, it waits for its turn.
-    const offer = ways.signs !== false && engine.offers.present([{ kind: 'call' }])
-    put({ call, ways, speaks: false, ...(offer && { asks: 'signs' }) })
-  }
   /** Back after a moment without a microphone: `same` when that has to be asked. While nobody speaks for them there's nothing to get wrong. */
   const backAs = (it: CallNow, call: Call): Pick<CallNow, 'asks'> => {
     const was = gone.current
@@ -230,13 +207,12 @@ export function useCall({
       return {}
     return { asks: 'same' }
   }
-  const heard = useEffectEvent(({ call, ways, top }: Tells['call']) => {
+  const heard = useEffectEvent(({ call, ways }: Tells['call']) => {
     const it = latest.current
     if (!call) return over()
     // The same one, or they've gone on in another window while we're at it.
     if (it && !it.isOver && (it.talk || it.call.id === call.id)) return put({ ...it, call, ways, ...backAs(it, call) })
-    if (top) setTop(top)
-    starts(call, ways)
+    put({ call, ways, speaks: false })
   })
   const isAsked = useEffectEvent((is: boolean) => {
     if (latest.current && latest.current.isAsked !== is) change({ isAsked: is })
@@ -283,9 +259,6 @@ export function useCall({
   useEffect(() => {
     if (isAsking) askSpeaks()
   }, [isAsking])
-  // Only one of them signs at a time.
-  useWaits(talkNow?.signer, isSigned)
-
   const isShown = Boolean(now && (now.talk || now.asks || now.isPuttingIn))
   return {
     now,
@@ -305,13 +278,14 @@ export function useCall({
     },
     /** What waited so long: said after all, or never. */
     late: (id: string, isWanted: boolean) => latest.current?.talk?.late(id, isWanted),
-    /** It was the same call all along, or it's another one, and that one begins from nothing. */
+    /** It was the same call all along, or it's another one, and that one begins from nothing. Nobody is asked a second time if it may be signed: they're answering right now. */
     same: () => change({ asks: undefined, isMuting: true }),
     another: () => {
       const it = latest.current
       if (!it) return
       ends()
-      starts(it.call, it.ways)
+      put({ call: it.call, ways: it.ways, speaks: false })
+      begin()
     },
     /** The other app may hear it too. */
     alsoIsFine: () => {

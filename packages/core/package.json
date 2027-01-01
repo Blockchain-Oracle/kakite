@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "exports": { "./*": "./src/*.ts" },
-  "scripts": { "types": "tsc --noEmit", "test": "node --test 'test/*.test.ts'" },
+  "scripts": { "types": "tsc --noEmit", "test": "node --test 'test/**/*.test.ts'" },
   "dependencies": { "@mediapipe/tasks-vision": "catalog:", "marked": "catalog:", "mediabunny": "catalog:", "onnxruntime-web": "catalog:", "uuid": "catalog:", "zod": "catalog:" },
   "devDependencies": { "@types/node": "catalog:", "typescript": "catalog:" }
 }

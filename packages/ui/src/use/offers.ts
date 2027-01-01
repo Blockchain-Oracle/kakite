@@ -1,4 +1,4 @@
-import { enabled } from '@kakite/core/offers'
+import { enabled } from '@kakite/core/now/offers'
 import { useEngine } from './provider.tsx'
 import { useStore } from './store.ts'
 

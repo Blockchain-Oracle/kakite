@@ -1,7 +1,8 @@
-// Abu dictated to an assistant, and Kakite asked about a call. So this has a test.
+// Rules 2 and 46: an app that plays and listens is a meeting or a phone call, whatever it's called.
+// Abu dictated to an assistant, and Kakite asked about a call. So where people talk to a machine it never comes up by itself.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { callAt, isItACall } from '../src/talk/which-call.ts'
+import { callAt, COUNTS_AFTER_MS, isItACall } from '../../src/now/call.ts'
 
 const both = { hears: true, plays: true },
   chrome = 'com.google.Chrome',
@@ -15,7 +16,7 @@ test('an app made for calls is in one while it hears and plays', () => {
     assert.equal(is(id), 'call')
   assert.equal(is('US.ZOOM.XOS'), 'call')
   assert.equal(is('com.microsoft.teams2.modulehost'), 'call')
-  assert.equal(is('com.hnc.DiscordFake'), 'maybe')
+  assert.equal(is('com.hnc.DiscordFake'), 'unknown')
 })
 test('a voice message in the same app only hears, and a video there only plays', () => {
   assert.equal(is('net.whatsapp.WhatsApp', { plays: false }), 'no')
@@ -29,7 +30,11 @@ test('dictation, an assistant, a recorder and an emulator never come up by thems
     'com.obsproject.obs-studio',
     'com.google.android.studio',
   ])
-    assert.equal(is(id), 'maybe')
+    assert.equal(is(id), 'machine')
+})
+test('2: an app nobody has heard of can be a meeting too, it only takes longer', () => {
+  assert.equal(is('dev.somebody.new-meeting-app'), 'unknown')
+  assert.ok(COUNTS_AFTER_MS.unknown > COUNTS_AFTER_MS.sure)
 })
 test('what they once called a call is one from then on', () => {
   const known = [{ id: 'org.studio.live' }]
@@ -40,21 +45,21 @@ test('whoever joins muted is in the call too', () => {
   const muted = { hears: false, isConnected: true }
   assert.equal(is('us.zoom.xos', muted), 'call')
   assert.equal(is(chrome, { ...muted, pages: on('https://meet.google.com/meet/abc-defg-hij') }), 'call')
-  assert.equal(is(chrome, muted), 'maybe')
+  assert.equal(is(chrome, muted), 'machine')
 })
 test('a browser is in a call when a page with one is open in it', () => {
   assert.deepEqual(
     isItACall({ id: chrome, ...both, pages: on('https://x.com/home', 'https://meet.google.com/abc-defg-hij') }),
     { is: 'call', in: { name: 'Google Meet', logo: 'googlemeet' } },
   )
-  assert.equal(is(chrome, { pages: on('https://chatgpt.com/', 'https://meet.google.com/landing') }), 'maybe')
-  assert.equal(is(chrome), 'maybe')
+  assert.equal(is(chrome, { pages: on('https://chatgpt.com/', 'https://meet.google.com/landing') }), 'unknown')
+  assert.equal(is(chrome), 'unknown')
   assert.equal(is(`${chrome}.app.kjgfgldnnfoeklkmfkjfagphfepbbdan`), 'call')
 })
 test('a chat that stands open behind something else is no call', () => {
   const whatsapp = { address: 'https://web.whatsapp.com/', title: 'WhatsApp' },
     chatgpt = { address: 'https://chatgpt.com/', title: 'ChatGPT', isInFront: true }
-  assert.equal(is(chrome, { pages: [chatgpt, whatsapp] }), 'maybe')
+  assert.equal(is(chrome, { pages: [chatgpt, whatsapp] }), 'unknown')
   assert.equal(is(chrome, { pages: [{ ...whatsapp, isInFront: true }] }), 'call')
   // Nobody has a call's own page open by chance, so that one may stand anywhere.
   assert.equal(is(chrome, { pages: [chatgpt, ...on('https://app.slack.com/huddle/T1/C1')] }), 'call')

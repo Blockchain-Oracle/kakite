@@ -1,16 +1,6 @@
 // What Kakite may offer by itself, and what became of the offers before. It's kept on this computer and nowhere else.
 // The only thing in there that names something is an app from our own list. No account, address, window, word or key.
-import { examples } from '@kakite/core/app-offers'
-import {
-  decide,
-  emptyHistory,
-  newDay,
-  record,
-  type Conditions,
-  type History,
-  type Offer,
-  type Outcome,
-} from '@kakite/core/offers'
+import { emptyHistory, examples, newDay, record, type History, type Offer, type Outcome } from '@kakite/core/now/offers'
 import { newStore } from '@kakite/core/store'
 import type { Engine } from './engine.ts'
 import { readLocal, writeLocal } from './local.ts'
@@ -65,9 +55,6 @@ export function newOffers(engine: Engine) {
     counted.set(next)
     writeLocal(HISTORY, JSON.stringify(next))
   }
-  /** Which one may come up now. Nothing is counted yet: that's for when somebody can have read it. */
-  const choose = <T extends Offer>(events: readonly T[], state: Omit<Conditions, 'suggestions'> = {}) =>
-    decide(events, { ...state, suggestions: may.now() !== 'no' }, history())
   return {
     /** What they said to "May I offer things?". Nothing yet, and hints inside Kakite are fine, but nothing that has to look at another app. */
     may,
@@ -79,11 +66,5 @@ export function newOffers(engine: Engine) {
       writeLocal(MAY, to)
     },
     note,
-    choose,
-    present<T extends Offer>(events: readonly T[], state: Omit<Conditions, 'suggestions'> = {}) {
-      const item = choose(events, state)
-      if (item) note(item, 'shown')
-      return item
-    },
   }
 }

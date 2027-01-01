@@ -3,6 +3,7 @@ import { newEngine, type Engine } from '@kakite/ui/engine/engine'
 import { KeepsGoing } from '@kakite/ui/use/keeps-going'
 import { EngineProvider } from '@kakite/ui/use/provider'
 import { createRoot } from 'react-dom/client'
+import { mac } from './bridge.ts'
 
 declare global {
   interface Window {
@@ -17,6 +18,10 @@ export function makesEngine() {
   const engine = newEngine()
   engine.begin()
   window.kakite = engine
+  mac.hear('facts', (news) => engine.first.put(news))
+  // What the Mac knew before this page was there. Anything newer that came meanwhile stays.
+  const askedAt = Date.now()
+  void mac.ask('facts').then((facts) => engine.first.put(facts, askedAt))
   createRoot(document.createElement('div')).render(
     <EngineProvider engine={engine}>
       <KeepsGoing />

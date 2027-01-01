@@ -3,6 +3,7 @@ import '@kakite/ui/look.css'
 import './over.css'
 import { EngineProvider } from '@kakite/ui/use/provider'
 import { thisIs } from '@kakite/ui/engine/device'
+import { sensesPage } from '@kakite/ui/engine/senses/page'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { wearSaved } from '@kakite/ui/look/look'
 import { createRoot } from 'react-dom/client'
@@ -13,6 +14,7 @@ import { Over } from './over/over.tsx'
 thisIs({ ...thisMac, askInWindow: () => void mac.ask('open', '/home'), home: { ...thisMac.home, isHere: true } })
 wearSaved()
 const engine = makesEngine()
+sensesPage(engine, document)
 // Whose camera is on. While it's the window's, your key signs over there.
 engine.turns.holders.hear(
   () =>

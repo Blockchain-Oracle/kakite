@@ -83,8 +83,12 @@ export function newTurnHere(engine: Engine, { page, desk: first, stays, isAnswer
     }
     const { pending, finished } = count.now()
     count.change({ pending: pending + 1, finished: finished + 1 })
+    const read = engine.turns.reading()
     const arrive = () =>
-      receive(said, deliver, allowed, settle).finally(() => count.change({ pending: count.now().pending - 1 }))
+      receive(said, deliver, allowed, settle).finally(() => {
+        read()
+        count.change({ pending: count.now().pending - 1 })
+      })
     // An approval has its own hold and must be able to stop a send now.
     if (mounted.inOrder && !settle) previous = previous.then(arrive, arrive)
     else void arrive()

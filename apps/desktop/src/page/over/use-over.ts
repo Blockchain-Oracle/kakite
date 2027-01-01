@@ -51,8 +51,7 @@ import { createElement, useCallback, useEffect, useEffectEvent, useRef, useState
 import type { Cursor, Goes, LooksHow, Selected, Tells, Top, Where } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { INSERTION_ACTIONS_MS, useInsertions } from './insertions.tsx'
-import type { Act, Answer, Line, Now, Says } from './now.ts'
-import { roomFor } from './room.ts'
+import type { Act, Answer, Line, Now, Says } from './shown.ts'
 import { ToFill } from './to-fill.tsx'
 import { CLOSED, IN_SHORT, inEnglish, NONE, toOf, withItsWords, withoutSuggestion, withUnder } from './under.ts'
 import { whichHand } from './which-hand.ts'
@@ -108,8 +107,7 @@ export function useOver() {
   const current = useRef<Session>(undefined),
     [camera, setSession] = useState<Session>()
   const [fold, setFold] = useState(0),
-    [signing, setSigning] = useState(false),
-    /** Their hands are up, or what they signed is still being read. */ [isSigning, setIsSigning] = useState(false)
+    [signing, setSigning] = useState(false)
   const [readingSelection, reading] = useState(false)
   const copied = useRef('')
   const foldCamera = () => setFold((n) => n + 1)
@@ -121,7 +119,6 @@ export function useOver() {
     setSession(undefined)
     reading(false)
     setSigning(false)
-    setIsSigning(false)
   }
   /** Where they are, by name. It says something about who the words are for. */
   const app = useRef(''),
@@ -1327,7 +1324,6 @@ export function useOver() {
     pin,
     hands: () => front.current?.hands?.(),
     signing: setSigning,
-    busy: setIsSigning,
     fold,
     small: camera.selected,
     expand: camera.selected && !readingSelection,
@@ -1499,14 +1495,14 @@ export function useOver() {
     isReply = Boolean(of && isDraft(of.note) && (of.sees || (of.note.body as Body<'note'>).offered))
   const controls =
     now.is === 'signing' && !now.under && !signing && !signs.shown && !about && !onGlass ? inserted.controls : undefined
-  const room = roomFor({
-    now,
-    isSigning,
-    isTaken: Boolean(controls || about || onGlass || camera?.peek || signs.shown),
-  })
   return {
-    room,
-    isSigning,
+    /** Something of their own hangs there or is on the screen: an answer, what they selected, a drawing. The camera alone isn't in anybody's way. */
+    has:
+      now.is !== 'away' && !(now.is === 'signing' && !now.under)
+        ? now.is
+        : controls || about || onGlass
+          ? 'about'
+          : undefined,
     controls,
     point: inserted.point,
     place: noPlace && {

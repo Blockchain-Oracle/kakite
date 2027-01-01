@@ -42,14 +42,6 @@ export function newHandsHere(engine: Engine) {
     here.set(undefined)
     if (its.hands) void engine.signing.lookAtLeft()
   }
-  /** They sign something that's for Kakite and not for whoever is there. One camera can't do both, so it's lent out for that long. */
-  function lendsCamera() {
-    const { hands } = here.now() ?? {}
-    hands?.close()
-    return () => {
-      if (hands && here.now()?.hands === hands) hands.begin()
-    }
-  }
 
-  return { here, begin: beginHands, turn: turnHands, end: endHands, lends: lendsCamera }
+  return { here, begin: beginHands, turn: turnHands, end: endHands }
 }

@@ -12,8 +12,9 @@ import { isEarInUse } from '@kakite/ui/data/home-sounds'
 import { audienceNow, whenAudienceChanges } from '@kakite/ui/look/audience'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Playing, PlayingApp } from '../../contract.ts'
+import type { Engine } from '@kakite/ui/engine/engine'
 import { mac } from '../bridge.ts'
-import { useTalkNow, useWaits } from './use-call.ts'
+import { useTalkNow } from './use-call.ts'
 import { useEngine } from '@kakite/ui/use/provider'
 import { useWhenLeft } from '@kakite/ui/use/me'
 
@@ -39,7 +40,6 @@ export type PlayNow = {
   isRead: boolean
 }
 export type AsksPlay =
-  | { is: 'first'; app: PlayingApp }
   | {
       is:
         | 'never'
@@ -50,20 +50,7 @@ export type AsksPlay =
   | { is: 'which'; apps: [PlayingApp, PlayingApp] }
   | { is: 'goOn' | 'notAllowed' }
 
-export function usePlays({
-  isFree,
-  isInCall,
-  isSigned,
-  isSigning,
-}: {
-  /** Nothing else is at the top of the screen, so something may come up by itself. */
-  isFree: boolean
-  isInCall: boolean
-  /** Kakite signs something of its own to them. */
-  isSigned: boolean
-  /** Their hands are up, so nobody looks at the signer. */
-  isSigning: boolean
-}) {
+export function usePlays({ isInCall }: { isInCall: boolean }) {
   const engine = useEngine(),
     [now, setNow] = useState<PlayNow>(),
     latest = useRef(now),
@@ -77,7 +64,11 @@ export function usePlays({
     talkedAt = useRef(0),
     signedMs = useRef(0),
     lookedAt = useRef(0),
-    wants = useRef<{ app: PlayingApp; at: number }>(undefined),
+    /** They've just pressed it, and nothing has come yet. */ wants = useRef<{ app: PlayingApp; at: number }>(
+      undefined,
+    ),
+    /** Picked in the menu, so it's signed also where others may be looking. */ picked = useRef<string>(undefined),
+    isOn = useRef<ReturnType<Engine['talking']['begins']>>(undefined),
     isEarTaken = useRef(false),
     hasToldNo = useRef(false)
   const put = (next: PlayNow | undefined) => {
@@ -102,8 +93,8 @@ export function usePlays({
     signedMs.current = 0
     talkedAt.current = performance.now()
     setNamed(undefined)
-    setAsks((was) => (was?.is === 'first' ? undefined : was))
     put({ app, talk, ear, isOn: false, isRead, requested })
+    isOn.current = engine.talking.begins(talk, { with: 'sound' })
     talk.open()
     talks(true)
   }
@@ -129,14 +120,22 @@ export function usePlays({
     it.talk.reads(is)
     put({ ...it, isRead: is })
   }
+  /** Nobody talks in it any more. If somebody does after a pause, it goes on by itself: it's still the one they said yes to. */
   function end() {
     const it = latest.current
     if (!it) return
-    void mac.ask('acceptPlay', null)
     it.talk.end()
+    isOn.current?.ends()
+    isOn.current = undefined
     it.ear.close()
     put(undefined)
     setAsks((was) => (was?.is === 'which' || was?.is === 'goOn' ? undefined : was))
+  }
+  /** They don't want this one. */
+  function leave() {
+    end()
+    wants.current = picked.current = undefined
+    void mac.ask('acceptPlay', null)
   }
 
   /** Twice a second, and after everything that was found out about a sound. */
@@ -156,15 +155,10 @@ export function usePlays({
     const it = latest.current,
       passed = Math.min(at - lookedAt.current, 2 * LOOKS_EVERY_MS)
     lookedAt.current = at
-    // They chose one of them, so nothing else comes up while that one is only beginning.
+    // There's only ever the one they said yes to.
     if (!it) {
-      const wanted = wants.current?.app.id
-      if (wanted && may && isFree) {
-        const next = apps.find(
-          (app) => wants.current?.app.session === app.session && wanted === app.id && isTalking(app),
-        )
-        if (next) begin(next, true)
-      }
+      const next = may && apps.find(isTalking)
+      if (next) begin(next, next.id === picked.current)
       return
     }
     if (!may) return end()
@@ -198,7 +192,6 @@ export function usePlays({
     }
     if (at - it.at < SAYS_SO_AFTER_MS || plays.current?.may) return
     wants.current = undefined
-    void mac.ask('acceptPlay', null)
     const judge = heard.current?.judge(it.app.id)
     setAsks({ is: !judge || judge.silentFor(at) > SAYS_SO_AFTER_MS ? 'silent' : 'nobody', app: it.app })
   }
@@ -212,8 +205,7 @@ export function usePlays({
     brokenAt = useRef(-Infinity)
   const nameSound = useEffectEvent((of: string, what: Named) => {
     const app = plays.current?.apps.find(({ id }) => id === of)
-    if (app && !audienceNow().quiet && isFree && !isInCall && !latest.current && !notThis.current.has(of))
-      setNamed({ app, what })
+    if (app && !audienceNow().quiet && !isInCall && !latest.current && !notThis.current.has(of)) setNamed({ app, what })
   })
   const opened = useEffectEvent(() => {
     if (heard.current || performance.now() - brokenAt.current < AGAIN_AFTER_MS) return
@@ -237,9 +229,6 @@ export function usePlays({
     }
     if (it.may !== 'notAllowed') setAsks((was) => (was?.is === 'notAllowed' ? undefined : was))
     if (it.ways.readsOnly !== readBefore) reads(Boolean(it.ways.readsOnly))
-    const pending = wants.current
-    if (pending && !it.available.includes(pending.app.session)) wants.current = undefined
-    setAsks((was) => (was?.is === 'first' && !it.available.includes(was.app.session) ? undefined : was))
     // Stop the tap at source end. Let the last signed words finish.
     if (!it.apps.length && !latest.current) close()
     if (!it.ways.signs) end()
@@ -251,38 +240,26 @@ export function usePlays({
     opened()
     heard.current?.hear(app, soundOf(sound))
   })
-  const offers = useEffectEvent((app: PlayingApp) => {
-    if (
-      engine.offers.present([{ kind: 'speech' }], {
-        // If their hands are up or something else hangs there, it waits for its turn.
-        busy: isInCall || Boolean(latest.current || wants.current),
-        quiet: audienceNow().quiet,
-      })
-    )
-      setAsks({ is: 'first', app })
-  })
-  const request = (app: PlayingApp, explicit = false) => {
+  const request = (app: PlayingApp, isPicked = false) => {
     const token = { app, at: performance.now() }
     wants.current = token
-    void mac.ask('acceptPlay', app, explicit).then((ok) => {
-      if (!ok && wants.current === token) {
-        wants.current = undefined
-        void mac.ask('acceptPlay', null)
-        setAsks({ is: 'silent', app })
-      }
+    picked.current = isPicked ? app.id : undefined
+    void mac.ask('acceptPlay', app, isPicked).then((ok) => {
+      if (ok || wants.current !== token) return
+      wants.current = undefined
+      setAsks({ is: 'silent', app })
     })
   }
   /** From the menu, so it's this one, whatever they said about it before. */
   const signThis = useEffectEvent((app: PlayingApp) => {
-    if (!plays.current?.ways.signs) return setAsks({ is: 'first', app })
     notThis.current.delete(app.id)
-    const before = latest.current?.app
-    if (latest.current && before?.session === app.session) return put({ ...latest.current, requested: true })
-    if (before && before.session !== app.session) {
-      notThis.current.set(before.id, performance.now())
+    setAsks(undefined)
+    const before = latest.current
+    if (before?.app.id === app.id) return put({ ...before, requested: true })
+    if (before) {
+      notThis.current.set(before.app.id, performance.now())
       end()
     }
-    setAsks(undefined)
     request(app, true)
   })
   // There's one place for a signer, and a call goes first.
@@ -292,10 +269,9 @@ export function usePlays({
     setNamed(undefined)
   })
   const silence = useEffectEvent(() => {
-    wants.current = undefined
-    end()
+    leave()
     setNamed(undefined)
-    setAsks((was) => (was?.is === 'first' || was?.is === 'which' ? undefined : was))
+    setAsks((was) => (was?.is === 'which' ? undefined : was))
   })
   useEffect(
     () =>
@@ -312,7 +288,6 @@ export function usePlays({
       }),
       mac.hear('plays', (it) => says(it)),
       mac.hear('playing', ({ app, sound }) => sounds(app, sound)),
-      mac.hear('offerPlay', (app) => offers(app)),
       mac.hear('signPlay', (app) => signThis(app)),
     ]
     return () => {
@@ -340,19 +315,17 @@ export function usePlays({
     }
   }, [isAny])
   useWhenLeft(() => {
-    end()
+    leave()
     setAsks(undefined)
     setNamed(undefined)
     notThis.current.clear()
     speak.current.clear()
-    wants.current = undefined
   })
 
   const talkNow = useTalkNow(now?.talk)
-  useWaits(talkNow?.signer, isSigned || isSigning)
 
   const away = (app: PlayingApp) => {
-    if (latest.current?.app.id === app.id) end()
+    if (latest.current?.app.id === app.id) leave()
     setAsks(undefined)
     set({ away: [...(plays.current?.ways.away ?? []).filter(({ id }) => id !== app.id), app] })
   }
@@ -366,21 +339,20 @@ export function usePlays({
     asks,
     named,
     isShown,
+    /** Only one small word about what's heard there. */ isOnly: Boolean(named && !now && !asks && !isAsked),
     isAsked,
     /** Short and over: a voice message. It can be signed once more. */
     isOver: Boolean(now && !now.isOn && first && last && last.at - first.at < PLAYS.againUnderMs),
     close: () => setAsks(undefined),
     passed: () => setNamed(undefined),
     away,
-    yes: () => {
-      if (asks?.is === 'first') request(asks.app)
-      setAsks(undefined)
-    },
+    /** "Shall I sign it?" Yes. */
+    signs: (app: PlayingApp) => request(app),
     notThis: () => {
       const it = latest.current
       if (!it) return
       notThis.current.set(it.app.id, performance.now())
-      end()
+      leave()
       setAsks({ is: 'never', app: it.app })
     },
     /** Two of them talk, and it's this one. */
@@ -388,10 +360,9 @@ export function usePlays({
       if (asks?.is !== 'which') return
       for (const other of asks.apps) if (other.id !== app.id) notThis.current.set(other.id, performance.now())
       setAsks(undefined)
-      if (latest.current?.app.id !== app.id) {
-        end()
-        request(app)
-      }
+      if (latest.current?.app.id === app.id) return
+      end()
+      request(app)
     },
     goOn: () => {
       setAsks(undefined)

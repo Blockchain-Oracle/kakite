@@ -1,5 +1,5 @@
 import { saidTimer } from '@kakite/core/timers'
-import { startPracticeTimer } from './practice-timers.ts'
+import type { Engine } from '../engine/engine.ts'
 import { setLook } from '../look/look.ts'
 import type { Look } from '../look/before.ts'
 
@@ -13,14 +13,14 @@ const date = /^(?:what day is it|what(?:’s|'s| is) (?:the|today['’]s) date)(
 
 // Only reversible, device-local actions during practice. Anything outside
 // this set goes to a draft, never straight to a connected app.
-export function firstAction(spoken: string, look: Look): Result | undefined {
+export function firstAction(engine: Engine, spoken: string, look: Look): Result | undefined {
   const words = spoken
     .trim()
     .replace(/^(?:(?:please|can you|could you)\s+)+/i, '')
     .replace(/[.!?]+$/, '')
     .trim()
   const timer = saidTimer(words)
-  if (timer) return { says: 'Your timer is running.', undo: startPracticeTimer(timer.ms, timer.name) }
+  if (timer) return { says: 'Your timer is running.', undo: engine.practiceTimers.start(timer.ms, timer.name) }
   if (size.test(words)) {
     const letters = /smaller|decrease/i.test(words) ? 'normal' : 'bigger'
     const says =

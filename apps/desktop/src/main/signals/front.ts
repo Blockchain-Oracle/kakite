@@ -1,10 +1,10 @@
-import { bundles, browsers, sites, isExample } from '@kakite/core/app-offers'
-import { LIMIT } from '@kakite/core/offers'
-import type { AppOffer } from '../contract.ts'
-import { kept } from './kept.ts'
-import { keyNow } from './key.ts'
-import { offerPlace, watchFront } from './mac.ts'
-import { never } from './never.ts'
+// Which app they've just opened, when it's one Kakite knows something for. Whether anything may be offered there is decided in core/now/first.ts.
+import { browsers, bundles, isExample, LIMIT, sites } from '@kakite/core/now/offers'
+import type { AppOffer } from '../../contract.ts'
+import { kept } from '../kept.ts'
+import { keyNow } from '../key.ts'
+import { offerPlace, watchFront } from '../mac.ts'
+import { never } from '../never.ts'
 
 const check = (idle: number) => offerPlace({ never: never(), apps: bundles, browsers, sites, idle })
 type Place = Pick<AppOffer, 'app'> & { pid: number }

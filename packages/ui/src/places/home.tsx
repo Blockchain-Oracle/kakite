@@ -1,11 +1,13 @@
 import { Hand, Video } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { stackFrom, type Waiting as Any } from '@kakite/core/now/waiting'
 import { addressOf } from '@kakite/core/places'
 import { useAudience } from '../look/audience.ts'
-import { stackFrom, type Waiting } from '../data/home-pile.ts'
 import { useShared } from '../use/links.ts'
 import { device } from '../engine/device.ts'
 import { useThings } from '../use/things.ts'
+import type { useWishes } from '../use/wishes.ts'
+import type { KeptFilm } from '../engine/kept/films.ts'
 import { CardMark, CardOpen, titleOf } from '../frame/card.tsx'
 import { CardsOpen } from '../moments/card-pile.tsx'
 import { useDesk, useDeskDraft } from '../frame/desk.tsx'
@@ -22,6 +24,7 @@ import { LetterSheet } from './letter-sheet.tsx'
 import { One } from './library/library.tsx'
 import { Sheet, Starters } from './sheet.tsx'
 
+type Waiting = Any<KeptFilm, ReturnType<typeof useWishes>[number]>
 const TRAY = 3,
   PILE = 3
 // A late connection must not replace an idle sheet minutes after launch.

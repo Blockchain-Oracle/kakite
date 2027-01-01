@@ -40,7 +40,7 @@ const shoot = async (what) => {
 try {
   await sleep(2500)
   await mac.pretend(
-    `{ callWays: () => ({ away: [] }), playWays: () => ({ away: [] }), playingNow: () => ({ may: false, apps: [], available: [], alternatives: [], ways: { away: [] } }),
+    `{ callWays: () => ({ away: [] }), playWays: () => ({ away: [] }), playingNow: () => ({ may: false, apps: [], alternatives: [], ways: { away: [] } }), facts: () => ({ awake: true, shared: false, sounds: [], there: true }),
       audience: () => ({ sharing: false, quiet: false }), besideCall: () => null, here: () => ({ cursor: 'box', app: 'Notes', target: 'a box' }), sees: () => ({ when: 'never' }), restAt: () => (${JSON.stringify(TOP)}), calling: () => (${JSON.stringify(TOP)}),
       iconOf: async (id) => (await electron.nativeImage.createThumbnailFromPath('/System/Applications/' + (id === 'com.apple.FaceTime' ? 'FaceTime' : 'Music') + '.app', { width: 128, height: 128 })).toDataURL() }`,
   )

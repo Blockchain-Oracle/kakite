@@ -1,0 +1,45 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { emptyHistory, freshTyping, LIMIT, mayStill, newDay, record, type Offer } from '../../src/now/offers.ts'
+
+const app = (id: string): Offer => ({ kind: 'app', app: id })
+const first = () => emptyHistory('one')
+const typing = { kind: 'typing' } as const
+test('learning an app or silencing it does not silence a different one', () => {
+  const gmail = app('gmail'),
+    notes = app('notes')
+  for (const action of ['shown', 'used', 'never'] as const) {
+    const known = newDay(record(first(), gmail, action), 'two')
+    assert.equal(mayStill(known, gmail), false)
+    assert.equal(mayStill(known, notes), true)
+    assert.equal(mayStill(record(known, gmail, 'resume'), gmail), true)
+  }
+})
+test('all hints share one daily budget, and each kind can be switched off and learned again', () => {
+  const seen = [typing, app('gmail'), { kind: 'screen' } as const].reduce(
+    (past, event) => record(past, event, 'shown'),
+    first(),
+  )
+  assert.equal(seen.shown, LIMIT.perDay)
+  for (const one of [typing, app('notes')]) assert.equal(mayStill(seen, one), false)
+  assert.equal(mayStill(newDay(seen, 'two'), typing), true)
+  for (const [times, result] of [
+    [LIMIT.learned, 'used'],
+    [LIMIT.ignored, 'shown'],
+  ] as const) {
+    let past = first()
+    for (let i = 0; i < times; ++i) past = record(past, typing, result)
+    past = newDay(past, 'two')
+    assert.equal(mayStill(past, typing), false)
+    assert.equal(mayStill(record(past, typing, 'resume'), typing), true)
+  }
+})
+test('what they type is counted, and what they take out again is not', () => {
+  const draft = freshTyping()
+  assert.equal(draft.add(3), 3)
+  assert.equal(draft.add(-9), 0)
+  assert.equal(draft.add(2), 2)
+  assert.equal(draft.seen, false)
+  draft.mark()
+  assert.equal(draft.seen, true)
+})

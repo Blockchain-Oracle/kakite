@@ -18,7 +18,7 @@ import {
   Undo,
   useCardKeys,
   useDoes,
-  useNow,
+  useCardClock,
   whyNot,
 } from '../frame/card.tsx'
 import { DisputedWords } from '../frame/dispute.tsx'
@@ -36,7 +36,7 @@ import { SignIt } from './sign-it.tsx'
 
 export function CardsOpen({ cards }: { cards: MyCard[] }) {
   const counting = cards.filter(({ stands }) => stands === 'counting'),
-    now = useNow(cards.some(isGoing))
+    now = useCardClock(cards.some(isGoing))
   // Only exclusions survive opening one member and coming back. Neither
   // the yes nor its countdown can be reconstructed from this session key.
   const engine = useEngine(),

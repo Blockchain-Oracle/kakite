@@ -1,13 +1,14 @@
+import { TYPING } from '@kakite/core/now/offers'
 import { cameraAllowed, canFilm, inLocalPractice, PHONE_CAMERA } from '@kakite/core/signing/camera'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useSuggestions } from '../use/offers.ts'
+import { useCard } from '../use/now.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useCameraNow } from '../use/phone-camera.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useCamera } from '../use/camera.ts'
 import { device } from '../engine/device.ts'
-import { TYPING } from '../data/typing-offer.ts'
 import { useDesk, useDeskDraft } from '../frame/desk.tsx'
 import { useShape } from '../frame/shape-context.ts'
 
@@ -35,7 +36,12 @@ export function useContinueSigning(ready: boolean) {
   const { yes } = useCamera(),
     usedUp = isUsedUp(useSecondsLeft())
   const mayOffer = useSuggestions() && web && ready && !onPaper && !active && yes && !usedUp
-  const [hint, show] = useState(false)
+  /** They've paused after many words, so it would fit now. Which pause it was, or nothing. */
+  const [asks, ask] = useState<number>(),
+    stands = useCard(
+      mayOffer && asks !== undefined ? { id: `typing:${asks}`, why: 'offer', offer: { kind: 'typing' } } : undefined,
+    ),
+    hint = stands === 'has'
   const input = useRef<HTMLTextAreaElement>(null),
     button = useRef<HTMLButtonElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
@@ -43,8 +49,15 @@ export function useContinueSigning(ready: boolean) {
   const stop = useCallback(() => {
     ++round.current
     clearTimeout(timer.current)
-    show(false)
+    ask(undefined)
   }, [])
+  const isShown = useEffectEvent(() => {
+    offers.note({ kind: 'typing' }, 'shown')
+    typing.current.mark()
+  })
+  useEffect(() => {
+    if (hint) isShown()
+  }, [hint])
   useEffect(() => {
     if (!mayOffer) return
     window.addEventListener('blur', stop)
@@ -88,10 +101,7 @@ export function useContinueSigning(ready: boolean) {
     const at = round.current
     const here = () => round.current === at && !document.hidden && field === document.activeElement
     timer.current = setTimeout(async () => {
-      if (!here() || !(await available(phone)) || !here() || !offers.present([{ kind: 'typing' }])) return
-      draft.mark()
-      show(true)
-      timer.current = setTimeout(stop, TYPING.hintMs)
+      if (here() && (await available(phone)) && here()) ask(at)
     }, TYPING.pauseMs)
   }
 
@@ -123,7 +133,7 @@ export function useContinueSigning(ready: boolean) {
       },
     })
   }
-  return { input, button, write, begin, stop, hint: mayOffer && hint }
+  return { input, button, write, begin, stop, hint }
 }
 
 export function SignLabel({ hint }: { hint: boolean }) {

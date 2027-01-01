@@ -23,11 +23,9 @@ import { ChevronRight, Ellipsis, X } from 'lucide-react'
 import { use, useEffect, useState } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
-import { AppIcon } from './app-icon.tsx'
 import { Hinders } from './hinders.tsx'
 import { line, OneLine, Type } from './line.tsx'
-import { MayISign } from './may-i-sign.tsx'
-import type { Act } from './now.ts'
+import type { Act } from './shown.ts'
 import { lateIn, type useCall } from './use-call.ts'
 
 type Calls = ReturnType<typeof useCall>
@@ -390,26 +388,13 @@ function Waiting({
 
 /** One question at a time, and each of them only once in a call. */
 function Asks({ call }: { call: Calls }) {
-  const { now, close, stop } = call
+  const { now, close } = call
   if (!now?.asks) return null
   const {
-    call: { id, name, logo, microphone },
+    call: { name, microphone },
     asks,
     isOver,
   } = now
-  if (asks === 'signs')
-    return (
-      <MayISign
-        icon={<AppIcon id={id} name={name} logo={logo} />}
-        isOwnIcon={!logo}
-        name={name}
-        why={`A call in ${name}`}
-        says="Shall I sign it to you?"
-        yes={call.signs}
-        notNow={() => stop()}
-        never={call.away}
-      />
-    )
   const lines: Record<typeof asks, { says: string; small?: string | undefined; acts: Act[] }> = {
     speaks: {
       says: 'Shall I speak for you in here too?',

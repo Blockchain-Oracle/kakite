@@ -6,7 +6,7 @@ import type { EarIs } from '@kakite/core/hearing/mac'
 import type { Piece as Heard } from '@kakite/core/hearing/names'
 import type { PageForms } from '@kakite/core/page'
 import type { Box, Piece, Unseen } from '@kakite/core/seeing'
-import type { OpenPage } from '@kakite/core/talk/which-call'
+import type { OpenPage } from '@kakite/core/now/call'
 import { app, type BrowserWindow } from 'electron'
 import type { Asked, Cursor, Goes, Insert, Landed, Selected } from '../contract.ts'
 

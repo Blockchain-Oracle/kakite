@@ -23,9 +23,9 @@ export function Changes({
   /** It was about something they selected, so they may only have asked. */ answer: (() => void) | undefined
   /** It was changed more than once, so theirs isn't the crossed-out one. */ before?: (() => void) | undefined
 }) {
-  const { hold } = usePasses(WAITS_MS, keep)
+  usePasses(WAITS_MS, keep)
   return (
-    <div className="card" role="status" {...hold}>
+    <div className="card" role="status">
       <p className="changes" dir="auto">
         {whatChanged(old, words).map(({ words: part, is }, i) => {
           const Part = CROSSED[is],

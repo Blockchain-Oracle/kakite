@@ -57,7 +57,7 @@ export function Lid({
     look.observe(inside.current)
     return () => look.disconnect()
   }, [])
-  useTouch()
+  useTouch((pointed) => engine.first.put({ pointed }))
   const lid = useRef<HTMLElement>(null)
   const { quiet } = useAudience()
   const lesson = useStore(engine.lesson)
@@ -182,7 +182,8 @@ function push(
 }
 
 /** Our window is much bigger than the shape. Beside the shape, the mouse belongs to the app underneath. */
-function useTouch() {
+function useTouch(tells: (is: boolean) => void) {
+  const told = useEffectEvent(tells)
   useEffect(() => {
     let on = false,
       at: [number, number] = [-1, -1]
@@ -193,6 +194,7 @@ function useTouch() {
       if (now !== on) {
         on = now
         void mac.ask('touch', now)
+        told(now)
       }
     }
     const moved = ({ clientX, clientY }: MouseEvent) => {

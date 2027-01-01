@@ -3,9 +3,10 @@ import { useEffect } from 'react'
 import { useKnocks } from '../use/link.ts'
 import { useAudience } from '../look/audience.ts'
 import { Button } from '../parts/button.tsx'
-import { buzz } from './needs-you.tsx'
+import { buzz } from './buzz.ts'
 import { addressOf } from '@kakite/core/places'
 import { useWhere } from '../parts/which-window.tsx'
+import { useCard } from '../use/now.ts'
 import { useEngine } from '../use/provider.tsx'
 
 /** More than this many, and the others wait behind a number. */
@@ -58,11 +59,12 @@ export function AtTheDoor() {
   const { place, go } = useWhere(),
     knocks = useKnocks(),
     isThere = place === 'meetings',
-    first = knocks[0]?.id
+    first = knocks[0]?.id,
+    stands = useCard(first && !isThere ? { id: `door:${first}`, why: 'rings' } : undefined)
   useEffect(() => {
     if (first) buzz()
   }, [first])
-  return isThere || !knocks.length ? null : (
+  return stands !== 'has' ? null : (
     <div className="door-over">
       {quiet ? (
         <Button onClick={() => go(addressOf('meetings'))}>See who’s waiting</Button>

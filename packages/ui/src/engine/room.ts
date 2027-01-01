@@ -111,8 +111,10 @@ export function newRoom(engine: Engine) {
     const mine = engine.talks.newKeeper(talk, { where: 'here' })
     const wakes = engine.presses.hear(() => talk.wake())
     const letsSleep = staysAwake(),
-      givesBack = takesTheEar()
+      givesBack = takesTheEar(),
+      isOn = engine.talking.begins(talk, { with: 'here' })
     const over = () => {
+      isOn.ends()
       wakes()
       letsSleep()
       givesBack()

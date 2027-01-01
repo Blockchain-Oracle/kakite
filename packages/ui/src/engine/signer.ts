@@ -10,6 +10,7 @@ import { isShort, partsOf, saidToSigner, whoGetsIt } from '@kakite/core/signing/
 import { newStore } from '@kakite/core/store'
 import type { Engine } from './engine.ts'
 import { giveLink } from './links.ts'
+import { sharesSigner } from './shares.ts'
 import type { Signed } from './signed.ts'
 
 /** The same thing going wrong again and again is signed once in a while, and always written. */
@@ -67,7 +68,30 @@ type Here = { page: Document; /** For the short line at the bottom. */ tell: (it
 export function newTheSigner(engine: Engine) {
   const shown = newStore<Shown | undefined>(undefined),
     { now } = shown
-  let turn = 0
+  let turn = 0,
+    share: { of: number; its: ReturnType<typeof sharesSigner> } | undefined
+  /** There's one signer for everything. So this takes turns with a talk that's on, and with what plays. */
+  const takesTurns = (next: Shown | undefined) => {
+    const isOn = next && (next.signer || !next.fault)
+    if (share && (!isOn || share.of !== next.id)) {
+      const { its } = share
+      share = undefined
+      its.ends()
+    }
+    if (!isOn) return
+    share ??= {
+      of: next.id,
+      its: sharesSigner(engine, {
+        id: `mine:${next.id}`,
+        // Kakite's own line comes with the app, and nobody asked for it.
+        ...(next.isOwn ? { why: 'answer', film: true, otherwise: 'drop' } : { why: 'asked', otherwise: 'wait' }),
+        lost: () => {
+          if (now()?.id === next.id && !now()?.link) close()
+        },
+      }),
+    }
+    share.its.with(next.signer)
+  }
   const put = (next: Shown | undefined) => {
     if (now()?.signer !== next?.signer) now()?.signer?.close()
     shown.set(
@@ -76,6 +100,7 @@ export function newTheSigner(engine: Engine) {
         isAnswerToSigning: bySigning !== undefined && (!next.isOwn || Date.now() - bySigning < ANSWERS_WITHIN_MS),
       },
     )
+    takesTurns(shown.now())
   }
   /** When they signed the last thing. Nothing when they typed it, or pressed something: then their hands are there. */
   let bySigning: number | undefined
@@ -357,6 +382,7 @@ export function newTheSigner(engine: Engine) {
         turn += 1
         now()?.signer?.close(0)
         shown.set(undefined)
+        takesTurns(undefined)
       },
     }
   }

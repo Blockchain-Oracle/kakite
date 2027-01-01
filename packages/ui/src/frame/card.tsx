@@ -31,6 +31,7 @@ import { useIsElsewhere } from '../use/jobs.ts'
 import { useApproval } from '../use/leaves.ts'
 import { revision, selection } from '../engine/leaves.ts'
 import { useNote } from '../use/note.ts'
+import { useClock } from '../use/clock.ts'
 import { useEngine } from '../use/provider.tsx'
 import { CHANGED } from '../use/signer.ts'
 import { useToCards } from '../use/things.ts'
@@ -113,14 +114,7 @@ export function whyNot(cards: MyCard[]) {
 const isCutOff = (code: FaultCode) => code === 'cant-reach-us' || code === 'no-internet'
 
 /** Moves on by itself, and quickly while something counts. */
-export function useNow(isMoving: boolean) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), isMoving ? TICKS_MS : LOOKS_AGAIN_MS)
-    return () => clearInterval(timer)
-  }, [isMoving])
-  return now
-}
+export const useCardClock = (isMoving: boolean) => useClock(isMoving ? TICKS_MS : LOOKS_AGAIN_MS)
 
 /** Everything that can be done with one or more cards. What goes wrong is said at the bottom, and the card shows how it is now. */
 export function useDoes(cards: MyCard[], key: string, selected = cards) {
@@ -364,7 +358,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
   const key = changing === undefined ? selection([card]) : ''
   const does = useDoes([card], key),
     { busy, approval, view } = does,
-    now = useNow(isGoing(card)),
+    now = useCardClock(isGoing(card)),
     tell = useNote()
   const isElsewhere = useIsElsewhere(card.here?.device)
   /** What they've seen, and whether other words came from another device since. */

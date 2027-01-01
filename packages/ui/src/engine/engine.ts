@@ -10,6 +10,8 @@ import { newRoom } from './room.ts'
 import { newHandsHere } from './hands.ts'
 import { newTalks } from './kept/talks.ts'
 import { newTable } from './table.ts'
+import { newTalking } from './talking.ts'
+import { newFirst } from './first.ts'
 import { newMayI } from './may-i.ts'
 import { newLesson } from './lesson.ts'
 import { newTheSigner } from './signer.ts'
@@ -19,6 +21,7 @@ import { newOwnFilms } from './own-films.ts'
 import { newWishes } from './kept/wishes.ts'
 import { newFilms } from './kept/films.ts'
 import { newThings } from './kept/things.ts'
+import { newPracticeTimers } from './practice-timers.ts'
 import { newReviews } from './kept/reviews.ts'
 import { newSigns } from './signs.ts'
 import { newSigning } from './signing.ts'
@@ -35,6 +38,7 @@ export type Engine = {
   /** Who's here. */ me: ReturnType<typeof newMe>
   /** For its parts: this runs as long as Kakite is on, and what comes back stops it. */
   whileOn: (runs: () => () => void) => void
+  /** What goes on, and who goes first. */ first: ReturnType<typeof newFirst>
   camera: ReturnType<typeof newCamera>
   mayI: ReturnType<typeof newMayI>
   turns: ReturnType<typeof newTurns>
@@ -43,6 +47,7 @@ export type Engine = {
   signer: ReturnType<typeof newTheSigner>
   reviews: ReturnType<typeof newReviews>
   things: ReturnType<typeof newThings>
+  practiceTimers: ReturnType<typeof newPracticeTimers>
   films: ReturnType<typeof newFilms>
   wishes: ReturnType<typeof newWishes>
   ownFilms: ReturnType<typeof newOwnFilms>
@@ -50,6 +55,7 @@ export type Engine = {
   table: ReturnType<typeof newTable>
   talks: ReturnType<typeof newTalks>
   hands: ReturnType<typeof newHandsHere>
+  talking: ReturnType<typeof newTalking>
   room: ReturnType<typeof newRoom>
   link: ReturnType<typeof newLinkTalk>
   offers: ReturnType<typeof newOffers>
@@ -69,6 +75,7 @@ export function newEngine(): Engine {
   engine.whileOn = (runs) => void running.push(runs)
   // Each part holds on to the engine and asks it for the others, so none of them has to come first.
   engine.me = newMe(engine)
+  engine.first = newFirst(engine)
   engine.camera = newCamera(engine)
   engine.mayI = newMayI()
   engine.turns = newTurns(engine)
@@ -77,6 +84,7 @@ export function newEngine(): Engine {
   engine.signer = newTheSigner(engine)
   engine.reviews = newReviews(engine)
   engine.things = newThings(engine)
+  engine.practiceTimers = newPracticeTimers(engine)
   engine.films = newFilms(engine)
   engine.wishes = newWishes(engine)
   engine.ownFilms = newOwnFilms()
@@ -84,6 +92,7 @@ export function newEngine(): Engine {
   engine.table = newTable(engine)
   engine.talks = newTalks(engine)
   engine.hands = newHandsHere(engine)
+  engine.talking = newTalking(engine)
   engine.room = newRoom(engine)
   engine.link = newLinkTalk(engine)
   engine.offers = newOffers(engine)

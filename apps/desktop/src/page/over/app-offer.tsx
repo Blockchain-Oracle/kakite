@@ -1,16 +1,15 @@
 // You opened an app, and Kakite says once what you could sign there. Which app it is comes from the Mac, and nothing is asked of anybody for it.
-import { examples, introName, type Example } from '@kakite/core/app-offers'
-import { enabled, LIMIT } from '@kakite/core/offers'
+import { enabled, examples, introName, LIMIT, type Example } from '@kakite/core/now/offers'
 import { AppMark } from '@kakite/ui/parts/app-mark'
 import type { Engine } from '@kakite/ui/engine/engine'
 import { useMayOffer, useSaidYesToOffers } from '@kakite/ui/use/offers'
+import { useCard, useFacts } from '@kakite/ui/use/now'
 import { useEngine } from '@kakite/ui/use/provider'
 import { Hand } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { AppOffer } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { Question, undoes, type Answer } from './question.tsx'
-import type { Room } from './room.ts'
 
 /** Before that nobody can have read it, so it doesn't count as one they left alone. */
 const SEEN_AFTER_MS = 2_000
@@ -28,25 +27,19 @@ export function ExampleLine({ app }: { app: Example }) {
 }
 
 type Introduction = AppOffer & { stage: 'ask' | 'declined' | 'rest' | 'never' }
-export function useAppOffer({
-  room,
-  quiet,
-  isOnCamera,
-  isSigning,
-}: {
-  room: Room
-  quiet: boolean
-  /** They're seen already, so there's nothing to open first. */ isOnCamera: boolean
-  isSigning: boolean
-}) {
+/** What they've pressed comes at once. The last word about it is only for when nothing else is there. */
+const WHY = { ask: 'offer', rest: 'finished', declined: 'pressed', never: 'pressed' } as const
+/** `isOnCamera`: they're seen already, so there's nothing to open first. */
+export function useAppOffer(isOnCamera: boolean) {
   const { offers } = useEngine(),
+    isSigning = useFacts().hands === 'up',
     on = useSaidYesToOffers()
-  const [item, put] = useState<Introduction>()
+  const [item, put] = useState<Introduction>(),
+    [wasSeen, setWasSeen] = useState(false)
   /** The last one they left alone still says that it was the last one. */
   const introduced = useMayOffer('app') || Boolean(item)
   const receive = useEffectEvent((offer: AppOffer | null) => {
-    if (!offer || !on || !offers.choose([suggestion(offer.app)], { busy: !room.opens, quiet })) return put(undefined)
-    put({ ...offer, stage: 'ask' })
+    put(offer && on ? { ...offer, stage: 'ask' } : undefined)
   })
   const started = useEffectEvent((app: Example | undefined) => {
     if (app) offers.note(suggestion(app), 'used')
@@ -66,15 +59,29 @@ export function useAppOffer({
     void mac.ask('suggestions', on && introduced)
     return () => void mac.ask('suggestions', false)
   }, [on, introduced])
-  const isFree = on && introduced && room.stays && !quiet
-  if (item && !isFree) put(undefined)
-  const asks = isFree && item?.stage === 'ask' ? item : undefined,
+  const stage = item?.stage,
+    stands = useCard(
+      item && {
+        id: `app:${item.id}:${item.stage}`,
+        why: WHY[item.stage],
+        ...(item.stage === 'ask' && { offer: suggestion(item.app) }),
+      },
+    )
+  // Nobody answered, or it wasn't a good moment. The last one they left alone says that it was the last.
+  if (item && (stands === 'gone' || !on))
+    put(stage === 'ask' && wasSeen && on && !enabled(offers.history(), 'app') ? { ...item, stage: 'rest' } : undefined)
+  if (!item && wasSeen) setWasSeen(false)
+  const isThere = stands === 'has',
+    asks = isThere && stage === 'ask' ? item : undefined,
     asked = asks?.id,
     app = asks?.app
   useEffect(() => {
     if (asked === undefined || !app) return
     void mac.ask('offerVisible', asked, true)
-    const seen = setTimeout(() => offers.note(suggestion(app), 'shown'), SEEN_AFTER_MS)
+    const seen = setTimeout(() => {
+      offers.note(suggestion(app), 'shown')
+      setWasSeen(true)
+    }, SEEN_AFTER_MS)
     return () => {
       clearTimeout(seen)
       void mac.ask('offerVisible', asked, false)
@@ -84,13 +91,13 @@ export function useAppOffer({
   useEffect(() => {
     if (app && isSigning) offers.note(suggestion(app), 'used')
   }, [app, isSigning, offers])
-  if (!isFree || !item) return null
+  if (!isThere || !item) return null
   return (
     <Introduces
       key={`${item.id} ${item.stage}`}
       {...item}
       isOnCamera={isOnCamera}
-      to={(stage) => put({ ...item, stage })}
+      to={(next) => put({ ...item, stage: next })}
       gone={() => put(undefined)}
     />
   )
@@ -169,9 +176,8 @@ function Introduces({
       says={examples[app]}
       isTheirs={!writes}
       isWide={app === 'gmail' || app === 'outlook'}
-      goesIn={LIMIT.hintMs}
-      isTimed
-      gone={() => (enabled(offers.history(), 'app') ? gone() : to('rest'))}
+      leftMs={LIMIT.hintMs}
+      gone={gone}
       answers={[...(isOnCamera ? [] : [accepts]), { says: 'Not now', does: () => to('declined') }]}
     />
   )

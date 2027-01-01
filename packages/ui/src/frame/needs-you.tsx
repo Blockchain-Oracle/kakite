@@ -1,5 +1,5 @@
 // Something needs them, and they may be looking somewhere else: the edge of the page lights up, its name in the tab says how many wait, and a phone buzzes. Never a sound.
-import { waitingForYou } from '../data/home-pile.ts'
+import { waitingForYou } from '@kakite/core/now/waiting'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useFilms } from '../use/films.ts'
 import { useHeard } from '../use/home-sounds.ts'
@@ -8,6 +8,7 @@ import { isDraft } from '../data/making.ts'
 import { isKind } from '@kakite/core/kept/kept'
 import { useThings } from '../use/things.ts'
 import { useWishes } from '../use/wishes.ts'
+import { buzz } from './buzz.ts'
 import { maybe } from './hears.tsx'
 import { useAudience } from '../look/audience.ts'
 
@@ -15,15 +16,6 @@ import { useAudience } from '../look/audience.ts'
 const LOOKS_FOR_MS = 5_000
 /** Twice, slowly. Three times in a second can make somebody ill. */
 const LIT_MS = 3_200
-const BUZZ = [220, 120, 220]
-/** An iPhone's browser can't. There it comes with the app. */
-export const buzz = (how: number[] = BUZZ) => {
-  try {
-    navigator.vibrate?.(how)
-  } catch {
-    /* a browser that was told not to */
-  }
-}
 
 let touchedAt = 0
 if (typeof document !== 'undefined')

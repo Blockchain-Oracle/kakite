@@ -3,7 +3,7 @@ import type { Asked, Kakite, Told } from '../../../contract.ts'
 
 export const TOP = { width: 185, height: 32 }
 const KEY = { code: 49, with: 2048, says: ['⌥', 'Space'] }
-const nothing = { apps: [], available: [], alternatives: [], ways: { away: [] } }
+const nothing = { apps: [], alternatives: [], ways: { away: [] } }
 
 const ok = () => {}
 /** Only told, and nobody waits for an answer. */
@@ -32,6 +32,7 @@ const TOLD: Partial<Asked> = {
 /** What a Mac says where everything is allowed and nothing is going on. */
 const USUAL: Partial<Asked> = {
   ...TOLD,
+  facts: () => ({ awake: true, shared: false, sounds: [], there: true }),
   audience: () => ({ sharing: false, quiet: false }),
   callWays: () => ({ away: [] }),
   playWays: () => ({ away: [] }),

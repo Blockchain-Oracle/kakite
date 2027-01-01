@@ -22,8 +22,8 @@ export type Asked = {
   says: string
   /** Words for them to sign, not Kakite's own. */ isTheirs?: boolean
   isWide?: boolean
-  /** How long it stays. Without it, it waits. */ goesIn?: number | undefined
-  /** The time that's left is shown, as a line that gets shorter. */ isTimed?: boolean
+  /** How long it stays. Without it, it waits, or somebody else takes it away. */ goesIn?: number | undefined
+  /** It's taken away after so long, and the time that's left is shown, as a line that gets shorter. */ leftMs?: number
   /** Its time is up, or they pressed Escape. */ gone: () => void
   answers: readonly Answer[]
 }
@@ -57,8 +57,8 @@ export function useSignedAnswers(answers: readonly Pick<Answer, 'says' | 'does' 
   )
 }
 
-export function Question({ icon, isOwnIcon, why, says, isTheirs, isWide, goesIn, isTimed, gone, answers }: Asked) {
-  const { isHeld, hold } = usePasses(goesIn, gone)
+export function Question({ icon, isOwnIcon, why, says, isTheirs, isWide, goesIn, leftMs, gone, answers }: Asked) {
+  const isHeld = usePasses(goesIn, gone)
   const leave = useEffectEvent(gone)
   useEffect(() => {
     void mac.ask('question', true)
@@ -70,7 +70,7 @@ export function Question({ icon, isOwnIcon, why, says, isTheirs, isWide, goesIn,
   }, [])
   useSignedAnswers(answers, !isTheirs && says.endsWith('?'))
   return (
-    <div className="arrival" role="status" data-wide={isWide ? '' : undefined} {...hold}>
+    <div className="arrival" role="status" data-wide={isWide ? '' : undefined}>
       {icon && (
         <span className="arrival-logo" data-own={isOwnIcon ? '' : undefined}>
           {icon}
@@ -87,7 +87,7 @@ export function Question({ icon, isOwnIcon, why, says, isTheirs, isWide, goesIn,
           </button>
         ))}
       </span>
-      {isTimed && !isHeld && <span className="arrival-time" style={{ animationDuration: `${goesIn}ms` }} />}
+      {leftMs && !isHeld && <span className="arrival-time" style={{ animationDuration: `${leftMs}ms` }} />}
     </div>
   )
 }

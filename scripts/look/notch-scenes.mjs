@@ -40,12 +40,12 @@ const signs = async ({ mac, shoot, sleep, TOP }, words, { endsEarly = false } = 
   await readsAs(mac, [words])
   await mac.tell('start', { cursor: 'box', app: 'Notes', top: TOP })
   await sleep(2500)
-  await mac.tell('call', { call: CALL, ways, top: TOP })
+  await calls(mac, CALL)
   await sleep(1000)
   await shoot('hands down, a call begins')
   await sleep(5000)
   await shoot('hands up')
-  if (endsEarly) await mac.tell('call', { call: null, ways })
+  if (endsEarly) await calls(mac, null)
   for (let i = 0; i < 60 && !(await mac.over('return window.readings.length')); i++) await sleep(200)
   await sleep(500)
   await shoot(`they signed “${words}”`)
@@ -56,8 +56,25 @@ const signs = async ({ mac, shoot, sleep, TOP }, words, { endsEarly = false } = 
     `written into the app: ${JSON.stringify(put)}\nerrors: ${JSON.stringify(await mac.over('return window.wrong'))}`,
   )
 }
-const CALL = { id: 'com.apple.FaceTime', key: 'com.apple.FaceTime', name: 'FaceTime', hearsUs: false },
-  MEET = { id: 'com.google.Chrome', key: 'page:Google Meet', name: 'Google Meet', logo: 'googlemeet', hearsUs: false },
+/** What the Mac says when a call begins or ends, and when something plays. */
+const calls = async (mac, call) => {
+    await mac.tell('call', { call, ways })
+    await mac.tell('facts', {
+      sounds: call
+        ? [{ app: call.id, plays: 1, hears: 1, call: { name: call.name, logo: call.logo, since: call.since } }]
+        : [],
+    })
+  },
+  plays = async (mac, { id, name }) => mac.tell('facts', { sounds: [{ app: id, name, plays: Date.now() - 2000 }] })
+const CALL = { id: 'com.apple.FaceTime', key: 'com.apple.FaceTime', name: 'FaceTime', hearsUs: false, since: 1 },
+  MEET = {
+    id: 'com.google.Chrome',
+    key: 'page:Google Meet',
+    name: 'Google Meet',
+    logo: 'googlemeet',
+    hearsUs: false,
+    since: 1,
+  },
   ways = { away: [] }
 export const SCENES = {
   /** Without a yes to the camera nothing comes down. The key opens the window, where the page of the first visit asks for it. */
@@ -106,14 +123,14 @@ export const SCENES = {
   },
   /** The same questions, with the camera on. Their picture has to stay in every one of these. */
   async beside(its) {
-    const { mac, shoot, sleep, TOP } = its
+    const { mac, shoot, sleep } = its
     const over = async () => {
-      await mac.tell('call', { call: null, ways })
+      await calls(mac, null)
       await sleep(700)
     }
     await opens(its)
     await sleep(3500)
-    await mac.tell('call', { call: CALL, ways, top: TOP })
+    await calls(mac, CALL)
     await sleep(1000)
     await shoot('big, and a call begins')
     await over()
@@ -121,15 +138,14 @@ export const SCENES = {
     await mac.tell('fold')
     await sleep(700)
     await shoot('small')
-    await mac.tell('call', { call: MEET, ways, top: TOP })
+    await calls(mac, MEET)
     await sleep(1000)
     await shoot('small, and a call begins')
     await mac.press('over', 'Not now')
     await sleep(500)
     await shoot('Not now')
     await over()
-    await mac.tell('plays', { apps: [], available: [1], alternatives: [], ways })
-    await mac.tell('offerPlay', { id: 'com.apple.Music', name: 'Music', session: 1 })
+    await plays(mac, { id: 'com.apple.Music', name: 'Music' })
     await sleep(900)
     await shoot('something plays')
     await mac.press('over', 'Not now')
@@ -163,12 +179,12 @@ export const SCENES = {
   /** The call ended while they signed yes. That's no message for anybody. */
   signsLate: (its) => signs(its, 'Yes', { endsEarly: true }),
   /** What it offers by itself. */
-  async asks({ mac, shoot, sleep, TOP }) {
+  async asks({ mac, shoot, sleep }) {
     const over = async () => {
-      await mac.tell('call', { call: null, ways })
+      await calls(mac, null)
       await sleep(700)
     }
-    await mac.tell('call', { call: MEET, ways, top: TOP })
+    await calls(mac, MEET)
     await sleep(1200)
     await shoot('a call in a browser')
     await mac.press('over', 'Not now')
@@ -181,12 +197,11 @@ export const SCENES = {
     await sleep(700)
     await shoot('taken back')
     await over()
-    await mac.tell('call', { call: CALL, ways, top: TOP })
+    await calls(mac, CALL)
     await sleep(1200)
     await shoot('a call in an app')
     await over()
-    await mac.tell('plays', { apps: [], available: [1], alternatives: [], ways })
-    await mac.tell('offerPlay', { id: 'com.apple.Music', name: 'Music', session: 1 })
+    await plays(mac, { id: 'com.apple.Music', name: 'Music' })
     await sleep(900)
     await shoot('something plays')
     await mac.press('over', 'Not now')

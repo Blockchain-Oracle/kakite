@@ -9,12 +9,14 @@ import { useMe, useWays } from './me.ts'
 import { useEngine } from './provider.tsx'
 import { useFindsLost } from './talks.ts'
 import { useWaiting } from './things.ts'
+import { useSaysWhatsDue } from './timers.ts'
 
 export function KeepsGoing() {
   useKeepUpToDate()
   useDoesHere()
   useFindsLost()
   useOwnFilmsHere()
+  useSaysWhatsDue()
   return null
 }
 

@@ -2,6 +2,7 @@ import { Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { firstAction } from '../data/first-action.ts'
 import { useLook } from '../look/look.ts'
+import { useEngine } from '../use/provider.tsx'
 import { Capture } from './capture.tsx'
 import { useAdvance } from './journey.ts'
 import { Lend } from './lend.tsx'
@@ -208,11 +209,12 @@ export function TryAction({ back, next, signing, represents, later }: Practice &
 type Doing = { said: string; back: () => void; next: () => void; cannot: () => void }
 /** First your words, long enough to read. Then it happens, and you see that it did. */
 function DoesIt({ said, back, next, cannot }: Doing) {
-  const look = useLook()
+  const engine = useEngine(),
+    look = useLook()
   const [change, remember] = useState<ReturnType<typeof firstAction>>()
   const [undone, undo] = useState(false)
   useAdvance(change ? undefined : readYoursMs, () => {
-    const applied = firstAction(said, look)
+    const applied = firstAction(engine, said, look)
     if (applied) remember(applied)
     else cannot()
   })

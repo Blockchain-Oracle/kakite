@@ -3,6 +3,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react'
 import { useWhatCameEarly } from './early.ts'
 import { newEngine, type Engine } from '../engine/engine.ts'
 import { forgetAll } from '../engine/leaving.ts'
+import { sensesPage } from '../engine/senses/page.ts'
 import { useStore } from './store.ts'
 
 const Here = createContext<Engine | undefined>(undefined)
@@ -13,7 +14,14 @@ export function EngineProvider({ engine, children }: { engine?: Engine; children
 }
 function Makes({ children }: { children: ReactNode }) {
   const [engine] = useState(newEngine)
-  useEffect(() => engine.begin(), [engine])
+  useEffect(() => {
+    const ends = engine.begin(),
+      noSenses = sensesPage(engine, document)
+    return () => {
+      noSenses()
+      ends()
+    }
+  }, [engine])
   return <Shows engine={engine}>{children}</Shows>
 }
 function Shows({ engine, children }: { engine: Engine; children: ReactNode }) {

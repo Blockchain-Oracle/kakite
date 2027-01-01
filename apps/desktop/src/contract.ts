@@ -16,6 +16,7 @@ import type {
 import type { Pass } from '@kakite/core/hand-over'
 import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { KnownHere } from '@kakite/core/known-here'
+import type { Facts } from '@kakite/core/now/now'
 import type { Presses } from '@kakite/core/pressing'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/seeing'
 
@@ -88,6 +89,7 @@ export type Call = {
   key: string
   /** The app, or the page it's in: "Zoom", "Google Meet". */
   name: string
+  /** It counts as one since then. */ since: number
   /** Our picture of that page. An app's own comes from the Mac. */
   logo?: string
   /** Kakite's own microphone is the one that it uses, right now. */
@@ -100,11 +102,10 @@ export type Call = {
   also?: string | undefined
 }
 /** Something plays there. Whether anybody talks in it, nobody knows yet. */
-export type PlayingApp = { id: string; name: string; session: number }
-/** The ones that are listened to, the newest first. `may`: the Mac asks them right now if Kakite may, or they've said no to it. */
+export type PlayingApp = { id: string; name: string }
+/** The one that's listened to, and what else plays. `may`: the Mac asks them right now if Kakite may, or they've said no to it. */
 export type Playing = {
   apps: PlayingApp[]
-  available: number[]
   alternatives: PlayingApp[]
   ways: PlayWays
   may?: 'asking' | 'notAllowed' | undefined
@@ -112,8 +113,9 @@ export type Playing = {
 export type Voiced = { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 
 /** From the main program to the shape over the screen. */
-export type AppOffer = { id: number; app: import('@kakite/core/app-offers').Example; keys: string[] }
+export type AppOffer = { id: number; app: import('@kakite/core/now/offers').Example; keys: string[] }
 export type Tells = {
+  /** What goes on here, as far as the Mac knows. Only what's new. */ facts: Partial<Facts>
   appOffer: AppOffer | null
   /** The key went down, or it was pressed in the menu. */
   start: Where & { top: Top; example?: AppOffer['app']; peek?: boolean }
@@ -141,12 +143,10 @@ export type Tells = {
   /** They drew round something. */
   round: null
   /** A call began, or something about it changed. Nothing: it's over. */
-  call: { call: Call | null; ways: CallWays; top?: Top }
+  call: { call: Call | null; ways: CallWays }
   /** From the menu: they want this one signed after all. */
   signCall: null
   plays: Playing
-  /** Something has begun to play, and they were never asked if Kakite may sign that. */
-  offerPlay: PlayingApp
   /** From the menu: this one, now. */
   signPlay: PlayingApp
   /** A moment of what this app plays, written as letters. */
@@ -164,6 +164,7 @@ export type Tells = {
 
 /** What a page can ask. Each answers later. */
 export type Asked = {
+  /** All of them, for a page that has just begun. */ facts: () => Partial<Facts>
   suggestions: (on: boolean) => void
   offerVisible: (id: number, visible: boolean) => void
   acceptOffer: (id: number) => boolean

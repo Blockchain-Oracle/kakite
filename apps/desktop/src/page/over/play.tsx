@@ -6,13 +6,11 @@ import { whoAsks, type AsksWho } from '@kakite/ui/frame/talk-people'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
 import { Ellipsis, X } from 'lucide-react'
 import { useState } from 'react'
-import type { Act } from './now.ts'
+import type { Act } from './shown.ts'
 import { mac } from '../bridge.ts'
-import { AppIcon } from './app-icon.tsx'
 import { Row, useKeyboard, WhatLanguage, WhoTalks } from './call.tsx'
 import { Hinders } from './hinders.tsx'
 import { line, OneLine } from './line.tsx'
-import { MayISign } from './may-i-sign.tsx'
 import type { AsksPlay, usePlays } from './use-plays.ts'
 
 type Playing = ReturnType<typeof usePlays>
@@ -154,10 +152,7 @@ export function InPlay({ play, open }: { play: Playing; open: (path: string) => 
   )
 }
 
-function lineOf(
-  asks: Exclude<AsksPlay, { is: 'first' }>,
-  play: Playing,
-): { says: string; small?: string; acts: Act[] } {
+function lineOf(asks: AsksPlay, play: Playing): { says: string; small?: string; acts: Act[] } {
   switch (asks.is) {
     case 'never':
       return {
@@ -204,19 +199,6 @@ function lineOf(
 /** One question at a time. Each goes by itself when nobody answers. */
 function Asks({ play, asks }: { play: Playing; asks: AsksPlay }) {
   const { close } = play
-  if (asks.is === 'first')
-    return (
-      <MayISign
-        icon={<AppIcon id={asks.app.id} name={asks.app.name} />}
-        isOwnIcon
-        name={asks.app.name}
-        why={`Something’s playing in ${asks.app.name}`}
-        says="Shall I sign it?"
-        yes={play.yes}
-        notNow={close}
-        never={() => play.away(asks.app)}
-      />
-    )
   return (
     <OneLine
       key={asks.is}

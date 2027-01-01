@@ -9,8 +9,9 @@ import { useHeard, useHomeNow, useHomeSounds, useMissed } from '../use/home-soun
 import { device } from '../engine/device.ts'
 import { Button } from '../parts/button.tsx'
 import { timeOf } from '../parts/when.ts'
-import { buzz } from './needs-you.tsx'
+import { keepsBuzzing } from './buzz.ts'
 import { useNote } from '../use/note.ts'
+import { useCard } from '../use/now.ts'
 import { useWhere } from '../parts/which-window.tsx'
 import { useEngine } from '../use/provider.tsx'
 
@@ -43,13 +44,11 @@ const BUZZES = {
 const LIT_MS = 60_000
 const timeAt = (ms: number) => timeOf(new Date(ms).toISOString())
 
-/** `shows`: on the Mac the window has to grow for it. Another window of the same app listens and shows it, so this one only says when it can't. */
+/** On the Mac the notch listens and shows it, so the window only says when it can't. */
 export function Hears({
-  shows,
   isSeen = false,
   isLoud = false,
 }: {
-  shows?: (is: boolean) => void
   /** Others may be looking at this screen, so what somebody said in the room isn't on it. */ isSeen?: boolean
   /** This computer talks itself: a call, or something plays. */ isLoud?: boolean
 }) {
@@ -79,12 +78,11 @@ export function Hears({
     if (missed) says(missed.from, missed.to)
   }, [missed])
   const [first] = all,
-    is = Boolean(first && isHere)
-  useEffect(() => shows?.(is), [shows, is])
-  if (first && isHere)
+    stands = useCard(first && isHere ? { id: `heard:${first.id}`, why: 'rings' } : undefined)
+  if (first && stands === 'has')
     return <Maybe key={`${first.id} ${first.times}`} one={first} more={all.slice(1)} isSeen={isSeen} />
   // On the Mac it hangs over other apps, so what's wrong is said in Kakite's own window.
-  return isAny && !shows ? <CantHear /> : null
+  return isAny && !(device().app === 'mac' && isHere) ? <CantHear /> : null
 }
 
 function Maybe({ one, more, isSeen }: { one: Heard; more: readonly Heard[]; isSeen: boolean }) {
@@ -101,17 +99,14 @@ function Maybe({ one, more, isSeen }: { one: Heard; more: readonly Heard[]; isSe
     isTaught = !isAtDoor || Boolean(usual.find(({ id }) => id === kind)?.prints.length)
   useEffect(() => press.current?.focus(), [])
   useEffect(() => {
-    const now = () => buzz([...BUZZES[kind]]),
-      beat = setInterval(now, BUZZES_MS),
+    const stops = keepsBuzzing(BUZZES_MS, BUZZES[kind]),
       calm = setTimeout(() => {
-        clearInterval(beat)
+        stops()
         setIsLit(false)
       }, LIT_MS)
-    now()
     return () => {
-      clearInterval(beat)
+      stops()
       clearTimeout(calm)
-      buzz([0])
     }
   }, [kind])
   useEffect(() => {
