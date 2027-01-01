@@ -1,7 +1,8 @@
 // The same few people and sentences at the notch and on Home: Dad, who it isn't sure about, and three people at once.
 import type { Card } from '@kakite/core/cards/card'
 import type { Place, Thing } from '@kakite/core/kept/thing'
-import { app, card, thing, type Facts } from './facts.ts'
+import type { Job } from '@kakite/core/kept/job'
+import { app, card, job, thing, type Facts } from './facts.ts'
 import { THIS_MAC } from './mac.ts'
 
 /** The ones they have connected, so their logos may stand on a card. */
@@ -27,23 +28,28 @@ export const LAST_MESSAGE = card('Yes, rice and eggs', {
   here: { device: THIS_MAC, holds: 'the message' },
 })
 
-/** What they sign becomes these cards, and each waits for their yes. */
-export const becomes = (cards: Card[]): Partial<Facts> => ({
-  apps: [GMAIL],
-  cards,
-  does: {
+const waitsFor = (cards: Card[]): Partial<Job> => ({
+  stands: 'waits',
+  steps: cards.map(({ id, words }) => ({
+    id: `s-${id}`,
+    says: words,
     stands: 'waits',
-    steps: cards.map(({ id, words }) => ({
-      id: `s-${id}`,
-      says: words,
-      stands: 'waits',
-      card: id,
-      app: 'Gmail',
-      logo: 'gmail',
-      at: GMAIL.id,
-    })),
-  },
+    card: id,
+    app: 'Gmail',
+    logo: 'gmail',
+    at: GMAIL.id,
+  })),
 })
+/** What they sign becomes these cards, and each waits for their yes. */
+export const becomes = (cards: Card[]): Partial<Facts> => ({ apps: [GMAIL], cards, does: waitsFor(cards) })
+/** They wait since before. A card shows Gmail's logo only when what it came from went through a Gmail that's still connected. */
+export const waitSince = (...cards: Card[]): Partial<Facts> => {
+  const both = cards.map((one) => {
+    const from = job(LATE, waitsFor([one]))
+    return { from, one: { ...one, group: from.id } }
+  })
+  return { apps: [GMAIL], cards: both.map(({ one }) => one), jobs: both.map(({ from }) => from) }
+}
 /** Two or three things to pick from, and nothing is written before they picked. */
 const asks = (question: string, choices: string[], things: Thing[] = []): Partial<Facts> => ({
   apps: [GMAIL],
@@ -147,6 +153,21 @@ export const TO_MAYA = card('Yes, that’s fine.', {
   about: 'Lunch on Friday',
   asked: 'Does one o’clock work? The place by the river.',
 })
+/** The day in it is a sign that looks like another one. */
+export const ON_FRIDAY = card('Can we meet on Friday?', {
+  to: [{ name: 'Maya', address: 'maya@example.com' }],
+  about: 'The new pictures',
+  asked: 'They’re done. When do you have time?',
+})
+export const OR_MONDAY = ['Can we meet on Friday?', 'Can we meet on Monday?'] as const
+/** It lies in their Gmail drafts too, and they've been there. */
+export const IN_DRAFTS = late({ draft: {} })
+export const SENT_THERE: Partial<Card> = { stands: 'sent', sentThere: '2026-12-30T17:49:00', draft: undefined }
+export const NOT_THERE: Partial<Card> = {
+  stands: 'not-sent',
+  why: 'It isn’t in your Gmail drafts any more. Did you send it from there?',
+  draft: { isGone: true },
+}
 export const THREE_WAIT: Card[] = [
   card('Yes, I’ll bring the drawings.', { to: [{ name: 'Maya', address: 'maya@example.com' }] }),
   card('Seven is good.', { to: [{ name: 'Tola', address: 'tola@example.com' }] }),

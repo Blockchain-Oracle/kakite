@@ -34,7 +34,10 @@ export function standsLine(card: MyCard, now = Date.now()) {
     return now - (card.since ?? now) > CHECKING_AFTER_MS
       ? `Checking if it ${isSent ? 'went' : 'worked'}`
       : goesNow(card)
+  if (stands === 'sent' && card.sentThere)
+    return `You sent it from ${app}${card.sentThere === true ? '' : ` at ${timeOf(card.sentThere)}`}`
   if (stands === 'sent') return `${isSent ? `Sent${to}` : 'Done'} ${at}`
+  if (stands === 'not-sent' && card.draft?.isGone && why) return why
   if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}. ${why ?? `${app} didn’t take it.`}`
   if (stands === 'unsure') return `I’m not sure it ${isSent ? 'went' : 'worked'}`
   if (stands === 'left') return `Nobody knows if it ${isSent ? 'went' : 'worked'}`
@@ -49,13 +52,16 @@ export function stateOf(card: MyCard, now = Date.now()) {
     day = dayOf(stoodAt)
   if (stands === 'counting') return card.until === undefined ? 'Waiting for confirmation' : goesNow(card)
   if (stands === 'sending') return now - (card.since ?? now) > CHECKING_AFTER_MS ? 'Checking' : goesNow(card)
+  if (stands === 'sent' && card.sentThere)
+    return `You sent it from ${card.app ?? 'there'}${card.sentThere === true ? '' : `, ${timeOf(card.sentThere)}`}`
   if (stands === 'sent')
     return (
       // The message stands right there in front of them, so only the time is news.
       (card.here && !card.here.inBox && standsThere(card)) ||
       `${isSent ? 'Sent' : 'Done'}${day === 'Today' ? '' : ` ${day === 'Yesterday' ? 'yesterday' : day}`}, ${timeOf(stoodAt)}`
     )
-  if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}`
+  // They're asked if it went, so nothing above the question may say that it didn't.
+  if (stands === 'not-sent') return card.draft?.isGone ? undefined : `Not ${isSent ? 'sent' : 'done'}`
   return stands === 'unsure' || stands === 'left' ? 'Not sure' : undefined
 }
 /** What they have to know before they press anything. It stands above the words. */

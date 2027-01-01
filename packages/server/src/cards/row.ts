@@ -127,6 +127,8 @@ export function asCard(row: Row, now = Date.now()): Card {
     ...(why && { why }),
     ...(link && { link }),
     ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),
+    ...(stands === 'not-sent' && draft?.gone && { draft: { isGone: true } }),
+    ...(stands === 'sent' && draft?.sent && { sentThere: draft.sent }),
     ...(draft?.id &&
       (draft.isTheirs || (WAITS.includes(stands) && draft.of === print)) && {
         draft: { ...(draft.link && { link: draft.link }), ...(draft.isTheirs && { isTheirs: true }) },

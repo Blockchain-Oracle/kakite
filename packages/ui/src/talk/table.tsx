@@ -9,6 +9,7 @@ import { useNotTaken } from '../frame/talk-words.tsx'
 import { Menu } from '../parts/menu.tsx'
 import { big } from '../use/phrases.ts'
 import type { Laid } from './beside.ts'
+import { reduced } from '../use/reduced.ts'
 
 const nameIn = (now: TalkNow, line: Line) => {
   if (line.by === 'you') return 'You'
@@ -101,7 +102,7 @@ function useMakesRoom(box: { current: HTMLElement | null }, newest: string | und
     last.current = newest
     const all = [...(box.current?.querySelectorAll<HTMLElement>('li') ?? [])],
       first = all[0]
-    if (!first || !newest || was === newest || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!first || !newest || was === newest || reduced()) return
     box.current?.scrollTo({ top: 0 })
     const ease = getComputedStyle(first).getPropertyValue('--spring')
     first.animate(

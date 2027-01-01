@@ -2,6 +2,8 @@
 import { bareName } from '../kept/thing.ts'
 import { saysYes } from '../kept/job.ts'
 
+/** Only "no", and nothing that says what happens instead. */
+export const saysNo = (words: string) => A_NO.includes(bareName(words))
 const A_NO = ['no', 'no thanks', 'no thank you', 'not now', 'not yet', 'later', 'maybe later']
 
 /** `buttons`: what stands on them, the yes first. A plain yes or no only counts when they were asked something. */

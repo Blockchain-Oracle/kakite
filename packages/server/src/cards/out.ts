@@ -7,6 +7,7 @@ import { and, eq, isNull, lt, lte, or } from 'drizzle-orm'
 import { setTimeout as wait } from 'node:timers/promises'
 import { db } from '../db/index.ts'
 import { cards } from '../db/schema.ts'
+import type { Changed, Draft } from '../drafts.ts'
 import { Refused, SaidNo, WAYS_OUT, type Leaving, type Ways } from '../ways-out.ts'
 
 /** Not longer than this holds up what they said yes to. After that it asks them. */
@@ -54,7 +55,11 @@ const claim = (id: string) =>
   })
 
 /** An answer from the app itself counts late too, as long as it wasn't let out again meanwhile. Without one, it only counts while we're still waiting. */
-const settle = ({ id, tries }: Row, { stands, why = undefined, link = undefined, refused = false }: Ends) =>
+const settle = (
+  { id, tries }: Row,
+  { stands, why = undefined, link = undefined, refused = false }: Ends,
+  draft?: Draft,
+) =>
   itsTurn(id, async ({ of, write }) => {
     const now = await of(id),
       from: Stands[] = stands === 'sent' ? ['sending', 'unsure', 'left', 'waiting', 'not-sent'] : ['sending']
@@ -63,6 +68,7 @@ const settle = ({ id, tries }: Row, { stands, why = undefined, link = undefined,
         stands,
         why: why ?? null,
         link: link ?? null,
+        ...(draft && { draft }),
         ...(refused && { place: { ...now.place, refused: tries } }),
       })
   })
@@ -95,7 +101,7 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
   const { draft } = row
   if (draft?.id && way.drafts) {
     // Not knowing isn't "nothing changed": they may have sent it from there, and then it would go twice. Said once: after that they know, and their yes counts. But it's looked every time, because they can have sent it from there after being told.
-    const cantLook = draft.told
+    const cantLook: Changed | undefined = draft.told
       ? undefined
       : {
           why: `I couldn’t look if it’s still in your ${row.app ?? ''} drafts, so I haven’t sent it. If you didn’t send it from there, press Send once more.`,
@@ -105,10 +111,8 @@ async function letOut(id: string, ways: Ways, givesUpAfter: number) {
       way.drafts.changed(leaving(row)).catch(() => cantLook),
       wait(LOOKS_FOR_MS, cantLook, { ref: false }),
     ])
-    if (found) {
-      await db().update(cards).set({ draft: found.draft }).where(eq(cards.id, id))
-      return settle(row, { stands: 'not-sent', why: found.why })
-    }
+    // Sent from there by themselves already, or it waits for what they say to this.
+    if (found) return settle(row, found.why ? { stands: 'not-sent', why: found.why } : { stands: 'sent' }, found.draft)
   }
   const answer = Promise.resolve()
     .then(() => way.go(leaving(row)))

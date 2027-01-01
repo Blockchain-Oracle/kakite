@@ -2,14 +2,14 @@
 import { thrownAway } from '@kakite/core/cards/says'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { usePasses } from '../use/passes.ts'
-import { Head, Undo } from './card-head.tsx'
+import { CardHead, Undo } from './card-head.tsx'
 import { UNDO_MS } from './line.tsx'
 
 export function ThrownAway({ card, back, over }: { card: MyCard; back: () => void; over: () => void }) {
   usePasses(UNDO_MS, over)
   return (
     <article className="letter approval" data-single data-thrown>
-      <Head card={card} status={thrownAway(card)} />
+      <CardHead card={card} status={thrownAway(card)} />
       <div className="approval-copy">
         <p className="exact" dir="auto">
           {card.words}

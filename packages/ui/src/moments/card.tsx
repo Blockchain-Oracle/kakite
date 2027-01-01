@@ -1,5 +1,4 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
-import { WITH_A_PAGE } from '@kakite/core/apps/sites'
 import { whichOffered } from '@kakite/core/asking/answers'
 import { gapsIn, isGoing, isOld, isOver, isWaiting, saidToGap } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
@@ -7,7 +6,7 @@ import { timeOf } from '@kakite/core/when'
 import { Check, ChevronLeft, ExternalLink, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { selection } from '../engine/leaves.ts'
-import { Head, Marked, Undo } from './card-head.tsx'
+import { CardHead, Marked, Undo } from './card-head.tsx'
 import { SignIt } from './sign-it.tsx'
 import { RESTS_MS, useCardClock, useCardKeys, useDoes } from './use-card.tsx'
 import { Button } from '../parts/button.tsx'
@@ -33,8 +32,10 @@ import {
   stateOf,
   whyNot,
 } from '@kakite/core/cards/says'
+import { DidYouSend, isWeb, Looks, useAsksIfSent, useLooksThere } from './card-asks.tsx'
 import { DisputedWords } from './dispute.tsx'
 import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
+import { useWordsLeave } from './words-leave.ts'
 import { useInFront, useSaysHow } from '../frame/shape-context.ts'
 
 /** Only the computer it was signed at can press there. */
@@ -122,6 +123,8 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
     answers.length < 2 || (gap && /^\P{L}*(?:\d+|one|two|three)\P{L}*$/iu.test(said))
       ? undefined
       : whichOffered(said, answers)
+  /** “Did you send it from there?” */
+  const asksIfSent = isAsked && Boolean(card.draft?.isGone)
   const counting = stands === 'counting' && !view.finishing && (card.until === undefined || card.until > now)
   const canSend = waits && !busy && !rests && !gap && !isElsewhere
   /** What they're typing goes out as it stands there. Nobody has to keep it first. */
@@ -135,6 +138,8 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
     })
   }
   const dispute = changing === undefined ? does.question : undefined
+  /** At the notch there's no room for what's done. Something that's still open there stays. */
+  const leaves = useWordsLeave(isNotch && stands === 'sent' && !dispute && !card.draft)
   /** One line at the top says where it stands. While it only waits, that's where it goes. */
   const status = view.paused
       ? (view.status ?? 'Waiting for you')
@@ -155,7 +160,12 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
   )
   /** Somebody else is at their camera. At the notch it's said there. */
   const isNotTheirs = useFacts().another && isAsked && isSend(card) && !isNotch
-  useSaysHow(isAsked && !gap && !isElsewhere && !card.refused && card.does === SENDS)
+  useLooksThere(card)
+  const saysIfSent = useAsksIfSent(asksIfSent, {
+    found: (what) => void does.act({ do: 'looked', id, found: what }),
+    send: () => void pressSend(),
+  })
+  useSaysHow(isAsked && !asksIfSent && !gap && !isElsewhere && !card.refused && card.does === SENDS)
   useInFront({
     hands: does.hands,
     ...(isAsked && {
@@ -186,6 +196,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         return true
       },
     }),
+    ...saysIfSent,
     ...(isAsked && !gap && { nods: (isSigned: boolean) => approval.stop(howItGoes(card, isSigned)) }),
     said(what) {
       if (what === 'hold') {
@@ -256,6 +267,12 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
       {marked}
     </LetterWords>
   )
+  if (leaves.isOnlyHead)
+    return (
+      <article className="letter approval" data-single>
+        <CardHead card={card} status={status} />
+      </article>
+    )
   return (
     <>
       {from === 'library' && (
@@ -267,7 +284,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         </header>
       )}
       <article className="letter approval" data-single data-pressed={view.pressed} data-undo={counting || undefined}>
-        <Head card={card} status={status} reading={view.reading} />
+        <CardHead card={card} status={status} reading={view.reading} where={leaves.who} />
         {dispute && stands === 'sent' ? (
           <h2 className="about-line">
             Got “{dispute.first.replace(/\.$/, '')}” at {timeOf(card.stoodAt)}
@@ -299,7 +316,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
           />
         )}
         {changing === undefined ? (
-          <div className="approval-copy">
+          <div className="approval-copy" ref={leaves.words}>
             {its(
               isAsked && !fixed ? (
                 dispute || card.correctionOf ? (
@@ -323,7 +340,8 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
         {saw.isOther && waits && changing !== undefined && (
           <p className="soft">It changed somewhere else meanwhile. Your words are still here.</p>
         )}
-        {card.draft && (isAsked || stands === 'sent') && (
+        {/* Where else it lies is for a closer look, in Library. That they wrote in it there is news anywhere. */}
+        {card.draft && !asksIfSent && (card.draft.isTheirs || from === 'library') && (isAsked || stands === 'sent') && (
           <p className="soft">
             {card.draft.isTheirs
               ? `You changed the draft in ${app}, so it’s still there.`
@@ -344,7 +362,15 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
             <b className="waits-there">{ONLY_YOU_SEND}</b>
           </p>
         )}
-        {waits && !isNotTheirs && (
+        {asksIfSent && !isNotTheirs && (
+          <DidYouSend
+            busy={busy}
+            yes={() => void does.act({ do: 'looked', id, found: 'there' })}
+            send={() => void pressSend()}
+            drop={() => void does.drop(card)}
+          />
+        )}
+        {waits && !asksIfSent && !isNotTheirs && (
           // A press here doesn't end the typing first, so the button never moves away under it.
           <div
             className="gap approval-actions"
@@ -404,46 +430,3 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
 }
 
 export type Status = { status?: string | undefined; reading?: boolean | undefined }
-/** Nobody knows if it went, and it's never sent twice by itself. So they look there first, and then say what they found. */
-function Looks({
-  card: { app, logo, link },
-  busy,
-  found,
-}: {
-  card: MyCard
-  busy: boolean
-  found: (what: 'there' | 'not there' | 'whatever') => void
-}) {
-  const page = isWeb(link) ? link : WITH_A_PAGE.find(({ id }) => id === logo)?.site,
-    [looked, setLooked] = useState(!page)
-  return (
-    <div className="gap approval-actions">
-      {looked ? (
-        <>
-          <Button busy={busy} onClick={() => found('there')}>
-            It’s there
-          </Button>
-          <Button look="plain" disabled={busy} onClick={() => found('not there')}>
-            It isn’t
-          </Button>
-        </>
-      ) : (
-        <a className="btn" href={page} target="_blank" rel="noreferrer" onClick={() => setLooked(true)}>
-          Open {app}
-        </a>
-      )}
-      <Button
-        look="round"
-        aria-label="Throw it away"
-        title="Throw it away"
-        disabled={busy}
-        onClick={() => found('whatever')}
-      >
-        <Trash2 size={20} aria-hidden />
-      </Button>
-    </div>
-  )
-}
-
-/** It came from an app. Only a real web address is ever opened. */
-const isWeb = (link: string | undefined): link is string => link?.startsWith('https://') ?? false

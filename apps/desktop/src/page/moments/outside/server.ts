@@ -12,10 +12,11 @@ const json = (what: unknown, status = 200) =>
 /** `live` says "there's something new" on every open line. */
 export function pretendServer(facts: Facts, missing: string[]) {
   let now = facts,
+    /** How often the card came in front of them. */ looks = 0,
     n = facts.things.length + facts.cards.length ? 1_000 : 0,
     isReadAgain = false,
     /** What each film says. That's settled when it's sent, so a slow one doesn't get the words of the next. */
-    films = new Map<string, string>(),
+    films = new Map<string, { first: string | undefined; isAgain: boolean }>(),
     /** What comes of something they ask for isn't there before they've asked. */
     notYet = new Set(facts.does?.steps?.map(({ card }) => card))
   const lines = new Set<EventTarget>()
@@ -76,15 +77,19 @@ export function pretendServer(facts: Facts, missing: string[]) {
         undrop: 'waiting',
         // Only the Mac it was made on can press it, and it says how that went.
         ended: 'sent',
+        ...(asked.do === 'looked' && { looked: asked.found === 'there' ? ('sent' as const) : ('waiting' as const) }),
       } as const,
       ids = 'cards' in asked ? asked.cards.map(({ id }) => id) : 'ids' in asked ? asked.ids : [asked.id],
       to = asked.do in stands ? { stands: stands[asked.do as keyof typeof stands] } : undefined
     n += 1
+    if (asked.do === 'look') looks += 1
     const changed = (one: Card): Card => ({
       ...one,
       n,
       ...to,
       ...(asked.do === 'yes' && { attempt: one.attempt + 1 }),
+      ...(asked.do === 'look' && looks > 1 && now.inDrafts),
+      ...(asked.do === 'looked' && { draft: undefined, why: undefined, sentThere: true }),
       ...(asked.do === 'release' && (one.here ? { stands: 'sending' as const } : now.goes)),
       ...(asked.do === 'change' && { words: asked.words, print: `${one.print}+` }),
     })
@@ -123,7 +128,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     'POST /api/writing': writes,
     // The live line is refused, so every sentence is read from its film, and those words come from the moment.
     'POST /api/signing/readings': ({ id }: { id: string }) => {
-      films.set(id, (isReadAgain && now.readsAgain) || now.reads)
+      films.set(id, { first: now.reads, isAgain: isReadAgain })
       isReadAgain = true
       return {}
     },
@@ -146,7 +151,9 @@ export function pretendServer(facts: Facts, missing: string[]) {
     if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)
     if (asked.startsWith('PUT /api/signing/films/')) return json({})
     if (asked.startsWith('GET /api/signing/readings/')) {
-      const words = films.get(pathname.split('/').at(-1)!) ?? now.reads
+      const { first = now.reads, isAgain = false } = films.get(pathname.split('/').at(-1)!) ?? {}
+      if (isAgain && now.stillReads) return json({ now: 'reading' })
+      const words = (isAgain && now.readsAgain) || first
       return json({ now: 'read', words, phrases: [] })
     }
     const answer = answers[asked]

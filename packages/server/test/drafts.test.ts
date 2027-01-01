@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import './setup.ts'
+import type { Card } from '@kakite/core/cards/card'
 import { eq, sql } from 'drizzle-orm'
 import { sendDue } from '../src/cards/out.ts'
 import { keepDrafts } from '../src/cards/waiting.ts'
 import { db } from '../src/db/index.ts'
 import { cards } from '../src/db/schema.ts'
-import { asDraft, type Draft } from '../src/drafts.ts'
+import { asDraft, type Changed, type Draft } from '../src/drafts.ts'
+import { beginsWith, sentIn } from '../src/sent-there.ts'
 import { thingsOf } from '../src/things.ts'
 import { tidyUp } from '../src/tidy.ts'
 import { type Leaving } from '../src/ways-out.ts'
@@ -223,4 +225,153 @@ test('nothing of it is left either when it also lay in their drafts, however tha
     await tidyUp()
     assert.deepEqual((await now(card.id)).place, {})
   }
+})
+
+/* ---------- they sent it from there themselves ---------- */
+
+/** How Gmail shows a conversation, as it came back for real. */
+const inGmail = (words: string, marks: string[], more = {}) => ({
+  historyId: '1',
+  threadId: 't1',
+  messages: [
+    {
+      labelIds: marks,
+      messageId: 'm1',
+      messageText: words,
+      messageTimestamp: '2027-01-01T16:49:10Z',
+      preview: { body: words.slice(0, 40), subject: 'Yes' },
+      sender: 'Ada <ada@example.com>',
+      subject: 'Yes',
+      threadId: 't1',
+      to: 'Dad <dad@example.com>',
+      ...more,
+    },
+  ],
+})
+const sought = {
+  words: 'I’ll be late.',
+  to: ['dad@example.com'],
+  since: '2027-01-01T16:40:00Z',
+  mine: 'ada@example.com',
+}
+
+test('rule 59a: it counts as sent from there only when the app shows it as sent, with the same words, to the same people, since then', () => {
+  const at = '2027-01-01T16:49:10.000Z'
+  assert.equal(sentIn(inGmail('I’ll be late.\r\n', ['SENT']), sought), at)
+  assert.equal(sentIn(inGmail("I'll be late.\n\nAda\nSent from my phone", ['IMPORTANT', 'SENT', 'INBOX']), sought), at)
+  assert.equal(sentIn(inGmail('<div dir="ltr">I&#39;ll be late.</div><br><div>Ada</div>', ['SENT']), sought), at)
+  // Still a draft, thrown away, or only there.
+  for (const marks of [['DRAFT'], ['TRASH', 'SENT'], ['INBOX'], []])
+    assert.equal(sentIn(inGmail('I’ll be late.', marks), sought), undefined, marks.join())
+  // Other words, somebody else, from before, or the app doesn't say when.
+  assert.equal(sentIn(inGmail('I’ll be late. Start without me.', ['SENT']), sought), undefined)
+  assert.equal(sentIn(inGmail('I’ll be late.', ['SENT'], { to: 'Mom <mom@example.com>' }), sought), undefined)
+  assert.equal(sentIn(inGmail('I’ll be late.', ['SENT']), { ...sought, since: '2027-01-01T17:30:00Z' }), undefined)
+  assert.equal(sentIn(inGmail('I’ll be late.', ['SENT'], { messageTimestamp: undefined }), sought), undefined)
+  // What it's about isn't what it says.
+  assert.equal(sentIn(inGmail('No.', ['SENT']), { ...sought, words: 'Yes' }), undefined)
+  for (const nothing of [undefined, null, '', [], { messages: [] }]) assert.equal(sentIn(nothing, sought), undefined)
+})
+
+const inOutlook = (more: object) => ({
+  value: [
+    {
+      isDraft: false,
+      sentDateTime: '2027-01-01T16:49:10Z',
+      from: { emailAddress: { address: 'Ada@example.com' } },
+      toRecipients: [{ emailAddress: { address: 'dad@example.com' } }],
+      body: { contentType: 'html', content: '<p>I’ll be late.</p>' },
+      ...more,
+    },
+  ],
+})
+
+test('an app that only says "it isn’t a draft" counts when it’s from them', () => {
+  assert.ok(sentIn(inOutlook({}), sought))
+  assert.equal(sentIn(inOutlook({ isDraft: true }), sought), undefined)
+  assert.equal(sentIn(inOutlook({ from: { emailAddress: { address: 'dad@example.com' } } }), sought), undefined)
+})
+
+test('a short answer isn’t found inside a longer one', () => {
+  assert.ok(beginsWith('Yes.\n\nOn Friday Dad wrote:\n> Yes?', 'Yes'))
+  assert.ok(beginsWith('One line\nthat was broken by the app', 'One line that was broken by the app.'))
+  for (const other of ['Yesterday', 'Yes, but later.', 'Oh yes', '', '…']) assert.ok(!beginsWith(other, 'Yes'), other)
+  assert.ok(!beginsWith('Anything', '…'))
+})
+
+const gone = { why: 'Did you send it from there?', draft: { none: true, gone: true } }
+/** One that waits, and lies in their drafts. */
+const drafted = async (finds: () => Changed | undefined) => {
+  const went: string[] = [],
+    ways = {
+      app: {
+        go: async ({ words }: Leaving) => {
+          went.push(words)
+          return {}
+        },
+        drafts: { keep: async () => null, changed: async () => finds() },
+      },
+    }
+  const { mine, card } = await waiting({ way: 'app' })
+  await db()
+    .update(cards)
+    .set({ draft: { of: card.print, id: 'd1' } })
+    .where(eq(cards.id, card.id))
+  const sends = async (its: Card) => {
+    await mine.do(yes(its))
+    await over(its.id)
+    await sendDue({ ways })
+    await until(async () => !['counting', 'sending'].includes((await now(its.id)).stands))
+  }
+  return { mine, card, went, ways, sends, asCard: async () => (await mine.do({ do: 'look', id: card.id }))[0]! }
+}
+
+test('sent from their drafts by themselves, it’s done, and never goes a second time', async () => {
+  const sent = '2027-01-01T16:49:10.000Z',
+    { mine, card, went, ways, sends, asCard } = await drafted(() => ({ draft: { none: true, sent } }))
+  // They come back to the card, and it's looked.
+  await mine.do({ do: 'look', id: card.id })
+  await keepDrafts(ways)
+  const its = await asCard()
+  assert.deepEqual([its.stands, its.sentThere, its.why], ['sent', sent, undefined])
+  await mine.do(yes(card))
+  assert.equal((await now(card.id)).stands, 'sent')
+  // Or they press Send without that.
+  const other = await drafted(() => ({ draft: { none: true, sent } }))
+  await other.sends(other.card)
+  assert.deepEqual([(await other.asCard()).stands, (await other.asCard()).sentThere], ['sent', sent])
+  assert.deepEqual([went, other.went, (await sends(card), went)], [[], [], []])
+})
+
+test('nobody can tell if they sent it from there: they say so, and only “send it” sends it', async () => {
+  const yesIDid = await drafted(() => gone)
+  await yesIDid.sends(yesIDid.card)
+  const asks = await yesIDid.asCard()
+  assert.deepEqual([asks.stands, asks.draft, asks.why], ['not-sent', { isGone: true }, gone.why])
+  const [done] = await yesIDid.mine.do({ do: 'looked', id: asks.id, found: 'there' })
+  assert.deepEqual([done!.stands, done!.sentThere, done!.draft, done!.why], ['sent', true, undefined, undefined])
+  assert.deepEqual(yesIDid.went, [])
+
+  const noIDidnt = await drafted(() => gone)
+  await noIDidnt.mine.do({ do: 'look', id: noIDidnt.card.id })
+  await keepDrafts(noIDidnt.ways)
+  const open = await noIDidnt.asCard()
+  assert.equal(open.draft?.isGone, true)
+  // A "no" alone sends nothing. It only waits again.
+  const [waits] = await noIDidnt.mine.do({ do: 'looked', id: open.id, found: 'not there' })
+  assert.deepEqual([waits!.stands, waits!.draft, waits!.why], ['waiting', undefined, undefined])
+  await noIDidnt.sends(waits!)
+  assert.deepEqual([(await now(open.id)).stands, noIDidnt.went], ['sent', [letter.words]])
+
+  // "No, send it" goes at once, and nobody asks again.
+  const sendIt = await drafted(() => gone)
+  await sendIt.sends(sendIt.card)
+  await sendIt.sends(await sendIt.asCard())
+  assert.deepEqual([(await now(sendIt.card.id)).stands, sendIt.went], ['sent', [letter.words]])
+  // And it's only looked at once in a while, however often they come back.
+  const often = await drafted(() => undefined)
+  await often.asCard()
+  const { n } = await now(often.card.id)
+  await often.asCard()
+  assert.equal((await now(often.card.id)).n, n)
 })

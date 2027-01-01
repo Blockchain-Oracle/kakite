@@ -1,4 +1,5 @@
 // Something for somebody: what it says, who gets it, and your yes. At the notch, over whatever they're doing.
+import type { Card } from '@kakite/core/cards/card'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import {
   AT_ONCE,
@@ -6,7 +7,7 @@ import {
   BOTH,
   forThree,
   FROM_YESTERDAY,
-  GMAIL,
+  IN_DRAFTS,
   KNOWS_DAD,
   LAST_MESSAGE,
   LATE,
@@ -14,22 +15,29 @@ import {
   late,
   NOBODY_CALLED_DAD,
   NOT_CONNECTED,
+  NOT_THERE,
+  ON_FRIDAY,
+  OR_MONDAY,
+  SENT_THERE,
   THREE_WAIT,
   REFUSED,
   TO_DANIEL,
   TO_LAUNCH,
   TO_MAYA,
+  waitSince,
   WHERE_TO_DAD,
   WHICH_DAD,
 } from '../outside/for-somebody.ts'
 import { inABox } from '../outside/in-a-box.ts'
 import { TOP } from '../outside/mac.ts'
 
-const signed = (says: string, then: string, after?: Moment['notch']) => async (it: Outside) => {
+/** What they sign, and what the same film says when it's read a second time. */
+type Says = string | readonly [says: string, again: string]
+const signed = (says: Says, then: string, after?: Moment['notch']) => async (it: Outside) => {
   const { tell, signs, press, sees } = it
   if (document.documentElement.dataset.over === undefined) await press('Sign')
   else tell('start', { cursor: 'box', app: 'Slack', target: 'a box', top: TOP })
-  await signs(says)
+  await (typeof says === 'string' ? signs(says) : signs(...says))
   await sees(then)
   await after?.(it)
 }
@@ -40,9 +48,25 @@ const small = async ({ tell, press, sees }: Outside) => {
   await sees('You')
   await press('Shrink camera')
 }
-const asked = (says: string, cards: Parameters<typeof becomes>[0], after?: Moment['notch']): Moment => ({
+const asked = (says: Says, cards: Parameters<typeof becomes>[0], after?: Moment['notch']): Moment => ({
   facts: becomes(cards),
   notch: signed(says, cards[0]!.words, after),
+})
+
+/** They were in Gmail meanwhile, and come back to the card. */
+const backFromGmail = (inDrafts: Partial<Card>, then: string): Moment => ({
+  facts: { ...becomes([IN_DRAFTS]), inDrafts },
+  notch: signed(LATE, IN_DRAFTS.words, async ({ sees }) => {
+    await sees('Send')
+    window.dispatchEvent(new Event('focus'))
+    await sees(then)
+  }),
+})
+
+/** “Friday” first, and only after they pressed Send the same film reads “Monday”. */
+const readsLate = (after: Moment['notch']): Moment => ({
+  facts: { ...becomes([ON_FRIDAY]), stillReads: true },
+  notch: signed(OR_MONDAY[0], ON_FRIDAY.words, after),
 })
 
 const HOME = 'I’m on my way home.'
@@ -69,7 +93,7 @@ export default {
     notch: signed(LATE, late().words),
   },
   old: {
-    facts: { apps: [GMAIL], cards: [FROM_YESTERDAY] },
+    facts: waitSince(FROM_YESTERDAY),
     notch: async (it) => {
       await small(it)
       await it.press('Dad waits for your yes')
@@ -136,5 +160,37 @@ export default {
   learn: asked(LATE, [LATE_FIRST]),
   gone: asked('Delete my last message.', [LAST_MESSAGE]),
   unsure: asked(LATE, [late({ stands: 'unsure' })]),
-  lostnot: asked('Yes, that’s fine.', [TO_MAYA]),
+  lostnot: asked(['Yes, that’s fine.', 'That’s not fine.'], [TO_MAYA], async ({ sees }) => {
+    await sees('Which one did you sign?')
+  }),
+  friday: asked(OR_MONDAY, [ON_FRIDAY], async ({ sees }) => {
+    await sees('Friday or Monday?')
+  }),
+  fridaysend: readsLate(async ({ comes, press, sees }) => {
+    await press('Send')
+    await sees('Undo')
+    comes({ readsAgain: OR_MONDAY[1], stillReads: false })
+    await sees('Friday or Monday?')
+  }),
+  fridaygone: readsLate(async ({ comes, press, sees, passes }) => {
+    await press('Send')
+    await sees('Undo')
+    passes(6_000)
+    await sees('Sent')
+    comes({ readsAgain: OR_MONDAY[1], stillReads: false })
+    await sees('Friday or Monday?')
+  }),
+  stop: asked(LATE, [late()], async ({ signs, sees }) => {
+    void signs('Send.')
+    await sees('Making sure you said send')
+    await signs('Stop.')
+    await sees('dad@example.com')
+  }),
+  lift: asked(LATE, [late()], async ({ press, sees, hands }) => {
+    await press('Send')
+    await sees('Undo')
+    hands('up')
+  }),
+  drafted: backFromGmail(SENT_THERE, 'You sent it from Gmail'),
+  noldraft: backFromGmail(NOT_THERE, 'Did you send it from there?'),
 } satisfies Moments

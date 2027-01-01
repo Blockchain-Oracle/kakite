@@ -2,7 +2,7 @@
 import { LEAVES_AFTER_MS } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { Send, Undo2, Zap } from 'lucide-react'
-import { type CSSProperties } from 'react'
+import { type CSSProperties, type Ref } from 'react'
 import { calledOn, isSend, names, titleOf, whereTo } from '@kakite/core/cards/says'
 import { type Status } from './card.tsx'
 import { useWordChange } from './dispute.tsx'
@@ -16,8 +16,8 @@ export function State({ status, reading }: Status) {
     </small>
   )
 }
-export const Head = ({ card, ...status }: { card: MyCard } & Status) => (
-  <div className="who" data-checking={Boolean(status.status) || undefined}>
+export const CardHead = ({ card, where, ...status }: { card: MyCard; where?: Ref<HTMLDivElement> } & Status) => (
+  <div className="who" ref={where} data-checking={Boolean(status.status) || undefined}>
     <CardMark card={card} />
     <span>
       <ForWhom card={card} />

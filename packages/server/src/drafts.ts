@@ -8,9 +8,10 @@ import type { Action } from './apps/composio.ts'
 import { linkIn } from './apps/what-came-back.ts'
 import { isFilled, sorted, type Pay, type Sorted } from './kinds.ts'
 import { giveBack, take } from './limits.ts'
+import { sentIn } from './sent-there.ts'
 import type { Leaving } from './ways-out.ts'
 
-/** `of`: the print of the card it was made from. `looks`: how it looked right after that, so it shows when they've changed it there themselves. `none`: this one isn't kept there, or it's theirs by now. `making`: one was being put there, and nobody has said yet how that ended. `told`: they know that we couldn't look. */
+/** `of`: the print of the card it was made from. `looks`: how it looked right after that, so it shows when they've changed it there themselves. `none`: this one isn't kept there, or it's theirs by now. `making`: one was being put there, and nobody has said yet how that ended. `told`: they know that we couldn't look. `talk`: the conversation it lies in there, and `since` when it was put there, so it can be found once it's sent. `sent`: they sent it from there themselves, and when, if the app says so. `gone`: it isn't there any more, and nobody knows why. `look`: the card is in front of them again, so somebody should look, and `lookedAt` when that was asked last. */
 export type Draft = {
   of?: string
   id?: string
@@ -20,11 +21,18 @@ export type Draft = {
   isTheirs?: boolean
   making?: boolean
   told?: boolean
+  talk?: string
+  since?: string
+  sent?: string | true
+  gone?: boolean
+  look?: boolean
+  lookedAt?: string
   tries?: number
   /** Somebody is at it until then. */ until?: string
 }
 
 const IS_DRAFT = /draft/i,
+  A_TALK = /thread|conversation/i,
   STILL_TRUE_MS = 3_600_000,
   A_QUESTION_MICROS = 60_000
 type Shape = { type?: string; items?: unknown }
@@ -32,8 +40,14 @@ const takesOf = ({ takes }: Action) => (takes.properties ?? {}) as Record<string
   needsOf = ({ takes }: Action) => (takes.required ?? []) as string[]
 const has = ({ tags }: Action, tag: string) => tags.includes(tag)
 
-/** How this app keeps drafts. `id`: what it calls the one it means. */
-type Ways = { makes: { action: Action; kind: Sorted }[]; reads: Action; takesAway: Action; id: string }
+/** How this app keeps drafts. `id`: what it calls the one it means. `talk`: how a whole conversation is read there, if it can be. */
+type Ways = {
+  makes: { action: Action; kind: Sorted }[]
+  reads: Action
+  takesAway: Action
+  id: string
+  talk?: { action: Action; id: string }
+}
 const known = new Map<string, { at: number; ways: Ways | undefined }>()
 async function waysOf(at: Connected, person: string): Promise<Ways | undefined> {
   const had = known.get(at.app)
@@ -44,6 +58,7 @@ async function waysOf(at: Connected, person: string): Promise<Ways | undefined> 
       `Save a message as a draft in ${at.name}, without sending it`,
       `Read one draft in ${at.name}`,
       `Delete a draft in ${at.name}`,
+      `Read one conversation in ${at.name}, with all its messages`,
     ],
   )
   const takesAway = found.find(
@@ -51,7 +66,10 @@ async function waysOf(at: Connected, person: string): Promise<Ways | undefined> 
         has(one, 'destructiveHint') && needsOf(one).length === 1 && IS_DRAFT.test(`${one.name} ${one.description}`),
     ),
     [id] = takesAway ? needsOf(takesAway) : [],
-    reads = found.find((one) => has(one, 'readOnlyHint') && needsOf(one).length === 1 && needsOf(one)[0] === id)
+    reads = found.find((one) => has(one, 'readOnlyHint') && needsOf(one).length === 1 && needsOf(one)[0] === id),
+    talk = found.find(
+      (one) => has(one, 'readOnlyHint') && needsOf(one).length === 1 && A_TALK.test(needsOf(one)[0]!) && one !== reads,
+    )
   let ways: Ways | undefined
   if (takesAway && reads && id) {
     const pay: Pay = async (work) => {
@@ -71,7 +89,13 @@ async function waysOf(at: Connected, person: string): Promise<Ways | undefined> 
         .map(async (action) => ({ action, kind: await sorted(action, false, person, pay) })),
     )
     // Its name says draft, and whoever sorts it says that nobody else sees it. Both, or it isn't one.
-    ways = { makes: makes.filter(({ kind }) => kind.is === 'mine'), reads, takesAway, id }
+    ways = {
+      makes: makes.filter(({ kind }) => kind.is === 'mine'),
+      reads,
+      takesAway,
+      id,
+      ...(talk && { talk: { action: talk, id: needsOf(talk)[0]! } }),
+    }
   }
   known.set(at.app, { at: Date.now(), ways: ways?.makes.length ? ways : undefined })
   return known.get(at.app)!.ways
@@ -113,11 +137,10 @@ export function asDraft(
 
 const camel = (name: string) => name.replaceAll(/_(\w)/g, (_, one: string) => one.toUpperCase())
 /** What the app calls the new one: the nearest thing with that name. */
-function idIn(data: unknown, name: string): string | undefined {
+function idIn(data: unknown, names: string[]): string | undefined {
   for (let level: unknown[] = [data]; level.length;) {
     const all = level.filter((one): one is Record<string, unknown> => typeof one === 'object' && one !== null)
-    for (const key of [name, camel(name), 'id'])
-      for (const one of all) if (typeof one[key] === 'string' && one[key]) return one[key]
+    for (const key of names) for (const one of all) if (typeof one[key] === 'string' && one[key]) return one[key]
     level = all.flatMap((one) => Object.values(one))
   }
   return undefined
@@ -201,7 +224,7 @@ export async function keepDraft(
   if (!its) return { none: true }
   if (!(await begins())) throw new Error('somebody else is at it')
   const made = await runIn(owner, at, its.one.action.name, its.args!),
-    id = made.worked ? idIn(made.data, ways.id) : undefined
+    id = made.worked ? idIn(made.data, [ways.id, camel(ways.id), 'id']) : undefined
   if (!made.worked) return { none: true }
   const read = id ? await runIn(owner, at, ways.reads.name, { [ways.id]: id }) : undefined
   // What it called it isn't what it can be found by. So none are made there from now on.
@@ -214,25 +237,50 @@ export async function keepDraft(
     await runIn(owner, at, ways.takesAway.name, { [ways.id]: id })
     return { none: true }
   }
-  const link = linkIn(made.data)
-  return { of: print, id, looks: looksOf(read.data), ...(link && { link }) }
+  const link = linkIn(made.data),
+    talk = ways.talk && idIn(read.data, [ways.talk.id, camel(ways.talk.id)])
+  return {
+    of: print,
+    id,
+    looks: looksOf(read.data),
+    since: new Date().toISOString(),
+    ...(talk && { talk }),
+    ...(link && { link }),
+  }
 }
 
-/** Asked right before it goes out. They may have sent it from there, or made it better there. Then it says so once, instead of sending the old one. Throws when it can't look: that isn't "nothing changed". */
-export async function changedThere(card: Leaving): Promise<{ why: string; draft: Draft } | undefined> {
+/** It isn't there any more. If they sent it from there, it lies in the same conversation. Not being able to look proves nothing. */
+async function sentItself(card: Leaving, at: Connected, { talk }: Ways) {
+  const { talk: where_, since } = card.draft ?? {}
+  if (!talk || !where_ || !since) return undefined
+  const ran = await runIn(card.owner, at, talk.action.name, { [talk.id]: where_ }).catch(() => undefined)
+  return ran?.worked
+    ? sentIn(ran.data, { words: card.words, to: aroundIt(card).slice(1), since, mine: at.as.who ?? undefined })
+    : undefined
+}
+
+/** What became of it there, when it isn't what we put there any more. With a `why` it waits for what they say. Without one they've sent it themselves, and it's done. */
+export type Changed = { draft: Draft; why?: string }
+/** Asked when the card is in front of them again, and always right before it goes out. They may have sent it from there, or made it better there. Then it says so once, instead of sending the old one. Throws when it can't look: that isn't "nothing changed". */
+export async function changedThere(card: Leaving): Promise<Changed | undefined> {
   if (!card.draft?.id || card.draft.none) return undefined
   const at = await where(card)
   // Then it can't go out either, and it's said why.
   if (!at) return undefined
   const ways = at.may.reads === 'never' ? undefined : await waysOf(at, card.owner),
     now = ways ? await standsThere(card, at, ways) : 'unknown'
-  if (now === 'unknown') throw new Error('nobody knows')
+  if (!ways || now === 'unknown') throw new Error('nobody knows')
   if (now === 'theirs')
     return {
       why: `You changed it in your ${at.name} drafts. This is still the one from here.`,
       draft: { ...card.draft, none: true, isTheirs: true },
     }
-  return now === 'gone'
-    ? { why: `It isn’t in your ${at.name} drafts any more. Did you send it from there?`, draft: { none: true } }
-    : undefined
+  if (now === 'ours') return undefined
+  const sent = await sentItself(card, at, ways)
+  return sent
+    ? { draft: { none: true, sent } }
+    : {
+        why: `It isn’t in your ${at.name} drafts any more. Did you send it from there?`,
+        draft: { none: true, gone: true },
+      }
 }

@@ -108,17 +108,39 @@ async function keepOne(id: string, ways: Ways) {
         await write(id, { draft: now })
     })
 }
+/** The card is in front of them again. Perhaps they've sent it from that app's drafts meanwhile, and then nobody should ask them for a yes. Whoever takes the mark away does the looking, so it's done once. */
+const isLookedFor = and(inArray(cards.stands, WAITS), sql`${cards.draft} ->> 'look' = 'true'`)
+async function lookAgain(id: string, ways: Ways) {
+  const [row] = await db()
+    .update(cards)
+    .set({ draft: sql`${cards.draft} - 'look'` })
+    .where(and(eq(cards.id, id), isLookedFor))
+    .returning()
+  // It can't look? Then it's said at the yes, when it matters.
+  const found = row && (await ways[row.way]?.drafts?.changed(leaving(row)).catch(() => undefined))
+  if (!found) return
+  const { draft, why } = found
+  await itsTurn(id, async ({ of, write }) => {
+    const now = await of(id)
+    // They did something with it meanwhile. That counts more, and it's looked again at their yes.
+    if (now.tries !== row.tries || !WAITS.includes(now.stands) || now.draft?.id !== row.draft?.id) return
+    await write(id, why ? { stands: 'not-sent', why, draft } : { stands: 'sent', why: null, draft })
+  })
+}
+
 /** Each by itself, beside everything else: an app that takes long holds nobody up. */
 export async function keepDrafts(ways: Ways = WAYS_OUT) {
-  const due = await db().select({ id: cards.id }).from(cards).where(isDue).orderBy(cards.changedAt).limit(MOST_DRAFTS)
-  if (!isStopping)
-    await Promise.all(
-      due.map(({ id }) => {
-        const its = keepOne(id, ways)
-          .catch((error) => console.error('couldn’t keep a draft', error?.code))
-          .finally(() => going.delete(its))
-        going.add(its)
-        return its
-      }),
-    )
+  const some = (which: typeof isDue) =>
+    db().select({ id: cards.id }).from(cards).where(which).orderBy(cards.changedAt).limit(MOST_DRAFTS)
+  const [due, soughtFor] = await Promise.all([some(isDue), some(isLookedFor)])
+  if (isStopping) return
+  const does = (work: typeof keepOne, all: typeof due) =>
+    all.map(({ id }) => {
+      const its = work(id, ways)
+        .catch((error) => console.error('couldn’t keep a draft', error?.code))
+        .finally(() => going.delete(its))
+      going.add(its)
+      return its
+    })
+  await Promise.all([...does(lookAgain, soughtFor), ...does(keepOne, due)])
 }

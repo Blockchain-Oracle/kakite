@@ -82,8 +82,10 @@ export type Card = {
   words: string
   /** All it could say, this one too. Picking another is a change like any other. */
   answers?: AnAnswer[]
-  /** It lies in that app's own drafts too. `isTheirs`: they've changed it there, so it stays. */
-  draft?: { link?: string; isTheirs?: boolean }
+  /** It lies in that app's own drafts too. `isTheirs`: they've changed it there, so it stays. `isGone`: it isn't there any more, and only they know if they sent it from there. */
+  draft?: { link?: string; isTheirs?: boolean; isGone?: boolean }
+  /** They sent it themselves, from that app's own drafts. When, if the app says so. */
+  sentThere?: string | true
   /** Stands for everything on it that others will see. A yes is for exactly this. */
   print: string
   stands: Stands
@@ -137,6 +139,8 @@ export const ToCards = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('correct'), id, print, attempt: revision, words }),
   z.strictObject({ do: z.literal('drop'), id, attempt: revision.optional() }),
   z.strictObject({ do: z.literal('undrop'), id }),
+  /** It's in front of them again, and it also lies in that app's drafts. They may have sent it from there meanwhile. */
+  z.strictObject({ do: z.literal('look'), id }),
   /** They looked themselves, or don't mind. */
   z.strictObject({ do: z.literal('looked'), id, found: z.enum(['there', 'not there', 'whatever']) }),
   /** "Send", with words in a box in another app. Their computer has found the button, and holds it. */

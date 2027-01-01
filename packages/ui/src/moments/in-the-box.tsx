@@ -10,7 +10,7 @@ import { useInFront } from '../frame/shape-context.ts'
 import { usePasses } from '../use/passes.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useThings } from '../use/things.ts'
-import { Head, Undo } from './card-head.tsx'
+import { CardHead, Undo } from './card-head.tsx'
 import { Line } from './line.tsx'
 import { useCardClock, useCardKeys, useDoes } from './use-card.tsx'
 
@@ -155,7 +155,7 @@ function Going({ card, anew, back, done }: { card: MyCard; anew: () => void; bac
         data-line={(isCounting && !isMarked) || undefined}
         style={{ '--remaining': `${left * 100}%` } as CSSProperties}
       >
-        <Head
+        <CardHead
           card={card}
           status={
             view.paused

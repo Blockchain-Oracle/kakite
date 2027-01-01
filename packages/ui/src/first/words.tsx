@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
-import { reduced } from './reduced.ts'
+import { reduced } from '../use/reduced.ts'
 
 const flightMs = 700,
   nextWordMs = 55,

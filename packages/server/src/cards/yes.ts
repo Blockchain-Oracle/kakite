@@ -10,6 +10,8 @@ import { v5 as linkedId } from 'uuid'
 const ACK_ALLOWANCE_MS = 5_000
 export const EXPIRES_AFTER_MS = LEAVES_AFTER_MS + HOLD_UP_TO_MS + ACK_ALLOWANCE_MS
 
+/** Looked at so often at the most. Somebody may go back and forth between two windows. */
+const LOOKS_AGAIN_MS = 20_000
 const HOW_ENDED = { there: 'sent', changed: 'sent', unsure: 'unsure', no: 'not-sent' } as const
 
 /** What they saw when they looked themselves. */
@@ -52,7 +54,11 @@ export const cardsOf = (person: string) => ({
           if (gapsIn({ words: row.words, fixed: row.place.fixed === true }).length) throw new Fault('card-gap')
           if (!asked.old && isOld(asCard(row), now)) throw new Fault('card-old')
           // No deadline the delivery worker can claim until this same attempt finishes on screen.
-          all.push(await write(id, { stands: 'counting', leavesAt: null, tries: row.tries + 1, why: null }))
+          // Asked whether they sent it themselves, and they say "send it": that's answered.
+          const answered = row.draft?.gone && { draft: { none: true } }
+          all.push(
+            await write(id, { stands: 'counting', leavesAt: null, tries: row.tries + 1, why: null, ...answered }),
+          )
         }
         return all.map((row) => asCard(row, now))
       }
@@ -205,6 +211,12 @@ export const cardsOf = (person: string) => ({
           counts = isAtIt ? ['sending', 'unsure'].includes(row.stands) : is === 'there' && row.stands === 'waiting'
         return [asCard(counts ? await write(row.id, { stands: HOW_ENDED[is], why: why ?? null }) : row)]
       }
+      if (asked.do === 'look') {
+        const { draft } = row,
+          lately = Date.now() - Date.parse(draft?.lookedAt ?? '') < LOOKS_AGAIN_MS
+        if (!WAITS.includes(row.stands) || !draft?.id || draft.none || lately) return [asCard(row)]
+        return [asCard(await write(row.id, { draft: { ...draft, look: true, lookedAt: new Date().toISOString() } }))]
+      }
       // Back to where somebody has to say yes, whatever it was before.
       if (asked.do === 'undrop')
         return [
@@ -212,6 +224,16 @@ export const cardsOf = (person: string) => ({
             row.stands === 'gone' && row.words ? await write(row.id, { stands: 'waiting', tries: row.tries + 1 }) : row,
           ),
         ]
-      return [asCard(row.stands === 'unsure' ? await write(row.id, { stands: FOUND[asked.found] }) : row)]
+      const isGone = row.stands === 'not-sent' && row.draft?.gone === true
+      if (row.stands !== 'unsure' && !isGone) return [asCard(row)]
+      const stands = FOUND[asked.found]
+      return [
+        asCard(
+          await write(row.id, {
+            stands,
+            ...(isGone && { why: null, draft: { none: true, ...(stands === 'sent' && { sent: true }) } }),
+          }),
+        ),
+      ]
     }),
 })

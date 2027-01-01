@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { revision } from '../engine/leaves.ts'
 import { useIsNotch, useWhere } from '../parts/which-window.tsx'
 import { useClock } from '../use/clock.ts'
+import { useIsStill } from '../use/is-still.ts'
 import { useApproval } from '../use/leaves.ts'
 import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
@@ -35,13 +36,7 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
   const [nudge, hop] = useState(0),
     [deferred, defer] = useState(0)
   const choosing = useRef(false),
-    mounted = useRef(false)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
+    isStill = useIsStill()
   const disputed = cards.find(
     (c) => c.doubt && (c.stands === 'sent' || c.stands === 'counting' || selected.includes(c)),
   )
@@ -84,7 +79,7 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
         key,
       )
       choosing.current = false
-      if (!accepted || !mounted.current) return
+      if (!accepted || !isStill()) return
     }
     send()
   }
@@ -101,7 +96,7 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
     choosing.current = true
     let changed: MyCard | undefined
     const save = async () => {
-      if (!mounted.current || !stillHere()) return
+      if (!isStill() || !stillHere()) return
       const words = replaceChoice(card.words, question)
       if (!sent) {
         mine?.(words)
@@ -137,7 +132,7 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
               },
         ),
       )
-      if (accepted && sent && stillHere() && mounted.current) {
+      if (accepted && sent && stillHere() && isStill()) {
         if (changed) go(addressOf('home', changed.id))
         else if (cards.length === 1) go(addressOf('home'))
       }

@@ -2,6 +2,7 @@ import { question, type Dispute } from '@kakite/core/signing/disputes'
 import { useEffect, useRef, useState } from 'react'
 import { useAudience } from '../look/audience.ts'
 import type { Choice } from '@kakite/core/signing/disputes'
+import { reduced } from '../use/reduced.ts'
 
 const REPLAY_SPEED = 0.7
 
@@ -59,7 +60,7 @@ type Swap = { id: string; words: string; from: number; was: string; now: string 
 export function useWordChange() {
   const [swap, setSwap] = useState<Swap>()
   const begin = (id: string, words: string, { first, other, from, whole }: Dispute) => {
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!reduced()) {
       setSwap({ id, words, from, was: whole ? '' : first, now: other })
     }
   }
@@ -124,7 +125,7 @@ export function Disagreement({
   const { sharing } = useAudience()
   const preview = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (nudge && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if (nudge && !reduced())
       preview.current?.animate(
         [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }],
         { duration: 340, easing: 'ease-out' },

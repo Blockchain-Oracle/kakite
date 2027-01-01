@@ -3,7 +3,7 @@ import { Hand } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
 import { useLook } from '../use/look.ts'
 import { instruction, people, type Representative } from './prompts.ts'
-import { reduced } from './reduced.ts'
+import { reduced } from '../use/reduced.ts'
 
 const timing = { arrive: 200, rest: 900, between: 1400, plays: 3, faceDelay: 250, fallback: 1500, othersLeave: 450 }
 export function Instruction({

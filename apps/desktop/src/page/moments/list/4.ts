@@ -1,20 +1,24 @@
 // Home, and what becomes of what you sign there: the same cards and questions as at the notch, on paper.
+import type { Card } from '@kakite/core/cards/card'
 import type { Moment, Moments } from '../moment.ts'
 import {
   AT_ONCE,
   becomes,
   forThree,
   FROM_YESTERDAY,
-  GMAIL,
+  IN_DRAFTS,
   KNOWS_DAD,
   LATE,
   late,
   NOBODY_CALLED_DAD,
   NOT_CONNECTED,
+  NOT_THERE,
   ONLY_BY_HAND,
   REFUSED,
+  SENT_THERE,
   TO_LAUNCH,
   TO_MAYA,
+  waitSince,
   WAITS_AT_THE_MAC,
   WHERE_TO_DAD,
   WHICH_DAD,
@@ -35,8 +39,19 @@ const signed = (says: string, then: string, facts: Moment['facts'] = {}, after?:
 /** Something lies there since before, and they opened it. */
 const waits = (card: ReturnType<typeof late>, then: string): Moment => ({
   path: `/home/${card.id}`,
-  facts: { apps: [GMAIL], cards: [card] },
+  facts: waitSince(card),
   window: async ({ sees }) => {
+    await sees(then)
+  },
+})
+
+/** They were in Gmail meanwhile, and come back to the card. */
+const backFromGmail = (inDrafts: Partial<Card>, then: string): Moment => ({
+  path: `/home/${IN_DRAFTS.id}`,
+  facts: { ...waitSince(IN_DRAFTS), inDrafts },
+  window: async ({ sees }) => {
+    await sees(IN_DRAFTS.words)
+    window.dispatchEvent(new Event('focus'))
     await sees(then)
   },
 })
@@ -63,6 +78,8 @@ export default {
   },
   note: signed('Note to self: the blue one.', 'The blue one.'),
   named: signed('Tell my dad on WhatsApp I will be late.', 'I’ll be late.', ONLY_BY_HAND),
+  drafted: backFromGmail(SENT_THERE, 'You sent it from Gmail'),
+  noldraft: backFromGmail(NOT_THERE, 'Did you send it from there?'),
   onlymac: waits(WAITS_AT_THE_MAC, 'waiting on your Mac'),
   late: waits(FROM_YESTERDAY, 'yesterday'),
   con: signed(LATE, 'Connect', NOT_CONNECTED),

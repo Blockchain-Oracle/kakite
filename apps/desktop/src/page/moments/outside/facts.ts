@@ -29,12 +29,16 @@ export type Facts = {
   reads: string
   /** And what the same film says when it's read a second time. */
   readsAgain?: string
+  /** That second reading takes its time. As long as it does, nobody knows what it will say. */
+  stillReads?: boolean
   /** What's made of their words, where it isn't just those words. */
   writes?: Partial<Written>
   /** They asked for something, and this is what it came to. Its card is in `cards`. */
   does?: Partial<Job>
   /** How it ends after their yes, when it doesn't just go. */
   goes?: Partial<Card>
+  /** What became of it in that app's own drafts, by the time they come back to the card. */
+  inDrafts?: Partial<Card>
   /** What the main program answers, where that's something else than usual. */
   mac: Partial<Asked>
   /** The same for our server: "GET /api/apps/calendar". A function is asked each time, and can take its time. */

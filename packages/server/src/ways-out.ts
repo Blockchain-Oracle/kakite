@@ -4,7 +4,7 @@ import type { Sort } from '@kakite/core/apps/app'
 import { isStillAs, oneOf, type As } from './apps/connected.ts'
 import { runIn } from './apps/asking-them.ts'
 import type { Ran } from './apps/composio.ts'
-import { changedThere, keepDraft, type Draft } from './drafts.ts'
+import { changedThere, keepDraft, type Changed, type Draft } from './drafts.ts'
 import { linkIn } from './apps/what-came-back.ts'
 
 /** Exactly what was on the card when they said yes. `id` is new for each time it's let out, so an app that takes a name for a request can tell two of them apart. */
@@ -27,10 +27,10 @@ export type WayOut = {
   go: (card: Leaving) => Promise<Found>
   /** Looks in the app if it's there. Nothing found proves nothing: it can still be on its way. */
   look?: (card: Leaving) => Promise<Found | undefined>
-  /** The same letter in the app's own drafts, while it waits. `keep` brings it there or takes it away, and asks `begins` right before it puts one there. `changed` says why it shouldn't go out like this, and throws when it can't look. */
+  /** The same letter in the app's own drafts, while it waits. `keep` brings it there or takes it away, and asks `begins` right before it puts one there. `changed` says why it shouldn't go out like this, or that they've sent it from there themselves. It throws when it can't look. */
   drafts?: {
     keep: (card: Leaving, isWanted: boolean, begins: () => Promise<boolean>) => Promise<Draft | null>
-    changed: (card: Leaving) => Promise<{ why: string; draft: Draft } | undefined>
+    changed: (card: Leaving) => Promise<Changed | undefined>
   }
 }
 
