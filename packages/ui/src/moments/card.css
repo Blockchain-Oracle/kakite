@@ -265,6 +265,25 @@
   background: #f0f5f2;
   color: #12191a;
 }
+/* The words are in a box in front of them, so only who gets them stands here. */
+.reply:has(> .approval[data-slim]) {
+  width: 300px;
+}
+.approval[data-slim] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.approval[data-slim] .who {
+  flex: 1;
+  min-width: 0;
+}
+/* That app doesn't say where its words are, so the line runs here. */
+.approval[data-line] .approval-state span {
+  padding-bottom: 5px;
+  background: linear-gradient(var(--yes-line), var(--yes-line)) 100% 100% / var(--remaining) 2.5px no-repeat;
+}
+
 /* On paper: larger, and as round as a message. */
 @media (min-width: 720px) {
   .kakite-desk .approval.letter {

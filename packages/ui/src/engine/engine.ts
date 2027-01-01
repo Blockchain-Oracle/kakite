@@ -21,6 +21,7 @@ import { newPhoneCamera } from './phone-camera.ts'
 import { newOwnFilms } from './own-films.ts'
 import { newWishes } from './kept/wishes.ts'
 import { newFilms } from './kept/films.ts'
+import { newBox } from './box.ts'
 import { newThings } from './kept/things.ts'
 import { newPractice } from './practice.ts'
 import { newDeeds } from './deeds.ts'
@@ -54,6 +55,7 @@ export type Engine = {
   practice: ReturnType<typeof newPractice>
   /** What's done on this very device. */ deeds: ReturnType<typeof newDeeds>
   /** Every sentence to Kakite comes in here first. */ say: ReturnType<typeof newSay>
+  /** "Send", with the words in a box of another app. */ box: ReturnType<typeof newBox>
   films: ReturnType<typeof newFilms>
   wishes: ReturnType<typeof newWishes>
   ownFilms: ReturnType<typeof newOwnFilms>
@@ -94,6 +96,7 @@ export function newEngine(): Engine {
   engine.practice = newPractice(engine)
   engine.deeds = newDeeds()
   engine.say = newSay(engine)
+  engine.box = newBox(engine)
   engine.films = newFilms(engine)
   engine.wishes = newWishes(engine)
   engine.ownFilms = newOwnFilms()

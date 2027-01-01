@@ -28,7 +28,7 @@ export type Shows = {
   kept: (one: Change, undo: () => void) => void
 }
 /** What lies in front of them in this place. */
-export type Around = Partial<Pick<Here, 'question' | 'card' | 'running'>> & {
+export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'running'>> & {
   /** They sign in Kakite itself, and not over another app. */ inKakite?: true
   /** Somebody signs here, or something waits for them. It hears "stop" and "again" by itself. */ hears?: boolean
   /** The first minute: nobody has an account yet, and nothing of it is kept. */ isPractice?: true
@@ -169,6 +169,7 @@ export function newSay(engine: Engine) {
       ],
       question: asked?.question ?? around.question,
       card: around.card,
+      box: around.box,
       taught: [],
       knows: [],
     }

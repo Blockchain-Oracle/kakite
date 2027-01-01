@@ -29,34 +29,30 @@ export function standsLine(card: MyCard, now = Date.now()) {
     to = card.to.length ? ` to ${names(card)}` : '',
     at = `${dayOf(card.stoodAt) === 'Today' ? '' : `${dayOf(card.stoodAt)} `}at ${timeOf(card.stoodAt)}`
   const isSent = isSend(card)
-  if (stands === 'counting')
-    return card.until === undefined ? 'Waiting for confirmation' : isSent ? 'Sending' : 'Doing it'
+  if (stands === 'counting') return card.until === undefined ? 'Waiting for confirmation' : goesNow(card)
   if (stands === 'sending')
     return now - (card.since ?? now) > CHECKING_AFTER_MS
       ? `Checking if it ${isSent ? 'went' : 'worked'}`
-      : isSent
-        ? 'Sending'
-        : 'Doing it'
+      : goesNow(card)
   if (stands === 'sent') return `${isSent ? `Sent${to}` : 'Done'} ${at}`
   if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}. ${why ?? `${app} didn’t take it.`}`
   if (stands === 'unsure') return `I’m not sure it ${isSent ? 'went' : 'worked'}`
   if (stands === 'left') return `Nobody knows if it ${isSent ? 'went' : 'worked'}`
   return `Not ${isSent ? 'sent' : 'done'} yet${card.draft && !card.draft.isTheirs ? `. Saved in your ${app} drafts` : ''}`
 }
+/** It counts down right here, or it's on its way. */
+export const goesNow = (card: Pick<MyCard, 'does'>) => (isSend(card) ? 'Sending' : 'Doing it')
 /** The same in two words, at the top of its own card. Nothing while it only waits for them. */
 export function stateOf(card: MyCard, now = Date.now()) {
   const { stands, stoodAt } = card,
     isSent = isSend(card),
     day = dayOf(stoodAt)
-  if (stands === 'counting')
-    return card.until === undefined ? 'Waiting for confirmation' : isSent ? 'Sending' : 'Doing it'
-  if (stands === 'sending') {
-    if (now - (card.since ?? now) > CHECKING_AFTER_MS) return 'Checking'
-    return isSent ? 'Sending' : 'Doing it'
-  }
+  if (stands === 'counting') return card.until === undefined ? 'Waiting for confirmation' : goesNow(card)
+  if (stands === 'sending') return now - (card.since ?? now) > CHECKING_AFTER_MS ? 'Checking' : goesNow(card)
   if (stands === 'sent')
     return (
-      (card.here && standsThere(card)) ||
+      // The message stands right there in front of them, so only the time is news.
+      (card.here && !card.here.inBox && standsThere(card)) ||
       `${isSent ? 'Sent' : 'Done'}${day === 'Today' ? '' : ` ${day === 'Yesterday' ? 'yesterday' : day}`}, ${timeOf(stoodAt)}`
     )
   if (stands === 'not-sent') return `Not ${isSent ? 'sent' : 'done'}`

@@ -119,6 +119,7 @@ export function asCard(row: Row, now = Date.now()): Card {
         device: String(place.device),
         holds: String(place.holds),
         ...(place.began === row.tries && { begun: true }),
+        ...(place.inBox === true && { inBox: true }),
       },
     }),
     ...(place.fixed === true && { fixed: true }),

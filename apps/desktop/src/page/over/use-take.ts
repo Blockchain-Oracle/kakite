@@ -1,5 +1,6 @@
 // A sentence at the notch, signed or typed: who takes it, and what becomes of it in the app they're in.
 import { asksForAnswers } from '@kakite/core/asking/answers'
+import { saidToCard } from '@kakite/core/cards/card'
 import { inDanger } from '@kakite/core/help/danger'
 import { asFault } from '@kakite/core/faults'
 import { refusesMemory } from '@kakite/core/memory/told'
@@ -90,7 +91,7 @@ export function useTake({
   } = shape
   const { lastInRef, inserted, put, theirLast, leftToSay, writeInstead, couldNot, learned } = putting
   const { keepIt, notSeen } = screen
-  const { showOthers, offer, toOffers, lastPicked } = answers
+  const { showOthers, offer, toOffers, lastPicked, sendsBox } = answers
   const { changed } = versions
   const engine = useEngine()
   const save = useSave()
@@ -110,9 +111,17 @@ export function useTake({
   const isPlain = async (words: string, signed: Signed | undefined, target: string | undefined) => {
     const last = lastInRef.current,
       running: Running[] = last && signed ? [{ id: LAST_WORDS, is: 'text', at: last.at, can: ['undo'] }] : [],
-      around = { running, hears: Boolean(frontRef.current ?? signs.shown) },
+      /** A card that hangs there is what "send" is for. */
+      isOurs = Boolean(last && Date.now() - last.at < STILL_THERE_MS),
+      box = frontRef.current?.seen || cursorRef.current === 'nowhere' ? undefined : { isOurs },
+      around = { running, hears: Boolean(frontRef.current ?? signs.shown), ...(box && { box }) },
       shows = showsAtNotch({ says: meanwhile, hang, next, instead: writeInstead(words, undefined, target) }),
       { isTaken, way } = await engine.say.say(words, around, shows)
+    if (way.is === 'box')
+      return sendsBox(words, {
+        ours: isOurs ? last?.words : undefined,
+        ...(signed && { check: async () => saidToCard(await signed.makeSure(), isOurs) === 'send' }),
+      })
     return isTaken || (way.is === 'running' && way.id === LAST_WORDS && inserted.command('undo that', target))
   }
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */

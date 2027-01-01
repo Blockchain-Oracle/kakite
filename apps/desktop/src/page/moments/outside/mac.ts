@@ -30,7 +30,7 @@ const TOLD: Partial<Asked> = {
   stopPlay: ok,
   stopSaying: ok,
   wipe: ok,
-  mark: ok,
+  mark: () => true,
   touch: ok,
   fromLine: ok,
 }

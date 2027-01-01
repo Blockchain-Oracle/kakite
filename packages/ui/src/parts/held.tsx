@@ -1,10 +1,18 @@
 // The words somebody selected, in another app or on a page of ours: the marker lies on them, and a pen runs along under them while Kakite reads, or through them while it changes them.
-import type { HeldHow } from '@kakite/core/asking/held'
+import type { HeldHow, Leaving } from '@kakite/core/asking/held'
+import { LEAVES_AFTER_MS } from '@kakite/core/cards/card'
 import type { Box } from '@kakite/core/asking/seeing'
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 
 /** All of it, however many lines there are. */
-const TAKES_S: Record<HeldHow, number> = { held: 0.35, reads: 2.4, changes: 2, new: 1.35, asks: 0.5 }
+const TAKES_S: Record<HeldHow, number> = {
+  held: 0.35,
+  reads: 2.4,
+  changes: 2,
+  new: 1.35,
+  asks: 0.5,
+  leaves: LEAVES_AFTER_MS / 1_000,
+}
 /** The thin line under words, and the one through them. With a dark edge, so they're seen on any page. */
 const UNDER = { line: 2.6, edge: 4.5 },
   THROUGH = { line: 4, edge: 6.5 },
@@ -22,17 +30,25 @@ const along = ([x, y, w, h]: Box, isThrough: boolean, i: number) => {
   return `M${x} ${at + wobble(i * 3)}Q${x + w * 0.45} ${at + wobble(i * 3 + 1)} ${x + w} ${at + wobble(i * 3 + 2)}`
 }
 
-export function Held({ how, lines }: { how: HeldHow; lines: Box[] }) {
+export function Held({ how, lines, since, isStill }: { how: HeldHow; lines: Box[] } & Partial<Leaving>) {
+  /** It can have begun a moment before anybody knew where the words are. */
+  const [late] = useState(() => (since ? (Date.now() - since) / 1_000 : 0))
   const all = lines.reduce((sum, [, , w]) => sum + w, 0),
     isThrough = how === 'changes',
     { line, edge } = isThrough ? THROUGH : UNDER
   return (
-    <svg className="drawn held" data-how={how} xmlns="http://www.w3.org/2000/svg" aria-hidden>
+    <svg
+      className="drawn held"
+      data-how={how}
+      data-still={isStill || undefined}
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+    >
       {lines.map((box, i) => {
         const [x, y, w, h] = box,
           before = lines.slice(0, i).reduce((sum, [, , wide]) => sum + wide, 0),
           when = {
-            '--at': `${(before / all) * TAKES_S[how]}s`,
+            '--at': `${(before / all) * TAKES_S[how] - late}s`,
             '--for': `${(w / all) * TAKES_S[how]}s`,
           } as CSSProperties,
           d = along(box, isThrough, i)

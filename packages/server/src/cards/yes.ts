@@ -1,5 +1,6 @@
 // The one way to a person's cards: what they said to one, on any device. A yes is for exactly what they saw, and it's used once.
 import { type Row, type NewCard, HERE, WAITS, printOf, asCard, newCard } from './row.ts'
+import { cardInBox } from './here.ts'
 import { inTurn } from './turn.ts'
 import { Fault } from '@kakite/core/faults'
 import { gapsIn, HOLD_UP_TO_MS, isOld, LEAVES_AFTER_MS, type Card, type ToCards } from '@kakite/core/cards/card'
@@ -79,6 +80,12 @@ export const cardsOf = (person: string) => ({
           all.push(asCard(row.stands === 'counting' ? await write(id, { stands: 'waiting', leavesAt: null }) : row))
         }
         return all
+      }
+      if (asked.do === 'ready') {
+        const there = await find(asked.id)
+        // Asked twice, because the answer got lost.
+        if (there) return [asCard(there)]
+        return [asCard(await add(newCard(person, next(), { id: asked.id, ...cardInBox(asked.holds, asked.device) })))]
       }
       const row = await of(asked.id)
       if (asked.do === 'correct') {

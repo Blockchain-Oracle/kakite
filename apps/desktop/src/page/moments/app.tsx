@@ -2,12 +2,14 @@
 // the marks on the words they selected, the drawings, and the words that go in. Where a line stands, the page itself knows.
 import '@kakite/ui/look.css'
 import './app.css'
-import type { HeldHow } from '@kakite/core/asking/held'
+import type { HeldHow, Leaving } from '@kakite/core/asking/held'
 import type { Box, Mark, Piece, Placed } from '@kakite/core/asking/seeing'
+import type { Presses } from '@kakite/core/deeds/pressing'
 import { Drawn } from '@kakite/ui/parts/drawn'
 import { Held } from '@kakite/ui/parts/held'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import type { Moment } from './moment.ts'
 import type { AskedOfMac } from './outside/mac.ts'
 
 /** Two pieces of the same line: no more apart than this. */
@@ -32,11 +34,14 @@ function linesOf(page: HTMLElement, words: string): Box[] {
   return []
 }
 
-export function PretendApp({ name, says, selected }: { name: string; says: string[]; selected?: string | undefined }) {
-  const pageRef = useRef<HTMLElement>(null)
+export function PretendApp({ name, says, selected, box: lies }: NonNullable<Moment['behind']>) {
+  const pageRef = useRef<HTMLElement>(null),
+    boxRef = useRef<HTMLElement>(null)
   const [all, setAll] = useState(says),
     [its, setIts] = useState(selected),
-    [held, setHeld] = useState<{ how: HeldHow; part?: string | undefined }>(),
+    [held, setHeld] = useState<{ how: HeldHow; part?: string | undefined } & Partial<Leaving>>(),
+    [written, setWritten] = useState(lies),
+    [isLit, setIsLit] = useState(false),
     [lines, setLines] = useState<Box[]>([]),
     [drawn, setDrawn] = useState<Placed[]>([])
   const piecesRef = useRef<Piece[]>([])
@@ -44,6 +49,24 @@ export function PretendApp({ name, says, selected }: { name: string; says: strin
     if (what === 'mark') {
       const [how, part] = with_ as [HeldHow | null, string | undefined]
       setHeld(how ? { how, part } : undefined)
+    }
+    if (what === 'presses') {
+      const [name_, [, how]] = with_ as [keyof Presses, unknown[]]
+      // The clock in here is the real one, and Kakite's is from that evening.
+      if (name_ === 'leaves')
+        setHeld(how ? { how: 'leaves', part: written, ...(how as Leaving), since: Date.now() } : undefined)
+      if (name_ === 'light') setIsLit(true)
+      if (name_ === 'forget') setIsLit(false)
+      if (name_ === 'how' && answer !== 'ready') {
+        setIsLit(false)
+        if (answer === 'changed') setWritten(`${lies} Do you`)
+        if (answer === 'another') setWritten('')
+      }
+      if (name_ === 'press') {
+        setIsLit(false)
+        setWritten('')
+        setAll([...all, written!])
+      }
     }
     if (what === 'put' && answer === 'in') {
       const [words, goes] = with_ as [string, string]
@@ -71,8 +94,9 @@ export function PretendApp({ name, says, selected }: { name: string; says: strin
   }, [])
   const words = held?.part ?? its
   useLayoutEffect(() => {
-    if (pageRef.current) setLines(words && all.length ? linesOf(pageRef.current, words) : [])
-  }, [words, all])
+    const page = held?.how === 'leaves' ? boxRef.current : pageRef.current
+    if (page) setLines(words && all.length ? linesOf(page, words) : [])
+  }, [words, all, held?.how])
   return (
     <>
       <h1>{name}</h1>
@@ -81,7 +105,15 @@ export function PretendApp({ name, says, selected }: { name: string; says: strin
           <p key={one}>{one}</p>
         ))}
       </main>
-      {held && <Held key={held.how} how={held.how} lines={lines} />}
+      {written !== undefined && (
+        <footer ref={boxRef}>
+          <p>{written}</p>
+          <button type="button" data-lit={isLit || undefined}>
+            Send
+          </button>
+        </footer>
+      )}
+      {held && <Held key={held.how} {...held} lines={lines} />}
       {drawn.length > 0 && <Drawn marks={drawn} width={innerWidth} height={innerHeight} />}
     </>
   )

@@ -27,6 +27,7 @@ import type { Line } from './shown.ts'
 import { ToFill } from './to-fill.tsx'
 import { inEnglish } from '@kakite/ui/data/written-says'
 import { CLOSED, IN_SHORT, NONE, toOf, withUnder } from './under.ts'
+import { useBox } from './use-box.ts'
 import type { Putting } from './use-put.ts'
 import type { Seeing } from './use-screen.ts'
 import type { Shape } from './use-shape.ts'
@@ -74,7 +75,8 @@ export function useAnswers({
   } = shape
   const { lastInRef, put } = putting
   const { notSeen } = screen
-  const engine = useEngine()
+  const engine = useEngine(),
+    sendsBox = useBox(shape)
   const save = useSave()
   /** What hangs there to pick from, or the one they picked with something still open in it. It counts for as long as it hangs there. */
   const offeredRef = useRef<{
@@ -198,7 +200,14 @@ export function useAnswers({
       all = [says, written && inEnglish(written), `Send it${to ? ` to ${shortly(to)}` : ''}?`].filter(Boolean).join(' ')
     meanwhile(all, {
       acts: [
-        { says: 'Press Send', does: () => void ask('Send it.', { typed: note.words, to }), isMain: true },
+        {
+          says: 'Press Send',
+          does: () =>
+            void sendsBox('Send it.', { ours: note.words }).then((isDone) => {
+              if (!isDone) void ask('Send it.', { typed: note.words, to })
+            }),
+          isMain: true,
+        },
         ...theOthers(note),
       ],
       stays: 'long',
@@ -400,6 +409,7 @@ export function useAnswers({
     look,
     showOthers,
     askToSend,
+    sendsBox,
     openPlace,
     ask,
     offer,

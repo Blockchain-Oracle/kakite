@@ -13,8 +13,10 @@ private let stepsUp = 12
 private let oneLine = 1.6
 
 struct ItsLines: Decodable {
-  enum Which: String, Decodable { case held, ours }
+  /// `goes`: what the next yes sends. It's called by its `id`.
+  enum Which: String, Decodable { case held, ours, goes }
   let which: Which
+  let id: String?
   /// Only these words of them.
   let part: String?
 }
@@ -23,7 +25,11 @@ struct ItsLines: Decodable {
 func linesOf(_ asked: ItsLines) -> [[Double]]? {
   let front = onMain { inFront()?.processIdentifier }
   return line.sync {
-    let found = asked.which == .ours ? lastPut.map { ($0.place, $0.words) } : held.flatMap { place in place.selected.map { (place, $0) } }
+    let found: (Place, Selected)? = switch asked.which {
+    case .ours: lastPut.map { ($0.place, $0.words) }
+    case .held: held.flatMap { place in place.selected.map { (place, $0) } }
+    case .goes: asked.id.flatMap(aboutToGo)
+    }
     // While they type to Kakite, it's in front itself.
     guard let (place, its) = found, front == place.app || front == getpid(), isItsWindowInFront(place) else { return nil }
     let seen = whatIsSeen(of: its.element, in: place)

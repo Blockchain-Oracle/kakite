@@ -158,6 +158,12 @@ const BY_NAME = new Map(
 export const WITH_A_PICTURE: ReadonlySet<string> = new Set(BY_NAME.values())
 /** "WhatsApp" is "whatsapp", and an app we have no picture of is nothing. */
 export const keyCalled = (name: string) => BY_NAME.get(name.trim().toLowerCase())
+/** Which of them a page in a browser belongs to, as its title says it: "Inbox (3) - Gmail". */
+export const knownIn = (title: string) =>
+  title
+    .split(/\s*[|·•]\s*|\s+[-–—]\s+/u)
+    .findLast(keyCalled)
+    ?.trim()
 
 /** Of the ones anybody can connect, these are for writing to a person. Only these are offered under "Where do you write to Dad?". */
 export const TO_PEOPLE = ['gmail', 'outlook', 'slack', 'microsoft_teams']

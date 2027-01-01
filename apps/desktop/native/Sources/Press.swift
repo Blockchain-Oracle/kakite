@@ -373,6 +373,13 @@ private func stands(_ it: Ready, by never: Never) -> Stands {
   return isOn(its) ? .ready : .off
 }
 
+/// The message itself, in its box. Only on `line`.
+func aboutToGo(_ id: String) -> (Place, Selected)? {
+  guard let it = ready.first(where: { $0.id == id })?.it, let one = it.boxes.max(by: { $0.now.count < $1.now.count }), let words = inside(one.box).text, isSameText(words, one.now) else { return nil }
+  let all = CFRange(location: 0, length: words.utf16.count)
+  return (Place(app: it.app, window: it.window, title: it.title, focused: one.box, label: "", cursor: .nowhere), Selected(element: one.box, words: words, range: all, canChange: false, frame: nil, link: nil))
+}
+
 struct Which: Decodable { let id: String; let never: Never; let old: String?; let words: String? }
 func howIsIt(_ asked: Which) -> Stands { line.sync { ready.first { $0.id == asked.id }.map { stands($0.it, by: asked.never) } ?? .gone } }
 

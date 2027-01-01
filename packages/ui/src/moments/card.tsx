@@ -21,6 +21,7 @@ import { useNote } from '../use/note.ts'
 import { CHANGED } from '../use/signer.ts'
 import {
   asCard,
+  goesNow,
   howItGoes,
   isOnlyPressed,
   isSend,
@@ -135,7 +136,7 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
   /** One line at the top says where it stands. While it only waits, that's where it goes. */
   const status = view.paused
       ? (view.status ?? 'Waiting for you')
-      : ((isAsked ? view.status : undefined) ?? stateOf(card, now)),
+      : ((isAsked ? view.status : undefined) ?? (view.left === undefined ? stateOf(card, now) : goesNow(card))),
     note =
       changing !== undefined
         ? undefined

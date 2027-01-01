@@ -4,6 +4,18 @@ import { takesAway } from '@kakite/core/cards/says'
 import { isSending, type Holds } from '@kakite/core/deeds/pressing'
 import { HERE, type NewCard } from './row.ts'
 
+/** The words are in the box in front of them, and that's where they're changed. What Kakite didn't write there stays between them and that app. */
+export const cardInBox = (holds: Holds, device: string): NewCard => {
+  const card = cardHere(holds, { device, asked: [] })
+  return {
+    ...card,
+    does: 'Send',
+    words: holds.words ?? `What you wrote in ${holds.app}`,
+    more: [],
+    place: { ...card.place, fixed: true, inBox: true },
+  }
+}
+
 /** What a button is called is somebody else's word. The card says it, and says "Send" only when that's what it's called, or when it's the Return key after words of ours. One that takes something away for good is called what it does. */
 export function cardHere(
   { id: holds, app, to, words, more = [], button }: Holds,

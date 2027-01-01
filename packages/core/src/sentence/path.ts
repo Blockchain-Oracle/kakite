@@ -1,5 +1,6 @@
 // One path for every sentence, signed, typed or pressed, wherever that was. The first one that takes it has it, and the last one always does.
 import type { Here, Sentence, Taken, Taker } from './here.ts'
+import { box } from './takers/box.ts'
 import { card } from './takers/card.ts'
 import { danger } from './takers/danger.ts'
 import { finds } from './takers/finds.ts'
@@ -20,6 +21,7 @@ const STEPS = {
   running,
   question,
   card,
+  box,
   made,
   taught,
   memory,

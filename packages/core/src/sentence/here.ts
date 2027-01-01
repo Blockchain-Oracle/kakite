@@ -33,6 +33,8 @@ export type Here = {
   running: Running[]
   question?: Question | undefined
   card?: { id: string; to: string[] } | undefined
+  /** They're in a box in another app, and something may be written in it. `isOurs`: Kakite wrote there a moment ago. */
+  box?: { isOurs: boolean } | undefined
   /** The last text Kakite wrote, while it still lies there. */ made?: { id: string } | undefined
   taught: { id: string; name: string }[]
   /** Whom it remembers, by what they're called. */ knows: string[]
@@ -52,6 +54,7 @@ export type Taken =
   /** `nod`: it sounds like a yes and isn't one, so it says how it goes. */
   | { is: 'card'; id: string; does: 'send' | 'back' | 'drop' | 'nod' }
   | { is: 'card'; id: string; does: 'to'; not: string; but: string }
+  | { is: 'box'; does: 'send' }
   | { is: 'made'; id: string; does: 'back' }
   /** It's about this, but somebody has to write: one call. */
   | { is: 'rewrite'; id: string; how: string }

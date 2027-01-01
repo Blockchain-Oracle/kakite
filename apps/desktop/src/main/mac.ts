@@ -99,7 +99,8 @@ export const placesOf = (
 ) => call<(Box | null)[]>('places', spots)
 export const isDrawingRight = () => call<boolean>('isDrawingRight')
 /** The lines of the words they had selected when they pressed their key (`held`), or of those we put there last (`ours`), as they stand on the screen now. */
-export const linesOf = (which: 'held' | 'ours', part?: string) => call<Box[] | null>('linesOf', { which, part })
+export const linesOf = (which: 'held' | 'ours' | 'goes', more: { part?: string; id?: string } = {}) =>
+  call<Box[] | null>('linesOf', { which, ...more })
 /** Waits for them when they pick. */
 export const pictureOf = (asked: { picks: boolean; keeps: boolean; never: Never | null }) =>
   call<{

@@ -22,6 +22,7 @@ import {
   WHERE_TO_DAD,
   WHICH_DAD,
 } from '../outside/for-somebody.ts'
+import { inABox } from '../outside/in-a-box.ts'
 import { TOP } from '../outside/mac.ts'
 
 const signed = (says: string, then: string, after?: Moment['notch']) => async (it: Outside) => {
@@ -44,6 +45,18 @@ const asked = (says: string, cards: Parameters<typeof becomes>[0], after?: Momen
   notch: signed(says, cards[0]!.words, after),
 })
 
+const HOME = 'I’m on my way home.'
+/** The words lie in Mom's chat already, and they sign “Send.” */
+const inMomsChat = (then: string, theyDo: Parameters<typeof inABox>[1]): Moment => ({
+  behind: { name: 'WhatsApp', says: ['Did you eat today?', 'Dinner is ready. When will you be home?'], box: HOME },
+  facts: { mac: { presses: inABox({ app: 'WhatsApp', to: 'Mom', words: HOME }, theyDo) } },
+  notch: async ({ tell, signs, sees }) => {
+    tell('start', { cursor: 'box', app: 'WhatsApp', target: 'a box', top: TOP })
+    await signs('Send.')
+    await sees(then)
+  },
+})
+
 export default {
   two: { facts: WHICH_DAD, notch: signed(LATE, 'Which Dad?') },
   where: { facts: WHERE_TO_DAD, notch: signed(LATE, 'Where do you write to Dad?') },
@@ -63,6 +76,8 @@ export default {
     facts: BOTH,
     notch: signed('Tell him I’ll come, and put dinner in my calendar.', TO_DANIEL.words),
   },
+  changed: inMomsChat('You changed it.', 'changed'),
+  chat: inMomsChat('This is for Mom.', 'another'),
   nod: asked(LATE, [late()], async ({ signs, sees }) => {
     await signs('Yes, that’s fine.')
     await sees('and it goes')

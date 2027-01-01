@@ -19,7 +19,7 @@ import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { KnownHere } from '@kakite/core/device/known-here'
 import type { Facts } from '@kakite/core/now/now'
 import type { Presses } from '@kakite/core/deeds/pressing'
-import type { HeldHow } from '@kakite/core/asking/held'
+import type { HeldHow, Leaving } from '@kakite/core/asking/held'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/asking/seeing'
 
 /** What became of words that were put somewhere. The last two leave them on the clipboard. */
@@ -78,7 +78,7 @@ export type Glass = {
   /** Where there are words, so no number lies on one. */ words?: Box[]
   /** On a picture: where something stands. */ ink?: Box[]
   /** The words they selected, line by line, or the ones that took their place. */ held?:
-    | { how: HeldHow; lines: Box[] }
+    | ({ how: HeldHow; lines: Box[] } & Partial<Leaving>)
     | undefined
   /** They draw round something themselves. */ isPen: boolean
 }
@@ -257,7 +257,7 @@ export type Asked = {
   draw: (marks: Mark[], next: 'line' | 'card', stays: boolean) => { isDrawn: boolean; top?: Top }
   wipe: () => void
   /** Marks the words they selected, where they stand. With nothing the marks go. `part`: only these of them. */
-  mark: (how: HeldHow | null, part?: string) => void
+  mark: (how: HeldHow | null, part?: string) => boolean
   /** They want to draw round something, or don't any more. */
   pen: (on: boolean) => void
   /** They did, here on the glass. */

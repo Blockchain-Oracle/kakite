@@ -84,6 +84,10 @@ export function newThings(engine: Engine) {
       one = id ? all?.[id] : undefined
     return one?.movedTo ? all?.[one.movedTo] : one?.gone ? undefined : one
   }
+  const cardNow = (id: string) => {
+    const person = engine.asks.getQueryData<Me>(ME)?.person?.id
+    return person ? engine.asks.getQueryData<Kept>(keyOf(person))?.cards?.[id] : undefined
+  }
   async function toCardsOf(person: string, asked: ToCards) {
     try {
       const { cards } = await ask<{ cards: Card[] }>('/api/cards', { method: 'POST', as: person, body: asked })
@@ -177,6 +181,7 @@ export function newThings(engine: Engine) {
     recentJobs,
     partsOf,
     jobNow,
+    cardNow,
     toCards: toCardsOf,
     now: thingsNow,
     namesNow,

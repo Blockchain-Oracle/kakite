@@ -88,3 +88,27 @@ test('they pressed it themselves while the card waited: it says so, and nobody p
   await mine.do(yes(card))
   assert.equal((await now(card.id)).stands, 'sent')
 })
+
+const ready = (words?: string) => ({
+  do: 'ready' as const,
+  id: crypto.randomUUID(),
+  device: 'mac',
+  holds: { id: 'held', app: 'WhatsApp', to: 'Mom', button: 'Send', ...(words && { words }) },
+})
+test('12: “send” for words in a box: one card, however often it’s asked for, and only Kakite’s own words come along', async () => {
+  const { mine } = await waiting({}),
+    ours = ready('I’m on my way home.'),
+    [card] = await mine.do(ours)
+  assert.deepEqual([card!.does, card!.words, card!.to], ['Send', 'I’m on my way home.', [{ name: 'Mom' }]])
+  assert.deepEqual(card!.here, { device: 'mac', holds: 'held', inBox: true })
+  assert.equal((await mine.do(ours))[0]!.n, card!.n)
+  const [typed] = await mine.do(ready())
+  assert.equal(typed!.words, 'What you wrote in WhatsApp')
+  // The words are changed in that box, and not on the card.
+  await assert.rejects(
+    mine.do({ do: 'change', id: card!.id, print: card!.print, words: 'Never.' }),
+    fault('card-changed'),
+  )
+  const other = await waiting({})
+  await assert.rejects(other.mine.do(ours), 'and nobody else gets to see it')
+})

@@ -24,7 +24,12 @@ export type Moment = {
   path?: string
   facts?: Partial<Facts>
   /** What stands in the app they're in, where that matters: one for each paragraph. `selected` is one of them, or a part of it. */
-  behind?: { name: string; says: string[]; selected?: string | undefined }
+  behind?: {
+    name: string
+    says: string[]
+    selected?: string | undefined
+    /** They write to somebody there, and this lies in the box. */ box?: string
+  }
   /** In Kakite's own window, or on the web page. */
   window?: (it: Outside) => Promise<void> | void
   /** At the notch, over somebody else's app: Kakite's window isn't there. On the web that's the same page. */

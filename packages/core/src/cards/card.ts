@@ -1,6 +1,6 @@
 // A card: something other people will see, or that can't be undone. It waits for a yes, and says where it stands until the end.
 import { z } from 'zod'
-import { Ended } from '../deeds/pressing.ts'
+import { Ended, Holds } from '../deeds/pressing.ts'
 import { bareName } from '../kept/thing.ts'
 
 /** Between the yes and the sending. So long it can be taken back, because nothing has left. */
@@ -69,7 +69,12 @@ export type Card = {
   asked?: string
   more?: Detail[]
   /** It's one press away in a window on this one computer of theirs, and only that one can do it. `begun`: it's at it. */
-  here?: { device: string; holds: string; begun?: boolean }
+  here?: {
+    device: string
+    holds: string
+    begun?: boolean
+    /** The words lie in a box right in front of them, so the card only says who gets them. */ inBox?: true
+  }
   /** What it takes away can't be put back. */
   forGood?: boolean
   /** Its words can't be changed here: there are none in that app, or they were made from the rest. */
@@ -134,6 +139,8 @@ export const ToCards = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('undrop'), id }),
   /** They looked themselves, or don't mind. */
   z.strictObject({ do: z.literal('looked'), id, found: z.enum(['there', 'not there', 'whatever']) }),
+  /** "Send", with words in a box in another app. Their computer has found the button, and holds it. */
+  z.strictObject({ do: z.literal('ready'), id, device: z.string().min(1).max(80), holds: Holds }),
   /** Their computer is about to press it. Once for each yes. */
   z.strictObject({ do: z.literal('begin'), id, device: z.string().min(1).max(80) }),
   /** And this is what it saw then. `there` also counts before a yes: they pressed it themselves. */

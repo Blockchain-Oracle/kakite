@@ -110,6 +110,8 @@ export const thisMac: Device = {
     end: (run, isLit) => using('end', run, isLit),
     press: (id, words) => using('press', id, words),
     how: (id) => using('how', id),
+    leaves: (id, how) => using('leaves', id, how),
+    forget: (id) => using('forget', id),
     isHere: () => void mac.ask('isHere'),
   },
   stopWriting: () => mac.ask('stopWriting'),

@@ -1,9 +1,10 @@
 // Our server, pretended inside the page. Nothing leaves it. What it doesn't know is said in `missing`, and never made up.
+import { keyCalled } from '@kakite/core/apps/app'
 import type { Card, ToCards } from '@kakite/core/cards/card'
 import type { Job } from '@kakite/core/kept/job'
 import type { Change, Thing } from '@kakite/core/kept/thing'
 import type { Written } from '@kakite/core/asking/writing'
-import { job, type Facts } from './facts.ts'
+import { card as aCard, job, type Facts } from './facts.ts'
 
 const json = (what: unknown, status = 200) =>
   new Response(JSON.stringify(what), { status, headers: { 'content-type': 'application/json' } })
@@ -61,6 +62,8 @@ export function pretendServer(facts: Facts, missing: string[]) {
         back: 'waiting',
         drop: 'gone',
         undrop: 'waiting',
+        // Only the Mac it was made on can press it, and it says how that went.
+        ended: 'sent',
       } as const,
       ids = 'cards' in asked ? asked.cards.map(({ id }) => id) : 'ids' in asked ? asked.ids : [asked.id],
       to = asked.do in stands ? { stands: stands[asked.do as keyof typeof stands] } : undefined
@@ -70,9 +73,21 @@ export function pretendServer(facts: Facts, missing: string[]) {
       n,
       ...to,
       ...(asked.do === 'yes' && { attempt: one.attempt + 1 }),
-      ...(asked.do === 'release' && now.goes),
+      ...(asked.do === 'release' && (one.here ? { stands: 'sending' as const } : now.goes)),
       ...(asked.do === 'change' && { words: asked.words, print: `${one.print}+` }),
     })
+    if (asked.do === 'ready') {
+      const { app, to: who, words = '', id: holds } = asked.holds,
+        logo = keyCalled(app),
+        here = { device: asked.device, holds, inBox: true as const }
+      now = {
+        ...now,
+        cards: [
+          ...now.cards,
+          aCard(words, { id: asked.id, n, app, to: who ? [{ name: who }] : [], here, ...(logo && { logo }) }),
+        ],
+      }
+    }
     now = {
       ...now,
       cards: now.cards.map((one) => (ids.includes(one.id) ? changed(one) : one)),

@@ -18,6 +18,20 @@
 .held[data-how='new'] .wash {
   fill-opacity: 0.5;
 }
+/* For as long as there is a line, it can be taken back. It goes from the first word to the last. */
+.held[data-how='leaves'] .wash {
+  fill-opacity: 0.5;
+  transform-origin: 100% 50%;
+  animation: goes var(--for) var(--at) linear both;
+}
+.held[data-still] .wash {
+  animation-play-state: paused;
+}
+@keyframes goes {
+  to {
+    transform: scaleX(0);
+  }
+}
 .held .edge {
   stroke: #000;
 }

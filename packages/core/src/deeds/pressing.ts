@@ -1,6 +1,7 @@
 // Using an app by its own boxes and buttons, for somebody who isn't at its keyboard. A device goes one step at a time: it looks, asks which piece comes next, does that, and looks again.
 // What's written only ever comes from what they asked for. A window can't say anything about that, only which piece it's for.
 import { z } from 'zod'
+import type { Leaving } from '../asking/held.ts'
 import { Sees } from '../asking/seeing.ts'
 
 /** So many times it looks and asks what comes next. */
@@ -244,8 +245,12 @@ export type Presses = {
   end: (run: string, isLit: boolean) => Promise<void>
   /** After the yes. `words`: as they are on the card by now. */
   press: (id: string, words?: string) => Promise<Ended>
-  /** Whether it can still be pressed, or was already: they may have done it themselves. */
-  how: (id: string) => Promise<'ready' | 'there' | 'else'>
+  /** Whether it can still be pressed, or was already: they may have done it themselves. `changed`: other words are in the box. `another`: another chat or page is open there. */
+  how: (id: string) => Promise<'ready' | 'there' | 'changed' | 'another' | 'else'>
+  /** What goes is marked where it stands, for as long as it can still be stopped. Says whether that can be seen there. With nothing the mark goes. */
+  leaves: (id: string, how: Leaving | null) => Promise<boolean>
+  /** It won't be pressed any more. What's lit there goes out. */
+  forget: (id: string) => Promise<void>
 }
 export type Held = {
   id: string

@@ -31,6 +31,9 @@ const at = (front: Here['now']['front'], more: Partial<Here> = {}): Partial<Here
   ...more,
 })
 const box = at({ app: 'Notes', box: 'text' }),
+  /** Words of their own lie in it, or the ones Kakite wrote a moment ago. */
+  filled = { ...box, box: { isOurs: false } },
+  written = { ...box, box: { isOurs: true } },
   meeting = at({ app: 'Zoom', box: 'none' }, { isHeard: true }),
   web = at('unknown', {
     device: { does: ['go', 'look', 'clock'], presses: false, macWould: true },
@@ -214,6 +217,14 @@ export const SENTENCES: Record<string, Line[]> = {
     ['Yes, send it', ['card', { does: 'send' }], card],
     ['Good morning Dad', ai, card],
     ['Yes, that’s fine.', ai],
+    ['Send it', ['box', { does: 'send' }], filled],
+    ['Send.', ['box', { does: 'send' }], written],
+    ['Send him now.', ['box', { does: 'send' }], written],
+    ['Send him now.', ai, filled],
+    ['Don’t send it', ai, written],
+    ['Send it', ['card', { does: 'send' }], { ...written, ...card }],
+    ['Send it', ai, box],
+    ['Yes, that’s fine.', ai, written],
     ['A bit warmer', ['rewrite', { id: 'm' }], made],
     ['Make it softer', ['rewrite', { id: 'm' }], made],
     ['Make it louder', deed('sound'), made],

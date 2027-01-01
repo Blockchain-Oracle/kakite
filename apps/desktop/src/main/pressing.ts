@@ -4,6 +4,7 @@ import type { Unseen } from '@kakite/core/asking/seeing'
 import { app, powerMonitor } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
+import { leaves } from './held.ts'
 import { kept } from './kept.ts'
 import { sawPage } from './known-here.ts'
 import { draw, lookToPress, stopLooking, wipe } from './look.ts'
@@ -250,7 +251,12 @@ export const presses: Presses = {
   },
   async how(id) {
     const how = held.has(id) ? await howIsIt(id, neverHere()) : 'gone'
-    return how === 'ready' || how === 'there' ? how : 'else'
+    return how === 'ready' || how === 'there' || how === 'changed' || how === 'another' ? how : 'else'
+  },
+  leaves,
+  async forget(id) {
+    // The ring may be somebody else's by now.
+    if (held.delete(id) && !now && !isPressing) await wipe()
   },
 }
 app.on('will-quit', () => {

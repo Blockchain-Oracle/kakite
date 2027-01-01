@@ -25,7 +25,8 @@ export function waitingForYou<F extends One, W extends One>(
   const items: Waiting<F, W>[] = [],
     occupied = new Set<string>()
   const groups = Map.groupBy(
-    cards.filter((card) => card.doubt || !isOver(card)),
+    // With the words in a box in front of them, that box is what waits. Only when it went wrong does somebody have to look.
+    cards.filter((card) => card.doubt || !(isOver(card) || (card.here?.inBox && card.stands === 'waiting'))),
     (card) => card.group ?? card.id,
   )
   for (const [group, together] of groups) {
