@@ -129,7 +129,6 @@ textarea.words {
   display: flex;
   align-items: center;
   min-height: 76px;
-  max-width: calc(100vw - var(--places-width) - var(--groups) - var(--shape-width) - var(--shape-from-edge) - 74px);
   padding: 2px 0 0 6px;
   font-size: 28px;
   text-wrap: balance;

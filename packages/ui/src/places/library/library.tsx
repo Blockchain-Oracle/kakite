@@ -8,6 +8,7 @@ import { isSend } from '@kakite/core/cards/says'
 import { useDesk } from '../../frame/desk.tsx'
 import { JobOpen } from '../../moments/job-page.tsx'
 import { useShape, USUAL } from '../../frame/shape-context.ts'
+import { SignOrType } from '../../parts/sign-or-type.tsx'
 import { DueList } from '../../frame/due.tsx'
 import { Own } from '../../moments/sign-it.tsx'
 import { Empty, Loading } from '../../parts/empty.tsx'
@@ -307,12 +308,16 @@ function All({
             { id: 'later', says: 'Coming up' },
           ]}
         />
-        <div className="library-search" role="search" hidden={first}>
-          <button
-            type="button"
-            aria-label="Sign what you’re looking for"
-            disabled={active}
-            onClick={() =>
+        {!first && (
+          <SignOrType
+            className="library-search"
+            says={searchHint}
+            signs="Sign what you’re looking for"
+            type="search"
+            enterKeyHint="search"
+            field={field}
+            isBusy={active}
+            sign={() =>
               sign({
                 field,
                 finds: true,
@@ -322,20 +327,9 @@ function All({
                 got: (query) => search(cleanQuery(query)),
               })
             }
-          >
-            <Hand size={21} aria-hidden />
-          </button>
-          <input
-            type="search"
-            ref={field}
-            value={text}
-            aria-label={searchHint}
-            placeholder={searchHint}
-            autoComplete="off"
-            enterKeyHint="search"
-            onChange={(e) => search(e.target.value)}
+            words={text}
+            change={search}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return
               if (e.key === 'Escape') {
                 e.preventDefault()
                 if (text) search('')
@@ -347,20 +341,21 @@ function All({
                 search('')
               }
             }}
-          />
-          {text && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                search('')
-                field.current?.focus()
-              }}
-            >
-              <X size={18} aria-hidden />
-            </button>
-          )}
-        </div>
+          >
+            {text && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  search('')
+                  field.current?.focus()
+                }}
+              >
+                <X size={18} aria-hidden />
+              </button>
+            )}
+          </SignOrType>
+        )}
       </div>
       <div ref={list} className="library-days" key={up ? 'later' : 'past'}>
         {dates.size > 0 && <LibraryMonth calendar={calendar} today={today} days={dates} list={list} root={root} />}

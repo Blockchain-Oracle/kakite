@@ -64,23 +64,16 @@ function SheetTab() {
   const key = useKeySays()
   const { value, letter } = useDeskDraft()
   const { start, clear } = useDesk()
-  const mac = Boolean(device().over)
-  const paper = (
-    <Go to={['home']} className={mac ? 'new-sheet' : 'tray-middle'} onClick={clear}>
-      {!mac && <Hand size={22} aria-hidden />}
-      <b dir="auto">{letter?.words || value.trim() || 'Sign or type anything'}</b>
-      {key && <kbd>{key}</kbd>}
-    </Go>
-  )
-  return mac ? (
-    <div className="tray-middle mac-sheet">
+  return (
+    <div className="tray-middle sheet-tab">
       <button type="button" aria-label="Sign about this paper" onClick={start}>
         <Hand size={22} aria-hidden />
       </button>
-      {paper}
+      <Go to={['home']} className="new-sheet" onClick={clear}>
+        <b dir="auto">{letter?.words || value.trim() || 'Sign or type anything'}</b>
+        {key && <kbd>{key}</kbd>}
+      </Go>
     </div>
-  ) : (
-    paper
   )
 }
 

@@ -1,7 +1,10 @@
 /* The sidebar: where you can go, folded or open, and "Get Kakite" under it on the web. Each picture moves once. */
 /* The paper and the tray share the space beside the sidebar. */
-.kakite-desk.kakite {
+/* Its width is for the whole page: the picture you gave and somebody at the door lie beside it too. */
+:root:has(.kakite-desk) {
   --places-width: 236px;
+}
+.kakite-desk.kakite {
   background: radial-gradient(70% 90% at 72% 30%, light-dark(var(--near), var(--wall)), var(--wall));
 }
 .kakite-desk.kakite main {
@@ -12,10 +15,10 @@
   display: none;
 }
 @media (min-width: 720px) {
-  [data-app='mac'] .kakite-desk.kakite {
+  :root[data-app='mac']:has(.kakite-desk) {
     --places-width: 208px;
   }
-  .kakite-desk.kakite:has(.places[data-folded='true']) {
+  :root:has(.kakite-desk .places[data-folded='true']) {
     --places-width: 76px;
   }
   .kakite-desk .places {

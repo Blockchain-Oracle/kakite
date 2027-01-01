@@ -2,7 +2,7 @@
 .beside {
   position: fixed;
   z-index: 6;
-  right: calc(var(--shape-from-edge) + var(--shape-width) + 22px);
+  right: var(--shape-from-edge);
   top: 0;
   width: 290px;
   padding: 6px;
@@ -106,7 +106,6 @@
 @media (max-width: 1160px) {
   .beside {
     width: 220px;
-    right: calc(var(--shape-from-edge) + var(--shape-width) + 18px);
   }
 }
 @media (max-width: 719px) {

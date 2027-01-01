@@ -89,7 +89,7 @@
   align-items: center;
   gap: 12px;
   height: 76px;
-  padding: 2px calc(var(--shape-width) + 24px) 0 6px;
+  padding: 2px 6px 0;
 }
 .head h1 {
   font-size: 32px;
@@ -160,6 +160,24 @@
   left: 100%;
   transform: scaleX(-1);
 }
+@media (min-width: 720px) {
+  /* Like the one at a Mac's notch. In a talk, and beside a picture, it stands at the side. */
+  body:not(:has(.shown)) .shape:not(.talks) {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  .shape[data-only-waits] {
+    width: 190px;
+  }
+}
+.waits {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 10px;
+  font-weight: 540;
+}
 .shape :focus-visible {
   outline-color: var(--marker);
 }
@@ -187,18 +205,19 @@
 .ask input {
   flex: 1;
   min-width: 0;
-  height: 48px;
-  padding: 0 6px;
+  height: 44px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 13px;
   background: none;
-  font-size: 18px;
-  font-weight: 540;
+  box-shadow: inset 0 0 0 1.5px #ffffff38;
+  font-size: 16.5px;
+  font-weight: 480;
   caret-color: var(--marker);
 }
-/* You see where you type by the cursor, and it's lime because it's alive. */
 .ask input:focus-visible {
   outline: 0;
+  box-shadow: inset 0 0 0 2px #fff;
 }
 .ask input::placeholder {
   color: var(--quiet);
@@ -208,12 +227,12 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 44px;
   flex: none;
-  border-radius: 16px;
-  background: var(--marker);
-  color: var(--under-marker);
+  border-radius: 13px;
+  background: #f2f5f4;
+  color: #12191a;
   transition: transform 0.2s;
 }
 .hand:active {
@@ -368,22 +387,6 @@
 .dark[data-lit] {
   background: var(--marker);
   color: var(--under-marker);
-}
-
-/* gives it a picture, where it can't look by itself */
-.give {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  margin-left: -8px;
-  border-radius: 14px;
-  color: var(--quiet);
-}
-.give:hover {
-  background: var(--key);
-  color: var(--on-black);
 }
 
 /* the picture they gave it, as big as there's room for */
@@ -572,9 +575,6 @@
     padding: 12px 14px 8px;
     background: var(--black);
   }
-  .ask input {
-    padding-left: 10px;
-  }
   .shown {
     inset: 0 0 var(--shape-height, 150px);
     gap: 8px;
@@ -583,22 +583,11 @@
   body:has(.shape .reply) .shown .tip {
     display: none;
   }
-  .give {
-    order: 1;
-    margin: 0;
-  }
   .hand {
     order: 2;
-    width: 52px;
-    height: 52px;
-    border-radius: 18px;
   }
 }
 @media (max-width: 350px) {
-  .ask input {
-    padding-left: 6px;
-    font-size: 16.5px;
-  }
   .places a {
     font-size: 12.5px;
   }

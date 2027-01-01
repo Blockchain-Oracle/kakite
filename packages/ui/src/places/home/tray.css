@@ -16,7 +16,7 @@
   grid-template-columns: minmax(0, 1fr) var(--middle) minmax(0, 1fr);
   gap: 0;
 }
-.paper-tray > :is(a, .mac-sheet) {
+.paper-tray > :is(a, .sheet-tab) {
   color: var(--ink);
   text-decoration: none;
   min-width: 0;
@@ -64,11 +64,11 @@
   inset: -9px 9px 0;
   border-radius: 13px;
 }
-.tray-middle.mac-sheet {
+.tray-middle.sheet-tab {
   padding-left: 5px;
   gap: 1px;
 }
-.mac-sheet button {
+.sheet-tab button {
   display: grid;
   place-items: center;
   background: none;
@@ -77,10 +77,10 @@
   border-radius: 12px;
   color: inherit;
 }
-.mac-sheet button:hover {
+.sheet-tab button:hover {
   background: var(--fill);
 }
-.mac-sheet .new-sheet {
+.sheet-tab .new-sheet {
   min-width: 0;
   flex: 1;
   display: flex;
@@ -185,7 +185,7 @@
   .paper-edge > * {
     transition: opacity 0.18s;
   }
-  .paper-tray > :is(a, .mac-sheet) {
+  .paper-tray > :is(a, .sheet-tab) {
     transition: translate 0.36s var(--spring);
   }
 }

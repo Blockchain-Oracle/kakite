@@ -16,6 +16,7 @@
 @import '../parts/held.css';
 @import '../parts/square-code.css';
 @import '../parts/from.css';
+@import '../parts/sign-or-type.css';
 @import '../places/camera.css';
 @import '../places/part-here.css';
 @import '../moments/beside.css';
@@ -29,6 +30,7 @@
 @import './talk/windows.css';
 @import './talk/small.css';
 @import './places.css';
+@import '../places/you-change.css';
 @import '../moments/line.css';
 @import '../moments/versions.css';
 @import '../moments/card.css';

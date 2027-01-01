@@ -1,0 +1,50 @@
+/* Half a sheet that looks up from the lower edge, in the middle of the page. */
+.you-change {
+  position: fixed;
+  z-index: 4;
+  left: calc((100% + var(--places-width)) / 2);
+  bottom: 0;
+  width: 330px;
+  height: 62px;
+  translate: -50%;
+  padding: 0 9px;
+  gap: 11px;
+  border-radius: 15px 15px 0 0;
+  /* In the dark, paper lets through what's behind it. */
+  background: linear-gradient(var(--paper), var(--paper)) var(--wall);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 -8px 30px -12px var(--shade);
+  transition: width var(--spring-time) var(--spring);
+}
+.you-change:focus-within {
+  width: 440px;
+  outline-offset: -2px;
+}
+.you-change button:first-child {
+  height: 44px;
+  border-radius: 13px;
+}
+.you-change input {
+  height: 44px;
+  font-size: 17.5px;
+}
+/* What lies under it can be read to the end. */
+.kakite main:has(.you-change) {
+  padding-bottom: 84px;
+}
+/* What Kakite says at the lower edge stands over it. */
+body:has(.you-change) .note {
+  bottom: 74px;
+}
+@media (max-width: 719px) {
+  .you-change,
+  .you-change:focus-within {
+    left: 50%;
+    bottom: var(--phone-navigation);
+    width: min(330px, calc(100% - 24px));
+  }
+  body:has(.you-change) .note {
+    bottom: calc(var(--phone-navigation) + 72px);
+  }
+}

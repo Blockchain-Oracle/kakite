@@ -352,16 +352,8 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 @media (min-width: 720px) {
-  body:has(.app-room) .shape {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-  }
   body:has(.with-side[data-open]:not([data-over]) .app-room) .shape {
     left: min(50%, calc(100% - 412px - var(--shape-width, 392px) / 2));
-  }
-  body:has(.shape:not([hidden])) .kakite.kakite-desk main:has(.app-room) {
-    margin-right: 0;
   }
   .kakite main .app-room {
     transition: padding-top 0.7s var(--slow);

@@ -15,14 +15,6 @@
   display: block;
   white-space: pre-wrap;
 }
-@media (min-width: 720px) {
-  body:has(.shape.signing:not([data-desk-camera]), .shape .reply) .kakite main {
-    margin-right: calc(var(--shape-width) + 38px);
-  }
-  body:has(.shape.signing, .shape .reply) .head {
-    padding-right: 0;
-  }
-}
 @media (max-width: 719px) {
   /* The places stand under it. What can be pressed never goes behind them. */
   .shape.signing .shape-in {

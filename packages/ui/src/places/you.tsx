@@ -32,6 +32,7 @@ import { PhoneCamera } from './phone-camera.tsx'
 import { SignerPart } from './signer.tsx'
 import { SoundsPart } from './sounds.tsx'
 import { Writing } from './writing.tsx'
+import { YouChange } from './you-change.tsx'
 import { YourKey } from './your-key.tsx'
 
 type Part = {
@@ -133,6 +134,7 @@ export function You() {
         </header>
         {open?.page}
       </section>
+      <YouChange />
     </div>
   )
 }

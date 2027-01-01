@@ -57,7 +57,6 @@ export const SHAPE_SAYS = [
   'I can’t find “Send” there. That press is yours.',
   'Show me the message, and I’ll think of a few.',
   'Show me what, and I’ll sign it.',
-  'What shall I look at?',
   'Show me, and I’ll look.',
   'Which one?',
   'Nothing here waits for an answer from you.',

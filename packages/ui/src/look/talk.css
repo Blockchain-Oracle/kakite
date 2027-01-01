@@ -1143,9 +1143,6 @@ body:has(.door-over li + li) .note {
   body:has(.shape.talks) .kakite main {
     margin-right: calc(var(--shape-width) + 38px);
   }
-  body:has(.shape.talks) .head {
-    padding-right: 0;
-  }
 }
 @media (max-width: 1000px) {
   .talk-words li[data-last] > p:first-of-type {

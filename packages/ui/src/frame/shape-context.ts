@@ -7,10 +7,9 @@ import type { ToWrite } from '@kakite/core/asking/writing'
 import type { Signed } from '../engine/signed.ts'
 import { useEngine } from '../use/provider.tsx'
 
-/** What the box says here. Where it `finds`, your words look for something. Everywhere else they're kept and written out. */
+/** What the line you type in says here, and what signing on this page is for. */
 export type Ask = {
   says: string
-  finds?: boolean
   /** Even a wave or a hands-free continuation belongs to this field. */ literal?: boolean
   search?: SignFor
 }

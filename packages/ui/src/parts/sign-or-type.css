@@ -1,0 +1,42 @@
+.sign-or-type {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 6px 18px -10px var(--shade);
+}
+.sign-or-type:focus-within {
+  outline: 2px solid var(--soft);
+}
+.sign-or-type button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  flex: none;
+  border-radius: 11px;
+  color: var(--soft);
+}
+.sign-or-type button:first-child {
+  width: 46px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.sign-or-type input {
+  min-width: 0;
+  flex: 1;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: 540 var(--text) var(--says);
+}
+.sign-or-type input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}

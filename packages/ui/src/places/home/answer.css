@@ -32,11 +32,6 @@
   --marker: var(--ink);
   --under-marker: var(--paper);
 }
-@media (min-width: 720px) {
-  .shape[data-on-paper] {
-    display: none;
-  }
-}
 .paper-answer .reply {
   padding: 0;
   color: var(--ink);

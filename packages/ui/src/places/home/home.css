@@ -16,14 +16,6 @@
   container-type: inline-size;
 }
 @media (min-width: 720px) {
-  body:has(.home-desk) .shape {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-  }
-  body:has(.shape:not([hidden])) .kakite.kakite-desk main:has(.home-desk) {
-    margin-right: 0;
-  }
   /* The paper lies a little above the middle of what's free, and the tray at the lower edge. */
   .kakite-desk .home-desk {
     --desk-top: 28px;
