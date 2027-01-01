@@ -1,4 +1,5 @@
 // What they asked for that happens on this very Mac. Each says what's different now, and what puts it back.
+import { appAt } from '@kakite/core/apps/pages'
 import { COMPUTER, type OnComputer } from '@kakite/core/deeds/computer'
 import { Cannot } from '@kakite/core/deeds/deed'
 import type { DidHere, InAWindow, With } from '@kakite/core/deeds/index'
@@ -88,17 +89,27 @@ const DOES: { [Name in Own]: (what: With<Name>, job: string) => Promise<DidHere>
     if (browser && its) keep({ browser: its })
     if (isFar) throw new Cannot('That file could do something by itself, so please open it yourself.')
     if (!opened) throw new Cannot(`I didn’t find “${what}” on this Mac.`)
-    return { said: `${opened} is open${its ? ` in ${its}` : ''}` }
+    return { said: `${appAt(what) ?? opened} is open${its ? ` in ${its}` : ''}` }
   },
   async apps() {
     const { front, open, hidden, all } = await appsHere()
     return { said: JSON.stringify({ in_front: front, open, hidden, installed: all }) }
   },
   async hide({ all_but, these }) {
-    const { did, notThere } = await showApps({ names: all_but ?? these ?? [], isAllBut: !these?.length, hides: true })
+    const {
+      did,
+      notThere,
+      unsaved = [],
+    } = await showApps({ names: all_but ?? these ?? [], isAllBut: !these?.length, hides: true })
     none(notThere)
+    const many = unsaved.length > 1,
+      stays = unsaved.length ? ` ${many ? 'They aren’t' : 'It isn’t'} saved yet.` : ''
     return {
-      said: did.length ? `${and(did)} ${did.length > 1 ? 'are' : 'is'} out of the way` : 'There was nothing to hide',
+      said: all_but?.length
+        ? `Only ${and([...all_but, ...unsaved])}.${stays}`
+        : did.length
+          ? `${and(did)} ${did.length > 1 ? 'are' : 'is'} out of the way${unsaved.length ? `. ${and(unsaved)} ${many ? 'stay' : 'stays'}.${stays}` : ''}`
+          : 'There was nothing to hide',
       ...(did.length && { undo: { does: 'show', with: { these: did } } }),
     }
   },

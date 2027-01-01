@@ -84,6 +84,12 @@ export function newThings(engine: Engine) {
       one = id ? all?.[id] : undefined
     return one?.movedTo ? all?.[one.movedTo] : one?.gone ? undefined : one
   }
+  /** The apps they connected. */
+  const appsNow = () => {
+    const person = engine.asks.getQueryData<Me>(ME)?.person?.id,
+      kept = person ? engine.asks.getQueryData<Kept>(keyOf(person)) : undefined
+    return Object.values(kept?.apps ?? {}).filter(({ gone }) => !gone)
+  }
   const cardNow = (id: string) => {
     const person = engine.asks.getQueryData<Me>(ME)?.person?.id
     return person ? engine.asks.getQueryData<Kept>(keyOf(person))?.cards?.[id] : undefined
@@ -181,6 +187,7 @@ export function newThings(engine: Engine) {
     recentJobs,
     partsOf,
     jobNow,
+    appsNow,
     cardNow,
     toCards: toCardsOf,
     now: thingsNow,

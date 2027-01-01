@@ -1,4 +1,5 @@
 // Does a whole sentence mean exactly one thing Kakite can do? Never a word inside one: "Open to ideas" opens nothing.
+import { pagesCalled, type Mine } from '../apps/pages.ts'
 import { DEED_NAMES, deedOf, type DeedName } from '../deeds/index.ts'
 import type { At } from '../deeds/deed.ts'
 import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
@@ -9,10 +10,11 @@ import { saysWhen } from './when/says.ts'
 import { momentThere } from '../zones.ts'
 import { saysEvery } from '../kept/every.ts'
 
-type Slot = 'app' | 'apps' | 'long' | 'alarm' | 'reminder' | 'every' | 'level' | 'words' | 'text'
+type Slot = 'app' | 'apps' | 'page' | 'long' | 'alarm' | 'reminder' | 'every' | 'level' | 'words' | 'text'
 const SLOT: Record<Slot, string> = {
   app: String.raw`[\p{L}\p{N} .&+-]{1,40}?`,
   apps: String.raw`[\p{L}\p{N} .&+-]{1,60}?`,
+  /** A place inside an app. */ page: String.raw`[\p{L}\p{N} ]{1,40}?`,
   long: A_TIME,
   alarm: `(?:${AGAIN_AND_AGAIN}|${A_TIME})`,
   reminder: `(?:${AGAIN_AND_AGAIN}|${A_TIME_BETWEEN})`,
@@ -137,16 +139,24 @@ const timeIn = (kind: For, said: string, whole: string, here: At): Fits =>
       )
     : momentIn(kind, whole, here)
 const COMES_AGAIN = new RegExp(`^${AGAIN_AND_AGAIN}$`, 'u')
+/** They want to see it, wherever that is. */
+const SHOWS = /^(?:show|let) me\b/
 /** Somebody has to read these: a condition, a second order, a change of mind. */
 const NOT_A_NAME = /\b(?:if|when|then|after|before|unless|until|and|tell|ask)\b|^(?:(?:a|an|the|my|me|another|new) ?)+$/
 
-type With = { apps?: readonly string[] | undefined; isInBox?: boolean; can?: (deed: DeedName) => boolean } & At
+type With = {
+  apps?: readonly string[] | undefined
+  mine?: readonly Mine[] | undefined
+  isInBox?: boolean
+  can?: (deed: DeedName) => boolean
+} & At
 function fill(slot: Slot, said: string, its: Record<string, string | undefined>, whole: string, here: With): Fits {
   if (slot === 'app') return oneOf(appsCalled(said, here.apps ?? []).map((name) => ({ says: name, is: name })))
   if (slot === 'apps') {
     const all = said.split(/,? and |, /).map((name) => appsCalled(name.trim(), here.apps ?? []))
     return all.every((one) => one.length === 1) ? { is: all.flat() } : undefined
   }
+  if (slot === 'page') return oneOf(pagesCalled(said, here.mine ?? [], { isOpened: !SHOWS.test(whole) }))
   if (slot === 'long') {
     const long = when(`timer for ${said}`, { for: 'timer', now: new Date(here.now), zone: here.zone })
     return long.is === 'long' ? { is: long.ms / 1_000 } : undefined

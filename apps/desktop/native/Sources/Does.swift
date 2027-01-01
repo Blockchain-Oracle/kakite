@@ -222,19 +222,35 @@ func open(_ asked: ToOpen) -> Opened {
 }
 
 struct ShowApps: Decodable { let names: [String], isAllBut: Bool, hides: Bool }
-struct Shown: Encodable { let did: [String], notThere: [String] }
+struct Shown: Encodable { let did: [String], notThere: [String], unsaved: [String] }
+/// A dot in the red button of a window they can see: something in there isn't saved yet. Hiding loses nothing, but out of sight it's soon forgotten.
+private func hasUnsaved(_ app: NSRunningApplication) -> Bool {
+  guard mayType(into: app.processIdentifier, asking: false) else { return false }
+  let element = AXUIElementCreateApplication(app.processIdentifier)
+  AXUIElementSetMessagingTimeout(element, patience)
+  return (read(element, kAXWindowsAttribute) as? [AXUIElement] ?? []).contains { window in
+    AXUIElementSetMessagingTimeout(window, patience)
+    guard (read(window, kAXMinimizedAttribute) as? Bool) != true, let close = part(kAXCloseButtonAttribute, of: window) else { return false }
+    return (read(close, kAXEditedAttribute) as? Bool) == true
+  }
+}
 /// The Mac's own answer to hide() and unhide() is "no" even when it does it. So it's looked at afterwards, and that needs the main program to go on meanwhile.
 func showApps(_ asked: ShowApps) -> Shown {
-  let (its, notThere) = onMain {
+  let (all, meant, notThere) = onMain {
     let named = asked.names.map { ($0, openApp($0)) }, meant = named.compactMap(\.1)
-    let its = openApps().filter { app in asked.isAllBut != meant.contains(app) && app.isHidden != asked.hides }
+    return (openApps().filter { app in asked.isAllBut != meant.contains(app) && app.isHidden != asked.hides }, meant, named.filter { $0.1 == nil }.map(\.0))
+  }
+  // Everything but one that isn't there would be everything.
+  if asked.hides, asked.isAllBut, !notThere.isEmpty { return Shown(did: [], notThere: notThere, unsaved: []) }
+  // Only when it's about all of them. One they named themselves goes.
+  let unsaved = asked.hides && asked.isAllBut && !meant.isEmpty ? all.filter(hasUnsaved) : [], its = all.filter { !unsaved.contains($0) }
+  onMain {
     // The one in front stays there. Somebody hidden can't be the one they look at.
     if asked.hides, asked.isAllBut { meant.first?.activate() }
     for app in its { _ = asked.hides ? app.hide() : app.unhide() }
-    return (its, named.filter { $0.1 == nil }.map(\.0))
   }
   for _ in 0..<15 where !onMain({ its.allSatisfy { $0.isHidden == asked.hides } }) { usleep(100_000) }
-  return onMain { Shown(did: its.filter { $0.isHidden == asked.hides }.compactMap(\.localizedName), notThere: notThere) }
+  return onMain { Shown(did: its.filter { $0.isHidden == asked.hides }.compactMap(\.localizedName), notThere: notThere, unsaved: unsaved.compactMap(\.localizedName)) }
 }
 
 struct Quit: Encodable { let name: String?, isGone: Bool }

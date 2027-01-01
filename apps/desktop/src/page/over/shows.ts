@@ -15,7 +15,12 @@ type Notch = {
   /** It was meant as words after all. */ instead: Act[]
 }
 export const showsAtNotch = ({ says, hang, next, instead }: Notch): Shows => ({
-  did: (what, undo) => says(what, { stays: 'long', acts: [...(undo ? [undoes(undo)] : []), ...instead] }),
+  did: (what, undo) =>
+    says(what, {
+      stays: 'long',
+      acts: [...(undo ? [undoes(undo)] : []), ...instead],
+      done: Boolean(undo) && !instead.length,
+    }),
   asks: (what, choices) => says(what, { stays: 'waits', acts: choices }),
   tells: (what) => says(what, { stays: 'long', acts: instead }),
   kept: (one, undo) =>

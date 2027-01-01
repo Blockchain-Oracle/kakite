@@ -1,5 +1,7 @@
 // The one door for a sentence to Kakite: signed, typed or pressed, at the notch, in the window or in the first minute. What a plain rule can take is done here at once. The rest goes on to whoever can think.
 import type { AppRef } from '@kakite/core/apps/reach'
+import { usable } from '@kakite/core/apps/app'
+import { appAt } from '@kakite/core/apps/pages'
 import { WITH_A_PAGE } from '@kakite/core/apps/sites'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
 import { Ability, isDeed, madeBy, type DidHere } from '@kakite/core/deeds/index'
@@ -185,6 +187,7 @@ export function newSay(engine: Engine) {
       isHeard: heardBy === 'unknown' || heardBy.length > 0,
       device: engine.deeds.now(),
       apps: apps(),
+      mine: engine.things.appsNow().filter(usable),
       at,
       zone: zoneHere(),
       running: [
@@ -205,7 +208,10 @@ export function newSay(engine: Engine) {
       if (taken.is !== 'not-here') return
       if (taken.to) {
         const { what } = taken.it.with
-        return shows.tells('I can’t open it from here. You can.', { says: `Open ${String(what)}`, href: taken.to })
+        return shows.tells('I can’t open it from here. You can.', {
+          says: `Open ${appAt(taken.to) ?? String(what)}`,
+          href: taken.to,
+        })
       }
       shows.tells(taken.onTheMac ? 'That works in Kakite for Mac.' : 'That can’t be done here.')
     }

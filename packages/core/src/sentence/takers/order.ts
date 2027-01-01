@@ -14,22 +14,24 @@ export function toDo(it: ToDo, { apps, now, device }: Pick<Here, 'apps' | 'now' 
     app = apps === 'unknown' ? undefined : apps.find(({ name }) => Object.values(it.with).includes(name)),
     reach = ability && reachOf(app, ability, now, device)
   if (!reach || reach.how === 'does') return { is: 'deed', it }
+  const page = ability === 'open' && String(it.with.what).startsWith('https://') && String(it.with.what)
   return {
     is: 'not-here',
     it,
-    ...(reach.how === 'link' && { to: reach.to }),
+    ...(reach.how === 'link' ? { to: reach.to } : page && { to: page }),
     ...('onTheMac' in reach && { onTheMac: true }),
   }
 }
 
 export const order: Taker = ({ words }, here) => {
-  const { apps, at, zone, now, device } = here
+  const { apps, mine, at, zone, now, device } = here
   const can = (deed: DeedName) => {
     const ability = onDevice(deed)
     return !ability || device.does.includes(ability)
   }
   const found = orderIn(words, {
     apps: apps === 'unknown' ? [] : apps.map(({ name }) => name),
+    mine,
     now: at,
     zone,
     isInBox: now.front !== 'unknown' && now.front.box === 'text',

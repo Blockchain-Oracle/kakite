@@ -122,6 +122,8 @@ export const COMPUTER = {
           // "Open the books" is about books. With "the" in front it's only an app when "app" stands behind it.
           `${OPEN} {what:app} [app]`,
           `${OPEN} the {what:app} app`,
+          // A place inside an app that has an address of its own: "Show me my drafts."
+          `(${OPEN}|show me|let me see|take me to) [all] (my|the) {what:page}`,
         ],
       },
     ],
@@ -141,6 +143,12 @@ export const COMPUTER = {
     says: 'Hide {these}',
     said: [
       { words: ['hide {these:apps} [app]', 'hide the {these:apps} app'] },
+      {
+        words: [
+          `(close|hide|minimize|minimise|put away) (everything|all (my|the) (apps|windows)) (but|except) [for] {all_but:apps}`,
+          'show [me] (only|nothing but) {all_but:apps}',
+        ],
+      },
       { with: {}, words: ['show [me] (the|my) desktop', 'hide (everything|all my apps|all my windows)'] },
     ],
     tells:

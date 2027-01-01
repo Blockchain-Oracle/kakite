@@ -1,4 +1,5 @@
 // What a sentence can be about: everything that lies there at the moment the hands go up. It's handed in whole, so the path looks nothing up.
+import type { Mine } from '../apps/pages.ts'
 import type { AppRef, DeviceNow } from '../apps/reach.ts'
 import type { Danger } from '../help/danger.ts'
 import type { ToDo } from '../deeds/deed.ts'
@@ -30,6 +31,7 @@ export type Here = {
   /** Somebody hears what Kakite says: the people in the room, or in the meeting. */ isHeard: boolean
   device: DeviceNow
   /** What's installed, or what they connected. Nobody writes these down in the code. */ apps: Known<AppRef[]>
+  /** Who they are in the apps they connected. */ mine?: readonly Mine[]
   at: number
   zone: string
   running: Running[]

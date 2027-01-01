@@ -116,6 +116,10 @@
   gap: 13px;
   min-width: 270px;
 }
+.tell[data-done]:not(:has(> .tile)) {
+  min-width: 210px;
+  max-width: 300px;
+}
 .tell[data-done] .tile {
   display: grid;
   flex: none;

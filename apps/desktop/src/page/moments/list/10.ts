@@ -2,7 +2,8 @@
 import type { Thing } from '@kakite/core/kept/thing'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import type { Job } from '@kakite/core/kept/job'
-import { job, NOW, thing, type Facts } from '../outside/facts.ts'
+import { app, job, NOW, thing, type Facts } from '../outside/facts.ts'
+import { TOP } from '../outside/mac.ts'
 import {
   AT_EIGHT,
   CARD,
@@ -43,6 +44,27 @@ const ZOOM = { app: 'us.zoom.xos', name: 'zoom.us', plays: 1, hears: 1, call: { 
 const then = (things: Thing[], facts: Partial<Facts>, does: (it: Outside) => Promise<void>): Moment => ({
   facts: { things: [MAYA, ...things], ...facts },
   notch: does,
+})
+/** Signed over another app, and this Mac does it at once. */
+const atOnce = (words: string, said: string, sees: string, facts: Partial<Facts> = {}): Moment => ({
+  facts: {
+    ...facts,
+    mac: {
+      here: () => ({ cursor: 'nowhere', app: 'Slack', target: 'Slack' }),
+      doHere: (name) => ({
+        did:
+          name === 'apps'
+            ? { said: JSON.stringify({ installed: ['Slack', 'Notes', 'Pages'] }) }
+            : { said, ...(name === 'hide' && { undo: { does: 'show', with: { these: ['Notes'] } } }) },
+      }),
+    },
+  },
+  async notch(it) {
+    if (document.documentElement.dataset.over === undefined) await it.press('Sign')
+    else it.tell('start', { cursor: 'nowhere', app: 'Slack', target: 'Slack', top: TOP })
+    await it.signs(words)
+    await it.sees(sees)
+  },
 })
 const sees = (words: string) => async (it: Outside) => it.sees(words)
 /** It came at that hour this morning, and this is what came of it. */
@@ -205,5 +227,9 @@ export default {
     sees('You missed three'),
   ),
   fails: missed([TWICE], [], sees('come twice')),
+  onlyslack: atOnce('Close everything but Slack.', 'Only Slack.', 'Only Slack'),
+  onlytwo: atOnce('Close everything but Slack.', 'Only Slack and Pages. It isn’t saved yet.', 'Only Slack'),
+  drafts: atOnce('Show me my drafts.', 'Gmail is open in Safari', 'Gmail', { apps: [app('Gmail', 'gmail')] }),
+  wake: atOnce('Wake me at seven tomorrow.', '', '7:00'),
   help: orders('Call an ambulance.', [{}], 'I can’t call an ambulance.'),
 } satisfies Moments

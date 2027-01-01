@@ -249,9 +249,9 @@ export const openThis = (what: string, how: InWhich = {}) =>
     noBrowser?: boolean
   }>('open', { what, ...how })
 export const appsHere = () => call<{ front?: string; open: string[]; hidden: string[]; all: string[] }>('apps')
-/** The names of those that did, and what isn't open. */
+/** The names of those that did, and what isn't open. `unsaved`: they stay, because something in them isn't saved yet. */
 export const showApps = (asked: { names: string[]; isAllBut: boolean; hides: boolean }) =>
-  call<{ did: string[]; notThere: string[] }>('showApps', asked)
+  call<{ did: string[]; notThere: string[]; unsaved?: string[] }>('showApps', asked)
 export const quitApp = (name: string) => call<{ name?: string; isGone: boolean }>('quit', name)
 export const windowsBeside = (apps: [left: string, right: string], which: string) =>
   call<{ done: string[]; why?: 'notAllowed' | 'notThere' | 'noWindow' | 'wont'; name?: string }>('beside', {

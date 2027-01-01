@@ -94,7 +94,7 @@ export type OneLine = {
   /** The keys that are named in it. */ keys?: string[] | undefined
   /** Smaller, under it. */ small?: string | undefined
   logo?: ReactNode
-  /** It's done, and this is the picture of it: on a tile at the left, with the arrow that takes it back at the right. */
+  /** It's done, with the arrow that takes it back at the right. If there's a picture of it, that's on a tile at the left. */
   done?: ReactNode
   /** Words that are for them to take, under it. */ words?: string | undefined
   acts?: Act[] | undefined
@@ -147,7 +147,7 @@ export function Line({
       data-done={done ? '' : undefined}
       role="status"
     >
-      {done && <span className="tile">{done}</span>}
+      {done && done !== true && <span className="tile">{done}</span>}
       <Tells logo={logo} small={small}>
         {keys ? withKeys(says, keys) : withTheirs(says)}
       </Tells>

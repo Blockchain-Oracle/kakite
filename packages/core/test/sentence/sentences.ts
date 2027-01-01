@@ -57,6 +57,19 @@ const signer = run('signer', 'signer', 2, ['stop', 'again', 'slower', 'back']),
   house: Running = { ...run('house', 'job', 20, ['stop', 'tell']), asked: 'Where is the video about my house?' },
   opened = run('opened Discord', 'deed', 10, ['undo']),
   wrote = run('the text', 'text', 3, ['undo'])
+const DRAFTS = 'https://mail.google.com/mail/u/?authuser=me%40example.com#drafts',
+  mail: Partial<Here> = {
+    mine: [
+      { app: 'gmail', who: 'me@example.com' },
+      { app: 'googlecalendar', who: 'me@example.com' },
+    ],
+  },
+  two: Partial<Here> = {
+    mine: [
+      { app: 'gmail', who: 'me@work.example.com', called: 'Work' },
+      { app: 'gmail', who: 'me@example.com' },
+    ],
+  }
 const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Google Chrome', 'Google Drive'] } },
   closes: Partial<Here> = { question: { id: 'close', wants: 'yes' } },
   fromAi: Partial<Here> = {
@@ -120,6 +133,39 @@ export const SENTENCES: Record<string, Line[]> = {
     ['Turn off dark mode', deed('dark', { on: false })],
     ['Put Slack and Notes side by side', deed('beside', { left: 'Slack', right: 'Notes' })],
     ['Hide Slack and Notes', deed('hide', { these: { 0: 'Slack', 1: 'Notes' } })],
+    ['Close everything but Slack.', deed('hide', { all_but: { 0: 'Slack' } })],
+    ['Hide all my apps except Slack and Notes', deed('hide', { all_but: { 0: 'Slack', 1: 'Notes' } })],
+    ['Show me only Slack', deed('hide', { all_but: { 0: 'Slack' } })],
+    ['Close everything but the door', ai],
+    ['Close everything but Slack.', ['not-here', { onTheMac: true }], web],
+  ],
+  'a place inside an app': [
+    ['Show me my drafts.', deed('open', { what: DRAFTS }), mail],
+    ['Open my Gmail drafts', deed('open', { what: DRAFTS }), mail],
+    ['Can you take me to my drafts in Gmail?', deed('open', { what: DRAFTS }), mail],
+    ['Show me my drafts.', ['not-here', { to: DRAFTS }], { ...web, ...mail }],
+    [
+      'Open my calendar',
+      deed('open', { what: 'https://calendar.google.com/calendar/r/day?authuser=me%40example.com' }),
+      mail,
+    ],
+    [
+      'Open my drafts',
+      deed('open', { what: 'https://outlook.live.com/mail/0/drafts' }),
+      { mine: [{ app: 'outlook', who: 'me@hotmail.com' }] },
+    ],
+    // Two of them, or nobody knows which: then they say it.
+    [
+      'Show me my drafts.',
+      ['asks', { which: { of: { 0: { says: 'Gmail, Work' }, 1: { says: 'Gmail, me@example.com' } } } }],
+      two,
+    ],
+    ['Show me my drafts.', ['asks', { which: { of: { 0: { says: 'Gmail' }, 1: { says: 'Outlook' } } } }]],
+    // What's in there, Kakite says itself.
+    ['Show me my calendar', ai, mail],
+    ['Show me my inbox', ai, mail],
+    ['Show me my drafts of the letter to Dad', ai, mail],
+    ['Show me my friends', ai, mail],
   ],
   'a timer, an alarm, a reminder': [
     ['Set a timer for 3 minutes', deed('timer', { seconds: 180 })],
