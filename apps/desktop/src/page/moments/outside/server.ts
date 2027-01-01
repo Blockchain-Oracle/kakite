@@ -23,7 +23,10 @@ export function pretendServer(facts: Facts, missing: string[]) {
     films = new Map<string, { first: string | undefined; isAgain: boolean }>(),
     /** What comes of something they ask for isn't there before they've asked. */
     notYet = new Set(facts.does?.steps?.map(({ card }) => card))
-  const lines = new Set<EventTarget>()
+  const lines = new Set<EventTarget>(),
+    tell = () => {
+      for (const line of lines) line.dispatchEvent(new MessageEvent('message', { data: 'new' }))
+    }
   const news = () => ({
     person: now.person?.id,
     n,
@@ -109,6 +112,8 @@ export function pretendServer(facts: Facts, missing: string[]) {
       does: now.thenDoes ?? now.does,
       cards: now.cards.map((one) => (its.has(one.id) ? { ...one, n, group: made.id } : one)),
     }
+    // The card it became isn't in the answer. Every page hears that there's something new, like from the real one.
+    setTimeout(tell)
     return { ...news(), jobs: now.jobs.slice(-1) }
   }
   /** Their yes, and taking it back. Nothing goes anywhere. */
@@ -128,6 +133,8 @@ export function pretendServer(facts: Facts, missing: string[]) {
       to = asked.do in stands ? { stands: stands[asked.do as keyof typeof stands] } : undefined
     n += 1
     if (asked.do === 'look') looks += 1
+    /** What lies in the bin only comes back when they want it back. */ const isOut = (one: Card) =>
+      one.stands === 'gone' && asked.do !== 'undrop'
     const changed = (one: Card): Card => ({
       ...one,
       n,
@@ -152,7 +159,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     }
     now = {
       ...now,
-      cards: now.cards.map((one) => (ids.includes(one.id) ? changed(one) : one)),
+      cards: now.cards.map((one) => (ids.includes(one.id) && !isOut(one) ? changed(one) : one)),
     }
     return { ...news(), cards: now.cards.filter(({ id }) => ids.includes(id)) }
   }
@@ -251,6 +258,6 @@ export function pretendServer(facts: Facts, missing: string[]) {
     if (change.does && last) {
       now = { ...now, jobs: [...now.jobs.slice(0, -1), { ...last, ...change.does, n }] }
     }
-    for (const line of lines) line.dispatchEvent(new MessageEvent('message', { data: 'new' }))
+    tell()
   }
 }

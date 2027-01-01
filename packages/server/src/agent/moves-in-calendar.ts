@@ -1,6 +1,6 @@
 // "Move lunch to two." When a rule finds that one thing in their calendar and knows where it goes, our own code asks for the steps, and nobody thinks: look at it as it stands right now, and give it the new time.
 // When nobody else is in it, it's simply done, with the arrow back. With others in it, it waits on a card: they'd get an email about it.
-import type { Event } from '@kakite/core/day/event'
+import { isCalendar, type Event } from '@kakite/core/day/event'
 import { shortName, type Moved } from '@kakite/core/day/moved'
 import { goesTo, movesIn, toRead, whichOne } from '@kakite/core/day/moves'
 import { namedFrom } from '@kakite/core/day/named'
@@ -8,7 +8,7 @@ import type { At } from '@kakite/core/deeds/deed'
 import { againIn, asItIs } from '../apps/as-it-is.ts'
 import { ownIn } from '../apps/what-came-back.ts'
 import { daysFor } from '../day/read.ts'
-import { isCalendar, movesTo } from '../day/writes.ts'
+import { movesTo } from '../day/writes.ts'
 import { isCall } from '../kept/jobs.ts'
 import { isFilled, whoElse } from '../kinds.ts'
 import { shownApp, type Plan } from './app-action.ts'

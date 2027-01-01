@@ -27,6 +27,7 @@ import {
 import { around } from './around.ts'
 import { appIn, withoutOurs } from './as-tools.ts'
 import { mayI, mayTell } from './ask-them.ts'
+import { saidToInvite } from './an-invite.ts'
 import { movedIn } from './moves-in-calendar.ts'
 import { answeredIn, argsOf } from './heard.ts'
 import { takesBack } from './put-back.ts'
@@ -64,7 +65,8 @@ export async function changeInApp(job: Working, call: Call): Promise<boolean> {
   if (!plan) return job.back(call, { did_not_work: 'There is no such action, or that app isn’t connected.' })
   const { at, kind } = plan,
     taken = takesBack(job, plan, args),
-    way = taken.length ? 'go' : may(kind, args, around(job))
+    // Whoever invited them hears their answer, whatever its maker says about that action.
+    way = taken.length ? 'go' : saidToInvite(job, call.name, args) ? 'card' : may(kind, args, around(job))
   // Two different events can both say “Move meeting”. Compare the actual
   // operation and arguments while still available. Only keep the step IDs.
   const failures = job.row.steps

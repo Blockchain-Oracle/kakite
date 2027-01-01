@@ -1,6 +1,7 @@
 // Carries out what a rule found: one order, several in one sentence, or a name they teach it. Each says what came of it, and can be taken back.
 import { FIRST_APPS } from '@kakite/core/apps/app'
 import { appAt } from '@kakite/core/apps/pages'
+import { isCalendar } from '@kakite/core/day/event'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
 import { Ability, deedOf, isDeed, madeBy, type DidHere, type With } from '@kakite/core/deeds/index'
 import { asName } from '@kakite/core/deeds/teach'
@@ -140,7 +141,7 @@ export function newDoes(engine: Engine) {
   const LOOKS: Partial<Record<string, (what: never, words: string, place: Place) => void>> = {
     inbox: ({ asks: what, in: where }: With<'inbox'>, words, place) =>
       typeof where === 'string'
-        ? needs('I can’t read your email yet.', where, place)
+        ? needs(`I can’t read your ${isCalendar(where) ? 'calendar' : 'email'} yet.`, where, place)
         : place.shows.inbox(engine.inbox.look(what, where), words),
     day: ({ asks: what, when, in: where }: With<'day'>, words, place) =>
       typeof where === 'string'

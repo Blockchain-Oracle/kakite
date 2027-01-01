@@ -4,9 +4,10 @@ import type { Fault } from '@kakite/core/faults'
 import { app, type Facts } from './facts.ts'
 
 export const CALENDAR = app('Google Calendar', 'googlecalendar')
-const LOOKS_MS = 1_300
+/** A little sooner than the letters, so whoever asks in there stands in front. */
+const LOOKS_MS = 900
 let many = 0
-const on = (day: string, title: string, from: string, until: string, more: Partial<Event> = {}): Event => ({
+export const on = (day: string, title: string, from: string, until: string, more: Partial<Event> = {}): Event => ({
     id: `event-${++many}`,
     at: CALENDAR.id,
     app: 'googlecalendar',

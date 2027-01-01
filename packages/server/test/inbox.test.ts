@@ -45,6 +45,31 @@ test('a name can have a comma in it, and some have none', () => {
   assert.deepEqual(whoIn('maya@example.com'), { name: 'maya@example.com', address: 'maya@example.com' })
 })
 
+const invite = (method: string) => ({
+    mimeType: 'multipart/mixed',
+    parts: [
+      {
+        mimeType: 'multipart/alternative',
+        parts: [
+          plain('You have been invited.'),
+          {
+            mimeType: 'text/calendar',
+            body: coded(
+              `BEGIN:VCALENDAR\r\nMETHOD:${method}\r\nBEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nEND:STANDARD\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Africa/Lagos:20270105T123000\r\nEND:VEVENT\r\nEND:VCALENDAR`,
+            ),
+          },
+        ],
+      },
+    ],
+  }),
+  is = (part?: object) => readAll({ threads: [thread('t', mail('Hi', part && { part }))] }, ME).threads[0]!.said[0]
+test('an email that a calendar wrote says so: somebody asks them to come, or tells them who does', () => {
+  assert.deepEqual([is(invite('REQUEST'))!.isInvite, is(invite('REQUEST'))!.words], ['asks', 'You have been invited.'])
+  assert.equal(is(invite('REPLY'))!.isInvite, 'tells')
+  assert.equal(is(invite('REQUEST'))!.inviteDay, '2027-01-05')
+  assert.equal(is()!.isInvite, undefined)
+})
+
 test('a thread says who wrote, what, and how many more read it', () => {
   const html = {
     mimeType: 'multipart/alternative',

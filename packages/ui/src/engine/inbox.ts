@@ -1,4 +1,6 @@
-// What people wrote to them, for “Check my Gmail.”
+// What people wrote to them, for “Check my Gmail.” Whoever asks them to come to something waits for an answer too, and that lies in their calendar.
+import { isCalendar } from '@kakite/core/day/event'
+import { withoutMails } from '@kakite/core/day/invite'
 import type { Asks, Inbox, Thread, ToInbox } from '@kakite/core/inbox/thread'
 import { doneWith, isDone, overWith } from '@kakite/core/inbox/done'
 import { cannotLookIn } from '@kakite/core/inbox/says'
@@ -26,15 +28,28 @@ export function newInbox(engine: Engine) {
   return {
     look(what: Asks, where: readonly string[]): InboxLooks {
       // What's new is new, also when somebody has dealt with it.
-      const kept = what === 'new' ? Promise.resolve([]) : engine.things.now().catch(() => [])
+      const kept = what === 'new' ? Promise.resolve([]) : engine.things.now().catch(() => []),
+        appOf = (at: string) => engine.things.appsNow().find(({ id }) => id === at),
+        /** Whose calendar was looked through. */ calendarsOf = new Set<string>(),
+        found = async (at: string): Promise<Inbox> => {
+          const its = appOf(at)
+          if (!its || !isCalendar(its.app)) return asks({ do: 'look', at, asks: what })
+          const invites = await engine.days.invites(at)
+          if (its.who && !invites.partial) calendarsOf.add(its.who)
+          return invites
+        }
       return {
         ...lookIn(
           where,
           async (at) => {
-            const [{ threads, partial }, marks] = await Promise.all([asks({ do: 'look', at, asks: what }), kept])
+            const [{ threads, partial }, marks] = await Promise.all([found(at), kept])
             return { found: threads.filter((thread) => !isDone(thread, marks)), partial }
           },
-          (all) => FITS[what](all, Date.now()),
+          (all) =>
+            FITS[what](
+              withoutMails(all, (at) => calendarsOf.has(appOf(at)?.who ?? ''), Date.now()),
+              Date.now(),
+            ),
         ),
         asks: what,
         cannot: cannotLookIn(engine.say.here()),

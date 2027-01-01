@@ -5,7 +5,7 @@ import type { At } from '../deeds/deed.ts'
 import { askedIn, type Asked } from '../day/asked.ts'
 import { askedSays } from '../day/says.ts'
 import { calendarsCalled } from '../day/which-calendar.ts'
-import { inboxCalled } from '../inbox/which-inbox.ts'
+import { inboxCalled, waitsCalled } from '../inbox/which-inbox.ts'
 import { AN_ORDER } from './an-order.ts'
 import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
 import { PART_AT, type For } from './when/likely.ts'
@@ -20,6 +20,7 @@ type Slot =
   | 'apps'
   | 'page'
   | 'inbox'
+  | 'waits'
   | 'calendar'
   | 'when'
   | 'day'
@@ -37,6 +38,7 @@ const SLOT: Record<Slot, string> = {
   apps: String.raw`[\p{L}\p{N} .&+-]{1,60}?`,
   /** A place inside an app. */ page: String.raw`[\p{L}\p{N} ]{1,40}?`,
   /** Where people write to them. */ inbox: String.raw`[\p{L}\p{N} -]{1,40}?`,
+  /** And where somebody can wait for an answer. */ waits: String.raw`[\p{L}\p{N} -]{1,40}?`,
   calendar: String.raw`[\p{L}\p{N} -]{1,40}?`,
   /** A time somebody asks about, and "between two and four" too. */ when: A_SPAN,
   /** Only a day, or a part of one. */ day: A_TIME,
@@ -200,6 +202,10 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
   }
   if (slot === 'inbox') {
     const all = inboxCalled(said, here.mine ?? [])
+    return all && { is: all }
+  }
+  if (slot === 'waits') {
+    const all = waitsCalled(said, here.mine ?? [])
     return all && { is: all }
   }
   if (slot === 'calendar') {

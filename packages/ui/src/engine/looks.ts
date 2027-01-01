@@ -57,12 +57,13 @@ export function newLooks<One extends { at: string }>(engine: Engine) {
           found: [],
         })
       last = now
-      const put = (at: string, to: Omit<Partial<Place>, 'at'>, came: readonly One[] = []) => {
+      const put = (at: string, to: Omit<Partial<Place>, 'at'>, came?: readonly One[]) => {
         if (!hereStill()) return
         const { places, found } = now.now()
         now.set({
           places: places.map((one) => (one.at === at ? { ...one, ...to } : one)),
-          found: fits([...found.filter((one) => one.at !== at), ...came]),
+          // Looked into once more, what was there stays until it's known better.
+          found: came ? fits([...found.filter((one) => one.at !== at), ...came]) : found,
         })
       }
       const goes = async ({ at, label }: Place) => {

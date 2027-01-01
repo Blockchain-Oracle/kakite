@@ -95,6 +95,7 @@ export function Sheet() {
           submit()
         }}
       >
+        {onPaper && <div ref={paper.starts} className="sheet-starts" />}
         {onPaper && sign}
         <textarea
           className="sheet-input"

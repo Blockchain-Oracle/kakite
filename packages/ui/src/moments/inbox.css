@@ -80,6 +80,20 @@
   margin-top: 12px;
   text-align: start;
 }
+/* What became of their answer stands under the letter, like the letter itself. */
+.approval.inbox > .tell {
+  max-width: none;
+  margin-inline: 0;
+  padding: 14px 0 0;
+}
+.approval.inbox > .tell .tells {
+  padding: 0;
+  margin-inline: 0;
+  text-align: start;
+}
+.approval.inbox > .tell .pills {
+  justify-content: flex-start;
+}
 /* Room for the line that runs under them. */
 .approval.inbox .signed p:first-child {
   padding-bottom: 8px;

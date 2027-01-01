@@ -98,12 +98,14 @@ export function Letter({
   answer,
   isBusy,
   stop,
+  isOff,
   children,
 }: {
   thread: Thread
   small: string | undefined
   answer: Answer | undefined
   isBusy: boolean
+  /** It won't be at that time, or not at all. */ isOff?: boolean | undefined
   stop: () => void
   children: ReactNode
 }) {
@@ -123,13 +125,14 @@ export function Letter({
       <p className="theirs" dir="auto">
         {words}
       </p>
-      <DayBeside thread={thread} />
+      {!isOff && <DayBeside thread={thread} said={answer?.words} />}
       <SignIt byRequest words={words} />
-      {answer && <YourWords words={answer.words} isRead={isBusy} />}
+      {answer?.words && <YourWords words={answer.words} isRead={isBusy} />}
       {isBusy && onPaper && (
         <AtIt app={doing?.logo ?? thread.app} says={doing?.says ?? `Your answer to ${name}`} stop={stop} />
       )}
-      {answer?.why ? <Line isBeside says={answer.why} again={answer.again} /> : !isBusy && children}
+      {answer?.why && <Line isBeside says={answer.why} again={answer.again} />}
+      {!isBusy && (!answer?.why || thread.invites) && children}
     </article>
   )
 }

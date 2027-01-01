@@ -2,9 +2,9 @@
 import { wholeDay, type Span } from './asked.ts'
 import type { Event } from './event.ts'
 
-export const isWholeDay = ({ start }: Event) => !start.includes('T')
+export const isWholeDay = ({ start }: Pick<Event, 'start'>) => !start.includes('T')
 /** When it is, for somebody in this zone. */
-export const spanIn = (event: Event, zone: string): Span =>
+export const spanIn = (event: Pick<Event, 'start' | 'end'>, zone: string): Span =>
   isWholeDay(event)
     ? { from: wholeDay(event.start, zone).from, until: wholeDay(event.end, zone).from }
     : { from: Date.parse(event.start), until: Date.parse(event.end) }

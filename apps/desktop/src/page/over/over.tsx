@@ -16,6 +16,7 @@ import { TheSigner } from '@kakite/ui/moments/signer'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { Opened } from '@kakite/ui/places/home/home'
 import { ShapeContext } from '@kakite/ui/shape'
+import { useHints } from '@kakite/ui/use/hints'
 import { useBeside } from '@kakite/ui/use/beside'
 import { useIsUp } from '@kakite/ui/use/due'
 import { NoteContext, type Said } from '@kakite/ui/use/note'
@@ -103,7 +104,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const { jobOf, cards } = useThings(),
     { viewed, parts, inView } = useViewed(toFront.putJob),
     job = jobOf(viewed),
-    [hint, setHint] = useState<string>(),
+    [hint, putHint] = useHints(),
     isAway = now.is === 'away'
   // What the shared parts say at the bottom of a window is a line in here.
   useEffect(() => {
@@ -232,7 +233,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       <ShapeContext
         value={{
           inFront,
-          hint: setHint,
+          hint: putHint,
           say: hang,
           ask: () => {},
           sign: () => {},
@@ -274,7 +275,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                           isAsked
                             ? undefined
                             : (usual ??
-                              hint ??
+                              hint?.says ??
                               (camera?.example && !quiet ? <ExampleLine app={camera.example} /> : undefined) ??
                               (under?.is === 'says' ? under.asks : undefined))
                         }

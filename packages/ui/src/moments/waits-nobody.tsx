@@ -1,4 +1,5 @@
 // Nobody waits, or everybody answered. It says where it looked, so that it's true.
+import { isCalendar } from '@kakite/core/day/event'
 import { saysNobody } from '@kakite/core/inbox/says'
 import type { InboxLooks } from '../engine/inbox.ts'
 import type { Place } from '../engine/looks.ts'
@@ -26,6 +27,7 @@ export function Nobody({
       isMissing: wrong.length > 0,
       isPart: fine.some(({ is }) => is === 'partly'),
       cannot,
+      isInvites: places.every(({ app }) => isCalendar(app)),
     })
   return (
     <div className="inbox-nothing">

@@ -20,6 +20,18 @@ import {
   waits,
 } from '../outside/inbox.ts'
 import { TOP } from '../outside/mac.ts'
+import {
+  AGAIN,
+  asksHer,
+  inCalendar,
+  invited,
+  LUNCH as TEAM_LUNCH,
+  MOVED,
+  OFF,
+  saysIt,
+  TAKEN,
+  wentElse,
+} from '../outside/invites.ts'
 import { asksFirst, LUNCH, moved, moves, YOGA, YOGA_FRIDAY } from '../outside/moves.ts'
 
 const CHECK = 'Check my Gmail.',
@@ -55,6 +67,7 @@ const WHO = 'Who’s still waiting for me?',
   who = (facts: Partial<Facts>, sees: string, after?: (it: Outside) => Promise<void>, says = WHO) =>
     look(facts, sees, after, says),
   ALL = [DANIEL, SAM_ASKS, MAYA_ASKS],
+  HER_ASK = 'half past twelve',
   COMING = 'Yes, I’m coming. I’ll bring a cake.',
   TO_DANIEL = card(COMING, {
     to: [{ name: 'Daniel Weber', address: 'daniel@example.com' }],
@@ -237,6 +250,61 @@ export default {
   }),
   never: who(waits([PRIYA]), 'the new pictures', undefined, NEVER),
   everybody: who(waits([]), 'Everybody answered', undefined, NEVER),
+
+  // Somebody asks them to come to something.
+  invite: who(invited(TEAM_LUNCH), HER_ASK),
+  invitetaken: who(invited(TAKEN), 'You have Call with Maya then'),
+  inviteagain: who(invited(AGAIN), 'Every Tuesday'),
+  /** No mailbox, so nobody can be asked for another time. */
+  invitenomail: who(invited(TEAM_LUNCH, { apps: [CALENDAR] }), HER_ASK),
+  inviteyes: who(invited(TEAM_LUNCH, { does: { stands: 'going' } }), HER_ASK, async (it) => {
+    await it.press('Yes')
+    await it.sees('Lunch, 12:30')
+  }),
+  invitesends: who(invited(TEAM_LUNCH, saysIt('yes')), HER_ASK, async (it) => {
+    await it.press('Yes')
+    await it.sees('Sending')
+  }),
+  inviteno: who(invited(TEAM_LUNCH, saysIt('no')), HER_ASK, async (it) => {
+    await it.press('No')
+    await it.sees('Saying no')
+  }),
+  inviteback: who(invited(TEAM_LUNCH, saysIt('no')), HER_ASK, async (it) => {
+    await it.press('No')
+    await it.sees('Saying no')
+    await it.signs('Undo.')
+    await it.sees(HER_ASK)
+  }),
+  invitesigned: who(invited(TEAM_LUNCH, saysIt('yes')), HER_ASK, async (it) => {
+    await it.signs('Yes, I’ll be there.')
+    await it.sees('Sending')
+  }),
+  /** Nobody gets a yes that was perhaps a no. */
+  inviteunsure: who(invited(TEAM_LUNCH, saysIt('yes')), HER_ASK, async (it) => {
+    await it.signs('Yes.', 'No.')
+    await it.sees('I’m not sure you said')
+  }),
+  inviteother: who(invited(TEAM_LUNCH, asksHer('Can we do it at two?')), HER_ASK, async (it) => {
+    await it.press('Another time')
+    await it.sees('Send')
+  }),
+  invitewords: who(invited(TEAM_LUNCH, asksHer('Yes, and I’ll bring a cake.')), HER_ASK, async (it) => {
+    await it.signs('Yes, and I’ll bring a cake.')
+    await it.sees('Send')
+  }),
+  /** Nobody says yes to another hour than the one they saw. */
+  invitemoved: who(invited(TEAM_LUNCH, wentElse('Priya moved it meanwhile.')), HER_ASK, async (it) => {
+    it.comes({ server: inCalendar(MOVED) })
+    await it.press('Yes')
+    await it.sees('half past one')
+  }),
+  inviteoff: who(invited(TEAM_LUNCH, wentElse('Priya called it off.')), HER_ASK, async (it) => {
+    it.comes({ server: inCalendar(OFF) })
+    await it.press('Yes')
+    await it.sees('called it off')
+  }),
+  invites: look(invited(TEAM_LUNCH), HER_ASK, undefined, 'Do I have any invitations?'),
+  noinvites: look(invited([]), 'No invitations.', undefined, 'Do I have any invitations?'),
 
   // Another time for something that's in there already.
   own: look(moves({ steps: [moved(YOGA)] }), 'Yoga, 19:00', undefined, MOVE_YOGA),

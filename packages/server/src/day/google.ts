@@ -19,6 +19,7 @@ const Somebody = z.object({
     eventType: z.string().optional(),
     location: z.string().optional(),
     recurringEventId: z.string().optional(),
+    created: z.string().optional(),
     guestsCanModify: z.boolean().optional(),
     organizer: Somebody.optional(),
     attendees: z
@@ -96,6 +97,7 @@ export function eventsFrom(said: unknown, calendars?: readonly Calendar[]): Foun
       ...(where && { where }),
       ...(others.length && { who: others.map(whoIs) }),
       ...(!isMine && me && { from: whoIs(event.organizer!) }),
+      ...(event.created && { askedAt: event.created }),
       ...(me?.responseStatus === 'needsAction' && { says: 'waits' as const }),
       ...(me?.responseStatus === 'tentative' && { says: 'maybe' as const }),
       ...(event.transparency === 'transparent' && { isFree: true as const }),

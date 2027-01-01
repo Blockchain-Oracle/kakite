@@ -24,6 +24,7 @@ const Somebody = z.object({
     attendees: z.array(Somebody).nullish(),
     location: z.object({ displayName: z.string().nullish() }).nullish(),
     seriesMasterId: z.string().nullish(),
+    createdDateTime: z.string().nullish(),
   })
 const FIELDS = Object.keys(One.shape),
   /** More in a month than anybody has. With so many it can't be sure that it's all. */ MOST = 250,
@@ -64,6 +65,7 @@ export function eventsFrom(said: unknown, me: string | null): Found {
       ...(where && { where }),
       ...(others.length && { who: others.map(whoIs) }),
       ...(one.isOrganizer === false && one.organizer && { from: whoIs(one.organizer) }),
+      ...(one.createdDateTime && { askedAt: one.createdDateTime }),
       ...(answer === 'notResponded' && { says: 'waits' as const }),
       ...((answer === 'tentativelyAccepted' || one.showAs === 'tentative') && { says: 'maybe' as const }),
       ...(DOESNT_TAKE_TIME.has(one.showAs ?? '') && { isFree: true as const }),

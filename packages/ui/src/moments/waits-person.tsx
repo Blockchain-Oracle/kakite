@@ -1,5 +1,5 @@
 // One person who waits: what they wrote, and then the card with the answer. It's the same one until it has really gone, because only a card that stays there lets its five seconds run out.
-import type { Thread } from '@kakite/core/inbox/thread'
+import type { InviteSays, Thread } from '@kakite/core/inbox/thread'
 import { sinceIn } from '@kakite/core/inbox/says'
 import { isWaiting } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
@@ -24,6 +24,9 @@ type Moves = {
   finish: () => void
   /** With only one there's none. */ next: (() => void) | undefined
   askAgain: (() => void) | undefined
+  /** They're asked to come to something. */ says?: (is: InviteSays) => void
+  /** At another time of theirs. Without a mailbox there's no way to ask for that. */ asksFor?: () => void
+  /** Nobody waits for an answer to that any more. */ isOff?: boolean
 }
 type Its = {
   thread: Thread
@@ -32,6 +35,7 @@ type Its = {
   put: (part: InFront) => () => void
   stop: () => void
   forget: () => void
+  /** A yes of theirs began to count, or couldn't. */ began: () => void
   moves: Moves
   wasRead: () => void
   isHeld: boolean
@@ -50,7 +54,7 @@ export function Person({ isFront, put, isHeld, wasRead, ...its }: Its) {
         <div
           className="reply hangs waits-person"
           hidden={!isFront}
-          data-goes={its.answer?.isBusy ? '' : undefined}
+          data-goes={isFront && its.answer?.isBusy ? '' : undefined}
           data-reads-ms={isHeld ? STAYS_MS : undefined}
         >
           <Its {...its} />
@@ -69,14 +73,33 @@ export function Person({ isFront, put, isHeld, wasRead, ...its }: Its) {
   )
 }
 
-function Its({ thread, answer, stop, forget, moves }: Omit<Its, 'isFront' | 'put' | 'isHeld' | 'wasRead'>) {
+function Its({ thread, answer, stop, forget, began, moves }: Omit<Its, 'isFront' | 'put' | 'isHeld' | 'wasRead'>) {
   const { cards = [] } = answer ?? {},
     [card] = cards,
     toCards = useToCards(),
     [last, setLast] = useState<MyCard>()
   if (card && card !== last) setLast(card)
+  // Taken back with its arrow, so the invitation is open again and nothing was thrown away.
+  if (!answer && last && thread.invites) setLast(undefined)
+  const letter = (
+    <Letter
+      thread={thread}
+      small={sinceIn(thread)}
+      answer={answer}
+      isBusy={Boolean(answer?.isBusy && !answer.isFresh)}
+      stop={stop}
+      isOff={moves.isOff}
+    >
+      {!answer?.isFresh && (moves.says ? <Comes {...moves} says={moves.says} /> : <Foot {...moves} />)}
+    </Letter>
+  )
+  // Only for as long as it takes to read what they said.
+  if (answer?.isFresh) return letter
   if (cards.length > 1) return <CardsOpen cards={cards} />
-  if (card) return <CardOpen card={card} from="home" thread={thread} />
+  if (card)
+    return (
+      <CardOpen card={card} from="home" thread={thread} starts={answer?.says && !answer.hasBegun ? began : undefined} />
+    )
   if (last && isWaiting(last))
     return (
       <ThrownAway
@@ -90,14 +113,10 @@ function Its({ thread, answer, stop, forget, moves }: Omit<Its, 'isFront' | 'put
     )
   // It has a question, or something went wrong.
   if (answer?.its && !answer.isBusy && !answer.why) return <JobIn id={answer.its.id} done={forget} />
-  return (
-    <Letter thread={thread} small={sinceIn(thread)} answer={answer} isBusy={Boolean(answer?.isBusy)} stop={stop}>
-      <Foot {...moves} />
-    </Letter>
-  )
+  return letter
 }
 
-function Foot({ finish, next, askAgain }: Moves) {
+function Foot({ finish, next, askAgain, isOff }: Moves) {
   const { ends } = useSlots(),
     buttons = (
       <span className="waits-ends">
@@ -121,9 +140,42 @@ function Foot({ finish, next, askAgain }: Moves) {
   useSignedAnswers(askAgain ? [{ says: ASK, does: askAgain }] : [], false)
   return (
     <div className="inbox-foot" data-away={ends ? '' : undefined}>
-      {!askAgain && <p>{SIGN_IT}</p>}
+      {!askAgain && !isOff && <p>{SIGN_IT}</p>}
       {ends ? createPortal(buttons, ends) : buttons}
     </div>
   )
 }
 const ASK = 'Ask again'
+
+/** Somebody asks them to come. A yes needs nothing more than that, so it stands there to press. */
+function Comes({ says, asksFor, next }: Pick<Moves, 'asksFor' | 'next'> & { says: (is: InviteSays) => void }) {
+  const { starts, ends } = useSlots(),
+    answers = (
+      <span className="waits-answers">
+        <button type="button" className="main" onClick={() => says('yes')}>
+          Yes
+        </button>
+        <button type="button" onClick={() => says('no')}>
+          No
+        </button>
+        {asksFor && (
+          <button type="button" onClick={asksFor}>
+            Another time
+          </button>
+        )}
+      </span>
+    ),
+    on = next && (
+      <span className="waits-ends">
+        <button type="button" onClick={next}>
+          Next
+        </button>
+      </span>
+    )
+  return (
+    <div className="inbox-foot" data-away={starts ? '' : undefined}>
+      {starts ? createPortal(answers, starts) : answers}
+      {on && ends ? createPortal(on, ends) : on}
+    </div>
+  )
+}

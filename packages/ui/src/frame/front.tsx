@@ -493,7 +493,7 @@ export function useFront({
     }
     // Before any card or job from before: what they see is the letter.
     if (front.current?.answers) {
-      front.current.answers(words, forJob(signed, undefined, true).begin)
+      front.current.answers(words, forJob(signed, undefined, true).begin, signed)
       return true
     }
     return isCardFirst

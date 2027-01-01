@@ -1,5 +1,6 @@
 // What others wrote to them, in any app that has emails or messages. Each app's answer becomes this, and every rule about it is only written once.
 import { z } from 'zod'
+import type { Event } from '../day/event.ts'
 
 export type Who = { name: string; address?: string }
 export type Message = {
@@ -12,6 +13,8 @@ export type Message = {
   /** Whom that went to, when they wrote it. */ to?: Who
   /** Somebody else was asked, and they only got to read it too. */ isCopy?: true
   /** Nobody wrote it: a receipt, a newsletter, a notice. */ isMachine?: true
+  /** A calendar wrote it for them: `asks` them to come, or `tells` who said yes. */ isInvite?: 'asks' | 'tells'
+  /** The day that's about. */ inviteDay?: string
 }
 export type Thread = {
   /** What that app calls it. */ id: string
@@ -22,6 +25,7 @@ export type Thread = {
   /** Something in it hasn't been read there yet. */ isNew?: true
   /** So many more people read it. */ others?: number
   /** Where it opens in that app. */ link?: string
+  /** It lies in their calendar, and wants a yes or a no. Of one that comes again it's the first time. */ invites?: Event
 }
 
 /** Two apps can call theirs the same. */
@@ -45,10 +49,21 @@ export type ToInbox = z.infer<typeof ToInbox>
 /** `partial`: that app gave something nobody could read, so it isn't sure that this is all. */
 export type Inbox = { threads: Thread[]; partial?: true }
 
+export const INVITE_SAYS = ['yes', 'no', 'maybe'] as const
+export type InviteSays = (typeof INVITE_SAYS)[number]
 /** One of them, for whoever answers it. */
 export const WhichLetter = z.strictObject({
   at: id,
   thread: theirs,
   /** They asked, and nobody answered. So it's asked once more. */ again: z.literal(true).optional(),
+  /** They're asked to come to something. */
+  invite: z
+    .strictObject({
+      /** Without it, what they said is words for whoever asked them. */ says: z.enum(INVITE_SAYS).optional(),
+      /** Which calendar there. */ inside: theirs.optional(),
+      /** What lay in front of them, and when it was. It can have been moved since. */ one: theirs,
+      start: z.string().min(1).max(40),
+    })
+    .optional(),
 })
 export type WhichLetter = z.infer<typeof WhichLetter>

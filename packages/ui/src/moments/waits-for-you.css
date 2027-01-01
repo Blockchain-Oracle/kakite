@@ -47,6 +47,31 @@
   background: var(--ink);
 }
 
+/* “Yes”, “No”, “Another time”: one of them is usually all there is to say. */
+.waits-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.waits-answers button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--ink);
+  font: 600 16px var(--says);
+  white-space: nowrap;
+}
+.waits-answers button:hover {
+  background: var(--over, var(--fill));
+}
+.waits-answers .main,
+.waits-answers .main:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
 /* As large as the prototype has them: whoever is in front is all this is about. */
 .lid .reply.waits-person:has(> .approval) {
   width: 440px;
@@ -241,12 +266,38 @@
   gap: 0;
 }
 .sheet-rows:empty,
+.sheet-starts:empty,
 .sheet-ends:empty {
   display: none;
 }
 .sheet-ends {
   display: flex;
   margin-left: auto;
+}
+.sheet-starts .waits-answers button {
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 16px;
+  font: 600 17px var(--says);
+}
+.sheet-starts .waits-answers .main {
+  padding-inline: 26px;
+}
+/* With the answers there to press, whoever wants other words signs them. */
+.paper-answer:has(.waits-person) + form:has(.sheet-starts:not(:empty)) {
+  gap: 10px;
+  border-top: 0;
+  padding-top: 0;
+}
+.sheet-starts:not(:empty) ~ .sheet-input {
+  display: none;
+}
+.sheet-starts:not(:empty) ~ .sheet-actions {
+  flex: 1;
+}
+.paper-answer:has(.waits-person) + form > .sheet-starts:not(:empty) ~ .primary {
+  background: none;
+  color: var(--ink);
 }
 .sheet-rows {
   margin-top: -8px;
@@ -280,6 +331,9 @@
 }
 .inbox-foot > .waits-ends:only-child .main {
   margin-right: auto;
+}
+.inbox-foot > .waits-ends:only-child:not(:has(.main)) {
+  justify-content: flex-end;
 }
 .inbox-foot[data-away] {
   display: none;

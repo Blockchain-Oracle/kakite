@@ -3,7 +3,7 @@ import { inDanger } from '@kakite/core/help/danger'
 import { asksToSign, saidToSigner } from '@kakite/core/signing/to-sign'
 import { asksToShow, lastSaid, saidPhrase } from '@kakite/core/kept/phrase'
 import type { Talk } from '@kakite/core/talk/talk'
-import { use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { holdPlayed } from '../data/played.ts'
 import { device } from '../engine/device.ts'
@@ -11,6 +11,7 @@ import type { Signed } from '../engine/signed.ts'
 import { isUsedUp } from '../engine/signing.ts'
 import { TheSigner } from '../moments/signer.tsx'
 import { WavesTooEasily } from '../moments/trouble.tsx'
+import { useHints } from '../use/hints.ts'
 import { useCamera } from '../use/camera.ts'
 import { deskPage, useDeskCamera } from '../use/desk-camera.ts'
 import { useCameraEdge } from '../use/edge.ts'
@@ -48,11 +49,7 @@ const ONLY_ME = 'Only I see this. They don’t hear it.'
 export function ShapeAround({ path, children }: { path: string; children: ReactNode }) {
   const engine = useEngine()
   const [ask, setAsk] = useState<Ask>(USUAL)
-  const [hint, setHints] = useState<{ says: string; isFirst: boolean }>(),
-    setHint = useCallback(
-      (says: string | undefined, isFirst = false) => setHints(says === undefined ? undefined : { says, isFirst }),
-      [setHints],
-    )
+  const [hint, putHint] = useHints()
   const [answer, setAnswer] = useState<ReactNode>(null)
   const [words, setWords] = useState('')
   const [typing, setTyping] = useState(false)
@@ -396,7 +393,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
         editing,
         signingEditor: Boolean(editor && signing?.got === editor.got),
         inFront,
-        hint: setHint,
+        hint: putHint,
         say: setAnswer,
         ask: setAsk,
         sign: setSigning,

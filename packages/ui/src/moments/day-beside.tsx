@@ -16,10 +16,11 @@ type Its = {
   /** What they wrote. */ thread?: Thread | undefined
   /** Without that: the thing they asked for, which put it in there. */ job?: string | undefined
   /** It was under the letter already, and now the answer stands there. */ isStill?: boolean
+  /** What they answer. */ said?: string | undefined
 }
-export function DayBeside({ thread, job, isStill }: Its) {
+export function DayBeside({ thread, job, isStill, said }: Its) {
   const { step, undo, again } = useEntered(thread ? { thread } : job ? { job } : undefined) ?? {},
-    its = useDayOf(thread, step),
+    its = useDayOf(thread, step, said),
     isIn = step?.stands === 'done',
     missed = step && MISSED[step.stands]
   if (!its && !isIn && !missed) return null

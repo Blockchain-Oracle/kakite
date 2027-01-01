@@ -94,9 +94,17 @@ export function waitingIn(all: readonly Thread[]) {
   const could = all
       .filter((thread) => {
         const last = lastOf(thread)
-        return isFromSomebody(thread) && !last.isCopy && !TO_ALL.test(last.words.trim()) && !endsIt(last)
+        // Whoever asks them to come always waits for a yes or a no.
+        if (thread.invites) return true
+        return (
+          isFromSomebody(thread) &&
+          !last.isCopy &&
+          last.isInvite !== 'tells' &&
+          !TO_ALL.test(last.words.trim()) &&
+          !endsIt(last)
+        )
       })
-      .map((thread) => ({ thread, asks: asksSomething(wordsIn(thread)) })),
+      .map((thread) => ({ thread, asks: thread.invites !== undefined || asksSomething(wordsIn(thread)) })),
     isNoise = onlyTells(could)
   return could
     .filter((one) => !isNoise(one))

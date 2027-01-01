@@ -5,7 +5,7 @@ import type { MyCard } from '@kakite/core/kept/kept'
 import type { Thread } from '@kakite/core/inbox/thread'
 import { timeOf } from '@kakite/core/when'
 import { Check, ChevronLeft, ExternalLink, Trash2 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { selection } from '../engine/leaves.ts'
 import { CardHead, Marked, Undo } from './card-head.tsx'
 import { DayBeside } from './day-beside.tsx'
@@ -51,8 +51,11 @@ type Its = {
   card: MyCard
   from: 'home' | 'library'
   /** What it answers, when that's open here. */ thread?: Thread
+  /** They pressed yes before it was there, so its five seconds begin at once. Called as soon as they run, or can't. */ starts?:
+    | (() => void)
+    | undefined
 }
-export function CardOpen({ card, from, thread }: Its) {
+export function CardOpen({ card, from, thread, starts }: Its) {
   const { id, print, words, about, app, link, stands, more, fixed, forGood, answers = [] } = card
   const [changing, setChanging] = useState<string>()
   const key = changing === undefined ? selection([card]) : ''
@@ -147,6 +150,16 @@ export function CardOpen({ card, from, thread }: Its) {
       void does.yes([its], old)
     })
   }
+  const start = useEffectEvent(async () => {
+    await does.yes([card], old)
+    starts?.()
+  })
+  const isReady = starts !== undefined && canSend
+  useEffect(() => {
+    if (!isReady) return
+    const timer = setTimeout(start)
+    return () => clearTimeout(timer)
+  }, [isReady])
   const dispute = changing === undefined ? does.question : undefined
   /** At the notch there's no room for what's done. Something that's still open there stays. */
   const leaves = useWordsLeave(isNotch && stands === 'sent' && !dispute && !card.draft)
@@ -312,7 +325,7 @@ export function CardOpen({ card, from, thread }: Its) {
           (card.moved ? (
             <DayMoved moved={card.moved} app={card.logo} />
           ) : (
-            <DayBeside isStill={thread !== undefined} thread={thread} job={card.group} />
+            <DayBeside isStill={thread !== undefined} thread={thread} job={card.group} said={words} />
           ))}
         {note && <p className="to-know">{note}</p>}
         {isAsked && answers.length > 1 && (

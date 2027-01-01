@@ -1,5 +1,5 @@
 import { isOwn, usable, type App } from '@kakite/core/apps/app'
-import { CALENDARS, type Days } from '@kakite/core/day/event'
+import { isCalendar, type Days } from '@kakite/core/day/event'
 import type { Person } from '@kakite/core/me'
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -58,10 +58,7 @@ function slipsFor(days: number[], readings: { source: string; app: string; data:
 export const calendarsOf = (apps: readonly App[], person: Person) =>
   apps.filter(
     (app) =>
-      (CALENDARS as readonly string[]).includes(app.app) &&
-      !isOwn(app) &&
-      usable(app) &&
-      (app.may.reads ?? person.ways.apps.reads) === 'always',
+      isCalendar(app.app) && !isOwn(app) && usable(app) && (app.may.reads ?? person.ways.apps.reads) === 'always',
   )
 
 export function useCalendar(apps: App[], days: Map<number, unknown>, fresh: boolean) {

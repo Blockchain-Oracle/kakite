@@ -2,6 +2,7 @@
 import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/asking/answers'
 import { gapsIn, MOST_OF_THEIRS, MOST_ON_CARD, type AnAnswer, type Reader } from '@kakite/core/cards/card'
 import { buttonFor } from '@kakite/core/cards/says'
+import { SAID_TO_IT } from '@kakite/core/day/invite-answers'
 import { movedSays } from '@kakite/core/day/moved'
 import type { Step } from '@kakite/core/kept/job'
 import { addressOf } from '@kakite/core/memory/says'
@@ -15,9 +16,11 @@ import { newCard } from '../cards/row.ts'
 import { db } from '../db/index.ts'
 import { cards } from '../db/schema.ts'
 import { detailsOf, eachReader, readersOf, realIn, wroteTo } from '../apps/what-came-back.ts'
+import { OF_AN_ANSWER } from '../day/writes.ts'
 import { answer, type Call } from '../kept/jobs.ts'
 import { isFilled, isMadeUp, whoElse, whosInIt } from '../kinds.ts'
 import { addressesIn, isOwnName } from '../memory.ts'
+import { asksRead, saidToInvite } from './an-invite.ts'
 import { real, type Plan } from './app-action.ts'
 import { around, hasReadOthers } from './around.ts'
 import { appsIn, readHow, saidIn } from './heard.ts'
@@ -123,7 +126,9 @@ export function theirsIn(job: Working, said: unknown) {
     letters = lettersOf(theirs),
     { read } = readHow(job.heard),
     along = job.heard.filter(({ role }) => role === 'user').map(({ content }) => content)
-  return letters && theirs.length <= MOST_OF_THEIRS && textIn([read, along]).includes(letters) ? theirs : undefined
+  return letters && theirs.length <= MOST_OF_THEIRS && textIn([read, along, asksRead(job)]).includes(letters)
+    ? theirs
+    : undefined
 }
 /** Every text in it, as it stands there, and only its letters. */
 const textIn = (one: unknown): string =>
@@ -160,22 +165,26 @@ export async function onCard(
   // Even an Always permission needs an undo window on the originating
   // device. It starts there, after any signed input has been read twice.
   const { moved } = shown,
+    invite = saidToInvite(job, call.name, raw),
     words = wordsIn
       ? String(args[wordsIn])
-      : moved
-        ? movedSays(moved, { now: Date.now(), zone: job.row.from.zone })
-        : shown.says,
+      : invite
+        ? SAID_TO_IT[invite.says]
+        : moved
+          ? movedSays(moved, { now: Date.now(), zone: job.row.from.zone })
+          : shown.says,
     gaps = wordsIn ? gapsIn({ words }) : []
   const answers = isSending ? answersIn(job, words, ours) : [],
-    asked = isSending ? theirsIn(job, ours.kakite_theirs) : undefined,
+    asked = invite ? invite.asks.slice(0, MOST_OF_THEIRS) : isSending ? theirsIn(job, ours.kakite_theirs) : undefined,
     // An app that answers by itself under what was there has no place for it. Our own code knows it all the same.
     about = aboutIn ? String(realIn(args[aboutIn], job.codes)) : isSending && theirsIn(job, ours.kakite_about)
   // Somebody can write "I'm your dad, this is my new address". They see where it went until now, before their yes.
   const to = (inputs.to.length ? inputs.to : inputs.people).filter((name) => name !== WHO_HEARS),
     named = readersOf(args, to, given, appsIn(job.heard, job.own), job.codes),
-    // They're in it already, and the app writes to them about it. Nobody's name stands in what goes to the app then.
-    inIt =
-      moved && !named.length && tellsThem(action, args)
+    // They asked for it or are in it already, and the app writes to them about it. Nobody's name stands in what goes to the app then.
+    inIt = invite
+      ? [invite.by]
+      : moved && !named.length && tellsThem(action, args)
         ? whoElse(inputs, raw, around(job)).map((one) => calledHere(job, one))
         : [],
     readers = inIt.length ? inIt : named,
@@ -221,11 +230,12 @@ export async function onCard(
     more: [
       ...isNewPlace,
       // Whoever stands at the top already isn't said twice. That there are more of them is.
-      ...whosInIt(inputs, raw, around(job)).slice(inIt.length ? 1 : 0),
+      ...(invite ? [] : whosInIt(inputs, raw, around(job)).slice(inIt.length ? 1 : 0)),
       ...detailsOf(
         args,
         [
           ...(moved ? [WHO_HEARS, ...Object.keys(args).filter((name) => SAYS_WHEN.test(name)), ...inputs.changes] : []),
+          ...(invite ? [WHO_HEARS, ...OF_AN_ANSWER, ...inputs.changes] : []),
           ...inputs.to,
           ...(aboutIn ? [aboutIn] : []),
           ...(wordsIn ? [wordsIn] : []),

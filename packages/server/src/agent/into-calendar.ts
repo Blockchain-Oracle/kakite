@@ -1,8 +1,9 @@
 // "Put dinner in my calendar." When a rule is sure what goes in and when, our own code asks for that step, and nobody thinks. Everything after it is like any other step: whether it may, the arrow back, and a card when somebody else would hear of it.
+import { isCalendar } from '@kakite/core/day/event'
 import { intoCalendar, type Put } from '@kakite/core/day/into-calendar'
 import { accountOf } from '@kakite/core/sentence/which'
 import type { Connected } from '../apps/connected.ts'
-import { createsIn, isCalendar } from '../day/writes.ts'
+import { createsIn } from '../day/writes.ts'
 import { endsAs, FREE, isCall, type Call } from '../kept/jobs.ts'
 import type { Item } from '../openai.ts'
 import { lastOf, shownApp } from './app-action.ts'

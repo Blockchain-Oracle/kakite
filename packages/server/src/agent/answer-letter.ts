@@ -29,7 +29,7 @@ const opensAs = (i: number) => (i ? `${OPENS}-${i + 1}` : OPENS)
 /** Says if there's more to do. Nothing at all when it isn't an answer, or not only one: then the brain goes on. */
 export async function answersLetter(job: Working): Promise<boolean | undefined> {
   const { letter } = job.row.from
-  if (!letter || job.heard.some(({ content }) => content === NOT_ONLY_AN_ANSWER)) return undefined
+  if (!letter || letter.invite || job.heard.some(({ content }) => content === NOT_ONLY_AN_ANSWER)) return undefined
   // They said something more, or want something back. That's a talk about it.
   if (job.row.saidSince.length || job.row.undoing.length) return goesFurther(job)
   const at = job.apps.find(({ id }) => id === letter.at),
@@ -99,7 +99,7 @@ async function answers(job: Working, { thread, again }: WhichLetter, at: Connect
 }
 
 /** What they typed goes as it stands, and nobody has to think for it. Signed, it's put into sentences. Nothing when they want more than an answer. Pressed “Ask again”, it takes somebody who writes: it's asked in the language of the first time, and says what that was about. */
-async function wordsFor(
+export async function wordsFor(
   job: Working,
   asked: string,
   { letter, isOwn, isAgain }: { letter: string; isOwn: boolean; isAgain: boolean },

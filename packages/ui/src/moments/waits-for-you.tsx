@@ -1,12 +1,14 @@
 // “Who's still waiting for me?” and “Who never answered me?”: one person after the other. Whoever waits longest is in front, the others lie under them, and the next one comes up as soon as this one is answered.
+import { answersInvite } from '@kakite/core/day/invite-answers'
 import { keyOf, type Thread } from '@kakite/core/inbox/thread'
 import { bring, next, NO_ORDER, pileOf, putAway, takeBack } from '@kakite/core/inbox/pile'
 import { leavesLetter, letterCalled, movesPile, takesBack } from '@kakite/core/inbox/which-letter'
 import { whoIn } from '@kakite/core/inbox/who-wrote'
 import { saidToJob } from '@kakite/core/kept/job'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { InboxLooks } from '../engine/inbox.ts'
 import { useHint } from '../frame/shape-context.ts'
+import { useOtherTime } from '../use/day-of.ts'
 import { useEntered } from '../use/entered.ts'
 import { useStore } from '../use/store.ts'
 import { useAnswers } from './answers.ts'
@@ -24,8 +26,10 @@ type Its = {
   done: () => void
 }
 export function WaitsForYou({ its, words, begun, done }: Its) {
-  const { places, found: threads } = useStore(its.now),
+  const { places, found } = useStore(its.now),
     answers = useAnswers(begun),
+    left = answers.left(found),
+    threads = [...found, ...left],
     [order, setOrder] = useState(NO_ORDER),
     /** Dealt with a moment ago, with what takes that back. The last one comes last. */
     [finished, setFinished] = useState<readonly { key: string; undo: () => void }[]>([]),
@@ -47,7 +51,8 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
     /** It's only theirs to answer, or to put away, as long as they haven't. */
     isOpen = front !== undefined && (!answer || Boolean(answer.why)),
     isLooking = places.some(({ is }) => is === 'looks'),
-    entered = useEntered(front && { thread: front })
+    entered = useEntered(front && { thread: front }),
+    otherTime = useOtherTime(front)
   // Whoever comes to light meanwhile never takes the place of who's being read.
   if (returns !== undefined && queue.some((thread) => keyOf(thread) === returns)) {
     setReturns(undefined)
@@ -67,7 +72,9 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
     back(one: string) {
       const mark = finished.find((was) => was.key === one)
       if (!mark) {
-        partOf(one)?.said('back')
+        const thread = byKey.get(one)
+        if (thread && answers.of(thread)?.says) void answers.back(thread)
+        else partOf(one)?.said('back')
         return setReturns(one)
       }
       mark.undo()
@@ -76,6 +83,19 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
     },
   }
   const askAgain = () => front && answers.askAgain(front, whoIn(front))
+  const invited = threads.filter(({ invites }) => invites)
+  // They wrote to whoever asked them to come, so nobody waits for them any more. A calendar doesn't know that.
+  useOnce(
+    invited.filter((thread) => !answers.of(thread)?.says && answers.of(thread)?.isOver),
+    keyOf,
+    its.done,
+  )
+  // Nothing went out, because it isn't at that time any more. So that calendar is looked into again.
+  useOnce(
+    invited.filter((thread) => answers.of(thread)?.its && answers.of(thread)?.why),
+    (thread) => answers.of(thread)!.its!.id,
+    ({ at }) => its.again(at),
+  )
 
   /** What's for the pile, before it's for whoever is in front. */
   const heard = (said: string) => {
@@ -111,9 +131,13 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
     return {
       ...all,
       ...(isOpen && {
-        answers: (said, begin) => {
-          const to = byKey.get(signsTo.current[0] ?? key!) ?? front
-          answers.answer(to, said, begin)
+        answers: (said, begin, signed) => {
+          const to = byKey.get(signsTo.current[0] ?? key!) ?? front,
+            is = to.invites && answersInvite(said)
+          if (is === 'other' && to === front && otherTime) answers.asksFor(to, otherTime)
+          else if (!is || is === 'other') answers.answer(to, said, begin)
+          else if (signed) void answers.saysSigned(to, said, is, signed)
+          else answers.says(to, is)
         },
       }),
       hands() {
@@ -127,7 +151,8 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
       },
     }
   })
-  useHint(isOpen ? SIGN_IT : undefined)
+  // Yes and No stand there already.
+  useHint(isOpen && !front.invites ? SIGN_IT : undefined)
 
   if (isLooking && !threads.length) return <Looking words={words} places={places} done={done} />
   const isNever = its.asks === 'never'
@@ -143,10 +168,13 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
           wasRead={() => thread.isNew && its.wasRead(thread)}
           stop={() => answers.stop(thread)}
           forget={() => answers.forget(thread)}
+          began={() => answers.began(thread)}
           moves={{
             finish: moves.finish,
             next: queue.length > 1 ? moves.next : undefined,
             askAgain: isNever ? askAgain : undefined,
+            ...(left.includes(thread) ? { isOff: true } : thread.invites && { says: (is) => answers.says(thread, is) }),
+            ...(otherTime && { asksFor: () => answers.asksFor(thread, otherTime) }),
           }}
           isHeld={leaving.length > 0 || finished.length > 0}
         />
@@ -171,3 +199,16 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
   )
 }
 const NOT_GONE = 'It hasn’t gone yet. Sign “send”, or press the bin.'
+
+/** For each of them, and only the first time it's among them. */
+function useOnce(all: readonly Thread[], nameOf: (thread: Thread) => string, then: (thread: Thread) => void) {
+  const had = useRef(new Set<string>())
+  useEffect(() => {
+    for (const thread of all) {
+      const name = nameOf(thread)
+      if (had.current.has(name)) continue
+      had.current.add(name)
+      then(thread)
+    }
+  }, [all, nameOf, then])
+}

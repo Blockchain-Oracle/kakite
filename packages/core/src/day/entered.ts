@@ -53,11 +53,12 @@ export function besideEntered(step: Step, events: readonly Event[], { zone }: At
   const day = dayOfStep(step, zone)!,
     marks = spanOf(step),
     others = withoutIt(events, step),
+    strip = stripOf(day, others, zone, { marks }),
     about = marks ? `${step.says}, ${clockOf(marks.from, zone)}` : step.says
   return {
     about,
-    put: marks && fitsIn(step.says, marks.until - marks.from) ? step.says : '',
-    strip: stripOf(day, others, zone, { marks }),
+    put: strip.mark && fitsIn(step.says, strip.mark) ? step.says : '',
+    strip,
     told: [
       about,
       ...thingsIn({ day }, others, zone)

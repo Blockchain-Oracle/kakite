@@ -83,7 +83,7 @@ export type InFront = {
   /** What only this page understands, such as "the second one". What it gives back is said, and `undefined` means it isn't for this one. */
   heard?: (words: string) => string | undefined
   /** Somebody's letter lies open. What no rule took is their answer to it, and `begin` begins it like everything they sign. */
-  answers?: (words: string, begin: Making['begin']) => void
+  answers?: (words: string, begin: Making['begin'], signed: Signed | undefined) => void
   /** The names of what they can pick from here, so they're there to see while they sign which one. */
   which?: string[]
   /** A letter of theirs that waits for a name. */
@@ -97,10 +97,10 @@ type Shape = {
     field: SignFor | undefined,
   ) => void
   /** Gives back what takes it away again. */ inFront: (what: InFront) => () => void
-  /** What the box says meanwhile, unless this place looks for things. */ hint: (
-    says: string | undefined,
+  /** What the box says meanwhile, unless this place looks for things. It gives back what takes it away again. */ hint: (
+    says: string,
     isFirst?: boolean,
-  ) => void
+  ) => () => void
   say: (answer: ReactNode) => void
   ask: (ask: Ask) => void
   sign: (what: SignFor) => void
@@ -118,7 +118,7 @@ export const USUAL: Ask = { says: 'Sign or type anything' }
 
 export const ShapeContext = createContext<Shape>({
   inFront: () => () => {},
-  hint: () => {},
+  hint: () => () => {},
   say: () => {},
   ask: () => {},
   sign: () => {},
@@ -182,8 +182,7 @@ export function useHint(says: string | undefined, isFirst = false) {
   const { hint } = useShape()
   useEffect(() => {
     if (!says) return
-    hint(says, isFirst)
-    return () => hint(undefined)
+    return hint(says, isFirst)
   }, [hint, says, isFirst])
 }
 /** For as long as something waits in front of them that “send” lets go: the box shows that sign, and whoever else comes into the picture hears that it isn't theirs to send. */

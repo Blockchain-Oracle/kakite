@@ -1,5 +1,6 @@
 // Undo, for something that lies in one of their apps. It's read there once more first: meanwhile somebody may have moved that dinner, and then it's theirs to say whether it still goes. Our own code does all of it, and the brain only hears how it ended.
 // When the app doesn't answer, nothing is taken out.
+import { isCalendar } from '@kakite/core/day/event'
 import { anyway, asksAnyway, isOther, LEAVE_IT, type Version } from '@kakite/core/kept/changed-since'
 import { saysYes, type Step } from '@kakite/core/kept/job'
 import { saysNo } from '@kakite/core/sentence/pressed-by'
@@ -7,7 +8,7 @@ import { againIn, asItIs, type AsItIs, type Asked } from '../apps/as-it-is.ts'
 import { runIn } from '../apps/asking-them.ts'
 import type { Ran } from '../apps/composio.ts'
 import { oneOf, type Connected } from '../apps/connected.ts'
-import { isCalendar, movesTo } from '../day/writes.ts'
+import { movesTo } from '../day/writes.ts'
 import { ownIn, realIn } from '../apps/what-came-back.ts'
 import { UNDO_CALL } from '../kept/changing-a-job.ts'
 import { endsAs, FREE, isCall, notDone, openCalls, THEY_STOPPED } from '../kept/jobs.ts'

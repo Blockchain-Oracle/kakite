@@ -5,6 +5,7 @@ import type { Who } from '../inbox/thread.ts'
 /** What a rule can look into without an AI. Our server has a reader for each of them. */
 export const CALENDARS = ['googlecalendar', 'outlook'] as const
 export type CalendarApp = (typeof CALENDARS)[number]
+export const isCalendar = (app: string): app is CalendarApp => (CALENDARS as readonly string[]).includes(app)
 
 export type Event = {
   /** What that app calls it. */ id: string
@@ -17,6 +18,7 @@ export type Event = {
   where?: string
   /** Everybody else in it. */ who?: Who[]
   /** Whoever asked them to come. Nobody, when it's their own. */ from?: Who
+  /** Since when it's there. */ askedAt?: string
   /** They haven't said they'll come, or said maybe. What they said no to never comes here. */ says?: 'waits' | 'maybe'
   /** They marked it so that others can still ask for that time. */ isFree?: true
   /** It's only on that day, and nobody has it: a holiday, a birthday. */ isPublic?: true

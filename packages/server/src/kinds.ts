@@ -233,6 +233,9 @@ const whoIs = (one: unknown): { name: string; address?: string } | undefined => 
     name = first(A_NAME) ?? address
   return name === undefined ? undefined : { name, ...(address !== undefined && { address }) }
 }
+/** Who asked them to come, when that's somebody else. */
+export const whoAskedFor = (one: Record<string, unknown>, mine?: string[]) =>
+  whoAsked(one, mine).flatMap((its) => whoIs(its) ?? [])
 /** Two people can be called the same. Then their addresses tell them apart. */
 function called(others: unknown[]) {
   const all = others.flatMap((one) => whoIs(one) ?? []),

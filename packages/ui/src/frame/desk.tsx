@@ -72,8 +72,13 @@ type Sets = (node: HTMLElement | null) => void
 export function usePaper() {
   const [answer, setAnswer] = useState<HTMLElement | null>(null),
     [rows, setRows] = useState<HTMLElement | null>(null),
+    [starts, setStarts] = useState<HTMLElement | null>(null),
     [ends, setEnds] = useState<HTMLElement | null>(null)
-  return { answer, slots: { rows, ends }, sets: { answer: setAnswer, rows: setRows, ends: setEnds } }
+  return {
+    answer,
+    slots: { rows, starts, ends },
+    sets: { answer: setAnswer, rows: setRows, starts: setStarts, ends: setEnds },
+  }
 }
 /** What Kakite says. `slots`: it stands on Home's paper. */
 export const Stands = ({ slots, children }: { slots: Slots | undefined; children: ReactNode }) => (
@@ -86,7 +91,7 @@ type Composer = {
   isForKakite: (words: string) => boolean
   /** What lies on Home's paper. `id`: the job or the letter it is, when it's one you can go on about. `parts`: what's in it. `hint`: what the box under it says. */
   onPaper: { id: string | undefined; parts: readonly string[]; hint: string | undefined } | undefined
-  paper: Record<'answer' | 'rows' | 'ends', Sets>
+  paper: Record<'answer' | keyof Slots, Sets>
   endPreview?: (() => void) | undefined
   type: () => void
   start: () => void

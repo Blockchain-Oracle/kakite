@@ -47,6 +47,10 @@ export function askedSays(asked: Asked, here: At) {
   return capital(`${its} ${part}`)
 }
 
+/** "Tomorrow at four", in the middle of a sentence. */
+export const inSentence = (says: string) =>
+  /^(?:Today|Tomorrow|Tonight|This |Every )/.test(says) ? says.charAt(0).toLowerCase() + says.slice(1) : says
+
 /** What it's called, short enough for a sentence. */
 export function nameOf({ title }: Pick<Event, 'title'>) {
   const name = title?.trim().replace(/\s+/g, ' ') ?? ''
@@ -58,6 +62,12 @@ function have(events: readonly Event[]) {
   if (names.length > MOST_NAMES) return `you have ${wordsFor(names.length)} things`
   // What others put in there can come without a name.
   return names.every(Boolean) ? `you have ${listed(names)}` : 'there’s something in your calendar'
+}
+
+/** "You have Yoga then", and it isn't asked whether that's all of the time. */
+export function takenSays(by: readonly Event[]) {
+  if (by.every(({ says }) => says === 'maybe')) return `You said maybe to ${nameOf(by[0]!)} then`
+  return capital(by.some(isWholeDay) ? `${have(by.filter(isWholeDay))} all day` : `${have(by)} then`)
 }
 
 export type Free = {
@@ -136,7 +146,8 @@ export function thingsSay(asked: Asked, events: readonly Event[], here: At) {
     left = all.filter((event) => spanIn(event, here.zone).until > here.now),
     isRest = left.length < all.length && here.now > wholeDay(asked.day, here.zone).from,
     name = askedSays(asked, here),
-    when = /^(?:Today|Tomorrow|Tonight|This )/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : `on ${name}`,
+    small = inSentence(name),
+    when = small === name ? `on ${name}` : small,
     withPeople = left.filter(({ who }) => who?.length),
     people = new Set(withPeople.flatMap(({ who = [] }) => who.map(({ name: its, address }) => address ?? its))),
     isPeople = people.size > 0 && withPeople.every(({ who = [] }) => who.length <= A_FEW),

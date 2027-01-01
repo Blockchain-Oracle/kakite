@@ -108,6 +108,17 @@ const wordsOf = (part: Part) =>
 const A_PAGE = /<(?:!doctype|html|body|div|table|p|br)\b[^>]*>/i
 const wordsFrom = (text: string) => onlyTheirs(A_PAGE.test(text) ? convert(text, AS_TEXT) : text).slice(0, MOST_WORDS)
 
+/** A calendar sends what it's about along, for other calendars: that they're asked to come, or that somebody said yes or called it off. */
+function inviteIn(payload: Part): Pick<Message, 'isInvite' | 'inviteDay'> {
+  const its = inside(payload, 'text/calendar'),
+    method = /^METHOD:(\w+)/im.exec(its)?.[1]?.toUpperCase(),
+    // The zone's own rules stand before it, and they begin some day too.
+    [, year, month, day] = /^BEGIN:VEVENT[\s\S]*?^DTSTART[^:]*:(\d{4})(\d\d)(\d\d)/im.exec(its) ?? []
+  return method
+    ? { isInvite: method === 'REQUEST' ? 'asks' : 'tells', ...(year && { inviteDay: `${year}-${month}-${day}` }) }
+    : {}
+}
+
 /** Small names, because every program writes them its own way. */
 const headersOf = (all: readonly { name: string; value: string }[]) =>
   Object.fromEntries(all.map(({ name, value }) => [name.toLowerCase(), value]))
@@ -152,6 +163,7 @@ function readOne(raw: unknown, me: string | null): Read | 'none' | undefined {
       words: wordsOf(payload),
       ...answerTo(headers, by),
       ...whoseIs(isMine, to, cc, me),
+      ...inviteIn(payload),
       ...(isMine ? { isMine } : isMachine({ address: by.address, headers, labels }) && { isMachine: true }),
     },
     isNew: !isMine && labels.includes('UNREAD'),

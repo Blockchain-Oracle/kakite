@@ -1,4 +1,5 @@
 // What stands beside whoever waits, and what's said when nobody does. It has to be true: where nobody could look, that's said too.
+import { invitesSays } from '../day/invite.ts'
 import { listed } from '../listed.ts'
 import { sinceWhen } from '../when.ts'
 import { askedIn } from './what-they-ask.ts'
@@ -9,7 +10,9 @@ import { lastOf, wordsIn } from './who-wrote.ts'
 /** What's on the table: their words, or the ones nobody answered. */
 export const openIn = (thread: Thread) => (lastOf(thread).isMine ? lastOf(thread).words : wordsIn(thread))
 export const sinceIn = (thread: Thread, now?: Date) =>
-  `${lastOf(thread).isMine ? 'no answer since' : 'since'} ${sinceWhen(waitsSince(thread), now)}`
+  thread.invites
+    ? invitesSays(thread.invites)
+    : `${lastOf(thread).isMine ? 'no answer since' : 'since'} ${sinceWhen(waitsSince(thread), now)}`
 
 /** What fits beside a name. */
 const SHORT = 60,
@@ -46,8 +49,17 @@ type Looked = {
   /** One of them didn't answer, or there was more than anybody read. */ isMissing?: boolean
   isPart?: boolean
   /** On this computer, and out of reach. */ cannot: readonly string[]
+  /** They asked about invitations, so only calendars were looked through. */ isInvites?: boolean
 }
-export function saysNobody({ asks, fine, isMissing, isPart, cannot }: Looked): { says: string; small: string } {
+export function saysNobody({ asks, fine, isMissing, isPart, cannot, isInvites }: Looked): {
+  says: string
+  small: string
+} {
+  if (isInvites)
+    return {
+      says: isPart ? 'I found no invitation.' : `No invitations${isMissing ? ` in ${listed(fine)}` : ''}.`,
+      small: isPart ? 'There’s more than I could look through.' : 'I looked two months ahead.',
+    }
   const isNever = asks === 'never',
     where = listed(fine),
     not = cannot.length ? `I can’t look in ${cannot.join(' or ')}.` : ''

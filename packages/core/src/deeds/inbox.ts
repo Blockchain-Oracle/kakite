@@ -1,5 +1,6 @@
 // "Check my Gmail." It looks, and shows them what people wrote. Nobody has to think about it, so it's there in a second or two.
 import { z } from 'zod'
+import { CALENDARS } from '../day/event.ts'
 import { ASKS, INBOXES } from '../inbox/thread.ts'
 import type { Deed } from './deed.ts'
 
@@ -9,11 +10,11 @@ export const INBOX = {
     byRule: true,
     says: 'Check your email',
     tells:
-      'Show them what people wrote to them and they haven’t read, who still waits for an answer of theirs, or who never answered them.',
+      'Show them what people wrote to them and they haven’t read, who still waits for an answer of theirs, also to an invitation, or who never answered them.',
     takes: z.strictObject({
       asks: z.enum(ASKS),
       /** Their accounts. Or the app they'd have to connect first. */
-      in: z.union([z.array(z.uuid()).min(1), z.enum(INBOXES)]),
+      in: z.union([z.array(z.uuid()).min(1), z.enum([...INBOXES, ...CALENDARS])]),
     }),
     said: [
       { words: ['check [in] my {in:inbox}'], with: { asks: 'new' } },
@@ -36,8 +37,8 @@ export const INBOX = {
       },
       {
         words: [
-          '(whos|who is|who are|is anyone|is anybody|is someone|is somebody|anyone|anybody) [still] waiting (for|on) {in:inbox}',
-          '(show me|tell me) whos [still] waiting (for|on) {in:inbox}',
+          '(whos|who is|who are|is anyone|is anybody|is someone|is somebody|anyone|anybody) [still] waiting (for|on) {in:waits}',
+          '(show me|tell me) whos [still] waiting (for|on) {in:waits}',
         ],
         with: { asks: 'waits' },
         noVerb: true,
@@ -50,7 +51,19 @@ export const INBOX = {
           '[(show me|tell me)] (whos|who is|is anyone|is anybody|is someone|is somebody|anyone|anybody) [still] waiting [for (an answer|a reply|my answer|my reply)] [from me]',
         ],
         with: { asks: 'waits' },
-        fills: { 'in:inbox': 'me' },
+        fills: { 'in:waits': 'me' },
+        noVerb: true,
+      },
+      {
+        words: [
+          '(do i have|have i got|did i get|are there|is there|got) [(any|an|some)] [(new|open)] (invitations|invitation|invites|invite)',
+          '[(show me|check|see|whats in)] [(any|my)] [(new|open)] (invitations|invites)',
+          '(who|whos|who has|did anyone|did anybody|did someone|did somebody|has anyone|has anybody) (invited|invite|inviting) me [to (something|anything)]',
+          'what (am i|was i|have i been) invited to',
+          '(which|what) invitations (havent i|have i not|didnt i) [yet] (answered|answer) [yet]',
+        ],
+        with: { asks: 'waits' },
+        fills: { 'in:calendar': 'my calendar' },
         noVerb: true,
       },
       {

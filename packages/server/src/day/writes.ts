@@ -1,7 +1,8 @@
-// What a calendar takes for a new thing, and for another time of one that's in there. Each by the clock on their wall, and the zone beside it.
+// What a calendar takes for a new thing, for another time of one that's in there, and for a yes or a no to somebody who asks. Each by the clock on their wall, and the zone beside it.
 // Tried with Google in the test account: context/tools/apps/put-and-move.mjs. Outlook is as Microsoft writes it down.
-import { CALENDARS, type CalendarApp } from '@kakite/core/day/event'
+import type { CalendarApp } from '@kakite/core/day/event'
 import { partsNow } from '@kakite/core/zones'
+import type { InviteSays } from '@kakite/core/inbox/thread'
 import type { Asked } from '../apps/as-it-is.ts'
 
 type Times = { start: Date; end: Date; zone: string }
@@ -10,7 +11,10 @@ type Writes = {
   creates: (its: { title: string; start: string; end: string; zone: string }) => Asked
   /** `tells`: somebody else is in it, and hears of it. */
   moves: (its: { id: string; inside: string; start: string; end: string; zone: string; tells: boolean }) => Asked
+  /** Whether they come. Whoever asked them hears of it. */
+  says: (its: { id: string; inside: string; says: InviteSays }) => Asked
 }
+const GOOGLES: Record<InviteSays, string> = { yes: 'accepted', no: 'declined', maybe: 'tentative' }
 const WRITES: Record<CalendarApp, Writes> = {
   googlecalendar: {
     creates: ({ title, start, end, zone }) => ({
@@ -38,6 +42,10 @@ const WRITES: Record<CalendarApp, Writes> = {
         send_updates: tells ? 'all' : 'none',
       },
     }),
+    says: ({ id, inside, says }) => ({
+      name: 'GOOGLECALENDAR_PATCH_EVENT',
+      args: { calendar_id: inside, event_id: id, rsvp_response: GOOGLES[says], send_updates: 'all' },
+    }),
   },
   outlook: {
     creates: ({ title, start, end, zone }) => ({
@@ -48,10 +56,15 @@ const WRITES: Record<CalendarApp, Writes> = {
       name: 'OUTLOOK_UPDATE_CALENDAR_EVENT',
       args: { event_id: id, start_datetime: start, end_datetime: end, time_zone: zone },
     }),
+    says: ({ id, says }) =>
+      says === 'no'
+        ? { name: 'OUTLOOK_DECLINE_EVENT', args: { event_id: id, send_response: true } }
+        : {
+            name: 'OUTLOOK_ACCEPT_EVENT',
+            args: { event_id: id, response_type: says === 'yes' ? 'accept' : 'tentative', send_response: true },
+          },
   },
 }
-export const isCalendar = (app: string): app is CalendarApp => CALENDARS.some((one) => one === app)
-
 const onTheWall = ({ start, end, zone }: Times) => {
   const [from, until] = [start, end].map((one) => new Date(partsNow(one, zone)).toISOString().slice(0, 19))
   return { start: from!, end: until!, zone }
@@ -62,3 +75,16 @@ export const movesTo = (
   app: CalendarApp,
   { id, inside, tells, ...times }: Times & { id: string; inside: string; tells: boolean },
 ) => WRITES[app].moves({ id, inside, tells, ...onTheWall(times) })
+/** `id`: one thing, or what all of a series have in common. */
+export const answersIn = (app: CalendarApp, its: { id: string; inside: string; says: InviteSays }) =>
+  WRITES[app].says(its)
+/** What a step says to an invitation, whoever asked for that step. */
+export function answerOf(name: string, args: Record<string, unknown>): InviteSays | undefined {
+  if (name === 'OUTLOOK_DECLINE_EVENT') return 'no'
+  if (name === 'OUTLOOK_ACCEPT_EVENT') return args.response_type === 'tentative' ? 'maybe' : 'yes'
+  const googles =
+    name === 'GOOGLECALENDAR_PATCH_EVENT' && Object.entries(GOOGLES).find(([, its]) => its === args.rsvp_response)
+  return googles ? (googles[0] as InviteSays) : undefined
+}
+/** What belongs to that answer, and says nothing to whoever sees its card. */
+export const OF_AN_ANSWER = ['calendar_id', 'rsvp_response', 'response_type', 'send_response']

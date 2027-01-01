@@ -2,6 +2,7 @@
 import { isGoing } from '@kakite/core/cards/card'
 import { stateOf } from '@kakite/core/cards/says'
 import { shortIn } from '@kakite/core/inbox/says'
+import { jobLine } from '@kakite/core/kept/job-line'
 import { keyOf, type Thread } from '@kakite/core/inbox/thread'
 import { whoIn } from '@kakite/core/inbox/who-wrote'
 import { RotateCw, Undo2 } from 'lucide-react'
@@ -74,7 +75,13 @@ export function Rows({ queue, of, leaving, finished, over, places, again, isAll,
         <ItsPlace key={place.at} place={place} again={again} />
       ))}
       {leaving.map((thread) => (
-        <Leaves key={keyOf(thread)} thread={thread} says="Sending" mark={mark(thread)} back={back} />
+        <Leaves
+          key={keyOf(thread)}
+          thread={thread}
+          says={of(thread)?.says === 'no' ? 'Saying no' : 'Sending'}
+          mark={mark(thread)}
+          back={back}
+        />
       ))}
       {finished.map((thread) => (
         <Leaves key={keyOf(thread)} thread={thread} says="Done" mark={mark(thread)} back={back} over={over} />
@@ -90,6 +97,8 @@ const saysOf = (answer: Answer | undefined) => {
   if (!answer) return undefined
   if (answer.why) return answer.why
   if (answer.isBusy) return 'Writing'
+  // Nothing went out, and it says why.
+  if (answer.its && !card) return jobLine(answer.its)
   return card && !isGoing(card) && card.stands !== 'waiting' ? stateOf(card, Date.parse(card.stoodAt)) : 'Not sent yet'
 }
 

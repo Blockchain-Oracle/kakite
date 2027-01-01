@@ -11,7 +11,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
-import { SlotsContext } from '@kakite/ui/use/slots'
+import { NO_SLOTS, SlotsContext } from '@kakite/ui/use/slots'
 import { useStore } from '@kakite/ui/use/store'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
@@ -150,7 +150,7 @@ export function Lid({
       <WindowProvider>
         <div className="lid-clip">
           <div className="lid-in" data-beside={isBeside ? '' : undefined} ref={inside}>
-            <SlotsContext value={{ rows, ends: null }}>{children}</SlotsContext>
+            <SlotsContext value={{ ...NO_SLOTS, rows }}>{children}</SlotsContext>
           </div>
         </div>
       </WindowProvider>

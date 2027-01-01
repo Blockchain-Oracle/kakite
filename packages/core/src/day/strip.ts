@@ -9,11 +9,25 @@ const HOUR_MS = 3_600_000,
   /** What a strip shows, unless something lies outside of it. */ FROM = 8,
   UNTIL = 23,
   /** An hour stands below every so many. */ EVERY = 4,
-  /** How wide a letter and the room around a name are, in hours. */ A_LETTER = 0.33,
-  ROOM = 0.6
-/** A name that's cut off is worse than none, and it stands above the strip as well. */
-export const fitsIn = (name: string, ms: number) => name.length * A_LETTER + ROOM <= ms / HOUR_MS
+  /** How high the font is, and the room around a name. They go with the strip's width, so they're parts of it at the notch, on a page and on a phone. */
+  A_LINE = 0.042,
+  ROOM = 0.026,
+  /** How wide the letters are, measured in the font they're written in. */
+  WIDTHS: readonly [RegExp, number][] = [
+    [/[iIl.,:;’'|! ]/, 0.27],
+    [/[ftrj1()/-]/, 0.37],
+    [/[szcaJ]/, 0.5],
+    [/[mMwW]/, 0.86],
+    [/[A-Z&]/, 0.68],
+    [/[\u2e80-\uffef]/, 1],
+  ],
+  OTHERS = 0.57
 type Place = { left: number; width: number }
+/** A name that's cut off is worse than none, and it stands above the strip as well. */
+export const fitsIn = (name: string, { width }: Pick<Place, 'width'>) =>
+  [...name].reduce((wide, letter) => wide + (WIDTHS.find(([its]) => its.test(letter))?.[1] ?? OTHERS), 0) * A_LINE +
+    ROOM <=
+  width
 export type Bar = Place & {
   key: string
   name: string
@@ -76,8 +90,7 @@ export function stripOf(
         name,
         ...place(span),
         ...(face && beside < 0 && { face }),
-        ...((beside >= 0 || !fitsIn(name, (hourOf(span.until) - hourOf(span.from)) * HOUR_MS)) &&
-          !(face && beside < 0) && { isShort: true as const }),
+        ...((beside >= 0 || !fitsIn(name, place(span))) && !(face && beside < 0) && { isShort: true as const }),
         ...(beside >= 0 && { lane: (i % 2) as 0 | 1 }),
         ...((event.isFree || event.says) && { isLight: true as const }),
         ...(ones.includes(event) && { isIt: true as const }),
