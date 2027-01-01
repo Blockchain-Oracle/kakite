@@ -130,8 +130,7 @@ export function useShape(quiet: boolean) {
   useEffect(() => {
     hungRef.current = now.is === 'says' ? now : 'under' in now && now.under?.is === 'says' ? now.under : undefined
   }, [now])
-  const aside = (more: ReactNode) => {
-    const its = hungRef.current
+  const aside = (more: ReactNode, its = hungRef.current) => {
     if (!its) return hang(more)
     const what: Says = { ...its, more }
     show(sessionRef.current ? { is: 'signing', stays: true, under: what } : what)

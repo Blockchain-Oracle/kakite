@@ -23,7 +23,6 @@ export type ToldBack = {
   undo?: Change[]
   asks?: { yes: string; says: string; changes: Change[] }
   /** These can be forgotten right there. */ lines?: Change[]
-  /** What they signed doesn’t stay on the screen either. */ hides?: true
 }
 /** The four small headings. */
 export const I_REMEMBER = 'I’ll remember',
@@ -92,7 +91,7 @@ export function toldHere(
     const changes = asForgotten(lines)
     return { told: { says, undo: undoOf(all, changes) }, changes }
   }
-  if (told.is === 'secret') return { told: { says: NO_SECRETS, hides: true }, changes: [] }
+  if (told.is === 'secret') return { told: { says: NO_SECRETS }, changes: [] }
   if (told.is === 'how') {
     const [first] = used
     return (

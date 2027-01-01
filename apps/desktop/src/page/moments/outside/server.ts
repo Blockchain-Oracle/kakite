@@ -1,4 +1,5 @@
 // Our server, pretended inside the page. Nothing leaves it. What it doesn't know is said in `missing`, and never made up.
+import type { Card, ToCards } from '@kakite/core/cards/card'
 import type { Job } from '@kakite/core/kept/job'
 import type { Written } from '@kakite/core/asking/writing'
 import { job, type Facts } from './facts.ts'
@@ -43,11 +44,32 @@ export function pretendServer(facts: Facts, missing: string[]) {
     }
     return { ...news(), jobs: now.jobs.slice(-1) }
   }
+  /** Their yes, and taking it back. Nothing goes anywhere. */
+  const cards = (asked: ToCards) => {
+    const stands = { yes: 'counting', release: 'sent', stop: 'waiting', back: 'waiting' } as const,
+      ids = 'cards' in asked ? asked.cards.map(({ id }) => id) : 'ids' in asked ? asked.ids : [asked.id],
+      to = asked.do in stands ? { stands: stands[asked.do as keyof typeof stands] } : undefined
+    n += 1
+    const changed = (one: Card): Card => ({
+      ...one,
+      n,
+      ...to,
+      ...(asked.do === 'yes' && { attempt: one.attempt + 1 }),
+      ...(asked.do === 'change' && { words: asked.words, print: `${one.print}+` }),
+    })
+    now = {
+      ...now,
+      cards: now.cards
+        .filter(({ id }) => asked.do !== 'drop' || !ids.includes(id))
+        .map((one) => (ids.includes(one.id) ? changed(one) : one)),
+    }
+    return { ...news(), cards: now.cards.filter(({ id }) => ids.includes(id)) }
+  }
   const answers: Record<string, (asked: never) => unknown> = {
     'GET /api/me': () => ({ person: now.person, ways: { google: true, apple: true }, runs: true }),
     'GET /api/things': news,
     'POST /api/things': news,
-    'POST /api/cards': news,
+    'POST /api/cards': cards,
     'POST /api/jobs': does,
     'POST /api/writing': writes,
     // The live line is refused, so every sentence is read from its film, and those words come from the moment.

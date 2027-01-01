@@ -1,22 +1,33 @@
-// What Kakite says about what it remembers. Plain for now: how it looks comes from the design (`how-it-thinks.md`, "You see it"). What it says and does comes from `use/memory.ts`.
+// What Kakite remembers, in the moment it learns it, uses it or forgets it: “I’ll remember”, “I remembered”, “I’ve forgotten that.” What it says and does comes from `use/memory.ts`.
 import { asFault } from '@kakite/core/faults'
 import { asChange } from '@kakite/core/kept/kept'
 import { isPerson } from '@kakite/core/memory/keeping'
 import { asForgotten } from '@kakite/core/memory/forgetting'
 import { linesTogether } from '@kakite/core/memory/says'
 import type { Change } from '@kakite/core/kept/thing'
+import { Undo2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { bringBack } from '../data/making.ts'
 import { I_FORGOT, I_REMEMBER, type ToldBack } from '../engine/told-here.ts'
-import { Own } from '../moments/sign-it.tsx'
-import { Reply } from '../parts/reply.tsx'
+import { Own } from './sign-it.tsx'
+import { Button } from '../parts/button.tsx'
+import { useIsNotch } from '../parts/which-window.tsx'
+import { usePasses } from '../use/passes.ts'
+import { UNDO_MS } from './line.tsx'
 import { asBefore, forgetThisComputer, newlyLearned, saidUntil } from '../use/memory.ts'
 import { useNote } from '../use/note.ts'
 import { useSave, useThings } from '../use/things.ts'
 
+const Quiet = ({ does, children }: { does: () => void; children: string }) => (
+  <button type="button" onClick={does}>
+    {children}
+  </button>
+)
+/** Long enough to read a line and to want it back. */
+const READ_MS = 9_000
 /** "Remember that…", "Forget that", "How did you know that?" `words`: what they signed, and `gone` the note it isn't. */
 export function Told({
-  told: { says, line, from, undo, asks, lines, hides },
+  told: { says, line, from, undo, asks, lines },
   words,
   gone,
   done,
@@ -34,67 +45,61 @@ export function Told({
     setNow(then)
   }
   const its = now ?? { says, ...(undo && { undo }) },
-    isDone = now !== undefined
-  const wasRemembered = !isDone && line !== undefined && undo !== undefined
+    isDone = now !== undefined,
+    isLine = !isDone && line !== undefined,
+    wasRemembered = isLine && undo !== undefined,
+    isNotch = useIsNotch()
+  // Over their work it's read and gone. A question stays until they say something.
+  usePasses(!isNotch || asks ? undefined : isDone ? UNDO_MS : READ_MS, done)
+  const { undo: last } = its,
+    back = last && (() => doIt(last, { says: wasRemembered ? I_FORGOT : 'It’s back.' }))
   return (
-    <Reply
-      small={hides ? undefined : isDone || line === undefined ? words : its.says}
-      done={done}
-      more={
-        <div className="gap">
-          {!isDone && asks ? (
-            <>
-              <button
-                type="button"
-                className="dark white"
-                onClick={() => {
-                  void forgetThisComputer()
-                  doIt(asks.changes, { says: I_FORGOT })
-                }}
-              >
-                {asks.yes}
-              </button>
-              <button type="button" className="dark" onClick={done}>
-                Not now
-              </button>
-            </>
-          ) : (
-            <button type="button" className="dark white" onClick={done}>
-              Good
-            </button>
-          )}
-          {!isDone && lines && (
-            <button type="button" className="dark" onClick={() => doIt(asForgotten(lines), { says: I_FORGOT })}>
-              Forget it
-            </button>
-          )}
-          {its.undo && (
-            <button
-              type="button"
-              className="dark"
-              onClick={() => doIt(its.undo!, wasRemembered ? { says: I_FORGOT } : { says: 'It’s back.' })}
-            >
-              Undo
-            </button>
-          )}
-          {/* It was a sentence for somebody, and no word to Kakite. */}
-          {wasRemembered && gone && (
-            <button
-              type="button"
-              className="dark"
+    <section className="remembers" role="status">
+      {isLine ? (
+        <>
+          <small>{its.says}</small>
+          <p dir="auto">{line}</p>
+        </>
+      ) : (
+        <p className="told" dir="auto">
+          <Own>{its.says}</Own>
+        </p>
+      )}
+      <div className="since">
+        {isLine && from && <small>{from}</small>}
+        {!isDone && asks && (
+          <>
+            <Button
+              look="bad"
               onClick={() => {
-                doIt([...undo, bringBack(gone, words)], { says: 'Kept as a note.' })
+                void forgetThisComputer()
+                doIt(asks.changes, { says: I_FORGOT })
               }}
             >
-              Write it instead
-            </button>
-          )}
-        </div>
-      }
-    >
-      {isDone || line === undefined ? <Own>{its.says}</Own> : <span className="fixes">{line}</span>}
-      {!isDone && from && <span className="fine">{from}</span>}
-    </Reply>
+              {asks.yes}
+            </Button>
+            <Quiet does={done}>Not now</Quiet>
+          </>
+        )}
+        {!isDone && lines && <Quiet does={() => doIt(asForgotten(lines), { says: I_FORGOT })}>Forget it</Quiet>}
+        {/* It was a sentence for somebody, and no word to Kakite. */}
+        {wasRemembered && gone && (
+          <Quiet does={() => doIt([...undo, bringBack(gone, words)], { says: 'Kept as a note.' })}>
+            Write it instead
+          </Quiet>
+        )}
+        {back && (
+          <button type="button" className="round" aria-label="Undo" title="Undo" onClick={back}>
+            <Undo2 size={23} aria-hidden />
+          </button>
+        )}
+        {!isNotch && !asks && (
+          <button type="button" className="round" aria-label="Close" onClick={done}>
+            <X size={21} aria-hidden />
+          </button>
+        )}
+      </div>
+    </section>
   )
 }
 

@@ -15,7 +15,7 @@ import { make } from '@kakite/ui/data/making'
 import type { Signed } from '@kakite/ui/engine/signed'
 import { InDanger } from '@kakite/ui/frame/danger'
 import { useFront } from '@kakite/ui/frame/front'
-import { Told, useTellsLine } from '@kakite/ui/frame/remembered'
+import { Told, useTellsLine } from '@kakite/ui/moments/remembered'
 import { KeptPhrase } from '@kakite/ui/frame/written-result'
 import { useEngine } from '@kakite/ui/use/provider'
 import { ALL_IT_SAYS, useMeant, useSigns, WHAT_IT_SAYS } from '@kakite/ui/use/signer'
@@ -170,6 +170,7 @@ export function useTake({
     if (!wants && !sees && toFront.toWhatWaits(words, signed, aside)) return
     const last = lastInRef.current,
       job = toFront.forJob(signed, last && Date.now() - last.at < STILL_THERE_MS ? last.words : undefined),
+      hung = shape.hungRef.current,
       mine = show({ is: 'writing', words }),
       note = newNote(words),
       isRound = glassRef.current?.is === 'round'
@@ -256,7 +257,13 @@ export function useTake({
       toFront.putJob(made.job)
       return toFront.showJob(made.job)
     }
-    if (made.told) return hang(createElement(Told, { told: made.told, words, gone: made.gone, done: next }))
+    if (made.told) {
+      const { told, gone } = made
+      // "How did you know that?" is about the card that hangs there. So it stays, with the line under it.
+      return told.lines && hung
+        ? aside(createElement(Told, { told, words, gone, done: () => aside(undefined) }), hung)
+        : hang(createElement(Told, { told, words, gone, done: next }))
+    }
     // The third time they wanted it like that. It comes after the words are there.
     if (made.learned)
       setTimeout(() => {

@@ -1,0 +1,60 @@
+/* What Kakite remembers: a small heading, the line itself, and what can be done about it beside it. */
+.remembers {
+  position: relative;
+  min-width: 340px;
+  padding: 14px 18px 11px;
+  text-align: left;
+}
+.remembers small {
+  display: block;
+  font: 480 14.5px/1.35 var(--says);
+  color: var(--soft);
+}
+.remembers p {
+  margin: 2px 0 3px;
+  font: 400 21px/1.24 var(--yours);
+  letter-spacing: -0.008em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.remembers p.told {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  font: 560 16.5px/1.35 var(--says);
+  letter-spacing: 0;
+}
+.remembers .since {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-right: -10px;
+}
+.remembers .since > small {
+  flex: 1;
+}
+.remembers .since > button:not(.btn) {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 11px;
+  font: 580 15px var(--says);
+  color: inherit;
+  white-space: nowrap;
+}
+.remembers .since > button.round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+}
+.remembers .since > button:not(.btn):hover {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+/* Under the card it was used for. */
+.reply.hangs + .remembers::before {
+  content: '';
+  position: absolute;
+  inset: 0 18px auto;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}

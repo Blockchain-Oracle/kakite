@@ -1,7 +1,7 @@
 // Something for somebody: what it says, who gets it, and your yes.
 import type { Card } from '@kakite/core/cards/card'
 import type { Place, Thing } from '@kakite/core/kept/thing'
-import type { Moment, Moments } from '../moment.ts'
+import type { Moment, Moments, Outside } from '../moment.ts'
 import { app, card, thing } from '../outside/facts.ts'
 import { TOP } from '../outside/mac.ts'
 
@@ -9,15 +9,15 @@ import { TOP } from '../outside/mac.ts'
 const GMAIL = app('Gmail', 'gmail')
 const DAD = [{ name: 'Dad', address: 'dad@example.com' }]
 const signed =
-  (says: string, then: string): Moment['notch'] =>
-  async ({ tell, signs, press, sees }) => {
+  (says: string, then: string) =>
+  async ({ tell, signs, press, sees }: Outside) => {
     if (document.documentElement.dataset.over === undefined) await press('Sign')
     else tell('start', { cursor: 'box', app: 'Slack', target: 'a box', top: TOP })
     await signs(says)
     await sees(then)
   }
 /** They sign it over somebody's app, and these cards come of it. */
-const asked = (says: string, cards: Card[], more: Moment = {}): Moment => ({
+const asked = (says: string, cards: Card[], { after, ...more }: Moment & { after?: Moment['notch'] } = {}): Moment => ({
   ...more,
   facts: {
     apps: [GMAIL],
@@ -36,7 +36,10 @@ const asked = (says: string, cards: Card[], more: Moment = {}): Moment => ({
     },
     ...more.facts,
   },
-  notch: signed(says, cards[0]!.words),
+  notch: async (it) => {
+    await signed(says, cards[0]!.words)(it)
+    await after?.(it)
+  },
 })
 /** Two or three things to pick from, and nothing is written before they picked. */
 const which = (says: string, question: string, choices: string[], things: Thing[] = []): Moment => ({
@@ -96,7 +99,28 @@ export default {
     },
   },
   conn: asked(LATE, [late()]),
-  sure: asked(LATE, [late()]),
+  nuts: { notch: signed('Remember that I can’t eat nuts.', 'You can’t eat nuts.') },
+  how: asked(LATE, [late()], {
+    facts: {
+      things: [
+        thing('person', 'Dad', {
+          name: 'Peter Weber',
+          from: { at: '2026-12-28T10:00:00Z', by: 'sent' },
+          at: [{ ...wrote('Gmail', 'gmail', '2026-12-28T10:00:00Z'), address: 'dad@example.com' }],
+        }),
+      ],
+    },
+    after: async ({ signs, sees }) => {
+      await signs('How did you know that?')
+      await sees('I remembered')
+    },
+  }),
+  sure: asked(LATE, [late()], {
+    after: async ({ signs, sees }) => {
+      void signs('Send.')
+      await sees('Making sure you said send')
+    },
+  }),
   unsure: asked(LATE, [late({ stands: 'unsure' })]),
   lostnot: asked('Yes, that’s fine.', [
     card('Yes, that’s fine.', {

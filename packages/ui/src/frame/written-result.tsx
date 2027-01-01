@@ -18,7 +18,7 @@ import { useEngine } from '../use/provider.tsx'
 import { useSave } from '../use/things.ts'
 import { JobIn } from '../moments/job.tsx'
 import { LetterEditor } from './letter-editor.tsx'
-import { Told, useTellsLine } from './remembered.tsx'
+import { Told, useTellsLine } from '../moments/remembered.tsx'
 import { isAboutPicture, Seen } from './seen.tsx'
 import { type Keep } from './shape-context.ts'
 
