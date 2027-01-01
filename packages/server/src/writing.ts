@@ -122,6 +122,10 @@ const WANTED: Record<NonNullable<ToWrite['wants']>, { says: string; is: [Is, ...
     says: '"words" or "write": their answer to whoever wrote what they selected. Only when they want something done besides that, like looking something up first or putting it in a calendar too, it\'s "more". Whoever gets it reads the language they wrote in, so write it in that one, unless the sentence names another',
     is: ['words', 'write', 'more'],
   },
+  again: {
+    says: '"words" or "write", for whoever got what they selected: they wrote that themselves, asked something in it, and no answer came. When they only say to ask again, it\'s one short, friendly question if it was seen, and what it was about: "Did you get my message about the pictures?" Write it in the language of what they selected',
+    is: ['words', 'write'],
+  },
 }
 
 const Answer = z.strictObject({

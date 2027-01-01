@@ -105,8 +105,9 @@ type Shape = {
   ask: (ask: Ask) => void
   sign: (what: SignFor) => void
   keep: Keep
-  /** The black shape shows this job. It gives back what says that it doesn't any more. */ inView: (
+  /** The black shape shows this job. It gives back what says that it doesn't any more. `isPart`: it stands in something else there. */ inView: (
     job: string,
+    isPart?: boolean,
   ) => () => void
   /** Two people talk. As long as that goes on, what's signed and typed here is said to them. */ talks: (
     talk: Talk | undefined,

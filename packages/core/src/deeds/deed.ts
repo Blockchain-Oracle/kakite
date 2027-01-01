@@ -7,6 +7,10 @@ import type { Change } from '../kept/thing.ts'
 export type Said = {
   words: string[]
   with?: Record<string, unknown>
+  /** A hole they said no word for, as if they had: in "Who do I have to answer?" it's "me" who was written to. */ fills?: Record<
+    string,
+    string
+  >
   /** There's no verb in it: "Volume 2" and "Alarm at seven" are a line in somebody's notes just as well. So with a text box in front it's written. */ noVerb?: true
 }
 /** When and where they are, for a deed that has a time in it. */

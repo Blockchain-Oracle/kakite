@@ -1,26 +1,22 @@
 // What somebody wrote to them, open. What they sign next is their answer: it stands under it with the line running, until it has become the card that waits for their yes.
-import { isWorking, saidToJob } from '@kakite/core/kept/job'
-import { newNote } from '@kakite/core/kept/thing'
+import { saidToJob } from '@kakite/core/kept/job'
 import { leavesLetter, letterCalled } from '@kakite/core/inbox/which-letter'
 import type { Thread } from '@kakite/core/inbox/thread'
-import { lastOf, wordsIn } from '@kakite/core/inbox/who-wrote'
-import { asFault } from '@kakite/core/faults'
-import { use, useEffect, useEffectEvent, useState } from 'react'
-import { asDeleted, type Making } from '../data/making.ts'
-import { toJobs } from '../engine/jobs.ts'
-import { useHint, useInFront, useShape } from '../frame/shape-context.ts'
+import { openIn } from '@kakite/core/inbox/says'
+import { whoIn } from '@kakite/core/inbox/who-wrote'
+import { use, useEffect, useEffectEvent, type ReactNode } from 'react'
+import { useHint, useInFront } from '../frame/shape-context.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { toRead } from '../use/passes.ts'
-import { useEngine } from '../use/provider.tsx'
-import { useSave, useThings } from '../use/things.ts'
+import { useAnswers, type Answer } from './answers.ts'
 import { Line } from './line.tsx'
 import { SignIt } from './sign-it.tsx'
 import { useAsks } from './signed-answers.ts'
 import { YourWords } from './words.tsx'
 
-const SIGN_IT = 'Sign your answer',
-  /** What's on the button, and it can be signed like every other. */ OTHERS = 'The others'
+export const SIGN_IT = 'Sign your answer'
+const /** What's on the button, and it can be signed like every other. */ OTHERS = 'The others'
 
 type Its = {
   thread: Thread
@@ -32,50 +28,22 @@ type Its = {
   look: (job: string) => void
   done: () => void
 }
-/** Their answer. With `why` it couldn't be begun, and the words are still here. */
-type Answer = { words: string; job?: string; why?: string; again?: () => void }
 
 export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, done }: Its) {
-  const engine = useEngine(),
-    save = useSave(),
-    { inView } = useShape(),
-    onPaper = use(AnswerOnPaper),
-    { jobOf } = useThings(),
-    [given, setGiven] = useState<Answer>(),
-    job = jobOf(given?.job ?? ''),
-    // They stopped it, so the letter is open again.
-    answer = job?.stands === 'stopped' ? undefined : given,
+  const answers = useAnswers(begun),
+    answer = answers.of(thread),
+    // Ready, it's still here for the moment until the card takes its place.
     isBusy = answer !== undefined && !answer.why,
-    isReady = isBusy && job !== undefined && !isWorking(job),
-    { by } = lastOf(thread),
-    words = wordsIn(thread)
-
+    isReady = isBusy && !answer.isBusy
   const opened = useEffectEvent(() => wasRead(thread)),
     shows = useEffectEvent(() => {
-      if (job) look(job.id)
-    })
+      if (answer?.its) look(answer.its.id)
+    }),
+    stop = () => answers.stop(thread)
   useEffect(() => opened(), [])
   useEffect(() => {
     if (isReady) shows()
   }, [isReady])
-  useEffect(() => (given?.job ? inView(given.job) : undefined), [given?.job, inView])
-
-  const stop = () => {
-    if (job) void toJobs(engine, { do: 'stop', id: job.id }).catch(() => {})
-  }
-  const goes = async (its: string, begin: Making['begin'], note = newNote(its)) => {
-    setGiven({ words: its })
-    // Kept first, like everything they sign. Without internet it's only on this device, and that's enough.
-    await save(note).catch(() => {})
-    try {
-      const id = await begin(its, { note: note.id, letter: { at: thread.at, thread: thread.id } })
-      void save(asDeleted(note)).catch(() => {})
-      begun?.(id)
-      setGiven({ words: its, job: id })
-    } catch (error) {
-      setGiven({ words: its, why: asFault(error).says, again: () => void goes(its, begin, note) })
-    }
-  }
   const asks = useAsks(
     [
       ...(answer?.again ? [{ says: 'Try again', does: answer.again }] : []),
@@ -100,41 +68,61 @@ export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, 
       else return undefined
       return ''
     },
-    ...(!isBusy && { answers: (its, begin) => void goes(its, begin) }),
+    ...(!isBusy && { answers: (its, begin) => answers.answer(thread, its, begin) }),
   })
   useHint(isBusy ? undefined : SIGN_IT)
   return (
     <div className="reply hangs" data-goes={isBusy ? '' : undefined}>
-      <article className="letter approval inbox" data-reads-ms={toRead(words)}>
-        <div className="who">
-          <PersonMark name={by.name} logo={thread.app} />
-          <span>
-            <b dir="auto">{by.name}</b>
-            <small dir="auto">{[thread.about, alsoReads(thread)].filter(Boolean).join(' · ')}</small>
-          </span>
+      <Letter thread={thread} small={thread.about} answer={answer} isBusy={isBusy} stop={stop}>
+        <div className="inbox-foot">
+          <p>{SIGN_IT}</p>
+          {back && (
+            <button type="button" className="dark" onClick={back}>
+              {OTHERS}
+            </button>
+          )}
         </div>
-        <p className="theirs" dir="auto">
-          {words}
-        </p>
-        <SignIt byRequest words={words} />
-        {answer && <YourWords words={answer.words} isRead={isBusy} />}
-        {isBusy && onPaper && <AtIt app={thread.app} says={`Your answer to ${by.name}`} stop={stop} />}
-        {answer?.why ? (
-          <Line isBeside says={answer.why} again={answer.again} />
-        ) : (
-          !isBusy && (
-            <div className="inbox-foot">
-              <p>{SIGN_IT}</p>
-              {back && (
-                <button type="button" className="dark" onClick={back}>
-                  {OTHERS}
-                </button>
-              )}
-            </div>
-          )
-        )}
-      </article>
+      </Letter>
     </div>
+  )
+}
+
+/** Who wrote, what, and their answer to it. `children`: what can be done as long as there's none. */
+export function Letter({
+  thread,
+  small,
+  answer,
+  isBusy,
+  stop,
+  children,
+}: {
+  thread: Thread
+  small: string | undefined
+  answer: Answer | undefined
+  isBusy: boolean
+  stop: () => void
+  children: ReactNode
+}) {
+  const onPaper = use(AnswerOnPaper),
+    words = openIn(thread),
+    name = whoIn(thread)
+  return (
+    <article className="letter approval inbox" data-reads-ms={toRead(words)}>
+      <div className="who">
+        <PersonMark name={name} logo={thread.app} />
+        <span>
+          <b dir="auto">{name}</b>
+          <small dir="auto">{[small, alsoReads(thread)].filter(Boolean).join(' · ')}</small>
+        </span>
+      </div>
+      <p className="theirs" dir="auto">
+        {words}
+      </p>
+      <SignIt byRequest words={words} />
+      {answer && <YourWords words={answer.words} isRead={isBusy} />}
+      {isBusy && onPaper && <AtIt app={thread.app} says={`Your answer to ${name}`} stop={stop} />}
+      {answer?.why ? <Line isBeside says={answer.why} again={answer.again} /> : !isBusy && children}
+    </article>
   )
 }
 

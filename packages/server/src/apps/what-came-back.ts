@@ -173,15 +173,18 @@ export function* objects(value: unknown): Generator<Record<string, unknown>> {
   for (const inside of Object.values(value)) yield* objects(inside)
 }
 const ITS_CODE = /^(?:id|gid|uuid|key|email|address)$|_id$|Id$/
-/** What people call the thing behind an app's own code for it: "C0B12" is "#general". */
-export function nameOf(id: string, read: unknown[]) {
+/** What people call the thing behind an app's own code for it: "C0B12" is "#general". A chat between two has no name of its own, so it's called like whoever is in it. */
+export function nameOf(id: string, read: unknown[]): string | undefined {
+  let isIn: string | undefined
   for (const one of objects(read))
-    if (Object.entries(one).some(([key, is]) => is === id && ITS_CODE.test(key)))
+    if (Object.entries(one).some(([key, is]) => is === id && ITS_CODE.test(key))) {
       for (const key of NAMES) {
         const is = one[key]
         if (typeof is === 'string' && is && is !== id) return is
       }
-  return undefined
+      if (typeof one.user === 'string' && one.user !== id) isIn ??= one.user
+    }
+  return isIn ? nameOf(isIn, read) : undefined
 }
 
 const ITS_OWN = /^(?:id|gid|uuid|ts)$/i,

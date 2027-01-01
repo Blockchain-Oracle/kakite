@@ -283,6 +283,8 @@ export function newSay(engine: Engine) {
   }
   return {
     say,
+    /** The names of the apps on this computer, as far as that's known. */
+    here: () => (Array.isArray(installed) ? installed.map(({ name }) => name) : []),
     couldBeOrder,
     doIt,
     justDid,

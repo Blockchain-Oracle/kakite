@@ -1,24 +1,24 @@
 // “Check my Gmail.”: who wrote, newest first. One of them open is a letter, and what you sign next is your answer to it.
 import { leavesLetter, letterCalled } from '@kakite/core/inbox/which-letter'
-import type { Thread } from '@kakite/core/inbox/thread'
 import { lastOf } from '@kakite/core/inbox/who-wrote'
 import { listed } from '@kakite/core/listed'
 import { shortWhen } from '@kakite/core/when'
 import { use, useState } from 'react'
+import { keyOf, type Thread } from '@kakite/core/inbox/thread'
 import type { Looks, Place } from '../engine/inbox.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { apart } from '../parts/face.tsx'
-import { useWhere } from '../parts/which-window.tsx'
 import { useStore } from '../use/store.ts'
 import { State } from './card-head.tsx'
 import { Line } from './line.tsx'
-import { toConnect } from './not-connected.tsx'
-import { AtIt, TheirLetter } from './their-letter.tsx'
+import { Wrong } from './inbox-wrong.tsx'
+import { Looking, namesOf } from './looking.tsx'
+import { TheirLetter } from './their-letter.tsx'
+import { WaitsForYou } from './waits-for-you.tsx'
 
 const NOTHING_MS = 6_000
-const keyOf = ({ at, id }: Thread) => `${at} ${id}`
 
 type Its = {
   its: Looks
@@ -27,7 +27,9 @@ type Its = {
   look: (job: string) => void
   done: () => void
 }
-export function Inbox({ its, words, begun, look, done }: Its) {
+export const Inbox = (all: Its) => (all.its.asks === 'new' ? <NewOnes {...all} /> : <WaitsForYou {...all} />)
+
+function NewOnes({ its, words, begun, look, done }: Its) {
   const { places, threads } = useStore(its.now),
     [open, setOpen] = useState<string>(),
     onPaper = use(AnswerOnPaper),
@@ -62,28 +64,6 @@ export function Inbox({ its, words, begun, look, done }: Its) {
       pick={(at) => setOpen(keyOf(threads[at]!))}
       done={done}
     />
-  )
-}
-
-const namesOf = (places: readonly Place[]) => listed([...new Set(places.map(({ name }) => name))])
-
-/** On paper their own sentence stands there, with the line running under it. */
-function Looking({ words, places, done }: { words: string; places: readonly Place[]; done: () => void }) {
-  useInFront({
-    said: () => undefined,
-    heard: (said) => (leavesLetter(said) === 'close' ? (done(), '') : undefined),
-  })
-  return (
-    <div className="reply job does" data-goes="" role="status">
-      <div className="job-parts">
-        <div className="job-part" data-is="now">
-          <p className="part-says" dir="auto">
-            <span>{words}</span>
-          </p>
-        </div>
-      </div>
-      <AtIt app={places[0]?.app} says={`Looking in ${namesOf(places)}`} stop={done} />
-    </div>
   )
 }
 
@@ -193,44 +173,5 @@ function Nothing({
         gone={done}
       />
     </div>
-  )
-}
-
-/** One place where nothing came from. */
-function Wrong({
-  place: { at, app, name, label, is, why },
-  again,
-  small,
-  isBeside,
-  gone,
-}: {
-  place: Place
-  again: (at: string) => void
-  small?: string | undefined
-  isBeside?: boolean
-  gone?: () => void
-}) {
-  const { go } = useWhere(),
-    logo = <AppMark small app={app} name={name} />
-  return is === 'out' ? (
-    <Line
-      says={`${label} wants you to sign in again.`}
-      small={small}
-      logo={logo}
-      isBeside={Boolean(isBeside)}
-      stays="waits"
-      gone={gone}
-      acts={[{ says: 'Sign in', isMain: true, does: () => go(`/${toConnect({ app, id: at, name }).join('/')}`) }]}
-    />
-  ) : (
-    <Line
-      says={why ?? `${label} doesn’t answer.`}
-      small={small}
-      logo={logo}
-      isBeside={Boolean(isBeside)}
-      stays="waits"
-      gone={gone}
-      again={() => again(at)}
-    />
   )
 }

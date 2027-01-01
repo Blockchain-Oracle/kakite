@@ -8,7 +8,8 @@ export const INBOX = {
     by: 'apps',
     byRule: true,
     says: 'Check your email',
-    tells: 'Show them what people wrote to them and they haven’t read.',
+    tells:
+      'Show them what people wrote to them and they haven’t read, who still waits for an answer of theirs, or who never answered them.',
     takes: z.strictObject({
       asks: z.enum(ASKS),
       /** Their accounts. Or the app they'd have to connect first. */
@@ -31,6 +32,44 @@ export const INBOX = {
           '(did|has) (anyone|anybody|someone|somebody) (write|written|email|emailed|mail|mailed) [to] {in:inbox}',
         ],
         with: { asks: 'new' },
+        noVerb: true,
+      },
+      {
+        words: [
+          '(whos|who is|who are|is anyone|is anybody|is someone|is somebody|anyone|anybody) [still] waiting (for|on) {in:inbox}',
+          '(show me|tell me) whos [still] waiting (for|on) {in:inbox}',
+        ],
+        with: { asks: 'waits' },
+        noVerb: true,
+      },
+      {
+        words: [
+          '(who|whom) (do|did|should|must) i [still] [(have|need) to] (answer|reply to|write back to|get back to|write back|get back)',
+          '(what|which emails|which messages) (do|should|must) i [still] [(have|need) to] (answer|reply to)',
+          // “For me” at the end is taken off everywhere, as in “Open Slack for me”.
+          '[(show me|tell me)] (whos|who is|is anyone|is anybody|is someone|is somebody|anyone|anybody) [still] waiting [for (an answer|a reply|my answer|my reply)] [from me]',
+        ],
+        with: { asks: 'waits' },
+        fills: { 'in:inbox': 'me' },
+        noVerb: true,
+      },
+      {
+        words: [
+          'who [has|have] never (answered|replied|replied to|responded to|wrote back to|written back to|got back to) {in:inbox}',
+          'who (hasnt|has not|havent|have not|didnt|did not|never) [yet] (answered|answer|replied to|reply to|responded to|respond to|written back to|write back to|gotten back to|got back to|get back to) {in:inbox} [yet]',
+          'who [still] owes {in:inbox} (an answer|a reply)',
+        ],
+        with: { asks: 'never' },
+        noVerb: true,
+      },
+      {
+        words: [
+          '(who|whom) am i [still] waiting for',
+          'what am i [still] waiting for an answer to',
+          '(who|which emails|which messages) (hasnt|havent|has not|have not|were never|was never) [been] (answered|replied) [yet]',
+        ],
+        with: { asks: 'never' },
+        fills: { 'in:inbox': 'me' },
         noVerb: true,
       },
     ],

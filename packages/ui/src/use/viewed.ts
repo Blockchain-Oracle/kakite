@@ -2,14 +2,19 @@
 import { useCallback, useState } from 'react'
 
 export function useViewed(whenShown?: (job: string) => void) {
-  const [viewed, setViewed] = useState<string>()
+  const [viewed, setViewed] = useState<string>(),
+    /** They stand there too, inside of something else. */ [parts, setParts] = useState<readonly string[]>([])
   const inView = useCallback(
-    (job: string) => {
+    (job: string, isPart = false) => {
+      if (isPart) {
+        setParts((all) => [...all, job])
+        return () => setParts((all) => all.filter((one) => one !== job))
+      }
       whenShown?.(job)
       setViewed(job)
       return () => setViewed((now) => (now === job ? undefined : now))
     },
     [whenShown],
   )
-  return { viewed, inView }
+  return { viewed, parts, inView }
 }

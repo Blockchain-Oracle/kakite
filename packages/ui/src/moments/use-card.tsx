@@ -4,7 +4,7 @@ import { asFault, type FaultCode } from '@kakite/core/faults'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { addressOf } from '@kakite/core/places'
 import { answerTo, replaceChoice } from '@kakite/core/signing/disputes'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { use, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { revision } from '../engine/leaves.ts'
 import { useIsNotch, useWhere } from '../parts/which-window.tsx'
 import { useClock } from '../use/clock.ts'
@@ -15,7 +15,7 @@ import { useEngine } from '../use/provider.tsx'
 import { useToCards } from '../use/things.ts'
 import { isSend, names, thrownAway } from '@kakite/core/cards/says'
 import { Disagreement, useWordChange } from './dispute.tsx'
-import { useShape } from '../frame/shape-context.ts'
+import { PartOf, useShape } from '../frame/shape-context.ts'
 
 /** It changed under their finger. For so long nothing is sent, so they press what they've read. */
 export const RESTS_MS = 1_200
@@ -31,7 +31,8 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
   const engine = useEngine(),
     { go, place } = useWhere(),
     isNotch = useIsNotch(),
-    staysInSight = place === 'home' && cards.length === 1 && !isNotch
+    /** One of several who wait for an answer: it stands there itself too. */ isPart = use(PartOf) !== undefined,
+    staysInSight = cards.length === 1 && (isPart || (place === 'home' && !isNotch))
   const wordChange = useWordChange()
   const [nudge, hop] = useState(0),
     [deferred, defer] = useState(0)
@@ -211,7 +212,7 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
     const went: MyCard[] = []
     for (const card of which) if (await act({ do: 'drop', id: card.id, attempt: card.attempt })) went.push(card)
     const [first] = went
-    // On Home's paper it stands there itself a moment longer, with the same arrow.
+    // It stands there itself a moment longer, with the same arrow.
     if (!first || staysInSight) return
     tell({
       words: went.length === 1 || first.forGood ? thrownAway(first) : 'Thrown away',

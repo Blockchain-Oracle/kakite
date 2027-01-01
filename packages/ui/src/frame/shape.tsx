@@ -31,7 +31,7 @@ import { startedByMistake, useWaves } from '../use/waves.ts'
 import { AboutWords, useAbout } from './about.tsx'
 import { Names, WhatToSay } from './answers.tsx'
 import { Beside } from '../moments/beside.tsx'
-import { AnswerOnPaper, DeskTools, useDeskDraft } from './desk.tsx'
+import { DeskTools, Stands, useDeskDraft, usePaper } from './desk.tsx'
 import { useSigner } from './in-the-way.tsx'
 import { useKeep } from './keep.tsx'
 import { InAnswer, ShapeContext, useFrontRef, USUAL, type Ask, type SignFor } from './shape-context.ts'
@@ -110,7 +110,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     meant: () => meant() ?? (lately.current?.at === here ? lately.current.what : undefined),
   })
   /** The job that can be seen in here right now, and the one that asked something. Its question stays while they sign the answer. */
-  const { viewed, inView } = useViewed(putJob),
+  const { viewed, parts, inView } = useViewed(putJob),
     { jobs } = useThings(),
     asks = jobs.find(({ id, stands }) => id === theJob && stands === 'asking')?.question?.says
   // With a picture there or something selected, your words are about that.
@@ -245,13 +245,13 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     if (signing?.byWave && startedByMistake(engine)) setAnswer(<WavesTooEasily leave={() => setAnswer(null)} />)
   }
 
-  const [paper, setPaper] = useState<HTMLDivElement | null>(null)
-  const outlet = !talk && !given && !selected ? paper : null
+  const paper = usePaper()
+  const outlet = !talk && !given && !selected ? paper.answer : null
   const onPaper = Boolean(outlet && answer),
     /** On Home everything Kakite has to say stands on the paper. */
     stands = (
       <InAnswer value>
-        <AnswerOnPaper value={onPaper}>{answer}</AnswerOnPaper>
+        <Stands slots={onPaper ? paper.slots : undefined}>{answer}</Stands>
       </InAnswer>
     )
 
@@ -421,8 +421,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
             value={{
               continuingDraft: Boolean(signing?.continuesDraft),
               isForKakite,
-              onPaper: onPaper ? { id: viewed, hint: hint?.says } : undefined,
-              paper: setPaper,
+              onPaper: onPaper ? { id: viewed, parts, hint: hint?.says } : undefined,
+              paper: paper.sets,
               endPreview:
                 !isWriting && (continuous ? !occupied : preview && signing && !signing.got) ? close : undefined,
               start: sign,
@@ -437,7 +437,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
           {given && <Shown key={given.picture} />}
           {showing.isOver && <DropHere />}
           <Beside
-            inFront={viewed}
+            inSight={viewed ? [viewed, ...parts] : parts}
             isListed={path === '/home' || path === '/'}
             look={(job) => {
               if (!continuous) setSigning(undefined)

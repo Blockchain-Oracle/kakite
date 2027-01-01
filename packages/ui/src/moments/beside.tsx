@@ -12,7 +12,9 @@ import { useAudience } from '../look/audience.ts'
 const MOST = 3
 
 /** The jobs that this page saw going and that aren't looked at right now. `put`: it's stopped, or how it ended goes away. */
-function useGoesOn(/** The one that the big shape shows. */ inFront: string | undefined) {
+function useGoesOn(
+  /** The one that the big shape shows, and those that are a part of what stands there. */ inSight: readonly string[],
+) {
   const { jobs, files } = useThings(),
     toJobs = useToJobs(),
     {
@@ -24,13 +26,11 @@ function useGoesOn(/** The one that the big shape shows. */ inFront: string | un
   /** Those this page saw going. So how one ended, or what it asks, is news until they've looked. */
   const [saw, setSaw] = useState<string[]>([])
   const now = jobs
-    .filter((job) => saw.includes(job.id) && job.id !== inFront && (isOpen(job) || !isLookedAt(job)))
-    .concat(
-      jobs.filter(({ id, stands }) => (id === inFront ? stands === 'going' : stands === 'going' && !saw.includes(id))),
-    )
+    .filter((job) => saw.includes(job.id) && !inSight.includes(job.id) && (isOpen(job) || !isLookedAt(job)))
+    .concat(jobs.filter(({ id, stands }) => stands === 'going' && (inSight.includes(id) || !saw.includes(id))))
     .map(({ id }) => id)
   if (now.length !== saw.length || now.some((id) => !saw.includes(id))) setSaw(now)
-  const its = jobs.filter((job) => job.id !== inFront && saw.includes(job.id) && !isLookedAt(job))
+  const its = jobs.filter((job) => !inSight.includes(job.id) && saw.includes(job.id) && !isLookedAt(job))
   const put = (job: Job) => {
     if (isOpen(job)) void toJobs({ do: 'stop', id: job.id }).catch(() => {})
     else setSaw(saw.filter((id) => id !== job.id))
@@ -40,16 +40,16 @@ function useGoesOn(/** The one that the big shape shows. */ inFront: string | un
 
 /** On a page. `look` puts one of them into the black shape. */
 export function Beside({
-  inFront,
+  inSight,
   isListed,
   look,
 }: {
-  inFront: string | undefined
+  inSight: readonly string[]
   /** The page itself shows them. */ isListed: boolean
   look: (id: string) => void
 }) {
   const { quiet } = useAudience(),
-    { its, put, files } = useGoesOn(inFront),
+    { its, put, files } = useGoesOn(inSight),
     shown = its.slice(0, MOST)
   if (!shown.length || isListed || quiet) return null
   return (

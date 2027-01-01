@@ -9,6 +9,8 @@ export type Message = {
   /** They want the answer somewhere else than where they wrote from. */ answerTo?: string
   /** Without what was quoted in it, and without a signature. */ words: string
   /** They wrote it themselves. */ isMine?: true
+  /** Whom that went to, when they wrote it. */ to?: Who
+  /** Somebody else was asked, and they only got to read it too. */ isCopy?: true
   /** Nobody wrote it: a receipt, a newsletter, a notice. */ isMachine?: true
 }
 export type Thread = {
@@ -22,11 +24,14 @@ export type Thread = {
   /** Where it opens in that app. */ link?: string
 }
 
+/** Two apps can call theirs the same. */
+export const keyOf = ({ at, id }: Pick<Thread, 'at' | 'id'>) => `${at} ${id}`
+
 /** What a rule can look into without an AI. Our server has a reader for each of them. */
-export const INBOXES = ['gmail'] as const
+export const INBOXES = ['gmail', 'slack'] as const
 export type InboxApp = (typeof INBOXES)[number]
-/** `new`: what came in and wasn't read yet. */
-export const ASKS = ['new'] as const
+/** `new`: what came in and wasn't read yet. `waits`: who still waits for an answer. `never`: who never gave them one. */
+export const ASKS = ['new', 'waits', 'never'] as const
 export type Asks = (typeof ASKS)[number]
 
 const id = z.uuid(),
@@ -34,12 +39,16 @@ const id = z.uuid(),
 export const ToInbox = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('look'), at: id, asks: z.enum(ASKS) }),
   /** It was opened here, so it isn't new there any more. */
-  z.strictObject({ do: z.literal('read'), at: id, thread: theirs }),
+  z.strictObject({ do: z.literal('read'), at: id, thread: theirs, last: theirs }),
 ])
 export type ToInbox = z.infer<typeof ToInbox>
 /** `partial`: that app gave something nobody could read, so it isn't sure that this is all. */
 export type Inbox = { threads: Thread[]; partial?: true }
 
 /** One of them, for whoever answers it. */
-export const WhichLetter = z.strictObject({ at: id, thread: theirs })
+export const WhichLetter = z.strictObject({
+  at: id,
+  thread: theirs,
+  /** They asked, and nobody answered. So it's asked once more. */ again: z.literal(true).optional(),
+})
 export type WhichLetter = z.infer<typeof WhichLetter>

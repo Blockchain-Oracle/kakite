@@ -222,11 +222,19 @@
     transform: none;
   }
 }
-.lid .approval {
+:is(.lid, .shape) .approval {
   --soft: #b3bcba;
 }
-.lid .approval .exact,
-.lid .approval .to-know {
+/* On other pages of the web it's the same black shape, so a card is no paper there either. */
+.shape .approval.letter {
+  color-scheme: dark;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(.lid, .shape) .approval .exact,
+:is(.lid, .shape) .approval .to-know {
   color: #fff;
 }
 .lid .reply:has(> .approval) {
@@ -236,40 +244,40 @@
 .lid .reply:has(.several) {
   width: 436px;
 }
-.lid .approval .who {
+:is(.lid, .shape) .approval .who {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 3px 13px;
   min-height: 44px;
 }
-.lid .approval .who > :first-child {
+:is(.lid, .shape) .approval .who > :first-child {
   grid-area: 1 / 1 / 3;
 }
-.lid .approval .who b {
+:is(.lid, .shape) .approval .who b {
   font-size: 18px;
   color: #fff;
 }
-.lid .approval .who small {
+:is(.lid, .shape) .approval .who small {
   font-size: 14.5px;
   font-weight: 480;
   color: var(--quiet, #c2c8c7);
 }
-.lid .approval .who .face {
+:is(.lid, .shape) .approval .who .face {
   width: 44px;
   height: 44px;
   font: 640 19px/1 var(--says);
 }
-.lid .approval .approval-actions {
+:is(.lid, .shape) .approval .approval-actions {
   gap: 8px;
 }
-.lid .approval .who[data-checking] > span:nth-child(2) small:not(.found) {
+:is(.lid, .shape) .approval .who[data-checking] > span:nth-child(2) small:not(.found) {
   display: none;
 }
-.lid .approval .approval-actions .btn.round {
+:is(.lid, .shape) .approval .approval-actions .btn.round {
   min-height: 44px;
   color: #b3bcba;
 }
-.lid .approval .approval-actions .btn:first-child {
+:is(.lid, .shape) .approval .approval-actions .btn:first-child {
   background: #f0f5f2;
   color: #12191a;
 }

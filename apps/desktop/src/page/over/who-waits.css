@@ -157,3 +157,27 @@ button.behind-one:hover {
 .lid:not(:hover, :focus-within) .lies-behind :is(*, & > *) {
   transition-delay: 0.24s;
 }
+
+/* Who waits after the one in front. They hang under the shape, each in a small one of its own. */
+.lid-rows {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+}
+.lid-rows:empty {
+  display: none;
+}
+.lid-rows .waits-rows {
+  --waits-ink: #fff;
+  --waits-soft: #b3bcba;
+  --waits-over: #202425;
+  --waits-row: #000;
+  --waits-line: #d5f53b;
+}
+.lid-rows .waits-rows[data-all] {
+  max-height: 362px;
+  overflow-y: auto;
+  border-radius: 24px;
+  scrollbar-width: none;
+}

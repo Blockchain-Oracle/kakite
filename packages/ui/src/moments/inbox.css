@@ -97,7 +97,7 @@
   font: 400 22px/1.2 var(--yours);
   color: var(--inbox-waits, var(--soft));
 }
-.lid .approval.inbox {
+:is(.lid, .shape) .approval.inbox {
   --inbox-over: #202425;
   --inbox-waits: #7d8886;
 }

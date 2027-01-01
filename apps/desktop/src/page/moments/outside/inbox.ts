@@ -3,12 +3,19 @@ import type { Fault } from '@kakite/core/faults'
 import type { Inbox, Thread } from '@kakite/core/inbox/thread'
 import { ago, app, type Facts } from './facts.ts'
 
-const GMAIL = app('Gmail', 'gmail')
-const wrote = (name: string, about: string, words: string, minutes: number, more: Partial<Thread> = {}): Thread => ({
+const GMAIL = app('Gmail', 'gmail'),
+  SLACK = app('Slack', 'slack')
+const wrote = (
+  name: string,
+  about: string | undefined,
+  words: string,
+  minutes: number,
+  more: Partial<Thread> = {},
+): Thread => ({
   id: name,
   at: GMAIL.id,
   app: 'gmail',
-  about,
+  ...(about && { about }),
   said: [
     {
       id: `${name}-1`,
@@ -46,3 +53,55 @@ export const inbox = (answer: () => Inbox | Fault, more: Partial<Facts> = {}): P
   },
 })
 export const has = (...threads: Thread[]) => inbox(() => ({ threads }))
+
+/* ---------- who waits for an answer ---------- */
+
+const DAY = 60 * 24,
+  IN_SLACK = { at: SLACK.id, app: 'slack' }
+export const DANIEL = wrote(
+    'Daniel Weber',
+    'Saturday',
+    'My brother cooks on Saturday at seven. Are you coming?',
+    DAY * 2 + 300,
+  ),
+  /** In Slack nobody writes what it's about. */
+  SAM_ASKS = wrote(
+    'Sam Bello',
+    undefined,
+    'Your icons are ready. Is there anything else you need?',
+    DAY + 90,
+    IN_SLACK,
+  ),
+  MAYA_ASKS = wrote('Maya Cole', 'Friday', 'Lunch on Friday? Does one o’clock work?', 370)
+/** Twelve more, each a little later than the one before. */
+export const FIFTEEN = [
+  DANIEL,
+  SAM_ASKS,
+  MAYA_ASKS,
+  ...['Tola Ade', 'Ken Mori', 'Lena Fischer', 'Ada Obi', 'Noah Klein', 'Mia Rossi', 'Omar Haddad', 'Ines Costa']
+    .concat(['Paul Njoroge', 'Yuki Tan', 'Rosa Diaz', 'Emil Berg'])
+    .map((name, i) => wrote(name, 'A question', 'When do you have time for a call?', 360 - i * 10)),
+]
+/** Their own question, and nobody answered it. */
+export const PRIYA = wrote('Priya Nair', 'The pictures', 'Can you send me the new pictures?', DAY * 8)
+PRIYA.said = PRIYA.said.map((one) => ({ ...one, isMine: true as const, by: { name: 'Adaeze' }, to: one.by }))
+
+/** What each place answers, for who waits there and for who never answered. */
+export const waits = (
+  all: readonly Thread[],
+  { slack, ...more }: Partial<Facts> & { slack?: () => Inbox | Fault } = {},
+): Partial<Facts> => ({
+  apps: [GMAIL, SLACK],
+  // In a box in Slack it would be a question to somebody there.
+  mac: { here: () => ({ cursor: 'nowhere', app: 'Slack', target: 'Slack' }) },
+  ...more,
+  server: {
+    'POST /api/apps/inbox': async ({ do: what, at }: { do: string; at: string }) => {
+      if (what === 'read') return { threads: [] }
+      await new Promise((next) => {
+        setTimeout(next, LOOKS_MS)
+      })
+      return at === SLACK.id && slack ? slack() : { threads: all.filter((one) => one.at === at) }
+    },
+  },
+})

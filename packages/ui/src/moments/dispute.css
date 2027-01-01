@@ -75,7 +75,7 @@
 :is(.approval, .letter-paper) .disagreement .reading-options button:active {
   transform: scale(0.96);
 }
-:is(.lid .approval, .letter-paper[data-over]) .disagreement {
+:is(:is(.lid, .shape) .approval, .letter-paper[data-over]) .disagreement {
   --fill: #292d2e;
   --line: #3a4041;
   --soft: #c2c8c7;
@@ -90,7 +90,7 @@
   padding-bottom: 3px;
   background: linear-gradient(#a6c400, #a6c400) 0 100% / 100% 3px no-repeat;
 }
-.lid .approval :is(.disputed, .corrected) u,
+:is(.lid, .shape) .approval :is(.disputed, .corrected) u,
 [data-theme='dark'] .approval :is(.disputed, .corrected) u {
   color: #f0f5f2;
   background-image: linear-gradient(var(--yes-line), var(--yes-line));

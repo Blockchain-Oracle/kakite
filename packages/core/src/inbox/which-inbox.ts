@@ -10,8 +10,9 @@ const AROUND = /^(?:(?:my|our|the|all|any|some|new|newest|latest|unread|recent|i
   /** "Gmail", "Gmail inbox", "emails in Gmail". */
   isCalled = (said: string, name: string) =>
     new RegExp(`^(?:${EMAIL} (?:in|on|from) )?${name}(?: (?:${EMAIL}|messages?))?$`).test(said)
-/** "Did anybody write to me?" is about every place where people write to them. */
-const ANYWHERE = 'me'
+/** "Did anybody write to me?" is about every place where people write to them, and so are "my messages". */
+const ANYWHERE = /^(?:me|(?:direct )?messages?|dms?|chats?)$/,
+  /** "Who's waiting for me in Slack?" */ ME_IN = /^me (?:in|on|by) (?=\S)/
 
 const isReadable = (app: string): app is InboxApp => (INBOXES as readonly string[]).includes(app)
 const nameOf = (app: string) => (FIRST_APPS.find((one) => one.app === app)?.name ?? app).toLowerCase()
@@ -25,8 +26,8 @@ function of(all: readonly Mine[], orElse: string) {
 
 /** All the accounts that are meant. None: what they'd have to connect first. Nothing at all: a rule can't tell, or may not look. */
 export function inboxCalled(said: string, mine: readonly Mine[]): string[] | InboxApp | undefined {
-  const its = said.replace(AROUND, '')
-  if (said === ANYWHERE)
+  const its = said.replace(ME_IN, '').replace(AROUND, '')
+  if (ANYWHERE.test(its))
     return of(
       mine.filter(({ app }) => TO_PEOPLE.includes(app)),
       INBOXES[0],

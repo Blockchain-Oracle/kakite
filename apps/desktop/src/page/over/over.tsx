@@ -101,7 +101,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     reviewLink,
   } = useOver()
   const { jobOf, cards } = useThings(),
-    { viewed, inView } = useViewed(toFront.putJob),
+    { viewed, parts, inView } = useViewed(toFront.putJob),
     job = jobOf(viewed),
     [hint, setHint] = useState<string>(),
     isAway = now.is === 'away'
@@ -144,7 +144,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const lying = useLies(),
     goesOn = useBeside({
       begun,
-      isThere: (id) => id === lying?.group && jobOf(id)?.stands !== 'asking',
+      isThere: (id) => parts.includes(id) || (id === lying?.group && jobOf(id)?.stands !== 'asking'),
       // The camera alone hides nothing: what moved aside under it goes on beside the notch.
       front: hanging && job?.id,
       isFree,
@@ -285,7 +285,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                     </div>
                   )}
                   {desk && !isAsked && !isInKakite && !itsCard && !quiet && (
-                    <WhoWaits not={[hanging?.of, hanging && viewed, lying?.id]} open={go} />
+                    <WhoWaits not={[hanging?.of, hanging && viewed, lying?.id, ...parts]} open={go} />
                   )}
                   {offer}
                   <TimeIsUp />

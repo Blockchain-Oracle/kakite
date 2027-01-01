@@ -11,6 +11,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
+import { SlotsContext } from '@kakite/ui/use/slots'
 import { useStore } from '@kakite/ui/use/store'
 import type { Top } from '../../contract.ts'
 import { mac } from '../bridge.ts'
@@ -49,7 +50,8 @@ export function Lid({
 }) {
   const engine = useEngine()
   const inside = useRef<HTMLDivElement>(null),
-    [size, setSize] = useState({ width: 0, height: 0 })
+    [size, setSize] = useState({ width: 0, height: 0 }),
+    /** Under it, for whoever waits after who's in front. */ [rows, setRows] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
     if (!inside.current) return
     const look = new ResizeObserver(([seen]) => {
@@ -127,6 +129,7 @@ export function Lid({
       }
     >
       {behind}
+      <div ref={setRows} className="lid-rows" />
       {isAway && (
         <button
           type="button"
@@ -147,7 +150,7 @@ export function Lid({
       <WindowProvider>
         <div className="lid-clip">
           <div className="lid-in" data-beside={isBeside ? '' : undefined} ref={inside}>
-            {children}
+            <SlotsContext value={{ rows, ends: null }}>{children}</SlotsContext>
           </div>
         </div>
       </WindowProvider>

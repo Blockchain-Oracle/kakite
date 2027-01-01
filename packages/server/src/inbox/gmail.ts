@@ -4,12 +4,24 @@ import { onlyTheirs } from '@kakite/core/inbox/only-theirs'
 import type { Asks, Message, Thread, Who } from '@kakite/core/inbox/thread'
 import { convert } from 'html-to-text'
 import { z } from 'zod'
-import type { Reader } from './read.ts'
+import { each, type Found, type Reader, type Run } from './reader.ts'
 
 /** What lies in these drawers nobody wrote to them by hand, so it isn't even fetched. */
 const NOT_THE_DRAWERS = ['promotions', 'social', 'updates', 'forums'].map((one) => `-category:${one}`).join(' '),
-  QUERIES: Record<Asks, string> = { new: `in:inbox is:unread newer_than:30d ${NOT_THE_DRAWERS}` },
+  NEW = `in:inbox is:unread newer_than:30d ${NOT_THE_DRAWERS}`,
+  /** From so many days ago to so many. Four at the same time take as long as one: 2.5 seconds for a month. */
+  between = (from: number, to: number) => `newer_than:${from}d${to ? ` older_than:${to}d` : ''}`,
+  WEEKS: Record<Exclude<Asks, 'new'>, string[]> = {
+    waits: [between(3, 0), between(8, 3), between(16, 8), between(30, 16)].map(
+      (when) => `in:inbox ${when} ${NOT_THE_DRAWERS}`,
+    ),
+    // Nobody is asked for an answer before two days are over.
+    never: [between(10, 2), between(20, 10), between(35, 20), between(60, 35)].map((when) => `in:sent ${when}`),
+  },
   MOST_THREADS = 25,
+  MOST_OF_A_WEEK = 50,
+  /** With nothing from people on the first page, the next ones are looked through too, or “nothing new” wouldn't be true. */
+  MOST_PAGES = 3,
   /** The last few of a long one. */ MOST_SAID = 6,
   MOST_WORDS = 4_000
 
@@ -41,6 +53,7 @@ const Email = z.object({
       z.object({
         messageId: z.string(),
         sender: z.string(),
+        to: z.string().nullish(),
         subject: z.string().nullish(),
         messageText: z.string().default(''),
         messageTimestamp: z.string(),
@@ -111,6 +124,13 @@ const answerTo = ({ 'reply-to': to }: Record<string, string>, { address }: Who) 
   return its && its !== address ? { answerTo: its } : {}
 }
 
+/** Whom their own words went to, or if somebody else was asked and they only got to read it too. */
+function whoseIs(isMine: boolean, to: Who[], cc: Who[], me: string | null): Pick<Message, 'to' | 'isCopy'> {
+  const isMe = ({ address }: Who) => me !== null && address === me.toLowerCase(),
+    other = to.find((one) => !isMe(one))
+  return isMine ? (other ? { to: other } : {}) : other && !to.some(isMe) && cc.some(isMe) ? { isCopy: true } : {}
+}
+
 type Read = { message: Message; isNew: boolean; about: string; people: Who[] }
 function readOne(raw: unknown, me: string | null): Read | 'none' | undefined {
   const email = Email.safeParse(raw)
@@ -120,7 +140,9 @@ function readOne(raw: unknown, me: string | null): Read | 'none' | undefined {
   if (labels.includes('DRAFT') || labels.includes('TRASH')) return 'none'
   const headers = headersOf(payload.headers),
     by = whoIn(headers.from ?? ''),
-    isMine = isFromMe(by, labels, me)
+    isMine = isFromMe(by, labels, me),
+    to = everybodyIn(headers.to),
+    cc = everybodyIn(headers.cc)
   return {
     message: {
       id,
@@ -128,11 +150,12 @@ function readOne(raw: unknown, me: string | null): Read | 'none' | undefined {
       at: new Date(Number(internalDate)).toISOString(),
       words: wordsOf(payload),
       ...answerTo(headers, by),
+      ...whoseIs(isMine, to, cc, me),
       ...(isMine ? { isMine } : isMachine({ address: by.address, headers, labels }) && { isMachine: true }),
     },
     isNew: !isMine && labels.includes('UNREAD'),
     about: headers.subject?.trim() ?? '',
-    people: [...everybodyIn(headers.to), ...everybodyIn(headers.cc)],
+    people: [...to, ...cc],
   }
 }
 
@@ -161,51 +184,90 @@ function readThread(raw: unknown, me: string | null): Omit<Thread, 'at' | 'app'>
   }
 }
 
+export function readAll(data: unknown, me: string | null): Found & { next?: string } {
+  const all = All.safeParse(data)
+  if (!all.success) return { threads: [], partial: true }
+  const read = (all.data.threads ?? []).map((one) => readThread(one, me)),
+    { nextPageToken: next } = all.data
+  return {
+    threads: read.filter((one) => one !== undefined && one !== 'none'),
+    ...(read.includes(undefined) && { partial: true }),
+    ...(next && { next }),
+  }
+}
+async function* pages(run: Run, me: string | null, query: string, most: number, pagesAtMost: number) {
+  let page: string | undefined
+  for (let i = 0; i < pagesAtMost; i++) {
+    const { next, ...its } = readAll(
+      await run({
+        name: 'GMAIL_LIST_THREADS',
+        args: { query, max_results: most, verbose: true, ...(page && { page_token: page }) },
+      }),
+      me,
+    )
+    page = next
+    yield its
+    if (!page) return
+  }
+  // There's more, and nobody waits for that.
+  yield { threads: [], partial: true as const }
+}
+/** A month or two in four pieces at once. Who waits longest is only known when all of it is there. */
+async function* weeks(run: Run, me: string | null, asks: Exclude<Asks, 'new'>): AsyncIterable<Found> {
+  const { all, partial } = await each(WEEKS[asks], async (query) => {
+      const its: Found[] = []
+      for await (const one of pages(run, me, query, MOST_OF_A_WEEK, 2)) its.push(one)
+      return its
+    }),
+    pieces = all.flat(),
+    // A long conversation lies in two of them.
+    threads = new Map(pieces.flatMap((one) => one.threads).map((one) => [one.id, one]))
+  yield {
+    threads: [...threads.values()],
+    ...((partial || pieces.some((one) => one.partial)) && { partial: true }),
+  }
+}
+
 export const gmail: Reader = {
-  look: (asks, page) => ({
-    name: 'GMAIL_LIST_THREADS',
-    args: { query: QUERIES[asks], max_results: MOST_THREADS, verbose: true, ...(page && { page_token: page }) },
-  }),
-  read(data, me) {
-    const all = All.safeParse(data)
-    if (!all.success) return { threads: [], partial: true }
-    const read = (all.data.threads ?? []).map((one) => readThread(one, me)),
-      { nextPageToken: next } = all.data
-    return {
-      threads: read.filter((one) => one !== undefined && one !== 'none'),
-      ...(read.includes(undefined) && { partial: true }),
-      ...(next && { next }),
-    }
-  },
+  looks: (asks, run, me) => (asks === 'new' ? pages(run, me, NEW, MOST_THREADS, MOST_PAGES) : weeks(run, me, asks)),
   wasRead: (thread) => ({
     name: 'GMAIL_MODIFY_THREAD_LABELS',
     args: { thread_id: thread, remove_label_ids: ['UNREAD'] },
   }),
-  open: (thread) => ({ name: 'GMAIL_FETCH_MESSAGE_BY_THREAD_ID', args: { thread_id: thread } }),
-  said(data, me) {
+  open: (thread) => [{ name: 'GMAIL_FETCH_MESSAGE_BY_THREAD_ID', args: { thread_id: thread } }],
+  said([data], me) {
     const all = Opened.safeParse(data)
     if (!all.success) return { said: [] }
     const said = all.data.messages
       .filter(({ labelIds: labels }) => !labels.includes('DRAFT') && !labels.includes('TRASH'))
-      .map(({ messageId: id, sender, messageText: text, messageTimestamp: at, labelIds: labels, payload }): Message => {
-        const headers = headersOf(payload?.headers ?? []),
-          by = whoIn(sender)
-        return {
-          id,
-          by,
-          at,
-          words: wordsFrom(text),
-          ...answerTo(headers, by),
-          ...(isFromMe(by, labels, me)
-            ? { isMine: true }
-            : isMachine({ address: by.address, headers, labels }) && { isMachine: true }),
-        }
-      })
+      .map(
+        ({
+          messageId: id,
+          sender,
+          to,
+          messageText: text,
+          messageTimestamp: at,
+          labelIds: labels,
+          payload,
+        }): Message => {
+          const headers = headersOf(payload?.headers ?? []),
+            by = whoIn(sender),
+            isMine = isFromMe(by, labels, me)
+          return {
+            id,
+            by,
+            at,
+            words: wordsFrom(text),
+            ...answerTo(headers, by),
+            ...whoseIs(isMine, everybodyIn(to ?? headers.to), [], me),
+            ...(isMine ? { isMine } : isMachine({ address: by.address, headers, labels }) && { isMachine: true }),
+          }
+        },
+      )
       .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))
     return { ...aboutOf(all.data.messages[0]?.subject), said }
   },
-  reply(thread, words, { by, answerTo: elsewhere }) {
-    const to = elsewhere ?? by.address
+  reply(thread, words, { address: to }) {
     return to
       ? { name: 'GMAIL_REPLY_TO_THREAD', args: { thread_id: thread, message_body: words, recipient_email: to } }
       : undefined

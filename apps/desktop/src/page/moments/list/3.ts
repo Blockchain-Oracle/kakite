@@ -212,7 +212,7 @@ export default {
     void signs('Send.')
     await sees('Making sure you said send')
     await signs('Stop.')
-    await sees('dad@example.com')
+    await sees('Not sent yet')
   }),
   lift: asked(LATE, [late()], async ({ press, sees, hands }) => {
     await press('Send')

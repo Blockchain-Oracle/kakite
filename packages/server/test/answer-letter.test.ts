@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { eq } from 'drizzle-orm'
 import { db } from '../src/db/index.ts'
 import { connected } from '../src/db/schema.ts'
+import { whomIn } from '@kakite/core/inbox/who-wrote'
 import { gmail } from '../src/inbox/gmail.ts'
 import { asks, cardsIn, output, over, until } from './job-ready.ts'
 import { person } from './setup.ts'
@@ -135,19 +136,21 @@ test('the letter can’t be read: nothing goes on a card, and somebody says so',
 
 test('only the last of somebody else is answered, and where they want it', () => {
   const { said } = gmail.said(
-    {
-      messages: [
-        one({ messageId: 'b', sender: 'Kemi <kemi@example.com>', messageTimestamp: '2026-12-30T10:00:00Z' }),
-        one({
-          messageId: 'c',
-          messageTimestamp: '2026-12-30T11:00:00Z',
-          messageText: '<html><body><p>And <b>Tola</b>?</p></body></html>',
-          payload: { headers: [{ name: 'Reply-To', value: 'Maya <home@example.com>' }] },
-        }),
-        one({ messageId: 'd', labelIds: ['DRAFT'] }),
-        one({ messageId: 'a' }),
-      ],
-    },
+    [
+      {
+        messages: [
+          one({ messageId: 'b', sender: 'Kemi <kemi@example.com>', messageTimestamp: '2026-12-30T10:00:00Z' }),
+          one({
+            messageId: 'c',
+            messageTimestamp: '2026-12-30T11:00:00Z',
+            messageText: '<html><body><p>And <b>Tola</b>?</p></body></html>',
+            payload: { headers: [{ name: 'Reply-To', value: 'Maya <home@example.com>' }] },
+          }),
+          one({ messageId: 'd', labelIds: ['DRAFT'] }),
+          one({ messageId: 'a' }),
+        ],
+      },
+    ],
     'kemi@example.com',
   )
   assert.deepEqual(
@@ -159,6 +162,6 @@ test('only the last of somebody else is answered, and where they want it', () =>
     ],
   )
   assert.equal(said[2]!.words, 'And Tola?')
-  assert.equal(gmail.reply('t1', 'Yes', said[2]!)?.args.recipient_email, 'home@example.com')
-  assert.equal(gmail.reply('t1', 'Yes', said[0]!)?.args.recipient_email, 'maya@example.com')
+  assert.equal(gmail.reply('t1', 'Yes', whomIn(said[2]!)!)?.args.recipient_email, 'home@example.com')
+  assert.equal(gmail.reply('t1', 'Yes', whomIn(said[0]!)!)?.args.recipient_email, 'maya@example.com')
 })

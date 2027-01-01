@@ -9,6 +9,7 @@ import {
   AlarmClock,
   AtSign,
   Bell,
+  Check,
   ChevronRight,
   Feather,
   Lightbulb,
@@ -168,6 +169,7 @@ const MARKS: Record<Kind, typeof StickyNote> = {
   phrase: MessageSquareText,
   person: UserRound,
   fact: Lightbulb,
+  done: Check,
 }
 /** Anything of theirs, only to look at: a note, a text or a way of writing by its name, or a name they gave me. */
 export function AnyLine({ thing: { kind, words, body, madeAt } }: { thing: Mine }) {

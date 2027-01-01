@@ -1,8 +1,10 @@
 // With what people wrote in front of them: “The one from Maya”, “Maya”, “The second one”. And with one of them open, “Back” and “Stop”.
+import { saidToCard } from '../cards/card.ts'
+import { saidToJob } from '../kept/job.ts'
 import { saidWhich } from '../kept/file.ts'
 import { bareName } from '../kept/thing.ts'
 import type { Thread } from './thread.ts'
-import { lastOf } from './who-wrote.ts'
+import { whoIn } from './who-wrote.ts'
 
 const LETTER = '(?:one|e?mail|message|letter|answer)',
   /** Said before the name, and it changes nothing. */
@@ -25,9 +27,22 @@ export function letterCalled(said: string, all: readonly Thread[], isOpen = fals
     its = asked.replace(FROM, ''),
     who = its.replace(AFTER, '')
   if (!who || (isOpen && its === asked && who === its)) return undefined
-  const found = all.flatMap((thread, i) => (namesOf(lastOf(thread).by.name).includes(who) ? [i] : []))
+  const found = all.flatMap((thread, i) => (namesOf(whoIn(thread)).includes(who) ? [i] : []))
   return found.length === 1 ? found[0] : undefined
 }
+
+/** With a pile of them, one in front: on to the next, or this one is dealt with. */
+export function movesPile(said: string): 'next' | 'done' | undefined {
+  const bare = bareName(said)
+  return NEXT.test(bare) ? 'next' : DONE.test(bare) ? 'done' : undefined
+}
+const NEXT = /^(?:the )?next(?: one| person)?(?: please)?$|^skip(?: (?:it|this(?: one)?))?$/,
+  DONE = /^(?:im |i am |this (?:one )?is |its )?done(?: with (?:it|this(?: one)?|that))?$/
+
+/** Somebody was just answered, and it goes out in a moment: “Stop”, “Undo”, “Don't send it”. A bare “No” is what they say to whoever is in front now. */
+export const takesBack = (said: string) =>
+  saidToJob(said) === 'undo' ||
+  (saidToCard(said, true) === 'back' && !/^(?:please )?no(?: please)?$/.test(bareName(said)))
 
 const BACK = /^(?:go )?back(?: to (?:the )?(?:list|others))?$|^(?:show me )?(?:the )?others$/,
   CLOSE = /^(?:stop|close|cancel|never mind|nevermind)$/

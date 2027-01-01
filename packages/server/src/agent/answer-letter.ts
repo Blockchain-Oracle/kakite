@@ -5,7 +5,7 @@ import { Fault } from '@kakite/core/faults'
 import type { Written } from '@kakite/core/asking/writing'
 import type { WhichLetter } from '@kakite/core/inbox/thread'
 import { askedIn } from '@kakite/core/inbox/what-they-ask'
-import { wordsIn } from '@kakite/core/inbox/who-wrote'
+import { whomIn, wordsIn } from '@kakite/core/inbox/who-wrote'
 import { partIsForIt } from '@kakite/core/sentence/an-order'
 import type { Connected } from '../apps/connected.ts'
 import { READERS } from '../inbox/read.ts'
@@ -28,9 +28,11 @@ const ours = (id: string, { name, args }: { name: string; args: Item }, says: st
   name,
   arguments: JSON.stringify({ kakite_says: says, kakite_account: label, ...args }),
 })
+/** For a chat it has to ask twice: what stands there, and who that is. */
+const opensAs = (i: number) => (i ? `${OPENS}-${i + 1}` : OPENS)
 const cameOf = (job: Working, id: string) => {
-  const last = job.heard.at(-1)
-  return last?.type === 'function_call_output' && last.call_id === id ? readIn([last])[0] : undefined
+  const its = job.heard.find((one) => one.type === 'function_call_output' && one.call_id === id)
+  return its && readIn([its])[0]
 }
 
 /** Says if there's more to do. Nothing at all when it isn't an answer, or not only one: then the brain goes on. */
@@ -43,33 +45,41 @@ export async function answersLetter(job: Working): Promise<boolean | undefined> 
     reader = at && READERS[at.app]
   if (!reader) throw new Fault('not-yours')
   if (!job.heard.some(({ call_id: id }) => id === OPENS)) {
-    await job.save(job.hear(ours(OPENS, reader.open(letter.thread), 'Read what they wrote', at)))
+    const says = letter.again ? 'Read what you wrote' : 'Read what they wrote'
+    await job.save(job.hear(...reader.open(letter.thread).map((call, i) => ours(opensAs(i), call, says, at))))
     return true
   }
-  const opened = cameOf(job, OPENS)
-  if (opened !== undefined) return answers(job, letter, at, opened)
+  if (!job.heard.some(({ call_id: id }) => id === ANSWERS)) return answers(job, letter, at)
   const went = cameOf(job, ANSWERS) as { waiting_for_their_yes?: true; goes_by_itself?: true } | undefined
   if (!went?.waiting_for_their_yes && !went?.goes_by_itself) return goesFurther(job)
   await job.save((now) => (now.saidSince.length || now.undoing.length ? {} : { stands: endsAs(now), ...FREE }))
   return job.row.stands === 'going'
 }
 
-async function answers(job: Working, { thread }: WhichLetter, at: Connected, opened: unknown) {
+async function answers(job: Working, { thread, again }: WhichLetter, at: Connected) {
   const reader = READERS[at.app]!,
+    opened = reader.open(thread).map((_, i) => cameOf(job, opensAs(i))),
     { about, said } = reader.said(opened, at.as.who),
-    last = said.findLast(({ isMine, isMachine }) => !isMine && !isMachine),
+    last = said.findLast(({ isMachine }) => !isMachine),
+    to = last && whomIn(last),
     letter = wordsIn({ said }) || last?.words
-  if (!last || !letter) return goesFurther(job)
-  const its = await wordsFor(job, letter),
-    reply = its && reader.reply(thread, its.words, last)
+  if (!to || !letter) return goesFurther(job)
+  // Nobody answered them, so what lies there are their own words.
+  const isOwn = last.isMine === true,
+    its = await wordsFor(job, letter, { isOwn, isAgain: again === true }),
+    reply = its && reader.reply(thread, its.words, to)
   if (!reply) return goesFurther(job)
   const call = ours(
     ANSWERS,
     {
       ...reply,
-      args: { ...reply.args, kakite_theirs: askedIn(letter, MOST_OF_THEIRS), ...(about && { kakite_about: about }) },
+      args: {
+        ...reply.args,
+        ...(!isOwn && { kakite_theirs: askedIn(letter, MOST_OF_THEIRS) }),
+        ...(about && { kakite_about: about }),
+      },
     },
-    `Answer ${last.by.name}`,
+    isOwn ? `Ask ${to.name} again` : `Answer ${to.name}`,
     at,
   )
   await job.save((now) => ({
@@ -79,15 +89,19 @@ async function answers(job: Working, { thread }: WhichLetter, at: Connected, ope
   return true
 }
 
-/** What they typed goes as it stands, and nobody has to think for it. Signed, it's put into sentences. Nothing when they want more than an answer. */
-async function wordsFor(job: Working, letter: string): Promise<Pick<Written, 'words' | 'left'> | undefined> {
+/** What they typed goes as it stands, and nobody has to think for it. Signed, it's put into sentences. Nothing when they want more than an answer. Pressed “Ask again”, it takes somebody who writes: it's asked in the language of the first time, and says what that was about. */
+async function wordsFor(
+  job: Working,
+  letter: string,
+  { isOwn, isAgain }: { isOwn: boolean; isAgain: boolean },
+): Promise<Pick<Written, 'words' | 'left'> | undefined> {
   const { asked, from } = job.row
-  if (!from.signed && !partIsForIt(asked)) return { words: asked, left: [] }
+  if (!isAgain && !from.signed && !partIsForIt(asked)) return { words: asked, left: [] }
   const its = await write(job.asker, {
     words: asked,
-    wants: 'reply',
+    wants: isOwn ? 'again' : 'reply',
     selected: { words: letter, canChange: false },
-    ...(!from.signed && { tidy: 'nothing' }),
+    ...(!from.signed && !isAgain && { tidy: 'nothing' }),
   })
   return its.is === 'more' ? undefined : its
 }

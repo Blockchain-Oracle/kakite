@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm'
 import { connectedOf } from '../src/apps/connected.ts'
 import { db } from '../src/db/index.ts'
 import { connected } from '../src/db/schema.ts'
-import { gmail, whoIn } from '../src/inbox/gmail.ts'
+import { readAll, whoIn } from '../src/inbox/gmail.ts'
 import { inboxFor } from '../src/inbox/read.ts'
 import { haveThem, pretend } from './pretend.ts'
 import { person } from './setup.ts'
@@ -57,7 +57,7 @@ test('a thread says who wrote, what, and how many more read it', () => {
       },
     ],
   }
-  const { threads, partial } = gmail.read(
+  const { threads, partial } = readAll(
     {
       threads: [
         thread(
@@ -85,8 +85,8 @@ test('a thread says who wrote, what, and how many more read it', () => {
       ['At four, here?', undefined, 'maya@example.com'],
     ],
   )
-  assert.ok(gmail.read({ threads: [{ id: 'x' }] }, ME).partial)
-  assert.ok(gmail.read('nothing', ME).partial)
+  assert.ok(readAll({ threads: [{ id: 'x' }] }, ME).partial)
+  assert.ok(readAll('nothing', ME).partial)
 })
 
 test('only new ones from people leave the server, and only while it may be read', async () => {
@@ -123,7 +123,7 @@ test('only new ones from people leave the server, and only while it may be read'
     threads.map((its) => [its.id, its.at, its.app, 'headers' in its]),
     [['maya', one!.id, 'gmail', false]],
   )
-  await inboxFor(id, { do: 'read', at: one!.id, thread: 'maya' })
+  await inboxFor(id, { do: 'read', at: one!.id, thread: 'maya', last: 'm' })
   assert.deepEqual(did.at(-1), {
     name: 'GMAIL_MODIFY_THREAD_LABELS',
     args: { thread_id: 'maya', remove_label_ids: ['UNREAD'] },
@@ -169,4 +169,64 @@ test('an app that doesn’t answer says so, and it isn’t “nothing new”', a
   await haveThem(id)
   const [one] = await connectedOf(id)
   await assert.rejects(inboxFor(id, { do: 'look', at: one!.id, asks: 'new' }), { code: 'apps-down' })
+})
+
+const before = (days: number) => String(Date.now() - days * 86_400_000)
+const on = (days: number, words: string, its: Mail = {}) => ({ ...mail(words, its), internalDate: before(days) })
+test('a month of it is looked through in pieces, and who waits longest comes first', async () => {
+  const { id } = await person(),
+    asked: string[] = []
+  pretend({
+    GMAIL_LIST_THREADS: {
+      is: 'reads',
+      does: ({ query }) => {
+        asked.push(String(query))
+        return /newer_than:3d/.test(String(query))
+          ? { threads: [thread('maya', on(1, 'Lunch?')), thread('long', on(20, 'Where is it?'), on(1, 'Please?'))] }
+          : /older_than:16d/.test(String(query))
+            ? {
+                threads: [
+                  thread('long', on(20, 'Where is it?'), on(1, 'Please?')),
+                  thread('thanks', on(17, 'Thank you!')),
+                  thread('copy', on(17, 'Sam, is it done?', { to: 'sam@example.com', cc: ME })),
+                ],
+              }
+            : { threads: [] }
+      },
+    },
+  })
+  await haveThem(id, { who: ME })
+  const [one] = await connectedOf(id)
+  assert.deepEqual(
+    (await inboxFor(id, { do: 'look', at: one!.id, asks: 'waits' })).threads.map((its) => its.id),
+    ['long', 'maya'],
+  )
+  assert.equal(asked.length, 4)
+})
+test('who never answered, and whom it went to', async () => {
+  const { id } = await person(),
+    sent = (to: string, words: string) => ({
+      ...mail(words, { from: `Kemi <${ME}>`, to, labels: ['SENT'], about: 'Pictures' }),
+      internalDate: String(Date.now() - 9 * 86_400_000),
+    })
+  pretend({
+    GMAIL_LIST_THREADS: {
+      is: 'reads',
+      does: ({ query }) => ({
+        threads: /in:sent newer_than:10d/.test(String(query))
+          ? [
+              thread('priya', sent(`${ME}, Priya Rao <priya@example.com>`, 'Can you send me the new pictures?')),
+              thread('tom', sent('Tom <tom@example.com>', 'I will come.')),
+            ]
+          : [],
+      }),
+    },
+  })
+  await haveThem(id, { who: ME })
+  const [one] = await connectedOf(id),
+    { threads } = await inboxFor(id, { do: 'look', at: one!.id, asks: 'never' })
+  assert.deepEqual(
+    threads.map((its) => [its.id, its.said.at(-1)!.to]),
+    [['priya', { name: 'Priya Rao', address: 'priya@example.com' }]],
+  )
 })

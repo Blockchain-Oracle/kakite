@@ -59,6 +59,7 @@ const signer = run('signer', 'signer', 2, ['stop', 'again', 'slower', 'back']),
   wrote = run('the text', 'text', 3, ['undo'])
 const GMAIL = '01942a6c-0000-7000-8000-000000000001',
   AT_WORK = '01942a6c-0000-7000-8000-000000000002',
+  IN_SLACK = '01942a6c-0000-7000-8000-000000000003',
   DRAFTS = 'https://mail.google.com/mail/u/?authuser=me%40example.com#drafts',
   mail: Partial<Here> = {
     mine: [
@@ -74,6 +75,7 @@ const GMAIL = '01942a6c-0000-7000-8000-000000000001',
   },
   /** One of them can't be read by a rule yet, or they want to be asked first. */
   andOutlook: Partial<Here> = { mine: [...mail.mine!, { id: AT_WORK, app: 'outlook', mayRead: true }] },
+  andSlack: Partial<Here> = { mine: [...mail.mine!, { id: IN_SLACK, app: 'slack', mayRead: true }] },
   asksFirst: Partial<Here> = { mine: [{ id: GMAIL, app: 'gmail', mayRead: false }] }
 const which: Partial<Here> = { question: { id: 'q', wants: 'one', choices: ['Google Chrome', 'Google Drive'] } },
   closes: Partial<Here> = { question: { id: 'close', wants: 'yes' } },
@@ -414,6 +416,22 @@ export const SENTENCES: Record<string, Line[]> = {
     // With nothing connected it says so, and what could be.
     ['Check my Gmail', deed('inbox', { in: 'gmail' })],
     ['Do I have any new emails?', deed('inbox', { in: 'gmail' }), web],
+    ...'Who’s still waiting for me?|Who is waiting for me|Is anybody waiting for me?|Show me who’s still waiting for me|Who do I still have to answer?|Who do I need to get back to|What do I have to answer?|Who’s waiting for an answer?|Who’s waiting for me in Gmail?'
+      .split('|')
+      .map((says): Line => [says, deed('inbox', { asks: 'waits', in: { 0: GMAIL } }), mail]),
+    ...'Who never answered me?|Who hasn’t answered me yet?|Who didn’t reply to me?|Who has not got back to me?|Who owes me an answer?|Who am I still waiting for?|Who hasn’t replied?|Who never answered me in Gmail?'
+      .split('|')
+      .map((says): Line => [says, deed('inbox', { asks: 'never', in: { 0: GMAIL } }), mail]),
+    ['Any new messages?', deed('inbox', { asks: 'new', in: { 0: GMAIL, 1: IN_SLACK } }), andSlack],
+    ['Who’s still waiting for me?', deed('inbox', { asks: 'waits', in: { 0: GMAIL, 1: IN_SLACK } }), andSlack],
+    ['Who’s waiting for me in Slack?', deed('inbox', { in: { 0: IN_SLACK, length: 1 } }), andSlack],
+    ['Check my Slack', deed('inbox', { asks: 'new', in: { 0: IN_SLACK, length: 1 } }), andSlack],
+    ['Check my email', deed('inbox', { in: { 0: GMAIL, length: 1 } }), andSlack],
+    ['Who’s still waiting for me?', deed('inbox', { asks: 'waits', in: 'gmail' })],
+    ...'Who’s waiting for the bus?|Who’s waiting for Maya?|Who never answered Maya?|Who hasn’t paid me yet?|Who am I?|What am I waiting for?'
+      .split('|')
+      .map((says): Line => [says, ai, mail]),
+    ['Who’s still waiting for me?', ai, { ...box, ...mail }],
     // No rule can look there yet, they want to be asked, or it's about more than what's new.
     ['Check my email', ai, andOutlook],
     ['Who wrote to me?', ai, andOutlook],

@@ -9,13 +9,14 @@ import { Go } from '../../parts/which-window.tsx'
 import { useBeside } from '../../use/beside.ts'
 import { useThings } from '../../use/things.ts'
 
-/** `front`: what lies on the paper. `isFree`: nothing lies there, and they aren't writing. Then it comes onto it by itself. */
-export function useReady(front: string | undefined, isFree: boolean) {
+/** `front`: what lies on the paper, and `parts` what's in it. `isFree`: nothing lies there, and they aren't writing. Then it comes onto it by itself. */
+export function useReady(front: string | undefined, isFree: boolean, parts: readonly string[] = []) {
   const { jobs } = useThings(),
     { say } = useShape()
   const all = useBeside({
     begun: jobs.map(({ id }) => id),
     front,
+    isThere: (id) => parts.includes(id),
     isFree,
     isInSight: true,
     show: (id) => say(<JobIn key={id} id={id} done={() => say(null)} />),

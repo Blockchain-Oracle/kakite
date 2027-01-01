@@ -166,12 +166,15 @@ export function Home() {
   const saved = useMemo(() => savedEntries({ data: records, links }), [records, links])
   const middle = onPaper || stack.length || (id && !count) ? <SheetTab /> : count ? <WaitingTab items={items} /> : null
   /** What needs them never gets lost under something else: it lies beside the blank sheet until they come back to it. */
-  const waits = onPaper && !stack.length ? items.filter((item) => !isOnIt(item, onPaper.id)) : []
+  const waits =
+    onPaper && !stack.length
+      ? items.filter((item) => ![onPaper.id, ...onPaper.parts].some((one) => isOnIt(item, one)))
+      : []
   const all = TRAY - Number(Boolean(middle)) - Number(waits.length > 0)
   const lies = onPaper && records.jobs.find((job) => job.id === onPaper.id),
     /** What it made, or is changing, lies there with it. */
-    onIt = new Set([id, onPaper?.id, lies?.file, ...(lies ? madeBy(lies) : [])]),
-    ready = useReady(onPaper?.id ?? id, !(id || onPaper || active || letter || value.trim())),
+    onIt = new Set([id, onPaper?.id, lies?.file, ...(onPaper?.parts ?? []), ...(lies ? madeBy(lies) : [])]),
+    ready = useReady(onPaper?.id ?? id, !(id || onPaper || active || letter || value.trim()), onPaper?.parts),
     isReady = new Set(ready.flatMap((job) => [job.id, ...madeBy(job)]))
   const other = (entry: { id: string }) => !onIt.has(entry.id) && !occupied.has(entry.id)
   const going = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job) || isReady.has(job.id))),
@@ -221,7 +224,7 @@ export function Home() {
             <Front key={id + '/' + (only ?? '')} id={id} only={only !== undefined} item={stack[0]} />
           </div>
           {/* What Kakite says about it, or beside it: "I remembered", "Nothing went out". */}
-          <div ref={paper} className="paper-answer under-it" role="status" />
+          <div ref={paper.answer} className="paper-answer under-it" role="status" />
         </div>
       ) : letter ? (
         <LetterSheet letter={letter} />

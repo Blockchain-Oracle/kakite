@@ -87,7 +87,7 @@ export function Sheet() {
   )
   return (
     <section className="writing-sheet" aria-label="Ask Kakite">
-      <div ref={paper} className="paper-answer" role="status" />
+      <div ref={paper.answer} className="paper-answer" role="status" />
       <form
         className="sheet-compose"
         onSubmit={(e) => {
@@ -163,8 +163,10 @@ export function Sheet() {
               <ArrowUp size={20} aria-hidden />
             </button>
           )}
+          {onPaper && <div ref={paper.ends} className="sheet-ends" />}
         </div>
       </form>
+      {onPaper && <div ref={paper.rows} className="sheet-rows" />}
     </section>
   )
 }

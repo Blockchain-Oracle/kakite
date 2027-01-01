@@ -21,6 +21,8 @@ type OnGlass =
   | undefined
 type Session = { example?: Tells['start']['example']; discarded: boolean; selected: boolean; peek: boolean }
 const PASSWORD_MS = 2_500
+const hangsIn = (now: Now): Says | undefined =>
+  now.is === 'says' ? now : 'under' in now && now.under?.is === 'says' ? now.under : undefined
 const LAPTOP: Top = { width: 196, height: 34 }
 
 export function useShape(quiet: boolean) {
@@ -96,10 +98,20 @@ export function useShape(quiet: boolean) {
     answeredRef.current = undefined
     setAbout(undefined)
   }
+  /** What hangs there, a card or a job, and all of it. Known at once: whoever closes it and tidies up after it does both before it's drawn again. */
+  const hungRef = useRef<Says>(undefined),
+    nowRef = useRef(now)
+  useEffect(() => {
+    nowRef.current = now
+    hungRef.current = hangsIn(now)
+  }, [now])
   const show = (next: Now) => {
     if (next.is === 'typing' || next.is === 'letMe') off()
     roundRef.current += 1
-    setNow(next.is === 'away' && sessionRef.current ? { is: 'signing', stays: true } : next)
+    const then: Now = next.is === 'away' && sessionRef.current ? { is: 'signing', stays: true } : next
+    nowRef.current = then
+    hungRef.current = hangsIn(then)
+    setNow(then)
     return roundRef.current
   }
 
@@ -130,14 +142,9 @@ export function useShape(quiet: boolean) {
     show(sessionRef.current ? { is: 'signing', stays: true, under: its } : its)
   }
   /** What hangs there stays, with this under it, or with nothing. A card that counts down can't go out of sight: "Take it back" is on it. */
-  const hungRef = useRef<Says>(undefined),
-    nowRef = useRef(now)
-  useEffect(() => {
-    nowRef.current = now
-    hungRef.current = now.is === 'says' ? now : 'under' in now && now.under?.is === 'says' ? now.under : undefined
-  }, [now])
   const aside = (more: ReactNode, its = hungRef.current) => {
-    if (!its) return hang(more)
+    // With nothing there it stands alone, and there's nothing to tidy up either.
+    if (!its) return more ? hang(more) : undefined
     const what: Says = { ...its, more }
     show(sessionRef.current ? { is: 'signing', stays: true, under: what } : what)
   }

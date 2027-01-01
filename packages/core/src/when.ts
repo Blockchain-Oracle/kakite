@@ -73,6 +73,17 @@ export function shortWhen(iso: string, now = new Date()) {
     : when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 }
 
+/** For how long already: "11:37 today", "yesterday", "Monday", "22 December". */
+export function sinceWhen(iso: string, now = new Date()) {
+  const when = new Date(iso),
+    days = Math.round((day(now) - day(when)) / DAY_MS)
+  if (days <= 0) return `${timeOf(iso)} today`
+  if (days === 1) return 'yesterday'
+  return days <= THIS_WEEK
+    ? when.toLocaleDateString(undefined, { weekday: 'long' })
+    : when.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+}
+
 const A_DAY = /^\d{4}-\d{2}-\d{2}$/
 /** What a calendar leaf shows. "2027-01-02" is that day wherever they are, and has no time. */
 export const momentOf = (when: string) => new Date(A_DAY.test(when) ? `${when}T00:00` : when)

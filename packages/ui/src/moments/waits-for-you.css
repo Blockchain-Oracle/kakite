@@ -1,0 +1,294 @@
+/* “Who's still waiting for me?”: one person in front, and the others under them. */
+.waits-person[hidden] {
+  display: none;
+}
+.waits-person > * {
+  animation: waits-comes 0.3s 0.04s both;
+}
+@keyframes waits-comes {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.waits-ends {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.waits-ends button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: 600 16px var(--says);
+  white-space: nowrap;
+}
+.waits-ends button:hover {
+  background: var(--fill);
+}
+.waits-ends .main {
+  padding: 0 18px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.waits-ends .main:hover {
+  background: var(--ink);
+}
+
+/* As large as the prototype has them: whoever is in front is all this is about. */
+.lid .reply.waits-person:has(> .approval) {
+  width: 440px;
+}
+:is(.lid, .shape) .waits-person .approval .who {
+  gap: 3px 14px;
+  min-height: 52px;
+}
+:is(.lid, .shape) .waits-person .approval .who .face {
+  width: 52px;
+  height: 52px;
+  font-size: 21px;
+}
+:is(.lid, .shape) .waits-person .approval .who b {
+  font-size: 19px;
+}
+:is(.lid, .shape) .waits-person .approval .who small {
+  font-size: 15px;
+}
+:is(.lid, .shape) .waits-person .approval .theirs {
+  font-size: 21px;
+}
+.waits-person .theirs.theirs {
+  line-height: 1.28;
+  letter-spacing: -0.006em;
+}
+/* On Home whoever is in front lies on the paper itself, and their card does too. */
+.paper-answer .waits-person > .approval.letter.letter {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+@media (min-width: 720px) {
+  .paper-answer .waits-person .approval .who {
+    gap: 10px 16px;
+  }
+  .paper-answer .waits-person .approval .who .face {
+    width: 60px;
+    height: 60px;
+    font-size: 24px;
+  }
+  .paper-answer .waits-person .approval .who b {
+    font-size: 22px;
+  }
+  .paper-answer .waits-person .approval .who small {
+    font-size: 16.5px;
+  }
+  .paper-answer .waits-person .approval .theirs {
+    font-size: 25px;
+  }
+}
+/* Their camera is on already, and in front of them is somebody and not a blank sheet. So there's one black button at most, and that one sends. */
+.paper-answer:has(.waits-person) + form > .primary {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* ---------- the others ---------- */
+.waits-rows {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.waits-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  min-height: 66px;
+  padding: 0 12px 0 23px;
+  border-radius: 24px;
+  background: var(--waits-row);
+  overflow: hidden;
+  color: var(--waits-ink);
+}
+.waits-row:has(> button:first-child) {
+  padding: 0;
+}
+.waits-row > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 0 18px 0 23px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+.waits-row > button:first-child:hover,
+.waits-back:hover {
+  background: var(--waits-over);
+}
+.waits-row .card-recipient .face {
+  width: 42px;
+  height: 42px;
+  font: 640 18px/1 var(--says);
+}
+.waits-row span:has(> b) {
+  flex: 1;
+  min-width: 0;
+}
+.waits-row b {
+  display: block;
+  font: 640 17px/1.25 var(--says);
+}
+.waits-row small {
+  display: block;
+  overflow: hidden;
+  font: 400 18px/1.3 var(--yours);
+  color: var(--waits-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waits-row small[data-state] {
+  font: 480 15px/1.3 var(--says);
+}
+.waits-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+}
+.waits-sign-in {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--waits-over);
+  color: inherit;
+  font: 600 15.5px var(--says);
+}
+/* As long as the line is there, it can be taken back. */
+.waits-row[data-leaves]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--waits-line);
+  transform-origin: 0 0;
+  animation: waits-runs-out 5s linear both;
+}
+.waits-row[data-leaves='held']::after {
+  animation-play-state: paused;
+}
+@keyframes waits-runs-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+.waits-more {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--waits-row);
+  color: var(--waits-ink);
+  font: 600 15.5px var(--says);
+}
+.waits-more:hover {
+  background: var(--waits-over);
+}
+
+/* On paper, or where they have no place of their own. */
+:where(.waits-rows) {
+  --waits-ink: var(--ink);
+  --waits-soft: var(--soft);
+  --waits-over: var(--fill);
+  --waits-row: transparent;
+  --waits-line: var(--marker);
+}
+/* In the black shape of another page they stand in the shape itself. */
+.shape .waits-rows {
+  --waits-ink: var(--on-black);
+  --waits-soft: #b3bcba;
+  --waits-over: var(--key);
+  margin-top: 4px;
+  padding-bottom: 8px;
+  gap: 0;
+}
+.sheet-rows:empty,
+.sheet-ends:empty {
+  display: none;
+}
+.sheet-ends {
+  display: flex;
+  margin-left: auto;
+}
+.sheet-rows {
+  margin-top: -8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.sheet-rows .waits-rows {
+  --waits-line: light-dark(#a6c400, #d5f53b);
+  gap: 0;
+  max-height: 40dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sheet-rows .waits-row {
+  border-radius: 14px;
+  margin: 0 -12px;
+}
+.sheet-rows .waits-row small {
+  font-size: 19px;
+}
+.sheet-rows .waits-row small[data-state] {
+  font-size: 16px;
+}
+.sheet-rows .waits-more {
+  margin-top: 6px;
+  background: var(--fill);
+}
+/* The three stand in the row to sign on, so nothing is left to stand here. */
+.inbox-foot > .waits-ends:only-child {
+  flex: 1;
+}
+.inbox-foot > .waits-ends:only-child .main {
+  margin-right: auto;
+}
+.inbox-foot[data-away] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waits-person > *,
+  .waits-row::after {
+    animation: none !important;
+  }
+}
+/* On a phone their question is as large before they answer as after. */
+@media (max-width: 719px) {
+  .paper-answer .waits-person .approval .theirs.theirs {
+    font-size: 21px;
+  }
+}

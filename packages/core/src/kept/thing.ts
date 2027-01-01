@@ -34,6 +34,8 @@ export const MOST_FACT = 300
 /** Dad has an email address and is on WhatsApp too. */
 export const MOST_PLACES = 6
 const MOST_ADDRESS = 320
+/** What an app calls one of its own. */
+const theirs = z.string().min(1).max(300)
 
 /** Where they write to somebody. `times`: how often it really went there. */
 const Place = z.strictObject({
@@ -142,6 +144,8 @@ const BODIES = {
     close: z.literal(true).optional(),
     from: From,
   }),
+  /** Somebody waited for an answer, and that's dealt with. Which connected app, which conversation, and the last message in it then. `inbox/done.ts` */
+  done: z.strictObject({ at: z.uuid(), thread: theirs, last: theirs }),
 } as const
 
 /** "Talk with" two long names "and 4 more". */

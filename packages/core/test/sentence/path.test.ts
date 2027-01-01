@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ToDo } from '../../src/deeds/deed.ts'
 import { DEED_NAMES, DEEDS, deedOf, madeBy, shapeOf } from '../../src/deeds/index.ts'
-import { slotsIn } from '../../src/sentence/order-in.ts'
+import { holesIn, slotsIn } from '../../src/sentence/order-in.ts'
 import { canBeForIt } from '../../src/sentence/an-order.ts'
 import { canBeName } from '../../src/sentence/name-for.ts'
 import { path } from '../../src/sentence/path.ts'
@@ -34,8 +34,11 @@ test('rule 7: when it isn’t known which apps are here, none is guessed', () =>
 
 test('rule 69: every hole in a sentence, and every fixed word, is something the deed takes', () => {
   for (const name of DEED_NAMES)
-    for (const { words, with: fixed = {} } of deedOf(name).said ?? []) {
-      const keys = [...words.flatMap((one) => slotsIn(one).map(({ key }) => key)), ...Object.keys(fixed)]
+    for (const { words, with: fixed = {}, fills } of deedOf(name).said ?? []) {
+      const keys = [
+        ...words.flatMap((one) => slotsIn(holesIn(one, fills)).map(({ key }) => key)),
+        ...Object.keys(fixed),
+      ]
       for (const key of keys) assert.ok(Object.hasOwn(DEEDS[name].takes.shape, key), `${name}: ${key}`)
     }
 })

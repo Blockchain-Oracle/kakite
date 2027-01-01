@@ -53,14 +53,18 @@ function ruleOf(words: string) {
 }
 export const slotsIn = (words: string) =>
   [...words.matchAll(FINDS)].map(([, key = '', slot = '']) => ({ key, slot: slot as Slot }))
+/** With the ones nobody said a word for. */
+export const holesIn = (words: string, fills: Record<string, string> = {}) =>
+  [words, ...Object.keys(fills).map((hole) => `{${hole}}`)].join(' ')
 const RULES = DEED_NAMES.flatMap((deed) =>
-  (deedOf(deed).said ?? []).flatMap(({ words, with: fixed = {}, noVerb = false }) =>
+  (deedOf(deed).said ?? []).flatMap(({ words, with: fixed = {}, fills = {}, noVerb = false }) =>
     words.map((one) => ({
       deed,
       fixed,
       noVerb,
       rule: ruleOf(one),
-      slots: new Map(slotsIn(one).map(({ key, slot }) => [key, slot])),
+      fills: Object.fromEntries(Object.entries(fills).map(([hole, is]) => [hole.split(':')[0]!, is])),
+      slots: new Map(slotsIn(holesIn(one, fills)).map(({ key, slot }) => [key, slot])),
       hasText: slotsIn(one).some(({ slot }) => isTheirs(slot)),
       /** All that's left belongs to it, a "please" too. */ endsInText: /\{\w+:(?:text|order)\}$/.test(one),
     })),
@@ -205,10 +209,10 @@ export function orderIn(said: string, here: With): Found | undefined {
   // A list, two things at once, or a change of mind.
   const isSeveral = /[;\n]|,(?! and )/.test(one) || /[.!?] /.test(one)
   const found = new Map<string, Found>()
-  for (const { deed, fixed, noVerb, rule, slots, hasText, endsInText } of RULES) {
+  for (const { deed, fixed, fills, noVerb, rule, slots, hasText, endsInText } of RULES) {
     const got = (noVerb && here.isInBox) || (isSeveral && !hasText) ? null : rule.exec(` ${one}`)
     if (!got) continue
-    const groups = { ...got.groups }
+    const groups = { ...fills, ...got.groups }
     let its: Found | undefined = { deed, with: { ...fixed } }
     for (const [key, value] of Object.entries(groups)) {
       if (value === undefined) continue
