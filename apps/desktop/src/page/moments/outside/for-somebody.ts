@@ -1,7 +1,7 @@
 // The same few people and sentences at the notch and on Home: Dad, who it isn't sure about, and three people at once.
 import type { Card } from '@kakite/core/cards/card'
 import type { Place, Thing } from '@kakite/core/kept/thing'
-import type { Job } from '@kakite/core/kept/job'
+import type { Job, Step } from '@kakite/core/kept/job'
 import { app, card, job, thing, type Facts } from './facts.ts'
 import { inABox } from './in-a-box.ts'
 import { THIS_MAC } from './mac.ts'
@@ -31,18 +31,22 @@ export const LAST_MESSAGE = card('Yes, rice and eggs', {
 
 const waitsFor = (cards: Card[]): Partial<Job> => ({
   stands: 'waits',
-  steps: cards.map(({ id, words }) => ({
+  steps: cards.map(({ id, words, app: where = 'Gmail' }) => ({
     id: `s-${id}`,
     says: words,
     stands: 'waits',
     card: id,
-    app: 'Gmail',
-    logo: 'gmail',
-    at: GMAIL.id,
+    app: where,
+    logo: where.toLowerCase(),
+    at: (where === 'Slack' ? SLACK : GMAIL).id,
   })),
 })
 /** What they sign becomes these cards, and each waits for their yes. */
-export const becomes = (cards: Card[]): Partial<Facts> => ({ apps: [GMAIL], cards, does: waitsFor(cards) })
+export const becomes = (cards: Card[]): Partial<Facts> => ({
+  apps: cards.some((one) => one.app === 'Slack') ? [GMAIL, SLACK] : [GMAIL],
+  cards,
+  does: waitsFor(cards),
+})
 /** They wait since before. A card shows Gmail's logo only when what it came from went through a Gmail that's still connected. */
 export const waitSince = (...cards: Card[]): Partial<Facts> => {
   const both = cards.map((one) => {
@@ -55,8 +59,21 @@ export const waitSince = (...cards: Card[]): Partial<Facts> => {
 const asks = (question: string, choices: string[], things: Thing[] = []): Partial<Facts> => ({
   apps: [GMAIL],
   things,
-  does: { stands: 'asking', question: { says: question, choices } },
+  does: {
+    stands: 'asking',
+    question: { says: question, choices, for: { to: 'Dad', words: 'I’ll be late.' } },
+  },
 })
+/** It looked for him there, and found nobody. */
+const lookedIn = (...places: [string, string][]): Step[] =>
+  places.map(([where, logo]) => ({
+    id: `s-${logo}`,
+    says: 'Look for Dad',
+    stands: 'done',
+    looks: true,
+    app: where,
+    logo,
+  }))
 const wrote = (where: string, key: string, last: string): Place => ({ app: where, key, times: 2, last })
 const person = (words: string, ...at: Place[]) =>
   thing('person', words, { from: { at: '2026-05-02T10:00:00Z', by: 'sent' }, at })
@@ -96,7 +113,15 @@ export const WHERE_FROM_A_PAGE: Partial<Facts> = {
   ),
   apps: [GMAIL, SLACK],
 }
-export const NOBODY_CALLED_DAD = asks('Where do you write to Dad?', ['Gmail', 'Outlook', 'Slack'])
+const nobody = (choices: string[], ...looked: [string, string][]): Partial<Facts> => {
+  const its = asks('Where do you write to Dad?', choices)
+  return { ...its, does: { ...its.does, steps: lookedIn(...looked) } }
+}
+export const NOBODY_CALLED_DAD = nobody(['WhatsApp', 'Messages', 'Gmail'], ['Gmail', 'gmail'], ['WhatsApp', 'whatsapp'])
+export const NOBODY_FROM_A_PAGE: Partial<Facts> = {
+  ...nobody(['Gmail', 'Slack', 'Outlook'], ['Gmail', 'gmail'], ['Slack', 'slack']),
+  apps: [GMAIL, SLACK],
+}
 /** It wrote to him before, and that's how it knows who "my dad" is. */
 export const KNOWS_DAD: Thing[] = [
   thing('person', 'Dad', {
@@ -176,12 +201,14 @@ export const BOTH: Partial<Facts> = {
     ],
   },
 }
-export const AT_ONCE = 'Tell Maya, Daniel and Tola that I’m on my way.'
+export const AT_ONCE = 'Tell Maya, Tola and Sam I need one more day.'
 /** Three people with one sentence, each on a card of their own, and one yes for all of them. */
 export const forThree = (group = '00000000-0000-4000-9000-000000000003') =>
-  ['Maya', 'Daniel', 'Tola'].map((name) =>
-    card('I’m on my way.', { group, to: [{ name, address: `${name.toLowerCase()}@example.com` }] }),
-  )
+  [
+    { to: [{ name: 'Maya' }], app: 'Slack', logo: 'slack' },
+    { to: [{ name: 'Tola', address: 'tola@example.com' }] },
+    { to: [{ name: 'Sam', address: 'sam@example.com' }] },
+  ].map((more) => card('I need one more day.', { group, ...more }))
 export const TO_MAYA = card('Yes, that’s fine.', {
   to: [{ name: 'Maya', address: 'maya@example.com' }],
   about: 'Lunch on Friday',

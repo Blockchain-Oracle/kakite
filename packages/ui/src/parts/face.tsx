@@ -8,6 +8,17 @@ export function faceOf(name: string) {
   return { initial: [...label][0]?.toUpperCase(), colour: colours[n]! }
 }
 
+/** A few beside each other, and none looks like another. Each keeps its own colour when nobody before it has it. */
+export function apart(names: readonly string[]) {
+  const taken = new Set<string>()
+  return names.map((name) => {
+    const own = faceOf(name).colour,
+      free = taken.has(own) ? (colours.find((one) => !taken.has(one)) ?? own) : own
+    taken.add(free)
+    return free
+  })
+}
+
 // Only locally supported letters go to the link image renderer. It can
 // otherwise fetch a font or emoji from an outside server.
 export function previewFace(name: string) {
@@ -16,11 +27,11 @@ export function previewFace(name: string) {
   return { letter: letter && /^[A-Z0-9]$/.test(letter) ? letter : undefined, colour }
 }
 
-export function Face({ name }: { name: string }) {
-  const { initial, colour } = faceOf(name)
+export function Face({ name, colour }: { name: string; colour?: string | undefined }) {
+  const its = faceOf(name)
   return (
-    <span className="face" aria-hidden style={{ backgroundColor: colour }}>
-      {initial}
+    <span className="face" aria-hidden style={{ backgroundColor: colour ?? its.colour }}>
+      {its.initial}
     </span>
   )
 }

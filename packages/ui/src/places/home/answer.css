@@ -122,19 +122,6 @@
   color: var(--soft);
   opacity: 1;
 }
-.paper-answer:not(:empty) + form .pick-source > button {
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  color: var(--soft);
-}
-.paper-answer:not(:empty) + form .pick-source > button:hover {
-  background: var(--fill);
-}
-.paper-answer:not(:empty) + form .source-list {
-  inset: auto 0 calc(100% + 6px) auto;
-}
 @container (max-width: 470px) {
   .paper-answer:not(:empty) + form {
     gap: 6px;

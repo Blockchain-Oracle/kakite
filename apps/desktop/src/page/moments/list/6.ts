@@ -1,6 +1,6 @@
 // Step 6 of the prototype: Apps.
 import type { Moments } from '../moment.ts'
-import { LATE, NOBODY_CALLED_DAD } from '../outside/for-somebody.ts'
+import { LATE, NOBODY_FROM_A_PAGE } from '../outside/for-somebody.ts'
 
 const pressTheirKey = () =>
   dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', altKey: true, bubbles: true }))
@@ -8,7 +8,7 @@ const pressTheirKey = () =>
 export default {
   asked: {
     path: '/apps',
-    facts: { ...NOBODY_CALLED_DAD, apps: [] },
+    facts: { ...NOBODY_FROM_A_PAGE, apps: [] },
     window: async ({ signs, sees }) => {
       pressTheirKey()
       await signs(LATE)

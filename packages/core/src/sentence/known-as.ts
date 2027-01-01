@@ -1,4 +1,5 @@
 // A few things to pick from, as words: "Dad", "Dad, work", "WhatsApp". Who or what each of them is, from what's known already. Nobody is asked for it.
+import { isMail, keyCalled } from '../apps/app.ts'
 import { bareName, type Body, type Place } from '../kept/thing.ts'
 
 /** Somebody they know: how they call them, and where they write to them. */
@@ -44,8 +45,22 @@ export function knownAs(
     const app = apps.find(({ name }) => bareName(name) === bareName(says)),
       // Where they've written to them before counts too. WhatsApp can't be connected, and a Mac writes there anyway.
       at = whose?.body.at?.find((one) => (app && one.key === app.app) || bareName(one.app) === bareName(says)),
-      logo = app?.app ?? at?.key
-    return app || at ? [{ says, is: 'app', ...(logo && { logo }), ...(at && { last: at.last }) }] : []
+      // WhatsApp and Messages are in nobody's list, and a Mac writes there too.
+      logo = app?.app ?? at?.key ?? keyCalled(says)
+    return app || at || logo ? [{ says, is: 'app', ...(logo && { logo }), ...(at && { last: at.last }) }] : []
   })
   return choices.length > 1 && all.length === choices.length ? all : undefined
+}
+
+/** Nobody by that name, and where it looked. Only places it really looked in are named. */
+export function nobodyCalled(
+  name: string,
+  looked: readonly { app?: string; logo?: string; looks?: boolean; stands: string }[],
+) {
+  const places = looked.flatMap(({ app, logo, looks, stands }) =>
+      looks && stands === 'done' && app ? [isMail(logo ?? app) ? 'in your mail' : `in ${app}`] : [],
+    ),
+    all = [...new Set(places)]
+  if (!all.length) return `I don’t know who ${name} is yet.`
+  return `Nobody’s called ${name} ${[all.slice(0, -1).join(', '), all.at(-1)].filter(Boolean).join(' or ')}.`
 }

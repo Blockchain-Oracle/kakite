@@ -65,10 +65,18 @@ export function AppName({
 export const AppSentence = ({ parts }: { parts: Sentence }) =>
   parts.map((part, i) => (typeof part === 'string' ? part : <AppName key={part.logo + i} {...part} />))
 
-export function PersonMark({ name, logo }: { name: string; logo?: string | undefined }) {
+export function PersonMark({
+  name,
+  logo,
+  colour,
+}: {
+  name: string
+  logo?: string | undefined
+  colour?: string | undefined
+}) {
   return (
     <span className="card-recipient">
-      <Face name={name} />
+      <Face name={name} colour={colour} />
       {logo && <AppMark small app={logo} name="" />}
     </span>
   )

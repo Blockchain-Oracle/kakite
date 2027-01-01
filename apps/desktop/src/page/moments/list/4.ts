@@ -10,7 +10,7 @@ import {
   KNOWS_DAD,
   LATE,
   late,
-  NOBODY_CALLED_DAD,
+  NOBODY_FROM_A_PAGE,
   NOT_CONNECTED,
   NOT_THERE,
   ONLY_BY_HAND,
@@ -65,7 +65,7 @@ export default {
   }),
   two: signed(LATE, 'Which Dad?', WHICH_DAD),
   where: signed(LATE, 'Where do you write to Dad?', WHERE_FROM_A_PAGE),
-  nobody: signed(LATE, 'Where do you write to Dad?', NOBODY_CALLED_DAD),
+  nobody: signed(LATE, 'Where do you write to Dad?', NOBODY_FROM_A_PAGE),
   nuts: signed('Remember that I can’t eat nuts.', 'I’ll remember'),
   offline: {
     path: '/home',
@@ -107,7 +107,7 @@ export default {
     },
   ),
   lostnot: signed('Yes, that’s fine.', 'Yes, that’s fine.', becomes([TO_MAYA])),
-  many: signed(AT_ONCE, 'I’m on my way.', becomes(forThree())),
+  many: signed(AT_ONCE, 'I need one more day.', becomes(forThree())),
   sure: signed(LATE, 'I’ll be late.', becomes([late()]), async ({ signs, sees }) => {
     void signs('Send.')
     await sees('Making sure you said send')

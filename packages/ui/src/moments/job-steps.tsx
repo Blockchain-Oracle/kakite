@@ -15,7 +15,7 @@ import { useThings } from '../use/things.ts'
 import { logoOf, toConnect } from './not-connected.tsx'
 import { SignIt } from './sign-it.tsx'
 import { Tiles } from '../parts/pick.tsx'
-import { tileOf, useTiles } from './which.tsx'
+import { tilesOf, useTiles } from './which.tsx'
 
 /** Of a long one only so many at first, so Stop never leaves the screen. */
 const MOST_SHOWN = 4
@@ -202,7 +202,7 @@ export function Presses({
     its = cards.filter(({ group, stands: how }) => group === job.id && (how === 'waiting' || how === 'not-sent'))
   return (
     <div className="gap">
-      {tiles && <Tiles of={tiles.map(tileOf)} pick={(one) => !busy && void say(one)} />}
+      {tiles && <Tiles of={tilesOf(tiles)} pick={(one) => !busy && void say(one)} />}
       {(tiles ? [] : question?.choices)?.map((one, i) => (
         <button
           key={one}

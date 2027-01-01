@@ -98,6 +98,8 @@ export type Job = {
     choices: string[]
     /** Everything that goes along, when it asks whether it may. */ more?: Detail[]
     /** It's a yes or a no to something that's then done. A signed one is read twice. */ may?: boolean
+    /** It's about who gets it, or where: so this stands there, and not their order. `to` is how they call them. */
+    for?: { to: string; words: string }
   }
   /** The answer, or how it ended. */
   says?: string

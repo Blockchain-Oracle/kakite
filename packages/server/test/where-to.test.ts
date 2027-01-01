@@ -39,3 +39,9 @@ test('rule 73: nobody knows where, so it asks once, and never offers an app that
   assert.match(said, /ask that once: Gmail, Slack, Outlook|ask that once: Gmail, Outlook, Slack/)
   assert.doesNotMatch(said, /Notion/)
 })
+test('rule 73: on a Mac WhatsApp and Messages come first, and then the mail they have', () => {
+  const slack = { app: 'slack', name: 'Slack', works: true } as Connected
+  assert.match(line(dad(), [slack, gmail], ['use'])!, /ask that once: WhatsApp, Messages, Gmail$/)
+  assert.match(line(dad(), [], ['use'])!, /ask that once: WhatsApp, Messages, Gmail$/)
+  assert.doesNotMatch(line(dad(), [gmail])!, /WhatsApp|Messages/)
+})

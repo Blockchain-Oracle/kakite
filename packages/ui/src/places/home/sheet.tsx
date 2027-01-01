@@ -1,4 +1,4 @@
-import { Hand, ArrowUp, FileImage, ImagePlus, PictureInPicture2, Plus } from 'lucide-react'
+import { Hand, ArrowUp, FileImage, PictureInPicture2, Plus } from 'lucide-react'
 import { use, useEffect, useRef, useState } from 'react'
 import { device } from '../../engine/device.ts'
 import { useDesk, useDeskDraft } from '../../frame/desk.tsx'
@@ -115,49 +115,45 @@ export function Sheet() {
         />
         <div className="sheet-actions">
           {!onPaper && sign}
-          <div ref={picker} className="pick-source">
-            <button
-              ref={trigger}
-              type="button"
-              aria-expanded={show}
-              aria-label={attach}
-              title={attach}
-              disabled={isLooking || continuingDraft}
-              onClick={() => (canShare ? open(!show) : file.current?.click())}
-            >
-              {onPaper ? (
-                <ImagePlus size={21} aria-hidden />
-              ) : (
-                <>
-                  <Plus size={21} aria-hidden />
-                  <span>{attach}</span>
-                </>
+          {!onPaper && (
+            <div ref={picker} className="pick-source">
+              <button
+                ref={trigger}
+                type="button"
+                aria-expanded={show}
+                aria-label={attach}
+                title={attach}
+                disabled={isLooking || continuingDraft}
+                onClick={() => (canShare ? open(!show) : file.current?.click())}
+              >
+                <Plus size={21} aria-hidden />
+                <span>{attach}</span>
+              </button>
+              {show && (
+                <div className="source-list">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      open(false)
+                      file.current?.click()
+                    }}
+                  >
+                    <FileImage size={19} aria-hidden />A picture
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      open(false)
+                      void giveWindow()
+                    }}
+                  >
+                    <PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window
+                  </button>
+                </div>
               )}
-            </button>
-            {show && (
-              <div className="source-list">
-                <button
-                  type="button"
-                  onClick={() => {
-                    open(false)
-                    file.current?.click()
-                  }}
-                >
-                  <FileImage size={19} aria-hidden />A picture
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    open(false)
-                    void giveWindow()
-                  }}
-                >
-                  <PictureInPicture2 size={19} aria-hidden />A snapshot of a tab or window
-                </button>
-              </div>
-            )}
-            <PictureFile file={file} giveFile={giveFile} />
-          </div>
+              <PictureFile file={file} giveFile={giveFile} />
+            </div>
+          )}
           {!onPaper && !value.trim() && key && <kbd>{key}, in any app</kbd>}
           {value.trim() && (
             <button className="primary sheet-send" aria-label="Ask Kakite" disabled={continuingDraft}>

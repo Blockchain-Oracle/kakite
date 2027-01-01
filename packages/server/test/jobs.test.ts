@@ -36,6 +36,23 @@ test('what they stopped is never done with the next word they say', async () => 
   assert.match(JSON.stringify(heard.at(-1)!.input), /has NOT happened/)
 })
 
+test('a question about who gets it shows what they get, and any other question doesn’t', async () => {
+  const { thinks } = pretend(TASKS),
+    { mine, id } = await asks('Tell my dad I’ll be late')
+  const which = { question: 'Which Dad?', answers: ['Dad', 'Dad, work'], to: 'Dad', words: 'I’ll be late.' }
+  thinks.push(() => [call('ask_the_person', which)])
+  await over(id)
+  assert.deepEqual((await row(id)).shows.question, {
+    says: 'Which Dad?',
+    choices: ['Dad', 'Dad, work'],
+    for: { to: 'Dad', words: 'I’ll be late.' },
+  })
+  thinks.push(() => [call('ask_the_person', { question: 'When?', answers: [], to: '', words: '' }, 'again')])
+  await mine.do({ do: 'say', id, words: 'Dad' })
+  await over(id)
+  assert.deepEqual((await row(id)).shows.question, { says: 'When?', choices: [] })
+})
+
 test('a card is there with its step and its answer, or not at all, and Stop takes it along', async () => {
   const { thinks, did } = pretend(TASKS),
     { mine, id } = await asks('Write to Maya')

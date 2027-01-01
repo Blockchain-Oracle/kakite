@@ -1,7 +1,7 @@
 // "Which Dad?", "Where do you write to Dad?": each thing to pick gets the face or the icon it has (rules 21 and 73).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { knownAs, type Known } from '../../src/sentence/known-as.ts'
+import { knownAs, nobodyCalled, type Known } from '../../src/sentence/known-as.ts'
 
 const at = (app: string, key: string, last: string, address?: string) => ({
   app,
@@ -57,4 +57,20 @@ test('one of them isn’t known, or there’s only one: then they’re words', (
   assert.equal(knownAs(['Dad', 'Somebody else'], around('Which one?')), undefined)
   assert.equal(knownAs(['Yes', 'No'], around('Shall I?')), undefined)
   assert.equal(knownAs(['Dad'], around('Which one?')), undefined)
+})
+
+test('WhatsApp and Messages have their icon, also when nobody was ever written to there', () => {
+  const all = knownAs(['WhatsApp', 'Messages', 'Gmail'], around('Where do you write to Dad?', []))
+  assert.deepEqual(
+    all?.map(({ logo }) => logo),
+    ['whatsapp', 'messages', 'gmail'],
+  )
+})
+const looked = (app: string, logo: string, stands = 'done') => ({ app, logo, looks: true, stands })
+test('“Nobody’s called Dad” names only the places it looked in', () => {
+  assert.equal(
+    nobodyCalled('Dad', [looked('Gmail', 'gmail'), looked('WhatsApp', 'whatsapp'), looked('Gmail', 'gmail')]),
+    'Nobody’s called Dad in your mail or in WhatsApp.',
+  )
+  assert.equal(nobodyCalled('Dad', [looked('Slack', 'slack', 'no')]), 'I don’t know who Dad is yet.')
 })

@@ -51,6 +51,24 @@
 .remembers .since > button:not(.btn):hover {
   background: color-mix(in srgb, currentColor 11%, transparent);
 }
+/* The way back stands beside the sentence, and nothing under it then. */
+.remembers:has(.since > .round) {
+  padding-right: 72px;
+}
+.remembers .since > button:not(.btn, .round) {
+  margin-left: -10px;
+}
+.remembers .since:not(:has(> small)) {
+  justify-content: flex-start;
+}
+.remembers .since > button.round {
+  position: absolute;
+  top: 24px;
+  right: 18px;
+}
+.remembers:not(:has(small + p)) .since > button.round {
+  top: 14px;
+}
 /* Under the card it was used for. */
 .reply.hangs + .remembers::before {
   content: '';

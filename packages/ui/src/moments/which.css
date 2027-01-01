@@ -6,13 +6,30 @@
 }
 .which-one h2 {
   font: 640 17.5px/1.3 var(--says);
+  letter-spacing: 0;
   text-wrap: balance;
+}
+/* With somebody's face beside it, it's the head of a card to them. */
+.which-one:has(header .card-recipient) {
+  min-width: 416px;
+}
+.lid .which-one:has(header .card-recipient) {
+  padding-block: 14px 16px;
+}
+.which-one header .face {
+  width: 44px;
+  height: 44px;
+  font: 640 19px/1 var(--says);
+}
+.which-one header .card-recipient ~ h2 {
+  font-size: 18px;
+  line-height: 1.25;
 }
 .which-one header:has(.card-recipient) {
   display: grid;
   grid-template-columns: auto 1fr;
   align-content: center;
-  column-gap: 14px;
+  column-gap: 13px;
 }
 .which-one header .card-recipient {
   grid-row: span 2;
@@ -23,7 +40,7 @@
   align-self: center;
 }
 .which-one header p {
-  font: 500 15.5px/1.35 var(--says);
+  font: 480 14.5px/1.3 var(--says);
   color: var(--quiet);
 }
 .which-one .asked-for {
@@ -31,6 +48,12 @@
   font: 400 26px/1.2 var(--yours);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
+}
+.which-one header:has(.card-recipient) + .asked-for {
+  margin-top: 14px;
+  padding-bottom: 5px;
+  font-size: 25px;
+  letter-spacing: -0.012em;
 }
 .which-one .ends {
   display: flex;
@@ -47,7 +70,7 @@
   width: 44px;
   min-height: 44px;
   background: none;
-  color: inherit;
+  color: var(--quiet);
   margin-right: -8px;
 }
 .which-one .ends .btn:hover {
@@ -115,8 +138,26 @@
   font-size: 19px;
   line-height: 1.25;
 }
-.on-paper .which-one .asked-for {
+.on-paper .which-one:has(header .card-recipient) {
+  min-width: 0;
+}
+.on-paper .which-one header .face {
+  width: 48px;
+  height: 48px;
+  font-size: 20px;
+}
+.on-paper .which-one header .card-recipient {
+  margin-right: 2px;
+}
+.on-paper .which-one header .card-recipient ~ h2 {
+  font-size: 19px;
+}
+.on-paper .which-one header p {
+  font-size: 15px;
+}
+.on-paper .which-one header + .asked-for.asked-for {
   margin-top: 18px;
+  padding: 0;
   font-size: 34px;
   line-height: 1.24;
 }
