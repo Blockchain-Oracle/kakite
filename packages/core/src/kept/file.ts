@@ -1,4 +1,5 @@
 // A file Kakite made: a budget, a letter, a poster. What it is, for a list and for its page. Its bytes only ever come from our server, and only to the one it belongs to.
+import { NUMBERS } from '../number-words.ts'
 import { z } from 'zod'
 
 const A_MILLION = 1_000_000
@@ -239,8 +240,7 @@ export function wholeOf(file: MadeFile, all: MadeFile[]): MadeFile[] {
   return [...found.values()]
 }
 
-export const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
-  PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']
+export const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']
 const WHICH =
   /^(?:(?:ok|okay|yes|please|i (?:want|like|take|pick|choose|will take)|ill take|take|pick|use|choose|its|it is) )*(?:the )?(?:number )?(\p{L}+|\d+)(?: one)?(?: please)?$/u
 /** "The second one", said while they stand beside each other. Only these exact words: anything longer may mean something else, and the clever part reads that. */

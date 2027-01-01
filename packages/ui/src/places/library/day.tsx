@@ -1,6 +1,5 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
-import { CALENDAR } from '@kakite/core/apps/calendar'
 import type { Slip } from '../../use/calendar.ts'
 import { LibraryRow } from './bin.tsx'
 import { AppMark } from '../../parts/app-mark.tsx'
@@ -143,7 +142,7 @@ export function LibraryDay({
         <small>{dateOf(day, today)}</small>
         {slip && (
           <span className="day-slip" title={slip.source}>
-            <AppMark small app={CALENDAR} name={slip.source} />
+            <AppMark small app={slip.app} name={slip.source} />
             <span>
               <span className="sr">{slip.source}, </span>
               <bdi>{slip.label}</bdi>

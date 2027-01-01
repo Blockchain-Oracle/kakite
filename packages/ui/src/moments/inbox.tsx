@@ -5,7 +5,8 @@ import { listed } from '@kakite/core/listed'
 import { shortWhen } from '@kakite/core/when'
 import { use, useState } from 'react'
 import { keyOf, type Thread } from '@kakite/core/inbox/thread'
-import type { Looks, Place } from '../engine/inbox.ts'
+import type { InboxLooks } from '../engine/inbox.ts'
+import type { Place } from '../engine/looks.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { AppMark, PersonMark } from '../parts/app-mark.tsx'
@@ -21,7 +22,7 @@ import { WaitsForYou } from './waits-for-you.tsx'
 const NOTHING_MS = 6_000
 
 type Its = {
-  its: Looks
+  its: InboxLooks
   /** How they asked for it. */ words: string
   /** Their answer is on its way. If they put this away, it comes back by itself. */ begun?: (job: string) => void
   look: (job: string) => void
@@ -30,7 +31,7 @@ type Its = {
 export const Inbox = (all: Its) => (all.its.asks === 'new' ? <NewOnes {...all} /> : <WaitsForYou {...all} />)
 
 function NewOnes({ its, words, begun, look, done }: Its) {
-  const { places, threads } = useStore(its.now),
+  const { places, found: threads } = useStore(its.now),
     [open, setOpen] = useState<string>(),
     onPaper = use(AnswerOnPaper),
     isLooking = places.some(({ is }) => is === 'looks'),

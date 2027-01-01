@@ -8,6 +8,7 @@ import { GoesOn } from '@kakite/ui/moments/goes-on'
 import { Inbox } from '@kakite/ui/moments/inbox'
 import { Several } from '@kakite/ui/moments/several'
 import { ToConnect } from '@kakite/ui/moments/to-connect'
+import { YourDay } from '@kakite/ui/moments/your-day'
 import { createElement, type ReactNode } from 'react'
 import { undoes, type Act } from '@kakite/ui/moments/line'
 import type { Line } from './shown.ts'
@@ -39,5 +40,6 @@ export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch):
   },
   several: (its) => hang(createElement(Several, { its, done: next })),
   inbox: (its, words) => hang(createElement(Inbox, { its, words, look, begun, done: next })),
+  day: (its, words) => hang(createElement(YourDay, { its, words, done: next })),
   connects: (what, app) => hang(createElement(ToConnect, { says: what, app, done: next })),
 })

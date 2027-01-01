@@ -13,6 +13,7 @@ import { newTalks } from './kept/talks.ts'
 import { newTable } from './table.ts'
 import { newTalking } from './talking.ts'
 import { newFirst } from './first.ts'
+import { newDays } from './days.ts'
 import { newInbox } from './inbox.ts'
 import { newMayI } from './may-i.ts'
 import { newLesson } from './lesson.ts'
@@ -55,6 +56,7 @@ export type Engine = {
   reviews: ReturnType<typeof newReviews>
   things: ReturnType<typeof newThings>
   /** What people wrote to them. */ inbox: ReturnType<typeof newInbox>
+  /** What's in their calendar. */ days: ReturnType<typeof newDays>
   practice: ReturnType<typeof newPractice>
   /** What's done on this very device. */ deeds: ReturnType<typeof newDeeds>
   /** What rang and still lies there. */ due: ReturnType<typeof newDue>
@@ -98,6 +100,7 @@ export function newEngine(): Engine {
   engine.reviews = newReviews(engine)
   engine.things = newThings(engine)
   engine.inbox = newInbox(engine)
+  engine.days = newDays(engine)
   engine.practice = newPractice(engine)
   engine.deeds = newDeeds()
   engine.due = newDue(engine)

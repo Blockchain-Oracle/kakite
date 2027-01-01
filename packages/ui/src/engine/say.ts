@@ -24,7 +24,8 @@ import { asWritten, type Change } from '@kakite/core/kept/thing'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
 import { newDoes, STILL_THERE_MS, type Orders, type SeveralNow } from './does.ts'
-import type { Looks } from './inbox.ts'
+import type { DayLooks } from './days.ts'
+import type { InboxLooks } from './inbox.ts'
 import { zoneHere } from './told-here.ts'
 
 /** How the place they're in shows it. Each of these takes the place of the one before. */
@@ -43,7 +44,9 @@ export type Shows = {
   /** Several orders in one sentence, or what a name they taught does. Each turns into what came of it. */
   several: (its: Store<SeveralNow>) => void
   /** What people wrote to them. `words`: how they asked for it. */
-  inbox: (its: Looks, words: string) => void
+  inbox: (its: InboxLooks, words: string) => void
+  /** What's in their calendar. */
+  day: (its: DayLooks, words: string) => void
   /** It needs an app they haven't connected. */
   connects: (says: string, app: Pick<Offered, 'app' | 'name'>) => void
 }

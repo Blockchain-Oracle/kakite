@@ -1,0 +1,90 @@
+// A day as a strip: what's in it, side by side, from eight in the morning to eleven at night. All in parts of its width, so whoever draws it only has to draw.
+import { partsNow } from '../zones.ts'
+import { wholeDay, type Span } from './asked.ts'
+import { keyOf, type Event } from './event.ts'
+import { eventsIn, isTheirsToDo, isWholeDay, spanIn } from './free.ts'
+import { nameOf } from './says.ts'
+
+const HOUR_MS = 3_600_000,
+  /** What a strip shows, unless something lies outside of it. */ FROM = 8,
+  UNTIL = 23,
+  /** An hour stands below every so many. */ EVERY = 4,
+  /** How wide a letter and the room around a name are, in hours. */ A_LETTER = 0.33,
+  ROOM = 0.6
+type Place = { left: number; width: number }
+export type Bar = Place & {
+  key: string
+  name: string
+  /** With one other person it's their face. */ face?: string
+  /** Its name doesn't fit in. */ isShort?: true
+  /** Two at the same time lie under each other. */ lane?: 0 | 1
+  /** They said maybe, or nothing yet, or it takes no time. */ isLight?: true
+  /** It's the one they're asking about, or what's in the way. */ isIt?: true
+}
+export type Strip = {
+  day: string
+  bars: Bar[]
+  /** "8", "12", "16", "20", and the hour it's about. */ hours: { says: string; left: number; isIt?: true }[]
+  /** The time it's about. The line stops where it begins. */ mark?: Place
+}
+
+const TWELVE = () => new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 === true
+export function stripOf(
+  day: string,
+  events: readonly Event[],
+  zone: string,
+  { marks, its: ones = [] }: { marks?: Span | undefined; its?: readonly Event[] } = {},
+  isTwelve = TWELVE(),
+): Strip {
+  const whole = wholeDay(day, zone),
+    its = eventsIn(
+      events.filter((event) => isTheirsToDo(event) && !isWholeDay(event)),
+      whole,
+      zone,
+    ).map((event) => ({ event, span: spanIn(event, zone) })),
+    /** Hours on the wall, and never outside of this day. */
+    hourOf = (at: number) =>
+      at <= whole.from ? 0 : at >= whole.until ? 24 : (partsNow(new Date(at), zone) % (24 * HOUR_MS)) / HOUR_MS,
+    spans = [...its.map(({ span }) => span), ...(marks ? [marks] : [])],
+    from = Math.min(FROM, ...spans.map((span) => Math.floor(hourOf(span.from)))),
+    until = Math.max(UNTIL, ...its.map(({ span }) => Math.ceil(hourOf(span.until)))),
+    at = (hour: number) => (hour - from) / (until - from),
+    place = (span: Span): Place => {
+      const [starts, ends] = [hourOf(span.from), Math.min(hourOf(span.until), until)]
+      return { left: at(starts), width: at(ends) - at(starts) }
+    },
+    says = (hour: number) => {
+      const [whole_, minutes] = [Math.floor(hour), Math.round((hour % 1) * 60)],
+        shown = isTwelve ? whole_ % 12 || 12 : whole_
+      return minutes ? `${shown}:${String(minutes).padStart(2, '0')}` : String(shown)
+    },
+    bars = its.map(({ event, span }, i): Bar => {
+      const beside = its.findIndex((one, j) => j !== i && one.span.from < span.until && one.span.until > span.from),
+        long = hourOf(span.until) - hourOf(span.from),
+        name = nameOf(event),
+        [who, ...more] = event.who ?? [],
+        face = who && !more.length ? who.name : undefined
+      return {
+        key: keyOf(event),
+        name,
+        ...place(span),
+        ...(face && beside < 0 && { face }),
+        ...((beside >= 0 || name.length * A_LETTER + ROOM > long) &&
+          !(face && beside < 0) && { isShort: true as const }),
+        ...(beside >= 0 && { lane: (i % 2) as 0 | 1 }),
+        ...((event.isFree || event.says) && { isLight: true as const }),
+        ...(ones.includes(event) && { isIt: true as const }),
+      }
+    }),
+    it = marks && hourOf(marks.from),
+    hours = Array.from({ length: Math.floor((until - from) / EVERY) + 1 }, (_, i) => from + i * EVERY)
+      // The one it's about makes room for itself.
+      .filter((hour) => hour < until && (it === undefined || Math.abs(hour - it) > 1.7))
+      .map((hour) => ({ says: says(hour), left: at(hour) }))
+  return {
+    day,
+    bars,
+    hours: it === undefined ? hours : [...hours, { says: says(it), left: at(it), isIt: true as const }],
+    ...(marks && { mark: place(marks) }),
+  }
+}

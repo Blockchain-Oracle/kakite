@@ -1,4 +1,5 @@
 // What came by itself and nobody has looked at: "You missed one this morning." And what doesn't come any more, because it failed twice.
+import { wordsFor } from '../number-words.ts'
 import { routineName } from '../deeds/again.ts'
 import { dayOf } from '../when.ts'
 import { dueAt } from './due.ts'
@@ -47,10 +48,9 @@ export const isOut = (one: Lies) => {
   return Boolean(paused) && failed >= FAILS_AT
 }
 
-const NUMBERS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 /** "You missed one this morning.", "You missed three." */
 export function saysMissed(many: number, at: number, now = new Date()) {
-  if (many !== 1) return `You missed ${NUMBERS[many] ?? many}.`
+  if (many !== 1) return `You missed ${wordsFor(many)}.`
   const when = new Date(at),
     day = dayOf(when.toISOString(), now),
     its =

@@ -1,9 +1,7 @@
 // What an app has to be able to do before Kakite can say who wrote to them there.
 import type { Asks, Message, Thread, Who } from '@kakite/core/inbox/thread'
+import type { Call, Run } from '../apps/look-into.ts'
 
-export type Call = { name: string; args: Record<string, unknown> }
-/** Asks the app, as them. Throws when it doesn't answer. */
-export type Run = (call: Call) => Promise<unknown>
 export type Found = { threads: Omit<Thread, 'at' | 'app'>[]; partial?: true }
 export type Reader = {
   /** Whatever could be the answer, a piece at a time. Whoever asks stops when it's enough. `me`: whom the app says they are. */

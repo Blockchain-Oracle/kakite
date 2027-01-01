@@ -1,7 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { CALENDAR } from '@kakite/core/apps/calendar'
 import { monthOf, type useCalendar } from '../../use/calendar.ts'
 import { AppMark } from '../../parts/app-mark.tsx'
 import { Face } from '../../parts/face.tsx'
@@ -231,9 +230,9 @@ export function LibraryMonth({
                   {[...slips].map(
                     ([day, events]) =>
                       monthOf(day) === first &&
-                      events.map(({ label: title, source }, index) => (
+                      events.map(({ label: title, source, app }, index) => (
                         <button type="button" key={day + '-' + index} onClick={() => jump(day)} title={source}>
-                          <AppMark small app={CALENDAR} name={source} />
+                          <AppMark small app={app} name={source} />
                           <span className="sr">{source}, </span>
                           <bdi>{title}</bdi>
                           <small>{shortDay.format(day)}</small>

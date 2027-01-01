@@ -2,7 +2,8 @@
 // Since May 2025 an app like ours may read the lines of a chat only once a minute, but may ask what it's called and what was said last as often as it needs to (docs.slack.dev, “Rate limit changes for non-Marketplace apps”). So the last words come from there, and the ones before them only when Slack gives them.
 import type { Asks, Message, Who } from '@kakite/core/inbox/thread'
 import { z } from 'zod'
-import { each, type Found, type Reader, type Run } from './reader.ts'
+import type { Run } from '../apps/look-into.ts'
+import { each, type Found, type Reader } from './reader.ts'
 
 /** Slack asks for patience after about fifty questions a minute. */
 const MOST_CHATS = 40,

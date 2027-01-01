@@ -17,6 +17,7 @@
 @import '../parts/square-code.css';
 @import '../parts/from.css';
 @import '../parts/thing.css';
+@import '../parts/day-strip.css';
 @import '../parts/sign-or-type.css';
 @import '../places/camera.css';
 @import '../places/part-here.css';
@@ -41,6 +42,7 @@
 @import '../moments/versions.css';
 @import '../moments/card.css';
 @import '../moments/several.css';
+@import '../moments/your-day.css';
 @import '../moments/remembered.css';
 @import '../moments/which.css';
 @import '../moments/dispute.css';

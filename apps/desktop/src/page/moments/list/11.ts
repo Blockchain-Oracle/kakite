@@ -1,6 +1,7 @@
 // Somebody waits for your answer: who wrote, one of them open, and your words under it.
 import { Fault } from '@kakite/core/faults'
 import type { Moment, Moments, Outside } from '../moment.ts'
+import { days, FULL, OUTSIDE, WEEK } from '../outside/days.ts'
 import { card, type Facts } from '../outside/facts.ts'
 import {
   DANIEL,
@@ -18,7 +19,8 @@ import {
 } from '../outside/inbox.ts'
 import { TOP } from '../outside/mac.ts'
 
-const CHECK = 'Check my Gmail.'
+const CHECK = 'Check my Gmail.',
+  WEEKS = days(() => ({ events: WEEK }))
 const look = (facts: Partial<Facts>, sees: string, after?: (it: Outside) => Promise<void>, says = CHECK): Moment => ({
   facts,
   async notch(it) {
@@ -113,7 +115,7 @@ export default {
     await it.signs('Next.')
     await it.sees('since yesterday')
   }),
-  busy: who(waits(ALL, { does: { stands: 'going' } }), 'Are you coming?', async (it) => {
+  writes: who(waits(ALL, { does: { stands: 'going' } }), 'Are you coming?', async (it) => {
     await it.signs(COMING)
     await it.sees(COMING)
   }),
@@ -129,4 +131,61 @@ export default {
   }),
   never: who(waits([PRIYA]), 'the new pictures', undefined, NEVER),
   everybody: who(waits([]), 'Everybody answered', undefined, NEVER),
+
+  // Their own day.
+  tomorrow: look(WEEKS, 'Two people tomorrow', undefined, 'What do I have tomorrow?'),
+  full: look(
+    days(() => ({ events: FULL })),
+    'things tomorrow',
+    undefined,
+    'What do I have tomorrow?',
+  ),
+  four: look(WEEKS, 'Yes, until six.', undefined, 'Am I free tomorrow at four?'),
+  taken: look(WEEKS, 'you have Lunch with Maya then.', undefined, 'Am I free tomorrow at one?'),
+  afternoon: look(WEEKS, 'You’re free until one', undefined, 'Am I free tomorrow afternoon?'),
+  seven: look(WEEKS, 'in the evening', undefined, 'Am I free on Saturday at seven?'),
+  evening: look(
+    WEEKS,
+    'in the evening',
+    async (it) => {
+      await it.signs('In the evening.')
+      await it.sees('you have Tola’s birthday then.')
+    },
+    'Am I free on Saturday at seven?',
+  ),
+  andfriday: look(
+    WEEKS,
+    'Yes, until six.',
+    async (it) => {
+      await it.signs('And on Friday?')
+      await it.sees('You’re free until nine')
+    },
+    'Am I free tomorrow at four?',
+  ),
+  upnext: look(WEEKS, 'The new pictures', undefined, 'What’s next?'),
+  empty: look(
+    days(() => ({ events: [] })),
+    'Nothing tomorrow',
+    undefined,
+    'What do I have tomorrow?',
+  ),
+  looksday: look(WEEKS, 'Looking in Google Calendar', undefined, 'What do I have tomorrow?'),
+  silentday: look(
+    days(() => new Fault('apps-down')),
+    'doesn’t answer',
+    undefined,
+    'What do I have tomorrow?',
+  ),
+  unsure: look(
+    days(() => ({ events: [], partial: true })),
+    'I see nothing then.',
+    undefined,
+    'Am I free tomorrow at four?',
+  ),
+  nocalendar: look(
+    { apps: [], mac: OUTSIDE },
+    'I can’t read your calendar yet.',
+    undefined,
+    'What do I have tomorrow?',
+  ),
 } satisfies Moments

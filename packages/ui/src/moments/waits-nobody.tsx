@@ -1,6 +1,7 @@
 // Nobody waits, or everybody answered. It says where it looked, so that it's true.
 import { saysNobody } from '@kakite/core/inbox/says'
-import type { Looks, Place } from '../engine/inbox.ts'
+import type { InboxLooks } from '../engine/inbox.ts'
+import type { Place } from '../engine/looks.ts'
 import { Line } from './line.tsx'
 import { Wrong } from './inbox-wrong.tsx'
 
@@ -12,7 +13,7 @@ export function Nobody({
   isHeld,
   done,
 }: {
-  its: Looks
+  its: InboxLooks
   places: readonly Place[]
   /** Somebody's answer still goes out under it. */ isHeld: boolean
   done: () => void

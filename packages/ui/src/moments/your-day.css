@@ -1,0 +1,121 @@
+/* “What do I have tomorrow?”: the answer, the day as a strip, and who they see. */
+.lid .reply:has(> .day-card) {
+  width: 424px;
+}
+.approval.day-card {
+  container: day-card / inline-size;
+  display: grid;
+  gap: 16px;
+  text-align: start;
+}
+.approval.day-card h4 {
+  margin: 0;
+  font: 660 23px/1.15 var(--says);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.day-rows {
+  display: grid;
+  gap: 6px;
+  max-height: 250px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+.day-rows li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+}
+.day-rows .face {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  font: 640 19px/1 var(--says);
+}
+/* Nobody's face, so it looks like its place in the strip. */
+.day-hour {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: #4a5154;
+  color: #fff;
+  font: 620 14.5px/1.15 var(--says);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.day-what {
+  display: grid;
+  min-width: 0;
+}
+.day-rows b {
+  font: 640 18px/1.25 var(--says);
+  overflow-wrap: anywhere;
+}
+.day-rows small {
+  font: 480 15px/1.3 var(--says);
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+/* Its name can be read above it, so it isn't said twice. */
+.day-rows li[data-in-strip],
+.day-rows:not(:has(li:not([data-in-strip]))) {
+  display: none;
+}
+.approval .day-partly {
+  margin: 0;
+  font: 480 15px/1.35 var(--says);
+  color: var(--soft);
+}
+.shape:has(.day-card) {
+  --shape-width: min(424px, 100vw - 16px);
+}
+/* On Home it's the paper itself. */
+.paper-answer .reply.hangs > .approval.letter.day-card {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.paper-answer .approval.day-card h4 {
+  font-size: 34px;
+}
+.paper-answer .day-rows {
+  max-height: 40dvh;
+}
+.paper-answer .day-hour {
+  background: #5f6d6b;
+}
+.paper-answer .day-rows b {
+  font-size: 21px;
+}
+.paper-answer .day-rows small {
+  font-size: 16.5px;
+}
+@media (max-width: 719px) {
+  .paper-answer .approval.day-card h4 {
+    font-size: 28px;
+  }
+}
+/* There's no room for names in the strip, so all of them stand under it. */
+@container day-card (max-width: 340px) {
+  .day-bar > span:not(.face) {
+    display: none;
+  }
+  .day-rows li[data-in-strip] {
+    display: flex;
+  }
+  .day-rows.day-rows:has(li) {
+    display: grid;
+  }
+}

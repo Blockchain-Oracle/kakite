@@ -1,7 +1,7 @@
 // While somebody looks for them and there's nothing to show yet: their own sentence, with the line running under it.
 import { leavesLetter } from '@kakite/core/inbox/which-letter'
 import { listed } from '@kakite/core/listed'
-import type { Place } from '../engine/inbox.ts'
+import type { Place } from '../engine/looks.ts'
 import { useInFront } from '../frame/shape-context.ts'
 import { AtIt } from './their-letter.tsx'
 

@@ -75,8 +75,16 @@ const canTry = ({ way }: Orders[number]) => {
 /** What it finds stands there itself, so it's never one row among others. */
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
-  return only?.way.is === 'deed' && only.way.it.deed === 'inbox' && !more.length ? only.way.it : undefined
+  return only?.way.is === 'deed' && ['inbox', 'day'].includes(only.way.it.deed) && !more.length
+    ? only.way.it
+    : undefined
 }
+
+const needs = (says: string, app: string, { shows }: Place) =>
+  shows.connects(
+    says,
+    FIRST_APPS.find((its) => its.app === app)!,
+  )
 
 export function newDoes(engine: Engine) {
   const done = newStore<readonly Done[]>([])
@@ -128,17 +136,21 @@ export function newDoes(engine: Engine) {
     return true
   }
 
-  const inbox = ({ asks: what, in: where }: With<'inbox'>, words: string, { around, shows }: Place) =>
-    around.isPractice
-      ? shows.tells(ONCE_IN)
-      : typeof where === 'string'
-        ? shows.connects(
-            'I can’t read your email yet.',
-            FIRST_APPS.find(({ app }) => app === where)!,
-          )
-        : shows.inbox(engine.inbox.look(what, where), words)
+  /** These only look, and then they say what they saw. With one app, they'd have to connect that first. */
+  const LOOKS: Partial<Record<string, (what: never, words: string, place: Place) => void>> = {
+    inbox: ({ asks: what, in: where }: With<'inbox'>, words, place) =>
+      typeof where === 'string'
+        ? needs('I can’t read your email yet.', where, place)
+        : place.shows.inbox(engine.inbox.look(what, where), words),
+    day: ({ asks: what, when, in: where }: With<'day'>, words, place) =>
+      typeof where === 'string'
+        ? needs('I can’t read your calendar yet.', where, place)
+        : place.shows.day(engine.days.look(what, when, where), words),
+  }
   async function one(it: ToDo, words: string, { front, around, shows }: Place) {
-    if (it.deed === 'inbox') return inbox(it.with as With<'inbox'>, words, { around, shows })
+    const looks = LOOKS[it.deed]
+    if (looks)
+      return around.isPractice ? shows.tells(ONCE_IN) : looks(it.with as never, words, { front, around, shows })
     const kept = it.deed === 'routine' && madeBy(it.deed, it.with, { now: Date.now(), zone: zoneHere() })
     if (kept && isRoutine(kept)) return again(kept, words, { around, shows })
     const came = await come(it, around)

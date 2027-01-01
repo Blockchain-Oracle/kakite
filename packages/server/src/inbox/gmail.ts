@@ -4,7 +4,8 @@ import { onlyTheirs } from '@kakite/core/inbox/only-theirs'
 import type { Asks, Message, Thread, Who } from '@kakite/core/inbox/thread'
 import { convert } from 'html-to-text'
 import { z } from 'zod'
-import { each, type Found, type Reader, type Run } from './reader.ts'
+import type { Run } from '../apps/look-into.ts'
+import { each, type Found, type Reader } from './reader.ts'
 
 /** What lies in these drawers nobody wrote to them by hand, so it isn't even fetched. */
 const NOT_THE_DRAWERS = ['promotions', 'social', 'updates', 'forums'].map((one) => `-category:${one}`).join(' '),

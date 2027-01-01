@@ -1,5 +1,5 @@
 // One place where nothing came from: it doesn't answer, or they're signed out there.
-import type { Place } from '../engine/inbox.ts'
+import type { Place } from '../engine/looks.ts'
 import { AppMark } from '../parts/app-mark.tsx'
 import { useWhere } from '../parts/which-window.tsx'
 import { Line } from './line.tsx'

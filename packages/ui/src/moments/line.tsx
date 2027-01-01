@@ -1,6 +1,8 @@
 // One sentence from Kakite in the black shape, and the little buttons under it. Nearly everything it says by itself is one of these.
+import { askedBy } from '@kakite/core/sentence/pressed-by'
 import { RotateCw, Undo2 } from 'lucide-react'
 import { use, type ReactNode } from 'react'
+import { AnswerOnPaper } from '../frame/desk.tsx'
 import { PartOf } from '../frame/shape-context.ts'
 import { Keys } from '../parts/keys.tsx'
 import { usePasses } from '../use/passes.ts'
@@ -135,12 +137,14 @@ export function Line({
   const all = again ? [...acts, { says: 'Try again', does: again }] : acts,
     isAlone = Boolean(again) && !acts.length,
     words = small ? `${says} ${small}` : says
+  // On their paper a question lies there until it's answered.
+  const isLeft = use(AnswerOnPaper) && stays === 'waits'
   usePasses(
-    gone && (lasts ?? Math.max(stays ? HOW_LONG[stays] : READ_IT_MS, words.length * A_LETTER_MS)),
+    gone && !isLeft ? (lasts ?? Math.max(stays ? HOW_LONG[stays] : READ_IT_MS, words.length * A_LETTER_MS)) : undefined,
     gone ?? (() => {}),
   )
   const isPart = Boolean(use(PartOf))
-  useSignedAnswers(isBeside && !isPart ? [] : all, says.endsWith('?'))
+  useSignedAnswers(isBeside && !isPart ? [] : all, askedBy(says))
   return (
     <div
       className="tell"

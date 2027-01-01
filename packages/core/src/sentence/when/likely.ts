@@ -4,7 +4,7 @@ import { midnightOf, type Part } from './words.ts'
 
 export type For = 'timer' | 'alarm' | 'reminder' | 'calendar'
 export const PART_HOURS: Record<Part, [from: number, to: number]> = {
-  morning: [4, 12],
+  /** One in the morning is a time too. */ morning: [0, 12],
   afternoon: [12, 18],
   evening: [16, 24],
   night: [18, 28],

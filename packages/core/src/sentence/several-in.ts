@@ -6,7 +6,7 @@ import { bareOrder, orderIn, type Found, type With } from './order-in.ts'
 /** `words`: as they said it, with its "and". */
 export type OneOf = { words: string; found: Found }
 /** These are a whole sentence, or begin something that has a card of its own. */
-const ALONE: ReadonlySet<DeedName> = new Set(['teach', 'routine', 'inbox'])
+const ALONE: ReadonlySet<DeedName> = new Set(['teach', 'routine', 'inbox', 'day'])
 const ENDS = /,?(?:\s+(?:please|now|for me|thanks|thank you))?[\s,;.!?]*$/i,
   JOINS = /^(?:and then|and also|and|then|also)\s+/i,
   /** "my calendar, Slack and Notes" */ IN_A_LIST = /(,\s*(?:and\s+)?|\s+and\s+)/i,

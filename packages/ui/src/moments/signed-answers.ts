@@ -1,5 +1,5 @@
 // As long as something stands there, its buttons can be signed too.
-import { pressedBy } from '@kakite/core/sentence/pressed-by'
+import { pressedBy, type Asked } from '@kakite/core/sentence/pressed-by'
 import { useInFront, type InFront } from '../frame/shape-context.ts'
 import { useIsStill } from '../use/is-still.ts'
 
@@ -10,7 +10,7 @@ type Signable = {
 }
 
 /** For something that says more to the shape than its buttons. Only one thing is in front, so they go in there with the rest. */
-export function useAsks(answers: readonly Signable[], isAsked: boolean): NonNullable<InFront['asks']> {
+export function useAsks(answers: readonly Signable[], isAsked: Asked): NonNullable<InFront['asks']> {
   const isStill = useIsStill(),
     buttons = answers.map(({ says }) => says)
   return {
@@ -25,7 +25,7 @@ export function useAsks(answers: readonly Signable[], isAsked: boolean): NonNull
   }
 }
 /** `isAsked`: what stands there is a question, so a plain "yes" answers it. */
-export function useSignedAnswers(answers: readonly Signable[], isAsked: boolean) {
+export function useSignedAnswers(answers: readonly Signable[], isAsked: Asked) {
   const asks = useAsks(answers, isAsked)
   useInFront(answers.length ? { said: () => undefined, asks } : undefined)
 }

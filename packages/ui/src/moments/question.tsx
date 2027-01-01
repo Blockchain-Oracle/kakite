@@ -1,5 +1,6 @@
 // Everything Kakite asks or offers by itself: whose it is, why it's there, what it would do, and what can be answered.
 // It's only words and answers, so it knows nothing about where it stands: alone, beside your small picture, or under the big one.
+import { askedBy } from '@kakite/core/sentence/pressed-by'
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 import { device } from '../engine/device.ts'
 import { usePasses } from '../use/passes.ts'
@@ -58,7 +59,7 @@ export function Question({
     document.addEventListener('keydown', pressed)
     return () => document.removeEventListener('keydown', pressed)
   }, [])
-  useSignedAnswers(answers, !isTheirs && says.endsWith('?'))
+  useSignedAnswers(answers, !isTheirs && askedBy(says))
   return (
     <div className="arrival" role="status" data-wide={isWide ? '' : undefined} data-size={size}>
       {icon && (

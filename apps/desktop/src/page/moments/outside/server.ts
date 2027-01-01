@@ -182,7 +182,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     'GET /api/me/devices': () => [],
     'GET /api/shared': () => [],
     'GET /api/signing': () => ({ left: 36_000 }),
-    'GET /api/apps/calendar': () => ({ events: [] }),
+    'POST /api/apps/calendar': () => ({ events: [] }),
     'GET /api/live': () => ({ address: 'ws://pretend', pass: '' }),
     'POST /api/live': () => ({ address: 'ws://pretend', pass: '' }),
   }

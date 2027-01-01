@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pressedBy } from '../src/sentence/pressed-by.ts'
+import { askedBy, pressedBy } from '../src/sentence/pressed-by.ts'
 
 const call = { buttons: ['Yes', 'Not now'], isAsked: true },
   never = { buttons: ['Never in Discord', 'Never offer anything'], isAsked: false }
@@ -26,3 +26,27 @@ test('a sentence of their own is never taken for a button', () => {
 })
 test('no is not guessed when there are more than two', () =>
   assert.equal(pressedBy('No', { buttons: ['Safari', 'Music', 'Both'], isAsked: true }), undefined))
+
+test('which of them is meant, in any words only one of them has', () => {
+  const seven = {
+    buttons: ['Saturday at 7 in the morning', 'Saturday at 7 in the evening'],
+    isAsked: askedBy('Which one?'),
+  }
+  for (const evening of [
+    'In the evening.',
+    'Evening',
+    'Seven in the evening',
+    'The evening one.',
+    'The second one.',
+    '2',
+  ])
+    assert.equal(pressedBy(evening, seven), 1, evening)
+  // Both of them are at seven, a yes says nothing here, and the last one is about something else.
+  for (const unsure of ['Seven.', 'Saturday', 'Yes', 'No', 'The third one', 'Sunday evening'])
+    assert.equal(pressedBy(unsure, seven), undefined, unsure)
+  const two = { buttons: ['Tomorrow at 2 in the morning', 'Tomorrow at 2 in the afternoon'], isAsked: 'which' as const }
+  assert.equal(pressedBy('Two', two), undefined)
+  assert.equal(askedBy('Friday or Monday?'), 'which')
+  assert.equal(askedBy('Sign it to them?'), true)
+  assert.equal(askedBy('Discord is open'), false)
+})

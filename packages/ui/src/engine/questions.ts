@@ -1,7 +1,7 @@
 // What only a page shows, and nothing else in here needs: the apps there are, their links, their devices, their calendar.
 // It's asked in here all the same. A window that asked it itself could be shut before the answer, and then nobody would ever get one.
 import { FIRST_APPS, type AppPage, type Could, type Offered } from '@kakite/core/apps/app'
-import type { CalendarReading } from '@kakite/core/apps/calendar'
+import type { Days, ToDays } from '@kakite/core/day/event'
 import { Fault } from '@kakite/core/faults'
 import type { Shared } from '@kakite/core/kept/shared'
 import { infiniteQueryOptions, queryOptions, skipToken, type InfiniteData } from '@tanstack/react-query'
@@ -19,7 +19,6 @@ export const LINKS = '/api/shared',
 /** What only this computer knows. It's looked at again whenever they come back. */
 const fromHere = { networkMode: 'always', staleTime: 0, refetchOnWindowFocus: 'always' } as const
 
-type Month = { id: string; n: number; from: string; until: string }
 export type Device = { id: string; what: string; lastSeen: string; here: boolean }
 
 export function newQuestions(engine: Engine) {
@@ -65,15 +64,16 @@ export function newQuestions(engine: Engine) {
         staleTime: STILL_TRUE_MS,
       }),
     /** One for each account, by its number. A calendar is never written onto this device. */
-    month: (person: string, body: Month) =>
+    /** `n`: they connected it again, so it's read again. */
+    month: (person: string, n: number, body: ToDays) =>
       queryOptions({
-        queryKey: ['calendar-window', person, body],
+        queryKey: ['calendar-window', person, n, body],
         queryFn: async ({ signal }) => {
           await new Promise((settled) => {
             setTimeout(settled, SETTLE_MS)
           })
           signal.throwIfAborted()
-          return ask<CalendarReading>('/api/apps/calendar', {
+          return ask<Days>('/api/apps/calendar', {
             method: 'POST',
             as: person,
             body,

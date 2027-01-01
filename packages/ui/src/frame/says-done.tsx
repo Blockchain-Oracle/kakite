@@ -3,15 +3,16 @@ import { isDueKind } from '@kakite/core/kept/due'
 import { isRoutine } from '@kakite/core/kept/routine'
 import type { ReactNode } from 'react'
 import type { Shows } from '../engine/say.ts'
-import { Reply } from '../parts/reply.tsx'
 import type { useNote } from '../use/note.ts'
 import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from '../moments/due-runs.tsx'
 import { GoesOn } from '../moments/goes-on.tsx'
 import { Inbox } from '../moments/inbox.tsx'
 import { JobIn } from '../moments/job.tsx'
+import { Line } from '../moments/line.tsx'
 import { Several } from '../moments/several.tsx'
 import { ToConnect } from '../moments/to-connect.tsx'
+import { YourDay } from '../moments/your-day.tsx'
 
 export function showsInWindow(
   words: string,
@@ -22,33 +23,18 @@ export function showsInWindow(
     look = (job: string) => say(<JobIn key={job} id={job} done={close} />),
     asks = (says: string, choices: { says: string; does: () => void }[]) =>
       say(
-        <Reply
-          small={words}
-          done={close}
-          more={
-            <div className="gap">
-              {choices.map(({ says: its, does }) => (
-                <button
-                  key={its}
-                  type="button"
-                  className="dark white"
-                  onClick={() => {
-                    close()
-                    does()
-                  }}
-                >
-                  {its}
-                </button>
-              ))}
-            </div>
-          }
-        >
-          {says}
-        </Reply>,
+        <Line
+          key={says}
+          says={says}
+          acts={choices.map((one) => ({ says: one.says, does: () => (close(), one.does()) }))}
+          stays="waits"
+          gone={close}
+        />,
       )
   return {
     several: (its) => say(<Several its={its} done={close} />),
     inbox: (its, asked) => say(<Inbox its={its} words={asked} look={look} done={close} />),
+    day: (its, asked) => say(<YourDay its={its} words={asked} done={close} />),
     connects: (says, app) => say(<ToConnect says={says} app={app} done={close} />),
     asks,
     did: (says, undo) => {

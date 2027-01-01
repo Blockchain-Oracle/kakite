@@ -47,7 +47,7 @@ export type Facts = {
   inDrafts?: Partial<Card>
   /** What the main program answers, where that's something else than usual. */
   mac: Partial<Asked>
-  /** The same for our server: "GET /api/apps/calendar". A function is asked each time, and can take its time. */
+  /** The same for our server: "POST /api/apps/calendar". A function is asked each time, and can take its time. */
   server: Record<string, unknown>
 }
 

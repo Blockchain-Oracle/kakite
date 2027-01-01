@@ -5,7 +5,7 @@ import { leavesLetter, letterCalled, movesPile, takesBack } from '@kakite/core/i
 import { whoIn } from '@kakite/core/inbox/who-wrote'
 import { saidToJob } from '@kakite/core/kept/job'
 import { useRef, useState } from 'react'
-import type { Looks } from '../engine/inbox.ts'
+import type { InboxLooks } from '../engine/inbox.ts'
 import { useHint } from '../frame/shape-context.ts'
 import { useStore } from '../use/store.ts'
 import { useAnswers } from './answers.ts'
@@ -17,13 +17,13 @@ import { Person } from './waits-person.tsx'
 import { Rows } from './waits-rows.tsx'
 
 type Its = {
-  its: Looks
+  its: InboxLooks
   /** How they asked for it. */ words: string
   /** Their answer is on its way. If they put this away, it comes back by itself. */ begun?: (job: string) => void
   done: () => void
 }
 export function WaitsForYou({ its, words, begun, done }: Its) {
-  const { places, threads } = useStore(its.now),
+  const { places, found: threads } = useStore(its.now),
     answers = useAnswers(begun),
     [order, setOrder] = useState(NO_ORDER),
     /** Dealt with a moment ago, with what takes that back. The last one comes last. */

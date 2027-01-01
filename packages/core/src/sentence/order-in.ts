@@ -2,6 +2,9 @@
 import { pagesCalled, pagesOf, type Mine } from '../apps/pages.ts'
 import { DEED_NAMES, deedOf, type DeedName } from '../deeds/index.ts'
 import type { At } from '../deeds/deed.ts'
+import { askedIn, type Asked } from '../day/asked.ts'
+import { askedSays } from '../day/says.ts'
+import { calendarsCalled } from '../day/which-calendar.ts'
 import { inboxCalled } from '../inbox/which-inbox.ts'
 import { AN_ORDER } from './an-order.ts'
 import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
@@ -17,6 +20,9 @@ type Slot =
   | 'apps'
   | 'page'
   | 'inbox'
+  | 'calendar'
+  | 'when'
+  | 'day'
   | 'long'
   | 'alarm'
   | 'reminder'
@@ -25,11 +31,15 @@ type Slot =
   | 'words'
   | 'text'
   | 'order'
+const A_SPAN = `(?:(?:${A_TIME} )?(?:between|from) )?${A_TIME}(?: for (?:breakfast|lunch|dinner))?`
 const SLOT: Record<Slot, string> = {
   app: String.raw`[\p{L}\p{N} .&+-]{1,40}?`,
   apps: String.raw`[\p{L}\p{N} .&+-]{1,60}?`,
   /** A place inside an app. */ page: String.raw`[\p{L}\p{N} ]{1,40}?`,
   /** Where people write to them. */ inbox: String.raw`[\p{L}\p{N} -]{1,40}?`,
+  calendar: String.raw`[\p{L}\p{N} -]{1,40}?`,
+  /** A time somebody asks about, and "between two and four" too. */ when: A_SPAN,
+  /** Only a day, or a part of one. */ day: A_TIME,
   long: A_TIME,
   alarm: `(?:${AGAIN_AND_AGAIN}|${A_TIME})`,
   reminder: `(?:${AGAIN_AND_AGAIN}|${A_TIME_BETWEEN})`,
@@ -72,7 +82,7 @@ const RULES = DEED_NAMES.flatMap((deed) =>
 )
 
 const CALLED = /^(?:(?:hey|ok|okay) )?kakite,? /,
-  POLITE = /^(?:(?:please|ok|okay|hey|so|now|just),? )+|,? (?:please|now|for me|thanks|thank you)$/g,
+  POLITE = /^(?:(?:please|ok|okay|hey|so|now|just),? )+|,? (?:please|(?:right )?now|for me|thanks|thank you)$/g,
   ASKED = /^(?:can|could|will|would) you (?:please )?|^i (?:want|need|would like) you to /
 /** Without what people say to be friendly. */
 export function bareOrder(said: string) {
@@ -192,6 +202,20 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
     const all = inboxCalled(said, here.mine ?? [])
     return all && { is: all }
   }
+  if (slot === 'calendar') {
+    const all = calendarsCalled(said, here.mine ?? [])
+    return all && { is: all }
+  }
+  if (slot === 'when' || slot === 'day') {
+    const all = askedIn(said, here).filter(({ at }) => slot === 'when' || !at)
+    return oneOf(
+      all.map((is: Asked) => ({
+        // "Saturday at 7 in the morning", when it could be either.
+        says: is.at && all.length > 1 ? saysWhen(new Date(is.at), here) : askedSays(is, here),
+        is,
+      })),
+    )
+  }
   if (slot === 'long') {
     const long = when(`timer for ${said}`, { for: 'timer', now: new Date(here.now), zone: here.zone })
     return long.is === 'long' ? { is: long.ms / 1_000 } : undefined
@@ -212,7 +236,8 @@ export function orderIn(said: string, here: With): Found | undefined {
   for (const { deed, fixed, fills, noVerb, rule, slots, hasText, endsInText } of RULES) {
     const got = (noVerb && here.isInBox) || (isSeveral && !hasText) ? null : rule.exec(` ${one}`)
     if (!got) continue
-    const groups = { ...fills, ...got.groups }
+    const heardNow = Object.entries(got.groups ?? {}).filter(([, value]) => value !== undefined),
+      groups: Record<string, string | undefined> = { ...fills, ...Object.fromEntries(heardNow) }
     let its: Found | undefined = { deed, with: { ...fixed } }
     for (const [key, value] of Object.entries(groups)) {
       if (value === undefined) continue
