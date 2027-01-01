@@ -19,10 +19,10 @@ import { WaitingFilm, WaitingWish } from '../../frame/kept-films.tsx'
 import { KeepsNew } from '../../frame/keeps-new.tsx'
 import { useWaits } from '../../frame/needs-you.tsx'
 import { useShape } from '../../frame/shape-context.ts'
-import { AllDue } from '../../frame/due.tsx'
 import { Go, useWhere } from '../../parts/which-window.tsx'
 import { savedEntries } from '../library/saved.tsx'
 import { JobMark } from '../../parts/saved-mark.tsx'
+import { useDueTray } from './due-tray.tsx'
 import { LetterSheet } from './letter-sheet.tsx'
 import { One } from '../library/library.tsx'
 import { Sheet, Starters } from './sheet.tsx'
@@ -162,11 +162,14 @@ export function Home() {
   }, [id, active, loading, stale, fault, quiet, data.cards, stack.length, items, only, go])
   const saved = useMemo(() => savedEntries({ data: records, links }), [records, links])
   const middle = onPaper || stack.length || (id && !count) ? <SheetTab /> : count ? <WaitingTab items={items} /> : null
-  const room = TRAY - Number(Boolean(middle))
+  const all = TRAY - Number(Boolean(middle)),
+    due = useDueTray(all),
+    room = all - due.length
   const other = (entry: { id: string }) => entry.id !== id && entry.id !== onPaper?.id && !occupied.has(entry.id)
   const working = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job))).slice(0, room)
   const recent = saved.filter((entry) => entry.recent && other(entry)).slice(0, room - working.length)
   const sides = [
+    ...due,
     ...working.map((job) => (
       <Go key={job.id} className="tray-item" data-working={job.stands === 'going'} to={['home', job.id]}>
         <b>{jobLine(job)}</b>
@@ -188,7 +191,6 @@ export function Home() {
     <section className="home-desk on-paper" aria-label="Home" data-busy={active} data-front={id ? 'work' : 'sheet'}>
       <h1 className="sr">Home</h1>
       <KeepsNew />
-      <AllDue />
       {id ? (
         <div className="front-paper" data-waiting={stack.length || undefined}>
           {!!stack.length && (

@@ -190,8 +190,45 @@
   }
 }
 @container (max-width: 752px) {
-  .paper-tray[data-middle='true'] .tray-item {
+  .paper-tray[data-middle='true'] .tray-item:not(.due-paper) {
     display: none;
+  }
+  /* There's only room for the one in the middle. What has a time still has to be seen, so it's a line above it. */
+  .paper-tray[data-middle='true'] {
+    grid-template-columns: var(--middle);
+    justify-content: center;
+    row-gap: 10px;
+  }
+  .paper-tray[data-middle='true'] .tray-middle {
+    grid-area: auto;
+    order: 1;
+  }
+  .paper-tray[data-middle='true'] .due-paper {
+    grid-area: auto;
+    justify-self: stretch;
+    width: auto;
+    height: auto;
+    margin: 0;
+  }
+  .paper-tray[data-middle='true'] .due-paper > b {
+    display: none;
+  }
+  .paper-tray[data-middle='true'] .due-paper .tray-paper {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 12px;
+  }
+  .paper-tray[data-middle='true'] .due-name {
+    padding: 0;
+    background: none;
+    color: inherit;
+  }
+  .paper-tray[data-middle='true'] .due-digits {
+    font-size: 22px;
+    letter-spacing: -0.02em;
   }
 }
 @container (max-width: 540px) {
@@ -208,4 +245,50 @@
   .tray-item > b {
     font-size: 14px;
   }
+  .paper-tray:not([data-middle='true']) .tray-item {
+    flex: 0 1 var(--side);
+    min-width: 0;
+  }
+  /* What it's called stands on it, and there's no room to say it twice. */
+  .due-paper[data-runs]:not([data-more]) > b {
+    visibility: hidden;
+  }
+}
+/* A timer on its paper: the line over it gets shorter, and its time can be read from across the room. */
+.due-paper {
+  position: relative;
+  color: var(--ink);
+  text-align: left;
+}
+.due-paper[data-runs] .tray-paper {
+  position: relative;
+  container-type: inline-size;
+  align-items: stretch;
+  padding: 0;
+  text-align: center;
+}
+.due-paper[data-runs] .tray-paper::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--marker-line);
+  transform: scaleX(var(--left, 1));
+  transform-origin: 0 0;
+  transition: transform 0.25s linear;
+}
+.due-name {
+  padding: 13px 10px 11px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 640 15px/1.2 var(--says);
+}
+.due-digits {
+  font: 660 min(52px, 27cqi) / 1 var(--says);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.due-words {
+  font-size: 22px;
+  line-height: 1.18;
 }

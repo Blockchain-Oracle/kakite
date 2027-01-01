@@ -13,6 +13,3 @@
 .kakite-desk button {
   text-align: center;
 }
-.kakite-desk button:focus-visible {
-  outline: 3px solid var(--ink);
-}

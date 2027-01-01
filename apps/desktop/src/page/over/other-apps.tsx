@@ -1,5 +1,5 @@
 // What comes to the top of the screen because of another app: a meeting, a video, a question about a sound. Each says that it would like to, and one of them has its turn.
-import { useCard, useFacts, useTurns } from '@kakite/ui/use/now'
+import { useCard, useTurns } from '@kakite/ui/use/now'
 import { AsksToSign, useAsksToSign } from './asks-to-sign.tsx'
 import { AfterCall, InCall, useAfterCall } from './call.tsx'
 import { InPlay } from './play.tsx'
@@ -17,8 +17,7 @@ export function useOtherApps(call: ReturnType<typeof useCall>, own: string | und
     ),
     afterCall = useCard(after && { id: `after:${after.id}`, why: 'yes' }),
     asks = useAsksToSign(),
-    { card } = useTurns(),
-    { due } = useFacts()
+    { card } = useTurns()
   return {
     call,
     play,
@@ -27,8 +26,7 @@ export function useOtherApps(call: ReturnType<typeof useCall>, own: string | und
     inPlay,
     afterCall,
     /** One of them stands there. */ isThere: [inCall, inPlay, afterCall].includes('has') || Boolean(asks.asks),
-    /** A timer that ended, or a sound at home: either of them has the whole screen. */
-    isLit: Boolean(card && (card.id.startsWith('heard:') || due.some(({ id }) => id === card.id))),
+    /** A sound at home has the whole screen. */ isLit: Boolean(card?.id.startsWith('heard:')),
   }
 }
 type More = Pick<Parameters<typeof InCall>[0], 'waits' | 'isInKakite' | 'open'>

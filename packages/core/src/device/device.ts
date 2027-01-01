@@ -163,7 +163,13 @@ export type Device = {
   /** Writes down what the microphone of this page hears, by itself. */
   ear?: MacHears
   /** Kakite also hangs over their other apps, in a window of its own. It shows what comes up, hears the sounds at home and knows who's there. `isHere`: this page is that one. Without it, this page is all there is of Kakite. */
-  over?: { isHere: boolean }
+  over?: {
+    isHere: boolean
+    /** Something is asked there. As long as it stands, Escape makes it go. */ stands?: (gone: () => void) => () => void
+    /** All of the screen, for the light behind a timer. And the keys, because any of them stops it. */ lights?: (
+      is: boolean,
+    ) => void
+  }
   /** This computer hears by itself when somebody says their name, and only it knows the name. */
   hearsName?: MacHears
   /** Signing and speaking in a call of another app. */

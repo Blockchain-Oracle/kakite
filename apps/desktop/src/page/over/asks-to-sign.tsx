@@ -7,7 +7,7 @@ import { useEngine } from '@kakite/ui/use/provider'
 import { useState } from 'react'
 import { undoes } from '@kakite/ui/moments/line'
 import { AppIcon } from './app-icon.tsx'
-import { Question } from './question.tsx'
+import { Question } from '@kakite/ui/moments/question'
 
 type Asks = {
   /** Of its card. */ id: string

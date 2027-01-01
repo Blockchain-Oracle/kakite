@@ -108,24 +108,6 @@ body {
   pointer-events: none;
 }
 
-/* What goes on meanwhile, beside the resting shape. */
-.beside {
-  top: 0;
-  right: auto;
-  left: calc(50% + var(--aside, 0px) + 100px);
-  width: 268px;
-  border-radius: 0 0 18px 18px;
-}
-.beside li > button:first-child {
-  min-height: 44px;
-}
-
-/* A timer that ended has the whole screen. */
-.behind {
-  background: none;
-  place-items: start center;
-  padding-top: 24px;
-}
 /* While somebody signs, nothing else moves. */
 .lid:has([data-size='big']) .spinner {
   animation-play-state: paused;

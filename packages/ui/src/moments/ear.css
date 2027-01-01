@@ -1,0 +1,130 @@
+/* A small shape of its own beside the notch. It hangs on the big one, so it goes along when that gets wider, and it's on the other side where there's no room. */
+.lid {
+  anchor-name: --lid;
+}
+.ear {
+  position: fixed;
+  z-index: 6;
+  position-anchor: --lid;
+  top: 0;
+  left: calc(anchor(right) + 26px);
+  position-try-fallbacks: flip-inline;
+  display: flex;
+  height: 34px;
+  padding: 0 5px;
+  border-radius: 0 0 13px 13px;
+  background: #000;
+  color: #fff;
+  font: 580 15px var(--says);
+  animation: ear-comes 0.46s var(--spring);
+}
+@keyframes ear-comes {
+  from {
+    translate: -70px 0;
+    opacity: 0;
+  }
+}
+.ear::before,
+.ear::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 100%;
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 0 100%, transparent 12.5px, #000 13px);
+}
+.ear::after {
+  right: auto;
+  left: 100%;
+  transform: scaleX(-1);
+}
+.ear button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px;
+  white-space: nowrap;
+  border-radius: 0 0 9px 9px;
+}
+.ear button:hover {
+  background: #2a2e2f;
+}
+.ear button:focus-visible {
+  outline-color: var(--marker);
+  outline-offset: -2px;
+}
+/* It's at it: the line runs. With a time, it's as long as what's left of it. */
+.ear button::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px 2px;
+  height: 2.5px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, transparent, var(--marker) 30% 70%, transparent) 0 0 / 55% 100% no-repeat;
+  animation: ear-runs 1.5s linear infinite;
+}
+.ear button[data-left]::after {
+  background: var(--marker);
+  animation: none;
+  transform: scaleX(var(--left, 1));
+  transform-origin: 0 0;
+  transition: transform 0.25s linear;
+}
+.ear button[data-rests]::after {
+  display: none;
+}
+@keyframes ear-runs {
+  from {
+    background-position: -120% 0;
+  }
+  to {
+    background-position: 230% 0;
+  }
+}
+.ear-picture {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  color: #12191a;
+  overflow: hidden;
+}
+.ear-picture > * {
+  zoom: 0.5;
+}
+.ear-picture > .clock-face {
+  zoom: 1;
+  width: 22px;
+  height: 22px;
+}
+.ear-name {
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ear-digits {
+  font-variant-numeric: tabular-nums;
+}
+/* The room is lit: only the card stands in front of it. */
+body:has(.lamp) .ear {
+  display: none;
+}
+body:has(.lamp) .lid {
+  z-index: 21;
+  box-shadow: 0 0 0 1px #ffffff2e;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ear {
+    animation: none;
+  }
+  .ear button::after {
+    animation: none;
+    background: var(--marker);
+  }
+}

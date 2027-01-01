@@ -21,7 +21,7 @@ import { useSaysWhoThatWas, useTellsLine } from './moments/remembered.tsx'
 import { Places } from './frame/places.tsx'
 import { ShapeAround } from './frame/shape.tsx'
 import { SmallWindow } from './frame/small-window.tsx'
-import { Rings } from './frame/due.tsx'
+import { TimeIsUpHere } from './moments/due.tsx'
 import { EngineProvider, useEngine } from './use/provider.tsx'
 import { useWhere, WindowProvider } from './parts/which-window.tsx'
 import { Apps } from './places/apps.tsx'
@@ -95,7 +95,7 @@ function Here() {
       <main key={place} tabIndex={-1}>
         <Page />
       </main>
-      <Rings />
+      <TimeIsUpHere />
       <SmallWindow />
       <SmallTalk />
       <AtTheDoor />

@@ -11,7 +11,20 @@ import { mac, thisMac } from './bridge.ts'
 import { makesEngine } from './one-engine.tsx'
 import { Over } from './over/over.tsx'
 
-thisIs({ ...thisMac, askInWindow: () => void mac.ask('open', '/home'), over: { isHere: true } })
+/** Escape belongs to what's asked here, as long as it stands. */
+function stands(gone: () => void) {
+  void mac.ask('question', true)
+  const stop = mac.hear('stop', gone)
+  return () => {
+    stop()
+    void mac.ask('question', false)
+  }
+}
+thisIs({
+  ...thisMac,
+  askInWindow: () => void mac.ask('open', '/home'),
+  over: { isHere: true, stands, lights: (is) => void mac.ask('ring', is, true) },
+})
 wearSaved()
 const engine = makesEngine()
 sensesPage(engine, document)

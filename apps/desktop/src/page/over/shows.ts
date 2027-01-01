@@ -1,7 +1,7 @@
 // How the notch shows what a plain rule did: one line with its way back, a question with its choices, or the clock that was just set.
 import { isDueKind } from '@kakite/core/kept/due'
 import { KEPT_NOTE, type Shows } from '@kakite/ui/engine/say'
-import { JustSet } from '@kakite/ui/frame/due'
+import { JustSet } from '@kakite/ui/moments/due-runs'
 import { createElement, type ReactNode } from 'react'
 import { undoes, type Act } from '@kakite/ui/moments/line'
 import type { Line } from './shown.ts'

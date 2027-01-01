@@ -5,7 +5,7 @@ import type { Shows } from '../engine/say.ts'
 import { Reply } from '../parts/reply.tsx'
 import type { useNote } from '../use/note.ts'
 import { NotedDown } from '../moments/words.tsx'
-import { JustSet } from './due.tsx'
+import { JustSet } from '../moments/due-runs.tsx'
 
 export function showsInWindow(
   words: string,

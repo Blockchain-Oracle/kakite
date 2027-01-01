@@ -1,5 +1,5 @@
 // Who would like the camera, the microphone, the signer, the voice or the card. One want is for one thing.
-import type { App, Id, Known, Now, Since, Sound } from './now.ts'
+import type { App, Due, Id, Known, Now, Since, Sound } from './now.ts'
 import type { Offer } from './offers.ts'
 
 type Of = {
@@ -37,7 +37,7 @@ export const SOUND = {
   /** They've just recorded something in there, and now they listen to it. */ afterListeningMs: 6_000,
   /** Longer after that, it's something else. */ justNowMs: 10_000,
 }
-/** Longer ago than this, it's only said on Home. Nobody wants a screen that lights up for yesterday's pasta. */
+/** Nobody came for so long: the light goes out, and it lies there with its time. Nobody wants a screen that lights up for yesterday's pasta. */
 export const DUE_FOR_MS = 10 * 60_000
 
 const YES = /^(accept|answer|join)$/i,
@@ -45,13 +45,16 @@ const YES = /^(accept|answer|join)$/i,
 export const rings = ({ shows }: Sound) =>
   Boolean(shows?.buttons.some((one) => YES.test(one)) && shows.buttons.some((one) => NO.test(one)))
 
+/** “In ten minutes” is the same one at another time, and then it has its turn again. */
+export const dueId = ({ id, at }: Pick<Due, 'id' | 'at'>): Id => `due:${id}:${at}`
 export const soundId = ({ app, plays }: Sound): Id => `sound:${app}:${plays}`,
   callId = ({ app, call }: Sound): Id => `call:${app}:${call?.since}`,
   ringId = ({ app, shows }: Sound): Id => `rings:${app}:${shows?.since}`
 /** What can still be wanted. An answer to anything else needn't be remembered any more. */
 export const stillThere = (now: Now, wants: readonly Want[]) =>
   new Set([
-    ...[...wants, ...now.due].map(({ id }) => id),
+    ...wants.map(({ id }) => id),
+    ...now.due.map(dueId),
     ...(now.sounds === 'unknown' ? [] : now.sounds).flatMap((one) => [
       soundId(one.played ? { ...one, plays: one.played.since } : one),
       callId(one),
@@ -78,11 +81,13 @@ export function fromFacts(now: Now): { wants: ForCard[]; later: number[] } {
     later: number[] = [],
     card = (id: Id, why: ForCard['why'], since: Since, more: Pick<ForCard, 'app' | 'asked'> = {}) =>
       wants.push({ id, why, since, needs: 'card', window: 'engine', ...more })
-  for (const { id, at } of now.due)
-    if (at > now.at) later.push(at)
-    else if (now.at < at + DUE_FOR_MS) {
-      card(id, 'due', at)
-      later.push(at + DUE_FOR_MS)
+  for (const one of now.due)
+    if (one.at > now.at) later.push(one.at)
+    // A reminder is something to do, so it waits for them. What rang lies where it can be found.
+    else if (one.is === 'reminder') card(dueId(one), 'due', one.at)
+    else if (now.at < one.at + DUE_FOR_MS) {
+      card(dueId(one), 'due', one.at)
+      later.push(one.at + DUE_FOR_MS)
     }
   const isInCall = hasCall(now)
   for (const one of now.sounds === 'unknown' ? [] : now.sounds) {

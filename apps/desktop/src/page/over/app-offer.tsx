@@ -10,7 +10,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import type { AppOffer } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { undoes } from '@kakite/ui/moments/line'
-import { Question, type Answer } from './question.tsx'
+import { Question, type Answer } from '@kakite/ui/moments/question'
 
 /** Before that nobody can have read it, so it doesn't count as one they left alone. */
 const SEEN_AFTER_MS = 2_000

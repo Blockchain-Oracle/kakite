@@ -1,4 +1,6 @@
 // A timer, an alarm and a reminder, once they're kept: when it's time, and what can be done with one then. The same for all three, so nobody has to ask which it is.
+import type { Now } from '../now/now.ts'
+import { hasCall } from '../now/wants.ts'
 import { nextOf, type Body, type Change, type Kind } from './thing.ts'
 
 export const DUE_KINDS = ['timer', 'alarm', 'reminder'] as const satisfies Kind[]
@@ -20,11 +22,39 @@ export function dueAt(one: Its): number | undefined {
 export const leftOf = (one: Its, now = Date.now()) => asTimer(one)?.left ?? Math.max(0, (dueAt(one) ?? Infinity) - now)
 export const isDue = (one: Its, now = Date.now()) => leftOf(one, now) === 0
 
+/** When the whole screen gets light, counted from when its card is there (rule 56). */
+export const LIGHT = {
+  /** Enough to see first what it is. */ away: 520,
+  /** They're at it, so the card is enough, if they react to it. */ near: 10_000,
+} as const
+/** Nobody can hear it, so the room gets light. Never for a reminder, and never where somebody else would see it: in a meeting, in a talk, on a shared screen. */
+export function lightsAfter(kind: DueKind, now: Now): number | undefined {
+  if (kind === 'reminder' || now.talk || hasCall(now) || now.shared === true) return undefined
+  return now.typing || now.there === true || now.hands !== 'away' ? LIGHT.near : LIGHT.away
+}
+/** They did something else for so long, so a reminder moves aside. What nobody has seen yet stays where it is. */
+export const ASIDE_MS = 30_000
+
+const MINUTE_MS = 60_000,
+  HOUR_MS = 60 * MINUTE_MS
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+/** "8 minutes", "1 hour and 30 minutes", "45 seconds". */
+export function lengthOf(ms: number) {
+  const all = Math.round(ms / 1_000) * 1_000
+  if (all < MINUTE_MS) return many(all / 1_000, 'second')
+  const hours = Math.floor(all / HOUR_MS),
+    minutes = Math.floor((all % HOUR_MS) / MINUTE_MS),
+    seconds = hours ? 0 : (all % MINUTE_MS) / 1_000
+  return [hours && many(hours, 'hour'), minutes && many(minutes, 'minute'), seconds && many(seconds, 'second')]
+    .filter(Boolean)
+    .join(' and ')
+}
+
 /** "5 more minutes", "In 10 minutes". A timer runs again, and the others come again. */
 export function againIn(one: Change, ms: number, now = Date.now()): Change {
   const at = new Date(now + ms).toISOString(),
     timer = asTimer(one)
-  return nextOf(one, { body: timer ? { ends: at, long: timer.long } : { ...one.body, at } })
+  return nextOf(one, { body: timer ? { ends: at, long: ms } : { ...one.body, at } })
 }
 /** Only a length can be held. A clock goes on. */
 export function heldOrOn(one: Change, now = Date.now()): Change {

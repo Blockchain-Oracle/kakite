@@ -42,7 +42,7 @@ function onlyItsShape(notch: HTMLIFrameElement) {
   const cut = () => {
     requestAnimationFrame(cut)
     const boxes = [
-      ...(notch.contentDocument?.querySelectorAll('.lid, .lies-behind > *, .stand, [role=dialog]') ?? []),
+      ...(notch.contentDocument?.querySelectorAll('.lid, .ear, .lamp, .lies-behind > *, .stand, [role=dialog]') ?? []),
     ].map((one) => one.getBoundingClientRect())
     if (!boxes.length) return
     const SHADOW = 60,

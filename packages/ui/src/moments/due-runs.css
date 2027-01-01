@@ -1,0 +1,26 @@
+.just-set,
+.also-on {
+  width: min(400px, 100vw);
+  padding: 4px 18px 15px;
+}
+.also-on button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font: 600 15.5px var(--says);
+}
+.also-on button + button {
+  margin-left: -10px;
+}
+.also-on button:hover {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+.also-on .thing-says small {
+  font-variant-numeric: tabular-nums;
+}
+/* On paper there's room, and the paper has its own edge. */
+.paper-answer :is(.just-set, .also-on) {
+  width: 100%;
+  padding-inline: 0;
+}

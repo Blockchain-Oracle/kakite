@@ -9,7 +9,8 @@ import { preload } from './preload.ts'
 import { tell } from './tell.ts'
 import { itsLook, opensWith, quiet, readsItAgain, stayInside, takeWindow } from './window.ts'
 
-const ROOM = { width: 760, height: 720 }
+/** With room beside the shape for what goes on meanwhile. */
+const ROOM = { width: 1100, height: 720 }
 /** From its middle to the side of the screen, so all of it stays on there. */
 const HALF_OF_IT = 320
 /** This near the middle, it goes back under the camera. */
@@ -144,7 +145,7 @@ export const itsDisplay = () => (its ??= screen.getDisplayNearestPoint(screen.ge
 let rings = false,
   stands = false
 /** All of the screen they're on. Then it goes back to where it was. */
-export async function ring(is: boolean) {
+export async function ring(is: boolean, keys = false) {
   if (is === rings || !over) return
   rings = is
   if (is) {
@@ -153,6 +154,7 @@ export async function ring(is: boolean) {
     if (!quiet) over.showInactive()
   } else aside = put(aside)
   setTouch(is)
+  if (keys) setTyping(is)
 }
 /** All of the screen above the Dock, so they can be put anywhere on it. */
 export async function stand(is: boolean): Promise<Top> {

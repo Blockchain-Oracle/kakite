@@ -834,7 +834,7 @@
   pointer-events: none;
 }
 
-/* a timer has ended: the whole room should see it */
+/* A sound at home: the whole room should see it. */
 .rings {
   position: fixed;
   z-index: 20;

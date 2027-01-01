@@ -203,8 +203,8 @@ export type Asked = {
   now: (is: 'away' | 'there' | 'signing', escape?: boolean) => void
   /** Something goes on beside the resting shape, so it can still be seen. */
   beside: (is: boolean) => void
-  /** A timer has ended: the shape takes the whole screen, until they've seen it. */
-  ring: (is: boolean) => void
+  /** A timer has ended, or something rang at home: all of the screen, until they've seen it. `keys`: any key stops it, so they come here. */
+  ring: (is: boolean, keys?: boolean) => void
   /** Somebody signs to them, and stands anywhere on the screen. The shape stays where it was. `inCall`: Escape goes on belonging to the app they're in. */
   stand: (is: boolean, inCall: boolean) => Top
   /** Something about a call can be seen, also while the shape rests. */

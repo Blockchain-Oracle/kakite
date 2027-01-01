@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { readLocal, writeLocal } from '../engine/local.ts'
 import { device } from '../engine/device.ts'
 import { useDeskDraft } from '../frame/desk.tsx'
-import { Rings } from '../frame/due.tsx'
+import { TimeIsUpHere } from '../moments/due.tsx'
 import { WithShapeAbove } from './above.tsx'
 import { CameraYesOnce } from './camera-yes.tsx'
 import { TypeWords } from './give-words.tsx'
@@ -78,7 +78,7 @@ export function FirstVisit({ path, children }: { path: string; children: ReactNo
     )
   return (
     <main className="kakite-desk first-minute">
-      <Rings />
+      <TimeIsUpHere />
       <WithShapeAbove>
         <Minute key={newMac ? 'setup' : 'practice'} setup={Boolean(newMac)} exit={exit} protect={younger} />
       </WithShapeAbove>

@@ -1,8 +1,10 @@
 import { isOver } from '@kakite/core/cards/card'
 import { isOpen, type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
-import { Beside } from '@kakite/ui/moments/beside'
-import { Rings } from '@kakite/ui/frame/due'
+import { useGoesOn } from '@kakite/ui/moments/beside'
+import { TimeIsUp } from '@kakite/ui/moments/due'
+import { AlsoOn } from '@kakite/ui/moments/due-runs'
+import { Ear } from '@kakite/ui/moments/ear'
 import { EnterContext } from '@kakite/ui/frame/enter'
 import { Hears } from '@kakite/ui/frame/hears'
 import { waitsForYes } from '@kakite/core/kept/job-line'
@@ -13,6 +15,7 @@ import { TheSigner } from '@kakite/ui/moments/signer'
 import { WindowProvider } from '@kakite/ui/parts/which-window'
 import { Opened } from '@kakite/ui/places/home/home'
 import { ShapeContext } from '@kakite/ui/shape'
+import { useIsUp } from '@kakite/ui/use/due'
 import { NoteContext, type Said } from '@kakite/ui/use/note'
 import { useKeepPhone } from '@kakite/ui/use/phone-camera'
 import { SignsContext } from '@kakite/ui/use/signer'
@@ -129,7 +132,12 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       )
     else open(path)
   }
-  const lying = useLies()
+  const lying = useLies(),
+    goesOn = useGoesOn({
+      inFront: isAway ? undefined : job?.id,
+      of: begun.filter((id) => !lying || jobOf(id)?.id !== lying.group || jobOf(id)?.stands === 'asking'),
+      passes: PRESS_IT_MS,
+    })
   const { quiet } = useAudience(),
     still = useHeld(now, about)
   const usual = onGlass === 'pen' ? 'Draw round it' : undefined
@@ -176,7 +184,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const sharing = Boolean(signs.shown?.link?.address)
   const offer = useAppOffer(Boolean(camera))
   /** Something of Kakite's own stands there: beside their picture, if they're on camera. */
-  const isAsked = calls || Boolean(offer)
+  const isDue = Boolean(useIsUp()),
+    isAsked = calls || Boolean(offer) || isDue
   const suspendDesk = useEffectEvent(() => closeCamera())
   useEffect(() => {
     if (camera && (sharing || call.now?.talk)) suspendDesk()
@@ -268,6 +277,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                     <WhoWaits not={[hanging?.of, hanging && theJob, lying?.id]} open={go} />
                   )}
                   {offer}
+                  <TimeIsUp />
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
                   {controls}
@@ -315,15 +325,13 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                 </>
               )}
             </Lid>
-            <Beside
-              inFront={isAway ? undefined : job?.id}
-              isListed={!isAway || isInCall}
-              of={begun.filter((id) => !lying || jobOf(id)?.id !== lying.group || jobOf(id)?.stands === 'asking')}
-              passes={PRESS_IT_MS}
+            <Ear
+              jobs={goesOn.its}
+              isNarrow={!isAway || isAsked}
               shows={beside}
               look={toFront.showJob}
+              list={() => hang(<AlsoOn done={next} />)}
             />
-            <Rings />
             <Hears isSeen={isInCall} isLoud={isInCall || Boolean(play.now)} />
             {call.now?.talk && (
               <CallSigner

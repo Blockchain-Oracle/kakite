@@ -21,8 +21,17 @@
   width: 44px;
   height: 44px;
   background: white;
+  color: #12191a;
   border-radius: 13px;
   margin-right: 6px;
+}
+.arrival-logo:has(.face) {
+  background: transparent;
+  border-radius: 50%;
+}
+.arrival-logo .face {
+  width: 44px;
+  height: 44px;
 }
 .arrival .arrival-logo img {
   width: 27px;
