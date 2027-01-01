@@ -3,17 +3,7 @@ import { baseOf, languageName } from '@kakite/core/languages'
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Lost, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { shortly } from '@kakite/core/kept/thing'
-import {
-  Clock,
-  Ear,
-  Hand,
-  Languages,
-  MessageCircleQuestion,
-  Undo2,
-  Users,
-  Volume2,
-  type LucideIcon,
-} from 'lucide-react'
+import { Clock, Ear, Hand, MessageCircleQuestion, Undo2, Users, Volume2, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '../parts/button.tsx'
 import { whyMissed } from './talk-people.tsx'
@@ -22,14 +12,14 @@ export type InTheWay = { Icon: LucideIcon; says: ReactNode; acts?: [string, () =
 const about = (seconds: number) => Math.max(5, Math.round(seconds / 5) * 5)
 
 const MISSING: Record<Lost, string> = { not: 'A “not” may be missing', number: 'A number may be wrong' }
-/** `pick`: which language they speak, and `likely` are the ones it could be. `isPlayed`: a video, so there's nobody to ask. */
+/** What a Mac needs before it can hear comes from the internet once. */
+export const gettingReady = (part: number) => `Getting ready to hear on this device. ${Math.round(part * 100)}%`
+/** `isPlayed`: a video, so there's nobody to ask. */
 export function inTheWay(
   talk: Talk,
   { lines, hard, behind, shortens, instead, language }: TalkNow,
   signs: OpenSigner['now'] | undefined,
-  pick: () => void,
   isPlayed = false,
-  likely: [string, () => void][] = [],
 ): InTheWay | undefined {
   const theirs = lines.findLast((one) => one.by === 'them'),
     which = theirs?.unsure.find((one) => one.or),
@@ -97,12 +87,6 @@ export function inTheWay(
       Icon: Users,
       says: 'Two at once. I can sign only one.',
       acts: isPlayed ? [['It’s fine', talk.fine]] : [['One at a time?', talk.oneAtATime]],
-    }
-  if (hard === 'foreign')
-    return {
-      Icon: Languages,
-      says: 'Which language is this?',
-      acts: [...likely, [likely.length ? 'Another' : 'Pick it', pick]],
     }
   if (signs?.phase === 'words')
     return {

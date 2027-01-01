@@ -1,12 +1,10 @@
-// The languages Kakite can write. The list is every language that has a name. Browsers know far fewer, so it's ours.
+// What a language is called, and which one is which. Nobody is ever asked for theirs: what's heard, and what's written, says it.
 import { z } from 'zod'
-import { NAMES } from './language-names.ts'
 
 /** What it reads your signing into first. Every other language is made from it, and it stays beside it. */
 export const ENGLISH = 'en'
-export const MOST_LANGUAGES = 6
-/** Only the order of a list: these stand at its top. All the others are under them, and found by typing. */
-export const SPOKEN_MOST = ['en', 'es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru', 'de', 'ja', 'sw', 'yo', 'ig', 'ha']
+/** It isn't English, and nobody has said yet what it is. Computers write it like that too. */
+export const UNKNOWN = 'und'
 /** Somebody who reads it has looked at what Kakite writes in it. All the others say that nobody has yet. */
 const CHECKED = [ENGLISH]
 export const isChecked = (language: string) => CHECKED.includes(baseOf(language))
@@ -25,26 +23,63 @@ export const Language = z
   .refine((name) => asLanguage(name) === name)
 export const baseOf = (language: string) => language.split('-')[0] ?? language
 
-/** `own` is what it calls itself: "Español". The same as the English one, when nobody told us. */
-export type Named = { language: string; name: string; own: string }
-export const LANGUAGES: Named[] = NAMES.trim()
-  .split('\n')
-  .map((line) => {
-    const [language = '', name = '', own = name] = line.split('|')
-    return { language, name, own }
-  })
-const byShort = new Map(LANGUAGES.map((one) => [one.language, one]))
-
-/** "Mexican Spanish". Only for one with a place in it: those are too many to write down. */
-function withItsPlace(language: string, into: string) {
+/** Millions write these, and Chrome has no name for them (looked up in Chrome 159, 1 January 2027). Any other one without a name shows its short one. */
+const NOT_IN_CHROME: Record<string, string> = {
+  ace: 'Acehnese',
+  ary: 'Moroccan Arabic',
+  arz: 'Egyptian Arabic',
+  awa: 'Awadhi',
+  bem: 'Bemba',
+  bi: 'Bislama',
+  bin: 'Edo',
+  bo: 'Tibetan',
+  crh: 'Crimean Tatar',
+  efi: 'Efik',
+  ff: 'Fula',
+  fj: 'Fijian',
+  fon: 'Fon',
+  gaa: 'Ga',
+  gsw: 'Swiss German',
+  hil: 'Hiligaynon',
+  ibb: 'Ibibio',
+  iu: 'Inuktitut',
+  jam: 'Jamaican Creole',
+  kam: 'Kamba',
+  kea: 'Cape Verdean Creole',
+  kg: 'Kongo',
+  ki: 'Kikuyu',
+  kr: 'Kanuri',
+  ks: 'Kashmiri',
+  lua: 'Luba-Lulua',
+  luo: 'Luo',
+  luy: 'Luyia',
+  nap: 'Neapolitan',
+  nd: 'North Ndebele',
+  nr: 'South Ndebele',
+  nv: 'Navajo',
+  pap: 'Papiamento',
+  pcm: 'Nigerian Pidgin',
+  rn: 'Rundi',
+  scn: 'Sicilian',
+  sg: 'Sango',
+  ss: 'Swati',
+  tiv: 'Tiv',
+  tpi: 'Tok Pisin',
+  tum: 'Tumbuka',
+  ve: 'Venda',
+  war: 'Waray',
+}
+function nameFrom(language: string) {
   try {
-    return new Intl.DisplayNames([into], { type: 'language', fallback: 'none' }).of(language)
+    return new Intl.DisplayNames([ENGLISH], { type: 'language', fallback: 'none' }).of(language)
   } catch {
     return undefined
   }
 }
-/** "Spanish", or its short name when nobody has a better one. */
+/** "Spanish" or "Mexican Spanish", or its short name when nobody has a better one. */
 export const languageName = (language: string) =>
-  byShort.get(language)?.name ?? withItsPlace(language, ENGLISH) ?? byShort.get(baseOf(language))?.name ?? language
-export const itsOwnName = (language: string) =>
-  byShort.get(language)?.own ?? withItsPlace(language, language) ?? languageName(language)
+  nameFrom(language) ??
+  NOT_IN_CHROME[language] ??
+  nameFrom(baseOf(language)) ??
+  NOT_IN_CHROME[baseOf(language)] ??
+  language

@@ -2,11 +2,14 @@
 import { asFault, Fault } from '../faults.ts'
 import { browserEar, browserHears } from '../hearing/browser.ts'
 import { isPhone, type Ear } from '../hearing/ear.ts'
+import { withSecond, type HeardAgain } from '../hearing/second.ts'
 import { openMic, type Mic } from '../hearing/mic.ts'
 import { LEVEL } from '../hearing/numbers.ts'
+import { baseOf, ENGLISH } from '../languages.ts'
 import { openHere, type Camera } from '../signing/camera.ts'
 import type { IceServers } from '../signing/contract.ts'
 import { newVoice } from '../talk/voice.ts'
+import { newHowLoud } from './how-loud.ts'
 import { joinWith, type Way } from './join.ts'
 import { openTalkLine, type LineIs } from './line.ts'
 import { LINK } from './numbers.ts'
@@ -48,17 +51,18 @@ type Opens = {
   secret: string
   name: string
   isHere: boolean
-  language: string
+  /** What their browser is set to. */ language: string
   /** Of the live line. */ address: () => Promise<string>
+  /** Hears a sentence once more that wasn't English. */
+  again: (sound: Blob, pass: string, gone: AbortSignal) => Promise<HeardAgain>
 }
 export type Visit = ReturnType<typeof newVisit>
 type Waits = { n: number; says: FromGuest; id: string; words: string }
 
 /** Nobody hears them any more, until they press something. */
 const ENDED = new Set<LineIs>(['over', 'elsewhere', 'full', 'no'])
-const LOUD = { keptMs: 10_000, /** So much of what was heard lately is the room itself. */ room: 0.2, leastLooks: 5 }
 
-export function newVisit({ code, secret, name, isHere, language, address }: Opens) {
+export function newVisit({ code, secret, name, isHere, language, address, again }: Opens) {
   const visit = crypto.randomUUID(),
     hearing = new Set<() => void>()
   let now: VisitNow = {
@@ -93,6 +97,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     earIs: string | undefined,
     camera: Camera | undefined,
     sends = { sends: false, toHost: false },
+    pass: string | undefined,
     hostWays: IceServers = [],
     meets: readonly string[] = []
   const set = (change: Partial<VisitNow>) => {
@@ -223,6 +228,7 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     }
     if ('ear' in it) {
       sends = { sends: it.sends, toHost: it.toHost }
+      pass = it.pass
       set({ hears: it.ear, isUnheard: it.isUnheard })
       // Some phones give the microphone to the page or to the browser's own hearing, and never to both.
       if (mic && it.ear === 'sent' && !mic.track) return void openTheMic(true, now.is.mic)
@@ -235,33 +241,18 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
       hostWays = it.ways
       return meet()
     }
-    if ('speaks' in it) return changes({ language: it.speaks })
     if ('join' in it) return joins('host', it.join)
   }
 
   /* ---------- they talk ---------- */
 
-  const looks: { at: number; level: number }[] = []
+  const loudness = newHowLoud()
   let told = 0
-  /** How much louder than the room it was, since then. A phone that's further away hears both, and makes both louder. */
-  function loudSince(from: number) {
-    if (looks.length < LOUD.leastLooks) return undefined
-    const during = looks
-        .filter(({ at }) => at >= from)
-        .map(({ level }) => level)
-        .toSorted((a, b) => b - a),
-      all = looks.map(({ level }) => level).toSorted((a, b) => a - b)
-    if (!during.length) return undefined
-    const top = during.slice(0, Math.max(1, Math.ceil(during.length / 2)))
-    return top.reduce((sum, one) => sum + one, 0) / top.length - all[Math.floor(all.length * LOUD.room)]!
-  }
   const beat = setInterval(() => {
     const level = mic?.level()
     if (level === undefined) return
-    const at = performance.now()
-    looks.push({ at, level })
-    while (looks[0] && at - looks[0].at > LOUD.keptMs) looks.shift()
-    if (Math.abs(level - told) > LINK.loudBy && looks.length % Math.round(LINK.loudEveryMs / LEVEL.lookEveryMs) === 0) {
+    const looks = loudness.look(level)
+    if (Math.abs(level - told) > LINK.loudBy && looks % Math.round(LINK.loudEveryMs / LEVEL.lookEveryMs) === 0) {
       told = level
       say({ loud: Math.round(level * 100) / 100 })
     }
@@ -276,13 +267,25 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     say(one.says)
   }
 
+  /** From what they said last it's known in what they want to be answered. */
+  const answersIn = (its: string) => {
+    if (baseOf(its) !== baseOf(now.is.language)) changes({ language: its })
+  }
+  /** Whoever signs pays for it, and gave them a pass for it when they let them in. Until they've said something, their browser says what they speak. */
+  const hearsThem = withSecond(browserEar, {
+    isOther: () => baseOf(now.is.language) !== ENGLISH,
+    again: async (sound, gone) => {
+      if (!pass) throw new Fault('who-is-this')
+      return again(sound, pass, gone)
+    },
+  })
   const began = new Map<string, number>()
   /** Nobody listens to somebody who isn't in yet, or who switched it off. */
   function listen() {
     const { is, hears: who, you: its } = now,
       wants =
         its?.stands === 'in' && !now.rests && is.mic === 'on' && who === 'own' && mic
-          ? `${is.language} ${mic.track?.id ?? ''}`
+          ? (mic.track?.id ?? 'own')
           : undefined
     if (wants === earIs) return
     ear?.close()
@@ -292,13 +295,13 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     if (!wants) return say({ talks: false })
     const round = crypto.randomUUID().slice(0, 4)
     try {
-      ear = browserEar({
+      ear = hearsThem({
         track: mic?.track,
-        language: is.language,
+        gives: mic?.sound,
         hears: (it) => {
           const id = `${round}.${it.id}`,
             from = began.get(id) ?? performance.now() - ear!.lateMs,
-            loud = loudSince(from)
+            loud = loudness.since(from)
           began.set(id, from)
           if (now.why) set({ why: undefined })
           const heard = {
@@ -307,18 +310,20 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
             isFinal: it.isFinal,
             ...(it.unsure && { unsure: it.unsure.map(({ word, or }) => ({ word, ...(or !== undefined && { or }) })) }),
             ...(it.isUnclear && { isUnclear: true }),
+            ...(it.language && { language: it.language }),
+            ...(it.isGuess && { isGuess: true }),
             ...(loud !== undefined && { loud: Math.round(loud * 1_000) / 1_000 }),
           }
           if (it.isFinal) {
             began.delete(id)
+            if (!it.isGuess && it.words) answersIn(it.language ?? ENGLISH)
             keeps(id, it.words, (n) => ({ heard, n }))
           } else say({ heard })
         },
         sound: (talks) => void say({ talks }),
         lost: (why) => {
           set({ why })
-          if (why.code === 'cant-hear' || why.code === 'cant-hear-that')
-            changes({ can: { ...now.is.can, hear: false } })
+          if (why.code === 'cant-hear') changes({ can: { ...now.is.can, hear: false } })
         },
         back: () => set({ why: undefined }),
       })
@@ -604,11 +609,6 @@ export function newVisit({ code, secret, name, isHere, language, address }: Open
     camera: (is: boolean) => void shows(is),
     /** They sign too: they're looked at, and nobody has to listen. */
     signs: (is: boolean) => void shows(is, is),
-    speaks(its: string) {
-      changes({ language: its, can: { ...now.is.can, hear: browserHears() } })
-      set({ why: undefined })
-      listen()
-    },
     /** It's said again until whoever signs knows it. */
     forget(is: boolean) {
       if (is === now.is.forget) return

@@ -1,5 +1,4 @@
 // What can be pressed during a talk. Everything on the left makes the voice say something. Everything on the right is about the talk.
-import { baseOf, ENGLISH } from '@kakite/core/languages'
 import { SAY } from '@kakite/core/talk/steer'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
 import { Ellipsis, Keyboard } from 'lucide-react'
@@ -14,7 +13,6 @@ import { useEngine } from '../use/provider.tsx'
 
 type Does = {
   /** Open or close where you type. */ type: () => void
-  pick: () => void
   /** They sign something to the camera. */ theySign: () => void
   /** They'd rather type. */ theyType: () => void
   /** Your words turn round to them, on a phone that lies between you. */ turnsRound?: (() => void) | undefined
@@ -130,7 +128,7 @@ const TypeButton = ({
 
 function More({
   talk,
-  now: { behind, isForgetting, language, people, phase, shortens },
+  now: { behind, isForgetting, people, phase, shortens },
   isOpening,
   does,
 }: {
@@ -157,10 +155,6 @@ function More({
         {
           says: isForgetting ? 'Write it down again' : 'Write nothing down',
           does: () => talk.forget(!isForgetting),
-        },
-        {
-          says: baseOf(language) === ENGLISH ? 'They speak another language' : 'They speak something else',
-          does: does.pick,
         },
         isOpening ? undefined : { says: 'They want to sign something', does: does.theySign },
         isOpening ? undefined : { says: 'Show them a sign', does: () => lesson.set('') },

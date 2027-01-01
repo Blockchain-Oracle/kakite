@@ -1,5 +1,6 @@
 // What signing needs from our server, and what this device remembers about it.
 import { Fault } from '@kakite/core/faults'
+import type { HearsAgain } from '@kakite/core/hearing/second'
 import type { OnlySound } from '@kakite/core/hearing/sound-file'
 import type {
   HearingWanted,
@@ -116,6 +117,9 @@ export const isUsedUp = (left: Left | undefined) =>
   left !== undefined && left.left < LEAST_SECONDS && (!left.until || new Date(left.until).getTime() > Date.now())
 
 export function newSigning(engine: Engine) {
+  /** A sentence that wasn't English, once more. Only its sound goes out, and nobody keeps it. */
+  const hearAgain: HearsAgain = async (sound, gone) =>
+    ask(`${ADDRESS}/again`, { method: 'POST', as: await myself(), file: sound, gone })
   async function myself() {
     const person = await engine.me.somebody()
     if (!person) throw new Fault('who-is-this')
@@ -201,5 +205,5 @@ export function newSigning(engine: Engine) {
     return engine.asks.fetchQuery({ ...leftOf(await myself()), staleTime: 0 })
   }
 
-  return { left: leftOf, myself, readFilm, readClip, hearFile, lineServer, lookAtLeft, askLeft }
+  return { left: leftOf, myself, hearAgain, readFilm, readClip, hearFile, lineServer, lookAtLeft, askLeft }
 }

@@ -19,8 +19,16 @@ export const TalkCode = z
   .max(40)
   .regex(/^[a-z]+-[a-z]+-[a-z]+$/)
 export const isTalkCode = (code: string) => TalkCode.safeParse(code).success
+/** In what it travels when a sentence is heard again. */
+export const HEARING_PASS = 'x-kakite-hears'
 /** One link of theirs. */
-export type TalkLink = { code: string; address: string; madeAt: string }
+export type TalkLink = {
+  code: string
+  address: string
+  madeAt: string
+  /** Whoever was let in gets this from its owner. With it a sentence that isn't English can be heard once more, and the owner pays. */
+  pass: string
+}
 
 export const MOST_NAME = 60
 /** The way they typed it, without what can't be seen. */
@@ -147,12 +155,15 @@ export const Hearing = z.strictObject({
     .max(40)
     .optional(),
   isUnclear: z.boolean().optional(),
+  /** What was spoken. Nothing: English. */ language: Language.optional(),
+  /** It wasn't English, and nobody could tell what it was. */ isGuess: z.boolean().optional(),
   /** From 0 to 1, over all of it: whose phone was nearer. */ loud: z.number().optional(),
 })
 export type FarHearing = z.infer<typeof Hearing>
 
 /** What their device can do, and what they want. */
 export const Is = z.strictObject({
+  /** What they spoke last, and until they've said something, what their browser is set to. They're answered in it. */
   language: Language,
   /** Its own browser can write down what they say, and it can do that while the microphone is also sent to somebody. */
   can: z.strictObject({ hear: z.boolean(), both: z.boolean() }),
@@ -241,11 +252,13 @@ export const FromHost = z.union([
     sends: z.boolean(),
     toHost: z.boolean(),
     /** Somebody else is there who can't hear them, and only reads them. */ isUnheard: z.boolean().optional(),
+    /** What isn't English is heard once more with this, and whoever signs pays for it. */ pass: z
+      .string()
+      .max(100)
+      .optional(),
   }),
   /** Whom they see and hear straight, without us. */
   z.strictObject({ meets: z.array(Id).max(ROOM.most), ways: IceServers }),
-  /** Whoever signs knows it better than their browser does. */
-  z.strictObject({ speaks: Language }),
   z.strictObject({ join: Joining }),
 ])
 export type FromHost = z.infer<typeof FromHost>

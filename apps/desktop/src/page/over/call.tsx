@@ -1,7 +1,6 @@
 // Kakite beside a call: what they say is signed next to it, and what you sign is said in it.
 // At the top of the screen there's only as much as is needed right now. What's private stays away: others may see this screen too.
 import { asFault } from '@kakite/core/faults'
-import { baseOf, languageName } from '@kakite/core/languages'
 import { agreedToSign, toDoIn } from '@kakite/core/kept/talk'
 import { nameOf, saidBy, SOMEONE } from '@kakite/core/talk/people'
 import type { Talk, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
@@ -12,7 +11,6 @@ import { Dot, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-peopl
 import { useAudience } from '@kakite/ui/look/audience'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
 import { notEvery, NOTHING_AGREED } from '@kakite/ui/places/kept-talk'
-import { Pick } from '@kakite/ui/places/languages'
 import { useWays } from '@kakite/ui/use/me'
 import { useNote } from '@kakite/ui/use/note'
 import { useEngine } from '@kakite/ui/use/provider'
@@ -42,7 +40,7 @@ export const useKeyboard = (is: boolean) =>
     return () => void mac.ask('typing', false)
   }, [is])
 
-type Opened = 'more' | 'type' | 'names' | 'language' | 'who' | AsksWho
+type Opened = 'more' | 'type' | 'names' | 'who' | AsksWho
 /** So many of the last things they said can be put right here. */
 const LAST_SAID = 3
 export function InCall({
@@ -91,7 +89,6 @@ export function InCall({
                   more: `Your call in ${name}`,
                   type: 'Type to them',
                   names: 'Who’s there, and what’s it about?',
-                  language: 'What do they speak?',
                   who: 'Who’s talking?',
                 }[opened]}
           </b>
@@ -114,15 +111,6 @@ export function InCall({
             says="Dr Okafor, about the Lagos site"
             take={(words) => {
               call.tellNames(words)
-              shut()
-            }}
-          />
-        )}
-        {opened === 'language' && (
-          <WhatLanguage
-            has={talkNow.language}
-            pick={(language) => {
-              talk.speaks(language)
               shut()
             }}
           />
@@ -187,7 +175,6 @@ export function InCall({
             <Row says="Type to them" does={() => setOpened('type')} />
             {talkNow.people.length > 1 && <Row says="Who’s talking?" does={() => setOpened('who')} />}
             <Row says="Who’s there, and what’s it about?" does={() => setOpened('names')} />
-            <Row says={`They speak ${languageName(baseOf(talkNow.language))}`} does={() => setOpened('language')} />
             <Row
               isNow
               says="Stop signing this call"
@@ -253,7 +240,7 @@ export function InCall({
           />
         )
       ) : (
-        <Hinders call={call} talk={talk} now={talkNow} pick={() => setOpened('language')} />
+        <Hinders call={call} talk={talk} now={talkNow} />
       )}
       {now.speaks && isInKakite && (
         <p className="call-rest">
@@ -289,12 +276,7 @@ export function InCall({
     </>
   )
 }
-/** Which language they speak, and whose voice is whose. The same in a call and in a video. */
-export const WhatLanguage = ({ has, pick }: { has: string; pick: (language: string) => void }) => (
-  <div className="part-here">
-    <Pick has={[has]} pick={pick} />
-  </div>
-)
+/** Whose voice is whose. The same in a call and in a video. */
 export function WhoTalks({
   talk,
   now,

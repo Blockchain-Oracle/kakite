@@ -8,7 +8,6 @@ import { micOfSound, type Mic } from '@kakite/core/hearing/mic'
 import { PLAYS } from '@kakite/core/hearing/numbers'
 import { onlyTalk, talksIn } from '@kakite/core/hearing/plays'
 import { heardAs, soundIn } from '@kakite/core/hearing/sound-file'
-import { ENGLISH } from '@kakite/core/languages'
 import { isInSight, whenSightChanges } from '@kakite/core/signing/in-sight'
 import { partsOf } from '@kakite/core/signing/to-sign'
 import { newStore } from '@kakite/core/store'
@@ -20,7 +19,6 @@ import { device } from '../engine/device.ts'
 import type { Engine } from '../engine/engine.ts'
 import { whenLeft } from '../engine/leaving.ts'
 import { takesTheEar } from './home-sounds.ts'
-import { getReady } from './into.ts'
 
 const LOOKS_EVERY_MS = 500
 const SMALL = { width: 340, height: 470 }
@@ -63,8 +61,6 @@ export type Its = {
   asks: boolean
   /** Why there are no words yet. */
   quiet?: 'silent' | 'nobody' | undefined
-  /** A language that's being fetched, from 0 to 1. */
-  getting?: number | undefined
 }
 type Here = {
   its?: Its
@@ -181,7 +177,6 @@ function begin(engine: Engine, { sound, hears, closes, ...its }: Begins) {
     mic = sound && micOfSound(sound),
     sieve = mic && onlyTalk(location.origin, mic.sound)
   const talk = engine.room.make({
-    language: (mic && engine.me.ways().languages[0]) ?? ENGLISH,
     ear: sieve?.through(ear ? macEar(ear, () => engine.things.namesNow()) : browserEar) ?? (() => NOBODY_HEARS),
     call: { opens: async () => mic ?? NOTHING_HEARD, voice: NO_VOICE, isGreeted: true },
   })
@@ -527,17 +522,4 @@ export function readsPlayed(is: boolean) {
   if (!its) return
   its.talk.reads(is)
   change({ isRead: is, asks: false })
-}
-/** They speak this. Called in the middle of the press that says so. */
-export function playedSpeaks(language: string) {
-  const { its } = here.now()
-  if (!its) return
-  its.talk.speaks(language)
-  const still = (part?: number) => {
-    if (here.now().its?.talk === its.talk) change({ getting: part !== undefined && part < 1 ? part : undefined })
-  }
-  void getReady(language, still).then(
-    () => still(),
-    () => still(),
-  )
 }

@@ -272,7 +272,7 @@ test('a guest who made a link to a talk signs in, and the link goes on', async (
   const { code } = await makeTalkLink((await phone.who())!.id)
   await phone.signIn('kemi@example.com')
   const kemi = (await phone.who())!
-  assert.deepEqual(await behindTalk(code), { owner: kemi.id, isOver: false })
+  assert.deepEqual(await behindTalk(code), { owner: kemi.id, isGuest: false, isOver: false })
   // On another device they had made one as a guest as well. One at a time, and that's the one they're in right now, also when the other one is newer.
   const mac = browser()
   await mac.ask('/sign-in/anonymous')

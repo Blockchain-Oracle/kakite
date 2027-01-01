@@ -3,24 +3,14 @@ import { baseOf, languageName } from '@kakite/core/languages'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
 import { canSay } from '@kakite/core/talk/voice'
 import { LOST_NOT } from '@kakite/ui/engine/signer'
-import { inTheWay, useSigner } from '@kakite/ui/frame/in-the-way'
+import { gettingReady, inTheWay, useSigner } from '@kakite/ui/frame/in-the-way'
 import { howLong, whyMissed } from '@kakite/ui/frame/talk-people'
 import { mac } from '../bridge.ts'
 import { line } from './line.tsx'
 import type { useCall } from './use-call.ts'
 
 /** That nobody can hear them comes first: they can't notice it themselves. Without a `call` it's a video, and nobody there hears them anyway. */
-export function Hinders({
-  call,
-  talk,
-  now,
-  pick,
-}: {
-  call?: ReturnType<typeof useCall>
-  talk: Talk
-  now: TalkNow
-  pick: () => void
-}) {
+export function Hinders({ call, talk, now }: { call?: ReturnType<typeof useCall>; talk: Talk; now: TalkNow }) {
   const it = call?.now,
     signs = useSigner(now.signer),
     { deaf, getting, language, lines } = now,
@@ -78,9 +68,8 @@ export function Hinders({
     ])
   if (deaf?.code === 'may-not-hear')
     return line(deaf.says, [['Show me the switch', () => void mac.ask('openHearingSwitch')]])
-  if (deaf?.code === 'cant-hear-that') return line(`I can’t hear ${its} here.`, [['Another language', pick]])
   if (deaf) return line(deaf.says, deaf.again ? [['Try again', talk.open]] : [])
-  if (getting !== undefined) return line(`Getting ${its} ready on this Mac. ${Math.round(getting * 100)}%`)
-  const other = inTheWay(talk, now, signs, pick, !call)
+  if (getting !== undefined) return line(gettingReady(getting))
+  const other = inTheWay(talk, now, signs, !call)
   return other ? line(other.says, other.acts) : null
 }

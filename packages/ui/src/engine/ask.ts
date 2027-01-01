@@ -18,6 +18,8 @@ type Asking = {
   as?: string
   /** Whose things still wait on this device. It's asked if those people are still there. */
   waits?: string[]
+  /** What else the server wants to know, in a header. */
+  with?: Record<string, string>
   /** Goes out even if the page is closing. */
   last?: boolean
   within?: number
@@ -35,12 +37,13 @@ export const take = async (path: string, asked: Asking = {}): Promise<Blob> =>
 
 async function got(
   path: string,
-  { method = 'GET', body, file, as, waits = [], last = false, within = TOO_LONG_MS, gone }: Asking,
+  { method = 'GET', body, file, as, with: more, waits = [], last = false, within = TOO_LONG_MS, gone }: Asking,
 ) {
   const answer = await reach(path, {
     method,
     headers: {
       [FROM]: fromApp(device().app),
+      ...more,
       ...(as && { [FOR]: as }),
       ...(waits.length > 0 && { [WAITS_FOR]: waits.join() }),
       ...(body !== undefined && { 'content-type': 'application/json' }),

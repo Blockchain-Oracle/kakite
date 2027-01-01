@@ -3,7 +3,7 @@ import { Fault } from '../faults.ts'
 import { browserHears } from './browser.ts'
 import { isPhone, sharesMic } from './ear.ts'
 import { LEVEL } from './numbers.ts'
-import { listenTo, type GivesSound } from './voices.ts'
+import { givesOf, type GivesSound } from './gives.ts'
 
 /** Where the sound of a talk comes from. In a call it's another app, and then there's no track of ours. */
 export type Mic = {
@@ -73,32 +73,16 @@ export function micOfSound(sound: MediaStream): Mic & { track: MediaStreamTrack 
   const [track] = sound.getAudioTracks()
   if (!track) throw new Fault('mic-none')
   const level = meter(sound),
+    gives = givesOf(sound),
     stops = new Set<() => void>()
-  let isOver = false
   return {
     track,
     level: level.now,
     sound(take, cannot) {
-      let isStopped = false,
-        close: (() => void) | undefined
-      void listenTo(sound, (piece) => {
-        if (!isStopped) take(piece)
-      }).then(
-        (its) => {
-          if (isStopped || isOver) its()
-          else {
-            close = its
-            stops.add(its)
-          }
-        },
-        (error: unknown) => {
-          console.error('Voices can’t be told apart here.', error)
-          if (!isStopped) cannot()
-        },
-      )
+      const stop = gives(take, cannot)
+      stops.add(stop)
       return () => {
-        isStopped = true
-        if (close && stops.delete(close)) close()
+        if (stops.delete(stop)) stop()
       }
     },
     openRaw: async () => {},
@@ -109,7 +93,6 @@ export function micOfSound(sound: MediaStream): Mic & { track: MediaStreamTrack 
       return () => track.removeEventListener('ended', then)
     },
     close() {
-      isOver = true
       for (const one of sound.getTracks()) one.stop()
       for (const stop of stops) stop()
       stops.clear()

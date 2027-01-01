@@ -61,7 +61,7 @@ const NEAR_THE_END = 60
 type AskWho = ((who: AsksWho) => void) | undefined
 export function Words({
   talk,
-  now: { lines, language, people, who, isForgetting },
+  now: { lines, people, who, isForgetting },
   isOver,
   canKeep,
   ask,
@@ -105,7 +105,6 @@ export function Words({
               talk={talk}
               isLast={!isOver && i === lines.length - 1}
               canPress={!isOver && canKeep}
-              language={language}
               people={people}
               who={who}
               ask={ask}
@@ -164,14 +163,13 @@ const Their = memo(function Their({
   talk,
   isLast,
   canPress,
-  language,
   people,
   who,
   ask,
   showsHow,
   goesOn,
 }: Shows<Theirs> &
-  Pick<TalkNow, 'language' | 'people' | 'who'> & {
+  Pick<TalkNow, 'people' | 'who'> & {
     ask: AskWho
     /** Then it can't be taken along from here either. */ isUnkept: boolean
     showsHow: boolean
@@ -195,7 +193,7 @@ const Their = memo(function Their({
           showsHow={showsHow}
         />
       )}
-      <p dir="auto" lang={language}>
+      <p dir="auto" lang={line.language}>
         <span className="sr">They: </span>
         <Unsure words={words} unsure={unsure} />
       </p>

@@ -22,8 +22,10 @@ export type Theirs = {
   /** They're still saying it. */
   isDraft: boolean
   unsure: Unsure[]
-  /** What this one speaks, when each of them can speak another one. */
+  /** What was spoken. Nothing: English. `UNKNOWN`: it isn't English, and nobody has said yet what it is. */
   language?: string | undefined
+  /** It didn't sound like English, and nobody could tell what it was. It stands there paler, and isn't signed until they want it. */
+  isGuess?: boolean
   /** They spoke another language. This is what's signed. */
   english?: string
   /** It couldn't be put into English. */
@@ -32,7 +34,7 @@ export type Theirs = {
   lost?: Lost
   /** They've read it, so nothing is asked about it any more. */
   isLooked?: boolean
-  /** They want it signed the way it is, whatever it lost. */
+  /** They want it signed the way it is, whatever it lost, and also when it's only a guess. */
   isSure?: boolean
   /** It was written down wrong at first, and signed like that. This is what they said. */
   isPutRight?: boolean
@@ -101,12 +103,12 @@ export type TalkNow = {
   /** `signing`: what they said is still being signed. */
   turn: 'listening' | 'talking' | 'signing' | 'you' | 'reading' | 'saying'
   lines: readonly Line[]
-  /** They speak this. */
+  /** What they spoke last, so you're answered in it. */
   language: string
   /** It can't hear them, and why. */
   deaf?: Fault | undefined
-  /** `noise`: something is there, and no words come of it. `foreign`: words came, and they aren't English. */
-  hard?: 'noise' | 'foreign' | /** They all talk at once. */ 'together' | undefined
+  /** `noise`: something is there, and no words come of it. `together`: they all talk at once. */
+  hard?: 'noise' | 'together' | undefined
   /** Everybody whose voice is known, as soon as there are two. */
   people: readonly Person[]
   /** Voices can't be told apart: this device is too slow for it, or something for it couldn't be fetched. */
@@ -131,7 +133,8 @@ export type TalkNow = {
   signer?: OpenSigner
   /** The only other one who's there, as far as somebody said so. */
   who?: string | undefined
-  /** This language comes from the internet first: how much of it is here, from 0 to 1. */
+  /** What a Mac needs to hear comes from the internet first: how much of it is here, from 0 to 1. */
   getting?: number | undefined
 }
-export type Turned = { words: string; lost?: Lost | undefined }
+/** `language`: what it was in, when whoever asked didn't know. */
+export type Turned = { words: string; lost?: Lost | undefined; language?: string | undefined }

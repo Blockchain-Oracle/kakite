@@ -1,26 +1,12 @@
 // A video, a lesson or a voice message, signed. A tab they share, or a file they give. The signer stands beside the video: in a small window in front of the tab, or on this page beside the file.
-import { baseOf, languageName } from '@kakite/core/languages'
-import { addressOf } from '@kakite/core/places'
 import type { TalkNow } from '@kakite/core/talk/talk'
-import {
-  ChevronRight,
-  Clock,
-  EarOff,
-  Ellipsis,
-  Languages,
-  Music,
-  Pause,
-  PictureInPicture2,
-  Play,
-  X,
-} from 'lucide-react'
+import { Clock, EarOff, Ellipsis, Download, Music, Pause, PictureInPicture2, Play, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import {
   canStandInFront,
   hearsFiles,
   moveTo,
   playAgain,
-  playedSpeaks,
   playFile,
   playOrPause,
   readsPlayed,
@@ -30,19 +16,17 @@ import {
   writeAnyway,
   type Its,
 } from '../data/played.ts'
-import { inTheWay, Loud, Says, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
+import { gettingReady, inTheWay, Loud, Says, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { PageHead } from '../frame/page-head.tsx'
 import { Everybody, WhatYouMissed, WhoIs, type AsksWho } from '../frame/talk-people.tsx'
 import { Stands, Words } from '../frame/talk-words.tsx'
 import { Button } from '../parts/button.tsx'
 import { SwitchSetting } from '../parts/switch.tsx'
-import { useWhere } from '../parts/which-window.tsx'
 import { Window } from '../parts/window.tsx'
 import { useInBrowser } from '../use/in-front.ts'
 import { usePlayed } from '../use/played.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useNow } from '../use/room.ts'
-import { Pick } from './languages.tsx'
 import { Choose } from './plays-choose.tsx'
 
 export const SOUNDS = 'audio/*,video/*'
@@ -50,14 +34,12 @@ export const SOUNDS = 'audio/*,video/*'
 export function Plays() {
   const engine = useEngine(),
     { its, waits } = usePlayed(),
-    { place, inside } = useWhere(),
     isInBrowser = useInBrowser()
   // Dropped or pasted, here or somewhere else. Where nobody but us hears it, there's nothing to say first.
   useEffect(() => {
     if (waits && hearsFiles()) void playFile(engine, waits)
   }, [engine, waits])
-  if (its)
-    return <Playing its={its} opens={place === 'in-person' && inside[1] === 'language' ? 'language' : undefined} />
+  if (its) return <Playing its={its} />
   return (
     <section className="talk" data-empty="">
       <PageHead place="in-person" name="Videos" />
@@ -68,22 +50,15 @@ export function Plays() {
 
 /* ---------- it plays ---------- */
 
-function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
+function Playing({ its }: { its: Its }) {
   const engine = useEngine(),
     { small } = usePlayed(),
     now = useNow(its.talk),
-    { talk, film, from, isOver, isRead, hasPicture } = its,
-    { go } = useWhere()
+    { talk, film, from, isOver, isRead, hasPicture } = its
   const [asked, setAsked] = useState<AsksWho>(),
     [isOpen, setIsOpen] = useState(false),
-    [picks, setPicks] = useState(Boolean(opens)),
-    isShown = isOpen || Boolean(opens),
     signs = useSigner(now.signer)?.phase
-  const close = () => {
-      setIsOpen(false)
-      setPicks(false)
-      if (opens) go(addressOf('in-person', 'plays'))
-    },
+  const close = () => setIsOpen(false),
     room = useRef<HTMLDivElement>(null),
     file = useRef<HTMLInputElement>(null)
   return (
@@ -114,18 +89,7 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
           </div>
         )}
       </Words>
-      {now.missed ? (
-        <WhatYouMissed talk={talk} now={now} />
-      ) : (
-        <SaysNow
-          its={its}
-          now={now}
-          pick={() => {
-            setPicks(true)
-            setIsOpen(true)
-          }}
-        />
-      )}
+      {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <SaysNow its={its} now={now} />}
       {film && <Moves film={film} />}
       <footer className="talk-foot">
         <p className="talk-turn">
@@ -175,45 +139,27 @@ function Playing({ its, opens }: { its: Its; opens: 'language' | undefined }) {
           }}
         />
       </footer>
-      <Window title={picks || opens ? 'What do they speak?' : 'This one'} open={isShown} close={close}>
-        {picks || opens ? (
-          <Pick
-            has={[now.language]}
-            pick={(one) => {
-              playedSpeaks(one)
+      <Window title="This one" open={isOpen} close={close}>
+        <SwitchSetting
+          name="Sign it"
+          why="Off, and you only read the words."
+          on={!isRead}
+          change={(is) => {
+            readsPlayed(!is)
+            close()
+          }}
+        />
+        {now.lines.length > 0 && (
+          <button
+            type="button"
+            className="item bare"
+            onClick={() => {
               close()
+              talk.missed()
             }}
-          />
-        ) : (
-          <>
-            <SwitchSetting
-              name="Sign it"
-              why="Off, and you only read the words."
-              on={!isRead}
-              change={(is) => {
-                readsPlayed(!is)
-                close()
-              }}
-            />
-            {now.lines.length > 0 && (
-              <button
-                type="button"
-                className="item bare"
-                onClick={() => {
-                  close()
-                  talk.missed()
-                }}
-              >
-                <b>What did I miss?</b>
-              </button>
-            )}
-            <button type="button" className="item bare" onClick={() => setPicks(true)}>
-              <span>
-                <b>They speak {languageName(baseOf(now.language))}</b>
-              </span>
-              <ChevronRight size={20} aria-hidden />
-            </button>
-          </>
+          >
+            <b>What did I miss?</b>
+          </button>
         )}
       </Window>
       <WhoIs
@@ -245,12 +191,11 @@ const doing = ({ from, name, isOver, isShut, isRead }: Its, hasWords: boolean, i
 
 /** One thing at a time, the same here and in the small window. */
 export function useSaysNow(
-  { talk, from, name, isOver, isWhole, nothing, asks, quiet, getting, isRead }: Its,
+  { talk, from, name, isOver, isWhole, nothing, asks, quiet, isRead }: Its,
   now: TalkNow,
-  pick: () => void,
 ): InTheWay | undefined {
   const signs = useSigner(now.signer),
-    { deaf, language } = now,
+    { deaf, getting } = now,
     what = from === 'tab' ? 'your tab' : name
   if (asks)
     return {
@@ -264,14 +209,8 @@ export function useSaysNow(
   if (deaf && !isOver)
     return deaf.code === 'no-internet'
       ? { Icon: EarOff, says: 'No internet, so I can’t hear it.' }
-      : deaf.code === 'cant-hear-that'
-        ? { Icon: Languages, says: `I can’t hear ${languageName(language)} here.`, acts: [['Another language', pick]] }
-        : { Icon: EarOff, says: 'I can’t hear it right now. I keep trying.' }
-  if (getting !== undefined)
-    return {
-      Icon: Languages,
-      says: `Getting ${languageName(language)} ready on this device. ${Math.round(getting * 100)}%`,
-    }
+      : { Icon: EarOff, says: 'I can’t hear it right now. I keep trying.' }
+  if (getting !== undefined) return { Icon: Download, says: gettingReady(getting) }
   if (nothing && isOver && !now.lines.length)
     return nothing === 'silent'
       ? { Icon: EarOff, says: 'There’s no sound in it.' }
@@ -285,10 +224,10 @@ export function useSaysNow(
       acts: [['Write it down anyway', writeAnyway]],
     }
   // When all its words were there at once, nobody is behind anything.
-  return inTheWay(talk, isWhole ? { ...now, behind: 0 } : now, isRead ? undefined : signs, pick, true)
+  return inTheWay(talk, isWhole ? { ...now, behind: 0 } : now, isRead ? undefined : signs, true)
 }
-function SaysNow({ its, now, pick }: { its: Its; now: TalkNow; pick: () => void }) {
-  const it = useSaysNow(its, now, pick),
+function SaysNow({ its, now }: { its: Its; now: TalkNow }) {
+  const it = useSaysNow(its, now),
     signs = useSigner(now.signer)
   if (!it) return null
   return <Says it={it} talk={its.talk} now={now} signs={signs} isRead={its.isRead} />

@@ -3,7 +3,7 @@
 import { isPhone, makerHere } from '@kakite/core/hearing/ear'
 import { browserHears } from '@kakite/core/hearing/browser'
 import { newVisit, type Visit as Visiting, type VisitNow } from '@kakite/core/link/guest'
-import { HERE_MARK, MOST_NAME, type Shown } from '@kakite/core/link/says'
+import { HEARING_PASS, HERE_MARK, MOST_NAME, type Shown } from '@kakite/core/link/says'
 import type { PhoneWay } from '@kakite/core/phone/says'
 import { ask } from '@kakite/ui/engine/ask'
 import { useWhatCameEarly } from '@kakite/ui/use/early'
@@ -23,17 +23,11 @@ import {
   type ReactNode,
 } from 'react'
 import { LINK } from '@kakite/core/link/numbers'
-import { pending, Speaks, ThisTalk, unconfirmed } from './this-talk.tsx'
+import { pending, ThisTalk, unconfirmed } from './this-talk.tsx'
 import './visit.css'
 
 const never = () => () => {}
 const useCanHear = () => useSyncExternalStore(never, browserHears, () => true)
-const useLanguage = () =>
-  useSyncExternalStore(
-    never,
-    () => navigator.language,
-    () => 'en',
-  )
 
 /* ---------- what this tab remembers, until it's closed ---------- */
 
@@ -74,16 +68,18 @@ export function Visit({ code, from }: { code: string; from: string | undefined }
     setExit(why)
     setVisit(undefined)
   }
-  const join = (name: string, language: string, talks: boolean, forget: boolean) => {
+  const join = (name: string, talks: boolean, forget: boolean) => {
     const secret = keptOf(code)?.secret ?? crypto.randomUUID()
     keep(code, { secret, name, forget })
     const it = newVisit({
       code,
       secret,
       name,
-      language,
+      language: navigator.language,
       isHere: location.hash === HERE_MARK,
       address: async () => (await ask<PhoneWay>('/api/phone')).address,
+      again: (sound, pass, gone) =>
+        ask(`/api/talk/${code}/again`, { method: 'POST', file: sound, gone, with: { [HEARING_PASS]: pass } }),
     })
     const off = it.listen(() => {
       if (it.now.line !== 'over') return
@@ -173,7 +169,7 @@ function Join({
   code: string
   from: string | undefined
   kemi: string
-  join: (name: string, language: string, talks: boolean, forget: boolean) => void
+  join: (name: string, talks: boolean, forget: boolean) => void
 }) {
   const [name, setName] = useState<string>(),
     [asksName, setAsksName] = useState(false),
@@ -184,23 +180,20 @@ function Join({
       () => false,
     ),
     forget = saysForget ?? saidForget,
-    field = useRef<HTMLInputElement>(null),
-    its = useLanguage(),
-    [picked, setPicked] = useState<string>()
+    field = useRef<HTMLInputElement>(null)
   const before = useSyncExternalStore(
       never,
       () => keptOf(code)?.name ?? '',
       () => '',
     ),
     now = name ?? before,
-    language = picked ?? its,
     canHear = useCanHear()
   const go = (talks: boolean) => {
     if (!now.trim()) {
       setAsksName(true)
       return field.current?.focus()
     }
-    join(now.trim(), language, talks, forget)
+    join(now.trim(), talks, forget)
   }
   return (
     <main className="kakite-desk guest-page talk-door">
@@ -250,10 +243,12 @@ function Join({
               </button>
             </div>
           </form>
-          <div className="guest-language">
-            I speak <Speaks now={language} change={setPicked} />
-            {canHear && <> · {makerHere()} hears you when you use the microphone.</>}
-          </div>
+          {canHear && (
+            <p className="guest-hears">
+              When you use the microphone, {makerHere()} writes down your words. A sentence in another language goes to
+              OpenAI, and they don’t keep it.
+            </p>
+          )}
         </div>
       </section>
       <Keeping kemi={kemi} forget={forget} change={setForget} />
@@ -462,7 +457,7 @@ function Waiting({ visit, now, kemi, leave, forgets }: Has) {
             <p role="status">{noCamera.says}</p>
           ) : (
             (waiting || camera || asking) && (
-              <p className="guest-language" role="status">
+              <p className="guest-hears" role="status">
                 {asking
                   ? 'Waiting for camera permission.'
                   : camera

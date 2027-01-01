@@ -2,7 +2,10 @@
 // It has no screen: whoever shows it listens to `now`. The camera isn't here either. Whoever has it hands over what was signed.
 // Each part of it is a file of its own. Here they're put together, and here stands everything that can be done with a talk.
 import { browserEar } from '../hearing/browser.ts'
+import { withSecond } from '../hearing/second.ts'
 import { askWhich, type Unsure } from '../hearing/sure.ts'
+import { UNKNOWN } from '../languages.ts'
+import { looksEnglish } from '../signing/shorter.ts'
 import type { Line, Theirs, Yours } from './kinds.ts'
 import { newLesson } from './lesson.ts'
 import { newListening } from './listening.ts'
@@ -23,7 +26,7 @@ import { newYourWords } from './your-words.ts'
 export type { Line, Lost, Missed, TalkNow, Theirs, Turned, Yours } from './kinds.ts'
 export type Talk = ReturnType<typeof newTalk>
 
-export function newTalk({ isHere = false, numbered = 0, ear: opensEar = browserEar, ...opens }: Opens) {
+export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again, ...opens }: Opens) {
   const talk = newState(opens, () => listening.open()),
     { ways, call, link, tell, change, isOver, isEnglish, staysHere, lively } = talk,
     voice = call?.voice ?? newVoice({ sound: opens.sound }),
@@ -32,13 +35,23 @@ export function newTalk({ isHere = false, numbered = 0, ear: opensEar = browserE
       tell,
       late: () => talk.ear?.lateMs ?? 0,
       isHere,
-      mayCut: () => isEnglish(),
+      mayCut: ({ language }) => isEnglish(language),
       before: numbered,
       says: () => ways().says ?? { how: true, angry: false },
     })
   const room = newRoom(talk),
     signing = newSigning(talk),
     toSigner = newToSigner(talk, signing),
+    // Through a link each of them is heard where they are, and there it has been heard again already.
+    opensEar =
+      again && !link
+        ? withSecond(ear, {
+            again,
+            // What Kakite says itself isn't somebody who talks.
+            talked: (since) => (talk.saying ? undefined : people.talked?.(since)),
+            isOther: () => !isEnglish(talk.now.language),
+          })
+        : ear,
     theirWords = newTheirWords(talk, { opensEar, room, people, signing, toSigner }),
     listening = newListening(talk, { room, people, theirWords, end: () => end(true) })
   const saying = newSaying(talk, { voice, people, room }),
@@ -92,13 +105,9 @@ export function newTalk({ isHere = false, numbered = 0, ear: opensEar = browserE
     signing.sign(id, line.english ?? line.words)
   }
   function fine() {
-    const { hard, lines } = talk.now
-    if (hard === 'together') people.fine()
+    if (talk.now.hard === 'together') people.fine()
     tell({ hard: undefined })
     room.isUnderstood()
-    // It was the right language after all, and the last of it waited for that.
-    const last = hard === 'foreign' ? lines.findLast((one) => one.by === 'them') : undefined
-    if (last) signAgain(last.id)
   }
 
   return {
@@ -176,11 +185,11 @@ export function newTalk({ isHere = false, numbered = 0, ear: opensEar = browserE
     /* ---------- what they said ---------- */
 
     /** They typed it here themselves. It's theirs, and it's signed like anything they say. */
-    typed(words: string, by?: { id: string; language: string }) {
+    typed(words: string, id: string = crypto.randomUUID()) {
       const its = words.trim()
       if (!its || isOver()) return
       lively()
-      sentence({ id: by?.id ?? crypto.randomUUID(), words: its, unsure: [] }, by?.language)
+      sentence({ id, words: its, unsure: [], ...(!looksEnglish(its) && { language: UNKNOWN }) })
     },
     /** They've read what may be wrong in it, and that's enough. */
     looked: (id: string) => change<Line>(id, { isLooked: true }),
@@ -197,12 +206,6 @@ export function newTalk({ isHere = false, numbered = 0, ear: opensEar = browserE
     /** They know it's that one. */
     sure(id: string) {
       change<Theirs>(id, { unsure: [] })
-    },
-    speaks(language: string) {
-      if (language === talk.now.language) return fine()
-      endDraft()
-      tell({ language, hard: undefined, deaf: undefined })
-      openEar()
     },
     closer() {
       tell({ hard: undefined })

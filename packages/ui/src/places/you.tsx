@@ -8,7 +8,6 @@ import {
   Eye,
   HeartHandshake,
   Keyboard,
-  Languages,
   Pencil,
   SunMoon,
   Type,
@@ -24,7 +23,6 @@ import { PageHead } from '../frame/page-head.tsx'
 import { Go, useWhere } from '../parts/which-window.tsx'
 import { Account } from './account.tsx'
 import { CameraPart } from './camera.tsx'
-import { LanguagesPart } from './languages.tsx'
 import { Looks } from './looks.tsx'
 import { MadeWith } from './made-with.tsx'
 import { MaySeePart } from './may-see.tsx'
@@ -61,7 +59,6 @@ const GROUPS: [string, Part[]][] = [
       { id: 'key', name: 'Your key', Icon: Keyboard, page: <YourKey />, isHere: () => Boolean(device().key) },
       { id: 'writing', name: 'How I write', Icon: Pencil, page: <Writing /> },
       { id: 'sounds', name: 'Sounds and calls', Icon: Ear, page: <SoundsPart /> },
-      { id: 'languages', name: 'Languages', Icon: Languages, page: <LanguagesPart /> },
       { id: 'look', name: 'How it looks', Icon: SunMoon, page: <Looks /> },
     ],
   ],

@@ -46,7 +46,7 @@ const Answer = z.object({
 })
 const Problem = z.object({ error: z.object({ code: z.string().nullish(), type: z.string().nullish() }) })
 /** For whoever runs Kakite: a number and OpenAI's own word for it, never more. */
-const said = (code: string, cause?: unknown) => Object.assign(new Error('OpenAI said no', { cause }), { code })
+export const said = (code: string, cause?: unknown) => Object.assign(new Error('OpenAI said no', { cause }), { code })
 
 /** It tells OpenAI that two questions come from the same person, and nothing about who that is. So one bad guest can't close the door for everybody. */
 const nameless = (person: string) => createHash('sha256').update(`kakite ${person}`).digest('hex').slice(0, 32)
@@ -93,10 +93,12 @@ export function sizeOf(picture: string) {
 export const tokensOf = ({ width, height }: { width: number; height: number }) =>
   Math.ceil(Math.ceil(width / SQUARE) * Math.ceil(height / SQUARE) * TOKENS_A_SQUARE)
 
-const send = async (body: string, signal: AbortSignal, left = TRIES): Promise<Response> => {
-  const got = await fetch('https://api.openai.com/v1/responses', {
+const ADDRESS = 'https://api.openai.com/v1'
+export const send = async (body: string | FormData, signal: AbortSignal, left = TRIES): Promise<Response> => {
+  const isForm = typeof body !== 'string'
+  const got = await fetch(`${ADDRESS}/${isForm ? 'audio/transcriptions' : 'responses'}`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${env.openai}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${env.openai}`, ...(!isForm && { 'content-type': 'application/json' }) },
     body,
     signal,
   }).catch((cause: unknown) => {

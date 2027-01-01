@@ -1,6 +1,6 @@
 // Their words, right beside the hands. They come one by one while somebody talks, and a line runs under them exactly as far as it's been signed.
 import type { OpenSigner } from '@kakite/core/signing/signer'
-import { languageName } from '@kakite/core/languages'
+import { ENGLISH, languageName } from '@kakite/core/languages'
 import { nameOf, saidBy } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { useEffect, useRef, type ReactNode } from 'react'
@@ -38,10 +38,10 @@ export function Said({
 }
 
 function One({ line, now, showsHow }: { line: Theirs; now: TalkNow; showsHow: boolean }) {
-  const { english, words, lost, isSure, why, how } = line,
+  const { english, words, lost, isSure, isGuess, why, how } = line,
     who = now.people.length > 1 || line.name ? saidBy(now, line) : undefined,
-    from = english || why ? languageName(line.language ?? now.language) : undefined,
-    isUnsure = Boolean(lost && !isSure),
+    from = english || why ? languageName(line.language ?? ENGLISH) : undefined,
+    isUnsure = Boolean((lost || (isGuess && !line.isDraft)) && !isSure),
     about = [
       who?.person ? nameOf(who.person) : who?.name,
       isUnsure ? 'I’m not sure of this one' : from && `From ${from}`,
@@ -54,14 +54,14 @@ function One({ line, now, showsHow }: { line: Theirs; now: TalkNow; showsHow: bo
           {about.map((one, i) => (i || !who ? <span key={i}>{one}</span> : <b key={i}>{one}</b>))}
         </p>
       )}
-      <p className="said-words" dir="auto" lang={english ? 'en' : now.language}>
+      <p className="said-words" dir="auto" lang={english || isGuess ? ENGLISH : line.language}>
         <span className="sr">They: </span>
         <Runs signer={now.signer} line={line}>
           <WordByWord words={english ?? words} unsure={english ? [] : line.unsure} />
         </Runs>
       </p>
       {english && (
-        <p className="said-first" dir="auto" lang={line.language ?? now.language}>
+        <p className="said-first" dir="auto" lang={line.language}>
           {words}
         </p>
       )}

@@ -2,6 +2,7 @@
 // Nobody is recorded and nobody is known from before. What's kept is how a voice sounded, until the talk ends.
 import type { Mic } from '../hearing/mic.ts'
 import { A_WORD_MS } from '../hearing/numbers.ts'
+import type { Talked } from '../hearing/second.ts'
 import { asSentence } from '../hearing/sentences.ts'
 import { newVoices } from '../hearing/voices.ts'
 import type { SoundName } from '../hearing/sounds.ts'
@@ -48,7 +49,7 @@ export type PeopleOptions = {
   tell: (change: Partial<TalkNow>) => void
   /** A word is written down this long after it was said. */ late: () => number
   /** Its files came with the app. */ isHere: boolean
-  /** Their words can be cut, because they're signed the way they are. */ mayCut: () => boolean
+  /** This one can be cut, because its words are signed the way they are. */ mayCut: (line: Theirs) => boolean
   /** This many had a number before, in the same talk. */ before: number
   /** They want to see how it was said, and the guess at who's angry too. */ says: () => {
     how: boolean
@@ -68,6 +69,8 @@ export type People = {
   same: (keeps: number, goes: number) => void
   was: (lines: readonly string[], id: number | undefined) => void
   canFix: (line: string) => boolean
+  /** Somebody talked since then. Only where voices are told from other sounds. */
+  talked?: (since: number) => Talked | undefined
   fine: () => void
   close: () => void
 }
@@ -218,7 +221,7 @@ export function newPeople({ now, tell, late, isHere, mayCut, before, says }: Peo
             its.told === undefined &&
             upTo - span(its).to > PEOPLE.settledMs
         if (isCuttable) its.isCut = true
-        return (isCuttable && mayCut() ? cut(line, its) : [line]).map(decide)
+        return (isCuttable && mayCut(line) ? cut(line, its) : [line]).map(decide)
       }),
       isChanged = lines.length !== is.lines.length || lines.some((one, i) => one !== is.lines[i])
     const heard = performance.now(),
@@ -300,6 +303,12 @@ export function newPeople({ now, tell, late, isHere, mayCut, before, says }: Peo
       look(true)
     },
     canFix: (line: string) => times.has(line),
+    talked(since: number) {
+      const { upTo } = voices,
+        its = voices.stretches(since, upTo),
+        to = its.at(-1)?.to
+      return its[0] && to !== undefined ? { from: its[0].from, to, quietMs: upTo - to } : undefined
+    },
     /** They said it's fine, so it isn't said again at once. */
     fine() {
       togetherAgainAt = performance.now() + PEOPLE.fineForMs

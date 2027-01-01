@@ -46,12 +46,12 @@ async function whenAllowed({
 /* ---------- a call ---------- */
 
 let callRound = 0
-export async function hearCall(language: string, says: (news: MacHeard) => void) {
+export async function hearCall(says: (news: MacHeard) => void) {
   const mine = ++callRound,
     its = callNow()
   if (!its) return
   await whenAllowed({
-    start: () => hear({ ear: 'app', language, app: its.id }),
+    start: () => hear({ ear: 'app', app: its.id }),
     says: (is) => {
       if (is) says({ ear: { is } })
     },
@@ -146,10 +146,10 @@ async function listens(ids: string[]) {
   })
 }
 /** `back`: so many seconds of what it has said already. */
-export async function writePlay(language: string, app: string, back: number) {
+export async function writePlay(app: string, back: number) {
   if (!wanted.includes(app)) return
   writes = app
-  await hear({ ear: 'app', language, app, back })
+  await hear({ ear: 'app', app, back })
 }
 export async function stopPlay() {
   if (!writes) return

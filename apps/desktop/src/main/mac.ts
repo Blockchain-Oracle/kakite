@@ -160,12 +160,13 @@ export const hearClicks = (on: boolean, editor = false) => call('clicks', { on, 
 export const watchSounds = (on: boolean) => call('sounds', on)
 /** Whether the Mac lets us hear what another app plays. It has no open way to ask that, so it can be `unknown`. */
 export const mayHear = () => call<'yes' | 'no' | 'unasked' | 'unknown'>('mayHear')
+/** It knows one language at a time. What isn't English is heard again by somebody else: core/hearing/second.ts. */
+const HEARS = 'en-US'
 export const hear = (what: {
   ear: WhichEar
-  language: string
   app?: string
   /** So many seconds of what was there before, when it's listened to already. */ back?: number
-}) => call('hear', what)
+}) => call('hear', { ...what, language: HEARS })
 /** What these play comes as sound, each by itself. Nothing is written down. */
 export const listenTo = (apps: string[]) => call('listenTo', apps)
 export const stopHearing = (ear: WhichEar) => call('stopHearing', ear)

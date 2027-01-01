@@ -17,6 +17,9 @@ const LETTERS_A_TOKEN = 3,
   A_MILLION = 1e6
 /** From the price page, 28 December 2026: a box to work in, for 20 minutes. */
 const A_BOX_DOLLARS = 0.03
+/** From the price page, 1 January 2027, and how our sound comes: two bytes a number, 16,000 numbers a second. */
+const A_MINUTE_HEARD_DOLLARS = 0.0045,
+  BYTES_A_MINUTE = 2 * 16_000 * 60
 
 const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined)
 const write = (folder, name, what) => {
@@ -24,9 +27,18 @@ const write = (folder, name, what) => {
   writeFileSync(join(folder, `${name}.json`), JSON.stringify(what))
 }
 const mark = (what) => createHash('sha256').update(JSON.stringify(what)).digest('hex').slice(0, 24)
-/** These are different every time, and say nothing about the question. */
 /** What people said to each other. It's only kept when a trial with made-up talks asks for it: KEPT_TALKS=true. */
-const isPrivate = (body) => body?.text?.format?.name === 'agreed' && process.env.KEPT_TALKS !== 'true'
+const isPrivate = (body) => (body?.sound || body?.text?.format?.name === 'agreed') && process.env.KEPT_TALKS !== 'true'
+/** A sentence to hear. Its sound is never written down: this says which one it is, and how long. */
+async function soundOf(form) {
+  const bytes = Buffer.from(await form.get('file').arrayBuffer())
+  return {
+    model: form.get('model'),
+    sound: createHash('sha256').update(bytes).digest('hex').slice(0, 24),
+    bytes: bytes.length,
+  }
+}
+/** These are different every time, and say nothing about the question. */
 const same = (words) =>
   words
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '#')
@@ -89,6 +101,12 @@ function roundByHand({ input, tools }) {
 }
 /** Written by hand, or found again in old notes: `ends` is how the question ends, `answer` is as much of it as is known. */
 function byHand(body) {
+  if (body?.sound) {
+    const heard = (read(BY_HAND) ?? []).findLast(
+      ({ name, sound }) => name === 'heard' && (!sound || sound === body.sound),
+    )
+    return heard && { status: 200, type: 'application/json', body: JSON.stringify(heard.answer) }
+  }
   const { name, schema } = body?.text?.format ?? {},
     words = said(body?.input?.at?.(-1)?.content)
   if (!schema) return body && roundByHand(body)
@@ -120,7 +138,8 @@ const asAnswer = ({ status, type, body, base64 }, how) =>
     headers: { 'content-type': type, 'x-kept': how },
   })
 const refused = (code) => Response.json({ error: { code, type: 'kept_answers_only' } }, { status: 404 })
-const most = async ({ model, max_output_tokens: written = 0, input }) => {
+const most = async ({ model, max_output_tokens: written = 0, input, bytes }) => {
+  if (bytes) return (bytes / BYTES_A_MINUTE) * A_MINUTE_HEARD_DOLLARS
   const { PRICES } = await import('../packages/server/src/openai.ts'),
     price = PRICES[model]
   if (!price) throw new Error(`no price for ${model}`)
@@ -149,7 +168,8 @@ function shut() {
     }
     // Costs nothing, and says if the key is any good.
     if (method === 'GET' && url.pathname === '/v1/models') return ask()
-    const body = typeof sent === 'string' ? JSON.parse(sent) : undefined,
+    const body =
+        sent instanceof FormData ? await soundOf(sent) : typeof sent === 'string' ? JSON.parse(sent) : undefined,
       { exact, older } = marksOf(method, url.pathname, body)
     const kept = read(join(ANSWERS, `${exact}.json`))
     if (kept) return asAnswer(kept, 'same question')

@@ -27,10 +27,10 @@ export function newToSigner(talk: State, { sign, wrongAt }: Signing) {
         return true
       }
     turning.set(id, mine)
-    void talk.into(words, language ?? talk.now.language, ENGLISH).then(
-      ({ words: english, lost }) => {
+    void talk.into(words, language ?? ENGLISH, ENGLISH).then(
+      ({ words: english, lost, language: found = language }) => {
         if (!isLast()) return
-        change<Theirs>(id, { english, lost, isLooked: false, isSure: false })
+        change<Theirs>(id, { english, lost, language: found, isLooked: false, isSure: false })
         shows(lost ? TALK.notSure : english)
       },
       (error) => {

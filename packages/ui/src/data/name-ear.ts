@@ -18,7 +18,7 @@ const namesIn = (called: string) =>
 
 /** Asked when they switch it on, so nobody waits for their name on a Mac that can't write down what it hears. */
 const ANSWERS_WITHIN_MS = 4_000
-export function canHearNames(language: string): Promise<Fault | undefined> {
+export function canHearNames(): Promise<Fault | undefined> {
   const mac = device().hearsName
   if (!mac) return Promise.resolve(undefined)
   const { promise, resolve } = Promise.withResolvers<Fault | undefined>(),
@@ -26,7 +26,7 @@ export function canHearNames(language: string): Promise<Fault | undefined> {
   const stop = mac.hear((news) => {
     if ('ear' in news && news.ear.is !== 'asking' && news.ear.is !== 'getting') resolve(whyNot(news.ear.is))
   })
-  mac.open(language)
+  mac.open()
   return promise.finally(() => {
     clearTimeout(late)
     stop()
@@ -36,12 +36,10 @@ export function canHearNames(language: string): Promise<Fault | undefined> {
 
 /** `cannot`: why it doesn't right now, and nothing as soon as it does. */
 export function nameEar({
-  language,
   called,
   hears,
   cannot,
 }: {
-  language: () => string
   called: () => string
   hears: (words: string) => void
   cannot: (why: Fault | undefined) => void
@@ -89,7 +87,7 @@ export function nameEar({
         talkedAt = performance.now()
         if (isOpen || performance.now() < againAt) return
         isOpen = true
-        mac.open(language())
+        mac.open()
         for (const one of before) mac.feed?.(RATE, one)
         before = []
       }

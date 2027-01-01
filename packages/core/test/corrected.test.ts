@@ -8,7 +8,7 @@ import { meantBy, SAY, steerOf, withoutOurs } from '../src/talk/steer.ts'
 const LONG_ONE = 'I can come and see you on Friday because I have the car and then we can go to the shop'
 function heard(steps: [words: string, at: number, isFinal?: boolean][]) {
   const all: Sentence[] = [],
-    hear = sentencesFrom({ language: 'en-US', draft: () => {}, sentence: (one) => all.push(one) })
+    hear = sentencesFrom({ draft: () => {}, sentence: (one) => all.push(one) })
   for (const [words, at, isFinal = false] of steps)
     hear({ id: 'a', words, isFinal, unsure: [] } as Parameters<typeof hear>[0], at)
   return all

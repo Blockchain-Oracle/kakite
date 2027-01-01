@@ -8,7 +8,6 @@ export const HELP_PARTS = [
   'key',
   'writing',
   'sounds',
-  'languages',
   'look',
   'sees',
   'words',
@@ -39,10 +38,6 @@ export const HELP: Record<HelpId, Help> = {
   sounds: {
     name: 'Sounds and calls',
     says: 'Which sounds at home I tell you about: a knock, the bell, a baby, your name on a Mac, and any sound you teach me. Never count on me for a smoke alarm. On a Mac also: whether I sign calls and what plays by myself, and the apps I stay out of.',
-  },
-  languages: {
-    name: 'Languages',
-    says: 'The languages I write in. You sign in American Sign Language, which is the only one I can read so far. You can type in any language. When I write in another language, the English stays under it, so you know what it says.',
   },
   look: { name: 'How it looks', says: 'Light, dark, or like your device. Bigger letters. Less movement.' },
   sees: {

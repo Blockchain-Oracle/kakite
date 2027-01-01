@@ -85,7 +85,7 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
   async function isLetGo(id: string, theirs: string) {
     const until = heldUntil.get(id)
     if (until === undefined) return true
-    if (isEnglish()) void sound(theirs).catch(() => {})
+    if (isEnglish(talk.now.language)) void sound(theirs).catch(() => {})
     await pause(Math.max(0, until - performance.now()))
     heldUntil.delete(id)
     if (isOver() || dropped.has(id)) return false
@@ -117,7 +117,7 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
     /** Asked for once more while it waited, it's said the way they'd say it by now. */
     const latest = () => talk.now.lines.find((one): one is Yours => one.by === 'you' && one.id === id) ?? line
     let theirs = line.words
-    if (!isEnglish()) {
+    if (!isEnglish(language)) {
       try {
         const { words, lost } = await into(line.words, ENGLISH, language)
         theirs = words

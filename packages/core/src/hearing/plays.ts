@@ -6,7 +6,7 @@ import type { SoundLook } from './known-sounds.ts'
 import { PLAYS } from './numbers.ts'
 import type { Named } from './sounds.ts'
 import type { SoundNews, SoundOrder } from './sounds.worker.ts'
-import type { GivesSound } from './voices.ts'
+import type { GivesSound } from './gives.ts'
 
 /** What was found out about one of them so far. */
 export function newJudge() {

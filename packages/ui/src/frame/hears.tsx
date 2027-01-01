@@ -1,7 +1,6 @@
 // "Maybe a knock?" A sound they wanted to know about was heard, so the whole screen says so, on every page, until they press.
 import { addressOf } from '@kakite/core/places'
 import { FAULTS } from '@kakite/core/faults'
-import { ENGLISH } from '@kakite/core/languages'
 import { useAudience } from '../look/audience.ts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { again, answered, listens, mayAsk, missedSeen, TALKING, THEIR_NAME, type Heard } from '../data/home-sounds.ts'
@@ -13,7 +12,6 @@ import { keepsBuzzing } from '../engine/buzz.ts'
 import { useNote } from '../use/note.ts'
 import { useCard } from '../use/now.ts'
 import { useWhere } from '../parts/which-window.tsx'
-import { useEngine } from '../use/provider.tsx'
 
 const LIST = {
   knock: 'a knock',
@@ -52,24 +50,13 @@ export function Hears({
   /** Others may be looking at this screen, so what somebody said in the room isn't on it. */ isSeen?: boolean
   /** This computer talks itself: a call, or something plays. */ isLoud?: boolean
 }) {
-  const engine = useEngine(),
-    { isAny } = useHomeSounds(),
+  const { isAny } = useHomeSounds(),
     all = useHeard(),
     missed = useMissed(),
     tell = useNote(),
     isHere = device().over?.isHere ?? true
-  const language = useEffectEvent(() => engine.me.ways().languages[0] ?? ENGLISH),
-    loud = useEffectEvent(() => isLoud)
-  useEffect(
-    () =>
-      isAny && isHere
-        ? listens(
-            () => language(),
-            () => loud(),
-          )
-        : undefined,
-    [isAny, isHere],
-  )
+  const loud = useEffectEvent(() => isLoud)
+  useEffect(() => (isAny && isHere ? listens(() => loud()) : undefined), [isAny, isHere])
   const says = useEffectEvent((from: number, to: number) => {
     tell({ words: `I heard nothing from ${timeAt(from)} to ${timeAt(to)}. This page was behind something` })
     missedSeen()

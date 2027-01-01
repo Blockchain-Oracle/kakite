@@ -9,8 +9,6 @@ import { useNow, useTalks } from '../use/room.ts'
 import { useTable } from '../use/table.ts'
 import { useSigner } from '../frame/in-the-way.tsx'
 import { Lesson } from '../frame/lesson.tsx'
-import { Pick } from '../places/languages.tsx'
-import { Window } from '../parts/window.tsx'
 import { besideOf, onTable } from './beside.ts'
 import { Foot } from './foot.tsx'
 import { useNoHands } from './no-hands.tsx'
@@ -47,7 +45,6 @@ export function Stage({
     shows = useStore(lesson)
   const [typing, setTyping] = useState<'words' | 'name'>(),
     [theyType, setTheyType] = useState(theyWrite),
-    [picks, setPicks] = useState(false),
     isTheirTurn = useTheirSign(talk)
   // What's typed is a name while they say who's there, and words for them after that. The one doesn't stay open for the other.
   const types = isNaming ? 'name' : 'words',
@@ -64,7 +61,7 @@ export function Stage({
     }),
     // Both of you use one place in turn. When it's yours, all they've said lies on the table.
     isCovered = yours.isDown
-  const trouble = useTrouble(talk, now, { type: () => setTyping('words'), pick: () => setPicks(true) }),
+  const trouble = useTrouble(talk, now, () => setTyping('words')),
     signsAt = signs && signs.phase !== 'done' ? signs.at : undefined,
     beside = isNaming || isCovered ? [] : besideOf(now.lines, signsAt, Boolean(trouble)),
     laid = onTable(now.lines, beside),
@@ -81,8 +78,7 @@ export function Stage({
       data-seated={seats.length || isNaming ? '' : undefined}
     >
       <div className="behind-table">
-        {/* Nothing is signed before it's clear which language it is. */}
-        <Stand signer={now.signer} isCovered={isCovered || now.hard === 'foreign'} />
+        <Stand signer={now.signer} isCovered={isCovered} />
       </div>
       {isCovered ? null : isOpening ? (
         <Listening talk={talk} trouble={trouble} />
@@ -122,7 +118,6 @@ export function Stage({
           noHands={noHands}
           does={{
             type,
-            pick: () => setPicks(true),
             theySign: isTheirTurn.begins,
             theyType: () => setTheyType(true),
             signsLine: trouble?.isSigned ? () => talk.tells(trouble.says as string) : undefined,
@@ -131,16 +126,6 @@ export function Stage({
         />
       </div>
       <Yours its={yours} />
-      <Window title="Which language is this?" open={picks} close={() => setPicks(false)}>
-        <Pick
-          // It may be the one it was all along, and I only thought it wasn't.
-          has={now.hard === 'foreign' ? [] : [now.language]}
-          pick={(one) => {
-            engine.room.speaks(one)
-            setPicks(false)
-          }}
-        />
-      </Window>
     </section>
   )
 }

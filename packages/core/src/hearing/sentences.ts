@@ -2,6 +2,7 @@
 // a question that's signed like a statement isn't a question.
 import { baseOf, ENGLISH } from '../languages.ts'
 import { saysOther } from '../signing/same-words.ts'
+import { looksEnglish } from '../signing/shorter.ts'
 import type { Hearing } from './ear.ts'
 import { A_WORD_MS, DRAFTS_KEPT, LONG } from './numbers.ts'
 import { settle, type Unsure } from './sure.ts'
@@ -14,10 +15,10 @@ export type Sentence = {
   at?: number[]
   /** It was handed over before, and whoever hears it has changed their mind since. `meaning`: a "not", a number or a name is another one now, so it has to be signed once more. */
   again?: 'words' | 'meaning'
-}
+} & Pick<Hearing, 'language' | 'isGuess'>
 type Options = {
-  language: string
-  /** What they're saying right now, without what was handed over already. */ draft: (id: string, words: string) => void
+  /** What they're saying right now, without what was handed over already. */
+  draft: (id: string, words: string, isGuess: boolean) => void
   sentence: (it: Sentence) => void
 }
 /** `taken`: where it ends. `last`: its last words, to find the place again. */
@@ -61,11 +62,14 @@ const restOf = (words: string[], { taken, last }: Place) => {
   return Math.min(taken, words.length)
 }
 
-export function sentencesFrom({ language, draft, sentence }: Options) {
-  const all = new Map<string, Going>(),
-    isEnglish = baseOf(language) === ENGLISH
+/** A question begins with other words in another language, and what's only a guess stays as it was written down. */
+const isOurs = ({ language = ENGLISH, isGuess = false }: Pick<Hearing, 'language' | 'isGuess'>) =>
+  baseOf(language) === ENGLISH && !isGuess
+
+export function sentencesFrom({ draft, sentence }: Options) {
+  const all = new Map<string, Going>()
   const give = (
-    id: string,
+    { id, language, isGuess }: Hearing,
     going: Going,
     words: string[],
     drafts: string[],
@@ -84,13 +88,16 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
     if (/[\p{L}\p{N}]/u.test(its))
       sentence({
         id: `${id}/${going.times}`,
-        words: isEnglish ? withMarks(its) : its,
+        words: isOurs({ language, isGuess }) ? withMarks(its) : its,
         unsure,
         at: whenSaid(words.map((_, i) => going.seen[from + i] ?? now)),
+        ...(language && { language }),
+        ...(isGuess && { isGuess }),
       })
   }
   /** What was handed over, held against what's there by now. A draft can still change back, so there it has to stay for a moment. */
-  const putRight = (words: string[], going: Going, isFinal: boolean, now: number) => {
+  const putRight = (it: Hearing, words: string[], going: Going, now: number) => {
+    const { isFinal, language } = it
     let from = 0
     for (const one of going.given) {
       const to = Math.max(from, restOf(words, one)),
@@ -100,6 +107,8 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
         one.otherSince = undefined
         continue
       }
+      // It was English when it was handed over, and somebody can change languages in the middle of a sentence.
+      const isEnglish = isOurs(it) || looksEnglish(its.join(' '))
       one.otherSince ??= now
       if (!isFinal && now - one.otherSince < LONG.settledMs) continue
       const again = saysOther(one.words.join(' '), its.join(' '), isEnglish) ? 'meaning' : 'words'
@@ -108,21 +117,28 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
         going.taken = one.taken
         going.last = one.last
       }
-      sentence({ id: one.id, words: isEnglish ? withMarks(its.join(' ')) : its.join(' '), unsure: [], again })
+      sentence({
+        id: one.id,
+        words: isEnglish ? withMarks(its.join(' ')) : its.join(' '),
+        unsure: [],
+        again,
+        ...(!isEnglish && { language }),
+      })
     }
   }
-  return ({ id, words, isFinal, unsure, isUnclear }: Hearing, at = performance.now()) => {
-    const its = tokens(words),
+  return (it: Hearing, at = performance.now()) => {
+    const { id, words, isFinal, unsure, isUnclear, isGuess = false } = it,
+      its = tokens(words),
       going = all.get(id) ?? { drafts: [], given: [], taken: 0, times: 0, last: [], seen: [] },
       from = restOf(its, going)
     all.set(id, going)
     // Nothing at all: it was somebody else's, and isn't a correction.
-    if (its.length) putRight(its, going, isFinal, at)
+    if (its.length && !isGuess) putRight(it, its, going, at)
     const draftsNow = () => going.drafts.map((one) => one.words.slice(restOf(one.words, going)).join(' '))
     if (isFinal) {
       all.delete(id)
       give(
-        id,
+        it,
         going,
         its.slice(from),
         draftsNow(),
@@ -133,20 +149,23 @@ export function sentencesFrom({ language, draft, sentence }: Options) {
       return
     }
     while (going.seen.length < its.length) going.seen.push(at)
-    going.drafts.push({ words: its, at })
+    // What they'll have said may have no word in common with a guess.
+    if (isGuess) going.drafts = []
+    else going.drafts.push({ words: its, at })
     if (going.drafts.length > DRAFTS_KEPT) going.drafts.shift()
     // What every draft of the last moment says, and one from before it.
     const old = going.drafts.findLastIndex((one) => at - one.at >= LONG.settledMs),
       settled = old < 0 ? 0 : Math.min(...going.drafts.slice(old).map((one) => same(one.words, its)))
-    const cut = cutAt(its, from, Math.min(settled, its.length - LONG.keeps))
+    // As long as nobody knows what they say, nothing of it is handed over.
+    const cut = isGuess ? undefined : cutAt(its, from, Math.min(settled, its.length - LONG.keeps))
     if (cut) {
       const drafts = going.drafts.map((one) => one.words.slice(from, cut).join(' '))
-      give(id, going, its.slice(from, cut), drafts, from, at)
+      give(it, going, its.slice(from, cut), drafts, from, at)
       going.taken = cut
       going.last = lastOf(its.slice(0, cut))
       going.given.push({ id: `${id}/${going.times}`, words: its.slice(from, cut), taken: cut, last: going.last })
-      draft(`${id}/${going.times + 1}`, its.slice(cut).join(' '))
-    } else draft(`${id}/${going.times + 1}`, its.slice(from).join(' '))
+      draft(`${id}/${going.times + 1}`, its.slice(cut).join(' '), false)
+    } else draft(`${id}/${going.times + 1}`, its.slice(from).join(' '), isGuess)
   }
 }
 

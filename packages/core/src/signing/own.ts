@@ -80,7 +80,6 @@ const IN_A_TALK: FaultCode[] = [
   'mic-taken',
   'mic-gone',
   'cant-hear',
-  'cant-hear-that',
   'hears-nothing',
   'cant-turn',
   'mac-too-old',

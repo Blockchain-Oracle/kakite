@@ -30,7 +30,7 @@ import { Copy } from '../parts/copy.tsx'
 import { Envelope, LetterTools } from '../parts/paper.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { TONES } from '../parts/tones.ts'
-import { useWays } from '../use/me.ts'
+
 import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useSave } from '../use/things.ts'
@@ -70,7 +70,6 @@ export function LetterEditor({
   const engine = useEngine()
   const save = useSave()
   const tell = useNote()
-  const { languages } = useWays()
   const [now, setNow] = useState(made)
   const reflect = useEffectEvent((current: Change) => visible(current))
   useLayoutEffect(() => {
@@ -213,9 +212,7 @@ export function LetterEditor({
     written && isAsSigned && written.words !== first && written.is !== 'last' && written.is !== 'back'
       ? written
       : undefined
-  const others = [...new Set([...languages, ...(language ? [ENGLISH] : [])])].filter(
-    (one) => baseOf(one) !== baseOf(language ?? ENGLISH),
-  )
+  const isOther = baseOf(language ?? ENGLISH) !== ENGLISH
   const into = (to: string) => {
     if (to !== ENGLISH || english === undefined)
       return void again(
@@ -359,11 +356,11 @@ export function LetterEditor({
                 Send
               </button>
             )}
-            {others.map((one) => (
-              <button key={one} type="button" className="dark" onClick={() => into(one)}>
-                In {languageName(one)}
+            {isOther && (
+              <button type="button" className="dark" onClick={() => into(ENGLISH)}>
+                In English
               </button>
-            ))}
+            )}
             {!isAsSigned && !offered && !language && !was && (
               <button
                 type="button"

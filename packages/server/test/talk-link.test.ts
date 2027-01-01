@@ -5,7 +5,16 @@ import { isTalkCode } from '@kakite/core/link/says'
 import { eq } from 'drizzle-orm'
 import { db } from '../src/db/index.ts'
 import { people, talkLinks } from '../src/db/schema.ts'
-import { behindTalk, endTalkLink, findTalk, forgetTalkLinks, makeTalkLink, talkLinkOf } from '../src/talk-link.ts'
+import { hearingPassOf } from '../src/live-pass.ts'
+import {
+  behindTalk,
+  endTalkLink,
+  findTalk,
+  forgetTalkLinks,
+  makeTalkLink,
+  paysForHearing,
+  talkLinkOf,
+} from '../src/talk-link.ts'
 import { whereFrom } from '../src/where-from.ts'
 import { person } from './setup.ts'
 
@@ -70,4 +79,20 @@ test('after too many wrong guesses from one place, a right one says nothing eith
     [whereFrom('1.1.1.1, 9.9.9.9'), whereFrom(['1.1.1.1', '9.9.9.9']), whereFrom(null), whereFrom('', '::1')],
     ['9.9.9.9', '9.9.9.9', 'nobody knows', '::1'],
   )
+})
+
+test('a sentence of somebody who was let in is heard again on the owner’s account, and of nobody else (rule 19)', async () => {
+  const mine = await person({ guest: true }),
+    link = await makeTalkLink(mine.id),
+    other = await makeTalkLink((await person()).id)
+  assert.equal(link.pass, hearingPassOf(link.code))
+  assert.deepEqual(await paysForHearing(link.code, link.pass), { id: mine.id, guest: true })
+  for (const [code, pass] of [
+    [link.code, ''],
+    [link.code, other.pass],
+    ['never-was-there', hearingPassOf('never-was-there')],
+  ] as const)
+    await assert.rejects(paysForHearing(code, pass), { code: 'not-yours' })
+  await endTalkLink(mine.id, link.code)
+  await assert.rejects(paysForHearing(link.code, link.pass), { code: 'not-yours' })
 })

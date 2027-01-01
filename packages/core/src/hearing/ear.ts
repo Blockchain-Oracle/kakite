@@ -1,6 +1,7 @@
 // Whoever writes down what's said aloud. They're all the same from outside: drafts while somebody talks, and then the sentence.
 import { Fault } from '../faults.ts'
 import type { Unsure } from './sure.ts'
+import type { GivesSound } from './gives.ts'
 
 export type Hearing = {
   /** Drafts of the same sentence have the same name. */ id: string
@@ -8,20 +9,23 @@ export type Hearing = {
   isFinal: boolean
   /** What whoever heard it isn't sure of. */ unsure?: Unsure[]
   /** It gave this, and took it back. */ isUnclear?: boolean
-  /** What this one speaks, when each of them can speak another language. */ language?: string
+  /** What was spoken. Nothing: English. */ language?: string | undefined
+  /** From 0 to 1, over all of it, when whoever heard it says so. */ sure?: number
+  /** It doesn't sound like English. Until somebody has heard it again, or when nobody could tell either, it's only a guess: it stands there paler, and isn't signed. */
+  isGuess?: boolean
 }
 export type EarOptions = {
   /** Nothing, when it isn't this page that hears. */
   track: MediaStreamTrack | undefined
-  /** What they speak: "en", or "es-MX". */
-  language: string
+  /** The same sound once more, as it comes, for a sentence that has to be heard again. */
+  gives?: GivesSound | undefined
   hears: (it: Hearing) => void
   /** There's a voice, or it stopped. The words come later. */
   sound: (is: boolean) => void
-  /** It can't hear right now. After "mic-off", "cant-hear" and "cant-hear-that" it has stopped trying. */
+  /** It can't hear right now. After "mic-off" and "cant-hear" it has stopped trying. */
   lost: (why: Fault) => void
   back: () => void
-  /** This language comes from the internet first: how much of it is here, from 0 to 1. Nothing, once it is. */
+  /** What a Mac needs for it comes from the internet first: how much of it is here, from 0 to 1. Nothing, once it is. */
   getting?: (part: number | undefined) => void
 }
 export type Ear = {
@@ -29,6 +33,9 @@ export type Ear = {
   /** A new start, after the voice of this device was heard. */ again: () => void
   close: () => void
 }
+
+/** Every ear hears English. What isn't English goes to a second one: `second.ts`. */
+export type OpensEar = (options: EarOptions) => Ear
 
 /** Who gets to hear it, when a browser does it itself. Said before the first talk. */
 export type Maker = 'Google' | 'Apple' | 'Microsoft'

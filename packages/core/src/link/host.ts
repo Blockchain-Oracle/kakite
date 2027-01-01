@@ -3,6 +3,7 @@
 import type { Fault } from '../faults.ts'
 import type { Ear, EarOptions } from '../hearing/ear.ts'
 import type { Mic } from '../hearing/mic.ts'
+import { withSecond, type HearsAgain } from '../hearing/second.ts'
 import { baseOf, ENGLISH } from '../languages.ts'
 import type { IceServers } from '../signing/contract.ts'
 import type { People, Person } from '../talk/people.ts'
@@ -13,6 +14,7 @@ import { openTalkLine, type LineIs } from './line.ts'
 import { PEOPLE } from '../talk/numbers.ts'
 import { LINK, ROOM } from './numbers.ts'
 import { FromGuest, type FarHearing, type FromHost, type Guest, type Is, type Shown, type VoiceNews } from './says.ts'
+import { earOn } from './far-ear.ts'
 import { onlyOnce } from './twins.ts'
 
 export type Hears = 'own' | 'sent' | 'none'
@@ -36,6 +38,9 @@ type Opens = {
   sound: Sound
   /** Writes down the sound of somebody whose own browser can't. How many of them at once. */
   farEar?: { opens: (options: EarOptions) => Ear; most: number } | undefined
+  /** Hears a sentence once more that wasn't English, and a pass with which whoever is let in can do the same. */
+  again?: HearsAgain | undefined
+  pass?: string | undefined
   /** Who asked not to be kept, in another window. Only their names are left. */
   refused?: readonly string[] | undefined
 }
@@ -76,7 +81,17 @@ const asLetters = (bytes: Uint8Array) => {
 /** Whose line it is stands in its name: "3:…". */
 const numberIn = (line: string) => Number(line.split(':', 1)[0])
 
-export function newLink({ code, way, ways, into, sound, farEar, refused: refusedBefore = [] }: Opens) {
+export function newLink({
+  code,
+  way,
+  ways,
+  into,
+  sound,
+  farEar,
+  again,
+  pass: forGuests,
+  refused: refusedBefore = [],
+}: Opens) {
   const talkId = crypto.randomUUID(),
     visit = crypto.randomUUID(),
     hearing = new Set<() => void>(),
@@ -313,6 +328,7 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
         sends: meets.length > 0 && sends(one),
         toHost: isSent || (isFace && here.length > 0 && sends(one)),
         isUnheard: isHeard(one) && !one.isHere && who.get(one.id) !== 'none' && !(meets.length > 0 && sends(one)),
+        ...(forGuests && { pass: forGuests }),
       })
       void meet(
         mine,
@@ -370,44 +386,29 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
     const is = about.get(one.id),
       { hears, stream } = more.get(one.id) ?? {},
       track = hears === 'sent' ? stream?.getAudioTracks()[0] : undefined,
-      wants = track && is ? `${track.id} ${is.language}` : undefined
+      wants = is && track?.id
     if (wants === one.earFor) return
     one.ear?.close()
     one.ear = undefined
     one.earFor = wants
     if (!track || !is || !farEar) return
-    // A browser gives the sound of somebody else's track only once something plays it, and nobody has to hear it.
-    const plays = new Audio()
-    plays.muted = true
-    plays.srcObject = new MediaStream([track])
-    void plays.play().catch(() => {})
     // Every ear counts from one. The first thing it hears isn't the first thing the one before it heard.
-    const { language } = is,
-      name = `far${++one.ears}`,
-      ear = farEar.opens({
-        track,
-        language,
-        hears: (it) => heard(one, { ...it, id: `${name}:${it.id}` }),
-        sound: (talks) => {
-          one.talks = talks
-          sounds()
-        },
-        // It can't be done here either, so they type.
-        lost: (why) => {
-          if (why.code === 'hears-nothing' || why.code === 'no-internet') return know(one.id, { why })
-          more.set(one.id, { ...more.get(one.id), why })
-          plan()
-          show()
-        },
-        back: () => know(one.id, { why: undefined }),
-      })
-    one.ear = {
-      ...ear,
-      close() {
-        ear.close()
-        plays.srcObject = null
+    const name = `far${++one.ears}`
+    one.ear = earOn(track, again ? withSecond(farEar.opens, { again }) : farEar.opens, {
+      hears: (it) => heard(one, { ...it, id: `${name}:${it.id}` }),
+      sound: (talks) => {
+        one.talks = talks
+        sounds()
       },
-    }
+      // It can't be done here either, so they type.
+      lost: (why) => {
+        if (why.code === 'hears-nothing' || why.code === 'no-internet') return know(one.id, { why })
+        more.set(one.id, { ...more.get(one.id), why })
+        plan()
+        show()
+      },
+      back: () => know(one.id, { why: undefined }),
+    })
   }
 
   /* ---------- what they say ---------- */
@@ -423,7 +424,8 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
       isFinal: it.isFinal,
       ...(it.unsure && { unsure: it.unsure.map(({ word, or }) => ({ word, ...(or !== undefined && { or }) })) }),
       ...(it.isUnclear && { isUnclear: true }),
-      language: about.get(who)?.language ?? ENGLISH,
+      ...(it.language && { language: it.language }),
+      ...(it.isGuess && { isGuess: true }),
     }
     if (it.isFinal || !it.words) drafts.delete(words.id)
     else drafts.set(words.id, words)
@@ -488,10 +490,7 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
       if ('heard' in it) return heard(one, { ...it.heard, id: `${guest.visit.slice(0, 8)}:${it.heard.id}` })
       // Their own page doesn't let them type more.
       if (it.typed.words.length > LINK.mostTyped) return
-      return talk?.typed(it.typed.words, {
-        id: `${one.n}:typed:${it.typed.id}`,
-        language: about.get(from)?.language ?? ENGLISH,
-      })
+      return talk?.typed(it.typed.words, `${one.n}:typed:${it.typed.id}`)
     }
     if ('loud' in it) one.loud = it.loud
     if ('talks' in it) {
@@ -872,8 +871,6 @@ export function newLink({ code, way, ways, into, sound, farEar, refused: refused
     isHere: (who: string, its: boolean) => line.ask({ isHere: its, who }),
     /** Who asked for their words not to stay, also when they've left. */
     refused,
-    /** They speak this, and their browser didn't know. */
-    speaks: (id: string, language: string) => say(id, { speaks: language }),
     /** What your camera sees, for everybody who's somewhere else. `isMirrored`: it stands the wrong way round in it. */
     camera(track: MediaStreamTrack | undefined, isMirrored = false) {
       if (picture === track && isTurned === isMirrored) return

@@ -173,16 +173,16 @@ const answers: {
     setShown(isSeen())
     return top
   },
-  hearCall: (language) => {
-    void hearCall(language, (news) => tellOver('heard', news))
+  hearCall: () => {
+    void hearCall((news) => tellOver('heard', news))
   },
-  async hearPage(language) {
+  async hearPage() {
     its.pageIs = 'talk'
-    await hear({ ear: 'page', language })
+    await hear({ ear: 'page' })
   },
-  async hearHome(language) {
+  async hearHome() {
     its.pageIs = 'home'
-    await hear({ ear: 'page', language })
+    await hear({ ear: 'page' })
   },
   async stopHearingHome() {
     if (its.pageIs === 'home') await stopHearing('page')

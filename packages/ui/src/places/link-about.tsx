@@ -1,6 +1,5 @@
 // What you can set in a talk with a link: for one of them, and for the talk.
 import type { GuestNow, LinkNow } from '@kakite/core/link/host'
-import { ENGLISH, languageName } from '@kakite/core/languages'
 import type { TalkNow } from '@kakite/core/talk/talk'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
@@ -11,35 +10,14 @@ import { Button } from '../parts/button.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { Setting, SwitchSetting } from '../parts/switch.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
-import { Pick } from './languages.tsx'
 import { Invite } from './link-invite.tsx'
 import { useEngine } from '../use/provider.tsx'
 import { useWays } from '../use/me.ts'
 
 export function TheirOwn({ link, guest, close }: { link: Talking['link']; guest: GuestNow; close: () => void }) {
-  const { id, name, is, isHere } = guest,
-    [picks, setPicks] = useState(false),
-    language = is?.language ?? ENGLISH
-  if (picks)
-    return (
-      <Window title={`What does ${name} speak?`} open close={close}>
-        <Pick
-          has={[language]}
-          pick={(one) => {
-            link.speaks(id, one)
-            close()
-          }}
-        />
-      </Window>
-    )
+  const { id, name, is, isHere } = guest
   return (
     <Window title={name} open close={close}>
-      <button type="button" className="item bare" disabled={!is} onClick={() => setPicks(true)}>
-        <span>
-          <b>Speaks {languageName(language)}</b>
-        </span>
-        <ChevronRight size={20} aria-hidden />
-      </button>
       <SwitchSetting
         name="In the same room as you"
         why="Then your device speaks for you, and not their phone."

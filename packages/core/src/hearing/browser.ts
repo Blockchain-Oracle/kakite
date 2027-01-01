@@ -1,6 +1,5 @@
 // The browser's own hearing. It costs nothing, and it has its moods: it stops by itself, a phone calls every draft final, and it never says how sure it is.
 import { Fault } from '../faults.ts'
-import { ENGLISH } from '../languages.ts'
 import type { Ear, EarOptions } from './ear.ts'
 import { HEAR } from './numbers.ts'
 
@@ -21,8 +20,8 @@ const itsClass = () => {
 }
 export const browserHears = () => typeof window !== 'undefined' && itsClass() !== undefined
 
-/** English is written the way most people write numbers: 14.50. */
-const asked = (language: string) => (language === ENGLISH ? 'en-US' : language)
+/** Numbers are written the way most people write them: 14.50. */
+const HEARS = 'en-US'
 /** Its own marks for "the end" come through now and then. */
 const clean = (words: string) =>
   words
@@ -30,7 +29,7 @@ const clean = (words: string) =>
     .replaceAll(/\s+/g, ' ')
     .trim()
 
-export function browserEar({ track, language, hears, sound, lost, back }: EarOptions): Ear {
+export function browserEar({ track, hears, sound, lost, back }: EarOptions): Ear {
   const Its = itsClass(),
     isAndroid = /Android/.test(navigator.userAgent)
   // On an older Android it takes the microphone itself, and nothing else may hold it.
@@ -79,7 +78,7 @@ export function browserEar({ track, language, hears, sound, lost, back }: EarOpt
       trouble: Fault | undefined,
       isNetwork = false
     now = mine
-    mine.lang = asked(language)
+    mine.lang = HEARS
     // A phone stops after every pause whatever it's told, and gives each word again and again when it's told not to.
     mine.continuous = !isAndroid
     mine.interimResults = true
@@ -119,8 +118,7 @@ export function browserEar({ track, language, hears, sound, lost, back }: EarOpt
     mine.addEventListener('error', (event) => {
       const why = (event as Event & { error?: string }).error
       if (why === 'not-allowed') trouble = new Fault('mic-off')
-      if (why === 'service-not-allowed') trouble = new Fault('cant-hear')
-      if (why === 'language-not-supported') trouble = new Fault('cant-hear-that')
+      if (why === 'service-not-allowed' || why === 'language-not-supported') trouble = new Fault('cant-hear')
       isNetwork ||= why === 'network' || why === 'audio-capture'
     })
     mine.addEventListener('end', () => {

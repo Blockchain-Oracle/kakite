@@ -1,5 +1,6 @@
 // The voice that says what you sign: Sign-Speak's, and nobody else's. When it's late it's waited for. When it can't come, they read your words.
 import { asFault } from '../faults.ts'
+import { wavOf } from '../hearing/wav.ts'
 import { baseOf, ENGLISH } from '../languages.ts'
 import type { Lost } from './kinds.ts'
 import { VOICE } from './numbers.ts'
@@ -71,24 +72,11 @@ async function louder(sound: Blob, asked: number): Promise<Blob> {
   const times = VOICE.louder[Math.min(asked, VOICE.louder.length) - 1]!
   try {
     const all = await new OfflineAudioContext(1, 1, 44_100).decodeAudioData(await sound.arrayBuffer()),
-      from = all.getChannelData(0),
-      file = new DataView(new ArrayBuffer(44 + from.length * 2))
-    const letters = (at: number, words: string) =>
-      [...words].forEach((one, i) => file.setUint8(at + i, one.codePointAt(0)!))
-    letters(0, 'RIFF')
-    file.setUint32(4, 36 + from.length * 2, true)
-    letters(8, 'WAVEfmt ')
-    file.setUint32(16, 16, true)
-    file.setUint16(20, 1, true)
-    file.setUint16(22, 1, true)
-    file.setUint32(24, all.sampleRate, true)
-    file.setUint32(28, all.sampleRate * 2, true)
-    file.setUint16(32, 2, true)
-    file.setUint16(34, 16, true)
-    letters(36, 'data')
-    file.setUint32(40, from.length * 2, true)
-    from.forEach((one, i) => file.setInt16(44 + i * 2, Math.tanh(one * times) * 32_000, true))
-    return new Blob([file], { type: 'audio/wav' })
+      from = all.getChannelData(0)
+    return wavOf(
+      from.map((one) => Math.tanh(one * times)),
+      all.sampleRate,
+    )
   } catch {
     return sound
   }

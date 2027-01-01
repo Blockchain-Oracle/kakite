@@ -288,7 +288,7 @@ export async function write(
 
   const much: Tidy = tidy ?? ways.tidy,
     // What they typed is theirs to the letter, in whatever language that is.
-    usual = language ?? before?.language ?? (tidy === 'nothing' ? ENGLISH : ways.languages[0]) ?? ENGLISH
+    usual = language ?? before?.language ?? ENGLISH
   // With a picture in front of them everything comes along with it, so there it can still be about the drawing, or about what they made last.
   const shape = sees
     ? WhenSeen.extend({

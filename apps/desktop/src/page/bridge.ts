@@ -121,7 +121,7 @@ export const thisMac: Device = {
   signThere: () => void mac.ask('signThere'),
   hearSign: (sign) => mac.hear('sign', sign),
   ear: {
-    open: (language) => void mac.ask('hearPage', language),
+    open: () => void mac.ask('hearPage'),
     close: () => void mac.ask('stopHearingPage'),
     hear: (news) => mac.hear('pageHeard', news),
     feed: (rate, sound) => void mac.ask('feed', rate, sound),
@@ -129,7 +129,7 @@ export const thisMac: Device = {
   // The notch is its own page. It says so itself, and everybody else is Kakite's window.
   over: { isHere: false },
   hearsName: {
-    open: (language) => void mac.ask('hearHome', language),
+    open: () => void mac.ask('hearHome'),
     close: () => void mac.ask('stopHearingHome'),
     hear: (news) => mac.hear('homeHeard', news),
     feed: (rate, sound) => void mac.ask('feed', rate, sound),

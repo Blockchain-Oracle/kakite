@@ -28,9 +28,6 @@ export const TALK = {
   noise: 0.42,
   /** Out of all the looks at how loud it is. */
   mostly: 0.7,
-  /** Names and half words look like another language, so it's guessed from this many sentences, with at least this many words in them. */
-  foreignIn: 3,
-  foreignWords: 10,
   /** They're in the middle of a word. The voice waits for them this long, like anybody would. */
   waitsForThemMs: 2_000,
   /** A sentence signed nearly the same again so soon is one that was put right. */

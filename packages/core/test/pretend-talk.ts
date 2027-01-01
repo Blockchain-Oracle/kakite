@@ -1,5 +1,5 @@
 // A talk with a pretend microphone, ear, voice and signer, for the tests: what's heard and what's said is decided by the test.
-import type { Ear, EarOptions } from '../src/hearing/ear.ts'
+import type { Ear, EarOptions, Hearing } from '../src/hearing/ear.ts'
 import type { Mic } from '../src/hearing/mic.ts'
 import { newPeople } from '../src/talk/people.ts'
 import { newTalk, type Theirs, type Yours } from '../src/talk/talk.ts'
@@ -86,7 +86,8 @@ export function pretendTalk({ isOnLink = false, ...more }: Partial<Opens> & { is
     ears,
     mics,
     asksShort,
-    hears: (id: string, words: string, isFinal = true) => ears.at(-1)!.hears({ id, words, isFinal }),
+    hears: (id: string, words: string, isFinal = true, how: Partial<Hearing> = {}) =>
+      ears.at(-1)!.hears({ id, words, isFinal, ...how }),
     upTo: (letters: number) => news?.upTo(letters),
     async ends(is: Spoken = 'said') {
       ends?.(is)

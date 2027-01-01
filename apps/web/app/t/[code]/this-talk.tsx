@@ -1,5 +1,4 @@
 // What somebody who came by the link can set for themself: their face, their hands, the room, and what's kept.
-import { baseOf, languageName, LANGUAGES } from '@kakite/core/languages'
 import type { Visit as Visiting, VisitNow } from '@kakite/core/link/guest'
 import { Button } from '@kakite/ui/parts/button'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
@@ -52,9 +51,6 @@ export function ThisTalk({
         on={is.forget}
         change={forgets}
       />
-      <p className="tip">
-        I speak <Speaks now={is.language} change={visit.speaks} />
-      </p>
       {is.mic === 'types' ? (
         <div className="end">
           <Button
@@ -84,18 +80,3 @@ export function ThisTalk({
     </Window>
   )
 }
-
-const BY_NAME = LANGUAGES.toSorted((a, b) => a.name.localeCompare(b.name))
-/** The phone's own list: everybody knows how to use that one. */
-export const Speaks = ({ now, change }: { now: string; change: (to: string) => void }) => (
-  <span className="speaks link">
-    <b>{languageName(baseOf(now))}</b>
-    <select aria-label="What I speak" value={baseOf(now)} onChange={(picked) => change(picked.target.value)}>
-      {BY_NAME.map(({ language, name }) => (
-        <option key={language} value={language}>
-          {name}
-        </option>
-      ))}
-    </select>
-  </span>
-)

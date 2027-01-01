@@ -5,49 +5,10 @@ import { isRaised, type HeardEffort } from './effort.ts'
 import { RATE, SOUND_SAMPLES } from './heights.ts'
 import { EFFORT, LISTENS, WHO } from './numbers.ts'
 import type { HeardSound, SoundName } from './sounds.ts'
-import { VOICE_FILES } from './voice-files.ts'
 import type { Listened, VoiceOrder } from './voices.worker.ts'
 import { newWho } from './who.ts'
 
-/** What hands over its sound: 16,000 numbers a second, from -1 to 1. What it gives back stops that. */
-export type GivesSound = (
-  take: (sound: Float32Array) => void,
-  /** Not on this device. */ cannot: () => void,
-) => () => void
 export type Voices = ReturnType<typeof newVoices>
-/** Nothing of a page's own thread is needed for it, so a busy page loses none of it. */
-export async function listenTo(sound: MediaStream, take: (sound: Float32Array) => void) {
-  // The browser itself makes it the size the models know.
-  const context = new AudioContext({ sampleRate: RATE })
-  const wake = () => {
-      void context.resume().catch(() => {})
-    },
-    presses = ['pointerdown', 'keydown'] as const
-  const close = () => {
-    for (const what of presses) document.removeEventListener(what, wake)
-    void context.close().catch(() => {})
-  }
-  try {
-    await context.audioWorklet.addModule(`${location.origin}${VOICE_FILES}/listener.js`)
-    const its = new AudioWorkletNode(context, 'listener', {
-      numberOfInputs: 1,
-      numberOfOutputs: 0,
-      channelCount: 1,
-      channelCountMode: 'explicit',
-    })
-    its.port.addEventListener('message', ({ data }: MessageEvent<Float32Array>) => take(data))
-    its.port.start()
-    context.createMediaStreamSource(sound).connect(its)
-  } catch (error) {
-    close()
-    throw error
-  }
-  // A page nobody has pressed anything on may not listen yet.
-  for (const what of presses) document.addEventListener(what, wake)
-  wake()
-  return close
-}
-
 /** `isHere`: its files came with the app. `changed`: it may know better now who said what. `feels`: they want the guess at who's angry. */
 export function newVoices({
   changed,

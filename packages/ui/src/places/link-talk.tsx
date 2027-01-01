@@ -1,7 +1,7 @@
 // Talk with a link. They open it in any browser and just talk. They need no app and no account, and nobody comes in without you.
 import type { GuestNow, LinkNow } from '@kakite/core/link/host'
 import type { Person } from '@kakite/core/talk/people'
-import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
+import type { TalkNow } from '@kakite/core/talk/talk'
 import { shortly } from '@kakite/core/kept/thing'
 import { Clock, EarOff, Ellipsis, EraserIcon, Users, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -133,17 +133,7 @@ function Live({ its: { link, talk, address }, now, room }: { its: Talking; now: 
         )}
       </Words>
       <div className="talk-room" data-few={someSign && !isNeeded ? '' : undefined}>
-        {now.missed ? (
-          <WhatYouMissed talk={talk} now={now} />
-        ) : (
-          <Notice
-            its={link}
-            talk={talk}
-            now={now}
-            room={room}
-            open={(n) => (n === undefined ? setIsOpen(true) : open(n))}
-          />
-        )}
+        {now.missed ? <WhatYouMissed talk={talk} now={now} /> : <Notice its={link} talk={talk} now={now} room={room} />}
         {signer && isNeeded && <Stands signer={signer} now={now} />}
       </div>
       <TalkAsks talk={talk} now={now} />
@@ -233,13 +223,11 @@ function Notice({
   talk,
   now,
   room,
-  open,
 }: {
   its: Talking['link']
   talk: Talking['talk']
   now: TalkNow
   room: LinkNow
-  /** The settings of the talk, or one of them. */ open: (n?: number) => void
 }) {
   const signs = useSigner(now.signer),
     it = noticeOf()
@@ -251,7 +239,6 @@ function Notice({
       inside = insideOf(room.guests),
       there = inside.filter(({ isThere }) => isThere),
       last = now.lines.at(-1),
-      theirs = now.lines.findLast((one): one is Theirs => one.by === 'them'),
       late = now.lines.find((one) => one.by === 'you' && one.is === 'late')
     if (broke) return broke
     if (now.phase === 'rests')
@@ -288,7 +275,7 @@ function Notice({
     if (last?.by === 'you' && last.is === 'read')
       return { Icon: Volume2, says: 'It wasn’t said aloud. It stands on their screen.' }
     return (
-      inTheWay(talk, now, signs, () => open(typeof theirs?.voice === 'number' ? theirs.voice : undefined)) ??
+      inTheWay(talk, now, signs) ??
       (now.isForgetting ? { Icon: EraserIcon, says: 'Nothing from this talk is kept.' } : undefined)
     )
   }

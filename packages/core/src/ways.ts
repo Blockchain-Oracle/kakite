@@ -1,7 +1,6 @@
 // How somebody likes Kakite to be. It's theirs and not the device's: the same on their phone and their computer.
 import { z } from 'zod'
 import { MayDo, USUAL_MAY } from './apps/app.ts'
-import { Language, MOST_LANGUAGES } from './languages.ts'
 
 /** How much it tidies. With "nothing", your words stay as they were read. */
 export const Tidy = z.enum(['nothing', 'little', 'lot'])
@@ -36,8 +35,6 @@ export const Ways = z.strictObject({
   official: Tone,
   friends: Tone,
   else: Tone,
-  /** What it writes in. The first is the usual one, the others are one press away. */
-  languages: z.array(Language).min(1).max(MOST_LANGUAGES),
   /** What may just be done in every app they connect. */
   apps: MayDo,
   /** An answer sounds like what they sent before. */
@@ -61,7 +58,6 @@ export const USUAL_WAYS: Ways = {
   official: 'formal',
   friends: 'warm',
   else: 'plain',
-  languages: ['en'],
   apps: USUAL_MAY,
   learns: true,
   remembers: true,

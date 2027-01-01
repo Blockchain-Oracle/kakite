@@ -112,7 +112,7 @@ const put = (to: HomeNow) => {
   windows?.postMessage(asNews(to))
 }
 /** One that never will is switched off, so the microphone isn't open for nothing. */
-const NEVER: Fault['code'][] = ['mac-too-old', 'cant-hear-that']
+const NEVER: Fault['code'][] = ['mac-too-old']
 function cannotName(why: Fault | undefined) {
   if (why?.code === nameless.now()?.code) return
   nameless.set(why)
@@ -120,9 +120,9 @@ function cannotName(why: Fault | undefined) {
   if (why && NEVER.includes(why.code)) void setCalled({ isCalled: false })
 }
 /** Switched on. It says why, when this computer can't. */
-export async function turnName(to: Pick<Kept, 'called'>, language: string) {
+export async function turnName(to: Pick<Kept, 'called'>) {
   // There's one hearing on the Mac, and a talk that's going on needs it.
-  const why = (await isEarInUse()) ? undefined : await canHearNames(language)
+  const why = (await isEarInUse()) ? undefined : await canHearNames()
   cannotName(why)
   if (why && NEVER.includes(why.code)) return why
   await setCalled({ ...to, isCalled: true })
@@ -253,8 +253,8 @@ const looked = () => nudge?.()
 /** A phone's browser stops hearing the moment it's behind something else. */
 const isBehind = () => isPhone() && document.hidden
 
-/** Listens until it's told not to. `language`: what's most likely spoken around them. `isLoud`: this computer plays something or is in a call, so who talks doesn't have to be in the room. */
-export function listens(language: () => string, isLoud: () => boolean = () => false): () => void {
+/** Listens until it's told not to. `isLoud`: this computer plays something or is in a call, so who talks doesn't have to be in the room. */
+export function listens(isLoud: () => boolean = () => false): () => void {
   recent = []
   /** Whose turn it is. Taken away in the middle, what still runs from before knows that it's over. */
   let turn = 0
@@ -321,7 +321,6 @@ export function listens(language: () => string, isLoud: () => boolean = () => fa
     put({ is: 'starts' })
     const ends = Promise.withResolvers<Fault | undefined>(),
       name = nameEar({
-        language,
         called: () => {
           const its = kept.now()
           return its?.isCalled ? its.called : ''

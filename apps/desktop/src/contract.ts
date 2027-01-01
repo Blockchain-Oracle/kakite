@@ -205,12 +205,12 @@ export type Asked = {
   /** Something about a call can be seen, also while the shape rests. */
   calling: (is: boolean) => Top | null
   /** Listens to the call, and nothing else. The Mac asks them about that the first time. */
-  hearCall: (language: string) => void
+  hearCall: () => void
   /** Or to the microphone of this page, in the pieces it feeds. */
-  hearPage: (language: string) => void
+  hearPage: () => void
   feed: (rate: number, sound: Float32Array) => void
   /** The same, for whoever listens at home: they want to know when somebody says their name. A talk in Kakite's window goes first. */
-  hearHome: (language: string) => void
+  hearHome: () => void
   stopHearingHome: () => void
   stopHearingPage: () => void
   stopHearing: () => void
@@ -223,7 +223,7 @@ export type Asked = {
   playWays: () => PlayWays
   setPlayWays: (change: Partial<PlayWays>) => PlayWays
   /** Writes down what this app says from now on, and so many seconds of what it has said already. */
-  writePlay: (language: string, app: string, back: number) => void
+  writePlay: (app: string, back: number) => void
   stopPlay: () => void
   besidePlay: (app: string) => { left: number; right: number } | null
   /** Into the call, through Kakite's own microphone. Nothing of it comes out of the speaker. */

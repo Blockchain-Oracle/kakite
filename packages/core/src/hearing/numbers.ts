@@ -36,6 +36,31 @@ export const A_WORD_MS = 220
 /** Another number stood there in this many drafts, so it isn't sure. */
 export const WAVERS = { drafts: 2, near: 3 } as const
 
+/** A sentence that doesn't sound like English is heard once more, by somebody who knows other languages. */
+export const SECOND = {
+  /** Fewer words say nothing about a language. */
+  words: 4,
+  /** The Mac is this sure of ordinary English, over the whole sentence. */
+  sure: 0.6,
+  /** So much of the sound is there to be heard again, and somebody who doesn't stop is heard in pieces this long. */
+  keepsMs: 30_000,
+  mostMs: 12_000,
+  /** Somebody talked for less than this, and nothing was written down: that was no sentence. */
+  leastMs: 2_000,
+  /** Where one of those pieces ends: at the quietest moment of the last of it. */
+  cutsInMs: 3_000,
+  /** Nobody waits longer for it. Then what was written down stands there, and isn't signed. */
+  waitsMs: 8_000,
+  /** What's this much quieter than the voice, for so long, is a pause. A little of it stays before the first word. */
+  quiet: 0.12,
+  pauseMs: 700,
+  beforeMs: 300,
+  voiceMs: 3_000,
+  /** Somebody talked, and no word of it was written down. So long after they've stopped it's sure that none comes any more. */
+  unwrittenMs: 1_500,
+  burstMs: 400,
+} as const
+
 /** The Mac's own hearing. Measured on 30 December 2026, macOS 27.2: context/plan/24-a-call-youre-in.md. */
 export const MAC = {
   /** How sure it has to be of a word that sounds like a name they gave. "Lucky" was 0.99 when somebody said it, and 0.73 when it was Lekki. */

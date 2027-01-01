@@ -2,7 +2,6 @@
 // It begins and ends with the call. Its words are only kept when they say so, and nothing of Kakite's own talk with you gets in.
 import type { CallWays } from '@kakite/core/device/device'
 import { macEar, micOf, type MacHears } from '@kakite/core/hearing/mac'
-import { ENGLISH } from '@kakite/core/languages'
 import type { Line, Talk, TalkNow, Yours } from '@kakite/core/talk/talk'
 import { newVoiceInto, type Plays } from '@kakite/core/talk/voice'
 import { withNames } from '@kakite/ui/engine/room'
@@ -21,7 +20,7 @@ const SAME_WITHIN_MS = 4_000
 const MOST_IN_A_NAME = 4
 
 const EARS: MacHears = {
-  open: (language) => void mac.ask('hearCall', language),
+  open: () => void mac.ask('hearCall'),
   close: () => void mac.ask('stopHearing'),
   hear: (news) => mac.hear('heard', news),
 }
@@ -145,7 +144,6 @@ export function useCall() {
     const { lines, numbered } = said.current ?? {}
     const talk = engine.room.make({
       ...(lines && { lines, numbered }),
-      language: engine.me.ways().languages[0] ?? ENGLISH,
       ear: macEar(EARS, () => [...told.current, ...engine.things.namesNow()]),
       call: {
         opens: micOf(EARS.hear),

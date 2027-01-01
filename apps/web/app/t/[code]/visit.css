@@ -122,12 +122,9 @@
 .join .primary {
   flex: 1;
 }
-.welcome .guest-language {
+.welcome .guest-hears {
   font: 500 15px/1.38 var(--says);
   color: var(--soft);
-}
-.welcome .guest-language b {
-  font-size: inherit;
 }
 .talk-door .guest-foot button,
 .stop-waiting {
@@ -237,29 +234,6 @@
   }
 }
 /* The phone's own list lies over the word, so a press on it opens that. */
-.speaks {
-  position: relative;
-  display: inline-block;
-  color: var(--ink);
-}
-.speaks b {
-  font-weight: 560;
-}
-.speaks select {
-  position: absolute;
-  inset: -11px -6px;
-  width: calc(100% + 12px);
-  height: calc(100% + 22px);
-  opacity: 0;
-  font-size: 16px;
-  cursor: pointer;
-}
-.speaks:focus-within {
-  outline: 2.5px solid var(--ink);
-  outline-offset: 4px;
-  border-radius: 4px;
-}
-
 /* Whoever signs is large, and what's said stands beside them. */
 .guest-talk {
   grid-template-rows: minmax(0, 1fr) auto;

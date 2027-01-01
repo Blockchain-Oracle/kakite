@@ -111,7 +111,6 @@ test('signed already, and then it was “can’t”: it’s put right, and signe
 
 test('another language is put into English first, and what may have lost its “not” isn’t signed', async () => {
   const { talk, hears, theirs, signs } = pretendTalk({
-    language: 'es-MX',
     into: async (words) => {
       if (words.includes('mal')) throw new Fault('openai-down')
       return words.includes('no') ? { words: 'I can come.', lost: 'not' } : { words: 'The milk is fresh.' }
@@ -119,12 +118,13 @@ test('another language is put into English first, and what may have lost its “
   })
   talk.open()
   await passes(5)
-  hears('a', 'la leche está fresca')
+  hears('a', 'la leche está fresca', true, { language: 'es' })
   assert.deepEqual(signs(), [])
+  assert.equal(talk.now.language, 'es')
   await passes(5)
   assert.equal(theirs()[0]!.english, 'The milk is fresh.')
-  hears('b', 'no puedo venir')
-  hears('c', 'todo mal')
+  hears('b', 'no puedo venir', true, { language: 'es' })
+  hears('c', 'todo mal', true, { language: 'es' })
   await passes(5)
   assert.equal(theirs()[1]!.lost, 'not')
   assert.equal(theirs()[2]!.why?.code, 'openai-down')
@@ -132,6 +132,31 @@ test('another language is put into English first, and what may have lost its “
   talk.signAgain(theirs()[1]!.id)
   assert.equal(signs().at(-1), 'I can come.')
   assert.equal(theirs()[1]!.isSure, true)
+  talk.end()
+})
+
+test('two languages at one table, each sentence in its own, and what’s only a guess is shown and not signed (rule 52)', async () => {
+  const { talk, hears, theirs, signs } = pretendTalk({ into: async () => ({ words: 'I need one more day.' }) })
+  talk.open()
+  await passes(5)
+  hears('a', 'She comes at four', true)
+  hears('b', 'Necesito un día más.', true, { language: 'es' })
+  await passes(5)
+  hears('c', 'see clara poor is so', false, { isGuess: true })
+  hears('c', 'see clara poor is so', true, { isGuess: true })
+  await passes(5)
+  hears('d', 'Is that fine with you', true)
+  await passes(5)
+  assert.deepEqual(
+    theirs().map(({ words, english, language, isGuess }) => [words, english, language, Boolean(isGuess)]),
+    [
+      ['She comes at four.', undefined, undefined, false],
+      ['Necesito un día más.', 'I need one more day.', 'es', false],
+      ['see clara poor is so', undefined, undefined, true],
+      ['Is that fine with you?', undefined, undefined, false],
+    ],
+  )
+  assert.deepEqual(signs(), ['She comes at four.', 'I need one more day.', 'Is that fine with you?'])
   talk.end()
 })
 

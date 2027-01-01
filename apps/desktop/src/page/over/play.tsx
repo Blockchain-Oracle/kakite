@@ -1,6 +1,5 @@
 // Kakite beside a video, a lesson or a voice message that somebody talks in. It comes by itself, and goes when nobody talks any more.
 import type { Named } from '@kakite/core/hearing/sounds'
-import { baseOf, languageName } from '@kakite/core/languages'
 import { Loud } from '@kakite/ui/frame/in-the-way'
 import { whoAsks, type AsksWho } from '@kakite/ui/frame/talk-people'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
@@ -8,7 +7,7 @@ import { Ellipsis, X } from 'lucide-react'
 import { useState } from 'react'
 import type { Act } from './shown.ts'
 import { mac } from '../bridge.ts'
-import { Row, useKeyboard, WhatLanguage, WhoTalks } from './call.tsx'
+import { Row, useKeyboard, WhoTalks } from './call.tsx'
 import { Hinders } from './hinders.tsx'
 import { line, OneLine } from './line.tsx'
 import type { AsksPlay, usePlays } from './use-plays.ts'
@@ -30,7 +29,7 @@ const SOUNDS: Record<Named, string> = {
   scream: 'Screaming',
 }
 
-type Opened = 'more' | 'language' | 'who' | AsksWho
+type Opened = 'more' | 'who' | AsksWho
 export function InPlay({ play, open }: { play: Playing; open: (path: string) => void }) {
   const { now, talkNow, asks, named, isAsked, isOver } = play,
     [opened, setOpened] = useState<Opened>(),
@@ -59,21 +58,12 @@ export function InPlay({ play, open }: { play: Playing; open: (path: string) => 
           <b>
             {typeof opened === 'object'
               ? whoAsks(opened)
-              : { more: `What ${name} plays`, language: 'What do they speak?', who: 'Who’s talking?' }[opened]}
+              : { more: `What ${name} plays`, who: 'Who’s talking?' }[opened]}
           </b>
           <button type="button" className="shuts" aria-label="Close" onClick={shut}>
             <X size={19} aria-hidden />
           </button>
         </p>
-        {opened === 'language' && (
-          <WhatLanguage
-            has={talkNow.language}
-            pick={(language) => {
-              play.speaks(language)
-              shut()
-            }}
-          />
-        )}
         {(opened === 'who' || typeof opened === 'object') && (
           <WhoTalks talk={talk} now={talkNow} opened={opened} open={setOpened} close={shut} />
         )}
@@ -99,7 +89,6 @@ export function InPlay({ play, open }: { play: Playing; open: (path: string) => 
               />
             )}
             {talkNow.people.length > 1 && <Row says="Who’s talking?" does={() => setOpened('who')} />}
-            <Row says={`They speak ${languageName(baseOf(talkNow.language))}`} does={() => setOpened('language')} />
             <Row
               isNow
               says={`Never in ${name}`}
@@ -122,11 +111,7 @@ export function InPlay({ play, open }: { play: Playing; open: (path: string) => 
   }
   return (
     <>
-      {asks ? (
-        <Asks play={play} asks={asks} />
-      ) : (
-        <Hinders talk={talk} now={talkNow} pick={() => setOpened('language')} />
-      )}
+      {asks ? <Asks play={play} asks={asks} /> : <Hinders talk={talk} now={talkNow} />}
       <p className="call-rest">
         <span className="call-waits">
           {now.isRead ? `Writing down ${name}` : `Signing ${name}`}

@@ -29,9 +29,9 @@ export function SmallWindow() {
 /** What has to be picked, or read in full, is on the page. */
 const usePage = () => {
   const { go } = useWhere()
-  return (what?: string) => {
+  return () => {
     window.focus()
-    go(addressOf('in-person', 'plays', ...(what ? [what] : [])))
+    go(addressOf('in-person', 'plays'))
   }
 }
 
@@ -49,7 +49,7 @@ function Before({ isPicking, hasTrouble }: { isPicking: boolean; hasTrouble: boo
       <p>{hasTrouble ? 'I can’t hear your tab.' : 'One moment'}</p>
       {hasTrouble && (
         <div className="gap">
-          <Button onClick={() => page()}>Show me why</Button>
+          <Button onClick={page}>Show me why</Button>
         </div>
       )}
     </div>
@@ -65,7 +65,7 @@ function Signs({ its }: { its: Its }) {
     ),
     page = usePage(),
     engine = useEngine(),
-    says = useSaysNow(its, now, () => page('language'))
+    says = useSaysNow(its, now)
   return (
     <>
       {now.signer && !isRead && <Stands signer={now.signer} now={now} />}

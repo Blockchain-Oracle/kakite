@@ -6,8 +6,8 @@ import Speech
 enum Ear: String, Codable { case app, page }
 struct ToHear: Decodable { let ear: Ear; let language: String; /** What's playing there. */ let app: String?; /** So many seconds of what was there before, when it's listened to already. */ let back: Double? }
 struct Fed: Decodable { let rate: Double; /** Numbers from -1 to 1, as they are in memory. */ let sound: Data }
-/// `getting`: the Mac fetches this language first, and that's the only thing that ever comes from the internet.
-enum EarIs: String, Encodable { case on, getting, tooOld, notThat, notAllowed, noInternet, lost }
+/// `getting`: the Mac fetches English first, and that's the only thing that ever comes from the internet.
+enum EarIs: String, Encodable { case on, getting, tooOld, notAllowed, noInternet, lost }
 
 final class Ears: @unchecked Sendable {
   static let shared = Ears()
@@ -64,7 +64,7 @@ private final class Writes: Hears, @unchecked Sendable {
   private func end(_ why: EarIs) { queue.sync { if !isOver { tell(.ear(ear: ear, is: why, part: nil)) } } }
 
   private func listen(_ language: String) async throws {
-    guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language)) else { return end(.notThat) }
+    guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language)) else { return end(.tooOld) }
     let hears = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults, .alternativeTranscriptions], attributeOptions: [.transcriptionConfidence])
     // Each app has to say that it uses a language, also one that's here already. Saying so fetches nothing.
     _ = try? await AssetInventory.reserve(locale: locale)

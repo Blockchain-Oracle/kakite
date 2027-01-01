@@ -34,7 +34,7 @@ function Small({ talk }: { talk: Talk }) {
     { hands } = useHands() ?? {},
     signs = useSigner(now.signer),
     opens = () => go(addressOf('in-person')),
-    trouble = useTrouble(talk, now, { type: opens, pick: opens }),
+    trouble = useTrouble(talk, now, opens),
     yours = useYours({ talk, now, hands }),
     beside = besideOf(now.lines, signs && signs.phase !== 'done' ? signs.at : undefined).slice(-2),
     isDown = useStays(isTalkBusy(now, signs?.phase) || Boolean(trouble), STAYS_MS) || yours.isDown

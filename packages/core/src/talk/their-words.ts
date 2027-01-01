@@ -1,8 +1,8 @@
 // What they say, from the ear to a line of the talk: a draft while they're saying it, and then the sentence, which goes to the signer.
 import { asFault } from '../faults.ts'
-import type { Ear, EarOptions, Hearing } from '../hearing/ear.ts'
+import type { Hearing, OpensEar } from '../hearing/ear.ts'
 import { sentencesFrom, withMarks, type Sentence } from '../hearing/sentences.ts'
-import { looksEnglish } from '../signing/shorter.ts'
+import { ENGLISH } from '../languages.ts'
 import type { Theirs } from './kinds.ts'
 import { piecesOf } from './lines.ts'
 import { TALK } from './numbers.ts'
@@ -14,7 +14,7 @@ import { mayBeOurs, withoutOurs } from './steer.ts'
 import type { ToSigner } from './to-signer.ts'
 
 type Needs = {
-  opensEar: (options: EarOptions) => Ear
+  opensEar: OpensEar
   room: Room
   people: People
   signing: Signing
@@ -31,25 +31,12 @@ export function newTheirWords(talk: State, { opensEar, room, people, signing, to
     if (!mic || isOver()) return
     talk.ear?.close()
     // Every ear counts from one. Without a name of its own, the first thing it hears would take the place of the first thing the one before heard.
-    const { language } = talk.now,
-      name = link ? '' : `${crypto.randomUUID().slice(0, 6)}:`,
-      each = new Map<string | undefined, ReturnType<typeof sentencesFrom>>()
-    /** A question begins with other words in another language. */
-    const hearsIn = (its: string | undefined) => {
-      const there =
-        each.get(its) ??
-        sentencesFrom({
-          language: its ?? language,
-          draft: (id, words) => draft(id, words, its),
-          sentence: (one) => sentence(one, its),
-        })
-      each.set(its, there)
-      return there
-    }
+    const name = link ? '' : `${crypto.randomUUID().slice(0, 6)}:`,
+      takes = sentencesFrom({ draft, sentence })
     try {
       talk.ear = opensEar({
         track: mic.track,
-        language,
+        gives: mic.sound,
         sound: (is) => {
           if (is) {
             room.voiceBegan()
@@ -59,7 +46,7 @@ export function newTheirWords(talk: State, { opensEar, room, people, signing, to
           talk.isTheirVoice = is && (!talk.saying || Boolean(talk.call))
           tell({})
         },
-        hears: (heard) => hears({ ...heard, id: name + heard.id }, hearsIn),
+        hears: (heard) => hears({ ...heard, id: name + heard.id }, takes),
         lost: (why) => {
           talk.isTheirVoice = false
           endDraft()
@@ -72,7 +59,7 @@ export function newTheirWords(talk: State, { opensEar, room, people, signing, to
       tell({ deaf: asFault(error) })
     }
   }
-  function hears(it: Hearing, hearsIn: (language: string | undefined) => (it: Hearing) => void) {
+  function hears(it: Hearing, takes: (it: Hearing) => void) {
     lively()
     room.isUnderstood()
     if (talk.now.deaf || talk.now.hard === 'noise') tell({ deaf: undefined, hard: undefined })
@@ -81,7 +68,6 @@ export function newTheirWords(talk: State, { opensEar, room, people, signing, to
     if (words.trim()) theyAt = performance.now()
     // A word or two of ours, and more of it is coming: it's looked at when it's longer.
     if (ours && !it.isFinal && mayBeOurs(words, ours)) return
-    const takes = hearsIn(it.language)
     // It was our own voice, or somebody else's sentence. What was there of it already goes.
     if (!words.trim()) takes({ ...it, words: '', isFinal: false })
     if (words.trim() || it.isFinal) takes({ ...it, words })
@@ -90,52 +76,45 @@ export function newTheirWords(talk: State, { opensEar, room, people, signing, to
   const endDraft = () => {
     for (const one of talk.now.lines)
       if (one.by === 'them' && one.isDraft)
-        sentence(
-          { id: one.id, words: isEnglish(one.language) ? withMarks(one.words) : one.words, unsure: [] },
-          one.language,
-        )
+        sentence({
+          id: one.id,
+          words: isEnglish(one.language) && !one.isGuess ? withMarks(one.words) : one.words,
+          unsure: [],
+          language: one.language,
+          isGuess: one.isGuess,
+        })
   }
 
-  const begins = (id: string, language: string | undefined, its: Pick<Theirs, 'words' | 'isDraft' | 'unsure'>) =>
+  const begins = (id: string, its: Pick<Theirs, 'words' | 'isDraft' | 'unsure' | 'language' | 'isGuess'>) =>
     add({
       by: 'them',
       id,
       at: Date.now(),
       ...its,
-      ...(language && { language }),
       ...(link?.forgets(id) && { goes: true }),
       ...people.of?.(id),
     })
-  function draft(id: string, words: string, language?: string) {
+  function draft(id: string, words: string, isGuess: boolean) {
     const its = talk.now.lines.find((one) => one.id === id)
     if (!words) {
       if (its) drop(id)
       return
     }
-    if (its) return change<Theirs>(id, { words })
+    if (its) return change<Theirs>(id, { words, isGuess })
     people.begins(id)
-    begins(id, language, { words, isDraft: true, unsure: [] })
+    begins(id, { words, isDraft: true, unsure: [], isGuess })
   }
-  function sentence({ id, words, unsure, at, again }: Sentence, language?: string) {
+  function sentence({ id, words, unsure, at, again, language, isGuess = false }: Sentence) {
     if (again) return toSigner.putRight(id, words, again === 'meaning', language)
-    const isIn = isEnglish(language)
     if (!link) talk.isTheirVoice = false
     people.said(id, at)
-    if (talk.now.lines.some((one) => one.id === id)) change<Theirs>(id, { words, unsure, isDraft: false })
-    else begins(id, language, { words, isDraft: false, unsure })
-    if (isIn && !link) {
-      const recent = talk.now.lines
-        .flatMap((one) => (one.by === 'them' && !one.isDraft ? [one.words] : []))
-        .slice(-TALK.foreignIn)
-        .join(' ')
-      if (talk.now.hard !== 'together') {
-        const isForeign = recent.split(' ').length >= TALK.foreignWords && !looksEnglish(recent)
-        // Nobody signs words that aren't English as if they were.
-        if (isForeign && talk.now.hard !== 'foreign') talk.now.signer?.stop()
-        tell({ hard: isForeign ? 'foreign' : undefined })
-      }
-      if (talk.now.hard === 'foreign') return
-    }
+    const its = { words, unsure, isDraft: false, isGuess, language }
+    if (talk.now.lines.some((one) => one.id === id)) change<Theirs>(id, its)
+    else begins(id, its)
+    // Nobody signs what nobody is sure of.
+    if (isGuess) return
+    // Through a link each of them is answered where they are.
+    if (!link) tell({ language: language ?? ENGLISH })
     // Nobody signs you your own voice.
     const isMine = people.isMine(id),
       brought = () =>

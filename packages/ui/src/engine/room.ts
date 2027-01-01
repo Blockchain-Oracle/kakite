@@ -2,14 +2,13 @@
 import { countryOf } from '@kakite/core/help/danger'
 import { guessesAnger } from '@kakite/core/hearing/anger'
 import { macEar } from '@kakite/core/hearing/mac'
-import { baseOf, ENGLISH } from '@kakite/core/languages'
 import { newStore } from '@kakite/core/store'
 import { saidBy } from '@kakite/core/talk/people'
 import { newTalk, type Line, type Talk, type TalkNow } from '@kakite/core/talk/talk'
 import { sayIt } from '../data/answering.ts'
 import { staysAwake } from './awake.ts'
 import { takesTheEar } from '../data/home-sounds.ts'
-import { getReady, into } from '../data/into.ts'
+import { fetchWanted, into } from '../data/into.ts'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
 import { newRemembers } from './remembers.ts'
@@ -21,12 +20,9 @@ type Remembers = {
   /** Before the first words it says who's talking. */ hello: boolean
   /** Laughing, shouting, maybe joking. */ how: boolean
   /** Where the law wants them to ask for it, the guess at who's angry too. */ angry: boolean
-  /** What people have talked in to them, the last one first. */ spoken: string[]
 }
-/** Enough for whoever is around them often. */
-const SPOKEN_KEPT = 4
 const NAME = 'kakite-talk',
-  USUAL: Remembers = { knows: false, hello: true, how: true, angry: false, spoken: [] }
+  USUAL: Remembers = { knows: false, hello: true, how: true, angry: false }
 /** Where a computer may not guess at work or at school who's angry, or where nobody knows which country it is. Kakite can't know if they're at work. */
 export const isAskedFirst = () => !guessesAnger(countryOf())
 
@@ -34,7 +30,6 @@ export const isAskedFirst = () => !guessesAnger(countryOf())
 
 type Here = {
   talk?: Talk
-  /** A language that's being fetched, from 0 to 1. */ getting?: { language: string; part: number } | undefined
   /** They said themselves that it should stop listening. */ isStopped?: boolean
 }
 /** Voices are forgotten when they leave, so only the names stay on what was said. Also when there was only one of them: the next one is somebody else. */
@@ -59,9 +54,7 @@ export function newRoom(engine: Engine) {
   }
 
   /** Everything a talk needs that isn't about where it happens. */
-  const makeTalk = (
-    more: Pick<Parameters<typeof newTalk>[0], 'language' | 'lines' | 'numbered' | 'ear' | 'call' | 'link'>,
-  ) =>
+  const makeTalk = (more: Pick<Parameters<typeof newTalk>[0], 'lines' | 'numbered' | 'ear' | 'call' | 'link'>) =>
     newTalk({
       server: engine.signing.lineServer(),
       ways: () => {
@@ -77,6 +70,7 @@ export function newRoom(engine: Engine) {
       },
       sound: chosenVoice(),
       into: (words, from, to) => into(engine, words, from, to),
+      again: engine.signing.hearAgain,
       short: (words) => engine.signs.shorten({ words, whole: false }),
       isHere: Boolean(device().over),
       ...more,
@@ -104,10 +98,8 @@ export function newRoom(engine: Engine) {
   /** One at a time for the whole app. It goes on when they look at another page, until somebody ends it. */
   function startTalk() {
     if (isTalking()) return
-    // Who's around them most likely speaks what they write in.
-    const language = engine.me.ways().languages[0] ?? ENGLISH
     const { ear } = device(),
-      talk = makeTalk({ language, ...(ear && { ear: macEar(ear, () => engine.things.namesNow()) }) })
+      talk = makeTalk(ear ? { ear: macEar(ear, () => engine.things.namesNow()) } : {})
     const mine = engine.talks.newKeeper(talk, { where: 'here' })
     const wakes = engine.presses.hear(() => talk.wake())
     const letsSleep = staysAwake(),
@@ -154,6 +146,8 @@ export function newRoom(engine: Engine) {
     put({})
   }
   engine.me.whenLeft(forgetTalk)
+  // Their browser only fetches a language for somebody who's there, so what was missing comes with the next press, wherever it is.
+  engine.whileOn(() => engine.presses.hear(fetchWanted))
 
   /** "Stop listening", pressed. Nothing is over: one more press, and it listens again. */
   function stopsListening(talk: Talk) {
@@ -164,23 +158,6 @@ export function newRoom(engine: Engine) {
     if (here.now().talk === talk) put({ ...here.now(), isStopped: false })
     if (talk.now.phase === 'over') startTalk()
     else talk.goOn()
-  }
-
-  /** They speak this. Called in the middle of the press that says so. */
-  function speaks(language: string) {
-    const { talk } = here.now()
-    if (!talk) return
-    talk.speaks(language)
-    if (baseOf(language) !== ENGLISH)
-      setTalks({ spoken: [...new Set([language, ...remembers.now().spoken])].slice(0, SPOKEN_KEPT) })
-    const still = (part?: number) => {
-      if (here.now().talk === talk)
-        put({ talk, ...(part !== undefined && part < 1 && { getting: { language, part } }) })
-    }
-    void getReady(language, still).then(
-      () => still(),
-      () => still(),
-    )
   }
 
   return {
@@ -196,6 +173,5 @@ export function newRoom(engine: Engine) {
     forget: forgetTalk,
     stopsListening,
     listensAgain,
-    speaks,
   }
 }

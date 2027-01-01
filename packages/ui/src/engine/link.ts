@@ -3,7 +3,6 @@ import { asFault, type Fault } from '@kakite/core/faults'
 import { browserEar, browserHears } from '@kakite/core/hearing/browser'
 import { hearsAnySound } from '@kakite/core/hearing/ear'
 import { macEar } from '@kakite/core/hearing/mac'
-import { ENGLISH } from '@kakite/core/languages'
 import { newLink, type GuestNow, type Link } from '@kakite/core/link/host'
 import { LINK } from '@kakite/core/link/numbers'
 import type { AtDoor, TalkLink } from '@kakite/core/link/says'
@@ -118,7 +117,7 @@ export function newLinkTalk(engine: Engine) {
       others.removeEventListener('message', hears)
     })
   }
-  function begin({ code, address }: TalkLink, { lines, refused, ...before }: Partial<Earlier> = {}) {
+  function begin({ code, address, pass }: TalkLink, { lines, refused, ...before }: Partial<Earlier> = {}) {
     const { ear } = device(),
       link = newLink({
         code,
@@ -133,11 +132,13 @@ export function newLinkTalk(engine: Engine) {
           : browserHears() && hearsAnySound()
             ? { opens: browserEar, most: LINK.mostFarEars }
             : undefined,
+        again: engine.signing.hearAgain,
+        pass,
         // Who said no stays so, wherever the talk was open then.
         refused,
       })
     const { call, ear: hears, link: from } = link.talks,
-      talk = engine.room.make({ language: ENGLISH, ear: hears, call, link: from, ...(lines && { lines }) }),
+      talk = engine.room.make({ ear: hears, call, link: from, ...(lines && { lines }) }),
       its: LinkTalk = { code, address, link, talk }
     link.with(talk)
     const keeper = engine.talks.newKeeper(talk, { where: 'link', code, refused: link.refused, before })

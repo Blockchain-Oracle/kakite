@@ -5,7 +5,6 @@ import { macEar, micOf, restingEar, soundOf } from '@kakite/core/hearing/mac'
 import { PLAYS } from '@kakite/core/hearing/numbers'
 import { openPlays, type Plays } from '@kakite/core/hearing/plays'
 import type { Named } from '@kakite/core/hearing/sounds'
-import { ENGLISH } from '@kakite/core/languages'
 import type { Talk } from '@kakite/core/talk/talk'
 import { NO_VOICE } from '@kakite/core/talk/voice'
 import { isEarInUse } from '@kakite/ui/data/home-sounds'
@@ -60,7 +59,6 @@ export function usePlays({ isInCall }: { isInCall: boolean }) {
     [named, setNamed] = useState<{ app: PlayingApp; what: Named }>()
   const heard = useRef<Plays>(undefined),
     /** "Not this one", and when somebody last talked in it. */ notThis = useRef(new Map<string, number>()),
-    /** What they speak in this app, once they've said so. */ speak = useRef(new Map<string, string>()),
     talkedAt = useRef(0),
     signedMs = useRef(0),
     lookedAt = useRef(0),
@@ -80,11 +78,10 @@ export function usePlays({ isInCall }: { isInCall: boolean }) {
     if (!requested && audienceNow().quiet) return
     const ear = restingEar({
       hears: (news) => mac.hear('playHeard', news),
-      write: (language, back) => void mac.ask('writePlay', language, app.id, back),
+      write: (back) => void mac.ask('writePlay', app.id, back),
       stop: () => void mac.ask('stopPlay'),
     })
     const talk = engine.room.make({
-      language: speak.current.get(app.id) ?? engine.me.ways().languages[0] ?? ENGLISH,
       ear: macEar(ear.mac, () => engine.things.namesNow()),
       call: { opens: micOf(ear.mac.hear), voice: NO_VOICE, isGreeted: true },
     })
@@ -319,7 +316,6 @@ export function usePlays({ isInCall }: { isInCall: boolean }) {
     setAsks(undefined)
     setNamed(undefined)
     notThis.current.clear()
-    speak.current.clear()
   })
 
   const talkNow = useTalkNow(now?.talk)
@@ -377,12 +373,6 @@ export function usePlays({ isInCall }: { isInCall: boolean }) {
       setAsks(undefined)
       reads(is)
       set({ readsOnly: is || undefined })
-    },
-    speaks: (language: string) => {
-      const it = latest.current
-      if (!it) return
-      speak.current.set(it.app.id, language)
-      it.talk.speaks(language)
     },
   }
 }

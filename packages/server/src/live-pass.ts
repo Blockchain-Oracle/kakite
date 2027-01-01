@@ -32,5 +32,9 @@ export function isOurRoom(room: string) {
   return Boolean(secret && mark && isSame(markOf(secret), mark))
 }
 
+/** Whoever was let in to a talk by link gets this from its owner, and nobody else has it. It's good as long as the link is. */
+export const hearingPassOf = (code: string) => sign(`hears.${code}`).slice(0, 22)
+export const isHearingPass = (code: string, pass: string) => isSame(hearingPassOf(code), pass)
+
 /** Who somebody is in a talk by link. Their page keeps the secret, and everybody else only ever sees this. */
 export const guestOf = (code: string, secret: string) => sign(`guest.${code}.${secret}`).slice(0, 22)

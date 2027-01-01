@@ -8,16 +8,17 @@ import { useEngine } from '../use/provider.tsx'
 
 const HEARS = () =>
   device().ear
-    ? ['I hear the words on this Mac.', 'The sound never leaves it. Only the words do, so somebody can sign them.']
+    ? ['I hear English on this Mac.', 'The sound stays here. Only the words go out, so somebody can sign them.']
     : [`Your browser’s maker hears the words.`, `Here that’s ${makerHere()}. It writes them down, and I read them.`]
 export function FirstTime() {
   const engine = useEngine()
   const { go } = useWhere()
   return (
-    <Window title="Before your first talk" open close={() => go('/')}>
+    <Window title="Before your first conversation" open close={() => go('/')}>
       {[
         HEARS(),
-        ['Voices are told apart only on this computer.', 'They’re forgotten when the talk ends.'],
+        ['Another language goes to OpenAI.', 'Only the sound of that sentence, and they don’t keep it.'],
+        ['Voices are told apart only on this computer.', 'They’re forgotten when the conversation ends.'],
         ['Not for the police, and not in an emergency.', 'I may not speak for you there.'],
       ].map(([what, more]) => (
         <p key={what}>

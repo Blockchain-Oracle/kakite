@@ -4,7 +4,6 @@ import { isPhone } from '@kakite/core/hearing/ear'
 import { openHomeEar, type HomeEar } from '@kakite/core/hearing/home-ear'
 import { isIt, newLesson, type LessonNow, type SoundLook, type Usual } from '@kakite/core/hearing/known-sounds'
 import { LESSON, LEVEL } from '@kakite/core/hearing/numbers'
-import { ENGLISH } from '@kakite/core/languages'
 import { MOST_NAME } from '@kakite/core/kept/thing'
 import { Check, Plus } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from 'react'
@@ -26,7 +25,7 @@ import { Field } from '../parts/field.tsx'
 import { SwitchSetting } from '../parts/switch.tsx'
 import { CloseIt, Window } from '../parts/window.tsx'
 import { useHomeNow, useHomeSounds, useNameless } from '../use/home-sounds.ts'
-import { useMe, useWays } from '../use/me.ts'
+import { useMe } from '../use/me.ts'
 import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 
@@ -57,8 +56,7 @@ export function HomeSounds() {
     tell = useNote(),
     hasName = Boolean(device().hearsName),
     { data: me } = useMe(),
-    nameless = useNameless(),
-    { languages } = useWays()
+    nameless = useNameless()
   /** Which one is taught, or `new`. It stays while its window closes. */
   const [open, setOpen] = useState(false),
     [which, setWhich] = useState<HomeSound | 'new'>('new'),
@@ -80,7 +78,7 @@ export function HomeSounds() {
   }
   const turnTheirName = (on: boolean) => {
     if (!on) return void setCalled({ isCalled: false })
-    void turnName({ called: theirName }, languages[0] ?? ENGLISH).then((why) => {
+    void turnName({ called: theirName }).then((why) => {
       if (!why) turn(true, async () => {})
     })
   }

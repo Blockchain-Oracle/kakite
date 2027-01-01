@@ -8,7 +8,7 @@ import { MAC } from './numbers.ts'
 import { settle, type Unsure } from './sure.ts'
 
 /** `asking`: the Mac asks them right now if we may. */
-export type EarIs = 'on' | 'asking' | 'getting' | 'tooOld' | 'notThat' | 'notAllowed' | 'noInternet' | 'lost'
+export type EarIs = 'on' | 'asking' | 'getting' | 'tooOld' | 'notAllowed' | 'noInternet' | 'lost'
 export type MacHeard =
   | {
       heard: {
@@ -18,13 +18,13 @@ export type MacHeard =
         /** What it could have been too, the likeliest first. */ others: string[]
       }
     }
-  | { ear: { is: EarIs; /** Of a language that's being fetched, from 0 to 1. */ part?: number | null } }
+  | { ear: { is: EarIs; /** Of what's being fetched, from 0 to 1. */ part?: number | null } }
   | { loud: { decibels: number } }
   /** The sound of an app, for telling its voices apart: whole numbers of two bytes, 16,000 a second, written as letters. */
   | { piece: { sound: string } }
 /** `feed`: only for a sound that comes from our own page. */
 export type MacHears = {
-  open: (language: string) => void
+  open: () => void
   close: () => void
   hear: (news: (it: MacHeard) => void) => () => void
   feed?: (rate: number, sound: Float32Array) => void
@@ -62,11 +62,11 @@ export function restingEar({
   stop,
 }: {
   hears: MacHears['hear']
-  write: (language: string, back: number) => void
+  write: (back: number) => void
   stop: () => void
 }) {
   const takers = new Set<(it: MacHeard) => void>()
-  let language: string | undefined,
+  let isWanted = false,
     isOn = false,
     half = '',
     /** The talk opens its ear a moment after somebody began. */ waiting = 0
@@ -76,16 +76,16 @@ export function restingEar({
     for (const take of takers) take(it)
   })
   const mac: MacHears = {
-    open(its) {
-      language = its
-      if (isOn) write(its, waiting)
+    open() {
+      isWanted = true
+      if (isOn) write(waiting)
       waiting = 0
     },
-    // Another language closes the one before, and opens again at once.
+    // Whoever goes to another place in it closes it, and opens it again at once.
     close() {
-      language = undefined
+      isWanted = false
       queueMicrotask(() => {
-        if (language === undefined) stop()
+        if (!isWanted) stop()
       })
     },
     hear(news) {
@@ -101,8 +101,8 @@ export function restingEar({
       if (is === isOn) return
       isOn = is
       if (is) {
-        if (language === undefined) waiting = back
-        else write(language, back)
+        if (isWanted) write(back)
+        else waiting = back
         return
       }
       stop()
@@ -123,7 +123,6 @@ export function restingEar({
 
 const WHY: Partial<Record<EarIs, FaultCode>> = {
   tooOld: 'mac-too-old',
-  notThat: 'cant-hear-that',
   notAllowed: 'may-not-hear',
   noInternet: 'no-internet',
   lost: 'hears-nothing',
@@ -138,10 +137,11 @@ const ENDS = /[.?!…。？！]["”’)\]]*\s*$/
 /** `names`: what's likely to come up, as they gave it. */
 export const macEar =
   (mac: MacHears, names: () => readonly string[] = () => []) =>
-  ({ track, language, hears, sound, lost, back, getting }: EarOptions): Ear => {
+  ({ track, hears, sound, lost, back, getting }: EarOptions): Ear => {
     let id = 1,
       done = '',
       unsure: Unsure[] = [],
+      /** How sure it was of each piece, and how long that was. */ sures: { sure: number; long: number }[] = [],
       isOver = false,
       isLost = false,
       isLoud = false,
@@ -152,10 +152,13 @@ export const macEar =
     const finish = () => {
       clearTimeout(ends)
       const words = done.trim()
-      if (words) hears({ id: `m${id}`, words, isFinal: true, unsure })
+      const long = sures.reduce((sum, one) => sum + one.long, 0),
+        sure = long ? sures.reduce((sum, one) => sum + one.sure * one.long, 0) / long : 1
+      if (words) hears({ id: `m${id}`, words, isFinal: true, unsure, sure })
       id += 1
       done = ''
       unsure = []
+      sures = []
     }
     const stops = mac.hear((news) => {
       if (isOver || 'piece' in news) return
@@ -200,6 +203,7 @@ export const macEar =
       // It says every other reading once, so one is enough. But only of a word it wasn't sure of itself.
       const settled = isSure ? { words: its, unsure: [] } : settle(its, others.toReversed(), 1),
         space = /^\s/.test(words) ? ' ' : ''
+      sures.push(...pieces.map((one) => ({ sure: one.sure, long: one.words.trim().length })))
       done += isSure ? its : `${space}${settled.words}${/\s$/.test(words) ? ' ' : ''}`
       unsure = [
         ...unsure,
@@ -213,7 +217,7 @@ export const macEar =
     })
     function open() {
       if (isOver) return
-      mac.open(language)
+      mac.open()
       if (track && mac.feed) {
         stopsFeeding?.()
         stopsFeeding = feeds(track, mac.feed)

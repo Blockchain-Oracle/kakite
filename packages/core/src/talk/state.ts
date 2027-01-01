@@ -1,7 +1,8 @@
 // One talk while it goes on: what everybody can see of it, whose turn it is, and the few things all its parts need.
 // Each part is a file of its own and gets this one. Where two parts need each other, `talk.ts` connects them.
-import type { Ear, EarOptions } from '../hearing/ear.ts'
+import type { Ear, OpensEar } from '../hearing/ear.ts'
 import type { Mic } from '../hearing/mic.ts'
+import type { HearsAgain } from '../hearing/second.ts'
 import { baseOf, ENGLISH } from '../languages.ts'
 import type { Shortened } from '../signing/shorter.ts'
 import type { SignServer } from '../signing/place.ts'
@@ -29,8 +30,9 @@ export type Opens = {
   short: (words: string) => Promise<Pick<Shortened, 'words' | 'lostNot'>>
   /** What tells voices apart came with the app, so nothing has to be fetched for it. */
   isHere?: boolean
-  language?: string
-  ear?: (options: EarOptions) => Ear
+  ear?: OpensEar
+  /** Hears a sentence once more that wasn't English. Without it, such a one is only a guess. */
+  again?: HearsAgain | undefined
   /** From before, when they come back to it, and how many had a number then. */
   lines?: readonly Line[]
   numbered?: number
@@ -60,15 +62,12 @@ type Learns = {
 
 export type State = ReturnType<typeof newState>
 /** `opens`: it only rested, and somebody is there again. */
-export function newState(
-  { server, ways, sound, into, short, call, link, lines = [], language = ENGLISH }: Opens,
-  opens: () => void,
-) {
+export function newState({ server, ways, sound, into, short, call, link, lines = [] }: Opens, opens: () => void) {
   let now: TalkNow = {
     phase: 'opening',
     turn: 'listening',
     lines,
-    language,
+    language: ENGLISH,
     behind: 0,
     isForgetting: false,
     people: [],
@@ -117,7 +116,7 @@ export function newState(
       }
     },
     isOver: () => now.phase === 'over',
-    isEnglish: (its: string = now.language) => baseOf(its) === ENGLISH,
+    isEnglish: (its: string = ENGLISH) => baseOf(its) === ENGLISH,
 
     /* ---------- the lines ---------- */
 

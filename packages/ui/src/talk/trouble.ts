@@ -4,29 +4,26 @@ import type { Talk, TalkNow } from '@kakite/core/talk/talk'
 import { canSay } from '@kakite/core/talk/voice'
 import { useState } from 'react'
 import { big } from '../use/phrases.ts'
-import { useLikely, useTalk } from '../use/room.ts'
-import { canSign, inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
+import { useTalk } from '../use/room.ts'
+import { canSign, gettingReady, inTheWay, useSigner, type InTheWay } from '../frame/in-the-way.tsx'
 import { useEngine } from '../use/provider.tsx'
 
 export type Trouble = Pick<InTheWay, 'says' | 'acts'> & {
   /** Nobody can be heard, so this stands where "I'm listening" was. */ isDeaf?: boolean
   /** Whoever signs can sign this line too. */ isSigned?: boolean
 }
-type Can = { /** They type instead of signing. */ type: () => void; /** Which language they speak. */ pick: () => void }
-
-export function useTrouble(talk: Talk, now: TalkNow, { type, pick }: Can): Trouble | undefined {
-  const { getting: fetches, isStopped } = useTalk(),
+/** `type`: they type instead of signing. */
+export function useTrouble(talk: Talk, now: TalkNow, type: () => void): Trouble | undefined {
+  const { isStopped } = useTalk(),
     engine = useEngine(),
     signs = useSigner(now.signer),
-    likely = useLikely(now.language),
     [seesSwitch, setSeesSwitch] = useState(false)
-  const it = hearing() ?? voice() ?? inTheWay(talk, now, signs, pick, false, likely)
+  const it = hearing() ?? voice() ?? inTheWay(talk, now, signs)
   return it && { ...it, isSigned: canSign(it.says, now, signs) }
 
   /** Why nobody can be heard. */
   function hearing(): Trouble | undefined {
-    const { deaf, phase, language } = now,
-      getting = fetches ?? (now.getting === undefined ? undefined : { language, part: now.getting })
+    const { deaf, phase, getting } = now
     if (phase === 'rests' || phase === 'over')
       return {
         says: isStopped ? 'I’ve stopped listening.' : 'Nobody has talked for 5 minutes, so I stopped listening.',
@@ -41,8 +38,6 @@ export function useTrouble(talk: Talk, now: TalkNow, { type, pick }: Can): Troub
             isDeaf: true,
           }
         : { says: deaf.says, acts: [['Show me the switch', () => setSeesSwitch(true)]], isDeaf: true }
-    if (deaf?.code === 'cant-hear-that')
-      return { says: `I can’t hear ${languageName(language)} here.`, acts: [['Another language', pick]], isDeaf: true }
     if (deaf?.code === 'no-internet')
       return {
         says: 'No internet, so I have no voice. Type, and show it to them.',
@@ -55,11 +50,7 @@ export function useTrouble(talk: Talk, now: TalkNow, { type, pick }: Can): Troub
         ...(deaf.again && deaf.code !== 'hears-nothing' && { acts: [['Try again', talk.open]] }),
         isDeaf: true,
       }
-    if (getting)
-      return {
-        says: `Getting ${languageName(getting.language)} ready on this device. ${Math.round(getting.part * 100)}%`,
-        isDeaf: true,
-      }
+    if (getting !== undefined) return { says: gettingReady(getting), isDeaf: true }
     return undefined
   }
   /** Why they may not have heard you. */

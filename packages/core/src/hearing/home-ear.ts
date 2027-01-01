@@ -4,7 +4,7 @@ import type { SoundLook } from './known-sounds.ts'
 import { openRoom } from './mic.ts'
 import { HEARS, HOME } from './numbers.ts'
 import type { SoundNews, SoundOrder } from './sounds.worker.ts'
-import { listenTo } from './voices.ts'
+import { listenTo } from './gives.ts'
 
 export type HomeEar = { close: () => void }
 type Told = {
