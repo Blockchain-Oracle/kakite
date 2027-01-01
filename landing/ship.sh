@@ -12,6 +12,11 @@ fail() { echo "ship: $*" >&2; exit 1; }
 commit=$(git rev-parse HEAD)
 film=$(sed -n 's/.*data-film="\([^"]*\)".*/\1/p' public/demo.html)
 [[ -n $film && -s public$film.mp4 && -s public$film-small.mp4 ]] || fail "the film that demo.html names isn't here: public$film.mp4 and public$film-small.mp4"
+from=$(sed -n 's/.*data-from="\([^"]*\)".*/\1/p' public/demo.html)
+player=$(sed -n 's/.*data-player="\([^"]*\)".*/\1/p' public/demo.html)
+for piece in "$(basename "$film")/film.m3u8" "$player"; do
+  curl -sSf -m 20 -o /dev/null "$from/$piece" || fail "$from/$piece isn't online, so the film would be slow for everybody: run ./film.sh first"
+done
 pnpm types && pnpm test
 
 # Many live projects share the server, and it has no swap.

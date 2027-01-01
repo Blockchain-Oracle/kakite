@@ -2,13 +2,13 @@
 // and out of its last one when it ends, so there's no cut between the page and the film.
 window.film = (el, { leave } = {}) => {
   const $ = (s) => el.querySelector(s), reel = $('.reel'), ask = $('.ask'), list = $('.list'), ghost = $('.ghost'), when = $('.when'), mail = $('.line input'), said = $('#said'), h1 = $('h1')
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), turn = +reel.dataset.turn, clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, promise = said.textContent
+  const flow = window.stream(reel), calm = matchMedia('(prefers-reduced-motion: reduce)'), turn = +reel.dataset.turn, clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, promise = said.textContent
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, calm.matches ? 0 : ms)); let at = '', run = 0, hush = 0
 
   // ---------- which of the three ----------
   function go(to) {
     at = el.dataset.at = to; ask.inert = to !== 'before'; $('.end').inert = to !== 'after'; $('.bar').inert = to !== 'playing'
-    for (const [name, on] of [['.then', to === 'before'], ['.now', to === 'after']]) { const v = $(`${name} video`); if (!on) { v.pause(); continue } if (calm.matches) continue; v.src ||= v.dataset.src; v.play().catch(() => {}) }
+    for (const [name, on] of [['.then', to === 'before'], ['.now', to === 'after']]) { const v = $(`${name} video`); if (!on) { v.pause(); continue } if (!calm.matches) (on && name === '.then' ? Promise.race([flow.first, sleep(3000)]) : Promise.resolve()).then(() => { if (at !== to) return; v.src ||= v.dataset.src; v.play().catch(() => {}) }) } // the film's first pieces go before the picture behind the box
   }
   function wake() { clearTimeout(hush); el.classList.remove('quiet'); hush = setTimeout(() => el.classList.toggle('quiet', at === 'playing' && !reel.paused && !$('.bar :focus-visible')), 2200) }
 
@@ -22,9 +22,8 @@ window.film = (el, { leave } = {}) => {
   // ---------- playing ----------
   async function play() {
     const id = ++run, from = at === 'before' && [place(ask), curve(ask)]
-    if (!reel.src) reel.src = reel.dataset.film + (Math.max(innerWidth, innerHeight) * devicePixelRatio < 1700 || navigator.connection?.saveData ? '-small.mp4' : '.mp4')
     if (reel.currentTime) reel.currentTime = 0
-    const starts = reel.play(); reel.style.opacity = from ? 0 : ''; go('playing'); wake(); starts.catch(() => { if (id === run && reel.error) { reel.removeAttribute('src'); go('before') } })
+    const starts = flow.play(); reel.style.opacity = from ? 0 : ''; go('playing'); wake(); loads(); starts.catch(() => { if (id === run && reel.error) { reel.removeAttribute('src'); go('before') } })
     if (from) { glide(from, [inFilm(960, 500, 250, 146), 24 * el.offsetWidth / 1920], 620).then(() => ghost.animate({ opacity: [1, 0] }, 180).finished).then(() => ghost.style.visibility = 'hidden').catch(() => {}); await sleep(560); if (id === run) { reel.style.opacity = ''; if (!calm.matches) reel.animate({ opacity: [0, 1] }, 260) } }
     $('.play').focus({ preventScroll: true, focusVisible: false })
   }
@@ -34,6 +33,9 @@ window.film = (el, { leave } = {}) => {
     if (played) { list.style.visibility = 'hidden'; $('.then-what').style.opacity = 0; reel.animate({ opacity: [1, 0] }, 900).finished.then(() => id === run && (reel.style.opacity = '')); await sleep(260); await glide(a, [place(list), curve(list)], 720); list.style.visibility = ''; ghost.style.visibility = 'hidden'; $('.then-what').style.opacity = ''; if (!calm.matches) for (const n of [...list.children, $('.then-what')]) n.animate({ opacity: [0, 1] }, 260) }
     if (id === run && matchMedia('(hover: hover)').matches) mail.focus({ preventScroll: true }) // on a phone the keyboard would hide her mother
   }
+  // ---------- waiting for the line ----------
+  let soon = 0; const loads = () => { clearTimeout(soon); soon = setTimeout(() => el.classList.toggle('loads', at === 'playing' && !reel.paused && reel.readyState < 3), 700) }, runs = () => { clearTimeout(soon); el.classList.remove('loads') }
+  reel.addEventListener('waiting', loads); for (const e of ['playing', 'pause', 'ended']) reel.addEventListener(e, runs)
   const toggle = () => reel.paused ? reel.play().catch(() => {}) : reel.pause()
   $('.watch').onclick = $('.again').onclick = play; $('.join').onclick = () => after(true); $('.play').onclick = toggle
   reel.addEventListener('ended', () => after()); for (const e of ['play', 'pause']) reel.addEventListener(e, () => { el.classList.toggle('paused', reel.paused); $('.play').setAttribute('aria-label', reel.paused ? 'Play' : 'Pause'); wake() })
@@ -64,7 +66,7 @@ window.film = (el, { leave } = {}) => {
   const type = async () => { if (!calm.matches) await sleep(650); for (const [n, l] of letters.entries()) { letters[n - 1]?.classList.remove('caret'); l.classList.add('on', 'caret'); if (!calm.matches) await sleep(l.nextSibling ? 62 : 150) } }
 
   if (leave) { const j = $('.join'); j.replaceWith(Object.assign(document.createElement('button'), { className: 'x', ariaLabel: 'Close', onclick: leave, innerHTML: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>' })); $('.logo').onclick = $('.then-what a').onclick = (e) => { e.preventDefault(); leave() }; letters.forEach((l) => l.classList.add('on')) }
-  else { type(); go(location.hash === '#join' ? 'after' : 'before') }
-  return { play, stop() { run++; reel.pause(); go('playing') } }
+  else { flow.ready(); type(); go(location.hash === '#join' ? 'after' : 'before') }
+  return { play, ready: flow.ready, stop() { run++; reel.pause(); runs(); go('playing') } }
 }
 { const alone = document.querySelector('.alone > .film'); if (alone) window.film(alone) }

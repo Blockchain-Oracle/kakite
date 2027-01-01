@@ -13,9 +13,21 @@ const EMAIL = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}$/,
   LONGEST_BODY = 1000
 const PAGE = /^\/(privacy|demo)\/?$/i,
   LEAVE = /^\/off\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/
+/** Where the film's pieces and its player come from (film.sh, `data-from` in demo.html). */
+const FILM = 'https://kakite-film.pages.dev'
 const SAFE = {
-  'content-security-policy':
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+  'content-security-policy': [
+    "default-src 'self'",
+    `script-src 'self' ${FILM}`,
+    `connect-src 'self' ${FILM}`,
+    `media-src 'self' blob: ${FILM}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join('; '),
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',

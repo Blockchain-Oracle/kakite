@@ -22,3 +22,5 @@ apps/*/public/voices/
 apps/*/public/licences.txt
 # The film on /demo is long. landing/ship.sh sends it along.
 landing/public/film/ada-*.mp4
+# The same film in pieces, as landing/film.sh cuts it for Cloudflare.
+landing/.film/
