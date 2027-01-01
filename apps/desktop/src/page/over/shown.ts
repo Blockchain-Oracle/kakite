@@ -23,6 +23,7 @@ export type Answer = {
 export type Says = {
   is: 'says'
   what: ReactNode
+  /** The card it is, so it isn't shown as waiting too. */ of?: string | undefined
   automatic?: true
   /** What the camera asks for meanwhile. */ asks?: string | undefined
   /** What there is to say about it, under it. */ more?: ReactNode

@@ -320,6 +320,8 @@ export function useOver() {
       const { cursor: at, target } = what as Tells['click']
       if (now.is === 'waits' && now.why === 'nowhere' && at === 'box' && target) putWaiting(target)
       else if (inserted.watch) void inserted.clicked(at === 'box' ? target : undefined)
+      // They went on with something else. What hung there waits with the others, and what counts down stays in sight.
+      else if (shape.hungRef.current && !shape.frontRef.current?.counts) next()
       return
     }
     if (name === 'letMe') {

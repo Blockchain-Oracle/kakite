@@ -75,6 +75,34 @@ body {
   pointer-events: none;
 }
 
+/* Who waits for a yes: small faces beside the line, in the corner the camera leaves free. */
+.who-waits {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  right: 8px;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 6px;
+}
+.who-waits button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.who-waits button:hover {
+  box-shadow: 0 0 0 2px #fff;
+}
+.who-waits .face {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #2a2e2f;
+  font: 640 13px/1 var(--says);
+}
+
 /* Resting, it's the housing of the Mac's camera, with the short lime line under it. */
 .resting-line {
   position: absolute;

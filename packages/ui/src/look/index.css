@@ -25,6 +25,8 @@
 @import './places.css';
 @import '../moments/line.css';
 @import '../moments/card.css';
+@import '../moments/several.css';
+@import '../moments/which.css';
 @import '../moments/dispute.css';
 @import './desk.css';
 @import './first.css';

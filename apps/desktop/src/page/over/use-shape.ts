@@ -120,9 +120,9 @@ export function useShape(quiet: boolean) {
     else line(says, more)
   }
   /** The camera is there already, under what it says. */
-  const hang = (what: ReactNode, asks?: string) => {
+  const hang = (what: ReactNode, asks?: string, of?: string) => {
     if (!what) return next()
-    const its: Says = { is: 'says', what, asks }
+    const its: Says = { is: 'says', what, asks, of }
     show(sessionRef.current ? { is: 'signing', stays: true, under: its } : its)
   }
   /** What hangs there stays, with this under it, or with nothing. A card that counts down can't go out of sight: "Take it back" is on it. */

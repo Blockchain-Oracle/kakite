@@ -208,13 +208,22 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
       finish(words)
     }
   }
-  const drop = async (card: MyCard) => {
+  /** All of them at once, or only this one. Undo brings back exactly the ones that went. */
+  const drop = async (...which: MyCard[]) => {
     approval.stop()
-    if (await act({ do: 'drop', id: card.id, attempt: card.attempt }))
-      tell({
-        words: card.here && !card.fixed ? `Not sent. The words are still in the box in ${card.app}` : 'Thrown away',
-        undo: () => void act({ do: 'undrop', id: card.id }),
-      })
+    const went: MyCard[] = []
+    for (const card of which) if (await act({ do: 'drop', id: card.id, attempt: card.attempt })) went.push(card)
+    const [first] = went
+    if (!first) return
+    tell({
+      words:
+        went.length === 1 && first.here && !first.fixed
+          ? `Not sent. The words are still in the box in ${first.app}`
+          : 'Thrown away',
+      undo: () => {
+        for (const { id } of went) void act({ do: 'undrop', id })
+      },
+    })
   }
   return {
     busy,

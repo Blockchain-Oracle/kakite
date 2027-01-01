@@ -9,7 +9,8 @@
 }
 /* Under it may hang something wider. You stay at its left edge then, and your line at its right. */
 .mac-camera [data-size='small'] {
-  min-width: calc(max(196px, var(--housing)) + 96px);
+  --faces: 0;
+  min-width: calc(max(196px, var(--housing)) + 96px + var(--faces) * 60px);
   width: 100%;
 }
 .lid-in:has(.mac-camera [data-size='small']) {
@@ -26,10 +27,23 @@
 }
 .mac-camera [data-size='small'] .hand-movement {
   left: auto;
-  right: 11px;
+  right: calc(11px + var(--faces) * 30px);
   top: 5px;
   width: 34px;
   height: 24px;
+}
+/* Your line stands beside whoever waits. Nothing may go behind the housing, so it gets wider on both sides. */
+.mac-camera:has(~ .who-waits > :nth-child(1)) [data-size='small'] {
+  --faces: 1;
+}
+.mac-camera:has(~ .who-waits > :nth-child(2)) [data-size='small'] {
+  --faces: 2;
+}
+.mac-camera:has(~ .who-waits > :nth-child(3)) [data-size='small'] {
+  --faces: 3;
+}
+.mac-camera:has(~ .who-waits > :nth-child(4)) [data-size='small'] {
+  --faces: 4;
 }
 .lid-in:has(.mac-camera) > .card .answer {
   max-height: 170px;

@@ -25,6 +25,7 @@ import { Changes, LetMe } from './changes.tsx'
 import { Lid } from './lid.tsx'
 import { Type } from './type.tsx'
 import { Waits } from './waits.tsx'
+import { WhoWaits } from './who-waits.tsx'
 import { About, AboutWords } from './about.tsx'
 import { Answered } from './answered.tsx'
 import { Line as ALine, PRESS_IT_MS, UNDO_MS, undoes, WAITS_MS } from '@kakite/ui/moments/line'
@@ -117,6 +118,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
         <div className="reply hangs">
           <Opened key={path} id={id!} isAlone={only !== undefined} />
         </div>,
+        undefined,
+        id,
       )
     else open(path)
   }
@@ -237,6 +240,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                       />
                     </div>
                   )}
+                  {desk && !isAsked && <WhoWaits not={[hanging?.of, hanging && theJob]} open={go} />}
                   {offer}
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}

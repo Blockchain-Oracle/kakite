@@ -1,11 +1,21 @@
 // Several cards that wait for you at once.
 import { gapsIn, isGoing, isOld, isOver, isWaiting } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
-import { Check } from 'lucide-react'
+import { Check, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { CardMark, ForWhom, Marked, State, Undo } from './card-head.tsx'
+import { CardMark, Marked, State, Undo } from './card-head.tsx'
 import { RESTS_MS, useCardKeys, useDoes, useCardClock } from './use-card.tsx'
-import { asCard, isOnlyPressed, isSend, onDay, SENDS, standsLine, whyNot } from '@kakite/core/cards/says'
+import {
+  asCard,
+  isOnlyPressed,
+  isSend,
+  names,
+  onDay,
+  SENDS,
+  standsLine,
+  titleOf,
+  whyNot,
+} from '@kakite/core/cards/says'
 import { DisputedWords } from './dispute.tsx'
 import { useInFront, useSaysHow } from '../frame/shape-context.ts'
 import { Button } from '../parts/button.tsx'
@@ -106,98 +116,89 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
     ...(isAsked && letters.length > 0 && { sends: selection(letters) }),
     ...does.decide(),
   })
+  const state = canUndo
+    ? view.paused
+      ? (view.status ?? 'Waiting for you')
+      : view.left
+        ? 'Sending'
+        : 'Waiting for confirmation'
+    : view.status
   return (
-    <>
-      <article className="letter approval" data-pressed={view.pressed}>
-        <h1>
-          {isGoingOut
-            ? 'On their way'
-            : !waits.length
-              ? 'That’s all of them'
-              : waits.length < cards.length
-                ? `${inWords(waits.length)} still wait${waits.length === 1 ? 's' : ''}`
-                : `${inWords(waits.length)} things go out. All of them?`}
-        </h1>
-        <ul className="several">
-          {cards.map((card) => {
-            const { id } = card,
-              waiting = isWaiting(card),
-              gaps = waiting ? gapsIn(card) : [],
-              isPicked = !off.includes(id) && !gaps.length
-            return (
-              <li key={id}>
-                <label>
-                  <CardMark card={card} />
-                  <span>
-                    <ForWhom card={card} />
-                    {card.about && card.to.length > 0 && <b className="about">{card.about}</b>}
-                    <span className="exact" dir="auto">
-                      {does.question && does.question === card.doubt ? (
-                        <DisputedWords words={card.words} choice={card.doubt} />
-                      ) : (
-                        <Marked card={card} gaps={gaps} now={now} left={view.left} swap={does.swap} />
-                      )}
-                    </span>
-                    {card.more && <More more={card.more} />}
-                    {(!waiting || card.stands === 'not-sent') && card.stands !== 'counting' && (
-                      <small>{standsLine(card, now)}</small>
-                    )}
-                    {waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}
+    <article className="letter approval" data-pressed={view.pressed} aria-label={`${cards.length} at once`}>
+      <ul className="several">
+        {cards.map((card) => {
+          const { id } = card,
+            waiting = isWaiting(card),
+            gaps = waiting ? gapsIn(card) : [],
+            isPicked = !off.includes(id) && !gaps.length,
+            whose = names(card) || titleOf(card)
+          return (
+            <li key={id} data-on={isPicked || !waiting ? '' : undefined}>
+              <CardMark card={card} />
+              <div className="whose">
+                <b dir="auto">{whose}</b>
+                {does.question && does.question === card.doubt ? (
+                  <span className="exact" dir="auto">
+                    <DisputedWords words={card.words} choice={card.doubt} />
                   </span>
-                  {waiting && (
-                    <input
-                      type="checkbox"
-                      checked={isPicked}
-                      disabled={gaps.length > 0}
-                      onChange={() => {
-                        approval.stop()
-                        setOff(isPicked ? [...off, id] : off.filter((one) => one !== id))
-                      }}
-                    />
-                  )}
-                </label>
-                {does.ask(card)}
-                {card.stands !== 'counting' && (
-                  <Go className="link" to={['home', id, 'only']}>
-                    {gaps.length ? 'Fill it in first' : waiting ? 'Change it' : 'Open'}
+                ) : (
+                  // Its own card has the address, and there it can be changed.
+                  <Go className="exact" to={['home', id, 'only']} aria-label={`Open the one for ${whose}`}>
+                    <Marked card={card} gaps={gaps} now={now} left={view.left} swap={does.swap} />
                   </Go>
                 )}
-              </li>
-            )
-          })}
-        </ul>
-        {canUndo && (
-          <div className="approval-copy">
-            <State
-              status={
-                view.paused ? (view.status ?? 'Waiting for you') : view.left ? 'Sending' : 'Waiting for confirmation'
-              }
+                {card.more && <More more={card.more} />}
+                {gaps.length > 0 && <small>Something’s missing in it. Press the words.</small>}
+                {(!waiting || card.stands === 'not-sent') && card.stands !== 'counting' && (
+                  <small>{standsLine(card, now)}</small>
+                )}
+                {waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}
+                {does.ask(card)}
+              </div>
+              {waiting && (
+                <input
+                  type="checkbox"
+                  aria-label={`${card.does} to ${whose}`}
+                  checked={isPicked}
+                  disabled={gaps.length > 0}
+                  onChange={() => {
+                    approval.stop()
+                    setOff(isPicked ? [...off, id] : off.filter((one) => one !== id))
+                  }}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <State status={state} reading={view.reading} />
+      {canUndo && <Undo back={() => void does.back()} />}
+      {isAsked && (
+        <div className="gap approval-actions">
+          <Button busy={does.busy} disabled={rests || !picked.length} onClick={press}>
+            {doesWhat !== SENDS && <Check size={19} aria-hidden />}
+            {doesWhat}
+            {picked.length > 0 && ` ${picked.length}`}
+          </Button>
+          {picked.length > 0 && (
+            <SignIt
+              words={picked.map(asCard).join('\n')}
+              isOnPage
+              byRequest
+              mine={{ id: picked.map(({ id, print }) => `${id} ${print}`).join(), isFixed: true }}
             />
-            <Undo back={() => void does.back()} />
-          </div>
-        )}
-        {isAsked && (
-          <div className="gap approval-actions">
-            <Button busy={does.busy} disabled={rests || !picked.length} onClick={press}>
-              {doesWhat !== SENDS && <Check size={19} aria-hidden />}
-              {doesWhat}
-              {picked.length > 0 && ` ${picked.length}`}
-            </Button>
-            <State status={view.status} reading={view.reading} />
-            {picked.length > 0 && (
-              <SignIt
-                words={picked.map(asCard).join('\n')}
-                isOnPage
-                byRequest
-                mine={{ id: picked.map(({ id, print }) => `${id} ${print}`).join(), isFixed: true }}
-              />
-            )}
-          </div>
-        )}
-      </article>
-    </>
+          )}
+          <Button
+            look="round"
+            aria-label="Throw all of them away"
+            title="Throw all of them away"
+            disabled={does.busy}
+            onClick={() => void does.drop(...waits)}
+          >
+            <Trash2 size={20} aria-hidden />
+          </Button>
+        </div>
+      )}
+    </article>
   )
 }
-
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
-const inWords = (count: number) => WORDS[count] ?? String(count)

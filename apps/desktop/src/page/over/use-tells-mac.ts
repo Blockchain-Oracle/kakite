@@ -25,7 +25,7 @@ export function useTellsMac({
   }, [state, escape])
   /** A click says where they go. Selecting old words begins with a click too, so then only the button does it. */
   const needsBox = (now.is === 'waits' && now.why === 'nowhere') || watches
-  const waitsForClick = Boolean(camera) || needsBox
+  const waitsForClick = Boolean(camera) || needsBox || is === 'says'
   useEffect(() => {
     if (!waitsForClick) return
     void mac.ask('waitForClick', true, needsBox)

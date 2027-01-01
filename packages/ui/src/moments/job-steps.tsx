@@ -14,6 +14,8 @@ import { useToJobs } from '../use/jobs.ts'
 import { useNote } from '../use/note.ts'
 import { useThings } from '../use/things.ts'
 import { SignIt } from './sign-it.tsx'
+import { Tiles } from '../parts/pick.tsx'
+import { tileOf, useTiles } from './which.tsx'
 
 /** Of a long one only so many at first, so Stop never leaves the screen. */
 const MOST_SHOWN = 4
@@ -194,12 +196,14 @@ export function Presses({
     { busy, say, stop, undo, goOn } = useDoes(job),
     { cards, files } = useThings(),
     made = besideRows(job, files)
+  const tiles = useTiles(job)
   const showAll = isPage && !isOpen(job) && undoTargets({ steps: job.steps }).length > 1
   const itsWords = toSign(job),
     its = cards.filter(({ group, stands: how }) => group === job.id && (how === 'waiting' || how === 'not-sent'))
   return (
     <div className="gap">
-      {question?.choices.map((one, i) => (
+      {tiles && <Tiles of={tiles.map(tileOf)} pick={(one) => !busy && void say(one)} />}
+      {(tiles ? [] : question?.choices)?.map((one, i) => (
         <button
           key={one}
           type="button"

@@ -38,6 +38,20 @@ export function comesOn(iso: string, now = new Date()) {
   return `${days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${dayOf(iso, now)}`} at ${timeOf(iso)}`
 }
 
+/** Until then the day says more than the month. */
+const LONG_AGO_DAYS = 60
+/** When something last was, short enough for under a picture: "Today, 17:12", "On Sunday", "28 December", "In May". */
+export function lastTime(iso: string, now = new Date()) {
+  const when = new Date(iso),
+    days = Math.round((day(now) - day(when)) / DAY_MS),
+    isThisYear = when.getFullYear() === now.getFullYear()
+  if (days <= 0) return `Today, ${timeOf(iso)}`
+  if (days === 1) return 'Yesterday'
+  if (days <= THIS_WEEK) return `On ${when.toLocaleDateString(undefined, { weekday: 'long' })}`
+  if (days <= LONG_AGO_DAYS) return when.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+  return `In ${when.toLocaleDateString(undefined, { month: 'long', ...(!isThisYear && { year: 'numeric' }) })}`
+}
+
 const MINUTE_MS = 60_000,
   HOUR_MS = 60 * MINUTE_MS
 export function agoOf(iso: string, now = Date.now()) {

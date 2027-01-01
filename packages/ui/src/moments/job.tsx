@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom'
 import { MOST_BEFORE } from './job-page.tsx'
 import { Presses, Steps, useDoes } from './job-steps.tsx'
 import { SignsItself } from './sign-it.tsx'
+import { useTiles, Which } from './which.tsx'
 import { AppMark } from '../parts/app-mark.tsx'
 import { WhereFrom } from '../parts/from.tsx'
 import { madeIn, Thumbs } from '../parts/made.tsx'
@@ -132,6 +133,7 @@ function JobAnswer({
     is = job?.id ?? id,
     does = useDoes({ id: is })
   useEffect(() => inView(is), [is, inView])
+  const tiles = useTiles(job ?? {})
   // It's ready for their yes. That's something to look at, so it opens by itself, once.
   const made = job ? besideRows(job, files) : [],
     ready =
@@ -154,6 +156,25 @@ function JobAnswer({
         </p>
       </div>
     )
+  const signs = (words: string) => (
+    <SignsItself id={turnOf(job)} words={words} asks={needsThem(job) ? 'now' : true} isExact={needsThem(job)} />
+  )
+  if (tiles && job.stands === 'asking' && !onPaper)
+    return (
+      <>
+        {job.question && signs(job.question.says)}
+        <Which
+          job={job}
+          of={tiles}
+          busy={does.busy}
+          pick={(one) => void does.say(one)}
+          drop={() => {
+            void does.stop()
+            done()
+          }}
+        />
+      </>
+    )
   const says = headOf(job),
     from = fromHere(job),
     isAsked = asksFrom || Boolean(job.opensFrom),
@@ -162,14 +183,7 @@ function JobAnswer({
   return (
     <>
       <div className="reply job" data-place={place}>
-        {itsWords && (
-          <SignsItself
-            id={turnOf(job)}
-            words={itsWords}
-            asks={needsThem(job) ? 'now' : true}
-            isExact={needsThem(job)}
-          />
-        )}
+        {itsWords && signs(itsWords)}
         <button type="button" className="away" aria-label="Close" onClick={done}>
           <X size={19} aria-hidden />
         </button>

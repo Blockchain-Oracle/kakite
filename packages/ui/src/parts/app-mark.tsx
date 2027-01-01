@@ -3,13 +3,21 @@ import { useState } from 'react'
 import type { Sentence } from '../data/app-examples.ts'
 import { Face } from './face.tsx'
 
-const local = new Set(FIRST_APPS.map(({ app }) => app))
-local.add('discord')
-local.add('googlemeet')
+/** They come with Kakite, so they're there without a connection too. `webp`: a picture of a Mac's own app, as large as its tile. */
+const DRAWN = new Set([
+    ...FIRST_APPS.map(({ app }) => app),
+    'discord',
+    'googlemeet',
+    'whatsapp',
+    'telegram',
+    'instagram',
+    'facebook',
+  ]),
+  ITS_OWN = new Set(['notes', 'messages', 'facetime'])
 const picture = (app: string) =>
-  app === 'notes'
-    ? '/desk/apps/notes.webp'
-    : local.has(app)
+  ITS_OWN.has(app)
+    ? '/desk/apps/' + app + '.webp'
+    : DRAWN.has(app)
       ? '/desk/apps/' + app + '.svg'
       : '/api/apps/logo/' + encodeURIComponent(app)
 const badge = 18,
@@ -38,7 +46,7 @@ function Mark({ app, name, small }: { app: string | undefined; name: string; sma
   )
   if (small) return logo || null
   return (
-    <span className="mark app" aria-hidden>
+    <span className="mark app" data-whole={app && ITS_OWN.has(app) ? '' : undefined} aria-hidden>
       {state !== 'ready' && <span className="app-initial">{[...name.trim()][0]?.toUpperCase()}</span>}
       {logo}
     </span>

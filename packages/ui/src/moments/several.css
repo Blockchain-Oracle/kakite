@@ -1,0 +1,86 @@
+/* Several things with one yes, each with its own tick. */
+.several {
+  display: grid;
+}
+.several li {
+  display: grid;
+  grid-template-columns: max-content 1fr auto;
+  align-items: center;
+  gap: 13px;
+  padding: 8px 0;
+}
+.approval .several .card-recipient {
+  align-self: center;
+}
+.several .face {
+  width: 40px;
+  height: 40px;
+  font-size: 17px;
+}
+.several .whose {
+  min-width: 0;
+}
+.several .whose b {
+  display: block;
+  font: 600 15.5px/1.2 var(--says);
+  color: var(--soft);
+}
+/* Pressing the words opens that one, to change it. */
+.several .exact.exact {
+  display: block;
+  margin: 0;
+  font: 400 22px/1.2 var(--yours);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.several li:not([data-on]) .exact {
+  color: var(--soft);
+}
+.several small {
+  display: block;
+  font: 480 15px/1.35 var(--says);
+  color: var(--soft);
+}
+.several input {
+  appearance: none;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 2px var(--field-edge);
+  cursor: pointer;
+}
+.several input:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.several input:checked {
+  background: var(--btn);
+  box-shadow: none;
+}
+.several input:checked::after {
+  content: '';
+  width: 7px;
+  height: 12px;
+  border: solid var(--on-btn);
+  border-width: 0 2.6px 2.6px 0;
+  rotate: 43deg;
+  translate: 0 -1.5px;
+}
+.several .more {
+  padding: 4px 0 8px;
+  font-size: 16px;
+}
+/* On a page of its own there's room. */
+@media (min-width: 720px) {
+  .on-paper .several li {
+    gap: 18px;
+    padding: 13px 0;
+  }
+  .on-paper .several .exact {
+    font-size: 32px;
+  }
+}
