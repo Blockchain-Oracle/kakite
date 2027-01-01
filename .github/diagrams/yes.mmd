@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph first["You sign something"]
+    direction LR
+    signed(["“Tell Dad<br/>I’ll be late”"]) --> rules["<b>14 plain rules</b><br/>read it first"]
+    rules -->|"one can"| now["Done at once,<br/>without an AI"]
+    rules -->|"none can"| brain["<b>The assistant</b><br/>works it out"]
+    brain -->|"only you see it"| go["It does it, and<br/>says what it did"]
+    brain -->|"others see it, or<br/>it’s gone for good"| card["<b>A card</b> waits, with<br/>the exact words"]
+    brain -->|"money, passwords"| never["Kakite doesn’t.<br/>That’s yours"]
+  end
+  subgraph second["A card waits for your yes"]
+    direction LR
+    send(["You sign<br/>“Send”"]) --> again["The same film<br/>is <b>read again</b>"]
+    again -->|"it’s the same"| five["<b>Five seconds</b> to stop it.<br/>Hands up hold the clock"]
+    again -->|"it isn’t"| asks["Nothing goes.<br/>The card stays"]
+    five --> out["It goes <b>once</b>"]
+  end
+  first --> second

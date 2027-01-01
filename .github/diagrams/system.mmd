@@ -1,0 +1,14 @@
+flowchart LR
+  you(["You, signing"])
+  device["<b>Your Mac, or any browser</b><br/>finds your hands on the device<br/>decides who gets camera, voice and card<br/>tries 14 plain rules before any AI"]
+  iris["<b>Sign-Speak IRIS 5</b><br/>reads your signing<br/>signs back to you<br/>speaks for you"]
+  people(["People who don’t sign<br/>in the room, in a meeting<br/>or through a link"])
+  server["<b>Kakite’s server</b><br/>cards, jobs, your Library<br/>every key stays here"]
+  openai["<b>OpenAI</b><br/>only what no rule could do"]
+  apps["<b>Your apps</b><br/>Gmail, Calendar, Slack<br/>Notion, Todoist and more"]
+  you --> device
+  device <-->|"live video, straight there"| iris
+  device <-->|"your voice, their words"| people
+  device <-->|"words and cards"| server
+  server --> openai
+  server -->|"what others see: only after your yes"| apps
