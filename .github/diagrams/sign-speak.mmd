@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant you as You
+  participant device as Your Mac or browser
+  participant server as Kakite’s server
+  participant iris as Sign-Speak IRIS 5
+  participant them as Who you talk to
+  Note over you,them: A line opens
+  device->>server: may I open a line?
+  server->>iris: POST /v1/realtime/client_secrets
+  iris-->>server: a pass for two minutes
+  server-->>device: the pass, never the key
+  device->>iris: POST /v1/realtime/calls, over WebRTC
+  Note over you,them: You sign, and it’s read
+  you->>device: hands up
+  device->>iris: slr.start, and the pictures from before
+  you->>device: hands down
+  device->>iris: slr.stop
+  iris-->>device: slr.transcript.done, your words
+  Note over you,them: It’s said aloud
+  device->>server: your words
+  server->>iris: POST /v1/audio/speech
+  iris-->>server: the sound
+  server-->>device: passed straight on
+  device->>them: they hear it
+  Note over you,them: They answer, and it’s signed
+  them->>device: they talk
+  device->>iris: slg.render, on the same line
+  iris-->>device: the signer, live
+  device->>you: you see it

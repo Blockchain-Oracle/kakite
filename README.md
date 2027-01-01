@@ -12,12 +12,12 @@
 </p>
 
 <p align="center">
-  <b><a href="https://youtu.be/XmJfK43xaQU">Watch the film</a> · <a href="https://getkakite.xyz">Website</a> · <a href="#quick-start">Quick start</a> · <a href="#see-it">See it</a> · <a href="#how-it-works">How it works</a> · <a href="#everything-kakite-does">Everything it does</a> · <a href="https://x.com/getkakite">X</a></b>
+  <b><a href="https://youtu.be/XmJfK43xaQU">Watch the film</a> · <a href="https://getkakite.xyz">Website</a> · <a href="#quick-start">Quick start</a> · <a href="#see-it">See it</a> · <a href="#how-kakite-uses-sign-speak">How it uses Sign-Speak</a> · <a href="#how-it-works">How it works</a> · <a href="#everything-kakite-does">Everything it does</a> · <a href="https://x.com/getkakite">X</a></b>
 </p>
 
 **Everybody else can talk to their computer now.** They say what they need, and an assistant writes the email, finds the flight and moves the meeting. If your voice is your hands, you get a keyboard, in a language that may not be yours. And when somebody talks to you, captions let you read along, but they don’t let you answer.
 
-**Kakite reads American Sign Language, signs back, speaks for you, writes where you are, and does things in your apps.** It’s one assistant for both halves of your day: you and your computer, and you and the people around you. It’s built on [Sign-Speak’s IRIS 5](https://www.sign-speak.com), on the Mac and in any browser.
+**Kakite reads American Sign Language, signs back, speaks for you, writes where you are, and does things in your apps.** It’s one assistant for both halves of your day: you and your computer, and you and the people around you. It’s built on [Sign-Speak’s IRIS 5](https://www.sign-speak.com), on the Mac and in any browser. [Every call it makes, and the line that makes it](#how-kakite-uses-sign-speak).
 
 **Six things we’re proudest of:**
 
@@ -73,7 +73,7 @@ It takes about a second and ends with exit code 0, or 1 when something doesn’t
 | It read Friday, then Monday. Does fixing the day change the rest of the sentence? | [`disputes.test.ts`](packages/core/test/disputes.test.ts) |
 | How does it know a real meeting from an open chat window? | [`now/call.test.ts`](packages/core/test/now/call.test.ts) |
 
-And every rule that decides something, 293 tests, after an install of about 15 seconds:
+And every rule that decides something, 307 tests, after an install of about 15 seconds:
 
 ```bash
 pnpm install && node --test "packages/core/test/**/*.test.ts"
@@ -88,14 +88,14 @@ pnpm install && node --test "packages/core/test/**/*.test.ts"
 | **Who it’s for** | Deaf and hard of hearing people who use American Sign Language, and everybody they talk to |
 | **What it does** | Reads your signing, signs back, speaks for you, hears the people around you, writes in the app you’re in, and does things in your apps |
 | **Where it runs** | A Mac app that lives at the notch, and any browser. Whoever you talk to needs only a browser |
-| **Sign-Speak in it** | IRIS 5 in both directions on one live line: `iris.5.glance` reads, `slg.3.md` signs, `iris.5.gaze` reads again when it has to be sure. And its voice, in every talk: [`sign-speak.ts`](packages/server/src/sign-speak.ts) |
+| **Sign-Speak in it** | IRIS 5 in both directions on one live line: `iris.5.glance` reads, `slg.3.md` signs, `iris.5.gaze` reads again when it has to be sure. And its voice, in every talk. [Every call, line by line](#every-call-and-the-line-that-makes-it) |
 | **Your apps** | Gmail, Google Calendar, Slack, Notion, Todoist, Google Drive, Docs, Outlook, Teams, Zoom, Trello, Dropbox, Canva and YouTube stand ready. Others you find by name, or add by their MCP address: [`apps/app.ts`](packages/core/src/apps/app.ts) |
 | **Your yes** | What other people will see waits on a card for it. You can let an app you trust send right away. Either way you have five seconds to change your mind, and raising your hands holds the clock: [`cards/card.ts`](packages/core/src/cards/card.ts) |
 | **AI comes last** | Fourteen plain rules read every sentence first. Only what none of them can do reaches a model: [`sentence/path.ts`](packages/core/src/sentence/path.ts) |
 | **Your video** | Goes live from your device straight to Sign-Speak: while you sign, and in a conversation while your camera is on. [What leaves your device](#what-leaves-your-device) |
 | **Without signing** | Everything can be typed too, every button can be pressed, and every button can be signed |
-| **Tested by** | 507 test cases in 91 files. [Run them](#proof) |
-| **Made of** | 107,000 lines of TypeScript and 4,300 of Swift, in one repository |
+| **Tested by** | 532 test cases in 94 files. [Run them](#proof) |
+| **Made of** | 109,000 lines of TypeScript and 4,400 of Swift, in one repository |
 
 ## On this page
 
@@ -103,7 +103,8 @@ pnpm install && node --test "packages/core/test/**/*.test.ts"
 |---|---|
 | **See it** | [The film](#the-film) · [Write where you are](#write-where-you-are) · [Your yes](#your-yes) · [Ask for anything](#ask-for-anything) · [Signed to you](#signed-to-you) · [In person](#in-person) · [Meetings](#meetings) · [A link](#a-link-instead-of-an-app) · [Library](#library) · [Time](#time-that-you-can-see) · [The first minute](#the-first-minute) |
 | **Why it’s here** | [The problem](#the-problem) · [What there is today](#what-there-is-today) · [How we’re different](#how-were-different) |
-| **How it works** | [The parts](#the-parts) · [From your hands to words](#from-your-hands-to-words) · [A sentence finds its way](#a-sentence-finds-its-way) · [Who gets the camera](#who-gets-the-camera) · [Everything we use of Sign-Speak](#everything-we-use-of-sign-speak) · [The assistant](#the-assistant) · [On the Mac](#on-the-mac) |
+| **Sign-Speak in it** | [Three places you see it](#how-kakite-uses-sign-speak) · [One sentence, call by call](#one-sentence-call-by-call) · [Every call, and the line that makes it](#every-call-and-the-line-that-makes-it) |
+| **How it works** | [The parts](#the-parts) · [From your hands to words](#from-your-hands-to-words) · [A sentence finds its way](#a-sentence-finds-its-way) · [Who gets the camera](#who-gets-the-camera) · [The assistant](#the-assistant) · [On the Mac](#on-the-mac) |
 | **Why it’s safe** | [What counts as yes](#what-counts-as-yes) · [What leaves your device](#what-leaves-your-device) · [What’s kept, and how long](#whats-kept-and-how-long) · [Words that give orders](#words-that-give-orders) |
 | **All of it** | [Everything Kakite does](#everything-kakite-does) · [Numbers](#numbers) |
 | **For developers** | [How to run](#how-to-run) · [Settings](#settings) · [Code map](#code-map) · [Proof](#proof) · [Decisions, and why](#decisions-and-why) |
@@ -151,6 +152,92 @@ It’s one problem with two sides: **everything around her was built for people 
 | **In a group** | Captions run on | The others see “Still being signed”, and **My turn** says “Excuse me, I’d like to say something.” | [`talk-words.tsx`](packages/ui/src/frame/talk-words.tsx), [`talk/steer.ts`](packages/core/src/talk/steer.ts) |
 | **The other person** | Installs something, makes an account | Opens a link, or only talks | [`talk-link.ts`](packages/server/src/talk-link.ts) |
 | **The AI** | Everything goes to a model | Rules first. “Mute”, “Set a timer for 3 minutes” and “Call an ambulance” never wait for one | [`sentence/path.ts`](packages/core/src/sentence/path.ts) |
+
+## How Kakite uses Sign-Speak
+
+**Without IRIS 5 there’s no Kakite.** It has no second way to read a sign, to sign, or to speak for you. It talks to the [Sign-Speak API](https://docs.sign-speak.com) directly, over REST and WebRTC, with no SDK in between. In one conversation you see all three at once:
+
+<p align="center">
+  <img src=".github/assets/three-places.webp" alt="A conversation in Kakite with three places marked. 1, your own small picture: it reads you, live over WebRTC, with slr.start and iris.5.glance. 2, the signer: it signs to you what they said, on the same line, with slg.render. 3, Said out loud: it speaks for you, with POST /v1/audio/speech." width="100%">
+</p>
+
+| | What Kakite sends | The line that sends it | Where the answer comes in |
+|---|---|---|---|
+| **1 · It reads you** | `slr.start` and `slr.stop`, to `iris.5.glance` | [`call.ts:185`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L185-L186) | [`line.ts:48`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/line.ts#L48-L53) |
+| **2 · It signs to you** | `slg.render`, on the same line | [`call.ts:190`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L190) | [`signer.ts:176`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/signer.ts#L176-L189) |
+| **3 · It speaks for you** | `POST /v1/audio/speech` | [`sign-speak.ts:249`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L249-L251) | [`room.ts:82`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/ui/src/engine/room.ts#L82-L92) in the room, [`Speaks.swift:13`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/apps/desktop/native/Sources/Speaks.swift#L13-L22) in a meeting |
+
+Everything our server asks of Sign-Speak stands in one file, [`sign-speak.ts`](packages/server/src/sign-speak.ts). Everything your device says to it on the live line stands in another, [`signing/call.ts`](packages/core/src/signing/call.ts).
+
+### One sentence, call by call
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/sign-speak-dark.png">
+    <img src=".github/assets/sign-speak-light.png" alt="A line opens: your device asks Kakite’s server, which gets a two-minute pass with POST /v1/realtime/client_secrets, and your device opens POST /v1/realtime/calls over WebRTC. You sign, and it’s read: slr.start, slr.stop, and slr.transcript.done brings your words. It’s said aloud: POST /v1/audio/speech. They answer, and it’s signed: slg.render on the same line brings the signer." width="100%">
+  </picture>
+</p>
+<p align="center"><sub><a href=".github/diagrams/sign-speak.mmd">Mermaid source</a></sub></p>
+
+**The session it asks for.** One line that reads and signs: [`sign-speak.ts, lines 102 to 116`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L102-L116)
+
+```ts
+'/realtime/client_secrets',
+json({
+  expires_after_seconds: PASS_LASTS_S,
+  session: {
+    modalities: ['slr', 'slg'],
+    slr: { model: QUICK, fps: PICTURE.fps, interim: { model: DRAFT, rate_hz: 1 } },
+    slg: { avatar: SIGNERS[signer], ...SIGNS_LIVE },
+  },
+}),
+```
+
+**What your device says on it.** [`call.ts, lines 185 to 192`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L185-L192)
+
+```ts
+start: (picturesBefore: number) => send({ type: 'slr.start', preroll_frames: picturesBefore }),
+stop: () => send({ type: 'slr.stop' }),
+showSigner: (isOn: boolean) => send({ type: isOn ? 'slg.enable' : 'slg.disable' }),
+sign: (name: string, words: string) => send({ event_id: name, type: 'slg.render', text: words }),
+hush: () => send({ type: 'slg.cancel' }),
+```
+
+### Every call, and the line that makes it
+
+| When you | Kakite asks Sign-Speak | The line that asks | Where it’s needed |
+|---|---|---|---|
+| **Open Kakite** | `POST /realtime/client_secrets`: a pass for one device, good for two minutes and made ahead, so your first sign doesn’t wait | [`sign-speak.ts:102`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L102-L116) | [`signing.ts:58`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/signing.ts#L58-L67), [`signing.ts:86`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/signing.ts#L86-L100) |
+| **Open the camera** | `POST /realtime/calls`: the live line over WebRTC, from your device and not through us | [`call.ts:129`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L129-L134) | [`place.ts:167`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/place.ts#L167-L183) |
+| **Sign** | `slr.start`, `slr.stop`, read by `iris.5.glance` | [`call.ts:185`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L185-L186) | [`line.ts:72`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/line.ts#L72-L87) |
+| **Sign something for somebody** | `POST /files`, then `POST /sign/translations`: `iris.5.gaze` reads the same signing again, with the names you use as a hint. Plain code compares the two | [`sign-speak.ts:139`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L139-L147), [`sign-speak.ts:174`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L174-L179) | [`reviews.ts:78`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/ui/src/engine/kept/reviews.ts#L78-L85), [`disputes.ts:88`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/disputes.ts#L88-L89) |
+| **Sign without internet** | The same two, when you’re back, with `iris.5.glance` | [`sign-speak.ts:174`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L174-L179) | [`films.ts:66`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/ui/src/engine/kept/films.ts#L66-L72) |
+| **Are talked to, or ask something** | `slg.render`: one of three signers, `v2-subject-1`, `-2` or `-3`, on a see-through background | [`call.ts:190`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L190) | [`signer.ts:195`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/signer.ts#L195-L204), [`place.ts:211`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/place.ts#L211-L215) |
+| **Say “wait”** | `slg.cancel`: it stops in the middle, like a person | [`call.ts:192`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L192) | [`signer.ts:205`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/signer.ts#L205-L214) |
+| **Send a link that signs** | `POST /sign/generations`: `slg.3.md` makes a film. It also steps in when there’s no live line | [`sign-speak.ts:205`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L205-L237) | [`signed.ts:80`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/signed.ts#L80-L89), [`shared.ts:111`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/shared.ts#L111-L114) |
+| **Answer people who don’t sign** | `POST /audio/speech`: your voice, in the room, by link and in any meeting. The sound isn’t kept | [`sign-speak.ts:249`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L249-L251) | [`speaking.ts:14`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/speaking.ts#L14-L32), [`use-call.ts:148`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/apps/desktop/src/page/over/use-call.ts#L148-L152) |
+| **Give it a video or a recording** | `POST /audio/transcriptions`: `asr.1` writes down what’s said, and then it’s signed to you | [`sign-speak.ts:181`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L181-L187) | [`signing.ts:205`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/signing.ts#L205-L206), [`played.ts:389`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/ui/src/data/played.ts#L389) |
+| **Are done** | `DELETE /realtime/calls/{id}` frees the line, also when an app died in the middle. `DELETE /files/{id}` removes the film there | [`sign-speak.ts:119`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L119-L123), [`sign-speak.ts:162`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L162-L166) | [`signing.ts:113`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/signing.ts#L113-L117), [`signing.ts:313`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/signing.ts#L313-L316) |
+| **Don’t want it any more** | `POST …/cancel`: a reading that runs is ended there, and only what it did is counted | [`sign-speak.ts:198`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L198-L202) | [`signing.ts:268`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/signing.ts#L268-L276) |
+| **Want to know what’s left** | `GET /usage`: Sign-Speak’s own count, beside ours | [`sign-speak.ts:240`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L240-L247) | [`services.ts:37`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/services.ts#L37-L47) |
+
+<sub>The addresses start with `https://api.sign-speak.com/v1`. The links lead to the code as it was at [`1b40529`](https://github.com/Blockchain-Oracle/kakite/tree/1b40529), so the lines stay where they are.</sub>
+
+**How it’s kept sound:**
+
+- **The key never leaves our server.** It’s put in at one place, [`sign-speak.ts:43`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L43-L47). Your device only gets the short pass.
+- **Our page may send requests to Sign-Speak and to us,** and to nobody else. The browser itself holds on to that: [`proxy.ts:9`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/apps/web/proxy.ts#L9-L18).
+- **Signing time is precious, so it’s reserved.** Before a line opens, its seconds are set aside in the database, and what wasn’t used goes back. Two people can’t spend the same second: [`limits.ts`](packages/server/src/limits.ts), [`signing.ts:86`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/signing.ts#L86-L100).
+- **Asked twice is done once.** Every film and recording goes with a key of its own, so a lost answer isn’t paid for again: [`sign-speak.ts:168`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L168-L172).
+- **The tests hold on to it.** They play Sign-Speak’s side and look at what’s really sent, without spending a second: [`hearing.test.ts`](packages/server/test/hearing.test.ts), [`signer-again.test.ts`](packages/core/test/signer-again.test.ts).
+
+**What we learned on the way:**
+
+- **The drafts aren’t good enough to show.** `iris.5.glimpse` comes along once a second while you sign. In our tries its guesses were wrong, so nobody ever sees one, and Kakite waits for the whole sentence: [`call.ts:14`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L14-L15).
+- **The signer can be interrupted,** like a person. “Wait”, “again” and “slower” work in the middle of a sentence, and the assistant knows how far it got: [`signing/to-sign.ts`](packages/core/src/signing/to-sign.ts).
+- **“Send the message” reads better than “send it”.** So that’s what the card asks for, and “send” counts as well: [`cards/card.ts`](packages/core/src/cards/card.ts).
+
+<sub>What isn’t Sign-Speak: your device finds your hands itself, your Mac or your browser writes down what people say, and OpenAI thinks when no rule can. [The parts](#the-parts)</sub>
 
 ## See it
 
@@ -397,8 +484,8 @@ A timer that rings is no use if you can’t hear it. Kakite’s light up the who
 <td width="50%"><img src=".github/assets/timer.webp" alt="A timer at the notch that has run out"></td>
 </tr>
 <tr>
-<td valign="top"><b>An alarm</b> fills the screen with light.</td>
-<td valign="top"><b>A timer</b> does too, and a reminder only says what there is to do.</td>
+<td valign="top"><b>An alarm</b> fills the screen with light, and its name is big enough to read from the kitchen. Press any key, or sign “stop”.</td>
+<td valign="top"><b>A timer</b> does too. If you’re at the computer its card comes first, and the light ten seconds later. A <b>reminder</b> only says what there is to do.</td>
 </tr>
 <tr>
 <td><img src=".github/assets/ambulance.webp" alt="I can’t call an ambulance. Call 911 from your phone"></td>
@@ -406,10 +493,12 @@ A timer that rings is no use if you can’t hear it. Kakite’s light up the who
 </tr>
 </table>
 
+- **Never in front of others.** In a conversation, in a meeting and while you share your screen, the card comes without the light.
+- **Did it ring while you were away?** It still lies on Home: “Pasta, 17:56”. What’s still to come is in Library.
 - **The door, the baby, the kettle.** Kakite listens for a knock, the bell or a baby crying, and lights up. Teach it any other sound in your home by letting it hear it three times. All of that stays on your device. It’s no replacement for a smoke alarm, and it says so itself.
 - **Your name.** On a Mac it shows you what was said when somebody in the room calls you.
 
-[`deeds/time.ts`](packages/core/src/deeds/time.ts) · [`frame/due.tsx`](packages/ui/src/frame/due.tsx) · [`hearing/home-ear.ts`](packages/core/src/hearing/home-ear.ts) · [`help/danger.ts`](packages/core/src/help/danger.ts)
+[`deeds/time.ts`](packages/core/src/deeds/time.ts) · [`kept/due.ts`](packages/core/src/kept/due.ts) · [`moments/due.tsx`](packages/ui/src/moments/due.tsx) · [`hearing/home-ear.ts`](packages/core/src/hearing/home-ear.ts) · [`help/danger.ts`](packages/core/src/help/danger.ts)
 
 ### The first minute
 
@@ -454,7 +543,7 @@ Light, dark, or like your device. Letters as big as you like, and less movement 
 <p align="center"><sub><a href=".github/diagrams/system.mmd">Mermaid source</a></sub></p>
 
 - **Your device does the watching.** It finds hands and faces itself, with MediaPipe in a worker, so Kakite knows when you start and stop without sending a picture anywhere: [`hands.worker.ts`](packages/core/src/signing/hands.worker.ts).
-- **Sign-Speak does the language.** Reading ASL, signing it and speaking are all IRIS 5. Your device talks to it on a direct WebRTC line, with a pass that’s good for two minutes. The key never leaves our server: [`signing.ts`](packages/server/src/signing.ts).
+- **Sign-Speak does the language.** Reading ASL, signing it and speaking are all IRIS 5. Your device talks to it on a direct WebRTC line, with a pass that’s good for two minutes. The key never leaves our server. [Every call](#every-call-and-the-line-that-makes-it).
 - **The server does the remembering.** Cards, jobs, your Library and your connected apps: [`packages/server`](packages/server/src).
 - **One set of pages,** for the Mac’s notch, the Mac’s window and the web: [`packages/ui`](packages/ui/src).
 
@@ -505,30 +594,6 @@ One function answers that for the whole app. It’s given the facts and the wish
 - **The voice says your words,** and only when whoever hears them is who they’re for.
 
 [`now/first.ts`](packages/core/src/now/first.ts), 258 lines · [`now/now.ts`](packages/core/src/now/now.ts) for the facts · [`now/wants.ts`](packages/core/src/now/wants.ts) for the wishes
-
-### Everything we use of Sign-Speak
-
-Kakite doesn’t have a second way to read or speak. Without IRIS 5 there’s no Kakite.
-
-| Sign-Speak | What Kakite does with it | Where |
-|---|---|---|
-| **Realtime**, over WebRTC | One line for both directions: your camera up, the signer down, and events beside them: `slr.start`, `slr.stop`, `slg.render`, `slg.cancel` | [`signing/call.ts`](packages/core/src/signing/call.ts) |
-| `POST /realtime/client_secrets` | A pass for one device, made ahead so the first sign doesn’t wait for it | [`signing.ts`](packages/server/src/signing.ts) |
-| `iris.5.glance` | Reads what you sign | [`sign-speak.ts`](packages/server/src/sign-speak.ts) |
-| `iris.5.gaze` | Reads the same film again, carefully, before something you signed goes to somebody | [`kept/reviews.ts`](packages/ui/src/engine/kept/reviews.ts) |
-| `iris.5.glimpse` | A draft once a second, while you’re still signing | [`sign-speak.ts`](packages/server/src/sign-speak.ts) |
-| `POST /sign/translations`, `/files` | Films: signed without internet, or read a second time. Your names go along as a hint, and the film is deleted there afterwards | [`signing.ts`](packages/server/src/signing.ts) |
-| `slg.3.md`, live | Signs to you: what people say, answers, letters, messages. Stopped in the middle when you say stop | [`signing/signer.ts`](packages/core/src/signing/signer.ts) |
-| `POST /sign/generations` | Makes a film of a signer: for links you send, and wherever there’s no live line | [`shared.ts`](packages/server/src/shared.ts) |
-| `v2-subject-1`, `-2`, `-3` | Ada, Lena and Tobi, on a see-through background, so they stand in the page and not in a box | [`signing/see-through.ts`](packages/core/src/signing/see-through.ts) |
-| `POST /audio/speech` | Your voice, in every talk and every meeting. The sound isn’t kept | [`speaking.ts`](packages/server/src/speaking.ts) |
-| `asr.1` | Writes down what’s said in a video or a recording you give it | [`signing.ts`](packages/server/src/signing.ts) |
-
-Three things we learned on the way, and built in:
-
-- **Signing time is precious, so it’s reserved.** Before a line opens, its seconds are set aside in the database, and what wasn’t used goes back. Two people can’t spend the same hour: [`limits.ts`](packages/server/src/limits.ts).
-- **The signer can be interrupted,** like a person. “Wait”, “again” and “slower” work in the middle of a sentence, and the assistant knows how far it got: [`signing/to-sign.ts`](packages/core/src/signing/to-sign.ts).
-- **“Send the message” reads better than “send it”.** So that’s what the card asks for, and “send” counts as well: [`cards/card.ts`](packages/core/src/cards/card.ts).
 
 ### The assistant
 
@@ -738,7 +803,7 @@ Open what you’d like to know more about. Everything here is in the code of thi
 - Something waits for you? The edge of the page lights up, the tab counts it, and a phone buzzes. Never only a sound.
 - “Call an ambulance”, “police”, “fire”: the number for where you are, from a list of 227 countries and territories, and words to show somebody near you. On a phone, one press opens the call or a text.
 
-[`places/home-sounds.tsx`](packages/ui/src/places/home-sounds.tsx) · [`frame/due.tsx`](packages/ui/src/frame/due.tsx) · [`frame/needs-you.tsx`](packages/ui/src/frame/needs-you.tsx) · [`help/danger-numbers.ts`](packages/core/src/help/danger-numbers.ts)
+[`places/home-sounds.tsx`](packages/ui/src/places/home-sounds.tsx) · [`moments/due.tsx`](packages/ui/src/moments/due.tsx) · [`moments/due-runs.tsx`](packages/ui/src/moments/due-runs.tsx) · [`frame/needs-you.tsx`](packages/ui/src/frame/needs-you.tsx) · [`help/danger-numbers.ts`](packages/core/src/help/danger-numbers.ts)
 
 </details>
 
@@ -771,22 +836,24 @@ Open what you’d like to know more about. Everything here is in the code of thi
 | **Signers** | 3: Ada, Lena and Tobi |
 | **Things done without any AI** | 21 deeds and 14 rules |
 | **Emergency numbers** | 227 countries and territories |
-| **The code** | 107,000 lines of TypeScript, 16,500 of CSS, 4,300 of Swift, 25 tables, 46 server addresses, 1,470 files |
-| **Tests** | 507 cases in 91 files |
+| **The code** | 109,000 lines of TypeScript, 17,000 of CSS, 4,400 of Swift, 25 tables, 46 server addresses |
+| **Tests** | 532 cases in 94 files |
 
 What one person may use up in a day stands in one file, with the reason beside each number: [`limits.ts`](packages/core/src/limits.ts).
 
 ## How Kakite meets the hackathon
 
-Sign-Speak’s IRIS 5 Hackathon asks for something that uses the [Sign-Speak API](https://www.sign-speak.com/hackathon). Its five criteria, in its own words:
+Sign-Speak’s IRIS 5 Hackathon asks for this: “Use the Sign-Speak API to put that inside something people actually use” ([the event](https://www.sign-speak.com/hackathon)). In Kakite that something is the box you’re writing in, the table you’re sitting at and the meeting you’re in. Where IRIS 5 stands in it, call by call: [How Kakite uses Sign-Speak](#how-kakite-uses-sign-speak).
 
-| Criterion | How Kakite meets it | See it |
-|---|---|---|
-| **30%** · “A real need of Deaf and hard of hearing people.” | Being understood by your computer, and by people who don’t sign, without changing your language first. [The problem](#the-problem) | [Ask for anything](#ask-for-anything), [In person](#in-person), [Meetings](#meetings) |
-| **25%** · “The project works when judges try it, and the Sign-Speak API is integrated soundly.” | One command starts it, and the first minute works without a key. IRIS 5 reads, signs and speaks, on a direct line with short passes, and the key stays on the server | [Quick start](#quick-start), [Everything we use of Sign-Speak](#everything-we-use-of-sign-speak), [Proof](#proof) |
-| **20%** · “An original idea or a fresh use of sign language AI.” | Signing as the way to use a whole computer: into any app’s box, over several apps, and as a microphone for meetings | [Write where you are](#write-where-you-are), [How we’re different](#how-were-different) |
-| **15%** · “The project is usable and accessible for the people it is built for.” | Every button can be signed, nothing is only a sound, every answer can be signed to you, left hands, big letters, less movement, and it says in plain words when it can’t see you | [Everything Kakite does](#everything-kakite-does), [Time that you can see](#time-that-you-can-see) |
-| **10%** · “The video shows the project working and makes clear the problem it solves.” | Three minutes: why, a question in ASL, a conversation, and what became of it | [The film](#the-film) |
+Its five criteria, in its own words, with the code behind each:
+
+| Criterion | How Kakite meets it | See it | In the code |
+|---|---|---|---|
+| **30%** · “A real need of Deaf and hard of hearing people.” | Being understood by your computer, and by people who don’t sign, without changing your language first. [The problem](#the-problem) | [Ask for anything](#ask-for-anything), [In person](#in-person), [Meetings](#meetings) | The computer: [`sentence/path.ts`](packages/core/src/sentence/path.ts), [`agent/loop.ts`](packages/server/src/agent/loop.ts). People: [`talk/talk.ts`](packages/core/src/talk/talk.ts), [`over/call.tsx`](apps/desktop/src/page/over/call.tsx) |
+| **25%** · “The project works when judges try it, and the Sign-Speak API is integrated soundly.” | One command starts it, and the first minute works without a key. IRIS 5 reads, signs and speaks, on a direct line with short passes, and the key stays on the server | [Every call, and the line that makes it](#every-call-and-the-line-that-makes-it), [Quick start](#quick-start), [Proof](#proof) | The pass [`sign-speak.ts:102`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L102-L116), reading [`call.ts:185`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L185-L186), signing [`call.ts:190`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/core/src/signing/call.ts#L190), the voice [`sign-speak.ts:249`](https://github.com/Blockchain-Oracle/kakite/blob/1b40529/packages/server/src/sign-speak.ts#L249-L251) |
+| **20%** · “An original idea or a fresh use of sign language AI.” | Signing as the way to use a whole computer: into any app’s box, over several apps, and as a microphone for meetings | [Write where you are](#write-where-you-are), [How we’re different](#how-were-different) | The box: [`Insertion.swift`](apps/desktop/native/Sources/Insertion.swift). The microphone: [`Microphone.cpp`](apps/desktop/native/microphone/Microphone.cpp). Who gets the camera: [`now/first.ts`](packages/core/src/now/first.ts) |
+| **15%** · “The project is usable and accessible for the people it is built for.” | Every button can be signed, nothing is only a sound, every answer can be signed to you, left hands, big letters, less movement, and it says in plain words when it can’t see you | [Everything Kakite does](#everything-kakite-does), [Time that you can see](#time-that-you-can-see) | Signed buttons: [`pressed-by.ts`](packages/core/src/sentence/pressed-by.ts). Light for a sound: [`moments/due.tsx`](packages/ui/src/moments/due.tsx). Letters and movement: [`use/look.ts`](packages/ui/src/use/look.ts) |
+| **10%** · “The video shows the project working and makes clear the problem it solves.” | Three minutes: why, a question in ASL, a conversation, and what became of it | [The film](#the-film) | Which parts are recordings of the app: [Proof](#proof) |
 
 ## Proof
 
@@ -800,7 +867,7 @@ pnpm install && pnpm check
 27 of 27 fine in 104 s.
 ```
 
-That’s from a fresh clone with an empty home folder on 1 January 2027, on a busy Mac. It needs PostgreSQL 16 or newer, and no key. It ends with exit code 0, and with 1 and the reason when something doesn’t hold. Only the rules, without a database, are 293 tests in 14 seconds: `node --test "packages/core/test/**/*.test.ts"`.
+That’s from a fresh clone with an empty home folder on 1 January 2027, on a busy Mac. It needs PostgreSQL 16 or newer, and no key. It ends with exit code 0, and with 1 and the reason when something doesn’t hold. Only the rules, without a database, are 307 tests, in seconds: `node --test "packages/core/test/**/*.test.ts"`.
 
 **What they hold on to:**
 
