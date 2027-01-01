@@ -384,16 +384,17 @@ export async function carry(file: ToCarry, action: Pick<Action, 'app' | 'name'>)
 
 /* ---------- doing it ---------- */
 
-/** `certain`: the app itself turned it down, so nothing happened. Without that, nobody knows. `broken`: they aren't signed in there any more, so it wasn't even begun. `later`: it wasn't asked at all, and can be the next time. */
+/** `certain`: the app itself turned it down, so nothing happened. Without that, nobody knows. `broken`: they aren't signed in there any more, so it wasn't even begun. `later`: it wasn't asked at all, and can be the next time. `isNotThere`: the app knows no such thing. */
 export type Ran =
   | { worked: true; data: unknown }
-  | { worked: false; why: string; certain: boolean; broken?: boolean; later?: boolean }
+  | { worked: false; why: string; certain: boolean; broken?: boolean; later?: boolean; isNotThere?: boolean }
 const Run = z.object({ data: z.unknown(), error: z.string().nullish() })
 const TURNED_DOWN = /^4(?!08|29)\d\d$/,
   INVALID = /invalid request data|missing required/i
 /** Its number for "this connection isn't active", and what apps themselves answer to a key that isn't good any more. */
 const NOT_ACTIVE = 4302,
-  SIGNED_OUT = '401'
+  SIGNED_OUT = '401',
+  NOT_THERE = ['404', '410']
 
 /** Asks once and never again: a second try could do it twice. */
 export async function run(one: Account, name: string, args: Record<string, unknown>): Promise<Ran> {
@@ -424,6 +425,7 @@ export async function run(one: Account, name: string, args: Record<string, unkno
     why: plainly(got.error),
     certain: TURNED_DOWN.test(status) || INVALID.test(got.error),
     ...(status === SIGNED_OUT && { broken: true }),
+    ...(NOT_THERE.includes(status) && { isNotThere: true }),
   }
 }
 /** An app may answer with a whole page of its own. */

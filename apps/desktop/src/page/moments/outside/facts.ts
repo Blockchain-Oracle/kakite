@@ -2,6 +2,7 @@
 import type { App } from '@kakite/core/apps/app'
 import type { Card } from '@kakite/core/cards/card'
 import type { MadeFile } from '@kakite/core/kept/file'
+import type { Since } from '@kakite/core/kept/changed-since'
 import type { Job } from '@kakite/core/kept/job'
 import type { Person } from '@kakite/core/me'
 import type { Body, Kind, Thing } from '@kakite/core/kept/thing'
@@ -36,6 +37,8 @@ export type Facts = {
   writes?: Partial<Written>
   /** They asked for something, and this is what it came to. Its card is in `cards`. */
   does?: Partial<Job>
+  /** They take it back, and it was changed in its app since. */
+  since?: Since
   /** How it ends after their yes, when it doesn't just go. */
   goes?: Partial<Card>
   /** What became of it in that app's own drafts, by the time they come back to the card. */

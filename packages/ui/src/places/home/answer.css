@@ -13,7 +13,7 @@
   margin-top: auto;
 }
 /* What they most likely want stands in the answer, so that's the one black button. */
-.paper-answer:has(.dark.white, .came-again .btn) + form > .primary {
+.paper-answer:has(.dark.white, .told-card .btn) + form > .primary {
   background: var(--fill);
   color: var(--ink);
 }

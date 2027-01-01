@@ -4,7 +4,10 @@ import type { Moment, Moments, Outside } from '../moment.ts'
 import type { Job } from '@kakite/core/kept/job'
 import { job, NOW, thing, type Facts } from '../outside/facts.ts'
 import {
+  AT_EIGHT,
   CARD,
+  DINNER,
+  DINNER_IS_IN,
   done,
   drawing,
   FLIGHT,
@@ -187,6 +190,14 @@ export default {
     ],
     'Priya at 10:00',
   ),
+  changed: orders(DINNER, [done(DINNER_IS_IN)], 'Dinner with Daniel', {
+    facts: { since: AT_EIGHT },
+    after: async (it) => {
+      await later(1_500)
+      await it.press('Undo: Dinner')
+      await it.sees('changed since')
+    },
+  }),
   missed: missed([ON_TODAY], [], sees('You missed one')),
   three: missed(
     [ON_TODAY, LETTERS],

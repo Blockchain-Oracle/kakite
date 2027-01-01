@@ -6,6 +6,7 @@ import type { Detail } from '../cards/card.ts'
 import type { HelpId } from '../help/help.ts'
 import { Holds, MOST_WRITTEN } from '../deeds/pressing.ts'
 import { Sees } from '../asking/seeing.ts'
+import type { Since } from './changed-since.ts'
 import { bareName, MOST_NAME } from './thing.ts'
 
 export const MOST_ASKED = 4_000,
@@ -106,6 +107,7 @@ export type Job = {
     /** It's a yes or a no to something that's then done. A signed one is read twice. */ may?: boolean
     /** It's about who gets it, or where: so this stands there, and not their order. `to` is how they call them. */
     for?: { to: string; words: string }
+    /** They take it back, and it was changed in its app since. */ since?: Since
   }
   /** The answer, or how it ended. */
   says?: string

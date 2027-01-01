@@ -1,5 +1,6 @@
 // What they told Kakite to do, and how far it is with it. Used at the notch and on Home alike.
 import { gaveOrders } from '@kakite/core/kept/gave-orders'
+import type { Since } from '@kakite/core/kept/changed-since'
 import type { Job, Step } from '@kakite/core/kept/job'
 import type { Moment, Outside } from '../moment.ts'
 import { thing, type Facts } from './facts.ts'
@@ -34,6 +35,20 @@ export const ORDERED = step('ordered', gaveOrders('The email from the airline'),
 export const CARD = 'Make a birthday card for my mom.'
 export const drawing = (made: number) =>
   step('card', 'Mom’s card (3)', { looks: true, stands: 'doing', makes: 3, made })
+/** It's in the calendar at seven, and by now somebody has made it eight. */
+export const DINNER = 'Put dinner with Daniel in my calendar.',
+  DINNER_IS_IN = step('dinner', 'Dinner with Daniel, Saturday at 7', {
+    ...CALENDAR,
+    when: '2027-01-02T19:00:00',
+    canUndo: true,
+  }),
+  AT_EIGHT: Since = {
+    ...CALENDAR,
+    was: { name: 'Dinner with Daniel', at: '2027-01-02T19:00:00', until: '2027-01-02T20:00:00' },
+    is: { name: 'Dinner with Daniel', at: '2027-01-02T20:00:00', until: '2027-01-02T21:00:00' },
+    changedAt: '2026-12-30T16:10:00',
+    isNew: true,
+  }
 /** It looked everywhere, and far too long. */
 export const HOUSE = 'Where is the video about my house?'
 export const IN_DRIVE = step('drive', 'Look for the video', { app: 'Google Drive', logo: 'googledrive', looks: true })

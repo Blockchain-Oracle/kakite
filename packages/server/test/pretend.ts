@@ -192,7 +192,9 @@ export function pretend(actions: Record<string, Its>) {
     if (url.endsWith('/execute')) {
       const { tool_slug: its, arguments: args } = body as { tool_slug: string; arguments: Said }
       did.push({ name: its, args })
-      return { data: await actions[its]!.does(args), error: null }
+      const data = await actions[its]!.does(args),
+        { error = null } = (data ?? {}) as { error?: string }
+      return { data, error }
     }
     throw new Error(`nobody plays ${url}`)
   }

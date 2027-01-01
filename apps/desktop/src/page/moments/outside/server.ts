@@ -1,4 +1,5 @@
 // Our server, pretended inside the page. Nothing leaves it. What it doesn't know is said in `missing`, and never made up.
+import { anyway, asksAnyway, LEAVE_IT } from '@kakite/core/kept/changed-since'
 import { keyCalled } from '@kakite/core/apps/app'
 import type { Card, ToCards } from '@kakite/core/cards/card'
 import type { Job } from '@kakite/core/kept/job'
@@ -42,15 +43,33 @@ export function pretendServer(facts: Facts, missing: string[]) {
   })
   /** They asked for something to be done, and it's done: what the moment says comes of it. */
   const does = (asked: { do?: string; id?: string; words?: string; step?: string; routine?: string }) => {
-    if (asked.do === 'undo') {
+    const { since } = now,
+      // They were asked if it still goes, and this is their answer.
+      isOut = asked.do === 'say' && since && asked.words === anyway(since)
+    if (asked.do === 'undo' || (asked.do === 'say' && since)) {
       n += 1
-      const back = (one: Job): Job => ({
-        ...one,
-        n,
-        steps: one.steps.map((step) =>
-          step.id === asked.step || !asked.step ? { ...step, stands: 'undone', canUndo: false } : step,
-        ),
-      })
+      const back = (one: Job): Job =>
+        since && !isOut
+          ? {
+              ...one,
+              n,
+              ...(asked.do === 'undo'
+                ? {
+                    stands: 'asking',
+                    question: { says: asksAnyway(since), choices: [LEAVE_IT, anyway(since)], may: true, since },
+                  }
+                : { stands: 'done', question: undefined, says: 'I left it as it is.' }),
+            }
+          : {
+              ...one,
+              n,
+              stands: 'done',
+              question: undefined,
+              ...(since && { says: `It’s out of ${since.app}.` }),
+              steps: one.steps.map((step) =>
+                step.id === asked.step || !asked.step ? { ...step, stands: 'undone', canUndo: false } : step,
+              ),
+            }
       now = { ...now, jobs: now.jobs.map((one) => (one.id === asked.id ? back(one) : one)) }
       return { ...news(), jobs: now.jobs.filter(({ id }) => id === asked.id) }
     }

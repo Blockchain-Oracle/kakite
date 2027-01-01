@@ -10,6 +10,7 @@ import { allowed, type Plan } from './app-action.ts'
 import { around } from './around.ts'
 import { readIn } from './heard.ts'
 import { want } from './on-device.ts'
+import { askedAbout, takeOut } from './take-out.ts'
 import type { Args } from './tool.ts'
 import type { Working } from './working.ts'
 
@@ -26,7 +27,7 @@ export const isToldToPutBack = (heard: Item[], undoing: string[]) =>
         undoing.every((id) => content.includes(id)),
     )
 
-/** What a device did, it puts back itself. For the rest, the brain is told exactly what to take back, and `takesBack` looks if that's what it does. */
+/** What a device did, it puts back itself. What lies in an app we know is read again and taken out. For the rest, the brain is told exactly what to take back, and `takesBack` looks if that's what it does. */
 export async function putBack(job: Working): Promise<boolean> {
   const { undoing, undoes, steps } = job.row,
     [here] = undoing.filter((id) => undoes[id])
@@ -81,17 +82,21 @@ export async function putBack(job: Working): Promise<boolean> {
     return job.row.stands === 'going'
   }
   if (isToldToPutBack(job.heard, undoing)) return true
-  const which = steps.filter(({ id }) => undoing.includes(id))
+  const went = await takeOut(job)
+  if (went !== undefined) return went
+  const which = job.row.steps.filter(({ id }) => job.row.undoing.includes(id))
   if (!which.length) {
     await job.save((now) => ({ undoing: [], stands: endsAs(now), shows: { says: IS_BACK }, ...FREE }))
     return false
   }
-  await job.save(
-    job.hear(...notDone(openCalls(job.heard), THEY_STOPPED), {
+  const beside = new Set(which.flatMap(({ id }) => [askedAbout(id), `${UNDO_CALL}${id}`]))
+  await job.save((now) => ({
+    steps: now.steps.filter(({ id }) => !beside.has(id)),
+    ...job.hear(...notDone(openCalls(job.heard), THEY_STOPPED), {
       role: 'developer',
       content: `${PRESSED_UNDO}. Put back exactly this, to how it was before, and nothing else: ${which.map(({ id, says }) => `"${says}" (what you did with the call ${id})`).join('; ')}. Search for the action that takes it away or changes it back. Then say in one short sentence what's back, or that it couldn't be done.`,
-    }),
-  )
+    })(now),
+  }))
   return true
 }
 /**

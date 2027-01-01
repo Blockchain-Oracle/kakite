@@ -12,11 +12,13 @@ import {
   type Exchange,
   type Job,
 } from '@kakite/core/kept/job'
+import { bothOf } from '@kakite/core/kept/changed-since'
 import { goesOnLater, jobLine, waitsForYes } from '@kakite/core/kept/job-line'
 import { answerApp } from '@kakite/core/kept/outcome'
 import { X } from 'lucide-react'
 import { lazy, Suspense, use, useEffect, useEffectEvent, type ReactNode } from 'react'
 import { CanOpen, itCanOpen } from './answer.tsx'
+import { ChangedSince } from './changed-since.tsx'
 import { MOST_BEFORE } from './job-page.tsx'
 import { Foot, Parts, sayAfter } from './job-parts.tsx'
 import { Choices, Presses, Steps } from './job-steps.tsx'
@@ -62,8 +64,14 @@ export const inLines = ({ rows = [], looked }: Pick<Exchange, 'rows' | 'looked'>
 export const toSign = (job: Job) =>
   job.stands === 'going'
     ? undefined
-    : [headOf(job), ...(job.question?.more ?? []).map(detailOf), ...inLines(job)].filter(Boolean).join('\n') ||
-      undefined
+    : [
+        headOf(job),
+        ...(job.question?.since ? bothOf(job.question.since).map(({ says, small }) => `${small}: ${says}`) : []),
+        ...(job.question?.more ?? []).map(detailOf),
+        ...inLines(job),
+      ]
+        .filter(Boolean)
+        .join('\n') || undefined
 /** Nothing goes on before they've said something. */
 export const needsThem = (job: Job) => job.stands === 'asking' || waitsForYes(job)
 
@@ -176,6 +184,14 @@ function JobAnswer({
         {/* A question in pictures, and what waits for their yes, aren't signed by themselves: one they can see, and the other they said themselves. */}
         {job.question && <SignIt byRequest words={job.question.says} />}
         <Which job={job} of={tiles} busy={does.busy} pick={(one) => void does.say(one)} drop={putAway} />
+      </>
+    )
+  const since = job.stands === 'asking' && job.question?.since
+  if (since)
+    return (
+      <>
+        {signs(toSign(job)!)}
+        <ChangedSince since={since} does={does} done={done} />
       </>
     )
   if (job.needs?.for && job.stands === 'asking')

@@ -299,18 +299,20 @@ export function saidMore(
       ...(signed && { signed: (row.from.signed ?? 0) + signed }),
     },
     saidSince: [...row.saidSince, words].slice(-MOST_SAID),
-    ...(row.wakesAt && {
-      wakesAt: null,
-      steps,
-      heard: [
-        ...row.heard,
-        {
-          role: 'developer',
-          content:
-            'They say something before the time you set. So nothing goes on by itself any more. If it still should, use come_back_later again.',
-        },
-      ],
-    }),
+    // Whether something still goes, now that it was changed there, has nothing to do with what it does later.
+    ...(row.wakesAt &&
+      !before.shows.question?.since && {
+        wakesAt: null,
+        steps,
+        heard: [
+          ...row.heard,
+          {
+            role: 'developer',
+            content:
+              'They say something before the time you set. So nothing goes on by itself any more. If it still should, use come_back_later again.',
+          },
+        ],
+      }),
   }
 }
 /** What it does when it goes on by itself is a step of its own until then. */

@@ -1,68 +1,71 @@
-/* What came by itself and nobody saw, and what stopped coming. */
-.came-again {
+/* A heading, the things it’s about, and what can be pressed: what came while nobody was there, what stopped coming, what somebody changed. */
+.told-card {
   width: 340px;
   max-width: 100%;
   padding: 18px;
   box-sizing: content-box;
   text-align: left;
 }
-.came-again[data-many] {
+.told-card[data-many] {
   width: 350px;
 }
-.came-again h2 {
+.told-card[data-both] {
+  width: 390px;
+}
+.told-card h2 {
   margin: 0 0 6px;
   font: 660 23px/1.15 var(--says);
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
-.came-again > p {
+.told-card > p {
   margin: -2px 0 8px;
   font: 480 15.5px/1.35 var(--says);
   color: var(--quiet);
   text-wrap: pretty;
 }
-.came-again .ends {
+.told-card .ends {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 14px;
 }
-.came-again .ends .btn {
+.told-card .ends .btn {
   min-height: 44px;
   padding: 0 18px;
   border-radius: 14px;
   font: 560 16px/1 var(--says);
 }
-.came-again .ends .btn:not(.plain) {
+.told-card .ends .btn:not(.plain) {
   background: var(--on-black);
   color: var(--black);
 }
-.came-again .ends .btn.plain {
+.told-card .ends .btn.plain {
   background: var(--key);
 }
-.came-again .ends .btn.round {
+.told-card .ends .btn.round {
   width: 44px;
   margin-left: auto;
   padding: 0;
   background: none;
   color: var(--quiet);
 }
-.came-again .ends .btn.round:hover {
+.told-card .ends .btn.round:hover {
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 /* On Home's paper. */
-.on-paper .came-again.came-again {
+.on-paper .told-card.told-card {
   width: auto;
   padding: 0;
 }
-.on-paper .came-again h2 {
+.on-paper .told-card h2 {
   font-size: clamp(27px, 4.6cqw, 34px);
 }
-.on-paper .came-again .ends .btn {
+.on-paper .told-card .ends .btn {
   min-height: 50px;
   border-radius: 16px;
 }
-.on-paper .came-again .ends .btn.round {
+.on-paper .told-card .ends .btn.round {
   width: 50px;
 }

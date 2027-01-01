@@ -166,7 +166,8 @@ const NAMES = [
   'content',
   'subject',
 ]
-function* objects(value: unknown): Generator<Record<string, unknown>> {
+/** Everything in it that has names, from the top down. */
+export function* objects(value: unknown): Generator<Record<string, unknown>> {
   if (typeof value !== 'object' || value === null) return
   if (!Array.isArray(value)) yield value as Record<string, unknown>
   for (const inside of Object.values(value)) yield* objects(inside)

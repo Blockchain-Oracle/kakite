@@ -27,6 +27,12 @@ const isZone = (name: string) => {
   }
 }
 
+/** "2027-01-02" stays that day. Anything else is that moment, by the clock there when it doesn't say by which. */
+export function momentIn(is: string, zone: string): string | undefined {
+  if (A_DAY.test(is)) return is
+  const at = HAS_ITS_ZONE.test(is) ? new Date(is) : isZone(zone) ? momentThere(is, zone) : undefined
+  return at && !Number.isNaN(at.getTime()) ? at.toISOString() : undefined
+}
 /** A day, "2027-01-02", or a moment. Nothing when it says none, or several and not which. */
 export function whenIn(args: Record<string, unknown>, zone: string): string | undefined {
   const all = textsIn(args),
@@ -35,8 +41,5 @@ export function whenIn(args: Record<string, unknown>, zone: string): string | un
     ),
     [one] = its
   if (!one || its.some(({ is }) => is !== one.is)) return undefined
-  if (A_DAY.test(one.is)) return one.is
-  const said = all.find(({ name, is }) => A_ZONE.test(name) && isZone(is))?.is ?? zone,
-    at = HAS_ITS_ZONE.test(one.is) ? new Date(one.is) : momentThere(one.is, said)
-  return at && !Number.isNaN(at.getTime()) ? at.toISOString() : undefined
+  return momentIn(one.is, all.find(({ name, is }) => A_ZONE.test(name) && isZone(is))?.is ?? zone)
 }
