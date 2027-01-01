@@ -10,6 +10,7 @@ import { Sees } from '../asking/seeing.ts'
 import type { Moved } from '../day/moved.ts'
 import type { Since } from './changed-since.ts'
 import { bareName, MOST_NAME } from './thing.ts'
+import { Writes } from './writes.ts'
 
 export const MOST_ASKED = 4_000,
   MOST_TOLD = 40_000
@@ -131,6 +132,8 @@ export type Job = {
   file?: string
   /** Somebody's letter lay open, and it's about that one. */
   letter?: Pick<WhichLetter, 'at' | 'thread'>
+  /** Words they picked for somebody, and the time these ask for. */
+  writes?: Pick<Writes, 'words' | 'time'>
   /** A part of Kakite itself that the answer is about, with its switches. */
   part?: HelpId
   /** Everything they said to it, once that's more than one thing. The last one is what's being answered now. */
@@ -215,6 +218,8 @@ export const ToJobs = z.discriminatedUnion('do', [
     file: id.optional(),
     /** Somebody's letter lay open, and this is their answer to it. Only which one: our server reads it there itself. */
     letter: WhichLetter.optional(),
+    /** Exact words they picked for somebody they know. */
+    writes: Writes.optional(),
     /** "Don't keep this." */
     unkept: z.literal(true).optional(),
     seen: Seen,

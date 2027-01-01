@@ -1,8 +1,10 @@
 import { isGoing, type ToCards } from '@kakite/core/cards/card'
+import { usable } from '@kakite/core/apps/app'
 import { asFault, Fault } from '@kakite/core/faults'
 import { isWorking } from '@kakite/core/kept/job'
 import { isKind, recordsOf } from '@kakite/core/kept/kept'
-import { type Change, type Kind } from '@kakite/core/kept/thing'
+import { type Change, type Kind, type Place } from '@kakite/core/kept/thing'
+import { logoOf } from '@kakite/core/sentence/which'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { device } from '../engine/device.ts'
@@ -63,6 +65,15 @@ export function useToCards() {
     if (asked.do === 'yes') device().presses?.isHere()
     return engine.things.toCards(person, asked)
   }
+}
+/** The app somebody is written to in, as far as a rule knows it. Its picture stands beside their face. */
+export function useLogoOf(at: readonly Place[] | undefined) {
+  const { apps } = useThings()
+  return logoOf(
+    at,
+    apps.filter(usable).map(({ app, name }) => ({ id: app, name })),
+    device().presses !== undefined,
+  )
 }
 /** Only one kind of them: the notes, the names, the saved texts. */
 export function useKind<K extends Kind>(kind: K) {

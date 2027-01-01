@@ -19,6 +19,7 @@ import { More } from '../parts/more.tsx'
 import { Choice } from '../parts/pick.tsx'
 import { Go, useIsNotch } from '../parts/which-window.tsx'
 import { useEntered } from '../use/entered.ts'
+import { useThings } from '../use/things.ts'
 import { useIsElsewhere } from '../use/jobs.ts'
 import { useNote } from '../use/note.ts'
 import { useFacts } from '../use/now.ts'
@@ -54,8 +55,9 @@ type Its = {
   /** They pressed yes before it was there, so its five seconds begin at once. Called as soon as they run, or can't. */ starts?:
     | (() => void)
     | undefined
+  /** Its day stood there a moment ago. */ isStill?: boolean
 }
-export function CardOpen({ card, from, thread, starts }: Its) {
+export function CardOpen({ card, from, thread, starts, isStill = thread !== undefined }: Its) {
   const { id, print, words, about, app, link, stands, more, fixed, forGood, answers = [] } = card
   const [changing, setChanging] = useState<string>()
   const key = changing === undefined ? selection([card]) : ''
@@ -65,7 +67,9 @@ export function CardOpen({ card, from, thread, starts }: Its) {
     tell = useNote(),
     isNotch = useIsNotch()
   const isElsewhere = useIsElsewhere(card.here?.device),
-    entered = useEntered(thread ? { thread } : card.group ? { job: card.group } : undefined)
+    entered = useEntered(thread ? { thread } : card.group ? { job: card.group } : undefined),
+    /** They picked these words among others, and what they're about stands beside whoever gets them. */
+    isPicked = Boolean(useThings().jobOf(card.group)?.writes)
   /** What they've seen, and whether other words came from another device since. */
   const [saw, setSaw] = useState({ print, words, isOther: false }),
     [rests, setRests] = useState(false)
@@ -308,13 +312,19 @@ export function CardOpen({ card, from, thread, starts }: Its) {
         </header>
       )}
       <article className="letter approval" data-single data-pressed={view.pressed} data-undo={counting || undefined}>
-        <CardHead card={card} status={status} reading={view.reading} where={leaves.who} />
+        <CardHead
+          card={card}
+          status={status}
+          reading={view.reading}
+          where={leaves.who}
+          isAbout={isPicked || Boolean(card.asked)}
+        />
         {dispute && stands === 'sent' ? (
           <h2 className="about-line">
             Got “{dispute.first.replace(/\.$/, '')}” at {timeOf(card.stoodAt)}
           </h2>
         ) : (
-          about && card.to.length > 0 && !card.asked && !forGood && <h2 className="about-line">{about}</h2>
+          about && card.to.length > 0 && !card.asked && !isPicked && !forGood && <h2 className="about-line">{about}</h2>
         )}
         {card.asked && stands !== 'sent' && (
           <p className="theirs" dir="auto">
@@ -325,7 +335,7 @@ export function CardOpen({ card, from, thread, starts }: Its) {
           (card.moved ? (
             <DayMoved moved={card.moved} app={card.logo} />
           ) : (
-            <DayBeside isStill={thread !== undefined} thread={thread} job={card.group} said={words} />
+            <DayBeside isStill={isStill} thread={thread} job={card.group} said={words} />
           ))}
         {note && <p className="to-know">{note}</p>}
         {isAsked && answers.length > 1 && (

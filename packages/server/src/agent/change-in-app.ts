@@ -124,7 +124,9 @@ export async function changeInApp(job: Working, call: Call): Promise<boolean> {
         ? await mayTell(job, call, [letter, ...answersIn(job, letter, all).map(({ words }) => words)].join('\n'))
         : 'yes'
     if (theySay !== 'yes') return theySay === 'no'
-    await onCard(job, call, args, plan, shown, allows === 'always', read, all)
+    // What Kakite put together for them they've only just seen.
+    const isAlways = allows === 'always' && !job.row.from.writes
+    await onCard(job, call, args, plan, shown, isAlways, read, all)
     return true
   }
   if (allows === 'ask') {

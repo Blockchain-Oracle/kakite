@@ -11,6 +11,7 @@ import { DayStrip } from '../parts/day-strip.tsx'
 import { Thing } from '../parts/thing.tsx'
 import { useDayOf } from '../use/day-of.ts'
 import { useEntered } from '../use/entered.ts'
+import { useThings } from '../use/things.ts'
 
 type Its = {
   /** What they wrote. */ thread?: Thread | undefined
@@ -20,7 +21,10 @@ type Its = {
 }
 export function DayBeside({ thread, job, isStill, said }: Its) {
   const { step, undo, again } = useEntered(thread ? { thread } : job ? { job } : undefined) ?? {},
-    its = useDayOf(thread, step, said),
+    writes = useThings().jobOf(job)?.writes,
+    // Other words may ask for another time.
+    asks = writes?.words === said ? writes?.time : undefined,
+    its = useDayOf(thread, step, said, asks && { from: Date.parse(asks.from), until: Date.parse(asks.until) }),
     isIn = step?.stands === 'done',
     missed = step && MISSED[step.stands]
   if (!its && !isIn && !missed) return null

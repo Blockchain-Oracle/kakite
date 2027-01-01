@@ -23,6 +23,7 @@ import { isToldToPutBack, putBack } from './put-back.ts'
 import { cameFrom, recalled, waitsForThem } from './the-answer.ts'
 import { HERE } from './tool.ts'
 import type { Working } from './working.ts'
+import { writesTo } from './writes-to.ts'
 
 /** For one request. Then it says how far it got, and offers to go on. */
 const MOST_ROUNDS = 25,
@@ -40,6 +41,7 @@ export async function next(job: Working): Promise<boolean> {
   const ours =
     (await answersInvite(job)) ??
     (await answersLetter(job)) ??
+    (await writesTo(job)) ??
     (await putsInCalendar(job)) ??
     (await movesInCalendar(job))
   if (ours !== undefined) return ours

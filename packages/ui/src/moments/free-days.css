@@ -1,0 +1,87 @@
+/* “When can I have lunch with Maya next week?”: three days to choose from. */
+.lid .reply.waits-person.free-days:has(> .approval) {
+  width: 424px;
+}
+.leaves {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.leaves button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 6px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  animation: leaf-comes 0.46s calc(var(--i) * 80ms) var(--spring) both;
+  transition:
+    background 0.15s,
+    transform 0.35s var(--spring);
+}
+.leaves button:hover {
+  background: var(--fill);
+}
+.leaves button:active {
+  transform: scale(0.95);
+}
+.leaves .day-leaf {
+  width: 92px;
+  height: 94px;
+  border-radius: 18px;
+  background: #fff;
+}
+.leaves .day-leaf i {
+  height: 26px;
+  border-radius: 18px 18px 0 0;
+  font: 680 14.5px/26px var(--says);
+}
+.leaves .day-leaf b {
+  font-size: 48px;
+  line-height: 64px;
+}
+.leaves button > b {
+  font: 640 18px/1.2 var(--says);
+  font-variant-numeric: tabular-nums;
+}
+.free-days .inbox-foot {
+  margin-top: 16px;
+}
+.paper-answer .leaves .day-leaf {
+  box-shadow: 0 0 0 1px var(--line);
+}
+.paper-answer .leaves button > b {
+  font-size: 20px;
+}
+@keyframes leaf-comes {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+/* It's being written onto a card, so the line runs along under it, as under everything they sign. */
+.approval .exact[data-reads] span {
+  padding-bottom: 3px;
+  box-decoration-break: slice;
+  background: linear-gradient(var(--yes-line), var(--yes-line)) 0 100% / 100% 3px no-repeat;
+  animation: reads var(--reads, 1s) cubic-bezier(0.35, 0.1, 0.2, 1) both;
+}
+@media (max-width: 420px) {
+  .leaves {
+    gap: 4px;
+  }
+  .leaves .day-leaf {
+    width: 78px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaves button,
+  .approval .exact[data-reads] span {
+    animation: none;
+    transition: none;
+  }
+}

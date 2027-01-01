@@ -24,7 +24,7 @@ import { asWritten, type Change } from '@kakite/core/kept/thing'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
 import { newDoes, STILL_THERE_MS, type Orders, type SeveralNow } from './does.ts'
-import type { DayLooks } from './days.ts'
+import type { DayLooks, TimesLooks } from './days.ts'
 import type { InboxLooks } from './inbox.ts'
 import { zoneHere } from './told-here.ts'
 
@@ -47,6 +47,8 @@ export type Shows = {
   inbox: (its: InboxLooks, words: string) => void
   /** What's in their calendar. */
   day: (its: DayLooks, words: string) => void
+  /** When they're free to do something with somebody. */
+  times: (its: TimesLooks, words: string) => void
   /** It needs an app they haven't connected. */
   connects: (says: string, app: Pick<Offered, 'app' | 'name'>) => void
 }
@@ -178,6 +180,7 @@ export function newSay(engine: Engine) {
       box: around.box,
       file: around.file,
       answers: around.answers,
+      people: all.filter(isKind('person')),
       taught: tricks.map(({ id, body: { name } }) => ({ id, name })),
       knows: [],
     }

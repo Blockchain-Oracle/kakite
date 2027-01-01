@@ -38,10 +38,12 @@ export function pressedBy(
   if (!isAsked) return undefined
   if (isAsked === 'which') {
     // "In the evening" is enough for "Saturday at 7 in the evening". When two of them say it, nobody guesses.
-    const own = wordsIn(said),
+    // “No, Friday.” is Friday: they've changed their mind.
+    const its = said.replace(/^no (?!not )/, ''),
+      own = wordsIn(its),
       fits = names.flatMap((name, at) => (own.every((word) => wordsIn(name).includes(word)) ? [at] : []))
     if (own.length && fits.length) return fits.length === 1 ? fits[0] : undefined
-    const which = saidWhich(words, buttons.length)
+    const which = saidWhich(its, buttons.length)
     return which && which - 1
   }
   if (saysYes(words)) return 0

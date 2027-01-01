@@ -31,7 +31,7 @@ export const emptyJob = () => ({
   stoodAt: new Date(),
 })
 /** When it's deleted, or goes on in another one, what was written for them goes too. */
-export const withoutWords = ({ from: { typed: _, here: __, ...from } }: Pick<Row, 'from'>) => from
+export const withoutWords = ({ from: { typed: _, here: __, writes: ___, ...from } }: Pick<Row, 'from'>) => from
 
 export const erasedJob = (row: Row): Change => ({ ...emptyJob(), from: withoutWords(row) })
 
@@ -65,6 +65,7 @@ export const asJob = ({
   ...(from.unkept && !gone && { isUnkept: true }),
   ...(from.file && !gone && { file: from.file }),
   ...(from.letter && !gone && { letter: { at: from.letter.at, thread: from.letter.thread } }),
+  ...(from.writes && !gone && { writes: { words: from.writes.words, time: from.writes.time } }),
   ...(gone && { gone }),
 })
 /** It has read something others may have written. */
@@ -224,7 +225,7 @@ const underIt = ({ rows, links }: Exchange): Item[] =>
 export function onlySeen(row: Row): Change {
   const {
       shows: { question, needs },
-      from: { typed: _, here: __, began, ...from },
+      from: { typed: _, here: __, writes: ___, began, ...from },
     } = row,
     all = exchangesOf(row)
   const heard: Item[] = all.flatMap((it, i) => [

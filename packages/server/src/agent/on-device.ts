@@ -209,8 +209,8 @@ function asksToWrite(job: Working, args: Args, said: string): Asks | undefined {
 }
 /** Something from their apps can be in there, and they've never seen these words. An app of theirs keeps them until they're sent. A page doesn't have to. */
 function readElsewhere(job: Working, args: Args, said: string) {
-  return (
-    around(job).read.length > 0 &&
-    textsToWrite(args.writes).some(({ words }) => !isSaid(words, `${said}\n${job.row.from.typed ?? ''}`))
-  )
+  const { typed = '', writes } = job.row.from,
+    // What they picked for somebody stood in front of them too.
+    seen = [said, typed, writes?.words ?? ''].join('\n')
+  return around(job).read.length > 0 && textsToWrite(args.writes).some(({ words }) => !isSaid(words, seen))
 }

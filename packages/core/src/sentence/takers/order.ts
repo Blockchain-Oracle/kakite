@@ -29,7 +29,7 @@ const LOOKS: ReadonlySet<DeedName> = new Set(['dark', 'look']),
   OF_THAT = /\b(?:it|this|that|these|the (?:letters?|words?|text))\b/i
 
 export const order: Taker = ({ words }, here) => {
-  const { apps, mine, at, zone, device } = here
+  const { apps, mine, people, at, zone, device } = here
   const can = (deed: DeedName) => {
     const ability = onDevice(deed)
     return !ability || device.does.includes(ability)
@@ -37,6 +37,7 @@ export const order: Taker = ({ words }, here) => {
   const its = {
       apps: apps === 'unknown' ? [] : apps.map(({ name }) => name),
       mine,
+      people,
       now: at,
       zone,
       isInBox: isInBox(here),

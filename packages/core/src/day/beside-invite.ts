@@ -4,9 +4,10 @@ import { firstName } from '../memory/who.ts'
 import { dayThere, partsNow } from '../zones.ts'
 import { wholeDay, type Span } from './asked.ts'
 import { besideLetter, type Beside } from './beside-letter.ts'
+import { besideTime } from './beside-time.ts'
 import type { Event } from './event.ts'
-import { freeIn, isWholeDay, spanIn, takenIn } from './free.ts'
-import { clockOf, hourInWords, nameOf, takenSays } from './says.ts'
+import { freeIn, isWholeDay, spanIn } from './free.ts'
+import { clockOf, hourInWords, nameOf } from './says.ts'
 import { fitsIn, stripOf } from './strip.ts'
 
 const HOUR_MS = 3_600_000,
@@ -18,19 +19,10 @@ const withoutIt = (events: readonly Event[], { at, id, series }: Event) =>
 export const dayOfInvite = (event: Event, zone: string) => dayThere(new Date(spanIn(event, zone).from), zone)
 
 export function besideInvite(event: Event, events: readonly Event[], here: Here): Beside {
-  const { zone, isSure } = here,
-    day = dayOfInvite(event, zone),
-    others = withoutIt(events, event)
-  if (isWholeDay(event)) return besideLetter({ day }, others, here)
-  const marks = spanIn(event, zone),
-    its = takenIn(others, marks, zone),
-    { told } = besideLetter({ day }, others, here)
-  return {
-    about: its.length ? takenSays(its) : isSure ? 'You’re free then' : 'I see nothing then',
-    strip: stripOf(day, others, zone, { marks, its }),
-    ...(!its.length && isSure && { isFree: true as const }),
-    told,
-  }
+  const others = withoutIt(events, event)
+  return isWholeDay(event)
+    ? besideLetter({ day: dayOfInvite(event, here.zone) }, others, here)
+    : besideTime(spanIn(event, here.zone), others, here)
 }
 /** "Lunch with the whole team" is only lunch, once everybody knows who's there. */
 function whatIn(event: Event) {

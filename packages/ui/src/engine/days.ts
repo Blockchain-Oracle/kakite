@@ -4,7 +4,9 @@ import { wholeDay, type Asked, type Span } from '@kakite/core/day/asked'
 import type { Days, Event } from '@kakite/core/day/event'
 import { INVITES_MS, invitesIn } from '@kakite/core/day/invite'
 import { namedFrom } from '@kakite/core/day/named'
+import type { Range } from '@kakite/core/day/range'
 import { isKind } from '@kakite/core/kept/kept'
+import type { Person } from '@kakite/core/memory/keeping'
 import { zoneHere } from './told-here.ts'
 import { ask } from './ask.ts'
 import type { Engine } from './engine.ts'
@@ -16,6 +18,13 @@ export type DayLooks = Looks<Event> & {
   asks: DayAsks
   when?: Asked | undefined
   /** That's the “now” it was about. */ askedAt: number
+}
+
+export type TimesLooks = Looks<Event> & {
+  /** "we have lunch" */ what: string
+  who: Person
+  range: Range
+  askedAt: number
 }
 
 export function newDays(engine: Engine) {
@@ -33,6 +42,10 @@ export function newDays(engine: Engine) {
           .catch(() => namedFrom([])),
       ])
     return { ...its, events: its.events.map(named) }
+  }
+  const asksFor = (span: Span) => async (at: string) => {
+    const { events: found, partial } = await read(at, span)
+    return { found, partial }
   }
   return {
     /** A day in one of their calendars. */
@@ -57,18 +70,17 @@ export function newDays(engine: Engine) {
       const now = Date.now(),
         span = when ? wholeDay(when.day, zoneHere()) : { from: now, until: now + NEXT_MS }
       return {
-        ...lookIn(
-          where,
-          async (at) => {
-            const { events: found, partial } = await read(at, span)
-            return { found, partial }
-          },
-          (all) => all,
-        ),
+        ...lookIn(where, asksFor(span), (all) => all),
         asks,
         when,
         askedAt: now,
       }
+    },
+    /** All of those days at once, to find what's free in them. */
+    times(what: string, who: Person, range: Range, where: readonly string[]): TimesLooks {
+      const zone = zoneHere(),
+        span = { from: wholeDay(range.from, zone).from, until: wholeDay(range.to, zone).until }
+      return { ...lookIn(where, asksFor(span), (all) => all), what, who, range, askedAt: Date.now() }
     },
   }
 }

@@ -4,6 +4,7 @@ import { keyCalled } from '@kakite/core/apps/app'
 import type { Card, ToCards } from '@kakite/core/cards/card'
 import type { MadeFile, ToFiles } from '@kakite/core/kept/file'
 import type { Job } from '@kakite/core/kept/job'
+import type { Writes } from '@kakite/core/kept/writes'
 import type { Change, Thing } from '@kakite/core/kept/thing'
 import { Fault } from '@kakite/core/faults'
 import type { Written } from '@kakite/core/asking/writing'
@@ -22,7 +23,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     /** What each film says. That's settled when it's sent, so a slow one doesn't get the words of the next. */
     films = new Map<string, { first: string | undefined; isAgain: boolean }>(),
     /** What comes of something they ask for isn't there before they've asked. */
-    notYet = new Set(facts.does?.steps?.map(({ card }) => card))
+    notYet = new Set([facts.does, facts.thenDoes].flatMap((its) => its?.steps?.map(({ card }) => card) ?? []))
   const lines = new Set<EventTarget>(),
     tell = () => {
       for (const line of lines) line.dispatchEvent(new MessageEvent('message', { data: 'new' }))
@@ -56,6 +57,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     routine?: string
     file?: string
     letter?: Job['letter']
+    writes?: Writes
   }) => {
     const { since } = now,
       // They were asked if it still goes, and this is their answer.
@@ -93,24 +95,34 @@ export function pretendServer(facts: Facts, missing: string[]) {
       return { ...news(), jobs: now.jobs.filter(({ id }) => id === asked.id) }
     }
     if (asked.do !== 'ask' || !now.does) return news()
-    notYet = new Set()
     const made: Job = {
       ...job(asked.words ?? ''),
       ...now.does,
       id: asked.id!,
       ...(asked.file && { file: asked.file }),
       ...(asked.letter && { letter: { at: asked.letter.at, thread: asked.letter.thread } }),
+      ...(asked.writes && { writes: { words: asked.writes.words, time: asked.writes.time } }),
     }
     // It comes again and again, and that's the one it says so about.
     if (asked.routine)
       made.steps = made.steps.map((one) => (one.id.startsWith('again:') ? { ...one, due: asked.routine! } : one))
     n += 1
     const its = new Set(made.steps.map(({ card }) => card))
+    notYet = new Set([...notYet].filter((one) => !its.has(one)))
     now = {
       ...now,
       jobs: [...now.jobs, { ...made, n }],
       does: now.thenDoes ?? now.does,
-      cards: now.cards.map((one) => (its.has(one.id) ? { ...one, n, group: made.id } : one)),
+      cards: now.cards.map((one) =>
+        its.has(one.id)
+          ? {
+              ...one,
+              n,
+              group: made.id,
+              ...(asked.writes && { words: asked.writes.words, about: asked.writes.about }),
+            }
+          : one,
+      ),
     }
     // The card it became isn't in the answer. Every page hears that there's something new, like from the real one.
     setTimeout(tell)

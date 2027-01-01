@@ -66,8 +66,14 @@
 .waits-answers button:hover {
   background: var(--over, var(--fill));
 }
-.waits-answers .main,
-.waits-answers .main:hover {
+:is(.lid, .shape) .waits-answers button {
+  background: var(--key);
+}
+:is(.lid, .shape) .waits-answers button:hover {
+  background: #3b4042;
+}
+.waits-answers .main.main,
+.waits-answers .main.main:hover {
   background: var(--ink);
   color: var(--paper);
 }

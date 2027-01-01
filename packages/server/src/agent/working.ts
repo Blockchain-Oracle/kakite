@@ -135,6 +135,11 @@ export class Working {
   hear =
     (...items: Item[]) =>
     (now: Row): Change => ({ heard: [...now.heard, ...items] })
+  /** It can't go on by itself, and they see why. Nobody thinks about it. */
+  async stuck(says: string, more: { again?: true } = {}) {
+    await this.save(() => ({ stands: 'stuck', shows: { says, ...more }, ...FREE }))
+    return false
+  }
   /** That's all that came of it, and the brain goes on. */
   async back(call: Call, output: unknown) {
     await this.save(this.hear(answer(call, output)))

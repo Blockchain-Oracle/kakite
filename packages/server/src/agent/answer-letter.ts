@@ -1,7 +1,6 @@
 // Somebody's letter lies open, and what they signed is their answer to it. Our own code makes the steps that always belong to it: read the letter again, put the answer on a card, and when they say so, what it's about into their calendar.
 // All are ordinary steps in what was heard, so what may be done, the files and the card go the same way as everything else. Only for more than that somebody has to think.
 import { MOST_OF_THEIRS } from '@kakite/core/cards/card'
-import { Fault } from '@kakite/core/faults'
 import type { Written } from '@kakite/core/asking/writing'
 import { intoCalendar } from '@kakite/core/day/into-calendar'
 import type { WhichLetter } from '@kakite/core/inbox/thread'
@@ -19,6 +18,8 @@ import type { Working } from './working.ts'
 /** Our own names for the two, so a job that's picked up again knows how far it was. */
 const OPENS = 'letter-opens',
   ANSWERS = 'letter-answers'
+/** They disconnected it while it lay open. */
+export const NOT_CONNECTED = 'That account isn’t connected any more. You can connect it again under Apps.'
 /** From here on it's the brain's. */
 const NOT_ONLY_AN_ANSWER =
   'They signed this while that conversation lay open in front of them, so it’s about it. If part of it is an answer to whoever wrote there, answer in that conversation. Only the words in it that are for them go into the answer.'
@@ -34,7 +35,7 @@ export async function answersLetter(job: Working): Promise<boolean | undefined> 
   if (job.row.saidSince.length || job.row.undoing.length) return goesFurther(job)
   const at = job.apps.find(({ id }) => id === letter.at),
     reader = at && READERS[at.app]
-  if (!reader) throw new Fault('not-yours')
+  if (!reader) return job.stuck(NOT_CONNECTED)
   if (!job.heard.some(({ call_id: id }) => id === OPENS)) {
     const says = letter.again ? 'Read what you wrote' : 'Read what they wrote'
     await job.save(job.hear(...reader.open(letter.thread).map((call, i) => ourCall(opensAs(i), call, says, at))))

@@ -16,21 +16,26 @@ export function State({ status, reading }: Status) {
     </small>
   )
 }
-export const CardHead = ({ card, where, ...status }: { card: MyCard; where?: Ref<HTMLDivElement> } & Status) => (
+export const CardHead = ({
+  card,
+  where,
+  isAbout,
+  ...status
+}: { card: MyCard; where?: Ref<HTMLDivElement>; isAbout?: boolean } & Status) => (
   <div className="who" ref={where} data-checking={Boolean(status.status) || undefined}>
     <CardMark card={card} />
     <span>
-      <ForWhom card={card} />
+      <ForWhom card={card} isAbout={isAbout} />
     </span>
     <State {...status} />
   </div>
 )
 /** Who it's for and where it goes, the same wherever a yes can be given. An address that didn't come from them says so. */
-export function ForWhom({ card }: { card: MyCard }) {
+export function ForWhom({ card, isAbout }: { card: MyCard; isAbout?: boolean | undefined }) {
   const found = card.to.filter((one) => one.found),
     // Before something is gone for good, that stands there. Its logo says already which app it's in.
-    // An answer says what it's about. Anything else has that over its words.
-    where = (card.forGood && card.about) || [card.asked && card.about, whereTo(card)].filter(Boolean).join(' · ')
+    // An answer says what it's about, and so does what they picked. Anything else has that over its words.
+    where = (card.forGood && card.about) || [isAbout && card.about, whereTo(card)].filter(Boolean).join(' · ')
   return (
     <>
       <b>{card.to.length ? names(card) : titleOf(card)}</b>

@@ -9,8 +9,9 @@ import { KAKITE, type OnKakite } from './kakite.ts'
 import { NOTES } from './notes.ts'
 import { TEACH } from './teach.ts'
 import { TIME } from './time.ts'
+import { TIMES } from './times.ts'
 
-export const DEEDS = { ...COMPUTER, ...TIME, ...AGAIN, ...TEACH, ...NOTES, ...INBOX, ...DAY, ...KAKITE }
+export const DEEDS = { ...COMPUTER, ...TIME, ...AGAIN, ...TEACH, ...NOTES, ...INBOX, ...DAY, ...TIMES, ...KAKITE }
 export type DeedName = keyof typeof DEEDS
 const all: Record<DeedName, Deed> = DEEDS
 export const DEED_NAMES = Object.keys(DEEDS) as DeedName[]

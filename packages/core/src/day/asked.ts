@@ -79,14 +79,17 @@ export function askedIn(said: string, { now, zone }: At): Asked[] {
 }
 const THEN = /^(?:and |so )?(?:what about |how about |and )(.+)$/,
   ONLY_AN_HOUR = /^(?:at|from|between|in the) /
-/** "And on Friday?", "What about at five?": the same again, for another time. Only an hour is about the day they're looking at. */
-export function thenAsked(said: string, before: Asked | undefined, here: At): Asked | undefined {
-  const its = THEN.exec(
+/** "And on Friday?": what's asked anew, without the words before it. */
+export const afterAnd = (said: string) =>
+  THEN.exec(
     said
       .toLowerCase()
       .replace(/[?.!,]+/g, '')
       .trim(),
   )?.[1]?.replace(/ then$/, '')
+/** "And on Friday?", "What about at five?": the same again, for another time. Only an hour is about the day they're looking at. */
+export function thenAsked(said: string, before: Asked | undefined, here: At): Asked | undefined {
+  const its = afterAnd(said)
   if (!its) return undefined
   const day =
       before &&

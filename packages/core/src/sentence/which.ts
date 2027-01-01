@@ -50,8 +50,18 @@ type Around = {
 }
 
 /** "By email" is any app of theirs that sends email. */
-const isThere = ({ app, key, address }: Place, { id, name }: AppRef) =>
+const isThere = ({ app, key, address }: Place, { id, name }: Pick<AppRef, 'id' | 'name'>) =>
   key === id || app === name || (isMail(id) && (app === 'Email' || (!key && Boolean(address?.includes('@')))))
+
+/** Whose picture stands beside their face: the app they'd be written to in. `presses`: a Mac writes in any app that's on it. */
+export function logoOf(at: readonly Place[] = [], apps: readonly Pick<AppRef, 'id' | 'name'>[], presses: boolean) {
+  for (const place of at) {
+    const its = apps.find((one) => isThere(place, one))
+    if (its) return its.id
+    if (presses && place.key) return place.key
+  }
+  return undefined
+}
 
 /** What you said, then what's in front of you, then what it knows, then the only one where they are. Otherwise it asks, once. */
 export function whereTo(

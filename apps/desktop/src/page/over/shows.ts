@@ -4,6 +4,7 @@ import { isRoutine } from '@kakite/core/kept/routine'
 import { KEPT_NOTE } from '@kakite/ui/engine/does'
 import type { Shows } from '@kakite/ui/engine/say'
 import { JustSet } from '@kakite/ui/moments/due-runs'
+import { FindsTime } from '@kakite/ui/moments/finds-time'
 import { GoesOn } from '@kakite/ui/moments/goes-on'
 import { Inbox } from '@kakite/ui/moments/inbox'
 import { Several } from '@kakite/ui/moments/several'
@@ -41,5 +42,6 @@ export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch):
   several: (its) => hang(createElement(Several, { its, done: next })),
   inbox: (its, words) => hang(createElement(Inbox, { its, words, look, begun, done: next })),
   day: (its, words) => hang(createElement(YourDay, { its, words, done: next })),
+  times: (its, words) => hang(createElement(FindsTime, { its, words, begun, done: next })),
   connects: (what, app) => hang(createElement(ToConnect, { says: what, app, done: next })),
 })

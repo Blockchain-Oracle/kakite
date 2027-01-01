@@ -1,9 +1,10 @@
 // Somebody waits for your answer: who wrote, one of them open, and your words under it.
 import { Fault } from '@kakite/core/faults'
 import type { Step } from '@kakite/core/kept/job'
-import type { Moment, Moments, Outside } from '../moment.ts'
+import type { Moments, Outside } from '../moment.ts'
 import { CALENDAR, days, FREE, FULL, OUTSIDE, WEEK } from '../outside/days.ts'
 import { card, type Facts } from '../outside/facts.ts'
+import { look as signsIt } from '../outside/look.ts'
 import {
   DANIEL,
   FIFTEEN,
@@ -19,7 +20,6 @@ import {
   TOLA,
   waits,
 } from '../outside/inbox.ts'
-import { TOP } from '../outside/mac.ts'
 import {
   AGAIN,
   asksHer,
@@ -33,21 +33,14 @@ import {
   wentElse,
 } from '../outside/invites.ts'
 import { asksFirst, LUNCH, moved, moves, YOGA, YOGA_FRIDAY } from '../outside/moves.ts'
+import TIMES from './11/times.ts'
 
 const CHECK = 'Check my Gmail.',
   WEEK_IS = () => ({ events: WEEK }),
   EVENING_FREE = () => ({ events: FREE }),
   WEEKS = days(WEEK_IS)
-const look = (facts: Partial<Facts>, sees: string, after?: (it: Outside) => Promise<void>, says = CHECK): Moment => ({
-  facts,
-  async notch(it) {
-    if (document.documentElement.dataset.over === undefined) await it.press('Sign')
-    else it.tell('start', { cursor: 'nowhere', app: 'Slack', target: 'Slack', top: TOP })
-    await it.signs(says)
-    await it.sees(sees)
-    await after?.(it)
-  },
-})
+const look = (facts: Partial<Facts>, sees: string, after?: (it: Outside) => Promise<void>, says = CHECK) =>
+  signsIt(facts, sees, after, says)
 const THREE = has(MAYA, TOLA, SAM),
   YES = 'Tomorrow after five is good.',
   ANSWER = card(YES, {
@@ -404,4 +397,6 @@ export default {
     undefined,
     'What do I have tomorrow?',
   ),
+
+  ...TIMES,
 } satisfies Moments

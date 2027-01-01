@@ -230,6 +230,7 @@ function DoesIt({ said, back, next, cannot }: Doing) {
       several: cannot,
       inbox: cannot,
       day: cannot,
+      times: cannot,
       connects: cannot,
       kept: (one, undo) => remember({ says: isDueKind(one) ? IS_SET[one.kind] : KEPT_NOTE, undo }),
     }

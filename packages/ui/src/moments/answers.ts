@@ -9,16 +9,15 @@ import { jobLine } from '@kakite/core/kept/job-line'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { newNote } from '@kakite/core/kept/thing'
 import { newStore } from '@kakite/core/store'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { asDeleted, type Making } from '../data/making.ts'
 import { begin as beginAnew, toJobs } from '../engine/jobs.ts'
-import { revision } from '../engine/leaves.ts'
 import type { Signed } from '../engine/signed.ts'
-import { useShape } from '../frame/shape-context.ts'
 import { useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
 import { useStore } from '../use/store.ts'
-import { useSave, useThings, useToCards } from '../use/things.ts'
+import { useSave, useThings } from '../use/things.ts'
+import { useStandHere, useTakesAway } from './begins.ts'
 
 /** With `why` it couldn't be begun, and the words are still here. */
 type Given = {
@@ -47,8 +46,7 @@ export function useAnswers(begun: ((job: string) => void) | undefined) {
   const engine = useEngine(),
     save = useSave(),
     { jobOf, cards } = useThings(),
-    { inView } = useShape(),
-    toCards = useToCards(),
+    stopped = useTakesAway(),
     tell = useNote(),
     [kept] = useState(() => newStore<Readonly<Record<string, Given>>>({})),
     all = useStore(kept)
@@ -89,16 +87,11 @@ export function useAnswers(begun: ((job: string) => void) | undefined) {
       isOver: made.length > 0 && made.every((card) => isOver(card) && !card.doubt),
     }
   }
-  // They stand here, so they don't lie anywhere else too.
-  const jobs = Object.values(all)
-    .flatMap(({ job }) => job ?? [])
-    .join(' ')
-  useEffect(() => {
-    const leaves = jobs.split(' ').flatMap((job) => (job ? [inView(job, true)] : []))
-    return () => {
-      for (const leave of leaves) leave()
-    }
-  }, [jobs, inView])
+  useStandHere(
+    Object.values(all)
+      .flatMap(({ job }) => job ?? [])
+      .join(' '),
+  )
 
   const goes = async (
     thread: Thread,
@@ -116,19 +109,6 @@ export function useAnswers(begun: ((job: string) => void) | undefined) {
     } catch (error) {
       change(thread, run, { why: asFault(error).says, again, isFresh: false })
     }
-  }
-  /** Nothing of it goes out any more, and nothing of it lies there for a yes. Says if it was too late for that. */
-  const stopped = async (job: string): Promise<boolean> => {
-    const its = await toJobs(engine, { do: 'stop', id: job }).catch(() => engine.things.jobNow(job))
-    let isLate = false
-    for (const { card: id } of its?.steps ?? []) {
-      const card = id === undefined ? undefined : engine.things.cardNow(id),
-        [now = card] =
-          card && isGoing(card) ? ((await toCards({ do: 'stop', cards: [revision(card)] }).catch(() => [])) ?? []) : []
-      if (now && !isWaiting(now)) isLate = true
-      else if (id !== undefined) await toCards({ do: 'drop', id }).catch(() => {})
-    }
-    return isLate
   }
   const answer = (thread: Thread, words: string, begin: Making['begin'], note = newNote(words)): void =>
     void goes(

@@ -3,9 +3,13 @@ import { pagesCalled, pagesOf, type Mine } from '../apps/pages.ts'
 import { DEED_NAMES, deedOf, type DeedName } from '../deeds/index.ts'
 import type { At } from '../deeds/deed.ts'
 import { askedIn, type Asked } from '../day/asked.ts'
+import { A_RANGE, rangeIn } from '../day/range.ts'
 import { askedSays } from '../day/says.ts'
+import { weDo, weDoFor } from '../day/together.ts'
 import { calendarsCalled } from '../day/which-calendar.ts'
 import { inboxCalled, waitsCalled } from '../inbox/which-inbox.ts'
+import type { Person } from '../memory/keeping.ts'
+import { isCalled } from '../memory/who.ts'
 import { AN_ORDER } from './an-order.ts'
 import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
 import { PART_AT, type For } from './when/likely.ts'
@@ -24,6 +28,10 @@ type Slot =
   | 'calendar'
   | 'when'
   | 'day'
+  | 'days'
+  | 'who'
+  | 'doing'
+  | 'thing'
   | 'long'
   | 'alarm'
   | 'reminder'
@@ -42,6 +50,10 @@ const SLOT: Record<Slot, string> = {
   calendar: String.raw`[\p{L}\p{N} -]{1,40}?`,
   /** A time somebody asks about, and "between two and four" too. */ when: A_SPAN,
   /** Only a day, or a part of one. */ day: A_TIME,
+  /** "Next week", "this weekend": where to look for a time. */ days: A_RANGE,
+  /** Somebody they know. */ who: String.raw`[\p{L}\p{N} .-]{1,40}?`,
+  /** What two people do: "have lunch". */ doing: String.raw`[\p{L}\p{N} -]{1,40}?`,
+  /** And the same with only a name for it: "lunch". */ thing: String.raw`[\p{L}\p{N} -]{1,40}?`,
   long: A_TIME,
   alarm: `(?:${AGAIN_AND_AGAIN}|${A_TIME})`,
   reminder: `(?:${AGAIN_AND_AGAIN}|${A_TIME_BETWEEN})`,
@@ -55,14 +67,16 @@ const SLOT: Record<Slot, string> = {
 const isTheirs = (slot: Slot | undefined) => slot === 'text' || slot === 'order'
 const FINDS = /\{(\w+):(\w+)\}/g
 /** From a whole sentence with holes to a rule. What's in square brackets may be there, from the inside out. */
-function ruleOf(words: string) {
+function ruleOf(words: string, holeOf: (key: string, slot: Slot) => string) {
   let rule = ` ${words}`.replaceAll('(', '(?:')
   for (let was = ''; was !== rule;) {
     was = rule
     rule = rule.replaceAll(/\s*\[([^[\]]*)\]/g, (_, one: string) => `(?: (?:${one}))?`)
   }
-  return new RegExp(`^${rule.replaceAll(FINDS, (_, key: string, slot: Slot) => `(?<${key}>${SLOT[slot]})`)}$`, 'u')
+  return new RegExp(`^${rule.replaceAll(FINDS, (_, key: string, slot: Slot) => holeOf(key, slot))}$`, 'u')
 }
+/** The same sentence with anything in its holes. The exact one is long and takes a moment the first time, so nearly all of them are left out with this. */
+const looksLike = (words: string) => ruleOf(words, () => '.+')
 export const slotsIn = (words: string) =>
   [...words.matchAll(FINDS)].map(([, key = '', slot = '']) => ({ key, slot: slot as Slot }))
 /** With the ones nobody said a word for. */
@@ -74,7 +88,8 @@ const RULES = DEED_NAMES.flatMap((deed) =>
       deed,
       fixed,
       noVerb,
-      rule: ruleOf(one),
+      like: looksLike(one),
+      rule: ruleOf(one, (key, slot) => `(?<${key}>${SLOT[slot]})`),
       fills: Object.fromEntries(Object.entries(fills).map(([hole, is]) => [hole.split(':')[0]!, is])),
       slots: new Map(slotsIn(holesIn(one, fills)).map(({ key, slot }) => [key, slot])),
       hasText: slotsIn(one).some(({ slot }) => isTheirs(slot)),
@@ -181,6 +196,7 @@ const NOT_A_NAME = /\b(?:if|when|then|after|before|unless|until|and|tell|ask)\b|
 export type With = {
   apps?: readonly string[] | undefined
   mine?: readonly Mine[] | undefined
+  people?: readonly Person[] | undefined
   isInBox?: boolean
   can?: (deed: DeedName) => boolean
 } & At
@@ -222,6 +238,20 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
       })),
     )
   }
+  if (slot === 'days') {
+    const is = rangeIn(said, here)
+    return is && { is }
+  }
+  if (slot === 'who') {
+    const all = (here.people ?? []).filter((one) => isCalled(one, said)),
+      names = all.map(({ words, body: { name } }) => name ?? words)
+    // Two with the same name can't be asked about by it.
+    return new Set(names).size < all.length ? undefined : oneOf(all.map(({ id }, i) => ({ says: names[i]!, is: id })))
+  }
+  if (slot === 'doing' || slot === 'thing') {
+    const is = (slot === 'doing' ? weDo : weDoFor)(said)
+    return is === undefined ? undefined : { is }
+  }
   if (slot === 'long') {
     const long = when(`timer for ${said}`, { for: 'timer', now: new Date(here.now), zone: here.zone })
     return long.is === 'long' ? { is: long.ms / 1_000 } : undefined
@@ -239,8 +269,9 @@ export function orderIn(said: string, here: With): Found | undefined {
   // A list, two things at once, or a change of mind.
   const isSeveral = /[;\n]|,(?! and )/.test(one) || /[.!?] /.test(one)
   const found = new Map<string, Found>()
-  for (const { deed, fixed, fills, noVerb, rule, slots, hasText, endsInText } of RULES) {
-    const got = (noVerb && here.isInBox) || (isSeveral && !hasText) ? null : rule.exec(` ${one}`)
+  for (const { deed, fixed, fills, noVerb, like, rule, slots, hasText, endsInText } of RULES) {
+    const isOut = (noVerb && here.isInBox) || (isSeveral && !hasText) || !like.test(` ${one}`),
+      got = isOut ? null : rule.exec(` ${one}`)
     if (!got) continue
     const heardNow = Object.entries(got.groups ?? {}).filter(([, value]) => value !== undefined),
       groups: Record<string, string | undefined> = { ...fills, ...Object.fromEntries(heardNow) }

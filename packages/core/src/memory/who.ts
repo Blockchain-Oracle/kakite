@@ -59,6 +59,9 @@ export function isNamed({ words, body: { name = '' } }: Pick<Person, 'words' | '
   const there = nameText(said)
   return namesOf(words, name).some((one) => isIn(one, there))
 }
+/** Exactly this one, and nothing beside it: "Maya", "my sister", "Maya Okafor". */
+export const isCalled = ({ words, body: { name = '' } }: Pick<Person, 'words' | 'body'>, said: string) =>
+  namesOf(words, name).includes(bareCalled(said))
 /** All of a name that has more than one word, so nobody else is meant: "Peter Obi" between two Peters. */
 export const isWhollyNamed = ({ words, body: { name = '' } }: Pick<Person, 'words' | 'body'>, said: string) =>
   [bareCalled(words), bareName(name)].some((one) => one.includes(' ') && isIn(one, nameText(said)))

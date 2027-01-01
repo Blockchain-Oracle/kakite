@@ -53,6 +53,7 @@ export type Orders = { words: string; way: Order }[]
 const MOST_DONE = 10
 export const STILL_THERE_MS = 10 * 60_000
 const DIDNT = 'That didn’t work.',
+  NO_CALENDAR = 'I can’t read your calendar yet.',
   NOT_HERE = 'That can’t be done here.',
   ONCE_IN = 'That begins once you’re in.'
 export const KEPT_NOTE = 'Kept as a note.'
@@ -76,7 +77,7 @@ const canTry = ({ way }: Orders[number]) => {
 /** What it finds stands there itself, so it's never one row among others. */
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
-  return only?.way.is === 'deed' && ['inbox', 'day'].includes(only.way.it.deed) && !more.length
+  return only?.way.is === 'deed' && ['inbox', 'day', 'times'].includes(only.way.it.deed) && !more.length
     ? only.way.it
     : undefined
 }
@@ -145,8 +146,14 @@ export function newDoes(engine: Engine) {
         : place.shows.inbox(engine.inbox.look(what, where), words),
     day: ({ asks: what, when, in: where }: With<'day'>, words, place) =>
       typeof where === 'string'
-        ? needs('I can’t read your calendar yet.', where, place)
+        ? needs(NO_CALENDAR, where, place)
         : place.shows.day(engine.days.look(what, when, where), words),
+    async times({ what, who, when, in: where }: With<'times'>, words, place) {
+      if (typeof where === 'string') return needs(NO_CALENDAR, where, place)
+      const person = (await everything()).filter(isKind('person')).find(({ id }) => id === who)
+      if (person) place.shows.times(engine.days.times(what, person, when, where), words)
+      else place.shows.tells('I don’t know any more who that is for.')
+    },
   }
   async function one(it: ToDo, words: string, { front, around, shows }: Place) {
     const looks = LOOKS[it.deed]
@@ -255,8 +262,9 @@ export function newDoes(engine: Engine) {
     shows.several(its)
     if (all && isShown) await carryOut(all, does, its, around)
   }
+  const everything = () => engine.things.now().catch((): Mine[] => [])
   /** What they taught it, each with its name. */
-  const tricks = async () => (await engine.things.now().catch((): Mine[] => [])).filter(isKind('trick'))
+  const tricks = async () => (await everything()).filter(isKind('trick'))
 
   async function takeBack(id: string, around: Around, shows: Shows) {
     const its = done.now().find((was) => was.id === id)

@@ -287,7 +287,7 @@ export async function onCard(
   )
 }
 
-/** Which of their own words stood for whom. Only one they really used counts, and only when it's always for the same one: "Dad", and never "him". */
+/** Which of their own words stood for whom. Only one they really use counts, and only when it's always for the same one: "Dad", and never "him". */
 function calledBy(
   job: Working,
   args: Args,
@@ -298,16 +298,21 @@ function calledBy(
   const raw = eachReader(args, to),
     all = readersOf(args, to, said, appsIn(job.heard, job.own), job.codes),
     isIt = (is: string, i: number) =>
-      [raw[i], all[i]?.name, all[i]?.address].some((one) => one && bareName(one) === bareName(is))
+      [raw[i], all[i]?.name, all[i]?.address].some((one) => one && bareName(one) === bareName(is)),
+    /** They said the word for them now, or it's the one they have for whoever lives at that address. */
+    isTheirs = (called: string, i: number) =>
+      (` ${bareName(said)} `.includes(` ${bareName(called)} `) && isLasting(called, said)) ||
+      job.memory?.has.people.some(
+        ({ words, body }) =>
+          words === called && body.at?.some(({ address }) => address && all[i] && address === addressOf(all[i])),
+      )
   const its = z
     .array(z.object({ called: z.string().trim().min(1).max(MOST_NAME), is: z.string() }))
     .catch([])
     .parse(named)
     .flatMap(({ called, is }) => {
       const i = all.findIndex((_, at) => isIt(is, at))
-      return i >= 0 && ` ${bareName(said)} `.includes(` ${bareName(called)} `) && isLasting(called, said)
-        ? [{ called, i }]
-        : []
+      return i >= 0 && isTheirs(called, i) ? [{ called, i }] : []
     })
   return its.length ? { called: its } : {}
 }

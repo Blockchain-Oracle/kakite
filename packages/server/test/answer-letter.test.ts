@@ -165,3 +165,11 @@ test('only the last of somebody else is answered, and where they want it', () =>
   assert.equal(gmail.reply('t1', 'Yes', whomIn(said[2]!)!)?.args.recipient_email, 'home@example.com')
   assert.equal(gmail.reply('t1', 'Yes', whomIn(said[0]!)!)?.args.recipient_email, 'maya@example.com')
 })
+test('they disconnect it right then: it says so, and nothing runs on and on', async () => {
+  const { who, letter } = await open(),
+    { id } = await asks('Yes', { letter }, who)
+  await db().delete(connected).where(eq(connected.id, letter.at))
+  const job = await over(id)
+  assert.equal(job.stands, 'stuck')
+  assert.match(job.shows.says ?? '', /isn’t connected any more/)
+})

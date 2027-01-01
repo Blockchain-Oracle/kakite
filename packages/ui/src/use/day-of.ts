@@ -2,11 +2,15 @@
 import { besideLetter, unknownDay, type Beside } from '@kakite/core/day/beside-letter'
 import { besideOther, besideYes, besideInvite, dayOfInvite, otherSays, otherTime } from '@kakite/core/day/beside-invite'
 import { SAID_TO_IT } from '@kakite/core/day/invite-answers'
-import type { Event } from '@kakite/core/day/event'
+import type { Days, Event } from '@kakite/core/day/event'
+import { eventsIn } from '@kakite/core/day/free'
 import { besideEntered, dayOfStep, withoutIt } from '@kakite/core/day/entered'
+import { wholeDay, type Span } from '@kakite/core/day/asked'
+import { besideTime, dayOfTime } from '@kakite/core/day/beside-time'
 import { timeIn } from '@kakite/core/day/in-letter'
 import { besideMoved, dayOfMoved, type Moved } from '@kakite/core/day/moved'
 import { askedSays } from '@kakite/core/day/says'
+import { timeSays } from '@kakite/core/day/together'
 import type { Thread } from '@kakite/core/inbox/thread'
 import { lastOf, wordsIn } from '@kakite/core/inbox/who-wrote'
 import type { Step } from '@kakite/core/kept/job'
@@ -14,6 +18,7 @@ import { useQueries } from '@tanstack/react-query'
 import type { At } from '@kakite/core/deeds/deed'
 import { isMail, usable } from '@kakite/core/apps/app'
 import { useState } from 'react'
+import type { Now } from '../engine/looks.ts'
 import { zoneHere } from '../engine/told-here.ts'
 import { calendarsOf } from './calendar.ts'
 import { useMe } from './me.ts'
@@ -32,6 +37,31 @@ function useRead(day: string | undefined) {
   return { calendars, came: all.flatMap(({ data }) => data ?? []), isLooking: all.some(({ isPending }) => isPending) }
 }
 
+/** They've just seen what's on that day, so nobody waits for it again. `at`: when it was read. */
+export function useKnowsDay() {
+  const engine = useEngine(),
+    { apps } = useThings(),
+    person = useMe().data?.person
+  return (day: string, { places, found }: Now<Event>, at: number) => {
+    const zone = zoneHere(),
+      whole = wholeDay(day, zone)
+    if (!person) return
+    for (const { id, n } of calendarsOf(apps, person)) {
+      const place = places.find((one) => one.at === id)
+      if (place?.is !== 'there' && place?.is !== 'partly') continue
+      const its: Days = {
+        events: eventsIn(
+          found.filter((event) => event.at === id),
+          whole,
+          zone,
+        ),
+        ...(place.is === 'partly' && { partial: true }),
+      }
+      engine.asks.setQueryData(engine.questions.day(person.id, n, id, day).queryKey, its, { updatedAt: at })
+    }
+  }
+}
+
 export type DayOf = Beside & { app: string; isLooking?: true; /** What they could ask for instead. */ other?: string }
 
 /** With a yes it lies there. With another time of theirs, that one does. */
@@ -48,8 +78,13 @@ function besideSaid(event: Event, said: string | undefined, events: readonly Eve
   }
 }
 
-/** `thread`: the letter it's about. `step`: what was put in there, and may be out of it again. `said`: their answer to it. */
-export function useDayOf(thread: Thread | undefined, step: Step | undefined, said?: string): DayOf | undefined {
+/** `thread`: the letter it's about. `step`: what was put in there, and may be out of it again. `said`: their answer to it. `time`: what their own words ask somebody for. */
+export function useDayOf(
+  thread: Thread | undefined,
+  step: Step | undefined,
+  said?: string,
+  time?: Span,
+): DayOf | undefined {
   const [now] = useState(() => Date.now()),
     zone = zoneHere(),
     last = thread && lastOf(thread),
@@ -63,7 +98,8 @@ export function useDayOf(thread: Thread | undefined, step: Step | undefined, sai
           )
         : undefined,
     isIn = step?.stands === 'done',
-    day = (isIn && dayOfStep(step, zone)) || (event ? dayOfInvite(event, zone) : asked?.day),
+    day =
+      (isIn && dayOfStep(step, zone)) || (event ? dayOfInvite(event, zone) : time ? dayOfTime(time, zone) : asked?.day),
     { calendars, came, isLooking } = useRead(day)
   if (!day || !calendars.length) return undefined
   const app = (isIn && step.logo) || calendars[0]!.app
@@ -82,6 +118,17 @@ export function useDayOf(thread: Thread | undefined, step: Step | undefined, sai
     const isSure = !isLooking && came.length === calendars.length && came.every(({ partial }) => !partial),
       events = came.flatMap((one) => one.events)
     return { ...besideSaid(event, said, events, { now, zone, isSure }), app, ...(isLooking && { isLooking }) }
+  }
+  if (time) {
+    if (!isLooking && !came.length) return undefined
+    const isSure = !isLooking && came.length === calendars.length && came.every(({ partial }) => !partial),
+      its = besideTime(
+        time,
+        came.flatMap((one) => one.events),
+        { now, zone, isSure },
+      )
+    // Nothing is said about it before all of them have answered.
+    return { ...its, app, ...(isLooking && { about: timeSays(time.from, { now, zone }), isLooking }) }
   }
   if (!asked) return undefined
   if (isLooking) {

@@ -3,6 +3,7 @@ import type { Mine } from '../apps/pages.ts'
 import type { AppRef, DeviceNow } from '../apps/reach.ts'
 import type { Danger } from '../help/danger.ts'
 import type { ToDo } from '../deeds/deed.ts'
+import type { Person } from '../memory/keeping.ts'
 import type { Told } from '../memory/told.ts'
 import type { Known, Now } from '../now/now.ts'
 import type { Which } from './order-in.ts'
@@ -46,6 +47,7 @@ export type Here = {
   /** Somebody's letter lies open, and what they sign is their answer to it. */ answers?: boolean | undefined
   taught: { id: string; name: string }[]
   /** Whom it remembers, by what they're called. */ knows: string[]
+  /** Everybody they write to, or told it about. */ people?: readonly Person[]
   /** A box that looks for something as they type. */ finds?: { id: string } | undefined
 }
 /** It's an order, and it can't be done from here. `to`: a page they can open themselves. */

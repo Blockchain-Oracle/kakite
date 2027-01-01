@@ -41,6 +41,9 @@ test('which of them is meant, in any words only one of them has', () => {
     '2',
   ])
     assert.equal(pressedBy(evening, seven), 1, evening)
+  for (const other of ['No, in the evening.', 'No, the second one.']) assert.equal(pressedBy(other, seven), 1, other)
+  for (const none of ['No.', 'No, not in the evening.', 'Not the second one'])
+    assert.equal(pressedBy(none, seven), undefined, none)
   // Both of them are at seven, a yes says nothing here, and the last one is about something else.
   for (const unsure of ['Seven.', 'Saturday', 'Yes', 'No', 'The third one', 'Sunday evening'])
     assert.equal(pressedBy(unsure, seven), undefined, unsure)
