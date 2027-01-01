@@ -1,6 +1,8 @@
 // "Send", and the words are in a box of the app right in front of them. So the card only says who gets them, and counts. The line runs over the words where they stand, and the button it will press has a ring.
 import { isGoing, LEAVES_AFTER_MS } from '@kakite/core/cards/card'
 import { goesNow, names, stateOf } from '@kakite/core/cards/says'
+import { getsItToo } from '@kakite/core/deeds/joined'
+import type { HowItIs } from '@kakite/core/deeds/pressing'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
 import { device } from '../engine/device.ts'
@@ -17,6 +19,8 @@ import { useCardClock, useCardKeys, useDoes } from './use-card.tsx'
 /** So often somebody looks whether it's still the same chat, with the same words in it. */
 const LOOKS_MS = 700,
   /** "Sent" can be read in that time, and the message stands in the chat already. */ SENT_MS = 1_500
+
+const whoJoined = (now: HowItIs) => (now.is === 'changed' && now.joined.length ? getsItToo(now.joined) : undefined)
 
 /** `first`: the card that was made for it. After “You changed it.” there's a new one, for the new words. */
 export function InTheBox({ first, done }: { first: string; done: () => void }) {
@@ -57,7 +61,7 @@ function Going({ card, anew, back, done }: { card: MyCard; anew: () => void; bac
     does = useDoes([card], selection([card])),
     { approval, view } = does,
     now = useCardClock(isGoing(card)),
-    [other, setOther] = useState<'changed' | 'another'>()
+    [other, setOther] = useState<HowItIs>()
   const waits = stands === 'waiting' || stands === 'counting',
     isCounting = stands === 'counting' && view.left !== undefined && !view.finishing,
     isBusy = Boolean(view.reading || view.pressed || view.paused || view.finishing) || stands === 'counting'
@@ -74,9 +78,9 @@ function Going({ card, anew, back, done }: { card: MyCard; anew: () => void; bac
   /** They can press it themselves, write on, or open another chat. */
   const look = useEffectEvent(async () => {
     const how = here && (await presses?.how(here.holds))
-    if (how === 'ready' || how === 'else' || !how) return
+    if (!how || how.is === 'ready' || how.is === 'else') return
     approval.stop()
-    if (how === 'there') void seeHere(engine, card)
+    if (how.is === 'there') void seeHere(engine, card)
     else setOther(how)
   })
   const isWatched = waits && !view.finishing && !other
@@ -109,7 +113,7 @@ function Going({ card, anew, back, done }: { card: MyCard; anew: () => void; bac
   usePasses(stands === 'sent' ? SENT_MS : undefined, done)
   useCardKeys(isBusy, takeBack)
   /** Why it isn't going any more, and a press is all it takes. */
-  const why = other ? undefined : stands === 'waiting' && !isBusy ? view.status : undefined,
+  const why = other ? whoJoined(other) : stands === 'waiting' && !isBusy ? view.status : undefined,
     isAsking = waits && Boolean(other || why)
   useInFront(
     isAsking
@@ -131,7 +135,7 @@ function Going({ card, anew, back, done }: { card: MyCard; anew: () => void; bac
         },
   )
   if (isAsking)
-    return other === 'another' ? (
+    return other?.is === 'another' ? (
       <Line
         says={`This is for ${names(card)}.`}
         acts={[{ says: 'Go back', does: back, isMain: true }]}

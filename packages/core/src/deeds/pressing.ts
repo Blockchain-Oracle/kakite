@@ -246,12 +246,14 @@ export type Presses = {
   /** After the yes. `words`: as they are on the card by now. */
   press: (id: string, words?: string) => Promise<Ended>
   /** Whether it can still be pressed, or was already: they may have done it themselves. `changed`: other words are in the box. `another`: another chat or page is open there. */
-  how: (id: string) => Promise<'ready' | 'there' | 'changed' | 'another' | 'else'>
+  how: (id: string) => Promise<HowItIs>
   /** What goes is marked where it stands, for as long as it can still be stopped. Says whether that can be seen there. With nothing the mark goes. */
   leaves: (id: string, how: Leaving | null) => Promise<boolean>
   /** It won't be pressed any more. What's lit there goes out. */
   forget: (id: string) => Promise<void>
 }
+/** `joined`: nothing else changed there, and these people get it now too. It's for the eyes in front of this computer, and goes nowhere else. */
+export type HowItIs = { is: 'ready' | 'there' | 'another' | 'else' } | { is: 'changed'; joined: string[] }
 export type Held = {
   id: string
   /** Whose chat it is, as it stands on top of it. Only this is looked at again before it's pressed. */

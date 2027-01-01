@@ -1,4 +1,5 @@
 // Uses another app for them, by its own boxes and buttons. Only while they're there, and only until they touch the mouse or the keyboard: from then on it's theirs.
+import { joinedIn } from '@kakite/core/deeds/joined'
 import type { Presses } from '@kakite/core/deeds/pressing'
 import type { Unseen } from '@kakite/core/asking/seeing'
 import { app, powerMonitor } from 'electron'
@@ -250,8 +251,10 @@ export const presses: Presses = {
     }
   },
   async how(id) {
-    const how = held.has(id) ? await howIsIt(id, neverHere()) : 'gone'
-    return how === 'ready' || how === 'there' || how === 'changed' || how === 'another' ? how : 'else'
+    if (!held.has(id)) return { is: 'else' }
+    const { is, came } = await howIsIt(id, neverHere())
+    if (is === 'changed') return { is, joined: joinedIn(came) }
+    return { is: is === 'ready' || is === 'there' || is === 'another' ? is : 'else' }
   },
   leaves,
   async forget(id) {

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Key, Pressed } from '@kakite/core/device/device'
 import type { EarIs } from '@kakite/core/hearing/mac'
 import type { Piece as Heard } from '@kakite/core/hearing/names'
+import type { Came } from '@kakite/core/deeds/joined'
 import type { PageForms } from '@kakite/core/deeds/page'
 import type { Box, Piece, Unseen } from '@kakite/core/asking/seeing'
 import type { OpenPage } from '@kakite/core/now/call'
@@ -217,7 +218,7 @@ export const holdReady = (ready: Spot & { id: string; name?: string; to?: number
     hasMore: boolean
   }>('hold', ready)
 export type HowReady = 'ready' | 'there' | 'gone' | 'another' | 'changed' | 'off' | 'never'
-export const howIsIt = (id: string, never: Never) => call<HowReady>('howIsIt', { id, never })
+export const howIsIt = (id: string, never: Never) => call<{ is: HowReady; came: Came[] }>('howIsIt', { id, never })
 /** Looks once more, presses it once, and looks what came of it. */
 export const pressReady = (asked: { id: string; never: Never; old?: string | undefined; words?: string | undefined }) =>
   call<{ is: 'there' | 'changed' | 'unsure' | 'no'; why?: HowReady }>('pressReady', asked)

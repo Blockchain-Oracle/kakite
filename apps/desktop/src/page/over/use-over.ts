@@ -54,7 +54,7 @@ export function useOver() {
     roundRef,
     sessionRef,
     camera,
-    setSession,
+    begins,
     fold,
     foldCamera,
     signing,
@@ -184,10 +184,12 @@ export function useOver() {
     if (await here()) show({ is: 'typing', under })
   }
 
-  const secure = () => {
-    off(true)
+  /** All of it ends at once. In a box for a password it says why, when their camera was on. */
+  const secure = (isPassword = false) => {
     signs.close()
     clearGlass()
+    if (isPassword) return password()
+    off(true)
     away()
   }
   const stayOpen = () => {
@@ -216,7 +218,7 @@ export function useOver() {
       .then((found) => {
         if (!session || sessionRef.current !== session) return false
         if (!found.target || found.cursor === 'password') {
-          secure()
+          secure(found.cursor === 'password')
           return false
         }
         where = found
@@ -267,7 +269,7 @@ export function useOver() {
   }
 
   const heard = useEffectEvent(<Name extends keyof Tells>(name: Name, what: Tells[Name]) => {
-    if (name === 'secure') return secure()
+    if (name === 'secure') return secure(what === 'password' && Boolean(sessionRef.current))
     if (name === 'fold') {
       foldCamera()
       return
@@ -280,8 +282,7 @@ export function useOver() {
         const read = Boolean(selected && !peek)
         if (isInside) engine.inWindow.isFront.set(true)
         inserted.clear()
-        sessionRef.current = { discarded: false, selected: read, peek: Boolean(peek), example }
-        setSession(sessionRef.current)
+        begins({ discarded: false, selected: read, peek: Boolean(peek), example })
         reading(read)
         if (selected && read) void signs.signTo(selected.words, { isPressed: true })
         // A question or a card hangs there: it stays in sight, and what they sign may be for that.

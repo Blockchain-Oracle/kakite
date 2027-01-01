@@ -74,7 +74,7 @@ import { cancelChoice, canType, clicked, isChoosing, nothingPlaced, putInBox, re
 import { isHere, presses, takeOver } from './pressing.ts'
 import { forgetSounds, heardSounds, isInACall, pathOf, playWays, setCallWays, setPlayWays } from './signals/sounds.ts'
 import { here, offers, pressed, start, startInKakite } from './start.ts'
-import { gone, secure, settle, tellAudience, watch } from './stops.ts'
+import { gone, passwordLeft, secure, settle, tellAudience, watch } from './stops.ts'
 import { tell } from './tell.ts'
 import { openBrowser, openPage, stopBrowser, takeApp, takePass } from './through-browser.ts'
 import { kakiteWindow, openWindow, stepAside } from './window.ts'
@@ -226,6 +226,7 @@ const answers: {
   openHearingSwitch,
   ring,
   here,
+  passwordLeft,
   look: (how, target) => {
     const mine = its.asks,
       request = its.lookup

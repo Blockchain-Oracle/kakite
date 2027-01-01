@@ -125,7 +125,7 @@ export type Tells = {
   /** The key went down, or it was pressed in the menu. */
   /** `inKakite`: nothing is known about a box, and what they sign is for Kakite's own window. */
   start: Where & { top: Top; example?: AppOffer['app']; peek?: boolean; inKakite?: true }
-  secure: null
+  /** It all ends at once. `password`: because they're in a box for one. */ secure: 'password' | null
   fold: null
   power: boolean
   audience: { sharing: boolean; quiet: boolean }
@@ -245,6 +245,7 @@ export type Asked = {
   openHearingSwitch: () => void
   /** The words that come are for wherever they are at this moment. */
   here: (pin?: boolean) => Where
+  /** They've left the box for the password, and did nothing else with Kakite meanwhile. */ passwordLeft: () => boolean
   fromLine: (peek: boolean) => void
   restAt: () => Top
   windowCamera: (active: boolean) => void

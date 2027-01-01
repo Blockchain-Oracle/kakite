@@ -1,5 +1,6 @@
 // Something for somebody: what it says, who gets it, and your yes. At the notch, over whatever they're doing.
 import type { Card } from '@kakite/core/cards/card'
+import type { HowItIs } from '@kakite/core/deeds/pressing'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import {
   AT_ONCE,
@@ -70,16 +71,18 @@ const readsLate = (after: Moment['notch']): Moment => ({
 })
 
 const HOME = 'I’m on my way home.'
-/** The words lie in Mom's chat already, and they sign “Send.” */
-const inMomsChat = (then: string, theyDo: Parameters<typeof inABox>[1]): Moment => ({
-  behind: { name: 'WhatsApp', says: ['Did you eat today?', 'Dinner is ready. When will you be home?'], box: HOME },
-  facts: { mac: { presses: inABox({ app: 'WhatsApp', to: 'Mom', words: HOME }, theyDo) } },
+/** The words lie in a box of another app already, and they sign “Send.” */
+const inTheirBox = (app: string, to: string, says: string[], then: string, theyDo: HowItIs): Moment => ({
+  behind: { name: app, says, box: HOME },
+  facts: { mac: { presses: inABox({ app, to, words: HOME }, theyDo) } },
   notch: async ({ tell, signs, sees }) => {
-    tell('start', { cursor: 'box', app: 'WhatsApp', target: 'a box', top: TOP })
+    tell('start', { cursor: 'box', app, target: 'a box', top: TOP })
     await signs('Send.')
     await sees(then)
   },
 })
+const inMomsChat = (then: string, theyDo: HowItIs) =>
+  inTheirBox('WhatsApp', 'Mom', ['Did you eat today?', 'Dinner is ready. When will you be home?'], then, theyDo)
 
 const ONE_MORE = becomes([late()])
 
@@ -105,8 +108,22 @@ export default {
     facts: BOTH,
     notch: signed('Tell him I’ll come, and put dinner in my calendar.', TO_DANIEL.words),
   },
-  changed: inMomsChat('You changed it.', 'changed'),
-  chat: inMomsChat('This is for Mom.', 'another'),
+  changed: inMomsChat('You changed it.', { is: 'changed', joined: [] }),
+  chat: inMomsChat('This is for Mom.', { is: 'another' }),
+  joined: inTheirBox('Gmail', 'Dad', ['When will you be home?'], 'Maya gets it too now.', {
+    is: 'changed',
+    joined: ['Maya'],
+  }),
+  // Their camera is on, and they click into a box for a password.
+  pass: {
+    behind: { name: 'Chrome', says: ['Sign in to your bank'] },
+    notch: async ({ tell, sees }) => {
+      tell('start', { cursor: 'box', app: 'Chrome', target: 'a box', top: TOP })
+      await sees('You')
+      tell('secure', 'password')
+      await sees('The password is yours.')
+    },
+  },
   other: asked(LATE, [late()], async ({ hands, sees }) => {
     hands('two people')
     await sees('Only you can send it.')

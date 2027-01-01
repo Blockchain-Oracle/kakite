@@ -41,6 +41,10 @@ export function useShape(quiet: boolean) {
   /** What's there for the camera alone, and goes with it. */
   const whenOffRef = useRef(() => {})
   const foldCamera = () => setFold((n) => n + 1)
+  const begins = (session: Session) => {
+    sessionRef.current = session
+    setSession(session)
+  }
   const off = (discard = false) => {
     if (sessionRef.current) sessionRef.current.discarded = discard
     sessionRef.current = undefined
@@ -126,8 +130,10 @@ export function useShape(quiet: boolean) {
     show(sessionRef.current ? { is: 'signing', stays: true, under: its } : its)
   }
   /** What hangs there stays, with this under it, or with nothing. A card that counts down can't go out of sight: "Take it back" is on it. */
-  const hungRef = useRef<Says>(undefined)
+  const hungRef = useRef<Says>(undefined),
+    nowRef = useRef(now)
   useEffect(() => {
+    nowRef.current = now
     hungRef.current = now.is === 'says' ? now : 'under' in now && now.under?.is === 'says' ? now.under : undefined
   }, [now])
   const aside = (more: ReactNode, its = hungRef.current) => {
@@ -143,9 +149,22 @@ export function useShape(quiet: boolean) {
         if (frontRef.current === what) frontRef.current = undefined
       }
     }, [])
+  /** Nobody signs into one. The camera goes, and it's there again once they've left that box: they never said stop. */
   const password = () => {
+    const was = sessionRef.current,
+      counts = frontRef.current?.counts && hungRef.current
     off(true)
-    line('The password is yours.', { lasts: PASSWORD_MS, next: () => away() })
+    if (counts) show(counts)
+    else line('The password is yours.', { lasts: PASSWORD_MS, next: () => away() })
+    if (!was || was.selected || was.peek) return
+    const goesOn = (isLeft: boolean) => {
+      const { is } = nowRef.current
+      if (!isLeft || sessionRef.current || is === 'typing' || is === 'letMe') return
+      cursorRef.current = 'unknown'
+      begins({ ...was, discarded: false })
+      show({ is: 'signing', stays: true, under: hungRef.current })
+    }
+    void mac.ask('passwordLeft').then(goesOn, () => {})
   }
   const open = (path: string) => {
     void mac.ask('open', path)
@@ -176,7 +195,7 @@ export function useShape(quiet: boolean) {
     roundRef,
     sessionRef,
     camera,
-    setSession,
+    begins,
     fold,
     foldCamera,
     signing,

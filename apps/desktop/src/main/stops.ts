@@ -1,4 +1,6 @@
 // What ends by itself: the Mac is locked, a password box, another app, somebody who watches along.
+import { setTimeout as wait } from 'node:timers/promises'
+import type { Told } from '../contract.ts'
 import { acceptPlay } from './acts/listens.ts'
 import { tellFacts } from './facts.ts'
 import { kept } from './kept.ts'
@@ -13,7 +15,10 @@ import { tell } from './tell.ts'
 import { kakiteWindow } from './window.ts'
 
 // Tab and keyboard app switches don't generate a mouse event.
-const FOCUS_INTERVAL_MS = 250
+const FOCUS_INTERVAL_MS = 250,
+  /** Nobody types a password and a code for longer. Some apps say for days that somebody does. */ TYPES_IT_WITHIN_MS =
+    2 * 60_000,
+  /** Between two windows nobody has the cursor for a moment, and that isn't a password either. */ LEFT_AFTER = 2
 let probe: ReturnType<typeof setTimeout> | undefined
 export function tellAudience() {
   if (audience().quiet) {
@@ -32,7 +37,7 @@ export const power = () => {
   tellOver('power', paused)
   tellFacts()
 }
-export function secure() {
+export function secure(why: Told['secure'] = null) {
   offers.clear()
   acceptPlay(null)
   ++its.asks
@@ -42,7 +47,20 @@ export function secure() {
   nothingPlaced('unseen')
   watch(false)
   void releaseTargets()
-  tellOver('secure', null)
+  tellOver('secure', why)
+}
+/** Their camera went off because of a password. Once they're somewhere else it can be there again, unless they pressed something meanwhile. */
+export async function passwordLeft(): Promise<boolean> {
+  const mine = its.asks,
+    until = Date.now() + TYPES_IT_WITHIN_MS
+  let elsewhere = 0
+  while (Date.now() < until && elsewhere < LEFT_AFTER) {
+    await wait(FOCUS_INTERVAL_MS)
+    const focus = await focusNow(kept().types).catch(() => undefined)
+    if (mine !== its.asks || locked()) return false
+    elsewhere = focus && focus.cursor !== 'password' ? elsewhere + 1 : 0
+  }
+  return elsewhere >= LEFT_AFTER
 }
 export function watch(on: boolean) {
   clearTimeout(probe)
@@ -51,7 +69,7 @@ export function watch(on: boolean) {
   const poll = async () => {
     const focus = await focusNow(kept().types).catch(() => undefined)
     if (mine !== its.watching) return
-    if (!focus || focus.cursor === 'password') return secure()
+    if (!focus || focus.cursor === 'password') return secure(focus && 'password')
     if (focus.app !== its.lastApp) {
       its.lastApp = focus.app
       tellOver('fold', null)

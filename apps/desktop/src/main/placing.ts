@@ -129,7 +129,7 @@ export async function clicked() {
   if (picking) {
     const field = await clickedBox(mayRead()).catch(() => undefined)
     if (id !== its.clickId || mine !== its.watching || locked() || picking !== boxChoice) return
-    if (field?.cursor === 'password') return secure()
+    if (field?.cursor === 'password') return secure('password')
     if (field?.target && field.name && field.cursor === 'box') picking.finish({ target: field.target, app: field.name })
     else {
       const top = await comeDown()
@@ -140,7 +140,7 @@ export async function clicked() {
   }
   const focus = await (its.needsBox ? clickedBox(mayRead()) : focusNow(kept().types)).catch(() => undefined)
   if (id !== its.clickId || mine !== its.watching || locked()) return
-  if (!focus || focus.cursor === 'password') return secure()
+  if (!focus || focus.cursor === 'password') return secure(focus && 'password')
   tellOver('click', focus)
 }
 

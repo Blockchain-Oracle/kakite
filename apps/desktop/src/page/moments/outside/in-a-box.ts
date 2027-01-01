@@ -1,8 +1,7 @@
 // A chat in another app, as the Mac sees it: a box with words in it, a button that sends them, and whose chat it is.
 import type { Piece } from '@kakite/core/asking/seeing'
-import type { Presses } from '@kakite/core/deeds/pressing'
+import type { HowItIs, Presses } from '@kakite/core/deeds/pressing'
 
-type HowItIs = Awaited<ReturnType<Presses['how']>>
 /** `becomes`: what they do there themselves, `after` so many looks. */
 export function inABox({ app, to, words }: { app: string; to: string; words: string }, becomes?: HowItIs, after = 1) {
   let looked = 0
@@ -22,6 +21,6 @@ export function inABox({ app, to, words }: { app: string; to: string; words: str
   return (name: keyof Presses) => {
     if (name !== 'how') return answers[name]
     looked += 1
-    return becomes && looked > after ? becomes : 'ready'
+    return becomes && looked > after ? becomes : { is: 'ready' }
   }
 }

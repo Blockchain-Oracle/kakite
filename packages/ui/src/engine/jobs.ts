@@ -195,7 +195,7 @@ export async function seeHere(engine: Engine, { id, here }: MyCard) {
   const { presses } = device(),
     person = await engine.me.somebody(),
     mine = await thisDevice()
-  if (!presses || !here || !person || here.device !== mine || (await presses.how(here.holds)) !== 'there') return
+  if (!presses || !here || !person || here.device !== mine || (await presses.how(here.holds)).is !== 'there') return
   await engine.things.toCards(person.id, { do: 'ended', id, device: mine, how: { is: 'there' } }).catch(() => {})
 }
 export const LOOKS_EVERY_MS = 3_000,

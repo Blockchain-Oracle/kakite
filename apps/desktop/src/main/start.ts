@@ -67,6 +67,7 @@ export async function here(pin = false): Promise<Where> {
 export function pressed(name: KeyName, isDown: boolean) {
   if (!isDown) return
   if (name === 'stop') {
+    ++its.asks
     takeOver()
     void wipe()
     return tellOver('stop', null)

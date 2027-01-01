@@ -33,6 +33,7 @@ const TOLD: Partial<Asked> = {
   mark: () => true,
   touch: ok,
   fromLine: ok,
+  passwordLeft: () => false,
 }
 /** What a Mac says where everything is allowed and nothing is going on. */
 const USUAL: Partial<Asked> = {
