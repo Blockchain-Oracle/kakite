@@ -1,7 +1,9 @@
 // A heading, the things it's about, and what can be pressed. Every button can be signed as well.
 import { Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from '../parts/button.tsx'
+import { useSlots } from '../use/slots.ts'
 import { useSignedAnswers } from './signed-answers.ts'
 
 export function ToldCard({
@@ -28,6 +30,22 @@ export function ToldCard({
   close: () => void
   children?: ReactNode
 }) {
+  // On Home's paper they stand in the row to sign on.
+  const { starts, ends } = useSlots(),
+    acts = answers.length > 0 && (
+      <span className="told-acts">
+        {answers.map(({ says, does, isMain }) => (
+          <Button key={says} look={isMain ? 'main' : 'plain'} disabled={isBusy} onClick={does}>
+            {says}
+          </Button>
+        ))}
+      </span>
+    ),
+    throws = bin && answers.length > 0 && (
+      <Button look="round" aria-label={bin} title={bin} onClick={close}>
+        <Trash2 size={21} aria-hidden />
+      </Button>
+    )
   useSignedAnswers([...answers, ...(bin ? [{ says: bin, does: close }] : [])], false)
   return (
     <section
@@ -40,20 +58,14 @@ export function ToldCard({
       <h2 dir="auto">{title}</h2>
       {small && <p dir="auto">{small}</p>}
       {children}
-      {answers.length > 0 && (
+      {(acts && !starts) || (throws && !ends) ? (
         <div className="ends">
-          {answers.map(({ says, does, isMain }) => (
-            <Button key={says} look={isMain ? 'main' : 'plain'} disabled={isBusy} onClick={does}>
-              {says}
-            </Button>
-          ))}
-          {bin && (
-            <Button look="round" aria-label={bin} title={bin} onClick={close}>
-              <Trash2 size={21} aria-hidden />
-            </Button>
-          )}
+          {!starts && acts}
+          {!ends && throws}
         </div>
-      )}
+      ) : null}
+      {starts && createPortal(acts, starts)}
+      {ends && createPortal(throws, ends)}
     </section>
   )
 }

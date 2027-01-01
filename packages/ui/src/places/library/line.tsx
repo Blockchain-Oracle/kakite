@@ -11,6 +11,7 @@ import {
   Bell,
   Check,
   ChevronRight,
+  Eye,
   Feather,
   Lightbulb,
   MessageSquareText,
@@ -170,6 +171,7 @@ const MARKS: Record<Kind, typeof StickyNote> = {
   person: UserRound,
   fact: Lightbulb,
   done: Check,
+  lookout: Eye,
 }
 /** Anything of theirs, only to look at: a note, a text or a way of writing by its name, or a name they gave me. */
 export function AnyLine({ thing: { kind, words, body, madeAt } }: { thing: Mine }) {

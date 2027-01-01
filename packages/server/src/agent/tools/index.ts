@@ -22,6 +22,7 @@ import { readAFile } from './read-a-file.ts'
 import { remember } from './remember.ts'
 import { rememberHow } from './remember-how.ts'
 import { rememberWhich } from './remember-which.ts'
+import { tellWhenTheyWrite } from './tell-when-they-write.ts'
 import { theirNotes } from './their-notes.ts'
 import { whereItsFrom } from './where-from.ts'
 
@@ -49,6 +50,7 @@ export const ALWAYS: OwnTool[] = [
   forget,
   neverBringUp,
   itGivesOrders,
+  tellWhenTheyWrite,
 ]
 /** `prompt.ts` says when it has the other three. */
 const ALL = [...ALWAYS, forTheOtherOne, lookOnTheWeb, readAFile]

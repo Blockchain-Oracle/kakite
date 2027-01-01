@@ -1,5 +1,6 @@
 // What an app has to be able to do before Kakite can say who wrote to them there.
 import type { Asks, Message, Thread, Who } from '@kakite/core/inbox/thread'
+import type { Whom } from '@kakite/core/kept/lookout'
 import type { Call, Run } from '../apps/look-into.ts'
 
 export type Found = { threads: Omit<Thread, 'at' | 'app'>[]; partial?: true }
@@ -13,6 +14,21 @@ export type Reader = {
     me: string | null,
   ) => { about?: string; said: Message[] }
   reply: (thread: string, words: string, to: Who) => Call | undefined
+  /** What these wrote since then, in as few questions as that app can be asked. */ since: (
+    whom: readonly Whom[],
+    since: number,
+    run: Run,
+    me: string | null,
+  ) => Promise<Found>
+  /** One conversation as it stands there now, for their own page. */ whole: (
+    thread: string,
+    run: Run,
+    me: string | null,
+  ) => Promise<Omit<Thread, 'id' | 'at' | 'app'>>
+  /** Where something of theirs is now, from what the app said when it went. */ wentTo: (
+    data: unknown,
+    run: Run,
+  ) => Promise<string | undefined>
 }
 
 /** So that no app has to answer forty questions at the same time. */

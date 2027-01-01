@@ -290,7 +290,7 @@
   padding-inline: 26px;
 }
 /* With the answers there to press, whoever wants other words signs them. */
-.paper-answer:has(.waits-person) + form:has(.sheet-starts:not(:empty)) {
+.paper-answer + form:has(.sheet-starts:not(:empty)) {
   gap: 10px;
   border-top: 0;
   padding-top: 0;
@@ -301,7 +301,7 @@
 .sheet-starts:not(:empty) ~ .sheet-actions {
   flex: 1;
 }
-.paper-answer:has(.waits-person) + form > .sheet-starts:not(:empty) ~ .primary {
+.paper-answer + form > .sheet-starts:not(:empty) ~ .primary {
   background: none;
   color: var(--ink);
 }

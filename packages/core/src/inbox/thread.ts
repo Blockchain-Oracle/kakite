@@ -44,6 +44,8 @@ export const ToInbox = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('look'), at: id, asks: z.enum(ASKS) }),
   /** It was opened here, so it isn't new there any more. */
   z.strictObject({ do: z.literal('read'), at: id, thread: theirs, last: theirs }),
+  /** One of them, as it stands there now. */
+  z.strictObject({ do: z.literal('open'), at: id, thread: theirs }),
 ])
 export type ToInbox = z.infer<typeof ToInbox>
 /** `partial`: that app gave something nobody could read, so it isn't sure that this is all. */

@@ -6,6 +6,13 @@ import { nameOf } from '../src/apps/what-came-back.ts'
 import { inboxFor } from '../src/inbox/read.ts'
 import { slack, wordsOf } from '../src/inbox/slack.ts'
 import { asks, cardsIn, over } from './job-ready.ts'
+import { elapsed, exact, now, until } from './card-ready.ts'
+import { eq } from 'drizzle-orm'
+import { sendDue } from '../src/cards/out.ts'
+import { asCard } from '../src/cards/row.ts'
+import { cardsOf } from '../src/cards/yes.ts'
+import { db } from '../src/db/index.ts'
+import { things } from '../src/db/schema.ts'
 import { person } from './setup.ts'
 
 const DAY = 86_400,
@@ -72,7 +79,7 @@ const { did, heard, thinks } = pretend({
     to: ['channel'],
     words: ['markdown_text'],
     takes: { channel: {}, markdown_text: {} },
-    does: () => ({ ok: true }),
+    does: ({ channel }) => ({ ok: true, channel }),
   },
 })
 async function slackOf() {
@@ -206,6 +213,23 @@ test('pressed “Ask again”, somebody writes it, and nobody is quoted with the
   assert.equal(card?.words, 'Did you get my message about the key?')
   assert.deepEqual(card?.to, [{ name: 'Tola Ade' }])
   assert.equal(card?.place.asked, undefined)
+})
+test('what went out knows which chat it’s in now, and so does the person it went to', async () => {
+  const { id, at } = await slackOf()
+  // Somebody only ever called by name is known from the second time on.
+  for (const words of ['No, that’s all', 'Thank you']) {
+    const its = await asks(words, { letter: { at, thread: 'DSAM/SAM' } }, Promise.resolve({ id }) as never)
+    await over(its.id)
+    const [card] = await cardsIn(its.id),
+      [counts] = await cardsOf(id).do({ do: 'yes', cards: [exact(asCard(card!))] })
+    await elapsed(card!.id)
+    await cardsOf(id).do({ do: 'release', cards: [exact(counts!)] })
+    await sendDue()
+    await until(async () => (await now(card!.id)).stands === 'sent')
+    assert.equal((await now(card!.id)).place.thread, 'DSAM/SAM')
+  }
+  const sam = (await db().select().from(things).where(eq(things.owner, id))).find(({ kind }) => kind === 'person')
+  assert.equal((sam!.body as { at: { chat?: string }[] }).at[0]?.chat, 'DSAM/SAM')
 })
 test('what it can do there, it has a name for', () => {
   assert.deepEqual(

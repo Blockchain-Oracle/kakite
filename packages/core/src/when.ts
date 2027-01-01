@@ -106,5 +106,6 @@ export function agoOf(iso: string, now = Date.now()) {
   const ago = now - new Date(iso).getTime()
   if (ago < MINUTE_MS) return 'Now'
   if (ago < HOUR_MS) return `${Math.floor(ago / MINUTE_MS)} min ago`
-  return dayOf(iso) === 'Today' ? `Today at ${timeOf(iso)}` : dayOf(iso)
+  const name = dayOf(iso, new Date(now))
+  return name === 'Today' ? `Today at ${timeOf(iso)}` : name
 }

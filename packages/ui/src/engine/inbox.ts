@@ -26,6 +26,19 @@ export function newInbox(engine: Engine) {
     asks = async (body: ToInbox) =>
       ask<Inbox>('/api/apps/inbox', { method: 'POST', as: await whoAsks(), body, within: WITHIN_MS })
   return {
+    /** One conversation, as it stands there now. Fetched each time and never kept on this device. */
+    open: (at: string, thread: string): Looks<Thread> =>
+      lookIn(
+        [at],
+        async () => {
+          const { threads, partial } = await asks({ do: 'open', at, thread })
+          return { found: threads, partial }
+        },
+        (all) => all,
+      ),
+    /** They have it in front of them, so it isn't new there any more. */
+    wasRead: (thread: Thread) =>
+      void asks({ do: 'read', at: thread.at, thread: thread.id, last: lastOf(thread).id }).catch(() => {}),
     look(what: Asks, where: readonly string[]): InboxLooks {
       // What's new is new, also when somebody has dealt with it.
       const kept = what === 'new' ? Promise.resolve([]) : engine.things.now().catch(() => []),

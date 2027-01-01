@@ -4,7 +4,8 @@ import { dueAt, everyOf, heldOrOn, isDue, leftOf } from '@kakite/core/kept/due'
 import { saysEvery } from '@kakite/core/kept/every'
 import { off } from '@kakite/core/kept/off'
 import { pausedOrOn, routineOf } from '@kakite/core/kept/routine'
-import { asChange } from '@kakite/core/kept/kept'
+import { asChange, type Mine } from '@kakite/core/kept/kept'
+import { lookoutOf } from '@kakite/core/kept/lookout'
 import { whenAgain, whichDay } from '@kakite/core/when'
 import { AlarmClock, Bell, Pause, Play, Repeat, Timer, X } from 'lucide-react'
 import { clockOf, sinceOf } from '../../moments/due-runs.tsx'
@@ -12,6 +13,7 @@ import { nameOf } from '../../moments/due.tsx'
 import { SECONDS_MS, useClock } from '../../use/clock.ts'
 import { useKeepsDue, type Timed } from '../../use/due.ts'
 import { useNote } from '../../use/note.ts'
+import { LookoutLine } from './lookout-line.tsx'
 
 const ICONS = { timer: Timer, alarm: AlarmClock, reminder: Bell, routine: Repeat } satisfies Record<
   Timed['kind'],
@@ -24,16 +26,22 @@ const waitsFor = (one: Timed, now: number) => {
   return paused ? Infinity : Date.parse(at) - now
 }
 
-export function DueList({ things }: { things: Timed[] }) {
+/** `lookouts`: who they're waiting for. Nobody knows when that is, so they stand below, and who wrote already stands on top of them. */
+export function DueList({ things, lookouts }: { things: Timed[]; lookouts: Mine[] }) {
   const waiting = things.filter((one) => ['timer', 'routine'].includes(one.kind) || dueAt(one) !== undefined),
     now = useClock(waiting.length ? SECONDS_MS : undefined)
-  if (!waiting.length) return null
+  if (!waiting.length && !lookouts.length) return null
   return (
     <ul className="due">
       {waiting
         .toSorted((a, b) => waitsFor(a, now) - waitsFor(b, now))
         .map((one) => (
           <Line key={one.id} one={one} now={now} />
+        ))}
+      {lookouts
+        .toSorted((a, b) => Number(Boolean(lookoutOf(b).came)) - Number(Boolean(lookoutOf(a).came)))
+        .map((one) => (
+          <LookoutLine key={one.id} one={one} />
         ))}
     </ul>
   )

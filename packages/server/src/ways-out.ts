@@ -6,6 +6,7 @@ import { runIn } from './apps/asking-them.ts'
 import type { Ran } from './apps/composio.ts'
 import { changedThere, keepDraft, type Changed, type Draft } from './drafts.ts'
 import { linkIn } from './apps/what-came-back.ts'
+import { wentTo } from './inbox/went-to.ts'
 
 /** Exactly what was on the card when they said yes. `id` is new for each time it's let out, so an app that takes a name for a request can tell two of them apart. */
 export type Leaving = {
@@ -20,7 +21,8 @@ export type Leaving = {
   print: string
   draft: Draft | null
 }
-type Found = { link?: string }
+/** `thread`: the conversation it's in now, when a rule can look there for an answer. */
+type Found = { link?: string; thread?: string }
 
 export type WayOut = {
   /** Asked once for each yes, and never again after it. Throws SaidNo only when it's certain that nothing left. */
@@ -76,8 +78,9 @@ export const WAYS_OUT: Ways = {
         ? await runIn(owner, app, action, wordsIn ? { ...args, [wordsIn]: words } : args)
         : { worked: false, why: '', certain: true, broken: true }
       if (ran.worked) {
-        const link = linkIn(ran.data)
-        return { ...(link && { link }) }
+        const link = linkIn(ran.data),
+          thread = await wentTo(owner, app, ran.data)
+        return { ...(link && { link }), ...(thread && { thread }) }
       }
       if (ran.broken) throw new SaidNo(`${app.name} signed you out. Sign in again under Apps, then press it once more.`)
       if (ran.certain) throw new (ran.later ? SaidNo : Refused)(ran.why)

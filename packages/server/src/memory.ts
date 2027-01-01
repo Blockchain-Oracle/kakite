@@ -243,7 +243,12 @@ export async function learnFrom(tx: Tx, owner: string, card: Card, next: () => n
       app: card.app,
       ...(typeof card.place.logo === 'string' && { key: card.place.logo }),
       ...(card.account && { account: card.account.slice(0, MOST_NAME) }),
-      ...(addressOf(reader) ? { address: addressOf(reader)! } : { called: reader.name.slice(0, MOST_NAME) }),
+      ...(addressOf(reader)
+        ? { address: addressOf(reader)! }
+        : {
+            called: reader.name.slice(0, MOST_NAME),
+            ...(card.to.length === 1 && typeof card.place.thread === 'string' && { chat: card.place.thread }),
+          }),
       times: 1,
       last: at,
     }

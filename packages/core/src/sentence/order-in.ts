@@ -9,7 +9,7 @@ import { weDo, weDoFor } from '../day/together.ts'
 import { calendarsCalled } from '../day/which-calendar.ts'
 import { inboxCalled, waitsCalled } from '../inbox/which-inbox.ts'
 import type { Person } from '../memory/keeping.ts'
-import { isCalled } from '../memory/who.ts'
+import { isCalled, isKin } from '../memory/who.ts'
 import { AN_ORDER } from './an-order.ts'
 import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
 import { PART_AT, type For } from './when/likely.ts'
@@ -243,7 +243,9 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
     return is && { is }
   }
   if (slot === 'who') {
-    const all = (here.people ?? []).filter((one) => isCalled(one, said)),
+    // "The landlord" is theirs. "The seller" could be anybody.
+    const called = isKin(said.replace(/^the /, '')) ? said.replace(/^the /, '') : said,
+      all = (here.people ?? []).filter((one) => isCalled(one, called)),
       names = all.map(({ words, body: { name } }) => name ?? words)
     // Two with the same name can't be asked about by it.
     return new Set(names).size < all.length ? undefined : oneOf(all.map(({ id }, i) => ({ says: names[i]!, is: id })))

@@ -2,6 +2,7 @@ import { isOver } from '@kakite/core/cards/card'
 import { type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
 import { CameAgain } from '@kakite/ui/moments/again'
+import { SomebodyWrote } from '@kakite/ui/moments/somebody-wrote'
 import { TimeIsUp } from '@kakite/ui/moments/due'
 import { AlsoOn } from '@kakite/ui/moments/also-on'
 import { Ear } from '@kakite/ui/moments/ear'
@@ -291,6 +292,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                   {offer}
                   <TimeIsUp />
                   <CameAgain isBusy={!isFree} close={next} />
+                  <SomebodyWrote isBusy={!isFree} close={next} />
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
                   {controls && <PutIn does={controls} point={point} />}

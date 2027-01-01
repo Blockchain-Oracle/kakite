@@ -8,8 +8,9 @@ import { asName } from '@kakite/core/deeds/teach'
 import { saysEvery } from '@kakite/core/kept/every'
 import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
 import { cutOf } from '@kakite/core/kept/parts'
+import { cannotSee, isLookout, lookoutOf, newsIn, saysNoMore, saysWatching } from '@kakite/core/kept/lookout'
 import { isRoutine, routineOf } from '@kakite/core/kept/routine'
-import { bareName, nextOf, type Change } from '@kakite/core/kept/thing'
+import { bareName, newThing, nextOf, type Change } from '@kakite/core/kept/thing'
 import type { Order } from '@kakite/core/sentence/here'
 import { newStore, type Store } from '@kakite/core/store'
 import { asFault } from '@kakite/core/faults'
@@ -54,6 +55,7 @@ const MOST_DONE = 10
 export const STILL_THERE_MS = 10 * 60_000
 const DIDNT = 'That didn’t work.',
   NO_CALENDAR = 'I can’t read your calendar yet.',
+  NOBODY = 'I don’t know any more who that is for.',
   NOT_HERE = 'That can’t be done here.',
   ONCE_IN = 'That begins once you’re in.'
 export const KEPT_NOTE = 'Kept as a note.'
@@ -77,7 +79,7 @@ const canTry = ({ way }: Orders[number]) => {
 /** What it finds stands there itself, so it's never one row among others. */
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
-  return only?.way.is === 'deed' && ['inbox', 'day', 'times'].includes(only.way.it.deed) && !more.length
+  return only?.way.is === 'deed' && ['inbox', 'day', 'times', 'lookout'].includes(only.way.it.deed) && !more.length
     ? only.way.it
     : undefined
 }
@@ -152,8 +154,9 @@ export function newDoes(engine: Engine) {
       if (typeof where === 'string') return needs(NO_CALENDAR, where, place)
       const person = (await everything()).filter(isKind('person')).find(({ id }) => id === who)
       if (person) place.shows.times(engine.days.times(what, person, when, where), words)
-      else place.shows.tells('I don’t know any more who that is for.')
+      else place.shows.tells(NOBODY)
     },
+    lookout: (its: With<'lookout'>, words, place) => lookOut(its, words, place),
   }
   async function one(it: ToDo, words: string, { front, around, shows }: Place) {
     const looks = LOOKS[it.deed]
@@ -171,6 +174,50 @@ export function newDoes(engine: Engine) {
       undo = back && (() => void takeBack(id, around, shows))
     if (came.kept) shows.kept(came.kept, undo!)
     else shows.did(came.said, undo)
+  }
+  /** From now on our server looks out for that one person. Whoever can't be seen from here is said at once, and nobody waits for nothing. */
+  async function lookOut({ who, in: where, only, every, stop }: With<'lookout'>, words: string, place: Place) {
+    const { around, shows } = place,
+      all = await everything(),
+      person = all.filter(isKind('person')).find(({ id }) => id === who),
+      had = all.filter(isLookout).filter((its) => lookoutOf(its).who === who && !newsIn(lookoutOf(its)))
+    if (!person) return shows.tells(NOBODY)
+    const did = (said: string, backs: readonly Back[]) => {
+      const id = remember(words, said, backs)
+      shows.did(said, backs.length ? () => void takeBack(id, around, shows) : undefined)
+    }
+    if (stop) {
+      const gone = had.map((its) => nextOf(asChange(its), { gone: true }))
+      for (const its of gone) void save(its, around)
+      return did(
+        saysNoMore(person.words),
+        had.map((its, i) => ({ kept: gone[i]!, was: asChange(its) })),
+      )
+    }
+    const app = [where, only].find((its) => typeof its === 'string')
+    if (typeof app === 'string')
+      return needs(app === 'slack' ? 'I can’t look into your Slack yet.' : 'I can’t read your email yet.', app, place)
+    const ids = typeof only === 'object' ? only : where,
+      cannot = cannotSee(
+        person,
+        engine.things
+          .appsNow()
+          .filter(({ id }) => ids.includes(id))
+          .map(({ id, app: its, called, who: as, name }) => ({ id, app: its, label: called ?? as ?? name })),
+      )
+    if (cannot === 'unknown') return asks(words, place)
+    if (cannot) return cannot.connect ? needs(cannot.says, cannot.connect, place) : shows.tells(cannot.says)
+    const body = {
+        who,
+        since: new Date().toISOString(),
+        ...(typeof only === 'object' && { only: [...only] }),
+        ...(every && { every }),
+      },
+      // Asked for again, it's still one.
+      [was] = had.filter((its) => JSON.stringify(lookoutOf(its).only) === JSON.stringify(body.only)),
+      kept = was ? nextOf(asChange(was), { body }) : newThing('lookout', person.words, body)
+    void save(kept, around)
+    did(saysWatching(person.words, every), [{ kept, ...(was && { was: asChange(was) }) }])
   }
   /** Our server begins it each time, so it has to be there first. */
   async function again(kept: Change, words: string, { around, shows }: Place) {

@@ -12,7 +12,13 @@ import { answer } from '../../kept/jobs.ts'
 import { asChange, thingsOf } from '../../things.ts'
 import { text, tool } from '../tool.ts'
 
-const NAMED = { timer: 'Timer', alarm: 'Alarm', reminder: 'Reminder', routine: 'What came again' }
+const NAMED = {
+  timer: 'Timer',
+  alarm: 'Alarm',
+  reminder: 'Reminder',
+  routine: 'What came again',
+  lookout: 'Looking out',
+}
 const Takes = z.object({
   is: z.enum(DUE_KINDS).catch('timer'),
   id: z.string().catch(''),

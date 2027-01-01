@@ -3,7 +3,7 @@ import { saidToJob } from '@kakite/core/kept/job'
 import { leavesLetter, letterCalled } from '@kakite/core/inbox/which-letter'
 import type { Thread } from '@kakite/core/inbox/thread'
 import { openIn } from '@kakite/core/inbox/says'
-import { whoIn } from '@kakite/core/inbox/who-wrote'
+import { lastOf, whoIn } from '@kakite/core/inbox/who-wrote'
 import { use, useEffect, useEffectEvent, type ReactNode } from 'react'
 import { useHint, useInFront } from '../frame/shape-context.ts'
 import { AnswerOnPaper } from '../frame/desk.tsx'
@@ -13,7 +13,7 @@ import { toRead } from '../use/passes.ts'
 import { useAnswers, type Answer } from './answers.ts'
 import { DayBeside } from './day-beside.tsx'
 import { Line } from './line.tsx'
-import { SignIt } from './sign-it.tsx'
+import { SignIt, SignsItself } from './sign-it.tsx'
 import { useAsks } from './signed-answers.ts'
 import { YourWords } from './words.tsx'
 
@@ -29,9 +29,10 @@ type Its = {
   begun: ((job: string) => void) | undefined
   look: (job: string) => void
   done: () => void
+  /** They've pressed “Sign it to me” already. */ signs?: boolean
 }
 
-export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, done }: Its) {
+export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, done, signs = false }: Its) {
   const answers = useAnswers(begun),
     answer = answers.of(thread),
     // Ready, it's still here for the moment until the card takes its place.
@@ -77,6 +78,7 @@ export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, 
   useHint(isBusy ? undefined : SIGN_IT)
   return (
     <div className="reply hangs" data-goes={isBusy ? '' : undefined}>
+      {signs && <SignsItself isPressed id={lastOf(thread).id} words={openIn(thread)} />}
       <Letter thread={thread} small={thread.about} answer={answer} isBusy={isBusy} stop={stop}>
         <div className="inbox-foot">
           <p>{SIGN_IT}</p>

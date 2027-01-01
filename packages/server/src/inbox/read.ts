@@ -22,6 +22,11 @@ export async function inboxFor(person: string, to: ToInbox): Promise<Inbox> {
     }
     return { threads: [] }
   }
+  if (to.do === 'open') {
+    const its = await reader.whole(to.thread, run, one.as.who)
+    await still()
+    return { threads: its.said.length ? [{ id: to.thread, at: one.id, app: one.app, ...its }] : [] }
+  }
   const found: Thread[] = [],
     fits = () => FITS[to.asks](found, Date.now())
   let isPartial = false

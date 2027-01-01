@@ -25,7 +25,7 @@ const TOO_LATE_MS = 60_000
 
 const MOST_AT_ONCE = 20
 
-type Ends = { stands: 'sent' | 'not-sent' | 'unsure'; why?: string; link?: string; refused?: boolean }
+type Ends = { stands: 'sent' | 'not-sent' | 'unsure'; why?: string; link?: string; thread?: string; refused?: boolean }
 
 export const leaving = ({ id, tries, owner, to, about, words, account, place, print, draft }: Row): Leaving => ({
   automatic: automatic(place, tries),
@@ -57,7 +57,7 @@ const claim = (id: string) =>
 /** An answer from the app itself counts late too, as long as it wasn't let out again meanwhile. Without one, it only counts while we're still waiting. */
 const settle = (
   { id, tries }: Row,
-  { stands, why = undefined, link = undefined, refused = false }: Ends,
+  { stands, why = undefined, link = undefined, thread = undefined, refused = false }: Ends,
   draft?: Draft,
 ) =>
   itsTurn(id, async ({ of, write }) => {
@@ -69,7 +69,9 @@ const settle = (
         why: why ?? null,
         link: link ?? null,
         ...(draft && { draft }),
-        ...(refused && { place: { ...now.place, refused: tries } }),
+        ...((refused || thread) && {
+          place: { ...now.place, ...(refused && { refused: tries }), ...(thread && { thread }) },
+        }),
       })
   })
 

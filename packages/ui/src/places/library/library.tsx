@@ -16,6 +16,7 @@ import { useWhere, WindowProvider } from '../../parts/which-window.tsx'
 import { Word } from '../../parts/word.tsx'
 import { useCalendar } from '../../use/calendar.ts'
 import { isTimed } from '../../use/due.ts'
+import { isLookout } from '@kakite/core/kept/lookout'
 import { useShared } from '../../use/links.ts'
 import { useMe } from '../../use/me.ts'
 import { useNote } from '../../use/note.ts'
@@ -189,11 +190,13 @@ function libraryIndex(records: Records, up: boolean, today: Date) {
   const all = entries.filter((entry) => Boolean(entry.later) === up).map((entry) => ({ ...entry, ...entry.search() }))
   if (up) all.reverse()
   const clocks = records.data.things.filter(isTimed),
-    timers = up ? clocks : []
+    timers = up ? clocks : [],
+    watched = records.data.things.filter(isLookout),
+    lookouts = up ? watched : []
   // People are search terms. Only the server can associate two receipts.
   const since = localDay(today, -recentWeeks * daysPerWeek)
   const people = [...new Set([...frequent(all.filter((entry) => Date.parse(entry.at) >= since)), ...frequent(all)])]
-  return { all, timers, people, empty: !entries.length && !clocks.length }
+  return { all, timers, lookouts, people, empty: !entries.length && !clocks.length && !watched.length }
 }
 
 function FirstLibrary({ upcoming }: { upcoming: boolean }) {
@@ -239,7 +242,7 @@ function All({
   const field = useRef<HTMLInputElement>(null)
   // Keep the index across keystrokes. Only this view owns the query.
   const today = useToday()
-  const { all, timers, people, empty } = useMemo(
+  const { all, timers, lookouts, people, empty } = useMemo(
     () => libraryIndex({ data: data.records, links }, up, today),
     [data.records, links, up, today],
   )
@@ -292,9 +295,11 @@ function All({
     }
   }
   const filtered = Boolean(text || kind || person)
-  const running = timers.filter(
-    (item) => !person && words.every((word) => `${item.kind} ${item.words}`.toLocaleLowerCase().includes(word)),
-  )
+  const isFound = (item: { kind: string; words: string }) =>
+      !person && words.every((word) => `${item.kind} ${item.words}`.toLocaleLowerCase().includes(word)),
+    running = timers.filter(isFound),
+    waitedFor = lookouts.filter(isFound),
+    isNothingDue = !running.length && !waitedFor.length
   return (
     <>
       <h1 className="sr">Library</h1>
@@ -387,9 +392,9 @@ function All({
             <button onClick={() => void retry()}>Try again</button>
           </div>
         )}
-        {running.length > 0 && <DueList things={running} />}
+        {!isNothingDue && <DueList things={running} lookouts={waitedFor} />}
         {first && <FirstLibrary upcoming={up} />}
-        {!first && !loading && !fault && !found.length && !running.length && (
+        {!first && !loading && !fault && !found.length && isNothingDue && (
           <Empty
             title={filtered ? 'I didn’t find that.' : up ? 'Nothing coming up.' : 'What you sign shows up here.'}
           />

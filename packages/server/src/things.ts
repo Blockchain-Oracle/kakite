@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, notInArray, sql } from 'drizzl
 import { Fault } from '@kakite/core/faults'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import { isDueKind } from '@kakite/core/kept/due'
+import { isLookout, lookoutOf, meetCame } from '@kakite/core/kept/lookout'
 import { isRoutine, meet, routineOf } from '@kakite/core/kept/routine'
 import { MOST_MARKS, type Change, type Kind, type News, type Thing } from '@kakite/core/kept/thing'
 import { db, type Tx } from './db/index.ts'
@@ -31,6 +32,18 @@ import { asJob } from './kept/jobs.ts'
 import { bringForgotten, isRemembered, mayStay } from './memory.ts'
 import { hold, nowOf, TALK_CHANNEL, tellDevices } from './turn.ts'
 
+/** There's never a second one of these beside the first. */
+const isOnlyOnce = (one: Change) => isRemembered(one.kind) || isDueKind(one) || isOurs(one)
+/** Our server changes it too: when it ran, or that somebody wrote. That's no newer wish of theirs. */
+const isOurs = (one: Pick<Change, 'kind'>) => isRoutine(one) || isLookout(one)
+/** What our server wrote into it meanwhile stays, and the rest is as they want it now. */
+const met = (there: Row, late: Change): Change['body'] =>
+  isRoutine(late)
+    ? meet(routineOf(there), routineOf(late))
+    : isLookout(late) && !late.gone
+      ? meetCame(lookoutOf(there), lookoutOf(late))
+      : late.body
+
 const MOST_AT_ONCE = 500
 /** A kept talk can be a whole evening, so what goes out at once is counted in letters too. One goes always. */
 const MOST_LETTERS_AT_ONCE = 4_000_000
@@ -40,12 +53,16 @@ type Row = typeof things.$inferSelect
 const newest = ({ marks, id }: Row) => marks.at(-1) ?? id
 
 /** What one change does, now that we know what's there. Clocks have no say in it: they can be wrong. */
-function whatNow({ mark, saw, gone, words, body }: Change, there: Row | undefined): 'write' | 'leave' | 'keep both' {
+function whatNow(
+  { mark, saw, gone, words, body, kind }: Change,
+  there: Row | undefined,
+): 'write' | 'leave' | 'keep both' {
   if (!there) return 'write'
   if (there.marks.includes(mark)) return 'leave'
   if (saw.includes(newest(there))) return 'write'
   // It was made without knowing about a newer change. Deleted stays deleted, and a newer change is never deleted unseen.
-  if (gone || there.gone) return 'leave'
+  if (there.gone) return 'leave'
+  if (gone) return isOurs({ kind }) ? 'write' : 'leave'
   return words === there.words && isDeepStrictEqual(body, there.body) ? 'leave' : 'keep both'
 }
 
@@ -225,10 +242,9 @@ export function thingsOf(whose: string) {
           if (does === 'write') await write(id, since.has(id) ? { ...change, gone: true } : change)
           // Changed in two places: the late one goes beside it, under its own name, so sending it again can't make a third.
           // Of what's remembered there's never a second one: the newer word is the true one, and what was forgotten stays that. And nobody wants to be woken twice at seven.
-          if (does === 'keep both' && (isRemembered(change.kind) || isDueKind(change) || isRoutine(change))) {
+          if (does === 'keep both' && isOnlyOnce(change)) {
             const row = there.get(id)
-            if (row && !row.gone)
-              await write(id, isRoutine(change) ? { ...change, body: meet(routineOf(row), routineOf(change)) } : change)
+            if (row && !row.gone) await write(id, { ...change, body: met(row, change) })
           } else if (does === 'keep both' && !there.has(mark)) await write(mark, change)
           for (const one of [id, mark]) {
             const row = there.get(one)

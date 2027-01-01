@@ -33,7 +33,7 @@ export const MOST_READ = 8
 export const MOST_FACT = 300
 /** Dad has an email address and is on WhatsApp too. */
 export const MOST_PLACES = 6
-const MOST_ADDRESS = 320
+export const MOST_ADDRESS = 320
 /** What an app calls one of its own. */
 const theirs = z.string().min(1).max(300)
 
@@ -46,6 +46,8 @@ const Place = z.strictObject({
   address: z.string().trim().min(1).max(MOST_ADDRESS).optional(),
   /** What the chat is called there, when there's no address to see. */
   called: shortText.min(1).optional(),
+  /** That app's own name for the chat with them, from when something went there. */
+  chat: theirs.optional(),
   times: z.int().nonnegative(),
   last: z.iso.datetime(),
 })
@@ -146,6 +148,28 @@ const BODIES = {
   }),
   /** Somebody waited for an answer, and that's dealt with. Which connected app, which conversation, and the last message in it then. `inbox/done.ts` */
   done: z.strictObject({ at: z.uuid(), thread: theirs, last: theirs }),
+  /** They want to know when somebody writes. Its words are what they call them. `kept/lookout.ts` */
+  lookout: z.strictObject({
+    /** Somebody of theirs. */
+    who: z.uuid().optional(),
+    /** Or whoever writes from this address, to any mailbox of theirs, or in this chat of one account. */
+    whom: z
+      .union([
+        z.strictObject({ address: z.string().trim().min(3).max(MOST_ADDRESS) }),
+        z.strictObject({ at: z.uuid(), chat: theirs }),
+      ])
+      .optional(),
+    /** They named an app, so only in these accounts. */
+    only: z.array(z.uuid()).min(1).max(20).optional(),
+    /** What was there before then isn't it. */
+    since: z.iso.datetime(),
+    /** And not only the next time. */
+    every: z.literal(true).optional(),
+    /** Which connected app, which conversation, which message, and when that was. */
+    came: z.strictObject({ at: z.uuid(), thread: theirs, last: theirs, when: z.iso.datetime() }).optional(),
+    /** The message they were told about. */
+    seen: theirs.optional(),
+  }),
 } as const
 
 /** "Talk with" two long names "and 4 more". */
@@ -163,6 +187,7 @@ const MOST_OF: Partial<Record<keyof typeof BODIES, number>> = {
   phrase: MOST_PHRASE,
   person: MOST_NAME,
   fact: MOST_FACT,
+  lookout: MOST_NAME,
 }
 
 /** How a name is compared: "My address!" and "my address" are the same one. */

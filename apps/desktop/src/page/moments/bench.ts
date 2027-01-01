@@ -43,7 +43,7 @@ function onlyItsShape(notch: HTMLIFrameElement) {
     requestAnimationFrame(cut)
     const boxes = [
       ...(notch.contentDocument?.querySelectorAll(
-        '.lid, .ear, .lamp, .lies-behind > *, .lid-rows, .stand, [role=dialog]',
+        '.lid, .ear, .lamp, .lies-behind > *, .lid-rows, .signer, [role=dialog]',
       ) ?? []),
     ].map((one) => one.getBoundingClientRect())
     if (!boxes.length) return

@@ -55,7 +55,8 @@ const Said = z.object({
       name: z.string().default(''),
     }),
   }),
-  Lines = z.object({ messages: z.array(Said) })
+  Lines = z.object({ messages: z.array(Said) }),
+  Went = z.object({ channel: z.string() })
 type Said = z.infer<typeof Said>
 
 /* ---------- its way of writing ---------- */
@@ -98,19 +99,21 @@ export function wordsOf(
 
 /** What an app put there, and what Slack says about the chat itself, like that there was a huddle. */
 const BY_HAND = new Set(['file_share', 'me_message', 'thread_broadcast'])
-const isByMachine = ({ bot_id: bot, subtype }: Said) =>
-  bot !== undefined || (subtype !== undefined && !BY_HAND.has(subtype))
+/** `other`: who's in the chat with them. What Kakite sent there for them has an app on it too, and it's theirs all the same. */
+const isByMachine = ({ bot_id: bot, subtype, user }: Said, other: string) =>
+  (bot !== undefined && (user === undefined || user === other)) || (subtype !== undefined && !BY_HAND.has(subtype))
 const atOf = (ts: string) => new Date(Number(ts) * 1_000).toISOString()
 /** Two people are in there, so whatever isn't the other one's is theirs. */
 function asMessage(one: Said, other: Who & { id: string }): Message {
-  const isMine = one.user !== other.id && !isByMachine(one),
+  const byMachine = isByMachine(one, other.id),
+    isMine = one.user !== other.id && !byMachine,
     who = { name: other.name }
   return {
     id: one.ts,
     by: isMine ? { name: '' } : who,
     at: atOf(one.ts),
     words: wordsOf(one, other),
-    ...(isMine ? { isMine, to: who } : isByMachine(one) && { isMachine: true }),
+    ...(isMine ? { isMine, to: who } : byMachine && { isMachine: true }),
   }
 }
 
@@ -128,6 +131,19 @@ const whoIs = (data: unknown) => {
   return { id: user.id, name: user.real_name || user.name, isBot: user.is_bot }
 }
 
+/** What was said there since then. Slack may not give the lines right now, and then it's only the last of them. */
+async function linesIn(run: Run, chat: string, latest: Said, since: number): Promise<Said[]> {
+  const all = await run({
+    name: 'SLACK_FETCH_CONVERSATION_HISTORY',
+    args: { channel: chat, limit: MOST_SAID, oldest: String(since / 1_000) },
+  }).then(
+    (data) => Lines.parse(data).messages,
+    () => [],
+  )
+  return (all.some(({ ts }) => ts === latest.ts) ? all : [latest]).toSorted((a, b) => Number(a.ts) - Number(b.ts))
+}
+const linkTo = (team: string, chat: string) => `https://slack.com/app_redirect?team=${team}&channel=${chat}`
+
 async function* looks(asks: Asks, run: Run): AsyncIterable<Found> {
   const [me, chats] = await Promise.all([
       run({ name: 'SLACK_TEST_AUTH', args: {} }).then((data) => Me.parse(data)),
@@ -144,7 +160,7 @@ async function* looks(asks: Asks, run: Run): AsyncIterable<Found> {
     since = Date.now() - BACK_MS[asks],
     could = asked.all.flatMap(({ id, user, latest, last_read: read }) =>
       latest &&
-      !isByMachine(latest) &&
+      !isByMachine(latest, user) &&
       Number(latest.ts) * 1_000 >= since &&
       (latest.user === user) === (asks !== 'never') &&
       (asks !== 'new' || Number(latest.ts) > Number(read))
@@ -152,29 +168,21 @@ async function* looks(asks: Asks, run: Run): AsyncIterable<Found> {
         : [],
     ),
     whole = await each(could, async ({ id, user, latest, isNew }) => {
-      const [who, before] = await Promise.all([
-        run(person(user)).then(whoIs),
-        run({
-          name: 'SLACK_FETCH_CONVERSATION_HISTORY',
-          args: { channel: id, limit: MOST_SAID, oldest: String(since / 1_000) },
-        }).then(
-          (data) => Lines.parse(data).messages,
-          () => [],
-        ),
-      ])
+      const [who, said] = await Promise.all([run(person(user)).then(whoIs), linesIn(run, id, latest, since)])
       if (who.isBot) return undefined
-      const said = before.some(({ ts }) => ts === latest.ts) ? before : [latest]
       return {
         id: nameOf(id, user),
-        said: said.toSorted((a, b) => Number(a.ts) - Number(b.ts)).map((one) => asMessage(one, who)),
+        said: said.map((one) => asMessage(one, who)),
         ...(isNew && { isNew: true as const }),
-        link: `https://slack.com/app_redirect?team=${me.team_id}&channel=${id}`,
+        link: linkTo(me.team_id, id),
       }
     }),
     isPartial =
       asked.partial || whole.partial || people.length > MOST_CHATS || Boolean(chats.response_metadata?.next_cursor)
   yield { threads: whole.all.filter((one) => one !== undefined), ...(isPartial && { partial: true }) }
 }
+
+const chatIn = async (run: Run, thread: string) => Chat.parse(await run(info(chatOf(thread)))).channel
 
 export const slack: Reader = {
   looks: (asks, run) => looks(asks, run),
@@ -189,6 +197,32 @@ export const slack: Reader = {
     return {
       said: its.data?.channel.latest && other.success ? [asMessage(its.data.channel.latest, whoIs(who))] : [],
     }
+  },
+  async since(whom, since, run) {
+    const chats = [...new Set(whom.flatMap(({ chat }) => chat ?? []))],
+      { all, partial } = await each(chats, async (thread) => {
+        const { id, user, latest } = await chatIn(run, thread)
+        if (!latest || Number(latest.ts) * 1_000 <= since) return undefined
+        const [who, said] = await Promise.all([run(person(user)).then(whoIs), linesIn(run, id, latest, since)])
+        return { id: thread, said: said.map((one) => asMessage(one, who)) }
+      })
+    return { threads: all.filter((one) => one !== undefined), ...(partial && { partial }) }
+  },
+  async whole(thread, run) {
+    const { id, user, latest } = await chatIn(run, thread)
+    if (!latest) return { said: [] }
+    const [who, said, { team_id: team }] = await Promise.all([
+      run(person(user)).then(whoIs),
+      linesIn(run, id, latest, Date.now() - BACK_MS.waits),
+      run({ name: 'SLACK_TEST_AUTH', args: {} }).then((data) => Me.parse(data)),
+    ])
+    return { said: said.map((one) => asMessage(one, who)), link: linkTo(team, id) }
+  },
+  async wentTo(data, run) {
+    const chat = Went.safeParse(data).data?.channel,
+      its = chat ? Chat.safeParse(await run(info(chat))).data?.channel : undefined
+    // A channel has nobody it's with.
+    return its && nameOf(its.id, its.user)
   },
   reply: (thread, words) => ({
     name: 'SLACK_SEND_MESSAGE',

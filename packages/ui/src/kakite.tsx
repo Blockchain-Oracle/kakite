@@ -23,6 +23,7 @@ import { useShape } from './frame/shape-context.ts'
 import { ShapeAround } from './frame/shape.tsx'
 import { SmallWindow } from './frame/small-window.tsx'
 import { CameAgain } from './moments/again.tsx'
+import { SomebodyWrote } from './moments/somebody-wrote.tsx'
 import { TimeIsUpHere } from './moments/due.tsx'
 import { EngineProvider, useEngine } from './use/provider.tsx'
 import { useWhere, WindowProvider } from './parts/which-window.tsx'
@@ -115,10 +116,12 @@ function CameAgainHere() {
   const { say } = useShape(),
     { onPaper, active, continuingDraft } = useDesk(),
     { value, letter } = useDeskDraft()
+  const isBusy = Boolean(onPaper || active || continuingDraft || value.trim() || letter),
+    close = () => say(null)
   return (
-    <CameAgain
-      isBusy={Boolean(onPaper || active || continuingDraft || value.trim() || letter)}
-      close={() => say(null)}
-    />
+    <>
+      <CameAgain isBusy={isBusy} close={close} />
+      <SomebodyWrote isBusy={isBusy} close={close} />
+    </>
   )
 }

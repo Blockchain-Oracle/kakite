@@ -55,9 +55,11 @@ export function SignsItself({
   words,
   asks = false,
   isExact = false,
+  isPressed = false,
 }: {
   id: string
   words: string
+  /** They've pressed for it a moment ago, when these words weren't there yet. */ isPressed?: boolean
   /** `now`: it waits for them, so on a phone what can be pressed stays under the signer. */ asks?: boolean | 'now'
   isExact?: boolean
 }) {
@@ -66,7 +68,7 @@ export function SignsItself({
   const begin = useEffectEvent((it: string) => {
     if (said.has(it)) return
     said.add(it)
-    void signTo(words, { byItself: true, ...(isExact && { whole: true }) })
+    void signTo(words, { ...(isPressed ? { isPressed } : { byItself: true }), ...(isExact && { whole: true }) })
   })
   useEffect(() => begin(`${id} ${words}`), [id, words])
   return asks ? <i hidden data-asks={asks === 'now' ? 'now' : ''} /> : null

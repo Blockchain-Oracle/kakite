@@ -6,12 +6,24 @@ import { DAY } from './day.ts'
 import type { At, Deed, Did } from './deed.ts'
 import { INBOX } from './inbox.ts'
 import { KAKITE, type OnKakite } from './kakite.ts'
+import { LOOKOUT } from './lookout.ts'
 import { NOTES } from './notes.ts'
 import { TEACH } from './teach.ts'
 import { TIME } from './time.ts'
 import { TIMES } from './times.ts'
 
-export const DEEDS = { ...COMPUTER, ...TIME, ...AGAIN, ...TEACH, ...NOTES, ...INBOX, ...DAY, ...TIMES, ...KAKITE }
+export const DEEDS = {
+  ...COMPUTER,
+  ...TIME,
+  ...AGAIN,
+  ...TEACH,
+  ...NOTES,
+  ...INBOX,
+  ...DAY,
+  ...TIMES,
+  ...LOOKOUT,
+  ...KAKITE,
+}
 export type DeedName = keyof typeof DEEDS
 const all: Record<DeedName, Deed> = DEEDS
 export const DEED_NAMES = Object.keys(DEEDS) as DeedName[]

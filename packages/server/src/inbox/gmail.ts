@@ -119,6 +119,9 @@ function inviteIn(payload: Part): Pick<Message, 'isInvite' | 'inviteDay'> {
     : {}
 }
 
+const linkTo = (thread: string, me: string | null) =>
+  `https://mail.google.com/mail/u/${me ? `?authuser=${encodeURIComponent(me)}` : '0/'}#all/${thread}`
+
 /** Small names, because every program writes them its own way. */
 const headersOf = (all: readonly { name: string; value: string }[]) =>
   Object.fromEntries(all.map(({ name, value }) => [name.toLowerCase(), value]))
@@ -193,7 +196,7 @@ function readThread(raw: unknown, me: string | null): Omit<Thread, 'at' | 'app'>
     said: said.slice(-MOST_SAID).map(({ message }) => message),
     ...(said.some(({ isNew }) => isNew) && { isNew: true }),
     ...(others && !last.message.isMine && { others }),
-    link: `https://mail.google.com/mail/u/${me ? `?authuser=${encodeURIComponent(me)}` : '0/'}#all/${one.data.id}`,
+    link: linkTo(one.data.id, me),
   }
 }
 
@@ -241,6 +244,10 @@ async function* weeks(run: Run, me: string | null, asks: Exclude<Asks, 'new'>): 
   }
 }
 
+/** It goes into a question to Gmail, so nothing else may be in it. */
+const AN_ADDRESS = /^[^\s"(){}:]+@[^\s"(){}:]+$/,
+  Sent = z.object({ threadId: z.string() })
+
 export const gmail: Reader = {
   looks: (asks, run, me) => (asks === 'new' ? pages(run, me, NEW, MOST_THREADS, MOST_PAGES) : weeks(run, me, asks)),
   wasRead: (thread) => ({
@@ -280,6 +287,21 @@ export const gmail: Reader = {
       .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))
     return { ...aboutOf(all.data.messages[0]?.subject), said }
   },
+  async since(whom, since, run, me) {
+    const from = [...new Set(whom.flatMap(({ address }) => (address && AN_ADDRESS.test(address) ? [address] : [])))],
+      query = `{${from.map((one) => `from:${one}`).join(' ')}} after:${Math.floor(since / 1_000)}`
+    if (!from.length) return { threads: [] }
+    const { next: _, ...its } = readAll(
+      await run({ name: 'GMAIL_LIST_THREADS', args: { query, max_results: MOST_THREADS, verbose: true } }),
+      me,
+    )
+    return its
+  },
+  async whole(thread, run, me) {
+    const opened = await Promise.all(gmail.open(thread).map(run))
+    return { ...gmail.said(opened, me), link: linkTo(thread, me) }
+  },
+  wentTo: async (data) => Sent.safeParse(data).data?.threadId,
   reply(thread, words, { address: to }) {
     return to
       ? { name: 'GMAIL_REPLY_TO_THREAD', args: { thread_id: thread, message_body: words, recipient_email: to } }

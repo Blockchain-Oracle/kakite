@@ -3,6 +3,7 @@
 import { Ability, deedOf } from '@kakite/core/deeds/index'
 import { DUE_KINDS, dueAt, isDueKind, leftOf } from '@kakite/core/kept/due'
 import { saysEvery } from '@kakite/core/kept/every'
+import { isLookout, lookoutOf } from '@kakite/core/kept/lookout'
 import { isRoutine, routineOf } from '@kakite/core/kept/routine'
 import type { Body, Kind } from '@kakite/core/kept/thing'
 import { and, eq, inArray } from 'drizzle-orm'
@@ -59,7 +60,11 @@ export async function rulesFor(job: Working): Promise<string> {
 
 /** What's different in every round comes behind all that was said. Before it, everything after it would be read anew each time. */
 export async function rightNow(job: Working): Promise<Item[]> {
-  const all = (await kept(job, ...DUE_KINDS, 'routine')).flatMap((one) => {
+  const all = (await kept(job, ...DUE_KINDS, 'routine', 'lookout')).flatMap((one) => {
+    if (isLookout(one))
+      return [
+        `- you tell them ${lookoutOf(one).every ? 'every time' : 'when'} this one writes: "${one.words}" (id ${one.id})`,
+      ]
     if (isRoutine(one)) {
       const { every, paused } = routineOf(one)
       return [
@@ -74,7 +79,12 @@ export async function rightNow(job: Working): Promise<Item[]> {
     return at ? [`- ${kind}${words && ` "${words}"`} (id ${id}): ${nowThere(new Date(at), job.row.from.zone)}`] : []
   })
   return all.length
-    ? [{ role: 'developer', content: `Their timers, alarms and reminders right now:\n${all.join('\n')}` }]
+    ? [
+        {
+          role: 'developer',
+          content: `Their timers, alarms, reminders and what you look out for right now:\n${all.join('\n')}`,
+        },
+      ]
     : []
 }
 const kept = (job: Working, ...kinds: Kind[]) =>
