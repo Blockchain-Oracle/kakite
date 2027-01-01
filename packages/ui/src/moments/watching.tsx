@@ -17,6 +17,8 @@ import { FromFilm } from './from-film.tsx'
 import { signedOf, type Desk, type Signed } from '../engine/signed.ts'
 import { NoCamera, Nothing, Opening, seesNothing, Stopped, troubleIn, useOthers } from './camera-trouble.tsx'
 import { useTurn } from '../use/turn.ts'
+import { useFacts } from '../use/now.ts'
+import { useIsNotch } from '../parts/which-window.tsx'
 import { useEngine } from '../use/provider.tsx'
 
 export type SigningProps = {
@@ -109,7 +111,16 @@ export function Watching({
 
   const isResting = (stays && !hasBegun) || Boolean(desk && !active),
     isWithOthers = useOthers(now),
-    trouble = phase === 'watching' ? troubleIn(now, isResting, isWithOthers) : undefined
+    { toSend } = useFacts(),
+    isNotch = useIsNotch(),
+    // On a page the card itself says whose it is to send.
+    means = !isWithOthers ? undefined : !toSend ? 'read' : isNotch ? 'send' : undefined,
+    trouble = phase === 'watching' ? troubleIn(now, isResting, means) : undefined
+  useEffect(() => {
+    if (!isWithOthers) return
+    engine.first.put({ another: true })
+    return () => engine.first.put({ another: false })
+  }, [engine, isWithOthers])
   const size = useCameraSize(!isQuiet && !trouble, small)
   const { shrink, expand, pin } = size
   const previous = useRef(fold)

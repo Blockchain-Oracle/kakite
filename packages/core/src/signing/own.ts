@@ -53,6 +53,8 @@ export const SHAPE_SAYS = [
   'It’s back, and your words are kept. Shall I go on with this?',
   'No internet. I’ll read it when it’s back.',
   'It changed meanwhile. Look at it once more.',
+  'You changed it.',
+  'I can’t find “Send” there. That press is yours.',
   'Show me the message, and I’ll think of a few.',
   'Show me what, and I’ll sign it.',
   'What shall I look at?',

@@ -15,19 +15,20 @@ import { useEngine } from '../use/provider.tsx'
 export function troubleIn(
   { help, blind, lastMinute, weak, instead, words }: TurnNow,
   isResting: boolean,
-  isWithOthers = false,
+  /** Somebody else is there, and it has to be said what that means. */ others?: 'read' | 'send',
 ) {
   if (blind) return 'Sign, and tell me when you’re done.'
   if (help === 'two') return 'Which one is you?'
   if (help === 'dark') return 'It’s dark. Turn on a light.'
   if (help === 'covered') return 'Something covers the camera.'
   if (help === 'close' || (help === 'no-hands' && !isResting)) return 'A little further back.'
-  if (isWithOthers) return 'I only read you.'
+  if (others) return others === 'send' ? ONLY_YOU_SEND : 'I only read you.'
   if (lastMinute) return 'One more minute.'
   if (instead && !words) return 'Your phone isn’t there. This is another camera.'
   if (weak && !words) return 'Slow internet.'
   return undefined
 }
+export const ONLY_YOU_SEND = 'Only you can send it.'
 /** Somebody else came into the picture. It's said once, long enough to read, and never while hands are up. */
 const ONLY_YOU_MS = 3_200
 export function useOthers({ withOthers, signing }: Pick<TurnNow, 'withOthers' | 'signing'>) {

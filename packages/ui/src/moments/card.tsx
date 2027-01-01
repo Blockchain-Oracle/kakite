@@ -18,6 +18,8 @@ import { Choice } from '../parts/pick.tsx'
 import { Go, useIsNotch } from '../parts/which-window.tsx'
 import { useIsElsewhere } from '../use/jobs.ts'
 import { useNote } from '../use/note.ts'
+import { useFacts } from '../use/now.ts'
+import { ONLY_YOU_SEND } from './camera-trouble.tsx'
 import { CHANGED } from '../use/signer.ts'
 import {
   asCard,
@@ -151,6 +153,8 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
     () => void does.back(),
     canSend && isAsked ? () => void pressSend() : undefined,
   )
+  /** Somebody else is at their camera. At the notch it's said there. */
+  const isNotTheirs = useFacts().another && isAsked && isSend(card) && !isNotch
   useSaysHow(isAsked && !gap && !isElsewhere && !card.refused && card.does === SENDS)
   useInFront({
     hands: does.hands,
@@ -335,7 +339,12 @@ export function CardOpen({ card, from }: { card: MyCard; from: 'home' | 'library
           </p>
         )}
         {gap && <AsksGap words={words} gaps={gaps} busy={busy} put={(to, says) => void put(to, says)} />}
-        {waits && (
+        {isNotTheirs && (
+          <p className="gap approval-actions">
+            <b className="waits-there">{ONLY_YOU_SEND}</b>
+          </p>
+        )}
+        {waits && !isNotTheirs && (
           // A press here doesn't end the typing first, so the button never moves away under it.
           <div
             className="gap approval-actions"

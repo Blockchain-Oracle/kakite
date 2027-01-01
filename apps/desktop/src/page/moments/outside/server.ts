@@ -40,7 +40,19 @@ export function pretendServer(facts: Facts, missing: string[]) {
     ...(now.writes?.marks && !sees && { is: 'look' }),
   })
   /** They asked for something to be done, and it's done: what the moment says comes of it. */
-  const does = (asked: { do?: string; id?: string; words?: string }) => {
+  const does = (asked: { do?: string; id?: string; words?: string; step?: string }) => {
+    if (asked.do === 'undo') {
+      n += 1
+      const back = (one: Job): Job => ({
+        ...one,
+        n,
+        steps: one.steps.map((step) =>
+          step.id === asked.step || !asked.step ? { ...step, stands: 'undone', canUndo: false } : step,
+        ),
+      })
+      now = { ...now, jobs: now.jobs.map((one) => (one.id === asked.id ? back(one) : one)) }
+      return { ...news(), jobs: now.jobs.filter(({ id }) => id === asked.id) }
+    }
     if (asked.do !== 'ask' || !now.does) return news()
     notYet = new Set()
     const made: Job = { ...job(asked.words ?? ''), ...now.does, id: asked.id! }

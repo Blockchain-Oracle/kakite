@@ -70,6 +70,10 @@ export default {
     await signs('Yes, that’s fine.')
     await sees('and it goes')
   }),
+  other: signed(LATE, 'I’ll be late.', becomes([late()]), async ({ hands, sees }) => {
+    hands('two people')
+    await sees('Only you can send it.')
+  }),
   away: signed(LATE, 'I’ll be late.', becomes([late()]), async ({ press, sees }) => {
     await press('Throw it away')
     await sees('Thrown away')

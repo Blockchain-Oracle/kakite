@@ -41,9 +41,9 @@ function screen(on: string, height: number, ...frames: HTMLIFrameElement[]) {
 function onlyItsShape(notch: HTMLIFrameElement) {
   const cut = () => {
     requestAnimationFrame(cut)
-    const boxes = [...(notch.contentDocument?.querySelectorAll('.lid, .stand, [role=dialog]') ?? [])].map((one) =>
-      one.getBoundingClientRect(),
-    )
+    const boxes = [
+      ...(notch.contentDocument?.querySelectorAll('.lid, .lies-behind > *, .stand, [role=dialog]') ?? []),
+    ].map((one) => one.getBoundingClientRect())
     if (!boxes.length) return
     const SHADOW = 60,
       left = Math.min(...boxes.map((box) => box.left)) - SHADOW,

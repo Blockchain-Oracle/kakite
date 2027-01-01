@@ -47,9 +47,9 @@ const shape = globSync('packages/ui/src/**/*.tsx', { cwd: root })
   .map((file) => readFileSync(join(root, file), 'utf8'))
   .join('\n')
 /** Inside <Own>, or as the one sentence of a line. */
-const said = [...shape.matchAll(/<Own>([^<{]+)<\/Own>|<Line\b(?:(?!\bsays=)[^>])*\bsays="([^"]+)"/g)].map(
-  ([, own, line]) => own ?? line,
-)
+const said = [
+  ...shape.matchAll(/<Own>([^<{]+)<\/Own>|<Line\b(?:(?!\bsays=)[^>])*\bsays=(?:"([^"]+)"|\{\w+ \?\? '([^']+)'\})/g),
+].map(([, own, line, otherwise]) => own ?? line ?? otherwise)
 for (const says of SHAPE_SAYS) if (!said.includes(says)) console.log(`The shape doesn’t say this any more: ${says}`)
 for (const says of new Set(said))
   if (!SHAPE_SAYS.includes(says) && !MAC_SAYS.includes(says))

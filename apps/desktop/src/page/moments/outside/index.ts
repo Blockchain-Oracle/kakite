@@ -108,7 +108,10 @@ export function outside(
         document.execCommand('insertText', false, words)
       },
       sees: async (words) => {
-        await until(`“${words}”`, () => document.body.innerText.includes(words))
+        // An arrow has a name too, and no letters.
+        const isNamed = () =>
+          [...document.querySelectorAll('button[aria-label]')].some((one) => isSeen(one) && nameOf(one).includes(words))
+        await until(`“${words}”`, () => document.body.innerText.includes(words) || isNamed())
       },
     },
     /** The letters are there and nothing moves any more. What never stops moving isn't waited for. */

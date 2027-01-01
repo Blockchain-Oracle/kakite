@@ -124,7 +124,14 @@ export const BOTH: Partial<Facts> = {
   does: {
     stands: 'waits',
     steps: [
-      { id: 's-dinner', says: 'Dinner, Saturday 19:00', stands: 'done', app: 'Calendar', canUndo: true },
+      {
+        id: 's-dinner',
+        says: 'Dinner, Saturday 19:00',
+        stands: 'done',
+        app: 'Google Calendar',
+        logo: 'googlecalendar',
+        canUndo: true,
+      },
       { id: 's-daniel', says: TO_DANIEL.words, stands: 'waits', card: TO_DANIEL.id, app: 'Gmail', at: GMAIL.id },
     ],
   },

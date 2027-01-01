@@ -57,12 +57,17 @@ const inMomsChat = (then: string, theyDo: Parameters<typeof inABox>[1]): Moment 
   },
 })
 
+const ONE_MORE = becomes([late()])
+
 export default {
   two: { facts: WHICH_DAD, notch: signed(LATE, 'Which Dad?') },
   where: { facts: WHERE_TO_DAD, notch: signed(LATE, 'Where do you write to Dad?') },
   nobody: { facts: NOBODY_CALLED_DAD, notch: signed(LATE, 'Where do you write to Dad?') },
   many: asked(AT_ONCE, forThree()),
-  pile: { facts: { apps: [GMAIL], cards: THREE_WAIT }, notch: small },
+  pile: {
+    facts: { ...ONE_MORE, cards: [...THREE_WAIT, ...ONE_MORE.cards!] },
+    notch: signed(LATE, late().words),
+  },
   old: {
     facts: { apps: [GMAIL], cards: [FROM_YESTERDAY] },
     notch: async (it) => {
@@ -78,13 +83,18 @@ export default {
   },
   changed: inMomsChat('You changed it.', 'changed'),
   chat: inMomsChat('This is for Mom.', 'another'),
+  other: asked(LATE, [late()], async ({ hands, sees }) => {
+    hands('two people')
+    await sees('Only you can send it.')
+  }),
   nod: asked(LATE, [late()], async ({ signs, sees }) => {
     await signs('Yes, that’s fine.')
     await sees('and it goes')
   }),
   back: asked(LATE, [late()], async ({ press, sees }) => {
     await press('Send')
-    await sees('Undo')
+    await press('Undo')
+    await sees('I’ll be late.')
   }),
   away: asked(LATE, [late()], async ({ press, sees }) => {
     await press('Throw it away')

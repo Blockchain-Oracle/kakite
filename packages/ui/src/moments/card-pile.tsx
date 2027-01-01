@@ -13,6 +13,7 @@ import {
   onDay,
   SENDS,
   standsLine,
+  stateOf,
   titleOf,
   whyNot,
   howItGoes,
@@ -152,7 +153,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
                 {card.more && <More more={card.more} />}
                 {gaps.length > 0 && <small>Something’s missing in it. Press the words.</small>}
                 {(!waiting || card.stands === 'not-sent') && card.stands !== 'counting' && (
-                  <small>{standsLine(card, now)}</small>
+                  <small>{card.stands === 'sent' ? stateOf(card, now) : standsLine(card, now)}</small>
                 )}
                 {waiting && isOld(card, now) && <small>You wrote this {onDay(card.changedAt)}.</small>}
                 {does.ask(card)}

@@ -38,6 +38,8 @@ export type Facts = {
   /** `up` until what was signed has been read: it may be the answer. */ hands: 'up' | 'down' | 'away'
   /** The mouse is on Kakite. What stands there doesn't go from under it. */ pointed: boolean
   typing: boolean
+  /** A card stands in front of them, and “send” lets it go. */ toSend: boolean
+  /** Somebody else has come into the picture, and that's being said. */ another: boolean
   /** A key or the mouse was touched in the last minute. */ there: Known<boolean>
   talk?: Talk | undefined
   /** Whose sentence is being signed or said at this moment. */ signing?: Sentence | undefined
@@ -69,6 +71,8 @@ export const nothing = (at: number): Now => ({
   handsSince: at,
   pointed: false,
   typing: false,
+  toSend: false,
+  another: false,
   there: 'unknown',
   shared: 'unknown',
   focus: 'unknown',

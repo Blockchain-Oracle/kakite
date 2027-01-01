@@ -176,6 +176,8 @@ async function attach(address, { width, height, dark = false }, leave = () => {}
       for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await mouse(type, x, y)
       await mouse('mouseMoved', 1, height - 1)
     },
+    /** What opens when the pointer goes over it. */
+    point: (x, y) => mouse('mouseMoved', x, y),
     picture: async () =>
       Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 })).data ?? '', 'base64'),
   }

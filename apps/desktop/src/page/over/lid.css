@@ -14,7 +14,6 @@ body {
   left: calc(50% + var(--aside, 0px));
   translate: -50% 0;
   color: var(--on-black);
-  background: var(--black);
   border-radius: 0 0 26px 26px;
   font: 560 17px/1.25 var(--says);
   transition:
@@ -54,6 +53,7 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  background: var(--black);
   border-radius: inherit;
 }
 .lid-in {
@@ -73,34 +73,6 @@ body {
 }
 .lid[data-away] .lid-clip {
   pointer-events: none;
-}
-
-/* Who waits for a yes: small faces beside the line, in the corner the camera leaves free. */
-.who-waits {
-  position: absolute;
-  z-index: 1;
-  top: 5px;
-  right: 8px;
-  display: flex;
-  flex-direction: row-reverse;
-  gap: 6px;
-}
-.who-waits button {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-}
-.who-waits button:hover {
-  box-shadow: 0 0 0 2px #fff;
-}
-.who-waits .face {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background-color: #2a2e2f;
-  font: 640 13px/1 var(--says);
 }
 
 /* Resting, it's the housing of the Mac's camera, with the short lime line under it. */
@@ -192,19 +164,6 @@ body {
   top: 5px;
   width: 34px;
   height: 24px;
-}
-/* Your line stands beside whoever waits. Nothing may go behind the housing, so it gets wider on both sides. */
-.mac-camera:has(~ .who-waits > :nth-child(1)) [data-size='small'] {
-  --faces: 1;
-}
-.mac-camera:has(~ .who-waits > :nth-child(2)) [data-size='small'] {
-  --faces: 2;
-}
-.mac-camera:has(~ .who-waits > :nth-child(3)) [data-size='small'] {
-  --faces: 3;
-}
-.mac-camera:has(~ .who-waits > :nth-child(4)) [data-size='small'] {
-  --faces: 4;
 }
 .lid-in:has(.mac-camera) > .card .answer {
   max-height: 170px;

@@ -1,3 +1,4 @@
+import { isOver } from '@kakite/core/cards/card'
 import { isOpen, type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
 import { Beside } from '@kakite/ui/moments/beside'
@@ -24,7 +25,7 @@ import { LetMe } from './let-me.tsx'
 import { Lid } from './lid.tsx'
 import { Type } from './type.tsx'
 import { Waits } from './waits.tsx'
-import { WhoWaits } from './who-waits.tsx'
+import { DidBesides, LiesBehind, useDidToo, WhoWaits } from './who-waits.tsx'
 import { About, AboutWords } from './about.tsx'
 import { Answered } from './answered.tsx'
 import { Trash2 } from 'lucide-react'
@@ -39,7 +40,8 @@ import { useHeld } from './use-held.ts'
 import { useOver } from './use-over.ts'
 
 /** They've seen that it's at it. It goes on beside the resting shape, out of their way. */
-const GOES_ON_MS = 7_000
+const GOES_ON_MS = 7_000,
+  /** "Sent, 17:49" can be read in that time. */ SENT_MS = 3_200
 const beside = (is: boolean) => void mac.ask('beside', is)
 
 export function Over() {
@@ -191,6 +193,17 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   // Keep the same card mounted through hands-up, typing and folding the camera.
   // Moving it to another branch would discard the review and its undo clock.
   const hanging = now.is === 'says' ? now : last?.is === 'says' ? last : undefined
+  const itsCard = hanging?.of ? cards.find(({ id }) => id === hanging.of) : undefined,
+    /** One yes can be for several people. It has gone when all of theirs have. */
+    hasGone = Boolean(
+      itsCard &&
+      cards
+        .filter((one) => one === itsCard || (one.group && one.group === itsCard.group))
+        .every((one) => isOver(one) && !one.doubt),
+    ),
+    hasDoneMore = useDidToo(hanging?.of).some(({ step }) => step.stands === 'done')
+  const leave = () =>
+    itsCard && hasGone && hasDoneMore ? hang(<DidBesides key={itsCard.id} card={itsCard.id} done={away} />) : away()
   const signer = <TheSigner signs={signs} send={sendMine} change={stay} review={reviewLink} keyboard={setEditingLink} />
   return (
     <WindowProvider path="/home" go={go} isNotch>
@@ -218,6 +231,13 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
               camera={camera}
               stay={stayOpen}
               close={closeCamera}
+              behind={
+                itsCard &&
+                !quiet &&
+                !sharing &&
+                !isAsked &&
+                !isInKakite && <LiesBehind key={itsCard.id} card={itsCard.id} open={go} />
+              }
             >
               {sharing ? (
                 signer
@@ -242,7 +262,9 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                       />
                     </div>
                   )}
-                  {desk && !isAsked && !isInKakite && <WhoWaits not={[hanging?.of, hanging && theJob]} open={go} />}
+                  {desk && !isAsked && !isInKakite && !itsCard && !quiet && (
+                    <WhoWaits not={[hanging?.of, hanging && theJob]} open={go} />
+                  )}
                   {offer}
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
@@ -256,8 +278,9 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                         </>
                       }
                       job={job}
-                      away={away}
+                      away={leave}
                       active={now.is !== 'says'}
+                      hasGone={hasGone && !hanging.more}
                     />
                   )}
                   {now.is === 'signing' && what}
@@ -350,14 +373,19 @@ function Hung({
   job,
   away,
   active,
+  hasGone,
 }: {
   active: boolean
+  /** It went, and it says so. */ hasGone: boolean
   what: ReactNode
   job: Job | undefined
   away: () => void
 }) {
   const needsThem = !job || job.stands === 'asking' || job.stands === 'waits' || waitsForYes(job)
-  usePasses(active ? undefined : needsThem ? WAITS_MS : isOpen(job) ? GOES_ON_MS : PRESS_IT_MS, away)
+  usePasses(
+    hasGone ? SENT_MS : active ? undefined : needsThem ? WAITS_MS : isOpen(job) ? GOES_ON_MS : PRESS_IT_MS,
+    away,
+  )
   return <div role="status">{what}</div>
 }
 

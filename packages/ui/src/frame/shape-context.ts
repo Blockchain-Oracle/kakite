@@ -5,6 +5,7 @@ import type { AppExample } from '@kakite/core/kept/job'
 import type { Talk } from '@kakite/core/talk/talk'
 import type { ToWrite } from '@kakite/core/asking/writing'
 import type { Signed } from '../engine/signed.ts'
+import { useEngine } from '../use/provider.tsx'
 
 /** What the box says here. Where it `finds`, your words look for something. Everywhere else they're kept and written out. */
 export type Ask = {
@@ -157,5 +158,13 @@ export function useHint(says: string | undefined, isFirst = false) {
     return () => hint(undefined)
   }, [hint, says, isFirst])
 }
-/** The box shows the sign that sends it, for as long as something waits in front of them. */
-export const useSaysHow = (isOn: boolean) => useHint(isOn ? SIGN_TO_SEND : undefined)
+/** For as long as something waits in front of them that “send” lets go: the box shows that sign, and whoever else comes into the picture hears that it isn't theirs to send. */
+export function useSaysHow(isOn: boolean) {
+  const { first } = useEngine()
+  useHint(isOn ? SIGN_TO_SEND : undefined)
+  useEffect(() => {
+    if (!isOn) return
+    first.put({ toSend: true })
+    return () => first.put({ toSend: false })
+  }, [first, isOn])
+}

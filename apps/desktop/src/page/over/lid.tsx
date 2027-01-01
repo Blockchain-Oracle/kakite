@@ -34,6 +34,7 @@ export function Lid({
   camera,
   stay,
   close,
+  behind,
   children,
 }: {
   stay: () => void
@@ -43,6 +44,7 @@ export function Lid({
   setTop: (top: Top) => void
   isAway: boolean
   /** Their picture and a question at the same time. */ isBeside: boolean
+  /** What lies behind what hangs there. */ behind?: ReactNode
   children: ReactNode
 }) {
   const engine = useEngine()
@@ -124,6 +126,7 @@ export function Lid({
         } as CSSProperties
       }
     >
+      {behind}
       {isAway && (
         <button
           type="button"
