@@ -146,7 +146,10 @@ test('/demo and the film it names, whole and in pieces', async () => {
   const pieces = /data-from="([^"]+)"/.exec(page)![1]!,
     rules = (await fetch(`${SITE}/demo`)).headers.get('content-security-policy')!
   for (const what of ['script-src', 'connect-src', 'media-src'])
-    assert.ok(rules.split('; ').some((rule) => rule.startsWith(`${what} 'self'`) && rule.includes(pieces)), what)
+    assert.ok(
+      rules.split('; ').some((rule) => rule.startsWith(`${what} 'self'`) && rule.includes(pieces)),
+      what,
+    )
   assert.match(page, /data-print="sha384-[A-Za-z0-9+/]{64}"/)
   for (const url of [`${film}.mp4`, `${film}-small.mp4`]) {
     const head = await fetch(SITE + url, { method: 'HEAD' }),
