@@ -5,7 +5,7 @@ window.stream = (reel) => {
   const { film, from, player, print } = reel.dataset
   const saves = navigator.connection?.saveData, READY = saves ? 10 : 40, AHEAD = 240 // seconds that are kept ready: before you press, and while it plays (all of it, as fast as it comes)
   // The size it starts in. How long the player took says how good the line is. From the second piece on it's whatever the line can carry.
-  const begins = () => { const took = performance.getEntriesByName(`${from}/${player}`)[0]?.duration ?? 0; return saves || took > 5000 ? 0 : took > 2500 ? 540 : 720 } // 0: the smallest there is
+  const begins = () => { const took = performance.getEntriesByName(`${from}/${player}`)[0]?.duration ?? 0; return saves || took > 1500 ? 0 : took > 800 ? 540 : 720 } // 0: the smallest there is. The film opens with a dark title, so nobody sees that
   const ENOUGH = READY * .8 // only when that much is there may the rest of the page use the line, and the picture get bigger on a line that could just carry it
   const PATIENCE = 25_000, SMALL_SCREEN = 1700 // a bad line needs long for the player, and the whole film would be far worse for it
   const place = `${from}${film.slice(film.lastIndexOf('/'))}`, list = `${place}/film.m3u8`, lightList = `${place}-light/film.m3u8`

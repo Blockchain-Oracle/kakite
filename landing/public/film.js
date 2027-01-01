@@ -5,9 +5,12 @@ window.film = (el, { leave } = {}) => {
   const flow = window.stream(reel), calm = matchMedia('(prefers-reduced-motion: reduce)'), turn = +reel.dataset.turn, clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, promise = said.textContent
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, calm.matches ? 0 : ms)); let at = '', run = 0, hush = 0
 
+  const last = $('.now video'), bringLast = () => { last.poster ||= last.dataset.poster } // the picture after the film, as soon as the film leaves room for it
+  flow.enough.then(bringLast)
+
   // ---------- which of the three ----------
   function go(to) {
-    at = el.dataset.at = to; ask.inert = to !== 'before'; $('.end').inert = to !== 'after'; $('.bar').inert = to !== 'playing'
+    at = el.dataset.at = to; ask.inert = to !== 'before'; $('.end').inert = to !== 'after'; $('.bar').inert = to !== 'playing'; if (to === 'after') bringLast()
     for (const [name, on] of [['.then', to === 'before'], ['.now', to === 'after']]) { const v = $(`${name} video`); if (!on) { v.pause(); continue } if (!calm.matches) (on && name === '.then' ? Promise.race([flow.enough, sleep(20_000)]) : Promise.resolve()).then(() => { if (at !== to) return; v.src ||= v.dataset.src; v.play().catch(() => {}) }) } // the film goes before the picture behind the box: both at once, and a slow line runs dry
   }
   function wake() { clearTimeout(hush); el.classList.remove('quiet'); hush = setTimeout(() => el.classList.toggle('quiet', at === 'playing' && !reel.paused && !$('.bar :focus-visible')), 2200) }
