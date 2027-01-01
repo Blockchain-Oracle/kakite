@@ -6,7 +6,7 @@ window.stream = (reel) => {
   const saves = navigator.connection?.saveData, READY = saves ? 10 : 40, AHEAD = 240 // seconds that are kept ready: before you press, and while it plays (all of it, as fast as it comes)
   // The size it starts in. How long the player took says how good the line is. From the second piece on it's whatever the line can carry.
   const begins = () => { const took = performance.getEntriesByName(`${from}/${player}`)[0]?.duration ?? 0; return saves || took > 5000 ? 0 : took > 2500 ? 540 : 720 } // 0: the smallest there is
-  const ENOUGH = READY / 2 // as soon as that much is there, the rest of the page may use the line too
+  const ENOUGH = READY * .8 // only when that much is there may the rest of the page use the line, and the picture get bigger on a line that could just carry it
   const PATIENCE = 25_000, SMALL_SCREEN = 1700 // a bad line needs long for the player, and the whole film would be far worse for it
   const place = `${from}${film.slice(film.lastIndexOf('/'))}`, list = `${place}/film.m3u8`, lightList = `${place}-light/film.m3u8`
   const canByItself = /^Apple/.test(navigator.vendor) && reel.canPlayType('application/vnd.apple.mpegurl')
@@ -32,10 +32,10 @@ window.stream = (reel) => {
   }
   function bringPieces(list) {
     // Its worker would need a blob address, which our page doesn't allow scripts from. One film doesn't need it.
-    hls = new Hls({ enableWorker: false, capLevelToPlayerSize: true, maxBufferLength: reel.paused ? READY : AHEAD, maxBufferSize: 200_000_000, backBufferLength: 30, abrBandWidthFactor: .8, abrBandWidthUpFactor: .5, // it only goes up when the line can carry twice as much
+    hls = new Hls({ enableWorker: false, capLevelToPlayerSize: true, maxBufferLength: reel.paused ? READY : AHEAD, maxBufferSize: 200_000_000, backBufferLength: 30, abrBandWidthFactor: .8, abrBandWidthUpFactor: .35, // it only goes up when the line can carry three times as much, or twice when enough is there
       manifestLoadPolicy: { default: { maxTimeToFirstByteMs: PATIENCE, maxLoadTimeMs: PATIENCE, timeoutRetry: null, errorRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 300 } } } })
     hls.on(Hls.Events.MANIFEST_PARSED, (_, { levels }) => { hls.startLevel = Math.max(0, levels.findIndex(({ height }) => height === begins())); if (saves) hls.autoLevelCapping = 1 })
-    hls.on(Hls.Events.FRAG_BUFFERED, () => { const { buffered } = reel; if (buffered.length && buffered.end(buffered.length - 1) - reel.currentTime >= ENOUGH) started() })
+    hls.on(Hls.Events.FRAG_BUFFERED, () => { const { buffered } = reel, isEnough = buffered.length > 0 && buffered.end(buffered.length - 1) - reel.currentTime >= ENOUGH; hls.config.abrBandWidthUpFactor = isEnough ? .5 : .35; if (isEnough) started() })
     hls.on(Hls.Events.ERROR, (_, trouble) => {
       if (!trouble.fatal) return
       if (trouble.type === Hls.ErrorTypes.MEDIA_ERROR && performance.now() - mended > 5000) { mended = performance.now(); return hls.recoverMediaError() }

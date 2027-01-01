@@ -65,6 +65,9 @@ if [[ ! -s $site/player-$PLAYER.js ]]; then
 fi
 # The short moving pictures before and after the film stay on our own server: Safari asks for them in parts, and Pages only sends whole files.
 
+# The pictures before and after it, as big as the screen. They'd take longer from our own server than the film's start.
+mkdir -p "$site/$name-page" && cp public/film/then.webp public/film/now.webp "$site/$name-page/"
+
 # A new film gets a new name, so a piece never changes and every browser may keep it.
 cat >"$site/_headers" <<'EOF'
 /*
@@ -79,19 +82,19 @@ du -sh "$pieces"/* "$light"/* | awk '{print "  "$2": "$1}'
 wrangler pages project list 2>/dev/null | grep -qw "$PROJECT" || wrangler pages project create "$PROJECT" --production-branch main
 # In small steps, because wrangler sends 40 MB at once and starts over when a weak line breaks off. What arrived stays there.
 # The list of the light film goes last, so nobody gets half a film.
-step=.film/step
-rm -rf .film/step && mkdir -p "$step/$name-light"
-cp -Rc "$site/$name" "$site"/player-* "$site/_headers" "$step/"
-up() { wrangler pages deploy "$step" --project-name "$PROJECT" --branch main --commit-dirty=true >.film/up.log 2>&1 || { tail -20 .film/up.log >&2; exit 1; }; echo "up: $1"; }
-up "$name"
-for size in 360 540 720 1080; do
-  mkdir -p "$step/$name-light/$size"
-  for tens in 0 1 2 3 4; do
-    cp -c "$light/$size"/0"$tens"*.m4s "$step/$name-light/$size/"
-    [[ $size == 1080 || $tens == 4 ]] && up "$size, piece ${tens}0 to ${tens}9"
+up() { wrangler pages deploy "$1" --project-name "$PROJECT" --branch main --commit-dirty=true >.film/up.log 2>&1 || { tail -20 .film/up.log >&2; exit 1; }; echo "up: $2"; }
+if ! curl -sf -m 20 -o /dev/null "https://$PROJECT.pages.dev/$name-light/film.m3u8"; then
+  step=.film/step
+  rm -rf .film/step && mkdir -p "$step/$name-light"
+  cp -Rc "$site/$name" "$site"/player-* "$site/$name-page" "$site/_headers" "$step/"
+  up "$step" "$name"
+  for size in 360 540 720 1080; do
+    mkdir -p "$step/$name-light/$size"
+    for tens in 0 1 2 3 4; do
+      cp -c "$light/$size"/0"$tens"*.m4s "$step/$name-light/$size/"
+      [[ $size == 1080 || $tens == 4 ]] && up "$step" "$size, piece ${tens}0 to ${tens}9"
+    done
   done
-  cp -c "$light/$size"/start-* "$light/$size/list.m3u8" "$step/$name-light/$size/"
-done
-cp -c "$light/film.m3u8" "$step/$name-light/"
-up "$name-light"
+fi
+up "$site" "everything"
 for one in "$name" "$name-light"; do curl -sSf -m 20 -o /dev/null "https://$PROJECT.pages.dev/$one/film.m3u8" && echo "online: https://$PROJECT.pages.dev/$one/film.m3u8"; done

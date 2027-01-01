@@ -22,7 +22,7 @@ const SAFE = {
     `connect-src 'self' ${FILM}`,
     `media-src 'self' blob: ${FILM}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    `img-src 'self' data: ${FILM}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
