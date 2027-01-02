@@ -229,6 +229,7 @@ function DoesIt({ said, back, next, cannot }: Doing) {
       goesOn: cannot,
       several: cannot,
       inbox: cannot,
+      heap: cannot,
       day: cannot,
       times: cannot,
       connects: cannot,

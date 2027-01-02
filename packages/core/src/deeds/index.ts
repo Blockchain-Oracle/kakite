@@ -8,6 +8,7 @@ import { INBOX } from './inbox.ts'
 import { KAKITE, type OnKakite } from './kakite.ts'
 import { LOOKOUT } from './lookout.ts'
 import { NOTES } from './notes.ts'
+import { PUT_AWAY } from './put-away.ts'
 import { TEACH } from './teach.ts'
 import { TIME } from './time.ts'
 import { TIMES } from './times.ts'
@@ -22,6 +23,7 @@ export const DEEDS = {
   ...DAY,
   ...TIMES,
   ...LOOKOUT,
+  ...PUT_AWAY,
   ...KAKITE,
 }
 export type DeedName = keyof typeof DEEDS

@@ -127,9 +127,12 @@ const SAYS_NOTHING = new Set(
     .split(' ')
     .map(stem),
 )
-/** The things stand there already. "Dinner is in your calendar" says it once more, and "Priya is there at 10 too" doesn't. */
-export function saysMore(job: Pick<Job, 'says' | 'asked' | 'talked' | 'steps' | 'since'>): boolean {
-  if (!job.says) return false
-  const known = wordsIn([askedNow(job), ...newestOf(job).flatMap(({ says, app }) => [says, app ?? ''])].join(' '))
-  return [...wordsIn(job.says)].some((one) => !known.has(one) && !SAYS_NOTHING.has(one))
+/** The things stand there already. "Dinner is in your calendar" says it once more, and "Priya is there at 10 too" doesn't. What's left begins with the first sentence that says something new. */
+export function saidMore(job: Pick<Job, 'says' | 'asked' | 'talked' | 'steps' | 'since'>): string | undefined {
+  if (!job.says) return undefined
+  const known = wordsIn([askedNow(job), ...newestOf(job).flatMap(({ says, app }) => [says, app ?? ''])].join(' ')),
+    isNew = (words: string) => [...wordsIn(words)].some((one) => !known.has(one) && !SAYS_NOTHING.has(one))
+  for (const { segment, index } of new Intl.Segmenter('en', { granularity: 'sentence' }).segment(job.says))
+    if (isNew(segment)) return job.says.slice(index)
+  return undefined
 }

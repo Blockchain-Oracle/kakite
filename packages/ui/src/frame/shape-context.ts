@@ -68,6 +68,8 @@ export type InFront = {
   reads?:
     | { name: string; words: () => string }
     | /** They haven't said yet if it's kept. So its words stay here, and only that is known. */ 'not-kept'
+  /** What stands there, in a sentence for whoever thinks: "delete them" is about that. Never what somebody wrote to them. */
+  lies?: { asked: string; said: string }
   /** A question of this page, and the words that answer it. Signed, they're read twice before anything happens: without its "don't" a no is a yes. */
   asks?: {
     isStill: () => boolean

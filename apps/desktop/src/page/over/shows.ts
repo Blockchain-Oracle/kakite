@@ -6,6 +6,7 @@ import type { Shows } from '@kakite/ui/engine/say'
 import { JustSet } from '@kakite/ui/moments/due-runs'
 import { FindsTime } from '@kakite/ui/moments/finds-time'
 import { GoesOn } from '@kakite/ui/moments/goes-on'
+import { Heap } from '@kakite/ui/moments/heap'
 import { Inbox } from '@kakite/ui/moments/inbox'
 import { Several } from '@kakite/ui/moments/several'
 import { ToConnect } from '@kakite/ui/moments/to-connect'
@@ -41,6 +42,7 @@ export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch):
   },
   several: (its) => hang(createElement(Several, { its, done: next })),
   inbox: (its, words) => hang(createElement(Inbox, { its, words, look, begun, done: next })),
+  heap: (its, words) => hang(createElement(Heap, { its, words, begun, done: next })),
   day: (its, words) => hang(createElement(YourDay, { its, words, done: next })),
   times: (its, words) => hang(createElement(FindsTime, { its, words, begun, done: next })),
   connects: (what, app) => hang(createElement(ToConnect, { says: what, app, done: next })),

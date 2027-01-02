@@ -11,6 +11,7 @@ import type { Moved } from '../day/moved.ts'
 import type { Since } from './changed-since.ts'
 import { bareName, MOST_NAME } from './thing.ts'
 import { Puts } from './puts.ts'
+import { Sweeps } from '../inbox/heap.ts'
 import { Writes } from './writes.ts'
 
 export const MOST_ASKED = 4_000,
@@ -225,6 +226,7 @@ export const ToJobs = z.discriminatedUnion('do', [
     writes: Writes.optional(),
     /** Exactly what goes into their calendar. */
     puts: Puts.optional(),
+    /** All of these emails are to be put away. */ sweeps: Sweeps.optional(),
     /** "Don't keep this." */
     unkept: z.literal(true).optional(),
     seen: Seen,

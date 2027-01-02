@@ -8,6 +8,7 @@ import { FindsTime } from '../moments/finds-time.tsx'
 import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from '../moments/due-runs.tsx'
 import { GoesOn } from '../moments/goes-on.tsx'
+import { Heap } from '../moments/heap.tsx'
 import { Inbox } from '../moments/inbox.tsx'
 import { JobIn } from '../moments/job.tsx'
 import { Line } from '../moments/line.tsx'
@@ -35,6 +36,7 @@ export function showsInWindow(
   return {
     several: (its) => say(<Several its={its} done={close} />),
     inbox: (its, asked) => say(<Inbox its={its} words={asked} look={look} done={close} />),
+    heap: (its, asked) => say(<Heap its={its} words={asked} done={close} />),
     day: (its, asked) => say(<YourDay its={its} words={asked} done={close} />),
     times: (its, asked) => say(<FindsTime its={its} words={asked} done={close} />),
     connects: (says, app) => say(<ToConnect says={says} app={app} done={close} />),

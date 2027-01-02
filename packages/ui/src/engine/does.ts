@@ -79,7 +79,9 @@ const canTry = ({ way }: Orders[number]) => {
 /** What it finds stands there itself, so it's never one row among others. */
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
-  return only?.way.is === 'deed' && ['inbox', 'day', 'times', 'lookout'].includes(only.way.it.deed) && !more.length
+  return only?.way.is === 'deed' &&
+    ['inbox', 'day', 'times', 'lookout', 'put_away'].includes(only.way.it.deed) &&
+    !more.length
     ? only.way.it
     : undefined
 }
@@ -146,6 +148,10 @@ export function newDoes(engine: Engine) {
       typeof where === 'string'
         ? needs(`I can’t read your ${isCalendar(where) ? 'calendar' : 'email'} yet.`, where, place)
         : place.shows.inbox(engine.inbox.look(what, where), words),
+    put_away: ({ from, in: where }: With<'put_away'>, words, place) =>
+      typeof where === 'string'
+        ? needs('I can’t read your email yet.', where, place)
+        : place.shows.heap(engine.inbox.heap(from, where), words),
     day: ({ asks: what, when, in: where }: With<'day'>, words, place) =>
       typeof where === 'string'
         ? needs(NO_CALENDAR, where, place)

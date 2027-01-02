@@ -4,7 +4,7 @@ import { ordersIn } from '@kakite/core/kept/gave-orders'
 import { isOpen, newestOf, type Job, type Step } from '@kakite/core/kept/job'
 import { jobLine, waitsForYes } from '@kakite/core/kept/job-line'
 import { pendingIn } from '@kakite/core/kept/outcome'
-import { partsOf, saysMore, type Part } from '@kakite/core/kept/parts'
+import { partsOf, saidMore, type Part } from '@kakite/core/kept/parts'
 import { routineOf } from '@kakite/core/kept/routine'
 import { titleOf, underOf } from '@kakite/core/kept/step-says'
 import { Check, RotateCw, ShieldCheck } from 'lucide-react'
@@ -268,7 +268,7 @@ function MayGoOn({ says, does: { busy, goOn, stop } }: { says: string; does: Doe
 export const sayAfter = (job: Job) => {
   if (job.stands !== 'done') return jobLine(job)
   const hasUnclear = job.steps.some((step) => step.stands === 'unsure')
-  return saysMore(job) ? job.says : hasUnclear ? jobLine(job) : undefined
+  return saidMore(job) ?? (hasUnclear ? jobLine(job) : undefined)
 }
 
 /* ---------- each word goes from where it stood to its own line ---------- */

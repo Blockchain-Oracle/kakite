@@ -14,6 +14,7 @@ import {
   jobs,
   joined,
   people,
+  putAway,
   sessions,
   shared,
   sharedFilms,
@@ -90,6 +91,12 @@ export async function everythingOf(person: string) {
         ...job,
         as: job.hasRead ? nameFor('read', `${dayOf(job.madeAt)} ${cleanName(job.asked)}.json`) : undefined,
       }))
+      // Emails that were put away today, by the numbers Gmail has for them. After a day nobody knows them any more.
+      const away = await tx
+        .select({ job: putAway.job, ids: putAway.ids })
+        .from(putAway)
+        .innerJoin(jobs, eq(putAway.job, jobs.id))
+        .where(and(eq(jobs.owner, person), eq(jobs.gone, false)))
       const out = await tx
         .select()
         .from(cards)
@@ -179,8 +186,11 @@ export async function everythingOf(person: string) {
           madeAt,
         })),
         asked: asked.map(
-          ({ asked: says, talked, saidSince, from: { typed, saw }, steps, shows, stands, madeAt, as }) => ({
+          ({ id, asked: says, talked, saidSince, from: { typed, saw }, steps, shows, stands, madeAt, as }) => ({
             asked: says,
+            ...(away.some(({ job }) => job === id) && {
+              emailsPutAway: away.flatMap(({ job, ids }) => (job === id ? ids : [])),
+            }),
             ...(typed && { inTheBox: typed }),
             ...(saw && { shown: saw }),
             ...(saidSince.length > 0 && { alsoSaid: saidSince }),

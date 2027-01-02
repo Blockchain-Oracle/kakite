@@ -421,8 +421,7 @@ export function useFront({
     const did = fresh ? undefined : engine.say.justDid(),
       job = newerJob({ job: fresh ? undefined : jobInFront(), did }),
       saw = job && seen(toSign(job)),
-      file = fresh ? undefined : front.current?.file,
-      reads = fresh ? undefined : front.current?.reads,
+      { file, reads, lies } = (!fresh && front.current) || {},
       begins: Making['begin'] = async (asked, with_) => {
         const hereStill = engine.me.whileHere()
         const id = await begin(engine, asked, {
@@ -440,7 +439,7 @@ export function useFront({
         if (signed) filmed(id, asked, signed)
         return id
       }
-    const doing = doingNow({ file, reads, job, did })
+    const doing = doingNow({ file, reads, lies, job, did })
     return { doing: doing && { doing }, begin: begins, front: inFrontOf(job) }
   }
   /**

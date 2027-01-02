@@ -20,6 +20,7 @@ import { argsOf } from './heard.ts'
 import { onDevice } from './on-device.ts'
 import { rightNow, rulesFor, toolsFor } from './prompt.ts'
 import { isToldToPutBack, putBack } from './put-back.ts'
+import { putsAway } from './puts-away.ts'
 import { cameFrom, recalled, waitsForThem } from './the-answer.ts'
 import { HERE } from './tool.ts'
 import type { Working } from './working.ts'
@@ -39,6 +40,7 @@ export async function next(job: Working): Promise<boolean> {
   if (calls.length) return act(job, calls)
   // What our own code can do comes before anybody thinks.
   const ours =
+    (await putsAway(job)) ??
     (await answersInvite(job)) ??
     (await answersLetter(job)) ??
     (await writesTo(job)) ??

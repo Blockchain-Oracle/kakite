@@ -77,8 +77,24 @@ export const jobsOf = (whose: string) => ({
             !(await tx.$count(jobs, and(eq(jobs.owner, person), sql`${jobs.from} ->> 'note' = ${note}`))),
           )
         await mayGoOn(!isCounted)
-        const { id, words, device, can, zone, about, signed, file, typed, picked, letter, writes, puts, seen, unkept } =
-            asked,
+        const {
+            id,
+            words,
+            device,
+            can,
+            zone,
+            about,
+            signed,
+            file,
+            typed,
+            picked,
+            letter,
+            writes,
+            puts,
+            sweeps,
+            seen,
+            unkept,
+          } = asked,
           its = typed ?? picked,
           saw = whatTheyGave(asked),
           routine = asked.routine ? await routineIn(turn, asked.routine) : undefined,
@@ -109,6 +125,7 @@ export const jobsOf = (whose: string) => ({
                 ...(letter && { letter }),
                 ...(writes && { writes }),
                 ...(puts && { puts }),
+                ...(sweeps && { sweeps }),
                 ...(other && { about: other.id, ...(seen !== undefined && { seen }) }),
               },
               heard: [

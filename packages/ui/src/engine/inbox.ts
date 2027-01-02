@@ -1,6 +1,7 @@
 // What people wrote to them, for “Check my Gmail.” Whoever asks them to come to something waits for an answer too, and that lies in their calendar.
 import { isCalendar } from '@kakite/core/day/event'
 import { withoutMails } from '@kakite/core/day/invite'
+import type { Heap, ToHeap } from '@kakite/core/inbox/heap'
 import type { Asks, Inbox, Thread, ToInbox } from '@kakite/core/inbox/thread'
 import { doneWith, isDone, overWith } from '@kakite/core/inbox/done'
 import { cannotLookIn } from '@kakite/core/inbox/says'
@@ -21,10 +22,16 @@ export type InboxLooks = Looks<Thread> & {
   ) => () => void
 }
 
+/** Which ones they want to see all at once: without a name it's the adverts. */
+export type HeapLooks = Looks<Heap> & { from: string | undefined }
+
 export function newInbox(engine: Engine) {
   const { lookIn, whoAsks } = newLooks<Thread>(engine),
     asks = async (body: ToInbox) =>
       ask<Inbox>('/api/apps/inbox', { method: 'POST', as: await whoAsks(), body, within: WITHIN_MS })
+  const heaps = newLooks<Heap>(engine),
+    asksHeap = async (body: ToHeap) =>
+      ask<Omit<Heap, 'at'>>('/api/apps/inbox', { method: 'POST', as: await whoAsks(), body, within: WITHIN_MS })
   /** Conversations as they stand there now. Fetched each time and never kept on this device. */
   const openAll = (which: readonly { at: string; thread: string }[]): Looks<Thread> =>
     lookIn(
@@ -46,6 +53,15 @@ export function newInbox(engine: Engine) {
     )
   return {
     openAll,
+    /** How many of those lie there, and from whom. */
+    heap: (from: string | undefined, where: readonly string[]): HeapLooks => ({
+      ...heaps.lookIn(
+        where,
+        async (at) => ({ found: [{ ...(await asksHeap({ do: 'heap', at, ...(from && { from }) })), at }] }),
+        (all) => all,
+      ),
+      from,
+    }),
     open: (at: string, thread: string) => openAll([{ at, thread }]),
     /** They have it in front of them, so it isn't new there any more. */
     wasRead: (thread: Thread) =>

@@ -1,8 +1,8 @@
 // What a job read goes away after a day. And one that was stopped in the middle of something is told that nobody knows how it ended.
 import type { Step } from '@kakite/core/kept/job'
-import { and, eq, lt, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/index.ts'
-import { jobs } from '../db/schema.ts'
+import { jobs, putAway } from '../db/schema.ts'
 import { answer, FREE, inTurn, KEPT_FOR_MS, onlySeen, openCalls, stoppedSays } from '../kept/jobs.ts'
 import { ASKED } from './ask-them.ts'
 import { MOST_AT_ONCE } from './working.ts'
@@ -16,6 +16,18 @@ const stays = ({ id }: Step) => !id.startsWith(ASKED)
  * It keeps what they can see anyway: what they asked, and what it said or asked last. So it can still go on from there.
  */
 export async function forgetWhatWasRead() {
+  // It can't be put back any more, so nobody has to know which emails it was.
+  await db()
+    .delete(putAway)
+    .where(
+      inArray(
+        putAway.job,
+        db()
+          .select({ id: jobs.id })
+          .from(jobs)
+          .where(or(eq(jobs.forgotten, true), eq(jobs.gone, true))),
+      ),
+    )
   const isOld = and(
     ne(jobs.stands, 'going'),
     eq(jobs.gone, false),

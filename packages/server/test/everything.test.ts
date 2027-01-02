@@ -17,6 +17,7 @@ import {
   files,
   jobs,
   joined,
+  putAway,
   sessions,
   shared,
   sharedFilms,
@@ -40,7 +41,8 @@ async function fill(owner: string, email: string) {
   const now = new Date(),
     file = newId(),
     twin = newId(),
-    link = newId()
+    link = newId(),
+    job = newId()
   await db()
     .insert(things)
     .values({ id: newId(), owner, kind: 'note', words: word('things'), body: {}, n: 1, madeAt: now })
@@ -75,13 +77,16 @@ async function fill(owner: string, email: string) {
   await db()
     .insert(jobs)
     .values({
-      id: newId(),
+      id: job,
       owner,
       n: 3,
       asked: word('jobs'),
       heard: [{ read: word('jobs') }],
       from: { device: 'd', can: [], zone: 'UTC', known: [] },
     })
+  await db()
+    .insert(putAway)
+    .values({ job, at: newId(), n: 0, ids: [word('put_away')] })
   await db()
     .insert(files)
     .values({ id: file, owner, n: 4, name: word('files'), kind: 'pdf', size: 3, asked: 'x', job: newId(), step: 'x' })

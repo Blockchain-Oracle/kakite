@@ -6,6 +6,9 @@ type Before = { asked: string; said: string }
 type InFront = {
   file?: { name: string; asked: string } | undefined
   /** A talk they read, by its name. */ reads?: { name: string } | 'not-kept' | undefined
+  /** Something they look at and haven't answered yet: how they asked for it, and what it is. */ lies?:
+    | Before
+    | undefined
   job?: Job | undefined
   /** What a plain rule did, and when. It's over at once, so nothing of it lies there. */ did?:
     | (Before & { at: number })
@@ -15,7 +18,7 @@ type InFront = {
 export const newerJob = ({ job, did }: Pick<InFront, 'job' | 'did'>) =>
   job && (!did || Date.parse(job.stoodAt) > did.at) ? job : undefined
 
-export function doingNow({ file, reads, job, did }: InFront): Before | undefined {
+export function doingNow({ file, reads, lies, job, did }: InFront): Before | undefined {
   if (file)
     return {
       asked: file.asked,
@@ -31,6 +34,7 @@ export function doingNow({ file, reads, job, did }: InFront): Before | undefined
       asked: 'What did they say?',
       said: `They’re reading a talk they kept: “${reads.name}”. It’s in front of them now, and they can ask about it.`,
     }
+  if (lies) return lies
   const last = newerJob({ job, did })
   if (last) return { asked: askedNow(last), said: jobLine(last) }
   return did && { asked: did.asked, said: did.said }

@@ -20,4 +20,6 @@ test('a job and a rule: whichever was last', () => {
 test('what lies in front of them comes before both', () => {
   assert.equal(doingNow({ did, file: { name: 'Plan.pdf', asked: 'Make a plan' } })?.asked, 'Make a plan')
   assert.match(doingNow({ did, reads: 'not-kept' })!.said, /can’t read them/)
+  const lies = { asked: 'Put all the adverts away', said: '38 emails' }
+  assert.equal(doingNow({ did, job: at(AT + 1_000), lies }), lies)
 })

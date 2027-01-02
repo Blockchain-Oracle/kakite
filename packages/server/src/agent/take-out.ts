@@ -51,7 +51,7 @@ function itIn(job: Working, id: string): It | undefined {
 }
 
 /** They may have signed out there, or said no to it, while somebody was being asked. */
-async function runNow(job: Working, { at }: It, { name, args }: Asked): Promise<Ran> {
+export async function runNow(job: Working, at: Connected, { name, args }: Asked): Promise<Ran> {
   const now = await oneOf(job.row.owner, at.id)
   return now?.works && now.n === at.n
     ? runIn(job.row.owner, now, name, args)
@@ -59,7 +59,7 @@ async function runNow(job: Working, { at }: It, { name, args }: Asked): Promise<
 }
 /** How it lies there now. Nothing when the app didn't say. */
 async function look(job: Working, it: It): Promise<AsItIs | 'gone' | undefined> {
-  const ran = await runNow(job, it, it.again.reads).catch(() => undefined)
+  const ran = await runNow(job, it.at, it.again.reads).catch(() => undefined)
   if (!ran?.worked) return ran?.isNotThere ? 'gone' : undefined
   const is = asItIs(ran.data, it.id, job.row.from.zone)
   return is?.isGone ? 'gone' : is
@@ -130,7 +130,7 @@ async function out(job: Working, it: It, { who }: Version) {
   const { name } = it.at,
     call = it.isNew ? it.again.takes : movesBack(job, it)
   if (!call || who?.length) return
-  const ran = await runNow(job, it, call).catch((): Ran => ({ worked: false, why: '', certain: false }))
+  const ran = await runNow(job, it.at, call).catch((): Ran => ({ worked: false, why: '', certain: false }))
   if (ran.worked || ran.isNotThere)
     return settle(job, it, { isOut: true, said: it.isNew ? `It’s out of ${name}.` : 'It’s back where it was.' })
   await settle(job, it, {

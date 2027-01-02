@@ -11,7 +11,7 @@ import { CardMark } from '../../moments/card-head.tsx'
 import { isSend, titleOf } from '@kakite/core/cards/says'
 import { goesOnLater } from '@kakite/core/kept/job-line'
 import { madeNow } from '@kakite/core/kept/made'
-import { saysMore } from '@kakite/core/kept/parts'
+import { saidMore } from '@kakite/core/kept/parts'
 import { SharedLine } from '../shared.tsx'
 import { Look, MadeLine } from '../../parts/made.tsx'
 import { JobMark, NoteMark, TalkMark } from '../../parts/saved-mark.tsx'
@@ -164,7 +164,7 @@ export function savedEntries({ data: { things, files, jobs, cards, removed }, li
   for (const job of jobs) {
     // All it did was make these, and they're here themselves.
     const isThere = madeNow(job, files)?.of.every(({ id }) => visible.has(id)) ?? false
-    if (represented(job, visible, sent) || (isThere && !saysMore(job))) continue
+    if (represented(job, visible, sent) || (isThere && !saidMore(job))) continue
     const later = goesOnLater(job)
     entries.push({
       id: job.id,

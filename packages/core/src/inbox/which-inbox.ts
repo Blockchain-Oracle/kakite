@@ -40,6 +40,13 @@ export function waitsCalled(said: string, mine: readonly Mine[]): string[] | Inb
       : write
 }
 
+/** The same, and never a chat: only an email can be put away. */
+export function mailCalled(said: string, mine: readonly Mine[]): string[] | 'gmail' | undefined {
+  const all = inboxCalled(said, mine)
+  if (!Array.isArray(all)) return all === 'gmail' ? all : undefined
+  return all.every((id) => mine.some((one) => one.id === id && one.app === 'gmail')) ? all : undefined
+}
+
 /** All the accounts that are meant. None: what they'd have to connect first. Nothing at all: a rule can't tell, or may not look. */
 export function inboxCalled(said: string, mine: readonly Mine[]): string[] | InboxApp | undefined {
   const its = bare(said)

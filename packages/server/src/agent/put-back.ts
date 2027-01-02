@@ -10,6 +10,7 @@ import { allowed, type Plan } from './app-action.ts'
 import { around } from './around.ts'
 import { readIn } from './heard.ts'
 import { want } from './on-device.ts'
+import { bringsBack } from './puts-away.ts'
 import { askedAbout, takeOut } from './take-out.ts'
 import type { Args } from './tool.ts'
 import type { Working } from './working.ts'
@@ -82,7 +83,7 @@ export async function putBack(job: Working): Promise<boolean> {
     return job.row.stands === 'going'
   }
   if (isToldToPutBack(job.heard, undoing)) return true
-  const went = await takeOut(job)
+  const went = (await bringsBack(job)) ?? (await takeOut(job))
   if (went !== undefined) return went
   const which = job.row.steps.filter(({ id }) => job.row.undoing.includes(id))
   if (!which.length) {

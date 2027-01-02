@@ -7,7 +7,7 @@ import { A_RANGE, rangeIn } from '../day/range.ts'
 import { askedSays } from '../day/says.ts'
 import { weDo, weDoFor } from '../day/together.ts'
 import { calendarsCalled } from '../day/which-calendar.ts'
-import { inboxCalled, waitsCalled } from '../inbox/which-inbox.ts'
+import { inboxCalled, mailCalled, waitsCalled } from '../inbox/which-inbox.ts'
 import type { Person } from '../memory/keeping.ts'
 import { isCalled, isKin } from '../memory/who.ts'
 import { AN_ORDER } from './an-order.ts'
@@ -24,6 +24,7 @@ type Slot =
   | 'apps'
   | 'page'
   | 'inbox'
+  | 'mail'
   | 'waits'
   | 'calendar'
   | 'when'
@@ -46,6 +47,7 @@ const SLOT: Record<Slot, string> = {
   apps: String.raw`[\p{L}\p{N} .&+-]{1,60}?`,
   /** A place inside an app. */ page: String.raw`[\p{L}\p{N} ]{1,40}?`,
   /** Where people write to them. */ inbox: String.raw`[\p{L}\p{N} -]{1,40}?`,
+  /** The same, and only where emails come. */ mail: String.raw`[\p{L}\p{N} -]{1,40}?`,
   /** And where somebody can wait for an answer. */ waits: String.raw`[\p{L}\p{N} -]{1,40}?`,
   calendar: String.raw`[\p{L}\p{N} -]{1,40}?`,
   /** A time somebody asks about, and "between two and four" too. */ when: A_SPAN,
@@ -218,6 +220,10 @@ function fill(slot: Slot, said: string, its: Record<string, string | undefined>,
   }
   if (slot === 'inbox') {
     const all = inboxCalled(said, here.mine ?? [])
+    return all && { is: all }
+  }
+  if (slot === 'mail') {
+    const all = mailCalled(said, here.mine ?? [])
     return all && { is: all }
   }
   if (slot === 'waits') {
