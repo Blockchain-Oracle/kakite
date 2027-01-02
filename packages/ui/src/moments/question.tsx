@@ -25,6 +25,7 @@ export type Asked = {
     | 'ask'
     | 'told'
   isWide?: boolean
+  /** The question first, and its answers under it. Three long ones don't fit beside it. */ isTall?: boolean
   /** Something that's due is larger, and once the room is lit, larger still. */ size?: 'due' | 'lit' | undefined
   /** How long it stays. Without it, it waits, or somebody else takes it away. */ goesIn?: number | undefined
   /** It's taken away after so long, and the time that's left is shown, as a line that gets shorter. */ leftMs?:
@@ -45,6 +46,7 @@ export function Question({
   orElse,
   offer,
   isWide,
+  isTall,
   size,
   goesIn,
   leftMs,
@@ -71,7 +73,14 @@ export function Question({
   }, [])
   useSignedAnswers(answers, !isTheirs && askedBy(says))
   return (
-    <div className="arrival" role="status" data-wide={isWide ? '' : undefined} data-size={size} data-offer={offer}>
+    <div
+      className="arrival"
+      role="status"
+      data-wide={isWide ? '' : undefined}
+      data-tall={isTall ? '' : undefined}
+      data-size={size}
+      data-offer={offer}
+    >
       {icon && (
         <span className="arrival-logo" data-own={isOwnIcon ? '' : undefined} data-dark={isDark ? '' : undefined}>
           {icon}

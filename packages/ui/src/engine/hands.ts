@@ -58,9 +58,16 @@ export function newHandsHere(engine: Engine) {
   /** Every time your hands come up, or something of yours is read or said, it starts again. */
   function looks(hands: Hands) {
     let wasUp = false
+    /** Somewhere else nobody sees that you've begun. As soon as a word is read they hear it, and a hand that only scratches says nothing. */
+    const asksToWait = () => {
+      const { talk } = here.now() ?? {},
+        { gets } = engine.whoGets
+      if (talk && hands.now.turn.words && engine.room.here.now().app && gets.now().to === 'people') talk.oneMoment()
+    }
     waitsAgain()
     stopsLooking = hands.listen(() => {
       const isUp = hands.now.turn.begun || hands.now.isReading
+      if (hands.now.turn.begun) asksToWait()
       if (isUp && !wasUp) engine.whoGets.happens({ is: 'hands up' })
       if (isUp) clearTimeout(goesLater)
       else if (wasUp) {

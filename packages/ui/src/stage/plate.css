@@ -1,0 +1,377 @@
+/* Beside a meeting in another app, in the corner of the screen: a narrow black plate with what's said, and whoever signs it standing behind its upper edge. */
+.plate-there {
+  --lane: 364px;
+  color-scheme: dark;
+  position: fixed;
+  z-index: 8;
+  right: 14px;
+  bottom: 0;
+  width: calc(var(--lane) - 28px);
+  color: var(--on-black);
+  font: 580 16px/1.3 var(--says);
+  text-align: start;
+  animation: plate-comes 0.5s var(--spring);
+}
+.plate-there:not([data-floor]) {
+  bottom: 8px;
+}
+.plate-there {
+  --tall: 338px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.plate-there[data-size='small'] {
+  --tall: 270px;
+}
+.plate-there[data-size='big'] {
+  --tall: 440px;
+}
+.plate-there:has(> [data-is='missed']) {
+  --tall: 29vh;
+}
+.plate-there[data-moves] {
+  cursor: grabbing;
+}
+@keyframes plate-comes {
+  from {
+    translate: 0 105%;
+  }
+}
+.plate {
+  position: relative;
+  z-index: 1;
+  padding: 14px 14px 12px;
+  border-radius: 26px;
+  background: var(--black);
+  box-shadow: 0 0 0 1px var(--black-edge);
+}
+[data-floor] > .plate {
+  border-radius: 26px 26px 0 0;
+}
+/* On the edge of the screen it goes over into it, like the black at the camera. */
+[data-floor] > .plate::before,
+[data-floor] > .plate::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 100%;
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 0 0, transparent 12.5px, var(--black) 13px);
+}
+[data-floor] > .plate::after {
+  right: auto;
+  left: 100%;
+  transform: scaleX(-1);
+}
+
+/* ---------- whoever signs ---------- */
+.plate-signer {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  height: min(var(--tall), 46vh);
+  aspect-ratio: 1032 / 768;
+  translate: -50% calc(100% + 160px);
+  visibility: hidden;
+  pointer-events: none;
+  filter: drop-shadow(0 0 0.7px #ffffffa6) drop-shadow(0 10px 22px #0006);
+  transition:
+    translate 0.4s cubic-bezier(0.5, 0, 0.9, 0.6),
+    visibility 0s 0.4s;
+}
+.plate-signer[data-up] {
+  translate: -50% 0;
+  visibility: visible;
+  transition:
+    translate 0.6s var(--spring),
+    visibility 0s;
+}
+.plate-signer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- what they say ---------- */
+.plate button {
+  border-radius: 12px;
+  background: #2a2e2f;
+  color: var(--on-black);
+  font: 590 15.5px var(--says);
+  transition: background 0.15s;
+}
+.plate button:hover,
+.plate button[aria-pressed='true'] {
+  background: #3b4042;
+}
+.plate-only.plate-only {
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  top: 9px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 11px;
+  font-size: 14.5px;
+}
+.plate-words {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-height: 126px;
+  padding: 7px 4px 10px;
+}
+.plate-fits {
+  --big: 25px;
+  min-height: 0;
+  max-height: 216px;
+  overflow: hidden;
+}
+.plate-fits > div {
+  display: grid;
+  gap: 9px;
+}
+.plate-one {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1px 12px;
+  align-items: start;
+}
+.plate-one > :is(.face, .plate-kakite) {
+  grid-row: 1 / 4;
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+.plate-one[data-two] > .face {
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+}
+.plate .face[data-unknown] {
+  background: #2a2e2f;
+  color: #fff;
+}
+.plate-one > b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding-right: 120px;
+  font: 640 16px/1.25 var(--says);
+}
+.plate-one:has(.plate-whos) > b {
+  padding-right: 0;
+}
+.plate-one .stage-theirs {
+  font-size: var(--big);
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+}
+.plate-one .stage-first {
+  font-size: 16px;
+}
+.plate .plate-down {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -4px 0;
+  border-radius: 9px;
+  background: none;
+  color: #c5cdcc;
+}
+.plate .plate-down:hover {
+  background: #2a2e2f;
+  color: #fff;
+}
+.plate .plate-whos {
+  min-height: 34px;
+  margin-left: 6px;
+  padding: 0 13px;
+}
+.plate-wait {
+  padding: 0 8px;
+  color: #c5cdcc;
+  font: 580 18px/1.3 var(--says);
+  text-align: center;
+  text-wrap: balance;
+}
+.plate-later {
+  color: #c5cdcc;
+  font: 540 14.5px/1.25 var(--says);
+}
+.plate .stage-note {
+  width: auto;
+  min-height: 0;
+  padding: 10px 12px;
+  border-radius: 15px;
+  font-size: 16px;
+}
+.plate .stage-note button {
+  min-height: 38px;
+  padding: 0 13px;
+  font-size: 15.5px;
+}
+.plate .stage-note button:hover {
+  background: #3b4042;
+}
+.plate .stage-note button:first-child:not(.stage-signs-it) {
+  background: var(--on-black);
+}
+.plate-kakite {
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #1b1f20;
+  color: var(--marker);
+}
+.plate-one > p {
+  font: 640 21px/1.2 var(--says);
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+.plate-one > p[data-yours] {
+  font: 400 23px/1.2 var(--yours);
+}
+.plate-one > p small {
+  display: block;
+  margin-top: 3px;
+  color: #c5cdcc;
+  font: 540 16px/1.35 var(--says);
+  letter-spacing: 0;
+}
+.plate-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.plate-one > .plate-acts {
+  grid-column: 2;
+}
+.plate-acts button {
+  min-height: 38px;
+  padding: 0 13px;
+}
+
+/* A video: only its words. */
+.plate[data-is='plays'] {
+  padding: 15px 20px 16px;
+}
+.plate-one[data-bare] {
+  display: block;
+  text-align: center;
+}
+.plate-one[data-bare] .stage-who {
+  justify-content: center;
+}
+
+/* ---------- what you missed ---------- */
+.plate-missed {
+  max-height: min(330px, 40vh);
+  padding: 2px 4px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+}
+.plate-missed h2 {
+  font: 640 18px/1.3 var(--says);
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.plate-missed ol {
+  display: grid;
+  gap: 12px;
+  margin: 13px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.plate-missed li {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 1px 12px;
+}
+.plate-missed li > .face {
+  grid-row: 1 / 3;
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+}
+.plate-missed li > b {
+  font: 600 14.5px/1.3 var(--says);
+}
+.plate-missed li > p {
+  font: 400 19px/1.22 var(--yours);
+  text-wrap: pretty;
+}
+.plate-wide {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+.plate-wide button,
+.plate-wide input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 13px;
+  text-align: left;
+}
+.plate-wide input {
+  outline: 2px solid var(--marker-field);
+  background: #1b1f20;
+  color: #fff;
+  font: 400 18px var(--yours);
+}
+.plate-wide input::placeholder {
+  color: #8b9492;
+}
+
+/* ---------- what you can press ---------- */
+.plate-keys {
+  display: flex;
+  gap: 6px;
+}
+.plate-keys button {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 70px;
+  padding: 9px 4px 7px;
+  border-radius: 13px;
+  font: 590 14.5px/1.12 var(--says);
+  text-align: center;
+}
+.plate-keys button:last-child {
+  flex-grow: 1.25;
+}
+.plate-keys svg {
+  flex: none;
+}
+.plate-keys[data-two] button {
+  justify-content: center;
+}
+.plate-keys[data-two] svg {
+  display: none;
+}
+.plate :focus-visible,
+.there :focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plate-there {
+    animation: none;
+  }
+  .plate-signer {
+    transition-duration: 0.01s;
+  }
+}

@@ -9,7 +9,8 @@ import { TALK, VOICE } from './numbers.ts'
 import type { People } from './people.ts'
 import type { Room } from './room.ts'
 import type { State } from './state.ts'
-import { saidUpTo } from './steer.ts'
+import { lastOfTheirs } from './what-stands.ts'
+import { saidUpTo, SAY } from './steer.ts'
 import type { Voice } from './voice.ts'
 
 const pause = (ms: number) =>
@@ -33,7 +34,10 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
     press: PromiseWithResolvers<void> | undefined,
     /** When a call could hear them again. */
     heardAt = 0,
-    forgetsTaken: ReturnType<typeof setTimeout> | undefined
+    forgetsTaken: ReturnType<typeof setTimeout> | undefined,
+    /** They were told that you need a moment, after this line of theirs. */
+    toldToWait: { after: string | undefined; at: number } | undefined,
+    /** Once for these hands. */ isTold = false
 
   /* ---------- it stands there, and waits for its turn ---------- */
 
@@ -173,6 +177,38 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
     tell({})
   }
 
+  /** "One moment, please.", so nobody talks on over you (rule 3). It waits until they've finished, and when your hands are down by then, nobody hears it. Until they say something again they know it. It isn't yours, so it's never among the lines. */
+  function oneMoment() {
+    const after = lastOfTheirs(talk.now.lines)?.id,
+      isKnown = toldToWait?.after === after && performance.now() - (toldToWait?.at ?? 0) < TALK.momentLastsMs
+    if (isOver() || isTold || pending.size) return
+    isTold = true
+    if (isKnown) return tell({ moment: 'said' })
+    const isWanted = () => !isOver() && talk.hands === 'up'
+    speaking = speaking
+      .then(async () => {
+        while (isWanted() && talk.now.lines.some((one) => one.by === 'them' && one.isDraft))
+          await pause(LEVEL.lookEveryMs)
+        if (!isWanted()) return
+        const is = await voice.say(SAY.moment, ENGLISH, {
+          line: 'moment',
+          isSure: true,
+          begins: () => tell({ moment: 'saying' }),
+          upTo() {},
+          turned() {},
+        })
+        if (is === 'said') toldToWait = { after: lastOfTheirs(talk.now.lines)?.id, at: performance.now() }
+        tell({ moment: is === 'said' && isWanted() ? 'said' : undefined })
+      })
+      .catch(() => {})
+  }
+
+  /** Your hands are down again. */
+  function noMoment() {
+    isTold = false
+    tell({ moment: undefined })
+  }
+
   /* ---------- it isn't said after all ---------- */
 
   /** It won't be said. What some of them have heard already stays there. */
@@ -229,6 +265,8 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
 
   return {
     say,
+    oneMoment,
+    noMoment,
     leaves,
     takeBack,
     unsaid,

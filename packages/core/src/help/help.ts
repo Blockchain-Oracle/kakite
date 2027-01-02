@@ -37,7 +37,7 @@ export const HELP: Record<HelpId, Help> = {
   },
   sounds: {
     name: 'Sounds and calls',
-    says: 'Which sounds at home I tell you about: a knock, the bell, a baby, your name on a Mac, and any sound you teach me. Never count on me for a smoke alarm. On a Mac also: whether I sign calls and what plays by myself, and the apps I stay out of.',
+    says: 'Which sounds at home I tell you about: a knock, the bell, a baby, your name on a Mac, and any sound you teach me. Never count on me for a smoke alarm. On a Mac also: whether I ask each time before I sign a meeting or a video, and the apps I stay out of.',
   },
   look: { name: 'How it looks', says: 'Light, dark, or like your device. Bigger letters. Less movement.' },
   sees: {

@@ -4,7 +4,6 @@ import { ipcMain, ShareMenu } from 'electron'
 import type { Asked } from '../contract.ts'
 import {
   acceptPlay,
-  besideCall,
   besidePlay,
   hearCall,
   isPlayHeard,
@@ -64,6 +63,7 @@ import {
   stopSaying,
   type WhichEar,
 } from './mac.ts'
+import { besideCall, isMuted, makesRoom, unmutes } from './acts/in-app.ts'
 import { addNever, never, setSees } from './never.ts'
 import { knowsWhatsNew, newKakite, startAgain, whatsNew } from './new.ts'
 import { audience, isSeen, its, locked } from './now.ts'
@@ -203,7 +203,10 @@ const answers: {
   async feed(rate, sound) {
     await feed(rate, sound)
   },
-  besideCall: () => besideCall(itsDisplay().workArea),
+  besideCall,
+  makesRoom,
+  isMuted,
+  unmutes,
   async stopHearingPage() {
     if (its.pageIs === 'talk') await stopHearing('page')
   },

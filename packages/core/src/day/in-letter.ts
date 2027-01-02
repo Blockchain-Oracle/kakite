@@ -120,3 +120,11 @@ export function isPast({ words, about = '', at }: Written, { now, zone }: At) {
       })
   return ends.length > 0 && Math.max(...ends) <= now
 }
+/** "Send the design on Friday", agreed in a meeting. That's theirs to do on that day, so here a day alone is enough, and so is "by Friday". */
+export function dayOfPromise(words: string, at: string, here: At): Asked | undefined {
+  const its = timeIn({ words, at }, here)
+  if (its || NOT_ON_IT.test(words) || IS_OVER.test(words)) return its
+  const named = when(words, { for: 'calendar', now: new Date(at), zone: here.zone })
+  if (named.is !== 'day' || wholeDay(named.day, here.zone).until <= here.now) return undefined
+  return { day: named.day, ...(named.part && { part: named.part }) }
+}

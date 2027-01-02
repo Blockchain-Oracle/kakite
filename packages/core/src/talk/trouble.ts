@@ -22,10 +22,18 @@ export type TroubleIs =
   | 'hands'
   | 'quiet'
   | 'unwritten'
+  // Only in another app (ways/app.ts).
+  | 'who'
+  | 'changed'
+  | 'mic'
+  | 'muted'
+  | 'cant'
+  | 'old'
 export type Trouble = {
   is: TroubleIs
   /** Nothing: what they said says it already. */ says: string
   /** Under it, smaller. */ more?: string
+  /** What they signed, when it's about that. */ yours?: string
   /** The first one is the way on. */ acts?: readonly (readonly [string, () => void])[]
 }
 

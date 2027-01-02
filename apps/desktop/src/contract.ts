@@ -2,6 +2,7 @@
 import type { OnComputer } from '@kakite/core/deeds/computer'
 import type { DidHere, InAWindow } from '@kakite/core/deeds/index'
 import type {
+  Beside,
   CallWays,
   InHand,
   ItsNow,
@@ -13,9 +14,11 @@ import type {
   PlayWays,
   Pressed,
   PutIn,
+  Room,
 } from '@kakite/core/device/device'
 import type { Pass } from '@kakite/core/device/hand-over'
 import type { MacHeard } from '@kakite/core/hearing/mac'
+import type { AppCall } from '@kakite/core/talk/ways/app'
 import type { KnownHere } from '@kakite/core/device/known-here'
 import type { Facts } from '@kakite/core/now/now'
 import type { Offered } from '@kakite/core/now/offered'
@@ -95,25 +98,6 @@ export type Kept =
   | { picture: string; width: number; height: number; one: number; marks: Placed[] }
   | { why: 'closed' | 'another' }
 
-/** A call in another app: it hears and plays at the same time, and that's all anybody needs to know. */
-export type Call = {
-  id: string
-  /** What "never here" is kept under: the app, or the page it's in. */
-  key: string
-  /** The app, or the page it's in: "Zoom", "Google Meet". */
-  name: string
-  /** It counts as one since then. */ since: number
-  /** Our picture of that page. An app's own comes from the Mac. */
-  logo?: string
-  /** Kakite's own microphone is the one that it uses, right now. */
-  hearsUs: boolean
-  /** The one it uses instead. */
-  microphone?: string | undefined
-  /** It has let go of every microphone. They hung up, muted themselves or changed their headphones, and nobody knows which. `plays`: its sound is still there. */
-  gone?: { plays: boolean } | undefined
-  /** Another app that hears through Kakite's microphone at the same time. */
-  also?: string | undefined
-}
 /** Something plays there. Whether anybody talks in it, nobody knows yet. */
 export type PlayingApp = { id: string; name: string }
 /** The one that's listened to, and what else plays. `may`: the Mac asks them right now if Kakite may, or they've said no to it. */
@@ -157,8 +141,8 @@ export type Tells = {
   wiped: 'moved' | null
   /** They drew round something. */
   round: null
-  /** A call began, or something about it changed. Nothing: it's over. */
-  call: { call: Call | null; ways: CallWays }
+  /** A meeting or a phone call in another app began, or something about it changed. Nothing: it's over. */
+  call: AppCall | null
   /** From the menu: they want this one signed after all. */
   signCall: null
   plays: Playing
@@ -228,10 +212,13 @@ export type Asked = {
   stopHearingHome: () => void
   stopHearingPage: () => void
   stopHearing: () => void
-  /** How much of the screen is free on each side of the call's own window. */
   /** The picture of an app that makes a sound. Empty when there's none. */
   iconOf: (id: string) => string
-  besideCall: () => { left: number; right: number } | null
+  /** Whether somebody can stand beside the meeting's window, and what would have to move for it. */
+  besideCall: () => Beside
+  /** Its window moves over, and goes back afterwards. */ makesRoom: (is: boolean) => void
+  /** What the meeting's own button says. Nothing: it can't be seen. */ isMuted: () => boolean | undefined
+  /** Presses that button, and says if they can be heard now. */ unmutes: () => boolean
   acceptPlay: (choice: PlayingApp | null, explicit?: boolean) => boolean
   playingNow: () => Playing
   playWays: () => PlayWays
@@ -239,7 +226,7 @@ export type Asked = {
   /** Writes down what this app says from now on, and so many seconds of what it has said already. */
   writePlay: (app: string, back: number) => void
   stopPlay: () => void
-  besidePlay: (app: string) => { left: number; right: number } | null
+  besidePlay: (app: string) => Room
   /** Into the call, through Kakite's own microphone. Nothing of it comes out of the speaker. */
   say: (what: { id: string; sound: Uint8Array; rate: number }) => void
   stopSaying: () => void

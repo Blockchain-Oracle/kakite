@@ -1,12 +1,13 @@
 // What you say often when you're out: "Could you write it down?" One press says it, and shows it big.
 import type { Line } from '../talk/kinds.ts'
+import { SAY } from '../talk/steer.ts'
 import { newThing, type Body, type Change } from './thing.ts'
 
 /** There from the start. Changed or thrown out, it's kept what became of it. */
 export const STARTERS = {
   face: 'Please face me.',
   write: 'Could you write it down?',
-  moment: 'One moment, please.',
+  moment: SAY.moment,
 } as const
 export type Starter = keyof typeof STARTERS
 export const starterIds = Object.keys(STARTERS) as Starter[]
@@ -38,6 +39,14 @@ export function phrasesOf<T extends PhraseThing>(kept: readonly T[]): Phrase<T>[
       was,
     })),
   ]
+}
+/** These are for somebody who sits in front of you. In a meeting nobody can turn to you. */
+const ONLY_NEAR: readonly string[] = [STARTERS.face, STARTERS.write],
+  YES = 'Yes, that’s fine.'
+/** What stands under "Type", ready to be pressed: the first few that fit where they are. */
+export function readyFor(all: readonly Pick<Phrase, 'words'>[], isNear: boolean, most: number): string[] {
+  const words = all.map((one) => one.words)
+  return (isNear ? words : [YES, ...words.filter((one) => one !== YES && !ONLY_NEAR.includes(one))]).slice(0, most)
 }
 /** Only how it's written may be different. "$1.50" isn't "$150", and a question isn't an answer. */
 const asSaid = (words: string) =>

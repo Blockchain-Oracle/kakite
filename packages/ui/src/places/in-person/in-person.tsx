@@ -14,7 +14,7 @@ import { useOnStage } from '../../stage/on-stage.ts'
 import { People } from '../../stage/people.tsx'
 import { useLeft } from '../../use/me.ts'
 import { useEngine } from '../../use/provider.tsx'
-import { useIsOver, useTalk } from '../../use/room.ts'
+import { useInPerson, useIsOver } from '../../use/room.ts'
 import { useAfters } from '../../use/talks.ts'
 import { Phrases } from '../phrases.tsx'
 import { Plays } from '../plays.tsx'
@@ -40,7 +40,7 @@ export function InPerson() {
 }
 
 function Here() {
-  const { talk } = useTalk(),
+  const { talk } = useInPerson(),
     isOver = useIsOver(talk),
     after = useAfters().find((one) => one.talk === talk),
     isAsked = after?.is === 'asked'

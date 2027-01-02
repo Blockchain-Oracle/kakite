@@ -41,21 +41,24 @@ export function YourWords({
   )
 }
 
-const UNDER: Partial<Record<Yours['is'], string>> = {
-  waits: 'I say it when they’ve finished.',
-  saying: 'Saying it out loud',
+const UNDER: Partial<Record<Yours['is'], (where: string) => string>> = {
+  waits: () => 'I say it when they’ve finished.',
+  saying: (where) => `Saying it ${where}`,
 }
 /** Under your words: what happens to them, and the way to stop it. The line over it runs out, and then it's said. */
 export function OnItsWay({
   line: { is, holdsMs = TALK.holdsMs.signed },
   hasCamera,
+  app,
   stop,
 }: {
   line: Yours
   hasCamera: boolean
+  /** Only the people in there hear it, and nobody in the room does. */ app?: string | undefined
   stop: () => void
 }) {
   const isSaid = is === 'said',
+    where = app ? `in ${app}` : 'out loud',
     /** Then your hands can take it back too. */ isSigned = hasCamera && holdsMs === TALK.holdsMs.signed
   return (
     <div className="stage-halt" data-is={is} style={{ '--for': `${holdsMs}ms` } as CSSProperties}>
@@ -63,7 +66,7 @@ export function OnItsWay({
         {isSaid ? (
           <>
             <Check size={20} strokeWidth={3} aria-hidden />
-            Said out loud
+            Said {where}
           </>
         ) : is === 'held' ? (
           isSigned ? (
@@ -72,7 +75,7 @@ export function OnItsWay({
             'I’m about to say it.'
           )
         ) : (
-          UNDER[is]
+          UNDER[is]?.(where)
         )}
       </span>
       {!isSaid && (

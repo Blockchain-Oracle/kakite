@@ -5,6 +5,8 @@ import type { Asked, Kakite, Told } from '../../../contract.ts'
 export const THIS_MAC = 'this-mac'
 export const TOP = { width: 185, height: 32 }
 const KEY = { code: 49, with: 2048, says: ['⌥', 'Space'] }
+/** A sentence, said in another app. */
+const SAYS_S = 2.4
 const nothing = { apps: [], alternatives: [], ways: { away: [] } }
 
 declare global {
@@ -60,7 +62,10 @@ const USUAL: Partial<Asked> = {
   calling: () => TOP,
   stand: () => TOP,
   aside: () => TOP,
-  besideCall: () => null,
+  besideCall: () => 'moves',
+  makesRoom: ok,
+  isMuted: () => false,
+  unmutes: () => true,
   besidePlay: () => null,
   connection: () => 'ready',
   put: () => 'in',
@@ -115,9 +120,15 @@ export function pretendMac(own: Partial<Asked>, missing: string[]) {
     drag() {},
   }
   window.mac = mac
-  return <Name extends keyof Told>(name: Name, what: Told[Name]) => {
+  const tell = <Name extends keyof Told>(name: Name, what: Told[Name]) => {
     const all = heard.get(name)
     if (!all?.size) early.set(name, what)
     else for (const hears of all) hears(what as never)
   }
+  // Nothing is played. It takes as long as it would.
+  answers.say = ({ id }) => {
+    tell('voiced', { id, is: 'begins', seconds: SAYS_S })
+    setTimeout(() => tell('voiced', { id, is: 'said', seconds: SAYS_S }), SAYS_S * 1_000)
+  }
+  return tell
 }

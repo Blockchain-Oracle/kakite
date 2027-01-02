@@ -58,7 +58,7 @@ const signs = async ({ mac, shoot, sleep, TOP }, words, { endsEarly = false } = 
 }
 /** What the Mac says when a call begins or ends, and when something plays. */
 const calls = async (mac, call) => {
-    await mac.tell('call', { call, ways })
+    await mac.tell('call', call && { key: call.id, hearsUs: false, ...call })
     await mac.tell('facts', {
       sounds: call
         ? [{ app: call.id, plays: 1, hears: 1, call: { name: call.name, logo: call.logo, since: call.since } }]
@@ -74,8 +74,7 @@ const CALL = { id: 'com.apple.FaceTime', key: 'com.apple.FaceTime', name: 'FaceT
     logo: 'googlemeet',
     hearsUs: false,
     since: 1,
-  },
-  ways = { away: [] }
+  }
 export const SCENES = {
   /** Without a yes to the camera nothing comes down. The key opens the window, where the page of the first visit asks for it. */
   noYes: async ({ mac, shoot, sleep, TOP }) => {

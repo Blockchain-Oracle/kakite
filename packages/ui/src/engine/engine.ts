@@ -7,6 +7,8 @@ import { newMe } from './me.ts'
 import { newLinkTalk } from './link.ts'
 import { newLive } from './live.ts'
 import { newRoom } from './room.ts'
+import { newInApp } from './in-app.ts'
+import { newMayISign } from './may-i-sign.ts'
 import { newAsleep } from './asleep.ts'
 import { newHandsHere } from './hands.ts'
 import { newInWindow } from './in-window.ts'
@@ -81,6 +83,8 @@ export type Engine = {
   /** The computer was locked, or it slept. */ asleep: ReturnType<typeof newAsleep>
   talking: ReturnType<typeof newTalking>
   room: ReturnType<typeof newRoom>
+  /** A meeting or a phone call in another app. */ inApp: ReturnType<typeof newInApp>
+  /** What was said to “Shall I sign it?”. */ mayISign: ReturnType<typeof newMayISign>
   link: ReturnType<typeof newLinkTalk>
   offers: ReturnType<typeof newOffers>
   live: ReturnType<typeof newLive>
@@ -131,6 +135,8 @@ export function newEngine(): Engine {
   engine.asleep = newAsleep(engine)
   engine.talking = newTalking(engine)
   engine.room = newRoom(engine)
+  engine.inApp = newInApp(engine)
+  engine.mayISign = newMayISign(engine)
   engine.link = newLinkTalk(engine)
   engine.offers = newOffers(engine)
   engine.live = newLive(engine)

@@ -1,15 +1,10 @@
-// Kakite beside a video, a lesson or a voice message that somebody talks in. It comes by itself, and goes when nobody talks any more.
+// A video, a lesson or a voice message that's being signed: what it is, at the camera, and the way to leave this one alone. Whoever signs it stands at the edge of the screen (plate-plays.tsx).
 import type { Named } from '@kakite/core/hearing/sounds'
-import { Loud } from '@kakite/ui/frame/in-the-way'
-import { whoAsks, type AsksWho } from '@kakite/ui/frame/talk-people'
-import { SwitchSetting } from '@kakite/ui/parts/switch'
-import { Ellipsis, X } from 'lucide-react'
-import { useState } from 'react'
-import type { Act } from '@kakite/ui/moments/line'
-import { mac } from '../bridge.ts'
-import { Row, useKeyboard, WhoTalks } from './call.tsx'
-import { Hinders } from './hinders.tsx'
+import { AppIcon } from '@kakite/ui/moments/app-icon'
 import { Line } from '@kakite/ui/moments/line'
+import { RoomLine } from '@kakite/ui/parts/moving-line'
+import { WhichApp } from '@kakite/ui/stage/there-looks'
+import { mac } from '../bridge.ts'
 import type { AsksPlay, usePlays } from './use-plays.ts'
 
 type Playing = ReturnType<typeof usePlays>
@@ -29,166 +24,71 @@ const SOUNDS: Record<Named, string> = {
   scream: 'Screaming',
 }
 
-type Opened = 'more' | 'who' | AsksWho
-export function InPlay({ play, open }: { play: Playing; open: (path: string) => void }) {
-  const { now, talkNow, asks, named, isAsked, isOver } = play,
-    [opened, setOpened] = useState<Opened>(),
-    shut = () => setOpened(undefined)
-  useKeyboard(typeof opened === 'object')
+export function InPlay({ play }: { play: Playing }) {
+  const { now, asks, named, isAsked } = play
   if (isAsked) return <Line says="The Mac asks if I may hear it. Press Allow." isQuiet />
-  if (!now || !talkNow)
-    return asks ? (
-      <Asks play={play} asks={asks} />
-    ) : named ? (
-      <Line
-        key={`${named.app.id} ${named.what}`}
-        says={`${SOUNDS[named.what]} in ${named.app.name}.`}
-        gone={play.passed}
-      />
-    ) : null
-  const {
-    talk,
-    app: { name },
-  } = now
-  if (opened) {
+  if (asks) return <Asks play={play} asks={asks} />
+  if (now)
     return (
-      <div className="call-more">
-        <p className="call-head">
-          <b>
-            {typeof opened === 'object'
-              ? whoAsks(opened)
-              : { more: `What ${name} plays`, who: 'Who’s talking?' }[opened]}
-          </b>
-          <button type="button" className="shuts" aria-label="Close" onClick={shut}>
-            <X size={19} aria-hidden />
-          </button>
-        </p>
-        {(opened === 'who' || typeof opened === 'object') && (
-          <WhoTalks talk={talk} now={talkNow} opened={opened} open={setOpened} close={shut} />
-        )}
-        {opened === 'more' && (
-          <div className="part-here">
-            <SwitchSetting
-              name="Sign it"
-              why="Off, and you only read the words."
-              on={!now.isRead}
-              change={(is) => {
-                shut()
-                play.reads(!is)
-              }}
-            />
-            {talkNow.lines.length > 0 && (
-              <Row
-                isNow
-                says="What did I miss?"
-                does={() => {
-                  shut()
-                  talk.missed()
-                }}
-              />
-            )}
-            {talkNow.people.length > 1 && <Row says="Who’s talking?" does={() => setOpened('who')} />}
-            <Row
-              isNow
-              says={`Never in ${name}`}
-              does={() => {
-                shut()
-                play.away(now.app)
-              }}
-            />
-            <Row
-              says="When I come up by myself"
-              does={() => {
-                shut()
-                open('/you/sounds')
-              }}
-            />
-          </div>
-        )}
+      <div className="there" data-look="line" data-plays="">
+        <AppIcon id={now.app.id} name={now.app.name} />
+        <b>{now.app.name}</b>
+        <RoomLine talk={now.talk} className="" />
+        <button type="button" onClick={play.notThis}>
+          Not this one
+        </button>
       </div>
     )
-  }
-  return (
-    <>
-      {asks ? <Asks play={play} asks={asks} /> : <Hinders talk={talk} now={talkNow} />}
-      <p className="call-rest">
-        <span className="call-waits">
-          {now.isRead ? `Writing down ${name}` : `Signing ${name}`}
-          <Loud talk={talk} isOn={now.isOn} />
-        </span>
-        <i aria-hidden />
-        <span>
-          {isOver && !now.isRead ? (
-            <button type="button" className="dark" onClick={() => talk.allAgain()}>
-              Sign it again
-            </button>
-          ) : (
-            <button type="button" className="dark" onClick={play.notThis}>
-              Not this one
-            </button>
-          )}
-          <button type="button" className="dots" aria-label="More" title="More" onClick={() => setOpened('more')}>
-            <Ellipsis size={21} aria-hidden />
-          </button>
-        </span>
-      </p>
-    </>
-  )
+  return named ? (
+    <Line
+      key={`${named.app.id} ${named.what}`}
+      says={`${SOUNDS[named.what]} in ${named.app.name}.`}
+      gone={play.passed}
+    />
+  ) : null
 }
 
-function lineOf(asks: AsksPlay, play: Playing): { says: string; small?: string; acts: Act[] } {
-  switch (asks.is) {
-    case 'never':
-      return {
-        says: `Never in ${asks.app.name}?`,
-        acts: [
-          { says: 'Only not this one', does: play.close },
-          { says: `Never in ${asks.app.name}`, does: () => play.away(asks.app) },
-        ],
-      }
-    case 'which':
-      return {
-        says: 'Two apps are playing. Which one?',
-        acts: asks.apps.map((app) => ({ says: app.name, does: () => play.this(app) })),
-      }
-    case 'goOn':
-      return {
-        says: 'I’ve signed for 20 minutes. Shall I go on?',
-        small: 'There’s one hour of signing a day. The words go on either way.',
-        acts: [
-          { says: 'Go on', does: play.goOn },
-          { says: 'Only the words', does: play.onlyWords },
-        ],
-      }
-    case 'silent':
-      return {
-        says: `I hear nothing from ${asks.app.name}.`,
-        small: 'It may be paused. Try again when you see somebody talking.',
-        acts: [],
-      }
-    case 'nobody':
-      return {
-        says: `Nobody talks in ${asks.app.name} right now.`,
-        small: 'Choose it again when somebody talks.',
-        acts: [],
-      }
-    case 'notAllowed':
-      return {
-        says: 'I’m not allowed to hear what your Mac plays.',
-        acts: [{ says: 'Show me the switch', does: () => void mac.ask('openHearingSwitch') }],
-      }
-  }
-}
-
-/** One question at a time. Each goes by itself when nobody answers. */
+/** One at a time. Each goes by itself when nobody answers. */
 function Asks({ play, asks }: { play: Playing; asks: AsksPlay }) {
   const { close } = play
-  return (
-    <Line
-      key={asks.is}
-      {...lineOf(asks, play)}
-      stays={asks.is === 'never' || asks.is === 'silent' || asks.is === 'nobody' ? 'long' : 'waits'}
-      gone={asks.is === 'which' ? () => play.this(asks.apps[0]) : asks.is === 'goOn' ? play.onlyWords : close}
-    />
-  )
+  switch (asks.is) {
+    case 'which':
+      return (
+        <WhichApp
+          says="Two things are talking. Which one?"
+          of={asks.apps.map((app) => ({ ...app, does: () => play.this(app) }))}
+        />
+      )
+    case 'silent':
+      return (
+        <Line
+          key="silent"
+          says={`I hear nothing from ${asks.app.name}.`}
+          small="It may be paused. Try again when you see somebody talking."
+          stays="long"
+          gone={close}
+        />
+      )
+    case 'nobody':
+      return (
+        <Line
+          key="nobody"
+          says="Nobody’s talking in it."
+          small="If somebody does, I sign it."
+          stays="long"
+          acts={[{ says: 'Stop', does: play.stops }]}
+          gone={close}
+        />
+      )
+    case 'notAllowed':
+      return (
+        <Line
+          key="notAllowed"
+          says="I’m not allowed to hear what your Mac plays."
+          acts={[{ says: 'Show me the switch', does: () => void mac.ask('openHearingSwitch') }]}
+          stays="waits"
+          gone={close}
+        />
+      )
+  }
 }

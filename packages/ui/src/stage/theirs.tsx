@@ -33,10 +33,12 @@ export function TheirWords({
 }
 
 function One({ line, now }: { line: Theirs; now: TalkNow }) {
+  const who = now.people.length > 1 || line.name ? saidBy(now, line) : undefined
+  return <Said line={line} now={now} name={who?.person ? nameOf(who.person) : who?.name} />
+}
+/** One sentence of theirs. Without a name it stands in a place that says already who it is. */
+export function Said({ line, now, name }: { line: Theirs; now: TalkNow; name?: string | undefined }) {
   const { english, words, lost, isSure, isGuess, why, how } = line,
-    isSeveral = now.people.length > 1,
-    who = isSeveral || line.name ? saidBy(now, line) : undefined,
-    name = who?.person ? nameOf(who.person) : who?.name,
     // Not a word of it is certain. Then it isn't about words any more.
     isAllUnsure = !english && !line.isDraft && line.unsure.length >= words.trim().split(/\s+/).length,
     isUnsure = Boolean((lost || isAllUnsure || (isGuess && !line.isDraft)) && !isSure),

@@ -1,4 +1,5 @@
 // People who talk near the microphone, pretended: what they say reaches the page the way the browser's or the Mac's own hearing gives it, and whoever tells voices apart hears whose it was.
+import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { Listened, VoiceOrder } from '@kakite/core/hearing/voices.worker'
 import type { SoundName } from '@kakite/core/hearing/sounds'
 import type { Outside } from '../moment.ts'
@@ -56,7 +57,8 @@ class Recognition extends EventTarget {
 }
 
 const PIECE_MS = 100,
-  A_PIECE = 1_600
+  A_PIECE = 1_600,
+  A_SILENT_PIECE = btoa('\0'.repeat(2 * A_PIECE))
 function Pieces(context: AudioContext) {
   const its = context.createGain(),
     { port1, port2 } = new MessageChannel(),
@@ -130,18 +132,24 @@ export function pretendPeople(tell: Outside['tell'], hasHearing = true) {
       how?.name === 'voices' ? (new Voices() as unknown as Worker) : new Real(address, how),
   })
 
-  /** Both ways at once: a page only ever listens to one of them. */
+  const toMac = (what: MacHeard) => {
+    tell('pageHeard', what)
+    tell('heard', what)
+  }
+  // An app's sound comes in pieces too, and the first of them is when its voices begin to be told apart.
+  setInterval(() => tell('heard', { piece: { sound: A_SILENT_PIECE } }), PIECE_MS)
+  /** Every way at once: near a microphone, as a page hears it, and in another app, as the Mac does. A talk only ever listens to one of them. */
   const gives = (words: string, isFinal: boolean, sure: number, others: string[]) => {
     // A browser never says how sure it is. What it wasn't sure of it had written differently a moment ago, or in the end it gives nothing at all.
     for (const ear of ears) {
       if (isFinal) for (const other of others) for (const one of [other, words, other]) ear.gives(one, false, 0)
       ear.gives(isFinal && sure < UNSURE && !others.length ? '' : words, isFinal, sure)
     }
-    tell('pageHeard', { heard: { words, isFinal, pieces: [{ words, sure }], others } })
+    toMac({ heard: { words, isFinal, pieces: [{ words, sure }], others } })
   }
   const loud = (is: boolean) => {
     for (const ear of ears) ear.dispatchEvent(new Event(is ? 'speechstart' : 'speechend'))
-    tell('pageHeard', { loud: { decibels: is ? -20 : -80 } })
+    toMac({ loud: { decibels: is ? -20 : -80 } })
   }
   return async (words: string, { who = 1, isOpen, sure = 0.95, others = [], with: sound, ms }: Talks = {}) => {
     const all = words.split(' '),

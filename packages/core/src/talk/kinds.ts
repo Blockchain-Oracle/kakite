@@ -117,6 +117,8 @@ export type TalkNow = {
   sound?: SoundName | undefined
   /** You want to say something, and everybody can see it for a moment. */
   wants?: { words: string; times: number } | undefined
+  /** In a meeting or a phone call they hear "One moment, please." as soon as you sign, and then they wait for you. */
+  moment?: 'saying' | 'said' | undefined
   missed?: Missed | undefined
   /** They took it back: it isn't said, or no further than this. `isBegun`: they've heard the beginning. */
   taken?: { words: string; isBegun: boolean } | undefined

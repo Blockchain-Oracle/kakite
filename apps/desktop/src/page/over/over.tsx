@@ -34,15 +34,17 @@ import { SignsContext, useIsSigned } from '@kakite/ui/use/signer'
 import { SignerPlacesContext, useSignerPlaces } from '@kakite/ui/use/signer-places'
 import { useTheSigner } from '@kakite/ui/use/the-signer'
 import { useEngine } from '@kakite/ui/use/provider'
-import { useTalkHere } from '@kakite/ui/use/room'
+import { useTalkHere, useTalkInApp } from '@kakite/ui/use/room'
 import { useThings } from '@kakite/ui/use/things'
 import { useViewed } from '@kakite/ui/use/viewed'
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useRef, type ReactNode, type RefObject } from 'react'
 import { mac } from '../bridge.ts'
 import { useOffer } from './use-offer.tsx'
-import { CallSigner } from './call-signer.tsx'
 import { LetMe } from './let-me.tsx'
 import { Lid } from './lid.tsx'
+import { MeetingThere } from './meeting-there.tsx'
+import { Plate } from '@kakite/ui/stage/plate'
+import { PlatePlays } from '@kakite/ui/stage/plate-plays'
 import { TalkThere } from './talk-there.tsx'
 import { Type } from './type.tsx'
 import { Waits } from './waits.tsx'
@@ -58,7 +60,6 @@ import { OtherApps, useOtherApps } from './other-apps.tsx'
 import { usePasses } from '@kakite/ui/use/passes'
 import type { Below, Says } from './shown.ts'
 import { useLies } from './use-box.ts'
-import { useCall } from './use-call.ts'
 import { useHeld } from './use-held.ts'
 import { useOver } from './use-over.ts'
 
@@ -193,10 +194,12 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   )
   // In a call other people may be looking at this screen too, so nothing comes up on it by itself.
   const isSigned = Boolean(signs.shown),
-    call = useCall(),
-    [callStands, setCallStands] = useState(false),
-    apps = useOtherApps(call, has)
-  const stands = isSigned ? 'mine' : callStands ? 'call' : undefined,
+    inMeeting = useTalkInApp()?.talk,
+    apps = useOtherApps(Boolean(inMeeting), has),
+    { isThere: isAnAppThere, isLit, play } = apps,
+    calls = isAnAppThere || Boolean(inMeeting)
+  // Beside a meeting or a video the Dock stays free. What Kakite signs to them stands in front of it.
+  const stands = inMeeting ? 'call' : isSigned ? 'mine' : play.now ? 'call' : undefined,
     stood = useRef<typeof stands>(undefined),
     stand = useEffectEvent((is: typeof stands) => {
       if (is === stood.current) return
@@ -204,8 +207,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       void mac.ask('stand', Boolean(is), is === 'call').then(setTop)
     })
   useEffect(() => stand(stands), [stands])
-  const { isThere: calls, isLit, play } = apps,
-    isInCall = Boolean(call.now && !call.now.isOver)
   useEffect(
     () =>
       void mac.ask('calling', calls).then((at) => {
@@ -232,18 +233,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   const talk = useTalkHere(),
     suspendDesk = useEffectEvent(() => closeCamera())
   useEffect(() => {
-    if (camera && (sharing || call.now?.talk || talk)) suspendDesk()
-  }, [camera, sharing, call.now?.talk, talk])
-  const pauseCall = useEffectEvent(() => {
-    if (call.now?.talk) call.stop('stopped')
-  })
-  useEffect(
-    () =>
-      mac.hear('power', (paused) => {
-        if (paused) pauseCall()
-      }),
-    [],
-  )
+    if (camera && (sharing || inMeeting || talk)) suspendDesk()
+  }, [camera, sharing, inMeeting, talk])
   const under = now.is === 'signing' ? now.under : undefined
   const itsCard = hanging?.of ? cards.find(({ id }) => id === hanging.of) : undefined,
     /** One yes can be for several people. It has gone when all of theirs have. */
@@ -257,7 +248,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   /** By itself, so the camera and what they've marked meanwhile stay. */
   const leave = () =>
     itsCard && hasGone && hasDoneMore ? hang(<DidBesides key={itsCard.id} card={itsCard.id} done={next} />) : next()
-  const hasCamera = Boolean(desk) && !call.now?.talk,
+  const hasCamera = Boolean(desk) && !inMeeting,
     /** While they sign, what it's about has stepped aside, and “Stop” with it. */ row = useIsSigned()
       ? undefined
       : places.acts,
@@ -298,6 +289,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
               >
                 {talk ? (
                   <TalkThere talk={talk} top={top} open={open} />
+                ) : inMeeting ? (
+                  <MeetingThere talk={inMeeting} waits={cards.length} open={open} />
                 ) : sharing ? (
                   link
                 ) : (
@@ -335,7 +328,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                     <NobodyAnswered isBusy={!isFree} close={next} />
                     <EverybodyAnswered isBusy={!isFree} close={next} />
                     <FormWaits isBusy={!isFree} close={next} />
-                    <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
+                    <OtherApps apps={apps} open={open} />
                     {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
                     {controls && <PutIn does={controls} point={point} />}
                     {hanging && (
@@ -393,19 +386,10 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                 look={toFront.showJob}
                 list={() => hang(<AlsoOn look={toFront.showJob} also={goesOn.map(({ id }) => id)} done={next} />)}
               />
-              <Hears isSeen={isInCall} isLoud={isInCall || Boolean(play.now)} />
-              {call.now?.talk && (
-                <CallSigner
-                  key={call.now.call.id}
-                  talkNow={call.talkNow}
-                  beside={() => mac.ask('besideCall')}
-                  close={() => call.stop('stopped')}
-                  isHidden={isSigned}
-                  stands={setCallStands}
-                />
-              )}
-              {play.now && !isInCall && (!quiet || play.now.requested) && (
-                <PlaySigner key={play.now.app.id} play={play} isHidden={isSigned} stands={setCallStands} />
+              <Hears isSeen={Boolean(inMeeting)} isLoud={Boolean(inMeeting || play.now)} />
+              {inMeeting && <Plate talk={inMeeting} />}
+              {play.now && !inMeeting && (!quiet || play.now.requested) && (
+                <PlatePlays key={play.now.app.id} talk={play.now.talk} isOn={play.now.isOn} isHidden={isSigned} />
               )}
               {!sharing && <TheSigner its={theirs} close={signs.close} />}
             </EnterContext>
@@ -413,28 +397,6 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
         </SignsContext>
       </ShapeContext>
     </WindowProvider>
-  )
-}
-
-function PlaySigner({
-  play,
-  ...how
-}: {
-  play: ReturnType<typeof useOtherApps>['play']
-  isHidden: boolean
-  stands: (is: boolean) => void
-}) {
-  const { now, talkNow, notThis } = play
-  return (
-    now && (
-      <CallSigner
-        isPlayed
-        talkNow={talkNow}
-        beside={() => mac.ask('besidePlay', now.app.id)}
-        close={notThis}
-        {...how}
-      />
-    )
   )
 }
 

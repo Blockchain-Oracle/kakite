@@ -22,7 +22,12 @@ type OnStage = {
   /** The line to type in is open. */ isTyping?: boolean | undefined
   theirs?: TheyDo | undefined
   answer?: Answer | undefined
+  /** You want to say something in a meeting, and haven't picked how. */ wantsTurn?: boolean | undefined
+  /** In this talk you'd rather read, so nobody signs. */ isOnlyRead?: boolean | undefined
+  /** What just came of something you pressed. It goes by itself. */ done?: string | undefined
 }
+/** Long enough to read where it is now. */
+const DONE_MS = 4_200
 
 export function newStage(engine: Engine) {
   const on = newStore<OnStage>({}),
@@ -31,10 +36,10 @@ export function newStage(engine: Engine) {
     /** Whoever draws the black says how much of the page it covers, and the page leaves that free. */
     black = newStore<Black | undefined>(undefined),
     put = (to: Partial<OnStage>) => on.set({ ...on.now(), ...to })
-  let stopsTrying: (() => void) | undefined
+  let stopsTrying: (() => void) | undefined, goes: ReturnType<typeof setTimeout> | undefined
 
   /** `is`: nothing said means the other way round, as a button does it. */
-  const types = (is = !on.now().isTyping) => put({ isTyping: is, theirs: undefined })
+  const types = (is = !on.now().isTyping) => put({ isTyping: is, theirs: undefined, wantsTurn: false })
   /** Somebody who talks shows a sign to your camera. It's read once, and stands there as theirs. */
   function theySign(is = true) {
     stopsTrying?.()
@@ -60,6 +65,17 @@ export function newStage(engine: Engine) {
     if (its !== undefined)
       put({ theirs: { is: 'they learn', words: its.charAt(0).toLocaleUpperCase() + its.slice(1) } })
   }
+  /** A chat in another app can't be written in from here, so it's in their hand. */
+  function copies(words: string) {
+    void navigator.clipboard.writeText(words)
+    clearTimeout(goes)
+    put({ done: 'Copied. Put it in the chat.', wantsTurn: false })
+    goes = setTimeout(() => put({ done: undefined }), DONE_MS)
+  }
+  const onlyReads = (is: boolean) => {
+    engine.room.here.now().talk?.reads(is)
+    put({ isOnlyRead: is })
+  }
   engine.me.whenLeft(() => theySign(false))
 
   return {
@@ -70,6 +86,9 @@ export function newStage(engine: Engine) {
     theySign,
     theyType,
     teaches,
+    copies,
+    onlyReads,
+    wantsTurn: (is: boolean) => put({ wantsTurn: is, isTyping: false }),
     answers: (answer: Answer | undefined) => put({ answer }),
     /** A new talk, or none any more. What they asked to be shown, or wanted to type, they asked before there was one. */
     begins() {

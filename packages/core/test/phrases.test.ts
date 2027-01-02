@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { asksToShow, isSamePhrase, phrasesOf, saidPhrase } from '../src/kept/phrase.ts'
+import { asksToShow, isSamePhrase, phrasesOf, readyFor, saidPhrase } from '../src/kept/phrase.ts'
 import { howClose } from '../src/signing/tries.ts'
 
 test('what they want to have ready when they’re out', () => {
@@ -116,4 +116,9 @@ test('nothing somebody wrote is hidden by another device, and other words are an
     ),
     [false, true, true, false],
   )
+})
+test('“Please face me.” is for somebody in front of you, and not for a meeting', () => {
+  const all = [...phrasesOf([]), { id: 'x', words: 'I’m Deaf.' }]
+  assert.deepEqual(readyFor(all, true, 3), ['Please face me.', 'Could you write it down?', 'One moment, please.'])
+  assert.deepEqual(readyFor(all, false, 3), ['Yes, that’s fine.', 'One moment, please.', 'I’m Deaf.'])
 })

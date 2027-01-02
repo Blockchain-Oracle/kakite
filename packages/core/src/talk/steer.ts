@@ -1,4 +1,4 @@
-// The small things around a talk, said for you because you pressed or signed them: "again?" becomes a whole sentence, and a word that was put right is told as one. Nothing here is ever said by itself (rule 3).
+// The small things around a talk, said for you because you pressed or signed them: "again?" becomes a whole sentence, and a word that was put right is told as one. Only one is ever said by itself: "One moment, please.", when your hands begin in a meeting or a phone call (rule 3).
 import { saysOther } from '../signing/same-words.ts'
 
 const tokens = (words: string) => words.split(/\s+/).filter(Boolean)
@@ -17,6 +17,8 @@ const AGAIN =
 const SLOWER =
   /^(?:(?:please|sorry) )?(?:(?:talk|speak|say it|say that|sign) )?(?:slower|slow|slowly|more slowly)(?: please)?$/
 export const SAY = {
+  /** They can't see that you've begun. */
+  moment: 'One moment, please.',
   /** At a table. They answer one after the other, so who sits where is known as well. */
   round: 'Could each of you say your name, starting on my left?',
   again: 'Sorry, could you say that again?',

@@ -1,5 +1,5 @@
-// What Kakite does on the Mac itself: how loud it is, how soft or dark the screen is, captions, apps and their windows.
-// Each says how it was, so it can be put back, and how it really is afterwards. Nothing here needs a permission, but for windows beside each other.
+// What Kakite does on the Mac itself: how loud it is, how soft or dark the screen is, captions, and apps.
+// Each says how it was, so it can be put back, and how it really is afterwards. Nothing here needs a permission.
 import AppKit
 import AudioToolbox
 @preconcurrency import ApplicationServices
@@ -147,7 +147,7 @@ private func best<Named>(_ name: String, among all: [Named], called: (Named) -> 
 @MainActor private func openApps() -> [NSRunningApplication] {
   NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
 }
-@MainActor private func openApp(_ name: String) -> NSRunningApplication? { best(name, among: openApps()) { $0.localizedName ?? "" } }
+@MainActor func openApp(_ name: String) -> NSRunningApplication? { best(name, among: openApps()) { $0.localizedName ?? "" } }
 
 struct AppsHere: Encodable { let front: String?, open: [String], hidden: [String], all: [String] }
 @MainActor func appsHere() -> AppsHere {
@@ -260,76 +260,4 @@ func quit(_ name: String) -> Quit {
   app.terminate()
   for _ in 0..<30 where !app.isTerminated { usleep(100_000) }
   return Quit(name: app.localizedName, isGone: app.isTerminated)
-}
-
-/* ---- two windows beside each other ---- */
-
-/// `which`: this one time, so that putting it back never moves what was put somewhere for another request.
-struct ToBeside: Decodable { let apps: [String], which: String }
-struct Beside: Encodable { var done: [String] = [], why: String?, name: String? }
-struct ToBefore: Decodable { let which: String? }
-/// `left`: they were moved since, by hand or for another request, so they stay where they are.
-struct AsBefore: Encodable { var done: [String] = [], left: [String] = [] }
-private struct Moved { let window: AXUIElement, was: CGRect, app: String; var put = CGRect.zero }
-private let mostBefore = 10
-/// An app may round it, or can't be that narrow.
-private let nearlyThere = 3.0
-private let moving = DispatchQueue(label: "kakite.windows")
-private nonisolated(unsafe) var before: [(which: String, all: [Moved])] = []
-
-private func move(_ window: AXUIElement, to frame: CGRect) {
-  var at = frame.origin, size = frame.size
-  // Twice, because an app that can't be this narrow at the old place can be at the new one.
-  for _ in 0..<2 {
-    if let place = AXValueCreate(.cgPoint, &at) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, place) }
-    if let big = AXValueCreate(.cgSize, &size) { AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, big) }
-  }
-}
-func beside(_ asked: ToBeside) -> Beside {
-  moving.sync {
-    let names = asked.apps
-    var found: [Moved] = []
-    for name in names {
-      guard let app = onMain({ openApp(name) }) else { return Beside(why: "notThere", name: name) }
-      let its = app.localizedName ?? name
-      guard mayType(into: app.processIdentifier, asking: false) else { return Beside(why: "notAllowed", name: its) }
-      onMain { _ = app.unhide() }
-      let element = AXUIElementCreateApplication(app.processIdentifier)
-      guard let window = part(kAXFocusedWindowAttribute, of: element) ?? part(kAXMainWindowAttribute, of: element), let was = frame(of: window) else { return Beside(why: "noWindow", name: its) }
-      if (read(window, "AXFullScreen") as? Bool) == true || !canSet(window, kAXPositionAttribute) { return Beside(why: "wont", name: its) }
-      found.append(Moved(window: window, was: was, app: its))
-    }
-    // On the screen where the first one is. The Mac counts windows from the top, and screens from the bottom.
-    let middle = CGPoint(x: found[0].was.midX, y: found[0].was.midY), screen = onMain {
-      let all = NSScreen.screens, top = all.first?.frame.maxY ?? 0
-      func turned(_ rect: CGRect) -> CGRect { CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height) }
-      return turned((all.first { turned($0.frame).contains(middle) } ?? all[0]).visibleFrame)
-    }
-    let half = screen.width / 2
-    for (i, one) in found.enumerated() {
-      move(one.window, to: CGRect(x: screen.minX + half * Double(i), y: screen.minY, width: half, height: screen.height))
-      found[i].put = frame(of: one.window) ?? .zero
-    }
-    before = before.suffix(mostBefore - 1) + [(asked.which, found)]
-    for name in names.reversed() { onMain { _ = openApp(name)?.activate() } }
-    return Beside(done: found.map(\.app))
-  }
-}
-/// Without a name it's the last time.
-func asBefore(_ asked: ToBefore) -> AsBefore {
-  moving.sync {
-    guard let at = asked.which.map({ which in before.lastIndex { $0.which == which } }) ?? before.indices.last else { return AsBefore() }
-    var it = AsBefore()
-    let mine = before.remove(at: at).all, later = before[at...].flatMap(\.all)
-    for one in mine {
-      // A later request can have put it on the very same spot, and then it only looks as if nobody moved it.
-      guard !later.contains(where: { isSame($0.window, one.window) }), let now = frame(of: one.window), abs(now.minX - one.put.minX) < nearlyThere, abs(now.minY - one.put.minY) < nearlyThere, abs(now.width - one.put.width) < nearlyThere, abs(now.height - one.put.height) < nearlyThere else {
-        it.left.append(one.app)
-        continue
-      }
-      move(one.window, to: one.was)
-      it.done.append(one.app)
-    }
-    return it
-  }
 }

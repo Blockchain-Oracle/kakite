@@ -50,6 +50,22 @@ export const dueId = ({ id, at }: Pick<Due, 'id' | 'at'>): Id => `due:${id}:${at
 export const soundId = ({ app, plays }: Sound): Id => `sound:${app}:${plays}`,
   callId = ({ app, call }: Sound): Id => `call:${app}:${call?.since}`,
   ringId = ({ app, shows }: Sound): Id => `rings:${app}:${shows?.since}`
+/** A meeting or something that plays, when it's its turn to be asked about. */
+export type AsksToSign = {
+  /** Of its card. */ id: Id
+  app: string
+  /** Of the app or the page. */ name: string
+  logo?: string | undefined
+  isCall: boolean
+}
+export function asksAbout(sounds: readonly Sound[], id: Id): AsksToSign | undefined {
+  for (const one of sounds) {
+    const { app, name, call, plays } = one
+    if (call && callId(one) === id) return { id, app, name: call.name, logo: call.logo, isCall: true }
+    if (plays !== undefined && soundId(one) === id) return { id, app, name: name ?? app, isCall: false }
+  }
+  return undefined
+}
 /** What can still be wanted. An answer to anything else needn't be remembered any more. */
 export const stillThere = (now: Now, wants: readonly Want[]) =>
   new Set([

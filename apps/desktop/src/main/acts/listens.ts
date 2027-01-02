@@ -4,7 +4,6 @@ import type { MacHeard } from '@kakite/core/hearing/mac'
 import { PLAYS } from '@kakite/core/hearing/numbers'
 import { screen, shell } from 'electron'
 import type { Playing, PlayingApp } from '../../contract.ts'
-import { keep, kept } from '../kept.ts'
 import { hear, listenTo, mayHear, stopHearing, windowsOf, type SoundApp } from '../mac.ts'
 import { callNow, playingNow as all, playWays } from '../signals/sounds.ts'
 
@@ -96,7 +95,6 @@ export function acceptPlay(choice: PlayingApp | null) {
   if (choice && !all().some(({ id }) => id === choice.id)) return false
   accepted = choice?.id
   silentAt = undefined
-  if (choice) keep({ plays: { ...kept().plays, signs: true } })
   lookAtPlays()
   return true
 }
@@ -159,7 +157,6 @@ export async function stopPlay() {
 
 /* ---------- how much room there is beside it ---------- */
 
-export const besideCall = (on: Electron.Rectangle) => besideApp(callNow()?.id, on)
 export const besidePlay = (app: string, on: Electron.Rectangle) => besideApp(wanted.includes(app) ? app : undefined, on)
 /** Between its window and the sides of the screen it's on. */
 async function besideApp(id: string | undefined, on: Electron.Rectangle) {

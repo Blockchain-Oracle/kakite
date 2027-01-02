@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { besideLetter } from '../../src/day/beside-letter.ts'
 import type { Event } from '../../src/day/event.ts'
-import { timeIn } from '../../src/day/in-letter.ts'
+import { dayOfPromise, timeIn } from '../../src/day/in-letter.ts'
 
 const zone = 'Europe/Berlin',
   /** Monday, eleven o'clock. */ MONDAY = '2026-12-28T10:00:00Z',
@@ -114,4 +114,20 @@ test('what stands under their letter', () => {
 test('a calendar that didn’t answer calls nobody free', () => {
   const { about, isFree } = beside(SEVEN, [], false)
   assert.deepEqual([about, isFree], ['I see nothing then', undefined])
+})
+
+test('what somebody promised for a day goes on that day, also without an hour', () => {
+  for (const [words, is] of [
+    ['Send the design on Friday', '2027-01-01'],
+    ['Finish the first page tomorrow.', '2026-12-29'],
+    ['Write the words by Friday', '2027-01-01'],
+    ['Call the printer on Wednesday at three', '2026-12-30'],
+    // No day, or it only says which pictures.
+    ['Write the words for the first page', undefined],
+    ['Look at the pictures from Friday', undefined],
+    ['Send what we wrote on Friday', undefined],
+  ] as const)
+    assert.equal(dayOfPromise(words, MONDAY, here)?.day, is, words)
+  // The list is opened a week later. Nobody puts something into a day that's gone.
+  assert.equal(dayOfPromise('Send it on Tuesday', MONDAY, { now: Date.parse('2027-01-04T09:00:00Z'), zone }), undefined)
 })

@@ -1,6 +1,8 @@
 // A talk is drawn in one place, in three sizes: on its page, small over your other apps, and as one line. Here stands who is where in it, and how large. Nothing is drawn here.
 
 export type Size = 'page' | 'small' | 'line'
+/** Beside the window of another app: so wide is the strip at the right edge of the screen. */
+export const SIGNER_LANE = 364
 export type Space = {
   /** What it may take. */ width: number
   height: number

@@ -1,0 +1,69 @@
+/* What came out of a meeting, at the camera. */
+.what-agreed {
+  width: min(560px, 100vw);
+  padding: 8px 22px 17px;
+  color: #fff;
+  text-align: left;
+}
+.what-agreed h2 {
+  font: 640 17.5px/1.25 var(--says);
+  letter-spacing: -0.01em;
+}
+.what-agreed ul {
+  display: grid;
+  gap: 10px;
+  max-height: 46vh;
+  margin: 12px 0 15px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.what-agreed li {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+.what-agreed li > .face {
+  width: 36px;
+  height: 36px;
+}
+.what-agreed li > .face[data-unknown] {
+  display: grid;
+  place-items: center;
+  background: #2a2e2f;
+  color: #fff;
+}
+.what-agreed p {
+  font: 560 16.5px/1.3 var(--says);
+  text-wrap: pretty;
+}
+.what-agreed small {
+  display: block;
+  color: #c5cdcc;
+  font: 520 14.5px/1.3 var(--says);
+}
+.what-agreed > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 13px;
+}
+.what-agreed button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 13px;
+  background: #2a2e2f;
+  color: #fff;
+  font: 600 15.5px var(--says);
+}
+.what-agreed button:hover:not(:disabled) {
+  background: #3b4042;
+}
+.what-agreed button[data-main] {
+  background: #f0f5f2;
+  color: #12191a;
+}
+.what-agreed button[data-main]:hover {
+  background: #fff;
+}

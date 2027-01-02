@@ -1,13 +1,14 @@
-// An app's own picture: from the Mac for an app, by its id or by its name, and one of ours for a page in a browser.
-import { AppMark } from '@kakite/ui/parts/app-mark'
+// An app's own picture: from the computer for an app, by its id or by its name, and one of ours for a page in a browser.
 import { useQuery } from '@tanstack/react-query'
-import { mac } from '../bridge.ts'
+import { device } from '../engine/device.ts'
+import { AppMark } from '../parts/app-mark.tsx'
 
 export function AppIcon({ id, name, logo }: { id: string; name: string; logo?: string | undefined }) {
+  const { iconOf } = device()
   const { data } = useQuery({
     queryKey: ['icon', id],
-    queryFn: () => mac.ask('iconOf', id),
-    enabled: !logo,
+    queryFn: () => iconOf!(id),
+    enabled: !logo && Boolean(iconOf),
     staleTime: Infinity,
   })
   if (logo) return <AppMark app={logo} name={name} small />

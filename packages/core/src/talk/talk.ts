@@ -88,6 +88,7 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
       wants: undefined,
       missed: undefined,
       taken: undefined,
+      moment: undefined,
       ...(isForgetting && { people: [] }),
       lines: lines
         .map((one): Line => (one.by === 'them' ? { ...one, isDraft: false } : saying.atTheEnd(one)))
@@ -143,6 +144,8 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
     unsaid: saying.unsaid,
     late: saying.late,
     sayAnyway: saying.sayAnyway,
+    /** Your hands have really begun, and whoever is somewhere else can't see it. */
+    oneMoment: saying.oneMoment,
     /** Never said, and it won't be. */
     leaves: saying.leaves,
 
@@ -154,6 +157,7 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
       talk.hands = are
       if (are === 'up') saying.takeBack('hands')
       if (are !== 'down') lively()
+      if (are !== 'up') saying.noMoment()
       if (are === 'up') talk.now.signer?.wait()
       else if (talk.now.signer?.now.phase === 'waiting') talk.now.signer.goOn()
       tell({})

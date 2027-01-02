@@ -3,7 +3,7 @@
 import type { CallWays, PlayWays } from '@kakite/core/device/device'
 import { COUNTS_AFTER_MS, isItACall, type OpenPage, type Place } from '@kakite/core/now/call'
 import type { Known, Sound } from '@kakite/core/now/now'
-import type { Call } from '../../contract.ts'
+import type { AppCall } from '@kakite/core/talk/ways/app'
 import { keep, kept } from '../kept.ts'
 import { focusNow, openPages, watchSounds, type SoundApp } from '../mac.ts'
 
@@ -36,28 +36,22 @@ const calls = new Map<string, CallApp>(),
     { since: number; boxAt?: number; isSure?: boolean }
   >()
 
-export const usesOurs = ({ hears: is, microphones }: SoundApp) => is && microphones.some(({ id }) => id === OURS)
+const usesOurs = ({ hears: is, microphones }: SoundApp) => is && microphones.some(({ id }) => id === OURS)
 const sureOf = (its: SoundApp) => isItACall({ ...its, pages: pages.get(its.id)?.pages ?? [] }, kept().calls.known)
 /** Others may hear or see this Mac now. That's so from the first moment, and also where Kakite was sent away. */
 export const isInACall = () => calls.size > 0 || apps.some((one) => sureOf(one).is === 'call')
 /** What "Never in Google Meet" is about: that page, and not everything in the browser. */
 const keyOf = ({ id, in: page }: CallApp) => (page ? `page:${page.name}` : id)
-const isRefused = (its: CallApp) => {
-  const { signs, away } = kept().calls
-  return signs === false || away.some(({ id }) => id === keyOf(its))
-}
+const isRefused = (its: CallApp) => kept().calls.away.some(({ id }) => id === keyOf(its))
 const isTooOld = () => Number.parseInt(process.getSystemVersion(), 10) < HEARS_FROM
 /** They don't want anything of it signed. */
-const isLeft = (id: string) => {
-  const { signs, away } = kept().plays
-  return signs === false || isTooOld() || away.some((one) => one.id === id)
-}
+const isLeft = (id: string) => isTooOld() || kept().plays.away.some((one) => one.id === id)
 /** The one that began first, of those they want signed. */
 const itsCall = () => [...calls.values()].filter((one) => !isRefused(one)).toSorted((a, b) => a.since - b.since)[0]
 
 /* ---------- what's known now ---------- */
 
-export function callNow(): Call | null {
+export function callNow(): AppCall | null {
   const its = itsCall()
   if (!its) return null
   const { id, name, in: page, since, microphones } = its,
@@ -72,7 +66,7 @@ export function callNow(): Call | null {
     hearsUs: usesOurs(its),
     ...(other && { microphone: other.name }),
     ...(!its.hears && { gone: { plays: its.plays } }),
-    ...(also && { also: also.name }),
+    ...(also && { also: { id: also.id, name: also.name } }),
   }
 }
 export function soundsNow(): Known<Sound[]> {
@@ -110,7 +104,7 @@ export const playingNow = () =>
         .toSorted((a, b) => (plays.get(b.id) ?? 0) - (plays.get(a.id) ?? 0))
 /** It hears and plays, and nobody but them knows if that's a call. So it stands in the menu, and once they've asked for it there, it's known. */
 export function maybeCall() {
-  if (itsCall() || kept().calls.signs === false) return
+  if (itsCall()) return
   const its = apps.find(({ id }) => both.has(id) && !calls.has(id))
   return its && { id: its.id, name: its.name }
 }

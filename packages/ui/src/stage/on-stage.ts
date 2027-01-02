@@ -22,7 +22,7 @@ export type OnStage = ReturnType<typeof useOnStage>
 export function useOnStage(talk: Talk) {
   const engine = useEngine(),
     now = useNow(talk),
-    { stopped, isOnlyHeard = false } = useTalk(),
+    { stopped, isOnlyHeard = false, app } = useTalk(),
     gets = useStore(engine.whoGets.gets),
     { isTyping = false, theirs, answer } = useStore(engine.stage.on),
     { seats, isNaming } = useTable(talk, now),
@@ -30,7 +30,7 @@ export function useOnStage(talk: Talk) {
     hands = its?.talk === talk ? its.hands : undefined,
     mine = useHandsNow(hands),
     signs = useOpenSigner(now.signer),
-    trouble = useTrouble({ talk, now, signs, hands, isAround: isOnlyHeard && !hands }),
+    trouble = useTrouble({ talk, now, signs, hands, isAround: isOnlyHeard && !hands, isInApp: Boolean(app) }),
     isSaidNow = useStays(Boolean(onItsWay(now.lines)), SAID_MS),
     isBusy = isTalkBusy(now, signs?.phase),
     justWentOff = useBriefly(its?.off === 'no hands' && !hands, WENT_OFF_MS),
@@ -40,6 +40,8 @@ export function useOnStage(talk: Talk) {
     turn = mine?.turn,
     there = seats.filter(({ isGone }) => !isGone),
     names = there.flatMap(({ name }) => name ?? []),
+    // In another app there are always more people than have said something, and all of them hear it.
+    many = app ? Math.max(2, there.length) : there.length,
     isForKakite = gets.to === 'kakite' && gets.at === 'types'
   const stands = whatStands({
     now,
@@ -71,11 +73,12 @@ export function useOnStage(talk: Talk) {
     /** At your picture. */ label:
       isTheirSign || learns?.words
         ? THEM
-        : labelOf(learns ? { to: 'kakite', at: 'waits', wasOff: false } : gets, names, there.length, isBack),
+        : labelOf(learns ? { to: 'kakite', at: 'waits', wasOff: false } : gets, names, many, isBack),
     /** How the label looks. */ whose: isTheirSign || learns?.words ? 'them' : learns ? 'kakite' : gets.to,
     isBack,
     gets,
     names,
+    /** How many hear you. */ many,
     seats,
     isNaming,
     hands,
@@ -87,6 +90,7 @@ export function useOnStage(talk: Talk) {
     answer,
     stopped,
     isOnlyHeard,
+    /** Another app, when it's in one. */ app,
     isTheirSign,
     isBusy,
   }

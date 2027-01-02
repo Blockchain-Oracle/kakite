@@ -2,7 +2,7 @@
 import type { FaultCode } from '@kakite/core/faults'
 import type { OpenSigner } from '@kakite/core/signing/signer'
 import type { Talk, TalkNow } from '@kakite/core/talk/talk'
-import { troubleOf, type Trouble, type Ways } from '@kakite/core/talk/trouble'
+import { inTheWay, troubleOf, type Trouble, type Ways } from '@kakite/core/talk/trouble'
 import { whenAgain } from '@kakite/core/when'
 import { useState } from 'react'
 import { device } from '../engine/device.ts'
@@ -26,8 +26,9 @@ type Its = {
   signs: OpenSigner['now'] | undefined
   hands: Hands | undefined
   /** They talk around you, and not to you. */ isAround: boolean
+  /** In another app. What's about you stands at the camera there, and only what's about them beside it. */ isInApp: boolean
 }
-export function useTrouble({ talk, now, signs, hands, isAround }: Its): Trouble | undefined {
+export function useTrouble({ talk, now, signs, hands, isAround, isInApp }: Its): Trouble | undefined {
   const engine = useEngine(),
     [hasBeenTold, setHasBeenTold] = useState(false),
     { openMicSwitch } = device(),
@@ -46,6 +47,7 @@ export function useTrouble({ talk, now, signs, hands, isAround }: Its): Trouble 
     tellWhere: () => setHasBeenTold(true),
     copyAddress: device().over ? undefined : () => void navigator.clipboard.writeText(location.href),
   }
+  if (isInApp) return inTheWay(talk, now, signs)
   const its = troubleOf(talk, now, signs, ways, isAround ? 'around' : 'them')
   return (
     its ??
@@ -64,7 +66,7 @@ const WHY: Partial<Record<FaultCode, string>> = {
   'camera-lost': 'Your camera went away.',
 }
 /** Why you can't be seen, or can't be read. */
-function useCameraTrouble(hands: Hands | undefined): Trouble | undefined {
+export function useCameraTrouble(hands: Hands | undefined): Trouble | undefined {
   const left = useSecondsLeft(),
     now = useHandsNow(hands),
     turn = now?.turn,

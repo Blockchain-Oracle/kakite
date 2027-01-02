@@ -7,6 +7,8 @@ import {
   isSameTalk,
   KEPT,
   longIn,
+  NOTHING_AGREED,
+  PUT_THESE,
   titleIn,
   toDoIn,
   wordsIn,
@@ -33,7 +35,7 @@ import { useKnocks, useLinkTalk } from '../use/link.ts'
 import { useMe } from '../use/me.ts'
 import { notYet, useNote } from '../use/note.ts'
 import { useEngine } from '../use/provider.tsx'
-import { useTalk } from '../use/room.ts'
+import { useInPerson } from '../use/room.ts'
 import { SignsContext } from '../use/signer.ts'
 import { useAfters } from '../use/talks.ts'
 import { useKind, useSave } from '../use/things.ts'
@@ -91,7 +93,7 @@ const THROWS =
   /^(?:no|nope|(?:no,? )?(?:please )?(?:throw|delete|forget|drop) (?:it|them|this|that|the words|these)(?: away)?(?: please)?|(?:please )?(?:don[’']t|do not) keep (?:it|them|this|that|the words|these))[.!]?$/i
 
 /** This one is kept or gone. "Every time" goes when the internet is back, or it has to be set again. */
-export const notEvery = (why: unknown, go: (path: string) => void) =>
+const notEvery = (why: unknown, go: (path: string) => void) =>
   asFault(why).code === 'no-internet'
     ? { words: asFault(why).says }
     : {
@@ -214,7 +216,7 @@ export function WordsWait() {
   const { quiet } = useAudience()
   const engine = useEngine(),
     { place } = useWhere(),
-    here = useTalk().talk,
+    here = useInPerson().talk,
     link = useLinkTalk().its?.talk,
     tell = useNote(),
     isAtDoor = useKnocks().length > 0,
@@ -263,7 +265,6 @@ const ON_MY_LIST =
   /^(?:(?:yes|ok|okay|and|please|can you|could you)[, ]+)*(?:put|add) (?:these|them|this|it|that|those)(?: all)? (?:on|to|in) (?:my|the) (?:to[- ]?do )?list(?:,? please)?[.?!]*$/i
 const SENDS = /^(?:please )?(?:send|share|copy) (?:it|this|that|them|these|everything)(?: please)?[.!]?$/i
 /** What the brain is asked with it. The rest it reads itself. */
-const PUT_THESE = 'Put these on my to-do list'
 
 /** `refused`: somebody asked not to be kept. Then nothing is made from it either, and it can't be taken along. */
 function Paper({
@@ -526,5 +527,4 @@ function Paper({
     </article>
   )
 }
-export const NOTHING_AGREED = 'Nobody agreed on anything in this one.'
 export const idOf = (line: string) => `said ${line}`

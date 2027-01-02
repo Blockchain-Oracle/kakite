@@ -1,0 +1,336 @@
+/* Your side of a meeting in another app, at the camera. It's as large as what's in it, and the black goes along. */
+.there {
+  color-scheme: dark;
+  color: var(--on-black);
+  font: 580 16px/1.3 var(--says);
+  text-align: start;
+}
+.there button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: #2a2e2f;
+  color: var(--on-black);
+  font: 580 15.5px var(--says);
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.there button:hover {
+  background: #3b4042;
+}
+.there button[data-main] {
+  background: #fff;
+  color: #0c1214;
+}
+.there button[data-main]:hover {
+  background: #dfe5e2;
+}
+.there h2 {
+  font: 620 18px/1.25 var(--says);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.there-more {
+  margin-top: 3px;
+  color: #c5cdcc;
+  font: 520 16px/1.35 var(--says);
+  text-wrap: pretty;
+}
+/* What you said, and nobody else. */
+.there-yours {
+  font: 400 27px/1.16 var(--yours);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.there-yours[data-long] {
+  font-size: 21px;
+}
+/* It's being said, and this hasn't been heard yet. */
+.there-yours i {
+  font-style: normal;
+  opacity: 0.55;
+}
+.there-yours s {
+  opacity: 0.45;
+}
+.there-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
+}
+.there kbd {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: #454b4d;
+  box-shadow: none;
+  color: inherit;
+  font: 600 14.5px/24px var(--says);
+  text-align: center;
+}
+.there-gets {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 9px 3px;
+  border-radius: 9px;
+  background: #2a2e2f;
+  color: #fff;
+  font: 620 14.5px/1.25 var(--says);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.there-gets[data-gets='kakite'] {
+  background: #fff;
+  color: #0c1214;
+}
+.there-small {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 60px;
+  height: 42px;
+}
+.there-small .mirror {
+  border-radius: 13px;
+}
+
+/* ---------- one line, while you listen ---------- */
+.there[data-look='line'] {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 430px;
+  height: 52px;
+  padding: 0 14px 6px 20px;
+}
+.there[data-look='line']:has(> .there-small) {
+  padding-left: 9px;
+}
+.there[data-look='line'] > b {
+  margin-right: auto;
+  padding-right: 6px;
+  font-weight: 580;
+  white-space: nowrap;
+}
+.there[data-look='line'] .room-line {
+  flex: none;
+  width: 44px;
+  height: 24px;
+}
+.there .room-line path {
+  fill: none;
+  stroke: var(--marker-line);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A video or a voice message, while it's signed. */
+.there[data-look='line'][data-plays] {
+  min-width: 360px;
+  padding-left: 13px;
+}
+.there[data-plays] > :is(img, svg) {
+  width: 30px;
+  height: 30px;
+}
+/* Something wants something from you. It waits until the meeting is over, or you look. */
+.there .there-waits {
+  background: var(--marker-field);
+  color: #0c1214;
+}
+.there .there-waits:hover {
+  background: var(--marker-field);
+  filter: brightness(1.08);
+}
+.there[data-look='says'] {
+  padding: 8px 24px 17px;
+  text-align: center;
+}
+
+/* ---------- your picture, large ---------- */
+.there[data-look='large'] {
+  width: 404px;
+  padding: 6px 8px 15px;
+  text-align: center;
+}
+.there-picture {
+  position: relative;
+  height: 218px;
+  margin-bottom: 9px;
+}
+/* Everybody sees you there anyway. Only what's for Kakite alone gets a line round it. */
+.there-picture .stage-you[data-up]:not([data-gets='kakite']),
+.there-picture .stage-you[data-up]:not([data-gets='kakite']) .mirror {
+  box-shadow: none;
+}
+.there[data-look='large'] > :is(.there-yours, h2, .there-more) {
+  padding: 0 14px;
+}
+.there[data-look='large'] > .there-yours {
+  min-height: 1.16em;
+}
+.there[data-look='large'] > .there-yours + h2 {
+  margin-top: 5px;
+}
+.there[data-look='large'] > .there-acts {
+  justify-content: center;
+}
+.there-foot {
+  margin-top: 7px;
+  padding: 0 14px;
+}
+.there-hears {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  color: #c5cdcc;
+  font: 540 15.5px/1.3 var(--says);
+}
+.there-hears q {
+  color: #fff;
+  font: 400 20px/1.2 var(--yours);
+  quotes: none;
+}
+.there-hears .hand-movement {
+  position: static;
+  align-self: center;
+  width: 30px;
+  height: 14px;
+}
+.there .stage-halt {
+  position: relative;
+  bottom: auto;
+  height: auto;
+  min-height: 44px;
+  padding-top: 7px;
+  font-size: 15.5px;
+}
+.there .stage-halt[data-is='held']::before {
+  top: 0;
+}
+.there .stage-halt:is([data-is='saying'], [data-is='said']) > span {
+  position: static;
+}
+.there .stage-halt[data-is='said'] {
+  justify-content: center;
+}
+
+/* ---------- a card, with your small picture beside it ---------- */
+.there[data-look='card'] {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: 516px;
+  padding: 9px 20px 17px;
+}
+.there[data-look='card'][data-seen] {
+  width: 560px;
+  padding-left: 12px;
+}
+.there[data-look='card'] > div {
+  flex: 1;
+  min-width: 0;
+}
+.there[data-look='card'] > .there-small {
+  width: 118px;
+  height: 88px;
+}
+.there[data-look='card'] .there-gets {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  translate: -50% 0;
+  max-width: calc(100% - 8px);
+  background: #0c1214e0;
+}
+.there[data-look='card'] .there-gets[data-gets='kakite'] {
+  background: #fff;
+}
+.there[data-look='card'] h2 + .there-yours {
+  margin-top: 4px;
+}
+.there[data-look='card'] .there-yours {
+  font-size: 24px;
+}
+.there[data-look='card'] .there-yours[data-long] {
+  font-size: 20px;
+}
+.there[data-look='card'] .there-foot {
+  padding: 0;
+}
+
+/* ---------- you type ---------- */
+.there[data-look='types'] {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: 570px;
+  padding: 9px 20px 16px 20px;
+}
+.there[data-look='types']:has(> .there-small) {
+  padding-left: 12px;
+}
+.there[data-look='types'] > div {
+  flex: 1;
+  min-width: 0;
+}
+.there[data-look='types'] > .there-small {
+  width: 76px;
+  height: 56px;
+}
+.there .stage-types {
+  gap: 10px;
+}
+.there .stage-types input {
+  padding: 5px 0 6px;
+  border-color: var(--marker-field);
+  outline: 0;
+  font-size: 24px;
+}
+.there .stage-types input::placeholder {
+  font: 520 18px/1.3 var(--says);
+}
+
+/* ---------- two listen at the same time ---------- */
+.there[data-look='who'] {
+  width: 516px;
+  padding: 9px 20px 18px;
+}
+.there-which {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+[data-three] .there-which {
+  grid-template-columns: repeat(3, 1fr);
+}
+.there .there-which > button {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 104px;
+  padding: 12px 8px;
+  border-radius: 18px;
+}
+.there-which img,
+.there-which svg {
+  width: 44px;
+  height: 44px;
+}
+.there-which span {
+  display: flex;
+}
+.there-which span > * + * {
+  margin-left: -14px;
+}

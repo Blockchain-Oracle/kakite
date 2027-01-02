@@ -1,32 +1,56 @@
-// What's left of a talk, everywhere. And calls in other apps: whether Kakite signs them by itself, whether it speaks for you there, and where it stays out. That's kept on this computer only.
-import type { CallWays, OurMicrophone, PlayWays, PutIn } from '@kakite/core/device/device'
+// What's left of a talk, and whether Kakite asks before it signs a sound. Both are the same on every computer of theirs. Where it stays out, and its microphone, belong to this computer only.
+import type { CallWays, PutIn } from '@kakite/core/device/device'
 import { asFault } from '@kakite/core/faults'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { device } from '../engine/device.ts'
 import { useNote } from '../use/note.ts'
 import { Button } from '../parts/button.tsx'
 import { Loading } from '../parts/empty.tsx'
 import { Choice } from '../parts/pick.tsx'
-import { Setting, SwitchSetting } from '../parts/switch.tsx'
+import { Setting } from '../parts/switch.tsx'
 import { HomeSounds } from './home-sounds.tsx'
 import { One } from './may-see.tsx'
 import { useEngine } from '../use/provider.tsx'
 import { useWays } from '../use/me.ts'
 
-const SPEAKS = [
-  ['always', 'Always'],
-  ['ask', 'Ask me'],
-  ['never', 'Never'],
-] as const
 export function SoundsPart() {
   const { calls, plays } = device()
   return (
     <>
       <Words />
+      {(calls || plays) && <SoundHere />}
       {calls && <Calls calls={calls} />}
-      {plays && <PlaysPart plays={plays} />}
+      {plays && <Plays plays={plays} />}
       <HomeSounds />
     </>
+  )
+}
+
+const SIGNS = [
+  ['ask', 'I ask each time'],
+  ['always', 'I always sign it'],
+] as const
+/** What the computer plays. What its microphone hears is something else, and has another word. */
+function SoundHere() {
+  const engine = useEngine(),
+    note = useNote(),
+    { sounds } = useWays()
+  return (
+    <Setting
+      name="Sound on this Mac"
+      why={
+        sounds === 'always'
+          ? 'Nothing asks, on any of your computers. You close it when you don’t need it'
+          : 'A video, a voice message, a meeting: “Shall I sign it?”'
+      }
+    >
+      <Choice
+        name="Sound on this Mac"
+        of={SIGNS}
+        now={sounds}
+        change={(to) => void engine.me.setWays({ sounds: to }).catch((error) => note({ words: asFault(error).says }))}
+      />
+    </Setting>
   )
 }
 
@@ -60,80 +84,81 @@ function Words() {
   )
 }
 
-/** A video, a lesson, a voice message. */
-function PlaysPart({ plays }: { plays: NonNullable<ReturnType<typeof device>['plays']> }) {
-  const note = useNote(),
-    [now, setNow] = useState<PlayWays>()
+/** It's read again when they come back to this window: "Never in Zoom" is pressed somewhere else. */
+function useRead<It>(read: () => Promise<It>) {
+  const [now, setNow] = useState<It>(),
+    looks = useEffectEvent(() => void read().then(setNow))
   useEffect(() => {
-    const look = () => void plays.ways().then(setNow)
-    look()
+    looks()
+    const look = () => looks()
     addEventListener('focus', look)
     return () => removeEventListener('focus', look)
-  }, [plays])
+  }, [])
+  return [now, setNow] as const
+}
+
+/** Where they've said never. */
+function StaysOut({
+  title,
+  away,
+  again,
+  set,
+}: {
+  title: string
+  away: CallWays['away']
+  /** "I sign calls in Zoom again" */ again: (name: string) => string
+  set: (away: CallWays['away']) => void
+}) {
+  const note = useNote()
+  if (!away.length) return null
+  return (
+    <>
+      <h2 className="part">{title}</h2>
+      <ul className="list">
+        {away.map(({ id, name }) => (
+          <One
+            key={id}
+            id={id}
+            name={name}
+            press={() => {
+              set(away.filter((one) => one.id !== id))
+              note({ words: again(name), undo: () => set(away) })
+            }}
+            says={again(name)}
+          />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** A video, a lesson, a voice message. */
+function Plays({ plays }: { plays: NonNullable<ReturnType<typeof device>['plays']> }) {
+  const [now, setNow] = useRead(plays.ways)
   if (!now) return <Loading />
   if (now.isTooOld)
     return (
       <Setting
-        name="Sign what plays"
-        why="A video, a lesson, a voice message, in any app. This Mac can’t do it yet: it needs macOS 26 or newer"
+        name="What plays in other apps"
+        why="A video, a lesson, a voice message. This Mac can’t let me hear them yet: it needs macOS 26 or newer"
       />
     )
-  const set = (change: Partial<PlayWays>) => void plays.setWays(change).then(setNow)
   return (
-    <>
-      <SwitchSetting
-        name="Offer to sign what plays"
-        why="When something plays, I ask first. I only listen to the app you choose, and I keep no recording."
-        on={now.signs !== false}
-        change={(signs) => set({ signs })}
-      />
-      {now.signs && (
-        <SwitchSetting
-          name="Only the words"
-          why="I write them down, and nobody signs them"
-          on={Boolean(now.readsOnly)}
-          change={(is) => set({ readsOnly: is || undefined })}
-        />
-      )}
-      {now.signs !== false && now.away.length > 0 && (
-        <>
-          <h2 className="part">I stay away from what plays in these</h2>
-          <ul className="list">
-            {now.away.map(({ id, name }) => (
-              <One
-                key={id}
-                id={id}
-                name={name}
-                press={() => {
-                  set({ away: now.away.filter((one) => one.id !== id) })
-                  note({ words: `I sign what plays in ${name} again`, undo: () => set({ away: now.away }) })
-                }}
-                says={`Sign what plays in ${name} again`}
-              />
-            ))}
-          </ul>
-        </>
-      )}
-    </>
+    <StaysOut
+      title="I don’t ask about what plays in these"
+      away={now.away}
+      again={(name) => `I ask about what plays in ${name} again`}
+      set={(away) => void plays.setWays({ away }).then(setNow)}
+    />
   )
 }
 
 function Calls({ calls }: { calls: NonNullable<ReturnType<typeof device>['calls']> }) {
   const note = useNote(),
-    [now, setNow] = useState<CallWays>(),
-    [microphone, setMicrophone] = useState<OurMicrophone>(),
+    [now, setNow] = useRead(calls.ways),
+    [microphone, setMicrophone] = useRead(calls.microphone),
     [isBusy, setIsBusy] = useState(false)
-  useEffect(() => {
-    const look = () => {
-      void calls.ways().then(setNow)
-      void calls.microphone().then(setMicrophone)
-    }
-    look()
-    addEventListener('focus', look)
-    return () => removeEventListener('focus', look)
-  }, [calls])
   if (!now) return <Loading />
-  const set = (change: Partial<CallWays>) => void calls.setWays(change).then(setNow)
   const does = async (what: () => Promise<PutIn>, done: string) => {
     setIsBusy(true)
     const is = await what().catch((): PutIn => 'wrong')
@@ -141,76 +166,46 @@ function Calls({ calls }: { calls: NonNullable<ReturnType<typeof device>['calls'
     setMicrophone(await calls.microphone())
     if (is !== 'cancelled')
       note({
-        words: is === 'done' ? done : is === 'inCall' ? 'You’re in a call. Take it out after that' : 'That didn’t work',
+        words:
+          is === 'done' ? done : is === 'inCall' ? 'You’re in a meeting. Take it out after that' : 'That didn’t work',
       })
   }
   const isIn = microphone && microphone.is !== 'out'
   return (
     <>
-      <SwitchSetting
-        name="Offer to sign my calls"
-        why="I ask at the start of each call. If you say yes, I hear it on this Mac and send the words to Sign-Speak."
-        on={now.signs !== false}
-        change={(signs) => set({ signs })}
-      />
-      {now.signs !== false && (
-        <>
-          <Setting name="Speak for me in calls" why="You sign, and they hear a voice">
-            <Choice
-              name="Speak for me in calls"
-              of={SPEAKS}
-              now={now.speaks ?? 'ask'}
-              change={(to) => set({ speaks: to === 'ask' ? undefined : to })}
-            />
-          </Setting>
-          {microphone && (
-            <Setting
-              name="My microphone"
-              why={
-                microphone.is === 'old'
-                  ? 'There’s a newer one. The Mac asks for your password'
-                  : isIn
-                    ? 'It’s in this Mac, so a call can hear me. It says nothing outside of calls'
-                    : 'A call hears me through it. The Mac asks for your password once, and its sound stops for a moment'
-              }
-            >
-              {microphone.is === 'old' && (
-                <Button disabled={isBusy} onClick={() => void does(calls.putIn, 'The new one is in')}>
-                  Put it in
-                </Button>
-              )}
-              {isIn ? (
-                <Button look="plain" disabled={isBusy} onClick={() => void does(calls.takeOut, 'It’s out of this Mac')}>
-                  Take it out
-                </Button>
-              ) : (
-                <Button disabled={isBusy} onClick={() => void does(calls.putIn, 'It’s in')}>
-                  Put it in
-                </Button>
-              )}
-            </Setting>
+      {microphone && (
+        <Setting
+          name="My microphone"
+          why={
+            microphone.is === 'old'
+              ? 'There’s a newer one. The Mac asks for your password'
+              : isIn
+                ? 'It’s in this Mac, so a meeting can hear me. It says nothing outside of one'
+                : 'A meeting hears me through it. The Mac asks for your password once, and its sound stops for a moment'
+          }
+        >
+          {microphone.is === 'old' && (
+            <Button disabled={isBusy} onClick={() => void does(calls.putIn, 'The new one is in')}>
+              Put it in
+            </Button>
           )}
-          {now.away.length > 0 && (
-            <>
-              <h2 className="part">I stay out of calls in these</h2>
-              <ul className="list">
-                {now.away.map(({ id, name }) => (
-                  <One
-                    key={id}
-                    id={id}
-                    name={name}
-                    press={() => {
-                      set({ away: now.away.filter((one) => one.id !== id) })
-                      note({ words: `I sign calls in ${name} again`, undo: () => set({ away: now.away }) })
-                    }}
-                    says={`Sign calls in ${name} again`}
-                  />
-                ))}
-              </ul>
-            </>
+          {isIn ? (
+            <Button look="plain" disabled={isBusy} onClick={() => void does(calls.takeOut, 'It’s out of this Mac')}>
+              Take it out
+            </Button>
+          ) : (
+            <Button disabled={isBusy} onClick={() => void does(calls.putIn, 'It’s in')}>
+              Put it in
+            </Button>
           )}
-        </>
+        </Setting>
       )}
+      <StaysOut
+        title="I don’t ask about meetings in these"
+        away={now.away}
+        again={(name) => `I ask about meetings in ${name} again`}
+        set={(away) => void calls.setWays({ away }).then(setNow)}
+      />
     </>
   )
 }

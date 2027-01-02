@@ -22,6 +22,10 @@ export type Signer = z.infer<typeof Signer>
 export const AnswersIn = z.enum(['signs', 'words', 'both'])
 export type AnswersIn = z.infer<typeof AnswersIn>
 
+/** A sound in another app: a meeting, a video, a voice message. It asks each time, until they say that it needn't (rule 35). */
+export const Sounds = z.enum(['ask', 'always'])
+export type Sounds = z.infer<typeof Sounds>
+
 /** The words of a talk, when it's over. */
 export const Keeps = z.enum(['ask', 'always', 'never'])
 export type Keeps = z.infer<typeof Keeps>
@@ -43,6 +47,7 @@ export const Ways = z.strictObject({
   slower: z.boolean(),
   /** The words of a talk stay when it's over. */
   keeps: Keeps,
+  sounds: Sounds,
   /** They've read who hears a conversation, and what it isn't for. Once for them, not for each computer (rule 74). */
   knowsTalks: z.boolean(),
 })
@@ -59,6 +64,7 @@ export const USUAL_WAYS: Ways = {
   answers: 'both',
   slower: false,
   keeps: 'ask',
+  sounds: 'ask',
   knowsTalks: false,
 }
 /** What somebody changed. A piece that adds a way adds it above. */

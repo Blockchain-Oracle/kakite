@@ -1,4 +1,5 @@
 // You type instead of signing. To the people, and they hear it. To Kakite, and nobody hears it. Or the name of somebody at the table.
+import { readyFor } from '@kakite/core/kept/phrase'
 import type { Types } from '@kakite/core/talk/what-stands'
 import { useEffect, useState } from 'react'
 import { device } from '../engine/device.ts'
@@ -16,7 +17,7 @@ const SAYS: Record<Types, string> = {
 const READY = 3
 
 export function TypesHere({
-  on: { talk },
+  on: { talk, app },
   to,
   isLarge,
 }: {
@@ -64,23 +65,23 @@ export function TypesHere({
       />
       <div>
         {to === 'them' &&
-          all.slice(0, READY).map((one) => (
+          readyFor(all, !app, READY).map((one) => (
             <button
-              key={one.id}
+              key={one}
               type="button"
               className="stage-ready"
               dir="auto"
               onClick={() => {
-                engine.room.phrase(one.words)
+                engine.room.phrase(one)
                 close()
               }}
             >
-              {one.words}
+              {one}
             </button>
           ))}
         {!(isLarge && to === 'them') && (
           <button type="button" onClick={close}>
-            {to === 'table' ? 'Done' : 'Not now'}
+            {to === 'table' ? 'Done' : app ? 'Close' : 'Not now'}
           </button>
         )}
       </div>

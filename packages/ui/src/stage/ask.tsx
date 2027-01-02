@@ -57,7 +57,7 @@ export const YourQuestion = ({ words, isLarge }: { words: string; isLarge: boole
 )
 
 /** You pressed your key while your hands were up. Nobody guesses, so it's asked. */
-export function WhoseIsIt({ on: { names, seats }, words }: { on: OnStage; words: string }) {
+export function WhoseIsIt({ on: { names, many }, words }: { on: OnStage; words: string }) {
   const engine = useEngine(),
     { is } = engine.whoGets
   return (
@@ -67,7 +67,7 @@ export function WhoseIsIt({ on: { names, seats }, words }: { on: OnStage; words:
         acts={
           <>
             <button type="button" onClick={() => is('theirs')}>
-              {theirLabel(names, seats.length)}
+              {theirLabel(names, many)}
             </button>
             <button type="button" onClick={() => is('only me')}>
               {ONLY_KAKITE}
@@ -115,7 +115,7 @@ export function YourTurn({ on }: { on: OnStage }) {
 
 /** What Kakite said to you. Nobody heard it, and where your words go from now on stands under it. */
 export function Answer({ on, it, card }: { on: OnStage; it: Its; card?: ReactNode }) {
-  const { gets, names, seats } = on,
+  const { gets, names, many } = on,
     { wasOff, words } = (gets.to === 'people' && gets.after) || {}
   return (
     <div className="stage-answer">
@@ -129,7 +129,7 @@ export function Answer({ on, it, card }: { on: OnStage; it: Its; card?: ReactNod
       <p className="stage-nobody">
         <Check size={20} strokeWidth={3} aria-hidden />
         <span>
-          <b>Nobody heard it.</b> {wasOff ? 'Your camera is off again.' : nextGoes(names, seats.length)}
+          <b>Nobody heard it.</b> {wasOff ? 'Your camera is off again.' : nextGoes(names, many)}
         </span>
       </p>
     </div>

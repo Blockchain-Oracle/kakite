@@ -3,6 +3,8 @@ import type { DoesHere } from '../deeds/index.ts'
 import type { FaultCode } from '../faults.ts'
 import type { Pass } from './hand-over.ts'
 import type { MacHears } from '../hearing/mac.ts'
+import type { Plays } from '../talk/voice.ts'
+import type { AppCall } from '../talk/ways/app.ts'
 import type { KnownHere } from './known-here.ts'
 import type { Presses } from '../deeds/pressing.ts'
 import type { FindsFiles, FoundFile, Opens } from '../files/found.ts'
@@ -46,28 +48,24 @@ export type MaySee = {
   unasked?: boolean
 }
 
-/** Calls in other apps on this computer. Kept on it only. */
+/** Meetings and phone calls in other apps on this computer. Kept on it only. */
 export type CallWays = {
-  /** It comes by itself when a call begins. `undefined`: nobody has asked them yet. */
-  signs?: boolean | undefined
-  /** `undefined`: they're asked in every call. */
-  speaks?: 'always' | 'never' | undefined
-  /** Apps and pages it stays away from. */
+  /** "Never in Zoom". */
   away: { id: string; name: string }[]
   /** Apps nobody makes for calls, that they've had one in. */
   known?: { id: string; name: string }[]
 }
 /** What plays in other apps on this computer: a video, a lesson, a voice message. Kept on it only. */
 export type PlayWays = {
-  /** It comes by itself when somebody talks there. `undefined`: nobody has asked them yet. */
-  signs?: boolean | undefined
-  /** They'd rather only read it. */
-  readsOnly?: boolean | undefined
   /** This Mac can't write down what's said. */
   isTooOld?: true
-  /** Apps it stays away from. */
+  /** "Never in YouTube". */
   away: { id: string; name: string }[]
 }
+/** How much is free on each side of an app's own window, on the screen Kakite hangs on. Nothing: it's on another screen, or has no window. */
+export type Room = { left: number; right: number } | null
+/** What could be done about the app's window, so that somebody can stand beside it. `here`: there's room. `moves`: it can be moved over. `corner`: it fills the screen, or Kakite may not move it. */
+export type Beside = 'here' | 'moves' | 'corner'
 /** Kakite's own microphone. `old`: a newer one came with this Kakite. `using`: what apps use that nobody told anything else. */
 export type OurMicrophone = { is: 'out' | 'in' | 'old'; using: 'ours' | (string & {}) }
 /** `cancelled`: they didn't give the password. `inCall`: a call hears through it right now. */
@@ -130,6 +128,8 @@ export type Device = {
     hear: (back: () => void) => () => void
     take: () => Promise<string | null>
   }
+  /** An app's own picture, by its id or its name. */
+  iconOf?: (app: string) => Promise<string>
   /** Opens this computer's own list of where words can go. It doesn't say what they picked. A browser has its own. */
   share?: (words: string) => Promise<void>
   stopWriting?: () => Promise<void>
@@ -182,13 +182,30 @@ export type Device = {
   }
   /** This computer hears by itself when somebody says their name, and only it knows the name. */
   hearsName?: MacHears
-  /** Signing and speaking in a call of another app. */
+  /** A meeting or a phone call in another app. */
   calls?: {
     ways: () => Promise<CallWays>
     setWays: (change: Partial<CallWays>) => Promise<CallWays>
     microphone: () => Promise<OurMicrophone>
     putIn: () => Promise<PutIn>
     takeOut: () => Promise<PutIn>
+    /** One began, or something about it changed. Nothing: it's over. */ now: (
+      changed: (call: AppCall | null) => void,
+    ) => () => void
+    /** From the menu: this one after all. */ wanted: (is: () => void) => () => void
+    /** What the others say there. */ ear: MacHears
+    /** Into the meeting, through Kakite's own microphone. Nothing of it comes out of the speaker. */ voice: Omit<
+      Plays,
+      'isHeard'
+    >
+    /** Apps that nobody told anything else use Kakite's microphone from now on, until the meeting is over. */ uses: (
+      is: boolean,
+    ) => Promise<boolean>
+    /** To the switch for hearing other apps. */ openSwitch: () => void
+    beside: () => Promise<Beside>
+    /** Its window moves over, and goes back to where it was afterwards. */ makesRoom: (is: boolean) => Promise<void>
+    /** What the app's own button says. `undefined`: it can't be seen. */ isMuted: () => Promise<boolean | undefined>
+    /** Presses that button. */ unmute: () => Promise<boolean>
   }
   /** Signing what plays in other apps. */
   plays?: { ways: () => Promise<PlayWays>; setWays: (change: Partial<PlayWays>) => Promise<PlayWays> }

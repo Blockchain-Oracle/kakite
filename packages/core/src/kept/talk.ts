@@ -237,6 +237,9 @@ export function agreedToSign(talk: KeptTalk) {
   }
   return [agreed.short, ...agreed.agreed.map(one), ...agreed.promised.map(one)].filter(Boolean).join('\n')
 }
+export const NOTHING_AGREED = 'Nobody agreed on anything in this one.'
+/** What they ask for when they press “On my list”. */
+export const PUT_THESE = 'Put these on my to-do list'
 const sure = (all: Agreed['agreed'] = []) => all.filter(({ unsure }) => !unsure).map(({ words }) => words)
 /** What's theirs to do: their own promises. When they made none, what everybody agreed. Never somebody else's, and nothing it isn't sure of. */
 export function toDoIn({ agreed }: Pick<KeptTalk, 'agreed'>): string[] {

@@ -135,6 +135,9 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "makeUsual": return try encoder.encode(makeUsual(asked(String.self)))
   case "openPages": return try encoder.encode(openPages(in: asked(String.self)))
   case "windowsOf": return try encoder.encode(windowsOf(app: asked(String.self)))
+  case "makeRoom": return try encoder.encode(makeRoom(asked(ToMakeRoom.self)))
+  case "muteButton": return try encoder.encode(muteButton(asked(MuteAsked.self)))
+  case "unmute": return try encoder.encode(unmute(asked(MuteAsked.self)))
   case "housings": return try encoder.encode(onMain { housings() })
   case "watchFront":
     struct Fronts: Decodable { let apps: [String]; let everywhere: Bool }

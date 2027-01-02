@@ -8,7 +8,9 @@ import type { Came } from '@kakite/core/deeds/joined'
 import type { PageForms } from '@kakite/core/deeds/page'
 import type { FileKind, FilePlace } from '@kakite/core/files/found'
 import type { Box, Piece, Unseen } from '@kakite/core/asking/seeing'
+import type { Beside } from '@kakite/core/device/device'
 import type { OpenPage } from '@kakite/core/now/call'
+import type { MuteButton } from '@kakite/core/talk/ways/muted'
 import type { Typed } from '@kakite/core/now/typed'
 import { app, type BrowserWindow } from 'electron'
 import type { Asked, Cursor, Goes, Insert, Landed, Selected } from '../contract.ts'
@@ -223,6 +225,15 @@ export const microphone = () =>
 /** From the top left of the screen: x, y, width, height. The biggest one first. */
 export const windowsOf = (id: string) => call<[number, number, number, number][]>('windowsOf', id)
 export const makeUsual = (id: string) => call<boolean>('makeUsual', id)
+/** So much at the right of its window is free afterwards. `isTry`: it only says what would happen. */
+export const makeRoom = (asked: { app: string; lane: number; which: string; isTry: boolean }) =>
+  call<Beside>('makeRoom', asked)
+/** `page`: in a browser, the only one that counts. */
+export type MuteAsked = { app: string; page?: string; muted: readonly string[]; open: readonly string[] }
+/** What the microphone button of a meeting is called right now. Null: it can't be found. */
+export const muteButton = (asked: MuteAsked) => call<MuteButton | null>('muteButton', asked)
+/** Presses it, and only when it says that they're muted. What it's called afterwards. */
+export const unmute = (asked: MuteAsked) => call<MuteButton | null>('unmute', asked)
 
 /* ---------- another app's boxes and buttons ---------- */
 

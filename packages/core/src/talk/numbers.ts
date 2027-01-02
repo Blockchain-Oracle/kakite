@@ -38,6 +38,8 @@ export const TALK = {
   wantsMs: 3_000,
   /** They're all talking, so nobody waits long for a pause. */
   turnWaitsMs: 500,
+  /** They've been told that you need a moment. After this long they may have forgotten. */
+  momentLastsMs: 60_000,
   /** "What did I miss?" is about this long, and the last words are this many sentences. */
   missedMs: 10 * 60_000,
   lastWords: 6,

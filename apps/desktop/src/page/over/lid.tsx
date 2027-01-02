@@ -203,10 +203,10 @@ function useTouch(tells: (is: boolean) => void) {
       at: [number, number] = [-1, -1]
     const look = () => {
       // While a list is open the whole window is ours: a press beside it closes it, as with the Mac's own menus.
-      const isListed = document.querySelector('.lid .pop[data-open]') !== null,
+      const isListed = document.querySelector(':is(.lid, .plate-there) .pop[data-open]') !== null,
         now =
           isListed ||
-          Boolean(document.elementFromPoint(...at)?.closest('.lid, .ear, .lamp, .rings, .signer, .who-signs'))
+          Boolean(document.elementFromPoint(...at)?.closest('.lid, .ear, .lamp, .rings, .plate-there, .who-signs'))
       if (now !== on) {
         on = now
         void mac.ask('touch', now)

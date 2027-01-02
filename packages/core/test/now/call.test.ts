@@ -2,6 +2,7 @@
 // Abu dictated to an assistant, and Kakite asked about a call. So where people talk to a machine it never comes up by itself.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { asksAbout, callId, soundId } from '../../src/now/wants.ts'
 import { callAt, COUNTS_AFTER_MS, isItACall } from '../../src/now/call.ts'
 
 const both = { hears: true, plays: true },
@@ -98,4 +99,25 @@ test('a window without an address is known by the code in its title, and by noth
   assert.equal(callAt({ title: 'abc-defg-hij' })?.name, 'Google Meet')
   assert.equal(callAt({ title: 'Meet' }), undefined)
   assert.equal(callAt({ address: 'https://github.com/x', title: 'Meet - abc-defg-hij' }), undefined)
+})
+test('it asks about the meeting and about what plays, each by its own name', () => {
+  const meet = {
+      app: chrome,
+      name: 'Chrome',
+      plays: 1,
+      hears: 1,
+      call: { name: 'Google Meet', logo: 'googlemeet', since: 7 },
+    },
+    song = { app: 'com.spotify.client', plays: 3 }
+  assert.deepEqual(asksAbout([song, meet], callId(meet)), {
+    id: callId(meet),
+    app: chrome,
+    name: 'Google Meet',
+    logo: 'googlemeet',
+    isCall: true,
+  })
+  assert.equal(asksAbout([song, meet], soundId(song))?.isCall, false)
+  // It's over, or the next one has begun.
+  assert.equal(asksAbout([song], callId(meet)), undefined)
+  assert.equal(asksAbout([{ ...meet, call: { ...meet.call, since: 8 } }], callId(meet)), undefined)
 })

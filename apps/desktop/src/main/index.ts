@@ -1,6 +1,6 @@
 // The Mac app. It waits for your key, and does nothing until then.
 import { app, powerMonitor } from 'electron'
-import type { Call } from '../contract.ts'
+import type { AppCall } from '@kakite/core/talk/ways/app'
 import { listen } from './answers.ts'
 import { lookAtPlays, stopHearingCall, watchPlays } from './acts/listens.ts'
 import { givesBackSoon, givesMicrophoneBack, isHoldingMicrophone } from './acts/microphone.ts'
@@ -14,6 +14,7 @@ import { hasStarted, keepNew, movesIn, startAgain } from './new.ts'
 import { its, locked } from './now.ts'
 import { makeOver, setShown, tellOver } from './over.ts'
 import { nameScheme, openPages } from './pages.ts'
+import { makesRoom } from './acts/in-app.ts'
 import { callNow, itIsACall, maybeCall, playingNow, watchSoundsHere } from './signals/sounds.ts'
 import { start } from './start.ts'
 import { power, tellAudience } from './stops.ts'
@@ -105,7 +106,7 @@ else {
     if (!quiet) await startKeys()
     // Kakite may be open in the middle of something else. Then the shape stays where it is.
     let askedFor: string | undefined
-    const callInMenu = (call: Call | null) => {
+    const callInMenu = (call: AppCall | null) => {
       const maybe = maybeCall()
       menu.call = call
         ? { name: call.name, sign: () => tellOver('signCall', null) }
@@ -131,9 +132,10 @@ else {
         if (!call) {
           void stopHearingCall()
           void givesMicrophoneBack()
+          void makesRoom(false)
         }
         tellAudience()
-        if (!call || !locked()) tellOver('call', { call, ways: kept().calls })
+        if (!call || !locked()) tellOver('call', call)
         if (call && call.id === askedFor) tellOver('signCall', null)
         askedFor = undefined
       }
