@@ -1,11 +1,11 @@
 // What Kakite offers by itself, how often, and what became of the ones before. Whether now is a good moment for one is decided in `first.ts`.
 import { FIRST_APPS } from '../apps/app.ts'
 
-export const HINTS = ['app', 'typing', 'date', 'letter'] as const
+export const HINTS = ['app', 'typing', 'date', 'letter', 'form'] as const
 export type Hint = (typeof HINTS)[number]
 export type Offer = { kind: Hint; app?: string }
 /** For these the window they've opened is read, on their own computer. So they need a yes of their own. */
-export const isRead = (kind: Hint) => kind === 'date' || kind === 'letter'
+export const isRead = (kind: Hint) => kind === 'date' || kind === 'letter' || kind === 'form'
 export const LIMIT = { perDay: 3, ignored: 3, learned: 5, hintMs: 8_000, settleMs: 1_500, declineMs: 5_000 }
 /** So many words typed by hand, and then a pause. Only then is there something to say about signing. */
 export const TYPING = { words: 40, pauseMs: LIMIT.settleMs }
@@ -17,7 +17,7 @@ export const emptyHistory = (day: string): History => ({
   shown: 0,
   apps: [],
   muted: [],
-  hints: { app: fresh(), typing: fresh(), date: fresh(), letter: fresh() },
+  hints: { app: fresh(), typing: fresh(), date: fresh(), letter: fresh(), form: fresh() },
 })
 export const newDay = (past: History, day: string): History => (past.day === day ? past : { ...past, day, shown: 0 })
 export function enabled(past: History, kind: Hint) {

@@ -18,6 +18,8 @@ export type Offered =
     }
   /** `title`: its own. `app`, `where`: what it's open in. */
   | { kind: 'letter'; title: string; words: string; app?: Example | undefined; where: string }
+  /** Many empty boxes. `title`: what it's for, as it stands over them. */
+  | { kind: 'form'; title: string; app?: Example | undefined; where: string }
 
 /** Notes and documents have no sentence of their own: there it simply writes. */
 export const isForWriting = (app: Example) => app === 'notes' || app === 'googledocs'
@@ -50,6 +52,13 @@ export function offerSays(offered: Offered): Says {
       what: 'Shall I sign it to you?',
       never: 'Never for letters',
       off: 'I won’t ask about letters any more.',
+    }
+  if (offered.kind === 'form')
+    return {
+      why: offered.title,
+      what: 'Shall I fill it in?',
+      never: 'Never for forms',
+      off: 'I won’t ask about forms any more.',
     }
   const { app } = offered,
     name = introName(app)

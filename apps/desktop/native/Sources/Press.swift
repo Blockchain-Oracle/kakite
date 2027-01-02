@@ -11,7 +11,7 @@ let mostPressable = 60
 private let settles: TimeInterval = 0.15
 let looksEvery: TimeInterval = 0.25
 private let comesToFront: TimeInterval = 3
-private let empties: TimeInterval = 1
+let empties: TimeInterval = 1
 let selectsEvery: TimeInterval = 0.05
 /// So many of each are remembered at once.
 let mostHeld = 5

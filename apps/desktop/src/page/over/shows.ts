@@ -5,6 +5,7 @@ import { KEPT_NOTE } from '@kakite/ui/engine/does'
 import type { Shows } from '@kakite/ui/engine/say'
 import { JustSet } from '@kakite/ui/moments/due-runs'
 import { FindsTime } from '@kakite/ui/moments/finds-time'
+import { InForm } from '@kakite/ui/moments/form'
 import { GoesOn } from '@kakite/ui/moments/goes-on'
 import { Heap } from '@kakite/ui/moments/heap'
 import { Inbox } from '@kakite/ui/moments/inbox'
@@ -49,5 +50,6 @@ export const showsAtNotch = ({ says, hang, next, look, begun, instead }: Notch):
   papers: (its, words) => hang(createElement(Attached, { its, words, look, begun, done: next })),
   day: (its, words) => hang(createElement(YourDay, { its, words, done: next })),
   times: (its, words) => hang(createElement(FindsTime, { its, words, begun, done: next })),
+  form: () => hang(createElement(InForm, { instead, done: next })),
   connects: (what, app) => hang(createElement(ToConnect, { says: what, app, done: next })),
 })

@@ -18,7 +18,7 @@ const passes = (ms: number) => ({ goesIn: ms, leftMs: ms })
 const iconOf = (offered: Offered) => {
   const app = offered.kind === 'date' ? offered.calendar : offered.kind === 'typing' ? undefined : offered.app
   if (app) return { icon: <AppMark app={app} name="" small />, isOwnIcon: app === 'notes' }
-  const Icon = offered.kind === 'letter' ? FileText : Hand
+  const Icon = offered.kind === 'letter' || offered.kind === 'form' ? FileText : Hand
   return { icon: <Icon size={25} strokeWidth={2.1} aria-hidden />, isDark: true }
 }
 

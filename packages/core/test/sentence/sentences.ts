@@ -15,7 +15,7 @@ export const mac: Here = {
   now: { front: { app: 'Safari', box: 'none' }, ...quiet },
   isHeard: false,
   device: {
-    does: ['open', 'quit', 'sound', 'dark', 'beside', 'hide', 'show', 'as_before', 'go', 'look', 'clock'],
+    does: ['open', 'quit', 'sound', 'dark', 'beside', 'hide', 'show', 'as_before', 'go', 'look', 'clock', 'fill_in'],
     presses: true,
     macWould: false,
   },
@@ -484,4 +484,4 @@ export const SENTENCES: Record<string, Line[]> = {
       .map((says): Line => [says, ai, box]),
 }
 
-export { ai, box, deed }
+export { ai, box, deed, web }

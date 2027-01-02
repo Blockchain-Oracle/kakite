@@ -35,6 +35,6 @@ test('where they write is called what they call it', () => {
   assert.equal(writesIn({ name: 'www.example.com' }), 'example.com')
   assert.equal(writesIn({ name: 'Mail' }), 'Mail')
 })
-test('a date and a letter are answered with yes, so there’s nothing to sign', () => {
-  assert.ok(!isToSign('date') && !isToSign('letter'))
+test('a date, a letter and a form are answered with yes, so there’s nothing to sign', () => {
+  assert.ok(!isToSign('date') && !isToSign('letter') && !isToSign('form'))
 })

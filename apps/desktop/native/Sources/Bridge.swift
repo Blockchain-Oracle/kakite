@@ -52,6 +52,11 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "showPiece": return try encoder.encode(showPiece(asked(Spots.self)))
   case "fill": return try encoder.encode(fill(asked(Spots.self)))
   case "enter": return try encoder.encode(enter(asked(Spots.self)))
+  case "emptyPiece": return try encoder.encode(emptyPiece(asked(Spots.self)))
+  case "keepYours":
+    keepYours(try asked(KeepYours?.self))
+    return try encoder.encode(true)
+  case "yoursNow": return try encoder.encode(yoursNow())
   case "hold": return try encoder.encode(holdReady(asked(ToHold.self)))
   case "howIsIt": return try encoder.encode(howIsIt(asked(Which.self)))
   case "pressReady": return try encoder.encode(pressReady(asked(Which.self)))

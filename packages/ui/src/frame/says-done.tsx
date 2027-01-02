@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import type { Shows } from '../engine/say.ts'
 import type { useNote } from '../use/note.ts'
 import { FindsTime } from '../moments/finds-time.tsx'
+import { InForm } from '../moments/form.tsx'
 import { Attached } from '../moments/papers.tsx'
 import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from '../moments/due-runs.tsx'
@@ -42,6 +43,7 @@ export function showsInWindow(
     papers: (its, asked) => say(<Attached its={its} words={asked} look={look} done={close} />),
     day: (its, asked) => say(<YourDay its={its} words={asked} done={close} />),
     times: (its, asked) => say(<FindsTime its={its} words={asked} done={close} />),
+    form: () => say(<InForm done={close} />),
     connects: (says, app) => say(<ToConnect says={says} app={app} done={close} />),
     asks,
     did: (says, undo) => {

@@ -13,7 +13,6 @@ import { asksForAll, asksToDraw, asksToSign } from '@kakite/core/signing/to-sign
 import { asksToShow, withName } from '@kakite/core/kept/phrase'
 import { bareName, nameOf, newNote } from '@kakite/core/kept/thing'
 import { make } from '@kakite/ui/data/making'
-import type { Signed } from '@kakite/ui/engine/signed'
 import { WhomToCall } from '@kakite/ui/moments/answer'
 import { useFront } from '@kakite/ui/frame/front'
 import { aroundFront } from '@kakite/ui/shape'
@@ -109,17 +108,18 @@ export function useTake({
     signs.wants(isAll)
     void take(isAll ? ALL_IT_SAYS : WHAT_IT_SAYS, { typed: true })
   }
-  const showsOf = (words: string, target?: string) =>
+  const showsOf = (words: string, target?: string, isOffered = false) =>
     showsAtNotch({
       says: meanwhile,
       hang,
       next,
       look: toFront.showJob,
       begun: (job) => setBegun((all) => [...all, job]),
-      instead: writeInstead(words, undefined, target),
+      // Nobody has signed these words, so they can't have been meant for the box.
+      instead: isOffered ? [] : writeInstead(words, undefined, target),
     })
   /** A plain order is done at once, and nobody has to think about it. */
-  const isPlain = async (words: string, signed: Signed | undefined, target: string | undefined) => {
+  const isPlain = async (words: string, { signed, target, isOffered }: TakeHow) => {
     const last = lastInRef.current,
       running: Running[] = last && signed ? [{ id: LAST_WORDS, is: 'text', at: last.at, can: ['undo'] }] : [],
       /** A card that hangs there is what "send" is for. */
@@ -132,7 +132,7 @@ export function useTake({
         ...aroundFront(frontRef.current, signs.shown),
         ...(box && { box }),
       },
-      { isTaken, way } = await engine.say.say(words, around, showsOf(words, target))
+      { isTaken, way } = await engine.say.say(words, around, showsOf(words, target, isOffered))
     // A password in their own words: as it stands, without a note and without anybody who reads it.
     if (way.is === 'box' && way.does === 'write') {
       await put(words, { target, signed })
@@ -146,16 +146,14 @@ export function useTake({
     return isTaken || (way.is === 'running' && way.id === LAST_WORDS && inserted.command('undo that', target))
   }
   /** It's kept first, like everywhere. Then it's written out, and goes into the box. */
-  const take = async (
-    words: string,
-    { typed = false, signed, wants, target, about: this_ = target ? undefined : about, sees, as }: TakeHow = {},
-  ) => {
+  const take = async (words: string, asked: TakeHow = {}) => {
+    const { typed = false, signed, wants, target, about: this_ = target ? undefined : about, sees, as } = asked
     toFront.notYet()
     // Before anything else. It needs no internet, and it's kept nowhere.
     const danger = wants ? undefined : inDanger(words, toFront.hasAsked())
     if (danger) return hang(createElement(WhomToCall, { danger, done: next }))
     if (refusesMemory(words)) return line(NO_SECRETS)
-    if (!wants && !sees && !as && !this_ && (await isPlain(words, signed, target))) return
+    if (!wants && !sees && !as && !this_ && (await isPlain(words, asked))) return
     // "Again" and "slower" are for whoever is signing to them, unless something is on its way out: then "stop" is for that.
     if (
       !wants &&

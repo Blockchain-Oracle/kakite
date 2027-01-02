@@ -69,8 +69,10 @@ export function useOffer(isOnCamera: boolean, does: (offered: Offered) => void) 
     ]
     return () => stops.forEach((stop) => stop())
   }, [])
-  /** The Mac only looks for what they still want to hear about. */
-  const wants = HINTS.filter((kind) => on && enabled(history, kind) && (kind !== 'date' || calendar)).join(' ')
+  const /** Without it there's nothing to fill in. */ isKnown = Boolean(me?.person?.name || me?.person?.email),
+    /** The Mac only looks for what they still want to hear about. */ wants = HINTS.filter(
+      (kind) => on && enabled(history, kind) && (kind !== 'date' || calendar) && (kind !== 'form' || isKnown),
+    ).join(' ')
   useEffect(() => {
     void mac.ask(
       'suggestions',

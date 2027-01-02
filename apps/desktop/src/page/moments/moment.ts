@@ -1,4 +1,5 @@
 // One moment of the prototype, in our own app: the facts it needs, and what happens then. It has the prototype's name for it.
+import type { ALibrary } from './outside/form.ts'
 import type { Told } from '../../contract.ts'
 import type { Facts } from './outside/facts.ts'
 import type { HandsAre } from './outside/hands.ts'
@@ -30,6 +31,7 @@ export type Moment = {
     selected?: string | undefined
     /** They write to somebody there, and this lies in the box. */ box?: string
     /** What Kakite asks about by itself, and draws its line under. */ about?: string
+    /** A page to fill in, and then nothing else of this. */ form?: ALibrary
   }
   /** In Kakite's own window, or on the web page. */
   window?: (it: Outside) => Promise<void> | void

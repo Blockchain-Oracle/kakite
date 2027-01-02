@@ -80,7 +80,11 @@ export type Glass = {
   /** Where there are words, so no number lies on one. */ words?: Box[]
   /** On a picture: where something stands. */ ink?: Box[]
   /** The words they selected, line by line, or the ones that took their place. */ held?:
-    | ({ how: HeldHow; lines: Box[] } & Partial<Leaving>)
+    | ({
+        how: HeldHow
+        lines: Box[]
+        /** With `yours`: which number each has. */ numbers?: number[]
+      } & Partial<Leaving>)
     | undefined
   /** They draw round something themselves. */ isPen: boolean
 }

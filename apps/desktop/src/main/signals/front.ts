@@ -1,4 +1,4 @@
-// What they've just opened, and where they've been writing for a while: an app Kakite knows something for, a date in a message, a long letter. Whether anything may be offered there is decided in core/now/first.ts.
+// What they've just opened, and where they've been writing for a while: an app Kakite knows something for, a date in a message, a long letter, a form. Whether anything may be offered there is decided in core/now/first.ts.
 import {
   browsers,
   bundles,
@@ -94,7 +94,7 @@ export function newOffers({ free, isAway, tell, under, begin }: Effects) {
   let lastBox: number | undefined
   let watching = Promise.resolve()
   const allowed = (kind: Hint) => kinds.includes(kind) && kept().types && mayRead(kind) && free()
-  const reads = () => allowed('date') || allowed('letter')
+  const reads = () => allowed('date') || allowed('letter') || allowed('form')
   function clear() {
     ++version
     clearTimeout(timer)

@@ -1,6 +1,7 @@
 // What a computer does by itself. Each device says which of these it has, and the AI mixes them with everything else.
 // A new one is one more entry here, and one function on the device that can do it. No request is named anywhere.
 import { z } from 'zod'
+import { FILL_IN } from './fill-in.ts'
 import { MOST_FIND, MOST_WRITES, MOST_WRITTEN } from './pressing.ts'
 import type { Deed } from './deed.ts'
 
@@ -212,6 +213,7 @@ export const COMPUTER = {
     within: 120_000,
   },
   // Rule 22: an app that isn't connected, and they may be signed in there. `connect_app` asks for it before it offers to connect anything.
+  ...FILL_IN,
   write_there: {
     by: 'computer',
     says: 'Write it in {app}',

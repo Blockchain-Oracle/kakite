@@ -9,6 +9,7 @@ import { Drawn } from '@kakite/ui/parts/drawn'
 import { Held } from '@kakite/ui/parts/held'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { FormApp } from './form-app.tsx'
 import type { Moment } from './moment.ts'
 import type { AskedOfMac } from './outside/mac.ts'
 
@@ -127,4 +128,6 @@ export function PretendApp({ name, says, selected, box: lies, about }: NonNullab
   )
 }
 export const showApp = (app: Parameters<typeof PretendApp>[0]) =>
-  createRoot(document.getElementById('page')!).render(<PretendApp {...app} />)
+  createRoot(document.getElementById('page')!).render(
+    app.form ? <FormApp name={app.name} form={app.form} /> : <PretendApp {...app} />,
+  )

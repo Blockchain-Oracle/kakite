@@ -71,7 +71,7 @@ const MONEY =
 const MONEY_SAID =
   /\b(?:(?:pay|buy|order|subscribe|donate|check ?out) now|(?:and|&) (?:pay|buy)|(?:confirm|complete|make|submit|finish|approve|authori[sz]e|schedule) (?:the |my |your |this )?(?:payment|purchase|order|transfer|check ?out|donation|subscription)|place (?:the |my |your |an )?order|(?:send|transfer|request|add) (?:money|funds|cash)|start (?:the |my |your |a )?(?:free )?(?:trial|membership|subscription))\b/i
 const MONEY_WORD = /\b(?:pay|buy|purchase|check ?out|subscribe|donate|withdraw|deposit)\b/i
-const PERMISSION = /(?:^|> )(?:authori[sz]e|grant|allow|always allow|give access|agree|accept)\b/i
+const PERMISSION = /(?:^|> )(?:i )?(?:authori[sz]e|grant|allow|always allow|give access|agree|accept)\b/i
 /** People are called Grant. */
 const PERMISSION_IN_A_ROW = /^(?:authori[sz]e|allow|always allow|give access)\b/i
 const OUT_OR_GONE =
@@ -173,6 +173,8 @@ export const riskOf = (
   return its === 'safe' && waitsNow(asked, is) ? 'waits' : its
 }
 
+/** What a rule put into their boxes, and what's left to them. `away`: another window is in front. `gone`: that page isn't there any more. */
+export type LeftToThem = { is: 'here'; left: number } | { is: 'away' } | { is: 'gone' }
 /** The kinds of pieces that words can go into. A password's never does. */
 export const SEARCHES = 'search box',
   BOX = 'box',
@@ -250,8 +252,21 @@ export type Presses = {
           words: string
           isFind: boolean
           /** Something may stand there already, like their signature. Then the words go in front of it. */ isFirst?: true
-        },
-  ) => Promise<{ is: 'did' } | { is: 'missed' } | { is: 'stop'; why: string }>
+        }
+      /** Our own words come out again, if it's still exactly those. */
+      | { does: 'empty'; piece: number; words: string },
+  ) => Promise<
+    | { is: 'did' }
+    | { is: 'missed' }
+    | {
+        is: 'stop'
+        why: string
+        /** It's only about this one box. The others can still be written in. */ isOnlyThis?: true
+      }
+  >
+  /** These boxes are theirs to fill in: each gets a ring and a number, until something is in it. They stay after `end`. With none, all of them go. `pieces` of one question stand together. */
+  yours: (run: string, pieces: number[][]) => Promise<void>
+  left: () => Promise<LeftToThem>
   /** Lit up, with numbers when they have to choose. */
   light: (run: string, pieces: number[]) => Promise<void>
   /** `words` and `name` as for a press. `text`: what will stand on the card, if that can be changed there. Nothing: it couldn't. */

@@ -2,6 +2,7 @@
 import { LIMIT, type Example } from '@kakite/core/now/offers'
 import type { Moment, Moments, Outside } from '../moment.ts'
 import { TOP } from '../outside/mac.ts'
+import { FORM } from './9b/form.ts'
 import { OPENED } from './9b/opened.ts'
 
 const KEYS = ['⌥', 'Space']
@@ -58,6 +59,7 @@ const type = (after?: (it: Outside) => Promise<void> | void): Moment => ({
 
 export default {
   ...OPENED,
+  ...FORM,
   app: discord(),
   gmail: app('gmail', 'Chrome', 'Which emails need an answer?'),
   notes: app('notes', 'Notes', 'Sign, and I write it here.'),

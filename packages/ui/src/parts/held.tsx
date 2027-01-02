@@ -3,6 +3,7 @@ import type { HeldHow, Leaving } from '@kakite/core/asking/held'
 import { LEAVES_AFTER_MS } from '@kakite/core/cards/card'
 import type { Box } from '@kakite/core/asking/seeing'
 import { useState, type CSSProperties } from 'react'
+import { Drawn } from './drawn.tsx'
 
 /** All of it, however many lines there are. */
 const TAKES_S: Record<HeldHow, number> = {
@@ -12,6 +13,7 @@ const TAKES_S: Record<HeldHow, number> = {
   new: 1.35,
   asks: 0.5,
   leaves: LEAVES_AFTER_MS / 1_000,
+  yours: 0.5,
 }
 /** The thin line under words, and the one through them. With a dark edge, so they're seen on any page. */
 const UNDER = { line: 2.6, edge: 4.5 },
@@ -30,7 +32,34 @@ const along = ([x, y, w, h]: Box, isThrough: boolean, i: number) => {
   return `M${x} ${at + wobble(i * 3)}Q${x + w * 0.45} ${at + wobble(i * 3 + 1)} ${x + w} ${at + wobble(i * 3 + 2)}`
 }
 
-export function Held({ how, lines, since, isStill }: { how: HeldHow; lines: Box[] } & Partial<Leaving>) {
+type Its = { how: HeldHow; lines: Box[]; numbers?: number[] | undefined } & Partial<Leaving>
+
+export const Held = (its: Its) => (its.how === 'yours' ? <Yours {...its} /> : <Lines {...its} />)
+
+/** What stands over or under a box is another box, or its name. So the ring keeps closer there than at the sides. */
+const OVER = 10,
+  BESIDE = 13,
+  edgesOf = ([x, y, w, h]: Box): Box[] => [
+    [x, y - OVER - 1, w, 1],
+    [x, y + h + OVER, w, 1],
+    [x - BESIDE - 1, y, 1, h],
+    [x + w + BESIDE, y, 1, h],
+  ]
+/** Each of them keeps its number, also when the one before it is filled in. */
+function Yours({ lines, numbers = [] }: Its) {
+  const [[width, height]] = useState(() => [innerWidth, innerHeight] as const)
+  return lines.map((box, i) => (
+    <Drawn
+      key={numbers[i]}
+      marks={[{ how: 'ring', box, says: String(numbers[i]) }]}
+      words={edgesOf(box)}
+      width={width}
+      height={height}
+    />
+  ))
+}
+
+function Lines({ how, lines, since, isStill }: Its) {
   /** It can have begun a moment before anybody knew where the words are. */
   const [late] = useState(() => (since ? (Date.now() - since) / 1_000 : 0))
   const all = lines.reduce((sum, [, , w]) => sum + w, 0),

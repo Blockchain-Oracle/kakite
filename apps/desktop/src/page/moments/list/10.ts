@@ -30,6 +30,7 @@ import { LOOKOUT } from './10/lookout.ts'
 import { REMIND } from './10/remind.ts'
 import { EVENING } from './10/evening.ts'
 import { PEOPLE } from './10/people.ts'
+import { SIGNED_FORM } from './9b/form.ts'
 
 const MINUTE = 60_000,
   SOON = 1_500
@@ -147,6 +148,7 @@ export default {
   ...LOOKOUT,
   ...REMIND,
   ...PEOPLE,
+  ...SIGNED_FORM,
   ...EVENING,
   done: then([timer(NOW, SOON, 8)], isThere(false), sees('minutes are over')),
   near: then([], isThere(true), async (it) => {

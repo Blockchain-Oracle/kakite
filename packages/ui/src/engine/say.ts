@@ -59,6 +59,8 @@ export type Shows = {
   day: (its: DayLooks, words: string) => void
   /** When they're free to do something with somebody. */
   times: (its: TimesLooks, words: string) => void
+  /** A form that's being filled in. What's going on with it is in `engine.form`. */
+  form: () => void
   /** It needs an app they haven't connected. */
   connects: (says: string, app: Pick<Offered, 'app' | 'name'>) => void
 }

@@ -6,12 +6,13 @@ import type { Unseen } from '@kakite/core/asking/seeing'
 import { app, powerMonitor } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { leaves } from './held.ts'
+import { leaves, leftToThem, yours } from './held.ts'
 import { kept } from './kept.ts'
 import { openedPage, sawPage } from './known-here.ts'
 import { draw, lookToPress, stopLooking, wipe } from './look.ts'
 import {
   beginUsing,
+  emptyPiece,
   endUsing,
   enterIn,
   fillPiece,
@@ -193,12 +194,18 @@ export const presses: Presses = {
       ? pressPiece({ list, ...step })
       : step.does === 'write'
         ? fillPiece({ list, ...step })
-        : does === 'enter'
-          ? enterIn(at)
-          : showPiece(at))
+        : step.does === 'empty'
+          ? emptyPiece({ list, ...step })
+          : does === 'enter'
+            ? enterIn(at)
+            : showPiece(at))
     if (now === mine) await wipe()
     const why = COULD_NOT[did]
-    return did === 'did' ? { is: 'did' } : why ? { is: 'stop', why } : { is: 'missed' }
+    return did === 'did'
+      ? { is: 'did' }
+      : why
+        ? { is: 'stop', why, ...(did !== 'another' && { isOnlyThis: true as const }) }
+        : { is: 'missed' }
   },
   async light(run, pieces) {
     const mine = runOf(run)
@@ -209,6 +216,13 @@ export const presses: Presses = {
         () => {},
         mine.list,
       )
+  },
+  async yours(run, pieces) {
+    const mine = runOf(run)
+    if (mine || !pieces.length) await yours(pieces, mine?.list ?? 0)
+  },
+  async left() {
+    return leftToThem()
   },
   async hold(run, { piece, words, name, to, isKey, text }) {
     const mine = runOf(run),

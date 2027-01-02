@@ -31,8 +31,8 @@ test('all hints share one daily budget, and each kind can be switched off and le
     assert.equal(mayStill(record(past, typing, 'resume'), typing), true)
   }
 })
-test('a yes to a date or a letter is never one too many: nobody learns to do that by themselves', () => {
-  for (const kind of ['date', 'letter'] as const) {
+test('a yes to a date, a letter or a form is never one too many: nobody learns to do that by themselves', () => {
+  for (const kind of ['date', 'letter', 'form'] as const) {
     let past = first()
     for (let i = 0; i < LIMIT.learned * 2; ++i) past = newDay(record(past, { kind }, 'used'), `day ${i}`)
     assert.equal(mayStill(past, { kind }), true)

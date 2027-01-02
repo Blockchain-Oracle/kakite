@@ -9,9 +9,10 @@ import { canBeName } from '../../src/sentence/name-for.ts'
 import { path } from '../../src/sentence/path.ts'
 import { SECRETS } from './secrets.ts'
 import { TO_ANSWER } from './to-answer.ts'
+import { FILLS_IN } from './fill-in.ts'
 import { AT, mac, SENTENCES } from './sentences.ts'
 
-const ALL = { ...SENTENCES, ...SECRETS, ...TO_ANSWER }
+const ALL = { ...SENTENCES, ...SECRETS, ...TO_ANSWER, ...FILLS_IN }
 
 const isIn = (want: unknown, got: unknown): boolean =>
   want && typeof want === 'object'

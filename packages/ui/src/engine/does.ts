@@ -39,7 +39,11 @@ export type SeveralNow = {
 }
 
 /** What puts it back: the same or another deed, or the thing itself. `was`: how that thing was before. */
-type Back = NonNullable<DidHere['undo']> | { kept: Change; was?: Change }
+type Back =
+  | NonNullable<DidHere['undo']>
+  | { kept: Change; was?: Change }
+  /** Only what did it knows how. */
+  | { back: () => Promise<boolean> }
 /** What a rule did, as plain data, so any window can take it back. `asked` and `said` are for whoever thinks: "No, the other one" is about that. */
 type Done = {
   id: string
@@ -83,7 +87,9 @@ const canTry = ({ way }: Orders[number]) => {
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
   return only?.way.is === 'deed' &&
-    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached', 'answer', 'code'].includes(only.way.it.deed) &&
+    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached', 'answer', 'code', 'fill_in'].includes(
+      only.way.it.deed,
+    ) &&
     !more.length
     ? only.way.it
     : undefined
@@ -135,6 +141,7 @@ export function newDoes(engine: Engine) {
     }
   }
   async function goBack(back: Back, around: Around) {
+    if ('back' in back) return back.back()
     if (!('kept' in back))
       return engine.deeds
         .does(back.does)?.(back.with, crypto.randomUUID())
@@ -186,6 +193,21 @@ export function newDoes(engine: Engine) {
       else place.shows.tells(NOBODY)
     },
     lookout: (its: With<'lookout'>, words, place) => lookOut(its, words, place),
+    fill_in(_its, words, { around, shows }) {
+      let id = ''
+      void engine.form.fillIn({
+        did: () => void (id = remember(words, 'Filled in what I know.', [{ back: engine.form.empties }])),
+        undo: () =>
+          void takeBack(id, around, {
+            ...shows,
+            tells(says) {
+              engine.form.says(says)
+              shows.form()
+            },
+          }),
+      })
+      shows.form()
+    },
     tell: ({ who, words: theirs }: With<'tell'>, words, place) =>
       void asks(words, place, { writes: { to: who, words: theirs, about: aboutSecret(theirs) } }),
   }

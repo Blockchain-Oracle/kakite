@@ -70,9 +70,9 @@ export function newDeeds() {
         macWould: app === 'web' && whichFrom(navigator.userAgent) === 'mac' && navigator.maxTouchPoints <= 1,
       }
     },
-    /** The ones our server may ask for. It's told what time it is anyway. */
+    /** The ones our server may ask for. It's told what time it is anyway, and what goes into a form is nobody else's business. */
     forJobs(): Ability[] {
-      return this.now().does.filter((name) => name !== 'clock')
+      return this.now().does.filter((name) => name !== 'clock' && name !== 'fill_in')
     },
   }
 }

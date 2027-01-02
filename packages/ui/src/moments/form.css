@@ -1,0 +1,7 @@
+/* Only a row: what it's at, and Stop. */
+.fills-in {
+  width: 300px;
+}
+.fills-in .job-foot {
+  margin: 0;
+}

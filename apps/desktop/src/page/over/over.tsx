@@ -5,6 +5,8 @@ import { CameAgain } from '@kakite/ui/moments/again'
 import { exampleOf } from '@kakite/ui/moments/offer'
 import { NobodyAnswered } from '@kakite/ui/moments/remind-them'
 import { EverybodyAnswered, TheyAnswered } from '@kakite/ui/moments/they-answered'
+import { FILL_IT_IN } from '@kakite/core/deeds/fill-in'
+import { FormWaits } from '@kakite/ui/moments/form'
 import { SomebodyWrote } from '@kakite/ui/moments/somebody-wrote'
 import { TimeIsUp } from '@kakite/ui/moments/due'
 import { IntoCalendar, putsIntoCalendar } from '@kakite/ui/moments/into-calendar'
@@ -208,6 +210,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
       if (camera) stay()
       void signs.signTo(offered.words, { isPressed: true })
     }
+    if (offered.kind === 'form') void take(FILL_IT_IN, { typed: true, isOffered: true })
     if (offered.kind === 'date') {
       const { title, start, end } = offered
       hang(<IntoCalendar its={putsIntoCalendar(engine, { title, start, end }, begins)} done={next} />)
@@ -308,6 +311,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                   <SomebodyWrote isBusy={!isFree} close={next} />
                   <NobodyAnswered isBusy={!isFree} close={next} />
                   <EverybodyAnswered isBusy={!isFree} close={next} />
+                  <FormWaits isBusy={!isFree} close={next} />
                   <OtherApps apps={apps} waits={cards.length} isInKakite={isInKakite} open={open} />
                   {under && under.is !== 'says' && <Under {...under} wipe={drawn} passes={next} />}
                   {controls && <PutIn does={controls} point={point} />}

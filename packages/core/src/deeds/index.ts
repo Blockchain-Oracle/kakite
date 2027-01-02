@@ -47,7 +47,7 @@ export type Ability = OnComputer | OnKakite
 export const Ability = z.enum([...Object.keys(COMPUTER), ...Object.keys(KAKITE)] as [Ability, ...Ability[]])
 export type DidHere = Did<Ability>
 /** Done step by step in the window of another app, and ready for one last press. */
-const IN_A_WINDOW = ['use', 'write_there'] as const satisfies Ability[]
+const IN_A_WINDOW = ['use', 'write_there', 'fill_in'] as const satisfies Ability[]
 export type InAWindow = (typeof IN_A_WINDOW)[number]
 export const isInAWindow = (name: Ability): name is InAWindow => (IN_A_WINDOW as readonly Ability[]).includes(name)
 /** `job`: the request it's for. */

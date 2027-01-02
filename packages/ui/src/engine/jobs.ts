@@ -143,7 +143,7 @@ export async function doHere(engine: Engine, { id, wants }: Job) {
   const { presses } = device(),
     { does: name } = wants,
     does = (
-      isInAWindow(name)
+      isInAWindow(name) && name !== 'fill_in'
         ? presses && ((what: never) => doInAWindow(engine, presses, { job: id, name }, what))
         : engine.deeds.does(name)
     ) as ((what: unknown, job: string) => Promise<DidHere>) | undefined
@@ -174,7 +174,7 @@ export async function doHere(engine: Engine, { id, wants }: Job) {
 async function doInAWindow(
   engine: Engine,
   presses: Presses,
-  { job, name }: { job: string; name: InAWindow },
+  { job, name }: { job: string; name: Exclude<InAWindow, 'fill_in'> },
   what: never,
 ) {
   const person = await engine.me.somebody()

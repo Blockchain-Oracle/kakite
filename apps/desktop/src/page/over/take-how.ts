@@ -7,6 +7,7 @@ import type { Selected } from '../../contract.ts'
 export type TakeHow = {
   target?: string | undefined
   typed?: boolean
+  /** They said yes to something Kakite offered, and it’s said for them. */ isOffered?: boolean
   signed?: Signed | undefined
   wants?: ToWrite['wants'] | undefined
   about?: Selected | undefined

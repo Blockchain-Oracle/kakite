@@ -46,12 +46,14 @@ func linesOfSpots(_ spots: [Spot]) -> [[Double]]? {
     return spots.flatMap { spot -> [CGRect] in
       guard spot.list == nil || spot.list == seenList, seen.indices.contains(spot.piece), let first = seen[spot.piece].parts.first?.element else { return [] }
       let sight = whatIsSeen(of: first, in: place)
-      return lines(of: spot.words, in: seen[spot.piece]).filter { one in sight?.contains(CGPoint(x: one.midX, y: one.midY)) ?? true }
+      // An empty box has no words. The line goes under all of it.
+      let its = seen[spot.piece], found = its.kind == "box" && spot.words == nil ? [frame(of: first)].compactMap(\.self) : lines(of: spot.words, in: its)
+      return found.filter { one in sight?.contains(CGPoint(x: one.midX, y: one.midY)) ?? true }
     }.map { [$0.minX, $0.minY, $0.width, $0.height] }
   }
 }
 
-private func isItsWindowInFront(_ place: Place) -> Bool {
+func isItsWindowInFront(_ place: Place) -> Bool {
   guard let window = place.window else { return true }
   let owner = AXUIElementCreateApplication(place.app)
   AXUIElementSetMessagingTimeout(owner, patience)
@@ -59,7 +61,7 @@ private func isItsWindowInFront(_ place: Place) -> Bool {
 }
 
 /// What has been scrolled out of sight still has its place. It would be marked outside the window.
-private func whatIsSeen(of element: AXUIElement, in place: Place) -> CGRect? {
+func whatIsSeen(of element: AXUIElement, in place: Place) -> CGRect? {
   var seen = place.window.flatMap(frame(of:)), here: AXUIElement? = element
   for _ in 0..<stepsUp {
     guard let now = here else { break }

@@ -149,6 +149,7 @@ export function MaySeePart() {
 const OPENED = [
   ['date', 'When there’s a date in it', 'Then I ask if it goes into your calendar.'],
   ['letter', 'When it’s long', 'Then I ask if somebody should sign it to you.'],
+  ['form', 'When it’s a form', 'Then I ask if I should fill in what I know about you.'],
 ] as const
 
 /** Each app has its own page for it, so here's only the way there. `reads`: what they open may be looked through, which only a computer can, and only once they've let it look. */
@@ -190,7 +191,7 @@ function InYourApps({ reads }: { reads?: { on: boolean; change: (on: boolean) =>
           {reads && (
             <SwitchSetting
               name="Look through what I open"
-              why="For a date, or a long text. That happens on this Mac, without an AI, and nothing of it goes anywhere before your yes."
+              why="For a date, a long text, or a form. That happens on this Mac, without an AI, and nothing of it goes anywhere before your yes."
               {...reads}
             />
           )}

@@ -37,6 +37,21 @@ test('what’s open is a calendar already', () => {
   assert.equal(foundIn({ pieces, name: 'Calendar', id: 'com.apple.iCal' }, HERE).length, 0)
   assert.equal(foundIn({ pieces, name: 'outlook.office.com', title: 'Calendar - Outlook' }, HERE).length, 0)
 })
+const boxes = (...all: string[]) => all.map((words) => ({ words, is: 'box', now: '' }))
+const CARD = [a('heading', 'Get a library card'), ...boxes('Name', 'Street', 'Postcode', 'Date of birth', 'Phone')]
+test('a page with many empty boxes, and the line goes under each of them that’s theirs or ours to fill in', () => {
+  const [its, ...none] = foundIn({ pieces: CARD, name: 'library.example.com' }, HERE)
+  assert.equal(none.length, 0)
+  assert.equal(offerSays(its!.offered).why, 'Get a library card')
+  assert.equal(offerSays(its!.offered).what, 'Shall I fill it in?')
+  assert.deepEqual(
+    its!.spots,
+    [1, 2, 3, 4, 5].map((piece) => ({ piece })),
+  )
+  // Filled in already, by them or by their browser.
+  const full = CARD.map((one) => ('now' in one && one.words !== 'Phone' ? { ...one, now: 'x' } : one))
+  assert.equal(foundIn({ pieces: full, name: 'library.example.com' }, HERE).length, 0)
+})
 test('the number of a house is no hour', () => {
   const words =
     'Could we meet on Tuesday 12 January at 2:30 pm at our place, Kongens gate 14, second floor? Per from the print shop would come too.'
