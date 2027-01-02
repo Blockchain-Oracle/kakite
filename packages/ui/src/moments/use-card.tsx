@@ -17,8 +17,6 @@ import { isSend, names, thrownAway } from '@kakite/core/cards/says'
 import { Disagreement, useWordChange } from './dispute.tsx'
 import { PartOf, useShape } from '../frame/shape-context.ts'
 
-/** It changed under their finger. For so long nothing is sent, so they press what they've read. */
-export const RESTS_MS = 1_200
 const TICKS_MS = 200,
   LOOKS_AGAIN_MS = 60_000
 const isCutOff = (code: FaultCode) => code === 'cant-reach-us' || code === 'no-internet'

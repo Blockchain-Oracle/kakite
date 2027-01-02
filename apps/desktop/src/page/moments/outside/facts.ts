@@ -1,6 +1,7 @@
 // Whoever is there in every moment, and what they have. A moment names only what's different.
 import type { App } from '@kakite/core/apps/app'
 import type { Card } from '@kakite/core/cards/card'
+import type { Way } from '@kakite/core/cards/tone'
 import type { MadeFile } from '@kakite/core/kept/file'
 import type { Since } from '@kakite/core/kept/changed-since'
 import type { Job } from '@kakite/core/kept/job'
@@ -39,6 +40,8 @@ export type Facts = {
   does?: Partial<Job>
   /** And this is what the next thing they ask for comes to. */
   thenDoes?: Partial<Job>
+  /** What their words on a card become when they want them warmer or shorter. Without one it can't be said differently. */
+  tones?: Record<string, Partial<Record<Way, string>>>
   /** They take it back, and it was changed in its app since. */
   since?: Since
   /** How it ends after their yes, when it doesn't just go. */

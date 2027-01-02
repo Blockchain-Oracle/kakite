@@ -4,6 +4,7 @@ import type { AnAnswer } from '../asking/an-answer.ts'
 import type { Moved } from '../day/moved.ts'
 import { Ended, Holds } from '../deeds/pressing.ts'
 import type { Awaits } from '../inbox/awaits.ts'
+import type { Said } from './tone.ts'
 import { bareName } from '../kept/thing.ts'
 
 /** Between the yes and the sending. So long it can be taken back, because nothing has left. */
@@ -87,6 +88,8 @@ export type Card = {
   words: string
   /** All it could say, this one too: the one that goes is the one whose words are on the card. Picking another is a change like any other. */
   answers?: AnAnswer[]
+  /** The same said warmer or shorter, theirs first. Picking one is a change like any other. */
+  ways?: Said[]
   /** It lies in that app's own drafts too. `isTheirs`: they've changed it there, so it stays. `isGone`: it isn't there any more, and only they know if they sent it from there. */
   draft?: { link?: string; isTheirs?: boolean; isGone?: boolean }
   /** They sent it themselves, from that app's own drafts. When, if the app says so. */

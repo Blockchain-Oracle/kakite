@@ -1,4 +1,5 @@
 import { isGoing, type ToCards } from '@kakite/core/cards/card'
+import type { ToTone } from '@kakite/core/cards/tone'
 import { usable } from '@kakite/core/apps/app'
 import { asFault, Fault } from '@kakite/core/faults'
 import { isWorking } from '@kakite/core/kept/job'
@@ -64,6 +65,15 @@ export function useToCards() {
     // What's pressed on this computer is only pressed while somebody is at it.
     if (asked.do === 'yes') device().presses?.isHere()
     return engine.things.toCards(person, asked)
+  }
+}
+/** What waits on a card, said warmer or shorter. */
+export function useInOtherWords() {
+  const engine = useEngine(),
+    person = useMe().data?.person?.id
+  return async (asked: ToTone) => {
+    if (!person) throw new Fault('who-is-this')
+    return engine.things.inOtherWords(person, asked)
   }
 }
 /** The app somebody is written to in, as far as a rule knows it. Its picture stands beside their face. */

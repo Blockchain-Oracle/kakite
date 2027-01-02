@@ -39,6 +39,7 @@ import CODE from './11/code.ts'
 import OFFERED from './11/offered.ts'
 import PASSWORD from './11/password.ts'
 import TIMES from './11/times.ts'
+import WARMER from './11/warmer.ts'
 
 const CHECK = 'Check my Gmail.',
   WEEK_IS = () => ({ events: WEEK }),
@@ -409,4 +410,5 @@ export default {
   ...CODE,
   ...PASSWORD,
   ...OFFERED,
+  ...WARMER,
 } satisfies Moments

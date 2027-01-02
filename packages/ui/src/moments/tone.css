@@ -1,0 +1,64 @@
+/* A message said once more, warmer or shorter. The line runs along under it until it's there, and then the marker goes over what's new. */
+.being-written {
+  padding-bottom: 3px;
+  box-decoration-break: slice;
+  background: linear-gradient(var(--yes-line), var(--yes-line)) 0 100% / 0% 3px no-repeat;
+  animation: rereading 2s cubic-bezier(0.45, 0.05, 0.4, 1) infinite;
+}
+/* Three parts beside each other, and the middle one is the marker. It comes in from the left and goes out to the right, and the letters under it are dark exactly as long as it's there. */
+.just-written {
+  border-radius: 4px;
+  box-decoration-break: clone;
+  background:
+    linear-gradient(90deg, currentColor 33.33%, var(--on-marker-field) 33.33% 66.67%, currentColor 66.67%) text,
+    linear-gradient(90deg, transparent 33.33%, var(--marker-field) 33.33% 66.67%, transparent 66.67%);
+  background-size: 300% 100%;
+  animation: just-written 1.4s both;
+}
+@keyframes just-written {
+  0% {
+    background-position: 100% 0;
+    -webkit-text-fill-color: transparent;
+    animation-timing-function: cubic-bezier(0.3, 0.8, 0.2, 1);
+  }
+  40%,
+  60% {
+    background-position: 50% 0;
+    -webkit-text-fill-color: transparent;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1);
+  }
+  99.9% {
+    background-position: 0 0;
+    -webkit-text-fill-color: transparent;
+  }
+  to {
+    background-position: 0 0;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+/* Their words stay readable while it's at it. */
+.approval .approval-copy button.exact:disabled {
+  opacity: 1;
+}
+/* The first round one goes to the right end, and the next stands beside it. */
+.approval .approval-actions > .btn.round + .btn.round {
+  margin-left: 0;
+}
+.approval .not-in-other-words {
+  margin-top: 12px;
+  font: 480 15px/1.35 var(--says);
+  color: var(--soft);
+}
+:is(.lid, .shape) .approval .not-in-other-words {
+  color: var(--quiet);
+}
+@media (prefers-reduced-motion: reduce) {
+  .being-written {
+    animation: none;
+    background-size: 100% 3px;
+  }
+  .just-written {
+    animation: none;
+    background: none;
+  }
+}

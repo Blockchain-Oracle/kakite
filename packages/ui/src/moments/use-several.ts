@@ -2,13 +2,14 @@
 import { gapsIn, isGoing, isOld, isOver, isWaiting } from '@kakite/core/cards/card'
 import { howItGoes, isOnlyPressed, isSend, SENDS, whyNot } from '@kakite/core/cards/says'
 import type { MyCard } from '@kakite/core/kept/kept'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { selection } from '../engine/leaves.ts'
 import { useInFront, useSaysHow, type InFront } from '../frame/shape-context.ts'
 import { useLeft, useMe } from '../use/me.ts'
 import { useEngine } from '../use/provider.tsx'
 import { CHANGED } from '../use/signer.ts'
-import { RESTS_MS, useCardClock, useCardKeys, useDoes } from './use-card.tsx'
+import { useCardClock, useCardKeys, useDoes } from './use-card.tsx'
+import { useRestsAfter } from './use-rests.ts'
 
 type How = {
   /** It's one letter to all of them, so nobody can be left out of it by a tick, and the bin takes all of it. */
@@ -42,18 +43,10 @@ export function useSeveral(cards: MyCard[], { isOne = false, mine, keep, card, o
   const key = keep ? '' : selection(picked),
     does = useDoes(cards, key, picked),
     { view, approval } = does
-  const prints = selection(waits),
-    [saw, setSaw] = useState(prints),
-    [rests, setRests] = useState(false)
-  if (saw !== prints) {
-    setSaw(prints)
-    setRests(waits.some(({ words }) => words !== mine))
-  }
-  useEffect(() => {
-    if (!rests) return
-    const timer = setTimeout(() => setRests(false), RESTS_MS)
-    return () => clearTimeout(timer)
-  }, [rests])
+  const rests = useRestsAfter(
+    selection(waits),
+    waits.some(({ words }) => words !== mine),
+  )
   const yes = (which = picked) => {
     if (which.length && !rests && !does.busy)
       void does.yes(which, does.isFromBefore || which.some((one) => isOld(one, now)))

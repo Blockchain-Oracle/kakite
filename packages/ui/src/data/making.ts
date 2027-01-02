@@ -1,5 +1,6 @@
 // What becomes of what you signed: it's kept, written out, and then whatever you meant by it happens. The same in the window and over the screen.
 // It can be wrong about what you meant, so nothing is only deleted: `gone` brings your own words back.
+import { givesSecret } from '@kakite/core/memory/never'
 import { asFault, type FaultCode } from '@kakite/core/faults'
 import { newJob } from '@kakite/core/kept/job'
 import { asChange, isKind, type Mine } from '@kakite/core/kept/kept'
@@ -314,7 +315,9 @@ export async function make({
       (more) =>
         writeIt(engine, signed, {
           ...how,
+          // Nobody reads a password (rule 28). So whatever they want changed in those words, they change themselves.
           ...(from &&
+            !givesSecret(from) &&
             from.length <= MOST_TO_WRITE &&
             !selected && { before: { words: from, ...(language && !card && { language }) } }),
           ...more,

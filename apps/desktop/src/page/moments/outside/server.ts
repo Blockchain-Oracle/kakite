@@ -2,6 +2,7 @@
 import { anyway, asksAnyway, LEAVE_IT } from '@kakite/core/kept/changed-since'
 import { keyCalled } from '@kakite/core/apps/app'
 import type { Card, ToCards } from '@kakite/core/cards/card'
+import type { Said, ToTone } from '@kakite/core/cards/tone'
 import type { Awaits } from '@kakite/core/inbox/awaits'
 import type { MadeFile, ToFiles } from '@kakite/core/kept/file'
 import type { Job } from '@kakite/core/kept/job'
@@ -18,6 +19,9 @@ const json = (what: unknown, status = 200) =>
 
 /** `live` says "there's something new" on every open line. */
 /** It isn't only here for a day any more. */
+const says = (its: unknown) =>
+  its instanceof Blob ? new Response(its) : its instanceof Fault ? json({ code: its.code }, 503) : json(its)
+const WRITES_MS = 1_200
 const kept = ({ until: _, ...one }: MadeFile): MadeFile => one
 
 export function pretendServer(facts: Facts, missing: string[]) {
@@ -198,6 +202,18 @@ export function pretendServer(facts: Facts, missing: string[]) {
     }
     return { ...news(), cards: now.cards.filter(({ id }) => ids.includes(id)) }
   }
+  /** The same words warmer or shorter. Somebody writes them, so it takes a moment. */
+  const tone = async ({ id, print, way }: ToTone) => {
+    await new Promise((next) => {
+      setTimeout(next, WRITES_MS)
+    })
+    const one = now.cards.find((its) => its.id === id)!,
+      words = now.tones?.[one.words]?.[way]
+    if (!words) return new Fault('not-written')
+    const ways: Said[] = [...(one.ways ?? [{ way: 'yours', words: one.words }]), { way, words }]
+    now = { ...now, cards: now.cards.map((its) => (its.id === id ? { ...its, ways } : its)) }
+    return cards({ do: 'change', id, print, words })
+  }
   /** They pick one, throw one away, or want it back. */
   const files = (asked: ToFiles) => {
     n += 1
@@ -220,6 +236,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     'GET /api/things': news,
     'POST /api/things': keeps,
     'POST /api/cards': cards,
+    'POST /api/cards/tone': tone,
     'POST /api/jobs': does,
     'POST /api/files': files,
     'POST /api/writing': writes,
@@ -245,9 +262,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     const own = now.server[asked],
       body: unknown = typeof how?.body === 'string' ? JSON.parse(how.body) : {}
     if (asked in now.server) {
-      const its: unknown = typeof own === 'function' ? await own(body) : own
-      if (its instanceof Blob) return new Response(its)
-      return its instanceof Fault ? json({ code: its.code }, 503) : json(its)
+      return says(typeof own === 'function' ? await own(body) : own)
     }
     if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)
     // Whoever signs is the one from our website, and always signs the same.
@@ -260,7 +275,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
       return json({ now: 'read', words, phrases: [] })
     }
     const answer = answers[asked]
-    if (answer) return json(answer(body as never))
+    if (answer) return says(await answer(body as never))
     missing.push(asked)
     return json({ code: 'unknown' }, 503)
   }

@@ -69,6 +69,11 @@ function correspondenceOf({ owner, way, stands, does, to, place, app }: Row) {
     .digest('base64url')
 }
 
+/** What lies with the words: the other answers Kakite offered, or their own said warmer or shorter. Never both. */
+function waysOrAnswers(all: Row['answers']): Pick<Card, 'answers' | 'ways'> {
+  const ways = all.flatMap(({ way, words, english }) => (way ? [{ way, words, ...(english && { english }) }] : []))
+  return ways.length ? { ways } : { answers: all }
+}
 export function asCard(row: Row, now = Date.now()): Card {
   const {
     id,
@@ -133,7 +138,7 @@ export function asCard(row: Row, now = Date.now()): Card {
     ...(place.kind === 'gone' && { forGood: true }),
     ...(why && { why }),
     ...(link && { link }),
-    ...(WAITS.includes(stands) && row.answers.length > 1 && { answers: row.answers }),
+    ...(WAITS.includes(stands) && row.answers.length > 1 && waysOrAnswers(row.answers)),
     ...(stands === 'not-sent' && draft?.gone && { draft: { isGone: true } }),
     ...(stands === 'sent' && draft?.sent && { sentThere: draft.sent }),
     ...(draft?.id &&

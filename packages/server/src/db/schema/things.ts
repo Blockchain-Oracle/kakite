@@ -1,6 +1,7 @@
 // What people keep in Kakite, and the cards that wait for their yes.
 import type { AnAnswer } from '@kakite/core/asking/an-answer'
 import type { Detail, Reader, Stands } from '@kakite/core/cards/card'
+import type { Said } from '@kakite/core/cards/tone'
 import { sql } from 'drizzle-orm'
 import type { Draft } from '../../drafts.ts'
 import {
@@ -83,8 +84,8 @@ export const cards = pgTable(
     words: text('words').notNull(),
     /** Everything else on it that they'll see, such as the day and the place. */
     more: jsonb('more').$type<Detail[]>().notNull().default([]),
-    /** The answers they can pick from, the one on the card too. Nobody else sees them, so they're not in `print`, and they go as soon as one of them went. */
-    answers: jsonb('answers').$type<AnAnswer[]>().notNull().default([]),
+    /** The answers they can pick from, the one on the card too. With a `way` in them they're the same words said warmer or shorter, theirs first. Nobody else sees them, so they're not in `print`, and they go as soon as one of them went. */
+    answers: jsonb('answers').$type<(AnAnswer & { way?: Said['way'] })[]>().notNull().default([]),
     /** Where exactly it goes, in that app's own names. Nobody reads it, and it's in `print` too. */
     place: jsonb('place').$type<Record<string, unknown>>().notNull().default({}),
     print: text('print').notNull(),

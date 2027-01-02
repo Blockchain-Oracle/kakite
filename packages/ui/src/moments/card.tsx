@@ -1,5 +1,6 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
 import { whichOffered } from '@kakite/core/asking/answers'
+import type { Way } from '@kakite/core/cards/tone'
 import { whichAnswer } from '@kakite/core/cards/which-answer'
 import { gapsIn, isGoing, isOld, isOver, isWaiting, saidToGap } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
@@ -12,7 +13,7 @@ import { CardHead, Marked, Undo } from './card-head.tsx'
 import { DayBeside } from './day-beside.tsx'
 import { DayMoved } from './day-moved.tsx'
 import { SignIt } from './sign-it.tsx'
-import { RESTS_MS, useCardClock, useCardKeys, useDoes } from './use-card.tsx'
+import { useCardClock, useCardKeys, useDoes } from './use-card.tsx'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { LetterWords } from '../parts/letter-words.tsx'
@@ -41,6 +42,8 @@ import {
 import { DidYouSend, isWeb, Looks, useAsksIfSent, useLooksThere } from './card-asks.tsx'
 import { DisputedWords } from './dispute.tsx'
 import { AsksGap, WithGaps } from './gaps.tsx'
+import { useRests } from './use-rests.ts'
+import { NOT_READ, STILL_WRITTEN, useTone } from './use-tone.tsx'
 import { useWordsLeave } from './words-leave.ts'
 import { useInFront, useSaysHow } from '../frame/shape-context.ts'
 
@@ -64,7 +67,9 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
   const [changing, setChanging] = useState<string>()
   const key = changing === undefined ? selection([card]) : ''
   const does = useDoes([card], key),
-    { busy, approval, view } = does,
+    { approval, view } = does,
+    tone = useTone(card, does.act),
+    busy = does.busy || tone.isWriting,
     now = useCardClock(isGoing(card)),
     tell = useNote(),
     isNotch = useIsNotch()
@@ -72,21 +77,8 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
     entered = useEntered(thread ? { thread } : card.group ? { job: card.group } : undefined),
     /** They picked these words among others, and what they're about stands beside whoever gets them. */
     isPicked = Boolean(useThings().jobOf(card.group)?.writes)
-  /** What they've seen, and whether other words came from another device since. */
-  const [saw, setSaw] = useState({ print, words, isOther: false }),
-    [rests, setRests] = useState(false),
+  const { rests, isOther, setMine } = useRests(card, tone.isFromHere),
     /** So many times it didn't go because something's open in it. */ [refused, setRefused] = useState(0)
-  const [mine, setMine] = useState<string>()
-  if (saw.print !== print) {
-    const isOther = words !== mine
-    setSaw({ print, words, isOther })
-    setRests(isOther)
-  }
-  useEffect(() => {
-    if (!rests) return
-    const timer = setTimeout(() => setRests(false), RESTS_MS)
-    return () => clearTimeout(timer)
-  }, [rests])
 
   const waits = isWaiting(card),
     isAsked = waits && changing === undefined,
@@ -138,13 +130,24 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
       void change(to)
     }
   }
+  /** What they're typing stays first, and then it's said in other words. */
+  const sayIt = async (way: Way) => {
+    approval.stop()
+    const its = changing === undefined ? card : await keep()
+    if (its) await tone.make(way, its)
+  }
+  const sayItAsBefore = () => {
+    approval.stop()
+    setMine(tone.before)
+    void tone.back()
+  }
   /** While something is open, a number on its own is what they put in there. */
   const whichOne = (said: string) =>
     answers.length < 2 || (gap && /^\P{L}*(?:\d+|one|two|three)\P{L}*$/iu.test(said))
       ? undefined
       : whichOffered(said, answers)
   /** It goes out in a language they may not read, so what it says stands there small. */
-  const english = isAsked ? answers.find((one) => one.words === words)?.english : undefined
+  const english = isAsked ? [...answers, ...(card.ways ?? [])].find((one) => one.words === words)?.english : undefined
   /** “Did you send it from there?” */
   const asksIfSent = isAsked && Boolean(card.draft?.isGone)
   const counting = stands === 'counting' && !view.finishing && (card.until === undefined || card.until > now)
@@ -183,7 +186,7 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
       changing !== undefined
         ? undefined
         : (noteOf(card) ??
-          (saw.isOther && waits
+          (isOther && waits
             ? 'This changed a moment ago. It’s the new one.'
             : isAsked && old
               ? `You ${isSend(card) ? 'wrote' : 'asked for'} this ${onDay(card.changedAt)}.`
@@ -205,6 +208,7 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
     hands: does.hands,
     ...(isAsked && {
       confirm(intent, signed) {
+        if (tone.isWriting) return approval.stop(STILL_WRITTEN)
         if (busy || rests) {
           tell({ words: CHANGED })
           return
@@ -257,19 +261,25 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
       else void does.drop(card)
       return ''
     },
-    ...(isAsked &&
-      (gap || entered || answers.length > 1) && {
-        heard(said: string) {
-          if (entered?.heard(said) === '') return ''
-          const at = whichOne(said),
-            to = at === undefined && gap ? saidToGap(words, gap, said) : undefined
-          if (to && !to.words) return to.says
-          if (at !== undefined) pick(at)
-          else if (to?.words) void put(to.words, to.says)
-          else return undefined
+    ...(isAsked && {
+      heard(said: string) {
+        if (entered?.heard(said) === '') return ''
+        const way = approval.busy() ? undefined : tone.heard(said)
+        if (way) {
+          if (way === 'not-read') approval.stop(NOT_READ)
+          else if (way === 'back') sayItAsBefore()
+          else void sayIt(way)
           return ''
-        },
-      }),
+        }
+        const at = whichOne(said),
+          to = at === undefined && gap ? saidToGap(words, gap, said) : undefined
+        if (to && !to.words) return to.says
+        if (at !== undefined) pick(at)
+        else if (to?.words) void put(to.words, to.says)
+        else return undefined
+        return ''
+      },
+    }),
     ...(isOver(card) && { over: true }),
     ...((counting || view.reading || view.paused || view.pressed) && { counts: true }),
     ...(isAsked && { seen: key, ...(isSend(card) && { sends: key }) }),
@@ -362,7 +372,7 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
                 dispute || card.correctionOf ? (
                   <DisputedWords words={words} choice={dispute} changed={card.corrected} />
                 ) : (
-                  (does.swap(card) ?? <WithGaps words={words} gaps={gaps} />)
+                  (does.swap(card) ?? tone.marks(<WithGaps words={words} gaps={gaps} />))
                 )
               ) : dispute ? (
                 <DisputedWords words={words} choice={dispute} />
@@ -377,7 +387,7 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
         )}
         {changing === undefined && does.ask(card, setMine)}
         {more && <More more={more} />}
-        {saw.isOther && waits && changing !== undefined && (
+        {isOther && waits && changing !== undefined && (
           <p className="soft">It changed somewhere else meanwhile. Your words are still here.</p>
         )}
         {/* Where else it lies is for a closer look, in Library. That they wrote in it there is news anywhere. */}
@@ -397,6 +407,11 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
           </p>
         )}
         {english && <p className="in-english">{english}</p>}
+        {tone.says && (
+          <p className="not-in-other-words" role="status">
+            {tone.says}
+          </p>
+        )}
         {gap && (
           <AsksGap words={words} gaps={gaps} busy={busy} put={(to, says) => void put(to, says)} refused={refused} />
         )}
@@ -428,19 +443,21 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
             ) : card.refused && isSend(card) && changing === undefined ? (
               <Copy className="btn" words={words} />
             ) : (
-              <Button busy={busy} disabled={rests} onClick={() => void pressSend()}>
+              <Button busy={does.busy} disabled={rests || tone.isWriting} onClick={() => void pressSend()}>
                 {!isSend(card) && !forGood && <Check size={19} aria-hidden />}
                 {card.correctionOf ? 'Send it again' : stands === 'not-sent' ? `${card.does} again` : card.does}
               </Button>
             )}
+            {!isElsewhere && !dispute && tone.buttons((way) => void sayIt(way), busy)}
             <SignIt
               words={asCard(card)}
               isOnPage
               byRequest
               mine={{ id: `${id} ${print}`, sends: isSend(card) && !gap, isFixed: fixed }}
             />
+            {!isElsewhere && tone.arrow(sayItAsBefore, busy)}
             {forGood ? (
-              <Button look="plain" disabled={busy} onClick={() => void does.drop(card)}>
+              <Button look="plain" disabled={does.busy} onClick={() => void does.drop(card)}>
                 Keep it
               </Button>
             ) : (
@@ -448,7 +465,7 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
                 look="round"
                 aria-label="Throw it away"
                 title="Throw it away"
-                disabled={busy}
+                disabled={does.busy}
                 onClick={() => void does.drop(card)}
               >
                 <Trash2 size={20} aria-hidden />

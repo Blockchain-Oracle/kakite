@@ -1,5 +1,6 @@
 // Everything a person made: what the server has, with what's still waiting to be sent laid over it.
 import { type Card, type ToCards } from '@kakite/core/cards/card'
+import { TONE_WITHIN_MS, type ToTone } from '@kakite/core/cards/tone'
 import { asFault, Fault } from '@kakite/core/faults'
 import { isOpen, type Job } from '@kakite/core/kept/job'
 import { laidOver, together, type Kept, type Waiting } from '@kakite/core/kept/kept'
@@ -19,6 +20,9 @@ export const LOOK_ANYWAY_MS = 60_000
 export const LOOK_NOW_MS = 1_000
 /** A job can go on for minutes, and the live line tells of every step. */
 export const LOOK_SOON_MS = 3_000
+
+/** There and back, on a slow line. */
+const ON_THE_WAY_MS = 10_000
 
 const asksForSignIn = ({ code }: Fault) => code === 'sign-in-first' || code === 'who-is-this'
 
@@ -95,9 +99,18 @@ export function newThings(engine: Engine) {
     return (person && engine.asks.getQueryData<Kept>(keyOf(person))?.cards) || {}
   }
   const cardNow = (id: string) => cardsNow()[id]
-  async function toCardsOf(person: string, asked: ToCards) {
+  const toCardsOf = (person: string, asked: ToCards) => changesCards(person, '/api/cards', asked)
+  /** The same words said warmer or shorter. Somebody writes them, so it takes a little longer. */
+  const inOtherWords = (person: string, asked: ToTone) =>
+    changesCards(person, '/api/cards/tone', asked, TONE_WITHIN_MS + ON_THE_WAY_MS)
+  async function changesCards(person: string, path: string, asked: ToCards | ToTone, within?: number) {
     try {
-      const { cards } = await ask<{ cards: Card[] }>('/api/cards', { method: 'POST', as: person, body: asked })
+      const { cards } = await ask<{ cards: Card[] }>(path, {
+        method: 'POST',
+        as: person,
+        body: asked,
+        ...(within && { within }),
+      })
       putNews(person, { cards })
       return cards
     } catch (error) {
@@ -192,6 +205,7 @@ export function newThings(engine: Engine) {
     cardNow,
     cardsNow,
     toCards: toCardsOf,
+    inOtherWords,
     now: thingsNow,
     namesNow,
     send,

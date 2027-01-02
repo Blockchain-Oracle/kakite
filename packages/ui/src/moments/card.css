@@ -277,6 +277,9 @@
   min-height: 44px;
   color: #b3bcba;
 }
+:is(.lid, .shape) .approval .approval-actions .btn.plain:not(.round) {
+  background: var(--key);
+}
 :is(.lid, .shape) .approval .approval-actions .btn:first-child {
   background: #f0f5f2;
   color: #12191a;
@@ -395,8 +398,9 @@
     box-shadow: none;
     background: transparent;
   }
-  .approval .approval-actions > .btn {
-    padding-inline: 12px;
+  /* So the bin stays in the same row on a phone. */
+  .approval .approval-actions > .btn:not(.round) {
+    padding-inline: 15px;
   }
 }
 /* everything else that goes along with a card */

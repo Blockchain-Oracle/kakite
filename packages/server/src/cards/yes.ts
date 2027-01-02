@@ -4,6 +4,7 @@ import { cardInBox } from './here.ts'
 import { inTurn } from './turn.ts'
 import { Fault } from '@kakite/core/faults'
 import { gapsIn, HOLD_UP_TO_MS, isOld, LEAVES_AFTER_MS, type Card, type ToCards } from '@kakite/core/cards/card'
+import { WAY_SAYS, type Said } from '@kakite/core/cards/tone'
 import { v5 as linkedId } from 'uuid'
 
 /** A lost acknowledgement, closed window or sleeping device must never leave a runnable send. */
@@ -17,11 +18,32 @@ const HOW_ENDED = { there: 'sent', changed: 'sent', unsure: 'unsure', no: 'not-s
 /** What they saw when they looked themselves. */
 const FOUND = { there: 'sent', 'not there': 'waiting', whatever: 'left' } as const
 
+export const mayChange = ({ stands, place }: Row) => WAITS.includes(stands) && place.fixed !== true
+/** Other words on it. So whatever was said yes to before doesn't count for them. */
+const changed = (row: Row, words: string) => ({
+  words,
+  print: printOf({ ...row, words }),
+  stands: 'waiting' as const,
+  tries: row.tries + 1,
+  why: null,
+  changedAt: new Date(),
+})
 /** What they changed in one of the answers stays in it, so it's still there after looking at another one. */
-const withThis = ({ answers, words: was }: Row, words: string) =>
+const withThis = ({ answers, words: was }: Row, words: string, english?: string) =>
   answers.some((one) => one.words === words)
     ? answers
-    : answers.map((one) => (one.words === was ? { ...one, words } : one))
+    : // What it said in English was about the words before.
+      answers.map(({ english: old, ...one }) =>
+        one.words === was ? { ...one, words, ...(english && { english }) } : { ...one, ...(old && { english: old }) },
+      )
+
+/** The same said warmer or shorter stands beside the way they said it. What came after the one it was made from goes. With answers to pick from, it's a change in that answer. */
+function withWay(row: Row, words: string, { way, english }: Pick<Said, 'way' | 'english'>): Row['answers'] {
+  if (row.answers.some((one) => !one.way)) return withThis(row, words, english)
+  const at = row.answers.findIndex((one) => one.words === row.words),
+    before = at < 0 ? [{ says: WAY_SAYS.yours, words: row.words, way: 'yours' as const }] : row.answers.slice(0, at + 1)
+  return [...before, { says: WAY_SAYS[way], words, way, ...(english && { english }) }]
+}
 
 /** They always allow this one, so it goes without a press. Only on the try that was let go for that. */
 export const automatic = (place: Row['place'], tries: number) =>
@@ -33,6 +55,14 @@ export const cardsOf = (person: string) => ({
       const made: Card[] = []
       for (const card of all) made.push(asCard(await add(newCard(person, next(), card))))
       return made
+    }),
+
+  /** Somebody wrote the same once more, warmer or shorter. It's a change like any other, and their own stays one press away. */
+  inOtherWords: ({ id, print }: Pick<Card, 'id' | 'print'>, { words, ...way }: Said) =>
+    inTurn(person, async ({ of, write }) => {
+      const row = await of(id)
+      if (row.print !== print || !mayChange(row)) throw new Fault('card-changed')
+      return [asCard(await write(id, { ...changed(row, words), answers: withWay(row, words, way) }))]
     }),
 
   /** What they did with a card, on any device. It says how each of them stands now, also when somebody else was first. */
@@ -201,18 +231,8 @@ export const cardsOf = (person: string) => ({
         const all: Card[] = []
         for (const { id, print } of [asked, ...(asked.also ?? [])]) {
           const one = await of(id)
-          if (one.print !== print || !WAITS.includes(one.stands) || one.place.fixed === true)
-            throw new Fault('card-changed')
-          const its = await write(id, {
-            words: asked.words,
-            answers: withThis(one, asked.words),
-            print: printOf({ ...one, words: asked.words }),
-            stands: 'waiting',
-            tries: one.tries + 1,
-            why: null,
-            changedAt: new Date(),
-          })
-          all.push(asCard(its))
+          if (one.print !== print || !mayChange(one)) throw new Fault('card-changed')
+          all.push(asCard(await write(id, { ...changed(one, asked.words), answers: withThis(one, asked.words) })))
         }
         return all
       }
