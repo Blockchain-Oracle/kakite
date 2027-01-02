@@ -29,6 +29,7 @@ export type Moment = {
     says: string[]
     selected?: string | undefined
     /** They write to somebody there, and this lies in the box. */ box?: string
+    /** What Kakite asks about by itself, and draws its line under. */ about?: string
   }
   /** In Kakite's own window, or on the web page. */
   window?: (it: Outside) => Promise<void> | void

@@ -61,6 +61,12 @@ export const calendarsOf = (apps: readonly App[], person: Person) =>
       isCalendar(app.app) && !isOwn(app) && usable(app) && (app.may.reads ?? person.ways.apps.reads) === 'always',
   )
 
+/** Every calendar of theirs that something can go into. */
+export const putsInto = (apps: readonly App[], person: Person) =>
+  apps.filter(
+    (app) => isCalendar(app.app) && !isOwn(app) && usable(app) && (app.may.mine ?? person.ways.apps.mine) !== 'never',
+  )
+
 export function useCalendar(apps: App[], days: Map<number, unknown>, fresh: boolean) {
   const engine = useEngine(),
     me = useMe()

@@ -40,6 +40,7 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "look": return try encoder.encode(look(asked(LookAt.self)))
   case "picture": return try encoder.encode(picture(asked(PictureOf.self)))
   case "places": return try encoder.encode(places(of: asked([Spot].self)))
+  case "linesOfSpots": return try encoder.encode(linesOfSpots(asked([Spot].self)))
   case "linesOf": return try encoder.encode(linesOf(asked(ItsLines.self)))
   case "isDrawingRight": return try encoder.encode(isDrawingRight())
   case "beginUsing": return try encoder.encode(beginUsing(asked(Never.self)))
@@ -130,8 +131,13 @@ private func answer(_ name: String, _ input: Data) throws -> Data {
   case "windowsOf": return try encoder.encode(windowsOf(app: asked(String.self)))
   case "housings": return try encoder.encode(onMain { housings() })
   case "watchFront":
-    let apps = try asked([String].self)
-    onMain { FrontWatch.shared.watch(apps) }
+    struct Fronts: Decodable { let apps: [String]; let everywhere: Bool }
+    let wanted = try asked(Fronts.self)
+    onMain { FrontWatch.shared.watch(wanted.apps, everywhere: wanted.everywhere) }
+    return try encoder.encode(true)
+  case "glance": return try encoder.encode(glance(asked(GlanceAt.self)))
+  case "stopGlance":
+    Glancing.shared.stop()
     return try encoder.encode(true)
   case "watchTyping":
     let pause = try asked(Double?.self)

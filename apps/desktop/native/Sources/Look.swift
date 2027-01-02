@@ -202,11 +202,13 @@ private final class Looker {
   /// In a browser, what isn't on the page is the browser's own: a box up there looks something up.
   private let isBrowser: Bool
 
-  init(window: CGRect, never: Never, isBrowser: Bool = false) { self.window = window; self.never = never; self.isBrowser = isBrowser; until = Date(timeIntervalSinceNow: longestLook) }
+  private let isWanted: () -> Bool
+
+  init(window: CGRect, never: Never, isBrowser: Bool = false, isWanted: @escaping () -> Bool = { true }) { self.window = window; self.never = never; self.isBrowser = isBrowser; self.isWanted = isWanted; until = Date(timeIntervalSinceNow: longestLook) }
 
   private func mayGoOn() -> Bool {
     if leftOutSite != nil { return false }
-    if asked < mostAsked, letters < mostLetters, pieces < mostPieces, Date() < until { return true }
+    if asked < mostAsked, letters < mostLetters, pieces < mostPieces, Date() < until, isWanted() { return true }
     isCut = true
     return false
   }
@@ -373,7 +375,8 @@ struct LookAt: Decodable {
 private func box(_ all: [Double]) -> CGRect? { all.count == 4 ? CGRect(x: all[0], y: all[1], width: all[2], height: all[3]) : nil }
 func list(_ frame: CGRect) -> [Double] { [frame.minX, frame.minY, frame.width, frame.height].map { (Double($0) * 10).rounded() / 10 } }
 
-func look(_ asked: LookAt) -> Look {
+/// `isWanted`: nobody asked for this one, so it stops as soon as somebody wants something else.
+func look(_ asked: LookAt, isWanted: @escaping () -> Bool = { true }) -> Look {
   line.sync {
     // What's drawn there stays until there's an answer, so what it's drawn on isn't forgotten yet.
     seen = []
@@ -383,7 +386,8 @@ func look(_ asked: LookAt) -> Look {
     if let why = leftOut(held, by: asked.never) { return Look(list: seenList, leftOut: why) }
     let isBrowser = isBrowser(held.app), end = Date(timeIntervalSinceNow: wakesWithin)
     while true {
-      let looker = Looker(window: its, never: asked.never, isBrowser: isBrowser), found = looker.all(in: window)
+      let looker = Looker(window: its, never: asked.never, isBrowser: isBrowser, isWanted: isWanted), found = looker.all(in: window)
+      guard isWanted() else { return Look(list: seenList) }
       if let why = looker.leftOutSite { return Look(list: seenList, leftOut: why) }
       let isUnsure = isBrowser && (looker.isUnsure || looker.hasHole && !looker.hasPage)
       if isUnsure || looker.hasHole && !looker.hasPage, Date() < end { Thread.sleep(forTimeInterval: asksAgain); continue }

@@ -113,7 +113,7 @@ const answers: {
       new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() })
     }),
   suggestions: (kinds) => offers.enable(kinds),
-  offerVisible: (id, visible) => offers.show(id, visible),
+  offerVisible: (id, kind, isVisible) => offers.show(id, kind, isVisible),
   question(is) {
     its.hasQuestion = is
     settle()
@@ -140,7 +140,7 @@ const answers: {
     if (changed && its.now === 'signing') void releaseTargets()
     its.now = is
     if (is !== 'there') nothingPlaced('in')
-    if (changed && is !== 'away') offers.clear()
+    if (changed && is !== 'away') offers.makesRoom()
     its.needsEscape = escape
     if (changed) {
       if (is === 'signing') isHere()
@@ -275,8 +275,8 @@ const answers: {
     return allHere()
   },
   setSees(change) {
-    offers.clear()
     setSees(change)
+    void offers.refresh()
     return kept().sees
   },
   async addNever() {

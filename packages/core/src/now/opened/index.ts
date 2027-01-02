@@ -1,0 +1,58 @@
+// What could be offered for a window somebody has just opened, and where in it the line goes that shows what it's about. The rules read it on their own computer, and no AI does.
+import type { Piece } from '../../asking/seeing.ts'
+import type { Offered } from '../offered.ts'
+import { CALENDARS, type Example } from '../offers.ts'
+import { dateIn, type Spot } from './a-date.ts'
+import { longTextIn } from './long-text.ts'
+import { messagesIn, type Here } from './written.ts'
+
+export type { Spot }
+export type Opened = {
+  pieces: readonly Piece[]
+  title?: string | undefined
+  isCut?: boolean | undefined
+  /** The one Kakite knows something for. */ app?: Example | undefined
+  /** What they call it: the app, or the website. */ name: string
+  /** The app's own name for itself. */ id?: string | undefined
+}
+export type Found = { offered: Extract<Offered, { kind: 'date' | 'letter' }>; spots: Spot[] }
+
+const isACalendar = ({ id, name, title = '' }: Opened) =>
+  (id !== undefined && CALENDARS.apps.includes(id)) ||
+  CALENDARS.sites.includes(name) ||
+  (/^outlook\b/.test(name) && /^calendar\b/i.test(title))
+
+/** A long letter comes first, also when there's a day in it: nobody puts a thing in their calendar before they've understood it. */
+export function foundIn(opened: Opened, here: Here): Found[] {
+  const messages = messagesIn(opened.pieces, here),
+    text = longTextIn(messages, opened),
+    date = isACalendar(opened) ? undefined : dateIn(messages, here)
+  return [
+    ...(text
+      ? [
+          {
+            offered: {
+              kind: 'letter' as const,
+              title: text.title,
+              words: text.words,
+              where: opened.name,
+              ...(opened.app && { app: opened.app }),
+            },
+            spots: text.spots,
+          },
+        ]
+      : []),
+    ...(date ? [{ offered: dated(date), spots: date.spots }] : []),
+  ]
+}
+const dated = ({ said, isQuote, title, start, end }: NonNullable<ReturnType<typeof dateIn>>) => ({
+  kind: 'date' as const,
+  said,
+  isQuote,
+  title,
+  start,
+  end,
+})
+/** The same one, opened again. */
+export const sameAs = ({ offered }: Found) =>
+  offered.kind === 'date' ? `${offered.title} ${offered.start}` : `${offered.title} ${offered.words.length}`

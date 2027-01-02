@@ -30,6 +30,11 @@ test('the time somebody writes about', () => {
     ['We met on Monday at 3. Are you coming on Saturday at seven?', 'Sat 19:00'],
     ['We need the report by Tuesday. Lunch on Friday? Does one o’clock work?', 'Fri 13:00'],
     ['I had to move the dinner to Saturday at 8. Is that okay?', 'Sat 20:00'],
+    // How many, how much, and what it was before.
+    ['There are 9 of us. Are you coming on Saturday at seven?', 'Sat 19:00'],
+    ['The room costs 14 euros an hour. Dinner on Saturday at seven?', 'Sat 19:00'],
+    ['It’s $7 a person. Dinner on Saturday at eight?', 'Sat 20:00'],
+    ['Can we meet on Thursday at 11 instead of 10?', 'Thu 11:00'],
   ] as const)
     assert.equal(reads(words), is, words)
 })

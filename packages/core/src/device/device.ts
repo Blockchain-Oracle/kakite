@@ -41,6 +41,8 @@ export type MaySee = {
   allowed: NeverLooked[]
   /** Each time they press the key it may look by itself, and offer answers to a message that's there. `undefined`: nobody has asked them yet. */
   offers?: boolean
+  /** When they open something it may look through it by itself, for a date or a long letter. Our own rules do that, and nothing of it leaves this computer. */
+  unasked?: boolean
 }
 
 /** Calls in other apps on this computer. Kept on it only. */

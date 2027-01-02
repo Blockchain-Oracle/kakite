@@ -1,10 +1,23 @@
 // What an offer says: small, why it's there, and large, what Kakite could do. And what "never" means for this one.
+import type { CalendarApp } from '../day/event.ts'
 import { examples, introName, isExample, mayStill, type Example, type Hint, type History } from './offers.ts'
 
 export type Offered =
   | { kind: 'app'; app: Example }
   /** `where`: what the app or the website is called. */
   | { kind: 'typing'; where: string }
+  /** A time in what they've opened. `said`: in their words, if `isQuote`. `calendar`: where it would go. */
+  | {
+      kind: 'date'
+      said: string
+      isQuote: boolean
+      title: string
+      start: string
+      end: string
+      calendar?: CalendarApp | undefined
+    }
+  /** `title`: its own. `app`, `where`: what it's open in. */
+  | { kind: 'letter'; title: string; words: string; app?: Example | undefined; where: string }
 
 /** Notes and documents have no sentence of their own: there it simply writes. */
 export const isForWriting = (app: Example) => app === 'notes' || app === 'googledocs'
@@ -23,6 +36,20 @@ export function offerSays(offered: Offered): Says {
       what: 'Go on by signing',
       never: 'Never while I type',
       off: 'I won’t offer it while you type.',
+    }
+  if (offered.kind === 'date')
+    return {
+      why: offered.isQuote ? `“${offered.said}”` : offered.said,
+      what: 'Put it in your calendar?',
+      never: 'Never for dates',
+      off: 'I won’t ask about dates any more.',
+    }
+  if (offered.kind === 'letter')
+    return {
+      why: offered.title,
+      what: 'Shall I sign it to you?',
+      never: 'Never for letters',
+      off: 'I won’t ask about letters any more.',
     }
   const { app } = offered,
     name = introName(app)

@@ -45,7 +45,7 @@ export const voiceForMe = () => {
 export const rememberVoice = (name: Representative | undefined) => writeLocal(speaksForMe, name ?? '')
 
 export async function allowSuggestions(engine: Engine, yes: boolean) {
-  if (device().sees) await device().sees?.set({ offers: yes })
+  if (device().sees) await device().sees?.set({ offers: yes, unasked: yes })
   engine.offers.turn(yes)
 }
 

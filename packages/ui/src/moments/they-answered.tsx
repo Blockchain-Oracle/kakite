@@ -1,16 +1,14 @@
 // "Sunday. All three can." Everybody they asked has answered: what comes of it, and under it each of them with their own words. What's said on top is a rule's, and only what's certain. Their words are read from those apps as it opens, and never kept.
 import { isCalendar } from '@kakite/core/day/event'
 import { usable } from '@kakite/core/apps/app'
-import { asFault } from '@kakite/core/faults'
 import { answerTo, hasAnswered, isWhole, namesIn } from '@kakite/core/inbox/round'
 import { togetherIn } from '@kakite/core/inbox/their-answers'
 import { letterCalled } from '@kakite/core/inbox/which-letter'
 import { keyOf, type Thread } from '@kakite/core/inbox/thread'
-import { asksToPut, putsOf, type Puts } from '@kakite/core/kept/puts'
+import { putsOf, type Puts } from '@kakite/core/kept/puts'
 import { inSentence } from '@kakite/core/day/says'
 import { agoOf, momentOf } from '@kakite/core/when'
-import { useEffect, useEffectEvent, useState } from 'react'
-import { begin } from '../engine/jobs.ts'
+import { useState } from 'react'
 import type { Looks } from '../engine/looks.ts'
 import { zoneHere } from '../engine/told-here.ts'
 import { useShape } from '../frame/shape-context.ts'
@@ -24,6 +22,7 @@ import { useStore } from '../use/store.ts'
 import { useThings, useToCards } from '../use/things.ts'
 import { useStandHere } from './begins.ts'
 import { Wrong } from './inbox-wrong.tsx'
+import { IntoCalendar, putsIntoCalendar, type IntoIt } from './into-calendar.tsx'
 import { JobIn } from './job.tsx'
 import { Line, undoes } from './line.tsx'
 import { TheirLetter } from './their-letter.tsx'
@@ -40,7 +39,7 @@ export function EverybodyAnswered({ isBusy, close }: { isBusy: boolean; close: (
 }
 
 const cameOf = ({ asked }: MyRound) => asked.map(({ awaits }) => awaits?.came ?? '').join()
-type Shows = { is: 'answers' } | { is: 'put'; puts: Puts; job?: string; why?: string } | { is: 'stopped' }
+type Shows = { is: 'answers' } | { is: 'put'; its: IntoIt } | { is: 'stopped' }
 
 /** `its`: what has been read already. Without it they've opened this themselves, and maybe before everybody has answered. */
 export function TheyAnswered({ round: first, its, close }: { round: MyRound; its?: Looks<Thread>; close: () => void }) {
@@ -53,13 +52,6 @@ export function TheyAnswered({ round: first, its, close }: { round: MyRound; its
     goes = (is: 'over' | 'on') =>
       void toCards({ do: 'round', ids: first.asked.map(({ id }) => id), is }).catch(() => {})
   useStandHere(group ?? '')
-  const puts = (what: Puts) => {
-    setShows({ is: 'put', puts: what })
-    void begin(engine, asksToPut(what), { puts: what }).then(
-      (job) => setShows({ is: 'put', puts: what, job }),
-      (error: unknown) => setShows({ is: 'put', puts: what, why: asFault(error).says }),
-    )
-  }
   if (shows.is === 'stopped')
     return (
       <Line
@@ -74,9 +66,8 @@ export function TheyAnswered({ round: first, its, close }: { round: MyRound; its
         gone={close}
       />
     )
-  if (shows.is === 'put' && shows.why)
-    return <Line says={shows.why} stays="waits" again={() => puts(shows.puts)} gone={close} />
-  if (shows.is === 'put' && shows.job) return <IsIn job={shows.job} over={() => goes('over')} done={close} />
+  // Once it's in there, nobody has to find their answers on Home any more.
+  if (shows.is === 'put') return <IntoCalendar its={shows.its} isIn={() => goes('over')} done={close} />
   return (
     <Answers
       // Somebody else answers while it lies open, and that's read then too.
@@ -84,8 +75,7 @@ export function TheyAnswered({ round: first, its, close }: { round: MyRound; its
       round={round}
       its={came === cameOf(first) ? its : undefined}
       isOpened={!its}
-      puts={puts}
-      isBusy={shows.is === 'put'}
+      puts={(what) => setShows({ is: 'put', its: putsIntoCalendar(engine, what) })}
       stop={() => {
         goes('over')
         setShows({ is: 'stopped' })
@@ -100,7 +90,6 @@ function Answers({
   its,
   isOpened,
   puts,
-  isBusy,
   stop,
   close,
 }: {
@@ -108,7 +97,6 @@ function Answers({
   its: Looks<Thread> | undefined
   isOpened: boolean
   puts: (what: Puts) => void
-  isBusy: boolean
   stop: () => void
   close: () => void
 }) {
@@ -162,7 +150,6 @@ function Answers({
   return (
     <ToldCard
       title={says}
-      isBusy={isBusy}
       close={isOpened && isAll ? stop : close}
       bin={isOpened && isAll ? 'Put it away' : undefined}
       answers={[
@@ -199,15 +186,3 @@ function Answers({
   )
 }
 const weekdayOf = (day: string) => momentOf(day).toLocaleDateString(undefined, { weekday: 'long' })
-
-/** It's in there, so nobody has to find their answers on Home any more. */
-function IsIn({ job, over, done }: { job: string; over: () => void; done: () => void }) {
-  const isIn = useThings()
-      .jobOf(job)
-      ?.steps.some(({ stands }) => stands === 'done'),
-    ends = useEffectEvent(over)
-  useEffect(() => {
-    if (isIn) ends()
-  }, [isIn])
-  return <JobIn id={job} done={done} />
-}

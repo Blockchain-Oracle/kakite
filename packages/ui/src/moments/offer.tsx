@@ -2,7 +2,7 @@
 // Only the words and the answers. When one may come, and what became of it, is decided in `core/now`.
 import { isToSign, offerSays, OFFERS_NOTHING, type Offered } from '@kakite/core/now/offered'
 import { LIMIT, type Offer as What } from '@kakite/core/now/offers'
-import { Hand } from 'lucide-react'
+import { FileText, Hand } from 'lucide-react'
 import { AppMark } from '../parts/app-mark.tsx'
 import { useEngine } from '../use/provider.tsx'
 import { undoes } from './line.tsx'
@@ -15,10 +15,12 @@ export const whatOf = (offered: Offered): What =>
 
 /** It goes by itself, and how long that takes can be seen. */
 const passes = (ms: number) => ({ goesIn: ms, leftMs: ms })
-const iconOf = (offered: Offered) =>
-  offered.kind === 'app'
-    ? { icon: <AppMark app={offered.app} name="" small />, isOwnIcon: offered.app === 'notes' }
-    : { icon: <Hand size={25} strokeWidth={2.1} aria-hidden />, isDark: true }
+const iconOf = (offered: Offered) => {
+  const app = offered.kind === 'date' ? offered.calendar : offered.kind === 'typing' ? undefined : offered.app
+  if (app) return { icon: <AppMark app={app} name="" small />, isOwnIcon: app === 'notes' }
+  const Icon = offered.kind === 'letter' ? FileText : Hand
+  return { icon: <Icon size={25} strokeWidth={2.1} aria-hidden />, isDark: true }
+}
 
 export function Offer({
   offered,
@@ -130,12 +132,12 @@ export function Offer({
   )
 }
 
-/** They've pressed it, and the camera is there. Notes and documents need no example: whatever they sign is written. */
-export function ExampleLine({ offered }: { offered: Offered }) {
-  const { what, isTheirs } = offerSays(offered)
+/** They've pressed it, and the camera is there. Nothing for notes and documents: whatever they sign there is written. */
+export function exampleOf(offered: Offered | undefined) {
+  const { what, isTheirs } = offered ? offerSays(offered) : {}
   return isTheirs ? (
     <span className="offer-example">
       <span>{what}</span>or anything else
     </span>
-  ) : null
+  ) : undefined
 }

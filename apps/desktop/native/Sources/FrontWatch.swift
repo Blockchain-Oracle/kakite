@@ -6,15 +6,18 @@ import AppKit
 @MainActor final class FrontWatch: NSObject {
   static let shared = FrontWatch()
   private var known = Set<String>()
+  /// Whatever they open, and not only what Kakite knows something for.
+  private var isEverywhere = false
   private var observer: AXObserver?
   private var watching: pid_t?
 
-  func watch(_ apps: [String]) {
+  func watch(_ apps: [String], everywhere: Bool) {
     let center = NSWorkspace.shared.notificationCenter
     center.removeObserver(self)
     stop()
     known = Set(apps)
-    guard !known.isEmpty else { return }
+    isEverywhere = everywhere
+    guard isEverywhere || !known.isEmpty else { return }
     center.addObserver(self, selector: #selector(changed), name: NSWorkspace.didActivateApplicationNotification, object: nil)
     // No unsolicited suggestion about a window already open at launch.
     observe()
@@ -32,7 +35,7 @@ import AppKit
   }
 
   private func observe() {
-    guard let front = inFront(), let bundle = front.bundleIdentifier, known.contains(bundle), mayType(into: front.processIdentifier, asking: false) else { stop(); return }
+    guard let front = inFront(), let bundle = front.bundleIdentifier, isEverywhere || known.contains(bundle), front.processIdentifier != getpid(), mayType(into: front.processIdentifier, asking: false) else { stop(); return }
     let pid = front.processIdentifier
     guard pid != watching else { return }
     stop()
@@ -67,21 +70,27 @@ struct OfferPlace: Encodable {
   let name: String
 }
 
-private let privateWindows = ["incognito", "inprivate", "private browsing", "private window", "privat", "privé", "privada", "anónimo", "無痕", "隐身", "プライベート"]
-private func isForMachines(_ app: NSRunningApplication, _ notIn: [String]) -> Bool {
+let privateWindows = ["incognito", "inprivate", "private browsing", "private window", "privat", "privé", "privada", "anónimo", "無痕", "隐身", "プライベート"]
+func isForMachines(_ app: NSRunningApplication, _ notIn: [String]) -> Bool {
   if let id = app.bundleIdentifier, notIn.contains(id) { return true }
   return app.bundleURL.flatMap(Bundle.init(url:))?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String == "public.app-category.developer-tools"
+}
+
+/// The app in front, when nobody is in the middle of something there and it's none that's left out.
+func atRest(_ never: Never, _ idle: Double) -> (pid: pid_t, app: NSRunningApplication, id: String)? {
+  guard !isTypingHidden(),
+    !CGEventSource.buttonState(.combinedSessionState, button: .left),
+    [.keyDown, .scrollWheel, .leftMouseDragged].allSatisfy({ CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) >= idle }),
+    let pid = onMain({ inFront()?.processIdentifier }), pid != getpid(),
+    let running = NSRunningApplication(processIdentifier: pid), let id = running.bundleIdentifier,
+    mayType(into: pid, asking: false), leftOut(app: pid, by: never) == nil else { return nil }
+  return (pid, running, id)
 }
 
 // Unlike a deliberate shortcut, this must not read a selection, label, text
 // field, screenshot or message. A title is used locally for exclusions only.
 func offerPlace(_ rules: OfferQuery) -> OfferPlace? {
-  guard !isTypingHidden(),
-    !CGEventSource.buttonState(.combinedSessionState, button: .left),
-    [.keyDown, .scrollWheel, .leftMouseDragged].allSatisfy({ CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) >= rules.idle }),
-    let pid = onMain({ inFront()?.processIdentifier }), pid != getpid(),
-    let running = NSRunningApplication(processIdentifier: pid), let id = running.bundleIdentifier,
-    mayType(into: pid, asking: false), leftOut(app: pid, by: rules.never) == nil else { return nil }
+  guard let (pid, running, id) = atRest(rules.never, rules.idle) else { return nil }
   let isInBrowser = rules.browsers.contains(id) || rules.writing != nil && isBrowser(pid)
   if let writing = rules.writing { guard !isForMachines(running, writing.notIn) else { return nil } }
   else if rules.apps[id] == nil, !isInBrowser { return nil }

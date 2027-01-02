@@ -55,6 +55,13 @@
     background-size: 0 3px;
   }
 }
+/* They've said yes to just this, so it's what the line runs under. */
+.job-part[data-goes] .thing-says b {
+  width: fit-content;
+  padding-bottom: 3px;
+  background: linear-gradient(var(--part-line), var(--part-line)) 0 100% / 92% 3px no-repeat;
+  animation: part-runs 12s cubic-bezier(0.1, 0.55, 0.25, 1) both;
+}
 /* It stops where it is, until they say that it should go on. */
 [data-still] .part-says > span {
   animation-play-state: paused;

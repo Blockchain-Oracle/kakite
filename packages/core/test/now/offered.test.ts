@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isToSign, offerSays, pickOffered, type Offered } from '../../src/now/offered.ts'
+import { isToSign, offerSays, pickOffered, writesIn, type Offered } from '../../src/now/offered.ts'
 import { emptyHistory, record } from '../../src/now/offers.ts'
 
 const DISCORD: Offered = { kind: 'app', app: 'discord' },
@@ -29,4 +29,12 @@ test('62: whoever signs in an app by themselves isn’t told about it', () => {
   const knows = record(emptyHistory('one'), { kind: 'app', app: 'discord' }, 'knows')
   assert.equal(knows.shown, 0)
   assert.equal(pickOffered(knows, [DISCORD]), undefined)
+})
+test('where they write is called what they call it', () => {
+  assert.equal(writesIn({ app: 'gmail', name: 'mail.google.com' }), 'Gmail')
+  assert.equal(writesIn({ name: 'www.example.com' }), 'example.com')
+  assert.equal(writesIn({ name: 'Mail' }), 'Mail')
+})
+test('a date and a letter are answered with yes, so there’s nothing to sign', () => {
+  assert.ok(!isToSign('date') && !isToSign('letter'))
 })

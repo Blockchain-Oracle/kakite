@@ -72,8 +72,8 @@ export function MaySeePart() {
       <Setting
         name="What’s in front of you"
         why={
-          now.offers && when === 'always'
-            ? 'When you sign to me about it, ask me to do something there, or press your key. I don’t keep it'
+          when === 'always' && (now.offers || now.unasked)
+            ? `When you sign to me about it, ask me to do something there${now.offers ? ', or press your key' : ''}${now.unasked ? ', or open something' : ''}. I don’t keep it`
             : 'Only when you sign to me about it, or ask me to do something there. I don’t keep it'
         }
       >
@@ -93,7 +93,13 @@ export function MaySeePart() {
           change={(offers) => set({ offers })}
         />
       )}
-      <InYourApps />
+      <InYourApps
+        reads={
+          isAllowed && when === 'always'
+            ? { on: now.unasked === true, change: (unasked) => set({ unasked }) }
+            : undefined
+        }
+      />
       <h2 className="part">I never look in these</h2>
       <ul className="list">
         {USUAL.map(({ id, name, Icon }) => (
@@ -140,8 +146,13 @@ export function MaySeePart() {
   )
 }
 
-/** Each app has its own page for it, so here's only the way there. */
-function InYourApps() {
+const OPENED = [
+  ['date', 'When there’s a date in it', 'Then I ask if it goes into your calendar.'],
+  ['letter', 'When it’s long', 'Then I ask if somebody should sign it to you.'],
+] as const
+
+/** Each app has its own page for it, so here's only the way there. `reads`: what they open may be looked through, which only a computer can, and only once they've let it look. */
+function InYourApps({ reads }: { reads?: { on: boolean; change: (on: boolean) => void } | undefined }) {
   const { offers } = useEngine(),
     usual = useSuggestions(),
     passive = useSaidYesToOffers(),
@@ -176,6 +187,23 @@ function InYourApps() {
             on={enabledHere(history, 'typing')}
             change={(on) => offers.note({ kind: 'typing' }, on ? 'resume' : 'never')}
           />
+          {reads && (
+            <SwitchSetting
+              name="Look through what I open"
+              why="For a date, or a long text. That happens on this Mac, without an AI, and nothing of it goes anywhere before your yes."
+              {...reads}
+            />
+          )}
+          {reads?.on &&
+            OPENED.map(([kind, name, why]) => (
+              <SwitchSetting
+                key={kind}
+                name={name}
+                why={why}
+                on={enabledHere(history, kind)}
+                change={(on) => offers.note({ kind }, on ? 'resume' : 'never')}
+              />
+            ))}
           {muted.map((app) => (
             <Setting key={app} name={'Never in ' + introName(app)}>
               <Button onClick={() => offers.note({ kind: 'app', app }, 'resume')}>Allow</Button>

@@ -1,10 +1,14 @@
 // What the Mac noticed by itself, one thing at a time. What fits comes from the Mac, and if it may come now is decided in core/now.
+import { isCalendar } from '@kakite/core/day/event'
 import { enabled, HINTS, type Hint } from '@kakite/core/now/offers'
 import { isToSign, pickOffered, type Offered } from '@kakite/core/now/offered'
 import { Offer, whatOf, type OfferIs } from '@kakite/ui/moments/offer'
+import { putsInto } from '@kakite/ui/use/calendar'
+import { useMe } from '@kakite/ui/use/me'
 import { useOfferHistory, useSaidYesToOffers } from '@kakite/ui/use/offers'
 import { useCard, useFacts } from '@kakite/ui/use/now'
 import { useEngine } from '@kakite/ui/use/provider'
+import { useThings } from '@kakite/ui/use/things'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { MacOffer, Tells } from '../../contract.ts'
 import { mac } from '../bridge.ts'
@@ -15,18 +19,39 @@ const SEEN_AFTER_MS = 2_000
 const WHY = { ask: 'offer', rest: 'finished', declined: 'pressed', never: 'pressed', nothing: 'pressed' } as const
 type One = { id: number; keys: string[]; offered: Offered; is: OfferIs }
 
-/** `isOnCamera`: they're seen already, so there's nothing to open first. */
-export function useOffer(isOnCamera: boolean) {
+/** `isOnCamera`: they're seen already, so there's nothing to open first. `does`: they've said yes to something the page can do by itself. */
+export function useOffer(isOnCamera: boolean, does: (offered: Offered) => void) {
   const { offers } = useEngine(),
+    { apps, jobs } = useThings(),
+    { data: me } = useMe(),
+    /** Without one there's nowhere to put a day. */ calendar = me?.person && putsInto(apps, me.person)[0]?.app,
     isSigning = useFacts().hands === 'up',
     on = useSaidYesToOffers(),
     history = useOfferHistory()
   const [item, put] = useState<One>(),
     [wasSeen, setWasSeen] = useState(false)
+  /** It went in already, maybe on another day. */
+  const isIn = (offered: Offered) =>
+    offered.kind === 'date' &&
+    jobs.some(
+      ({ puts, steps }) =>
+        puts &&
+        'start' in puts &&
+        puts.start === offered.start &&
+        puts.title === offered.title &&
+        steps.some(({ stands }) => stands === 'done'),
+    )
   const receive = useEffectEvent((offer: MacOffer | null) => {
-    const offered = offer && on && pickOffered(offers.history(), offer.could)
+    const could = offer?.could.flatMap((one): Offered[] =>
+        isIn(one)
+          ? []
+          : one.kind === 'date'
+            ? [{ ...one, ...(calendar && isCalendar(calendar) && { calendar }) }]
+            : [one],
+      ),
+      offered = could && on && pickOffered(offers.history(), could)
     // They've said no to it, or how it goes on from there: that stays, whatever comes up in the app meanwhile.
-    put((now) => (offered ? { ...offer, offered, is: 'ask' } : now && now.is !== 'ask' ? now : undefined))
+    put((now) => (offer && offered ? { ...offer, offered, is: 'ask' } : now && now.is !== 'ask' ? now : undefined))
   })
   const started = useEffectEvent(({ offered, knows }: Tells['start']) => {
     if (offered) offers.note(whatOf(offered), 'used')
@@ -45,7 +70,7 @@ export function useOffer(isOnCamera: boolean) {
     return () => stops.forEach((stop) => stop())
   }, [])
   /** The Mac only looks for what they still want to hear about. */
-  const wants = HINTS.filter((kind) => on && enabled(history, kind)).join(' ')
+  const wants = HINTS.filter((kind) => on && enabled(history, kind) && (kind !== 'date' || calendar)).join(' ')
   useEffect(() => {
     void mac.ask(
       'suggestions',
@@ -65,19 +90,20 @@ export function useOffer(isOnCamera: boolean) {
   const isThere = stands === 'has',
     asked = isThere && asks ? item : undefined,
     note = useEffectEvent((outcome: 'shown' | 'used') => asked && offers.note(whatOf(asked.offered), outcome)),
-    id = asked?.id
+    id = asked?.id,
+    kind = asked?.offered.kind
   useEffect(() => {
-    if (id === undefined) return
-    void mac.ask('offerVisible', id, true)
+    if (id === undefined || !kind) return
+    void mac.ask('offerVisible', id, kind, true)
     const seen = setTimeout(() => {
       note('shown')
       setWasSeen(true)
     }, SEEN_AFTER_MS)
     return () => {
       clearTimeout(seen)
-      void mac.ask('offerVisible', id, false)
+      void mac.ask('offerVisible', id, kind, false)
     }
-  }, [id])
+  }, [id, kind])
   // They sign with it in front of them. That's what it was for, whatever they say.
   const isUsed = Boolean(asked && isToSign(asked.offered.kind) && isSigning)
   useEffect(() => {
@@ -90,11 +116,16 @@ export function useOffer(isOnCamera: boolean) {
       key={`${item.id} ${item.is}`}
       {...item}
       isOnCamera={isOnCamera}
-      accept={() =>
+      accept={() => {
+        if (!isToSign(item.offered.kind)) {
+          note('used')
+          gone()
+          return does(item.offered)
+        }
         void mac.ask('acceptOffer', item.id).then((ok) => {
           if (!ok) gone()
         })
-      }
+      }}
       to={(is) => put({ ...item, is })}
       gone={gone}
     />

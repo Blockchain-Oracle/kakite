@@ -1,41 +1,62 @@
-// Words in whatever app that is, marked where they stand: what somebody selected, or what's about to go. They're followed: a page that scrolls or a window that moves takes its marks along.
+// Words in whatever app that is, marked where they stand: what somebody selected, what's about to go, or what Kakite asks about. They're followed: a page that scrolls or a window that moves takes its marks along.
 import type { HeldHow, Leaving } from '@kakite/core/asking/held'
+import type { Box } from '@kakite/core/asking/seeing'
+import type { Spot } from '@kakite/core/now/opened/index'
 import * as glass from './glass.ts'
-import { hearScrolls, linesOf } from './mac.ts'
+import { hearScrolls, linesOf, linesOfSpots } from './mac.ts'
 
 /** So often somebody looks where they are by now. */
 const FOLLOWS_EVERY_MS = 400,
   /** While it scrolls they're gone, and so long after it they're there again. */ RESTS_MS = 220
 
-type Marks = { how: HeldHow; of: Parameters<typeof linesOf>; going?: Leaving }
+type Marks = { how: HeldHow; where: () => Promise<Box[] | null>; going?: Leaving }
 let marks: Marks | undefined,
+  /** What Kakite asks about by itself. Something of their own goes before it, and it's there again afterwards. */
+  asked: Marks | undefined,
   soon: ReturnType<typeof setTimeout> | undefined,
   last = ''
-export const isMarked = () => marks !== undefined
+const its = () => marks ?? asked
+export const isMarked = () => its() !== undefined
 
 async function begin(next: Marks | undefined) {
   marks = next
+  return again()
+}
+async function again() {
   last = ''
   const isSeen = await follow()
-  if (marks) void hearScrolls(true)
+  if (its()) void hearScrolls(true)
   return isSeen
 }
 export const mark = (how: HeldHow | null, part?: string) =>
-  begin(how ? { how, of: [how === 'new' || how === 'asks' ? 'ours' : 'held', part ? { part } : {}] } : undefined)
+  begin(
+    how
+      ? { how, where: () => linesOf(how === 'new' || how === 'asks' ? 'ours' : 'held', part ? { part } : {}) }
+      : undefined,
+  )
 /** Says whether they can be seen there. Some apps don't know where their own lines are. */
 export const leaves = (id: string, going: Leaving | null) =>
-  begin(going ? { how: 'leaves', of: ['goes', { id }], going } : undefined)
+  begin(going ? { how: 'leaves', where: () => linesOf('goes', { id }), going } : undefined)
+/** The line under "Saturday at 7", for as long as Kakite asks about it. `list`: which look found it. */
+export function under(spots: readonly Spot[] | undefined, list = 0) {
+  if (!spots && !asked) return
+  asked = spots && {
+    how: 'asks',
+    where: () => linesOfSpots(spots.map((spot) => ({ ...spot, list }))),
+  }
+  void again()
+}
 
 async function follow(): Promise<boolean> {
   clearTimeout(soon)
-  const mine = marks
+  const mine = its()
   if (!mine) {
     void glass.holds(undefined)
     return false
   }
-  const { how, of, going } = mine,
-    lines = await linesOf(...of).catch(() => null)
-  if (mine !== marks) return false
+  const { how, where, going } = mine,
+    lines = await where().catch(() => null)
+  if (mine !== its()) return false
   const now = JSON.stringify(lines),
     isSeen = Boolean(lines?.length)
   if (now !== last) void glass.holds(lines?.length ? { how, lines, ...going } : undefined)
@@ -46,7 +67,7 @@ async function follow(): Promise<boolean> {
 
 /** A mark that stays where the words were a moment ago would be on others. */
 export function scrolled() {
-  if (!marks) return
+  if (!its()) return
   last = ''
   void glass.holds(undefined)
   clearTimeout(soon)

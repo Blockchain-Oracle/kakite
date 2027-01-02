@@ -31,6 +31,14 @@ const SENTENCES = /(?<=[.!?])\s+|\n+/,
   /** At seven somebody cooks in the evening. The train and the school may be in the morning. */
   MAYBE_EARLY =
     /\b(?:morning|breakfast|school|class|gym|run|train|bus|flight|plane|airport|work|office|call|meeting|stand-?up|doctor|dentist|appointment|clinic|hospital)\b/i,
+  /** "Kongens gate 14, second floor": that's where, and not when. */
+  A_PLACE =
+    /\b(?:street|str|st|road|rd|avenue|ave|lane|gate|square|platform|gleis|room|floor|flat|apartment|apt|house|building|door|hall|studio|suite|level|terminal|seat|row|table|bus|tram|line|page|chapter|no\.?|number)\s+#?\d+\p{L}?\b|\b(?:\d+(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|top|ground)\s+(?:floor|row|door|street|avenue)\b/giu,
+  /** "85 euros a month", "14 of us", "9 kg": that's how much, and not when. */
+  AN_AMOUNT =
+    /(?:[$€£¥₦]\s?\d+(?:[.,]\d+)*|\b\d+(?:[.,]\d+)*\s?(?:%|(?:euros?|eur|dollars?|usd|pounds?|gbp|naira|ngn|cents?|percent|kilos?|kg|grams?|g|lbs?|km|miles?|cm|mm|(?:kilo|centi)?met(?:er|re)s?|lit(?:er|re)s?|degrees?|people|persons?|guests?|kids|children|of (?:us|you|them))\b))(?:\s+(?:an?|per|each|every)\s+(?:hour|day|night|week|month|year|person|head)\b)?/giu,
+  /** "At six instead of seven", "85 instead of 70": that's what it was. */
+  WHAT_IT_WAS = /\b(?:instead of|rather than|up from|down from)\s+\d+(?:[.:,]\d+)*(?:\s?[ap]\.?m\b\.?)?/giu,
   A_MEAL = /\b(breakfast|lunch|dinner)\b/i,
   /** With only a day it's about being somewhere, and not about "three pictures on Friday". */
   MEETS =
@@ -68,7 +76,7 @@ export function timeIn({ words, about, at, isLater }: Written, here: At): Asked 
   const written = new Date(at),
     all = words
       .split(SENTENCES)
-      .map((one) => one.trim())
+      .map((one) => one.replace(A_PLACE, 'there').replace(AN_AMOUNT, 'some').replace(WHAT_IT_WAS, '').trim())
       .filter((one) => one && !A_DEADLINE.test(one) && !IS_OVER.test(one)),
     // "Lunch on Friday" stands at the top, and under it only "Does one o'clock work?" But not the subject of an old letter.
     top =

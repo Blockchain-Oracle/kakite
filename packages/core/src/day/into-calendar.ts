@@ -105,14 +105,16 @@ function restOf(rest: string | undefined, all: string) {
 
 function titleOf(thing: string, about: About | undefined): string | undefined {
   const its = thing.trim()
-  if (IT.test(its)) return about && thingIn(about)
+  if (IT.test(its)) return about && nameOfIt(about)
   if (NOT_A_NAME.test(its) || its.split(' ').length > MOST_WORDS) return undefined
   const name = its.replace(ARTICLE, '')
   if (HIM.test(name)) return about && capital(name.replace(HIM, firstName(about.name)))
   return capital(name)
 }
-/** What they write about, "Lunch with Maya". When it has no name, it's the subject, and else whoever it's with. */
-function thingIn({ words, about, name }: About): string {
+/** What they write about, "Lunch with Maya". When it has no name, it's the subject, and else whoever it's with. Nothing, when nobody knows who wrote either. */
+export function nameOfIt(about: About): string
+export function nameOfIt(about: Written & { name?: string | undefined }): string | undefined
+export function nameOfIt({ words, about, name }: Written & { name?: string | undefined }): string | undefined {
   const top = about && !AN_ANSWER.test(about) ? (ENDS_IN_A_TIME.exec(about)?.groups?.title ?? about).trim() : '',
     subject = ONLY_A_TIME.test(small(top)) ? '' : top,
     all = new Set([...`${subject}\n${words}`.matchAll(THING)].map(([one]) => one.toLowerCase())),
@@ -120,7 +122,9 @@ function thingIn({ words, about, name }: About): string {
   // "Tola's birthday party" says more than any word out of it.
   if (subject.split(' ').length > 1 && subject.search(THING) >= 0 && subject.split(' ').length <= MOST_WORDS)
     return capital(subject)
-  return one && !more.length ? `${capital(one)} with ${firstName(name)}` : capital(subject || firstName(name))
+  const who = name && firstName(name)
+  if (one && !more.length) return who ? `${capital(one)} with ${who}` : capital(one)
+  return capital(subject || who || '') || undefined
 }
 
 /** "Dinner", when that's the one thing they ask about. */

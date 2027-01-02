@@ -3,6 +3,7 @@ import type { Offered } from '@kakite/core/now/offered'
 import type { Where } from '../contract.ts'
 import { kept } from './kept.ts'
 import { type KeyName } from './key.ts'
+import { under } from './held.ts'
 import { signedAt, stopLooking, wipe } from './look.ts'
 import { focusNow, whereTheyAre } from './mac.ts'
 import { audience, its, locked } from './now.ts'
@@ -16,12 +17,12 @@ import { kakiteWindow } from './window.ts'
 /** The app in front is looked at first: once Kakite is there, it's too late. */
 export async function start(what: 'start' | 'again', fromLine?: boolean) {
   // With the camera open there's nothing to accept: they just sign.
-  if (what === 'start' && its.now !== 'signing' && offers.visible()) {
+  if (what === 'start' && its.now !== 'signing' && offers.takesKey()) {
     if (fromLine !== true) await offers.accept()
     return
   }
-  const knows = offers.signs()
-  offers.clear()
+  const knows = offers.signs(),
+    isAsked = offers.makesRoom()
   if ((fromLine && audience().quiet) || locked() || (fromLine !== undefined && (its.isCalling || its.isStanding)))
     return
   if (what === 'start' && its.now === 'signing') {
@@ -42,7 +43,7 @@ export async function start(what: 'start' | 'again', fromLine?: boolean) {
   if ((fromLine && audience().quiet) || mine !== its.asks || locked() || (its.windowCamera && kakiteWindow())) return
   if (fromLine) tellOver('start', { ...where, top, peek: true })
   else if (what === 'again') tellOver('again', { ...where, top })
-  else tellOver('start', { ...where, top, ...(knows && { knows }) })
+  else tellOver('start', { ...where, top, ...(knows && { knows }), ...(isAsked && { isAsked }) })
 }
 
 /** In Kakite's own window there's no other app to look at. The camera is the same one, at the notch. */
@@ -82,9 +83,11 @@ export const offers = newOffers({
   free: () => !locked() && !audience().quiet,
   isAway: () => its.now === 'away',
   tell: (offer) => tellOver('offer', offer),
-  async begin({ offered, pid }, valid) {
+  under,
+  async begin(offered, pid, valid) {
     const mine = ++its.asks
     if (offered.kind === 'typing') return goesOn(offered, mine, valid)
+    if (offered.kind !== 'app') return false
     const top = await comeDown()
     const focus = await focusNow(kept().types)
     if (focus.app !== pid || focus.cursor === 'password' || focus.cursor === 'unknown' || mine !== its.asks || !valid())

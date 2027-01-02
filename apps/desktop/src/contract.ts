@@ -126,8 +126,8 @@ export type Tells = {
   /** What goes on here, as far as the Mac knows. Only what's new. */ facts: Partial<Facts>
   offer: MacOffer | null
   /** The key went down, or it was pressed in the menu. */
-  /** `offered`: they pressed that, and nothing else. `knows`: they've come here by themselves, so nobody has to tell them about this app. `inKakite`: nothing is known about a box, and what they sign is for Kakite's own window. */
-  start: Where & { top: Top; offered?: Offered; knows?: Example; peek?: boolean; inKakite?: true }
+  /** `offered`: they pressed that, and nothing else. `knows`: they've come here by themselves, so nobody has to tell them about this app. `isAsked`: a question of Kakite's stands there already, and waits under their picture. `inKakite`: nothing is known about a box, and what they sign is for Kakite's own window. */
+  start: Where & { top: Top; offered?: Offered; knows?: Example; isAsked?: true; peek?: boolean; inKakite?: true }
   /** It all ends at once. `password`: because they're in a box for one. */ secure: 'password' | null
   fold: null
   power: boolean
@@ -175,7 +175,7 @@ export type Tells = {
 export type Asked = {
   /** All of them, for a page that has just begun. */ facts: () => Partial<Facts>
   /** The kinds they still want to hear about. */ suggestions: (kinds: readonly Hint[]) => void
-  offerVisible: (id: number, visible: boolean) => void
+  offerVisible: (id: number, kind: Hint, isVisible: boolean) => void
   acceptOffer: (id: number) => boolean
   /** Something was asked at the notch. As long as it stands there, Escape makes it go. */ question: (
     is: boolean,

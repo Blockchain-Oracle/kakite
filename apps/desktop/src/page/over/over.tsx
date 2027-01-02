@@ -2,11 +2,12 @@ import { isOver } from '@kakite/core/cards/card'
 import { type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
 import { CameAgain } from '@kakite/ui/moments/again'
-import { ExampleLine } from '@kakite/ui/moments/offer'
+import { exampleOf } from '@kakite/ui/moments/offer'
 import { NobodyAnswered } from '@kakite/ui/moments/remind-them'
 import { EverybodyAnswered, TheyAnswered } from '@kakite/ui/moments/they-answered'
 import { SomebodyWrote } from '@kakite/ui/moments/somebody-wrote'
 import { TimeIsUp } from '@kakite/ui/moments/due'
+import { IntoCalendar, putsIntoCalendar } from '@kakite/ui/moments/into-calendar'
 import { AlsoOn } from '@kakite/ui/moments/also-on'
 import { Ear } from '@kakite/ui/moments/ear'
 import { EnterContext } from '@kakite/ui/frame/enter'
@@ -26,6 +27,7 @@ import { useIsUp } from '@kakite/ui/use/due'
 import { NoteContext, type Said } from '@kakite/ui/use/note'
 import { useKeepPhone } from '@kakite/ui/use/phone-camera'
 import { SignsContext } from '@kakite/ui/use/signer'
+import { useEngine } from '@kakite/ui/use/provider'
 import { useThings } from '@kakite/ui/use/things'
 import { useViewed } from '@kakite/ui/use/viewed'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -96,6 +98,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     inFront,
     toFront,
     begun,
+    begins,
     line,
     open,
     signs,
@@ -105,7 +108,8 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
     setEditingLink,
     reviewLink,
   } = useOver()
-  const { jobOf, cards } = useThings(),
+  const engine = useEngine(),
+    { jobOf, cards } = useThings(),
     { viewed, parts, inView } = useViewed(toFront.putJob),
     job = jobOf(viewed),
     [hint, putHint] = useHints(),
@@ -199,7 +203,16 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   )
   useEffect(() => void mac.ask('ring', isLit && !quiet), [isLit, quiet])
   const sharing = Boolean(signs.shown?.link?.address)
-  const offer = useOffer(Boolean(camera))
+  const offer = useOffer(Boolean(camera), (offered) => {
+    if (offered.kind === 'letter') {
+      if (camera) stay()
+      void signs.signTo(offered.words, { isPressed: true })
+    }
+    if (offered.kind === 'date') {
+      const { title, start, end } = offered
+      hang(<IntoCalendar its={putsIntoCalendar(engine, { title, start, end }, begins)} done={next} />)
+    }
+  })
   /** Something of Kakite's own stands there: beside their picture, if they're on camera. */
   const isDue = Boolean(useIsUp()),
     isAsked = calls || Boolean(offer) || isDue
@@ -277,7 +290,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                             ? undefined
                             : (usual ??
                               hint?.says ??
-                              (camera?.offered && !quiet ? <ExampleLine offered={camera.offered} /> : undefined) ??
+                              (quiet ? undefined : exampleOf(camera?.offered)) ??
                               (under?.is === 'says' ? under.asks : undefined))
                         }
                         got={(words, signed) => void take(words, { signed })}

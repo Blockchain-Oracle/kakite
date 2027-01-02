@@ -38,6 +38,19 @@ func linesOf(_ asked: ItsLines) -> [[Double]]? {
   }
 }
 
+/// What was found in the last look, as long as that window is in front and it isn't scrolled away.
+func linesOfSpots(_ spots: [Spot]) -> [[Double]]? {
+  let front = onMain { inFront()?.processIdentifier }
+  return line.sync {
+    guard let place = seenIn, front == place.app || front == getpid(), isItsWindowInFront(place) else { return nil }
+    return spots.flatMap { spot -> [CGRect] in
+      guard spot.list == nil || spot.list == seenList, seen.indices.contains(spot.piece), let first = seen[spot.piece].parts.first?.element else { return [] }
+      let sight = whatIsSeen(of: first, in: place)
+      return lines(of: spot.words, in: seen[spot.piece]).filter { one in sight?.contains(CGPoint(x: one.midX, y: one.midY)) ?? true }
+    }.map { [$0.minX, $0.minY, $0.width, $0.height] }
+  }
+}
+
 private func isItsWindowInFront(_ place: Place) -> Bool {
   guard let window = place.window else { return true }
   let owner = AXUIElementCreateApplication(place.app)

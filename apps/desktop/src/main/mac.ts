@@ -52,7 +52,19 @@ const call = async <T>(name: string, input: unknown = null) =>
 
 /** The Swift part takes one listener, once. */
 export const hearMac = (heard: (news: News) => void) => load().listen((news) => heard(JSON.parse(news) as News))
-export const watchFront = (apps: string[]) => call<boolean>('watchFront', apps)
+/** `everywhere`: whatever they open, and not only these. */
+export const watchFront = (apps: string[], everywhere: boolean) => call<boolean>('watchFront', { apps, everywhere })
+/** What they've just opened, without a press of theirs: only once they've said yes to that. */
+export const glance = (rules: {
+  never: Never
+  apps: Record<string, string>
+  sites: Record<string, string>
+  browsers: string[]
+  /** What's in there is for a machine. */ notIn: readonly string[]
+  idle: number
+}) => call<{ pid: number; id: string; app?: string; name: string; look: Seen } | null>('glance', rules)
+/** Somebody presses their key, and doesn't wait for it. */
+export const stopGlance = () => call('stopGlance')
 export const offerPlace = (rules: {
   never: Never
   apps: Record<string, string>
@@ -108,6 +120,9 @@ export const isDrawingRight = () => call<boolean>('isDrawingRight')
 /** The lines of the words they had selected when they pressed their key (`held`), or of those we put there last (`ours`), as they stand on the screen now. */
 export const linesOf = (which: 'held' | 'ours' | 'goes', more: { part?: string; id?: string } = {}) =>
   call<Box[] | null>('linesOf', { which, ...more })
+/** The same for something the last look found. */
+export const linesOfSpots = (spots: { piece: number; words?: string; list: number }[]) =>
+  call<Box[] | null>('linesOfSpots', spots)
 /** Waits for them when they pick. */
 export const pictureOf = (asked: { picks: boolean; keeps: boolean; never: Never | null }) =>
   call<{

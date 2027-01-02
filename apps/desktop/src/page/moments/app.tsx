@@ -34,7 +34,7 @@ function linesOf(page: HTMLElement, words: string): Box[] {
   return []
 }
 
-export function PretendApp({ name, says, selected, box: lies }: NonNullable<Moment['behind']>) {
+export function PretendApp({ name, says, selected, box: lies, about }: NonNullable<Moment['behind']>) {
   const pageRef = useRef<HTMLElement>(null),
     boxRef = useRef<HTMLElement>(null)
   const [all, setAll] = useState(says),
@@ -79,6 +79,11 @@ export function PretendApp({ name, says, selected, box: lies }: NonNullable<Mome
     }
     if (what === 'look') piecesRef.current = (answer as { pieces?: Piece[] } | undefined)?.pieces ?? []
     if (what === 'wipe') setDrawn([])
+    // The line under what an offer is about. On a Mac the main program draws it by itself.
+    if (what === 'offerVisible') {
+      const [, , isVisible] = with_ as [number, string, boolean]
+      setHeld(isVisible && about ? { how: 'asks', part: about } : undefined)
+    }
     if (what === 'draw') {
       const [marks] = with_ as [Mark[]]
       setDrawn(

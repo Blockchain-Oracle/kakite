@@ -51,6 +51,30 @@ private func place(of words: String, in parts: [Seen.Part]) -> CGRect? {
   return found
 }
 
+/// Each of its lines by itself. One box round two of them would be round words that aren't meant.
+func lines(of words: String?, in piece: Seen) -> [CGRect] {
+  let all = piece.parts.map(\.words).joined() as NSString, wanted = words.map { all.range(of: $0) } ?? NSRange(location: 0, length: all.length)
+  guard wanted.location != NSNotFound else { return [] }
+  var from = 0, found: [CGRect] = []
+  for part in piece.parts {
+    let its = part.words as NSString, shared = NSIntersectionRange(NSRange(location: from, length: its.length), wanted)
+    defer { from += its.length }
+    guard shared.length > 0, let frame = frame(of: part.element) else { continue }
+    let raw = (textOf(part.element, kAXValueAttribute) ?? part.words) as NSString, offset = from + max(0, its.length - raw.length)
+    var at = shared.location
+    while at < shared.location + shared.length {
+      let rest = NSRange(location: at, length: shared.location + shared.length - at), space = all.rangeOfCharacter(from: .whitespacesAndNewlines, range: rest)
+      let end = space.location == NSNotFound ? rest.location + rest.length : space.location
+      if end > at, let box = bounds(of: NSRange(location: max(0, at - offset), length: end - at), in: part.element, of: raw, frame) {
+        // The next word stands beside the last one, or begins a line.
+        if let last = found.last, abs(last.midY - box.midY) < min(last.height, box.height) / 2 { found[found.count - 1] = last.union(box) } else { found.append(box) }
+      }
+      at = max(end, at) + max(1, space.location == NSNotFound ? 1 : space.length)
+    }
+  }
+  return found
+}
+
 private func bounds(of range: NSRange, in element: AXUIElement, of all: NSString, _ frame: CGRect) -> CGRect? {
   guard range.location != NSNotFound, range.length > 0, range.location + range.length <= all.length else { return nil }
   var asked = CFRange(location: range.location, length: range.length), answer: CFTypeRef?, found = CGRect.zero
