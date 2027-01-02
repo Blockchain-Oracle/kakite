@@ -1,16 +1,16 @@
 // Which app they've just opened, when it's one Kakite knows something for. Whether anything may be offered there is decided in core/now/first.ts.
-import { browsers, bundles, isExample, LIMIT, sites } from '@kakite/core/now/offers'
-import type { AppOffer } from '../../contract.ts'
+import { browsers, bundles, isExample, LIMIT, sites, type Example } from '@kakite/core/now/offers'
+import type { MacOffer } from '../../contract.ts'
 import { kept } from '../kept.ts'
 import { keyNow } from '../key.ts'
 import { offerPlace, watchFront } from '../mac.ts'
 import { never } from '../never.ts'
 
 const check = (idle: number) => offerPlace({ never: never(), apps: bundles, browsers, sites, idle })
-type Place = Pick<AppOffer, 'app'> & { pid: number }
+type Place = { app: Example; pid: number }
 type Effects = {
   free: () => boolean
-  tell: (offer: AppOffer | null) => void
+  tell: (offer: MacOffer | null) => void
   begin: (place: Place, valid: () => boolean) => Promise<boolean>
 }
 
@@ -22,6 +22,8 @@ export function appOffers({ free, tell, begin }: Effects) {
     shown = false,
     taking = false
   let place: Place | undefined, timer: ReturnType<typeof setTimeout> | undefined
+  /** As long as it's in front, also when the offer has gone. */
+  let front: Example | undefined
   let watching = Promise.resolve()
   const allowed = () => enabled && kept().types && free()
   function clear() {
@@ -33,6 +35,7 @@ export function appOffers({ free, tell, begin }: Effects) {
     taking = false
   }
   function refresh() {
+    front = undefined
     clear()
     // Rapid toggling must not leave an earlier 'on' after a later 'off'.
     watching = watching
@@ -52,7 +55,8 @@ export function appOffers({ free, tell, begin }: Effects) {
     const keys = (await keyNow()).says
     if (id !== version || !allowed()) return
     place = { app: here.app, pid: here.pid }
-    tell({ app: here.app, id, keys })
+    front = here.app
+    tell({ id, could: [{ kind: 'app', app: here.app }], keys })
     timer = setTimeout(clear, LIMIT.hintMs + LIMIT.declineMs)
   }
   async function accept(id = version) {
@@ -79,11 +83,14 @@ export function appOffers({ free, tell, begin }: Effects) {
       return refresh()
     },
     visible: () => shown,
+    /** The app or the website in front, if it's one Kakite would say something about. */
+    here: () => front,
     show(id: number, visible: boolean) {
       if (id !== version || !place) return
       shown = visible && allowed()
     },
     changed() {
+      front = undefined
       clear()
       if (!allowed()) return
       const id = version

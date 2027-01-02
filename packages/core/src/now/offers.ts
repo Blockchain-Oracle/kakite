@@ -1,7 +1,8 @@
 // What Kakite offers by itself, how often, and what became of the ones before. Whether now is a good moment for one is decided in `first.ts`.
 import { FIRST_APPS } from '../apps/app.ts'
 
-export type Hint = 'finished' | 'screen' | 'app' | 'typing'
+export const HINTS = ['app', 'typing'] as const
+export type Hint = (typeof HINTS)[number]
 export type Offer = { kind: Hint; app?: string }
 export const LIMIT = { perDay: 3, ignored: 3, learned: 5, hintMs: 8_000, settleMs: 1_500, declineMs: 5_000 }
 /** So many words typed by hand, and then a pause. Only then is there something to say about signing. */
@@ -14,7 +15,7 @@ export const emptyHistory = (day: string): History => ({
   shown: 0,
   apps: [],
   muted: [],
-  hints: { finished: fresh(), screen: fresh(), app: fresh(), typing: fresh() },
+  hints: { app: fresh(), typing: fresh() },
 })
 export const newDay = (past: History, day: string): History => (past.day === day ? past : { ...past, day, shown: 0 })
 export function enabled(past: History, kind: Hint) {
@@ -26,9 +27,11 @@ export function mayStill(past: History, { kind, app }: Offer) {
   if (kind === 'app' && (!app || past.apps.includes(app) || past.muted.includes(app))) return false
   return past.shown < LIMIT.perDay && enabled(past, kind)
 }
-export type Outcome = 'shown' | 'used' | 'never' | 'resume'
+/** `knows`: they've signed there by themselves, so nobody has to tell them. */
+export type Outcome = 'shown' | 'used' | 'never' | 'resume' | 'knows'
 export function record(past: History, event: Offer, what: Outcome): History {
   const { kind, app } = event
+  if (what === 'knows') return app && !past.apps.includes(app) ? { ...past, apps: [...past.apps, app] } : past
   if (kind === 'app' && app && (what === 'never' || what === 'resume')) {
     const muted = past.muted.filter((id) => id !== app)
     if (what === 'never') muted.push(app)

@@ -16,13 +16,20 @@ export type Answer = {
 export type Asked = {
   icon?: ReactNode
   /** It has its own shape already, so it isn't put on white. */ isOwnIcon?: boolean
+  /** It's Kakite's own sign, so it stands on black. */ isDark?: boolean
   why?: string | undefined
   says: string
-  /** Words for them to sign, not Kakite's own. */ isTheirs?: boolean
+  /** Words for them to sign, not Kakite's own. */ isTheirs?: boolean | undefined
+  /** Comes after it, where there's room: under their big picture. */ orElse?: string | undefined
+  /** Nobody asked for it, so it's one line, and the smallest thing that still says it. `told`: what came of it. */ offer?:
+    | 'ask'
+    | 'told'
   isWide?: boolean
   /** Something that's due is larger, and once the room is lit, larger still. */ size?: 'due' | 'lit' | undefined
   /** How long it stays. Without it, it waits, or somebody else takes it away. */ goesIn?: number | undefined
-  /** It's taken away after so long, and the time that's left is shown, as a line that gets shorter. */ leftMs?: number
+  /** It's taken away after so long, and the time that's left is shown, as a line that gets shorter. */ leftMs?:
+    | number
+    | undefined
   /** Nobody is writing anything right now, so the keys may press the main button. */ takesKeys?: boolean
   /** Its time is up, or they pressed Escape. */ gone: () => void
   answers: readonly Answer[]
@@ -31,9 +38,12 @@ export type Asked = {
 export function Question({
   icon,
   isOwnIcon,
+  isDark,
   why,
   says,
   isTheirs,
+  orElse,
+  offer,
   isWide,
   size,
   goesIn,
@@ -61,15 +71,16 @@ export function Question({
   }, [])
   useSignedAnswers(answers, !isTheirs && askedBy(says))
   return (
-    <div className="arrival" role="status" data-wide={isWide ? '' : undefined} data-size={size}>
+    <div className="arrival" role="status" data-wide={isWide ? '' : undefined} data-size={size} data-offer={offer}>
       {icon && (
-        <span className="arrival-logo" data-own={isOwnIcon ? '' : undefined}>
+        <span className="arrival-logo" data-own={isOwnIcon ? '' : undefined} data-dark={isDark ? '' : undefined}>
           {icon}
         </span>
       )}
       <span className="arrival-copy">
         {why && <small>{why}</small>}
         <b className={isTheirs ? 'mine' : undefined}>{says}</b>
+        {orElse && <span className="arrival-else">{orElse}</span>}
       </span>
       <span className="arrival-answers">
         {answers.map(({ says: name, does, shows, isMain }) => (

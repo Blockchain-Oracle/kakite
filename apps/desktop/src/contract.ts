@@ -18,6 +18,8 @@ import type { Pass } from '@kakite/core/device/hand-over'
 import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { KnownHere } from '@kakite/core/device/known-here'
 import type { Facts } from '@kakite/core/now/now'
+import type { Offered } from '@kakite/core/now/offered'
+import type { Example } from '@kakite/core/now/offers'
 import type { Presses } from '@kakite/core/deeds/pressing'
 import type { HeldHow, Leaving } from '@kakite/core/asking/held'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/asking/seeing'
@@ -118,13 +120,14 @@ export type Playing = {
 export type Voiced = { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; seconds: number }
 
 /** From the main program to the shape over the screen. */
-export type AppOffer = { id: number; app: import('@kakite/core/now/offers').Example; keys: string[] }
+/** `could`: everything that fits there, the most useful first. */
+export type MacOffer = { id: number; could: Offered[]; keys: string[] }
 export type Tells = {
   /** What goes on here, as far as the Mac knows. Only what's new. */ facts: Partial<Facts>
-  appOffer: AppOffer | null
+  offer: MacOffer | null
   /** The key went down, or it was pressed in the menu. */
-  /** `inKakite`: nothing is known about a box, and what they sign is for Kakite's own window. */
-  start: Where & { top: Top; example?: AppOffer['app']; peek?: boolean; inKakite?: true }
+  /** `offered`: they pressed that, and nothing else. `knows`: they've come here by themselves, so nobody has to tell them about this app. `inKakite`: nothing is known about a box, and what they sign is for Kakite's own window. */
+  start: Where & { top: Top; offered?: Offered; knows?: Example; peek?: boolean; inKakite?: true }
   /** It all ends at once. `password`: because they're in a box for one. */ secure: 'password' | null
   fold: null
   power: boolean

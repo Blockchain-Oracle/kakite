@@ -2,6 +2,7 @@ import { isOver } from '@kakite/core/cards/card'
 import { type Job } from '@kakite/core/kept/job'
 import { whereIs } from '@kakite/core/places'
 import { CameAgain } from '@kakite/ui/moments/again'
+import { ExampleLine } from '@kakite/ui/moments/offer'
 import { NobodyAnswered } from '@kakite/ui/moments/remind-them'
 import { EverybodyAnswered, TheyAnswered } from '@kakite/ui/moments/they-answered'
 import { SomebodyWrote } from '@kakite/ui/moments/somebody-wrote'
@@ -29,7 +30,7 @@ import { useThings } from '@kakite/ui/use/things'
 import { useViewed } from '@kakite/ui/use/viewed'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { mac } from '../bridge.ts'
-import { ExampleLine, useAppOffer } from './app-offer.tsx'
+import { useOffer } from './use-offer.tsx'
 import { CallSigner } from './call-signer.tsx'
 import { LetMe } from './let-me.tsx'
 import { Lid } from './lid.tsx'
@@ -198,7 +199,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   )
   useEffect(() => void mac.ask('ring', isLit && !quiet), [isLit, quiet])
   const sharing = Boolean(signs.shown?.link?.address)
-  const offer = useAppOffer(Boolean(camera))
+  const offer = useOffer(Boolean(camera))
   /** Something of Kakite's own stands there: beside their picture, if they're on camera. */
   const isDue = Boolean(useIsUp()),
     isAsked = calls || Boolean(offer) || isDue
@@ -276,7 +277,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                             ? undefined
                             : (usual ??
                               hint?.says ??
-                              (camera?.example && !quiet ? <ExampleLine app={camera.example} /> : undefined) ??
+                              (camera?.offered && !quiet ? <ExampleLine offered={camera.offered} /> : undefined) ??
                               (under?.is === 'says' ? under.asks : undefined))
                         }
                         got={(words, signed) => void take(words, { signed })}

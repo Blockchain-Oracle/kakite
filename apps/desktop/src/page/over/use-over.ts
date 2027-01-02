@@ -286,17 +286,17 @@ export function useOver() {
     void engine.say.lookAtApps()
     if (name === 'start')
       return come(what as Tells['start'], () => {
-        const { selected, peek, example, inKakite: isInside } = what as Tells['start']
+        const { selected, peek, offered, inKakite: isInside } = what as Tells['start']
         const read = Boolean(selected && !peek)
         if (isInside) engine.inWindow.isFront.set(true)
         inserted.clear()
-        begins({ discarded: false, selected: read, peek: Boolean(peek), example })
+        begins({ discarded: false, selected: read, peek: Boolean(peek), offered })
         reading(read)
         if (selected && read) void signs.signTo(selected.words, { isPressed: true })
         // A question or a card hangs there: it stays in sight, and what they sign may be for that.
         const under = now.is === 'says' ? now : now.is === 'signing' && now.under?.is === 'says' ? now.under : undefined
         show(under ? { is: 'signing', stays: true, under } : { is: 'signing', stays: false })
-        if (!under && !selected && !peek && !example && !isInside && cursorRef.current !== 'password') void byItself()
+        if (!under && !selected && !peek && !offered && !isInside && cursorRef.current !== 'password') void byItself()
       })
     if (name === 'chooseBox') {
       if (sessionRef.current || now.is === 'says') return void mac.ask('cancelBox')

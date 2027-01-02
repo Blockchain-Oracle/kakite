@@ -200,6 +200,8 @@ export function first(now: Now, wants: readonly Want[], before: Before): Turns {
     const isOver = ({ id, why }: ForCard) => {
       const ms = STAYS[why]
       if (id !== shown || ms === undefined || isUp || now.pointed) return false
+      // Their camera sees them, so they can sign the answer. It goes when the camera goes.
+      if (why === 'offer' && now.hands !== 'away') return false
       // Their hands or the mouse from later than now: the clock was set back, so that says nothing.
       const [up = 0, pointed = 0] = [now.lastUp, now.lastPointed].map((then) => (then && then <= now.at ? then : 0))
       return isPast(Math.max(had.card!.from, up, pointed), ms)

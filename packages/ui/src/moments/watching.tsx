@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from 'react'
 import { useAudience } from '../look/audience.ts'
-import { AppIdeas } from '../frame/app-ideas.tsx'
 import { useCameraSize } from '../use/size.ts'
 import { CameraFrame } from './lid.tsx'
 import { FromFilm } from './from-film.tsx'
@@ -25,8 +24,8 @@ export type SigningProps = {
   desk?: Desk | undefined
   /** What stands under the picture while you may begin. Usually nothing: the line says that it sees you. */
   says?: ReactNode
-  appIdeas?: boolean
-  preview?: (ready: boolean) => void
+  /** It sees them, and nobody has signed anything yet. So whoever opened it may close it in the same place. */
+  unused?: (isIt: boolean) => void
   got: (words: string, signed: Signed) => void
   /** `isIdle`: nobody pressed anything. No hands came for a while, or nobody was there. */
   close: (isIdle?: boolean) => void
@@ -43,8 +42,7 @@ export type SigningProps = {
 
 export function Watching({
   desk,
-  appIdeas,
-  preview,
+  unused,
   says,
   got,
   close,
@@ -142,15 +140,13 @@ export function Watching({
       shrink()
     }
   }, [engine, finished, shrink, turn])
-  const { sharing, quiet } = useAudience()
-  const isIdleInApps = Boolean(
-    !quiet && appIdeas && !hasBegun && !now.signing && !isQuiet && phase === 'watching' && now.picture && !trouble,
-  )
+  const { sharing } = useAudience()
+  const isUnused = Boolean(!hasBegun && !now.signing && !isQuiet && phase === 'watching' && now.picture && !trouble)
   useEffect(() => {
-    if (!isIdleInApps || !preview) return
-    preview(true)
-    return () => preview(false)
-  }, [isIdleInApps, preview])
+    if (!isUnused || !unused) return
+    unused(true)
+    return () => unused(false)
+  }, [isUnused, unused])
 
   // Only its hands-finder is needed then, and nobody sees it.
   if (isIdle || isQuiet) return null
@@ -172,7 +168,7 @@ export function Watching({
     )
   const isReading = phase === 'reading' || phase === 'read',
     words = sharing ? '' : now.words
-  const frame = (idea?: ReactNode) => (
+  return (
     <CameraFrame
       picture={now.picture}
       moves={seesNothing(now) ? undefined : turn}
@@ -198,7 +194,7 @@ export function Watching({
         ) : isReading ? (
           <p className="say">Reading your signs</p>
         ) : (
-          (idea ?? says) && <p className="say">{idea ?? says}</p>
+          says && <p className="say">{says}</p>
         )
       }
       acts={
@@ -211,7 +207,6 @@ export function Watching({
       close={desk ? close : stop}
     />
   )
-  return isIdleInApps ? <AppIdeas paused={size.small}>{frame}</AppIdeas> : frame()
 }
 
 function useKeys(turn: ReturnType<typeof useTurn>['turn'], isContinuous: boolean, stops: () => void) {

@@ -1,6 +1,15 @@
 // What Kakite may offer by itself, and what became of the offers before. It's kept on this computer and nowhere else.
 // The only thing in there that names something is an app from our own list. No account, address, window, word or key.
-import { emptyHistory, examples, newDay, record, type History, type Offer, type Outcome } from '@kakite/core/now/offers'
+import {
+  emptyHistory,
+  examples,
+  HINTS,
+  newDay,
+  record,
+  type History,
+  type Offer,
+  type Outcome,
+} from '@kakite/core/now/offers'
 import { newStore } from '@kakite/core/store'
 import type { Engine } from './engine.ts'
 import { readLocal, writeLocal } from './local.ts'
@@ -19,7 +28,7 @@ function savedHistory(): History {
     const saved = readLocal(HISTORY),
       data = JSON.parse(saved ?? readLocal(BEFORE) ?? 'null')
     if (data?.day === counts.day) counts.shown = numberOf(data.shown)
-    for (const kind of ['app', 'screen', 'typing', 'finished'] as const) {
+    for (const kind of HINTS) {
       const tally = data?.hints?.[kind] ?? (kind === 'typing' && !saved ? data : undefined)
       if (tally)
         counts.hints[kind] = { ignored: numberOf(tally.ignored), used: numberOf(tally.used), off: tally.off === true }

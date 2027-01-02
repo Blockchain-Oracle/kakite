@@ -1,4 +1,5 @@
 // Facts and wants in any order, also ones that can't happen. The same number gives the same sequence.
+import { HINTS } from '../../src/now/offers.ts'
 import type { Due, Facts, Sound } from '../../src/now/now.ts'
 import type { Want } from '../../src/now/wants.ts'
 import { broken } from './checks.ts'
@@ -113,7 +114,7 @@ export function randomPlay(
       since: at,
       needs: 'card',
       why: 'offer',
-      offer: { kind: one(['app', 'screen', 'typing', 'finished']), app: one(APPS) },
+      offer: { kind: one([...HINTS]), app: one(APPS) },
     }),
   ]
   for (let i = 0; i < steps; ++i) {

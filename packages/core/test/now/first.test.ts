@@ -113,7 +113,7 @@ test('unknown is never a no: who hears, a shared screen, is somebody there', () 
   for (const what of [{ shared: 'unknown' }, { there: 'unknown' }] as const) {
     const it = begin()
     it.news(100, what)
-    wants(it, 200, 'offer', 'card', 'offer', { offer: { kind: 'screen' } })
+    wants(it, 200, 'offer', 'card', 'offer', { offer: { kind: 'typing' } })
     assert.equal(has(it, 'card'), undefined)
   }
   const closed = begin()
@@ -148,7 +148,7 @@ test('62 to 64: an offer may come when nobody knows about the Focus, and never w
   ] as const) {
     const it = begin()
     it.news(100, { focus })
-    wants(it, 200, 'offer', 'card', 'offer', { offer: { kind: 'screen' } })
+    wants(it, 200, 'offer', 'card', 'offer', { offer: { kind: 'typing' } })
     assert.equal(has(it, 'card'), comes)
   }
 })
@@ -270,7 +270,23 @@ test('while there’s a meeting, nobody is asked about a second sound, and nothi
       { app: 'browser', plays: 3_000 },
     ],
   })
-  wants(it, 20_000, 'offer', 'card', 'offer', { offer: { kind: 'screen' } })
+  wants(it, 20_000, 'offer', 'card', 'offer', { offer: { kind: 'typing' } })
+  it.until(60_000)
+  assert.equal(has(it, 'card'), undefined)
+})
+test('64: with the camera open an offer stays as long as the camera, because they can answer it by signing', () => {
+  const offers = (hands: 'away' | 'down') => {
+    const it = begin()
+    it.news(100, { hands })
+    wants(it, 200, 'offer', 'card', 'offer', { offer: { kind: 'typing' } })
+    assert.equal(has(it, 'card'), 'offer')
+    it.until(30_000)
+    return it
+  }
+  assert.equal(has(offers('away'), 'card'), undefined)
+  const it = offers('down')
+  assert.equal(has(it, 'card'), 'offer')
+  it.news(40_000, { hands: 'away' })
   it.until(60_000)
   assert.equal(has(it, 'card'), undefined)
 })

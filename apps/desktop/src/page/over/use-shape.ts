@@ -19,7 +19,7 @@ type OnGlass =
   | { is: 'pen' }
   | { is: 'round' }
   | undefined
-type Session = { example?: Tells['start']['example']; discarded: boolean; selected: boolean; peek: boolean }
+type Session = { offered?: Tells['start']['offered']; discarded: boolean; selected: boolean; peek: boolean }
 const PASSWORD_MS = 2_500
 const hangsIn = (now: Now): Says | undefined =>
   now.is === 'says' ? now : 'under' in now && now.under?.is === 'says' ? now.under : undefined

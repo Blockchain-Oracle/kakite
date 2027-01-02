@@ -271,9 +271,6 @@
 .shape.signing:not([data-with-answer]):has([data-size='big'] .watch) {
   width: min(306px, 100vw);
 }
-.shape.signing:has([data-size='big'] .app-idea) {
-  width: min(300px, 100vw);
-}
 .shape.signing:not([data-with-answer]):has([data-size='small']) {
   width: 172px;
   border-radius: 0 0 18px 18px;
@@ -281,34 +278,6 @@
 .shape.signing [data-size='small'] {
   width: 172px;
   margin-inline: auto;
-}
-.watch-panel:has(.app-idea) {
-  width: auto;
-}
-.watch-panel:has(.app-idea) .hand-movement {
-  display: none;
-}
-.watch-panel:has(.app-idea) .watch {
-  min-height: 66px;
-  padding-top: 8px;
-}
-.say:has(.app-idea) {
-  font: 400 17.5px/1.22 var(--yours);
-}
-.app-idea {
-  animation: appear 0.22s ease;
-}
-.app-idea .app-name {
-  white-space: nowrap;
-}
-.app-idea .app-name .app-small {
-  width: 1.08em;
-  height: 1.08em;
-  padding: 0;
-  margin: 0 0.22em 0 0;
-  object-fit: contain;
-  vertical-align: -0.17em;
-  background: transparent;
 }
 @media (min-width: 720px) {
   .shape.signing[data-desk-camera]:not([data-with-answer]):has(.watch-panel) {

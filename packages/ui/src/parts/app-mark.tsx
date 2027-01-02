@@ -1,6 +1,5 @@
 import { WITH_A_PICTURE } from '@kakite/core/apps/app'
 import { useState } from 'react'
-import type { Sentence } from '../data/app-examples.ts'
 import { Face } from './face.tsx'
 
 /** They come with Kakite, so they're there without a connection too. `webp`: a picture of a Mac's own app, as large as its tile. */
@@ -44,26 +43,14 @@ function Mark({ app, name, small }: { app: string | undefined; name: string; sma
   )
 }
 
-export function AppName({
-  logo,
-  name,
-  punctuation,
-}: {
-  logo?: string | undefined
-  name: string
-  punctuation?: string
-}) {
+export function AppName({ logo, name }: { logo?: string | undefined; name: string }) {
   return (
     <bdi className="app-name">
       {logo && <AppMark small app={logo} name={name} />}
       {name}
-      {punctuation}
     </bdi>
   )
 }
-
-export const AppSentence = ({ parts }: { parts: Sentence }) =>
-  parts.map((part, i) => (typeof part === 'string' ? part : <AppName key={part.logo + i} {...part} />))
 
 export function PersonMark({
   name,

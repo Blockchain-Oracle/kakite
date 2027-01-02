@@ -16,10 +16,7 @@ test('learning an app or silencing it does not silence a different one', () => {
   }
 })
 test('all hints share one daily budget, and each kind can be switched off and learned again', () => {
-  const seen = [typing, app('gmail'), { kind: 'screen' } as const].reduce(
-    (past, event) => record(past, event, 'shown'),
-    first(),
-  )
+  const seen = [typing, app('gmail'), app('slack')].reduce((past, event) => record(past, event, 'shown'), first())
   assert.equal(seen.shown, LIMIT.perDay)
   for (const one of [typing, app('notes')]) assert.equal(mayStill(seen, one), false)
   assert.equal(mayStill(newDay(seen, 'two'), typing), true)

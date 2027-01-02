@@ -3,7 +3,6 @@
   "packages/ui/src/frame/link-sheet.tsx uses @base-ui/react/dialog",
   "packages/ui/src/frame/small-window.tsx uses ../places/plays.tsx",
   "packages/ui/src/moments/job.tsx uses ../places/part-here.tsx",
-  "packages/ui/src/parts/app-mark.tsx uses ../data/app-examples.ts",
   "packages/ui/src/places/library/month.tsx uses @base-ui/react/popover",
   "packages/ui/src/places/library/people.tsx uses @base-ui/react/popover",
   "packages/ui/src/talk/page.tsx uses ../places/phrases.tsx",

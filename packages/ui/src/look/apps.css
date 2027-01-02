@@ -423,7 +423,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-idea,
   .app-shelf *,
   .app-row::after,
   .kakite main .app-room,

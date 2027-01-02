@@ -19,6 +19,7 @@ export async function start(what: 'start' | 'again', fromLine?: boolean) {
     if (fromLine !== true) await offers.accept()
     return
   }
+  const knows = offers.here()
   offers.clear()
   if ((fromLine && audience().quiet) || locked() || (fromLine !== undefined && (its.isCalling || its.isStanding)))
     return
@@ -39,7 +40,8 @@ export async function start(what: 'start' | 'again', fromLine?: boolean) {
     top = await comeDown(where.selected?.frame)
   if ((fromLine && audience().quiet) || mine !== its.asks || locked() || (its.windowCamera && kakiteWindow())) return
   if (fromLine) tellOver('start', { ...where, top, peek: true })
-  else tellOver(what, { ...where, top })
+  else if (what === 'again') tellOver('again', { ...where, top })
+  else tellOver('start', { ...where, top, ...(knows && { knows }) })
 }
 
 /** In Kakite's own window there's no other app to look at. The camera is the same one, at the notch. */
@@ -77,7 +79,7 @@ export function pressed(name: KeyName, isDown: boolean) {
 }
 export const offers = appOffers({
   free: () => !locked() && !audience().quiet,
-  tell: (offer) => tellOver('appOffer', offer),
+  tell: (offer) => tellOver('offer', offer),
   async begin(place, valid) {
     const mine = ++its.asks
     const top = await comeDown()
@@ -95,7 +97,7 @@ export const offers = appOffers({
     its.lastApp = focus.app
     // A suggestion accepts signing only. No selection read, screen query,
     // automatic reply draft or command is implied by that press.
-    tellOver('start', { app: place.app, cursor: focus.cursor, top, example: place.app })
+    tellOver('start', { app: place.app, cursor: focus.cursor, top, offered: { kind: 'app', app: place.app } })
     return true
   },
 })

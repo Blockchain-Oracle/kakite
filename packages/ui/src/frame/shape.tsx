@@ -53,7 +53,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const [answer, setAnswer] = useState<ReactNode>(null)
   const [words, setWords] = useState('')
   const [typing, setTyping] = useState(false)
-  const [preview, setPreview] = useState(false)
+  const [isUnused, setIsUnused] = useState(false)
   /** Somebody is in front of them. What's signed and typed is for that person, and only the hand here is for me. */
   const [talk, setTalk] = useState<Talk>(),
     teaches = useStore(lesson)
@@ -357,7 +357,9 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   }, [isOnlyThat])
 
   const inApps = path === '/apps' || path.startsWith('/apps/')
-  const appReply = inApps && answered && Boolean(viewed)
+  const appReply = inApps && answered && Boolean(viewed),
+    /** It was opened here, and nothing else is in front of it. */
+    isOnlyCamera = inApps && isUnused && signing && !answer && !asks && !given && !selected
   useEffect(() => {
     if (!appReply) return
     const pane = inside.current,
@@ -411,8 +413,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
               isForKakite,
               onPaper: onPaper ? { id: viewed, parts, hint: hint?.says } : undefined,
               paper: paper.sets,
-              endPreview:
-                !isWriting && (continuous ? !occupied : preview && signing && !signing.got) ? close : undefined,
+              endPreview: !isWriting && (continuous ? !occupied : isOnlyCamera && !signing?.got) ? close : undefined,
               start: sign,
               type,
               hold: holdOn,
@@ -451,8 +452,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
                     <Signing
                       key={continuous ? 'desk' : 'once'}
                       desk={continuous ? { pin, hands: () => front.current?.hands?.(), busy: setCapturing } : undefined}
-                      preview={setPreview}
-                      appIdeas={inApps && !answer && !camera.got && !asks && !given && !selected && !camera.isQuiet}
+                      unused={setIsUnused}
                       says={camera.says ?? hint?.says}
                       isQuiet={camera.isQuiet ?? false}
                       stays={camera.byHands ?? false}
