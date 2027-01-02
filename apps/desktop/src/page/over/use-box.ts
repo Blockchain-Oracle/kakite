@@ -16,7 +16,8 @@ export function useLies() {
   return cards.find((card) => card.id === id && card.stands === 'waiting')
 }
 
-export function useBox({ show, roundRef, hang, next, line }: Shape) {
+/** `refuse`: something in it is still open, so it doesn't go. */
+export function useBox({ show, roundRef, hang, next, line }: Shape, refuse: () => void) {
   const { box } = useEngine()
   return async (words: string, asked: ToSendThere): Promise<boolean> => {
     const mine = show({ is: 'writing', words }),
@@ -25,6 +26,8 @@ export function useBox({ show, roundRef, hang, next, line }: Shape) {
     if (!found) return !isWanted
     if (found === 'nothing') {
       if (isWanted) line('Send what?', { lasts: SAYS_WHAT_MS })
+    } else if (found === 'gap') {
+      if (isWanted) refuse()
     } else if (isWanted)
       hang(createElement(InTheBox, { key: found.card, first: found.card, done: next }), undefined, found.card)
     else box.leave(found.card)

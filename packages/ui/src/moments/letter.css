@@ -59,13 +59,6 @@
 .letter-paper:has(textarea.exact) .to {
   border-color: var(--line);
 }
-.letter-paper .exact mark {
-  padding: 0 0.16em 0.04em;
-  border-radius: 7px;
-  background: var(--fill);
-  color: inherit;
-  font-weight: inherit;
-}
 .letter-paper .unsure {
   padding-bottom: 3px;
   background: linear-gradient(var(--marker-line), var(--marker-line)) 0 100% / 100% 3px no-repeat;

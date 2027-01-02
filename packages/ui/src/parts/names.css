@@ -1,0 +1,63 @@
+/* A few short names beside each other: the answers to a message, or who gets one. */
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: #1d2021;
+}
+.names button {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--on-black);
+  font: 560 15.5px/1.2 var(--says);
+  text-align: center;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.names button:hover {
+  background: #2f3435;
+}
+.names [aria-pressed='true'],
+.names [aria-pressed='true']:hover {
+  background: #f0f5f2;
+  color: #12191a;
+}
+.names button:disabled {
+  cursor: default;
+}
+.names [aria-pressed='true']:disabled {
+  opacity: 1;
+}
+.names + .names {
+  margin-top: 8px;
+}
+/* On a card they stand between what was written to them and their answer. */
+.approval > .names {
+  margin-top: 16px;
+}
+:is(.paper-answer, .reading-paper, .library-other) .names {
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--fill);
+}
+:is(.paper-answer, .reading-paper, .library-other) .names button {
+  min-height: 46px;
+  border-radius: 13px;
+  color: var(--ink);
+  font-size: 16.5px;
+}
+:is(.paper-answer, .reading-paper, .library-other) .names button:hover {
+  background: var(--line);
+}
+:is(.paper-answer, .reading-paper, .library-other) .names [aria-pressed='true'],
+:is(.paper-answer, .reading-paper, .library-other) .names [aria-pressed='true']:hover {
+  background: var(--ink);
+  color: var(--paper);
+}

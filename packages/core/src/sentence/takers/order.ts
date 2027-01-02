@@ -55,7 +55,7 @@ export const order: Taker = ({ words }, here) => {
       ? { is: 'several', all: ways }
       : undefined
   }
-  if (isAboutThat(found.deed)) return undefined
+  if (isAboutThat(found.deed) || (here.letters && found.deed === 'answer')) return undefined
   const { which, ...it } = found
   if (!which) return toDo(it, here)
   // Which one they mean is only asked when something comes of it.

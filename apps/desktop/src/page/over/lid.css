@@ -128,6 +128,11 @@ body {
   min-width: calc(max(196px, var(--housing)) + 96px + var(--faces) * 60px);
   width: 100%;
 }
+/* Names to press hang right under your line, and your picture is as wide as they are. */
+.lid-in:has(.names-there) .mac-camera > [data-size='big'] {
+  width: 372px;
+  padding-bottom: 24px;
+}
 /* Three buttons under it. */
 .mac-camera:has(~ .put-in .pills > :nth-child(3)) [data-size='small'] {
   width: max(408px, var(--housing) + 96px);

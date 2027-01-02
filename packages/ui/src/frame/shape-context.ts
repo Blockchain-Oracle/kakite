@@ -86,8 +86,7 @@ export type InFront = {
   heard?: (words: string) => string | undefined
   /** Somebody's letter lies open. What no rule took is their answer to it, and `begin` begins it like everything they sign. */
   answers?: (words: string, begin: Making['begin'], signed: Signed | undefined) => void
-  /** The names of what they can pick from here, so they're there to see while they sign which one. */
-  which?: string[]
+  /** What people wrote lies there in a list. */ letters?: boolean
   /** A letter of theirs that waits for a name. */
   letter?: string
   /** For a card. A note is found by itself, as the last one they had open. */
@@ -203,4 +202,5 @@ export const aroundFront = (front: InFront | undefined, signer: unknown) => ({
   hears: Boolean(front ?? signer),
   file: front?.file?.id,
   answers: Boolean(front?.answers),
+  letters: Boolean(front?.letters),
 })

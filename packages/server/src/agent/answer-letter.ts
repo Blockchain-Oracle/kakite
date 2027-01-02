@@ -55,7 +55,7 @@ export async function answersLetter(job: Working): Promise<boolean | undefined> 
   return endsHere(job)
 }
 
-async function answers(job: Working, { thread, again }: WhichLetter, at: Connected) {
+async function answers(job: Working, { thread, again, offered }: WhichLetter, at: Connected) {
   const reader = READERS[at.app]!,
     opened = reader.open(thread).map((_, i) => cameOf(job.heard, opensAs(i))),
     { about, said } = reader.said(opened, at.as.who),
@@ -67,7 +67,8 @@ async function answers(job: Working, { thread, again }: WhichLetter, at: Connect
   const isOwn = last.isMine === true
   if (again && !isOwn) return job.stuck(`${calledAs(firstName(to.name))} has answered meanwhile.`)
   const { asked, from } = job.row,
-    isSame = again === 'same',
+    /** These very words, and nothing in them is for Kakite. */
+    isSame = again === 'same' || Boolean(offered?.some(({ words }) => words === asked)),
     order = isSame
       ? undefined
       : intoCalendar(

@@ -1,5 +1,6 @@
 // What people keep in Kakite, and the cards that wait for their yes.
-import type { AnAnswer, Detail, Reader, Stands } from '@kakite/core/cards/card'
+import type { AnAnswer } from '@kakite/core/asking/an-answer'
+import type { Detail, Reader, Stands } from '@kakite/core/cards/card'
 import { sql } from 'drizzle-orm'
 import type { Draft } from '../../drafts.ts'
 import {

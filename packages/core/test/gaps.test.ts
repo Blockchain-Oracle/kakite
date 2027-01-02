@@ -69,3 +69,11 @@ test('the usual ways to ask, to pick and to say it aloud', () => {
   )
   assert.equal(toSay('**Hi** 🎉 Maya!\n- one'), 'Hi Maya!\none')
 })
+/** The gap in it, filled. */
+const whole = (its: string, said: string) => into(said, its)
+test('a word that stands there already isn’t said twice', () => {
+  assert.equal(whole('Can we say [what time?]?', 'At two.'), 'Can we say two?')
+  assert.equal(whole('I’m there until [what time?].', 'At six.'), 'I’m there until six.')
+  assert.equal(whole('Can we meet on [which day?]?', 'On Friday.'), 'Can we meet on Friday?')
+  assert.equal(whole('Can we meet [what time?]?', 'At two.'), 'Can we meet at two?')
+})

@@ -9,7 +9,7 @@ import {
   type Papers,
 } from '@kakite/core/inbox/papers'
 import { leavesLetter } from '@kakite/core/inbox/which-letter'
-import { fileNameOf, isAnyPicture, MOST_FILE_BYTES, PLACES } from '@kakite/core/kept/file'
+import { fileNameOf, isAnyPicture, MOST_FILE_BYTES } from '@kakite/core/kept/file'
 import { calledInside } from '@kakite/core/memory/who'
 import { use, useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
 import { openFile, opensHere, showFile } from '../engine/files.ts'
@@ -309,7 +309,6 @@ function Several({
     said: () => undefined,
     asks,
     heard,
-    which: shown.map((paper, i) => (isAnyPicture(paper.kind) ? `The ${PLACES[i]} one` : paper.name)),
     lies: { asked: words, said: tellsPapers(title, all) },
   })
   return (

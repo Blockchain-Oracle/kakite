@@ -30,13 +30,13 @@ import { useViewed } from '../use/viewed.ts'
 import { useUnfinished } from '../use/unfinished.ts'
 import { startedByMistake, useWaves } from '../use/waves.ts'
 import { AboutWords, useAbout } from './about.tsx'
-import { Names, WhatToSay } from './answers.tsx'
 import { Beside } from '../moments/beside.tsx'
 import { DeskTools, Stands, useDeskDraft, usePaper } from './desk.tsx'
 import { useSigner } from './in-the-way.tsx'
 import { useKeep } from './keep.tsx'
 import { InAnswer, ShapeContext, useFrontRef, USUAL, type Ask, type SignFor } from './shape-context.ts'
 import { DropHere, ShowingContext, Shown, useShowing } from './showing.tsx'
+import { WhatToSay } from '../moments/pick-answer.tsx'
 import { Signing } from '../moments/signing.tsx'
 import { TalkCamera, THEY_LEARN, THEY_TRY } from './talk-camera.tsx'
 import { HandHere, TypeHere } from './type-here.tsx'
@@ -100,7 +100,6 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     stop,
     isWriting,
     offer,
-    saysWhich,
     toFront: { holdOn, theJob, putJob, showJob },
   } = useKeep(setAnswer, path, showing, about, front, {
     ...signs,
@@ -306,14 +305,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   const sign = () => {
     if (!onPaper) makeRoom()
     setSigning(
-      literal ??
-        (ask.search && !answer && !given && !selected && !talk
-          ? ask.search
-          : {
-              says: talk
-                ? ONLY_ME
-                : (asks ?? (front.current?.which ? <Names of={front.current.which} /> : saysWhich())),
-            }),
+      literal ?? (ask.search && !answer && !given && !selected && !talk ? ask.search : { says: talk ? ONLY_ME : asks }),
     )
   }
   useDeskCamera(
@@ -461,7 +453,7 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
                       desk={continuous ? { pin, hands: () => front.current?.hands?.(), busy: setCapturing } : undefined}
                       preview={setPreview}
                       appIdeas={inApps && !answer && !camera.got && !asks && !given && !selected && !camera.isQuiet}
-                      says={camera.says}
+                      says={camera.says ?? hint?.says}
                       isQuiet={camera.isQuiet ?? false}
                       stays={camera.byHands ?? false}
                       isAnswered={!camera.got}

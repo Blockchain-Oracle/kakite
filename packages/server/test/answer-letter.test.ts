@@ -6,7 +6,8 @@ import { db } from '../src/db/index.ts'
 import { connected } from '../src/db/schema.ts'
 import { whomIn } from '@kakite/core/inbox/who-wrote'
 import { gmail } from '../src/inbox/gmail.ts'
-import { asks, cardsIn, output, over, until } from './job-ready.ts'
+import { withoutWords } from '../src/kept/jobs.ts'
+import { asks, cardsIn, output, over, row, until } from './job-ready.ts'
 import { person } from './setup.ts'
 
 const ASKS = 'Hi Kemi,\n\nDinner at mine on Friday? I can cook at seven.\n\nMaya',
@@ -85,6 +86,27 @@ test('what they typed as an answer stands on the card as it is, and nobody think
     [['GMAIL_FETCH_MESSAGE_BY_THREAD_ID', 't1']],
   )
   assert.ok(job.readOthers)
+})
+
+test('one of the offered answers goes on the card word for word, with the others beside it in their places', async () => {
+  heard.length = 0
+  const offered = [
+      { says: 'Yes, gladly', words: 'Yes, Friday at seven is good!' },
+      // Typed, this would be for Kakite. Picked, it's only ever for her.
+      { says: 'Ask Tola', words: 'Can you ask Tola to come too, and put it in your calendar?' },
+      { says: 'Later', words: 'Sí, pero más tarde.', english: 'Yes, but later.' },
+    ],
+    { who, letter } = await open(),
+    { id } = await asks(offered[1]!.words, { letter: { ...letter, offered } }, who),
+    job = await over(id),
+    [card] = await cardsIn(id)
+  assert.equal(job.stands, 'done')
+  assert.equal(heard.length, 0)
+  assert.equal(card?.words, offered[1]!.words)
+  assert.deepEqual(card?.answers, offered)
+  assert.equal(card?.place.asked, ASKS)
+  // After a day nobody keeps what they could have said.
+  assert.deepEqual(withoutWords(await row(id)).letter, letter)
 })
 
 test('what they signed is put into sentences by the small one, with her letter beside it', async () => {

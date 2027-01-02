@@ -1,5 +1,6 @@
 // What others wrote to them, in any app that has emails or messages. Each app's answer becomes this, and every rule about it is only written once.
 import { z } from 'zod'
+import { AnAnswer, MOST_ANSWERS } from '../asking/an-answer.ts'
 import type { Event } from '../day/event.ts'
 
 export type Who = { name: string; address?: string }
@@ -60,6 +61,8 @@ export const WhichLetter = z.strictObject({
   thread: theirs,
   /** They asked, and nobody answered. So it's asked once more: in new words, or in the `same` ones. */
   again: z.union([z.literal(true), z.literal('same')]).optional(),
+  /** What they could pick from, and what they said is one of them, word for word. */
+  offered: z.array(AnAnswer).min(1).max(MOST_ANSWERS).optional(),
   /** They're asked to come to something. */
   invite: z
     .strictObject({

@@ -17,6 +17,7 @@ const ALONE: ReadonlySet<DeedName> = new Set([
   'lookout',
   'put_away',
   'attached',
+  'answer',
   'code',
 ])
 const ENDS = /,?(?:\s+(?:please|now|for me|thanks|thank you))?[\s,;.!?]*$/i,

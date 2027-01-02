@@ -1,5 +1,6 @@
 // A card: something other people will see, or that can't be undone. It waits for a yes, and says where it stands until the end.
 import { z } from 'zod'
+import type { AnAnswer } from '../asking/an-answer.ts'
 import type { Moved } from '../day/moved.ts'
 import { Ended, Holds } from '../deeds/pressing.ts'
 import type { Awaits } from '../inbox/awaits.ts'
@@ -36,9 +37,6 @@ export type Reader = {
   /** Nothing went there from here yet, so the whole name stands there too, and a wrong one is seen. `wrote`: they wrote there themselves before, and that's how it was found. */
   first?: 'new' | 'wrote'
 }
-
-/** One of a few answers they can pick from. The one that goes is the one whose words are on the card. */
-export type AnAnswer = { says: string; words: string }
 
 /** One more thing on it that others will see: "When", "Saturday 2 January, 7:00 PM". */
 export type Detail = { name: string; is: string }
@@ -87,7 +85,7 @@ export type Card = {
   /** Its words can't be changed here: there are none in that app, or they were made from the rest. */
   fixed?: boolean
   words: string
-  /** All it could say, this one too. Picking another is a change like any other. */
+  /** All it could say, this one too: the one that goes is the one whose words are on the card. Picking another is a change like any other. */
   answers?: AnAnswer[]
   /** It lies in that app's own drafts too. `isTheirs`: they've changed it there, so it stays. `isGone`: it isn't there any more, and only they know if they sent it from there. */
   draft?: { link?: string; isTheirs?: boolean; isGone?: boolean }
@@ -197,6 +195,9 @@ const SMALL =
   /^(?:on|in|at|by|to|for|from|with|without|until|before|after|around|about|the|a|an|my|your|his|her|our|their|this|that|next|last|every|some|maybe|not|no|yes|today|tomorrow|tonight|now|soon|later|early|half|quarter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i
 /** Signed, a short answer is often read as a whole sentence: "It’s on Friday." */
 const ITS = /^(?:it[’']?s|it is|it was|that[’']?s|that is) (?=\S)/i
+/** The word is there already: "until [what time?]" and "at two", "can we say [what time?]" and "at two". */
+const HAS_ITS_WORD = /\b(?:for|from|until|till|by|after|before|around|about|at|on|in|say|make it|do|try|suggest) $/i,
+  ITS_WORD = /^(?:at|on) (?=\S)/i
 const beginsOne = (its: string, at: number) => /(?:^|[.!?。？！؟]\s*|\n\s*)$/u.test(its.slice(0, at))
 /** What they said, in its place. A sentence of its own ends with a point, and in there it's only a part of one. */
 export const filledIn = (its: string, gap: string, said: string) => {
@@ -204,10 +205,12 @@ export const filledIn = (its: string, gap: string, said: string) => {
     .trim()
     .replace(ITS, '')
     .replace(/(?<!\.)[.。]$/u, '')
-  const rest = part.slice(1),
-    big = part.charAt(0).toUpperCase() + rest,
-    small = SMALL.test(part) ? part.charAt(0).toLowerCase() + rest : part
-  return its.replaceAll(gap, (_, at: number) => (beginsOne(its, at) ? big : small))
+  return its.replaceAll(gap, (_, at: number) => {
+    const word = HAS_ITS_WORD.test(its.slice(0, at)) ? part.replace(ITS_WORD, '') : part,
+      first = word.charAt(0),
+      begins = beginsOne(its, at) ? first.toUpperCase() : SMALL.test(word) ? first.toLowerCase() : first
+    return begins + word.slice(1)
+  })
 }
 /** Without the sentence it stands in. Nothing when that was all there is. */
 export function leftOut(its: string, gap: string): string | undefined {

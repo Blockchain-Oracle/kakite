@@ -1,14 +1,11 @@
 // A few answers to a message in front of them: what's asked for, what comes back, and the voice that can say one.
 import { z } from 'zod'
 import { saidWhich } from '../kept/file.ts'
+import type { AnAnswer } from './an-answer.ts'
 import { Sees } from './seeing.ts'
 import { bareName, MOST_NAME } from '../kept/thing.ts'
 import { MOST_TO_WRITE } from './writing.ts'
 
-/** Nobody holds more than three against each other. */
-export const MOST_ANSWERS = 3
-/** An answer's name, to pick it by. */
-export const MOST_SAYS = 60
 /** What was looked up for it. */
 export const MOST_FOUND = 4_000
 
@@ -37,12 +34,7 @@ export function whichOffered(said: string, offered: Pick<Offered, 'says'>[]): nu
   return named.length === 1 ? named[0] : undefined
 }
 
-export type Offered = {
-  /** Its name, in a few words of English. */ says: string
-  /** All of it, as it goes out. */ words: string
-  /** It isn't in English: which language, and the same in English. */ language?: string
-  english?: string
-}
+export type Offered = AnAnswer & { /** It isn't in English. */ language?: string }
 export type Answers = {
   /** `choose`: it was written to more than one, and somebody has to say who gets the answer. */
   is: 'message' | 'nothing' | 'choose'

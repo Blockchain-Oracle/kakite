@@ -3,6 +3,7 @@ import { FIRST_APPS } from '@kakite/core/apps/app'
 import { appAt, inboxesOf } from '@kakite/core/apps/pages'
 import { isCalendar } from '@kakite/core/day/event'
 import { whoseAre } from '@kakite/core/inbox/papers-of'
+import { withWhom } from '@kakite/core/inbox/with-whom'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
 import { Ability, deedOf, isDeed, madeBy, type DidHere, type With } from '@kakite/core/deeds/index'
 import { asName } from '@kakite/core/deeds/teach'
@@ -82,7 +83,7 @@ const canTry = ({ way }: Orders[number]) => {
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
   return only?.way.is === 'deed' &&
-    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached', 'code'].includes(only.way.it.deed) &&
+    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached', 'answer', 'code'].includes(only.way.it.deed) &&
     !more.length
     ? only.way.it
     : undefined
@@ -161,6 +162,18 @@ export function newDoes(engine: Engine) {
       const whose = whoseAre(from, (await everything()).filter(isKind('person')))
       if (whose) place.shows.papers(engine.papers.look(whose.of, kind, where, { by: whose.by, said: from }), words)
       else void asks(words, place)
+    },
+    async answer({ to, offers, in: where }: With<'answer'>, words, place) {
+      const whose = withWhom(to, (await everything()).filter(isKind('person'))),
+        hands = () => void asks(words, place)
+      if (!whose) return hands()
+      // Said twice that there's nothing, it's still one request.
+      let isHanded = false
+      const otherwise = () => {
+        if (!isHanded) hands()
+        isHanded = true
+      }
+      place.shows.inbox({ ...engine.inbox.look('waits', where, whose), to: { offers, otherwise } }, words)
     },
     day: ({ asks: what, when, in: where }: With<'day'>, words, place) =>
       typeof where === 'string'

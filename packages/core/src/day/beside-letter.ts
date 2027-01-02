@@ -14,6 +14,7 @@ const HOUR_MS = 3_600_000,
   DAY_MS = 24 * HOUR_MS
 export type Beside = Pick<Answer, 'about' | 'strip' | 'isFree' | 'told'> & {
   /** It's in their calendar now. Its name, when the box has room for it. */ put?: string
+  /** They surely have something else then. */ isTaken?: true
 }
 const hourOf = (at: number, zone: string) => (partsNow(new Date(at), zone) % DAY_MS) / HOUR_MS
 
@@ -44,6 +45,7 @@ export function besideLetter(asked: Asked, events: readonly Event[], here: At & 
       ...(!isFree && { its: by }),
     }),
     ...(isFree && isSure && { isFree }),
+    ...(is === 'taken' && { isTaken: true as const }),
     told,
   }
 }

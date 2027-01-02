@@ -13,7 +13,7 @@ const LETTER = '(?:one|e?mail|message|letter|answer)',
   FROM = new RegExp(`^(?:the )?(?:${LETTER} )?(?:from|by) `),
   AFTER = new RegExp(`(?: (?:${LETTER}|first|now|please|write|wrote|say|said|want))+$`)
 /** All the names that mean this person: whole, and each part of it that's long enough to be one. */
-const namesOf = (name: string) => {
+export const namesOf = (name: string) => {
   const bare = bareName(name.split('@')[0]!),
     parts = bare.split(' ').filter((part) => part.length > 1)
   return [bare, ...parts].flatMap((one) => [one, `${one}s`])

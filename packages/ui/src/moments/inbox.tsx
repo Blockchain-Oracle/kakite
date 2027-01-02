@@ -92,7 +92,7 @@ function List({
   useHint(first && !isLooking ? `Sign a name, like “${first}”` : undefined)
   useInFront({
     said: () => undefined,
-    which: names,
+    letters: true,
     heard: (words) => {
       const at = letterCalled(words, threads)
       if (at !== undefined) pick(at)

@@ -11,7 +11,7 @@ import { useWhenLeft } from '@kakite/ui/use/me'
 import { useEngine } from '@kakite/ui/use/provider'
 import { CHANGED, useMeant, useSigns, useWaitsForHands } from '@kakite/ui/use/signer'
 import { useKind } from '@kakite/ui/use/things'
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Tells, Where } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { Copy } from 'lucide-react'
@@ -105,7 +105,7 @@ export function useOver() {
     versions = useVersions({ shape, putting, answers, take }),
     takes = useTake({ shape, putting, screen, answers, versions, signs, toFront, setBegun, meant })
   const { letMe, lastInRef, inserted, put, again } = putting,
-    { offeredRef, mayAskRef, handsInRef, looksItselfRef, beforeRef, stopsLooking, openPlace, byItself } = answers
+    { handsInRef, looksItselfRef, beforeRef, stopsLooking, openPlace, byItself } = answers
 
   /** Nobody pressed anything, so it says why it's off, and how it comes back. */
   const saysWhyItsOff = async () => {
@@ -137,6 +137,15 @@ export function useOver() {
     const timer = setTimeout(closes, short ? SHORT_END_MS : SELECTION_END_MS)
     return () => clearTimeout(timer)
   }, [readingSelection, isAt, short])
+  /** What they selected was signed to them. If it's a message, the answers to it come now. */
+  const wasAtRef = useRef(false)
+  const isRead = useEffectEvent(() => {
+    if (wasAtRef.current && readingSelection && about && !about.canChange) void byItself(about)
+  })
+  useEffect(() => {
+    if (!isAt) isRead()
+    wasAtRef.current = isAt
+  }, [isAt])
   /** The same as signing "send", and only for what they've just seen signed. */
   const sendMine = (its: string, id: string | undefined) => {
     const it = meant()
@@ -400,8 +409,8 @@ export function useOver() {
     void mac.ask('forget')
     void mac.ask('setSees', { offers: undefined })
     untold((what) => what.startsWith(OFFERS))
-    mayAskRef.current = undefined
-    lastInRef.current = beforeRef.current = offeredRef.current = undefined
+    lastInRef.current = beforeRef.current = undefined
+    answers.forget()
     signs.close()
     clearGlass()
     away()
@@ -433,7 +442,7 @@ export function useOver() {
     point: inserted.point,
     place: noPlace && {
       isReply,
-      open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply),
+      open: () => void openPlace(noPlace.words, of?.note.kind === 'note' ? of.note : undefined, isReply, putWaiting),
     },
     now,
     top,

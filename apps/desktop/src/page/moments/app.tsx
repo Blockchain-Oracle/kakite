@@ -70,7 +70,10 @@ export function PretendApp({ name, says, selected, box: lies }: NonNullable<Mome
     }
     if (what === 'put' && answer === 'in') {
       const [words, goes] = with_ as [string, string]
-      if (goes === 'there') return setAll([...all, words])
+      if (goes === 'there') {
+        setIts(words)
+        return setAll([...all, words])
+      }
       setAll(all.map((one) => (its ? one.replace(its, words) : one)))
       setIts(words)
     }

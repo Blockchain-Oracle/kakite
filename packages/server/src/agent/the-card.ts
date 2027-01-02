@@ -1,6 +1,6 @@
 // What others will see waits on a card for their yes. What's on it is what really goes out.
-import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/asking/answers'
-import { gapsIn, MOST_OF_THEIRS, MOST_ON_CARD, type AnAnswer, type Reader } from '@kakite/core/cards/card'
+import { MOST_ANSWERS, MOST_SAYS, type AnAnswer } from '@kakite/core/asking/an-answer'
+import { gapsIn, MOST_OF_THEIRS, MOST_ON_CARD, type Reader } from '@kakite/core/cards/card'
 import { buttonFor } from '@kakite/core/cards/says'
 import { SAID_TO_IT } from '@kakite/core/day/invite-answers'
 import { movedSays } from '@kakite/core/day/moved'
@@ -119,6 +119,9 @@ export function answersIn(
     ? all.slice(0, MOST_ANSWERS).map((one) => ({ ...one, says: one.says.slice(0, MOST_SAYS) }))
     : []
 }
+/** They picked one of these, and it stays in its place among the others. */
+const offeredIn = ({ row: { asked, from } }: Working, words: string) =>
+  words === asked ? from.letter?.offered : undefined
 /** What somebody wrote, when this answers them. Nobody is ever quoted with words they didn't write, so all of it has to stand in what was read. */
 export function theirsIn(job: Working, said: unknown) {
   if (typeof said !== 'string') return undefined
@@ -174,7 +177,7 @@ export async function onCard(
           ? movedSays(moved, { now: Date.now(), zone: job.row.from.zone })
           : shown.says,
     gaps = wordsIn ? gapsIn({ words }) : []
-  const answers = isSending ? answersIn(job, words, ours) : [],
+  const answers = isSending ? (offeredIn(job, words) ?? answersIn(job, words, ours)) : [],
     asked = invite ? invite.asks.slice(0, MOST_OF_THEIRS) : isSending ? theirsIn(job, ours.kakite_theirs) : undefined,
     // An app that answers by itself under what was there has no place for it. Our own code knows it all the same.
     about = aboutIn ? String(realIn(args[aboutIn], job.codes)) : isSending && theirsIn(job, ours.kakite_about)

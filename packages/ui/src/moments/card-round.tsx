@@ -1,5 +1,5 @@
 // “Ask Daniel, Maya and Sam which evening they can come.” The same words to each of them on their own, so it's read once, and one yes sends all of them.
-import { gapsIn, isOld, isOver } from '@kakite/core/cards/card'
+import { gapsIn, isOld, isOver, isWaiting, saidToGap } from '@kakite/core/cards/card'
 import { asCard, calledOn, onDay, stateOf } from '@kakite/core/cards/says'
 import { everybodyIn, firstTimes, whereEach } from '@kakite/core/cards/together'
 import type { MyCard } from '@kakite/core/kept/kept'
@@ -10,6 +10,7 @@ import { Faces } from '../parts/faces.tsx'
 import { LetterWords } from '../parts/letter-words.tsx'
 import { useNote } from '../use/note.ts'
 import { Marked, State, Undo } from './card-head.tsx'
+import { AsksGap } from './gaps.tsx'
 import { SignIt } from './sign-it.tsx'
 import { useSeveral } from './use-several.ts'
 
@@ -18,7 +19,8 @@ export function CardRound({ cards }: { cards: MyCard[] }) {
     { words } = first,
     tell = useNote(),
     [typed, setTyped] = useState<string>(),
-    [mine, setMine] = useState<string>()
+    [mine, setMine] = useState<string>(),
+    /** So many times it didn't go because something's open in it. */ [refused, setRefused] = useState(0)
   const change = async (to: string) => {
     setMine(to)
     does.approval.stop()
@@ -31,6 +33,8 @@ export function CardRound({ cards }: { cards: MyCard[] }) {
     if (its) setTyped(undefined)
     return its
   }
+  const gaps = cards.filter(isWaiting).flatMap(gapsIn),
+    [gap] = gaps
   const several = useSeveral(cards, {
       isOne: true,
       mine,
@@ -42,10 +46,19 @@ export function CardRound({ cards }: { cards: MyCard[] }) {
           if (!(await change(to))) throw new Error('not changed')
         },
       },
+      open: gap
+        ? {
+            refuse: () => setRefused((times) => times + 1),
+            heard(said) {
+              const to = saidToGap(words, gap, said)
+              if (to?.words) void change(to.words)
+              return to?.words ? '' : to?.says
+            },
+          }
+        : undefined,
     }),
     { does, now, waits, isAsked, canUndo } = several,
     names = cards.map(({ to }) => calledOn(to[0]!)),
-    gaps = waits[0] ? gapsIn(waits[0]) : [],
     last = cards.toSorted((a, b) => b.stoodAt.localeCompare(a.stoodAt))[0]!,
     status = several.state ?? (cards.every(isOver) ? stateOf(last, now) : undefined),
     isBefore = waits.some((one) => isOld(one, now))
@@ -96,12 +109,15 @@ export function CardRound({ cards }: { cards: MyCard[] }) {
         </LetterWords>
         {canUndo && <Undo back={() => void does.back()} />}
       </div>
+      {isAsked && typed === undefined && (
+        <AsksGap words={words} gaps={gaps} busy={does.busy} put={(to) => void change(to)} refused={refused} />
+      )}
       {waits.length > 0 && !canUndo && (
         // A press here doesn't end the typing first, so the button never moves away under it.
         <div className="gap approval-actions" onPointerDown={(press) => typed !== undefined && press.preventDefault()}>
           <Button
             busy={does.busy}
-            disabled={several.rests || gaps.length > 0}
+            disabled={several.rests}
             onClick={() => {
               tell()
               several.press()

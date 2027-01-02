@@ -1,4 +1,5 @@
 // Their answers to what people wrote, one for each conversation. Each is a job of its own, so several can be on their way at once.
+import type { AnAnswer } from '@kakite/core/asking/an-answer'
 import { isGoing, isOver, isWaiting } from '@kakite/core/cards/card'
 import { isOnlyEntered } from '@kakite/core/day/entered'
 import { answersInvite, SAID_TO_IT, whichInvite } from '@kakite/core/day/invite-answers'
@@ -123,6 +124,14 @@ export function useAnswers(begun: ((job: string) => void) | undefined) {
       },
       () => answer(thread, words, begin, note),
     )
+  /** One of the answers Kakite offered. Its words are ready, so nobody thinks about them any more. */
+  const picks = (thread: Thread, words: string, offered: AnAnswer[]): void =>
+    void goes(
+      thread,
+      words,
+      () => beginAnew(engine, words, { letter: { ...whichInvite(thread), offered } }),
+      () => picks(thread, words, offered),
+    )
   /** They never answered, so they're asked once more. */
   const askAgain = (thread: Thread, name: string): void =>
     void goes(
@@ -153,6 +162,7 @@ export function useAnswers(begun: ((job: string) => void) | undefined) {
         found.some((one) => keyOf(one) === keyOf(thread)) || !of(thread) ? [] : [thread],
       ),
     answer,
+    picks,
     askAgain,
     says,
     /** Another time of theirs, in words that are ready already. */ asksFor: (thread: Thread, words: string) =>

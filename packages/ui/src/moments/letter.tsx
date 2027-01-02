@@ -7,6 +7,8 @@ import { PartOf, useHint, useShape } from '../frame/shape-context.ts'
 import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { LetterWords } from '../parts/letter-words.tsx'
+import { Names } from '../parts/names.tsx'
+import { ANSWERS } from './card.tsx'
 import { Disagreement } from './dispute.tsx'
 import { AsksGap, WithGaps } from './gaps.tsx'
 import { Line, type Act } from './line.tsx'
@@ -18,11 +20,14 @@ import { Versions } from './versions.tsx'
 export function Letter({
   isPage = false,
   more = [],
+  names,
   children,
   ...its
 }: LetterProps & {
   /** Opened by itself, and not where Kakite answers. */ isPage?: boolean
   /** When it was meant another way. */ more?: readonly Act[]
+  /** It's one of the answers Kakite offered. The others stand above it, and pressing one puts its words here. */
+  names?: { of: string[]; now: number; pick: (at: number) => void } | undefined
   children?: ReactNode
 }) {
   const letter = useLetter(its),
@@ -44,6 +49,7 @@ export function Letter({
   ]
   return (
     <article className="letter-paper" data-over={onPaper ? undefined : ''} aria-busy={busy || undefined}>
+      {names && <Names {...names} label={ANSWERS} isBusy={busy} hasKeys={letter.typed === undefined} />}
       <label className="to">
         To
         <input
@@ -78,7 +84,7 @@ export function Letter({
       <SignIt words={meant} byRequest mine={{ id: `${id} ${words}`, to: name || undefined }} />
       <PartOf value={partOf}>
         {gaps.length > 0 && (
-          <AsksGap words={meant} gaps={gaps} busy={busy} inShape={!onPaper} put={(to) => void letter.fill(to)} />
+          <AsksGap words={meant} gaps={gaps} busy={busy} put={(to) => void letter.fill(to)} refused={letter.refused} />
         )}
         {says?.two ? <WhichWord {...says.two} words={words} acts={says.acts} /> : says && <Line {...says} isBeside />}
         {letter.versions && !busy && <Versions {...letter.versions} pick={letter.turn} acts={acts} />}

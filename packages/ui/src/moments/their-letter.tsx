@@ -14,6 +14,7 @@ import { useAnswers, type Answer } from './answers.ts'
 import { useAttachedTo } from './attached-to.tsx'
 import { DayBeside } from './day-beside.tsx'
 import { Line } from './line.tsx'
+import { useOffered } from './offered.tsx'
 import { SignIt, SignsItself } from './sign-it.tsx'
 import { useAsks } from './signed-answers.ts'
 import { YourWords } from './words.tsx'
@@ -58,7 +59,12 @@ function Opened({
     // Ready, it's still here for the moment until the card takes its place.
     isBusy = answer !== undefined && !answer.why,
     isReady = isBusy && !answer.isBusy,
-    entered = useEntered({ thread })
+    entered = useEntered({ thread }),
+    offered = useOffered(thread, {
+      said: answer?.words,
+      isBusy,
+      pick: (said, of) => answers.picks(thread, said, of),
+    })
   const opened = useEffectEvent(() => wasRead(thread)),
     shows = useEffectEvent(() => {
       if (answer?.its) look(answer.its.id)
@@ -73,6 +79,7 @@ function Opened({
       ...(answer?.again ? [{ says: 'Try again', does: answer.again }] : []),
       ...(back && !isBusy ? [{ says: OTHERS, does: back }] : []),
       ...(isBusy ? [] : attached.asks),
+      ...offered.asks,
     ],
     false,
   )
@@ -100,7 +107,15 @@ function Opened({
   return (
     <div className="reply hangs" data-goes={isBusy ? '' : undefined}>
       {signs && <SignsItself isPressed id={lastOf(thread).id} words={openIn(thread)} />}
-      <Letter thread={thread} small={thread.about} answer={answer} isBusy={isBusy} stop={stop} row={attached.row}>
+      <Letter
+        thread={thread}
+        small={thread.about}
+        answer={answer}
+        isBusy={isBusy}
+        stop={stop}
+        row={attached.row}
+        offered={offered.row}
+      >
         <div className="inbox-foot">
           <p>{SIGN_IT}</p>
           {back && (
@@ -123,6 +138,7 @@ export function Letter({
   stop,
   isOff,
   row,
+  offered,
   children,
 }: {
   thread: Thread
@@ -131,6 +147,7 @@ export function Letter({
   isBusy: boolean
   /** It won't be at that time, or not at all. */ isOff?: boolean | undefined
   /** What came with it. */ row?: ReactNode
+  /** What they could answer. */ offered?: ReactNode
   stop: () => void
   children: ReactNode
 }) {
@@ -152,6 +169,7 @@ export function Letter({
       </p>
       {row}
       {!isOff && <DayBeside thread={thread} said={answer?.words} />}
+      {!isOff && offered}
       <SignIt byRequest words={words} />
       {answer?.words && <YourWords words={answer.words} isRead={isBusy} />}
       {isBusy && onPaper && (

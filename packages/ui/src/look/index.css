@@ -39,6 +39,9 @@
 @import './places.css';
 @import '../places/library/due-list.css';
 @import '../places/you-change.css';
+@import '../parts/names.css';
+@import '../moments/gaps.css';
+@import '../moments/offered.css';
 @import '../moments/line.css';
 @import '../moments/versions.css';
 @import '../moments/card.css';

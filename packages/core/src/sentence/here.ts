@@ -46,6 +46,7 @@ export type Here = {
     | string
     | undefined
   /** Somebody's letter lies open, and what they sign is their answer to it. */ answers?: boolean | undefined
+  /** What people wrote lies there in a list, so a name is one of those. */ letters?: boolean | undefined
   taught: { id: string; name: string }[]
   /** Whom it remembers, by what they're called. */ knows: string[]
   /** Everybody they write to, or told it about. */ people?: readonly Person[]

@@ -13,14 +13,14 @@ const MARKS = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,
 const LONGEST_NAME = 60,
   /** Whose chat it is gets checked one by one where the window really is. */ MOST_NAMES = 3
 
-const bare = (name: string) => name.replaceAll(MARKS, '').replace(KEYS, '').trim()
-export const sendsIt = (button: string) => SEND.test(bare(button))
-const isRightThere = (button: string) => RIGHT_THERE.test(bare(button))
+export const bareButton = (name: string) => name.replaceAll(MARKS, '').replace(KEYS, '').trim()
+export const sendsIt = (button: string) => SEND.test(bareButton(button))
+const isRightThere = (button: string) => RIGHT_THERE.test(bareButton(button))
 /** By everything that stands on it. "Send" with "money" under it is another button. */
 export const canSend = (button: string) => sendsIt(button) || isRightThere(button)
 
 /** How far apart two things stand. Nothing between them is nothing. */
-function apart([x, y, wide, high]: Box, [x2, y2, wide2, high2]: Box) {
+export function apart([x, y, wide, high]: Box, [x2, y2, wide2, high2]: Box) {
   const across = Math.max(0, x2 - (x + wide), x - (x2 + wide2)),
     down = Math.max(0, y2 - (y + high), y - (y2 + high2))
   return Math.hypot(across, down)

@@ -1,15 +1,7 @@
 // What you signed or typed is kept at once, and then becomes the English you meant. The same in every place.
-import {
-  asksForAnswers,
-  WHAT_TO_SAY,
-  whichOffered,
-  type Answers,
-  type Offered,
-  type ToAnswer,
-} from '@kakite/core/asking/answers'
 import { saidToCard } from '@kakite/core/cards/card'
 import { inDanger } from '@kakite/core/help/danger'
-import { asFault, Fault, FAULTS } from '@kakite/core/faults'
+import { asFault } from '@kakite/core/faults'
 import { newJob } from '@kakite/core/kept/job'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'
 import type { Person } from '@kakite/core/me'
@@ -20,7 +12,6 @@ import { asksToSign } from '@kakite/core/signing/to-sign'
 import { asksToShow } from '@kakite/core/kept/phrase'
 import { newNote, type Change } from '@kakite/core/kept/thing'
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { answersTo, asLetter, lookUp, othersOf } from '../data/answering.ts'
 import { letterGoes } from '../data/letter-goes.ts'
 import { make, theDraft, type Made } from '../data/making.ts'
 import { begin } from '../engine/jobs.ts'
@@ -34,20 +25,19 @@ import { Own } from '../moments/sign-it.tsx'
 import { YourWords } from '../moments/words.tsx'
 import { Reply } from '../parts/reply.tsx'
 import { useNote } from '../use/note.ts'
-import { usePaperRef } from '../use/paper-ref.ts'
 import { useEngine } from '../use/provider.tsx'
 import { type Meant } from '../use/signer.ts'
 import { useSave } from '../use/things.ts'
 import type { Selecting } from './about.tsx'
-import { Names, namesOf, ToPick } from './answers.tsx'
 import { WhomToCall } from '../moments/answer.tsx'
 import { useEnter } from './enter.tsx'
 import { useFront } from './front.tsx'
 import { showsInWindow } from './says-done.tsx'
-import { Give, inShort, isAboutPicture, Seen } from './seen.tsx'
+import { isAboutPicture, Seen } from './seen.tsx'
 import { aroundFront, type InFront, type Keep } from './shape-context.ts'
 import type { Showing } from './showing.tsx'
 import { useSignsTo } from './signs-to.tsx'
+import { useOffers } from './use-offers.tsx'
 
 /** Long enough to see that it's done, before being asked who you are. */
 const SEE_IT_FIRST_MS = 1_600
@@ -73,20 +63,13 @@ export function useKeep(
   const stopped = useRef(0),
     stop = () => {
       stopped.current = turn.current
-      offers.current = undefined
+      offers.stop()
       toFront.notYet()
     }
   const [isWriting, setIsWriting] = useState(false)
   const [lookup, looking] = useState<number>()
   /** The last question about what they selected, so they can go on: "Easier, please." */
   const answered = useRef<{ at: string; of: string; asked: string; said: string }>(undefined)
-  /** A few answers they're picking from. They stay while they sign "the second one". */
-  const offers = usePaperRef<{
-    got: Answers
-    at: string
-    asked: ToAnswer | undefined
-    /** The letter that has one of them now. */ was?: Change
-  }>(path)
   useLayoutEffect(() => {
     here.current = path
   }, [path])
@@ -125,8 +108,7 @@ export function useKeep(
     toFront.showJob(id)
   }
   const letterOf = (made: Made) => {
-    const { note } = made,
-      others = othersOf(note)
+    const { note } = made
     return (
       <Letter
         key={`${note.id} ${turn.current}`}
@@ -134,9 +116,7 @@ export function useKeep(
         first={note.words}
         goes={goesWith(undefined)}
         done={() => say(null)}
-        {...(others && {
-          more: [{ says: 'The other answers', does: () => showOffers(others, undefined, say, note) }],
-        })}
+        names={offers.namesFor(note)}
       />
     )
   }
@@ -154,160 +134,21 @@ export function useKeep(
     return Boolean(note)
   }
 
-  /* ---------- a few answers to a message, to pick from ---------- */
-
-  const pick = (one: Offered) => {
-    const from = offers.current
-    if (!from) return
-    speaks()
-    const made = asLetter(one, from.got, from.was),
-      { note } = made
-    offers.current = undefined
-    // From here on, "shorter" is about the letter.
-    about.drop()
-    putAway(note)
-    say(letterOf(made))
-  }
-  const showOffers = (got: Answers, asked: ToAnswer | undefined, show: (answer: ReactNode) => void, was?: Change) => {
-    offers.current = got.is === 'nothing' ? undefined : { got, asked, at: path, ...(was && { was }) }
-    show(
-      <ToPick
-        key={turn.current}
-        got={got}
-        pick={pick}
-        to={(to) => void offer({ ...asked, to })}
-        isAgain={Boolean(was)}
-        done={() => {
-          stop()
-          say(null)
-        }}
-        {...(asked && !asked.found && { lookUp: () => void look(asked) })}
-      />,
-    )
-  }
-  /** What's open in them may stand in their apps. Then they're thought of once more. */
-  const look = async (asked: ToAnswer) => {
-    const { mine, isWanted } = speaks()
-    offers.current = undefined
-    try {
-      const { id, found: comes } = await lookUp(engine, asked)
-      toFront.putJob(id)
-      if (turn.current !== mine || !isWanted()) return
-      toFront.showJob(id)
-      const found = await comes
-      if (found && turn.current === mine && isWanted() && here.current === path) {
-        toFront.putJob()
-        void offer({ ...asked, found })
-      }
-    } catch (error) {
-      const { code, says } = asFault(error)
-      if (code === 'sign-in-first') enter()
-      else tell({ words: says })
-    }
-  }
-  /** It reads the message in front of them, and thinks of what they could answer. */
-  const offer = async (again?: ToAnswer, words = WHAT_TO_SAY) => {
-    const { mine, isWanted, show } = speaks(),
-      there = again ? undefined : showing.forQuestion(),
-      selected = there ? undefined : about.now,
-      asked = again ?? (there ? { sees: there.sees } : selected && { selected: selected.words })
-    offers.current = undefined
-    showing.stopWaiting()
-    if (!asked) {
-      show(
-        <Reply
-          small={words}
-          done={() => {
-            showing.stopWaiting()
-            say(null)
-          }}
-          more={
-            <div className="gap">
-              <Give />
-            </div>
-          }
-        >
-          <Own>Show me the message, and I’ll think of a few.</Own>
-        </Reply>,
-      )
-      showing.waitFor(() => void offer())
-      return
-    }
-    setIsWriting(true)
-    showing.setIsLooking(Boolean(asked.sees))
-    show(
-      <Reply
-        small={words}
-        done={() => {
-          stop()
-          say(null)
-        }}
-      >
-        Reading it
-      </Reply>,
-    )
-    const got = await answersTo(engine, asked).catch(asFault)
-    if (turn.current !== mine) return
-    setIsWriting(false)
-    showing.setIsLooking(false)
-    if (!isWanted()) return
-    if (!(got instanceof Fault)) return showOffers(got, asked, show)
-    const { code } = got
-    show(
-      <Reply
-        small={words}
-        done={() => say(null)}
-        more={
-          (FAULTS[code].again || code === 'not-written') && (
-            <div className="gap">
-              <button type="button" className="dark white" onClick={() => void offer(asked)}>
-                Try again
-              </button>
-            </div>
-          )
-        }
-      >
-        {inShort(code)}
-      </Reply>,
-    )
-    if (code === 'sign-in-first') enter()
-  }
-  /** Says whether it was about those. Everything else is their own answer, and then these have done their job. */
-  const toOffers = (words: string) => {
-    const now = offers.current?.at === path ? offers.current : undefined
-    if (now) {
-      const { got, asked, was } = now,
-        at = whichOffered(
-          words,
-          namesOf(got).map((says) => ({ says })),
-        )
-      if (at !== undefined) {
-        if (got.is === 'choose') void offer({ ...asked, to: got.to[at]! })
-        else pick(got.offered[at]!)
-        return true
-      }
-      if (saidToCard(words) === 'send') {
-        showOffers(got, asked, say, was)
-        tell({ words: 'Pick one first.' })
-        return true
-      }
-      offers.current = undefined
-    }
-    return false
-  }
-  /** What the camera says meanwhile: which one is which. */
-  const saysWhich = () => (offers.current?.at === path ? <Names of={namesOf(offers.current.got)} /> : undefined)
-  /** "What should I say?", in any of the usual ways. With a letter from before in front of them, that's its other answers. */
-  const asksAgain = async (words: string) => {
-    if (!asksForAnswers(words)) return false
-    const id = front.current?.letter,
-      letter = id ? theDraft(await engine.things.now().catch(() => []), id) : undefined
-    if (!active.current || here.current !== path) return true
-    const got = letter && othersOf(letter)
-    if (got) showOffers(got, undefined, say, letter)
-    else void offer(undefined, words)
-    return true
-  }
+  const offers = useOffers({
+    path,
+    front,
+    showing,
+    about,
+    speaks: () => {
+      const { mine, isWanted, show } = speaks()
+      return { isWanted, isLast: () => turn.current === mine, show }
+    },
+    say,
+    isHere: () => active.current && here.current === path,
+    keepsNote: putAway,
+    opens: (made) => letterOf(made),
+    setIsWriting,
+  })
 
   const { signIt, showThem } = useSignsTo({
     path,
@@ -372,7 +213,7 @@ export function useKeep(
     if (!wants && asksToSign(words)) return signIt(words)
     const learns = wants ? undefined : asksToShow(words)
     if (learns) return showThem(learns)
-    if (!example && !wants && (toOffers(words) || (await asksAgain(words)))) return
+    if (!example && !wants && (offers.toOffers(words) || (await offers.asksAgain(words)))) return
     if (!active.current) return
     const { mine, isWanted, show } = speaks()
     // With a picture in front of them it's about that, until they put it away.
@@ -553,7 +394,6 @@ export function useKeep(
     stop,
     isWriting: isWriting || lookup !== undefined,
     toFront,
-    offer,
-    saysWhich,
+    offer: offers.offer,
   }
 }

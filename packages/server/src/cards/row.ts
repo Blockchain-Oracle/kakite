@@ -1,6 +1,7 @@
 // What a card is where it's saved, and what of it goes to a device. A yes is for exactly what its print stands for.
 import { createHash } from 'node:crypto'
-import { type AnAnswer, type Card, type Detail, type Reader, type Stands } from '@kakite/core/cards/card'
+import type { AnAnswer } from '@kakite/core/asking/an-answer'
+import type { Card, Detail, Reader, Stands } from '@kakite/core/cards/card'
 import type { Moved } from '@kakite/core/day/moved'
 import type { Waiting } from '@kakite/core/inbox/awaits'
 import { sql } from 'drizzle-orm'

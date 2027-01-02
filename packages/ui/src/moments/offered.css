@@ -1,0 +1,73 @@
+/* The answers somebody could pick, under what was written to them. */
+.offered {
+  position: relative;
+  margin-top: 16px;
+}
+.offered > p {
+  margin-top: 8px;
+  color: var(--soft);
+  font: 480 15px/1.35 var(--says);
+}
+:is(.lid, .shape) .offered > p {
+  color: var(--quiet);
+}
+/* While somebody writes them, the line runs along the lower edge. It's in the place the answers will have, so nothing moves. */
+.offered[data-looks] .names {
+  overflow: hidden;
+  background-image: linear-gradient(var(--marker-field), var(--marker-field));
+  background-position: 0 100%;
+  background-size: 92% 3px;
+  background-repeat: no-repeat;
+  animation: offered-looks 14s cubic-bezier(0.1, 0.55, 0.25, 1) backwards;
+}
+@keyframes offered-looks {
+  from {
+    background-size: 0 3px;
+  }
+}
+/* "What should I say?", about something they selected or showed: what it's about, and the names. */
+.pick-answer {
+  display: grid;
+  gap: 10px;
+  padding: 18px 18px 16px;
+}
+.pick-answer > p {
+  color: var(--on-black);
+  font: 400 21px/1.28 var(--yours);
+}
+.pick-answer > small {
+  color: var(--quiet);
+  font: 480 15px/1.35 var(--says);
+}
+.what-to-say {
+  padding: 0 14px 14px;
+}
+.what-to-say .btn {
+  width: 100%;
+  min-height: 44px;
+  background: var(--key);
+  color: var(--on-black);
+}
+.what-to-say .btn:hover {
+  background: #3b4042;
+}
+/* The other answers, over the letter that one of them became. */
+.letter-paper > .names {
+  margin-bottom: 18px;
+}
+.reply.names-there {
+  padding: 12px 17px 14px;
+}
+.lid .reply.names-there {
+  width: 372px;
+}
+.names-there.offered {
+  margin-top: 0;
+}
+/* On a card that goes out in another language: what it says, in theirs. */
+.in-english {
+  margin-top: 8px;
+  color: var(--soft);
+  font: 480 16px/1.4 var(--says);
+  white-space: pre-line;
+}

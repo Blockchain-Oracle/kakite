@@ -6,6 +6,7 @@ import type { Asks, Inbox, Thread, ToInbox } from '@kakite/core/inbox/thread'
 import { doneWith, isDone, overWith } from '@kakite/core/inbox/done'
 import { cannotLookIn } from '@kakite/core/inbox/says'
 import { FITS } from '@kakite/core/inbox/who-waits'
+import { lettersOf, type WithWhom } from '@kakite/core/inbox/with-whom'
 import { lastOf } from '@kakite/core/inbox/who-wrote'
 import { asChange } from '@kakite/core/kept/kept'
 import { nextOf } from '@kakite/core/kept/thing'
@@ -17,6 +18,8 @@ export type InboxLooks = Looks<Thread> & {
   /** What they wanted to know. */ asks: Asks
   /** People write to each other there too, and nobody can look in it. */ cannot: readonly string[]
   /** They opened it here, so it isn't new there any more. */ wasRead: (thread: Thread) => void
+  /** They named whoever wrote it. `otherwise`: nothing of theirs is there, so somebody who thinks looks for it. */
+  to?: { offers: boolean; otherwise: () => void }
   /** They've dealt with it some other way, so that person doesn't wait any more. It gives back what takes that back. */ done: (
     thread: Thread,
   ) => () => void
@@ -66,9 +69,10 @@ export function newInbox(engine: Engine) {
     /** They have it in front of them, so it isn't new there any more. */
     wasRead: (thread: Thread) =>
       void asks({ do: 'read', at: thread.at, thread: thread.id, last: lastOf(thread).id }).catch(() => {}),
-    look(what: Asks, where: readonly string[]): InboxLooks {
+    /** `whose`: only what that one person wrote. */
+    look(what: Asks, where: readonly string[], whose?: WithWhom): InboxLooks {
       // What's new is new, also when somebody has dealt with it.
-      const kept = what === 'new' ? Promise.resolve([]) : engine.things.now().catch(() => []),
+      const kept = what === 'new' || whose ? Promise.resolve([]) : engine.things.now().catch(() => []),
         appOf = (at: string) => engine.things.appsNow().find(({ id }) => id === at),
         /** Whose calendar was looked through. */ calendarsOf = new Set<string>(),
         found = async (at: string): Promise<Inbox> => {
@@ -85,11 +89,10 @@ export function newInbox(engine: Engine) {
             const [{ threads, partial }, marks] = await Promise.all([found(at), kept])
             return { found: threads.filter((thread) => !isDone(thread, marks)), partial }
           },
-          (all) =>
-            FITS[what](
-              withoutMails(all, (at) => calendarsOf.has(appOf(at)?.who ?? ''), Date.now()),
-              Date.now(),
-            ),
+          (all) => {
+            const its = withoutMails(all, (at) => calendarsOf.has(appOf(at)?.who ?? ''), Date.now())
+            return whose ? lettersOf(its, whose) : FITS[what](its, Date.now())
+          },
         ),
         asks: what,
         cannot: cannotLookIn(engine.say.here()),

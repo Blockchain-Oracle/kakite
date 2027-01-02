@@ -26,6 +26,14 @@ export const answersTo = async (engine: Engine, asked: ToAnswer) =>
     body: { ...asked, ...(asked.sees && { sees: toSend(asked.sees) }) },
     within: WRITTEN_WITHIN_MS + ON_THE_WAY_MS,
   })
+/** Written to several by name, it's taken for an answer to whoever wrote it. `people`: who else can get it. */
+export async function thinkOf(engine: Engine, asked: ToAnswer): Promise<{ got: Answers; people: string[] }> {
+  const got = await answersTo(engine, asked),
+    [writer] = got.is === 'choose' ? got.to : []
+  return writer === undefined
+    ? { got, people: [] }
+    : { got: await answersTo(engine, { ...asked, to: writer }), people: got.to }
+}
 
 const LOOK_IT_UP =
   'Look in my apps for what I need to answer this message, such as when I’m free, or what we agreed. Only tell me what you found, in a few lines: write to nobody, and change nothing.'

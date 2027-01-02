@@ -63,7 +63,7 @@ export type Shows = {
   connects: (says: string, app: Pick<Offered, 'app' | 'name'>) => void
 }
 /** What lies in front of them in this place. */
-export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'file' | 'running' | 'answers'>> & {
+export type Around = Partial<Pick<Here, 'question' | 'card' | 'box' | 'file' | 'running' | 'answers' | 'letters'>> & {
   /** They sign in Kakite itself, and not over another app. */ inKakite?: true
   /** It was written in the box they're in, and they said that it wasn't meant to be. */ isOrder?: true
   /** Somebody signs here, or something waits for them. It hears "stop" and "again" by itself. */ hears?: boolean
@@ -95,6 +95,7 @@ const onlyWords = (here: Here): Here => ({
   box: undefined,
   file: undefined,
   answers: undefined,
+  letters: undefined,
   taught: [],
 })
 
@@ -198,6 +199,7 @@ export function newSay(engine: Engine) {
       box: around.box,
       file: around.file,
       answers: around.answers,
+      letters: around.letters,
       people: all.filter(isKind('person')),
       taught: tricks.map(({ id, body: { name } }) => ({ id, name })),
       knows: [],

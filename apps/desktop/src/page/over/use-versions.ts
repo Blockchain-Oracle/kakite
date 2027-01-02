@@ -1,6 +1,6 @@
 // Other words in the place of the old ones: what there is to say about them first, and then every way it was put, to pick from.
 import { isQuestion } from '@kakite/core/kept/job'
-import { type Body, shortly } from '@kakite/core/kept/thing'
+import { shortly } from '@kakite/core/kept/thing'
 import { theLast } from '@kakite/ui/data/last'
 import { goBack, type Made } from '@kakite/ui/data/making'
 import { versionsOf } from '@kakite/ui/data/versions'
@@ -30,7 +30,6 @@ export function useVersions({
 }) {
   const { show, next, meanwhile, sessionRef } = shape
   const { put, writeInstead, dropped } = putting
-  const { askToSend } = answers
   const save = useSave()
 
   /** They're in. What may be wrong about them is said first. */
@@ -45,8 +44,7 @@ export function useVersions({
       })
     const unsure = look ? `Is “${shortly(look)}” right?` : '',
       without = left.length ? withoutThose(left) : ''
-    if ((note.body as Body<'note'>).offered)
-      return askToSend(made, [unsure, without].filter(Boolean).join(' ') || `${name || 'Changed'}.`)
+    if (answers.changed(made, [unsure, without].filter(Boolean).join(' '))) return
     const fine = () => stand(made, wish)
     if (unsure)
       return meanwhile(unsure, {

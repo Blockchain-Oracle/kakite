@@ -1,0 +1,69 @@
+/* What nobody told Kakite: lime in the words, and its question under them. */
+.open-gap {
+  padding: 0 0.28em 0.06em;
+  border-radius: 5px;
+  background: var(--marker-field);
+  color: var(--on-marker-field);
+  font: 600 0.9em/1.15 var(--says);
+  letter-spacing: 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.asks-gap {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 44px;
+  margin-top: 12px;
+}
+.asks-gap[data-refused] {
+  animation: nudge 0.4s;
+}
+.asks-gap b {
+  font: 660 21px/1.2 var(--says);
+  letter-spacing: -0.015em;
+}
+.asks-gap p {
+  grid-column: 1 / -1;
+  color: var(--soft);
+  font: 480 15.5px/1.35 var(--says);
+}
+:is(.lid, .shape) .asks-gap p {
+  color: var(--quiet);
+}
+.asks-gap button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--fill);
+  color: inherit;
+  font: 560 15.5px var(--says);
+}
+.asks-gap button:hover {
+  background: var(--line);
+}
+:is(.lid, .shape) .asks-gap button {
+  background: var(--key);
+}
+:is(.lid, .shape) .asks-gap button:hover {
+  background: #3b4042;
+}
+:is(.paper-answer, .reading-paper, .library-other) .open-gap {
+  font-size: 0.8em;
+}
+:is(.paper-answer, .reading-paper, .library-other) .asks-gap b {
+  font-size: 24px;
+}
+@keyframes nudge {
+  25% {
+    translate: -7px 0;
+  }
+  60% {
+    translate: 6px 0;
+  }
+  85% {
+    translate: -3px 0;
+  }
+}

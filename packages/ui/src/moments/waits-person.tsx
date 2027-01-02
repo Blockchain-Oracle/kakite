@@ -1,4 +1,5 @@
 // One person who waits: what they wrote, and then the card with the answer. It's the same one until it has really gone, because only a card that stays there lets its five seconds run out.
+import type { AnAnswer } from '@kakite/core/asking/an-answer'
 import type { InviteSays, Thread } from '@kakite/core/inbox/thread'
 import { sinceIn } from '@kakite/core/inbox/says'
 import { isWaiting } from '@kakite/core/cards/card'
@@ -16,6 +17,7 @@ import { CardOpen } from './card.tsx'
 import { CardsOpen } from './card-pile.tsx'
 import { JobIn } from './job.tsx'
 import { Line, undoes } from './line.tsx'
+import { useOffered } from './offered.tsx'
 import { useSignedAnswers, type Signable } from './signed-answers.ts'
 import { Letter, SIGN_IT } from './their-letter.tsx'
 import { ThrownAway } from './thrown-away.tsx'
@@ -25,6 +27,8 @@ type Moves = {
   finish: () => void
   /** With only one there's none. */ next: (() => void) | undefined
   askAgain: (() => void) | undefined
+  /** One of the offered answers. */ picks: (words: string, offered: AnAnswer[]) => void
+  /** They want to know what they could say. */ offers?: boolean | undefined
   /** They're asked to come to something. */ says?: (is: InviteSays) => void
   /** At another time of theirs. Without a mailbox there's no way to ask for that. */ asksFor?: () => void
   /** Nobody waits for an answer to that any more. */ isOff?: boolean
@@ -79,7 +83,14 @@ function Its({ thread, answer, stop, forget, began, moves }: Omit<Its, 'isFront'
     [card] = cards,
     toCards = useToCards(),
     [last, setLast] = useState<MyCard>(),
-    attached = useAttachedTo(thread)
+    attached = useAttachedTo(thread),
+    offered = useOffered(thread, {
+      said: answer?.words,
+      isBusy: answer !== undefined && !answer.why,
+      pick: moves.picks,
+      isAsked: moves.offers,
+    }),
+    also = [...attached.asks, ...offered.asks]
   if (card && card !== last) setLast(card)
   // Taken back with its arrow, so the invitation is open again and nothing was thrown away.
   if (!answer && last && thread.invites) setLast(undefined)
@@ -92,13 +103,10 @@ function Its({ thread, answer, stop, forget, began, moves }: Omit<Its, 'isFront'
       stop={stop}
       isOff={moves.isOff}
       row={attached.row}
+      offered={offered.row}
     >
       {!answer?.isFresh &&
-        (moves.says ? (
-          <Comes {...moves} says={moves.says} also={attached.asks} />
-        ) : (
-          <Foot {...moves} also={attached.asks} />
-        ))}
+        (moves.says ? <Comes {...moves} says={moves.says} also={also} /> : <Foot {...moves} also={also} />)}
     </Letter>
   )
   // Only for as long as it takes to read what they said.

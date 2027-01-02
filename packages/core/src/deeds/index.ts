@@ -5,6 +5,7 @@ import { CODE_TO_SIGN_IN } from './code.ts'
 import { COMPUTER, type OnComputer } from './computer.ts'
 import { DAY } from './day.ts'
 import type { At, Deed, Did } from './deed.ts'
+import { ANSWER } from './answer.ts'
 import { ATTACHED } from './attached.ts'
 import { INBOX } from './inbox.ts'
 import { KAKITE, type OnKakite } from './kakite.ts'
@@ -28,6 +29,7 @@ export const DEEDS = {
   ...LOOKOUT,
   ...PUT_AWAY,
   ...ATTACHED,
+  ...ANSWER,
   ...CODE_TO_SIGN_IN,
   ...TELL,
   ...KAKITE,

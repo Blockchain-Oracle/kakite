@@ -92,7 +92,7 @@ export function useTake({
   } = shape
   const { lastInRef, inserted, put, theirLast, leftToSay, writeInstead, couldNot, learned } = putting
   const { keepIt, notSeen } = screen
-  const { showOthers, offer, toOffers, lastPicked, sendsBox } = answers
+  const { offer, toOffers, toTheOthers, sendsBox } = answers
   const { changed } = versions
   const engine = useEngine()
   const save = useSave()
@@ -174,10 +174,10 @@ export function useTake({
     }
     // Somebody in front of them wants to see it too, so it's done on the big page.
     if (learns) return open(addressOf('in-person', 'show', learns.words))
-    if (!wants && !sees && toOffers(words, target)) return
+    if (!wants && !sees && toOffers(words)) return
     if (!wants && asksForAnswers(words)) {
-      const last = sees ? undefined : lastPicked()
-      return void (last ? showOthers(last, target) : offer({ words, typed, sees, target, selection: this_ }))
+      if (!sees && toTheOthers()) return
+      return void offer({ words, typed, sees, target, selection: this_ })
     }
     // "Send" is for the card that hangs there, and "stop" for the job.
     if (!wants && !sees && toFront.toWhatWaits(words, signed, aside)) return

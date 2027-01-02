@@ -1,5 +1,6 @@
 // "Send", with the words already in a box in another app. The box itself is the card: Kakite finds its button, holds it, and it goes after the same five seconds as everything else. Nobody has to think about it, so no AI is asked. Where no rule is sure, this says so, and the sentence goes on to whoever can think.
 import { knownIn } from '@kakite/core/apps/app'
+import { gapsIn } from '@kakite/core/cards/card'
 import { withoutCard } from '@kakite/core/asking/seeing'
 import { isSameText, type HowItIs, type Presses } from '@kakite/core/deeds/pressing'
 import { canSend, isNothingThere, rowOf, sendOf, type SendThere } from '@kakite/core/deeds/send-box'
@@ -15,8 +16,8 @@ export type ToSendThere = {
   /** What Kakite wrote there last. */ ours?: string | undefined
   check?: Check | undefined
 }
-/** `card`: it's found and held, and this is the card for it. `nothing`: they're in a box, and it's empty. Without either nothing was touched. */
-type Found = { card: string } | 'nothing' | undefined
+/** `card`: it's found and held, and this is the card for it. `nothing`: they're in a box, and it's empty. `gap`: something in it is still open. Without any of them nothing was touched. */
+type Found = { card: string } | 'nothing' | 'gap' | undefined
 
 const LONGEST_TO = 200,
   LONGEST_BUTTON = 200,
@@ -62,8 +63,9 @@ export function newBox(engine: Engine) {
       if ('cannot' in seen) return undefined
       const { pieces, title } = seen.sees
       if (isNothingThere(pieces)) return 'nothing'
-      const its = sendOf(pieces, title, ours),
-        held = its && (await hold(presses, run, its))
+      const its = sendOf(pieces, title, ours)
+      if (its && gapsIn({ words: its.words }).length) return 'gap'
+      const held = its && (await hold(presses, run, its))
       if (!held) return undefined
       await presses.light(run, [its.button])
       const id = crypto.randomUUID(),

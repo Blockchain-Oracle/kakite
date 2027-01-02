@@ -1,5 +1,6 @@
 // Something that other people will see. It shows exactly what goes out, to whom and from where, waits for a yes, and then says where it stands until the end.
 import { whichOffered } from '@kakite/core/asking/answers'
+import { whichAnswer } from '@kakite/core/cards/which-answer'
 import { gapsIn, isGoing, isOld, isOver, isWaiting, saidToGap } from '@kakite/core/cards/card'
 import type { MyCard } from '@kakite/core/kept/kept'
 import type { Thread } from '@kakite/core/inbox/thread'
@@ -16,7 +17,7 @@ import { Button } from '../parts/button.tsx'
 import { Copy } from '../parts/copy.tsx'
 import { LetterWords } from '../parts/letter-words.tsx'
 import { More } from '../parts/more.tsx'
-import { Choice } from '../parts/pick.tsx'
+import { Names } from '../parts/names.tsx'
 import { Go, useIsNotch } from '../parts/which-window.tsx'
 import { useEntered } from '../use/entered.ts'
 import { useThings } from '../use/things.ts'
@@ -39,10 +40,11 @@ import {
 } from '@kakite/core/cards/says'
 import { DidYouSend, isWeb, Looks, useAsksIfSent, useLooksThere } from './card-asks.tsx'
 import { DisputedWords } from './dispute.tsx'
-import { AsksGap, saysOpen, WithGaps } from './gaps.tsx'
+import { AsksGap, WithGaps } from './gaps.tsx'
 import { useWordsLeave } from './words-leave.ts'
 import { useInFront, useSaysHow } from '../frame/shape-context.ts'
 
+export const ANSWERS = 'What to answer'
 /** Only the computer it was signed at can press there. */
 const WAITS_THERE = 'This one is waiting on your Mac'
 
@@ -72,7 +74,8 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
     isPicked = Boolean(useThings().jobOf(card.group)?.writes)
   /** What they've seen, and whether other words came from another device since. */
   const [saw, setSaw] = useState({ print, words, isOther: false }),
-    [rests, setRests] = useState(false)
+    [rests, setRests] = useState(false),
+    /** So many times it didn't go because something's open in it. */ [refused, setRefused] = useState(0)
   const [mine, setMine] = useState<string>()
   if (saw.print !== print) {
     const isOther = words !== mine
@@ -140,15 +143,20 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
     answers.length < 2 || (gap && /^\P{L}*(?:\d+|one|two|three)\P{L}*$/iu.test(said))
       ? undefined
       : whichOffered(said, answers)
+  /** It goes out in a language they may not read, so what it says stands there small. */
+  const english = isAsked ? answers.find((one) => one.words === words)?.english : undefined
   /** “Did you send it from there?” */
   const asksIfSent = isAsked && Boolean(card.draft?.isGone)
   const counting = stands === 'counting' && !view.finishing && (card.until === undefined || card.until > now)
   const canSend = waits && !busy && !rests && !gap && !isElsewhere
+  const refuse = () => setRefused((times) => times + 1)
   /** What they're typing goes out as it stands there. Nobody has to keep it first. */
   const pressSend = async () => {
+    if (gap) return refuse()
     if (!canSend) return
     const its = changing === undefined ? card : await keep()
-    if (!its || (changing !== undefined && gapsIn(its).length)) return
+    if (!its) return
+    if (changing !== undefined && gapsIn(its).length) return refuse()
     void does.pressed([its], () => {
       tell()
       void does.yes([its], old)
@@ -205,10 +213,7 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
           approval.stop(WAITS_THERE)
           return
         }
-        if (intent === 'send' && gap) {
-          tell({ words: saysOpen(gap) })
-          return
-        }
+        if (intent === 'send' && gap) return refuse()
         if (intent === 'drop' && forGood) {
           tell({ words: isOnlyPressed(card) })
           return
@@ -243,7 +248,10 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
       // “Delete” could mean the message or this card, so for this one nobody guesses.
       if (forGood || (what === 'send' && !isSend(card))) return isOnlyPressed(card)
       if (what === 'send' && isElsewhere) return WAITS_THERE
-      if (what === 'send' && gap) return saysOpen(gap)
+      if (what === 'send' && gap) {
+        refuse()
+        return ''
+      }
       if (what === 'send' && rests) return CHANGED
       if (what === 'send') yes()
       else void does.drop(card)
@@ -262,7 +270,6 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
           return ''
         },
       }),
-    ...(isAsked && answers.length > 1 && { which: answers.map(({ says }) => says) }),
     ...(isOver(card) && { over: true }),
     ...((counting || view.reading || view.paused || view.pressed) && { counts: true }),
     ...(isAsked && { seen: key, ...(isSend(card) && { sends: key }) }),
@@ -339,20 +346,13 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
           ))}
         {note && <p className="to-know">{note}</p>}
         {isAsked && answers.length > 1 && (
-          <Choice
-            className="which"
-            name="What to answer"
-            of={answers.map(
-              ({ says }, i) =>
-                [
-                  String(i),
-                  <>
-                    <b>{i + 1}</b> {says}
-                  </>,
-                ] as const,
-            )}
-            now={String(answers.findIndex((one) => one.words === words))}
-            change={(to) => pick(Number(to))}
+          <Names
+            label={ANSWERS}
+            of={answers.map(({ says }) => says)}
+            now={whichAnswer(words, answers)}
+            pick={pick}
+            isBusy={busy}
+            hasKeys={changing === undefined}
           />
         )}
         {changing === undefined ? (
@@ -396,7 +396,10 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
             )}
           </p>
         )}
-        {gap && <AsksGap words={words} gaps={gaps} busy={busy} put={(to, says) => void put(to, says)} />}
+        {english && <p className="in-english">{english}</p>}
+        {gap && (
+          <AsksGap words={words} gaps={gaps} busy={busy} put={(to, says) => void put(to, says)} refused={refused} />
+        )}
         {isNotTheirs && (
           <p className="gap approval-actions">
             <b className="waits-there">{ONLY_YOU_SEND}</b>
@@ -425,7 +428,7 @@ export function CardOpen({ card, from, thread, starts, isStill = thread !== unde
             ) : card.refused && isSend(card) && changing === undefined ? (
               <Copy className="btn" words={words} />
             ) : (
-              <Button busy={busy} disabled={rests || Boolean(gap)} onClick={() => void pressSend()}>
+              <Button busy={busy} disabled={rests} onClick={() => void pressSend()}>
                 {!isSend(card) && !forGood && <Check size={19} aria-hidden />}
                 {card.correctionOf ? 'Send it again' : stands === 'not-sent' ? `${card.does} again` : card.does}
               </Button>

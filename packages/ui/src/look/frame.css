@@ -509,13 +509,9 @@
     flex-direction: column;
     padding-bottom: 74px;
   }
-  .shape .about,
-  .shape .asks {
+  .shape .about {
     order: -1;
     padding: 8px 10px 0 20px;
-  }
-  .shape .asks {
-    padding-block: 14px 0;
   }
   .shape-in > [role='status'] {
     order: -2;
@@ -906,41 +902,6 @@
   60% {
     opacity: 1;
   }
-}
-
-/* a few answers to a message, and what was left open in one */
-.asks {
-  padding: 0 20px 14px;
-  animation: appear 0.2s;
-}
-.answers small {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  line-clamp: 2;
-  white-space: pre-line;
-}
-.rows mark {
-  border-radius: 5px;
-  background: none;
-  box-shadow: 0 0 0 2px var(--marker);
-  color: var(--on-black);
-}
-.fixes .open {
-  margin-inline: 3px;
-  padding-block: 1px 2px;
-  margin-block: -1px;
-}
-.names {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 16px;
-}
-.names b {
-  font-weight: 640;
-  color: var(--marker);
 }
 
 /* how somebody hears it */

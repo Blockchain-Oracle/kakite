@@ -5,7 +5,7 @@ import { bring, next, NO_ORDER, pileOf, putAway, takeBack } from '@kakite/core/i
 import { leavesLetter, letterCalled, movesPile, takesBack } from '@kakite/core/inbox/which-letter'
 import { whoIn } from '@kakite/core/inbox/who-wrote'
 import { saidToJob } from '@kakite/core/kept/job'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { InboxLooks } from '../engine/inbox.ts'
 import { useHint } from '../frame/shape-context.ts'
 import { useOtherTime } from '../use/day-of.ts'
@@ -155,7 +155,17 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
   // Yes and No stand there already.
   useHint(isOpen && !front.invites ? SIGN_IT : undefined)
 
-  if (isLooking && !threads.length) return <Looking words={words} places={places} done={done} />
+  const isNowhere =
+      its.to !== undefined &&
+      !threads.length &&
+      !isLooking &&
+      places.every(({ is }) => is === 'there' || is === 'partly'),
+    otherwise = useEffectEvent(() => its.to?.otherwise())
+  useEffect(() => {
+    if (isNowhere) otherwise()
+  }, [isNowhere])
+
+  if ((isLooking || isNowhere) && !threads.length) return <Looking words={words} places={places} done={done} />
   const isNever = its.asks === 'never'
   return (
     <>
@@ -174,6 +184,8 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
             finish: moves.finish,
             next: queue.length > 1 ? moves.next : undefined,
             askAgain: isNever ? askAgain : undefined,
+            picks: (said, of) => answers.picks(thread, said, of),
+            offers: its.to?.offers,
             ...(left.includes(thread) ? { isOff: true } : thread.invites && { says: (is) => answers.says(thread, is) }),
             ...(otherTime && { asksFor: () => answers.asksFor(thread, otherTime) }),
           }}

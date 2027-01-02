@@ -10,7 +10,7 @@ const under = (now: Now) => ('under' in now ? now.under : now.is === 'away' || n
 /** What it says under their words when it takes long. */
 export function useHeld(now: Now, about: Selected | undefined) {
   const hangs = under(now),
-    asks = hangs?.is === 'line' ? hangs.marks : undefined,
+    asks = hangs?.is === 'line' || hangs?.is === 'says' ? hangs.marks : undefined,
     pen = about && now.is === 'writing' ? penFor(now.words, about.canChange) : undefined
   /** The line stays under what was read, as long as it's about that. */
   const [read, setRead] = useState<Selected>()

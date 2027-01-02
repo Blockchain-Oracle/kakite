@@ -8,9 +8,10 @@ import { canBeForIt, passesOn } from '../../src/sentence/an-order.ts'
 import { canBeName } from '../../src/sentence/name-for.ts'
 import { path } from '../../src/sentence/path.ts'
 import { SECRETS } from './secrets.ts'
+import { TO_ANSWER } from './to-answer.ts'
 import { AT, mac, SENTENCES } from './sentences.ts'
 
-const ALL = { ...SENTENCES, ...SECRETS }
+const ALL = { ...SENTENCES, ...SECRETS, ...TO_ANSWER }
 
 const isIn = (want: unknown, got: unknown): boolean =>
   want && typeof want === 'object'

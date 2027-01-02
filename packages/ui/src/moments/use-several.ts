@@ -17,9 +17,11 @@ type How = {
   keep?: (() => Promise<MyCard[] | undefined>) | undefined
   /** What they typed here themselves, and that needs no second look. */ mine?: string | undefined
   /** What else the sentences they sign now can be for. */ card?: InFront['card'] | undefined
+  /** Something in it is open. So it doesn't go, and what they sign may be the answer to that. */
+  open?: { refuse: () => void; heard: NonNullable<InFront['heard']> } | undefined
 }
 
-export function useSeveral(cards: MyCard[], { isOne = false, mine, keep, card }: How = {}) {
+export function useSeveral(cards: MyCard[], { isOne = false, mine, keep, card, open }: How = {}) {
   const counting = cards.filter(({ stands }) => stands === 'counting'),
     now = useCardClock(cards.some(isGoing))
   // Only exclusions survive opening one member and coming back. Neither
@@ -65,6 +67,7 @@ export function useSeveral(cards: MyCard[], { isOne = false, mine, keep, card }:
   const canUndo = counting.some((c) => c.until === undefined || c.until > now) && !view.finishing
   const press = async () => {
     if (rests || does.busy) return
+    if (open && !keep) return open.refuse()
     const its = keep ? await keep() : picked
     if (its?.length && !its.some((one) => gapsIn(one).length)) void does.pressed(its, () => yes(its))
   }
@@ -83,6 +86,7 @@ export function useSeveral(cards: MyCard[], { isOne = false, mine, keep, card }:
           else does.hold()
           return
         }
+        if (open) return open.refuse()
         if (!rests && !does.busy && letters.length) approval.check(key, intent, signed, () => yes(letters))
       },
     }),
@@ -108,6 +112,10 @@ export function useSeveral(cards: MyCard[], { isOne = false, mine, keep, card }:
       }
       if (what === 'drop') return 'Open the one you mean first.'
       if (rests) return CHANGED
+      if (open) {
+        open.refuse()
+        return ''
+      }
       yes(letters)
       return letters.length
         ? ''
@@ -115,6 +123,7 @@ export function useSeveral(cards: MyCard[], { isOne = false, mine, keep, card }:
           ? isOnlyPressed({ does: doesWhat })
           : 'You’ve ticked none of them.'
     },
+    ...(isAsked && open && { heard: open.heard }),
     ...(cards.every(isOver) && { over: true }),
     ...((canUndo || view.reading || view.paused || view.pressed) && { counts: true }),
     ...(isAsked && { seen: key }),

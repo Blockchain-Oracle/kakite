@@ -1,5 +1,6 @@
 // Two or three answers to a message in front of somebody. The rules here are tried with context/tools/brain/answers.mjs: change them only with that.
-import { MOST_ANSWERS, MOST_SAYS, type Answers, type Offered, type ToAnswer } from '@kakite/core/asking/answers'
+import { MOST_ANSWERS, MOST_SAYS } from '@kakite/core/asking/an-answer'
+import type { Answers, Offered, ToAnswer } from '@kakite/core/asking/answers'
 import { Fault } from '@kakite/core/faults'
 import { asLanguage, baseOf, ENGLISH } from '@kakite/core/languages'
 import { FREE_BEFORE_SIGN_IN } from '@kakite/core/limits'

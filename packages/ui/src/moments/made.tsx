@@ -1,5 +1,5 @@
 // Something Kakite made, right where you asked for it: three to pick from, one to look at and change, or one that still misses something.
-import { PLACES, saidWhich, type MadeFile } from '@kakite/core/kept/file'
+import { saidWhich, type MadeFile } from '@kakite/core/kept/file'
 import { isOpen, type Job } from '@kakite/core/kept/job'
 import { asksFor, changeLike, fillsIn, likeThat, saysMissing, type MadeNow } from '@kakite/core/kept/made'
 import { Trash2, Undo2 } from 'lucide-react'
@@ -64,7 +64,6 @@ function PickOne({ of }: { of: MadeFile[] }) {
   useInFront({
     file: { id, asked, name },
     said: () => undefined,
-    which: of.map((_, i) => `The ${PLACES[i]} one`),
     heard(words) {
       const at = saidWhich(words, of.length),
         one = at && of[at - 1]

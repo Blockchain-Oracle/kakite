@@ -1,7 +1,9 @@
 // Your own words in the black shape: while they're being read, and when there was no box and they're copied.
+import { gapsIn } from '@kakite/core/cards/card'
 import { Copy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { usePasses } from '../use/passes.ts'
+import { WithGaps } from './gaps.tsx'
 import { Tells } from './line.tsx'
 
 /** `isRead`: the line runs along under them. Nobody can know how long it takes, so it gets slower, and never begins again. */
@@ -18,7 +20,9 @@ export const YourWords = ({
 }) => (
   <div className="signed" data-reads={isRead ? '' : undefined} role="status">
     <p dir="auto">
-      <span>{words}</span>
+      <span>
+        <WithGaps words={words} gaps={gapsIn({ words })} />
+      </span>
     </p>
     {children && <Tells>{children}</Tells>}
     {more}

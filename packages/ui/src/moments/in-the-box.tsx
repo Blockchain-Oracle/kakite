@@ -32,7 +32,7 @@ export function InTheBox({ first, done }: { first: string; done: () => void }) {
   /** They pressed it, and that's the yes. */
   const anew = async () => {
     const found = await engine.box.ready({})
-    if (found && found !== 'nothing') setId(found.card)
+    if (typeof found === 'object') setId(found.card)
     else setIsLost(true)
   }
   if (isLost) return <Line says="I can’t find “Send” there. That press is yours." stays="long" gone={done} />

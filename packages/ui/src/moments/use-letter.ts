@@ -20,7 +20,6 @@ import { useEngine } from '../use/provider.tsx'
 import { NOT_IN, usePutsIn } from '../use/put-in.ts'
 import { useLearnsNames } from '../use/spelling.ts'
 import { useSave, useThings } from '../use/things.ts'
-import { saysOpen } from './gaps.tsx'
 import type { Act } from './line.tsx'
 
 export const TO_WHOM = 'Who is it for?'
@@ -58,6 +57,7 @@ export function useLetter({ made, first, signed, goes, done }: LetterProps) {
     { things, remembered } = useThings()
   const [now, setNow] = useState(made),
     [busy, setBusy] = useState(false),
+    /** So many times it didn't go on because something's open in it. */ [refused, setRefused] = useState(0),
     [name, setName] = useState(toOf(made.note)),
     [typed, type] = useState<string>(),
     [two, setTwo] = useState<Two>(),
@@ -99,7 +99,7 @@ export function useLetter({ made, first, signed, goes, done }: LetterProps) {
   const go = async (to: string) => {
     const its = to.trim()
     if (busy || !its) return toField.current?.focus()
-    if (gap) return tell({ words: saysOpen(gap) })
+    if (gap) return setRefused((times) => times + 1)
     const letter = named(its)
     setName(its)
     put(letter, now)
@@ -267,6 +267,7 @@ export function useLetter({ made, first, signed, goes, done }: LetterProps) {
     body,
     busy,
     gaps,
+    refused,
     says,
     /** What to mark in the words. */ unsure: two && !isFine ? two.was : isUnsure ? look : undefined,
     small: [unchecked, english && `It says: ${english}`].filter(Boolean).join(' ') || undefined,

@@ -40,6 +40,7 @@ export type Says = {
   /** The card it is, so it isn't shown as waiting too. */ of?: string | undefined
   automatic?: true
   /** What the camera asks for meanwhile. */ asks?: string | undefined
+  /** The words of theirs it asks about, marked where they stand. */ marks?: string | undefined
   /** What there is to say about it, under it. */ more?: ReactNode
 }
 

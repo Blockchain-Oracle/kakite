@@ -36,6 +36,7 @@ import { asksFirst, LUNCH, moved, moves, YOGA, YOGA_FRIDAY } from '../outside/mo
 import ADVERTS from './11/adverts.ts'
 import ATTACHED from './11/attached.ts'
 import CODE from './11/code.ts'
+import OFFERED from './11/offered.ts'
 import PASSWORD from './11/password.ts'
 import TIMES from './11/times.ts'
 
@@ -407,4 +408,5 @@ export default {
   ...ATTACHED,
   ...CODE,
   ...PASSWORD,
+  ...OFFERED,
 } satisfies Moments

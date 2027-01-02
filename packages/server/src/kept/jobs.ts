@@ -30,10 +30,13 @@ export const emptyJob = () => ({
   undoes: {},
   stoodAt: new Date(),
 })
-/** When it's deleted, or goes on in another one, what was written for them goes too. */
-export const withoutWords = ({
-  from: { typed: _, here: __, writes: ___, puts: ____, sweeps: _____, ...from },
-}: Pick<Row, 'from'>) => from
+/** What was written for them goes, and what they could have answered. Which letter it was about stays. */
+export function withoutWords({
+  from: { typed: _, here: __, writes: ___, puts: ____, sweeps: _____, letter, ...from },
+}: Pick<Row, 'from'>): Row['from'] {
+  const { offered: ______, ...its } = letter ?? {}
+  return { ...from, ...(letter && { letter: its as typeof letter }) }
+}
 
 export const erasedJob = (row: Row): Change => ({ ...emptyJob(), from: withoutWords(row) })
 
@@ -228,8 +231,8 @@ const underIt = ({ rows, links }: Exchange): Item[] =>
 export function onlySeen(row: Row): Change {
   const {
       shows: { question, needs },
-      from: { typed: _, here: __, writes: ___, puts: ____, sweeps: _____, began, ...from },
     } = row,
+    { began, ...from } = withoutWords(row),
     all = exchangesOf(row)
   const heard: Item[] = all.flatMap((it, i) => [
     { role: 'user', content: it.asked },

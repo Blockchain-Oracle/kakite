@@ -48,8 +48,11 @@ const shape = globSync('packages/ui/src/**/*.tsx', { cwd: root })
   .join('\n')
 /** Inside <Own>, as the one sentence of a line, or with a name of its own. */
 const said = [
-  ...[...shape.matchAll(/<OwnSays words=\{([A-Z_]+)\}/g)]
-    .flatMap(([, name]) => [...shape.matchAll(new RegExp(`\\bconst ${name} = ('[^']+')`, 'g'))])
+  ...[
+    ...shape.matchAll(/<OwnSays words=\{([A-Z_]+)\}/g),
+    ...shape.matchAll(/<Line says=\{[\w.]+ \? [A-Z_]+ : ([A-Z_]+)\}/g),
+  ]
+    .flatMap(([, name]) => [...shape.matchAll(new RegExp(`\\b${name} = ('[^']+')`, 'g'))])
     .map(([, its]) => ['', its.slice(1, -1)]),
   ...shape.matchAll(/<Own>([^<{]+)<\/Own>|<Line\b(?:(?!\bsays=)[^>])*\bsays=(?:"([^"]+)"|\{\w+ \?\? '([^']+)'\})/g),
 ].map(([, own, line, otherwise]) => own ?? line ?? otherwise)
