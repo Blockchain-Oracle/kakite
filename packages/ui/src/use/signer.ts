@@ -46,7 +46,12 @@ export function useMeant() {
     }, [])
   return { means, meant: useCallback(() => all.current.findLast(({ isOwn }) => !isOwn) ?? all.current.at(-1), []) }
 }
-export type Meant = { words: string; how?: How; /** It's only Kakite's own line. Theirs come first. */ isOwn?: boolean }
+export type Meant = {
+  words: string
+  how?: How
+  /** It's only Kakite's own line. Theirs come first. */ isOwn?: boolean
+  /** Nobody knows its words yet, like in a page somebody photographed. This has them read, and then they're signed. */ reads?: () => void
+}
 
 /* ---------- asking for it ---------- */
 
@@ -55,6 +60,7 @@ type Asks = {
   /** What's signed right now is gone, or not wanted any more. */ close: () => void
   own: Signs['own']
   isSigning: Signs['isSigning']
+  /** They want the next answer signed. */ wants: Signs['wants']
   /** What "sign this to me" means right now. What it gives back takes it away again. */ means: (
     what: Meant,
   ) => () => void
@@ -65,4 +71,5 @@ export const SignsContext = createContext<Asks>({
   own: () => false,
   means: () => () => {},
   isSigning: () => false,
+  wants: () => {},
 })

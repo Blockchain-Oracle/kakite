@@ -405,13 +405,12 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
       <ShowingContext value={showing}>
         <SignsContext
           value={{
+            ...signs,
+            means,
             signTo: async (its, how) => {
               if (!talk || !how?.byItself) await signs.signTo(its, how)
             },
-            close: signs.close,
             own: (its, lost) => !talk && signs.own(its, lost),
-            means,
-            isSigning: signs.isSigning,
           }}
         >
           <DeskTools

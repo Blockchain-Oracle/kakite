@@ -149,6 +149,8 @@ export type Device = {
     /** `opened`: they changed it, and only its own app can put that on paper. */
     print: (file: InHand) => Promise<'printed' | 'opened'>
     share: (file: InHand) => Promise<void>
+    /** How its first page looks, when this computer can say. It's opened for nobody by that. */
+    looks: (file: InHand) => Promise<ArrayBuffer | null>
     /** What became of the one they opened from here. */
     now: (id: string) => Promise<ItsNow>
     /** They were asked if what lies there is still that one. With a no, the one they opened is forgotten. */

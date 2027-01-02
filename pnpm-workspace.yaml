@@ -38,6 +38,7 @@ catalog:
   next: 16.5.3
   onnxruntime-web: 1.31.1
   oxlint: 1.100.0
+  pdfjs-dist: 6.5.438
   oxfmt: 0.85.0
   pg: 8.23.1
   react: 19.3.1
@@ -51,6 +52,10 @@ catalog:
   vite: 8.4.6
   ws: 8.23.4
   zod: 4.6.7
+
+overrides:
+  # Only for drawing a PDF without a browser, and nobody here does that. It's a program for each kind of computer.
+  'pdfjs-dist>@napi-rs/canvas': '-'
 
 allowBuilds:
   electron: true

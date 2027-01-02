@@ -39,6 +39,8 @@ export type MadeFile = {
   picture?: { wide: number; high: number }
   /** There's a version to print beside it. */
   prints?: boolean
+  /** How many pages it has, when somebody has looked. */
+  pages?: number
   /** It wasn't made here: it was attached to something in this app of theirs. */
   outOf?: string
   /** It's only here for what they asked, and goes away by itself then. */
@@ -123,9 +125,14 @@ const CALLED: Record<string, string> = {
   md: 'A text',
   ics: 'For your calendar',
   zip: 'A zip with files in it',
+  // Not every browser can show these, so nothing else here counts them as one.
+  ...Object.fromEntries(['heic', 'heif', 'avif', 'tif', 'tiff', 'bmp', 'svg'].map((kind) => [kind, 'A picture'])),
 }
 export const whatIs = (kind: string) => CALLED[kind] ?? (isPicture(kind) ? 'A picture' : `A ${kind.toUpperCase()} file`)
+/** Every browser shows it. */
 export const isPicture = (kind: string) => typeOf(kind).startsWith('image/')
+/** To whoever gets it, it's one. */
+export const isAnyPicture = (kind: string) => whatIs(kind) === 'A picture'
 
 /** These do something when they're opened, and some have it hidden inside. This list only ever makes it more careful: they're shown in their folder instead of opened, and none is made after reading what others wrote. */
 const RUNS = new Set([

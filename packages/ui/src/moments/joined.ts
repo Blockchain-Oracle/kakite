@@ -7,6 +7,9 @@ import { InAnswer, useShape, type InFront } from '../frame/shape-context.ts'
 /** Any words that say nothing to a card. What they signed was for the one in front, and the one that's going out hears only that somebody signed. */
 const FOR_ANOTHER = '…'
 
+/** Something lies open in place of their letter, and that's what they look at. */
+export const liesOpen = (front: InFront | undefined) => Boolean(front?.file ?? front?.lies)
+
 /** `leaving`: they've had their yes and go out in a moment. */
 export function joined(
   front: InFront | undefined,
@@ -24,7 +27,8 @@ export function joined(
       for (const one of leaving) one.said('back')
       return ''
     },
-    heard: (words) => first(words) ?? front?.heard?.(words),
+    // “Close” said to a paper that lies open is for the paper, and not for everybody who waits.
+    heard: (words) => (liesOpen(front) ? front?.heard?.(words) : undefined) ?? first(words) ?? front?.heard?.(words),
     hands() {
       const its = front?.hands?.(),
         others = leaving.map((one) => one.hands?.())

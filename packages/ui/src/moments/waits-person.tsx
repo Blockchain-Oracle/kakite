@@ -11,11 +11,12 @@ import { NoteContext, type Said } from '../use/note.ts'
 import { useSlots } from '../use/slots.ts'
 import { useToCards } from '../use/things.ts'
 import type { Answer } from './answers.ts'
+import { useAttachedTo } from './attached-to.tsx'
 import { CardOpen } from './card.tsx'
 import { CardsOpen } from './card-pile.tsx'
 import { JobIn } from './job.tsx'
 import { Line, undoes } from './line.tsx'
-import { useSignedAnswers } from './signed-answers.ts'
+import { useSignedAnswers, type Signable } from './signed-answers.ts'
 import { Letter, SIGN_IT } from './their-letter.tsx'
 import { ThrownAway } from './thrown-away.tsx'
 
@@ -77,11 +78,12 @@ function Its({ thread, answer, stop, forget, began, moves }: Omit<Its, 'isFront'
   const { cards = [] } = answer ?? {},
     [card] = cards,
     toCards = useToCards(),
-    [last, setLast] = useState<MyCard>()
+    [last, setLast] = useState<MyCard>(),
+    attached = useAttachedTo(thread)
   if (card && card !== last) setLast(card)
   // Taken back with its arrow, so the invitation is open again and nothing was thrown away.
   if (!answer && last && thread.invites) setLast(undefined)
-  const letter = (
+  const letter = attached.opened ?? (
     <Letter
       thread={thread}
       small={sinceIn(thread)}
@@ -89,8 +91,14 @@ function Its({ thread, answer, stop, forget, began, moves }: Omit<Its, 'isFront'
       isBusy={Boolean(answer?.isBusy && !answer.isFresh)}
       stop={stop}
       isOff={moves.isOff}
+      row={attached.row}
     >
-      {!answer?.isFresh && (moves.says ? <Comes {...moves} says={moves.says} /> : <Foot {...moves} />)}
+      {!answer?.isFresh &&
+        (moves.says ? (
+          <Comes {...moves} says={moves.says} also={attached.asks} />
+        ) : (
+          <Foot {...moves} also={attached.asks} />
+        ))}
     </Letter>
   )
   // Only for as long as it takes to read what they said.
@@ -116,7 +124,9 @@ function Its({ thread, answer, stop, forget, began, moves }: Omit<Its, 'isFront'
   return letter
 }
 
-function Foot({ finish, next, askAgain, isOff }: Moves) {
+/** `also`: what else can be said to the letter above it. */
+type Also = { also: readonly Signable[] }
+function Foot({ finish, next, askAgain, isOff, also }: Moves & Also) {
   const { ends } = useSlots(),
     buttons = (
       <span className="waits-ends">
@@ -137,7 +147,7 @@ function Foot({ finish, next, askAgain, isOff }: Moves) {
       </span>
     )
   // The other two can be said to the whole pile, also with a card in front.
-  useSignedAnswers(askAgain ? [{ says: ASK, does: askAgain }] : [], false)
+  useSignedAnswers([...(askAgain ? [{ says: ASK, does: askAgain }] : []), ...also], false)
   return (
     <div className="inbox-foot" data-away={ends ? '' : undefined}>
       {!askAgain && !isOff && <p>{SIGN_IT}</p>}
@@ -148,7 +158,12 @@ function Foot({ finish, next, askAgain, isOff }: Moves) {
 const ASK = 'Ask again'
 
 /** Somebody asks them to come. A yes needs nothing more than that, so it stands there to press. */
-function Comes({ says, asksFor, next }: Pick<Moves, 'asksFor' | 'next'> & { says: (is: InviteSays) => void }) {
+function Comes({
+  says,
+  asksFor,
+  next,
+  also,
+}: Pick<Moves, 'asksFor' | 'next'> & Also & { says: (is: InviteSays) => void }) {
   const { starts, ends } = useSlots(),
     answers = (
       <span className="waits-answers">
@@ -172,6 +187,7 @@ function Comes({ says, asksFor, next }: Pick<Moves, 'asksFor' | 'next'> & { says
         </button>
       </span>
     )
+  useSignedAnswers(also, false)
   return (
     <div className="inbox-foot" data-away={starts ? '' : undefined}>
       {starts ? createPortal(answers, starts) : answers}

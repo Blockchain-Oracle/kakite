@@ -108,6 +108,9 @@ catalogs:
     oxlint:
       specifier: 1.100.0
       version: 1.100.0
+    pdfjs-dist:
+      specifier: 6.5.438
+      version: 6.5.438
     pg:
       specifier: 8.23.1
       version: 8.23.1
@@ -144,6 +147,9 @@ catalogs:
     zod:
       specifier: 4.6.7
       version: 4.6.7
+
+overrides:
+  pdfjs-dist>@napi-rs/canvas: '-'
 
 importers:
 
@@ -323,6 +329,9 @@ importers:
       onnxruntime-web:
         specifier: 'catalog:'
         version: 1.31.1
+      pdfjs-dist:
+        specifier: 'catalog:'
+        version: 6.5.438
       uuid:
         specifier: 'catalog:'
         version: 14.0.3
@@ -3608,6 +3617,10 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
+  pdfjs-dist@6.5.438:
+    resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
+    engines: {node: '>=22.13.0 || >=24'}
+
   pe-library@0.4.1:
     resolution: {integrity: sha512-eRWB5LBz7PpDu4PUlwT0PhnQfTQJlDDdPa35urV4Osrm0t0AqQFGn+UIkU3klZvwJ8KPO3VbBFsXquA6p6kqZw==}
     engines: {node: '>=12', npm: '>=6'}
@@ -6878,6 +6891,8 @@ snapshots:
   path-key@3.1.1: {}
 
   pathe@2.0.3: {}
+
+  pdfjs-dist@6.5.438: {}
 
   pe-library@0.4.1: {}
 

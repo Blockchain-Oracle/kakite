@@ -2,6 +2,7 @@
 import { FIRST_APPS } from '@kakite/core/apps/app'
 import { appAt } from '@kakite/core/apps/pages'
 import { isCalendar } from '@kakite/core/day/event'
+import { whoseAre } from '@kakite/core/inbox/papers-of'
 import { Cannot, type ToDo } from '@kakite/core/deeds/deed'
 import { Ability, deedOf, isDeed, madeBy, type DidHere, type With } from '@kakite/core/deeds/index'
 import { asName } from '@kakite/core/deeds/teach'
@@ -80,7 +81,7 @@ const canTry = ({ way }: Orders[number]) => {
 const looksIn = (all: Orders | undefined) => {
   const [only, ...more] = all ?? []
   return only?.way.is === 'deed' &&
-    ['inbox', 'day', 'times', 'lookout', 'put_away'].includes(only.way.it.deed) &&
+    ['inbox', 'day', 'times', 'lookout', 'put_away', 'attached'].includes(only.way.it.deed) &&
     !more.length
     ? only.way.it
     : undefined
@@ -152,6 +153,12 @@ export function newDoes(engine: Engine) {
       typeof where === 'string'
         ? needs('I can’t read your email yet.', where, place)
         : place.shows.heap(engine.inbox.heap(from, where), words),
+    async attached({ from, kind, in: where }: With<'attached'>, words, place) {
+      if (typeof where === 'string') return needs('I can’t read your email yet.', where, place)
+      const whose = whoseAre(from, (await everything()).filter(isKind('person')))
+      if (whose) place.shows.papers(engine.papers.look(whose.of, kind, where, { by: whose.by, said: from }), words)
+      else void asks(words, place)
+    },
     day: ({ asks: what, when, in: where }: With<'day'>, words, place) =>
       typeof where === 'string'
         ? needs(NO_CALENDAR, where, place)

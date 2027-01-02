@@ -95,6 +95,7 @@ export const thisMac: Device = {
     open: (file) => mac.ask('openFile', file),
     print: (file) => mac.ask('printFile', file),
     share: (file) => mac.ask('shareFile', file),
+    looks: (file) => mac.ask('looksOfFile', file),
     now: (id) => mac.ask('fileNow', id),
     isTheirs: (id, isIt) => mac.ask('fileIsTheirs', id, isIt),
     theirs: (id) => mac.ask('theirFile', id),

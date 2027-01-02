@@ -90,7 +90,7 @@ function Alone({ file, others, from }: { file: MadeFile; others: number; from: '
   useHint(outOf ? 'Ask me about this' : 'Say what to change')
   // "Send it" opens this device's own list. Nothing leaves by that alone.
   useInFront({
-    file: { id, asked, name },
+    file: { id, asked, name, outOf },
     said(what) {
       if (what !== 'send') return undefined
       if (!canSend) return 'This browser can’t give it to another app. Save it, and put it in your email.'

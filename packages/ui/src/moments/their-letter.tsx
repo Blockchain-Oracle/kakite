@@ -11,6 +11,7 @@ import { AppMark, PersonMark } from '../parts/app-mark.tsx'
 import { useEntered } from '../use/entered.ts'
 import { toRead } from '../use/passes.ts'
 import { useAnswers, type Answer } from './answers.ts'
+import { useAttachedTo } from './attached-to.tsx'
 import { DayBeside } from './day-beside.tsx'
 import { Line } from './line.tsx'
 import { SignIt, SignsItself } from './sign-it.tsx'
@@ -29,10 +30,29 @@ type Its = {
   begun: ((job: string) => void) | undefined
   look: (job: string) => void
   done: () => void
-  /** They've pressed “Sign it to me” already. */ signs?: boolean
+  /** They've pressed “Sign it to me” already. */ signs?: boolean | undefined
 }
 
-export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, done, signs = false }: Its) {
+export function TheirLetter(its: Its) {
+  const attached = useAttachedTo(its.thread, its.begun)
+  if (attached.opened) return attached.opened
+  // Somebody signed it to them the first time it stood here.
+  return <Opened {...its} signs={its.signs && !attached.wasOpen} attached={attached} />
+}
+
+type Attached = Pick<ReturnType<typeof useAttachedTo>, 'asks' | 'row'>
+function Opened({
+  thread,
+  others,
+  pick,
+  back,
+  wasRead,
+  begun,
+  look,
+  done,
+  signs,
+  attached,
+}: Its & { attached: Attached }) {
   const answers = useAnswers(begun),
     answer = answers.of(thread),
     // Ready, it's still here for the moment until the card takes its place.
@@ -52,6 +72,7 @@ export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, 
     [
       ...(answer?.again ? [{ says: 'Try again', does: answer.again }] : []),
       ...(back && !isBusy ? [{ says: OTHERS, does: back }] : []),
+      ...(isBusy ? [] : attached.asks),
     ],
     false,
   )
@@ -79,7 +100,7 @@ export function TheirLetter({ thread, others, pick, back, wasRead, begun, look, 
   return (
     <div className="reply hangs" data-goes={isBusy ? '' : undefined}>
       {signs && <SignsItself isPressed id={lastOf(thread).id} words={openIn(thread)} />}
-      <Letter thread={thread} small={thread.about} answer={answer} isBusy={isBusy} stop={stop}>
+      <Letter thread={thread} small={thread.about} answer={answer} isBusy={isBusy} stop={stop} row={attached.row}>
         <div className="inbox-foot">
           <p>{SIGN_IT}</p>
           {back && (
@@ -101,6 +122,7 @@ export function Letter({
   isBusy,
   stop,
   isOff,
+  row,
   children,
 }: {
   thread: Thread
@@ -108,6 +130,7 @@ export function Letter({
   answer: Answer | undefined
   isBusy: boolean
   /** It won't be at that time, or not at all. */ isOff?: boolean | undefined
+  /** What came with it. */ row?: ReactNode
   stop: () => void
   children: ReactNode
 }) {
@@ -127,6 +150,7 @@ export function Letter({
       <p className="theirs" dir="auto">
         {words}
       </p>
+      {row}
       {!isOff && <DayBeside thread={thread} said={answer?.words} />}
       <SignIt byRequest words={words} />
       {answer?.words && <YourWords words={answer.words} isRead={isBusy} />}

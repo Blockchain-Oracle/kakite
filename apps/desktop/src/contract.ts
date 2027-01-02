@@ -324,6 +324,7 @@ export type Asked = {
   /** What became of the one they opened from here, and what they changed in it. */
   fileNow: (id: string) => ItsNow
   fileIsTheirs: (id: string, isIt: boolean) => void
+  looksOfFile: (file: InHand) => ArrayBuffer | null
   theirFile: (id: string) => { bytes: ArrayBuffer; picture?: ArrayBuffer } | null
   fileBecame: (id: string, its: string) => void
   /** Another app's boxes and buttons, one thing at a time. */

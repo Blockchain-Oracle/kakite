@@ -5,8 +5,9 @@ import { newFile, type ToKeep } from './files.ts'
 import { looksOf } from './making.ts'
 import { FOR_FILES, publicFetch } from './public-fetch.ts'
 
-const COMES_WITHIN_MS = 30_000,
-  HERE_FOR_MS = 86_400_000
+const COMES_WITHIN_MS = 30_000
+/** What comes out of an app stays here so long, unless they keep it. */
+export const HERE_FOR_MS = 86_400_000
 /** Of one answer, all together. */
 const ALL_WITHIN_MS = 60_000,
   ALL_BYTES = 40_000_000
@@ -18,12 +19,17 @@ const BEGINS: [string, string][] = [
   ['GIF8', 'gif'],
   ['PK\u0003\u0004', 'zip'],
 ]
+const OFFICE = 'application/vnd.openxmlformats-officedocument.'
 const KIND_OF: Record<string, string> = {
   'text/plain': 'txt',
   'text/csv': 'csv',
   'text/calendar': 'ics',
   'text/html': 'html',
   'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'application/pdf': 'pdf',
   'image/heic': 'heic',
   'audio/mpeg': 'mp3',
   'audio/ogg': 'ogg',
@@ -31,23 +37,29 @@ const KIND_OF: Record<string, string> = {
   'video/mp4': 'mp4',
   'video/quicktime': 'mov',
   'application/json': 'json',
+  [`${OFFICE}wordprocessingml.document`]: 'docx',
+  [`${OFFICE}spreadsheetml.sheet`]: 'xlsx',
+  [`${OFFICE}presentationml.presentation`]: 'pptx',
 }
 
 type Lies = { s3url: string; name?: unknown; mimetype?: unknown }
 const isFile = (value: object): value is Lies =>
   typeof (value as Lies).s3url === 'string' && /^(?:https:|data:)/.test((value as Lies).s3url)
 
-function named({ name, mimetype }: Lies, bytes: Buffer): { name: string; kind: string } {
+/** Without its `bytes`, what its name and the app say has to be enough. */
+export function named(
+  { name, mimetype }: Pick<Lies, 'name' | 'mimetype'>,
+  bytes?: Buffer,
+): { name: string; kind: string } {
   const whole = typeof name === 'string' ? name.trim() : '',
     [, bare = whole, end = ''] = /^(.*)\.([^.]+)$/s.exec(whole) ?? [],
     its = end.toLowerCase()
   if (bare && A_KIND.test(its)) return { name: bare, kind: its }
-  const starts = bytes.subarray(0, 8).toString('latin1')
-  return {
-    name: whole || 'File',
-    kind:
-      BEGINS.find(([begins]) => starts.startsWith(begins))?.[1] ?? KIND_OF[String(mimetype).split(';')[0]!] ?? 'bin',
-  }
+  const starts = bytes?.subarray(0, 8).toString('latin1') ?? '',
+    begins = BEGINS.find(([one]) => starts.startsWith(one))?.[1],
+    told = KIND_OF[String(mimetype).split(';')[0]!]
+  // A letter from Word is a zip from inside, and only the app can say which one it is.
+  return { name: whole || 'File', kind: (begins === 'zip' ? told : begins) ?? told ?? begins ?? 'bin' }
 }
 
 /** An app they added themselves gives the file along, and the others say where it lies. */

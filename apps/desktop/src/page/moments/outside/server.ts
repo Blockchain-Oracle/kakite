@@ -17,6 +17,9 @@ const json = (what: unknown, status = 200) =>
   new Response(JSON.stringify(what), { status, headers: { 'content-type': 'application/json' } })
 
 /** `live` says "there's something new" on every open line. */
+/** It isn't only here for a day any more. */
+const kept = ({ until: _, ...one }: MadeFile): MadeFile => one
+
 export function pretendServer(facts: Facts, missing: string[]) {
   let now = facts,
     /** How often the card came in front of them. */ looks = 0,
@@ -199,8 +202,9 @@ export function pretendServer(facts: Facts, missing: string[]) {
   const files = (asked: ToFiles) => {
     n += 1
     const to: Partial<MadeFile> =
-      asked.do === 'pick' ? { picked: true } : asked.do === 'bring back' ? { gone: false } : { gone: true }
-    now = { ...now, files: now.files.map((one) => (one.id === asked.id ? { ...one, n, ...to } : one)) }
+        asked.do === 'pick' ? { picked: true } : asked.do === 'bring back' ? { gone: false } : { gone: true },
+      becomes = (one: MadeFile) => (asked.do === 'keep' ? kept(one) : { ...one, ...to })
+    now = { ...now, files: now.files.map((one) => (one.id === asked.id ? { ...becomes(one), n } : one)) }
     return { ...news(), files: now.files.filter(({ id }) => id === asked.id) }
   }
   /** What they wrote or changed is kept, as long as the page is open. */
@@ -242,6 +246,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
       body: unknown = typeof how?.body === 'string' ? JSON.parse(how.body) : {}
     if (asked in now.server) {
       const its: unknown = typeof own === 'function' ? await own(body) : own
+      if (its instanceof Blob) return new Response(its)
       return its instanceof Fault ? json({ code: its.code }, 503) : json(its)
     }
     if (asked === 'POST /api/signing/lines') return json({ code: 'sign-speak-down' }, 503)

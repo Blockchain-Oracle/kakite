@@ -1,12 +1,22 @@
 // "Open my calendar and Slack, and make it dark." Several orders in one sentence. Only when a rule is sure of every one of them: otherwise somebody reads the whole sentence.
 import type { DeedName } from '../deeds/index.ts'
 import { cutOf } from '../kept/parts.ts'
-import { bareOrder, orderIn, type Found, type With } from './order-in.ts'
+import { bareOrder } from './bare.ts'
+import { orderIn, type Found, type With } from './order-in.ts'
 
 /** `words`: as they said it, with its "and". */
 export type OneOf = { words: string; found: Found }
 /** These are a whole sentence, or begin something that has a card of its own. */
-const ALONE: ReadonlySet<DeedName> = new Set(['teach', 'routine', 'inbox', 'day', 'times', 'lookout', 'put_away'])
+const ALONE: ReadonlySet<DeedName> = new Set([
+  'teach',
+  'routine',
+  'inbox',
+  'day',
+  'times',
+  'lookout',
+  'put_away',
+  'attached',
+])
 const ENDS = /,?(?:\s+(?:please|now|for me|thanks|thank you))?[\s,;.!?]*$/i,
   JOINS = /^(?:and then|and also|and|then|also)\s+/i,
   /** "my calendar, Slack and Notes" */ IN_A_LIST = /(,\s*(?:and\s+)?|\s+and\s+)/i,

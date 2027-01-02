@@ -28,7 +28,8 @@ export const GET = forSomebody(async ({ request, who, at }) => {
 
 /** Its picture, and the few words around both. */
 const AND_MORE = 4_000_000
-/** They changed it in its own app, and it comes back as a new version of this one. */
+const Pages = z.coerce.number().int().min(1).max(100_000).optional().catch(undefined)
+/** They changed it in its own app, and it comes back as a new version of this one. Or only how it looks comes, and how many pages it has (`?part=picture`). */
 export const PUT = forSomebody(async ({ request, who, at }) => {
   // Looked at before it's read, so nobody can fill the server with one big file. One that doesn't say how big it is isn't read at all.
   const long = Number(request.headers.get('content-length') ?? Infinity)
@@ -40,14 +41,15 @@ export const PUT = forSomebody(async ({ request, who, at }) => {
         return it instanceof Blob ? Buffer.from(await it.arrayBuffer()) : undefined
       }),
     )
+  const { searchParams: asked } = new URL(request.url)
+  if (asked.get('part') === 'picture')
+    return {
+      person: who.id,
+      files: await filesOf(who.id).drawn(z.uuid().parse(at.id), { picture, pages: Pages.parse(given.get('pages')) }),
+    }
   if (!whole) throw new Fault('not-understood')
   return {
     person: who.id,
-    files: await filesOf(who.id).changed(
-      z.uuid().parse(at.id),
-      z.uuid().parse(new URL(request.url).searchParams.get('as')),
-      whole,
-      picture,
-    ),
+    files: await filesOf(who.id).changed(z.uuid().parse(at.id), z.uuid().parse(asked.get('as')), whole, picture),
   }
 })

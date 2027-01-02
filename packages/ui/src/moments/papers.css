@@ -1,0 +1,167 @@
+/* What somebody attached: its first page, and beside it who it’s from, what it says and what can be done with it. */
+.paper-one {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 506px;
+  max-width: 100%;
+  padding: 10px 18px 18px;
+  text-align: left;
+}
+.shape:has(.paper-one) {
+  --shape-width: min(506px, 100vw - 16px);
+}
+.shape:has(.papers) {
+  --shape-width: min(556px, 100vw - 16px);
+}
+/* A picture is what they wanted to see, so it gets more of the place. */
+.paper-one[data-pic] {
+  grid-template-columns: 190px minmax(0, 1fr);
+}
+.paper-look,
+.papers .made-look {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fffefa;
+  box-shadow:
+    0 1px 2px #0003,
+    0 8px 22px -8px #0006;
+}
+.paper-look :is(.look, .sheet),
+.papers .made-look :is(.look, .sheet) {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 230px;
+  object-fit: cover;
+  object-position: top;
+  box-shadow: none;
+}
+/* Until it’s drawn, and for a kind nobody can draw here: an empty page with its letters. */
+.paper-look .sheet,
+.papers .made-look .sheet {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  aspect-ratio: 210 / 297;
+  background: #fffefa;
+  color: #5f6d6b;
+}
+.paper-one[data-runs] .paper-look::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: #a6c400;
+  transform: scaleX(0.94);
+  transform-origin: 0 0;
+  animation: made-runs 14s cubic-bezier(0.1, 0.55, 0.25, 1) backwards;
+}
+.paper-one h2 {
+  margin: 0;
+  font: 640 19px/1.25 var(--says);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.paper-one p {
+  margin: 3px 0 0;
+  font: 480 15.5px/1.35 var(--says);
+  color: var(--quiet);
+  text-wrap: pretty;
+}
+.paper-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.paper-acts .btn.btn {
+  min-height: 44px;
+  padding: 0 17px;
+  border-radius: 14px;
+  font: 560 16px/1 var(--says);
+}
+.paper-acts .btn:not(.plain) {
+  background: var(--on-black);
+  color: var(--black);
+}
+.paper-acts .btn.plain {
+  background: var(--key);
+}
+
+/* ---------- several ---------- */
+.papers {
+  width: 556px;
+  max-width: 100%;
+  text-align: left;
+}
+.papers > h2 {
+  margin: 0;
+  padding: 12px 18px 4px;
+  font: 660 23px/1.15 var(--says);
+  letter-spacing: -0.02em;
+}
+.papers .made-pick {
+  width: auto;
+}
+.papers .made-pick small {
+  max-width: 100%;
+  overflow: hidden;
+  font: 540 14.5px/1.25 var(--says);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.papers .paper-acts {
+  align-items: center;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 0 18px 18px;
+}
+.papers .paper-acts p {
+  flex: 1;
+  margin: 0;
+  font: 480 15.5px/1.35 var(--says);
+  color: var(--quiet);
+}
+
+/* ---------- in the pile of everybody who waits, where it has the width of one letter ---------- */
+.lid .reply.waits-person:has(> :is(.paper-one, .papers, .reply)) {
+  width: 440px;
+  padding: 0;
+}
+.waits-person .paper-one {
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+}
+.waits-person .paper-acts .btn.btn {
+  padding-inline: 14px;
+}
+
+/* ---------- on Home's paper ---------- */
+.on-paper :is(.paper-one, .papers) {
+  width: auto;
+  padding: 0;
+}
+.on-paper .papers > :is(h2, .paper-acts) {
+  padding-inline: 0;
+}
+.on-paper .papers > h2 {
+  margin-bottom: 14px;
+  font-size: clamp(27px, 4.6cqw, 34px);
+}
+@container home (max-width: 560px) {
+  .on-paper .paper-one {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-one[data-runs] .paper-look::after {
+    animation: none;
+  }
+}

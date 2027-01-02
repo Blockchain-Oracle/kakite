@@ -18,6 +18,9 @@ export const wordsIn = (thread: Pick<Thread, 'said'>) =>
     .filter(Boolean)
     .join('\n\n')
 
+/** What lies attached to what they wrote since. */
+export const filesIn = (thread: Pick<Thread, 'said'>) => theirsIn(thread).flatMap(({ files }) => files ?? [])
+
 /** Whoever an answer goes to, and where they want it. Under their own words it's whom those went to. */
 export const whomIn = ({ isMine, to, by, answerTo }: Message): Who | undefined =>
   isMine ? to : answerTo ? { ...by, address: answerTo } : by

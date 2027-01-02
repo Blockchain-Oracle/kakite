@@ -4,6 +4,7 @@ import { AGAIN } from './again.ts'
 import { COMPUTER, type OnComputer } from './computer.ts'
 import { DAY } from './day.ts'
 import type { At, Deed, Did } from './deed.ts'
+import { ATTACHED } from './attached.ts'
 import { INBOX } from './inbox.ts'
 import { KAKITE, type OnKakite } from './kakite.ts'
 import { LOOKOUT } from './lookout.ts'
@@ -24,6 +25,7 @@ export const DEEDS = {
   ...TIMES,
   ...LOOKOUT,
   ...PUT_AWAY,
+  ...ATTACHED,
   ...KAKITE,
 }
 export type DeedName = keyof typeof DEEDS

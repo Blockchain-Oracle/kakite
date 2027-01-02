@@ -15,6 +15,7 @@ import { newTalking } from './talking.ts'
 import { newFirst } from './first.ts'
 import { newDays } from './days.ts'
 import { newInbox } from './inbox.ts'
+import { newPapers } from './papers.ts'
 import { newMayI } from './may-i.ts'
 import { newLesson } from './lesson.ts'
 import { newTheSigner } from './signer.ts'
@@ -56,6 +57,7 @@ export type Engine = {
   reviews: ReturnType<typeof newReviews>
   things: ReturnType<typeof newThings>
   /** What people wrote to them. */ inbox: ReturnType<typeof newInbox>
+  /** What they attached. */ papers: ReturnType<typeof newPapers>
   /** What's in their calendar. */ days: ReturnType<typeof newDays>
   practice: ReturnType<typeof newPractice>
   /** What's done on this very device. */ deeds: ReturnType<typeof newDeeds>
@@ -100,6 +102,7 @@ export function newEngine(): Engine {
   engine.reviews = newReviews(engine)
   engine.things = newThings(engine)
   engine.inbox = newInbox(engine)
+  engine.papers = newPapers(engine)
   engine.days = newDays(engine)
   engine.practice = newPractice(engine)
   engine.deeds = newDeeds()

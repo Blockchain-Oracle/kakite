@@ -36,6 +36,7 @@ export const asFile = ({
   wide,
   high,
   prints,
+  pages,
   outOf,
   until,
   madeAt,
@@ -55,6 +56,7 @@ export const asFile = ({
   ...(before && { before }),
   ...(wide && high && { picture: { wide, high } }),
   ...(prints && { prints }),
+  ...(pages && { pages }),
   ...(outOf && { outOf }),
   ...(until && { until: until.toISOString() }),
   madeAt: madeAt.toISOString(),
@@ -181,6 +183,47 @@ export const filesOf = (whose: string) => ({
           .select()
           .from(files)
           .where(and(eq(files.id, as), theirs(whose)))
+      ).map(asFile)
+    })
+  },
+  /** What was attached somewhere. Asked for once more it's the same one, and its day begins again. `made`: it just came, and it's kept unless somebody was quicker. */
+  async attached(step: string, until: Date, made?: ToKeep): Promise<MadeFile | undefined> {
+    return inTurn(whose, async ({ me: { id: person }, tx, next }) => {
+      const [there] = await tx
+        .select()
+        .from(files)
+        .where(and(theirs(person), eq(files.step, step)))
+        .limit(1)
+      if (!there && !made) return undefined
+      if (!there) await keepFiles({ tx, next }, person, [made!])
+      const id = there?.id ?? made!.id,
+        its = eq(files.id, id)
+      const [row] = there?.until
+        ? await tx.update(files).set({ until, n: next() }).where(its).returning()
+        : await tx.select().from(files).where(its)
+      return asFile(row!)
+    })
+  },
+  /** Nobody here can draw it, so a device of theirs did, and says how many pages it has. Only once. */
+  async drawn(id: string, { picture, pages }: { picture?: Buffer | undefined; pages?: number | undefined }) {
+    return inTurn(whose, async ({ me: { id: person }, tx, next }) => {
+      const its = eq(files.id, id),
+        [row] = await tx
+          .select()
+          .from(files)
+          .where(and(its, theirs(person)))
+      if (!row) throw new Fault('not-yours')
+      const looks =
+        picture && !row.wide && picture.length <= (await roomFor(tx, person)) ? looksOf(picture).picture : undefined
+      if (looks) await tx.update(fileBytes).set({ picture: looks.bytes }).where(eq(fileBytes.id, id))
+      const to = { ...(looks && { wide: looks.wide, high: looks.high }), ...(pages && !row.pages && { pages }) }
+      if (!Object.keys(to).length) return [asFile(row)]
+      return (
+        await tx
+          .update(files)
+          .set({ ...to, n: next() })
+          .where(its)
+          .returning()
       ).map(asFile)
     })
   },

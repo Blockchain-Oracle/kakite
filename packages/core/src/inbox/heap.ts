@@ -1,21 +1,11 @@
 // Many emails at once: all the adverts, or everything from one shop. They're put away together and never deleted, and it only happens once they've seen what it would be.
 import { z } from 'zod'
 import { listed } from '../listed.ts'
+import { Sender } from './sender.ts'
 
 const MOST_MAILBOXES = 10
-/** Words that stand where a name would, and whom or what they mean somebody has to think about: "from him", "from last week", "from my bank". */
-const NOT_A_SENDER =
-    /^(?:him|her|them|it|me|you|us|people|every(?:body|one)|some(?:body|one)|any(?:body|one)|(?:the )?(?:shops?|stores?)|today|yesterday|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|\d+)$/i,
-  ABOUT_ONE =
-    /^(?:[Tt]he|[Mm]y|[Oo]ur|[Hh]is|[Hh]er|[Tt]heir|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ll]ast|[Aa]ll|[Aa]ny|[Aa]n?|[Bb]efore|[Aa]fter) \p{Ll}/u
 /** Which ones: without a name it's the adverts. */
-const sender = z
-  .string()
-  .trim()
-  .min(1)
-  .max(80)
-  .refine((one) => !NOT_A_SENDER.test(one) && !ABOUT_ONE.test(one))
-  .optional()
+const sender = Sender.optional()
 export const OfHeap = z.strictObject({ from: sender })
 /** What lies there, asked of one of their mailboxes. */
 export const ToHeap = z.strictObject({ do: z.literal('heap'), at: z.uuid(), from: sender })

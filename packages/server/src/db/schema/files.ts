@@ -29,6 +29,8 @@ export const files = pgTable(
     wide: integer('wide'),
     high: integer('high'),
     prints: boolean('prints').notNull().default(false),
+    /** How many it has, when a device of theirs has drawn the first one. */
+    pages: integer('pages'),
     /** The app it was attached in. */
     outOf: text('out_of'),
     /** Then it goes away by itself, unless they keep it. */

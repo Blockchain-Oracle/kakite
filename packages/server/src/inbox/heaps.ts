@@ -13,7 +13,7 @@ const COUNTS_TO = 2_000,
 export const AT_A_TIME = 1_000
 
 /** It goes into a question to Gmail, so nothing in it may end the name. */
-const nameIn = (from: string) => `from:"${from.replaceAll(/["\\]/g, ' ').trim()}"`
+export const nameIn = (from: string) => `from:"${from.replaceAll(/["\\]/g, ' ').trim()}"`
 /** Whatever they've starred they want to keep in front of them, and what Gmail holds for important isn't just an advert. Rather one is left than one too many goes. */
 export const heapIn = (from: string | undefined, before: Date) =>
   [

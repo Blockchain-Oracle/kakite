@@ -44,13 +44,13 @@ export function useSignsTo({
   const signIt = (words: string) => {
     const picture = showing.forQuestion(),
       selected = about.now?.words,
-      it = picture ? undefined : selected ? { words: selected } : signs.meant()
+      it: Meant | undefined = picture ? undefined : selected ? { words: selected } : signs.meant()
     if (picture) {
       const isAll = asksForAll(words)
       signs.wants(isAll)
       return void keep(isAll ? ALL_IT_SAYS : WHAT_IT_SAYS, { typed: true })
     }
-    if (it) return void signs.signTo(it.words, it.how)
+    if (it) return it.reads ? it.reads() : void signs.signTo(it.words, it.how)
     if (THE_PAGE.test(words)) return void signs.signTo(PLACES_SAY[whereIs(path)?.place ?? 'home'])
     showing.stopWaiting()
     show(

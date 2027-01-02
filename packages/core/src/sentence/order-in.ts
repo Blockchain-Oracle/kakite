@@ -11,6 +11,7 @@ import { inboxCalled, mailCalled, waitsCalled } from '../inbox/which-inbox.ts'
 import type { Person } from '../memory/keeping.ts'
 import { isCalled, isKin } from '../memory/who.ts'
 import { AN_ORDER } from './an-order.ts'
+import { bareOrder } from './bare.ts'
 import { AGAIN_AND_AGAIN, everyIn, withoutBreath } from './when/every.ts'
 import { PART_AT, type For } from './when/likely.ts'
 import { A_TIME, A_TIME_BETWEEN } from './when/only.ts'
@@ -100,24 +101,6 @@ const RULES = DEED_NAMES.flatMap((deed) =>
   ),
 )
 
-const CALLED = /^(?:(?:hey|ok|okay) )?kakite,? /,
-  POLITE = /^(?:(?:please|ok|okay|hey|so|now|just),? )+|,? (?:please|(?:right )?now|for me|thanks|thank you)$/g,
-  ASKED = /^(?:can|could|will|would) you (?:please )?|^i (?:want|need|would like) you to /
-/** Without what people say to be friendly. */
-export function bareOrder(said: string) {
-  let one = said
-    .toLowerCase()
-    .replaceAll(/[’'"“”]/g, '')
-    .replaceAll(/\s+/g, ' ')
-    .replace(/[.!?\s]+$/, '')
-    .trim()
-  one = one.replace(CALLED, '')
-  for (let was = ''; was !== one;) {
-    was = one
-    one = one.replaceAll(POLITE, '').trim()
-  }
-  return one.replace(ASKED, '').trim()
-}
 const bare = (word: string) => word.toLowerCase().replaceAll(/[’'"“”]|[.!?,]+$/g, '')
 /** Where these words begin in what they said, as the how manieth word. */
 function beginsAt(words: string, all: string[]) {

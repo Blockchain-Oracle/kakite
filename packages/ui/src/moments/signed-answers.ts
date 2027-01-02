@@ -3,8 +3,9 @@ import { pressedBy, type Asked } from '@kakite/core/sentence/pressed-by'
 import { useInFront, type InFront } from '../frame/shape-context.ts'
 import { useIsStill } from '../use/is-still.ts'
 
-type Signable = {
+export type Signable = {
   says: string
+  /** Said in other words than the ones on a button. */ hears?: (words: string) => boolean
   does: () => void
   /** It can't be taken back, so a signed one is read twice. */ isFinal?: boolean
 }
@@ -15,10 +16,10 @@ export function useAsks(answers: readonly Signable[], isAsked: Asked): NonNullab
     buttons = answers.map(({ says }) => says)
   return {
     isStill,
-    answers: answers.map(({ says, does, isFinal }, at) => ({
+    answers: answers.map(({ says, hears, does, isFinal }, at) => ({
       is: says,
       press: says,
-      hears: (words) => pressedBy(words, { buttons, isAsked }) === at,
+      hears: hears ?? ((words) => pressedBy(words, { buttons, isAsked }) === at),
       does,
       isLight: !isFinal,
     })),

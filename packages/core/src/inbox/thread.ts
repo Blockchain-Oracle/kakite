@@ -15,6 +15,7 @@ export type Message = {
   /** Nobody wrote it: a receipt, a newsletter, a notice. */ isMachine?: true
   /** A calendar wrote it for them: `asks` them to come, or `tells` who said yes. */ isInvite?: 'asks' | 'tells'
   /** The day that's about. */ inviteDay?: string
+  /** What they attached to it. */ files?: { name: string; kind: string }[]
 }
 export type Thread = {
   /** What that app calls it. */ id: string

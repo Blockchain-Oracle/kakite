@@ -155,12 +155,20 @@ export async function theirFile(id: string): Promise<{ bytes: ArrayBuffer; pictu
   const theirs = await changedOf(id)
   if (!theirs) return null
   handed.set(id, digest(theirs.bytes))
-  const looks = await nativeImage.createThumbnailFromPath(theirs.path, LOOK).then(
-    (it) => it.toJPEG(CLEAR),
+  const looks = await drawn(theirs.path)
+  return { bytes: alone(theirs.bytes), ...(looks && { picture: looks }) }
+}
+/** As the Finder shows it. The Mac draws it in a program of its own, so nothing in the file runs in here. */
+const drawn = (path: string) =>
+  nativeImage.createThumbnailFromPath(path, LOOK).then(
+    (it) => {
+      const looks = it.toJPEG(CLEAR)
+      return looks.length ? alone(looks) : undefined
+    },
     () => undefined,
   )
-  return { bytes: alone(theirs.bytes), ...(looks?.length && { picture: alone(looks) }) }
-}
+export const looksOfFile = async (file: InHand): Promise<ArrayBuffer | null> =>
+  (await drawn(await saveForNow(checked(file)))) ?? null
 /** Without the rest of the memory it lies in. */
 const alone = (bytes: Buffer) => new Uint8Array(bytes).buffer
 export function fileBecame(id: string, its: string): void {

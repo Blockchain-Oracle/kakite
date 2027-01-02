@@ -37,6 +37,8 @@ const TOLD: Partial<Asked> = {
 }
 /** What a Mac says where everything is allowed and nothing is going on. */
 const USUAL: Partial<Asked> = {
+  openFile: () => 'opened',
+  looksOfFile: () => null,
   ...TOLD,
   facts: () => ({ awake: true, shared: false, sounds: [], there: true }),
   audience: () => ({ sharing: false, quiet: false }),

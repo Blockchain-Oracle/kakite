@@ -50,6 +50,8 @@ export const KEPT_SAYS = 'That’s all the signing for now. I kept it, and I’l
 /** What the black shape says when it needs something from them, or something didn't go. Each one stands in packages/ui inside <Own>, word for word. scripts/own-films.mjs says when that isn't so any more. */
 export const SHAPE_SAYS = [
   'I didn’t see signing.',
+  'It isn’t there any more.',
+  'Nothing in the next two weeks.',
   'It’s back, and your words are kept. Shall I go on with this?',
   'No internet. I’ll read it when it’s back.',
   'It changed meanwhile. Look at it once more.',

@@ -20,7 +20,7 @@ import { aroundFront } from '@kakite/ui/shape'
 import { Told, useTellsLine } from '@kakite/ui/moments/remembered'
 import { KeptPhrase } from '@kakite/ui/moments/kept'
 import { useEngine } from '@kakite/ui/use/provider'
-import { ALL_IT_SAYS, useMeant, useSigns, WHAT_IT_SAYS } from '@kakite/ui/use/signer'
+import { ALL_IT_SAYS, useMeant, useSigns, WHAT_IT_SAYS, type Meant } from '@kakite/ui/use/signer'
 import { useSave } from '@kakite/ui/use/things'
 import { createElement } from 'react'
 import type { Selected } from '../../contract.ts'
@@ -99,9 +99,10 @@ export function useTake({
   const tellsLine = useTellsLine()
   /** "Sign this to me": what they selected, or else what hangs there. With neither it's what's on their screen, which is read first. */
   const signIt = (words: string, selection?: Selected) => {
-    const its = selection ? { words: selection.words } : meant()
+    const its: Meant | undefined = selection ? { words: selection.words } : meant()
     if (its) {
       stay()
+      if (its.reads) return its.reads()
       return void signs.signTo(its.words, its.how)
     }
     const isAll = asksForAll(words)

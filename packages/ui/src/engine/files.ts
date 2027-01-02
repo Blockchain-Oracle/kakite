@@ -17,7 +17,7 @@ import { canGiveToApps, giveToApps, type Gave } from './give-out.ts'
 
 /** The last one that was fetched. A browser only opens some things right after a press, and by the second press it's here. */
 let lately: { of: string; bytes: Promise<Blob> } | undefined
-function bytesOf({ id }: MadeFile, part: PartOfAFile) {
+export function bytesOf({ id }: MadeFile, part: PartOfAFile = 'whole') {
   const of = addressOf(id, part)
   if (lately?.of !== of) {
     const mine = { of, bytes: take(of) }
@@ -56,6 +56,15 @@ export async function giveFile(file: MadeFile): Promise<Gave> {
 /** Only where Kakite is an app of its own. In a browser it's saved, like every other file from there. */
 export const opensHere = () => Boolean(device().files)
 export const openFile = async (file: MadeFile) => device().files!.open(await inHand(file))
+/** In a tab of its own, and only what every browser shows by itself without running anything. `false`: it can't, or wasn't pressed for. */
+export async function showFile(file: MadeFile): Promise<boolean> {
+  if (file.kind !== 'pdf' && !isPicture(file.kind)) return false
+  const address = URL.createObjectURL(new Blob([await bytesOf(file)], { type: typeOf(file.kind) })),
+    tab = window.open(address, '_blank')
+  setTimeout(() => URL.revokeObjectURL(address), tab ? PAPER_STAYS_MS : 0)
+  if (tab) tab.opener = null
+  return Boolean(tab)
+}
 /** Something about this file is asked for. When they changed it in its own app, that's the one they mean: it comes here first, as a new version, and nothing they did gets lost. */
 export async function asTheyHaveIt(engine: Engine, id: string, person: string): Promise<string> {
   const { files } = device(),

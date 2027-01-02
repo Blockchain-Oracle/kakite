@@ -17,7 +17,7 @@ import {
 import { ourMicrophone, putMicrophoneIn, takeMicrophoneOut, useMicrophone } from './acts/microphone.ts'
 import { doHere, ITS_NAME } from './does.ts'
 import { factsNow } from './facts.ts'
-import { fileBecame, fileIsTheirs, fileNow, openFile, printFile, shareFile, theirFile } from './files.ts'
+import { fileBecame, fileIsTheirs, fileNow, looksOfFile, openFile, printFile, shareFile, theirFile } from './files.ts'
 import { pen, wipe as wipeGlass } from './glass.ts'
 import { mark, scrolled } from './held.ts'
 import { keep, kept } from './kept.ts'
@@ -351,6 +351,7 @@ const answers: {
   shareFile,
   fileNow,
   fileIsTheirs,
+  looksOfFile,
   theirFile,
   fileBecame,
   presses: (name, with_) => (presses[name] as (...with_: unknown[]) => unknown)(...with_),

@@ -12,7 +12,7 @@ import { useOtherTime } from '../use/day-of.ts'
 import { useEntered } from '../use/entered.ts'
 import { useStore } from '../use/store.ts'
 import { useAnswers } from './answers.ts'
-import { joined, useJoined } from './joined.ts'
+import { joined, liesOpen, useJoined } from './joined.ts'
 import { Looking } from './looking.tsx'
 import { SIGN_IT } from './their-letter.tsx'
 import { Nobody } from './waits-nobody.tsx'
@@ -130,16 +130,17 @@ export function WaitsForYou({ its, words, begun, done }: Its) {
     )
     return {
       ...all,
-      ...(isOpen && {
-        answers: (said, begin, signed) => {
-          const to = byKey.get(signsTo.current[0] ?? key!) ?? front,
-            is = to.invites && answersInvite(said)
-          if (is === 'other' && to === front && otherTime) answers.asksFor(to, otherTime)
-          else if (!is || is === 'other') answers.answer(to, said, begin)
-          else if (signed) void answers.saysSigned(to, said, is, signed)
-          else answers.says(to, is)
-        },
-      }),
+      ...(isOpen &&
+        !liesOpen(all) && {
+          answers: (said, begin, signed) => {
+            const to = byKey.get(signsTo.current[0] ?? key!) ?? front,
+              is = to.invites && answersInvite(said)
+            if (is === 'other' && to === front && otherTime) answers.asksFor(to, otherTime)
+            else if (!is || is === 'other') answers.answer(to, said, begin)
+            else if (signed) void answers.saysSigned(to, said, is, signed)
+            else answers.says(to, is)
+          },
+        }),
       hands() {
         const ends = all.hands?.(),
           mine = key

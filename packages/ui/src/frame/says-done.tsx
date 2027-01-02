@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import type { Shows } from '../engine/say.ts'
 import type { useNote } from '../use/note.ts'
 import { FindsTime } from '../moments/finds-time.tsx'
+import { Attached } from '../moments/papers.tsx'
 import { NotedDown } from '../moments/words.tsx'
 import { JustSet } from '../moments/due-runs.tsx'
 import { GoesOn } from '../moments/goes-on.tsx'
@@ -37,6 +38,7 @@ export function showsInWindow(
     several: (its) => say(<Several its={its} done={close} />),
     inbox: (its, asked) => say(<Inbox its={its} words={asked} look={look} done={close} />),
     heap: (its, asked) => say(<Heap its={its} words={asked} done={close} />),
+    papers: (its, asked) => say(<Attached its={its} words={asked} look={look} done={close} />),
     day: (its, asked) => say(<YourDay its={its} words={asked} done={close} />),
     times: (its, asked) => say(<FindsTime its={its} words={asked} done={close} />),
     connects: (says, app) => say(<ToConnect says={says} app={app} done={close} />),

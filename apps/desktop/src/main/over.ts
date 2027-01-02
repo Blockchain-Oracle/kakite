@@ -4,7 +4,7 @@ import { BrowserWindow, screen, type Display } from 'electron'
 import type { Selected, Tells, Told, Top } from '../contract.ts'
 import { keep, kept } from './kept.ts'
 import { housings, keepInBackground } from './mac.ts'
-import { isOurs, pageAt } from './pages.ts'
+import { pageAt } from './pages.ts'
 import { preload } from './preload.ts'
 import { tell } from './tell.ts'
 import { itsLook, opensWith, quiet, readsItAgain, stayInside, takeWindow } from './window.ts'
@@ -51,7 +51,7 @@ export function makeOver() {
   made.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   made.setHiddenInMissionControl(true)
   made.setIgnoreMouseEvents(true, { forward: true })
-  stayInside(made)
+  stayInside(made, itsLook)
   opensTheWindow(made)
   ready = Promise.all([keepInBackground(made).catch(() => false), made.loadURL(pageAt('over'))]).then(() => {})
   return ready
@@ -60,11 +60,6 @@ export function makeOver() {
 /** Kakite's window belongs to this page, and reads the engine that lives in here. */
 function opensTheWindow(made: BrowserWindow) {
   const { webContents: page } = made
-  page.setWindowOpenHandler(({ url }) =>
-    isOurs(url)
-      ? { action: 'allow', outlivesOpener: true, overrideBrowserWindowOptions: itsLook() }
-      : { action: 'deny' },
-  )
   page.on('did-create-window', takeWindow)
   opensWith((address) => void ready?.then(() => tellOver('opens', address)))
   let hasBegun = false

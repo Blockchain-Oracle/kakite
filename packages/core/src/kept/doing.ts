@@ -4,7 +4,9 @@ import { askedNow, type Job } from './job.ts'
 
 type Before = { asked: string; said: string }
 type InFront = {
-  file?: { name: string; asked: string } | undefined
+  file?:
+    | { name: string; asked: string; /** It came from there, and wasn't made here. */ outOf?: string | undefined }
+    | undefined
   /** A talk they read, by its name. */ reads?: { name: string } | 'not-kept' | undefined
   /** Something they look at and haven't answered yet: how they asked for it, and what it is. */ lies?:
     | Before
@@ -22,7 +24,9 @@ export function doingNow({ file, reads, lies, job, did }: InFront): Before | und
   if (file)
     return {
       asked: file.asked,
-      said: `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.`,
+      said: file.outOf
+        ? `Showed them the file “${file.name}”, which somebody attached in ${file.outOf}. It’s in front of them now, and they can ask about it.`
+        : `Made the file “${file.name}” for them. It’s in front of them now, to look at and change.`,
     }
   if (reads === 'not-kept')
     return {

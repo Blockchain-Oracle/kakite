@@ -8,12 +8,14 @@ import { timeOf } from '@kakite/core/when'
 /** Its first page. A kind that has none is a plain sheet with its letters on it. */
 export function Look({
   file: { id, kind, picture },
+  at = picture && addressOf(id, 'picture'),
   says = '',
 }: {
-  file: MadeFile
+  file: Pick<MadeFile, 'id' | 'kind' | 'picture'>
+  /** Where its picture is, when it was drawn on this very page. */ at?: string | undefined
   /** For somebody who can't see it. Empty where its name stands beside it. */ says?: string
 }) {
-  if (!picture)
+  if (!at)
     return (
       <span className="sheet" role={says ? 'img' : undefined} aria-label={says || undefined}>
         <FileText size={26} aria-hidden />
@@ -23,10 +25,10 @@ export function Look({
   return (
     <img
       className="look"
-      src={addressOf(id, 'picture')}
+      src={at}
       alt={says}
-      width={picture.wide}
-      height={picture.high}
+      width={picture?.wide}
+      height={picture?.high}
       decoding="async"
       loading="lazy"
       draggable={false}

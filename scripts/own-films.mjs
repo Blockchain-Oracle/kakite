@@ -35,7 +35,7 @@ for (const [name, { pretend }] of Object.entries(films))
   }
 write()
 // The Mac's lines stand in its code. Here it's seen when one was changed, or a new one needs something from them. Good news is written and gone, and nobody signs a ⌘.
-const NO_NEED = new Set(['Good.', 'Copied.', 'It’s in your Pictures.'])
+const NO_NEED = new Set(['Good.', 'Copied.', 'In the bin.', 'It’s in your Pictures.'])
 const mac = globSync('apps/desktop/src/page/over/*.ts', { cwd: root })
   .map((file) => readFileSync(join(root, file), 'utf8'))
   .join('\n')

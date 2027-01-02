@@ -27,7 +27,7 @@ const config: NextConfig = {
   }),
   headers: async () => [
     {
-      source: '/:kind(hands|voices)/:path*',
+      source: '/:kind(hands|voices|papers)/:path*',
       headers: [{ key: 'Cache-Control', value: `public, max-age=${YEAR_S}, immutable` }],
     },
     { source: PACKED.source, headers: [{ key: 'Vary', value: 'Accept-Encoding' }] },

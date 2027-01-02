@@ -245,9 +245,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
           talks: () => {},
         }}
       >
-        <SignsContext
-          value={{ signTo: signs.signTo, close: signs.close, own: signs.own, means, isSigning: signs.isSigning }}
-        >
+        <SignsContext value={{ ...signs, means }}>
           <EnterContext value={() => open('/you/account')}>
             <Lid
               top={top}

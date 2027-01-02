@@ -63,7 +63,7 @@ export type InFront = {
   /** This page is the talk about it, so everything they say here is for that. */
   talks?: boolean
   /** Something Kakite made for them, on its own page. "Make it blue" is about that. */
-  file?: { id: string; asked: string; name: string }
+  file?: { id: string; asked: string; name: string; /** It came from there. */ outOf?: string | undefined }
   /** Something of theirs to read, on its own page, like a kept talk. What they ask here goes along with it. */
   reads?:
     | { name: string; words: () => string }

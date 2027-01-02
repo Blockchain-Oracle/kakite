@@ -5,6 +5,7 @@ import type { Asks, Message, Thread, Who } from '@kakite/core/inbox/thread'
 import { convert } from 'html-to-text'
 import { z } from 'zod'
 import type { Run } from '../apps/look-into.ts'
+import { papersIn, Part } from './parts.ts'
 import { each, type Found, type Reader } from './reader.ts'
 
 /** What lies in these drawers nobody wrote to them by hand, so it isn't even fetched. */
@@ -26,18 +27,6 @@ const NOT_THE_DRAWERS = ['promotions', 'social', 'updates', 'forums'].map((one) 
   /** The last few of a long one. */ MOST_SAID = 6,
   MOST_WORDS = 4_000
 
-type Part = {
-  mimeType?: string | undefined
-  body?: { data?: string | undefined } | undefined
-  parts?: Part[] | undefined
-}
-const Part: z.ZodType<Part> = z.object({
-  mimeType: z.string().optional(),
-  body: z.object({ data: z.string().optional() }).optional(),
-  get parts() {
-    return z.array(Part).optional()
-  },
-})
 const Email = z.object({
     id: z.string(),
     internalDate: z.string(),
@@ -59,10 +48,7 @@ const Email = z.object({
         messageText: z.string().default(''),
         messageTimestamp: z.string(),
         labelIds: z.array(z.string()).default([]),
-        payload: z
-          .object({ headers: z.array(z.object({ name: z.string(), value: z.string() })).catch([]) })
-          .nullish()
-          .catch(undefined),
+        payload: Part.nullish().catch(undefined),
       }),
     ),
   }),
@@ -119,7 +105,13 @@ function inviteIn(payload: Part): Pick<Message, 'isInvite' | 'inviteDay'> {
     : {}
 }
 
-const linkTo = (thread: string, me: string | null) =>
+/** What came along with it, by its names. */
+function filesIn(payload: Part | null | undefined, id: string): Pick<Message, 'files'> {
+  const files = papersIn(payload, id, 'any').map(({ name, kind }) => ({ name, kind }))
+  return files.length ? { files } : {}
+}
+
+export const linkTo = (thread: string, me: string | null) =>
   `https://mail.google.com/mail/u/${me ? `?authuser=${encodeURIComponent(me)}` : '0/'}#all/${thread}`
 
 /** Small names, because every program writes them its own way. */
@@ -167,6 +159,7 @@ function readOne(raw: unknown, me: string | null): Read | 'none' | undefined {
       ...answerTo(headers, by),
       ...whoseIs(isMine, to, cc, me),
       ...inviteIn(payload),
+      ...filesIn(payload, id),
       ...(isMine ? { isMine } : isMachine({ address: by.address, headers, labels }) && { isMachine: true }),
     },
     isNew: !isMine && labels.includes('UNREAD'),
@@ -245,8 +238,8 @@ async function* weeks(run: Run, me: string | null, asks: Exclude<Asks, 'new'>): 
 }
 
 /** It goes into a question to Gmail, so nothing else may be in it. */
-const AN_ADDRESS = /^[^\s"(){}:]+@[^\s"(){}:]+$/,
-  Sent = z.object({ threadId: z.string() })
+export const AN_ADDRESS = /^[^\s"(){}:]+@[^\s"(){}:]+$/
+const Sent = z.object({ threadId: z.string() })
 
 export const gmail: Reader = {
   looks: (asks, run, me) => (asks === 'new' ? pages(run, me, NEW, MOST_THREADS, MOST_PAGES) : weeks(run, me, asks)),
@@ -280,6 +273,7 @@ export const gmail: Reader = {
             words: wordsFrom(text),
             ...answerTo(headers, by),
             ...whoseIs(isMine, everybodyIn(to ?? headers.to), [], me),
+            ...filesIn(payload, id),
             ...(isMine ? { isMine } : isMachine({ address: by.address, headers, labels }) && { isMachine: true }),
           }
         },

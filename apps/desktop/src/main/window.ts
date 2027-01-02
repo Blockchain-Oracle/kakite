@@ -1,5 +1,5 @@
 // Kakite's own window: the same five places as on the web. It's made when it's opened, and gone when it's closed.
-import { app, BrowserWindow, nativeTheme } from 'electron'
+import { app, BrowserWindow, nativeTheme, type BrowserWindowConstructorOptions } from 'electron'
 import { isOurs, pageAt } from './pages.ts'
 import { preload } from './preload.ts'
 import { tell } from './tell.ts'
@@ -89,11 +89,16 @@ export const quiet = isOnlyLookedAt || KAKITE_TRY !== ''
 if (KAKITE_TRY && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', KAKITE_TRY)
 
 /** No page of ours ever leads somewhere else. A link to the outside opens in their own browser. */
-export function stayInside({ webContents: page }: BrowserWindow) {
+export function stayInside(
+  { webContents: page }: BrowserWindow,
+  /** Kakite's own window opens from here, and looks like that. A page has only one place that says what opens. */
+  ours?: () => BrowserWindowConstructorOptions,
+) {
   page.on('will-navigate', (going) => {
     if (!isOurs(going.url)) going.preventDefault()
   })
   page.setWindowOpenHandler(({ url }) => {
+    if (ours && isOurs(url)) return { action: 'allow', outlivesOpener: true, overrideBrowserWindowOptions: ours() }
     if (url.startsWith('https://')) void openInTheirs(url)
     return { action: 'deny' }
   })
