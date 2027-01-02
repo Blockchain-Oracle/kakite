@@ -41,7 +41,7 @@ test('who asks for nothing to be written down is one press away from it', () => 
 })
 test('a number it isn’t sure of is asked about, and only whoever talks to you can be asked', () => {
   const lines = [they('It costs 3.15.', { unsure: [{ word: '3.15', or: '3.50' }] as never })]
-  assert.deepEqual(acts(sees({ lines })), ['Ask them', 'It’s 3.15'])
+  assert.deepEqual(acts(sees({ lines })), ['Ask them'])
   assert.deepEqual(acts(sees({ lines }, 'a video')), ['I see'])
 })
 test('it’s too loud: who talks to you comes closer, and among others you go closer yourself', () => {

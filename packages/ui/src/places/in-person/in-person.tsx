@@ -49,7 +49,7 @@ function Here({ theyWrite }: { theyWrite: boolean }) {
   if (!talk || (isOver && !isAsked)) return <Opening />
   return (
     <>
-      <Going talk={talk} theyWrite={theyWrite} />
+      <Going talk={talk} theyWrite={theyWrite} isOver={isOver} />
       {isAsked && <KeepWords after={after} />}
     </>
   )
@@ -57,7 +57,7 @@ function Here({ theyWrite }: { theyWrite: boolean }) {
 
 /** As many of the last sentences as can be looked through at once. */
 const LAST = 3
-function Going({ talk, theyWrite }: { talk: Talk; theyWrite: boolean }) {
+function Going({ talk, theyWrite, isOver }: { talk: Talk; theyWrite: boolean; isOver: boolean }) {
   const engine = useEngine(),
     page = useRef<HTMLElement>(null),
     under = useUnderBlack(page),
@@ -66,11 +66,11 @@ function Going({ talk, theyWrite }: { talk: Talk; theyWrite: boolean }) {
     shows = useStore(lesson),
     [theyType, setTheyType] = useState(theyWrite),
     last = lastOfTheirs(now.lines),
-    // What stands in the black isn't there a second time.
+    // What stands in the black isn't there a second time. When it's over, the black is gone.
     beside = stands.is === 'theirs' ? stands.lines : ABOVE.includes(stands.is) && last ? [last] : [],
     yours = stands.is === 'said' || stands.is === 'yours' ? stands.line : undefined,
-    laid = wasSaid(now.lines, beside)
-      .filter(({ line }) => line !== yours)
+    laid = wasSaid(now.lines, isOver ? [] : beside)
+      .filter(({ line }) => isOver || line !== yours)
       .slice(0, LAST),
     // Nobody can be asked who can't be heard, and nobody is who doesn't talk to you.
     canAsk = !now.deaf && !(on.isOnlyHeard && !on.hands) && !seats.some(({ name }) => name)

@@ -92,12 +92,8 @@ export function inTheWay(
     return {
       is: 'unsure',
       says: `${which.word} or ${which.or}? I’m not sure.`,
-      acts: isPlayed
-        ? [['I see', () => talk.sure(theirs.id)]]
-        : [
-            ['Ask them', () => talk.ask(theirs.id, which)],
-            [`It’s ${which.word}`, () => talk.sure(theirs.id)],
-          ],
+      // Who can't hear can't say which one it was. Only they can.
+      acts: [isPlayed ? ['I see', () => talk.sure(theirs.id)] : ['Ask them', () => talk.ask(theirs.id, which)]],
     }
   if (instead)
     return {
