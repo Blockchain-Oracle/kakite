@@ -116,12 +116,14 @@ export function newSigning(talk: State) {
     mayTryAgain() {
       if (failedAt !== undefined) failedAt = -Infinity
     },
-    /** All they said, from the beginning. It was signed before, so it's still here. */
-    allAgain() {
+    /** These once more, the way they were said. It was signed before, so it's still here. */
+    onceMore(these: readonly Theirs[]) {
       const from = talk.now.signer?.parts.length
-      wrongAt.clear()
-      for (const one of talk.now.lines) if (one.by === 'them' && !one.isDraft) sign(one.id, toSign(one))
-      // Whoever is still in the middle of it begins at the beginning.
+      for (const one of these) {
+        wrongAt.delete(one.id)
+        sign(one.id, toSign(one))
+      }
+      // Whoever is still in the middle of something begins at the first of them.
       if (from !== undefined) talk.now.signer?.skipTo(from)
     },
     /** They'd rather read it for now, so nobody signs and no place is taken for it. */

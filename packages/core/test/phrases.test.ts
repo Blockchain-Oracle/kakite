@@ -74,12 +74,12 @@ test('a try is only called right when it was', () => {
   ] as const)
     assert.equal(howClose(shown, read), is, `${shown} ${read}`)
 })
-test('the two from the start stand first, changed or not, and are gone when they’re thrown out', () => {
+test('the ones from the start stand first, changed or not, and are gone when they’re thrown out', () => {
   const at = '2026-12-30T10:00:00.000Z',
     own = { id: 'b', words: 'One flat white, please.', body: {}, madeAt: at }
   assert.deepEqual(
     phrasesOf([own]).map(({ words }) => words),
-    ['I’m Deaf. Please face me.', 'Could you write it down?', 'One flat white, please.'],
+    ['Please face me.', 'Could you write it down?', 'One moment, please.', 'One flat white, please.'],
   )
   assert.deepEqual(
     phrasesOf([
@@ -87,7 +87,7 @@ test('the two from the start stand first, changed or not, and are gone when they
       { id: 'a', words: '', body: { starter: 'write' }, madeAt: at },
       { id: 'c', words: 'I’m Deaf.', body: { starter: 'face' }, madeAt: at },
     ]).map(({ words }) => words),
-    ['I’m Deaf.', 'One flat white, please.'],
+    ['I’m Deaf.', 'One moment, please.', 'One flat white, please.'],
   )
 })
 const second = (n: number) => `2026-12-30T10:00:0${n}.000Z`
@@ -100,12 +100,14 @@ const one = (id: string, words: string, n: number) => ({
 test('nothing somebody wrote is hidden by another device, and other words are another phrase', () => {
   const said = (...kept: ReturnType<typeof one>[]) => phrasesOf(kept).map(({ words }) => words)
   assert.deepEqual(said(one('a', 'Please write it here.', 1), one('b', '', 2)), [
-    'I’m Deaf. Please face me.',
+    'Please face me.',
     'Please write it here.',
+    'One moment, please.',
   ])
   assert.deepEqual(said(one('a', 'Please write it here.', 1), one('b', 'Write, please.', 2)), [
-    'I’m Deaf. Please face me.',
+    'Please face me.',
     'Please write it here.',
+    'One moment, please.',
     'Write, please.',
   ])
   assert.deepEqual(

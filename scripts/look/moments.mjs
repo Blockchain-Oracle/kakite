@@ -58,7 +58,7 @@ if (!wanted.length) {
 
 const light = flags.has('--dark') ? 'dark' : 'light',
   sides = flags.has('--mac') ? ['mac'] : flags.has('--web') ? ['web'] : ['mac', 'web'],
-  chrome = await openChrome()
+  chrome = await openChrome({ speaks: true })
 if (flags.has('--pictures')) {
   rmSync(OUT, { recursive: true, force: true })
   mkdirSync(OUT, { recursive: true })

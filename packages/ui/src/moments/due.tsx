@@ -21,6 +21,7 @@ import { useNote } from '../use/note.ts'
 import { useFacts } from '../use/now.ts'
 import { usePasses } from '../use/passes.ts'
 import { useEngine } from '../use/provider.tsx'
+import { useTalkHere } from '../use/room.ts'
 import { useKind } from '../use/things.ts'
 import { Question, type Answer } from './question.tsx'
 
@@ -65,8 +66,10 @@ export function DuePicture({ one }: { one: Timed }) {
 
 /** On a page it hangs at the top by itself, over whatever stands there. */
 export function TimeIsUpHere() {
-  const its = useIsUp()
-  return its ? (
+  const its = useIsUp(),
+    isInTalk = Boolean(useTalkHere())
+  // In a talk it stands in the black that hangs there already.
+  return its && !isInTalk ? (
     <aside className="shape time-is-up" aria-label="Kakite">
       <TimeIsUp />
     </aside>

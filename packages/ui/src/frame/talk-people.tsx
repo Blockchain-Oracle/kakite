@@ -1,6 +1,6 @@
 // Who's in a talk, by name: the same with somebody in front of you, and in a call.
 import type { Fault } from '@kakite/core/faults'
-import { nameOf, saidBy, SOMEONE, type How, type Person } from '@kakite/core/talk/people'
+import { HOW, nameOf, saidBy, SOMEONE, type Person } from '@kakite/core/talk/people'
 import type { Line, Talk, TalkNow, Theirs } from '@kakite/core/talk/talk'
 import { Check, Hand, X } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -9,13 +9,6 @@ import { Button } from '../parts/button.tsx'
 import { typeHere } from '../parts/focus.ts'
 import { CloseIt, Window } from '../parts/window.tsx'
 
-export const HOW: Record<How, string> = {
-  shouting: 'shouting',
-  crying: 'crying',
-  laughing: 'laughing',
-  joking: 'maybe joking',
-  angry: 'maybe angry',
-}
 export const Dot = ({ person }: { person: Person }) => (
   <i className="who-face" aria-hidden>
     {person.name && !person.isMe ? [...person.name][0]?.toUpperCase() : person.n}
@@ -68,16 +61,14 @@ export function SaidBy({
   now,
   line,
   ask,
-  showsHow,
 }: {
   talk: Talk
   now: Pick<TalkNow, 'people' | 'who'>
   line: Theirs
   ask?: ((who: AsksWho) => void) | undefined
-  showsHow: boolean
 }) {
   const its = now.people.length > 1 || line.name ? saidBy(now, line) : undefined,
-    how = showsHow ? line.how : undefined
+    { how } = line
   if (!its && !how) return null
   return (
     <span className="said-by">
@@ -279,9 +270,9 @@ export function WhatYouMissed({ talk, now: { missed, isForgetting } }: { talk: T
       <p>
         {missed.is === 'here'
           ? missed.words
-          : missed.is === 'reading'
-            ? 'One moment'
-            : whyMissed({ why: missed.why, isForgetting })}
+          : missed.is === 'not'
+            ? whyMissed({ why: missed.why, isForgetting })
+            : missed.is === 'reading' && 'One moment'}
       </p>
       {missed.is === 'here' && missed.lostNot && <small>{LOST_NOT}</small>}
       {missed.is === 'not' && missed.why && (

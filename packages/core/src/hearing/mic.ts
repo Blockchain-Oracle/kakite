@@ -1,5 +1,5 @@
 // The microphone, and how loud the room is. Nothing is recorded: the sound goes to whoever hears it, and is gone.
-import { Fault } from '../faults.ts'
+import { asFault, Fault } from '../faults.ts'
 import { browserHears } from './browser.ts'
 import { isPhone, sharesMic } from './ear.ts'
 import { LEVEL } from './numbers.ts'
@@ -61,6 +61,17 @@ const open = async (audio: MediaTrackConstraints) =>
   navigator.mediaDevices.getUserMedia({ audio }).catch((error: unknown) => {
     throw new Fault(FAULT_OF[error instanceof DOMException ? error.name : ''] ?? 'mic-taken', error)
   })
+
+/** Only asks, and hears nothing. Nothing comes back when they've said yes. */
+export async function askToHear(): Promise<Fault | undefined> {
+  if (!navigator.mediaDevices?.getUserMedia) return new Fault('mic-none')
+  try {
+    for (const track of (await open({})).getTracks()) track.stop()
+    return undefined
+  } catch (why) {
+    return asFault(why)
+  }
+}
 
 /** The room as it is. What a call takes out as noise is exactly a knock, a bell and a kettle. */
 export async function openRoom(): Promise<MediaStream> {

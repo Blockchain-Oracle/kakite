@@ -83,7 +83,7 @@ export function usePlays({ isInCall }: { isInCall: boolean }) {
     })
     const talk = engine.room.make({
       ear: macEar(ear.mac, () => engine.things.namesNow()),
-      call: { opens: micOf(ear.mac.hear), voice: NO_VOICE, isGreeted: true },
+      call: { opens: micOf(ear.mac.hear), voice: NO_VOICE },
     })
     const isRead = Boolean(plays.current?.ways.readsOnly)
     talk.reads(isRead)

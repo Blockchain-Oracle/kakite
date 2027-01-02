@@ -17,10 +17,8 @@ export type Opens = {
   ways: () => {
     signer: Signer
     slower: boolean
-    hello: boolean
-    /** They keep every talk, so the hello says it. */ keeps?: boolean
+    /** Yours, for whoever makes it short. */ name?: string | undefined
     /** How it was said, and the guess at who's angry. */ says?: { how: boolean; angry: boolean }
-    /** Yours, as they should hear it. */ name?: string | undefined
   }
   /** Your words as a sound, in the voice you chose. */
   sound: (words: string) => Promise<Blob>
@@ -37,11 +35,7 @@ export type Opens = {
   lines?: readonly Line[]
   numbered?: number
   /** A call in another app: they're heard there, and your voice goes in there. Nobody is in this room, so a quiet one means nothing. */
-  call?: {
-    opens: () => Promise<Mic>
-    voice: Voice
-    /** They've been told who's talking already, before a pause. */ isGreeted?: boolean
-  }
+  call?: { opens: () => Promise<Mic>; voice: Voice }
   /** They're on their own devices, and came through a link. Who's who is known from there, and nobody's voice has to be told apart. Beside `call`. */
   link?: {
     people: (options: PeopleOptions) => People
@@ -61,8 +55,7 @@ type Learns = {
 }
 
 export type State = ReturnType<typeof newState>
-/** `opens`: it only rested, and somebody is there again. */
-export function newState({ server, ways, sound, into, short, call, link, lines = [] }: Opens, opens: () => void) {
+export function newState({ server, ways, sound, into, short, call, link, lines = [] }: Opens) {
   let now: TalkNow = {
     phase: 'opening',
     turn: 'listening',
@@ -151,10 +144,10 @@ export function newState({ server, ways, sound, into, short, call, link, lines =
     saying: undefined as Yours | undefined,
     learns: undefined as Learns | undefined,
     livelyAt: performance.now(),
-    /** Something happened, so nobody has walked away. */
+    /** Something happened, so it isn't quiet any more. */
     lively() {
       state.livelyAt = performance.now()
-      if (now.phase === 'rests') opens()
+      if (now.isQuiet) tell({ isQuiet: false })
     },
   }
   return state

@@ -19,7 +19,11 @@ export function nameSaidIn(words: string): string | undefined {
   return parts.map((one) => one.charAt(0).toLocaleUpperCase() + one.slice(1)).join(' ')
 }
 
-export type Seat = { name?: string; /** The voice, once it's known. */ id?: number }
+export type Seat = {
+  name?: string
+  /** The voice, once it's known. */ id?: number
+  /** They left the table. */ isGone?: true
+}
 /** Everybody who has said their name, in the order they said it. That's the order they sit in, from the left. */
 export function namesSaid(
   lines: readonly Pick<Theirs, 'words' | 'voice' | 'isDraft'>[],

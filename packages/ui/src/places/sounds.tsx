@@ -45,7 +45,7 @@ function Words() {
       why={
         {
           ask: 'I ask when it’s over',
-          always: 'My hello tells them, or they read it before they join',
+          always: 'In a meeting by link they read that before they join',
           never: 'They’re gone when it’s over. You can still keep one',
         }[keeps]
       }

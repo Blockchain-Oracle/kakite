@@ -34,7 +34,7 @@
       "files": ["**/packages/ui/src/look/**"],
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [
-          { "regex": "^(\\.\\./)+(parts|moments|stage|places|first|use|engine|data|frame|talk)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "look is only colours, letters and sizes: it uses nobody" },
+          { "regex": "^(\\.\\./)+(parts|moments|stage|places|first|use|engine|data|frame)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "look is only colours, letters and sizes: it uses nobody" },
           { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)|^@base-ui/", "message": "ui never uses the server or an app" }
         ] }]
       }
@@ -44,7 +44,7 @@
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [
           { "regex": "^(react|react-dom|lucide-react)(/|$)|^@base-ui/", "message": "the engine has no React in it" },
-          { "regex": "^(\\.\\./)+(look|parts|moments|stage|places|first|use|frame|talk)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "the engine knows no screen and no hook" },
+          { "regex": "^(\\.\\./)+(look|parts|moments|stage|places|first|use|frame)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "the engine knows no screen and no hook" },
           { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)", "message": "ui never uses the server or an app" }
         ] }]
       }
@@ -53,7 +53,7 @@
       "files": ["**/packages/ui/src/use/**"],
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [
-          { "regex": "^(\\.\\./)+(parts|moments|stage|places|first|frame|talk)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "a hook reads the engine and knows no screen" },
+          { "regex": "^(\\.\\./)+(parts|moments|stage|places|first|frame)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "a hook reads the engine and knows no screen" },
           { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)|^@base-ui/", "message": "ui never uses the server or an app. Base UI only in ui/parts/" }
         ] }]
       }
@@ -63,13 +63,13 @@
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [
           { "regex": "^(\\.\\./)+(use|engine|data)/", "message": "a part gets props and never reads the engine" },
-          { "regex": "^(\\.\\./)+(moments|stage|places|first|frame|talk)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "a part never reaches up into a moment, the stage or a page" },
+          { "regex": "^(\\.\\./)+(moments|stage|places|first|frame)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "a part never reaches up into a moment, the stage or a page" },
           { "regex": "^@kakite/(server|emails|web|desktop|live)(/|$)|^(electron|next)(/|$)", "message": "ui never uses the server or an app" }
         ] }]
       }
     },
     {
-      "files": ["**/packages/ui/src/{moments,stage,frame,talk}/**"],
+      "files": ["**/packages/ui/src/{moments,stage,frame}/**"],
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [
           { "regex": "^(\\.\\./)+(places|first)/|^(\\.\\./)+(app|kakite)\\.tsx$", "message": "a moment and the stage never reach up into a page" },

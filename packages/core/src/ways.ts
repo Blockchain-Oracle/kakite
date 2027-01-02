@@ -22,7 +22,7 @@ export type Signer = z.infer<typeof Signer>
 export const AnswersIn = z.enum(['signs', 'words', 'both'])
 export type AnswersIn = z.infer<typeof AnswersIn>
 
-/** The words of a talk, when it's over. Every talk is only kept by itself when the others were told. */
+/** The words of a talk, when it's over. */
 export const Keeps = z.enum(['ask', 'always', 'never'])
 export type Keeps = z.infer<typeof Keeps>
 
@@ -43,6 +43,8 @@ export const Ways = z.strictObject({
   slower: z.boolean(),
   /** The words of a talk stay when it's over. */
   keeps: Keeps,
+  /** They've read who hears a conversation, and what it isn't for. Once for them, not for each computer (rule 74). */
+  knowsTalks: z.boolean(),
 })
 export type Ways = z.infer<typeof Ways>
 export const USUAL_WAYS: Ways = {
@@ -57,6 +59,7 @@ export const USUAL_WAYS: Ways = {
   answers: 'both',
   slower: false,
   keeps: 'ask',
+  knowsTalks: false,
 }
 /** What somebody changed. A piece that adds a way adds it above. */
 export const SomeWays = Ways.partial()

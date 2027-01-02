@@ -2,6 +2,8 @@
 import { countryOf } from '@kakite/core/help/danger'
 import { guessesAnger } from '@kakite/core/hearing/anger'
 import { macEar } from '@kakite/core/hearing/mac'
+import type { Stopped } from '@kakite/core/now/asleep'
+import { addressOf } from '@kakite/core/places'
 import { newStore } from '@kakite/core/store'
 import { saidBy } from '@kakite/core/talk/people'
 import { newTalk, type Line, type Talk, type TalkNow } from '@kakite/core/talk/talk'
@@ -11,26 +13,16 @@ import { takesTheEar } from '../data/home-sounds.ts'
 import { fetchWanted, into } from '../data/into.ts'
 import { device } from './device.ts'
 import type { Engine } from './engine.ts'
-import { newRemembers } from './remembers.ts'
 
-/* ---------- what this device remembers ---------- */
-
-type Remembers = {
-  /** They read what it isn't for, and who hears it. */ knows: boolean
-  /** Before the first words it says who's talking. */ hello: boolean
-  /** Laughing, shouting, maybe joking. */ how: boolean
-  /** Where the law wants them to ask for it, the guess at who's angry too. */ angry: boolean
-}
-const NAME = 'kakite-talk',
-  USUAL: Remembers = { knows: false, hello: true, how: true, angry: false }
-/** Where a computer may not guess at work or at school who's angry, or where nobody knows which country it is. Kakite can't know if they're at work. */
-export const isAskedFirst = () => !guessesAnger(countryOf())
+/** Where a computer may not guess at work or at school who's angry, or where nobody knows which country it is, it never does. Kakite can't know if they're at work. */
+const mayGuessAnger = () => guessesAnger(countryOf())
 
 /* ---------- the talk ---------- */
 
-type Here = {
+export type Here = {
   talk?: Talk
-  /** They said themselves that it should stop listening. */ isStopped?: boolean
+  /** Why nobody listens right now, and since when. */ stopped?: Stopped | undefined
+  /** They only wanted to know what's said, and haven't answered yet. So it isn't a conversation, and nothing of it is kept. */ isOnlyHeard?: boolean
 }
 /** Voices are forgotten when they leave, so only the names stay on what was said. Also when there was only one of them: the next one is somebody else. */
 export const withNames = (now: TalkNow) =>
@@ -39,12 +31,7 @@ export const withNames = (now: TalkNow) =>
     const its = saidBy(now, one)
     return { ...one, voice: undefined, ...(its && { name: its.name }) }
   })
-/** Somebody has said something, or there's more than one of them. From then on it's a talk, and it goes on when they look at something else. */
-export const isBegun = ({ lines, people }: Pick<TalkNow, 'lines' | 'people'>) => lines.length > 0 || people.length > 0
-
 export function newRoom(engine: Engine) {
-  const remembers = newRemembers(engine, NAME, USUAL)
-  const setTalks = (to: Partial<Remembers>) => remembers.change(to)
   const here = newStore<Here>({}),
     put = here.set
   /** Somebody is in front of them, and it isn't over. */
@@ -58,15 +45,8 @@ export function newRoom(engine: Engine) {
     newTalk({
       server: engine.signing.lineServer(),
       ways: () => {
-        const { signer, slower, keeps } = engine.me.ways()
-        return {
-          signer,
-          slower,
-          hello: remembers.now().hello,
-          keeps: keeps === 'always',
-          name: engine.me.name(),
-          says: { how: remembers.now().how, angry: remembers.now().angry || !isAskedFirst() },
-        }
+        const { signer, slower } = engine.me.ways()
+        return { signer, slower, name: engine.me.name(), says: { how: true, angry: mayGuessAnger() } }
       },
       sound: theVoice,
       into: (words, from, to) => into(engine, words, from, to),
@@ -93,12 +73,12 @@ export function newRoom(engine: Engine) {
 
   let ends: (() => void) | undefined
 
-  /** One at a time for the whole app. It goes on when they look at another page, until somebody ends it. */
-  function startTalk() {
+  /** One at a time for the whole app. It goes on when they look at another page, until somebody ends it. `isOnlyHeard`: "What are they saying?", and the camera stays off. It does too for whoever types. */
+  function startTalk({ isOnlyHeard = false, isSigned = true }: { isOnlyHeard?: boolean; isSigned?: boolean } = {}) {
     if (isTalking()) return
     const { ear } = device(),
       talk = makeTalk(ear ? { ear: macEar(ear, () => engine.things.namesNow()) } : {})
-    const mine = engine.talks.newKeeper(talk, { where: 'here' })
+    const mine = engine.talks.newKeeper(talk, { where: 'here', isKept: () => !here.now().isOnlyHeard })
     const wakes = engine.presses.hear(() => talk.wake())
     const letsSleep = staysAwake(),
       givesBack = takesTheEar(),
@@ -111,12 +91,20 @@ export function newRoom(engine: Engine) {
       forgetSpoken()
       ends = undefined
     }
+    let lines = 0
     const stop = talk.listen(() => {
       if (talk.now.phase === 'over') {
         stop()
         over()
         mine.ends()
+        // They see the words before they say what becomes of them. So its page comes, wherever they are now.
+        const isAsked = engine.talks.afters.now().some((one) => one.talk === talk && one.is === 'asked')
+        if (isAsked && !engine.stage.page.now()) engine.deeds.goTo(addressOf('in-person'))
+        return
       }
+      // Somebody said something. What Kakite answered before doesn't stand there any longer.
+      if (talk.now.lines.length > lines) engine.whoGets.happens({ is: 'goes on' })
+      lines = talk.now.lines.length
     })
     ends = () => {
       stop()
@@ -124,22 +112,21 @@ export function newRoom(engine: Engine) {
       mine.leftAlone()
       talk.end()
     }
-    put({ talk })
-    engine.hands.begin(talk)
+    engine.whoGets.begins()
+    engine.stage.begins()
+    put({ talk, isOnlyHeard })
+    engine.hands.begin(talk, isSigned && !isOnlyHeard)
     talk.open()
   }
-  /** They look at another page, and nobody has said anything yet. So nobody listens any more. */
-  function leavesUnbegun() {
+  /** They've seen that it's over, and look at something else. */
+  function looksAway() {
     const { talk } = here.now()
-    if (!talk) return
-    if (talk.now.phase === 'over') engine.talks.lookedAt(talk)
-    else if (isBegun(talk.now)) return
-    else ends?.()
+    if (talk?.now.phase !== 'over') return
+    engine.talks.lookedAt(talk)
     put({})
   }
   function forgetTalk() {
     ends?.()
-    remembers.forget()
     forgetSpoken()
     put({})
   }
@@ -147,29 +134,61 @@ export function newRoom(engine: Engine) {
   // Their browser only fetches a language for somebody who's there, so what was missing comes with the next press, wherever it is.
   engine.whileOn(() => engine.presses.hear(fetchWanted))
 
-  /** "Stop listening", pressed. Nothing is over: one more press, and it listens again. */
-  function stopsListening(talk: Talk) {
-    if (here.now().talk === talk) put({ ...here.now(), isStopped: true })
+  /** "Stop listening", pressed, or the computer went away under them. Nothing is over: one press, and it listens again. */
+  function stopsListening(why: Stopped = { why: 'said', at: Date.now() }) {
+    const { talk, stopped } = here.now()
+    if (!talk || stopped || talk.now.phase === 'over') return
+    put({ ...here.now(), stopped: why })
+    talk.hush()
     talk.rest()
   }
-  function listensAgain(talk: Talk) {
-    if (here.now().talk === talk) put({ ...here.now(), isStopped: false })
-    if (talk.now.phase === 'over') startTalk()
-    else talk.goOn()
+  /** Only the listening is back. The camera waits for Answer, or the key (rule 84). */
+  function listensAgain() {
+    const { talk } = here.now()
+    if (!talk) return
+    put({ ...here.now(), stopped: undefined })
+    talk.goOn()
   }
+  // Nothing that's said may reach somebody who isn't there, and nobody looks at an empty chair.
+  engine.whileOn(() =>
+    engine.asleep.last.hear(() => {
+      const away = engine.asleep.last.now()
+      if (!away || !isTalking()) return
+      engine.hands.turn(false)
+      engine.whoGets.begins()
+      stopsListening(away)
+    }),
+  )
+  /** "Answer": your camera goes on, and the next thing you sign is for them. From then on it's a conversation. */
+  function answers() {
+    if (!isTalking()) return
+    put({ ...here.now(), isOnlyHeard: false })
+    if (engine.hands.turn(true)) engine.whoGets.happens({ is: 'answer' })
+  }
+  /** They type to them instead. That's an answer too. */
+  const itsATalk = () => {
+    if (here.now().isOnlyHeard) put({ ...here.now(), isOnlyHeard: false })
+    return here.now().talk
+  }
+  const tells = (words: string) => itsATalk()?.tell(words)
+  /** One of their phrases, word for word. */
+  const phrase = (words: string) => itsATalk()?.phrase(words)
 
   return {
-    remembers,
-    remember: setTalks,
     here,
     isTalking,
     make: makeTalk,
     forgetSpoken,
     theVoice,
     start: startTalk,
-    leavesUnbegun,
+    looksAway,
     forget: forgetTalk,
     stopsListening,
     listensAgain,
+    answers,
+    tells,
+    phrase,
+    /** The last time anything was heard, by the clock of this page. */
+    heardAt: () => here.now().talk?.heardAt(),
   }
 }

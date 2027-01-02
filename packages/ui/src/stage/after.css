@@ -1,0 +1,39 @@
+/* What was said, in the window at the end of a talk. */
+.window:has(.keep-words) {
+  width: min(590px, 100%);
+}
+.keep-words {
+  display: grid;
+  gap: 12px;
+  max-height: 238px;
+  overflow: auto;
+  margin-top: 4px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--wall) 38%, var(--paper));
+  scrollbar-width: thin;
+}
+.keep-words p {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  gap: 12px;
+  align-items: baseline;
+}
+.keep-words b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--soft);
+  font: 620 15.5px var(--says);
+}
+.keep-words q {
+  quotes: none;
+  font: 400 21px/1.22 var(--yours);
+}
+.keep-next {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--soft);
+  font: 560 16px var(--says);
+}

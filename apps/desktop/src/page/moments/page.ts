@@ -42,6 +42,11 @@ async function theNotch() {
 const notch = is === 'window' ? await theNotch() : undefined
 // In the app the notch's page opens this one. That's how it finds the engine.
 if (notch) window.opener = notch
+// On the screen it lies below the notch and a little to the right. In the app every window knows that about itself.
+const frame = window.frameElement as HTMLElement | null
+if (frame)
+  for (const [side, at] of Object.entries({ screenX: frame.offsetLeft, screenY: frame.offsetTop }))
+    Object.defineProperty(window, side, { configurable: true, value: at })
 if (is === 'app') {
   const { showApp } = await import('./app.tsx')
   document.documentElement.dataset.theme = address.light

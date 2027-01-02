@@ -7,11 +7,14 @@ import { newMe } from './me.ts'
 import { newLinkTalk } from './link.ts'
 import { newLive } from './live.ts'
 import { newRoom } from './room.ts'
+import { newAsleep } from './asleep.ts'
 import { newHandsHere } from './hands.ts'
 import { newInWindow } from './in-window.ts'
 import { newTalks } from './kept/talks.ts'
 import { newTable } from './table.ts'
 import { newTalking } from './talking.ts'
+import { newStage } from './stage.ts'
+import { newWhoGets } from './who-gets.ts'
 import { newFirst } from './first.ts'
 import { newDays } from './days.ts'
 import { newInbox } from './inbox.ts'
@@ -73,6 +76,9 @@ export type Engine = {
   table: ReturnType<typeof newTable>
   talks: ReturnType<typeof newTalks>
   hands: ReturnType<typeof newHandsHere>
+  /** Who gets what you sign in a talk. */ whoGets: ReturnType<typeof newWhoGets>
+  /** What stands where the talk is drawn. */ stage: ReturnType<typeof newStage>
+  /** The computer was locked, or it slept. */ asleep: ReturnType<typeof newAsleep>
   talking: ReturnType<typeof newTalking>
   room: ReturnType<typeof newRoom>
   link: ReturnType<typeof newLinkTalk>
@@ -120,6 +126,9 @@ export function newEngine(): Engine {
   engine.table = newTable(engine)
   engine.talks = newTalks(engine)
   engine.hands = newHandsHere(engine)
+  engine.whoGets = newWhoGets(engine)
+  engine.stage = newStage(engine)
+  engine.asleep = newAsleep(engine)
   engine.talking = newTalking(engine)
   engine.room = newRoom(engine)
   engine.link = newLinkTalk(engine)

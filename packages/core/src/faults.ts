@@ -93,7 +93,7 @@ export const FAULTS = {
   'mic-gone': { status: 0, says: 'Your microphone went away.', again: true },
   'mic-ask': { status: 0, says: 'I need your microphone for that.', again: true },
   'cant-listen': { status: 0, says: 'I can’t listen for sounds in here right now.', again: true },
-  'cant-hear': { status: 0, says: 'I can’t hear them in here. In Chrome, Safari or Edge I can.', again: false },
+  'cant-hear': { status: 0, says: 'This browser can’t listen. Chrome, Safari and Edge can.', again: false },
   'hears-nothing': { status: 0, says: 'I can’t hear them right now. I keep trying.', again: true },
   'mac-too-old': { status: 0, says: 'I can only hear on macOS 26 or newer.', again: false },
   'may-not-hear': { status: 0, says: 'The Mac doesn’t let me hear its sound yet.', again: true },

@@ -26,8 +26,8 @@ export async function openPrototype() {
   return () => server.kill()
 }
 
-/** `camera`: a .mjpeg film that plays where somebody's camera would be, over and over. */
-export async function openChrome({ camera } = {}) {
+/** `camera`: a .mjpeg film that plays where somebody's camera would be, over and over. `speaks`: a page may make a sound before anybody pressed on it. */
+export async function openChrome({ camera, speaks = false } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'kakite-look-'))
   const chrome = spawn(
     CHROME,
@@ -37,6 +37,7 @@ export async function openChrome({ camera } = {}) {
       `--user-data-dir=${profile}`,
       '--no-first-run',
       '--mute-audio',
+      ...(speaks ? ['--autoplay-policy=no-user-gesture-required'] : []),
       '--use-angle=metal',
       '--disable-background-timer-throttling',
       '--disable-renderer-backgrounding',

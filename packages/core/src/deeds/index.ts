@@ -63,14 +63,6 @@ export const madeBy = (name: DeedName, what: Record<string, unknown>, at: At) =>
   const { takes, makes } = deedOf(name)
   return makes?.(takes.parse(what) as never, at)
 }
-/** What stands on its button: "Open Discord". What isn't known is left out. */
-export const buttonOf = (name: DeedName, what: Record<string, unknown> = {}) =>
-  deedOf(name)
-    .says.replaceAll(/\s*\{(\w+)\}/g, (_, key: string) => {
-      const its = what[key]
-      return its === undefined ? '' : ` ${Array.isArray(its) ? its.join(' and ') : String(its)}`
-    })
-    .trim()
 /** The same entry, the way the AI is told about it. */
 export function shapeOf(name: DeedName) {
   const { $schema: _, ...shape } = z.toJSONSchema(deedOf(name).takes) as {

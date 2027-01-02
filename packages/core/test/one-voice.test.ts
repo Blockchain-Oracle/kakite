@@ -99,7 +99,7 @@ test('a call hears the sound that was made, and nothing that has to be made ther
     setTimeout(done, 20)
   })
   assert.equal(played.length, 1)
-  assert.deepEqual(Object.keys(played[0]!).toSorted(), ['id', 'sound'])
+  assert.deepEqual(Object.keys(played[0]!).toSorted(), ['id', 'rate', 'sound'])
   assert.equal(new TextDecoder().decode(played[0]!.sound), 'sound')
   voice.stop()
   assert.equal(await said, 'stopped')

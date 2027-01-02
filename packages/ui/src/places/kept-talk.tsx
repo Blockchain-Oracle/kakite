@@ -105,7 +105,7 @@ export function AfterTalk({ after, begins, again }: { after: After; begins?: str
     { close: stopSigning } = use(SignsContext),
     { go } = useWhere(),
     tell = useNote(),
-    { talk, its, is, id, refused, isUntold, isEvery, isElsewhere, unsafe } = after,
+    { talk, its, is, id, refused, isElsewhere, unsafe } = after,
     [isEveryTime, setIsEveryTime] = useState(false),
     thing = useKind('talk').things.find((one) => one.id === id)
   const every = isEveryTime ? (why: unknown) => tell(notEvery(why, go)) : undefined,
@@ -155,9 +155,6 @@ export function AfterTalk({ after, begins, again }: { after: After; begins?: str
             <p role="status">
               {begins && `${begins} `}
               <b>Keep the words?</b> If you don’t, they’re gone, and I can’t bring them back.
-              {isEvery && !isElsewhere && ' You want every talk kept, but'}
-              {isUntold &&
-                (isEvery ? ' nobody told them this time, so I ask.' : ' Nobody told them yet that you may keep them.')}
             </p>
             <div className="gap">
               <Button onClick={keep}>Keep them</Button>
@@ -166,9 +163,7 @@ export function AfterTalk({ after, begins, again }: { after: After; begins?: str
               </Button>
               {again}
             </div>
-            {!isEvery && !isElsewhere && (
-              <SwitchSetting name="Do this every time" on={isEveryTime} change={setIsEveryTime} />
-            )}
+            {!isElsewhere && <SwitchSetting name="Do this every time" on={isEveryTime} change={setIsEveryTime} />}
           </>
         ) : (
           <>

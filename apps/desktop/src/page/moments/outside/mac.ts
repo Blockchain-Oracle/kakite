@@ -34,6 +34,9 @@ const TOLD: Partial<Asked> = {
   stopHearingHome: ok,
   stopPlay: ok,
   stopSaying: ok,
+  hearPage: ok,
+  typing: ok,
+  openMicSwitch: ok,
   wipe: ok,
   mark: () => true,
   // Where a line stands, only the app behind the notch knows.

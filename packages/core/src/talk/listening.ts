@@ -1,4 +1,4 @@
-// The microphone of a talk: it's opened, looked for again when it goes, and closed when nobody has said anything for minutes.
+// The microphone of a talk: it's opened, and looked for again when it goes. It stays until they stop it. After some quiet minutes it says that it's still on.
 import { asFault, Fault } from '../faults.ts'
 import { openMic } from '../hearing/mic.ts'
 import { LEVEL } from '../hearing/numbers.ts'
@@ -12,18 +12,12 @@ import type { TheirWords } from './their-words.ts'
 /** Switched off, only they can change that. */
 const canComeBack = (why: Fault | undefined) => why?.code.startsWith('mic-') && why.code !== 'mic-off'
 
-type Needs = {
-  room: Room
-  people: People
-  theirWords: TheirWords
-  /** Nobody came back after it had stopped listening. */ end: () => void
-}
-export function newListening(talk: State, { room, people, theirWords, end }: Needs) {
+type Needs = { room: Room; people: People; theirWords: TheirWords }
+export function newListening(talk: State, { room, people, theirWords }: Needs) {
   const { call, link, tell, isOver } = talk,
     { openEar, endDraft } = theirWords
   let stopsWaiting: (() => void) | undefined,
     beat: ReturnType<typeof setInterval> | undefined,
-    endsLater: ReturnType<typeof setTimeout> | undefined,
     /** Which opening of it counts. One from before that comes later is closed again. */
     round = 0
 
@@ -39,14 +33,13 @@ export function newListening(talk: State, { room, people, theirWords, end }: Nee
     isQuiet(at)
   }
   function isQuiet(at: number) {
-    if (at - talk.livelyAt > TALK.restsAfterMs) rest()
+    if (at - talk.livelyAt > TALK.quietAfterMs && !talk.now.isQuiet) tell({ isQuiet: true })
   }
-  /** Listening isn't free, and somebody may have walked away. Their words don't lie there for ever either. */
+  /** They stop it, or their computer was locked. */
   function rest() {
     if (talk.now.phase !== 'going') return
     lets()
-    tell({ phase: 'rests', deaf: undefined, hard: undefined })
-    endsLater = setTimeout(end, TALK.endsAfterMs)
+    tell({ phase: 'rests', deaf: undefined, hard: undefined, isQuiet: false })
   }
   /** The microphone, and everything that waits for it. */
   function lets() {
@@ -81,7 +74,6 @@ export function newListening(talk: State, { room, people, theirWords, end }: Nee
   /** `isAgain`: it's looked for behind their backs, so nothing on the screen moves before it's there. */
   async function open(isAgain = false) {
     const mine = ++round
-    clearTimeout(endsLater)
     if (!isAgain) {
       tell({ phase: 'opening', deaf: undefined })
       talk.livelyAt = performance.now()
@@ -120,7 +112,6 @@ export function newListening(talk: State, { room, people, theirWords, end }: Nee
       looksForMic.stop()
       round += 1
       clearInterval(beat)
-      clearTimeout(endsLater)
       stopsWaiting?.()
       talk.ear?.close()
       talk.isTheirVoice = false

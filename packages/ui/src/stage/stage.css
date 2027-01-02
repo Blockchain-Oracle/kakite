@@ -1,0 +1,389 @@
+/* Where a talk is drawn: one black shape with whoever signs, you in their corner, and the words beside them. Who stands where comes from core/talk/who-stands-where.ts. */
+.on-stage {
+  color-scheme: dark;
+  position: relative;
+  width: var(--wide);
+  height: var(--high);
+  color: var(--on-black);
+  font: 560 17px/1.3 var(--says);
+  text-align: start;
+}
+.stage-picture {
+  position: absolute;
+  left: 16px;
+  top: calc(var(--housing-high, 0px) + 16px);
+  width: var(--picture);
+  height: var(--picture-high);
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(70% 90% at 50% 34%, #d3e0dc, #b9c9c4);
+  transition:
+    width 0.3s var(--spring),
+    height 0.3s var(--spring);
+}
+.stage-picture[data-who='you'] {
+  background: #17191a;
+}
+.stage-signer {
+  position: absolute;
+  inset: 0;
+}
+/* While you sign they step a little to the side, and never go (rule 42). */
+.stage-signer canvas {
+  position: absolute;
+  left: 42%;
+  bottom: 0;
+  height: 97%;
+  aspect-ratio: 1032 / 768;
+  translate: -50% 0;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.stage-picture:has(.stage-you[data-up]) .stage-signer canvas {
+  left: 31%;
+  height: 86%;
+}
+
+/* ---------- you ---------- */
+.stage-you {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  background: #17191a;
+  transition:
+    right 0.3s var(--spring),
+    bottom 0.3s var(--spring),
+    width 0.3s var(--spring),
+    height 0.3s var(--spring),
+    box-shadow 0.2s;
+}
+.stage-you[data-corner] {
+  right: 11px;
+  bottom: 11px;
+  width: calc(var(--picture) * var(--you));
+  height: calc(var(--picture) * var(--you) * 0.74);
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 3px #fcfdfb,
+    0 8px 24px -6px #0009;
+}
+.stage-you .mirror {
+  border-radius: inherit;
+}
+.on-stage[data-size='small'] .stage-you .mirror {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.stage-you[data-up] {
+  box-shadow: inset 0 0 0 4px var(--marker-field);
+}
+.stage-you[data-up] .mirror {
+  box-shadow: 0 0 0 4px var(--marker-field);
+}
+.stage-you[data-corner][data-up] {
+  box-shadow:
+    0 0 0 4px var(--marker-field),
+    0 10px 30px -8px #000a;
+}
+.stage-you[data-gets='kakite'],
+.stage-you[data-corner][data-gets='kakite'] {
+  box-shadow: 0 0 0 4px #fff;
+}
+.stage-you[data-corner] .mirror {
+  box-shadow: none;
+}
+/* Who gets what you sign. It's there before your hands come up (rule 78). */
+.stage-gets {
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  translate: -50% 0;
+  z-index: 1;
+  max-width: calc(100% - 12px);
+  padding: 5px 12px 6px;
+  border-radius: 12px;
+  background: #0c1214e0;
+  color: #fff;
+  font: 640 15px/1.2 var(--says);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-corner] > .stage-gets {
+  max-width: calc(100% - 4px);
+  bottom: 6px;
+  padding: 4px 10px 5px;
+  font-size: 14.5px;
+}
+.on-stage[data-size='small'] [data-corner] > .stage-gets {
+  width: max-content;
+  max-width: calc(100% - 4px);
+  padding: 3px 5px 4px;
+  line-height: 1.08;
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+}
+[data-gets='kakite'] > .stage-gets {
+  background: #fff;
+  color: #0c1214;
+}
+[data-gets='nobody'] > .stage-gets {
+  background: #2a2e2f;
+  color: #dfe5e4;
+}
+/* Somebody else is in your picture too: press the one that's you. */
+.stage-which {
+  position: absolute;
+  inset-block: 0;
+  width: 50%;
+  z-index: 1;
+}
+.stage-which[data-side='left'] {
+  left: 0;
+}
+.stage-which[data-side='right'] {
+  right: 0;
+}
+.stage-which:hover {
+  background: #fff3;
+}
+.stage-their-sign {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #12191ab8;
+  color: #fff;
+  font: 600 16px var(--says);
+  backdrop-filter: blur(10px);
+}
+.stage-their-sign[data-back] {
+  inset: auto 12px 12px auto;
+}
+.stage-picture:has(> [data-back]) .stage-gets {
+  left: 14px;
+  bottom: 14px;
+  translate: none;
+}
+/* Nobody's face is under it. */
+.on-stage[data-tall] .stage-their-sign:not([data-back]) {
+  inset: auto auto 10px 10px;
+}
+.stage-their-sign:hover {
+  background: #12191ae0;
+}
+
+/* ---------- the line that moves ---------- */
+.on-stage .room-line,
+.on-stage .hand-movement {
+  position: absolute;
+  top: auto;
+  left: var(--from);
+  right: 34px;
+  bottom: 25px;
+  width: calc(100% - var(--from) - 34px);
+  height: 28px;
+  overflow: visible;
+  pointer-events: none;
+}
+.on-stage :is(.room-line, .hand-movement) path {
+  fill: none;
+  stroke: var(--marker-line);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* What you say can be stopped there, so its line is shorter. */
+.on-stage[data-is='yours'] .hand-movement {
+  width: calc(100% - var(--from) - 170px);
+}
+
+/* ---------- over your other apps: who's there, and what you can press ---------- */
+.stage-foot {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.stage-foot > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 17px 0 13px;
+  border-radius: 22px;
+  background: #2a2e2f;
+  color: var(--on-black);
+  font: 600 16px var(--says);
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.stage-foot > button + button {
+  margin-left: -7px;
+}
+.stage-foot > button:hover {
+  background: #3b4042;
+}
+.stage-foot > button[data-is='answer'] {
+  background: #fff;
+  color: #0c1214;
+}
+.stage-foot > button[data-is='answer']:hover {
+  background: #dfe5e2;
+}
+.stage-foot > button[data-is='end'] {
+  background: #e5402f;
+  color: #fff;
+}
+.stage-foot > button[data-is='end']:hover {
+  background: #f05443;
+}
+.stage-foot > button[data-is='end'] svg {
+  rotate: 135deg;
+  fill: currentColor;
+}
+.stage-there {
+  display: flex;
+  gap: 8px;
+}
+.stage-there > span {
+  transition: scale 0.3s var(--spring);
+}
+.stage-there > [data-on] {
+  scale: 1.2;
+  margin: 0 4px;
+}
+.stage-there .face {
+  width: 42px;
+  height: 42px;
+  font-size: 18px;
+}
+/* The buttons stand on the right, so the line ends before them. */
+.on-stage[data-size='small'] .room-line {
+  width: max(40px, calc(100% - var(--from) - 430px));
+}
+.on-stage[data-size='small'][data-alone] .room-line {
+  width: max(40px, calc(100% - var(--from) - 540px));
+}
+
+/* ---------- one line at the camera ---------- */
+.stage-one-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px 0 18px;
+  color: #fff;
+  font: 620 15px var(--says);
+}
+.stage-one-line:has(.mirror) {
+  padding-left: 6px;
+}
+.stage-one-line .mirror {
+  flex: none;
+  width: 38px;
+  height: calc(100% - 8px);
+  border-radius: 8px;
+}
+.stage-one-line b {
+  font-weight: inherit;
+  white-space: nowrap;
+}
+.on-stage .stage-one-line > svg {
+  position: static;
+  flex: none;
+  width: 72px;
+  height: 20px;
+  margin-left: auto;
+}
+
+/* ---------- a phone: the words stand under the picture ---------- */
+.on-stage[data-tall] .stage-foot {
+  left: 16px;
+  gap: 8px;
+  justify-content: space-between;
+}
+.on-stage[data-tall] .stage-foot > button {
+  padding: 0 12px;
+  font-size: 15px;
+}
+.on-stage[data-tall] .stage-foot > button + button {
+  margin-left: 0;
+}
+.on-stage[data-tall] :is(.stage-foot svg, .stage-there) {
+  display: none;
+}
+.on-stage[data-tall][data-size='small'] .room-line {
+  display: none;
+}
+
+/* ---------- on the web it hangs from the top of the page, in the middle of the window ---------- */
+.stage-hangs {
+  position: fixed;
+  z-index: 8;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: 0 0 28px 28px;
+  background: var(--black);
+  box-shadow: 0 18px 50px -18px #0008;
+  animation: stage-comes 0.46s var(--spring);
+}
+/* It goes over into the edge of the window, like the camera's own black does on a Mac. */
+.stage-hangs::before,
+.stage-hangs::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(circle at 0 100%, transparent 15.5px, var(--black) 16px);
+}
+.stage-hangs::before {
+  right: 100%;
+}
+.stage-hangs::after {
+  left: 100%;
+  transform: scaleX(-1);
+}
+@media (max-width: 719px) {
+  .stage-hangs::before,
+  .stage-hangs::after {
+    display: none;
+  }
+}
+.stage-hangs > .on-stage {
+  overflow: hidden;
+  border-radius: inherit;
+  transition:
+    width 0.46s var(--spring),
+    height 0.46s var(--spring);
+}
+.stage-hangs:has([data-size='line']) {
+  border-radius: 0 0 20px 20px;
+}
+.stage-hangs[data-yours] {
+  border-radius: 0 0 32px 32px;
+}
+@keyframes stage-comes {
+  from {
+    translate: -50% -100%;
+  }
+}
+/* Nobody listens, so nothing moves. */
+.on-stage[data-still] .room-line path {
+  stroke: #5b6465;
+}

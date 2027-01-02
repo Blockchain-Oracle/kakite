@@ -15,7 +15,6 @@ import {
   type RefObject,
 } from 'react'
 import { big } from '../use/phrases.ts'
-import { useTalks } from '../use/room.ts'
 import { useShown } from '../use/shown.ts'
 import { Loud } from './in-the-way.tsx'
 import { isGoingOn, SaidBy, type AsksWho } from './talk-people.tsx'
@@ -74,8 +73,7 @@ export function Words({
   /** Who said this, when that can be put right. */ ask: AskWho
   children: ReactNode
 }) {
-  const { how } = useTalks(),
-    box = useRef<HTMLDivElement>(null),
+  const box = useRef<HTMLDivElement>(null),
     isAtEnd = useRef(true),
     isUnkept = isForgetting || lines.some(talk.isUnkept)
   useNotTaken(box, isUnkept)
@@ -108,7 +106,6 @@ export function Words({
               people={people}
               who={who}
               ask={ask}
-              showsHow={how}
               goesOn={(people.length > 1 || Boolean(line.name)) && isGoingOn(line, lines[i - 1])}
             />
           ) : (
@@ -166,13 +163,11 @@ const Their = memo(function Their({
   people,
   who,
   ask,
-  showsHow,
   goesOn,
 }: Shows<Theirs> &
   Pick<TalkNow, 'people' | 'who'> & {
     ask: AskWho
     /** Then it can't be taken along from here either. */ isUnkept: boolean
-    showsHow: boolean
     goesOn: boolean
   }) {
   const { id, words, isDraft, unsure, english, why, lost, isSure, isPutRight } = line
@@ -184,15 +179,7 @@ const Their = memo(function Their({
       data-on={goesOn ? '' : undefined}
       data-unkept={isUnkept ? '' : undefined}
     >
-      {!goesOn && (
-        <SaidBy
-          talk={talk}
-          now={{ people, who }}
-          line={line}
-          ask={talk.canFix(id) ? ask : undefined}
-          showsHow={showsHow}
-        />
-      )}
+      {!goesOn && <SaidBy talk={talk} now={{ people, who }} line={line} ask={talk.canFix(id) ? ask : undefined} />}
       <p dir="auto" lang={line.language}>
         <span className="sr">They: </span>
         <Unsure words={words} unsure={unsure} />

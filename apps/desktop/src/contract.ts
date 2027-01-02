@@ -241,7 +241,7 @@ export type Asked = {
   stopPlay: () => void
   besidePlay: (app: string) => { left: number; right: number } | null
   /** Into the call, through Kakite's own microphone. Nothing of it comes out of the speaker. */
-  say: (what: { id: string; sound: Uint8Array }) => void
+  say: (what: { id: string; sound: Uint8Array; rate: number }) => void
   stopSaying: () => void
   callWays: () => CallWays
   setCallWays: (change: Partial<CallWays>) => CallWays
@@ -296,6 +296,7 @@ export type Asked = {
   /** Kakite's own window, at one place in it. */
   open: (path: string) => void
   openCameraSwitch: () => void
+  openMicSwitch: () => void
   /** They've said yes to the camera in the window. It steps aside, and their picture comes down where they were. */
   signThere: () => void
   types: () => boolean

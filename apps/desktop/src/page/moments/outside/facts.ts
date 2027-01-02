@@ -12,7 +12,8 @@ import type { Written } from '@kakite/core/asking/writing'
 import type { Asked } from '../../../contract.ts'
 import type { HandsAre } from './hands.ts'
 
-export type CameraIs = 'there' | 'dark' | 'covered' | 'taken' | 'refused' | 'none'
+/** `never`: nobody has said yes to it yet. */
+export type CameraIs = 'there' | 'never' | 'dark' | 'covered' | 'taken' | 'refused' | 'none'
 export type Facts = {
   /** The prototype's own evening. */
   at: Date
@@ -27,6 +28,8 @@ export type Facts = {
   /** They've been through the first minute, and said yes to the camera there. */
   isNew: boolean
   camera: CameraIs
+  /** They said no to the microphone, or this browser has no hearing at all. */
+  hearing?: 'refused' | 'never'
   hands: HandsAre
   /** What the reader sees in their hands. */
   reads: string

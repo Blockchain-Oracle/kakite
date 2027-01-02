@@ -112,7 +112,7 @@ const BODIES = {
   /** A talk or a call whose words they kept. Its words are what it's called, and all that was said is inside. */
   talk: KeptTalk,
   /** What they say often when they're out. `starter`: one that was there from the start, and what became of it. With no words it's thrown out. */
-  phrase: z.strictObject({ starter: z.enum(['face', 'write']).optional() }),
+  phrase: z.strictObject({ starter: z.enum(['face', 'write', 'moment']).optional() }),
   /** Somebody of theirs. The words are what they call them: "Dad", "Your landlord", "Kemi Bello". `memory.ts` */
   person: z.strictObject({
     /** What everybody else calls them, when that's something else. */

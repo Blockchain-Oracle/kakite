@@ -65,6 +65,17 @@ body {
   padding-top: var(--top);
   translate: -50% 0;
 }
+.lid:has(.on-stage) {
+  border-radius: 0 0 28px 28px;
+}
+.lid:has(.on-stage[data-size='line']) {
+  border-radius: 0 0 13px 13px;
+}
+/* A talk is as wide as it needs, and leaves the camera's place free itself. */
+.lid-in:has(> .on-stage) {
+  max-width: none;
+  padding-top: 0;
+}
 .lid-in:empty {
   display: none;
 }

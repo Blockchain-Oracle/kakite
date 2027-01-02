@@ -1,0 +1,433 @@
+/* Beside the picture: what they say, what you say, and what Kakite says. Three kinds of letters, so nobody has to be told whose words these are. */
+.stage-words {
+  position: absolute;
+  left: var(--from);
+  right: var(--to);
+  top: calc(var(--housing-high, 0px) + 16px);
+  bottom: 74px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+.on-stage[data-size='page'] .stage-words {
+  bottom: 68px;
+}
+.on-stage[data-tall] .stage-words {
+  top: calc(var(--housing-high, 0px) + 16px + var(--picture-high, 0px) + 12px);
+}
+.on-stage[data-alone]:not([data-is='types']) .stage-words {
+  align-items: center;
+  text-align: center;
+}
+/* It takes what's left, and the letters get as large as they fit in it. */
+.stage-fits {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  width: 100%;
+  --big: 40px;
+}
+.stage-fits > div {
+  display: grid;
+  gap: 14px;
+}
+
+/* ---------- theirs ---------- */
+.stage-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin-bottom: 3px;
+  font: 540 16px/1.3 var(--says);
+  color: #c5cdcc;
+}
+[data-alone] .stage-who {
+  justify-content: center;
+}
+.stage-who b {
+  font-weight: 640;
+  font-size: 17px;
+  color: var(--on-black);
+}
+.stage-theirs {
+  font: 400 var(--big) / 1.24 var(--yours);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  transform-origin: 0 60%;
+  transition: scale 0.4s var(--spring);
+}
+.stage-first {
+  margin-top: 4px;
+  color: #c5cdcc;
+  font: 400 18px/1.3 var(--yours);
+}
+.stage-said[data-loud] .stage-theirs {
+  scale: 1.14;
+}
+.stage-said[data-unsure] .stage-runs {
+  opacity: 0.5;
+}
+.stage-word {
+  animation: stage-word 0.28s;
+}
+@keyframes stage-word {
+  from {
+    opacity: 0;
+    filter: blur(7px);
+  }
+}
+.stage-word[data-maybe] {
+  text-decoration: underline dotted 3px;
+  text-underline-offset: 0.13em;
+}
+/* The line under the words goes as far as it's been signed, and then it runs out. */
+.stage-runs {
+  padding-bottom: 5px;
+  background: linear-gradient(var(--marker-line), var(--marker-line)) 0 100% / calc(var(--run, 0) * 100%) 4px no-repeat;
+}
+.stage-runs[data-ran] {
+  background-position: 100% 100%;
+  background-size: 0% 4px;
+  transition: background-size 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---------- yours ---------- */
+.stage-before {
+  flex: none;
+  color: #c5cdcc;
+  font: 400 25px/1.2 var(--yours);
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+.on-stage[data-size='small'] .stage-before {
+  font-size: 20px;
+}
+.stage-before b {
+  display: block;
+  margin-bottom: 2px;
+  font: 600 15px/1.3 var(--says);
+  letter-spacing: 0;
+}
+.stage-before span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.stage-mine {
+  font: 400 var(--big) / 1.12 var(--yours);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.stage-mine i {
+  font-style: normal;
+  opacity: 0.55;
+}
+.stage-mine[data-gone] {
+  opacity: 0.4;
+  text-decoration: line-through 3px;
+}
+.stage-low {
+  flex: none;
+  color: #c5cdcc;
+  font: 560 17px/1.35 var(--says);
+  text-wrap: pretty;
+}
+/* What happens to it, and the way to stop it. The line over it runs out, and then it's said. */
+.stage-halt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -52px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  color: #c5cdcc;
+  font: 540 16px/1.25 var(--says);
+  text-align: start;
+}
+.stage-halt > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-wrap: pretty;
+}
+.stage-halt svg {
+  color: var(--marker-field);
+}
+.stage-halt > button,
+.stage-acts button,
+.stage-types button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 13px;
+  background: #2a2e2f;
+  color: var(--on-black);
+  font: 600 16px var(--says);
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+:is(.stage-halt > button, .stage-acts button, .stage-types button):hover {
+  background: #3b4042;
+}
+.stage-acts button[data-main] {
+  background: var(--on-black);
+  color: #12191a;
+}
+.stage-halt[data-is='held']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -9px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--marker-field);
+  transform-origin: 0 50%;
+  animation: stage-runs-out var(--for) linear forwards;
+}
+@keyframes stage-runs-out {
+  to {
+    scale: 0 1;
+  }
+}
+/* While it's said the moving line has that place, and the words stand over it. */
+.stage-halt:is([data-is='saying'], [data-is='said']) > span {
+  position: absolute;
+  left: 0;
+  top: -24px;
+}
+.stage-halt[data-is='said'] > span {
+  color: #fff;
+  font-weight: 600;
+}
+.stage-halt:is([data-is='saying'], [data-is='waits']) > button {
+  margin-left: auto;
+}
+
+/* ---------- Kakite's own ---------- */
+.stage-says h2 {
+  font: 660 32px/1.12 var(--says);
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.on-stage[data-size='page'] .stage-says h2 {
+  font-size: 42px;
+}
+.stage-says > p {
+  margin-top: 8px;
+  color: #c5cdcc;
+  font: 520 17px/1.35 var(--says);
+  text-wrap: pretty;
+}
+.stage-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+[data-alone] .stage-acts {
+  justify-content: center;
+}
+.stage-acts .keys {
+  gap: 4px;
+}
+.stage-acts kbd {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: #454b4d;
+  box-shadow: none;
+  color: inherit;
+  font: 600 14.5px/26px var(--says);
+  text-align: center;
+}
+.stage-went-off {
+  color: #fff;
+  font: 560 20px/1.6 var(--says);
+  text-wrap: pretty;
+}
+.stage-went-off b {
+  display: block;
+  margin-bottom: 4px;
+  font: 640 24px/1.2 var(--says);
+}
+.stage-went-off span {
+  white-space: nowrap;
+}
+.stage-answer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.stage-answer .stage-fits {
+  flex: 0 1 auto;
+}
+.stage-kakite {
+  font: 640 var(--big) / 1.14 var(--says);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.stage-nobody {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 4px;
+  color: #c5cdcc;
+  font: 540 16px/1.35 var(--says);
+}
+[data-alone] .stage-nobody {
+  justify-content: center;
+}
+.stage-nobody b {
+  color: #fff;
+  font-weight: 640;
+}
+.stage-nobody svg {
+  flex: none;
+  color: var(--marker-field);
+}
+.stage-kept {
+  position: relative;
+  min-height: 52px;
+  padding-right: 58px;
+}
+.stage-kept small {
+  color: #c5cdcc;
+  font: 540 16px var(--says);
+}
+.stage-kept p {
+  font: 400 28px/1.18 var(--yours);
+}
+.stage-back.stage-back {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  min-height: 46px;
+  padding: 0;
+  border-radius: 13px;
+  background: #2a2e2f;
+  color: var(--on-black);
+}
+.stage-kept > .stage-back {
+  position: absolute;
+  right: 0;
+  top: 4px;
+}
+
+/* ---------- you type ---------- */
+.stage-types {
+  display: grid;
+  gap: 12px;
+  align-self: stretch;
+}
+.stage-types input {
+  width: 100%;
+  padding: 4px 0 8px;
+  border: 0;
+  border-bottom: 2px solid #ffffff3d;
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  color: #fff;
+  font: 400 34px/1.2 var(--yours);
+  letter-spacing: -0.015em;
+}
+.stage-types input:focus {
+  border-color: var(--marker-field);
+}
+.stage-types input::placeholder {
+  color: #8b9492;
+  font: 600 25px/1.3 var(--says);
+  letter-spacing: -0.015em;
+}
+.stage-types > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.stage-types .stage-ready {
+  min-height: 42px;
+  padding: 0 15px;
+  font: 400 18px var(--yours);
+}
+
+/* ---------- something isn't right ---------- */
+.stage-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex: none;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 60px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 18px;
+  background: #1b1f20;
+  color: var(--on-black);
+  font: 580 17px/1.25 var(--says);
+  text-align: start;
+  animation: stage-word 0.25s;
+}
+.stage-note:not(:has(button)) {
+  padding-right: 18px;
+}
+.stage-note p {
+  text-wrap: pretty;
+}
+.stage-note small {
+  display: block;
+  color: #c5cdcc;
+  font: 520 15.5px/1.3 var(--says);
+}
+.stage-note > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stage-note > div:empty {
+  display: none;
+}
+.stage-note button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: #2a2e2f;
+  color: var(--on-black);
+  font: 600 16px var(--says);
+  white-space: nowrap;
+}
+.stage-note button:first-child:not(.stage-signs-it) {
+  background: var(--on-black);
+  color: #12191a;
+}
+.stage-note .stage-signs-it {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+/* What they said is the question already. Here's only the answer. */
+.stage-note[data-bare] {
+  min-height: 0;
+  padding: 0;
+  background: none;
+}

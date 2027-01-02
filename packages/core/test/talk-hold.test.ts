@@ -38,7 +38,7 @@ function opened() {
   }
   const talk = newTalk({
     server: {} as Parameters<typeof newTalk>[0]['server'],
-    ways: () => ({ signer: 'maya' as never, slower: false, hello: false }),
+    ways: () => ({ signer: 'maya' as never, slower: false }),
     sound: async (words) => {
       fetched.push(words)
       return new Blob()
@@ -46,7 +46,7 @@ function opened() {
     into: async (words) => ({ words }),
     short: async (words) => ({ words }),
     ear: () => EAR,
-    call: { opens: async () => MIC, voice, isGreeted: true },
+    call: { opens: async () => MIC, voice },
   })
   return {
     talk,

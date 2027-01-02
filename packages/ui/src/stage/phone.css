@@ -1,0 +1,105 @@
+/* A conversation on a phone: the words stand under the picture, and under them there's what you can press. */
+@media (max-width: 719px) {
+  .kakite main > .talk-page {
+    bottom: var(--phone-navigation);
+  }
+  .talk-there {
+    left: 0;
+    width: calc(100% - 24px);
+    margin-inline: auto;
+  }
+  /* Two rows of five, and every one of them keeps its place while others come and go. */
+  .talk-rounds:has(> div) {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px 0;
+    padding: 4px 6px 12px;
+  }
+  .talk-rounds > div {
+    display: contents;
+  }
+  .talk-round {
+    min-width: 0;
+    font-size: 13px;
+  }
+  .talk-round i {
+    width: 48px;
+    height: 48px;
+  }
+  .talk-round[data-is='end'] {
+    grid-column: 5;
+  }
+  .talk-round[data-is='end'] i {
+    width: 62px;
+  }
+  .talk-chips {
+    padding-inline: 8px;
+  }
+  /* What was said last, as much of it as there's room for. */
+  .talk-middle {
+    overflow: hidden;
+  }
+  .talk-laid {
+    padding: 8px 14px 12px;
+    mask: linear-gradient(#000 calc(100% - 12px), #0000);
+  }
+  .talk-laid ol,
+  .talk-while ol {
+    column-gap: 10px;
+  }
+  .talk-laid li {
+    font-size: 18px;
+  }
+  .talk-while li {
+    font-size: 18px;
+  }
+  .talk-while li[data-signed] {
+    font-size: 22px;
+  }
+  .talk-page:has(> .talk-middle > .talk-while)::before {
+    inset-inline: 4px;
+    bottom: 4px;
+  }
+  .talk-chips > button {
+    font-size: 14.5px;
+  }
+  /* The words need the room, and each of them says who it was. */
+  .talk-page:has(> .talk-middle > .talk-while) {
+    --down: 8px;
+  }
+  .talk-page:has(> .talk-middle > .talk-while) > .talk-there {
+    display: none;
+  }
+}
+@media (max-width: 719px) and (max-height: 700px) {
+  .talk-round i {
+    width: 42px;
+    height: 42px;
+  }
+  .talk-rounds:has(> div) {
+    row-gap: 2px;
+    padding-bottom: 6px;
+  }
+  .talk-chips button {
+    min-height: 38px;
+  }
+  .talk-there {
+    height: 84px;
+  }
+}
+
+/* A phone is short, and its own keyboard takes half of it. */
+.on-stage[data-tall] .stage-types > div {
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.on-stage[data-tall] .stage-types input {
+  font-size: 26px;
+}
+.on-stage[data-tall] .stage-types input::placeholder {
+  font-size: 21px;
+}
+.on-stage[data-tall]:has(.stage-note) .room-line {
+  display: none;
+}

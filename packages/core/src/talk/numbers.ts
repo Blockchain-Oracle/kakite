@@ -10,9 +10,10 @@ export const TALK = {
   micAgainMs: [0, 1_000, 3_000, 10_000, 30_000],
   /** "Not said. Sign it again." stands there this long. */
   takenMs: 9_000,
-  /** Nobody talked or signed for this long, and it stops listening. After this much more it's over. */
-  restsAfterMs: 5 * 60_000,
-  endsAfterMs: 30 * 60_000,
+  /** Nobody talked or signed for this long, and it says that it's still listening. It never stops by itself. */
+  quietAfterMs: 5 * 60_000,
+  /** Your hands were down for this long, and the camera goes. The listening stays. */
+  noHandsMs: 40_000,
   /** Somebody else could use the live place, and it's back before they've finished their next sentence. */
   placeRestsMs: 60_000,
   /** This much still to be signed, and it says how far behind it is. */
@@ -40,6 +41,8 @@ export const TALK = {
   /** "What did I miss?" is about this long, and the last words are this many sentences. */
   missedMs: 10 * 60_000,
   lastWords: 6,
+  /** It was no more than this, so it's signed just as they said it. Nobody has to make it short, and nobody waits. */
+  fewMissed: { sentences: 3, words: 30 },
   /** Said before a sentence that was signed wrong, because it was heard wrong at first. Every interpreter does that. */
   correction: 'Correction.',
   /** Signed in the place of a sentence that may have lost its "not" on the way to English. Better nothing than the opposite. */
@@ -53,6 +56,8 @@ export const TALK = {
 } as const
 
 export const VOICE = {
+  /** Out of how fast Sign-Speak's voice comes, with the same pitch. Abu picked it by ear (rule 51). */
+  rate: 0.85,
   /** Then they read it instead. A long sentence takes up to five seconds to make, measured on 31 December 2026. */
   waitsMs: 10_000,
   /** It begins at once, or something is wrong. */

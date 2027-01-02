@@ -3,18 +3,27 @@ import type { ALibrary } from './outside/form.ts'
 import type { Told } from '../../contract.ts'
 import type { Facts } from './outside/facts.ts'
 import type { HandsAre } from './outside/hands.ts'
+import type { Talks } from './outside/people.ts'
 
 /** What can be done from outside once the page is there. Each waits until it really happened, or fails loudly. */
 export type Outside = {
   /** The main program says something. */
   tell: <Name extends keyof Told>(name: Name, what: Told[Name]) => void
   hands: (are: HandsAre) => void
+  /** Somebody near the microphone says this. It's over when they've said it. */
+  talks: (words: string, how?: Talks) => Promise<void>
+  /** So much noise that nothing can be understood. */
+  loud: (is: boolean) => void
   /** Something of theirs changed at the server, and every open page hears of it. */
   comes: (change: Partial<Facts>) => void
   /** Their hands go up, sign this, and come down again. `again`: what the same film says when it's read a second time. */
   signs: (words: string, again?: string) => Promise<void>
   /** So much time goes by. */
   passes: (ms: number) => void
+  /** It goes by, and what waited for something in it happens now. */
+  waits: (ms: number) => void
+  /** The computer sleeps, or somebody locks it, and wakes it up again. */
+  sleeps: (how?: { isLocked?: boolean }) => void
   press: (words: string) => Promise<void>
   type: (words: string) => Promise<void>
   /** Waits until these words can be seen. */

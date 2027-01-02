@@ -30,7 +30,6 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
     /** They've read what it is in the other language. */
     looked = new Set<string>()
   let speaking = Promise.resolve(),
-    hasTalked = Boolean(call?.isGreeted),
     press: PromiseWithResolvers<void> | undefined,
     /** When a call could hear them again. */
     heardAt = 0,
@@ -51,7 +50,6 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
       ...more,
     }
     if (holdsMs) heldUntil.set(line.id, performance.now() + holdsMs)
-    hasTalked = true
     lively()
     tell({ taken: undefined })
     add(line)
@@ -100,18 +98,8 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
     const { id } = line,
       { language } = talk.now
     if (dropped.has(id) || isOver()) return
-    // A hello is only as good as what comes after it.
-    const means = line.isHello
-      ? talk.now.lines.find(
-          (one): one is Yours => one.by === 'you' && !one.isHello && one.is !== 'said' && one.is !== 'read',
-        )
-      : line
-    if (!means) {
-      hasTalked = false
-      return drop(id)
-    }
-    if (isLate(means)) {
-      await waitsFor(means.id, 'late')
+    if (isLate(line)) {
+      await waitsFor(id, 'late')
       return sayNow(line)
     }
     /** Asked for once more while it waited, it's said the way they'd say it by now. */
@@ -199,7 +187,7 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
         (one): one is Yours =>
           one.by === 'you' && pending.has(one.id) && !wasHeard.has(one.id) && (by === 'press' || one.is === 'held'),
       ),
-      last = its.findLast((one) => !one.isHello)
+      last = its.at(-1)
     if (!last) return
     const begun = its.find((one) => one.is === 'saying'),
       words = begun ? saidUpTo(begun.theirs ?? begun.words, begun.upTo) : last.words
@@ -213,17 +201,26 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
     tell({ taken: { words, isBegun: Boolean(begun) } })
     forgetsTaken = setTimeout(() => tell({ taken: undefined }), TALK.takenMs)
   }
+  /** It's nobody's yet. What the voice says already can't be taken back. */
+  function unsaid() {
+    const its = talk.now.lines.filter(
+      (one): one is Yours => one.by === 'you' && one.is === 'held' && pending.has(one.id),
+    )
+    for (const { id } of its) {
+      dropped.add(id)
+      drop(id)
+    }
+    return its.map(({ words }) => words).join(' ') || undefined
+  }
   /** Nothing more is said: not the rest of this one, and nothing that waits. `isLeft`: it stays there, to be read instead. */
   function hush(isLeft = false) {
     for (const id of pending) dropped.add(id)
-    if (talk.now.lines.some((one) => one.by === 'you' && one.isHello && one.is !== 'saying' && one.is !== 'said'))
-      hasTalked = false
     tell({
       lines: talk.now.lines.flatMap((one): Line[] => {
         if (one.by === 'them' || !dropped.has(one.id)) return [one]
         if (wasHeard.has(one.id)) return [asHeard(one)]
         if (one.is === 'saying') return [{ ...one, is: 'said', isCut: true }]
-        return isLeft && !one.isHello ? [{ ...one, is: 'read' }] : []
+        return isLeft ? [{ ...one, is: 'read' }] : []
       }),
     })
     voice.stop()
@@ -234,11 +231,8 @@ export function newSaying(talk: State, { voice, people, room }: { voice: Voice; 
     say,
     leaves,
     takeBack,
+    unsaid,
     hush,
-    /** They know who's talking. */
-    get hasTalked() {
-      return hasTalked
-    },
     /** The first press on the page: from then on it may speak. */
     wake() {
       voice.wake()

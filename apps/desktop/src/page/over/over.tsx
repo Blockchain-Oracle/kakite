@@ -34,6 +34,7 @@ import { SignsContext, useIsSigned } from '@kakite/ui/use/signer'
 import { SignerPlacesContext, useSignerPlaces } from '@kakite/ui/use/signer-places'
 import { useTheSigner } from '@kakite/ui/use/the-signer'
 import { useEngine } from '@kakite/ui/use/provider'
+import { useTalkHere } from '@kakite/ui/use/room'
 import { useThings } from '@kakite/ui/use/things'
 import { useViewed } from '@kakite/ui/use/viewed'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -42,6 +43,7 @@ import { useOffer } from './use-offer.tsx'
 import { CallSigner } from './call-signer.tsx'
 import { LetMe } from './let-me.tsx'
 import { Lid } from './lid.tsx'
+import { TalkThere } from './talk-there.tsx'
 import { Type } from './type.tsx'
 import { Waits } from './waits.tsx'
 import { DidBesides, LiesBehind, useDidToo, WhoWaits } from './who-waits.tsx'
@@ -227,10 +229,11 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
   /** Something of Kakite's own stands there: beside their picture, if they're on camera. */
   const isDue = Boolean(useIsUp()),
     isAsked = calls || Boolean(offer) || isDue
-  const suspendDesk = useEffectEvent(() => closeCamera())
+  const talk = useTalkHere(),
+    suspendDesk = useEffectEvent(() => closeCamera())
   useEffect(() => {
-    if (camera && (sharing || call.now?.talk)) suspendDesk()
-  }, [camera, sharing, call.now?.talk])
+    if (camera && (sharing || call.now?.talk || talk)) suspendDesk()
+  }, [camera, sharing, call.now?.talk, talk])
   const pauseCall = useEffectEvent(() => {
     if (call.now?.talk) call.stop('stopped')
   })
@@ -280,7 +283,7 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
               <Lid
                 top={top}
                 setTop={setTop}
-                isAway={isAway && !isAsked && !signerHangs}
+                isAway={isAway && !isAsked && !signerHangs && !talk}
                 isBeside={isAsked && hasCamera}
                 camera={camera}
                 stay={stayOpen}
@@ -293,7 +296,9 @@ function Hangs({ tellsRef }: { tellsRef: RefObject<((said: Said) => void) | unde
                   !isInKakite && <LiesBehind key={itsCard.id} card={itsCard.id} open={go} />
                 }
               >
-                {sharing ? (
+                {talk ? (
+                  <TalkThere talk={talk} top={top} open={open} />
+                ) : sharing ? (
                   link
                 ) : (
                   <>

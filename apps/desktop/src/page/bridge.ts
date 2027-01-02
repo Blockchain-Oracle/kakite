@@ -135,6 +135,8 @@ export const thisMac: Device = {
   busy: (is) => void mac.ask('busy', is),
   savePicture: (picture) => mac.ask('saveDrawing', picture),
   openCameraSwitch: () => void mac.ask('openCameraSwitch'),
+  openMicSwitch: () => void mac.ask('openMicSwitch'),
+  takesKeys: (is) => void mac.ask('typing', is),
   signThere: () => void mac.ask('signThere'),
   hearSign: (sign) => mac.hear('sign', sign),
   ear: {

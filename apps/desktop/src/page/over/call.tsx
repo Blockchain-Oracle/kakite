@@ -1,7 +1,5 @@
 // Kakite beside a call: what they say is signed next to it, and what you sign is said in it.
 // At the top of the screen there's only as much as is needed right now. What's private stays away: others may see this screen too.
-import { asFault } from '@kakite/core/faults'
-import { agreedToSign, toDoIn } from '@kakite/core/kept/talk'
 import { nameOf, saidBy, SOMEONE } from '@kakite/core/talk/people'
 import type { Talk, TalkNow, Theirs, Yours } from '@kakite/core/talk/talk'
 import { shortly } from '@kakite/core/kept/thing'
@@ -10,15 +8,9 @@ import { TalkCamera } from '@kakite/ui/frame/talk-camera'
 import { Dot, whoAsks, WhoIsIt, type AsksWho } from '@kakite/ui/frame/talk-people'
 import { useAudience } from '@kakite/ui/look/audience'
 import { SwitchSetting } from '@kakite/ui/parts/switch'
-import { notEvery, NOTHING_AGREED } from '@kakite/ui/places/kept-talk'
-import { useWays } from '@kakite/ui/use/me'
-import { useNote } from '@kakite/ui/use/note'
 import { useEngine } from '@kakite/ui/use/provider'
-import { SignsContext } from '@kakite/ui/use/signer'
-import { useAfters } from '@kakite/ui/use/talks'
-import { timeOf } from '@kakite/core/when'
 import { ChevronRight, Ellipsis, X } from 'lucide-react'
-import { use, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Call } from '../../contract.ts'
 import { mac } from '../bridge.ts'
 import { Hinders } from './hinders.tsx'
@@ -56,7 +48,6 @@ export function InCall({
   open: (path: string) => void
 }) {
   const { now, talkNow } = call,
-    { keeps } = useWays(),
     isDeaf = Boolean(now?.isAsked || talkNow?.deaf || talkNow?.phase === 'opening'),
     [opened, setOpened] = useState<Opened>(),
     shut = () => setOpened(undefined),
@@ -154,19 +145,6 @@ export function InCall({
                 }}
               />
             )}
-            {keeps !== 'never' &&
-              !talkNow.isForgetting &&
-              !talkNow.lines.some((one) => one.by === 'you' && one.tellsKept) && (
-                <Row
-                  isNow
-                  says="Tell them I keep the words"
-                  does={() => {
-                    shut()
-                    if (!now.speaks) void call.speak()
-                    talk.sayKept()
-                  }}
-                />
-              )}
             <Row says="Type to them" does={() => setOpened('type')} />
             {talkNow.people.length > 1 && <Row says="Who’s talking?" does={() => setOpened('who')} />}
             <Row says="Who’s there, and what’s it about?" does={() => setOpened('names')} />
@@ -427,108 +405,6 @@ function Asks({ call }: { call: Calls }) {
               ? () => call.quiet(true)
               : close
       }
-    />
-  )
-}
-
-/** The call is over. It stays until they answer, because without a yes the words are gone. Nothing of them stands here until they ask for it: others may still see this screen. */
-export const useAfterCall = () => useAfters().find(({ is }) => is === 'asked' || is === 'kept')
-export function AfterCall({ open }: { open: (path: string) => void }) {
-  const engine = useEngine(),
-    tell = useNote(),
-    one = useAfterCall(),
-    /** Two calls in a row, and it has to say which one it means. */ isOneOfSome =
-      useAfters().filter(({ is }) => is === 'asked').length > 1,
-    { signTo, close: stopSigning } = use(SignsContext),
-    [reading, setReading] = useState<Talk>(),
-    [wrong, setWrong] = useState<{ of: Talk; says: string }>()
-  if (!one) return null
-  const { talk, is, id, its, isUntold, isEvery, unsafe } = one,
-    { app, agreed } = its,
-    at = isOneOfSome ? `${timeOf(one.its.ended)}. ` : ''
-  /** What came out of it, also when they won't keep a word. It's signed, because that's what they asked for. */
-  const agree = async () => {
-    const signs = (it: typeof its) => void signTo(agreedToSign(it) || NOTHING_AGREED, { isPressed: true, whole: true })
-    if (agreed) return signs(its)
-    setReading(talk)
-    setWrong(undefined)
-    try {
-      const found = await engine.talks.whatWeAgreed(its)
-      void engine.talks.putAfter(talk, (now) => ({ ...now, agreed: found }))
-      signs({ ...its, agreed: found })
-    } catch (error) {
-      setWrong({ of: talk, says: asFault(error).says })
-    }
-    setReading(undefined)
-  }
-  if (is === 'kept' && unsafe)
-    return (
-      <Line
-        key={`${id} not`}
-        says={unsafe.says}
-        acts={[{ says: 'Try again', does: () => void engine.talks.keepAgain(one) }]}
-        stays="waits"
-        gone={() => engine.talks.lookedAt(talk)}
-      />
-    )
-  if (is === 'kept')
-    return (
-      <Line
-        key={id}
-        says="It’s in your Library."
-        acts={[
-          {
-            says: 'Open it',
-            does: () => {
-              engine.talks.lookedAt(talk)
-              open(`/library/${id}`)
-            },
-          },
-        ]}
-        stays="long"
-        gone={() => engine.talks.lookedAt(talk)}
-      />
-    )
-  const toDo = toDoIn(its),
-    found = agreed && [agreed.short || (toDo.length ? '' : NOTHING_AGREED), ...toDo].filter(Boolean).join(' ')
-  return (
-    <Line
-      isQuiet
-      says={`Keep the words of ${app ? `your call in ${app}` : 'this call'}?`}
-      small={`${at}${
-        reading === talk
-          ? 'Reading what was said.'
-          : wrong?.of === talk
-            ? wrong.says
-            : (found ??
-              (isEvery
-                ? 'You want every one kept, but nobody told them this time, so I ask.'
-                : `If you don’t, they’re gone.${isUntold ? ' Nobody told them that you may keep them.' : ''}`))
-      }`}
-      acts={[
-        { says: 'Keep them', does: () => void engine.talks.keepIt(one), isMain: true },
-        {
-          says: agreed ? 'Sign it' : 'What did we agree?',
-          does: () => {
-            if (reading !== talk) void agree()
-          },
-        },
-        ...(isEvery || agreed
-          ? []
-          : [
-              {
-                says: 'Every time',
-                does: () => void engine.talks.keepIt(one, (why) => tell(notEvery(why, open))),
-              },
-            ]),
-        {
-          says: 'Throw them away',
-          does: () => {
-            stopSigning()
-            engine.talks.throwAway(one)
-          },
-        },
-      ]}
     />
   )
 }

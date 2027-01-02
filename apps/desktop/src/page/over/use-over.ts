@@ -278,6 +278,8 @@ export function useOver() {
       foldCamera()
       return
     }
+    // In a talk your key means: this one is only for Kakite (rule 77).
+    if (name === 'start' && engine.whoGets.isOn()) return engine.whoGets.key()
     if (name === 'start' && !engine.camera.now().yes) return askForYes(engine)
     void engine.say.lookAtApps()
     if (name === 'start')

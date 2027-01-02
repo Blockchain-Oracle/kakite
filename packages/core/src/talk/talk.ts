@@ -27,7 +27,7 @@ export type { Line, Lost, Missed, TalkNow, Theirs, Turned, Yours } from './kinds
 export type Talk = ReturnType<typeof newTalk>
 
 export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again, ...opens }: Opens) {
-  const talk = newState(opens, () => listening.open()),
+  const talk = newState(opens),
     { ways, call, link, tell, change, isOver, isEnglish, staysHere, lively } = talk,
     voice = call?.voice ?? newVoice({ sound: opens.sound }),
     people = (link?.people ?? newPeople)({
@@ -53,7 +53,7 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
           })
         : ear,
     theirWords = newTheirWords(talk, { opensEar, room, people, signing, toSigner }),
-    listening = newListening(talk, { room, people, theirWords, end: () => end(true) })
+    listening = newListening(talk, { room, people, theirWords })
   const saying = newSaying(talk, { voice, people, room }),
     yourWords = newYourWords(talk, saying, theirWords),
     lesson = newLesson(talk, signing),
@@ -66,7 +66,7 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
   /** What was really said or heard, and nobody asked to forget. */
   const stays = (one: Line) =>
     one.by === 'them' ? !staysHere(one) : !one.isUnkept && (one.is === 'said' || one.is === 'read')
-  function end(isAlone = false) {
+  function end() {
     if (isOver()) return
     missed.drops()
     yourWords.close()
@@ -79,7 +79,7 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
     // Whatever was never said is gone, and it says so by not being there. So is what somebody asked not to be kept.
     tell({
       phase: 'over',
-      isAlone,
+      isQuiet: false,
       behind: 0,
       shortens: undefined,
       deaf: undefined,
@@ -116,12 +116,20 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
     },
     listen: talk.listen,
     open: listening.open,
-    end: () => end(),
+    end,
     /** 0 to 1. Nothing, as long as nobody can know. */
     level: () => talk.mic?.level(),
-    goOn: lively,
-    /** They said themselves that it should stop listening. One press, and it listens again. */
+    /** They said themselves that it should stop listening, or the computer was locked. */
     rest: listening.rest,
+    /** One press, and it listens again. */
+    goOn() {
+      lively()
+      if (talk.now.phase === 'rests') listening.open()
+    },
+    /** The last time anything was heard or said, by the clock of this page. */
+    heardAt: () => talk.livelyAt,
+    /** "I'm still listening" was read. */
+    stays: lively,
 
     /* ---------- the voice ---------- */
 
@@ -131,6 +139,8 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
     hush: saying.hush,
     /** Stop, pressed: what isn't said yet isn't, and the voice stops in the middle. */
     takeBack: () => saying.takeBack('press'),
+    /** What waits to be said isn't said, and it comes back: nobody knows yet who it's for. */
+    unsaid: saying.unsaid,
     late: saying.late,
     sayAnyway: saying.sayAnyway,
     /** Never said, and it won't be. */
@@ -154,8 +164,6 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
     },
     /** What you typed. They hear it. */
     tell: (words: string) => yourWords.tellThem(words),
-    hello: yourWords.hello,
-    sayKept: yourWords.sayKept,
     phrase: yourWords.phrase,
     /** Exactly this, for a button that says so. */
     say: (words: string) => say(words),
@@ -245,7 +253,8 @@ export function newTalk({ isHere = false, numbered = 0, ear = browserEar, again,
 
     /** One of theirs, signed once more. */
     signAgain,
-    allAgain: signing.allAgain,
+    /** All they said, from the beginning. */
+    allAgain: () => signing.onceMore(talk.now.lines.filter((one) => one.by === 'them').filter((one) => !one.isDraft)),
     /** After the signer couldn't come. */
     tryAgain() {
       signing.mayTryAgain()

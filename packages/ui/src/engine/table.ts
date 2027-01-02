@@ -10,14 +10,21 @@ type Table = {
   /** They're saying their names, one after the other. What was said before that isn't one. */ from?: number | undefined
   /** Somebody typed it. Nobody knows the voice yet. */ typed: readonly string[]
   /** What's been put in order, by voice or by name. */ order: readonly (number | string)[]
+  /** Who left, and when. Heard once more, and they're back. */ gone: readonly { who: number | string; at: number }[]
 }
 
+export const noTable = (talk: Talk): Table => ({ talk, typed: [], order: [], gone: [] })
 export const isSeated = ({ name, id }: Seat) => id ?? name!
 /** Everybody, in the order they sit. */
-export function seatsOf({ talk, from, typed, order }: Table): Seat[] {
-  const { people, lines } = talk.now,
-    said = from === undefined ? [] : namesSaid(since(lines, from), people),
-    known = people.length > 1 || said.length || typed.length ? people.filter(({ isMe }) => !isMe) : [],
+export function seatsOf(
+  { from, typed, order, gone }: Table,
+  { people, lines }: Pick<TalkNow, 'people' | 'lines'>,
+): Seat[] {
+  const said = from === undefined ? [] : namesSaid(since(lines, from), people),
+    known =
+      people.length > 1 || said.length || typed.length || people.some(({ name, isMe }) => name && !isMe)
+        ? people.filter(({ isMe }) => !isMe)
+        : [],
     all: Seat[] = [
       ...said,
       ...known
@@ -32,7 +39,11 @@ export function seatsOf({ talk, from, typed, order }: Table): Seat[] {
   return all
     .map((one, i) => ({ one, i }))
     .toSorted((a, b) => at(a.one) - at(b.one) || a.i - b.i)
-    .map(({ one }) => one)
+    .map(({ one }) => {
+      const left = gone.find(({ who }) => who === one.id || who === one.name),
+        isBack = left && lines.some((its) => its.by === 'them' && its.voice === one.id && its.at > left.at)
+      return left && !isBack ? { ...one, isGone: true } : one
+    })
 }
 const since = (lines: readonly { by: string; at: number }[], from: number) =>
   lines.filter((one): one is Theirs => one.by === 'them' && one.at >= from)
@@ -42,14 +53,14 @@ export function newTable(engine: Engine) {
   engine.me.whenLeft(() => table.set(undefined))
   const tableOf = (talk: Talk): Table => {
     const now = table.now()
-    return now?.talk === talk ? now : { talk, typed: [], order: [] }
+    return now?.talk === talk ? now : noTable(talk)
   }
   const change = (talk: Talk, to: Partial<Table>) => table.set({ ...tableOf(talk), ...to })
 
   /** The voice asks for everybody's name. */
-  function asksForNames(talk: Talk, signs = true) {
+  function asksForNames(talk: Talk) {
     change(talk, { from: Date.now() })
-    talk.say(signs ? SAY.round : SAY.roundUnseen)
+    talk.say(SAY.round)
   }
   /** A voice and the name that was said in it belong together from then on. */
   function takesNames(talk: Talk, { lines, people }: Pick<TalkNow, 'lines' | 'people'>) {
@@ -63,8 +74,8 @@ export function newTable(engine: Engine) {
   function thatsEverybody(talk: Talk) {
     // The order they said it in is the order they sit in, also when somebody talks later whose voice wasn't known then.
     change(talk, {
-      order: seatsOf(tableOf(talk)).map(isSeated),
-      typed: seatsOf(tableOf(talk))
+      order: seatsOf(tableOf(talk), talk.now).map(isSeated),
+      typed: seatsOf(tableOf(talk), talk.now)
         .filter(({ id }) => id === undefined)
         .map(({ name }) => name!),
       from: undefined,
@@ -86,12 +97,18 @@ export function newTable(engine: Engine) {
   }
   /** `by`: so many places to the right. */
   function sitsFurther(talk: Talk, seat: Seat, by: number) {
-    const order = seatsOf(tableOf(talk)).map(isSeated),
+    const order = seatsOf(tableOf(talk), talk.now).map(isSeated),
       was = order.indexOf(isSeated(seat)),
       to = Math.max(0, Math.min(order.length - 1, was + by))
     order.splice(to, 0, ...order.splice(was, 1))
     change(talk, { order })
   }
 
-  return { table, asksForNames, takesNames, thatsEverybody, typesName, isNow, sitsFurther }
+  /** They keep their place. */
+  function leaves(talk: Talk, seat: Seat, is: boolean) {
+    const gone = tableOf(talk).gone.filter(({ who }) => who !== seat.id && who !== seat.name)
+    change(talk, { gone: is ? [...gone, { who: isSeated(seat), at: Date.now() }] : gone })
+  }
+
+  return { table, leaves, asksForNames, takesNames, thatsEverybody, typesName, isNow, sitsFurther }
 }

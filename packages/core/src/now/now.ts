@@ -31,6 +31,7 @@ export type Sentence = { of: Id; since: Since }
 
 export type Facts = {
   /** False: asleep or locked. */ awake: boolean
+  /** Not asleep, but locked. Only a Mac says so. */ locked?: boolean
   front: Known<{ app: App; box: Known<'none' | 'text'> }>
   /** Somebody types a password. The Mac says that without a permission, so it isn't part of `box`. */
   password: Known<boolean>

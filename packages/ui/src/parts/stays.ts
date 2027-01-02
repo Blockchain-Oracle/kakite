@@ -12,3 +12,15 @@ export function useStays(is: boolean, ms: number) {
   }, [is, stays, ms])
   return is || stays
 }
+
+/** True when it begins, and only for this long. */
+export function useBriefly(is: boolean, ms: number) {
+  const [isOver, setIsOver] = useState(false)
+  if (!is && isOver) setIsOver(false)
+  useEffect(() => {
+    if (!is) return
+    const ends = setTimeout(() => setIsOver(true), ms)
+    return () => clearTimeout(ends)
+  }, [is, ms])
+  return is && !isOver
+}

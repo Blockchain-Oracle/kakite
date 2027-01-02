@@ -1,0 +1,453 @@
+/* Under the black, on the talk's own page: everybody's face, what was said last, and what you can press. */
+.kakite.kakite-desk main:has(> .talk-page) {
+  padding: 0;
+  overflow: hidden;
+  position: relative;
+  container-type: size;
+}
+.kakite main > .talk-page {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  /* So much of it the black covers. */
+  padding-top: calc(var(--under, 0px) + 14px);
+  color: var(--ink);
+  font: 560 17px/1.3 var(--says);
+  transition: padding-top 0.46s var(--spring);
+}
+
+/* ---------- who's there ---------- */
+/* Right under the black, and that hangs in the middle of the window. What's under them stands in the middle of the page. */
+.talk-there {
+  flex: none;
+  position: relative;
+  height: 96px;
+  margin: 6px 40px 0;
+  left: calc(var(--places-width) / -2);
+  z-index: 2;
+}
+.talk-person {
+  position: absolute;
+  left: calc(50% + var(--x));
+  top: 0;
+  width: min(112px, var(--step));
+  translate: calc(-50% + var(--pushed, 0px)) 0;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: var(--ink);
+  touch-action: none;
+  transition: left 0.7s var(--slow);
+  animation: talk-sits 0.45s var(--spring) both;
+}
+@keyframes talk-sits {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.talk-person .face {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px var(--paper);
+  color: #fff;
+  font: 640 26px var(--says);
+  transform-origin: 50% 100%;
+  transition: scale 0.45s var(--spring);
+}
+.talk-person .face[data-unknown] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 5px var(--paper),
+    inset 0 0 0 2px var(--soft);
+}
+.talk-person[data-free] .face {
+  background: none;
+  border: 2.5px dashed var(--soft);
+  box-shadow: none;
+}
+.talk-person[data-on] .face {
+  scale: 1.2;
+}
+[data-many] .talk-person:not([data-on], [data-free]) .face {
+  scale: 0.86;
+}
+.talk-person[data-gone] .face {
+  opacity: 0.4;
+}
+.talk-person b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 620 16px/1.2 var(--says);
+}
+.talk-there:not([data-many]) .talk-person {
+  width: 190px;
+}
+[data-many] .talk-person:not([data-on], :hover) b {
+  color: var(--soft);
+}
+.talk-person small {
+  position: absolute;
+  top: calc(100% - 1px);
+  color: var(--soft);
+  font: 540 14.5px/1.2 var(--says);
+  white-space: nowrap;
+}
+.talk-person[data-held] {
+  z-index: 9;
+  cursor: grabbing;
+  transition: none;
+  animation: none;
+}
+.talk-person:focus-visible {
+  outline: 0;
+}
+.talk-person:focus-visible .face {
+  box-shadow:
+    0 0 0 5px var(--paper),
+    0 0 0 8px var(--ink);
+}
+.talk-person[data-how='laughing'] .face {
+  animation: talk-laughs 0.9s cubic-bezier(0.3, 0, 0.5, 1);
+}
+.talk-person[data-how='shouting'] .face {
+  animation: talk-shouts 0.5s var(--spring);
+}
+@keyframes talk-laughs {
+  12% {
+    transform: translateY(-9px) rotate(-7deg);
+  }
+  27% {
+    transform: rotate(5deg);
+  }
+  42% {
+    transform: translateY(-7px) rotate(-5deg);
+  }
+  57% {
+    transform: rotate(4deg);
+  }
+  72% {
+    transform: translateY(-4px) rotate(-2deg);
+  }
+}
+@keyframes talk-shouts {
+  from {
+    transform: scale(1.35);
+  }
+}
+
+/* ---------- what was said last ---------- */
+.talk-middle {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* As wide as the black. */
+  width: min(940px, 100%);
+  margin: 0 auto;
+}
+.talk-laid {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 14px 18px 34px;
+  mask: linear-gradient(#000 calc(100% - 34px), #0000);
+}
+.talk-laid ol,
+.talk-while ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(54px, max-content) 1fr;
+  column-gap: 18px;
+}
+.talk-laid li,
+.talk-while li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 4px 0;
+  font: 400 20px/1.28 var(--yours);
+  letter-spacing: -0.008em;
+}
+.talk-laid li + li {
+  opacity: 0.62;
+}
+.talk-laid li + li:is(:hover, :focus-within) {
+  opacity: 1;
+}
+.talk-laid b,
+.talk-while b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+  white-space: nowrap;
+  color: var(--soft);
+  font: 620 15.5px var(--says);
+  letter-spacing: 0;
+}
+.talk-laid small {
+  display: block;
+  color: var(--soft);
+  font: 400 17px/1.3 var(--yours);
+}
+.talk-line {
+  position: relative;
+  justify-self: start;
+  margin: -6px -44px -6px -10px;
+  padding: 6px 44px 6px 10px;
+  border-radius: 12px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+}
+.talk-line > svg {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--soft);
+  opacity: 0;
+}
+.talk-line:is(:hover, :focus-visible, [data-popup-open]) {
+  background: var(--fill);
+}
+.talk-line:is(:hover, :focus-visible, [data-popup-open]) > svg {
+  opacity: 1;
+}
+.talk-none {
+  padding: 4px 0;
+  color: var(--soft);
+  font: 520 17px/1.35 var(--says);
+}
+
+/* ---------- what you missed: a white paper over the page ---------- */
+.talk-page:has(> .talk-middle > .talk-while) {
+  isolation: isolate;
+  --down: 22px;
+  padding-bottom: 20px;
+}
+.talk-page:has(> .talk-there):has(> .talk-middle > .talk-while) {
+  /* The faces stand on its upper edge. */
+  --down: 54px;
+}
+.talk-page:has(> .talk-middle > .talk-while)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--under, 0px) + var(--down)) 20px 20px;
+  border-radius: 26px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 18px 44px -14px var(--shade);
+  animation: reads 0.3s var(--spring);
+}
+.talk-middle:has(> .talk-while) {
+  width: calc(100% - 40px);
+}
+.talk-while {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 24px 30px 30px;
+  mask: linear-gradient(#000 calc(100% - 34px), #0000);
+}
+.talk-while li {
+  font-size: 19px;
+  padding: 6px 0;
+}
+.talk-while li[data-signed] {
+  font-size: 27px;
+  line-height: 1.2;
+}
+.talk-while h2 {
+  font: 660 20px var(--says);
+  letter-spacing: -0.015em;
+}
+.talk-short {
+  margin: 8px 0 14px;
+  max-width: 860px;
+  font: 400 27px/1.2 var(--yours);
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+.talk-while .gap {
+  margin-bottom: 12px;
+}
+
+/* ---------- what you can press ---------- */
+.talk-chips {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px 10px;
+}
+.talk-chips button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 13px;
+  background: var(--fill);
+  color: var(--ink);
+  font: 600 16px var(--says);
+  transition: background 0.15s;
+}
+.talk-chips button:hover {
+  background: color-mix(in srgb, var(--ink) 12%, var(--fill));
+}
+.talk-chips button[aria-pressed='true'] {
+  background: var(--btn);
+  color: var(--on-btn);
+}
+.talk-rounds,
+.talk-rounds > div {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 6px;
+}
+.talk-rounds {
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0 34px;
+  min-height: 92px;
+  padding: 4px 20px 16px;
+}
+.talk-round {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 78px;
+  padding: 3px 5px;
+  border-radius: 16px;
+  color: var(--ink);
+  font: 560 15px/1.2 var(--says);
+  text-align: center;
+  white-space: nowrap;
+}
+.talk-round i {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    0 5px 14px -6px var(--shade);
+  transition:
+    background 0.15s,
+    scale 0.15s;
+}
+.talk-round:hover i {
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+}
+.talk-round:active i {
+  scale: 0.94;
+}
+.talk-round[aria-pressed='true'] i,
+.talk-round[data-is='stop'] i {
+  background: var(--ink);
+  color: var(--paper);
+}
+.talk-round[data-is='stop'] svg {
+  fill: currentColor;
+}
+.talk-round[data-is='end'] i {
+  width: 74px;
+  border-radius: 27px;
+  background: #d93a2a;
+  color: #fff;
+}
+.talk-round[data-is='end']:hover i {
+  background: #e74b3b;
+}
+.talk-round[data-is='end'] svg {
+  rotate: 135deg;
+  fill: currentColor;
+}
+.talk-rounds > .btn {
+  align-self: center;
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 16px;
+}
+.talk-page:has(> .talk-middle > .talk-while) .talk-round:not([aria-pressed='true'], [data-is]) i {
+  background: var(--fill);
+  box-shadow: none;
+}
+
+/* ---------- they type on this computer ---------- */
+.they-type {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 0 0 0.5px var(--line);
+}
+.they-type input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  font: 400 21px var(--yours);
+  outline: 0;
+}
+.they-type-shut {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+@container (max-height: 640px) {
+  .talk-laid li:nth-child(n + 3) {
+    display: none;
+  }
+}
+@container (max-width: 760px) {
+  .talk-round {
+    min-width: 66px;
+    max-width: 88px;
+    font-size: 14px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .talk-rounds {
+    gap: 0 14px;
+    padding-inline: 8px;
+  }
+  .talk-rounds > div {
+    gap: 0;
+  }
+}
+/* On a phone the places are at the bottom, over the page. */
+/* In a low window every line counts, and the words say by themselves what they are. */
+@media (max-height: 720px), (max-width: 719px) {
+  .talk-while > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

@@ -323,3 +323,12 @@ export function newPeople({ now, tell, late, isHere, mayCut, before, says }: Peo
     },
   }
 }
+
+/** How somebody says it. What nobody can know for sure says "maybe". */
+export const HOW: Record<How, string> = {
+  shouting: 'shouting',
+  crying: 'crying',
+  laughing: 'laughing',
+  joking: 'maybe joking',
+  angry: 'maybe angry',
+}

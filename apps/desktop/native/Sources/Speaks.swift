@@ -1,8 +1,8 @@
 // The voice that a call hears. It goes into Kakite's own microphone, and not out of the speaker.
 import AVFoundation
 
-/// `sound`: Sign-Speak's voice, already made.
-struct ToSay: Decodable { let id: String; let sound: Data }
+/// `sound`: Sign-Speak's voice, already made. `rate`: how fast, out of how it was made.
+struct ToSay: Decodable { let id: String; let sound: Data; let rate: Float }
 
 @MainActor
 final class Speaks: NSObject, AVAudioPlayerDelegate {
@@ -16,9 +16,11 @@ final class Speaks: NSObject, AVAudioPlayerDelegate {
     guard deviceNamed(Self.voice) != nil, let its = try? AVAudioPlayer(data: wanted.sound) else { return end(.cannot) }
     its.currentDevice = Self.voice
     its.delegate = self
+    its.enableRate = true
+    its.rate = wanted.rate
     guard its.play() else { return end(.cannot) }
     player = its
-    tell(.voice(id: wanted.id, is: .begins, seconds: its.duration))
+    tell(.voice(id: wanted.id, is: .begins, seconds: its.duration / Double(wanted.rate)))
   }
   private func end(_ is_: VoiceIs) {
     guard let id = now else { return }

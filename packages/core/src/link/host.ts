@@ -744,7 +744,7 @@ export function newLink({
           return its ? [its] : []
         }
         if (said.by === 'you') {
-          if (said.isHello || said.is === 'late' || said.is === 'doubt') return []
+          if (said.is === 'late' || said.is === 'doubt') return []
           const { words: theirs, lost } =
             (isEnglish(language) ? undefined : done.get(nameOf(said.words, language))) ?? {}
           return [
@@ -813,7 +813,7 @@ export function newLink({
     },
     /** For the talk itself. */
     talks: {
-      call: { opens: async () => mic, voice, isGreeted: true },
+      call: { opens: async () => mic, voice },
       ear: ({ hears: gives, sound: talks }: EarOptions): Ear => {
         give = gives
         sounding = talks

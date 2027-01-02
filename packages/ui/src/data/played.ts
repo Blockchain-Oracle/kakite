@@ -178,7 +178,7 @@ function begin(engine: Engine, { sound, hears, closes, ...its }: Begins) {
     sieve = mic && onlyTalk(location.origin, mic.sound)
   const talk = engine.room.make({
     ear: sieve?.through(ear ? macEar(ear, () => engine.things.namesNow()) : browserEar) ?? (() => NOBODY_HEARS),
-    call: { opens: async () => mic ?? NOTHING_HEARD, voice: NO_VOICE, isGreeted: true },
+    call: { opens: async () => mic ?? NOTHING_HEARD, voice: NO_VOICE },
   })
   const letsSleep = staysAwake(),
     beganAt = performance.now(),

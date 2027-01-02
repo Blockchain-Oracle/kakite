@@ -26,6 +26,8 @@ import { useShapeHeight } from '../use/shape-height.ts'
 import { SignsContext, useMeant, useSigns, useWaitsForHands, type Meant } from '../use/signer.ts'
 import { SignerPlacesContext, useSignerPlaces } from '../use/signer-places.ts'
 import { useSigningHere, useTakesFromNotch } from '../use/signing-here.ts'
+import { useGivesBack } from '../use/gives-back.ts'
+import { useTalkHere } from '../use/room.ts'
 import { useSecondsLeft } from '../use/signing.ts'
 import { useStore } from '../use/store.ts'
 import { useTheSigner } from '../use/the-signer.ts'
@@ -161,18 +163,8 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
   useEffect(() => device().busy?.(isBusy), [isBusy])
   const inside = useRef<HTMLDivElement>(null)
   const height = useShapeHeight(inside)
-  const isSigning = Boolean(signing),
-    opener = useRef<Element>(null)
-  useEffect(() => {
-    if (isSigning) {
-      opener.current = document.activeElement
-      return
-    }
-    // The part that had the keyboard is gone, so what opened it has it again.
-    const back = opener.current
-    if (document.activeElement === document.body && back instanceof HTMLElement && back.isConnected)
-      back.focus({ preventScroll: true })
-  }, [isSigning])
+  const isSigning = Boolean(signing)
+  useGivesBack(isSigning)
   // At once, because a phone only opens its keys while your finger is still on the button.
   const type = () => {
     if (signing?.typeInstead) {
@@ -224,10 +216,11 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     if (editor) return () => setWhat((now) => (now?.got === editor.got ? undefined : now))
   }, [editor, setWhat])
   const literal = editor ?? (ask.literal && !talk ? ask.search : undefined)
-  const waves = useWaves(!camera && !signing && !talk, () => {
-    makeRoom()
-    setSigning({ ...literal, byWave: true })
-  })
+  const isTalking = Boolean(useTalkHere()),
+    waves = useWaves(!camera && !signing && !talk && !isTalking, () => {
+      makeRoom()
+      setSigning({ ...literal, byWave: true })
+    })
   // They signed, and somebody signs back: they go on with their hands. Whoever typed or pressed doesn't get a camera they didn't ask for.
   const { mayBe, isAt } = useWaitsForHands(signs),
     { yes } = useCamera(),
@@ -300,18 +293,18 @@ export function ShapeAround({ path, children }: { path: string; children: ReactN
     }
   }
 
-  // There the black is you, in the talk.
-  const inTalk = path === '/in-person' || path === '/in-person/write'
   // Native shortcuts are delivered by the shell. Web shortcuts belong to
   // the desk, so changing pages cannot install a second listener.
   const sign = () => {
+    // People around you talk, and your hands speak to them. This one is only for Kakite (rule 77).
+    if (engine.whoGets.isOn()) return engine.whoGets.key()
     if (!onPaper) makeRoom()
     setSigning(
       literal ?? (ask.search && !answer && !given && !selected && !talk ? ask.search : { says: talk ? ONLY_ME : asks }),
     )
   }
   useDeskCamera(
-    !isAtNotch && !talk && !inTalk && !path.startsWith('/you/camera'),
+    !isAtNotch && !talk && !path.startsWith('/you/camera'),
     continuous || (!onDesk && isSigning),
     sign,
     close,

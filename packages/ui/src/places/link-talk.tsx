@@ -241,12 +241,6 @@ function Notice({
       last = now.lines.at(-1),
       late = now.lines.find((one) => one.by === 'you' && one.is === 'late')
     if (broke) return broke
-    if (now.phase === 'rests')
-      return {
-        Icon: Clock,
-        says: 'Nobody has talked for 5 minutes, so I stopped listening.',
-        acts: [['Listen again', talk.goOn]],
-      }
     const dropped = inside.find(({ isThere }) => !isThere),
       deaf = there.find(({ why }) => why)
     if (!there.length)
@@ -283,16 +277,7 @@ function Notice({
 
 /* ---------- it's over ---------- */
 
-function Over({
-  its,
-  now: { lines, isAlone, isForgetting },
-  now,
-  again,
-}: {
-  its: Talking
-  now: TalkNow
-  again: () => void
-}) {
+function Over({ its, now: { lines, isForgetting }, now, again }: { its: Talking; now: TalkNow; again: () => void }) {
   const engine = useEngine(),
     after = useAfters().find((one) => one.talk === its.talk)
   if (its.isElsewhere) {
@@ -322,9 +307,7 @@ function Over({
       </>
     )
   }
-  const begins = its.notEnded
-    ? `The link still opens. ${its.notEnded.says}`
-    : `${isAlone ? 'I ended it, because nobody was talking.' : 'It’s over.'} The link opens nothing now.`
+  const begins = its.notEnded ? `The link still opens. ${its.notEnded.says}` : 'It’s over. The link opens nothing now.'
   // Ending the link comes before the words: as long as it opens, somebody can still come in.
   const next = its.notEnded ? (
     <Button onClick={() => void engine.link.ends(its)}>End it</Button>

@@ -34,11 +34,6 @@
 @import '../moments/stand.css';
 @import '../places/cast.css';
 @import './talk.css';
-@import './talk/stage.css';
-@import './talk/table.css';
-@import './talk/yours.css';
-@import './talk/windows.css';
-@import './talk/small.css';
 @import './places.css';
 @import '../places/library/due-list.css';
 @import '../places/you-change.css';
@@ -61,6 +56,13 @@
 @import './first-camera.css';
 @import './above.css';
 @import '../stage/sidebar.css';
+@import '../stage/stage.css';
+@import '../stage/words.css';
+@import '../stage/page.css';
+@import '../stage/after.css';
+@import '../stage/phone.css';
+@import '../places/in-person/opening.css';
+@import '../moments/may-hear.css';
 @import '../places/home/home.css';
 @import '../places/home/sheet.css';
 @import '../places/home/waiting.css';

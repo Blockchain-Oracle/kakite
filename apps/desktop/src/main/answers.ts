@@ -80,7 +80,7 @@ import {
   tellOver,
 } from './over.ts'
 import { appNamed, connection, iconAt, isOurs } from './pages.ts'
-import { dragOurselves, letMe, openCameraSwitch, stopAsking } from './permission.ts'
+import { dragOurselves, letMe, openCameraSwitch, openMicSwitch, stopAsking } from './permission.ts'
 import { cancelChoice, canType, clicked, isChoosing, nothingPlaced, putInBox, revises } from './placing.ts'
 import { isHere, presses, takeOver } from './pressing.ts'
 import { forgetSounds, heardSounds, isInACall, pathOf, playWays, setCallWays, setPlayWays } from './signals/sounds.ts'
@@ -323,6 +323,7 @@ const answers: {
   },
   signThere: async () => (await stepAside(), start('start')),
   openCameraSwitch,
+  openMicSwitch,
   audience,
   types: canType,
   async setTypes(types) {

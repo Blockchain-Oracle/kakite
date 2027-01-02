@@ -76,10 +76,6 @@ export type Yours = {
   upTo: number
   /** It didn't come out of the speaker, as far as the microphone can tell. */
   isUnheard?: boolean
-  /** Said for you, before your first words. */
-  isHello?: boolean
-  /** It told them that the words are kept. */
-  tellsKept?: boolean
   /** It was stopped in the middle. */
   isCut?: boolean
   /** The same as in theirs. */
@@ -90,6 +86,10 @@ export type Yours = {
 /** "What did I miss?" `since`: when the first of it was said. */
 export type Missed = { since: number } & (
   | { is: 'reading' }
+  | {
+      /** It wasn't much, so these are signed once more, just as they were said. */ is: 'again'
+      these: readonly string[]
+    }
   | { is: 'here'; words: string; /** There's a "not" in what they said, and none in this. */ lostNot?: boolean }
   | { is: 'not'; /** Nothing: there's nothing to tell. */ why?: Fault }
 )
@@ -98,7 +98,7 @@ export type TalkNow = {
   phase:
     | 'opening'
     | 'going'
-    | /** Nobody has said anything for minutes, so it listens to nobody. The next thing anybody signs or types wakes it. */ 'rests'
+    | /** They said that it should stop listening, or the computer was locked. Only their press makes it listen again. */ 'rests'
     | 'over'
   /** `signing`: what they said is still being signed. */
   turn: 'listening' | 'talking' | 'signing' | 'you' | 'reading' | 'saying'
@@ -128,8 +128,8 @@ export type TalkNow = {
   shortens?: 'reading' | Fault | undefined
   /** They asked not to be written down, so only what's being said right now is here. */
   isForgetting: boolean
-  /** Nobody pressed End. It stopped because nobody was there any more. */
-  isAlone?: boolean
+  /** Nobody has talked or signed for minutes. It goes on listening, and says so. */
+  isQuiet?: boolean
   signer?: OpenSigner
   /** The only other one who's there, as far as somebody said so. */
   who?: string | undefined

@@ -10,6 +10,7 @@ import type { Puts } from '@kakite/core/kept/puts'
 import type { Writes } from '@kakite/core/kept/writes'
 import type { Change, Thing } from '@kakite/core/kept/thing'
 import { Fault } from '@kakite/core/faults'
+import { wavOf } from '@kakite/core/hearing/wav'
 import type { Written } from '@kakite/core/asking/writing'
 import { card as aCard, job, type Facts } from './facts.ts'
 import signs from './pictures/signs.mp4?url'
@@ -21,7 +22,9 @@ const json = (what: unknown, status = 200) =>
 /** It isn't only here for a day any more. */
 const says = (its: unknown) =>
   its instanceof Blob ? new Response(its) : its instanceof Fault ? json({ code: its.code }, 503) : json(its)
-const WRITES_MS = 1_200
+const WRITES_MS = 1_200,
+  /** So long the voice takes for a letter. */ LETTER_MS = 65,
+  RATE = 8_000
 const kept = ({ until: _, ...one }: MadeFile): MadeFile => one
 
 export function pretendServer(facts: Facts, missing: string[]) {
@@ -246,6 +249,9 @@ export function pretendServer(facts: Facts, missing: string[]) {
       isReadAgain = true
       return {}
     },
+    // A voice nobody has to hear, as long as the real one would be.
+    'POST /api/speaking': ({ words }: { words: string }) =>
+      new Blob([wavOf(new Float32Array((words.length * LETTER_MS * RATE) / 1_000), RATE)], { type: 'audio/wav' }),
     'GET /api/me/devices': () => [],
     'GET /api/shared': () => [],
     'GET /api/signing': () => ({ left: 36_000 }),

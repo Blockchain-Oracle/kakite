@@ -124,9 +124,7 @@ export function useCall() {
 
   /* ---------- from its beginning to its end ---------- */
 
-  /** They know who's talking. It isn't said again after a pause, only in the next call. */
-  const isGreeted = useRef(false),
-    /** What was said in this call so far, also while nobody signs it. */ said = useRef<{
+  const /** What was said in this call so far, also while nobody signs it. */ said = useRef<{
       keeper: ReturnType<Engine['talks']['newKeeper']>
       lines: readonly Line[]
       numbered: number
@@ -148,7 +146,6 @@ export function useCall() {
       call: {
         opens: micOf(EARS.hear),
         voice: newVoiceInto({ sound: engine.room.theVoice, plays }),
-        isGreeted: isGreeted.current,
       },
     })
     isOn.current = engine.talking.begins(talk, { with: 'app', app: it.call.id })
@@ -164,7 +161,6 @@ export function useCall() {
   }
   const stop = (asks?: CallNow['asks']) => {
     const talk = latest.current?.talk
-    isGreeted.current ||= Boolean(talk?.now.lines.some((one) => one.by === 'you' && one.isHello && one.is === 'said'))
     talk?.end()
     isOn.current?.ends()
     isOn.current = undefined
@@ -181,7 +177,6 @@ export function useCall() {
   const forget = () => {
     said.current = undefined
     told.current = []
-    isGreeted.current = false
     gone.current = undefined
   }
   /** The call is over, or they're done with it. What was said is kept, thrown away or asked about, the way they want it. */

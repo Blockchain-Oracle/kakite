@@ -85,6 +85,8 @@ async function louder(sound: Blob, asked: number): Promise<Blob> {
 export function newVoice({ sound }: { sound: Sound }): Voice {
   const audio = new Audio(),
     get = inTime(sound)
+  // What's loaded next begins with it.
+  audio.defaultPlaybackRate = VOICE.rate
   let turn = 0,
     stopNow: (() => void) | undefined
 
@@ -182,7 +184,8 @@ export const NO_VOICE: Voice = {
 }
 
 export type Plays = {
-  say: (it: { id: string; sound: Uint8Array }) => void
+  /** `rate`: how fast, out of how it was made. `seconds` is how long it takes like that. */
+  say: (it: { id: string; sound: Uint8Array; rate: number }) => void
   stop: () => void
   hear: (
     news: (it: { id: string; is: 'begins' | 'said' | 'stopped' | 'cannot'; /** All of it. */ seconds: number }) => void,
@@ -234,7 +237,7 @@ export function newVoiceInto({ sound, plays }: { sound: Sound; plays: Plays }): 
         step()
       })
       stopNow = () => done.resolve('stopped')
-      plays.say({ id, sound: bytes })
+      plays.say({ id, sound: bytes, rate: VOICE.rate })
       try {
         const is = await done.promise
         if (is === 'said') news.upTo(words.length)

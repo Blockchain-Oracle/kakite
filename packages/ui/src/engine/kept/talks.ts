@@ -4,7 +4,7 @@ import { asFault, Fault } from '@kakite/core/faults'
 import { asChange, isKind } from '@kakite/core/kept/kept'
 import { newStore } from '@kakite/core/store'
 import { AGREED_WITHIN_MS, agreedIn, toAgree, type WhatWasAgreed } from '@kakite/core/talk/agreed'
-import { goesOnWith, keptFrom, wereTold } from '@kakite/core/talk/keeping'
+import { goesOnWith, keptFrom } from '@kakite/core/talk/keeping'
 import { titleIn, withMore, type KeptTalk } from '@kakite/core/kept/talk'
 import type { Line, Talk } from '@kakite/core/talk/talk'
 import { changeOf, newThing, nextOf, type Change } from '@kakite/core/kept/thing'
@@ -30,10 +30,6 @@ export type After = {
   id?: string | undefined
   /** Who said no. */
   refused: readonly string[]
-  /** Nobody told the others that words are kept. */
-  isUntold?: boolean
-  /** They want every one of them kept, and this one is still asked about. */
-  isEvery?: boolean
   /** It goes on, on another device of theirs. */
   isElsewhere?: boolean
   /** It's only on this page, and this is why. */
@@ -142,8 +138,14 @@ export function newTalks(engine: Engine) {
       app,
       code,
       refused = () => [],
+      isKept = () => true,
       before,
-    }: Where & { code?: string; refused?: () => readonly string[]; before?: SoFar | undefined },
+    }: Where & {
+      code?: string
+      refused?: () => readonly string[]
+      /** Whoever only listened had no conversation. Nothing of it is written down, and nobody is asked. */ isKept?: () => boolean
+      before?: SoFar | undefined
+    },
   ) {
     const from = (): KeptTalk => keptFrom(talk.now, { where, ...(app && { app }), ended: new Date().toISOString() })
     /** Whose it is. A talk can begin before this page knows who's here. From then on it stays theirs. */
@@ -165,7 +167,7 @@ export function newTalks(engine: Engine) {
           : asThing(its)
     }
     const isRefused = () => talk.now.isForgetting || refused().length > 0
-    const isWanted = () => engine.me.ways().keeps === 'always' && wereTold(talk.now, where) && !isRefused()
+    const isWanted = () => engine.me.ways().keeps === 'always' && isKept() && !isRefused()
     /** As long as this page holds it, no other one takes it for a talk that got lost. */
     const holds = (id: string) => {
       if (held === id) return
@@ -257,17 +259,16 @@ export function newTalks(engine: Engine) {
         done()
         const its = from(),
           no = refused(),
-          { keeps } = engine.me.ways(),
-          isTold = wereTold(talk.now, where)
+          { keeps } = engine.me.ways()
         // Nothing is left of it when only somebody who asked not to be kept has talked. They still hear why.
-        if (talk.now.isForgetting || (!its.lines.length && !no.length)) {
+        if (talk.now.isForgetting || !isKept() || (!its.lines.length && !no.length)) {
           takesBack()
           return void settle(Promise.resolve(undefined))
         }
         // By the time that's answered, somebody may have asked not to be kept. There's no knowing that here, so it's never kept by itself.
         const is = no.length
           ? 'no'
-          : isElsewhere || (keeps === 'always' && !isTold)
+          : isElsewhere
             ? 'asked'
             : ({ ask: 'asked', always: 'kept', never: 'never' } as const)[keeps]
         const after: After = {
@@ -275,8 +276,6 @@ export function newTalks(engine: Engine) {
           its,
           is,
           refused: no,
-          ...(!isTold && { isUntold: true }),
-          ...(keeps === 'always' && is === 'asked' && { isEvery: true }),
           ...(isElsewhere && { isElsewhere }),
         }
         if (is === 'kept') thing = asNext(its)

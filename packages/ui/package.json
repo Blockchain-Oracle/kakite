@@ -12,6 +12,9 @@
     "./look/*": "./src/look/*.ts",
     "./engine/*": "./src/engine/*.ts",
     "./data/*": "./src/data/*.ts",
+    "./stage/on-stage": "./src/stage/on-stage.ts",
+    "./stage/on-page": "./src/stage/on-page.ts",
+    "./stage/size": "./src/stage/size.ts",
     "./*": "./src/*.tsx"
   },
   "scripts": {

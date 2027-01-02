@@ -8,10 +8,11 @@ import { soundsNow } from './signals/sounds.ts'
 /** A key or the mouse, in the last minute. */
 const THERE_S = 60,
   LOOKS_EVERY_MS = 10_000
-type Mac = Pick<Facts, 'awake' | 'shared' | 'sounds' | 'there'>
+type Mac = Pick<Facts, 'awake' | 'locked' | 'shared' | 'sounds' | 'there'>
 
 export const factsNow = (): Mac => ({
   awake: !locked(),
+  locked: its.screenLocked,
   shared: its.sharingChosen || (its.mirrored ?? 'unknown'),
   sounds: soundsNow(),
   there: powerMonitor.getSystemIdleTime() < THERE_S,

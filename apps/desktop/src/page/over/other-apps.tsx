@@ -1,7 +1,8 @@
 // What comes to the top of the screen because of another app: a meeting, a video, a question about a sound. Each says that it would like to, and one of them has its turn.
 import { useCard, useTurns } from '@kakite/ui/use/now'
 import { AsksToSign, useAsksToSign } from './asks-to-sign.tsx'
-import { AfterCall, InCall, useAfterCall } from './call.tsx'
+import { AfterCall, useAfterCall } from './after-call.tsx'
+import { InCall } from './call.tsx'
 import { InPlay } from './play.tsx'
 import type { useCall } from './use-call.ts'
 import { usePlays } from './use-plays.ts'

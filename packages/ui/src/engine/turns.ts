@@ -107,6 +107,8 @@ export function newTurns(engine: Engine) {
         page,
         uses: () => takes({ page }),
         readFilm: (clip) => engine.signing.readFilm(clip, { careful: false }),
+        takes: engine.whoGets.takesOf(talk),
+        isTheirs: () => engine.whoGets.gets.now().to === 'people',
       })
       follows(hands.listen, () => ({ isUp: hands.now.turn.begun, isReading: hands.now.isReading }))
       return hands

@@ -1,4 +1,4 @@
-// The small things around a talk, said for you: "again?" becomes a whole sentence, and a word that was put right is told as one.
+// The small things around a talk, said for you because you pressed or signed them: "again?" becomes a whole sentence, and a word that was put right is told as one. Nothing here is ever said by itself (rule 3).
 import { saysOther } from '../signing/same-words.ts'
 
 const tokens = (words: string) => words.split(/\s+/).filter(Boolean)
@@ -17,34 +17,23 @@ const AGAIN =
 const SLOWER =
   /^(?:(?:please|sorry) )?(?:(?:talk|speak|say it|say that|sign) )?(?:slower|slow|slowly|more slowly)(?: please)?$/
 export const SAY = {
-  hello: 'Hi, I’m Deaf. I sign, and this voice speaks for me. Just talk, and I’ll see your words.',
-  /** Who keeps every talk says so. */
-  helloKept: 'Hi, I’m Deaf. I sign, and this voice speaks for me. I keep the words. Just talk, and I’ll see them.',
-  /** The camera is off, or the signing is used up, so "I sign" wouldn't be true. */
-  helloUnseen: 'Hi, I’m Deaf. This voice speaks for me. Just talk, and I’ll see your words.',
-  helloUnseenKept: 'Hi, I’m Deaf. This voice speaks for me. I keep the words. Just talk, and I’ll see them.',
   /** At a table. They answer one after the other, so who sits where is known as well. */
-  round: 'Hi, I’m Deaf. I sign, and this voice speaks for me. Could each of you say your name, starting on my left?',
-  roundUnseen: 'Hi, I’m Deaf. This voice speaks for me. Could each of you say your name, starting on my left?',
+  round: 'Could each of you say your name, starting on my left?',
   again: 'Sorry, could you say that again?',
   otherwise: 'Sorry, could you say that in another way?',
-  /** When it wasn't in the hello, or there was none. */
-  kept: 'Just so you know, I keep the words we say.',
   slower: 'Could you talk a little slower, please?',
   closer: 'Sorry, it’s loud here. Could you come a little closer?',
   oneAtATime: 'Sorry, could you talk one at a time, please? I can only follow one of you.',
+  /** What the room hears when you want in. */
+  myTurn: 'Excuse me, I’d like to say something.',
+  /** Nobody gave way the first time. */
+  myTurnAgain: 'Excuse me! I’d like to say something.',
 } as const
-export const helloOf = ({ signs, keeps }: { signs: boolean; keeps: boolean }) =>
-  signs ? (keeps ? SAY.helloKept : SAY.hello) : keeps ? SAY.helloUnseenKept : SAY.helloUnseen
-export const saysItKeeps = (words: string) => words === SAY.helloKept || words === SAY.helloUnseenKept
 export function steerOf(words: string): string | undefined {
   const its = plain(words)
   return AGAIN.test(its) ? SAY.again : SLOWER.test(its) ? SAY.slower : undefined
 }
 
-/** What the room hears when you want in. */
-export const wantsToSay = (name?: string) =>
-  name ? `${name} wants to say something.` : 'Excuse me, I’d like to say something.'
 const MY_TURN =
   /^(?:(?:please|excuse me|sorry|wait|hey|hold on) )*(?:my turn|i want (?:to )?(?:say|tell|add) something|(?:can|may|could) i (?:say|add) something|i have something to say|let me (?:say something|speak|talk))(?: please)?$/
 export const isMyTurn = (words: string) => MY_TURN.test(plain(words))

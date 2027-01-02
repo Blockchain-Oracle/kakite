@@ -202,4 +202,8 @@ export type Device = {
   signThere?: () => void
   /** Where the camera is switched on for Kakite, when that isn't beside an address. */
   openCameraSwitch?: () => void
+  /** The same for the microphone. */
+  openMicSwitch?: () => void
+  /** The shape over the screen has no keyboard of its own. As long as somebody types in it, it does. */
+  takesKeys?: (is: boolean) => void
 }

@@ -1,4 +1,4 @@
-// A camera with somebody in front of it who's always there, and a microphone where nobody says anything. The real ones are never asked.
+// A camera with somebody in front of it who's always there, and a microphone with no sound in it. The real ones are never asked.
 import type { CameraIs } from './facts.ts'
 
 const SIZE = { width: 1280, height: 720 },
@@ -42,12 +42,32 @@ function film(is: CameraIs) {
   }
   return stream
 }
-const silence = () => new AudioContext().createMediaStreamDestination().stream
+/** What the microphone hears: nothing, or a room so loud that no word can be told from another. */
+let isLoud = false
+const rooms = new Set<GainNode>()
+function silence() {
+  const context = new AudioContext(),
+    out = context.createMediaStreamDestination(),
+    how = context.createGain(),
+    hum = context.createOscillator()
+  how.gain.value = isLoud ? 1 : 0
+  hum.connect(how).connect(out)
+  hum.start()
+  rooms.add(how)
+  return out.stream
+}
+export function loud(is: boolean) {
+  isLoud = is
+  for (const one of rooms) one.gain.value = is ? 1 : 0
+}
 
-export function pretendCamera(is: CameraIs) {
+export function pretendCamera(is: CameraIs, mayHear = true) {
   const devices = navigator.mediaDevices
   devices.getUserMedia = async (wanted) => {
-    if (!wanted?.video) return silence()
+    if (!wanted?.video) {
+      if (!mayHear) throw new DOMException('Pretended', WRONG.refused)
+      return silence()
+    }
     if (WRONG[is]) throw new DOMException('Pretended', WRONG[is])
     return film(is)
   }
@@ -56,15 +76,4 @@ export function pretendCamera(is: CameraIs) {
       { kind: 'videoinput', deviceId: 'camera', groupId: '', label: 'Camera' },
       { kind: 'audioinput', deviceId: 'microphone', groupId: '', label: 'Microphone' },
     ].map((one) => ({ ...one, toJSON: () => one }) as MediaDeviceInfo)
-  /** The browser's own hearing. It never hears anything here, and it never opens a real microphone. */
-  class NobodyTalks extends EventTarget {
-    start() {
-      setTimeout(() => this.dispatchEvent(new Event('start')))
-    }
-    abort() {
-      setTimeout(() => this.dispatchEvent(new Event('end')))
-    }
-    stop = this.abort
-  }
-  Object.assign(window, { SpeechRecognition: NobodyTalks, webkitSpeechRecognition: NobodyTalks })
 }

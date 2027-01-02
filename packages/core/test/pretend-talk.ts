@@ -65,7 +65,7 @@ export function pretendTalk({ isOnLink = false, ...more }: Partial<Opens> & { is
       openLine: () => new Promise(() => {}),
       lineNews: async () => ({ left: 100 }),
     } as unknown as Opens['server'],
-    ways: () => ({ signer: 'maya' as never, slower: false, hello: false }),
+    ways: () => ({ signer: 'maya' as never, slower: false }),
     sound: async () => new Blob(),
     into: async (words) => ({ words }),
     short: async (words) => {
@@ -76,7 +76,7 @@ export function pretendTalk({ isOnLink = false, ...more }: Partial<Opens> & { is
       ears.push(options)
       return { lateMs: 0, again() {}, close() {} } satisfies Ear
     },
-    call: { opens, voice, isGreeted: true },
+    call: { opens, voice },
     ...(isOnLink && { link: { people: newPeople, forgets: () => false, isAnybody: () => true } }),
     ...more,
   })

@@ -1,11 +1,9 @@
 // Whoever signs to you while you are in a call, and where they stand beside it.
-import { saidBy, SOMEONE } from '@kakite/core/talk/people'
+import { HOW, saidBy, SOMEONE } from '@kakite/core/talk/people'
 import type { TalkNow, Theirs } from '@kakite/core/talk/talk'
 import type { Size } from '@kakite/ui/engine/signs'
 import { useSigner } from '@kakite/ui/frame/in-the-way'
-import { HOW } from '@kakite/ui/frame/talk-people'
 import { Stand } from '@kakite/ui/moments/stand'
-import { useTalks } from '@kakite/ui/use/room'
 import { useStands } from '@kakite/ui/use/signs'
 import { useEffect, useEffectEvent, useState } from 'react'
 
@@ -42,8 +40,7 @@ export function CallSigner({
   /** Kakite signs something of its own. There's room for one. */ isHidden: boolean
   stands: (is: boolean) => void
 }) {
-  const { how } = useTalks(),
-    signer = now?.signer,
+  const signer = now?.signer,
     its = useSigner(signer)
   const theirs = (now?.lines ?? []).filter((one): one is Theirs => one.by === 'them'),
     newest = theirs.at(-1),
@@ -94,7 +91,7 @@ export function CallSigner({
         <div className="call-says" role="log" aria-label="What they say">
           {shown.map((one) => {
             const by = now && saidBy(now, one),
-              who = [isNamed && (by?.name ?? SOMEONE), how && one.how && HOW[one.how]].filter(Boolean).join(', ')
+              who = [isNamed && (by?.name ?? SOMEONE), one.how && HOW[one.how]].filter(Boolean).join(', ')
             return (
               <p key={one.id} data-draft={one.isDraft ? '' : undefined} dir="auto">
                 {who && (

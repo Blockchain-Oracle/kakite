@@ -35,12 +35,12 @@ import { WordsWait } from './places/kept-talk.tsx'
 import { Library } from './places/library/library.tsx'
 import { LinkTalk } from './places/link-talk.tsx'
 import { You } from './places/you.tsx'
-import { Talk } from './talk/page.tsx'
-import { SmallTalk } from './talk/small.tsx'
+import { InPerson } from './places/in-person/in-person.tsx'
+import { TalkHangs } from './stage/hangs.tsx'
 
 const PLACES: Record<Place, { Page: ComponentType; title: string }> = {
   home: { Page: Home, title: 'Home' },
-  'in-person': { Page: Talk, title: 'In person' },
+  'in-person': { Page: InPerson, title: 'In person' },
   meetings: { Page: LinkTalk, title: 'Meetings' },
   library: { Page: Library, title: 'Library' },
   apps: { Page: Apps, title: 'Apps' },
@@ -103,7 +103,7 @@ function Here() {
       <TimeIsUpHere />
       <CameAgainHere />
       <SmallWindow />
-      <SmallTalk />
+      <TalkHangs />
       <AtTheDoor />
       <WordsWait />
       <Hears />

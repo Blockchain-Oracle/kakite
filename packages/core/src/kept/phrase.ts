@@ -1,9 +1,13 @@
-// What you say often when you're out: "I'm Deaf. Please face me." One press says it, and shows it big.
+// What you say often when you're out: "Could you write it down?" One press says it, and shows it big.
 import type { Line } from '../talk/kinds.ts'
 import { newThing, type Body, type Change } from './thing.ts'
 
 /** There from the start. Changed or thrown out, it's kept what became of it. */
-export const STARTERS = { face: 'I’m Deaf. Please face me.', write: 'Could you write it down?' } as const
+export const STARTERS = {
+  face: 'Please face me.',
+  write: 'Could you write it down?',
+  moment: 'One moment, please.',
+} as const
 export type Starter = keyof typeof STARTERS
 export const starterIds = Object.keys(STARTERS) as Starter[]
 
@@ -15,7 +19,7 @@ export type Phrase<T extends PhraseThing = PhraseThing> = {
   starter?: Starter | undefined
   was?: T | undefined
 }
-/** The two from the start first, and then the way they came, so each one always stands where it stood. */
+/** The ones from the start first, and then the way they came, so each one always stands where it stood. */
 export function phrasesOf<T extends PhraseThing>(kept: readonly T[]): Phrase<T>[] {
   const all = kept.toSorted((a, b) => (a.madeAt < b.madeAt ? -1 : 1)),
     more: T[] = []
@@ -110,5 +114,4 @@ export function asksToShow(words: string): { who: 'me' | 'them'; words: string }
 export const withName = (words: string, name: string | undefined) => (name && /^my name$/i.test(words) ? name : words)
 
 /** What you said last, for "keep this as a phrase". */
-export const lastSaid = (lines: readonly Line[]) =>
-  lines.findLast((one) => one.by === 'you' && !one.isHello && !one.loud)?.words
+export const lastSaid = (lines: readonly Line[]) => lines.findLast((one) => one.by === 'you' && !one.loud)?.words

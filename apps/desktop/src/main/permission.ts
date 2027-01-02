@@ -8,7 +8,9 @@ import { mayType } from './mac.ts'
 
 const LIST = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility'
 const CAMERA_LIST = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Camera'
+const MIC_LIST = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Microphone'
 export const openCameraSwitch = () => void shell.openExternal(CAMERA_LIST)
+export const openMicSwitch = () => void shell.openExternal(MIC_LIST)
 const LOOK_EVERY_MS = 1_000
 
 export function asks(version = process.getSystemVersion()): Asks {

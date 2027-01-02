@@ -61,8 +61,8 @@ export function keptFrom(
   const all = now.lines.flatMap((one): KeptLine[] => {
       const { at, words } = one,
         id = one.id.startsWith(BEFORE) ? one.id.slice(BEFORE.length) : one.id
-      // The hello and "Excuse me" are Kakite's own words, and nothing that was talked about.
-      if (!words.trim() || one.isUnkept || (one.by === 'you' && (one.isHello || one.loud))) return []
+      // "Excuse me" is nothing that was talked about.
+      if (!words.trim() || one.isUnkept || (one.by === 'you' && one.loud)) return []
       const lost = one.lost && { lost: one.lost }
       if (one.by === 'you') {
         const said = one.is === 'said' || one.is === 'read' ? heardOf(one) : undefined
@@ -159,8 +159,3 @@ export const goesOnWith = (talk: KeptTalk): Line[] =>
           ...(lost && { lost, isLooked: true }),
         }
   })
-
-/** The others know that it's kept: the voice said just that, to its end and loud enough, or it stands on the page they came in by. */
-export const wereTold = ({ lines }: Pick<TalkNow, 'lines'>, where: KeptTalk['where']) =>
-  where === 'link' ||
-  lines.some((one) => one.by === 'you' && one.tellsKept && one.is === 'said' && !one.isCut && !one.isUnheard)

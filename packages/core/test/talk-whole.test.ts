@@ -1,8 +1,8 @@
-// A talk from its start to its end: the microphone, the hello, your turn, what you missed, what isn't written down, and what's left of it.
+// A talk from its start to its end: the microphone, your turn, what you missed, what isn't written down, and what's left of it.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Fault } from '../src/faults.ts'
-import { SAY } from '../src/talk/steer.ts'
+import { TALK } from '../src/talk/numbers.ts'
 import { passes } from './clock.ts'
 import { pretendTalk } from './pretend-talk.ts'
 
@@ -49,6 +49,47 @@ test('they say it should stop listening, and one press later it listens again', 
   assert.equal(talk.now.phase, 'over')
 })
 
+test('37: nobody talks for minutes. It says that it’s still listening, and it never stops by itself', async () => {
+  const { talk, mics, hears } = pretendTalk({ isOnLink: true })
+  talk.open()
+  await passes(TALK.quietAfterMs - 1_000)
+  assert.ok(!talk.now.isQuiet)
+  await passes(2_000)
+  assert.equal(talk.now.isQuiet, true)
+  await passes(TALK.quietAfterMs)
+  assert.equal(talk.now.phase, 'going')
+  assert.equal(mics[0]!.isClosed, false)
+  hears('a', 'are you still there')
+  assert.equal(talk.now.isQuiet, false)
+  talk.end()
+})
+
+test('37: it stopped listening because they said so. What they sign then doesn’t open the microphone again', async () => {
+  const { talk, mics } = pretendTalk()
+  talk.open()
+  await passes(5)
+  talk.rest()
+  talk.signed('One more thing.')
+  await passes(30)
+  assert.equal(talk.now.phase, 'rests')
+  assert.equal(mics.length, 1)
+  talk.end()
+})
+
+test('78: the key comes while a sentence waits to be said. It isn’t said, and it comes back', async () => {
+  const { talk, said, yours } = pretendTalk()
+  talk.open()
+  await passes(5)
+  talk.signed('What do I have tomorrow?')
+  await passes(50)
+  assert.equal(talk.unsaid(), 'What do I have tomorrow?')
+  assert.deepEqual(yours(), [])
+  assert.equal(talk.now.taken, undefined)
+  await passes(TALK.holdsMs.signed + 100)
+  assert.deepEqual(said, [])
+  talk.end()
+})
+
 test('a call has its own way back, and a microphone that isn’t allowed isn’t asked for again', async () => {
   const inCall = pretendTalk()
   inCall.talk.open()
@@ -78,32 +119,15 @@ test('a call has its own way back, and a microphone that isn’t allowed isn’t
   talk.end()
 })
 
-test('in a call the first words have a hello before them, once', async () => {
-  const { talk, yours } = pretendTalk({ ways: () => ({ signer: 'maya' as never, slower: false, hello: true }) }),
-    greeted = pretendTalk({
-      ways: () => ({ signer: 'maya' as never, slower: false, hello: true, keeps: true }),
-      call: {
-        opens: () => new Promise(() => {}),
-        voice: { can: () => false, say: async () => 'cannot', wake() {}, stop() {}, close() {} },
-      },
-    })
+test('3: nobody hears a sentence that isn’t yours, not even a hello at the start of a call', async () => {
+  const { talk, yours } = pretendTalk()
   talk.tell('I need one more day.')
+  talk.tell('The blue one is mine.')
   assert.deepEqual(
     yours().map(({ words }) => words),
-    ['I need one more day.'],
+    ['I need one more day.', 'The blue one is mine.'],
   )
   talk.end()
-  greeted.talk.tell('I need one more day.')
-  greeted.talk.tell('The blue one is mine.')
-  assert.deepEqual(
-    greeted.yours().map(({ words, isHello = false, tellsKept = false }) => ({ words, isHello, tellsKept })),
-    [
-      { words: SAY.helloKept, isHello: true, tellsKept: true },
-      { words: 'I need one more day.', isHello: false, tellsKept: false },
-      { words: 'The blue one is mine.', isHello: false, tellsKept: false },
-    ],
-  )
-  greeted.talk.end()
 })
 
 test('your turn: said and shown, and louder when it’s asked for again', async () => {
@@ -133,6 +157,8 @@ test('“what did I miss?” is the last of it, short, and signed at once', asyn
   talk.knowsIt()
   assert.equal(talk.now.missed, undefined)
   hears('a', 'can we meet on Friday')
+  for (const [i, words] of ['the papers are here', 'the man comes at nine', 'he brings the key'].entries())
+    hears(`more ${i}`, words)
   talk.say('Friday is good.')
   await passes(5)
   await ends()
@@ -140,13 +166,36 @@ test('“what did I miss?” is the last of it, short, and signed at once', asyn
   assert.equal(talk.asked('what did I miss?'), true)
   assert.equal(talk.now.missed!.is, 'reading')
   await passes(5)
-  assert.deepEqual(asksShort, ['They: Can we meet on Friday?\nMe: Friday is good.'])
+  assert.deepEqual(asksShort, [
+    'They: Can we meet on Friday?\nThey: The papers are here.\nThey: The man comes at nine.\nThey: He brings the key.\nMe: Friday is good.',
+  ])
   assert.partialDeepStrictEqual(talk.now.missed, { is: 'here', words: 'They want to meet on Friday.' })
   assert.equal(signs().at(-1), 'They want to meet on Friday.')
   assert.equal(talk.now.signer!.now.at, signs().length - 1)
   talk.lastWords()
   assert.equal(talk.now.missed, undefined)
-  assert.equal(signs().at(-1), 'Can we meet on Friday?')
+  assert.equal(signs().at(-1), 'He brings the key.')
+  talk.end()
+})
+
+test('it was only a little, so it’s signed just as they said it, and nobody is asked to make it short', async () => {
+  const { talk, hears, theirs, asksShort, signs } = pretendTalk()
+  talk.open()
+  await passes(5)
+  hears('a', 'can we meet on Friday')
+  hears('b', 'then bring the key')
+  const before = signs().length
+  talk.missed()
+  await passes(5)
+  assert.deepEqual(asksShort, [])
+  assert.partialDeepStrictEqual(talk.now.missed, { is: 'again', these: theirs().map(({ id }) => id) })
+  assert.deepEqual(signs().slice(before), ['Can we meet on Friday?', 'Then bring the key.'])
+  // The line under each of them runs once more.
+  assert.deepEqual(
+    theirs().map(({ signed }) => signed?.from),
+    [before, before + 1],
+  )
+  assert.equal(talk.now.signer!.now.at, before)
   talk.end()
 })
 
@@ -231,7 +280,7 @@ test('what’s left at the end is what was really said and heard', async () => {
   talk.tell('And this one is held.')
   talk.end()
   assert.equal(talk.now.phase, 'over')
-  assert.equal(talk.now.isAlone, false)
+  assert.equal(talk.now.isQuiet, false)
   assert.deepEqual(
     theirs().map(({ words, isDraft }) => ({ words, isDraft })),
     [

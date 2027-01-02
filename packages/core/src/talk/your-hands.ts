@@ -1,4 +1,4 @@
-// Your camera in a talk. It stays on, and what you signed goes to them as soon as your hands come down. The next thing can begin right away.
+// Your camera in a talk. It stays on, and what you signed goes on its way as soon as your hands come down. The next thing can begin right away.
 import { asFault, Fault } from '../faults.ts'
 import type { Clip } from '../signing/film.ts'
 import type { LineServer } from '../signing/place.ts'
@@ -23,9 +23,20 @@ type Opens = {
   page?: Document
   uses?: () => () => void
   readFilm: (clip: Clip) => Promise<string>
+  /** Who gets it. Without it, always the people. */ takes?:
+    | ((words: string, from?: number, to?: number) => void)
+    | undefined
+  /** A raised hand asks the people for your turn, and nobody else. */ isTheirs?: (() => boolean) | undefined
 }
 
-export function newHands({ talk, readFilm, page = document, ...options }: Opens) {
+export function newHands({
+  talk,
+  readFilm,
+  takes = talk.signed,
+  isTheirs = () => true,
+  page = document,
+  ...options
+}: Opens) {
   let turn: Turn | undefined,
     waits = 0,
     inTurn = Promise.resolve(),
@@ -54,7 +65,7 @@ export function newHands({ talk, readFilm, page = document, ...options }: Opens)
       .then(() => got)
       .then(
         (its) => {
-          talk.signed(its, said.from, said.to)
+          takes(its, said.from, said.to)
           return its.trim() ? undefined : ('nothing' as const)
         },
         (error: unknown) => asFault(error),
@@ -72,7 +83,7 @@ export function newHands({ talk, readFilm, page = document, ...options }: Opens)
       ...options,
       page,
       isWatching: () => talk.now.turn === 'signing',
-      raised: () => (talk.now.people.length > 1 && !talk.isTrying ? talk.myTurn : undefined),
+      raised: () => (talk.now.people.length > 1 && !talk.isTrying && isTheirs() ? talk.myTurn : undefined),
       staysFor: () => TALK.placeRestsMs,
       each: (said) => {
         from = undefined
