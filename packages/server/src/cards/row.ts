@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { type AnAnswer, type Card, type Detail, type Reader, type Stands } from '@kakite/core/cards/card'
 import type { Moved } from '@kakite/core/day/moved'
+import type { Waiting } from '@kakite/core/inbox/awaits'
 import { sql } from 'drizzle-orm'
 import { v7 as newId } from 'uuid'
 import { z } from 'zod'
@@ -186,7 +187,9 @@ export const emptyCard = () => ({
   draft: sql`case when ${stillThere} then ${cards.draft} end`,
 })
 
+/** What's waited for on it, if anything is. */
+export const awaitsOf = ({ place }: Pick<Row, 'place'>) => place.awaits as Waiting | undefined
 /** Nobody has answered it yet. Without `awaits` nobody waits for an answer any more. */
-export function withAwaits({ awaits: _, ...place }: Row['place'], awaits?: { late?: string }): Row['place'] {
+export function withAwaits({ awaits: _, ...place }: Row['place'], awaits?: Waiting): Row['place'] {
   return { ...place, ...(awaits && { awaits }) }
 }

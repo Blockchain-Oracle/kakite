@@ -90,10 +90,11 @@ export function newThings(engine: Engine) {
       kept = person ? engine.asks.getQueryData<Kept>(keyOf(person)) : undefined
     return Object.values(kept?.apps ?? {}).filter(({ gone }) => !gone)
   }
-  const cardNow = (id: string) => {
+  const cardsNow = () => {
     const person = engine.asks.getQueryData<Me>(ME)?.person?.id
-    return person ? engine.asks.getQueryData<Kept>(keyOf(person))?.cards?.[id] : undefined
+    return (person && engine.asks.getQueryData<Kept>(keyOf(person))?.cards) || {}
   }
+  const cardNow = (id: string) => cardsNow()[id]
   async function toCardsOf(person: string, asked: ToCards) {
     try {
       const { cards } = await ask<{ cards: Card[] }>('/api/cards', { method: 'POST', as: person, body: asked })
@@ -189,6 +190,7 @@ export function newThings(engine: Engine) {
     jobNow,
     appsNow,
     cardNow,
+    cardsNow,
     toCards: toCardsOf,
     now: thingsNow,
     namesNow,

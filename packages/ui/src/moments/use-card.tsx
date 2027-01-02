@@ -32,7 +32,7 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
     { go, place } = useWhere(),
     isNotch = useIsNotch(),
     /** One of several who wait for an answer: it stands there itself too. */ isPart = use(PartOf) !== undefined,
-    staysInSight = cards.length === 1 && (isPart || (place === 'home' && !isNotch))
+    staysInSight = (cards.length === 1 && isPart) || (place === 'home' && !isNotch)
   const wordChange = useWordChange()
   const [nudge, hop] = useState(0),
     [deferred, defer] = useState(0)
@@ -209,17 +209,16 @@ export function useDoes(cards: MyCard[], key: string, selected = cards) {
   /** All of them at once, or only this one. Undo brings back exactly the ones that went. */
   const drop = async (...which: MyCard[]) => {
     approval.stop()
-    const went: MyCard[] = []
-    for (const card of which) if (await act({ do: 'drop', id: card.id, attempt: card.attempt })) went.push(card)
-    const [first] = went
+    const [first, ...others] = which
+    if (!first) return
+    const also = others.map(({ id, attempt }) => ({ id, attempt })),
+      isGone = await act({ do: 'drop', id: first.id, attempt: first.attempt, also })
     // It stands there itself a moment longer, with the same arrow.
-    if (!first || staysInSight) return
+    if (!isGone || (staysInSight && which.length === cards.length)) return
     tell({
-      words: went.length === 1 || first.forGood ? thrownAway(first) : 'Thrown away',
+      words: !others.length || first.forGood ? thrownAway(first) : 'Thrown away',
       isBin: !first.forGood,
-      undo: () => {
-        for (const { id } of went) void act({ do: 'undrop', id })
-      },
+      undo: () => void act({ do: 'undrop', id: first.id, also: others.map(({ id }) => ({ id })) }),
     })
   }
   return {

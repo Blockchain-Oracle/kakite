@@ -2,6 +2,7 @@
 import type { AppExample, Exchange, JobStands, Job, Step } from '@kakite/core/kept/job'
 import type { Ability } from '@kakite/core/deeds/index'
 import type { WhichLetter } from '@kakite/core/inbox/thread'
+import type { Puts } from '@kakite/core/kept/puts'
 import type { Writes } from '@kakite/core/kept/writes'
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
@@ -80,6 +81,7 @@ export const jobs = pgTable(
         /** And the file of theirs that was. */ file?: string
         /** Somebody's letter that lay open, and this is their answer to it. */ letter?: WhichLetter
         /** Exact words they picked for somebody they know. */ writes?: Writes
+        /** Exactly what goes into their calendar. They pressed it. */ puts?: Puts
         /** Signed, and read only once. */ signed?: number
         /** What Kakite had written for them right before, which may lie in a box there. It goes when what it read goes. */ typed?: string
         /** The last thing they said to it, by its own name. */ said?: string

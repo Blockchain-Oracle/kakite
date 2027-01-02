@@ -163,7 +163,12 @@ function Became({
       picture={<Picture step={step} />}
       says={says}
       small={
-        under ?? (isDueGone ? underOf({ stands: 'undone' }) : set?.kind === 'routine' ? nextOf(set) : underOf(step))
+        under ??
+        (isDueGone
+          ? underOf({ stands: 'undone' })
+          : set?.kind === 'routine'
+            ? nextOf(set)
+            : underOf(step, undefined, job.puts))
       }
       is={isGone ? 'gone' : isMissed ? 'missed' : undefined}
       {...its}

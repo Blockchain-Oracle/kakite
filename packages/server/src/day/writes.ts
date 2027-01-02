@@ -5,10 +5,13 @@ import { partsNow } from '@kakite/core/zones'
 import type { InviteSays } from '@kakite/core/inbox/thread'
 import type { Asked } from '../apps/as-it-is.ts'
 
+const DAY_MS = 86_400_000
 type Times = { start: Date; end: Date; zone: string }
 type Writes = {
   /** Google would write to everybody in it and add a video call, unless it's told not to. */
   creates: (its: { title: string; start: string; end: string; zone: string }) => Asked
+  /** Over the whole day. `next` is the day after it, where it ends. */
+  createsOn: (its: { title: string; day: string; next: string; zone: string }) => Asked
   /** `tells`: somebody else is in it, and hears of it. */
   moves: (its: { id: string; inside: string; start: string; end: string; zone: string; tells: boolean }) => Asked
   /** Whether they come. Whoever asked them hears of it. */
@@ -28,6 +31,18 @@ const WRITES: Record<CalendarApp, Writes> = {
         send_updates: 'none',
         create_meeting_room: false,
         // Otherwise they stand in it as their own guest.
+        exclude_organizer: true,
+      },
+    }),
+    createsOn: ({ title, day, next }) => ({
+      name: 'GOOGLECALENDAR_CREATE_EVENT',
+      args: {
+        calendar_id: 'primary',
+        summary: title,
+        start_date: day,
+        end_date: next,
+        send_updates: 'none',
+        create_meeting_room: false,
         exclude_organizer: true,
       },
     }),
@@ -52,6 +67,16 @@ const WRITES: Record<CalendarApp, Writes> = {
       name: 'OUTLOOK_CALENDAR_CREATE_EVENT',
       args: { subject: title, start_datetime: start, end_datetime: end, time_zone: zone },
     }),
+    createsOn: ({ title, day, next, zone }) => ({
+      name: 'OUTLOOK_CALENDAR_CREATE_EVENT',
+      args: {
+        subject: title,
+        start_datetime: `${day}T00:00:00`,
+        end_datetime: `${next}T00:00:00`,
+        time_zone: zone,
+        is_all_day: true,
+      },
+    }),
     moves: ({ id, start, end, zone }) => ({
       name: 'OUTLOOK_UPDATE_CALENDAR_EVENT',
       args: { event_id: id, start_datetime: start, end_datetime: end, time_zone: zone },
@@ -71,6 +96,9 @@ const onTheWall = ({ start, end, zone }: Times) => {
 }
 export const createsIn = (app: CalendarApp, { title, ...times }: Times & { title: string }) =>
   WRITES[app].creates({ title, ...onTheWall(times) })
+/** "2027-01-03", with no hour. */
+export const createsOn = (app: CalendarApp, { day, ...its }: { title: string; day: string; zone: string }) =>
+  WRITES[app].createsOn({ ...its, day, next: new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10) })
 export const movesTo = (
   app: CalendarApp,
   { id, inside, tells, ...times }: Times & { id: string; inside: string; tells: boolean },

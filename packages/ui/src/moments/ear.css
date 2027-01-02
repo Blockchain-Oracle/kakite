@@ -125,6 +125,12 @@
   width: 22px;
   height: 22px;
 }
+/* Several people, and how many of them have answered. */
+.ear .faces {
+  --faces-size: 24px;
+  --faces-gap: 2px;
+  --faces-on: #000;
+}
 .ear-name {
   max-width: 148px;
   overflow: hidden;

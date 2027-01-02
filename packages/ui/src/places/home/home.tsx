@@ -25,6 +25,8 @@ import { savedEntries } from '../library/saved.tsx'
 import { JobMark } from '../../parts/saved-mark.tsx'
 import { useDueTray } from './due-tray.tsx'
 import { Ready, useReady } from './ready.tsx'
+import { RoundLeaf } from './round-leaf.tsx'
+import { useLyingRounds } from '../../use/rounds.ts'
 import { LetterSheet } from './letter-sheet.tsx'
 import { One } from '../library/library.tsx'
 import { Sheet, Starters } from './sheet.tsx'
@@ -45,15 +47,23 @@ export function Opened({ id, isAlone }: { id: string; isAlone: boolean }) {
     card = cards.find((one) => one.id === id)
   const together = card?.group && !isAlone ? cards.filter((one) => one.group === card.group).toReversed() : []
   const [was, setWas] = useState<string>(),
-    [last, setLast] = useState<MyCard>()
-  if (card && card !== last) setLast(card)
+    [last, setLast] = useState<{ cards: MyCard[]; was: string }>(),
+    shown = together.length > 1 ? together : card ? [card] : [],
+    key = shown.map((one) => `${one.id} ${one.n}`).join()
+  if (key && key !== last?.was) setLast({ cards: shown, was: key })
   if (card?.group && card.group !== was) setWas(card.group)
   // Thrown away, it stands there a moment longer, before anything it was part of.
-  if (!card && last && isWaiting(last))
+  const gone = card
+      ? []
+      : (last?.cards ?? []).filter((one) => isWaiting(one) && !cards.some((its) => its.id === one.id)),
+    [first, ...others] = gone
+  if (first)
     return (
       <ThrownAway
-        card={last}
-        back={() => void toCards({ do: 'undrop', id }).catch(() => {})}
+        cards={gone}
+        back={() =>
+          void toCards({ do: 'undrop', id: first.id, also: others.map((one) => ({ id: one.id })) }).catch(() => {})
+        }
         over={() => go('/home', true)}
       />
     )
@@ -180,10 +190,14 @@ export function Home() {
   const going = jobs.filter((job) => other(job) && (job.stands === 'going' || goesOnLater(job) || isReady.has(job.id))),
     // However many timers there are, one that's being made keeps its place.
     due = useDueTray(all - Math.min(1, going.length)),
-    working = going.slice(0, all - due.length)
+    working = going.slice(0, all - due.length),
+    { lying } = useLyingRounds(),
+    rounds = lying.filter(({ asked: [one] }) => !onIt.has(one?.group)).slice(0, all - due.length - working.length),
+    /** They lie in that leaf, all of them together. */
+    isInRound = new Set(lying.flatMap(({ asked }) => asked.flatMap(({ id: one, group }) => [one, group])))
   const recent = saved
-    .filter((entry) => entry.recent && other(entry) && !isReady.has(entry.id))
-    .slice(0, all - due.length - working.length)
+    .filter((entry) => entry.recent && other(entry) && !isReady.has(entry.id) && !isInRound.has(entry.id))
+    .slice(0, all - due.length - working.length - rounds.length)
   const sides = [
     ...working.map((job) =>
       isReady.has(job.id) ? (
@@ -204,6 +218,7 @@ export function Home() {
         {entry.preview()}
       </Go>
     )),
+    ...rounds.map((round) => <RoundLeaf key={round.id} round={round} />),
   ]
   if (waits.length) sides.splice(1, 0, <WaitsBeside key="waits" items={waits} />)
   const firstDay =

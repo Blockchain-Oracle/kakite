@@ -7,6 +7,7 @@ import type { ToDo } from '@kakite/core/deeds/deed'
 import type { DidHere, With } from '@kakite/core/deeds/index'
 import { askedNow, canUndo, isOpen } from '@kakite/core/kept/job'
 import { routineName } from '@kakite/core/deeds/again'
+import { isWhole, roundsIn } from '@kakite/core/inbox/round'
 import { isDue, isDueKind } from '@kakite/core/kept/due'
 import { off } from '@kakite/core/kept/off'
 import { isRoutine } from '@kakite/core/kept/routine'
@@ -134,6 +135,14 @@ export function newSay(engine: Engine) {
             can: isDue(one, at) ? ['stop' as const] : one.kind === 'timer' ? ['tell' as const] : [],
           }),
     })),
+    ...roundsIn(Object.values(engine.things.cardsNow()))
+      .filter((one) => !isWhole(one))
+      .map(({ id, asked: [one] }) => ({
+        id,
+        is: 'round' as const,
+        at: Date.parse(one!.stoodAt),
+        can: ['tell' as const],
+      })),
     ...engine.things.recentJobs(STILL_THERE_MS).map((job) => ({
       id: job.id,
       is: 'job' as const,

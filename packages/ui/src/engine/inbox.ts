@@ -25,17 +25,28 @@ export function newInbox(engine: Engine) {
   const { lookIn, whoAsks } = newLooks<Thread>(engine),
     asks = async (body: ToInbox) =>
       ask<Inbox>('/api/apps/inbox', { method: 'POST', as: await whoAsks(), body, within: WITHIN_MS })
+  /** Conversations as they stand there now. Fetched each time and never kept on this device. */
+  const openAll = (which: readonly { at: string; thread: string }[]): Looks<Thread> =>
+    lookIn(
+      [...new Set(which.map(({ at }) => at))],
+      async (at) => {
+        const all = await Promise.allSettled(
+            which.filter((one) => one.at === at).map(({ thread }) => asks({ do: 'open', at, thread })),
+          ),
+          there = all.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : [])),
+          failed = all.find((one) => one.status === 'rejected')
+        // One of them that can't be read doesn't hide the others.
+        if (failed && !there.length) throw failed.reason
+        return {
+          found: there.flatMap(({ threads }) => threads),
+          partial: failed || there.some(({ partial }) => partial) ? true : undefined,
+        }
+      },
+      (all) => all,
+    )
   return {
-    /** One conversation, as it stands there now. Fetched each time and never kept on this device. */
-    open: (at: string, thread: string): Looks<Thread> =>
-      lookIn(
-        [at],
-        async () => {
-          const { threads, partial } = await asks({ do: 'open', at, thread })
-          return { found: threads, partial }
-        },
-        (all) => all,
-      ),
+    openAll,
+    open: (at: string, thread: string) => openAll([{ at, thread }]),
     /** They have it in front of them, so it isn't new there any more. */
     wasRead: (thread: Thread) =>
       void asks({ do: 'read', at: thread.at, thread: thread.id, last: lastOf(thread).id }).catch(() => {}),

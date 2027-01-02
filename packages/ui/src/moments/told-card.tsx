@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '../parts/button.tsx'
 import { useSlots } from '../use/slots.ts'
-import { useSignedAnswers } from './signed-answers.ts'
+import { useInFront, type InFront } from '../frame/shape-context.ts'
+import { useAsks } from './signed-answers.ts'
 
 export function ToldCard({
   title,
@@ -13,6 +14,7 @@ export function ToldCard({
   answers,
   bin,
   isBusy = false,
+  front,
   close,
   children,
 }: {
@@ -27,6 +29,7 @@ export function ToldCard({
   }[]
   /** What throwing it away is called. */ bin?: string | undefined
   isBusy?: boolean
+  /** What else can be said to it. */ front?: Partial<InFront>
   close: () => void
   children?: ReactNode
 }) {
@@ -46,7 +49,9 @@ export function ToldCard({
         <Trash2 size={21} aria-hidden />
       </Button>
     )
-  useSignedAnswers([...answers, ...(bin ? [{ says: bin, does: close }] : [])], false)
+  const signable = [...answers, ...(bin ? [{ says: bin, does: close }] : [])],
+    asks = useAsks(signable, false)
+  useInFront(signable.length || front ? { said: () => undefined, asks, ...front } : undefined)
   return (
     <section
       className="told-card"

@@ -53,6 +53,7 @@ const run = (id: string, is: Running['is'], ago: number, can: Running['can'], ca
 const signer = run('signer', 'signer', 2, ['stop', 'again', 'slower', 'back']),
   job = run('job', 'job', 60, ['stop']),
   egg = run('egg', 'due', 5, ['tell'], ['timer', 'egg timer', 'egg']),
+  dinner = run('dinner', 'round', 4, ['tell']),
   moms: Running = { ...run('moms', 'job', 60, ['stop', 'tell']), asked: 'Make a birthday card for my mom.' },
   house: Running = { ...run('house', 'job', 20, ['stop', 'tell']), asked: 'Where is the video about my house?' },
   opened = run('opened Discord', 'deed', 10, ['undo']),
@@ -119,6 +120,10 @@ export const SENTENCES: Record<string, Line[]> = {
     ['What are you doing?', ['goes-on', { id: 'house', why: 'how far' }], { running: [house] }],
     ['How far is it?', ['goes-on', { id: 'house', why: 'how far' }], { running: [moms, house] }],
     ['How far are you?', ['nothing-runs', { wanted: 'how far' }]],
+    // Nobody is at work there, so a town or a letter isn't taken for it.
+    ['What are you doing?', ['goes-on', { id: 'dinner', why: 'how far' }], { running: [dinner] }],
+    ['How far is it?', ['ai'], { running: [dinner] }],
+    ['How far is it?', ['goes-on', { id: 'house', why: 'how far' }], { running: [house, dinner] }],
     ['How long does the egg need?', ['goes-on', { id: 'egg', why: 'how far' }], { running: [egg, house] }],
     ['How much time is left?', ['goes-on', { id: 'egg' }], { running: [egg, house] }],
     ['When is the egg done?', ['goes-on', { id: 'egg' }], { running: [egg] }],

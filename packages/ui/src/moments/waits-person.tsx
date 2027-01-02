@@ -103,7 +103,7 @@ function Its({ thread, answer, stop, forget, began, moves }: Omit<Its, 'isFront'
   if (last && isWaiting(last))
     return (
       <ThrownAway
-        card={last}
+        cards={[last]}
         back={() => void toCards({ do: 'undrop', id: last.id }).catch(() => {})}
         over={() => {
           setLast(undefined)

@@ -1,0 +1,75 @@
+/* One question to several people, as a leaf of a calendar: places/home/round-leaf.tsx */
+.paper-tray .round-leaf {
+  color: var(--ink);
+  text-align: left;
+}
+.round-leaf > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.round-leaf .tray-paper {
+  align-items: center;
+  gap: 0;
+  padding: 0;
+}
+.round-head {
+  width: 100%;
+  overflow: hidden;
+  background: #b3324f;
+  color: #fff;
+  font: 640 23px/42px var(--says);
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.round-leaf .faces {
+  --faces-size: 51px;
+  --faces-gap: 4px;
+  margin-top: 44px;
+}
+.round-count {
+  margin-top: 22px;
+  font: 500 24px/1.2 var(--says);
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+@container home (max-width: 752px) {
+  .paper-tray[data-middle='true'] .round-leaf .tray-paper {
+    gap: 12px;
+  }
+  .paper-tray[data-middle='true'] .round-leaf .faces {
+    --faces-size: 28px;
+    --faces-gap: 2px;
+    order: -1;
+    margin: 0;
+  }
+  .paper-tray[data-middle='true'] .round-head {
+    flex: 1;
+    width: auto;
+    background: none;
+    color: inherit;
+    font: 640 16px/1.2 var(--says);
+    text-align: left;
+  }
+  .paper-tray[data-middle='true'] .round-count {
+    margin: 0;
+    font-size: 16px;
+  }
+}
+@container home (max-width: 540px) {
+  .round-leaf .faces {
+    --faces-size: 26px;
+    --faces-gap: 2px;
+    margin-top: 9px;
+  }
+  .round-head {
+    font-size: 14px;
+    line-height: 26px;
+  }
+  .round-count {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+}

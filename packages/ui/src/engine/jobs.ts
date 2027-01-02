@@ -4,6 +4,7 @@ import { isInAWindow, type Ability, type DidHere, type InAWindow } from '@kakite
 import { asFault, Fault } from '@kakite/core/faults'
 import { newJob, type AppExample, type Job, type ToJobs } from '@kakite/core/kept/job'
 import type { MyCard } from '@kakite/core/kept/kept'
+import type { Puts } from '@kakite/core/kept/puts'
 import type { Writes } from '@kakite/core/kept/writes'
 import type { Ended, Next, Presses } from '@kakite/core/deeds/pressing'
 import type { WhichLetter } from '@kakite/core/inbox/thread'
@@ -56,6 +57,7 @@ export async function begin(
     to,
     letter,
     writes,
+    puts,
     seen,
   }: {
     id?: string
@@ -73,6 +75,7 @@ export async function begin(
     to?: string | undefined
     /** Somebody's letter that lay open, and this is their answer to it. */ letter?: WhichLetter | undefined
     /** Exact words they picked for somebody they know. */ writes?: Writes | undefined
+    /** Exactly what goes into their calendar. */ puts?: Puts | undefined
     /** How much of the last answer they'd seen signed, when they stopped that. */ seen?: number | undefined
   } = {},
   attempt?: { id: string; owner: string },
@@ -101,6 +104,7 @@ export async function begin(
       ...(to && { to }),
       ...(letter && { letter }),
       ...(writes && { writes }),
+      ...(puts && { puts }),
       ...(seen !== undefined && { seen }),
     }
   await device()

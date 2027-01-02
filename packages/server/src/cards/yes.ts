@@ -1,5 +1,5 @@
 // The one way to a person's cards: what they said to one, on any device. A yes is for exactly what they saw, and it's used once.
-import { type Row, type NewCard, HERE, WAITS, printOf, asCard, newCard, withAwaits } from './row.ts'
+import { type Row, type NewCard, HERE, WAITS, printOf, asCard, newCard, awaitsOf, withAwaits } from './row.ts'
 import { cardInBox } from './here.ts'
 import { inTurn } from './turn.ts'
 import { Fault } from '@kakite/core/faults'
@@ -93,6 +93,23 @@ export const cardsOf = (person: string) => ({
         if (there) return [asCard(there)]
         return [asCard(await add(newCard(person, next(), { id: asked.id, ...cardInBox(asked.holds, asked.device) })))]
       }
+      if (asked.do === 'round') {
+        const all: Card[] = []
+        for (const id of asked.ids) {
+          const row = await of(id),
+            { over, ...its } = awaitsOf(row) ?? {},
+            to =
+              asked.is === 'on'
+                ? its
+                : {
+                    ...its,
+                    ...(over && { over }),
+                    ...(asked.is === 'seen' ? { seen: true as const } : { over: true as const }),
+                  }
+          all.push(asCard(its.many ? await write(id, { place: withAwaits(row.place, to) }) : row))
+        }
+        return all
+      }
       const row = await of(asked.id)
       if (asked.do === 'correct') {
         // A receipt is immutable. A correction can only reuse the original
@@ -181,25 +198,32 @@ export const cardsOf = (person: string) => ({
         ]
       }
       if (asked.do === 'change') {
-        if (row.print !== asked.print || !WAITS.includes(row.stands) || row.place.fixed === true)
-          throw new Fault('card-changed')
-        return [
-          asCard(
-            await write(row.id, {
-              words: asked.words,
-              answers: withThis(row, asked.words),
-              print: printOf({ ...row, words: asked.words }),
-              stands: 'waiting',
-              tries: row.tries + 1,
-              why: null,
-              changedAt: new Date(),
-            }),
-          ),
-        ]
+        const all: Card[] = []
+        for (const { id, print } of [asked, ...(asked.also ?? [])]) {
+          const one = await of(id)
+          if (one.print !== print || !WAITS.includes(one.stands) || one.place.fixed === true)
+            throw new Fault('card-changed')
+          const its = await write(id, {
+            words: asked.words,
+            answers: withThis(one, asked.words),
+            print: printOf({ ...one, words: asked.words }),
+            stands: 'waiting',
+            tries: one.tries + 1,
+            why: null,
+            changedAt: new Date(),
+          })
+          all.push(asCard(its))
+        }
+        return all
       }
       if (asked.do === 'drop') {
-        if (asked.attempt !== undefined && row.tries !== asked.attempt) throw new Fault('card-changed')
-        return [asCard(WAITS.includes(row.stands) ? await write(row.id, { stands: 'gone' }) : row)]
+        const all: Card[] = []
+        for (const { id, attempt } of [asked, ...(asked.also ?? [])]) {
+          const one = await of(id)
+          if (attempt !== undefined && one.tries !== attempt) throw new Fault('card-changed')
+          all.push(asCard(WAITS.includes(one.stands) ? await write(id, { stands: 'gone' }) : one))
+        }
+        return all
       }
       if (asked.do === 'begin' || asked.do === 'ended') {
         if (row.way !== HERE || row.place.device !== asked.device) throw new Fault('not-yours')
@@ -218,15 +242,22 @@ export const cardsOf = (person: string) => ({
         if (!WAITS.includes(row.stands) || !draft?.id || draft.none || lately) return [asCard(row)]
         return [asCard(await write(row.id, { draft: { ...draft, look: true, lookedAt: new Date().toISOString() } }))]
       }
-      if (asked.do === 'told')
-        return [asCard(row.place.awaits ? await write(row.id, { place: withAwaits(row.place) }) : row)]
+      if (asked.do === 'told') {
+        const its = awaitsOf(row)
+        // Who of several has answered is still looked for. Only whether they want to remind this one isn't asked twice.
+        const still = its?.many && { ...its, reminded: true as const }
+        return [asCard(its ? await write(row.id, { place: withAwaits(row.place, still) }) : row)]
+      }
       // Back to where somebody has to say yes, whatever it was before.
-      if (asked.do === 'undrop')
-        return [
-          asCard(
-            row.stands === 'gone' && row.words ? await write(row.id, { stands: 'waiting', tries: row.tries + 1 }) : row,
-          ),
-        ]
+      if (asked.do === 'undrop') {
+        const all: Card[] = []
+        for (const { id } of [asked, ...(asked.also ?? [])]) {
+          const one = await of(id),
+            isBack = one.stands === 'gone' && one.words
+          all.push(asCard(isBack ? await write(id, { stands: 'waiting', tries: one.tries + 1 }) : one))
+        }
+        return all
+      }
       const isGone = row.stands === 'not-sent' && row.draft?.gone === true
       if (row.stands !== 'unsure' && !isGone) return [asCard(row)]
       const stands = FOUND[asked.found]

@@ -1,0 +1,29 @@
+/* What they all said to one question: each of them with their own words under what comes of it. */
+.told-card:has(.they-said) {
+  width: 380px;
+}
+.shape:has(.they-said) {
+  --shape-width: min(416px, 100vw - 16px);
+}
+.they-said .card-recipient .app-small {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border: 0;
+  border-radius: 7px;
+}
+/* The long ones are read by opening them. */
+.they-said .thing-says small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: pre-line;
+}
+/* What's wrong with that app stands in the same column as they do. */
+.they-said + .tell {
+  max-width: none;
+  margin: 6px 0 0;
+  padding: 0;
+}

@@ -1,6 +1,7 @@
 // "Remind Sam?" Two days after a question went out, its conversation is looked at once: only there, only while somebody is there to hear of it, and never when it isn't sure.
 import { haveThem, pretend } from './pretend.ts'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import { v7 as newId } from 'uuid'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { connectedOf } from '../src/apps/connected.ts'
@@ -21,8 +22,10 @@ let mails: Mail[] = [],
   isDown = false
 const ME = 'ola@example.com',
   SAM = 'sam@example.com',
+  MAYA = 'maya@example.com',
+  MINUTE = 60_000,
   asHeaders = ({ from }: Mail) => [
-    { name: 'From', value: `${from === SAM ? 'Sam Bello' : 'Ola'} <${from}>` },
+    { name: 'From', value: `${from === SAM ? 'Sam Bello' : from === MAYA ? 'Maya' : 'Ola'} <${from}>` },
     { name: 'To', value: from === ME ? `Sam Bello <${SAM}>` : ME },
   ],
   textOf = ({ words }: Mail) => ({ data: Buffer.from(words).toString('base64url') })
@@ -223,4 +226,119 @@ test('reminded, it’s the same question once more, without an AI, and nobody is
   assert.equal(stuck.stands, 'stuck')
   assert.match(JSON.stringify(stuck), /Sam has answered meanwhile/)
   assert.equal((await cardsIn(late.id)).length, 0)
+})
+
+/** "Can you come?" to Sam and to Maya, out of the same order and both on their way. */
+async function askedBoth(words = 'Which evening can you come?') {
+  const { id: owner } = await person()
+  await haveThem(owner, { who: ME })
+  const [gmail] = await connectedOf(owner),
+    ids: string[] = [],
+    group = newId()
+  for (const [from, thread] of [
+    [SAM, 't1'],
+    [MAYA, 't-maya'],
+  ] as const) {
+    mails = [{ id: `before-${thread}`, from, words: 'Dinner?', at: Date.now() - HOUR, thread }]
+    const its = await asks(words, { letter: { at: gmail!.id, thread } }, Promise.resolve({ id: owner }) as never)
+    await over(its.id)
+    ids.push((await cardsIn(its.id))[0]!.id)
+  }
+  await db().update(cards).set({ group }).where(inArray(cards.id, ids))
+  const all = await Promise.all(ids.map(async (id) => asCard(await now(id)))),
+    counting = await cardsOf(owner).do({ do: 'yes', cards: all.map(exact) })
+  await Promise.all(ids.map((id) => elapsed(id)))
+  await cardsOf(owner).do({ do: 'release', cards: counting.map(exact) })
+  await sendDue()
+  await until(async () => (await Promise.all(ids.map(now))).every(({ stands }) => stands === 'sent'))
+  mails = []
+  did.length = 0
+  const looked = new Map<string, number>()
+  return {
+    owner,
+    ids,
+    look: (at = Date.now()) => lookForAnswers([owner], { now: at, looked }),
+    both: async () => Promise.all(ids.map(async (id) => asCard(await now(id)).awaits)),
+  }
+}
+const mayas = (at: number, more: Partial<Mail> = {}): Mail => ({
+  id: 'mayas',
+  from: MAYA,
+  words: 'Any day but Saturday!',
+  at,
+  thread: 't-maya',
+  ...more,
+})
+test('several asked at once: whoever answered is known within minutes, with one look for all of them', async () => {
+  const { ids, look, both } = await askedBoth()
+  assert.deepEqual(
+    (await both()).map((one) => [one?.many, one?.came]),
+    [
+      [true, undefined],
+      [true, undefined],
+    ],
+  )
+  mails = [mayas(Date.now() + 1_000)]
+  await look()
+  const [sam, maya] = await both()
+  assert.deepEqual([did.length, sam?.came], [1, undefined])
+  assert.ok(maya?.came)
+  assert.deepEqual([asCard(await now(ids[1]!)).stands, maya.many], ['sent', true])
+  // It isn't looked every half a minute, and never again for Maya.
+  await look(Date.now() + MINUTE)
+  assert.equal(did.length, 1)
+  await look(Date.now() + 6 * MINUTE)
+  assert.equal(did.length, 2)
+  assert.doesNotMatch(JSON.stringify(did[1]!.args), /maya/)
+})
+test('an email about something else isn’t an answer to that question', async () => {
+  const { look, both } = await askedBoth()
+  mails = [mayas(Date.now() + 1_000, { thread: 't-other' })]
+  await look()
+  assert.deepEqual(
+    (await both()).map((one) => one?.came),
+    [undefined, undefined],
+  )
+})
+test('whoever is missing can still be reminded, and both are still one question afterwards', async () => {
+  const { owner, ids, look, both } = await askedBoth()
+  await db()
+    .update(cards)
+    .set({ stoodAt: new Date(Date.now() - 3 * DAY) })
+    .where(inArray(cards.id, ids))
+  mails = [mine(3 * DAY), mayas(Date.now() - DAY)]
+  await look()
+  const [sam, maya] = await both()
+  assert.ok(sam?.late && !sam.came)
+  assert.ok(maya?.came && !maya.late)
+  await cardsOf(owner).do({ do: 'told', id: ids[0]! })
+  const [after] = await both()
+  assert.deepEqual([after?.many, after?.reminded], [true, true])
+  // Sam answers then, and it's known all the same.
+  mails.push(sams(-1_000))
+  await look(Date.now() + HOUR)
+  assert.ok((await both())[0]?.came)
+})
+test('told once, put away, and brought back', async () => {
+  const { owner, ids, look, both } = await askedBoth(),
+    round = (is: 'seen' | 'over' | 'on') => cardsOf(owner).do({ do: 'round', ids, is })
+  await round('seen')
+  assert.deepEqual(
+    (await both()).map((one) => one?.seen),
+    [true, true],
+  )
+  await round('over')
+  did.length = 0
+  await look(Date.now() + HOUR)
+  assert.deepEqual([did.length, (await both()).every((one) => one?.over)], [0, true])
+  await round('on')
+  assert.deepEqual(
+    (await both()).map((one) => [one?.over, one?.seen]),
+    [
+      [undefined, true],
+      [undefined, true],
+    ],
+  )
+  await look(Date.now() + 15 * DAY)
+  assert.deepEqual(await both(), [undefined, undefined])
 })

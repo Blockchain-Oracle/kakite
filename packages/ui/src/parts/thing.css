@@ -73,7 +73,11 @@ a.thing-says svg {
   vertical-align: -0.1em;
   opacity: 0.6;
 }
-a.thing-says:hover b {
+/* On a page every button's words stand in its middle otherwise. */
+.thing button.thing-says {
+  text-align: left;
+}
+:is(a, button).thing-says:hover b {
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
@@ -163,7 +167,7 @@ a.thing-says:hover b {
 .paper-answer .thing + .thing {
   margin-top: 6px;
 }
-.paper-answer .thing:not([data-is='missed']) .thing-picture:not(:has(.card-recipient)) {
+.paper-answer .thing:not([data-is='missed']) .thing-picture:not(:has(.card-recipient, .faces)) {
   box-shadow: 0 0 0 1px var(--line);
 }
 .paper-answer .thing-says b {

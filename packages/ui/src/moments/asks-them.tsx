@@ -62,7 +62,7 @@ export function AsksThem({ now, other, stop, done, ...its }: Its) {
           <CardOpen card={card} from="home" isStill />
         ) : isThrown ? (
           <ThrownAway
-            card={last}
+            cards={[last]}
             back={() => void toCards({ do: 'undrop', id: last.id }).catch(() => {})}
             over={done}
           />

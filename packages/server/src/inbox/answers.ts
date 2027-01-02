@@ -1,22 +1,23 @@
 // "Dinner at mine? Can you come?" went to Sam two days ago. Has Sam answered? Looked for in that one conversation, only where it may always be read, and only while one of their devices is there. Any doubt, and nobody is asked whether they want to remind Sam.
-import { cameOfIt, isStale, isToLookFor } from '@kakite/core/inbox/awaits'
+import { cameOfIt, isStale, isToLookFor, type Waiting } from '@kakite/core/inbox/awaits'
 import { GETS_MS } from '@kakite/core/inbox/who-waits'
-import { and, eq, inArray, lte, sql } from 'drizzle-orm'
+import { looksEvery } from '@kakite/core/kept/lookout'
+import { and, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import { connectedOf, type Connected } from '../apps/connected.ts'
 import { lookInto } from '../apps/look-into.ts'
-import { withAwaits, type Row } from '../cards/row.ts'
+import { awaitsOf, withAwaits, type Row } from '../cards/row.ts'
 import { itsTurn } from '../cards/turn.ts'
 import { db } from '../db/index.ts'
 import { cards } from '../db/schema.ts'
 import { READERS } from './read.ts'
 import { each } from './reader.ts'
+import { whoAnswered } from './who-answered.ts'
 
 const MOST_AT_ONCE = 500,
   /** An app that didn't answer. */ AGAIN_AFTER_MS = 30 * 60_000
 type Looked = Map<string, number>
 const LOOKED: Looked = new Map()
 
-const awaitsOf = ({ place }: Row) => place.awaits as { late?: string }
 const wentAt = ({ stoodAt }: Row) => stoodAt.getTime()
 
 /** `here`: everybody with a device that can hear of it. */
@@ -31,13 +32,13 @@ export async function lookForAnswers(here: Iterable<string>, { now = Date.now(),
         eq(cards.stands, 'sent'),
         inArray(cards.owner, owners),
         sql`${cards.place} ? 'awaits'`,
-        lte(cards.stoodAt, new Date(now - GETS_MS)),
+        or(lte(cards.stoodAt, new Date(now - GETS_MS)), sql`${cards.place} -> 'awaits' ? 'many'`),
       ),
     )
     .limit(MOST_AT_ONCE)
   await each([...Map.groupBy(rows, ({ owner }) => owner)], async ([owner, all]) => {
     const old = all.filter((row) => isStale(wentAt(row), now)),
-      its = all.filter((row) => !old.includes(row) && isToLookFor(wentAt(row), awaitsOf(row).late, now))
+      its = all.filter((row) => !old.includes(row) && !awaitsOf(row)?.over)
     await isOver(old)
     if (its.length) await lookFor(owner, its, now, looked)
   }).catch(() => {})
@@ -47,15 +48,31 @@ async function lookFor(owner: string, rows: Row[], now: number, looked: Looked) 
   const accounts = (await connectedOf(owner)).filter(
     ({ app, works, isOwn, may }) => READERS[app] && works && !isOwn && may.reads === 'always',
   )
+  // Several were asked at once. Each of their answers counts as soon as it's there.
+  const many = rows.filter((row) => awaitsOf(row)?.many && !awaitsOf(row)?.came),
+    came: Row[] = []
+  for (const account of accounts) {
+    const its = many.filter(({ place }) => place.at === account.id),
+      often = Math.min(...its.map((row) => looksEvery(wentAt(row), now)))
+    if (!its.length || now - (looked.get(account.id) ?? 0) < often) continue
+    looked.set(account.id, now)
+    for (const one of await whoAnswered(owner, account, its).catch(() => [])) {
+      came.push(one.row)
+      await keep(one.row, { came: one.came })
+    }
+  }
   // Asked twice in the same conversation, it's one answer that's waited for.
-  for (const its of Map.groupBy(rows, ({ place }) => `${String(place.at)} ${String(place.thread)}`).values()) {
+  for (const its of Map.groupBy(
+    rows.filter((row) => !came.includes(row) && isToLookFor(wentAt(row), awaitsOf(row) ?? {}, now)),
+    ({ place }) => `${String(place.at)} ${String(place.thread)}`,
+  ).values()) {
     const [newest, ...before] = its.toSorted((a, b) => wentAt(b) - wentAt(a)),
       account = accounts.find(({ id }) => id === newest!.place.at)
     if (!account || now - (looked.get(newest!.id) ?? 0) < AGAIN_AFTER_MS) continue
     looked.set(newest!.id, now)
-    await isOver(before)
+    await isOver(before.filter((row) => !awaitsOf(row)?.many))
     const isOpen = await nobodyAnswered(owner, account, newest!).catch(() => undefined)
-    if (isOpen === undefined) continue
+    if (isOpen === undefined || (!isOpen && awaitsOf(newest!)?.many)) continue
     looked.delete(newest!.id)
     await (isOpen ? keep(newest!, { late: new Date(now).toISOString() }) : isOver([newest!]))
   }
@@ -83,9 +100,10 @@ async function nobodyAnswered(owner: string, { id }: Connected, row: Row) {
 const isOver = async (rows: Row[]) => {
   for (const row of rows) await keep(row)
 }
-/** They can have taken care of it this very moment. */
-const keep = (row: Row, awaits?: { late: string }) =>
+/** They can have taken care of it this very moment. Without `more` nobody waits for it from now on. */
+const keep = (row: Row, more?: Waiting) =>
   itsTurn(row.id, async ({ of, write }) => {
-    const { stands, place } = await of(row.id)
-    if (stands === 'sent' && place.awaits) await write(row.id, { place: withAwaits(place, awaits) })
+    const now = await of(row.id),
+      its = awaitsOf(now)
+    if (now.stands === 'sent' && its) await write(row.id, { place: withAwaits(now.place, more && { ...its, ...more }) })
   })

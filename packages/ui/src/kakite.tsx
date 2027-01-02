@@ -24,6 +24,7 @@ import { ShapeAround } from './frame/shape.tsx'
 import { SmallWindow } from './frame/small-window.tsx'
 import { CameAgain } from './moments/again.tsx'
 import { NobodyAnswered } from './moments/remind-them.tsx'
+import { EverybodyAnswered } from './moments/they-answered.tsx'
 import { SomebodyWrote } from './moments/somebody-wrote.tsx'
 import { TimeIsUpHere } from './moments/due.tsx'
 import { EngineProvider, useEngine } from './use/provider.tsx'
@@ -124,6 +125,7 @@ function CameAgainHere() {
       <CameAgain isBusy={isBusy} close={close} />
       <SomebodyWrote isBusy={isBusy} close={close} />
       <NobodyAnswered isBusy={isBusy} close={close} />
+      <EverybodyAnswered isBusy={isBusy} close={close} />
     </>
   )
 }

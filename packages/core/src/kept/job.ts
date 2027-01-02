@@ -10,6 +10,7 @@ import { Sees } from '../asking/seeing.ts'
 import type { Moved } from '../day/moved.ts'
 import type { Since } from './changed-since.ts'
 import { bareName, MOST_NAME } from './thing.ts'
+import { Puts } from './puts.ts'
 import { Writes } from './writes.ts'
 
 export const MOST_ASKED = 4_000,
@@ -134,6 +135,8 @@ export type Job = {
   letter?: Pick<WhichLetter, 'at' | 'thread'>
   /** Words they picked for somebody, and the time these ask for. */
   writes?: Pick<Writes, 'words' | 'time'>
+  /** What they pressed to have it in their calendar. */
+  puts?: Puts
   /** A part of Kakite itself that the answer is about, with its switches. */
   part?: HelpId
   /** Everything they said to it, once that's more than one thing. The last one is what's being answered now. */
@@ -220,6 +223,8 @@ export const ToJobs = z.discriminatedUnion('do', [
     letter: WhichLetter.optional(),
     /** Exact words they picked for somebody they know. */
     writes: Writes.optional(),
+    /** Exactly what goes into their calendar. */
+    puts: Puts.optional(),
     /** "Don't keep this." */
     unkept: z.literal(true).optional(),
     seen: Seen,

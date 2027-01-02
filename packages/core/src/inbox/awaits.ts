@@ -12,7 +12,14 @@ export type Awaits = {
   /** In which of their accounts, and which conversation. */ at: string
   thread: string
   /** Our server looked then, and nothing had come for days. */ late?: string
+  /** They've been asked about that, and that's asked once. */ reminded?: true
+  /** Others were asked the same at once. So it's told when everybody has answered: round.ts. */ many?: true
+  /** With `many`: this one has answered, and when. */ came?: string
+  /** With `many`: everybody has, and they know. */ seen?: true
+  /** With `many`: they don't wait for it any more. */ over?: true
 }
+/** What of it lies on the card. Where it went is beside it already. */
+export type Waiting = Omit<Awaits, 'at' | 'thread'>
 
 const HOUR_MS = 3_600_000,
   DAY_MS = 24 * HOUR_MS,
@@ -30,9 +37,9 @@ export const awaitsAnswer = ({ to, words, logo }: Went) =>
   asksSomething(words)
 
 export const isStale = (went: number, now: number) => now - went > LASTS_MS
-/** It's time to look, and nobody has lately. */
-export const isToLookFor = (went: number, late: string | undefined, now: number) =>
-  now - went >= GETS_MS && !(late && now - Date.parse(late) < IS_FRESH_MS)
+/** It's time to look whether somebody has to be reminded, and nobody has lately. */
+export const isToLookFor = (went: number, { late, came, reminded, over }: Waiting, now: number) =>
+  !came && !reminded && !over && now - went >= GETS_MS && !(late && now - Date.parse(late) < IS_FRESH_MS)
 
 /** `answer`: somebody said something after it. `more`: nobody did, and they've written there again themselves. Nothing, when it's still the last word. */
 export function cameOfIt(
@@ -52,7 +59,8 @@ type Asked = { awaits?: Awaits | undefined; words: string; about?: string | unde
 /** Nobody has answered, and it still makes sense to ask: "Lunch tomorrow?" doesn't, two days later. */
 export function mayRemind({ awaits, words, about, stoodAt }: Asked, here: At) {
   const late = awaits?.late && Date.parse(awaits.late)
-  return Boolean(late && here.now - late < IS_FRESH_MS && !isPast({ words, about, at: stoodAt }, here))
+  const isDone = awaits?.came || awaits?.reminded || awaits?.over
+  return Boolean(late && !isDone && here.now - late < IS_FRESH_MS && !isPast({ words, about, at: stoodAt }, here))
 }
 /** "Two days without an answer" */
 export function saysHowLong(stoodAt: string, now: number) {

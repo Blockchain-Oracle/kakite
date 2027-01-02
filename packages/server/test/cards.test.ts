@@ -257,6 +257,31 @@ test('a yes is for exactly the words they saw', async () => {
   assert.equal((await mine.do(yes(changed!)))[0]!.stands, 'counting')
 })
 
+test('one letter to several people changes for all of them at once, or for none', async () => {
+  const { mine, card } = await waiting(),
+    [other] = await mine.make([{ way: 'app', app: 'Gmail', to: [{ name: 'Maya' }], words: card.words, place: {} }]),
+    to = { do: 'change' as const, id: card.id, print: card.print, words: 'Dinner at eight?' }
+  await assert.rejects(mine.do({ ...to, also: [{ id: other!.id, print: 'an old one' }] }), fault('card-changed'))
+  assert.deepEqual([(await now(card.id)).words, (await now(other!.id)).words], [card.words, card.words])
+  const all = await mine.do({ ...to, also: [{ id: other!.id, print: other!.print }] })
+  assert.deepEqual(
+    all.map(({ words }) => words),
+    [to.words, to.words],
+  )
+  const [first, second] = all,
+    also = [{ id: second!.id, attempt: second!.attempt }]
+  const gone = await mine.do({ do: 'drop', id: first!.id, attempt: first!.attempt, also })
+  assert.deepEqual(
+    gone.map(({ stands }) => stands),
+    ['gone', 'gone'],
+  )
+  const back = await mine.do({ do: 'undrop', id: first!.id, also: [{ id: second!.id }] })
+  assert.deepEqual(
+    back.map(({ stands }) => stands),
+    ['waiting', 'waiting'],
+  )
+})
+
 test('of a few answers only the one on the card goes, and what was filled in stays in it', async () => {
   const answers = [
       { says: 'Yes', words: 'Yes, it costs [how much?].' },

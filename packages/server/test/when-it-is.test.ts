@@ -16,6 +16,8 @@ test('the day it’s on is read from what went to the app', () => {
       '2027-01-02T10:00:00.000Z',
     ],
     [{ content: 'Milk', due_date: '2027-01-04' }, '2027-01-04'],
+    // Outlook says a whole day with hours, and it's still no time.
+    [{ start_datetime: '2027-01-03T00:00:00', end_datetime: '2027-01-04T00:00:00', is_all_day: true }, '2027-01-03'],
     // Two different ones, and nobody knows which.
     [{ start_date: '2027-01-04', due_date: '2027-01-05' }, undefined],
     [{ content: 'Party on 2027-01-04', due_string: 'tomorrow' }, undefined],

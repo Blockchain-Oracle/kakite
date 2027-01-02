@@ -14,7 +14,8 @@ export type Sentence = { words: string; to: 'people' | 'kakite' }
 /** Something that goes on, or was just done. What can be done with it stands there, so nobody has to know what kind it is. */
 export type Running = {
   id: string
-  is: 'signer' | 'job' | 'deed' | 'text' | 'due'
+  /** `round`: several people were asked the same, and not all of them have answered. */
+  is: 'signer' | 'job' | 'deed' | 'text' | 'due' | 'round'
   at: number
   /** Words that mean this one: "pasta", "timer". */ called?: string[]
   /** What they said to begin it. */ asked?: string

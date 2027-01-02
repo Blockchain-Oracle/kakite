@@ -49,11 +49,11 @@ test('what came of it is whatever stands after it in that conversation', () => {
 })
 
 test('it’s looked for after two days, and not again right away', () => {
-  assert.equal(isToLookFor(WENT, undefined, WENT + DAY), false)
-  assert.equal(isToLookFor(WENT, undefined, WENT + 2 * DAY), true)
+  assert.equal(isToLookFor(WENT, {}, WENT + DAY), false)
+  assert.equal(isToLookFor(WENT, {}, WENT + 2 * DAY), true)
   const late = new Date(WENT + 2 * DAY).toISOString()
-  assert.equal(isToLookFor(WENT, late, WENT + 2 * DAY + HOUR), false)
-  assert.equal(isToLookFor(WENT, late, WENT + 3 * DAY), true)
+  assert.equal(isToLookFor(WENT, { late }, WENT + 2 * DAY + HOUR), false)
+  assert.equal(isToLookFor(WENT, { late }, WENT + 3 * DAY), true)
   assert.equal(isStale(WENT, WENT + 13 * DAY), false)
   assert.equal(isStale(WENT, WENT + 15 * DAY), true)
 })

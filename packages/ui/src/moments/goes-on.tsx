@@ -7,9 +7,11 @@ import type { ReactNode } from 'react'
 import type { GoesOnWhy } from '../engine/say.ts'
 import { JobMark } from '../parts/saved-mark.tsx'
 import { usePasses } from '../use/passes.ts'
+import { useRounds } from '../use/rounds.ts'
 import { useThings } from '../use/things.ts'
 import { AlsoOn } from './also-on.tsx'
 import { JobIn } from './job.tsx'
+import { TheyAnswered } from './they-answered.tsx'
 
 /** It stands beside the notch, or in the tray, and goes on there. */
 const SAID_MS = 7_000
@@ -24,8 +26,10 @@ type Its = {
 }
 export function GoesOn({ id, why, look, done }: Its) {
   const job = useThings().jobOf(id),
+    round = useRounds().find((one) => one.id === id),
     making = job && makingIn(job)
   if (why === 'all') return <AlsoOn look={look} done={done} />
+  if (round) return <TheyAnswered round={round} close={done} />
   // It's no job, so it's something with a time.
   if (!job) return <AlsoOn done={done} />
   // It waits for them, or is at something that one line doesn't say.

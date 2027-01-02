@@ -1,131 +1,25 @@
-// Several cards that wait for you at once.
-import { gapsIn, isGoing, isOld, isOver, isWaiting } from '@kakite/core/cards/card'
+// Several cards that wait for you at once, one under the other, with one yes. The same words to all of them are one letter.
+import { gapsIn, isOld, isWaiting } from '@kakite/core/cards/card'
+import { asCard, names, onDay, SENDS, standsLine, stateOf, titleOf } from '@kakite/core/cards/says'
+import { isOneLetter } from '@kakite/core/cards/together'
 import type { MyCard } from '@kakite/core/kept/kept'
 import { Check, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { CardMark, Marked, State, Undo } from './card-head.tsx'
-import { RESTS_MS, useCardKeys, useDoes, useCardClock } from './use-card.tsx'
-import {
-  asCard,
-  isOnlyPressed,
-  isSend,
-  names,
-  onDay,
-  SENDS,
-  standsLine,
-  stateOf,
-  titleOf,
-  whyNot,
-  howItGoes,
-} from '@kakite/core/cards/says'
-import { DisputedWords } from './dispute.tsx'
-import { useInFront, useSaysHow } from '../frame/shape-context.ts'
 import { Button } from '../parts/button.tsx'
 import { More } from '../parts/more.tsx'
 import { Go } from '../parts/which-window.tsx'
-import { selection } from '../engine/leaves.ts'
-import { useLeft, useMe } from '../use/me.ts'
-import { useEngine } from '../use/provider.tsx'
-import { CHANGED } from '../use/signer.ts'
+import { CardMark, Marked, State, Undo } from './card-head.tsx'
+import { CardRound } from './card-round.tsx'
+import { DisputedWords } from './dispute.tsx'
 import { SignIt } from './sign-it.tsx'
+import { useSeveral } from './use-several.ts'
 
-/* ---------- several things of one job, with one yes ---------- */
+/** As soon as one of them goes another way, each stands there by itself. */
+export const CardsOpen = ({ cards }: { cards: MyCard[] }) =>
+  isOneLetter(cards) ? <CardRound cards={cards} /> : <Rows cards={cards} />
 
-export function CardsOpen({ cards }: { cards: MyCard[] }) {
-  const counting = cards.filter(({ stands }) => stands === 'counting'),
-    now = useCardClock(cards.some(isGoing))
-  // Only exclusions survive opening one member and coming back. Neither
-  // the yes nor its countdown can be reconstructed from this session key.
-  const engine = useEngine(),
-    group = cards[0]!.group ?? cards[0]!.id
-  const excluded = ['excluded', useLeft(), useMe().data?.person?.id, group] as const
-  const [off, changeOff] = useState(() => engine.asks.getQueryData<string[]>(excluded) ?? [])
-  const setOff = (list: string[]) => {
-    engine.asks.setQueryData(excluded, list)
-    changeOff(list)
-  }
-  const waits = cards.filter(isWaiting),
-    picked = waits.filter((card) => !off.includes(card.id) && !gapsIn(card).length)
-  const key = selection(picked),
-    does = useDoes(cards, key, picked),
-    { view, approval } = does
-  const prints = selection(waits),
-    [saw, setSaw] = useState(prints),
-    [rests, setRests] = useState(false)
-  if (saw !== prints) {
-    setSaw(prints)
-    setRests(true)
-  }
-  useEffect(() => {
-    if (!rests) return
-    const timer = setTimeout(() => setRests(false), RESTS_MS)
-    return () => clearTimeout(timer)
-  }, [rests])
-  const yes = (which = picked) => {
-    if (which.length && !rests && !does.busy)
-      void does.yes(which, does.isFromBefore || which.some((card) => isOld(card, now)))
-  }
-  /** What the word "send" covers, signed or typed. The others wait for the button. */
-  const letters = picked.filter(isSend)
-  const isGoingOut = cards.some(isGoing),
-    isAsked = waits.length > 0 && !counting.length,
-    [first = waits[0]] = picked,
-    doesWhat = picked.every((card) => card.does === first?.does) ? (first?.does ?? SENDS) : 'Do all'
-  const canUndo = counting.some((c) => c.until === undefined || c.until > now) && !view.finishing
-  const press = () => {
-    if (!rests && !does.busy) void does.pressed(picked, yes)
-  }
-  useCardKeys(
-    canUndo || Boolean(view.reading || view.paused || view.pressed),
-    () => void does.back(),
-    isAsked && picked.length ? press : undefined,
-  )
-  useSaysHow(isAsked && doesWhat === SENDS)
-  useInFront({
-    hands: does.hands,
-    ...(isAsked && {
-      confirm(intent, signed) {
-        if (intent === 'drop') {
-          does.hold()
-          return
-        }
-        if (!rests && !does.busy && letters.length) approval.check(key, intent, signed, () => yes(letters))
-      },
-    }),
-    ...(isAsked && first && { nods: (isSigned: boolean) => approval.stop(howItGoes(first, isSigned)) }),
-    said(what) {
-      if (what === 'hold') {
-        does.hold()
-        return undefined
-      }
-      if (what === 'back' && (canUndo || approval.busy())) {
-        void does.back()
-        return ''
-      }
-      if (!isAsked || (what === 'back' && isGoingOut)) return whyNot(cards)
-      if (what === 'back') return 'Nothing’s going out.'
-      if (what === 'drop') return 'Open the one you mean first.'
-      if (rests) return CHANGED
-      yes(letters)
-      return letters.length
-        ? ''
-        : first && picked.length
-          ? isOnlyPressed({ does: doesWhat })
-          : 'You’ve ticked none of them.'
-    },
-    ...(cards.every(isOver) && { over: true }),
-    ...((canUndo || view.reading || view.paused || view.pressed) && { counts: true }),
-    ...(isAsked && { seen: key }),
-    ...(isAsked && letters.length > 0 && { sends: selection(letters) }),
-    ...does.decide(),
-  })
-  const state = canUndo
-    ? view.paused
-      ? (view.status ?? 'Waiting for you')
-      : view.left
-        ? 'Sending'
-        : 'Waiting for confirmation'
-    : view.status
+function Rows({ cards }: { cards: MyCard[] }) {
+  const { does, now, off, turn, waits, picked, rests, isAsked, canUndo, doesWhat, press, state } = useSeveral(cards),
+    { view } = does
   return (
     <article className="letter approval" data-pressed={view.pressed} aria-label={`${cards.length} at once`}>
       <ul className="several">
@@ -164,10 +58,7 @@ export function CardsOpen({ cards }: { cards: MyCard[] }) {
                   aria-label={`${card.does} to ${whose}`}
                   checked={isPicked}
                   disabled={gaps.length > 0}
-                  onChange={() => {
-                    approval.stop()
-                    setOff(isPicked ? [...off, id] : off.filter((one) => one !== id))
-                  }}
+                  onChange={() => turn(id)}
                 />
               )}
             </li>

@@ -141,13 +141,34 @@ export const ToCards = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('release'), cards: attempt }),
   z.strictObject({ do: z.literal('stop'), cards: attempt }),
   z.strictObject({ do: z.literal('back'), ids: z.array(id).min(1).max(MOST_TOGETHER) }),
-  z.strictObject({ do: z.literal('change'), id, print, words }),
+  /** `also`: others with it, in one step. So they never stand there half changed or half thrown away. */
+  z.strictObject({
+    do: z.literal('change'),
+    id,
+    print,
+    words,
+    also: z.array(z.strictObject({ id, print })).max(MOST_TOGETHER).optional(),
+  }),
   z.strictObject({ do: z.literal('clarify'), id, print, attempt: revision, words, counting: z.boolean() }),
   z.strictObject({ do: z.literal('correct'), id, print, attempt: revision, words }),
-  z.strictObject({ do: z.literal('drop'), id, attempt: revision.optional() }),
-  z.strictObject({ do: z.literal('undrop'), id }),
+  z.strictObject({
+    do: z.literal('drop'),
+    id,
+    attempt: revision.optional(),
+    also: z
+      .array(z.strictObject({ id, attempt: revision }))
+      .max(MOST_TOGETHER)
+      .optional(),
+  }),
+  z.strictObject({ do: z.literal('undrop'), id, also: z.array(z.strictObject({ id })).max(MOST_TOGETHER).optional() }),
   /** They were asked whether to remind whoever hasn't answered. That's asked once, whatever they say. */
   z.strictObject({ do: z.literal('told'), id }),
+  /** The same question to several. `seen`: everybody has answered, and they know. `over`: they don't wait for it any more, and `on` takes that back. */
+  z.strictObject({
+    do: z.literal('round'),
+    ids: z.array(id).min(1).max(MOST_TOGETHER),
+    is: z.enum(['seen', 'over', 'on']),
+  }),
   /** It's in front of them again, and it also lies in that app's drafts. They may have sent it from there meanwhile. */
   z.strictObject({ do: z.literal('look'), id }),
   /** They looked themselves, or don't mind. */

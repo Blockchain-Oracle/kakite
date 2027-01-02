@@ -9,6 +9,7 @@ const A_DAY = /^\d{4}-\d{2}-\d{2}$/,
   ISNT_IT = /end|until|finish|created|updated|min|max/i,
   /** And this is. */ IS_ITS_END = /end|until|finish/i,
   A_ZONE = /zone/i,
+  WHOLE_DAY = /^is_?all_?day$/i,
   /** "start": {"dateTime": …}, and no deeper. */ DEEPEST = 2
 
 type Named = { name: string; is: string }
@@ -34,6 +35,8 @@ export function momentIn(is: string, zone: string): string | undefined {
   const at = HAS_ITS_ZONE.test(is) ? new Date(is) : isZone(zone) ? momentThere(is, zone) : undefined
   return at && !Number.isNaN(at.getTime()) ? at.toISOString() : undefined
 }
+const isWholeDay = (args: Record<string, unknown>) =>
+  Object.entries(args).some(([name, is]) => WHOLE_DAY.test(name) && is === true)
 /** A day, "2027-01-02", or a moment. Nothing when it says none, or several and not which. */
 export function whenIn(args: Record<string, unknown>, zone: string): string | undefined {
   const all = textsIn(args),
@@ -42,6 +45,8 @@ export function whenIn(args: Record<string, unknown>, zone: string): string | un
     ),
     [one] = its
   if (!one || its.some(({ is }) => is !== one.is)) return undefined
+  // Outlook has a switch for it, and midnight beside it.
+  if (isWholeDay(args)) return one.is.slice(0, 10)
   return momentIn(one.is, all.find(({ name, is }) => A_ZONE.test(name) && isZone(is))?.is ?? zone)
 }
 /** The moment it's over, when it says one. A whole day has none. */
@@ -49,6 +54,6 @@ export function untilIn(args: Record<string, unknown>, zone: string): string | u
   const all = textsIn(args),
     its = all.filter(({ name, is }) => IS_ITS_END.test(name) && A_MOMENT.test(is)),
     [one] = its
-  if (!one || its.length > 1) return undefined
+  if (!one || its.length > 1 || isWholeDay(args)) return undefined
   return momentIn(one.is, all.find(({ name, is }) => A_ZONE.test(name) && isZone(is))?.is ?? zone)
 }

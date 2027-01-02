@@ -10,9 +10,10 @@ type Its = {
   /** `missed`: it isn't there, so its picture is only an outline. `gone`: it was, and was taken back. */
   is?: 'missed' | 'gone' | undefined
   undo?: (() => void) | undefined
+  /** What its words lead to, here. */ opens?: (() => void) | undefined
   /** What else can be pressed in its line. */ children?: ReactNode
 }
-export function Thing({ picture, says, small, link, is, undo, children }: Its) {
+export function Thing({ picture, says, small, link, opens, is, undo, children }: Its) {
   const its = (
     <>
       <b dir="auto">
@@ -29,6 +30,10 @@ export function Thing({ picture, says, small, link, is, undo, children }: Its) {
         <a className="thing-says" href={link} target="_blank" rel="noreferrer" aria-label={`Open “${says}”`}>
           {its}
         </a>
+      ) : opens ? (
+        <button type="button" className="thing-says" aria-label={`Open “${says}”`} onClick={opens}>
+          {its}
+        </button>
       ) : (
         <span className="thing-says">{its}</span>
       )}

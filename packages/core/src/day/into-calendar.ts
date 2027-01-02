@@ -1,6 +1,7 @@
 // "Tell him I'll come, and put dinner in my calendar": what of it goes into their calendar, and what's left for him.
 // The letter that lies open says when it is, and it's the same time that stands in the strip under it. Whatever isn't certain is found too, but without a time: then somebody has to think, and it's never sent to him as it stands.
 import type { At } from '../deeds/deed.ts'
+import { listed } from '../listed.ts'
 import { capital } from '../memory/until.ts'
 import { firstName } from '../memory/who.ts'
 import { A_TIME, A_TIME_BETWEEN } from '../sentence/when/only.ts'
@@ -121,6 +122,15 @@ function thingIn({ words, about, name }: About): string {
     return capital(subject)
   return one && !more.length ? `${capital(one)} with ${firstName(name)}` : capital(subject || firstName(name))
 }
+
+/** "Dinner", when that's the one thing they ask about. */
+export function thingAskedIn(words: string) {
+  const [one, ...more] = new Set([...words.matchAll(THING)].map(([its]) => its.toLowerCase()))
+  return one && !more.length ? capital(one) : undefined
+}
+/** "Dinner with Daniel, Maya and Sam", out of a question they asked all three. */
+export const thingWith = (words: string, names: readonly string[]) =>
+  [thingAskedIn(words), listed(names)].filter(Boolean).join(' with ')
 
 /** What they say counts before what the letter says. Nothing when the two don't go together. */
 function timeOf(time: string, title: string, rest: string, here: At, about: About | undefined): Asked | undefined {

@@ -1,4 +1,5 @@
 import { pretend, says, haveThem } from './pretend.ts'
+import { asksToPut, type Puts } from '@kakite/core/kept/puts'
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { and, eq } from 'drizzle-orm'
@@ -39,13 +40,13 @@ const { thinks, heard, did } = pretend({
   GOOGLECALENDAR_CREATE_EVENT: {
     is: 'mine',
     people: ['attendees'],
-    does({ summary, start_datetime: start, end_datetime: end, timezone }) {
+    does({ summary, start_datetime: start, end_datetime: end, start_date: day, end_date: next, timezone }) {
       if (calendar.fails) return { error: 'That calendar is read only', status_code: 403 }
       const its = {
         id: `event${lies.size + 1}`,
         summary,
-        start: { dateTime: start, timeZone: timezone },
-        end: { dateTime: end, timeZone: timezone },
+        start: day ? { date: day } : { dateTime: start, timeZone: timezone },
+        end: day ? { date: next } : { dateTime: end, timeZone: timezone },
       }
       lies.set(its.id, its)
       return { response_data: its }
@@ -188,4 +189,44 @@ test('with no letter open it’s enough to say what and when', async () => {
   thinks.push(() => [says('When is it?')])
   await over((await asks('Put dinner in my calendar.')).id)
   assert.equal(heard.length, 1)
+})
+
+/** They pressed "Put it in my calendar" under what three people answered. */
+const pressed = (puts: Puts) => asks(asksToPut(puts), { puts }),
+  TITLE = 'Dinner with Daniel, Maya and Sam'
+test('a day nobody has said an hour for yet stands over that whole day, and undo takes it out', async () => {
+  const { id, mine } = await pressed({ title: TITLE, day: SATURDAY, part: 'evening' }),
+    job = await over(id),
+    [step] = job.steps
+  assert.deepEqual([job.stands, heard.length, job.steps.length], ['done', 0, 1])
+  assert.deepEqual(entered(), [
+    {
+      calendar_id: 'primary',
+      summary: TITLE,
+      start_date: SATURDAY,
+      end_date: new Date(Date.parse(SATURDAY) + 86_400_000).toISOString().slice(0, 10),
+      send_updates: 'none',
+      create_meeting_room: false,
+      exclude_organizer: true,
+    },
+  ])
+  assert.deepEqual([step?.says, step?.when, step?.until, step?.stands], [TITLE, SATURDAY, undefined, 'done'])
+  await mine.do({ do: 'undo', id, step: step!.id })
+  await until(id, ({ steps }) => steps.some(({ stands }) => stands === 'undone'))
+  assert.deepEqual([lies.size, heard.length], [0, 0])
+})
+test('with an hour it goes in like any other', async () => {
+  const { id } = await pressed({
+    title: TITLE,
+    start: `${SATURDAY}T18:00:00.000Z`,
+    end: `${SATURDAY}T21:00:00.000Z`,
+  })
+  await over(id)
+  assert.deepEqual([entered(), heard.length], [[{ ...ENTRY, summary: TITLE }], 0])
+})
+test('pressed, and the calendar doesn’t take it: that’s said, and nobody thinks about it', async () => {
+  calendar.fails = true
+  const { id } = await pressed({ title: TITLE, day: SATURDAY }),
+    job = await over(id)
+  assert.deepEqual([job.stands, heard.length, job.steps[0]?.stands], ['done', 0, 'no'])
 })

@@ -2,8 +2,10 @@
 import { anyway, asksAnyway, LEAVE_IT } from '@kakite/core/kept/changed-since'
 import { keyCalled } from '@kakite/core/apps/app'
 import type { Card, ToCards } from '@kakite/core/cards/card'
+import type { Awaits } from '@kakite/core/inbox/awaits'
 import type { MadeFile, ToFiles } from '@kakite/core/kept/file'
 import type { Job } from '@kakite/core/kept/job'
+import type { Puts } from '@kakite/core/kept/puts'
 import type { Writes } from '@kakite/core/kept/writes'
 import type { Change, Thing } from '@kakite/core/kept/thing'
 import { Fault } from '@kakite/core/faults'
@@ -58,6 +60,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
     file?: string
     letter?: Job['letter']
     writes?: Writes
+    puts?: Puts
   }) => {
     const { since } = now,
       // They were asked if it still goes, and this is their answer.
@@ -102,6 +105,7 @@ export function pretendServer(facts: Facts, missing: string[]) {
       ...(asked.file && { file: asked.file }),
       ...(asked.letter && { letter: { at: asked.letter.at, thread: asked.letter.thread } }),
       ...(asked.writes && { writes: { words: asked.writes.words, time: asked.writes.time } }),
+      ...(asked.puts && { puts: asked.puts }),
     }
     // It comes again and again, and that's the one it says so about.
     if (asked.routine)
@@ -141,23 +145,38 @@ export function pretendServer(facts: Facts, missing: string[]) {
         ended: 'sent',
         ...(asked.do === 'looked' && { looked: asked.found === 'there' ? ('sent' as const) : ('waiting' as const) }),
       } as const,
-      ids = 'cards' in asked ? asked.cards.map(({ id }) => id) : 'ids' in asked ? asked.ids : [asked.id],
+      ids =
+        'cards' in asked
+          ? asked.cards.map(({ id }) => id)
+          : 'ids' in asked
+            ? asked.ids
+            : [asked.id, ...('also' in asked ? (asked.also ?? []).map(({ id }) => id) : [])],
       to = asked.do in stands ? { stands: stands[asked.do as keyof typeof stands] } : undefined
     n += 1
     if (asked.do === 'look') looks += 1
     /** What lies in the bin only comes back when they want it back. */ const isOut = (one: Card) =>
       one.stands === 'gone' && asked.do !== 'undrop'
-    const changed = ({ awaits, ...one }: Card): Card => ({
-      ...one,
-      n,
-      ...(awaits && asked.do !== 'told' && { awaits }),
-      ...to,
-      ...(asked.do === 'yes' && { attempt: one.attempt + 1 }),
-      ...(asked.do === 'look' && looks > 1 && now.inDrafts),
-      ...(asked.do === 'looked' && { draft: undefined, why: undefined, sentThere: true }),
-      ...(asked.do === 'release' && (one.here ? { stands: 'sending' as const } : now.goes)),
-      ...(asked.do === 'change' && { words: asked.words, print: `${one.print}+` }),
-    })
+    /** Somebody asked alone isn't waited for after that. With several it goes on for the others. */
+    const waits = ({ over: _, ...its }: Awaits): Awaits | undefined =>
+      asked.do === 'told'
+        ? its.many && { ...its, reminded: true }
+        : asked.do === 'round' && asked.is !== 'on'
+          ? { ...its, [asked.is]: true }
+          : its
+    const changed = ({ awaits: its, ...one }: Card): Card => {
+      const awaits = its && waits(its)
+      return {
+        ...one,
+        n,
+        ...(awaits && { awaits }),
+        ...to,
+        ...(asked.do === 'yes' && { attempt: one.attempt + 1 }),
+        ...(asked.do === 'look' && looks > 1 && now.inDrafts),
+        ...(asked.do === 'looked' && { draft: undefined, why: undefined, sentThere: true }),
+        ...(asked.do === 'release' && (one.here ? { stands: 'sending' as const } : now.goes)),
+        ...(asked.do === 'change' && { words: asked.words, print: `${one.print}+` }),
+      }
+    }
     if (asked.do === 'ready') {
       const { app, to: who, words = '', id: holds } = asked.holds,
         logo = keyCalled(app),

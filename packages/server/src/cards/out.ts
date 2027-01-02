@@ -1,5 +1,5 @@
 // The one place where something is let out, and never twice for the same yes. The live program looks every half second.
-import { type Row, HERE } from './row.ts'
+import { type Row, HERE, awaitsOf, withAwaits } from './row.ts'
 import { itsTurn } from './turn.ts'
 import { EXPIRES_AFTER_MS, automatic } from './yes.ts'
 import { type Stands } from '@kakite/core/cards/card'
@@ -61,28 +61,38 @@ const settle = (
   { stands, why = undefined, link = undefined, thread = undefined, refused = false }: Ends,
   draft?: Draft,
 ) =>
-  itsTurn(id, async ({ of, write }) => {
+  itsTurn(id, async ({ of, write, beside }) => {
     const now = await of(id),
       from: Stands[] = stands === 'sent' ? ['sending', 'unsure', 'left', 'waiting', 'not-sent'] : ['sending']
-    if (now.tries === tries && from.includes(now.stands))
-      await write(id, {
-        stands,
-        why: why ?? null,
-        link: link ?? null,
-        ...(draft && { draft }),
-        ...((refused || thread) && {
-          place: {
-            ...now.place,
-            ...(refused && { refused: tries }),
-            ...(thread && { thread, ...(waitsForIt(now) && { awaits: {} }) }),
-          },
-        }),
-      })
+    if (now.tries !== tries || !from.includes(now.stands)) return
+    const waits = thread !== undefined && waitsForIt(now),
+      others = waits ? (await beside(now)).filter((one) => isAskedToo(one, now)) : []
+    for (const one of others) {
+      const its = awaitsOf(one)
+      if (its && !its.many) await write(one.id, { place: withAwaits(one.place, { ...its, many: true }) })
+    }
+    await write(id, {
+      stands,
+      why: why ?? null,
+      link: link ?? null,
+      ...(draft && { draft }),
+      ...((refused || thread) && {
+        place: {
+          ...now.place,
+          ...(refused && { refused: tries }),
+          ...(thread && { thread, ...(waits && { awaits: others.length ? { many: true } : {} }) }),
+        },
+      }),
+    })
   })
 
 /** From now on somebody waits for what they say to it. Asked once more already, nobody is asked a third time. */
 const waitsForIt = ({ to, words, does, place }: Row) =>
   does === 'Send' && place.again !== true && awaitsAnswer({ to, words, logo: place.logo })
+
+/** The same question to somebody else, at the same time. Then it's told when all of them have answered. */
+const isAskedToo = ({ words, stands }: Row, its: Row) =>
+  words === its.words && ['counting', 'sending', 'sent'].includes(stands)
 
 async function lookFor(row: Row, ways: Ways): Promise<Ends> {
   const found = await ways[row.way]?.look?.(leaving(row)).catch(() => undefined)

@@ -1,7 +1,7 @@
 // Every change to a card first holds the person's own row, like every change to their notes. So the yes, "Take it back" and the sending come one after the other, and only one of them can have it.
 import { type Row, HERE } from './row.ts'
 import { Fault } from '@kakite/core/faults'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import { db, type Tx } from '../db/index.ts'
 import { cards, people } from '../db/schema.ts'
 import { learnFrom } from '../memory.ts'
@@ -12,6 +12,7 @@ type Turn = {
   of: (id: string) => Promise<Row>
   write: (id: string, to: Partial<Row>) => Promise<Row>
   add: (row: typeof cards.$inferInsert) => Promise<Row>
+  /** Everything else that was made for the same order. */ beside: (row: Row) => Promise<Row[]>
   next: () => number
 }
 
@@ -47,6 +48,13 @@ export async function inTurn<T>(whose: string, work: (turn: Turn) => Promise<T>)
             .from(cards)
             .where(and(eq(cards.id, id), eq(cards.owner, person))),
         ),
+      beside: async ({ id, group }) =>
+        group
+          ? tx
+              .select()
+              .from(cards)
+              .where(and(eq(cards.group, group), eq(cards.owner, person), ne(cards.id, id)))
+          : [],
       write: async (id, to) => {
         const row = one(
           await tx

@@ -56,10 +56,12 @@ export const goingOn: Taker = ({ words }, here) => {
     isFar = heard(far, bare),
     its = isFar ?? heard(until, bare)
   if (!its) return undefined
-  const ofThem = isFar ? on : on.filter(({ is }) => is === 'due'),
+  const isAll = ALL.has(its.name),
+    // Waiting for people is no work of Kakite's, so it only counts when they ask about everything.
+    ofThem = on.filter(({ is }) => (isFar || is === 'due') && (is !== 'round' || isAll)),
     isAny = ANY.has(its.name),
     meant = ofThem.find((one) => isAny || isMeant(its.name, one))
-  if (meant) return { is: 'goes-on', id: meant.id, why: ofThem.length > 1 && ALL.has(its.name) ? 'all' : 'how far' }
+  if (meant) return { is: 'goes-on', id: meant.id, why: ofThem.length > 1 && isAll ? 'all' : 'how far' }
   // "How far is it?" can be about a town. "How far are you?" can't.
   return its.name === 'you' ? { is: 'nothing-runs', wanted: 'how far' } : undefined
 }

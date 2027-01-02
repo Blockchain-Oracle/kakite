@@ -34,6 +34,8 @@ export function hourInWords(at: number, zone: string) {
 const noon = (day: string, zone: string) => momentThere(`${day}T12:00`, zone)!
 /** "today", "tomorrow", "Friday", "15 January". */
 const dayIn = (day: string, here: At) => saysDay(noon(day, here.zone), here) || 'today'
+/** "Sunday", "Tomorrow", "15 January": as the beginning of a sentence. */
+export const dayAs = (day: string, here: At) => capital(dayIn(day, here))
 /** "Tomorrow at four", "Friday afternoon", "Tonight": what they asked about. */
 export function askedSays(asked: Asked, here: At) {
   const { day, part, at, until, meal } = asked,

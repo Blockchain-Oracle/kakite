@@ -3,7 +3,8 @@ import { isCalendar } from '@kakite/core/day/event'
 import { intoCalendar, type Put } from '@kakite/core/day/into-calendar'
 import { accountOf } from '@kakite/core/sentence/which'
 import type { Connected } from '../apps/connected.ts'
-import { createsIn } from '../day/writes.ts'
+import type { Puts } from '@kakite/core/kept/puts'
+import { createsIn, createsOn } from '../day/writes.ts'
 import { endsAs, FREE, isCall, type Call } from '../kept/jobs.ts'
 import type { Item } from '../openai.ts'
 import { lastOf, shownApp } from './app-action.ts'
@@ -14,8 +15,12 @@ import type { Working } from './working.ts'
 /** Our own name for the step, so a job that's picked up again knows how far it was. */
 const PUTS = 'day-puts'
 
+type WholeDay = { title: string; /** Nobody said an hour yet. */ day: string }
 /** Nothing when they have no calendar it may put something into. Then somebody has to say so. */
-export async function putCall(job: Working, { title, start, end, app }: Put): Promise<Item | undefined> {
+export async function putCall(
+  job: Working,
+  { app, ...put }: Put | (WholeDay & { app?: undefined }),
+): Promise<Item | undefined> {
   const { zone } = job.row.from,
     all = job.apps.filter(
       (one) => isCalendar(one.app) && one.works && one.may.mine !== 'never' && (!app || one.app === app),
@@ -23,10 +28,15 @@ export async function putCall(job: Working, { title, start, end, app }: Put): Pr
     at: Connected | undefined =
       all.length > 1 ? accountOf(all, { said: job.row.asked, last: await lastOf(job.row.owner, all) }) : all[0]
   if (!at || !isCalendar(at.app)) return undefined
-  const its = createsIn(at.app, { title, start, end, zone })
-  return ourCall(PUTS, its, title, at)
+  const its = 'day' in put ? createsOn(at.app, { ...put, zone }) : createsIn(at.app, { ...put, zone })
+  return ourCall(PUTS, its, put.title, at)
 }
 
+/** They pressed it, so it's certain as it stands. */
+const theirs = (puts: Puts) =>
+  'day' in puts
+    ? { title: puts.title, day: puts.day }
+    : { title: puts.title, start: new Date(puts.start), end: new Date(puts.end) }
 const callIn = (job: Working): Call | undefined => job.heard.filter(isCall).find(({ call_id: id }) => id === PUTS)
 /** How it went. Nothing at all while it was never asked for. */
 export function putIn(job: Working): 'done' | 'not' | undefined {
@@ -55,10 +65,16 @@ export async function putsInCalendar(job: Working): Promise<boolean | undefined>
   const { from, rounds, saidSince, undoing, asked } = job.row
   if (from.letter || from.example || rounds || saidSince.length || undoing.length) return undefined
   const went = putIn(job)
-  if (went) return went === 'done' ? endsHere(job) : undefined
+  if (went === 'done') return endsHere(job)
+  if (went) {
+    if (!from.puts) return undefined
+    await showsItsMissing(job)
+    return endsHere(job)
+  }
   if (job.heard.some(isCall)) return undefined
-  const order = intoCalendar(asked, { now: Date.now(), zone: from.zone }),
-    call = order?.put && !order.rest && (await putCall(job, order.put))
+  const order = from.puts ? undefined : intoCalendar(asked, { now: Date.now(), zone: from.zone }),
+    put = from.puts ? theirs(from.puts) : order?.rest ? undefined : order?.put,
+    call = put && (await putCall(job, put))
   if (!call) return undefined
   await job.save(job.hear(call))
   return true
