@@ -32,6 +32,29 @@ const MISSED = 'What did I miss?',
 const until = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const camera = (it: Outside) => it.tell('start', { cursor: 'nowhere', app: 'Slack', target: 'the window', top: TOP })
 
+const LETTER =
+  'Hi Maya, I looked at the pictures for the new menu. The first one is too dark, but I like the second one a lot. The prices are easy to read, and the green is nice. I also found two small mistakes on the last page.'
+const onWeb = () => document.documentElement.dataset.over === undefined
+/** They write a letter, and after many words they pause. */
+const type = (after?: (it: Outside) => Promise<void> | void): Moment => ({
+  behind: { name: 'Gmail', says: [], box: LETTER },
+  facts: { mac: { here: () => ({ cursor: 'box', app: 'Gmail', target: 'the letter' }) } },
+  async notch(it) {
+    if (onWeb()) {
+      // A person is never faster than the page.
+      for (const word of LETTER.split(/(?<= )/)) {
+        await it.type(word)
+        await until(20)
+      }
+      await it.sees('Go on by signing')
+    } else {
+      it.tell('offer', { id: 1, could: [{ kind: 'typing', where: 'Gmail' }], keys: KEYS })
+      await it.sees('Go on by signing')
+    }
+    await after?.(it)
+  },
+})
+
 export default {
   app: discord(),
   gmail: app('gmail', 'Chrome', 'Which emails need an answer?'),
@@ -61,6 +84,28 @@ export default {
       await sees('I won’t offer this any more.')
     },
   },
+  type: type(),
+  'type-on': type(async ({ tell, type: types }) => {
+    if (onWeb()) await types(' And the last picture is upside down.')
+    // The Mac takes it away with the first key.
+    else tell('offer', null)
+  }),
+  'type-notnow': type((it) => it.press('Not now')),
+  'type-never': type(async (it) => {
+    await it.press('Not now')
+    await it.press('Never while I type')
+  }),
+  // On the web the button that's always there says it.
+  'type-signs': type(async (it) => {
+    if (onWeb()) return it.press('Go on by signing')
+    it.tell('start', {
+      cursor: 'box',
+      app: 'Gmail',
+      target: 'the letter',
+      top: TOP,
+      offered: { kind: 'typing', where: 'Gmail' },
+    })
+  }),
   cam: discord({ before: async (it) => camera(it) }),
   // They've just signed something, so their picture is small.
   seen: discord({

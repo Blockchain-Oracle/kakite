@@ -1,4 +1,5 @@
 // Your key, in whatever app you are. And the small offer in an app Kakite knows something for: a press takes that one first.
+import type { Offered } from '@kakite/core/now/offered'
 import type { Where } from '../contract.ts'
 import { kept } from './kept.ts'
 import { type KeyName } from './key.ts'
@@ -8,7 +9,7 @@ import { audience, its, locked } from './now.ts'
 import { comeDown, tellOver } from './over.ts'
 import { mayRead } from './placing.ts'
 import { isHere, takeOver } from './pressing.ts'
-import { appOffers } from './signals/front.ts'
+import { newOffers } from './signals/front.ts'
 import { tell } from './tell.ts'
 import { kakiteWindow } from './window.ts'
 
@@ -19,7 +20,7 @@ export async function start(what: 'start' | 'again', fromLine?: boolean) {
     if (fromLine !== true) await offers.accept()
     return
   }
-  const knows = offers.here()
+  const knows = offers.signs()
   offers.clear()
   if ((fromLine && audience().quiet) || locked() || (fromLine !== undefined && (its.isCalling || its.isStanding)))
     return
@@ -77,27 +78,33 @@ export function pressed(name: KeyName, isDown: boolean) {
   if (name === 'again') return void start('again')
   void start('start')
 }
-export const offers = appOffers({
+export const offers = newOffers({
   free: () => !locked() && !audience().quiet,
+  isAway: () => its.now === 'away',
   tell: (offer) => tellOver('offer', offer),
-  async begin(place, valid) {
+  async begin({ offered, pid }, valid) {
     const mine = ++its.asks
+    if (offered.kind === 'typing') return goesOn(offered, mine, valid)
     const top = await comeDown()
     const focus = await focusNow(kept().types)
-    if (
-      focus.app !== place.pid ||
-      focus.cursor === 'password' ||
-      focus.cursor === 'unknown' ||
-      mine !== its.asks ||
-      !valid()
-    )
+    if (focus.app !== pid || focus.cursor === 'password' || focus.cursor === 'unknown' || mine !== its.asks || !valid())
       return false
     ++its.lookup
     its.lastTarget = undefined
     its.lastApp = focus.app
     // A suggestion accepts signing only. No selection read, screen query,
     // automatic reply draft or command is implied by that press.
-    tellOver('start', { app: place.app, cursor: focus.cursor, top, offered: { kind: 'app', app: place.app } })
+    tellOver('start', { app: offered.app, cursor: focus.cursor, top, offered })
     return true
   },
 })
+/** In the middle of what they write: what they sign lands right behind it, as with their key. */
+async function goesOn(offered: Offered, mine: number, valid: () => boolean) {
+  isHere()
+  const where = await here()
+  if (where.cursor !== 'box' || mine !== its.asks || !valid()) return false
+  const top = await comeDown()
+  if (mine !== its.asks || !valid()) return false
+  tellOver('start', { ...where, top, offered })
+  return true
+}

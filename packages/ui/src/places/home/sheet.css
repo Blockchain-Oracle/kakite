@@ -38,10 +38,9 @@
   font: 660 clamp(26px, 4.65cqw, 44px)/1.1 var(--says);
   letter-spacing: -0.032em;
 }
+/* The line that blinks in it says where they are. */
 .sheet-input:focus-visible {
-  outline-color: var(--line);
-  outline-width: 2px;
-  outline-offset: 8px;
+  outline: none;
 }
 .sheet-actions {
   display: flex;

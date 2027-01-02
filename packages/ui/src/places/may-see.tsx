@@ -170,6 +170,12 @@ function InYourApps() {
             on={enabledHere(history, 'app')}
             change={(on) => offers.note({ kind: 'app' }, on ? 'resume' : 'never')}
           />
+          <SwitchSetting
+            name="When I write for a while"
+            why="Then you can go on by signing. I only count how much you type, never what."
+            on={enabledHere(history, 'typing')}
+            change={(on) => offers.note({ kind: 'typing' }, on ? 'resume' : 'never')}
+          />
           {muted.map((app) => (
             <Setting key={app} name={'Never in ' + introName(app)}>
               <Button onClick={() => offers.note({ kind: 'app', app }, 'resume')}>Allow</Button>

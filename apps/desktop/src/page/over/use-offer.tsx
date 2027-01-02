@@ -1,5 +1,5 @@
 // What the Mac noticed by itself, one thing at a time. What fits comes from the Mac, and if it may come now is decided in core/now.
-import { enabled } from '@kakite/core/now/offers'
+import { enabled, HINTS, type Hint } from '@kakite/core/now/offers'
 import { isToSign, pickOffered, type Offered } from '@kakite/core/now/offered'
 import { Offer, whatOf, type OfferIs } from '@kakite/ui/moments/offer'
 import { useOfferHistory, useSaidYesToOffers } from '@kakite/ui/use/offers'
@@ -45,10 +45,13 @@ export function useOffer(isOnCamera: boolean) {
     return () => stops.forEach((stop) => stop())
   }, [])
   /** The Mac only looks for what they still want to hear about. */
-  const wants = on && enabled(history, 'app')
+  const wants = HINTS.filter((kind) => on && enabled(history, kind)).join(' ')
   useEffect(() => {
-    void mac.ask('suggestions', wants)
-    return () => void mac.ask('suggestions', false)
+    void mac.ask(
+      'suggestions',
+      wants.split(' ').filter((kind): kind is Hint => kind !== ''),
+    )
+    return () => void mac.ask('suggestions', [])
   }, [wants])
   const what = item && whatOf(item.offered),
     asks = item?.is === 'ask',

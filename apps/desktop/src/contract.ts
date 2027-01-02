@@ -19,7 +19,7 @@ import type { MacHeard } from '@kakite/core/hearing/mac'
 import type { KnownHere } from '@kakite/core/device/known-here'
 import type { Facts } from '@kakite/core/now/now'
 import type { Offered } from '@kakite/core/now/offered'
-import type { Example } from '@kakite/core/now/offers'
+import type { Example, Hint } from '@kakite/core/now/offers'
 import type { Presses } from '@kakite/core/deeds/pressing'
 import type { HeldHow, Leaving } from '@kakite/core/asking/held'
 import type { Box, Mark, Placed, Sees, Unseen } from '@kakite/core/asking/seeing'
@@ -174,7 +174,7 @@ export type Tells = {
 /** What a page can ask. Each answers later. */
 export type Asked = {
   /** All of them, for a page that has just begun. */ facts: () => Partial<Facts>
-  suggestions: (on: boolean) => void
+  /** The kinds they still want to hear about. */ suggestions: (kinds: readonly Hint[]) => void
   offerVisible: (id: number, visible: boolean) => void
   acceptOffer: (id: number) => boolean
   /** Something was asked at the notch. As long as it stands there, Escape makes it go. */ question: (

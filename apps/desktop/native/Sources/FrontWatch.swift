@@ -55,10 +55,22 @@ struct OfferQuery: Decodable {
   let browsers: [String]
   let sites: [String: String]
   let idle: Double
+  /// Anywhere they write, also in an app nothing is known about. But not in these: what's typed there is for a machine.
+  let writing: Writing?
+  struct Writing: Decodable { let notIn: [String] }
 }
 struct OfferPlace: Encodable {
   let pid: pid_t
-  let app: String
+  /// The one Kakite knows something for.
+  let app: String?
+  /// What they call it: the app, or the website it is in a browser.
+  let name: String
+}
+
+private let privateWindows = ["incognito", "inprivate", "private browsing", "private window", "privat", "privé", "privada", "anónimo", "無痕", "隐身", "プライベート"]
+private func isForMachines(_ app: NSRunningApplication, _ notIn: [String]) -> Bool {
+  if let id = app.bundleIdentifier, notIn.contains(id) { return true }
+  return app.bundleURL.flatMap(Bundle.init(url:))?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String == "public.app-category.developer-tools"
 }
 
 // Unlike a deliberate shortcut, this must not read a selection, label, text
@@ -67,19 +79,22 @@ func offerPlace(_ rules: OfferQuery) -> OfferPlace? {
   guard !isTypingHidden(),
     !CGEventSource.buttonState(.combinedSessionState, button: .left),
     [.keyDown, .scrollWheel, .leftMouseDragged].allSatisfy({ CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) >= rules.idle }),
-    let pid = onMain({ inFront()?.processIdentifier }),
-    let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
-    rules.apps[id] != nil || rules.browsers.contains(id), mayType(into: pid, asking: false), leftOut(app: pid, by: rules.never) == nil else { return nil }
+    let pid = onMain({ inFront()?.processIdentifier }), pid != getpid(),
+    let running = NSRunningApplication(processIdentifier: pid), let id = running.bundleIdentifier,
+    mayType(into: pid, asking: false), leftOut(app: pid, by: rules.never) == nil else { return nil }
+  let isInBrowser = rules.browsers.contains(id) || rules.writing != nil && isBrowser(pid)
+  if let writing = rules.writing { guard !isForMachines(running, writing.notIn) else { return nil } }
+  else if rules.apps[id] == nil, !isInBrowser { return nil }
   let owner = AXUIElementCreateApplication(pid)
   AXUIElementSetMessagingTimeout(owner, patience)
   guard let window = part(kAXFocusedWindowAttribute, of: owner),
-    let title = textOf(window, kAXTitleAttribute), !title.isEmpty,
+    let title = textOf(window, kAXTitleAttribute), !title.isEmpty || !isInBrowser,
     leftOut(window: title, by: rules.never) == nil,
     let focused = part(kAXFocusedUIElementAttribute, of: owner) else { return nil }
   let whereNow = cursor(in: focused)
-  guard whereNow != .unknown, whereNow != .password else { return nil }
-  var app = rules.apps[id]
-  if rules.browsers.contains(id) {
+  guard whereNow != .unknown, whereNow != .password, rules.writing == nil || whereNow == .box else { return nil }
+  var app = rules.apps[id], name = running.localizedName ?? ""
+  if isInBrowser {
     // A title alone isn't evidence of a website. Only a known host on
     // HTTPS can match. Don't walk into a page to look for an address.
     let document = textOf(window, kAXDocumentAttribute)
@@ -88,12 +103,15 @@ func offerPlace(_ rules: OfferQuery) -> OfferPlace? {
     guard location?.scheme == "https", let site = location?.host()?.lowercased(),
       document == nil || document.flatMap(URL.init(string:)) != nil,
       page == nil || (page?.scheme == "https" && page?.host()?.lowercased() == site),
+      // What isn't on the page is the browser's own: an address, or a search.
+      rules.writing == nil || page != nil,
       leftOut(site: site, by: rules.never) == nil,
-      !["incognito", "inprivate", "private browsing", "private window", "privat", "privé", "privada", "anónimo", "無痕", "隐身", "プライベート"].contains(where: title.localizedCaseInsensitiveContains)
+      !privateWindows.contains(where: title.localizedCaseInsensitiveContains)
       else { return nil }
     app = rules.sites[site]
+    name = site
   }
-  guard let app, app != "notes" || whereNow == .box, !isTypingHidden(),
+  guard rules.writing != nil || app != nil && (app != "notes" || whereNow == .box), !name.isEmpty, !isTypingHidden(),
     onMain({ inFront()?.processIdentifier }) == pid else { return nil }
-  return OfferPlace(pid: pid, app: app)
+  return OfferPlace(pid: pid, app: app, name: name)
 }

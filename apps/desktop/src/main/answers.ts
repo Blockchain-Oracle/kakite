@@ -112,7 +112,7 @@ const answers: {
       const window = kakiteWindow()
       new ShareMenu({ texts: [words] }).popup({ ...(window && { browserWindow: window }), callback: () => closed() })
     }),
-  suggestions: (on) => offers.enable(on),
+  suggestions: (kinds) => offers.enable(kinds),
   offerVisible: (id, visible) => offers.show(id, visible),
   question(is) {
     its.hasQuestion = is
@@ -122,7 +122,7 @@ const answers: {
   async forget() {
     secure()
     await forgetAll()
-    await offers.enable(false)
+    await offers.enable([])
     forgetSounds()
     acceptPlay(null)
     forgetHere()
@@ -385,6 +385,8 @@ export function listen() {
       click,
       scroll,
       hands,
+      typing,
+      typed,
       sounds,
       mirroring,
       plays,
@@ -395,6 +397,8 @@ export function listen() {
       voice,
     }) => {
       if (foreground) offers.changed()
+      if (typing) offers.typing()
+      if (typed) offers.typed(typed)
       if (mirroring) {
         its.mirrored = mirroring.on
         tellAudience()

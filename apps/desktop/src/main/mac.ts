@@ -8,6 +8,7 @@ import type { Came } from '@kakite/core/deeds/joined'
 import type { PageForms } from '@kakite/core/deeds/page'
 import type { Box, Piece, Unseen } from '@kakite/core/asking/seeing'
 import type { OpenPage } from '@kakite/core/now/call'
+import type { Typed } from '@kakite/core/now/typed'
 import { app, type BrowserWindow } from 'electron'
 import type { Asked, Cursor, Goes, Insert, Landed, Selected } from '../contract.ts'
 
@@ -20,6 +21,8 @@ type News = {
   click?: object
   scroll?: object
   hands?: object
+  typing?: object
+  typed?: Typed & { isPause: boolean }
   sounds?: { apps: SoundApp[] }
   plays?: { app: string; sound: string }
   mirroring?: { on: boolean }
@@ -56,7 +59,10 @@ export const offerPlace = (rules: {
   sites: Record<string, string>
   browsers: string[]
   idle: number
-}) => call<{ app: string; pid: number } | null>('offerPlace', rules)
+  /** Anywhere they write, but not in these apps. */ writing?: { notIn: readonly string[] }
+}) => call<{ app?: string; name: string; pid: number } | null>('offerPlace', rules)
+/** Seconds without a key are a pause. `null`: it stops. */
+export const watchTyping = (pause: number | null) => call<boolean>('watchTyping', pause)
 export const watchMirroring = () => call<boolean>('watchMirroring')
 
 export type Never = {

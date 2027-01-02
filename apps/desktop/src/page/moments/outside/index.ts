@@ -109,6 +109,8 @@ export function outside(
           ),
         )
         box.focus()
+        // The page knows by a key that somebody sits there.
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }))
         document.execCommand('insertText', false, words)
       },
       sees: async (words) => {

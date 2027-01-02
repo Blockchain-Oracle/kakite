@@ -109,6 +109,19 @@ export const sites: Record<string, Example> = {
   'outlook.live.com': 'outlook',
   'outlook.office.com': 'outlook',
 }
+/** What's typed there is for a machine. The Mac knows most of them by what they say about themselves. */
+export const MACHINES = [
+  'com.apple.Terminal',
+  'com.googlecode.iterm2',
+  'com.mitchellh.ghostty',
+  'dev.warp.Warp-Stable',
+  'net.kovidgoyal.kitty',
+  'org.alacritty',
+  'co.zeit.hyper',
+  'com.github.wez.wezterm',
+  'com.microsoft.VSCode',
+  'com.todesktop.230313mzl4w4u92',
+]
 export const browsers = [
   'com.google.Chrome',
   'com.apple.Safari',
